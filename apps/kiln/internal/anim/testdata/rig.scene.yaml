@@ -1,0 +1,51 @@
+version: 4
+name: Rig
+layers:
+  - name: main
+    objects:
+      - id: bike
+        children:
+          - id: crank
+            "y": 0.4
+            children:
+              - id: pedal
+                x: 0.15
+                posZ: 0.1
+                children:
+                  - id: pedal_foot
+                    "y": 0.02
+          - id: wheel
+            x: 0.8
+            "y": 0.3
+            rotZ: 0.3
+            children:
+              - id: spoke
+                x: 0.25
+                scaleX: 0.5
+                scaleY: 0.02
+                scaleZ: 0.02
+                mesh: box
+      - id: pelican
+        "y": 1
+        children:
+          - id: hip
+            x: -0.05
+            posZ: 0.1
+            children:
+              - id: knee
+                x: 0.1
+                "y": -0.38
+                children:
+                  - id: ankle
+                    x: -0.1
+                    "y": -0.38
+      - id: squashed
+        scaleX: 2
+        children:
+          - id: s_hip
+            children:
+              - id: s_knee
+                "y": -0.4
+                children:
+                  - id: s_ankle
+                    "y": -0.4

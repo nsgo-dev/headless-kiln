@@ -1,0 +1,15 @@
+version: 1
+fps: 12
+frames: 24
+loop: true
+spin:
+  - {node: crank, axis: [0, 0, 1], degPerSec: -360}
+  - {node: pedal, axis: [0, 0, 1], degPerSec: 360}
+  - {node: wheel, axis: [0, 0, 1], degPerSec: -720, symmetry: 6}
+keys:
+  - node: pelican
+    prop: pos.y
+    cycle: 1
+    keys: [{time: 0, value: 0, interp: sine_in_out}, {time: 0.5, value: 0.02, interp: sine_in_out}, {time: 1, value: 0}]
+ik:
+  - {name: leg, upper: hip, lower: knee, end: ankle, target: pedal_foot, pole: [0.6, 0.8, 0.1]}

@@ -1,0 +1,78 @@
+version: 4
+name: Sweep
+layers:
+  - name: main
+    objects:
+      - id: bike
+        children:
+          - id: crank
+            "y": 0.4
+            children:
+              - id: crank_arm
+                scaleX: 0.34
+                scaleY: 0.02
+                scaleZ: 0.02
+                mesh: box
+              - id: pedal_l
+                x: -0.15
+                posZ: -0.1
+                children:
+                  - id: pedal_l_box
+                    scaleX: 0.08
+                    scaleY: 0.02
+                    scaleZ: 0.04
+                    mesh: box
+              - id: pedal_r
+                x: 0.15
+                posZ: 0.1
+                children:
+                  - id: pedal_r_box
+                    scaleX: 0.08
+                    scaleY: 0.02
+                    scaleZ: 0.04
+                    mesh: box
+                  - id: pedal_r_foot
+                    "y": 0.02
+          - id: wheel
+            x: 0.8
+            "y": 0.3
+            rotZ: 0.3
+            children:
+              - id: hub
+                scaleX: 0.06
+                scaleY: 0.06
+                scaleZ: 0.06
+                mesh: box
+              - id: bar
+                scaleX: 0.5
+                scaleY: 0.02
+                scaleZ: 0.02
+                mesh: box
+          - id: offwheel
+            x: 1.5
+            "y": 0.3
+            rotZ: 1.5707964
+            children:
+              - id: disc
+                x: 0.1
+                scaleX: 0.3
+                scaleY: 0.3
+                scaleZ: 0.02
+                mesh: box
+      - id: pelican
+        "y": 1
+        children:
+          - id: hip
+            x: -0.05
+            posZ: 0.1
+            children:
+              - id: knee
+                x: 0.1
+                "y": -0.38
+                children:
+                  - id: ankle
+                    x: -0.1
+                    "y": -0.38
+                    children:
+                      - id: toe
+                        x: 0.1
