@@ -1,0 +1,335 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.
+var inspectCommand = &command{
+	name:    "inspect",
+	args:    "<scene.yaml>",
+	summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation, with every diagnostic; CPU only unless -render",
+	define:  defineInspect,
+}
+
+// checkCommand runs every check that needs no rendering and reports only the findings.
+var checkCommand = &command{
+	name:    "check",
+	args:    "<scene.yaml>",
+	summary: "Check the scene and -anim on the CPU (schema, lint, build, framing, animation sweep over every frame) and print the findings; exit 1 on any error",
+	define:  defineCheck,
+}
+
+// inspectResult is the JSON document kiln inspect -json writes.
+type inspectResult struct {
+	result
+	Scene   inspectScene      `json:"scene"`
+	Camera  *scene.CameraInfo `json:"camera,omitempty"`
+	Nodes   []scene.NodeInfo  `json:"nodes,omitempty"`
+	Lights  []scene.LightInfo `json:"lights"`
+	Islands []scene.Island    `json:"islands"`
+	// Animation is what the sweep over every frame measured; present with -anim.
+	Animation *anim.Analysis `json:"animation,omitempty"`
+	// Tracks holds, for each -track id, its world position at every frame: tracks[id][n-1] is frame n.
+	Tracks map[string][]scene.Vec `json:"tracks,omitempty"`
+	Render *inspectRender         `json:"render,omitempty"`
+}
+
+// inspectScene says what was inspected and at which pose, with the scene's size.
+type inspectScene struct {
+	File string `json:"file"`
+	Anim string `json:"anim,omitempty"`
+	// Time is the pose time in seconds; Frame is the 1-based frame it came from when -frame was given.
+	Time        float64       `json:"time"`
+	Frame       int           `json:"frame,omitempty"`
+	GOARCH      string        `json:"goarch"`
+	Counts      *scene.Counts `json:"counts,omitempty"`
+	WorldBounds *scene.Box    `json:"worldBounds,omitempty"`
+}
+
+// inspectRender is what kiln inspect -render measured on one rendered frame.
+type inspectRender struct {
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	SS          int    `json:"ss"`
+	PixelSHA256 string `json:"pixelSha256"`
+	MS          int64  `json:"ms"`
+	renderStats
+}
+
+// checkResult is the JSON document kiln check -json writes.
+type checkResult struct {
+	result
+	Scene string `json:"scene"`
+	Anim  string `json:"anim,omitempty"`
+}
+
+func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
+	c := addCommon(fs, true, true)
+	var (
+		doRender, nodes bool
+		track           string
+	)
+	fs.BoolVar(&doRender, "render", false, "also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render")
+	fs.StringVar(&track, "track", "", "comma-separated object `ids` whose world position is reported at every frame of -anim")
+	fs.BoolVar(&nodes, "nodes", false, "add one record per object: world transform, bounds, triangles and where it lands on screen")
+	return func(args []string) error {
+		if err := c.validate(fs); err != nil {
+			return err
+		}
+		if len(args) != 1 {
+			return usagef("inspect takes one scene file, got %d arguments", len(args))
+		}
+		if c.tSet && c.anim == "" {
+			return usagef("-t needs -anim: without an animation nothing moves")
+		}
+		tracked, err := parseIDs(track)
+		if err != nil {
+			return err
+		}
+		if len(tracked) > 0 && c.anim == "" {
+			return usagef("-track needs -anim, whose frames it samples")
+		}
+		scenePath := args[0]
+		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		if err != nil {
+			return err
+		}
+		doc := inspectResult{
+			result: result{Version: jsonVersion, Command: "inspect", Diagnostics: in.ds},
+			Scene:  inspectScene{File: scenePath, Anim: c.anim, Time: c.t, GOARCH: runtime.GOARCH},
+			Lights: []scene.LightInfo{}, Islands: []scene.Island{},
+		}
+		if in.sc.Built == nil {
+			return a.finishReport(c.json, &doc, &doc.result, nil)
+		}
+		if in.rig != nil {
+			spec := in.rig.Spec()
+			if c.frame > spec.Frames {
+				return usagef("-frame %d is past the last frame of %s, which has %d", c.frame, c.anim, spec.Frames)
+			}
+			if c.frame > 0 {
+				doc.Scene.Frame, doc.Scene.Time = c.frame, spec.Time(c.frame)
+			}
+			// Sweep poses every frame and leaves the scene at rest, so the pose to inspect comes after it.
+			analysis, sds := anim.Sweep(in.rig, in.sc, tracked)
+			doc.Diagnostics = append(doc.Diagnostics, sds...)
+			doc.Animation = analysis
+			doc.Tracks = roundTracks(analysis.Tracks)
+			in.rig.Pose(doc.Scene.Time)
+		}
+		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, Nodes: nodes}
+		if in.rig != nil {
+			opts.AnimatedBy = in.rig.AnimatedBy
+		}
+		rep, ids := scene.Inspect(in.sc, opts)
+		doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
+		doc.Scene.Counts, doc.Scene.WorldBounds = &rep.Counts, rep.WorldBounds
+		doc.Camera, doc.Nodes, doc.Lights, doc.Islands = rep.Camera, rep.Nodes, rep.Lights, rep.Islands
+		if doRender && rep.Camera != nil {
+			if err := renderOnce(&doc, in, c, scenePath); err != nil {
+				return err
+			}
+		}
+		diag.Sort(doc.Diagnostics)
+		return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeInspectSummary(w, &doc) })
+	}
+}
+
+// renderOnce renders the scene's current pose for kiln inspect -render and records the stats and which nodes survived culling.
+func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath string) error {
+	sess, err := render.NewSession(in.sc.Built, render.Options{W: c.size.W, H: c.size.H, SS: c.ss})
+	if err != nil {
+		return err
+	}
+	cam, ok := sess.Camera()
+	if !ok {
+		return errors.Join(errors.New("the scene has no camera"), sess.Close())
+	}
+	img, st, ferr := sess.Frame(cam)
+	if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+		return errors.Join(ferr, sess.Close())
+	}
+	for i := range doc.Nodes {
+		v := sess.Visible(doc.Nodes[i].ID)
+		doc.Nodes[i].VisibleAfterRender = &v
+	}
+	if err := sess.Close(); err != nil {
+		return err
+	}
+	if ferr != nil {
+		doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, st))
+	}
+	doc.Render = &inspectRender{
+		Width: c.size.W, Height: c.size.H, SS: c.ss,
+		PixelSHA256: render.PixelHash(img), MS: st.Elapsed.Milliseconds(),
+		renderStats: *statsOf(st),
+	}
+	return nil
+}
+
+func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
+	c := addCommon(fs, false, false)
+	return func(args []string) error {
+		if err := c.validate(fs); err != nil {
+			return err
+		}
+		if len(args) != 1 {
+			return usagef("check takes one scene file, got %d arguments", len(args))
+		}
+		scenePath := args[0]
+		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		if err != nil {
+			return err
+		}
+		doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: in.ds}, Scene: scenePath, Anim: c.anim}
+		if in.sc.Built != nil {
+			if in.rig != nil {
+				_, sds := anim.Sweep(in.rig, in.sc, nil)
+				doc.Diagnostics = append(doc.Diagnostics, sds...)
+				// The framing checks look at the first frame.
+				in.rig.Pose(in.rig.Spec().Time(1))
+			}
+			_, ids := scene.Inspect(in.sc, scene.InspectOptions{Width: c.size.W, Height: c.size.H})
+			doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
+			diag.Sort(doc.Diagnostics)
+		}
+		return a.finishReport(c.json, &doc, &doc.result, nil)
+	}
+}
+
+// finishReport ends inspect and check: with -json it writes doc, whose embedded result is r, as finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout, since the findings are the command's output. r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
+func (a *app) finishReport(asJSON bool, doc any, r *result, summary func(io.Writer)) error {
+	if asJSON {
+		return a.finish(true, doc, r)
+	}
+	if r.Diagnostics == nil {
+		r.Diagnostics = []diag.Diagnostic{}
+	}
+	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
+	r.OK = !failed
+	if summary != nil {
+		summary(a.stdout)
+	}
+	for _, d := range r.Diagnostics {
+		fmt.Fprintln(a.stdout, d.String())
+	}
+	if r.Error != "" {
+		fmt.Fprintf(a.stderr, "kiln %s: %s\n", r.Command, r.Error)
+	}
+	if failed {
+		return errReported
+	}
+	return nil
+}
+
+// writeInspectSummary writes the text form of an inspect report: a few lines of facts before the diagnostics.
+func writeInspectSummary(w io.Writer, doc *inspectResult) {
+	if n := doc.Scene.Counts; n != nil {
+		fmt.Fprintf(w, "scene: %d objects, %d drawables, %d triangles, %d lights, %d cameras\n", n.Objects, n.Drawables, n.Triangles, n.Lights, n.Cameras)
+	}
+	if b := doc.Scene.WorldBounds; b != nil {
+		fmt.Fprintf(w, "bounds: %s to %s\n", fmtVec(b.Min), fmtVec(b.Max))
+	}
+	if cam := doc.Camera; cam != nil {
+		fmt.Fprintf(w, "camera: %s at %s looking %s\n", cam.Object, fmtVec(cam.Position), fmtVec(cam.Forward))
+	}
+	for _, l := range doc.Lights {
+		line := fmt.Sprintf("light: %s %s", l.ID, l.Kind)
+		if l.ShadowActive {
+			line += fmt.Sprintf(", shadow map %d px", l.ShadowMapPx)
+			if l.ShadowTexelWorld > 0 {
+				line += fmt.Sprintf(" at %g m per texel", l.ShadowTexelWorld)
+			}
+		}
+		fmt.Fprintln(w, line)
+	}
+	floating := 0
+	for _, is := range doc.Islands {
+		if !is.Grounded {
+			floating++
+		}
+	}
+	fmt.Fprintf(w, "islands: %d, %d not grounded\n", len(doc.Islands), floating)
+	if an := doc.Animation; an != nil {
+		fmt.Fprintf(w, "animation: %d frames at %d fps, loop %v\n", an.Frames, an.FPS, an.Loop)
+	}
+	for _, id := range sortedKeys(doc.Tracks) {
+		pts := doc.Tracks[id]
+		if len(pts) > 0 {
+			fmt.Fprintf(w, "track %s: frame 1 %s, frame %d %s\n", id, fmtVec(pts[0]), len(pts), fmtVec(pts[len(pts)-1]))
+		}
+	}
+	if r := doc.Render; r != nil {
+		fmt.Fprintf(w, "render: %dx%d ss %d, %d of %d items visible, %d triangles, %d ms\n", r.Width, r.Height, r.SS, r.VisibleItems, r.TotalItems, r.Triangles, r.MS)
+	}
+}
+
+// parseIDs splits a comma-separated list of object ids, dropping blanks and repeats.
+func parseIDs(s string) ([]string, error) {
+	var ids []string
+	for part := range strings.SplitSeq(s, ",") {
+		id := strings.TrimSpace(part)
+		if id == "" {
+			continue
+		}
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if s != "" && len(ids) == 0 {
+		return nil, usagef("-track %q names no object", s)
+	}
+	return ids, nil
+}
+
+// roundTracks rounds every tracked position to 4 decimals, as every float of the inspect report is.
+func roundTracks(tracks map[string][][3]float32) map[string][]scene.Vec {
+	if len(tracks) == 0 {
+		return nil
+	}
+	out := make(map[string][]scene.Vec, len(tracks))
+	for id, pts := range tracks {
+		v := make([]scene.Vec, len(pts))
+		for i, p := range pts {
+			for k := range p {
+				v[i][k] = round4(p[k])
+			}
+		}
+		out[id] = v
+	}
+	return out
+}
+
+func round4(v float32) float64 {
+	r := math.Round(float64(v)*1e4) / 1e4
+	if r == 0 {
+		return 0
+	}
+	return r
+}
+
+func fmtVec(v scene.Vec) string {
+	return fmt.Sprintf("[%g, %g, %g]", v[0], v[1], v[2])
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}

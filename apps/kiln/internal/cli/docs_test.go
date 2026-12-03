@@ -1,0 +1,434 @@
+package cli
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// Paths of the documents the tests read, from this package's directory.
+var (
+	repoRoot     = filepath.Join("..", "..", "..", "..")
+	moduleRoot   = filepath.Join("..", "..")
+	authoringDoc = filepath.Join(repoRoot, "docs", "authoring.md")
+	readmeEN     = filepath.Join(repoRoot, "README.md")
+	readmeZH     = filepath.Join(repoRoot, "README.zh-CN.md")
+	pelicanDoc   = filepath.Join(moduleRoot, "examples", "pelican", "README.md")
+)
+
+// mdBlock is one fenced code block of a Markdown document.
+type mdBlock struct {
+	lang   string
+	marker string // the text of a <!-- kiln: ... --> comment on the line before the fence, if any
+	body   string
+	line   int // 1-based line of the opening fence
+}
+
+var markerRE = regexp.MustCompile(`^<!-- kiln: (.+) -->$`)
+
+// parseBlocks returns the fenced code blocks of a Markdown document in order.
+func parseBlocks(t *testing.T, path string) []mdBlock {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	var blocks []mdBlock
+	marker := ""
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
+		if m := markerRE.FindStringSubmatch(line); m != nil {
+			marker = m[1]
+			continue
+		}
+		if !strings.HasPrefix(line, "```") {
+			if strings.TrimSpace(line) != "" && marker != "" {
+				t.Fatalf("%s:%d: a kiln marker must be followed directly by a code block", path, i)
+			}
+			continue
+		}
+		b := mdBlock{lang: strings.TrimPrefix(line, "```"), marker: marker, line: i + 1}
+		marker = ""
+		var body []string
+		for i++; i < len(lines) && lines[i] != "```"; i++ {
+			body = append(body, lines[i])
+		}
+		if i == len(lines) {
+			t.Fatalf("%s:%d: code block is not closed", path, b.line)
+		}
+		b.body = strings.Join(body, "\n") + "\n"
+		blocks = append(blocks, b)
+	}
+	return blocks
+}
+
+// snippet is a YAML file of the authoring guide and what kiln check must say about it.
+type snippet struct {
+	file   string
+	scene  string   // for a sidecar, the scene it is checked against
+	expect []string // codes check must report; any other warning or error fails the test
+	line   int
+}
+
+// parseMarker reads a YAML block's marker: the file name, then optional scene=<file> and expect=<code,...>.
+func parseMarker(t *testing.T, b mdBlock) snippet {
+	t.Helper()
+	fields := strings.Fields(b.marker)
+	if len(fields) == 0 {
+		t.Fatalf("authoring.md:%d: a YAML block needs a <!-- kiln: <file> --> marker", b.line)
+	}
+	s := snippet{file: fields[0], line: b.line}
+	for _, f := range fields[1:] {
+		key, value, ok := strings.Cut(f, "=")
+		switch {
+		case ok && key == "scene":
+			s.scene = value
+		case ok && key == "expect":
+			s.expect = strings.Split(value, ",")
+		default:
+			t.Fatalf("authoring.md:%d: unknown marker field %q", b.line, f)
+		}
+	}
+	return s
+}
+
+// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each sidecar, and requires exactly the findings the marker expects; every text block marked as output must be what kiln prints for its command.
+func TestAuthoringSnippets(t *testing.T) {
+	blocks := parseBlocks(t, authoringDoc)
+	dir := t.TempDir()
+	var snippets []snippet
+	type output struct {
+		args []string
+		want string
+		line int
+	}
+	var outputs []output
+	seen := map[string]bool{}
+	for _, b := range blocks {
+		switch b.lang {
+		case "yaml":
+			s := parseMarker(t, b)
+			if seen[s.file] {
+				t.Fatalf("authoring.md:%d: %s is written twice", b.line, s.file)
+			}
+			seen[s.file] = true
+			path := filepath.Join(dir, filepath.FromSlash(s.file))
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(b.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			snippets = append(snippets, s)
+		case "text":
+			args, ok := strings.CutPrefix(b.marker, "output ")
+			if !ok {
+				t.Fatalf("authoring.md:%d: a text block needs a <!-- kiln: output <command> --> marker", b.line)
+			}
+			outputs = append(outputs, output{args: strings.Fields(args), want: b.body, line: b.line})
+		default:
+			if b.marker != "" {
+				t.Fatalf("authoring.md:%d: a kiln marker on a %q block", b.line, b.lang)
+			}
+		}
+	}
+	t.Chdir(dir)
+
+	checked := 0
+	for _, s := range snippets {
+		var args []string
+		switch {
+		case strings.HasSuffix(s.file, ".scene.yaml"):
+			args = []string{"check", s.file, "-json"}
+		case strings.HasSuffix(s.file, ".anim.yaml"):
+			if s.scene == "" {
+				t.Fatalf("authoring.md:%d: sidecar %s needs scene=<file> in its marker", s.line, s.file)
+			}
+			args = []string{"check", s.scene, "-anim", s.file, "-json"}
+		default:
+			if s.scene != "" || s.expect != nil {
+				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene or expect", s.line, s.file)
+			}
+			continue
+		}
+		checked++
+		code, stdout, stderr := runApp(t, nil, args...)
+		var doc checkResult
+		decodeOne(t, stdout, &doc)
+		got := map[string]bool{}
+		hasError := false
+		for _, d := range doc.Diagnostics {
+			got[d.Code] = true
+			hasError = hasError || d.Severity == diag.Error
+			if d.Severity != diag.Info && !slices.Contains(s.expect, d.Code) {
+				t.Errorf("authoring.md:%d: %s: unexpected %s", s.line, s.file, d.String())
+			}
+		}
+		for _, c := range s.expect {
+			if !got[c] {
+				t.Errorf("authoring.md:%d: %s: check does not report %s", s.line, s.file, c)
+			}
+		}
+		if want := map[bool]int{false: ExitOK, true: ExitFailed}[hasError]; code != want {
+			t.Errorf("authoring.md:%d: %s: exit %d, want %d; stderr %q", s.line, s.file, code, want, stderr)
+		}
+	}
+	if checked < 4 {
+		t.Errorf("only %d YAML blocks were checked; the guide's markers were not read", checked)
+	}
+
+	for _, o := range outputs {
+		_, stdout, _ := runApp(t, nil, o.args...)
+		if stdout != o.want {
+			t.Errorf("authoring.md:%d: kiln %s prints\n%s\nbut the guide shows\n%s", o.line, strings.Join(o.args, " "), stdout, o.want)
+		}
+	}
+	if len(outputs) == 0 {
+		t.Error("the guide shows no command output")
+	}
+}
+
+// diagCodes returns the value of every Code constant the diag package declares.
+func diagCodes(t *testing.T) []string {
+	t.Helper()
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join("..", "diag", "diag.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codes []string
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs := spec.(*ast.ValueSpec)
+			for i, name := range vs.Names {
+				if !strings.HasPrefix(name.Name, "Code") || i >= len(vs.Values) {
+					continue
+				}
+				lit, ok := vs.Values[i].(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					t.Fatalf("diag.%s is not a string literal", name.Name)
+				}
+				v, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				codes = append(codes, v)
+			}
+		}
+	}
+	return codes
+}
+
+// TestAuthoringCodeTable keeps the guide's table of diagnostic codes equal to the codes the diag package declares, one row each.
+func TestAuthoringCodeTable(t *testing.T) {
+	data, err := os.ReadFile(authoringDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, table, ok := strings.Cut(string(data), "\n## Diagnostic codes\n")
+	if !ok {
+		t.Fatal("authoring.md has no Diagnostic codes section")
+	}
+	if next := strings.Index(table, "\n## "); next >= 0 {
+		table = table[:next]
+	}
+	row := regexp.MustCompile("(?m)^\\| `([a-z0-9-]+)` \\| ([a-z ]+) \\| ([a-z ]+) \\| .+ \\|$")
+	documented := map[string]int{}
+	for _, m := range row.FindAllStringSubmatch(table, -1) {
+		documented[m[1]]++
+		for _, sev := range strings.Split(m[3], " or ") {
+			if sev != diag.Error && sev != diag.Warning && sev != diag.Info {
+				t.Errorf("%s: unknown severity %q", m[1], sev)
+			}
+		}
+	}
+	codes := diagCodes(t)
+	if len(codes) < 40 {
+		t.Fatalf("read only %d codes from diag.go", len(codes))
+	}
+	for _, c := range codes {
+		if documented[c] != 1 {
+			t.Errorf("code %s has %d rows in the guide's table, want 1", c, documented[c])
+		}
+	}
+	for c := range documented {
+		if !slices.Contains(codes, c) {
+			t.Errorf("the guide documents %s, which diag does not declare", c)
+		}
+	}
+}
+
+// TestDocCommands parses every kiln command line in the documentation with the command's own flags, so a renamed command or flag fails here; where a document's commands run from apps/kiln, the files they name must exist.
+func TestDocCommands(t *testing.T) {
+	docs := []struct {
+		path string
+		base string // directory the commands run from, when their files are in the repository
+	}{
+		{readmeEN, moduleRoot},
+		{readmeZH, moduleRoot},
+		{pelicanDoc, moduleRoot},
+		{authoringDoc, ""},
+	}
+	total := 0
+	for _, d := range docs {
+		for _, b := range parseBlocks(t, d.path) {
+			if b.lang != "sh" {
+				continue
+			}
+			for _, line := range strings.Split(b.body, "\n") {
+				line, _, _ = strings.Cut(line, "#")
+				line = strings.TrimSpace(line)
+				line = strings.Replace(line, "go run ./cmd/kiln ", "kiln ", 1)
+				args, ok := strings.CutPrefix(line, "kiln ")
+				if !ok {
+					continue
+				}
+				total++
+				checkDocCommand(t, d.path, d.base, strings.Fields(args))
+			}
+		}
+	}
+	if total < 10 {
+		t.Errorf("found only %d kiln command lines in the documentation", total)
+	}
+}
+
+// checkDocCommand parses one documented command line, args without the leading kiln.
+func checkDocCommand(t *testing.T, doc, base string, args []string) {
+	t.Helper()
+	where := filepath.Base(doc) + ": kiln " + strings.Join(args, " ")
+	if args[0] == "help" {
+		return
+	}
+	c := lookup(args[0])
+	if c == nil {
+		t.Errorf("%s: no command %q", where, args[0])
+		return
+	}
+	fs := newFlagSet(c, io.Discard)
+	c.define(&app{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard}, fs)
+	positional, err := parseInterspersed(fs, args[1:])
+	if err != nil {
+		t.Errorf("%s: %v", where, err)
+		return
+	}
+	if base == "" {
+		return
+	}
+	files := positional
+	if f := fs.Lookup("anim"); f != nil && f.Value.String() != "" {
+		files = append(files, f.Value.String())
+	}
+	for _, f := range files {
+		if _, err := os.Stat(filepath.Join(base, filepath.FromSlash(f))); err != nil {
+			t.Errorf("%s: %v", where, err)
+		}
+	}
+}
+
+// mdLink matches a Markdown link or image target.
+var mdLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+
+// TestReadmesEquivalent checks what can be compared between README.md and its Chinese translation without reading the prose: the same headings at the same levels, the same code blocks and the same link and image targets, in order.
+func TestReadmesEquivalent(t *testing.T) {
+	read := func(path string) string {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	en, zh := read(readmeEN), read(readmeZH)
+
+	levels := func(doc string) []string {
+		var out []string
+		inCode := false
+		for _, line := range strings.Split(doc, "\n") {
+			if strings.HasPrefix(line, "```") {
+				inCode = !inCode
+			}
+			if !inCode && strings.HasPrefix(line, "#") {
+				level, _, _ := strings.Cut(line, " ")
+				out = append(out, level)
+			}
+		}
+		return out
+	}
+	if a, b := levels(en), levels(zh); !slices.Equal(a, b) {
+		t.Errorf("heading levels differ: %v vs %v", a, b)
+	}
+
+	bodies := func(path string) []string {
+		var out []string
+		for _, b := range parseBlocks(t, path) {
+			out = append(out, b.lang+"\n"+b.body)
+		}
+		return out
+	}
+	if a, b := bodies(readmeEN), bodies(readmeZH); !slices.Equal(a, b) {
+		t.Errorf("code blocks differ:\n%q\nvs\n%q", a, b)
+	}
+
+	links := func(doc string) []string {
+		var out []string
+		for _, m := range mdLink.FindAllStringSubmatch(doc, -1) {
+			if m[1] != "README.md" && m[1] != "README.zh-CN.md" {
+				out = append(out, m[1])
+			}
+		}
+		return out
+	}
+	a, b := links(en), links(zh)
+	if !slices.Equal(a, b) {
+		t.Errorf("link targets differ:\n%v\nvs\n%v", a, b)
+	}
+	if !slices.Contains(a, "docs/images/pelican.gif") {
+		t.Error("README.md does not show docs/images/pelican.gif")
+	}
+	for _, target := range a {
+		if strings.Contains(target, "://") {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(repoRoot, filepath.FromSlash(target))); err != nil {
+			t.Errorf("README link %s: %v", target, err)
+		}
+	}
+	if !strings.Contains(en, "[简体中文](README.zh-CN.md)") || !strings.Contains(zh, "[English](README.md)") {
+		t.Error("the READMEs do not link to each other")
+	}
+}
+
+// TestParseBlocks pins the Markdown reading the documentation tests rely on.
+func TestParseBlocks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "doc.md")
+	doc := "# T\n\n<!-- kiln: a.scene.yaml expect=x,y -->\n```yaml\nversion: 4\n```\n\ntext\n\n```sh\nkiln check a.scene.yaml\n\nkiln help\n```\n"
+	if err := os.WriteFile(path, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := parseBlocks(t, path)
+	want := []mdBlock{
+		{lang: "yaml", marker: "a.scene.yaml expect=x,y", body: "version: 4\n", line: 4},
+		{lang: "sh", body: "kiln check a.scene.yaml\n\nkiln help\n", line: 10},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("parseBlocks = %+v, want %+v", got, want)
+	}
+	s := parseMarker(t, got[0])
+	if s.file != "a.scene.yaml" || !slices.Equal(s.expect, []string{"x", "y"}) || s.scene != "" {
+		t.Errorf("parseMarker = %+v", s)
+	}
+}

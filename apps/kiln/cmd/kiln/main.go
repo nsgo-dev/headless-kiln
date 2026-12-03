@@ -1,15 +1,12 @@
-// Command kiln renders NSGo Game scene files to images without a window or GPU.
+// Command kiln renders NSGo Game scene files to images without a window or GPU, and reports what it built so an agent can check its work.
 package main
 
 import (
-	"fmt"
 	"os"
 
-	_ "github.com/nsgo-dev/game/pkg/scenemodel"
-	_ "github.com/nsgo-dev/nsgo/gpu"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli"
 )
 
 func main() {
-	fmt.Fprintln(os.Stderr, "kiln: no commands yet")
-	os.Exit(2)
+	os.Exit(cli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

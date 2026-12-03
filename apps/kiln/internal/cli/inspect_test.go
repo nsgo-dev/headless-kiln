@@ -1,0 +1,319 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// Scene fixtures of the scene package's inspect tests.
+const (
+	twoBoxScene  = "../scene/testdata/inspect/two-box.scene.yaml"
+	twoBoxGolden = "../scene/testdata/inspect/two-box.inspect.json"
+	framingScene = "../scene/testdata/inspect/framing.scene.yaml"
+	// basicScene is the render package's basic scene: a lit, grounded scene with nothing wrong.
+	basicScene = "../render/testdata/basic.scene.yaml"
+)
+
+// inspectDoc runs kiln inspect -json with args and returns the exit code and the document.
+func inspectDoc(t *testing.T, args ...string) (int, inspectResult, string) {
+	t.Helper()
+	full := append([]string{"inspect"}, args...)
+	full = append(full, "-json")
+	code, stdout, stderr := runCapture(t, full...)
+	if code == ExitUsage {
+		t.Fatalf("kiln %s: usage error; stderr:\n%s", strings.Join(full, " "), stderr)
+	}
+	var doc inspectResult
+	decodeOne(t, stdout, &doc)
+	return code, doc, stdout
+}
+
+// TestInspectMatchesGolden checks that kiln inspect -json -nodes reports exactly what the scene package's golden holds for the two-box scene: AABBs, screen boxes, triangles, islands and the shadow map.
+func TestInspectMatchesGolden(t *testing.T) {
+	code, doc, _ := inspectDoc(t, twoBoxScene, "-nodes", "-size", "64x36")
+	if code != ExitOK || !doc.OK || doc.Command != "inspect" || doc.Version != 1 {
+		t.Fatalf("exit %d, document %+v", code, doc.result)
+	}
+	if doc.Scene.File != twoBoxScene || doc.Scene.Counts == nil || doc.Scene.GOARCH == "" || doc.Animation != nil || doc.Tracks != nil || doc.Render != nil {
+		t.Errorf("scene = %+v", doc.Scene)
+	}
+	for i := range doc.Diagnostics {
+		doc.Diagnostics[i].File = filepath.Base(doc.Diagnostics[i].File)
+	}
+	got, err := json.MarshalIndent(struct {
+		Report      *scene.Report     `json:"report"`
+		Diagnostics []diag.Diagnostic `json:"diagnostics"`
+	}{
+		Report: &scene.Report{
+			Counts: *doc.Scene.Counts, WorldBounds: doc.Scene.WorldBounds, Camera: doc.Camera,
+			Nodes: doc.Nodes, Lights: doc.Lights, Islands: doc.Islands,
+		},
+		Diagnostics: doc.Diagnostics,
+	}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(twoBoxGolden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(append(got, '\n'), bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))) {
+		t.Errorf("kiln inspect differs from %s:\n%s", twoBoxGolden, got)
+	}
+}
+
+// TestInspectStable checks that kiln inspect writes the same bytes twice, with the animation sweep and tracks.
+func TestInspectStable(t *testing.T) {
+	args := []string{spinScene, "-anim", spinAnim, "-track", "crate", "-nodes", "-t", "0.1"}
+	_, _, first := inspectDoc(t, args...)
+	_, _, second := inspectDoc(t, args...)
+	if first != second {
+		t.Errorf("two runs differ:\n%s\n---\n%s", first, second)
+	}
+}
+
+// TestInspectTrack checks -track: the crate, 0.7 m from the spinner's axis, circles it at 360 degrees per second.
+func TestInspectTrack(t *testing.T) {
+	code, doc, _ := inspectDoc(t, spinScene, "-anim", spinAnim, "-track", "crate,spinner,crate", "-nodes", "-frame", "2")
+	if code != ExitOK {
+		t.Fatalf("exit %d: %+v", code, doc.Diagnostics)
+	}
+	if doc.Animation == nil || doc.Animation.FPS != 12 || doc.Animation.Frames != 3 {
+		t.Fatalf("animation = %+v", doc.Animation)
+	}
+	if len(doc.Tracks) != 2 || len(doc.Tracks["crate"]) != 3 || len(doc.Tracks["spinner"]) != 3 {
+		t.Fatalf("tracks = %v", doc.Tracks)
+	}
+	for n, p := range doc.Tracks["crate"] {
+		a := 2 * math.Pi * float64(n) / 12
+		want := scene.Vec{round4(float32(0.7 * math.Cos(a))), 0.3, round4(float32(-0.7 * math.Sin(a)))}
+		for k := range p {
+			if math.Abs(p[k]-want[k]) > 2e-4 {
+				t.Errorf("frame %d: crate at %v, want %v", n+1, p, want)
+				break
+			}
+		}
+	}
+	if sp := doc.Tracks["spinner"]; sp[0] != sp[2] || sp[0] != (scene.Vec{0, 0.3, 0}) {
+		t.Errorf("spinner track = %v", sp)
+	}
+	if doc.Scene.Frame != 2 || doc.Scene.Time != 1.0/12 {
+		t.Errorf("pose: frame %d time %v", doc.Scene.Frame, doc.Scene.Time)
+	}
+	for _, n := range doc.Nodes {
+		switch n.ID {
+		case "crate":
+			if n.World.Pos != doc.Tracks["crate"][1] {
+				t.Errorf("crate at %v, its track says %v at frame 2", n.World.Pos, doc.Tracks["crate"][1])
+			}
+		case "spinner":
+			if !slices.Equal(n.AnimatedBy, []string{"spin"}) {
+				t.Errorf("spinner animatedBy = %v", n.AnimatedBy)
+			}
+		}
+	}
+	// The sweep ran: the spinner's geometry is off its axis.
+	if !hasCode(doc.Diagnostics, diag.CodePivotOffAxis) {
+		t.Errorf("no sweep findings: %+v", doc.Diagnostics)
+	}
+}
+
+func hasCode(ds []diag.Diagnostic, code string) bool {
+	return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Code == code })
+}
+
+// TestInspectRender checks -render: the stats, the same pixels kiln render gives, and which nodes survived culling.
+func TestInspectRender(t *testing.T) {
+	code, doc, _ := inspectDoc(t, spinScene, "-render", "-nodes", "-size", tinySize)
+	if code != ExitOK {
+		t.Fatalf("exit %d: %+v", code, doc.Diagnostics)
+	}
+	r := doc.Render
+	if r == nil || r.Width != 32 || r.Height != 18 || r.SS != 1 || r.VisibleItems != 2 || r.Triangles == 0 || len(r.PixelSHA256) != 64 {
+		t.Fatalf("render = %+v", r)
+	}
+	if _, still := renderJSON(t); still.PixelSHA256 != r.PixelSHA256 {
+		t.Errorf("inspect -render hashes %s, kiln render %s", r.PixelSHA256, still.PixelSHA256)
+	}
+	want := map[string]bool{"cam": false, "cam_up": false, "sun": false, "ground": true, "spinner": false, "crate": true, "crate_box": false}
+	for _, n := range doc.Nodes {
+		if n.VisibleAfterRender == nil || *n.VisibleAfterRender != want[n.ID] {
+			t.Errorf("%s visibleAfterRender = %v, want %v", n.ID, n.VisibleAfterRender, want[n.ID])
+		}
+	}
+
+	// Without -render there is no render object and no visibleAfterRender.
+	_, plain, _ := inspectDoc(t, spinScene, "-nodes", "-size", tinySize)
+	if plain.Render != nil || plain.Nodes[0].VisibleAfterRender != nil {
+		t.Errorf("render without -render: %+v", plain.Render)
+	}
+}
+
+// TestInspectRenderEmpty checks that a camera aimed away from everything gives outside-view on the CPU and empty-render once rendered.
+func TestInspectRenderEmpty(t *testing.T) {
+	code, doc, _ := inspectDoc(t, spinScene, "-camera", "cam_up", "-render", "-size", tinySize)
+	if code != ExitFailed || doc.OK {
+		t.Fatalf("exit %d ok %v", code, doc.OK)
+	}
+	if !hasCode(doc.Diagnostics, diag.CodeEmptyRender) || !hasCode(doc.Diagnostics, diag.CodeOutsideView) || doc.Render == nil || doc.Render.VisibleItems != 0 {
+		t.Errorf("diagnostics %+v, render %+v", doc.Diagnostics, doc.Render)
+	}
+	if doc.Camera == nil || doc.Camera.Object != "cam_up" {
+		t.Errorf("camera = %+v", doc.Camera)
+	}
+}
+
+// TestInspectText checks the text form: a summary, then every diagnostic as a file:line:col line, on stdout.
+func TestInspectText(t *testing.T) {
+	code, stdout, stderr := runCapture(t, "inspect", framingScene, "-size", "64x36")
+	if code != ExitFailed {
+		t.Fatalf("exit %d; stderr:\n%s", code, stderr)
+	}
+	for _, want := range []string{
+		"scene: 6 objects, 4 drawables",
+		"camera: cam at [0, 1, 5]",
+		"light: sun directional",
+		"islands: ",
+		framingScene + ":21:9: error outside-view: \"far_left\"",
+		framingScene + ":25:9: warning behind-camera: ",
+		framingScene + ":33:9: warning too-small: ",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+	if stderr != "" {
+		t.Errorf("stderr = %q", stderr)
+	}
+}
+
+func TestInspectInputErrors(t *testing.T) {
+	// A broken animation is reported, and the scene is still inspected.
+	code, doc, _ := inspectDoc(t, spinScene, "-anim", badAnim)
+	if code != ExitFailed || !hasCode(doc.Diagnostics, diag.CodeAnimNodeMissing) || doc.Scene.Counts == nil {
+		t.Errorf("bad anim: exit %d, %+v", code, doc)
+	}
+	// A missing file is a failure with one JSON document.
+	code, doc, _ = inspectDoc(t, "testdata/missing.scene.yaml")
+	if code != ExitFailed || doc.OK || doc.Error == "" {
+		t.Errorf("missing file: exit %d, %+v", code, doc.result)
+	}
+	// An unknown -track id is an error from the sweep.
+	code, doc, _ = inspectDoc(t, spinScene, "-anim", spinAnim, "-track", "crat")
+	if code != ExitFailed || !hasCode(doc.Diagnostics, diag.CodeAnimNodeMissing) {
+		t.Errorf("unknown track: exit %d, %+v", code, doc.Diagnostics)
+	}
+}
+
+func TestInspectUsageErrors(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		args []string
+	}{
+		{"no scene", nil},
+		{"two scenes", []string{spinScene, spinScene}},
+		{"-t without -anim", []string{spinScene, "-t", "1"}},
+		{"-frame without -anim", []string{spinScene, "-frame", "1"}},
+		{"-track without -anim", []string{spinScene, "-track", "crate"}},
+		{"empty -track", []string{spinScene, "-anim", spinAnim, "-track", " , "}},
+		{"-frame past the end", []string{spinScene, "-anim", spinAnim, "-frame", "4"}},
+		{"-t and -frame", []string{spinScene, "-anim", spinAnim, "-t", "0", "-frame", "1"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, stdout, stderr := runCapture(t, append([]string{"inspect"}, c.args...)...)
+			if code != ExitUsage || stdout != "" || !strings.Contains(stderr, "usage: kiln inspect") {
+				t.Errorf("exit %d, stdout %q, stderr:\n%s", code, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestParseIDs(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want []string
+		bad  bool
+	}{
+		{"", nil, false},
+		{"a", []string{"a"}, false},
+		{" a, b ,a,,c", []string{"a", "b", "c"}, false},
+		{",", nil, true},
+	} {
+		got, err := parseIDs(c.in)
+		if (err != nil) != c.bad || !slices.Equal(got, c.want) {
+			t.Errorf("parseIDs(%q) = %v, %v", c.in, got, err)
+		}
+	}
+}
+
+// TestCheckCleanScene checks that kiln check passes the render package's basic scene: exit 0, only info lines.
+func TestCheckCleanScene(t *testing.T) {
+	code, stdout, stderr := runCapture(t, "check", basicScene)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit %d; stdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	for line := range strings.Lines(stdout) {
+		if !strings.HasPrefix(line, basicScene+":") || !strings.Contains(line, ": info ") {
+			t.Errorf("unexpected line %q", line)
+		}
+	}
+	code, stdout, _ = runCapture(t, "check", basicScene, "-json")
+	var doc checkResult
+	decodeOne(t, stdout, &doc)
+	if code != ExitOK || !doc.OK || doc.Command != "check" || doc.Scene != basicScene || diag.HasErrors(doc.Diagnostics) {
+		t.Errorf("exit %d, %+v", code, doc)
+	}
+}
+
+// TestCheckFindings checks that kiln check reports scene, framing, anim and sweep findings as file:line:col lines and exits 1 on an error.
+func TestCheckFindings(t *testing.T) {
+	code, stdout, _ := runCapture(t, "check", framingScene, "-size", "64x36")
+	if code != ExitFailed || !strings.Contains(stdout, framingScene+":21:9: error outside-view: ") {
+		t.Errorf("framing: exit %d\n%s", code, stdout)
+	}
+
+	code, stdout, _ = runCapture(t, "check", spinScene, "-anim", badAnim)
+	if code != ExitFailed || !strings.Contains(stdout, badAnim+":5:") || !strings.Contains(stdout, "error anim-node-missing") {
+		t.Errorf("bad anim: exit %d\n%s", code, stdout)
+	}
+
+	// The sweep runs over every frame: the spinner's off-axis geometry is a warning, so the check passes.
+	code, stdout, _ = runCapture(t, "check", spinScene, "-anim", spinAnim)
+	if code != ExitOK || !strings.Contains(stdout, spinAnim+":6:6: warning pivot-off-axis: ") || !strings.Contains(stdout, "warning floating-part: ") {
+		t.Errorf("spin: exit %d\n%s", code, stdout)
+	}
+
+	code, stdout, _ = runCapture(t, "check", spinScene, "-anim", badAnim, "-json")
+	var doc checkResult
+	decodeOne(t, stdout, &doc)
+	if code != ExitFailed || doc.OK || doc.Anim != badAnim || !hasCode(doc.Diagnostics, diag.CodeAnimNodeMissing) {
+		t.Errorf("json: exit %d, %+v", code, doc)
+	}
+}
+
+// TestCheckStable checks that kiln check prints the same findings twice.
+func TestCheckStable(t *testing.T) {
+	_, first, _ := runCapture(t, "check", spinScene, "-anim", spinAnim, "-json")
+	_, second, _ := runCapture(t, "check", spinScene, "-anim", spinAnim, "-json")
+	if first != second {
+		t.Errorf("two runs differ:\n%s\n---\n%s", first, second)
+	}
+}
+
+func TestCheckUsageErrors(t *testing.T) {
+	for _, args := range [][]string{{}, {spinScene, spinScene}, {spinScene, "-t", "1"}, {spinScene, "-ss", "4"}} {
+		code, stdout, stderr := runCapture(t, append([]string{"check"}, args...)...)
+		if code != ExitUsage || stdout != "" {
+			t.Errorf("check %v: exit %d, stdout %q, stderr:\n%s", args, code, stdout, stderr)
+		}
+	}
+}

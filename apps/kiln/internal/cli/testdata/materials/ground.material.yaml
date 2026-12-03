@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Ground
+baseColor: '#9a9488'
+roughness: 0.9
