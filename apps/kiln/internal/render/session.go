@@ -1,4 +1,4 @@
-// Package render turns a built scene into pixels on the NSGo software GPU: one Session per scene renders frames one after another, with integer supersampling, a guard against frames where nothing was drawn, and periodic recycling of the GPU device to bound its memory.
+// Package render turns a built scene into pixels on the NSGo software GPU: one Session per scene renders frames one after another on one device, with MSAA, integer supersampling and a guard against frames where nothing was drawn.
 package render
 
 import (
@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	// DefaultRecycleEvery is how many frames one software device renders before the Session replaces it, when Options.RecycleEvery is not positive.
-	DefaultRecycleEvery = 16
 	// MaxSS is the largest supersampling factor.
 	MaxSS = 3
 	// MaxInternalEdge is the largest internal (supersampled) width or height in pixels.
@@ -26,7 +24,7 @@ const (
 // ClearColor is the color the frame is cleared to before the sky and the scene draw; a scene with a solid-color sky clears to that color instead.
 var ClearColor = core.RGB(0x10141c)
 
-// ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color because the GPU dropped the draws (nsgo gpu/device.go:2952-2956 drops them without an error, https://github.com/nsgo-dev/nsgo/issues/3086; scenemodel.Renderer has no sample count, https://github.com/nsgo-dev/nsgo-game/issues/3083).
+// ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color because the GPU dropped the draws (nsgo drops a draw whose pipeline does not fit the pass without an error, https://github.com/nsgo-dev/nsgo/issues/3086).
 var ErrEmptyRender = errors.New("render: nothing was drawn")
 
 // Options configures a Session.
@@ -35,16 +33,16 @@ type Options struct {
 	W, H int
 	// SS is the supersampling factor 1..MaxSS: the frame is rendered at W·SS x H·SS and box-averaged down to W x H. Zero means 1.
 	SS int
-	// RecycleEvery is how many frames a software device renders before the Session closes it and creates a new one; not positive means DefaultRecycleEvery. The software device keeps every submitted frame (nsgo internal/driver/gpu_software.go:417, https://github.com/nsgo-dev/nsgo/issues/3084), so this bounds memory over long sequences.
-	RecycleEvery int
+	// MSAA is the multisample count, 1 or 4, the software GPU's only counts. Zero means the scene's environment.antialiasing: 4 for msaa2x and msaa4x (the software GPU has no 2x), otherwise 1; when that 4 meets a scene with local fog volumes, which need a single-sampled renderer, it falls back to 1.
+	MSAA int
 }
 
 func (o Options) normalized() (Options, error) {
 	if o.SS == 0 {
 		o.SS = 1
 	}
-	if o.RecycleEvery <= 0 {
-		o.RecycleEvery = DefaultRecycleEvery
+	if o.MSAA != 0 && o.MSAA != 1 && o.MSAA != 4 {
+		return o, fmt.Errorf("render: msaa %d is not 1 or 4", o.MSAA)
 	}
 	if o.W <= 0 || o.H <= 0 {
 		return o, fmt.Errorf("render: size %dx%d must be positive", o.W, o.H)
@@ -60,8 +58,8 @@ func (o Options) normalized() (Options, error) {
 
 // Stats describes one rendered frame.
 type Stats struct {
-	// Width and Height are the output size; SS is the supersampling factor it was rendered with.
-	Width, Height, SS int
+	// Width and Height are the output size; SS and MSAA are the supersampling factor and multisample count it was rendered with.
+	Width, Height, SS, MSAA int
 	// TotalItems, VisibleItems and CulledItems count draw items before and after culling.
 	TotalItems, VisibleItems, CulledItems int
 	// DrawCalls is the number of draw calls of the main pass plan.
@@ -72,17 +70,16 @@ type Stats struct {
 	Elapsed time.Duration
 }
 
-// Session renders frames of one built scene. It keeps the Built and replaces its software device and scene renderer every RecycleEvery frames. A Session is not safe for concurrent use.
+// Session renders frames of one built scene on one software device and scene renderer. A Session is not safe for concurrent use.
 type Session struct {
 	built  *scenemodel.Built
 	opts   Options
 	sr     *gpu.SoftwareRenderer
 	r      *scenemodel.Renderer
-	frames int // frames rendered by the current device
 	closed bool
 }
 
-// NewSession validates o and creates the software device and scene renderer for b.
+// NewSession validates o and creates the software device and scene renderer for b. The returned Session's Options carry the resolved MSAA.
 func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 	if b == nil {
 		return nil, errors.New("render: nil scene")
@@ -92,36 +89,42 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		return nil, err
 	}
 	s := &Session{built: b, opts: o}
-	if err := s.open(); err != nil {
+	msaa, fromScene := o.MSAA, o.MSAA == 0
+	if fromScene {
+		msaa = 1
+		if b.Environment.Antialiasing.IsMSAA() {
+			msaa = 4
+		}
+	}
+	err = s.open(msaa)
+	if err != nil && fromScene && msaa > 1 && len(b.FogVolumes) > 0 {
+		msaa = 1
+		err = s.open(msaa)
+	}
+	if err != nil {
 		return nil, err
 	}
+	s.opts.MSAA = msaa
 	return s, nil
 }
 
 // Options returns the session's options with defaults applied.
 func (s *Session) Options() Options { return s.opts }
 
-func (s *Session) open() error {
-	sr := gpu.NewSoftwareRenderer(s.opts.W*s.opts.SS, s.opts.H*s.opts.SS, gpu.FormatDepth24Plus)
-	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{Label: "kiln"})
+func (s *Session) open(msaa int) error {
+	sr := gpu.NewSoftwareRendererWithConfig(s.opts.W*s.opts.SS, s.opts.H*s.opts.SS, gpu.FormatUndefined, gpu.FormatDepth24Plus, msaa)
+	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{Label: "kiln", SampleCount: msaa})
 	if err != nil {
 		sr.Close()
 		return fmt.Errorf("render: %w", err)
 	}
-	s.sr, s.r, s.frames = sr, r, 0
+	if got := r.SampleCount(); got != msaa {
+		_ = r.Close()
+		sr.Close()
+		return fmt.Errorf("render: the scene renderer resolved msaa %d to %d", msaa, got)
+	}
+	s.sr, s.r = sr, r
 	return nil
-}
-
-func (s *Session) release() error {
-	var err error
-	if s.r != nil {
-		err = s.r.Close()
-	}
-	if s.sr != nil {
-		s.sr.Close()
-	}
-	s.r, s.sr = nil, nil
-	return err
 }
 
 // Camera returns the scene's active camera with the session's aspect ratio. Call it after posing the scene, so an animated camera node is read at its current transform.
@@ -136,14 +139,6 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	}
 	if cam == nil {
 		return nil, Stats{}, errors.New("render: nil camera")
-	}
-	if s.r == nil || s.frames >= s.opts.RecycleEvery {
-		if err := s.release(); err != nil {
-			return nil, Stats{}, fmt.Errorf("render: recycle: %w", err)
-		}
-		if err := s.open(); err != nil {
-			return nil, Stats{}, err
-		}
 	}
 	start := time.Now()
 	ps, err := s.r.PrepareScene(cam)
@@ -160,7 +155,6 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	})
 	dev.Submit(enc.Finish())
 	s.sr.WaitIdle()
-	s.frames++
 	if err := s.sr.LastError(); err != nil {
 		return nil, Stats{}, fmt.Errorf("render: software gpu: %w", err)
 	}
@@ -168,7 +162,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	empty := ps.VisibleItems == 0 || uniform(raw, rgba8(bg))
 	img := downsample(raw, s.opts.SS)
 	st := Stats{
-		Width: s.opts.W, Height: s.opts.H, SS: s.opts.SS,
+		Width: s.opts.W, Height: s.opts.H, SS: s.opts.SS, MSAA: s.opts.MSAA,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
 		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
 		Elapsed: time.Since(start),
@@ -190,7 +184,10 @@ func (s *Session) Close() error {
 		return nil
 	}
 	s.closed = true
-	return s.release()
+	err := s.r.Close()
+	s.sr.Close()
+	s.r, s.sr = nil, nil
+	return err
 }
 
 // rgba8 converts c (0xRRGGBBAA) to the 8-bit pixel the software device stores when it clears an RGBA8 target with c (nsgo internal/driver/gpu_software.go clearColorBuffer).

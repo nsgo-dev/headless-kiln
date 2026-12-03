@@ -109,10 +109,11 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		m.FPS, m.Frames = spec.FPS, spec.Frames
 		m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
 
-		sess, err := render.NewSession(in.sc.Built, render.Options{W: c.size.W, H: c.size.H, SS: c.ss})
+		sess, err := render.NewSession(in.sc.Built, c.renderOptions())
 		if err != nil {
 			return err
 		}
+		m.MSAA = sess.Options().MSAA
 		// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
 		defer sess.Close()
 		keep := f.gif || f.sheet

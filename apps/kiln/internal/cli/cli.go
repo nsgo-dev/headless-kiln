@@ -293,6 +293,7 @@ const (
 type common struct {
 	size   size
 	ss     int
+	msaa   int
 	anim   string
 	camera string
 	json   bool
@@ -304,12 +305,13 @@ type common struct {
 	tSet  bool // -t was given
 }
 
-// addCommon adds the shared flags to fs. With renders it adds -ss and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.
+// addCommon adds the shared flags to fs. With renders it adds -ss and -msaa and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.
 func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 	c := &common{size: size{W: 960, H: 540}, ss: 1, pose: pose}
 	if renders {
 		fs.Var(&c.size, "size", "output size `WxH`. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s")
 		fs.IntVar(&c.ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame", maxSS))
+		fs.IntVar(&c.msaa, "msaa", 0, "multisample count `N`, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1")
 	} else {
 		fs.Var(&c.size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
 	}
@@ -327,6 +329,9 @@ func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 func (c *common) validate(fs *flag.FlagSet) error {
 	if c.ss < 1 || c.ss > maxSS {
 		return usagef("-ss must be between 1 and %d, got %d", maxSS, c.ss)
+	}
+	if c.msaa != 0 && c.msaa != 1 && c.msaa != 4 {
+		return usagef("-msaa must be 0, 1 or 4, got %d", c.msaa)
 	}
 	if w, h := c.size.W*c.ss, c.size.H*c.ss; w > maxEdge || h > maxEdge {
 		return usagef("-size %s with -ss %d renders at %dx%d, larger than %dx%d", c.size.String(), c.ss, w, h, maxEdge, maxEdge)

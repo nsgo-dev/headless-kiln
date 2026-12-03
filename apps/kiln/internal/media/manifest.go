@@ -33,10 +33,11 @@ type Manifest struct {
 	// FPS and Frames are the animation's frame rate and length, so frame n is at t=(n-1)/FPS; both are 0 for a still.
 	FPS    int `json:"fps"`
 	Frames int `json:"frames"`
-	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample.
+	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample, and MSAA the multisample count.
 	Width  int `json:"width"`
 	Height int `json:"height"`
 	SS     int `json:"ss"`
+	MSAA   int `json:"msaa"`
 	// Renderer, GOARCH and GoVersion identify what produced the pixels.
 	Renderer  string `json:"renderer"`
 	GOARCH    string `json:"goarch"`

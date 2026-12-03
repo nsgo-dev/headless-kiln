@@ -40,6 +40,8 @@ type renderResult struct {
 	Width  int    `json:"width"`
 	Height int    `json:"height"`
 	SS     int    `json:"ss"`
+	// MSAA is the multisample count the frame was rendered with, after -msaa 0 resolved it from the scene; 0 when nothing was rendered.
+	MSAA int `json:"msaa"`
 	// GOARCH is recorded because pixels are exact only within one architecture.
 	GOARCH      string       `json:"goarch"`
 	PixelSHA256 string       `json:"pixelSha256,omitempty"`
@@ -100,10 +102,11 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if in.rig != nil {
 			in.rig.Pose(doc.T)
 		}
-		sess, err := render.NewSession(in.sc.Built, render.Options{W: c.size.W, H: c.size.H, SS: c.ss})
+		sess, err := render.NewSession(in.sc.Built, c.renderOptions())
 		if err != nil {
 			return err
 		}
+		doc.MSAA = sess.Options().MSAA
 		cam, ok := sess.Camera()
 		if !ok {
 			doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
@@ -269,4 +272,9 @@ func sceneBase(path string) string {
 func clearRGBA() color.RGBA {
 	c := render.ClearColor
 	return color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
+}
+
+// renderOptions returns the render.Options the shared flags ask for.
+func (c *common) renderOptions() render.Options {
+	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa}
 }

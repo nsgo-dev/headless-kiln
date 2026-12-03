@@ -338,12 +338,12 @@ kiln renders on NSGo's software GPU, on the CPU, with no window. A few things fo
 - The directional shadow map is 512 px and spans the bounds of everything drawn, so a large ground makes every shadow coarse (`coarse-shadow`). Keep the ground just large enough for the shot.
 - Only the first light of each kind with `shadows: true` casts shadows (`extra-shadow-light`).
 - Some fields are valid but not drawn, such as light shadow settings, decals, particles and a procedural sky (`unrendered-field`).
-- There is no multisampling. For smoother edges render with `-ss 2` or `-ss 3`, which renders N times larger in each direction and averages each N×N block; the cost grows by N².
+- For smoother edges render with `-msaa 4`, which costs about 15% more than one sample, or follow the scene's `environment.antialiasing` (`msaa2x` and `msaa4x` give 4 samples, as the software GPU has no 2x; `fxaa` is not applied). `-ss 2` or `-ss 3` renders N times larger in each direction and averages each N×N block, which also smooths shading detail inside triangles, at N² the cost. A scene with local fog volumes renders with one sample, because the fog pass reads the scene depth: `-msaa 4` is then an error, and `msaa4x` in the scene falls back to one sample.
 - A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
 
 ## Determinism
 
-- The same scene, sidecar, time, `-size` and `-ss` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes.
+- The same scene, sidecar, time, `-size`, `-ss` and `-msaa` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes.
 - Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln computes itself and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
 - A GIF made from the same frames is the same bytes: one palette for the whole clip, chosen deterministically, with no dithering.
 
