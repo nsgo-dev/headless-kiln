@@ -476,7 +476,7 @@ func (in *inspector) dirShadowTexel(l *scenemodel.Light) (float32, bool) {
 	return ShadowExtent(bounds) / DirShadowPx, true
 }
 
-// ShadowExtent is the width in metres of the directional shadow map fitted to bounds with texel snapping on: the bounds' diagonal with a margin of at least one texel per side, rounded up to a sixteenth of the next power of two (render3d shadow.go, DirectionalShadowConfig.FitBounds and quantizeShadowExtent).
+// ShadowExtent is the width in metres of the directional shadow map fitted to bounds with texel snapping on: the bounds' diagonal with a margin of at least one texel per side, rounded up to a sixteenth of the next power of two (render3d shadow.go, DirectionalShadowConfig.FitBounds and quantizeShadowExtent). It repeats the unexported formula: https://github.com/nsgo-dev/nsgo-game/issues/3100.
 func ShadowExtent(bounds math3d.AABB) float32 {
 	diameter := max(bounds.Max.Sub(bounds.Min).Len(), 1e-3)
 	v := diameter * max(1.02, 1+2/float32(DirShadowPx))

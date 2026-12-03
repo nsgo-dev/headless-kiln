@@ -217,7 +217,7 @@ func wholeNumbers(data []byte) error {
 	return err
 }
 
-// place sharpens where e points. A value error from Target or Vec3 knows its exact line and column but not its field; an unknown-field error knows its line and key but loaderr names the last value on that line. place finds the field from the document itself.
+// place sharpens where e points. A value error from Target or Vec3 knows its exact line and column but not its field; an unknown-field error knows its line and key but loaderr names the last value on that line. place finds the field from the document itself (https://github.com/nsgo-dev/nsgo-game/issues/3099).
 func place(e *loaderr.Error, data []byte) {
 	unknown := ""
 	if rest, ok := strings.CutPrefix(e.Problem, "unknown field "); ok {

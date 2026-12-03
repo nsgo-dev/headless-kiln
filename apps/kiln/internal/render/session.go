@@ -26,7 +26,7 @@ const (
 // ClearColor is the color the frame is cleared to before the sky and the scene draw; a scene with a solid-color sky clears to that color instead.
 var ClearColor = core.RGB(0x10141c)
 
-// ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color because the GPU dropped the draws (nsgo gpu/device.go:2952-2956 drops them without an error).
+// ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color because the GPU dropped the draws (nsgo gpu/device.go:2952-2956 drops them without an error, https://github.com/nsgo-dev/nsgo/issues/3086; scenemodel.Renderer has no sample count, https://github.com/nsgo-dev/nsgo-game/issues/3083).
 var ErrEmptyRender = errors.New("render: nothing was drawn")
 
 // Options configures a Session.
@@ -35,7 +35,7 @@ type Options struct {
 	W, H int
 	// SS is the supersampling factor 1..MaxSS: the frame is rendered at W·SS x H·SS and box-averaged down to W x H. Zero means 1.
 	SS int
-	// RecycleEvery is how many frames a software device renders before the Session closes it and creates a new one; not positive means DefaultRecycleEvery. The software device keeps every submitted frame (nsgo internal/driver/gpu_software.go:417), so this bounds memory over long sequences.
+	// RecycleEvery is how many frames a software device renders before the Session closes it and creates a new one; not positive means DefaultRecycleEvery. The software device keeps every submitted frame (nsgo internal/driver/gpu_software.go:417, https://github.com/nsgo-dev/nsgo/issues/3084), so this bounds memory over long sequences.
 	RecycleEvery int
 }
 

@@ -141,6 +141,7 @@ func (l *linter) rotations(o *sceneformat.ObjectDoc) {
 	}
 }
 
+// csg checks a CSG node for combinations sceneformat accepts but Build mishandles: csg with other geometry (https://github.com/nsgo-dev/nsgo-game/issues/3089) and a primitive outside a combiner, which game check rejects (https://github.com/nsgo-dev/nsgo-game/issues/3087).
 func (l *linter) csg(o, parent *sceneformat.ObjectDoc) {
 	c := o.CSG
 	for _, other := range []struct{ field, value string }{{"mesh", o.Mesh}, {"model", o.Model}, {"gridMap", o.GridMap}, {"terrain", o.Terrain}} {
@@ -165,7 +166,7 @@ func (l *linter) csg(o, parent *sceneformat.ObjectDoc) {
 	}
 }
 
-// combiner checks a CSG combiner's children: the first child's op and unions of parts that do not touch.
+// combiner checks a CSG combiner's children: the first child's op, which Build ignores (https://github.com/nsgo-dev/nsgo-game/issues/3088), and unions of parts that do not touch.
 func (l *linter) combiner(o *sceneformat.ObjectDoc) {
 	var parts []*sceneformat.ObjectDoc
 	for i := range o.Children {
@@ -207,7 +208,7 @@ func (l *linter) combiner(o *sceneformat.ObjectDoc) {
 		"make each part its own object under an empty parent, and keep csg unions for parts that overlap")
 }
 
-// polygon checks a polygon's profile: spin points left of the axis and clockwise winding.
+// polygon checks a polygon's profile: spin points left of the axis and clockwise winding, rules Build enforces without a position (https://github.com/nsgo-dev/nsgo-game/issues/3090).
 func (l *linter) polygon(o *sceneformat.ObjectDoc) {
 	c := o.CSG
 	mode := c.Mode

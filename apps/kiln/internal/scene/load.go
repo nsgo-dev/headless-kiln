@@ -314,7 +314,7 @@ func (s *Scene) selectCamera(doc *sceneformat.SceneDoc, id string) (diag.Diagnos
 	return diag.Diagnostic{}, true
 }
 
-// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about.
+// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. Build errors are plain strings without a field path (https://github.com/nsgo-dev/nsgo-game/issues/3090), so this parses their pinned prefix.
 type buildFailure struct {
 	layer  string // the layer Build named, "" when the message has none
 	object string // the object Build named, which Load leaves out to retry; "" when the message names none

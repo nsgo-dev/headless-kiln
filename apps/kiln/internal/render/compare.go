@@ -6,7 +6,7 @@ import (
 	"image"
 )
 
-// Compare counts the pixels of got that differ from want by more than tol in any RGBA channel. ok is true when the images have the same size and at most maxFrac of the pixels differ. Images of different sizes count every pixel of the larger one as bad. This is the tolerant golden policy for pixels across architectures: the software GPU's float results differ between amd64 and arm64 because of fused multiply-add.
+// Compare counts the pixels of got that differ from want by more than tol in any RGBA channel. ok is true when the images have the same size and at most maxFrac of the pixels differ. Images of different sizes count every pixel of the larger one as bad. This is the tolerant golden policy for pixels across architectures: the software GPU's float results differ between amd64 and arm64 because of fused multiply-add (https://github.com/nsgo-dev/nsgo/issues/3085), and gametest has no tolerant assertion (https://github.com/nsgo-dev/nsgo-game/issues/3097).
 func Compare(got, want *image.RGBA, tol uint8, maxFrac float64) (bad int, ok bool) {
 	gb, wb := got.Bounds(), want.Bounds()
 	if gb.Dx() != wb.Dx() || gb.Dy() != wb.Dy() {
