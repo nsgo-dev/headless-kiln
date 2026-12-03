@@ -1,0 +1,6 @@
+type: material
+version: 1
+name: Gold
+baseColor: '#d4a017'
+roughness: 0.35
+metallic: 0.8

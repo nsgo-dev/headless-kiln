@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Blue
+baseColor: '#2e6fd8'
+roughness: 0.3

@@ -1,0 +1,59 @@
+version: 4
+name: Basic
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.3
+  tonemapping: aces
+  exposure: 1
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 2.2
+        posZ: 6.5
+        rotX: -0.3
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        rotY: 0.6
+        light:
+          kind: directional
+          color: '#fff4e0'
+          intensity: 3
+          shadows: true
+      - id: ground
+        scaleX: 12
+        scaleZ: 12
+        mesh: plane
+        material: materials/ground.material.yaml
+      - id: crate
+        x: -1.6
+        "y": 0.5
+        rotY: 0.5
+        material: materials/red.material.yaml
+        csg:
+          shape: box
+          size: [1, 1, 1]
+      - id: ball
+        x: 0.2
+        "y": 0.6
+        posZ: 0.6
+        material: materials/blue.material.yaml
+        csg:
+          shape: sphere
+          radius: 0.6
+          segments: 32
+          rings: 16
+      - id: vase
+        x: 1.8
+        posZ: -0.4
+        material: materials/gold.material.yaml
+        csg:
+          shape: polygon
+          mode: spin
+          spinSides: 32
+          points: [[0, 0], [0.4, 0], [0.5, 0.3], [0.3, 0.8], [0.35, 1.2], [0, 1.2]]
