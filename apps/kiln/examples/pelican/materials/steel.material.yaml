@@ -1,0 +1,6 @@
+type: material
+version: 1
+name: Steel
+baseColor: '#c4c8cf'
+roughness: 0.3
+metallic: 0.8

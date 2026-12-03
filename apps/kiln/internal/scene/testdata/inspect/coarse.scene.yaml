@@ -1,0 +1,28 @@
+version: 4
+name: Coarse
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 0.6
+        posZ: 1.5
+        rotX: -0.35
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        light:
+          kind: directional
+          shadows: true
+      - id: ground
+        scaleX: 200
+        scaleZ: 200
+        mesh: plane
+      - id: dice
+        "y": 0.1
+        scaleX: 0.2
+        scaleY: 0.2
+        scaleZ: 0.2
+        mesh: box

@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Eye
+baseColor: '#121214'
+roughness: 0.2

@@ -1,0 +1,261 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+)
+
+// Names of the files kiln frames writes next to the frames.
+const (
+	contactName = "contact.png"
+	gifName     = "anim.gif"
+	mp4Name     = "anim.mp4"
+	// sheetMaxEdge bounds the contact sheet's longer edge in pixels; larger frames are box-averaged down by an integer factor.
+	sheetMaxEdge = 2048
+)
+
+// framesCommand renders an animation frame by frame.
+var framesCommand = &command{
+	name:    "frames",
+	args:    "<scene.yaml>",
+	summary: "Render the frames of -anim to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4",
+	define:  defineFrames,
+}
+
+// framesResult is the JSON document kiln frames -json writes.
+type framesResult struct {
+	result
+	// Dir is the output directory; Manifest is the manifest.json written there, absent when nothing was rendered.
+	Dir      string          `json:"dir"`
+	Manifest *media.Manifest `json:"manifest,omitempty"`
+}
+
+// framesFlags are the flags only kiln frames has.
+type framesFlags struct {
+	out, span, only string
+	gif, mp4, sheet bool
+}
+
+func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
+	c := addCommon(fs, false, true)
+	var f framesFlags
+	fs.StringVar(&f.out, "o", "", "output `dir` (default out/<scene name>)")
+	fs.StringVar(&f.span, "range", "", "render frames `A:B` only, 1-based and inclusive")
+	fs.StringVar(&f.only, "only", "", "render only the frames in this comma-separated `list`, such as 1,7,13, under their own numbers")
+	fs.BoolVar(&f.gif, "gif", false, "also write "+gifName+" from the rendered frames")
+	fs.BoolVar(&f.mp4, "mp4", false, "also write "+mp4Name+" with ffmpeg, which must be on PATH; the frames must be consecutive")
+	fs.BoolVar(&f.sheet, "sheet", true, "write "+contactName+", every rendered frame in a grid labelled with its number")
+	return func(args []string) error {
+		if err := c.validate(fs); err != nil {
+			return err
+		}
+		if len(args) != 1 {
+			return usagef("frames takes one scene file, got %d arguments", len(args))
+		}
+		if c.anim == "" {
+			return usagef("frames needs -anim, the animation to render")
+		}
+		sel, err := parseSelection(f.span, f.only)
+		if err != nil {
+			return err
+		}
+		scenePath := args[0]
+		if f.out == "" {
+			f.out = filepath.Join("out", sceneBase(scenePath))
+		}
+		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		if err != nil {
+			return err
+		}
+		doc := framesResult{result: result{Version: jsonVersion, Command: "frames", Diagnostics: in.ds}, Dir: f.out}
+		if diag.HasErrors(in.ds) {
+			return a.finish(c.json, &doc, &doc.result)
+		}
+		spec := in.rig.Spec()
+		frames, err := sel.frames(spec.Frames)
+		if err != nil {
+			return err
+		}
+		if f.mp4 && frames[len(frames)-1]-frames[0]+1 != len(frames) {
+			return usagef("-mp4 needs consecutive frames, got %s", diag.FormatRanges(diag.Ranges(frames)))
+		}
+		if err := os.MkdirAll(f.out, 0o755); err != nil {
+			return err
+		}
+		if f.mp4 {
+			// ffmpeg reads numbered frames until the first missing one, so a frame left by an earlier run right after the last would end up in the video.
+			next := filepath.Join(f.out, media.FrameName(frames[len(frames)-1]+1))
+			if _, err := os.Stat(next); err == nil {
+				return fmt.Errorf("%s is left from an earlier run and ffmpeg would encode it too; remove it or choose another -o", next)
+			}
+		}
+
+		m := media.NewManifest()
+		m.Scene, m.SceneSHA256 = scenePath, media.SHA256(in.sc.Data)
+		m.Anim, m.AnimSHA256 = c.anim, media.SHA256(spec.Data)
+		m.FPS, m.Frames = spec.FPS, spec.Frames
+		m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
+
+		sess, err := render.NewSession(in.sc.Built, render.Options{W: c.size.W, H: c.size.H, SS: c.ss})
+		if err != nil {
+			return err
+		}
+		// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
+		defer sess.Close()
+		keep := f.gif || f.sheet
+		var imgs []*image.RGBA
+		var empty []int
+		var emptyStats render.Stats
+		for i, n := range frames {
+			t := spec.Time(n)
+			in.rig.Pose(t)
+			cam, ok := sess.Camera()
+			if !ok {
+				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
+				return a.finish(c.json, &doc, &doc.result)
+			}
+			img, st, err := sess.Frame(cam)
+			switch {
+			case errors.Is(err, render.ErrEmptyRender):
+				empty, emptyStats = append(empty, n), st
+			case err != nil:
+				return fmt.Errorf("frame %d: %w", n, err)
+			}
+			name := media.FrameName(n)
+			if err := media.WritePNG(filepath.Join(f.out, name), img); err != nil {
+				return err
+			}
+			ms := st.Elapsed.Milliseconds()
+			m.Rendered = append(m.Rendered, media.ManifestFrame{Frame: n, T: t, File: name, PixelSHA256: render.PixelHash(img), MS: ms})
+			if keep {
+				imgs = append(imgs, img)
+			}
+			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), ms)
+		}
+		if err := sess.Close(); err != nil {
+			return err
+		}
+		if len(empty) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, empty, emptyStats))
+		}
+
+		if f.sheet {
+			sheet, err := media.ContactSheet(imgs, frames, sheetMaxEdge)
+			if err != nil {
+				return err
+			}
+			if err := media.WritePNG(filepath.Join(f.out, contactName), sheet); err != nil {
+				return err
+			}
+			m.ContactSheet = contactName
+		}
+		if f.gif {
+			if err := media.WriteGIF(filepath.Join(f.out, gifName), imgs, spec.FPS, spec.Loop, clearRGBA()); err != nil {
+				return err
+			}
+			m.GIF = gifName
+		}
+		if f.mp4 {
+			lookPath := a.lookPath
+			if lookPath == nil {
+				lookPath = exec.LookPath
+			}
+			cmdline, err := media.EncodeMP4(context.Background(), lookPath, f.out, frames[0], spec.FPS, filepath.Join(f.out, mp4Name))
+			m.FFmpeg = cmdline
+			if err != nil {
+				doc.Error = err.Error()
+			} else {
+				m.MP4 = mp4Name
+			}
+		}
+		if err := m.Write(filepath.Join(f.out, media.ManifestName)); err != nil {
+			return err
+		}
+		doc.Manifest = &m
+		if !c.json {
+			fmt.Fprintln(a.stdout, f.out)
+		}
+		return a.finish(c.json, &doc, &doc.result)
+	}
+}
+
+// selection is the parsed -range or -only flag: which frames to render before the animation's length is known.
+type selection struct {
+	from, to int   // -range A:B; both 0 when not given
+	only     []int // -only, sorted and without duplicates; nil when not given
+}
+
+// parseSelection parses -range and -only, which exclude each other. Neither selects every frame.
+func parseSelection(span, only string) (selection, error) {
+	var s selection
+	if span != "" && only != "" {
+		return s, usagef("-range and -only are mutually exclusive")
+	}
+	if span != "" {
+		as, bs, ok := strings.Cut(span, ":")
+		a, errA := strconv.Atoi(as)
+		b, errB := strconv.Atoi(bs)
+		if !ok || errA != nil || errB != nil {
+			return s, usagef("-range wants A:B with whole frame numbers, such as 1:12, got %q", span)
+		}
+		if a < 1 || b < a {
+			return s, usagef("-range %s must satisfy 1 <= A <= B", span)
+		}
+		s.from, s.to = a, b
+	}
+	if only != "" {
+		for item := range strings.SplitSeq(only, ",") {
+			n, err := strconv.Atoi(strings.TrimSpace(item))
+			if err != nil {
+				return s, usagef("-only wants comma-separated whole frame numbers, such as 1,7,13, got %q", only)
+			}
+			if n < 1 {
+				return s, usagef("-only frame numbers are 1-based, got %d", n)
+			}
+			s.only = append(s.only, n)
+		}
+		slices.Sort(s.only)
+		s.only = slices.Compact(s.only)
+	}
+	return s, nil
+}
+
+// frames returns the frame numbers s selects from an animation of total frames, in ascending order.
+func (s selection) frames(total int) ([]int, error) {
+	switch {
+	case s.only != nil:
+		if last := s.only[len(s.only)-1]; last > total {
+			return nil, usagef("-only frame %d is past the last frame, %d", last, total)
+		}
+		return s.only, nil
+	case s.from > 0:
+		if s.to > total {
+			return nil, usagef("-range %d:%d ends past the last frame, %d", s.from, s.to, total)
+		}
+		return span(s.from, s.to), nil
+	default:
+		return span(1, total), nil
+	}
+}
+
+// span returns the integers from a to b inclusive.
+func span(a, b int) []int {
+	out := make([]int, 0, b-a+1)
+	for n := a; n <= b; n++ {
+		out = append(out, n)
+	}
+	return out
+}

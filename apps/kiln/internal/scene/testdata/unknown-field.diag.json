@@ -1,0 +1,17 @@
+{
+  "built": false,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "schema",
+      "stage": "schema",
+      "file": "unknown-field.scene.yaml",
+      "line": 26,
+      "column": 9,
+      "field": "layers[0].objects[3].rotY2",
+      "message": "unknown key \"rotY2\"",
+      "fix": "did you mean \"rotY\"?"
+    }
+  ]
+}

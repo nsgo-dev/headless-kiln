@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Frame
+baseColor: '#c8323c'
+roughness: 0.4

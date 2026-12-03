@@ -1,0 +1,272 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	"image/color"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// renderCommand renders one still of a scene, optionally posed by an animation sidecar.
+var renderCommand = &command{
+	name:    "render",
+	args:    "<scene.yaml>",
+	summary: "Render the scene, posed at -t or -frame when -anim is given, to one PNG",
+	define:  defineRender,
+}
+
+// renderResult is the JSON document kiln render -json writes.
+type renderResult struct {
+	result
+	Scene string `json:"scene"`
+	Anim  string `json:"anim,omitempty"`
+	// T is the pose time in seconds; Frame is the 1-based frame it came from when -frame was given.
+	T     float64 `json:"t"`
+	Frame int     `json:"frame,omitempty"`
+	// File is the PNG written, empty when nothing was rendered.
+	File   string `json:"file,omitempty"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+	SS     int    `json:"ss"`
+	// GOARCH is recorded because pixels are exact only within one architecture.
+	GOARCH      string       `json:"goarch"`
+	PixelSHA256 string       `json:"pixelSha256,omitempty"`
+	MS          int64        `json:"ms"`
+	Render      *renderStats `json:"render,omitempty"`
+}
+
+// renderStats is what the renderer reports about one frame.
+type renderStats struct {
+	TotalItems   int    `json:"totalItems"`
+	VisibleItems int    `json:"visibleItems"`
+	CulledItems  int    `json:"culledItems"`
+	DrawCalls    int    `json:"drawCalls"`
+	Triangles    uint64 `json:"triangles"`
+}
+
+func statsOf(st render.Stats) *renderStats {
+	return &renderStats{TotalItems: st.TotalItems, VisibleItems: st.VisibleItems, CulledItems: st.CulledItems, DrawCalls: st.DrawCalls, Triangles: st.Triangles}
+}
+
+func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
+	c := addCommon(fs, true, true)
+	var out string
+	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<scene name>.png)")
+	return func(args []string) error {
+		if err := c.validate(fs); err != nil {
+			return err
+		}
+		if len(args) != 1 {
+			return usagef("render takes one scene file, got %d arguments", len(args))
+		}
+		if c.tSet && c.anim == "" {
+			return usagef("-t needs -anim: without an animation nothing moves")
+		}
+		scenePath := args[0]
+		if out == "" {
+			out = filepath.Join("out", sceneBase(scenePath)+".png")
+		}
+		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		if err != nil {
+			return err
+		}
+		doc := renderResult{
+			result: result{Version: jsonVersion, Command: "render", Diagnostics: in.ds},
+			Scene:  scenePath, Anim: c.anim, T: c.t,
+			Width: c.size.W, Height: c.size.H, SS: c.ss, GOARCH: runtime.GOARCH,
+		}
+		if diag.HasErrors(in.ds) {
+			return a.finish(c.json, &doc, &doc.result)
+		}
+		if c.frame > 0 {
+			spec := in.rig.Spec()
+			if c.frame > spec.Frames {
+				return usagef("-frame %d is past the last frame of %s, which has %d", c.frame, c.anim, spec.Frames)
+			}
+			doc.Frame, doc.T = c.frame, spec.Time(c.frame)
+		}
+		if in.rig != nil {
+			in.rig.Pose(doc.T)
+		}
+		sess, err := render.NewSession(in.sc.Built, render.Options{W: c.size.W, H: c.size.H, SS: c.ss})
+		if err != nil {
+			return err
+		}
+		cam, ok := sess.Camera()
+		if !ok {
+			doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
+			if err := sess.Close(); err != nil {
+				return err
+			}
+			return a.finish(c.json, &doc, &doc.result)
+		}
+		img, st, ferr := sess.Frame(cam)
+		if err := sess.Close(); err != nil && ferr == nil {
+			ferr = err
+		}
+		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+			return ferr
+		}
+		if errors.Is(ferr, render.ErrEmptyRender) {
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, st))
+		}
+		if err := writePNGFile(out, img); err != nil {
+			return err
+		}
+		doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, render.PixelHash(img), st.Elapsed.Milliseconds(), statsOf(st)
+		if !c.json {
+			fmt.Fprintln(a.stdout, out)
+		}
+		return a.finish(c.json, &doc, &doc.result)
+	}
+}
+
+// renderInputs is a loaded scene and, when an animation was given, its spec compiled against the scene.
+type renderInputs struct {
+	sc  *scene.Scene
+	rig *anim.Rig // nil without -anim, or when nothing was built
+	ds  []diag.Diagnostic
+	// animFailed is set when -anim was given but its sidecar did not parse or did not compile cleanly, so the scene cannot be posed as the animation means.
+	animFailed bool
+}
+
+// poseFindings drops from ds, the findings of scene.Inspect, the framing findings that depend on where the parts are, when the animation that poses them failed: measured at rest they would be a cascade of the sidecar error, with fixes that damage the scene, such as moving a foot that IK puts on a pedal.
+func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
+	if !in.animFailed {
+		return ds
+	}
+	return slices.DeleteFunc(ds, func(d diag.Diagnostic) bool {
+		switch d.Code {
+		case diag.CodeFloatingPart, diag.CodeOutsideView, diag.CodeBehindCamera, diag.CodeTooSmall, diag.CodeCameraInside:
+			return true
+		}
+		return false
+	})
+}
+
+// loadRenderInputs loads the scene at scenePath through camera and, when animPath is set, parses the sidecar and compiles it against the built scene. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read or nothing explains why the scene was not built.
+func loadRenderInputs(scenePath, animPath, camera string) (*renderInputs, error) {
+	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: camera})
+	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+		return nil, err
+	}
+	if err != nil && !diag.HasErrors(ds) {
+		return nil, err
+	}
+	in := &renderInputs{sc: sc, ds: ds}
+	if animPath == "" {
+		return in, nil
+	}
+	data, err := os.ReadFile(animPath)
+	if err != nil {
+		return nil, err
+	}
+	spec, err := anim.Parse(data, animPath)
+	if err != nil {
+		d, ok := diag.FromLoadErr(err, diag.StageAnim)
+		if !ok {
+			return nil, err
+		}
+		in.ds = append(in.ds, d)
+		diag.Sort(in.ds)
+		in.animFailed = true
+		return in, nil
+	}
+	rig, ads := anim.Compile(spec, sc)
+	in.rig = rig
+	in.animFailed = diag.HasErrors(ads)
+	in.ds = append(in.ds, ads...)
+	diag.Sort(in.ds)
+	return in, nil
+}
+
+// finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.
+func (a *app) finish(asJSON bool, doc any, r *result) error {
+	if r.Diagnostics == nil {
+		r.Diagnostics = []diag.Diagnostic{}
+	}
+	failed := diag.HasErrors(r.Diagnostics) || r.Error != ""
+	r.OK = !failed
+	if asJSON {
+		if err := writeJSON(a.stdout, doc); err != nil {
+			return err
+		}
+	} else {
+		for _, d := range r.Diagnostics {
+			if d.Severity != diag.Info {
+				fmt.Fprintln(a.stderr, d.String())
+			}
+		}
+	}
+	if r.Error != "" {
+		fmt.Fprintf(a.stderr, "kiln %s: %s\n", r.Command, r.Error)
+	}
+	if failed {
+		return errReported
+	}
+	return nil
+}
+
+// noCameraDiag reports that the scene has no camera to render through.
+func noCameraDiag(file string) diag.Diagnostic {
+	return diag.Diagnostic{
+		Severity: diag.Error, Code: diag.CodeNoCamera, Stage: diag.StageScene, File: file,
+		Message: "the scene has no camera to render through",
+		Fix:     "add an object with a camera and current: true",
+	}
+}
+
+// emptyRenderDiag reports a frame, or the frames listed, in which nothing was drawn; st is the last such frame's stats.
+func emptyRenderDiag(file string, frames []int, st render.Stats) diag.Diagnostic {
+	msg := fmt.Sprintf("nothing was drawn: %d of %d draw items survived culling", st.VisibleItems, st.TotalItems)
+	if st.VisibleItems > 0 {
+		msg = "nothing was drawn: every pixel is the clear color although some items survived culling"
+	}
+	return diag.Diagnostic{
+		Severity: diag.Error, Code: diag.CodeEmptyRender, Stage: diag.StageRender, File: file,
+		Frames:  diag.Ranges(frames),
+		Message: msg,
+		Fix:     "aim the camera at the scene; kiln inspect reports which objects are outside the view",
+	}
+}
+
+// writePNGFile writes img to path as a PNG, creating the directories it needs.
+func writePNGFile(path string, img *image.RGBA) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return media.WritePNG(path, img)
+}
+
+// sceneBase is the scene file's name without its .yaml (or .yml) and .scene extensions, which names default outputs: pelican.scene.yaml gives pelican.
+func sceneBase(path string) string {
+	b := filepath.Base(path)
+	for _, ext := range []string{".yaml", ".yml"} {
+		if s, ok := strings.CutSuffix(b, ext); ok {
+			b = s
+			break
+		}
+	}
+	if s := strings.TrimSuffix(b, ".scene"); s != "" {
+		b = s
+	}
+	return b
+}
+
+// clearRGBA is render.ClearColor (0xRRGGBBAA) as the 8-bit pixel the renderer writes, which the GIF palette keeps exact.
+func clearRGBA() color.RGBA {
+	c := render.ClearColor
+	return color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
+}

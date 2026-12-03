@@ -1,0 +1,41 @@
+name: CI
+
+# Vets apps/kiln and runs its tests on macOS, Windows and Linux for every push to main and every pull request; the renders are pure Go on the CPU, so they need no GPU on the runners.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+          - windows-latest
+          - ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: apps/kiln
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache-dependency-path: apps/kiln/go.sum
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...

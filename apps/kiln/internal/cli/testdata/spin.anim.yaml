@@ -1,0 +1,6 @@
+version: 1
+fps: 12
+frames: 3
+loop: false
+spin:
+  - {node: spinner, axis: [0, 1, 0], degPerSec: 360}

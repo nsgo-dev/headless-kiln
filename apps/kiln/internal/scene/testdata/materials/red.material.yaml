@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Red
+baseColor: "#c83c32"
+roughness: 0.6

@@ -1,0 +1,87 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "info",
+      "code": "unrendered-field",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 5,
+      "column": 5,
+      "field": "environment.sky.kind",
+      "message": "sky kind procedural draws no sky in the renderer kiln uses",
+      "fix": "use kind: gradient, color or hdr"
+    },
+    {
+      "severity": "info",
+      "code": "unrendered-field",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 6,
+      "column": 3,
+      "field": "environment.antialiasing",
+      "message": "environment.antialiasing is recorded, but the renderer kiln uses ignores it",
+      "fix": "remove it and pass -ss 2 or -ss 3 to supersample instead"
+    },
+    {
+      "severity": "info",
+      "code": "unrendered-field",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 7,
+      "column": 3,
+      "field": "environment.glow",
+      "message": "environment.glow is recorded, but the renderer kiln uses ignores it",
+      "fix": "remove it, or expect no visible effect"
+    },
+    {
+      "severity": "info",
+      "code": "unrendered-field",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 25,
+      "column": 11,
+      "field": "layers[0].objects[1].light.shadow",
+      "object": "sun",
+      "message": "light.shadow is recorded, but the renderer kiln uses ignores it",
+      "fix": "remove it, or expect no visible effect"
+    },
+    {
+      "severity": "warning",
+      "code": "rotation-is-2d",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 35,
+      "column": 9,
+      "field": "layers[0].objects[3].rotation",
+      "object": "puck",
+      "message": "rotation is the 2D turn and does not rotate a 3D object",
+      "fix": "rotZ: -0.5 (counter-clockwise radians about Z; rotation turns clockwise)"
+    },
+    {
+      "severity": "info",
+      "code": "csg-standalone",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 36,
+      "column": 9,
+      "field": "layers[0].objects[3].csg",
+      "object": "puck",
+      "message": "a CSG primitive outside a combiner renders here, but game check rejects it",
+      "fix": "make it the only child of an object with csg: {op: union}"
+    },
+    {
+      "severity": "warning",
+      "code": "scaled-parent",
+      "stage": "lint",
+      "file": "misc.scene.yaml",
+      "line": 41,
+      "column": 9,
+      "field": "layers[0].objects[4].scaleX",
+      "object": "stretch",
+      "message": "non-uniform scale (2, 1, 1) on an object with children shears their rotations, so their world transforms are inexact",
+      "fix": "keep parents and joints unscaled: move the scale to a leaf child that holds the geometry"
+    }
+  ]
+}

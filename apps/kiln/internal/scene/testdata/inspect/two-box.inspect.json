@@ -1,0 +1,346 @@
+{
+  "report": {
+    "counts": {
+      "objects": 6,
+      "drawables": 3,
+      "lights": 1,
+      "cameras": 1,
+      "triangles": 26,
+      "meshes": 2,
+      "materials": 1
+    },
+    "worldBounds": {
+      "min": [
+        -2,
+        0,
+        -2
+      ],
+      "max": [
+        2,
+        1.5,
+        2
+      ]
+    },
+    "camera": {
+      "object": "cam",
+      "projection": "perspective",
+      "fovDeg": 45,
+      "near": 0.1,
+      "far": 1000,
+      "position": [
+        0,
+        1.5,
+        5
+      ],
+      "forward": [
+        0,
+        -0.1987,
+        -0.9801
+      ],
+      "aspect": 1.7778
+    },
+    "nodes": [
+      {
+        "id": "cam",
+        "kind": "camera",
+        "line": 6,
+        "world": {
+          "pos": [
+            0,
+            1.5,
+            5
+          ],
+          "rotDeg": [
+            -11.4592,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "triangles": 0,
+        "degenerateTriangles": 0,
+        "castsShadow": false
+      },
+      {
+        "id": "sun",
+        "kind": "light",
+        "line": 13,
+        "world": {
+          "pos": [
+            0,
+            5,
+            0
+          ],
+          "rotDeg": [
+            -51.5662,
+            34.3775,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "triangles": 0,
+        "degenerateTriangles": 0,
+        "castsShadow": false
+      },
+      {
+        "id": "ground",
+        "kind": "mesh",
+        "line": 20,
+        "world": {
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rotDeg": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4,
+            1,
+            4
+          ]
+        },
+        "aabb": {
+          "min": [
+            -2,
+            0,
+            -2
+          ],
+          "max": [
+            2,
+            0,
+            2
+          ]
+        },
+        "subtreeAabb": {
+          "min": [
+            -2,
+            0,
+            -2
+          ],
+          "max": [
+            2,
+            0,
+            2
+          ]
+        },
+        "triangles": 2,
+        "degenerateTriangles": 0,
+        "castsShadow": true,
+        "screen": {
+          "inFrustum": true,
+          "behindCamera": false,
+          "bboxPx": [
+            5.1605,
+            18.4821,
+            58.8395,
+            29.7301
+          ],
+          "areaFrac": 0.2621
+        }
+      },
+      {
+        "id": "stack",
+        "kind": "group",
+        "line": 24,
+        "world": {
+          "pos": [
+            0,
+            0,
+            0
+          ],
+          "rotDeg": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "subtreeAabb": {
+          "min": [
+            -0.5,
+            0,
+            -0.5
+          ],
+          "max": [
+            0.5893,
+            1.5,
+            0.5
+          ]
+        },
+        "triangles": 0,
+        "degenerateTriangles": 0,
+        "castsShadow": false,
+        "screen": {
+          "inFrustum": true,
+          "behindCamera": false,
+          "bboxPx": [
+            27.0734,
+            9.1911,
+            37.8061,
+            23.3171
+          ],
+          "areaFrac": 0.0658
+        }
+      },
+      {
+        "id": "box_a",
+        "parent": "stack",
+        "kind": "mesh",
+        "line": 26,
+        "world": {
+          "pos": [
+            0,
+            0.5,
+            0
+          ],
+          "rotDeg": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "aabb": {
+          "min": [
+            -0.5,
+            0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1,
+            0.5
+          ]
+        },
+        "subtreeAabb": {
+          "min": [
+            -0.5,
+            0,
+            -0.5
+          ],
+          "max": [
+            0.5,
+            1,
+            0.5
+          ]
+        },
+        "triangles": 12,
+        "degenerateTriangles": 0,
+        "castsShadow": true,
+        "screen": {
+          "inFrustum": true,
+          "behindCamera": false,
+          "bboxPx": [
+            27.1819,
+            13.2295,
+            36.8181,
+            23.3171
+          ],
+          "areaFrac": 0.0422
+        }
+      },
+      {
+        "id": "box_b",
+        "parent": "stack",
+        "kind": "mesh",
+        "line": 29,
+        "world": {
+          "pos": [
+            0.25,
+            1.25,
+            0
+          ],
+          "rotDeg": [
+            0,
+            28.6479,
+            0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "aabb": {
+          "min": [
+            -0.0893,
+            1,
+            -0.3393
+          ],
+          "max": [
+            0.5893,
+            1.5,
+            0.3393
+          ]
+        },
+        "subtreeAabb": {
+          "min": [
+            -0.0893,
+            1,
+            -0.3393
+          ],
+          "max": [
+            0.5893,
+            1.5,
+            0.3393
+          ]
+        },
+        "triangles": 12,
+        "degenerateTriangles": 0,
+        "castsShadow": true,
+        "screen": {
+          "inFrustum": true,
+          "behindCamera": false,
+          "bboxPx": [
+            31.1509,
+            9.1911,
+            37.6058,
+            13.9412
+          ],
+          "areaFrac": 0.0133
+        }
+      }
+    ],
+    "lights": [
+      {
+        "id": "sun",
+        "kind": "directional",
+        "shadows": true,
+        "shadowActive": true,
+        "shadowMapPx": 512,
+        "shadowTexelWorld": 0.0117
+      }
+    ],
+    "islands": [
+      {
+        "members": [
+          "ground",
+          "box_a",
+          "box_b"
+        ],
+        "grounded": true
+      }
+    ]
+  },
+  "diagnostics": []
+}

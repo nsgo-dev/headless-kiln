@@ -1,0 +1,399 @@
+# Authoring scenes for kiln
+
+kiln reads two kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where, and an optional animation sidecar (`*.anim.yaml`), which says how it moves. This guide covers the conventions both follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
+
+Every YAML file in this guide is a complete file that a test runs through `kiln check`, and every output block is what `kiln check` prints for it.
+
+## The loop
+
+Work from cheap to expensive. `check` and `inspect` run on the CPU without rendering and take well under a second; a render costs about 8 us per pixel on 12 cores, so a 960x540 frame takes about 4 s and a 480x270 frame about 1 s.
+
+```sh
+kiln check   pedal.scene.yaml -anim pedal.anim.yaml
+kiln inspect pedal.scene.yaml -anim pedal.anim.yaml -track ankle,pedal_r_foot -json
+kiln frames  pedal.scene.yaml -anim pedal.anim.yaml -only 1,7,13,19 -size 480x270
+kiln frames  pedal.scene.yaml -anim pedal.anim.yaml -size 480x270 -ss 2 -gif
+```
+
+1. `check` loads the scene (schema, parse, lint, build), compiles the sidecar, poses every frame, and prints one line per finding: `file:line:col: severity code: message; fix: ...`. It exits 1 on any error. When the sidecar does not parse or compile, the framing findings (`floating-part`, `outside-view` and the like) are left out, since the parts are not where the animation puts them; fix the sidecar and run it again.
+2. `inspect -json` reports what was built: counts, bounds, the camera, lights, islands of touching parts, and with `-anim` the IK reach and seam of the animation; `-track` adds the world position of the listed objects at every frame, `-nodes` a record per object.
+3. `frames -only` renders a few key frames and a contact sheet (`contact.png`) to look at before paying for the whole clip.
+4. `frames -gif` renders every frame, the GIF and `manifest.json`.
+
+## Scene files
+
+A scene is NSGo Game's scene format, version 4, unchanged: `kiln schema` prints its JSON Schema. A scene that passes `kiln check` also loads in NSGo Game.
+
+<!-- kiln: pedal.scene.yaml -->
+```yaml
+version: 4
+name: Pedal
+layers:
+  - name: main
+    objects:
+      - id: cam
+        x: 1.2
+        "y": 0.9
+        posZ: 1.6
+        rotX: -0.25
+        rotY: 0.6
+        camera:
+          fov: 40
+          current: true
+      - id: sun
+        "y": 3
+        rotX: -0.9
+        rotY: 0.4
+        light:
+          kind: directional
+          shadows: true
+      - id: ground
+        scaleX: 1.5
+        scaleZ: 1.5
+        mesh: plane
+      # The stand: a post holding the axle, and a post with a seat holding the hip.
+      - id: axle_post
+        "y": 0.1925
+        posZ: -0.03
+        scaleX: 0.03
+        scaleY: 0.385
+        scaleZ: 0.02
+        mesh: box
+      - id: axle
+        "y": 0.4
+        rotX: 1.5708
+        csg: {op: union}
+        children:
+          - id: axle_shape
+            csg: {shape: cylinder, radius: 0.015, height: 0.08, segments: 12}
+      - id: seat_post
+        x: -0.3
+        "y": 0.5
+        posZ: 0.1
+        scaleX: 0.03
+        scaleY: 1
+        scaleZ: 0.03
+        mesh: box
+      - id: seat
+        x: -0.175
+        "y": 1
+        posZ: 0.1
+        scaleX: 0.28
+        scaleY: 0.03
+        scaleZ: 0.06
+        mesh: box
+      # The crank is an unscaled pivot; its arm and pedals are scaled leaves or further pivots.
+      - id: crank
+        "y": 0.4
+        children:
+          - id: crank_arm
+            scaleX: 0.34
+            scaleY: 0.02
+            scaleZ: 0.02
+            mesh: box
+            material: materials/red.material.yaml
+          - id: pedal_l
+            x: -0.15
+            posZ: -0.1
+            children:
+              - id: spindle_l
+                posZ: 0.05
+                scaleX: 0.015
+                scaleY: 0.015
+                scaleZ: 0.1
+                mesh: box
+              - id: pedal_l_box
+                scaleX: 0.08
+                scaleY: 0.02
+                scaleZ: 0.04
+                mesh: box
+          - id: pedal_r
+            x: 0.15
+            posZ: 0.1
+            children:
+              - id: spindle_r
+                posZ: -0.05
+                scaleX: 0.015
+                scaleY: 0.015
+                scaleZ: 0.1
+                mesh: box
+              - id: pedal_r_box
+                scaleX: 0.08
+                scaleY: 0.02
+                scaleZ: 0.04
+                mesh: box
+              - id: pedal_r_foot
+                "y": 0.02
+      # A leg: unscaled joints hip -> knee -> ankle, each bone a scaled leaf turned along it.
+      - id: hip
+        x: -0.05
+        "y": 1
+        posZ: 0.1
+        children:
+          - id: thigh
+            x: 0.05
+            "y": -0.19
+            rotZ: 0.2573
+            scaleX: 0.04
+            scaleY: 0.393
+            scaleZ: 0.04
+            mesh: box
+          - id: knee
+            x: 0.1
+            "y": -0.38
+            children:
+              - id: shin
+                x: -0.05
+                "y": -0.19
+                rotZ: -0.2573
+                scaleX: 0.035
+                scaleY: 0.393
+                scaleZ: 0.035
+                mesh: box
+              - id: ankle
+                x: -0.1
+                "y": -0.38
+```
+
+A material is a file of its own, named by its path from the scene's directory:
+
+<!-- kiln: materials/red.material.yaml -->
+```yaml
+type: material
+version: 1
+name: Red
+baseColor: '#c8323c'
+roughness: 0.4
+```
+
+An object without `material` draws in a plain default material.
+
+### Units and axes
+
+- Lengths are metres, +Y is up.
+- A position is `x`, `"y"` and `posZ`. Scene files write `"y"` quoted, as NSGo Game's own files do, so YAML 1.1 readers do not take it for a boolean. `z` is the 2D draw order, a whole number, and does not move a 3D object (`z-is-draw-order`).
+- Rotations are **radians**: `rotX`, `rotY` and `rotZ` about fixed axes, applied X first, then Y, then Z (the rotation Rz·Ry·Rx). `rotation` is the 2D rotation and does nothing in 3D (`rotation-is-2d`). A rotation over a full turn is almost always degrees written by mistake (`radians-expected`). The one angle a scene writes in degrees is a CSG polygon's `spinDegrees`.
+- Cameras and lights look down their local -Z. An unrotated camera looks towards -Z with +Y up; `rotX: -0.25` tilts it down, `rotY: 0.6` turns it to the left.
+- `mesh:` names a built-in primitive (`box`, `sphere`, `plane`, `capsule`, `cylinder`) of unit size: scale the object to size it.
+
+### Pivots, joints and scaled leaves
+
+Anything that turns is an **unscaled empty object** at the point it turns about: a pivot. Its geometry hangs below it on **leaf** children that carry the scale. In the scene above, `crank` is a pivot at the axle holding the scaled leaf `crank_arm` and the pivots `pedal_l` and `pedal_r`; `hip` and `knee` are joints, and `thigh` and `shin` are leaves placed halfway along each bone and turned along it.
+
+A non-uniform scale on an object with children shears the children's rotations, so their world transforms are no longer exact (`scaled-parent`). IK needs exact transforms: a non-uniformly scaled joint or ancestor of one is an error (`scaled-joint`). A spin pivot should sit on the centre of what it turns, or the part wobbles (`pivot-off-axis`, which suggests the offset to move it by).
+
+Parts should touch. kiln groups the drawn parts whose bounds touch into islands, and an island that touches neither the ground nor anything resting on it is reported with the move that would make it touch (`floating-part`): the spindles in the scene above exist so the pedals are connected to the crank arm.
+
+### CSG
+
+Every object with `mesh:` or a CSG shape is its own drawable; booleans are only for real cuts, such as a hole or a hollow. Wrap each CSG primitive in a one-child union combiner, as `axle` in the scene above does: the object carries the transform, the material and `csg: {op: union}`, and its only child carries the shape. A bare primitive renders, but NSGo Game's `game check` rejects it (`csg-standalone`). The rules around combiners:
+
+- A combiner's children are combined in order; the first child's `op` is ignored, so a combiner whose first child subtracts does not subtract anything (`csg-first-op-ignored`). Put the solid first and the cutters after it.
+- A union of parts that do not touch costs a boolean and merges separate parts into one mesh (`csg-disjoint-union`): make them separate objects under an empty parent.
+- An object is a CSG node, a `mesh:` primitive or a model, never two of them: with `csg` and `mesh` together the mesh is dropped (`csg-mesh-conflict`).
+- A polygon revolved with `mode: spin` needs every point at x ≥ 0 (`spin-negative-x`); a clockwise polygon is reversed for you (`polygon-winding`).
+- Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
+
+## The animation sidecar
+
+The sidecar is kiln's own format, version 1, read strictly: an unknown key or a second YAML document is an error with its line (`anim-parse`). Angles in the sidecar are **degrees** and times are seconds.
+
+<!-- kiln: pedal.anim.yaml scene=pedal.scene.yaml -->
+```yaml
+version: 1
+fps: 12
+frames: 24
+loop: true
+spin:
+  - {node: crank, axis: [0, 0, 1], degPerSec: -360}
+  - {node: pedal_l, axis: [0, 0, 1], degPerSec: 360}
+  - {node: pedal_r, axis: [0, 0, 1], degPerSec: 360}
+keys:
+  - node: hip
+    prop: pos.y
+    cycle: 1
+    keys: [{time: 0, value: 0, interp: sine_in_out}, {time: 0.5, value: 0.01, interp: sine_in_out}, {time: 1, value: 0}]
+ik:
+  - {name: leg, upper: hip, lower: knee, end: ankle, target: pedal_r_foot, pole: [0.6, 0.8, 0.1]}
+```
+
+- `fps` and `frames` set the clip: frame n (1 to `frames`, as in `frame-000001.png`) is posed at t = (n-1)/fps, computed from the whole number n.
+- `loop: true` says the clip repeats, so the pose at t = frames/fps must equal the pose at t = 0; the last frame is not a copy of the first. kiln then checks the seam (`loop-seam`, `spin-fractional-loop`).
+- `spin` turns a node about `axis`, in the node's own rest frame, at `degPerSec`, starting at `phaseDeg`. The angle is computed in float64 and reduced modulo 360 before it becomes a rotation, so it stays exact over long clips. `symmetry: N` says the part looks the same every 360/N degrees, so the seam only needs whole multiples of that.
+- `keys` drives one `prop` of a node with an NSGo Game curve: `time`, `value`, `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings) and the bezier handles `in` and `out`. `pos.x`, `pos.y` and `pos.z` add metres to the rest position, in the parent's space; `rot.x`, `rot.y` and `rot.z` add degrees; `scale.x`, `scale.y` and `scale.z` multiply the rest scale. `cycle` repeats the curve with that period, so the curve must end the cycle where it starts (`cycle-seam`).
+- `ik` solves a two-bone chain: `upper`, `lower` and `end` are joints, each the child of the one before, and `target` is an object id or a world point `[x, y, z]`. The knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip.
+
+Each node has at most one spin and one curve per prop (`anim-duplicate-channel`).
+
+### Composition order
+
+Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. On each animated node, in document order:
+
+- position = rest position + the sum of the `pos.*` offsets
+- rotation = rest rotation · R_keys · R_spin, where R_keys is Rz·Ry·Rx of the `rot.*` degrees. The spin is applied first, so it turns about the node's own rest axis, and the keyed rotation turns the spinning part as a whole.
+- scale = rest scale × the `scale.*` factors, per axis
+
+Then the IK chains are solved in file order, turning the upper and lower joints from wherever the spins and keys left them. To orbit a camera, spin an empty parent of the camera.
+
+## Common mistakes
+
+This scene has five of them:
+
+<!-- kiln: mistakes.scene.yaml expect=z-is-draw-order,radians-expected,scaled-parent,csg-standalone,csg-disjoint-union -->
+```yaml
+version: 4
+name: Mistakes
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        posZ: 3
+        rotX: -0.3
+        camera:
+          fov: 40
+          current: true
+      - id: sun
+        "y": 3
+        rotX: -0.9
+        light:
+          kind: directional
+      - id: ground
+        scaleX: 3
+        scaleZ: 3
+        mesh: plane
+      - id: crate
+        "y": 0.25
+        z: 1
+        rotY: 45
+        scaleX: 0.5
+        scaleY: 0.5
+        scaleZ: 0.5
+        mesh: box
+      - id: table
+        x: -0.8
+        "y": 0.2
+        scaleX: 2
+        scaleY: 0.4
+        mesh: box
+        children:
+          - id: lamp
+            "y": 0.75
+            mesh: sphere
+      - id: bolt
+        x: 0.9
+        "y": 0.1
+        csg: {shape: cylinder, radius: 0.05, height: 0.2}
+      - id: pair
+        x: 0.6
+        "y": 0.1
+        posZ: 0.8
+        csg: {op: union}
+        children:
+          - id: pair_a
+            x: -0.3
+            csg: {shape: box, size: [0.2, 0.2, 0.2]}
+          - id: pair_b
+            x: 0.3
+            csg: {shape: box, size: [0.2, 0.2, 0.2]}
+```
+
+<!-- kiln: output check mistakes.scene.yaml -->
+```text
+mistakes.scene.yaml:24:9: warning z-is-draw-order: z: 1 is the 2D draw order, not a position; it does not move a 3D object; fix: posZ: 1
+mistakes.scene.yaml:25:9: warning radians-expected: rotY: 45 is more than a full turn; scene rotations are radians; fix: rotY: 0.7854 (45 degrees in radians)
+mistakes.scene.yaml:33:9: warning scaled-parent: non-uniform scale (2, 0.4, 1) on an object with children shears their rotations, so their world transforms are inexact; fix: keep parents and joints unscaled: move the scale to a leaf child that holds the geometry
+mistakes.scene.yaml:43:9: info csg-standalone: a CSG primitive outside a combiner renders here, but game check rejects it; fix: make it the only child of an object with csg: {op: union}
+mistakes.scene.yaml:48:9: warning csg-disjoint-union: union "pair" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh; fix: make each part its own object under an empty parent, and keep csg unions for parts that overlap
+```
+
+Warnings do not fail `check`; errors do. In the sidecar, a spin that does not close the loop and a misspelt id:
+
+<!-- kiln: slips.anim.yaml scene=pedal.scene.yaml expect=spin-fractional-loop,anim-node-missing -->
+```yaml
+version: 1
+fps: 12
+frames: 24
+loop: true
+spin:
+  - {node: crank, axis: [0, 0, 1], degPerSec: -350}
+  - {node: pedal_left, axis: [0, 0, 1], degPerSec: 350}
+ik:
+  - {name: leg, upper: hip, lower: knee, end: ankle, target: pedal_r_foot, pole: [0.6, 0.8, 0.1]}
+```
+
+<!-- kiln: output check pedal.scene.yaml -anim slips.anim.yaml -->
+```text
+pedal.scene.yaml:21:11: info coarse-shadow: one shadow-map texel is 0.0049 m, more than a quarter of "spindle_l" (0.015 m across), so its shadow will be blocky or missing; fix: shrink the scene's extent, usually the ground: the 512 px shadow map spans every drawable's bounds, 2.5 m across
+slips.anim.yaml:6:36: warning spin-fractional-loop: "crank" turns -700° over the 2 s loop, 20° off a multiple of 360°, so it jumps at the loop seam [frames 1,24]; fix: set degPerSec to -360, which turns 2 × 360° over the loop
+slips.anim.yaml:7:6: error anim-node-missing: no object "pedal_left" in the scene; fix: the nearest id is "pedal_l"
+```
+
+The `[frames 1,24]` part lists the frames a finding holds for, merged into ranges such as `3-4,15-16`. With `-json` the same findings are objects with `severity`, `code`, `stage`, `file`, `line`, `column`, `field` (the path in the file, such as `spin[0].degPerSec`), `object`, `frames`, `message`, `fix` and, for `floating-part` and `pivot-off-axis`, `suggest: {object, posDelta}`, the move that fixes it.
+
+## Rendering limits
+
+kiln renders on NSGo's software GPU, on the CPU, with no window. A few things follow from the renderer it draws through:
+
+- The directional shadow map is 512 px and spans the bounds of everything drawn, so a large ground makes every shadow coarse (`coarse-shadow`). Keep the ground just large enough for the shot.
+- Only the first light of each kind with `shadows: true` casts shadows (`extra-shadow-light`).
+- Some fields are valid but not drawn, such as light shadow settings, decals, particles and a procedural sky (`unrendered-field`).
+- There is no multisampling. For smoother edges render with `-ss 2` or `-ss 3`, which renders N times larger in each direction and averages each N×N block; the cost grows by N².
+- A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
+
+## Determinism
+
+- The same scene, sidecar, time, `-size` and `-ss` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes.
+- Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln computes itself and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
+- A GIF made from the same frames is the same bytes: one palette for the whole clip, chosen deterministically, with no dithering.
+
+## Diagnostic codes
+
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` compiles the sidecar, `sweep` poses every frame, and `render` draws.
+
+| Code | Stage | Severity | Meaning |
+| --- | --- | --- | --- |
+| `schema` | schema | warning or error | The file does not match the scene schema. An error when the file also fails to parse, otherwise a warning. |
+| `parse` | parse | error | The scene format rejects the file; the message says what it expected. |
+| `radians-expected` | lint | warning | A rotation is over a full turn: probably degrees. The fix gives the radians. |
+| `z-is-draw-order` | lint | warning | `z` is set on a 3D object; the position is `posZ`. |
+| `rotation-is-2d` | lint | warning | `rotation` is set on a 3D object; use `rotX`, `rotY` and `rotZ`. |
+| `csg-mesh-conflict` | lint | error | An object has `csg` together with `mesh`, a model, a grid map or terrain; the build keeps only the CSG. |
+| `csg-first-op-ignored` | lint | warning | A combiner's first child has an op other than union, which is ignored. |
+| `csg-standalone` | lint | info | A CSG primitive outside a combiner; it renders, but `game check` rejects it. |
+| `csg-disjoint-union` | lint | warning | A union joins parts that do not touch. |
+| `spin-negative-x` | lint | error | A polygon revolved with `mode: spin` has a point with x < 0. |
+| `polygon-winding` | lint | info | A polygon is clockwise; it is reversed when built. |
+| `scaled-parent` | lint | warning | A non-uniform scale on an object with children. |
+| `unrendered-field` | lint | info | A valid field the renderer does not draw. |
+| `extra-shadow-light` | lint | warning | A second shadowed light of the same kind; only the first casts. |
+| `camera-unknown` | scene | error | `-camera` names no camera object. |
+| `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
+| `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
+| `missing-asset` | build | error | A material or model file does not exist. |
+| `object-skipped` | build | info | An object left out of the build because of the error before it. |
+| `no-camera` | scene | error | The scene has no camera. |
+| `no-lights` | scene | warning | The scene declares no light, no `environment` section and no baked lighting. |
+| `outside-view` | scene | error | Nothing of an object is in the camera's view. |
+| `behind-camera` | scene | warning | Part of an object is behind the camera. |
+| `too-small` | scene | warning | An object covers under 16 pixels. |
+| `camera-inside` | scene | warning | The camera is inside an object. |
+| `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
+| `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
+| `anim-parse` | anim | error | The sidecar is not valid: an unknown key, a wrong type, a missing or out-of-range value. |
+| `anim-node-missing` | anim or sweep | error | No object has this id; the fix names the nearest one. In the sweep stage the id came from `-track`. |
+| `anim-bad-prop` | anim | error | `prop` is not one of the nine `pos.*`, `rot.*` and `scale.*` names. |
+| `anim-duplicate-channel` | anim | error | A second spin on a node, or a second curve for the same node and prop. |
+| `keys-invalid` | anim | error | The curve's keys are invalid, such as times out of order. |
+| `ik-chain-broken` | anim | error | `lower` is not a child of `upper`, `end` is not a child of `lower`, or a bone has no length. |
+| `ik-target-in-chain` | anim | error | The IK target moves with the chain it is the target of. |
+| `scaled-joint` | anim | error | An IK joint or an ancestor of one has a non-uniform scale. |
+| `pivot-off-axis` | anim | warning | A spin pivot is off the centre of what it turns, so it wobbles; comes with `suggest`. |
+| `ik-unreachable` | sweep | warning | Frames where the target is out of the chain's reach, with the largest overshoot. |
+| `ik-near-limit` | sweep | warning | Frames where the chain is within 2% of its reach of fully stretched or fully folded. |
+| `ik-flip` | sweep | warning | Frames where the knee changes side. |
+| `ik-error` | sweep | warning | Frames where the end is more than 1 mm from its goal after every chain is solved. |
+| `loop-seam` | sweep | warning | With `loop`, a node's pose at the end of the clip differs from its pose at the start. |
+| `spin-fractional-loop` | sweep | warning | With `loop`, a spin does not turn a whole number of times (of 360/symmetry degrees) over the clip; the fix gives a rate that does. |
+| `cycle-seam` | sweep | warning | A keyed track with `cycle` does not end the cycle where it starts, so its value jumps each time the cycle repeats inside the clip. |
+| `empty-render` | render | error | Nothing was drawn. |

@@ -1,0 +1,116 @@
+package media
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"runtime"
+)
+
+const (
+	// ManifestVersion is the version of the manifest.json format Manifest writes.
+	ManifestVersion = 1
+	// ManifestName is the file name of the manifest in a frames directory.
+	ManifestName = "manifest.json"
+	// Renderer names the renderer in every manifest: NSGo's software GPU.
+	Renderer = "nsgo-software"
+)
+
+// Manifest is manifest.json in a frames directory: what was rendered, from which inputs, on which architecture, and where each output is.
+//
+// Pixels are exact only within one GOARCH, because the software GPU's floating point differs between architectures (arm64 fuses multiply-adds), so two manifests can be compared pixel hash by pixel hash only when their GOARCH matches.
+type Manifest struct {
+	Version int `json:"version"`
+	// Scene and Anim are the input files as given on the command line; Anim is empty without an animation. Their SHA-256 sums are of the file bytes.
+	Scene       string `json:"scene"`
+	SceneSHA256 string `json:"sceneSha256"`
+	Anim        string `json:"anim,omitempty"`
+	AnimSHA256  string `json:"animSha256,omitempty"`
+	// FPS and Frames are the animation's frame rate and length, so frame n is at t=(n-1)/FPS; both are 0 for a still.
+	FPS    int `json:"fps"`
+	Frames int `json:"frames"`
+	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample.
+	Width  int `json:"width"`
+	Height int `json:"height"`
+	SS     int `json:"ss"`
+	// Renderer, GOARCH and GoVersion identify what produced the pixels.
+	Renderer  string `json:"renderer"`
+	GOARCH    string `json:"goarch"`
+	GoVersion string `json:"goVersion"`
+	// Rendered lists the frames actually rendered, in frame order; with -range or -only it is a subset of 1..Frames.
+	Rendered []ManifestFrame `json:"rendered"`
+	// GIF, ContactSheet and MP4 are the file names of those outputs in the frames directory, empty when not written.
+	GIF          string `json:"gif,omitempty"`
+	ContactSheet string `json:"contactSheet,omitempty"`
+	MP4          string `json:"mp4,omitempty"`
+	// FFmpeg is the exact ffmpeg command line that made, or would make, the MP4.
+	FFmpeg string `json:"ffmpeg,omitempty"`
+}
+
+// ManifestFrame is one rendered frame.
+type ManifestFrame struct {
+	// Frame is the 1-based frame number and T its pose time in seconds.
+	Frame int     `json:"frame"`
+	T     float64 `json:"t"`
+	// File is the PNG's name in the frames directory.
+	File string `json:"file"`
+	// PixelSHA256 hashes the RGBA pixel buffer, not the PNG bytes, so it does not depend on the PNG encoder.
+	PixelSHA256 string `json:"pixelSha256"`
+	// MS is how long the frame took to render, in milliseconds. It is the one field that varies between runs.
+	MS int64 `json:"ms"`
+}
+
+// NewManifest returns a Manifest with the version and the fields that describe this build of kiln filled in: Renderer, GOARCH and GoVersion.
+func NewManifest() Manifest {
+	return Manifest{
+		Version:   ManifestVersion,
+		Renderer:  Renderer,
+		GOARCH:    runtime.GOARCH,
+		GoVersion: runtime.Version(),
+		Rendered:  []ManifestFrame{},
+	}
+}
+
+// Encode writes m to w as indented JSON followed by a newline.
+func (m Manifest) Encode(w io.Writer) error {
+	if m.Rendered == nil {
+		m.Rendered = []ManifestFrame{}
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(m)
+}
+
+// Write writes m to path, replacing path only once the whole file is written.
+func (m Manifest) Write(path string) error {
+	return writeFileAtomic(path, m.Encode)
+}
+
+// ReadManifest reads a manifest written by Manifest.Write. Unknown fields and a version other than ManifestVersion are errors.
+func ReadManifest(path string) (Manifest, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("media: read manifest: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var m Manifest
+	if err := dec.Decode(&m); err != nil {
+		return Manifest{}, fmt.Errorf("media: read manifest %s: %w", path, err)
+	}
+	if m.Version != ManifestVersion {
+		return Manifest{}, fmt.Errorf("media: read manifest %s: version %d, want %d", path, m.Version, ManifestVersion)
+	}
+	return m, nil
+}
+
+// SHA256 returns the lowercase hex SHA-256 of data.
+func SHA256(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}

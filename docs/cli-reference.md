@@ -1,0 +1,102 @@
+# Command reference
+
+<!-- Code generated from kiln's command table by `go test ./internal/cli -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
+
+Every command of `kiln`, with its usage line and flags, generated from the command table so it always matches `kiln help`. Flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes for kiln](authoring.md) explains the files these commands read and every diagnostic code they report.
+
+## kiln render
+
+Render the scene, posed at -t or -frame when -anim is given, to one PNG.
+
+```sh
+kiln render [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | animation sidecar file (\*.anim.yaml) |
+| `-camera id` |  | render through the camera object with this id instead of the scene's current camera |
+| `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (default out/\<scene name>.png) |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-t seconds` |  | pose time in seconds; excludes -frame |
+
+## kiln frames
+
+Render the frames of -anim to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4.
+
+```sh
+kiln frames [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | animation sidecar file (\*.anim.yaml) |
+| `-camera id` |  | render through the camera object with this id instead of the scene's current camera |
+| `-gif` |  | also write anim.gif from the rendered frames |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH; the frames must be consecutive |
+| `-o dir` |  | output dir (default out/\<scene name>) |
+| `-only list` |  | render only the frames in this comma-separated list, such as 1,7,13, under their own numbers |
+| `-range A:B` |  | render frames A:B only, 1-based and inclusive |
+| `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+
+## kiln inspect
+
+Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation, with every diagnostic; CPU only unless -render.
+
+```sh
+kiln inspect [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | animation sidecar file (\*.anim.yaml) |
+| `-camera id` |  | render through the camera object with this id instead of the scene's current camera |
+| `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-nodes` |  | add one record per object: world transform, bounds, triangles and where it lands on screen |
+| `-render` |  | also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-t seconds` |  | pose time in seconds; excludes -frame |
+| `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
+
+## kiln check
+
+Check the scene and -anim on the CPU (schema, lint, build, framing, animation sweep over every frame) and print the findings; exit 1 on any error.
+
+```sh
+kiln check [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | animation sidecar file (\*.anim.yaml) |
+| `-camera id` |  | render through the camera object with this id instead of the scene's current camera |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-size WxH` | `960x540` | viewport WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
+
+## kiln schema
+
+Write the JSON Schema of the scene format (NSGo Game sceneformat) to stdout.
+
+```sh
+kiln schema
+```
+
+No flags.
+
+## kiln help
+
+Show the commands, or one command's flags.
+
+```sh
+kiln help [command]
+```
+
+No flags.

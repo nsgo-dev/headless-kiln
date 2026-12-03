@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "extra-shadow-light",
+      "stage": "lint",
+      "file": "shadow-lights.scene.yaml",
+      "line": 31,
+      "column": 11,
+      "field": "layers[0].objects[3].light.shadows",
+      "object": "fill",
+      "message": "directional light \"fill\" also casts shadows, but only the first shadowed directional light (\"sun\") gets a shadow map",
+      "fix": "remove shadows: true here, or move it from \"sun\" to this light"
+    }
+  ]
+}

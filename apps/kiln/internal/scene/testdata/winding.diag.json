@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "info",
+      "code": "polygon-winding",
+      "stage": "lint",
+      "file": "winding.scene.yaml",
+      "line": 32,
+      "column": 15,
+      "field": "layers[0].objects[3].children[0].csg.points",
+      "object": "wedge_body",
+      "message": "the profile points run clockwise; the CSG builder reverses them to counter-clockwise",
+      "fix": "list the points counter-clockwise so the file matches what is built"
+    }
+  ]
+}

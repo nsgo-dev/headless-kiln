@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "z-is-draw-order",
+      "stage": "lint",
+      "file": "z-mesh.scene.yaml",
+      "line": 26,
+      "column": 9,
+      "field": "layers[0].objects[3].z",
+      "object": "crate",
+      "message": "z: 2 is the 2D draw order, not a position; it does not move a 3D object",
+      "fix": "posZ: 2"
+    }
+  ]
+}

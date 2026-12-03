@@ -1,0 +1,489 @@
+// Package scene loads a kiln scene file, an NSGo Game scene (sceneformat v4), and reports everything wrong with it as diagnostics: schema, parse, kiln's document lints and the build, which goes on past objects that fail so one run reports them all.
+package scene
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/nsgo-dev/game/pkg/jsonschema"
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/game/pkg/world3d/csg"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// ErrNotBuilt is returned by Load when the scene could not be built at all; the diagnostics say why.
+var ErrNotBuilt = errors.New("scene: nothing could be built")
+
+// maxBuildAttempts bounds how many times Load builds a scene, leaving out one more failing object each time.
+const maxBuildAttempts = 8
+
+// Scene is a loaded scene file and what was built from it.
+type Scene struct {
+	Path string // the file as given to Load
+	Dir  string // the directory relative asset paths (materials, models, instanced scenes) resolve against
+	Data []byte // the file's bytes
+
+	// Doc is the document that was built: parsed, with instanced scenes resolved (their object ids read "outer/inner"), the -camera choice applied and every skipped object removed. It is nil when the file did not parse.
+	Doc *sceneformat.SceneDoc
+	// World holds the built node tree under its root; nil when nothing was built.
+	World *scene3d.Scene
+	// Built is the scene as scenemodel built it, without the skipped objects; nil when nothing was built.
+	Built *scenemodel.Built
+	// Assets resolves the scene's materials, models and instanced scenes from Dir.
+	Assets *scenemodel.Assets
+	// Order holds the object ids of Doc in document order, depth first.
+	Order []string
+	// Skipped holds the ids of the objects the build left out because they failed, in the order they failed.
+	Skipped []string
+
+	// src is the document as the file spells it, before instanced scenes are resolved; when the file did not parse, a lenient decode of it, or nil. Lint reads it.
+	src *sceneformat.SceneDoc
+	// paths maps each object id in src to its loaderr path.
+	paths map[string]string
+}
+
+// LoadOptions configures Load.
+type LoadOptions struct {
+	// Camera, when set, names the camera object to look through: it becomes the only current camera.
+	Camera string
+}
+
+// Load reads the scene file at path and builds it:
+//
+//  1. schema: the file is checked against sceneformat.SceneSchema(nil), which reports every issue at once;
+//  2. parse: sceneformat.ParseWith, the authority on what the file means; when it fails, the lints still run on a lenient decode and Load stops;
+//  3. lint: kiln's document rules (Lint);
+//  4. build: scenemodel.Build; when an object fails, it is reported, left out, and the rest is built again, up to maxBuildAttempts times.
+//
+// The diagnostics are sorted. The error is non-nil only when the file cannot be read, or when nothing could be built (ErrNotBuilt); a Scene is returned in the second case too, for its diagnostics' context.
+func Load(path string, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	dir := filepath.Dir(path)
+	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(os.DirFS(dir))}
+	ds, err := s.load(o)
+	diag.Sort(ds)
+	return s, ds, err
+}
+
+func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
+	schemaDs := s.checkSchema()
+	doc, perr := sceneformat.ParseWith(s.Data, sceneformat.ParseOptions{File: s.Path})
+	if perr != nil {
+		// A parse error on a field the schema already reported is a duplicate: the schema finding is kept, since it carries the "did you mean" hint and the allowed values.
+		pd := s.parseDiag(perr)
+		ds := schemaDs
+		if pd.Field == "" || !slices.ContainsFunc(schemaDs, func(d diag.Diagnostic) bool { return d.Field == pd.Field }) {
+			ds = append(ds, pd)
+		}
+		s.src = lenientDecode(s.Data)
+		_, s.paths = objectPaths(s.src)
+		return append(ds, Lint(s)...), ErrNotBuilt
+	}
+	// Parse accepted the file, so whatever the schema refused is a value Parse allows, such as null for an optional field.
+	for i := range schemaDs {
+		schemaDs[i].Severity = diag.Warning
+	}
+	ds := schemaDs
+	s.src = doc
+	_, s.paths = objectPaths(doc)
+	ds = append(ds, Lint(s)...)
+
+	var built *sceneformat.SceneDoc
+	if doc.RefersToScenes() {
+		r, err := sceneformat.Resolve(doc, s.Assets)
+		if err != nil {
+			return append(ds, s.resolveDiag(err)), ErrNotBuilt
+		}
+		built = r.Clone()
+	} else {
+		built = doc.Clone()
+	}
+	if o.Camera != "" {
+		if d, ok := s.selectCamera(built, o.Camera); !ok {
+			ds = append(ds, d)
+		}
+	}
+
+	world := scene3d.NewScene()
+	for attempt := 1; ; attempt++ {
+		b, err := scenemodel.Build(built, world.Root(), s.Assets)
+		if err == nil {
+			s.Built, s.World = b, world
+			break
+		}
+		f := splitBuildError(err)
+		ds = append(ds, s.buildDiag(built, f, err))
+		if f.object == "" || attempt == maxBuildAttempts || !removeObject(built, f.object) {
+			break
+		}
+		s.Skipped = append(s.Skipped, f.object)
+		ds = append(ds, s.skippedDiag(f.object))
+	}
+	s.Doc = built
+	s.Order, _ = objectPaths(built)
+	if s.Built == nil {
+		return ds, ErrNotBuilt
+	}
+	return ds, nil
+}
+
+// sceneSchema is the scene file schema, built once.
+var sceneSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
+	return sceneformat.SceneSchema(nil)
+})
+
+// checkSchema validates the file against the scene schema and returns one error diagnostic per issue, placed on its line. A file that is not a single YAML document gets none: parse reports it.
+func (s *Scene) checkSchema() []diag.Diagnostic {
+	schema, err := sceneSchema()
+	if err != nil {
+		return []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: s.Path, Message: err.Error()}}
+	}
+	v, err := jsonschema.DecodeYAML(s.Data)
+	if err != nil {
+		return nil
+	}
+	var ve *jsonschema.ValidationError
+	if !errors.As(schema.Validate(v), &ve) {
+		return nil
+	}
+	ds := make([]diag.Diagnostic, 0, len(ve.Issues))
+	for _, is := range ve.Issues {
+		msg, fix := schemaMessage(is.Message)
+		d := diag.Diagnostic{
+			Severity: diag.Error,
+			Code:     diag.CodeSchema,
+			Stage:    diag.StageSchema,
+			File:     s.Path,
+			Field:    pointerPath(v, is.Path),
+			Message:  msg,
+			Fix:      fix,
+		}
+		d.Locate(s.Data)
+		ds = append(ds, d)
+	}
+	return ds
+}
+
+// knownKeys matches the list of allowed keys jsonschema appends to an unknown-key issue.
+var knownKeys = regexp.MustCompile(`^(unknown key "((?:[^"\\]|\\.)*)") \(known keys: ([^)]*)\)$`)
+
+// schemaMessage shortens an unknown-key issue, whose list of known keys runs to dozens of names, to the key and the closest known key as the fix.
+func schemaMessage(msg string) (string, string) {
+	m := knownKeys.FindStringSubmatch(msg)
+	if m == nil {
+		return msg, ""
+	}
+	key, err := strconv.Unquote(`"` + m[2] + `"`)
+	if err != nil {
+		return m[1], "remove the key"
+	}
+	if near := nearest(key, strings.Split(m[3], ", ")); near != "" {
+		return m[1], fmt.Sprintf("did you mean %q?", near)
+	}
+	return m[1], "remove the key"
+}
+
+// nearest returns the candidate closest to s by edit distance, when it is close enough to be a likely typo, or "".
+func nearest(s string, candidates []string) string {
+	best, bestD := "", 0
+	for _, c := range candidates {
+		d := editDistance(strings.ToLower(s), strings.ToLower(c))
+		if best == "" || d < bestD {
+			best, bestD = c, d
+		}
+	}
+	if best == "" || bestD > max(2, len(s)/3) {
+		return ""
+	}
+	return best
+}
+
+// editDistance is the Levenshtein distance between a and b, in bytes.
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(b)]
+}
+
+// parseDiag turns a ParseWith error into a diagnostic with the best position the error carries.
+func (s *Scene) parseDiag(err error) diag.Diagnostic {
+	d, ok := diag.FromLoadErr(err, diag.StageParse)
+	if !ok {
+		d = diag.Diagnostic{Severity: diag.Error, Code: diag.CodeParse, Stage: diag.StageParse, File: s.Path, Message: err.Error()}
+		var ce *sceneformat.ComponentError
+		if errors.As(err, &ce) {
+			d.Line, d.Column = ce.Line, ce.Column
+		}
+	}
+	if d.File == "" {
+		d.File = s.Path
+	}
+	d.Locate(s.Data)
+	return d
+}
+
+// lenientDecode decodes data into a scene document without rejecting unknown keys or values of the wrong type, so the lints can still look at a file that does not parse. It returns nil for data that is not YAML.
+func lenientDecode(data []byte) *sceneformat.SceneDoc {
+	var doc sceneformat.SceneDoc
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		var te *yaml.TypeError
+		if !errors.As(err, &te) {
+			return nil
+		}
+	}
+	return &doc
+}
+
+// resolveDiag reports a failure to resolve the scenes the file instances or inherits.
+func (s *Scene) resolveDiag(err error) diag.Diagnostic {
+	located := sceneformat.LocateError(err, s.Path, s.Data)
+	d, ok := diag.FromLoadErr(located, diag.StageBuild)
+	if !ok {
+		d = diag.Diagnostic{Severity: diag.Error, Stage: diag.StageBuild, File: s.Path, Message: err.Error()}
+	}
+	d.Code = diag.CodeBuildFailed
+	if errors.Is(err, fs.ErrNotExist) {
+		d.Code = diag.CodeMissingAsset
+	}
+	if d.File == "" {
+		d.File = s.Path
+	}
+	d.Locate(s.Data)
+	return d
+}
+
+// selectCamera makes the camera object id the only current camera of doc. It reports false, with a camera-unknown diagnostic, when doc has no camera object id; doc is then unchanged.
+func (s *Scene) selectCamera(doc *sceneformat.SceneDoc, id string) (diag.Diagnostic, bool) {
+	var cams []*sceneformat.ObjectDoc
+	found := false
+	walkDoc(doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
+		if o.Camera != nil {
+			cams = append(cams, o)
+			found = found || o.ID == id
+		}
+	})
+	if !found {
+		ids := make([]string, len(cams))
+		for i, c := range cams {
+			ids[i] = strconv.Quote(c.ID)
+		}
+		d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeCameraUnknown, Stage: diag.StageScene, File: s.Path, Object: id}
+		switch {
+		case len(cams) == 0:
+			d.Message = fmt.Sprintf("-camera %q: the scene has no camera object", id)
+			d.Fix = "add an object with a camera block, or leave out -camera"
+		default:
+			d.Message = fmt.Sprintf("-camera %q names no camera object; the cameras are %s", id, strings.Join(ids, ", "))
+			d.Fix = "pass one of the camera ids"
+		}
+		return d, false
+	}
+	for _, c := range cams {
+		c.Camera.Current = c.ID == id
+	}
+	return diag.Diagnostic{}, true
+}
+
+// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. Build errors are plain strings without a field path (https://github.com/nsgo-dev/nsgo-game/issues/3090), so this parses their pinned prefix.
+type buildFailure struct {
+	layer  string // the layer Build named, "" when the message has none
+	object string // the object Build named, which Load leaves out to retry; "" when the message names none
+	detail string // the message after the object prefix
+	inner  string // the object the detail names (a CSG child), or ""
+	field  string // the field on inner (or object) the detail is about, or ""
+	asset  string // the asset path the detail names, or ""
+}
+
+// quoted matches a Go %q string.
+const quoted = `("(?:[^"\\]|\\.)*")`
+
+var (
+	// buildPrefix matches the prefix scenemodel.Build puts on an object's error (scenemodel build.go: "scenemodel: layer %q object %q: %w").
+	buildPrefix = regexp.MustCompile(`^scenemodel: layer ` + quoted + ` object ` + quoted + `: `)
+	// detailPrefixes match the start of the wrapped error, naming the object or asset the problem is in (scenemodel csg.go and build.go).
+	csgShapePrefix   = regexp.MustCompile(`^csg shape ` + quoted + `: `)
+	csgCombinePrefix = regexp.MustCompile(`^csg combine ` + quoted + ` \(`)
+	csgPathPrefix    = regexp.MustCompile(`^csg polygon ` + quoted + `: path `)
+	materialPrefix   = regexp.MustCompile(`^material ` + quoted + `[: ]`)
+	modelPrefix      = regexp.MustCompile(`^model ` + quoted + `[: ]`)
+	csgMeshPrefix    = regexp.MustCompile(`^csg mesh ` + quoted + ` `)
+)
+
+// splitBuildError takes a scenemodel.Build error apart. When the message does not have the object prefix, only detail is set.
+func splitBuildError(err error) buildFailure {
+	msg := err.Error()
+	m := buildPrefix.FindStringSubmatch(msg)
+	if m == nil {
+		return buildFailure{detail: msg}
+	}
+	layer, err1 := strconv.Unquote(m[1])
+	object, err2 := strconv.Unquote(m[2])
+	if err1 != nil || err2 != nil {
+		return buildFailure{detail: msg}
+	}
+	f := buildFailure{layer: layer, object: object, detail: msg[len(m[0]):]}
+	unq := func(re *regexp.Regexp) (string, bool) {
+		sm := re.FindStringSubmatch(f.detail)
+		if sm == nil {
+			return "", false
+		}
+		v, err := strconv.Unquote(sm[1])
+		return v, err == nil
+	}
+	if id, ok := unq(csgShapePrefix); ok {
+		f.inner, f.field = id, "csg"
+	} else if id, ok := unq(csgCombinePrefix); ok {
+		f.inner, f.field = id, "csg"
+	} else if id, ok := unq(csgPathPrefix); ok {
+		f.inner, f.field = id, "csg.path"
+	} else if p, ok := unq(materialPrefix); ok {
+		f.asset, f.field = p, "material"
+	} else if p, ok := unq(modelPrefix); ok {
+		f.asset, f.field = p, "model"
+	} else if p, ok := unq(csgMeshPrefix); ok {
+		f.asset, f.field = p, "csg.mesh"
+	}
+	return f
+}
+
+// buildDiag reports a failed build, placed on the object (or the CSG child or the field naming the asset) it is about.
+func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f buildFailure, err error) diag.Diagnostic {
+	d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeBuildFailed, Stage: diag.StageBuild, File: s.Path, Object: f.object, Message: f.detail}
+	switch {
+	case errors.Is(err, csg.ErrInvalidInput), errors.Is(err, csg.ErrComplexityLimit):
+		d.Code = diag.CodeCSGFailed
+		d.Fix = "correct the CSG shape's parameters"
+	case errors.Is(err, fs.ErrNotExist):
+		d.Code = diag.CodeMissingAsset
+		if f.asset != "" {
+			d.Message = fmt.Sprintf("%s file %q does not exist", strings.ReplaceAll(f.field, ".", " "), f.asset)
+		}
+		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the scene's directory %q", filepath.ToSlash(s.Dir))
+	}
+	if f.object == "" {
+		return d
+	}
+	at := f.object
+	if f.inner != "" {
+		at = f.inner
+	} else if f.asset != "" && f.field == "material" {
+		at = materialOwner(doc, f.object, f.asset)
+	}
+	if at != f.object {
+		d.Object = at
+	}
+	d.Field, d.Line, d.Column = s.Locate(at, f.field)
+	if f.field != "" && !s.spells(at, f.field) {
+		// The field is not written on that object (a CSG child inherits its material), so point at the object.
+		d.Field, d.Line, d.Column = s.Locate(at, "")
+	}
+	return d
+}
+
+// spells reports whether the file writes field on the object id.
+func (s *Scene) spells(id, field string) bool {
+	base, ok := s.ObjectPath(id)
+	if !ok {
+		return false
+	}
+	l1, c1 := loaderr.FindField(s.Data, base)
+	l2, c2 := loaderr.FindField(s.Data, joinField(base, field))
+	return l1 != l2 || c1 != c2
+}
+
+// materialOwner returns the object in id's subtree, id first, that names the material file path, or id when none does.
+func materialOwner(doc *sceneformat.SceneDoc, id, path string) string {
+	owner := ""
+	inside := false
+	var walk func(o *sceneformat.ObjectDoc)
+	walk = func(o *sceneformat.ObjectDoc) {
+		if owner != "" {
+			return
+		}
+		if o.Material == path {
+			owner = o.ID
+			return
+		}
+		for i := range o.Children {
+			walk(&o.Children[i])
+		}
+	}
+	walkDoc(doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
+		if o.ID == id && !inside {
+			inside = true
+			walk(o)
+		}
+	})
+	if owner == "" {
+		return id
+	}
+	return owner
+}
+
+// skippedDiag notes that the object id was left out of the build.
+func (s *Scene) skippedDiag(id string) diag.Diagnostic {
+	d := diag.Diagnostic{
+		Severity: diag.Info,
+		Code:     diag.CodeObjectSkipped,
+		Stage:    diag.StageBuild,
+		File:     s.Path,
+		Object:   id,
+		Message:  fmt.Sprintf("object %q and its children were left out so the rest of the scene could be built", id),
+		Fix:      fmt.Sprintf("fix the build error reported for %q", id),
+	}
+	d.Field, d.Line, d.Column = s.Locate(id, "")
+	return d
+}
+
+// removeObject deletes the object id, with its children, from doc. It reports false when doc holds no such object.
+func removeObject(doc *sceneformat.SceneDoc, id string) bool {
+	var remove func(objs *[]sceneformat.ObjectDoc) bool
+	remove = func(objs *[]sceneformat.ObjectDoc) bool {
+		for i := range *objs {
+			if (*objs)[i].ID == id {
+				*objs = slices.Delete(*objs, i, i+1)
+				return true
+			}
+			if remove(&(*objs)[i].Children) {
+				return true
+			}
+		}
+		return false
+	}
+	for li := range doc.Layers {
+		if remove(&doc.Layers[li].Objects) {
+			return true
+		}
+	}
+	return false
+}

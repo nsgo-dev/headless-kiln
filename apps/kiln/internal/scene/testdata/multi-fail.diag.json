@@ -1,0 +1,57 @@
+{
+  "built": true,
+  "skipped": [
+    "crate",
+    "bowtie"
+  ],
+  "diagnostics": [
+    {
+      "severity": "info",
+      "code": "object-skipped",
+      "stage": "build",
+      "file": "multi-fail.scene.yaml",
+      "line": 24,
+      "column": 9,
+      "field": "layers[0].objects[3]",
+      "object": "crate",
+      "message": "object \"crate\" and its children were left out so the rest of the scene could be built",
+      "fix": "fix the build error reported for \"crate\""
+    },
+    {
+      "severity": "error",
+      "code": "missing-asset",
+      "stage": "build",
+      "file": "multi-fail.scene.yaml",
+      "line": 27,
+      "column": 9,
+      "field": "layers[0].objects[3].material",
+      "object": "crate",
+      "message": "material file \"materials/missing.material.yaml\" does not exist",
+      "fix": "create the file, or correct the path: it is relative to the scene's directory \"testdata\""
+    },
+    {
+      "severity": "info",
+      "code": "object-skipped",
+      "stage": "build",
+      "file": "multi-fail.scene.yaml",
+      "line": 28,
+      "column": 9,
+      "field": "layers[0].objects[4]",
+      "object": "bowtie",
+      "message": "object \"bowtie\" and its children were left out so the rest of the scene could be built",
+      "fix": "fix the build error reported for \"bowtie\""
+    },
+    {
+      "severity": "error",
+      "code": "csg-failed",
+      "stage": "build",
+      "file": "multi-fail.scene.yaml",
+      "line": 34,
+      "column": 13,
+      "field": "layers[0].objects[4].children[0].csg",
+      "object": "bowtie_body",
+      "message": "csg shape \"bowtie_body\": csg: invalid input: polygon has zero area",
+      "fix": "correct the CSG shape's parameters"
+    }
+  ]
+}

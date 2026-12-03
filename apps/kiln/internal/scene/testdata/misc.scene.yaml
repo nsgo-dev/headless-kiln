@@ -1,0 +1,44 @@
+version: 4
+name: Test
+environment:
+  sky:
+    kind: procedural
+  antialiasing: msaa4x
+  glow:
+    intensity: 0.5
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.5
+        posZ: 5
+        rotX: -0.2
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        light:
+          kind: directional
+          shadows: true
+          shadow:
+            bias: 0.01
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+        material: materials/ground.material.yaml
+      - id: puck
+        x: 1
+        "y": 0.1
+        rotation: 0.5
+        csg:
+          shape: cylinder
+          radius: 0.3
+          height: 0.2
+      - id: stretch
+        scaleX: 2
+        children:
+          - id: stretch_leaf
+            mesh: box

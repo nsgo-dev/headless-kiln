@@ -1,0 +1,383 @@
+// Package cli implements the kiln command line: a table of subcommands, each with its own flag set, writing to the streams of an app so tests can capture them.
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"strconv"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// Exit codes Run returns.
+const (
+	ExitOK      = 0 // success, or help that was asked for
+	ExitFailed  = 1 // the command failed or reported an error-severity diagnostic
+	ExitUsage   = 2 // the command was called wrongly
+	jsonVersion = 1 // version of every JSON document kiln writes to stdout
+)
+
+// app is what the subcommands read from and write to, and the parts a test replaces.
+type app struct {
+	stdin          io.Reader
+	stdout, stderr io.Writer
+	// lookPath finds an external program such as ffmpeg; nil means exec.LookPath.
+	lookPath func(file string) (string, error)
+}
+
+// command is one subcommand of kiln.
+type command struct {
+	// name is the word after kiln that runs it.
+	name string
+	// args is what follows [flags] in its usage line, if anything.
+	args string
+	// summary is the one line kiln help shows for it.
+	summary string
+	// define adds the command's flags to fs and returns what runs once they are parsed; args are the positional arguments, which may come before, between or after the flags.
+	define func(a *app, fs *flag.FlagSet) func(args []string) error
+}
+
+// commands are kiln's subcommands in the order kiln help lists them, help itself last. A command joins the table only once it is implemented.
+var commands = []*command{renderCommand, framesCommand, inspectCommand, checkCommand, schemaCommand}
+
+// helpSummary is the help subcommand's line in the listing.
+const helpSummary = "Show the commands, or one command's flags"
+
+// usageError is a mistake in how a command was called: it exits 2 and shows the command's usage.
+type usageError struct{ msg string }
+
+func (e *usageError) Error() string { return e.msg }
+
+// usagef returns a usageError with a formatted message.
+func usagef(format string, args ...any) error {
+	return &usageError{msg: fmt.Sprintf(format, args...)}
+}
+
+// errReported is returned by a command that already wrote why it failed (its diagnostics, or a JSON document with ok false): Run exits 1 without adding a message.
+var errReported = errors.New("failure already reported")
+
+// Run runs kiln with args, the arguments after the program name, and returns the exit code: ExitOK on success or help, ExitFailed when a command fails, ExitUsage when it is called wrongly.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return run(args, &app{stdin: stdin, stdout: stdout, stderr: stderr})
+}
+
+func run(args []string, a *app) int {
+	if len(args) == 0 {
+		printUsage(a.stderr)
+		return ExitUsage
+	}
+	name, rest := args[0], args[1:]
+	switch name {
+	case "help", "-h", "-help", "--help":
+		return help(rest, a)
+	}
+	c := lookup(name)
+	if c == nil {
+		fmt.Fprintf(a.stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands.\n", name)
+		return ExitUsage
+	}
+	out := &countingWriter{w: a.stdout}
+	ca := *a
+	ca.stdout = out
+	fs := newFlagSet(c, a.stderr)
+	exec := c.define(&ca, fs)
+	positional, err := parseInterspersed(fs, rest)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return ExitOK
+		}
+		failJSON(c, fs, rest, false, out, err)
+		return ExitUsage
+	}
+	if err := exec(positional); err != nil {
+		if errors.Is(err, errReported) {
+			failJSON(c, fs, rest, true, out, err)
+			return ExitFailed
+		}
+		fmt.Fprintf(a.stderr, "kiln %s: %v\n", c.name, err)
+		failJSON(c, fs, rest, true, out, err)
+		if _, ok := errors.AsType[*usageError](err); ok {
+			fs.Usage()
+			return ExitUsage
+		}
+		return ExitFailed
+	}
+	return ExitOK
+}
+
+// failJSON keeps the -json promise that stdout carries exactly one JSON document, also on failure: when the command has a -json flag that was asked for and the command wrote nothing to stdout, it writes a failure envelope there.
+func failJSON(c *command, fs *flag.FlagSet, rest []string, parsed bool, out *countingWriter, err error) {
+	if out.n > 0 || !jsonRequested(fs, rest, parsed) {
+		return
+	}
+	msg := err.Error()
+	if errors.Is(err, errReported) {
+		msg = "the command failed; see stderr"
+	}
+	_ = writeJSON(out, result{Version: jsonVersion, Command: c.name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}})
+}
+
+// jsonRequested reports whether -json is on: from the parsed flag when parsing succeeded, otherwise by looking for it in the raw arguments, since a failed parse leaves later flags unset.
+func jsonRequested(fs *flag.FlagSet, rest []string, parsed bool) bool {
+	f := fs.Lookup("json")
+	if f == nil {
+		return false
+	}
+	if parsed {
+		on, _ := strconv.ParseBool(f.Value.String())
+		return on
+	}
+	on := false
+	for _, arg := range rest {
+		if arg == "--" {
+			break
+		}
+		name, value, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		if !strings.HasPrefix(arg, "-") || name != "json" {
+			continue
+		}
+		if !hasValue {
+			on = true
+			continue
+		}
+		if v, err := strconv.ParseBool(value); err == nil {
+			on = v
+		}
+	}
+	return on
+}
+
+// result is the smallest JSON document a command writes with -json: every document kiln writes starts with these fields.
+type result struct {
+	Version     int               `json:"version"`
+	Command     string            `json:"command"`
+	OK          bool              `json:"ok"`
+	Error       string            `json:"error,omitempty"`
+	Diagnostics []diag.Diagnostic `json:"diagnostics"`
+}
+
+// writeJSON writes v to w as one JSON document indented by two spaces with a trailing newline, without HTML escaping.
+func writeJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	return enc.Encode(v)
+}
+
+// countingWriter counts the bytes a command writes to stdout, so Run knows whether a JSON document is already there.
+type countingWriter struct {
+	w io.Writer
+	n int64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// parseInterspersed parses args with fs, allowing flags after positional arguments (kiln check scene.yaml -json), and returns the positional arguments in order. A "--" ends the flags: everything after it is positional.
+func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var positional []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		consumed := len(args) - fs.NArg()
+		rest := fs.Args()
+		if consumed > 0 && args[consumed-1] == "--" {
+			// The flag package stops at "--" and drops it; a flag whose value is "--" would also end here, which kiln's flags never need.
+			return append(positional, rest...), nil
+		}
+		if len(rest) == 0 {
+			return positional, nil
+		}
+		positional = append(positional, rest[0])
+		args = rest[1:]
+	}
+}
+
+// help runs kiln help: the listing with no arguments, else the usage of the one command named.
+func help(args []string, a *app) int {
+	switch len(args) {
+	case 0:
+		printUsage(a.stdout)
+		return ExitOK
+	case 1:
+		if args[0] == "help" {
+			fmt.Fprintf(a.stdout, "usage: kiln help [command]\n\n%s.\n", helpSummary)
+			return ExitOK
+		}
+		c := lookup(args[0])
+		if c == nil {
+			fmt.Fprintf(a.stderr, "kiln help: unknown command %q\nRun 'kiln help' for the commands.\n", args[0])
+			return ExitUsage
+		}
+		fs := newFlagSet(c, a.stdout)
+		c.define(a, fs)
+		fs.Usage()
+		return ExitOK
+	default:
+		fmt.Fprintln(a.stderr, "usage: kiln help [command]")
+		return ExitUsage
+	}
+}
+
+// lookup returns the command called name, or nil.
+func lookup(name string) *command {
+	for _, c := range commands {
+		if c.name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// printUsage writes kiln's usage and the list of its commands to w.
+func printUsage(w io.Writer) {
+	fmt.Fprint(w, "usage: kiln <command> [flags] [arguments]\n\nCommands:\n")
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	for _, c := range commands {
+		fmt.Fprintf(tw, "  %s\t%s\n", c.name, c.summary)
+	}
+	fmt.Fprintf(tw, "  help\t%s\n", helpSummary)
+	_ = tw.Flush()
+	fmt.Fprint(w, "\nRun 'kiln help <command>' for a command's flags.\n")
+}
+
+// newFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.
+func newFlagSet(c *command, w io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet("kiln "+c.name, flag.ContinueOnError)
+	fs.SetOutput(w)
+	fs.Usage = func() {
+		fmt.Fprintf(w, "usage: %s\n\n%s.\n", c.usage(fs), c.summary)
+		hasFlags := false
+		fs.VisitAll(func(*flag.Flag) { hasFlags = true })
+		if hasFlags {
+			fmt.Fprint(w, "\nFlags:\n")
+			fs.PrintDefaults()
+		}
+	}
+	return fs
+}
+
+// usage returns how c is called, its usage line without the "usage: " in front; fs holds the command's flags.
+func (c *command) usage(fs *flag.FlagSet) string {
+	line := "kiln " + c.name
+	hasFlags := false
+	fs.VisitAll(func(*flag.Flag) { hasFlags = true })
+	if hasFlags {
+		line += " [flags]"
+	}
+	if c.args != "" {
+		line += " " + c.args
+	}
+	return line
+}
+
+// Shared flags.
+
+// Limits of the shared flags.
+const (
+	maxEdge = 8192 // largest -size width or height
+	maxSS   = 3    // largest -ss factor
+)
+
+// common holds the flags render, frames, inspect and check share; addCommon defines them.
+type common struct {
+	size   size
+	ss     int
+	anim   string
+	camera string
+	json   bool
+
+	// pose is whether -t and -frame are defined (render and inspect).
+	pose  bool
+	t     float64
+	frame int
+	tSet  bool // -t was given
+}
+
+// addCommon adds the shared flags to fs. With renders it adds -ss and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.
+func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
+	c := &common{size: size{W: 960, H: 540}, ss: 1, pose: pose}
+	if renders {
+		fs.Var(&c.size, "size", "output size `WxH`. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s")
+		fs.IntVar(&c.ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame", maxSS))
+	} else {
+		fs.Var(&c.size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
+	}
+	fs.StringVar(&c.anim, "anim", "", "animation sidecar `file` (*.anim.yaml)")
+	fs.StringVar(&c.camera, "camera", "", "render through the camera object with this `id` instead of the scene's current camera")
+	fs.BoolVar(&c.json, "json", false, "write one JSON document to stdout, also on failure")
+	if pose {
+		fs.Float64Var(&c.t, "t", 0, "pose time in `seconds`; excludes -frame")
+		fs.IntVar(&c.frame, "frame", 0, "pose at 1-based frame `n` of -anim, at t=(n-1)/fps; excludes -t")
+	}
+	return c
+}
+
+// validate checks the shared flags after fs is parsed and records which pose flag was given.
+func (c *common) validate(fs *flag.FlagSet) error {
+	if c.ss < 1 || c.ss > maxSS {
+		return usagef("-ss must be between 1 and %d, got %d", maxSS, c.ss)
+	}
+	if w, h := c.size.W*c.ss, c.size.H*c.ss; w > maxEdge || h > maxEdge {
+		return usagef("-size %s with -ss %d renders at %dx%d, larger than %dx%d", c.size.String(), c.ss, w, h, maxEdge, maxEdge)
+	}
+	if !c.pose {
+		return nil
+	}
+	frameSet := false
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "t":
+			c.tSet = true
+		case "frame":
+			frameSet = true
+		}
+	})
+	if c.tSet && frameSet {
+		return usagef("-t and -frame are mutually exclusive")
+	}
+	if c.tSet && (c.t < 0 || math.IsNaN(c.t) || math.IsInf(c.t, 0)) {
+		return usagef("-t must be a time of 0 or more seconds, got %v", c.t)
+	}
+	if frameSet {
+		if c.frame < 1 {
+			return usagef("-frame is 1-based, got %d", c.frame)
+		}
+		if c.anim == "" {
+			return usagef("-frame needs -anim, which sets the frame rate")
+		}
+	}
+	return nil
+}
+
+// size is a -size flag value, WxH in pixels.
+type size struct{ W, H int }
+
+func (s *size) String() string { return strconv.Itoa(s.W) + "x" + strconv.Itoa(s.H) }
+
+func (s *size) Set(v string) error {
+	ws, hs, ok := strings.Cut(strings.ToLower(v), "x")
+	if !ok {
+		return fmt.Errorf("want WxH, such as 960x540")
+	}
+	w, errW := strconv.Atoi(ws)
+	h, errH := strconv.Atoi(hs)
+	if errW != nil || errH != nil {
+		return fmt.Errorf("want WxH with whole numbers, such as 960x540")
+	}
+	if w < 1 || h < 1 || w > maxEdge || h > maxEdge {
+		return fmt.Errorf("width and height must be between 1 and %d", maxEdge)
+	}
+	s.W, s.H = w, h
+	return nil
+}
