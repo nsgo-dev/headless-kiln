@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Seat
+baseColor: '#2b2b30'
+roughness: 0.7

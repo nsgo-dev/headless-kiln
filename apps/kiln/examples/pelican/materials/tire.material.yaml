@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Tire
+baseColor: '#1f1f24'
+roughness: 0.85

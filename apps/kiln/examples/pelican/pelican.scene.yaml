@@ -1,0 +1,174 @@
+version: 4
+name: Pelican on a bicycle
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.35
+  tonemapping: aces
+  exposure: 1
+layers:
+  - name: main
+    objects:
+      - id: cam
+        x: 1.35
+        "y": 1.2
+        posZ: 2.9
+        rotX: -0.1244
+        rotY: 0.4357
+        camera:
+          fov: 35
+          current: true
+      - id: sun
+        "y": 4
+        rotX: -0.95
+        rotY: 0.35
+        light:
+          kind: directional
+          color: '#fff4e0'
+          intensity: 3
+          shadows: true
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+        material: materials/ground.material.yaml
+
+      # The bicycle faces +X with its right side towards +Z. Wheels and crank turn about local Z.
+      - id: bike
+        children:
+          # Frame tubes: each a csg cylinder (round axis along Y) in a one-child union, turned into the XY plane by rotZ.
+          - {id: seat_tube, x: -0.14, "y": 0.55, rotZ: 0.3097, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: seat_tube_s, csg: {shape: cylinder, radius: 0.022, height: 0.525, segments: 12}}]}
+          - {id: down_tube, x: 0.155, "y": 0.47, rotZ: -0.9018, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: down_tube_s, csg: {shape: cylinder, radius: 0.025, height: 0.548, segments: 12}}]}
+          - {id: top_tube, x: 0.0975, "y": 0.77, rotZ: -1.4703, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: top_tube_s, csg: {shape: cylinder, radius: 0.02, height: 0.598, segments: 12}}]}
+          - {id: head_tube, x: 0.385, "y": 0.75, rotZ: -0.1355, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: head_tube_s, csg: {shape: cylinder, radius: 0.028, height: 0.222, segments: 12}}]}
+          - {id: chainstay_r, x: -0.29, "y": 0.32, posZ: 0.045, rotZ: 1.4841, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: chainstay_r_s, csg: {shape: cylinder, radius: 0.015, height: 0.462, segments: 10}}]}
+          - {id: chainstay_l, x: -0.29, "y": 0.32, posZ: -0.045, rotZ: 1.4841, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: chainstay_l_s, csg: {shape: cylinder, radius: 0.015, height: 0.462, segments: 10}}]}
+          - {id: seatstay_r, x: -0.36, "y": 0.54, posZ: 0.045, rotZ: -0.6747, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: seatstay_r_s, csg: {shape: cylinder, radius: 0.014, height: 0.512, segments: 10}}]}
+          - {id: seatstay_l, x: -0.36, "y": 0.54, posZ: -0.045, rotZ: -0.6747, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: seatstay_l_s, csg: {shape: cylinder, radius: 0.014, height: 0.512, segments: 10}}]}
+          - {id: fork_r, x: 0.445, "y": 0.49, posZ: 0.045, rotZ: 0.4636, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: fork_r_s, csg: {shape: cylinder, radius: 0.016, height: 0.335, segments: 10}}]}
+          - {id: fork_l, x: 0.445, "y": 0.49, posZ: -0.045, rotZ: 0.4636, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: fork_l_s, csg: {shape: cylinder, radius: 0.016, height: 0.335, segments: 10}}]}
+          # Cross pieces along Z (rotX turns the cylinder's Y axis onto Z) tie the paired stays and fork blades to the centre tubes.
+          - {id: bottom_bracket, x: -0.06, "y": 0.3, rotX: 1.5708, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: bottom_bracket_s, csg: {shape: cylinder, radius: 0.03, height: 0.15, segments: 12}}]}
+          - {id: stay_bridge, x: -0.2, "y": 0.74, rotX: 1.5708, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: stay_bridge_s, csg: {shape: cylinder, radius: 0.016, height: 0.11, segments: 10}}]}
+          - {id: fork_crown, x: 0.37, "y": 0.64, rotX: 1.5708, material: materials/frame.material.yaml, csg: {op: union}, children: [{id: fork_crown_s, csg: {shape: cylinder, radius: 0.02, height: 0.11, segments: 10}}]}
+          - {id: rear_axle, x: -0.52, "y": 0.34, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: rear_axle_s, csg: {shape: cylinder, radius: 0.01, height: 0.12, segments: 8}}]}
+          - {id: front_axle, x: 0.52, "y": 0.34, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: front_axle_s, csg: {shape: cylinder, radius: 0.01, height: 0.12, segments: 8}}]}
+          - {id: seat_post, x: -0.225, "y": 0.83, rotZ: 0.3097, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: seat_post_s, csg: {shape: cylinder, radius: 0.014, height: 0.08, segments: 8}}]}
+          - {id: seat, x: -0.24, "y": 0.875, material: materials/seat.material.yaml, csg: {op: union}, children: [{id: seat_s, csg: {shape: box, size: [0.24, 0.035, 0.12]}}]}
+          - {id: stem, x: 0.39, "y": 0.905, rotZ: 0.2187, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: stem_s, csg: {shape: cylinder, radius: 0.016, height: 0.1, segments: 8}}]}
+          - {id: handlebar, x: 0.38, "y": 0.95, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: handlebar_s, csg: {shape: cylinder, radius: 0.014, height: 0.48, segments: 8}}]}
+          - {id: grip_r, x: 0.38, "y": 0.95, posZ: 0.2, rotX: 1.5708, material: materials/seat.material.yaml, csg: {op: union}, children: [{id: grip_r_s, csg: {shape: cylinder, radius: 0.02, height: 0.1, segments: 8}}]}
+          - {id: grip_l, x: 0.38, "y": 0.95, posZ: -0.2, rotX: 1.5708, material: materials/seat.material.yaml, csg: {op: union}, children: [{id: grip_l_s, csg: {shape: cylinder, radius: 0.02, height: 0.1, segments: 8}}]}
+
+          # Wheels: an unscaled pivot at each axle. The torus lies in XZ around Y, so rotX turns it upright into the wheel's XY plane.
+          - id: wheel_rear
+            x: -0.52
+            "y": 0.34
+            children:
+              - {id: tire_rear, rotX: 1.5708, material: materials/tire.material.yaml, csg: {op: union}, children: [{id: tire_rear_s, csg: {shape: torus, radius: 0.31, tubeRadius: 0.03, segments: 40, rings: 10}}]}
+              - {id: rim_rear, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: rim_rear_s, csg: {shape: torus, radius: 0.275, tubeRadius: 0.012, segments: 40, rings: 6}}]}
+              - {id: hub_rear, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: hub_rear_s, csg: {shape: cylinder, radius: 0.035, height: 0.08, segments: 12}}]}
+              - {id: spoke_rear_a, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: spoke_rear_a_s, csg: {shape: box, size: [0.54, 0.012, 0.012]}}]}
+              - {id: spoke_rear_b, rotZ: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: spoke_rear_b_s, csg: {shape: box, size: [0.54, 0.012, 0.012]}}]}
+              - {id: reflector_rear, x: 0.2, posZ: 0.012, rotZ: 0.0, material: materials/reflector.material.yaml, csg: {op: union}, children: [{id: reflector_rear_s, csg: {shape: box, size: [0.06, 0.03, 0.012]}}]}
+          - id: wheel_front
+            x: 0.52
+            "y": 0.34
+            children:
+              - {id: tire_front, rotX: 1.5708, material: materials/tire.material.yaml, csg: {op: union}, children: [{id: tire_front_s, csg: {shape: torus, radius: 0.31, tubeRadius: 0.03, segments: 40, rings: 10}}]}
+              - {id: rim_front, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: rim_front_s, csg: {shape: torus, radius: 0.275, tubeRadius: 0.012, segments: 40, rings: 6}}]}
+              - {id: hub_front, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: hub_front_s, csg: {shape: cylinder, radius: 0.035, height: 0.08, segments: 12}}]}
+              - {id: spoke_front_a, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: spoke_front_a_s, csg: {shape: box, size: [0.54, 0.012, 0.012]}}]}
+              - {id: spoke_front_b, rotZ: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: spoke_front_b_s, csg: {shape: box, size: [0.54, 0.012, 0.012]}}]}
+              - {id: reflector_front, x: 0.2, posZ: 0.012, material: materials/reflector.material.yaml, csg: {op: union}, children: [{id: reflector_front_s, csg: {shape: box, size: [0.06, 0.03, 0.012]}}]}
+
+          # Crank: a pivot at the bottom bracket with one arm through it and a pedal pivot at each tip. The pedals counter-spin, so they stay level, and each carries the empty its foot reaches for.
+          - id: crank
+            x: -0.06
+            "y": 0.3
+            children:
+              - {id: chainring, posZ: 0.07, rotX: 1.5708, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: chainring_s, csg: {shape: cylinder, radius: 0.09, height: 0.008, segments: 24}}]}
+              - {id: arm_r, x: 0.08, posZ: 0.08, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: arm_r_s, csg: {shape: box, size: [0.2, 0.025, 0.014]}}]}
+              - {id: arm_l, x: -0.08, posZ: -0.08, material: materials/steel.material.yaml, csg: {op: union}, children: [{id: arm_l_s, csg: {shape: box, size: [0.2, 0.025, 0.014]}}]}
+              - id: pedal_r
+                x: 0.16
+                posZ: 0.125
+                children:
+                  - {id: pedal_r_box, material: materials/seat.material.yaml, csg: {op: union}, children: [{id: pedal_r_box_s, csg: {shape: box, size: [0.1, 0.02, 0.08]}}]}
+                  - {id: pedal_r_foot, "y": 0.025}
+              - id: pedal_l
+                x: -0.16
+                posZ: -0.125
+                children:
+                  - {id: pedal_l_box, material: materials/seat.material.yaml, csg: {op: union}, children: [{id: pedal_l_box_s, csg: {shape: box, size: [0.1, 0.02, 0.08]}}]}
+                  - {id: pedal_l_foot, "y": 0.025}
+
+      # The pelican sits on the seat, leaning towards the handlebar. Joints are unscaled pivots; the scaled meshes are leaves.
+      - id: pelican
+        x: -0.24
+        "y": 0.9
+        children:
+          - {id: body, x: 0.02, "y": 0.17, rotZ: 0.15, scaleX: 0.5, scaleY: 0.37, scaleZ: 0.34, mesh: sphere, material: materials/feather.material.yaml}
+          - {id: tail, x: -0.18, "y": 0.18, material: materials/feather.material.yaml, csg: {op: union}, children: [{id: tail_s, csg: {shape: polygon, mode: depth, depth: 0.12, points: [[0, -0.04], [0, 0.05], [-0.16, 0.06], [-0.14, -0.02]]}}]}
+          - {id: wing_r, x: 0.39, "y": 0.175, posZ: 0.19, rotZ: 1.107, scaleX: 0.1, scaleY: 0.29, scaleZ: 0.05, mesh: capsule, material: materials/feather.material.yaml}
+          - {id: wing_l, x: 0.39, "y": 0.175, posZ: -0.19, rotZ: 1.107, scaleX: 0.1, scaleY: 0.29, scaleZ: 0.05, mesh: capsule, material: materials/feather.material.yaml}
+          # The neck is an S of two capsules; the head pivot at its top carries the keyed sway.
+          - id: neck
+            x: 0.17
+            "y": 0.28
+            children:
+              - {id: neck_lower, x: 0.04, "y": 0.08, rotZ: -0.4636, scaleX: 0.1, scaleY: 0.14, scaleZ: 0.1, mesh: capsule, material: materials/feather.material.yaml}
+              - {id: neck_upper, x: 0.05, "y": 0.25, rotZ: 0.3217, scaleX: 0.09, scaleY: 0.14, scaleZ: 0.09, mesh: capsule, material: materials/feather.material.yaml}
+              - id: head
+                x: 0.02
+                "y": 0.34
+                children:
+                  - {id: skull, "y": 0.02, scaleX: 0.17, scaleY: 0.14, scaleZ: 0.13, mesh: sphere, material: materials/feather.material.yaml}
+                  - {id: eye_r, x: 0.035, "y": 0.045, posZ: 0.055, scaleX: 0.035, scaleY: 0.035, scaleZ: 0.035, mesh: sphere, material: materials/eye.material.yaml}
+                  - {id: eye_l, x: 0.035, "y": 0.045, posZ: -0.055, scaleX: 0.035, scaleY: 0.035, scaleZ: 0.035, mesh: sphere, material: materials/eye.material.yaml}
+                  # The bill points forward and down from the front of the skull.
+                  - id: bill
+                    x: 0.06
+                    rotZ: -0.35
+                    children:
+                      - {id: beak, material: materials/beak.material.yaml, csg: {op: union}, children: [{id: beak_s, csg: {shape: polygon, mode: depth, depth: 0.07, points: [[0, -0.03], [0.48, -0.035], [0.5, -0.015], [0.46, 0], [0, 0.025]]}}]}
+                      # The pouch is the one real boolean: an egg under the beak minus a wider egg set higher leaves the sagging pouch.
+                      - id: pouch
+                        material: materials/pouch.material.yaml
+                        csg: {op: union}
+                        children:
+                          - {id: pouch_bag, x: 0.24, "y": -0.07, scaleX: 2.2, scaleY: 0.8, scaleZ: 0.45, csg: {shape: sphere, radius: 0.1, segments: 16, rings: 8}}
+                          - {id: pouch_cut, x: 0.24, "y": 0.035, scaleX: 2.6, scaleY: 0.65, scaleZ: 0.6, csg: {shape: sphere, radius: 0.1, segments: 16, rings: 8, op: subtract}}
+          # Legs: hip, knee and ankle are unscaled joints solved by IK; the thigh, shin and webbed foot are leaves.
+          - id: hip_r
+            x: 0.06
+            "y": 0.02
+            posZ: 0.09
+            children:
+              - {id: thigh_r, x: 0.05, "y": -0.204, rotZ: 0.2405, scaleX: 0.07, scaleY: 0.2, scaleZ: 0.07, mesh: capsule, material: materials/leg.material.yaml}
+              - id: knee_r
+                x: 0.1
+                "y": -0.408
+                children:
+                  - {id: shin_r, x: -0.05, "y": -0.204, rotZ: -0.2405, scaleX: 0.05, scaleY: 0.2, scaleZ: 0.05, mesh: capsule, material: materials/leg.material.yaml}
+                  - id: ankle_r
+                    x: -0.1
+                    "y": -0.408
+                    children:
+                      - {id: foot_r, "y": -0.01, rotX: 1.5708, material: materials/leg.material.yaml, csg: {op: union}, children: [{id: foot_r_s, csg: {shape: polygon, mode: depth, depth: 0.012, points: [[-0.02, 0], [0.13, -0.05], [0.13, 0.05]]}}]}
+          - id: hip_l
+            x: 0.06
+            "y": 0.02
+            posZ: -0.09
+            children:
+              - {id: thigh_l, x: 0.05, "y": -0.204, rotZ: 0.2405, scaleX: 0.07, scaleY: 0.2, scaleZ: 0.07, mesh: capsule, material: materials/leg.material.yaml}
+              - id: knee_l
+                x: 0.1
+                "y": -0.408
+                children:
+                  - {id: shin_l, x: -0.05, "y": -0.204, rotZ: -0.2405, scaleX: 0.05, scaleY: 0.2, scaleZ: 0.05, mesh: capsule, material: materials/leg.material.yaml}
+                  - id: ankle_l
+                    x: -0.1
+                    "y": -0.408
+                    children:
+                      - {id: foot_l, "y": -0.01, rotX: 1.5708, material: materials/leg.material.yaml, csg: {op: union}, children: [{id: foot_l_s, csg: {shape: polygon, mode: depth, depth: 0.012, points: [[-0.02, 0], [0.13, -0.05], [0.13, 0.05]]}}]}

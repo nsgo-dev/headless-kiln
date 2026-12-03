@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Reflector
+baseColor: '#f5c518'
+roughness: 0.3
