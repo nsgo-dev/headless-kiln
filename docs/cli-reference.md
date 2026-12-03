@@ -18,6 +18,7 @@ kiln render [flags] <scene.yaml>
 | `-camera id` |  | render through the camera object with this id instead of the scene's current camera |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o file` |  | output PNG file (default out/\<scene name>.png) |
 | `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
@@ -38,6 +39,7 @@ kiln frames [flags] <scene.yaml>
 | `-gif` |  | also write anim.gif from the rendered frames |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH; the frames must be consecutive |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o dir` |  | output dir (default out/\<scene name>) |
 | `-only list` |  | render only the frames in this comma-separated list, such as 1,7,13, under their own numbers |
 | `-range A:B` |  | render frames A:B only, 1-based and inclusive |
@@ -59,6 +61,7 @@ kiln inspect [flags] <scene.yaml>
 | `-camera id` |  | render through the camera object with this id instead of the scene's current camera |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-nodes` |  | add one record per object: world transform, bounds, triangles and where it lands on screen |
 | `-render` |  | also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render |
 | `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |

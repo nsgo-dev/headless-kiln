@@ -64,6 +64,7 @@ type inspectRender struct {
 	Width       int    `json:"width"`
 	Height      int    `json:"height"`
 	SS          int    `json:"ss"`
+	MSAA        int    `json:"msaa"`
 	PixelSHA256 string `json:"pixelSha256"`
 	MS          int64  `json:"ms"`
 	renderStats
@@ -150,7 +151,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 
 // renderOnce renders the scene's current pose for kiln inspect -render and records the stats and which nodes survived culling.
 func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath string) error {
-	sess, err := render.NewSession(in.sc.Built, render.Options{W: c.size.W, H: c.size.H, SS: c.ss})
+	sess, err := render.NewSession(in.sc.Built, c.renderOptions())
 	if err != nil {
 		return err
 	}
@@ -173,7 +174,7 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath strin
 		doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, st))
 	}
 	doc.Render = &inspectRender{
-		Width: c.size.W, Height: c.size.H, SS: c.ss,
+		Width: c.size.W, Height: c.size.H, SS: c.ss, MSAA: st.MSAA,
 		PixelSHA256: render.PixelHash(img), MS: st.Elapsed.Milliseconds(),
 		renderStats: *statsOf(st),
 	}

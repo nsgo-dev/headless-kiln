@@ -38,7 +38,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.anim.yaml -size 480x270 -ss 2 -gif
 ```
 
-`check` 和 `inspect` 用时远不到一秒。渲染会用满所有核心，在 12 核上每像素约 8 微秒：960x540 的一帧约 4 秒，480x270 约 1 秒，`-ss 2`（2 倍超采样）的耗时是原来的四倍。同一场景、时间和尺寸，在同一架构的每台机器上得到完全相同的像素；`manifest.json` 记录了架构和每一帧的哈希。
+`check` 和 `inspect` 用时远不到一秒。渲染会用满所有核心，在 12 核上每像素约 8 微秒：960x540 的一帧约 4 秒，480x270 约 1 秒，`-msaa 4` 平滑边缘只多花约 15%，`-ss 2`（2 倍超采样）的耗时是原来的四倍。同一场景、时间和尺寸，在同一架构的每台机器上得到完全相同的像素；`manifest.json` 记录了架构和每一帧的哈希。
 
 ## 文档
 

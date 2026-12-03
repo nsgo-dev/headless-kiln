@@ -154,8 +154,8 @@ func TestFrameRepeatsExactly(t *testing.T) {
 	}
 }
 
-// TestRecycleKeepsPixels poses the scene differently at every frame, as an animation does, so a recycle that lost a pose or kept a stale one from the device it replaced would change the hashes.
-func TestRecycleKeepsPixels(t *testing.T) {
+// TestPosesRenderIndependently poses the scene differently at every frame, as an animation does, and checks that one long-lived device renders each pose exactly as a fresh device does, in order and out of order, so no state of an earlier frame leaks into a later one.
+func TestPosesRenderIndependently(t *testing.T) {
 	b := loadBasic(t)
 	crate, ball := b.Objects["crate"], b.Objects["ball"]
 	if crate == nil || ball == nil {
@@ -171,44 +171,70 @@ func TestRecycleKeepsPixels(t *testing.T) {
 		bl.Pos.Y += 0.1 * float32(i)
 		ball.SetLocal(bl)
 	}
-	hashes := func(recycle int, order []int) ([]string, int) {
-		s := newSession(t, b, Options{W: 32, H: 18, RecycleEvery: recycle})
-		var out []string
-		devices := map[any]bool{}
-		for _, i := range order {
-			pose(i)
-			img, _ := frame(t, s)
-			out = append(out, PixelHash(img))
-			devices[s.sr] = true
-		}
-		return out, len(devices)
+	fresh := make([]string, 5)
+	for i := range fresh {
+		pose(i)
+		img, _ := frame(t, newSession(t, b, Options{W: 32, H: 18}))
+		fresh[i] = PixelHash(img)
 	}
-	order := []int{0, 1, 2, 3, 4}
-	plain, plainDevices := hashes(100, order)
-	recycled, recycledDevices := hashes(2, order)
-	every, _ := hashes(1, order)
-	for i := 1; i < len(plain); i++ {
-		if plain[i] == plain[i-1] {
+	for i := 1; i < len(fresh); i++ {
+		if fresh[i] == fresh[i-1] {
 			t.Fatalf("poses %d and %d render the same; the test needs every pose to differ", i-1, i)
 		}
 	}
-	for i := range plain {
-		if recycled[i] != plain[i] || every[i] != plain[i] {
-			t.Errorf("pose %d: RecycleEvery 2 %s, 1 %s, not recycled %s", i, recycled[i], every[i], plain[i])
+	for _, order := range [][]int{{0, 1, 2, 3, 4}, {4, 3, 2, 1, 0}} {
+		s := newSession(t, b, Options{W: 32, H: 18})
+		for _, i := range order {
+			pose(i)
+			img, _ := frame(t, s)
+			if got := PixelHash(img); got != fresh[i] {
+				t.Errorf("order %v, pose %d: one session %s, fresh session %s", order, i, got, fresh[i])
+			}
 		}
 	}
-	// Out of order, across recycles, each pose still renders as it did in order.
-	reversed, _ := hashes(2, []int{4, 3, 2, 1, 0})
-	for j, i := range []int{4, 3, 2, 1, 0} {
-		if reversed[j] != plain[i] {
-			t.Errorf("pose %d out of order: %s, in order %s", i, reversed[j], plain[i])
-		}
+}
+
+func TestMSAA(t *testing.T) {
+	b := loadBasic(t)
+	one := newSession(t, b, Options{W: 64, H: 36, MSAA: 1})
+	four := newSession(t, b, Options{W: 64, H: 36, MSAA: 4})
+	if one.Options().MSAA != 1 || four.Options().MSAA != 4 {
+		t.Fatalf("resolved msaa %d and %d, want 1 and 4", one.Options().MSAA, four.Options().MSAA)
 	}
-	if plainDevices != 1 {
-		t.Errorf("without recycling the session used %d devices, want 1", plainDevices)
+	a, _ := frame(t, one)
+	img, st := frame(t, four)
+	if st.MSAA != 4 || st.VisibleItems == 0 {
+		t.Fatalf("stats %+v: want msaa 4 and visible items", st)
 	}
-	if recycledDevices != 3 {
-		t.Errorf("RecycleEvery 2 over 5 frames used %d devices, want 3", recycledDevices)
+	if PixelHash(a) == PixelHash(img) {
+		t.Error("msaa 4 renders the same pixels as msaa 1; the edges should be blended")
+	}
+	assertGolden(t, "msaa4", img)
+}
+
+// TestMSAAFromScene checks that MSAA 0 follows the scene's environment.antialiasing.
+func TestMSAAFromScene(t *testing.T) {
+	for _, tc := range []struct {
+		aa   string
+		want int
+	}{{"", 1}, {"none", 1}, {"fxaa", 1}, {"msaa2x", 4}, {"msaa4x", 4}} {
+		t.Run(tc.aa, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join("testdata", "basic.scene.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := string(data)
+			if tc.aa != "" {
+				if !strings.Contains(src, "environment:\n") {
+					t.Fatal("basic scene has no environment block")
+				}
+				src = strings.Replace(src, "environment:\n", "environment:\n  antialiasing: "+tc.aa+"\n", 1)
+			}
+			s := newSession(t, buildScene(t, []byte(src), "basic.scene.yaml"), Options{W: 16, H: 9})
+			if got := s.Options().MSAA; got != tc.want {
+				t.Errorf("antialiasing %q: msaa %d, want %d", tc.aa, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -329,6 +355,7 @@ func TestNewSessionValidates(t *testing.T) {
 		{"ss too large", Options{W: 64, H: 36, SS: 4}, "outside 1..3"},
 		{"ss negative", Options{W: 64, H: 36, SS: -1}, "outside 1..3"},
 		{"internal edge", Options{W: 4097, H: 36, SS: 2}, "exceeds 8192"},
+		{"msaa 2", Options{W: 64, H: 36, MSAA: 2}, "not 1 or 4"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, err := NewSession(b, tc.o)
@@ -345,7 +372,7 @@ func TestNewSessionValidates(t *testing.T) {
 		t.Error("NewSession(nil) succeeded")
 	}
 	s := newSession(t, b, Options{W: 8, H: 8})
-	if o := s.Options(); o.SS != 1 || o.RecycleEvery != DefaultRecycleEvery {
+	if o := s.Options(); o.SS != 1 || o.MSAA != 1 {
 		t.Errorf("defaults: %+v", o)
 	}
 }
