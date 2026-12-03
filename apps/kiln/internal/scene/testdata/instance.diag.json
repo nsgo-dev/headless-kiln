@@ -1,0 +1,32 @@
+{
+  "built": true,
+  "skipped": [
+    "widget/knob"
+  ],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "missing-asset",
+      "stage": "build",
+      "file": "instance.scene.yaml",
+      "line": 25,
+      "column": 9,
+      "field": "layers[0].objects[4]",
+      "object": "widget/knob",
+      "message": "material file \"materials/gone.material.yaml\" does not exist",
+      "fix": "create the file, or correct the path: it is relative to the scene's directory \"testdata\""
+    },
+    {
+      "severity": "info",
+      "code": "object-skipped",
+      "stage": "build",
+      "file": "instance.scene.yaml",
+      "line": 25,
+      "column": 9,
+      "field": "layers[0].objects[4]",
+      "object": "widget/knob",
+      "message": "object \"widget/knob\" and its children were left out so the rest of the scene could be built",
+      "fix": "fix the build error reported for \"widget/knob\""
+    }
+  ]
+}

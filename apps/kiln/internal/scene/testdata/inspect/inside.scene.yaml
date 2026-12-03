@@ -1,0 +1,16 @@
+version: 4
+name: Inside
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        camera:
+          fov: 60
+          current: true
+      - id: room
+        "y": 1
+        scaleX: 4
+        scaleY: 4
+        scaleZ: 4
+        mesh: box

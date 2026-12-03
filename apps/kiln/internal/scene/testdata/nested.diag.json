@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "radians-expected",
+      "stage": "lint",
+      "file": "nested.scene.yaml",
+      "line": 33,
+      "column": 21,
+      "field": "layers[0].objects[3].children[0].children[0].children[0].rotZ",
+      "object": "finger",
+      "message": "rotZ: 45 is more than a full turn; scene rotations are radians",
+      "fix": "rotZ: 0.7854 (45 degrees in radians)"
+    }
+  ]
+}

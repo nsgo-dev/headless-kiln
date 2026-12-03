@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "csg-mesh-conflict",
+      "stage": "lint",
+      "file": "csg-mesh.scene.yaml",
+      "line": 26,
+      "column": 9,
+      "field": "layers[0].objects[3].mesh",
+      "object": "crate",
+      "message": "an object with csg draws only the CSG solid: its mesh is dropped",
+      "fix": "move the mesh to its own object"
+    }
+  ]
+}

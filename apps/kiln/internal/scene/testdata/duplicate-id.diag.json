@@ -1,0 +1,17 @@
+{
+  "built": false,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "parse",
+      "stage": "parse",
+      "file": "duplicate-id.scene.yaml",
+      "line": 27,
+      "column": 9,
+      "field": "layers[0].objects[4].id",
+      "message": "sceneformat: duplicate object id \"crate\"",
+      "fix": "correct the scene document to match its version's schema in docs/en/scene.md"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+version: 4
+name: Floating
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 2
+        posZ: 6
+        rotX: -0.2
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        light:
+          kind: directional
+      - id: ground
+        scaleX: 6
+        scaleZ: 6
+        mesh: plane
+      - id: table
+        "y": 0.5
+        mesh: box
+      - id: peg
+        x: 0.3
+        "y": 1
+        scaleX: 0.2
+        scaleY: 0.2
+        scaleZ: 0.2
+        mesh: box
+      - id: lamp
+        x: 0.1
+        children:
+          - id: shade
+            "y": 2.5
+            scaleX: 0.5
+            scaleY: 0.5
+            scaleZ: 0.5
+            mesh: box
+          - id: bulb
+            "y": 2.3
+            scaleX: 0.2
+            scaleY: 0.2
+            scaleZ: 0.2
+            mesh: sphere

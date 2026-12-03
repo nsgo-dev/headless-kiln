@@ -1,0 +1,11 @@
+version: 4
+name: NoCamera
+environment:
+  ambientIntensity: 0.5
+layers:
+  - name: main
+    objects:
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane

@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "radians-expected",
+      "stage": "lint",
+      "file": "radians.scene.yaml",
+      "line": 26,
+      "column": 9,
+      "field": "layers[0].objects[3].rotY",
+      "object": "crate",
+      "message": "rotY: 90 is more than a full turn; scene rotations are radians",
+      "fix": "rotY: 1.5708 (90 degrees in radians)"
+    }
+  ]
+}

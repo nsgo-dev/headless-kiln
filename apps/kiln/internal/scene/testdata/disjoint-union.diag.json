@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "csg-disjoint-union",
+      "stage": "lint",
+      "file": "disjoint-union.scene.yaml",
+      "line": 26,
+      "column": 9,
+      "field": "layers[0].objects[3].csg",
+      "object": "pair",
+      "message": "union \"pair\" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh",
+      "fix": "make each part its own object under an empty parent, and keep csg unions for parts that overlap"
+    }
+  ]
+}

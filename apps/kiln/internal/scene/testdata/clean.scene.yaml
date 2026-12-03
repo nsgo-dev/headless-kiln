@@ -1,0 +1,40 @@
+version: 4
+name: Test
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.5
+        posZ: 5
+        rotX: -0.2
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        light:
+          kind: directional
+          shadows: true
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+        material: materials/ground.material.yaml
+      - id: crate
+        "y": 0.5
+        rotY: 0.5
+        material: materials/red.material.yaml
+        csg:
+          op: union
+        children:
+          - id: crate_box
+            csg:
+              shape: box
+              size: [1, 1, 1]
+      - id: cam2
+        x: 4
+        "y": 1.5
+        rotY: 1.2
+        camera:
+          fov: 35

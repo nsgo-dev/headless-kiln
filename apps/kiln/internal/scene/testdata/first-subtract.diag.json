@@ -1,0 +1,18 @@
+{
+  "built": true,
+  "skipped": [],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "csg-first-op-ignored",
+      "stage": "lint",
+      "file": "first-subtract.scene.yaml",
+      "line": 31,
+      "column": 15,
+      "field": "layers[0].objects[3].children[0].csg.op",
+      "object": "hole",
+      "message": "op: subtract on the first part of combiner \"block\" is ignored: the first part is the solid the others combine with",
+      "fix": "put the solid to cut from first and give this part's op to a later part, or remove the op"
+    }
+  ]
+}

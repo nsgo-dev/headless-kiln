@@ -1,0 +1,39 @@
+version: 4
+name: Framing
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        posZ: 5
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        light:
+          kind: directional
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+      - id: far_left
+        x: -30
+        "y": 0.5
+        mesh: box
+      - id: post
+        x: 0.3
+        "y": 1
+        posZ: 5
+        scaleX: 0.4
+        scaleY: 2
+        scaleZ: 1
+        mesh: box
+      - id: pebble
+        "y": 0.01
+        posZ: -20
+        scaleX: 0.02
+        scaleY: 0.02
+        scaleZ: 0.02
+        mesh: box

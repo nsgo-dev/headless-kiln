@@ -1,0 +1,841 @@
+package scene
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// Thresholds of the checks Inspect runs on the built scene.
+const (
+	// TooSmallPx is the projected area in square output pixels below which an object is too small to see.
+	TooSmallPx = 16
+	// IslandGap is how far, in metres, each drawable's world bounds grow before two drawables count as touching.
+	IslandGap = 1e-3
+	// GroundY is the height in metres at or below which a drawable's bounds rest on the ground plane y=0.
+	GroundY = 1e-3
+	// FlatY is the largest bounds height in metres of a drawable that counts as a horizontal plane.
+	FlatY = 1e-3
+	// CoarseShadowFrac is the coarse-shadow threshold: the shadow texel is too large when it exceeds this fraction of the smallest visible caster.
+	CoarseShadowFrac = 0.25
+	// DegenerateCross is the squared length of a triangle's edge cross product at or below which it has no area.
+	DegenerateCross = 1e-12
+)
+
+// Shadow map resolutions scenemodel.Renderer uses; they are fixed in the renderer (game scenemodel/renderer.go:1162, 1172, 1182) and a scene file cannot change them.
+const (
+	DirShadowPx   = 512
+	SpotShadowPx  = 512
+	PointShadowPx = 256 // per cube face
+)
+
+// InspectOptions configures Inspect.
+type InspectOptions struct {
+	// Width and Height are the output size in pixels: they give the camera's aspect ratio, the projected boxes and the too-small check.
+	Width, Height int
+	// Nodes adds one record per object to the report.
+	Nodes bool
+	// AnimatedBy, when set, names the animation channels that move an object (spin, keys, ik); it fills the nodes' animatedBy.
+	AnimatedBy func(id string) []string
+}
+
+// Report is what Inspect measured on the built scene at its current pose. Its JSON form is part of kiln inspect's output; floats are rounded to 4 decimals so the output is stable.
+type Report struct {
+	Counts      Counts      `json:"counts"`
+	WorldBounds *Box        `json:"worldBounds,omitempty"`
+	Camera      *CameraInfo `json:"camera,omitempty"`
+	// Nodes has one record per object in document order; only with InspectOptions.Nodes.
+	Nodes   []NodeInfo  `json:"nodes,omitempty"`
+	Lights  []LightInfo `json:"lights"`
+	Islands []Island    `json:"islands"`
+}
+
+// Counts are the sizes of the built scene.
+type Counts struct {
+	Objects   int `json:"objects"`
+	Drawables int `json:"drawables"`
+	Lights    int `json:"lights"`
+	Cameras   int `json:"cameras"`
+	Triangles int `json:"triangles"`
+	Meshes    int `json:"meshes"`
+	Materials int `json:"materials"`
+}
+
+// Vec is a 3D vector rounded to 4 decimals.
+type Vec [3]float64
+
+// Box is an axis-aligned box in world space.
+type Box struct {
+	Min Vec `json:"min"`
+	Max Vec `json:"max"`
+}
+
+// CameraInfo is the camera the scene is seen through.
+type CameraInfo struct {
+	Object      string  `json:"object"`
+	Projection  string  `json:"projection"`
+	FOVDeg      float64 `json:"fovDeg,omitempty"`      // vertical field of view of a perspective camera
+	OrthoHeight float64 `json:"orthoHeight,omitempty"` // view height of an orthographic camera
+	Near        float64 `json:"near"`
+	Far         float64 `json:"far"`
+	Position    Vec     `json:"position"`
+	Forward     Vec     `json:"forward"`
+	Aspect      float64 `json:"aspect"`
+}
+
+// NodeInfo is one object of the scene.
+type NodeInfo struct {
+	ID     string `json:"id"`
+	Parent string `json:"parent,omitempty"`
+	// Kind is camera, light, mesh (the object draws geometry) or group.
+	Kind       string   `json:"kind"`
+	Line       int      `json:"line,omitempty"`
+	AnimatedBy []string `json:"animatedBy,omitempty"`
+	World      World    `json:"world"`
+	// AABB bounds the geometry the object itself draws, SubtreeAABB that of the object and its descendants; each is absent when there is none.
+	AABB                *Box        `json:"aabb,omitempty"`
+	SubtreeAABB         *Box        `json:"subtreeAabb,omitempty"`
+	Triangles           int         `json:"triangles"`
+	DegenerateTriangles int         `json:"degenerateTriangles"`
+	CastsShadow         bool        `json:"castsShadow"`
+	Screen              *ScreenInfo `json:"screen,omitempty"`
+	// VisibleAfterRender is whether any part of the object survived the renderer's culling; set by kiln inspect -render.
+	VisibleAfterRender *bool `json:"visibleAfterRender,omitempty"`
+}
+
+// World is an object's world transform; RotDeg are the Euler angles in degrees that compose as Rz·Ry·Rx, as the scene format's rotX, rotY and rotZ do.
+type World struct {
+	Pos    Vec `json:"pos"`
+	RotDeg Vec `json:"rotDeg"`
+	Scale  Vec `json:"scale"`
+}
+
+// ScreenInfo is where an object's subtree bounds land in the image.
+type ScreenInfo struct {
+	InFrustum bool `json:"inFrustum"`
+	// BehindCamera is set when a corner of the bounds is at or behind the camera's eye plane.
+	BehindCamera bool `json:"behindCamera"`
+	// BBoxPx is [minX, minY, maxX, maxY] in output pixels, top-left origin, of the corners in front of the camera, clamped to the image; absent when the bounds are outside the view.
+	BBoxPx *[4]float64 `json:"bboxPx,omitempty"`
+	// AreaFrac is BBoxPx's area as a fraction of the image.
+	AreaFrac float64 `json:"areaFrac"`
+}
+
+// LightInfo is one light of the scene and its shadow map.
+type LightInfo struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Shadows bool   `json:"shadows"`
+	// ShadowActive is whether the renderer draws this light's shadow: it is the first visible shadowed light of its kind and, for a directional light, the scene has bounds to fit the shadow map to.
+	ShadowActive bool `json:"shadowActive"`
+	ShadowMapPx  int  `json:"shadowMapPx,omitempty"`
+	// ShadowTexelWorld is the world size in metres of one directional shadow-map texel.
+	ShadowTexelWorld float64 `json:"shadowTexelWorld,omitempty"`
+}
+
+// Island is a group of drawables whose bounds touch one another. A grounded island holds the largest horizontal plane or rests on y=0.
+type Island struct {
+	Members  []string `json:"members"`
+	Grounded bool     `json:"grounded"`
+}
+
+// Inspect measures the built scene at its current pose, as kiln inspect reports it, and checks what the build cannot: whether there is a camera and light, whether the objects are in view and big enough to see, whether a part floats, and whether the shadow map is fine enough. Every object, light and island is listed in document order; the diagnostics are sorted. It returns nil, nil when nothing was built.
+func Inspect(s *Scene, o InspectOptions) (*Report, []diag.Diagnostic) {
+	if s == nil || s.Built == nil {
+		return nil, nil
+	}
+	if o.Width <= 0 || o.Height <= 0 {
+		o.Width, o.Height = 1, 1
+	}
+	in := newInspector(s, o)
+	rep := &Report{Counts: in.counts(), Lights: in.lights(), Islands: in.islands()}
+	if b, ok := s.Built.WorldBounds(); ok {
+		rep.WorldBounds = box(b)
+	}
+	rep.Camera = in.camera()
+	if !s.Built.HasSceneLighting() {
+		in.add("", "", diag.Warning, diag.CodeNoLights,
+			"the scene has no light objects and no environment section, so nothing lights it",
+			"add an object with light: {kind: directional}, or an environment section with an ambient intensity")
+	}
+	in.framing()
+	in.floating()
+	in.coarseShadow(rep.Lights)
+	if o.Nodes {
+		rep.Nodes = in.nodes()
+	}
+	diag.Sort(in.ds)
+	return rep, in.ds
+}
+
+// inspector holds the scene's objects and drawables with the measurements the checks share.
+type inspector struct {
+	s       *Scene
+	o       InspectOptions
+	objs    []*objInfo // document order
+	byID    map[string]*objInfo
+	draws   []drawInfo // visible drawables, in Built.Drawables order
+	camObj  *scenemodel.Camera
+	cam     *scene3d.Camera // nil without a camera
+	frustum math3d.Frustum
+	view    math3d.Mat4
+	ds      []diag.Diagnostic
+}
+
+type objInfo struct {
+	id       string
+	doc      *sceneformat.ObjectDoc
+	parent   *objInfo
+	node     *scene3d.Node
+	own, sub math3d.AABB // bounds of the drawables of the object, and of its subtree
+	draws    []int       // indices into inspector.draws of the object's own drawables
+	subDraws []int       // and of its subtree's, own first, then each child's in order
+	tris     int
+	degen    int
+	casts    bool
+	screen   screenInfo
+	isLight  bool
+	isCamera bool
+}
+
+// screenInfo is the projection of an object's subtree bounds.
+type screenInfo struct {
+	valid     bool // the subtree has bounds and there is a camera
+	inFrustum bool
+	behind    bool
+	bbox      [4]float32 // clamped pixels; meaningful when hasBox
+	hasBox    bool
+	area      float32 // square pixels
+}
+
+type drawInfo struct {
+	d     *scenemodel.Drawable
+	owner *objInfo
+	box   math3d.AABB
+}
+
+func newInspector(s *Scene, o InspectOptions) *inspector {
+	in := &inspector{s: s, o: o, byID: map[string]*objInfo{}}
+	byDoc := map[*sceneformat.ObjectDoc]*objInfo{}
+	walkDoc(s.Doc, func(od, parent *sceneformat.ObjectDoc, _ string) {
+		oi := &objInfo{id: od.ID, doc: od, parent: byDoc[parent], node: s.Built.Objects[od.ID], own: math3d.AABBEmpty(), sub: math3d.AABBEmpty()}
+		byDoc[od] = oi
+		in.objs = append(in.objs, oi)
+		if _, dup := in.byID[od.ID]; !dup {
+			in.byID[od.ID] = oi
+		}
+	})
+	for _, l := range s.Built.Lights {
+		if oi := in.byID[l.Object]; oi != nil {
+			oi.isLight = true
+		}
+	}
+	for _, c := range s.Built.Cameras {
+		if oi := in.byID[c.Object]; oi != nil {
+			oi.isCamera = true
+		}
+	}
+	for _, d := range s.Built.Drawables {
+		owner := in.byID[d.Object]
+		if owner == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			t, dg := countTriangles(d.Parts[pi].Mesh)
+			owner.tris += t
+			owner.degen += dg
+		}
+		if !shown(d.Node) {
+			continue
+		}
+		b := drawableBounds(d)
+		if b.Empty() {
+			continue
+		}
+		owner.casts = owner.casts || d.Shadow.CastsShadow()
+		owner.own = owner.own.Union(b)
+		owner.draws = append(owner.draws, len(in.draws))
+		in.draws = append(in.draws, drawInfo{d: d, owner: owner, box: b})
+	}
+	// Subtree bounds and drawables: children follow their parent in document order, so a reverse walk sees every child before its parent.
+	for i := len(in.objs) - 1; i >= 0; i-- {
+		oi := in.objs[i]
+		oi.sub = oi.sub.Union(oi.own)
+		oi.subDraws = append(slices.Clone(oi.draws), oi.subDraws...)
+		if p := oi.parent; p != nil {
+			p.sub = p.sub.Union(oi.sub)
+			p.subDraws = append(slices.Clone(oi.subDraws), p.subDraws...)
+		}
+	}
+	if c, ok := s.Built.ActiveCameraObject(); ok {
+		in.camObj = c
+		in.cam = c.SceneCamera(float32(o.Width) / float32(o.Height))
+		in.frustum = in.cam.Frustum()
+		in.view = in.cam.ViewMatrix()
+		for _, oi := range in.objs {
+			oi.screen = in.project(oi.sub)
+		}
+	} else {
+		in.add("", "", diag.Error, diag.CodeNoCamera, "the scene has no camera to look through",
+			"add an object with camera: {current: true}")
+	}
+	return in
+}
+
+// shown reports whether the node and its ancestors are visible and enabled, which is when scenemodel draws it.
+func shown(n *scene3d.Node) bool {
+	return n != nil && n.EffectiveVisible() && n.EffectiveEnabled()
+}
+
+// drawableBounds is the world bounds of every part d draws, as scenemodel.Built.WorldBounds measures them.
+func drawableBounds(d *scenemodel.Drawable) math3d.AABB {
+	b := math3d.AABBEmpty()
+	world := d.Node.WorldMatrix()
+	for pi := range d.Parts {
+		if pb := d.Parts[pi].Mesh.Bounds(); !pb.Empty() {
+			b = b.Union(pb.Transform(world))
+		}
+	}
+	return b
+}
+
+// countTriangles returns how many triangles m has and how many of them have no area.
+func countTriangles(m render3d.Mesh) (tris, degenerate int) {
+	at := func(i int) int { return i }
+	n := len(m.Positions)
+	if m.Indexed() {
+		n = len(m.Indices)
+		at = func(i int) int { return int(m.Indices[i]) }
+	}
+	for i := 0; i+2 < n; i += 3 {
+		a, b, c := at(i), at(i+1), at(i+2)
+		tris++
+		if max(a, b, c) >= len(m.Positions) {
+			degenerate++
+			continue
+		}
+		pa, pb, pc := m.Positions[a], m.Positions[b], m.Positions[c]
+		e1 := [3]float64{float64(pb.X - pa.X), float64(pb.Y - pa.Y), float64(pb.Z - pa.Z)}
+		e2 := [3]float64{float64(pc.X - pa.X), float64(pc.Y - pa.Y), float64(pc.Z - pa.Z)}
+		cx := e1[1]*e2[2] - e1[2]*e2[1]
+		cy := e1[2]*e2[0] - e1[0]*e2[2]
+		cz := e1[0]*e2[1] - e1[1]*e2[0]
+		if cx*cx+cy*cy+cz*cz <= DegenerateCross {
+			degenerate++
+		}
+	}
+	return tris, degenerate
+}
+
+// project measures where the box b lands in the image of the inspector's camera.
+func (in *inspector) project(b math3d.AABB) screenInfo {
+	if b.Empty() || in.cam == nil {
+		return screenInfo{}
+	}
+	si := screenInfo{valid: true, inFrustum: in.frustum.IntersectsAABB(b)}
+	w, h := float32(in.o.Width), float32(in.o.Height)
+	minX, minY := float32(math.Inf(1)), float32(math.Inf(1))
+	maxX, maxY := float32(math.Inf(-1)), float32(math.Inf(-1))
+	front := 0
+	for _, p := range corners(b) {
+		// The view looks down -Z, so a corner with view z at or above zero is at or behind the eye plane.
+		if in.view.TransformPoint(p).Z >= -1e-6 {
+			si.behind = true
+			continue
+		}
+		sp, _, _ := in.cam.WorldToScreen(p, w, h)
+		minX, minY = min(minX, sp.X), min(minY, sp.Y)
+		maxX, maxY = max(maxX, sp.X), max(maxY, sp.Y)
+		front++
+	}
+	if !si.inFrustum || front == 0 {
+		return si
+	}
+	x0, y0 := clamp(minX, 0, w), clamp(minY, 0, h)
+	x1, y1 := clamp(maxX, 0, w), clamp(maxY, 0, h)
+	si.bbox, si.hasBox, si.area = [4]float32{x0, y0, x1, y1}, true, (x1-x0)*(y1-y0)
+	return si
+}
+
+func clamp(v, lo, hi float32) float32 { return min(max(v, lo), hi) }
+
+// corners returns the 8 corners of b.
+func corners(b math3d.AABB) [8]math3d.Vec3 {
+	var cs [8]math3d.Vec3
+	for i := range cs {
+		c := b.Min
+		if i&1 != 0 {
+			c.X = b.Max.X
+		}
+		if i&2 != 0 {
+			c.Y = b.Max.Y
+		}
+		if i&4 != 0 {
+			c.Z = b.Max.Z
+		}
+		cs[i] = c
+	}
+	return cs
+}
+
+// add records a scene finding about field on the object id ("" for the scene as a whole).
+func (in *inspector) add(id, field, severity, code, msg, fix string) *diag.Diagnostic {
+	d := diag.Diagnostic{Severity: severity, Code: code, Stage: diag.StageScene, File: in.s.Path, Object: id, Message: msg, Fix: fix}
+	if id != "" {
+		d.Field, d.Line, d.Column = in.s.Locate(id, field)
+	}
+	in.ds = append(in.ds, d)
+	return &in.ds[len(in.ds)-1]
+}
+
+func (in *inspector) counts() Counts {
+	c := Counts{
+		Objects:   len(in.objs),
+		Drawables: len(in.s.Built.Drawables),
+		Lights:    len(in.s.Built.Lights),
+		Cameras:   len(in.s.Built.Cameras),
+		Meshes:    in.s.Built.Meshes,
+		Materials: in.s.Built.Materials,
+	}
+	for _, oi := range in.objs {
+		c.Triangles += oi.tris
+	}
+	return c
+}
+
+func (in *inspector) camera() *CameraInfo {
+	if in.cam == nil {
+		return nil
+	}
+	doc := &in.camObj.Doc
+	ci := &CameraInfo{
+		Object:     in.camObj.Object,
+		Projection: string(doc.EffectiveProjection()),
+		Near:       r4(doc.EffectiveNear()),
+		Far:        r4(doc.EffectiveFar()),
+		Position:   vec(in.cam.Pos),
+		Forward:    vec(in.cam.Forward()),
+		Aspect:     r4(float32(in.o.Width) / float32(in.o.Height)),
+	}
+	if doc.EffectiveProjection() == sceneformat.ProjectionOrthographic {
+		ci.OrthoHeight = r4(doc.EffectiveOrthoHeight())
+	} else {
+		ci.FOVDeg = r4(doc.EffectiveFOV())
+	}
+	return ci
+}
+
+// lights lists the scene's lights. The renderer gives a shadow map to the first visible, enabled shadowed light of each kind (scenemodel Built.ShadowLights); the directional one is fitted to the scene's world bounds every frame (scenemodel Renderer.PrepareScene).
+func (in *inspector) lights() []LightInfo {
+	out := []LightInfo{}
+	first := map[sceneformat.LightKind]bool{}
+	for _, l := range in.s.Built.Lights {
+		li := LightInfo{ID: l.Object, Kind: string(l.Doc.Kind), Shadows: l.Doc.Shadows}
+		if l.Doc.Shadows && shown(l.Node) && !first[l.Doc.Kind] {
+			first[l.Doc.Kind] = true
+			switch l.Doc.Kind {
+			case sceneformat.LightDirectional:
+				if texel, ok := in.dirShadowTexel(l); ok {
+					li.ShadowActive, li.ShadowMapPx, li.ShadowTexelWorld = true, DirShadowPx, r4(texel)
+				}
+			case sceneformat.LightSpot:
+				li.ShadowActive, li.ShadowMapPx = true, SpotShadowPx
+			case sceneformat.LightPoint:
+				li.ShadowActive, li.ShadowMapPx = true, PointShadowPx
+			}
+		}
+		out = append(out, li)
+	}
+	return out
+}
+
+// dirShadowTexel returns the world size of one texel of the directional shadow map lit by l, and false when the renderer would not draw it: the map is fitted with the default texel-snapped configuration to the scene's world bounds (render3d DirectionalShadowConfig.FitBounds).
+func (in *inspector) dirShadowTexel(l *scenemodel.Light) (float32, bool) {
+	bounds, ok := in.s.Built.WorldBounds()
+	if !ok {
+		return 0, false
+	}
+	cfg := render3d.DefaultDirectionalShadowConfig()
+	cfg.Resolution = DirShadowPx
+	dir := l.Node.WorldTransform().Rot.Norm().RotateVec3(math3d.Vec3Forward())
+	if dir.LenSq() <= 1e-12 {
+		dir = math3d.Vec3Forward()
+	}
+	if _, err := cfg.FitBounds(dir, bounds); err != nil {
+		return 0, false
+	}
+	return ShadowExtent(bounds) / DirShadowPx, true
+}
+
+// ShadowExtent is the width in metres of the directional shadow map fitted to bounds with texel snapping on: the bounds' diagonal with a margin of at least one texel per side, rounded up to a sixteenth of the next power of two (render3d shadow.go, DirectionalShadowConfig.FitBounds and quantizeShadowExtent).
+func ShadowExtent(bounds math3d.AABB) float32 {
+	diameter := max(bounds.Max.Sub(bounds.Min).Len(), 1e-3)
+	v := diameter * max(1.02, 1+2/float32(DirShadowPx))
+	pow2 := float32(math.Exp2(math.Ceil(math.Log2(float64(v)))))
+	step := pow2 / 16
+	return float32(math.Ceil(float64(v/step))) * step
+}
+
+// coarseShadow reports a directional shadow map whose texel is too large for the smallest visible caster to cast a recognisable shadow. A caster's size is the middle edge of its bounds, so a thin plate or rod still counts by its width.
+func (in *inspector) coarseShadow(lights []LightInfo) {
+	var sun *LightInfo
+	for i := range lights {
+		if lights[i].Kind == string(sceneformat.LightDirectional) && lights[i].ShadowActive {
+			sun = &lights[i]
+			break
+		}
+	}
+	if sun == nil || in.cam == nil {
+		return
+	}
+	smallest, size := "", float32(math.Inf(1))
+	for _, d := range in.draws {
+		if !d.d.Shadow.CastsShadow() || !in.frustum.IntersectsAABB(d.box) {
+			continue
+		}
+		s := d.box.Size()
+		e := []float32{s.X, s.Y, s.Z}
+		slices.Sort(e)
+		if e[1] < size {
+			smallest, size = d.owner.id, e[1]
+		}
+	}
+	texel := float32(sun.ShadowTexelWorld)
+	if smallest == "" || texel <= CoarseShadowFrac*size {
+		return
+	}
+	bounds, _ := in.s.Built.WorldBounds()
+	in.add(sun.ID, "light.shadows", diag.Info, diag.CodeCoarseShadow,
+		fmt.Sprintf("one shadow-map texel is %s m, more than a quarter of %q (%s m across), so its shadow will be blocky or missing", num(float64(texel)), smallest, num(r4(size))),
+		fmt.Sprintf("shrink the scene's extent, usually the ground: the %d px shadow map spans every drawable's bounds, %s m across", DirShadowPx, num(r4(ShadowExtent(bounds)))))
+}
+
+// framing checks every object's subtree bounds against the camera: outside-view (error), behind-camera and too-small (warnings), each reported on the topmost object it holds for, and camera-inside on each object whose own geometry encloses the camera.
+func (in *inspector) framing() {
+	if in.cam == nil {
+		return
+	}
+	camID := in.camObj.Object
+	outside := func(oi *objInfo) bool { return oi.screen.valid && !oi.screen.inFrustum }
+	// A horizontal plane, such as the ground, reaching behind the camera hides nothing.
+	behind := func(oi *objInfo) bool {
+		return oi.screen.valid && oi.screen.behind && !outside(oi) && oi.sub.Size().Y > FlatY
+	}
+	small := func(oi *objInfo) bool {
+		return oi.screen.valid && oi.screen.hasBox && !oi.screen.behind && oi.screen.area < TooSmallPx
+	}
+	topmost := func(oi *objInfo, test func(*objInfo) bool) bool {
+		return test(oi) && (oi.parent == nil || !test(oi.parent))
+	}
+	for _, oi := range in.objs {
+		c := oi.sub.Center()
+		switch {
+		case topmost(oi, outside):
+			in.add(oi.id, "", diag.Error, diag.CodeOutsideView,
+				fmt.Sprintf("%q is outside the view of camera %q: nothing of it is drawn", oi.id, camID),
+				fmt.Sprintf("move it into view, or aim camera %q at its centre %s", camID, fmtVec(vec(c))))
+		case topmost(oi, behind):
+			in.add(oi.id, "", diag.Warning, diag.CodeBehindCamera,
+				fmt.Sprintf("part of %q is behind camera %q, so the camera sits in or right next to it and the near plane cuts it", oi.id, camID),
+				fmt.Sprintf("move camera %q back, or move %q in front of it", camID, oi.id))
+		case topmost(oi, small):
+			in.add(oi.id, "", diag.Warning, diag.CodeTooSmall,
+				fmt.Sprintf("%q covers %s square pixels at %dx%d, too small to see", oi.id, num(r4(oi.screen.area)), in.o.Width, in.o.Height),
+				fmt.Sprintf("move camera %q closer, narrow its field of view, or render larger", camID))
+		}
+		if !oi.own.Empty() && strictlyInside(oi.own, in.cam.Pos) {
+			in.add(oi.id, "", diag.Warning, diag.CodeCameraInside,
+				fmt.Sprintf("camera %q is inside the bounds of %q, so it may look out from within it", camID, oi.id),
+				fmt.Sprintf("move camera %q out of %q", camID, oi.id))
+		}
+	}
+}
+
+func strictlyInside(b math3d.AABB, p math3d.Vec3) bool {
+	return p.X > b.Min.X && p.X < b.Max.X && p.Y > b.Min.Y && p.Y < b.Max.Y && p.Z > b.Min.Z && p.Z < b.Max.Z
+}
+
+// islandSets groups the drawables into islands by union-find over bounds grown by IslandGap, and returns each island's drawable indices, islands ordered by their first drawable, and which are grounded.
+func (in *inspector) islandSets() (sets [][]int, grounded []bool) {
+	n := len(in.draws)
+	parent := make([]int, n)
+	for i := range parent {
+		parent[i] = i
+	}
+	var find func(int) int
+	find = func(i int) int {
+		for parent[i] != i {
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		}
+		return i
+	}
+	for i := range n {
+		for j := i + 1; j < n; j++ {
+			if touching(in.draws[i].box, in.draws[j].box) {
+				ri, rj := find(i), find(j)
+				if ri != rj {
+					parent[max(ri, rj)] = min(ri, rj)
+				}
+			}
+		}
+	}
+	ground := in.groundPlane()
+	index := map[int]int{}
+	for i := range n {
+		r := find(i)
+		k, ok := index[r]
+		if !ok {
+			k = len(sets)
+			index[r] = k
+			sets = append(sets, nil)
+			grounded = append(grounded, false)
+		}
+		sets[k] = append(sets[k], i)
+		if i == ground || in.draws[i].box.Min.Y <= GroundY {
+			grounded[k] = true
+		}
+	}
+	return sets, grounded
+}
+
+// groundPlane returns the index of the horizontal plane drawable with the largest area, or -1.
+func (in *inspector) groundPlane() int {
+	best, area := -1, float32(0)
+	for i, d := range in.draws {
+		s := d.box.Size()
+		if s.Y <= FlatY && s.X*s.Z > area {
+			best, area = i, s.X*s.Z
+		}
+	}
+	return best
+}
+
+func touching(a, b math3d.AABB) bool {
+	return a.Min.X-IslandGap <= b.Max.X+IslandGap && a.Max.X+IslandGap >= b.Min.X-IslandGap &&
+		a.Min.Y-IslandGap <= b.Max.Y+IslandGap && a.Max.Y+IslandGap >= b.Min.Y-IslandGap &&
+		a.Min.Z-IslandGap <= b.Max.Z+IslandGap && a.Max.Z+IslandGap >= b.Min.Z-IslandGap
+}
+
+func (in *inspector) islands() []Island {
+	sets, grounded := in.islandSets()
+	out := make([]Island, len(sets))
+	for k, set := range sets {
+		out[k] = Island{Members: in.members(set), Grounded: grounded[k]}
+	}
+	return out
+}
+
+// members returns the ids of the objects owning the drawables set, each once, in document order of first appearance.
+func (in *inspector) members(set []int) []string {
+	ids := []string{}
+	for _, i := range set {
+		if id := in.draws[i].owner.id; !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// floating reports every island that touches neither the ground nor anything resting on it, when the scene has a grounded island to compare with. The suggested move is the smallest per-axis shift that makes one of the island's drawables touch a grounded drawable; it is given for the topmost object whose subtree holds only the island's drawables, in that object's parent space.
+func (in *inspector) floating() {
+	sets, grounded := in.islandSets()
+	var ground []int
+	for k, set := range sets {
+		if grounded[k] {
+			ground = append(ground, set...)
+		}
+	}
+	if len(ground) == 0 {
+		return
+	}
+	for k, set := range sets {
+		if grounded[k] {
+			continue
+		}
+		var best math3d.Vec3
+		bestLen, toward := float32(math.Inf(1)), ""
+		for _, i := range set {
+			for _, g := range ground {
+				d := separation(in.draws[i].box, in.draws[g].box)
+				if l := d.Len(); l < bestLen {
+					best, bestLen, toward = d, l, in.draws[g].owner.id
+				}
+			}
+		}
+		inIsland := map[int]bool{}
+		for _, i := range set {
+			inIsland[i] = true
+		}
+		for _, root := range in.islandRoots(set, inIsland) {
+			delta := best
+			if p := root.node.Parent(); p != nil {
+				delta = toParentSpace(p.WorldTransform(), best)
+			}
+			delta = math3d.Vec3{X: float32(r4(delta.X)), Y: float32(r4(delta.Y)), Z: float32(r4(delta.Z))}
+			members := in.members(set)
+			d := in.add(root.id, "", diag.Warning, diag.CodeFloatingPart,
+				fmt.Sprintf("%q floats %s m from %q: the bounds of its parts (%s) touch neither the ground nor anything resting on it", root.id, num(r4(bestLen)), toward, strings.Join(quoteAll(members), ", ")),
+				fmt.Sprintf("move %q by %s in its parent's space, or connect it to the rest", root.id, fmtVec(vec(delta))))
+			d.Suggest = &diag.Suggest{Object: root.id, PosDelta: [3]float32{delta.X, delta.Y, delta.Z}}
+		}
+	}
+}
+
+// islandRoots returns, in document order, the topmost objects whose subtree drawables all belong to the island, reached by climbing from each owner of the island's drawables.
+func (in *inspector) islandRoots(set []int, inIsland map[int]bool) []*objInfo {
+	only := func(oi *objInfo) bool {
+		for _, i := range oi.subDraws {
+			if !inIsland[i] {
+				return false
+			}
+		}
+		return true
+	}
+	seen := map[*objInfo]bool{}
+	for _, i := range set {
+		oi := in.draws[i].owner
+		for oi.parent != nil && only(oi.parent) {
+			oi = oi.parent
+		}
+		seen[oi] = true
+	}
+	var roots []*objInfo
+	for _, oi := range in.objs {
+		if seen[oi] {
+			roots = append(roots, oi)
+		}
+	}
+	return roots
+}
+
+// separation returns the per-axis shift that moves a until it touches b: zero on an axis where they overlap.
+func separation(a, b math3d.AABB) math3d.Vec3 {
+	axis := func(amin, amax, bmin, bmax float32) float32 {
+		switch {
+		case amax < bmin:
+			return bmin - amax
+		case amin > bmax:
+			return bmax - amin
+		}
+		return 0
+	}
+	return math3d.Vec3{
+		X: axis(a.Min.X, a.Max.X, b.Min.X, b.Max.X),
+		Y: axis(a.Min.Y, a.Max.Y, b.Min.Y, b.Max.Y),
+		Z: axis(a.Min.Z, a.Max.Z, b.Min.Z, b.Max.Z),
+	}
+}
+
+// toParentSpace converts the world displacement d into the space of a parent with world transform p: S⁻¹·R⁻¹·d.
+func toParentSpace(p math3d.Transform, d math3d.Vec3) math3d.Vec3 {
+	v := p.Rot.Norm().Inverse().RotateVec3(d)
+	div := func(x, s float32) float32 {
+		if s == 0 {
+			return x
+		}
+		return x / s
+	}
+	return math3d.Vec3{X: div(v.X, p.Scale.X), Y: div(v.Y, p.Scale.Y), Z: div(v.Z, p.Scale.Z)}
+}
+
+func (in *inspector) nodes() []NodeInfo {
+	out := make([]NodeInfo, 0, len(in.objs))
+	for _, oi := range in.objs {
+		ni := NodeInfo{ID: oi.id, Kind: oi.kind(), Triangles: oi.tris, DegenerateTriangles: oi.degen, CastsShadow: oi.casts}
+		if oi.parent != nil {
+			ni.Parent = oi.parent.id
+		}
+		_, ni.Line, _ = in.s.Locate(oi.id, "")
+		if in.o.AnimatedBy != nil {
+			ni.AnimatedBy = in.o.AnimatedBy(oi.id)
+		}
+		if oi.node != nil {
+			wt := oi.node.WorldTransform()
+			x, y, z := eulerZYX(wt.Rot)
+			ni.World = World{Pos: vec(wt.Pos), RotDeg: Vec{rd(x), rd(y), rd(z)}, Scale: vec(wt.Scale)}
+		}
+		if !oi.own.Empty() {
+			ni.AABB = box(oi.own)
+		}
+		if !oi.sub.Empty() {
+			ni.SubtreeAABB = box(oi.sub)
+		}
+		if si := oi.screen; si.valid {
+			ni.Screen = &ScreenInfo{InFrustum: si.inFrustum, BehindCamera: si.behind}
+			if si.hasBox {
+				ni.Screen.BBoxPx = &[4]float64{r4(si.bbox[0]), r4(si.bbox[1]), r4(si.bbox[2]), r4(si.bbox[3])}
+				ni.Screen.AreaFrac = r4(si.area / float32(in.o.Width*in.o.Height))
+			}
+		}
+		out = append(out, ni)
+	}
+	return out
+}
+
+func (oi *objInfo) kind() string {
+	switch {
+	case oi.isCamera:
+		return "camera"
+	case oi.isLight:
+		return "light"
+	case oi.tris > 0:
+		return "mesh"
+	}
+	return "group"
+}
+
+// eulerZYX returns the angles x, y, z in radians with q = Rz(z)·Ry(y)·Rx(x), the order sceneformat.ObjectLocalTransform3D composes rotX, rotY and rotZ in. At y = ±90° it puts the whole turn about Z into z and returns x = 0.
+func eulerZYX(q math3d.Quat) (x, y, z float64) {
+	q = q.Norm()
+	qx, qy, qz, qw := float64(q.X), float64(q.Y), float64(q.Z), float64(q.W)
+	m00 := 1 - 2*(qy*qy+qz*qz)
+	m01 := 2 * (qx*qy - qw*qz)
+	m10 := 2 * (qx*qy + qw*qz)
+	m11 := 1 - 2*(qx*qx+qz*qz)
+	m20 := 2 * (qx*qz - qw*qy)
+	m21 := 2 * (qy*qz + qw*qx)
+	m22 := 1 - 2*(qx*qx+qy*qy)
+	y = math.Asin(max(-1, min(1, -m20)))
+	if math.Hypot(m21, m22) > 1e-6 {
+		return math.Atan2(m21, m22), y, math.Atan2(m10, m00)
+	}
+	return 0, y, math.Atan2(-m01, m11)
+}
+
+// r4 rounds v to 4 decimals, without a negative zero.
+func r4[T float32 | float64](v T) float64 {
+	r := math.Round(float64(v)*1e4) / 1e4
+	if r == 0 {
+		return 0
+	}
+	return r
+}
+
+// rd converts radians to degrees rounded to 4 decimals.
+func rd(rad float64) float64 { return r4(rad * 180 / math.Pi) }
+
+func vec(v math3d.Vec3) Vec { return Vec{r4(v.X), r4(v.Y), r4(v.Z)} }
+
+func box(b math3d.AABB) *Box { return &Box{Min: vec(b.Min), Max: vec(b.Max)} }
+
+func fmtVec(v Vec) string {
+	return "[" + num(v[0]) + ", " + num(v[1]) + ", " + num(v[2]) + "]"
+}
+
+func quoteAll(ids []string) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = fmt.Sprintf("%q", id)
+	}
+	return out
+}
