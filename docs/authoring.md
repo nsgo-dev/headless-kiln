@@ -258,7 +258,7 @@ tracks:
 - An `animation` track plays its clips' animation files on `target`, and an animation track that names its own `target` moves that object instead. Keys are the values of the scene file's transform fields, not offsets from them: `x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ` and `scaleX`, `scaleY`, `scaleZ`, with `time`, `value` and `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings). A spin is a linear rotation over whole turns. An animation with `loop: true` repeats inside a longer clip, so it must end where it starts (`cycle-seam`).
 - An `ik` track solves a two-bone chain: `upper`, `lower` and `end` are joints, each a direct child of the one before, and each clip aims `end` at its `target` object or its `targetPos` world point. The knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip. `easeIn` and `easeOut` blend the solve in and out; kiln measures a chain only where its clip holds at full weight.
 - `actor` tracks (`move3d` and `state`) and `activation` tracks play as in NSGo Game. The 2D actions are refused (`anim-rejected`).
-- A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view while one of its clips covers t, and during `blendOut` at the end; at other times kiln renders through the scene's current camera, or the one `-camera` picks. `inspect` names the camera track a frame was framed through, and `manifest.json` records it per frame.
+- A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view once its first clip starts, as NSGo Game's timeline player places it: the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, a later camera track wins over an earlier one, and `blendOut` blends from that shot into the scene's current camera over the end of the cutscene. Before the first camera clip starts, kiln renders through the scene's current camera, or the one `-camera` picks. `render -json`, `inspect -json` (in `camera`) and each frame of `manifest.json` name the camera track a frame was framed through as `cameraTrack`; while a camera track holds the view, `inspect`'s `camera` has no `object`.
 
 ### Composition order
 
@@ -419,7 +419,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window. A few things fo
 
 ## Determinism
 
-- The same scene, cutscene and animation files, time, `-fps`, `-size`, `-ss` and `-msaa` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes.
+- The same scene, cutscene and animation files, time, `-fps`, `-size`, `-ss` and `-msaa` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes, along with the inputs: the scene and the cutscene (`anim`) with their SHA-256 sums, every animation file the cutscene plays (`animFiles`, each a `file` and its `sha256`), and `fps`, `length` (seconds) and `loop`.
 - Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln and NSGo Game compute in software and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
 - A GIF made from the same frames is the same bytes: one palette for the whole clip, chosen deterministically, with no dithering.
 
@@ -467,6 +467,6 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `ik-near-limit` | sweep | warning | Frames where the chain is within 2% of its reach of fully stretched or fully folded. |
 | `ik-flip` | sweep | warning | Frames where the knee changes side. |
 | `ik-error` | sweep | warning | Frames where the end is more than 1 mm from its goal after every ik track is solved. |
-| `loop-seam` | sweep | warning | With `-loop`, an object's pose, or the cutscene camera, at t = length differs from t = 0. |
+| `loop-seam` | sweep | warning | With `-loop`, an object's pose at t = length differs from t = 0, or the camera the view is rendered through at t = length (the cutscene's or the scene's) is not where frame 1's is. |
 | `cycle-seam` | sweep | warning | A track of a looping animation does not end where it starts, so its value jumps each time the animation repeats inside its clip. |
 | `empty-render` | render | error | Nothing was drawn. |

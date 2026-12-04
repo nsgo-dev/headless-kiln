@@ -128,6 +128,7 @@ func TestRenderUsageErrors(t *testing.T) {
 		{"-frame past end", []string{spinScene, "-anim", spinAnim, "-frame", "4"}, "-frame 4 is past the last frame"},
 		{"-t and -frame", []string{spinScene, "-anim", spinAnim, "-t", "1", "-frame", "1"}, "mutually exclusive"},
 		{"-t past end", []string{spinScene, "-anim", spinAnim, "-t", "0.3"}, "-t 0.3 is past the end of testdata/spin.cutscene.yaml, which is 250ms long"},
+		{"-t beyond time.Duration", []string{spinScene, "-anim", spinAnim, "-t", "1e10"}, "-t 1e+10 is past the end of testdata/spin.cutscene.yaml, which is 250ms long"},
 		{"-fps without -anim", []string{spinScene, "-fps", "24"}, "-fps"},
 		{"-loop without -anim", []string{spinScene, "-loop"}, "-loop"},
 		{"bad size", []string{spinScene, "-size", "32"}, "want WxH"},

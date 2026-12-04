@@ -417,10 +417,11 @@ func TestDrawNumber(t *testing.T) {
 func TestManifestRoundTrip(t *testing.T) {
 	m := NewManifest()
 	m.Scene, m.SceneSHA256 = "examples/pelican/pelican.scene.yaml", SHA256([]byte("scene"))
-	m.Anim, m.AnimSHA256 = "examples/pelican/pelican.anim.yaml", SHA256([]byte("anim"))
-	m.FPS, m.Frames, m.Width, m.Height, m.SS = 12, 24, 960, 540, 2
+	m.Anim, m.AnimSHA256 = "examples/pelican/pelican.cutscene.yaml", SHA256([]byte("anim"))
+	m.AnimFiles = []InputFile{{File: "examples/pelican/ride.animation.yaml", SHA256: SHA256([]byte("ride"))}}
+	m.FPS, m.Frames, m.Length, m.Loop, m.Width, m.Height, m.SS = 12, 24, 2, true, 960, 540, 2
 	m.Rendered = []ManifestFrame{
-		{Frame: 1, T: 0, File: FrameName(1), PixelSHA256: SHA256([]byte{1}), MS: 4012},
+		{Frame: 1, T: 0, File: FrameName(1), CameraTrack: "shots", PixelSHA256: SHA256([]byte{1}), MS: 4012},
 		{Frame: 13, T: 1, File: FrameName(13), PixelSHA256: SHA256([]byte{13}), MS: 3998},
 	}
 	m.GIF, m.ContactSheet, m.MP4 = "anim.gif", "contact.png", "anim.mp4"
@@ -439,7 +440,7 @@ func TestManifestRoundTrip(t *testing.T) {
 		t.Fatalf("round trip:\n got %+v\nwant %+v", got, m)
 	}
 	data, _ := os.ReadFile(path)
-	for _, key := range []string{`"goarch"`, `"sceneSha256"`, `"pixelSha256"`, `"renderer": "nsgo-software"`, `"ffmpeg": "ffmpeg -hide_banner`} {
+	for _, key := range []string{`"goarch"`, `"sceneSha256"`, `"pixelSha256"`, `"renderer": "nsgo-software"`, `"ffmpeg": "ffmpeg -hide_banner`, `"animFiles"`, `"cameraTrack": "shots"`, `"loop": true`} {
 		if !bytes.Contains(data, []byte(key)) {
 			t.Errorf("manifest lacks %s:\n%s", key, data)
 		}

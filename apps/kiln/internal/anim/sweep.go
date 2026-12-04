@@ -47,7 +47,7 @@ type Analysis struct {
 	Tracks map[string][][3]float32 `json:"-"`
 }
 
-// IKStats summarises one clip of an ik track over the frames in which it holds at full weight. Frame lists are 1-based and ascending.
+// IKStats summarises one clip of an ik track over the frames in which it holds at full weight. Frame lists are 1-based and ascending. Lengths are measured where NSGo Game solves the chain, in the space of the upper joint's parent, and are metres when that parent and its ancestors scale every axis alike (see chain.space).
 type IKStats struct {
 	Track           string  `json:"track"` // the track's id, else its name, else tracks[i]
 	Field           string  `json:"field"` // the clip's path in the cutscene, tracks[i].clips[j]
@@ -78,7 +78,7 @@ type SeamStats struct {
 //   - pivot-off-axis: an object an animation spins (one rotation property keyed over at least a full turn) is not centred on its spin axis, so it wobbles; it carries a suggest.posDelta for the object.
 //   - ik-unreachable, ik-near-limit, ik-flip and ik-error: per ik clip, with the frames they happen in.
 //   - cycle-seam: an animation that loops inside its clip does not end where it starts, so it jumps each time it repeats.
-//   - loop-seam, when the clip loops: an object, or the cutscene camera, whose pose at t = length differs from t = 0.
+//   - loop-seam, when the clip loops: an object whose pose at t = length differs from t = 0, or a camera the pose at t = length is rendered through that is not where frame 1's is, the cutscene camera or the scene's.
 //
 // track lists object ids whose world position is recorded at every frame into Analysis.Tracks; an id the scene does not have is an error diagnostic. Sweep leaves the scene in the pose Load found it in. It returns nil, nil when c is nil.
 func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
@@ -104,7 +104,7 @@ func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
 			chains[i].frame(n, t, c.Length())
 		}
 		for _, tn := range tracked {
-			p := tn.node.WorldTransform().Pos
+			p := tn.node.WorldMatrix().TransformPoint(math3d.Vec3{}) // where it is drawn; see pos
 			a.Tracks[tn.id] = append(a.Tracks[tn.id], [3]float32{p.X, p.Y, p.Z})
 		}
 	}
@@ -350,6 +350,7 @@ func (w *sweeper) chains() []chain {
 	return out
 }
 
+// goal returns the chain's goal in world space.
 func (k *chain) goal() vec {
 	if k.target != nil {
 		return pos(k.target)
@@ -357,18 +358,39 @@ func (k *chain) goal() vec {
 	return k.point
 }
 
+// space measures the chain where NSGo Game's ik track solves it: in the space of upper's parent, whose world matrix the solver inverts because a non-uniformly scaled ancestor shears what WorldTransform reports. It returns the upper, lower and end joints, taken from their local transforms as the solver takes them, and the goal and pole mapped into that space, all scaled by the cube root of the space's volume scale so lengths read in metres (exactly so when every ancestor scales its axes alike). ok is false when the parent's matrix cannot be inverted, which the solver skips too.
+func (k *chain) space() (a, b, c, goal, pole vec, ok bool) {
+	m := k.upper.Parent().WorldMatrix() // a nil parent gives the identity
+	inv, ok := m.Inverse()
+	if !ok {
+		return a, b, c, goal, pole, false
+	}
+	s := math.Cbrt(math.Abs(float64(m.Det())))
+	toParent := func(w vec) vec {
+		return vecOf(inv.TransformPoint(math3d.Vec3{X: float32(w[0]), Y: float32(w[1]), Z: float32(w[2])})).scale(s)
+	}
+	um := k.upper.Local.ToMat4()
+	a = vecOf(k.upper.Local.Pos).scale(s)
+	b = vecOf(um.TransformPoint(k.lower.Local.Pos)).scale(s)
+	c = vecOf(um.Mul(k.lower.Local.ToMat4()).TransformPoint(k.ee.Local.Pos)).scale(s)
+	return a, b, c, toParent(k.goal()), toParent(k.pole), true
+}
+
 // bindRest records the chain's rest-pose hinge axis.
 func (k *chain) bindRest() {
-	a, b, c := pos(k.upper), pos(k.lower), pos(k.ee)
+	a, b, c, _, pole, ok := k.space()
+	if !ok {
+		return
+	}
 	h := b.sub(a).cross(c.sub(b))
 	if h.len() < 1e-9 {
 		// A straight leg has no hinge yet; use the one the pole gives.
-		h = c.sub(a).cross(k.pole.sub(a))
+		h = c.sub(a).cross(pole.sub(a))
 	}
 	if h.len() < 1e-9 {
 		h = perpendicular(c.sub(a))
 	}
-	k.hinge = rotate(quat(parentRot(k.upper)).conj(), h.norm())
+	k.hinge = h.norm()
 }
 
 // frame measures the chain at frame n, posed at t, when the clip holds at full weight there: it covers t and t is outside its easeIn and easeOut ramps.
@@ -378,10 +400,12 @@ func (k *chain) frame(n int, t, length time.Duration) {
 	if !covers(k.clip, t, length) || t-start < time.Duration(k.clip.EaseIn) || end-t < time.Duration(k.clip.EaseOut) {
 		return
 	}
-	a, b, c := pos(k.upper), pos(k.lower), pos(k.ee)
+	a, b, c, g, _, ok := k.space()
+	if !ok {
+		return
+	}
 	l1, l2 := b.sub(a).len(), c.sub(b).len()
 	reach, lo := l1+l2, math.Abs(l1-l2)
-	g := k.goal()
 	d := g.sub(a).len()
 	aim := g
 	if d > 1e-12 {
@@ -408,7 +432,7 @@ func (k *chain) frame(n int, t, length time.Duration) {
 	}
 	bend := 0.0
 	if u, l := b.sub(a), c.sub(b); u.len() > 0 && l.len() > 0 {
-		bend = u.norm().cross(l.norm()).dot(rotate(quat(parentRot(k.upper)), k.hinge))
+		bend = u.norm().cross(l.norm()).dot(k.hinge)
 	}
 	if side := sideOf(bend); side != 0 {
 		if k.lastSide != 0 && side != k.lastSide {
@@ -530,7 +554,7 @@ func seamClose(prop string, d float64) bool {
 	return d <= SeamPosTol
 }
 
-// seam measures the jump at the loop seam and reports loop-seam for each object whose local transform at t = length differs from t = 0, and for the cutscene camera.
+// seam measures the jump at the loop seam and reports loop-seam for each object whose local transform at t = length differs from t = 0, and for the camera each end is rendered through (see cameraSeam).
 func (w *sweeper) seam() *SeamStats {
 	c := w.c
 	sc := c.sc
@@ -547,14 +571,10 @@ func (w *sweeper) seam() *SeamStats {
 	}
 	c.Pose(0)
 	start := capture()
-	camStart, camOK := c.Camera(0)
-	var cam0 scene3d.Camera
-	if camOK {
-		cam0 = *camStart
-	}
+	cam0, track0, ok0 := w.renderedCamera(0)
 	c.Pose(length)
 	end := capture()
-	camEnd, camEndOK := c.Camera(length)
+	cam1, track1, ok1 := w.renderedCamera(length)
 
 	st := &SeamStats{}
 	for _, id := range sc.Order {
@@ -576,23 +596,54 @@ func (w *sweeper) seam() *SeamStats {
 			fmt.Sprintf("%q does not end the loop where frame 1 starts: at t=%.6g s it is %s from t=0", id, length.Seconds(), seamChange(dp, dr, ds)),
 			fix, []int{1, c.Frames})
 	}
-	if camOK && camEndOK {
-		dp := float64(camEnd.Pos.Sub(cam0.Pos).Len())
-		dr := angleDeg(cam0.Rot, camEnd.Rot)
-		if dp > SeamPosTol || dr > SeamRotTolDeg {
-			field := ""
-			for i, tr := range c.Cutscene.Tracks {
-				if tr.Kind == cutscene.TrackCamera {
-					field = loaderr.Path("tracks", i)
-					break
-				}
-			}
-			w.warn(diag.CodeLoopSeam, field, "",
-				fmt.Sprintf("the cutscene camera does not end the loop where frame 1 starts: at t=%.6g s it is %s from t=0", length.Seconds(), seamChange(dp, dr, 0)),
-				"end the last camera clip on the shot the first one starts with", []int{1, c.Frames})
-		}
+	if ok0 && ok1 {
+		w.cameraSeam(cam0, cam1, track0, track1)
 	}
 	return st
+}
+
+// renderedCamera returns the camera the pose at t is rendered through, after Pose(t): the cutscene camera when one holds the view, with the index of its track, else the scene's current camera, with track -1. ok is false when there is neither.
+func (w *sweeper) renderedCamera(t time.Duration) (cam scene3d.Camera, track int, ok bool) {
+	if cc, ok := w.c.Camera(t); ok {
+		return *cc, w.c.cameraTrack(t), true
+	}
+	sc, ok := w.c.sc.Built.ActiveCamera(w.c.aspect)
+	if !ok {
+		return cam, -1, false
+	}
+	return *sc, -1, true
+}
+
+// cameraSeam reports loop-seam when the camera frame 1 is rendered through, cam0, is not where the one at t = length, cam1, is: the loop cuts between them. track0 and track1 are the cutscene camera tracks holding the view at each end, -1 for the scene's camera, so a loop that hands the view between a cutscene camera and the scene's is caught too.
+func (w *sweeper) cameraSeam(cam0, cam1 scene3d.Camera, track0, track1 int) {
+	c := w.c
+	dp := float64(cam1.Pos.Sub(cam0.Pos).Len())
+	dr := angleDeg(cam0.Rot, cam1.Rot)
+	if dp <= SeamPosTol && dr <= SeamRotTolDeg {
+		return
+	}
+	label := func(i int) string {
+		if i < 0 {
+			return "the scene's camera"
+		}
+		return fmt.Sprintf("camera track %q", trackLabel(c.Cutscene.Tracks[i], i))
+	}
+	at := track1
+	if at < 0 {
+		at = track0
+	}
+	field := loaderr.Path("tracks", at)
+	sec := c.Length().Seconds()
+	switch {
+	case track0 >= 0 && track1 >= 0:
+		w.warn(diag.CodeLoopSeam, field, "",
+			fmt.Sprintf("the cutscene camera does not end the loop where frame 1 starts: at t=%.6g s it is %s from t=0", sec, seamChange(dp, dr, 0)),
+			"end the last camera clip on the shot the first one starts with", []int{1, c.Frames})
+	default:
+		w.warn(diag.CodeLoopSeam, field, "",
+			fmt.Sprintf("the loop cuts between cameras: frame 1 is framed through %s and t=%.6g s through %s, %s from it", label(track0), sec, label(track1), seamChange(dp, dr, 0)),
+			"start a camera clip at 0s on the shot the loop ends on, or set blendOut so the view is back on the scene's camera at the end", []int{1, c.Frames})
+	}
 }
 
 // seamTrack returns the cutscene field a loop-seam finding on object id is placed on, and its fix: the first animation clip that keys it, else the actor track that moves it, else the ik track that turns it, else length.

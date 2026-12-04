@@ -9,16 +9,12 @@ import (
 
 // The sweep measures poses in float64, so its checks do not pick up float32 noise. NSGo Game's timeline player does the posing and the IK solve; these helpers only measure.
 
+// pos returns where n is drawn: the origin of its world matrix. WorldTransform drops the shear a non-uniformly scaled ancestor adds to a rotated descendant, so its position can be off what is drawn.
 func pos(n *scene3d.Node) vec {
-	p := n.WorldTransform().Pos
-	return vec{float64(p.X), float64(p.Y), float64(p.Z)}
+	return vecOf(n.WorldMatrix().TransformPoint(math3d.Vec3{}))
 }
 
 func vecOf(p math3d.Vec3) vec { return vec{float64(p.X), float64(p.Y), float64(p.Z)} }
-
-func parentRot(n *scene3d.Node) math3d.Quat {
-	return n.Parent().WorldTransform().Rot // a nil parent gives the identity
-}
 
 // vec is a float64 3-vector.
 type vec [3]float64
@@ -66,22 +62,6 @@ func (a q) mul(b q) q {
 		a.w*b.z + a.x*b.y - a.y*b.x + a.z*b.w,
 		a.w*b.w - a.x*b.x - a.y*b.y - a.z*b.z,
 	}
-}
-
-func (a q) norm() q {
-	l := math.Sqrt(a.x*a.x + a.y*a.y + a.z*a.z + a.w*a.w)
-	if l == 0 {
-		return q{w: 1}
-	}
-	return q{a.x / l, a.y / l, a.z / l, a.w / l}
-}
-
-// rotate rotates v by the rotation a, which need not be normalized.
-func rotate(a q, v vec) vec {
-	n := a.norm()
-	u := vec{n.x, n.y, n.z}
-	t := u.cross(v).scale(2)
-	return v.add(t.scale(n.w)).add(u.cross(t))
 }
 
 // transformDelta returns how far b is from a: the position distance, the rotation angle in degrees and the largest scale component difference. The angle is 2·atan2(|v|, |w|) of a⁻¹·b in float64, which stays accurate near zero where acos does not.

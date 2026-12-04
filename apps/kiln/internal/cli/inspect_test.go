@@ -317,3 +317,16 @@ func TestCheckUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestInspectCameraTrack checks that inspect names the cutscene camera track a pose is seen through as cameraTrack, the key render -json and manifest.json use, and leaves out the camera object.
+func TestInspectCameraTrack(t *testing.T) {
+	cut := filepath.Join(t.TempDir(), "shot.cutscene.yaml")
+	text := "version: 2\nkind: timeline\nlength: 250ms\ntracks:\n  - id: overhead\n    kind: camera\n    clips:\n      - {start: 0s, duration: 250ms, action: shot, pos: [0, 4, 0.01], lookAt: [0, 0, 0]}\n"
+	if err := os.WriteFile(cut, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, doc, stdout := inspectDoc(t, spinScene, "-anim", cut, "-frame", "2", "-size", tinySize)
+	if doc.Camera == nil || doc.Camera.CameraTrack != "overhead" || doc.Camera.Object != "" || !strings.Contains(stdout, `"cameraTrack": "overhead"`) {
+		t.Errorf("camera = %+v", doc.Camera)
+	}
+}

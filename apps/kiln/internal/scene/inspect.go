@@ -87,16 +87,16 @@ type Box struct {
 
 // CameraInfo is the camera the scene is seen through: a camera object of the scene, or the camera of a cutscene's camera track.
 type CameraInfo struct {
-	Object        string  `json:"object,omitempty"`
-	CutsceneTrack string  `json:"cutsceneTrack,omitempty"`
-	Projection    string  `json:"projection"`
-	FOVDeg        float64 `json:"fovDeg,omitempty"`      // vertical field of view of a perspective camera
-	OrthoHeight   float64 `json:"orthoHeight,omitempty"` // view height of an orthographic camera
-	Near          float64 `json:"near"`
-	Far           float64 `json:"far"`
-	Position      Vec     `json:"position"`
-	Forward       Vec     `json:"forward"`
-	Aspect        float64 `json:"aspect"`
+	Object      string  `json:"object,omitempty"`
+	CameraTrack string  `json:"cameraTrack,omitempty"`
+	Projection  string  `json:"projection"`
+	FOVDeg      float64 `json:"fovDeg,omitempty"`      // vertical field of view of a perspective camera
+	OrthoHeight float64 `json:"orthoHeight,omitempty"` // view height of an orthographic camera
+	Near        float64 `json:"near"`
+	Far         float64 `json:"far"`
+	Position    Vec     `json:"position"`
+	Forward     Vec     `json:"forward"`
+	Aspect      float64 `json:"aspect"`
 }
 
 // NodeInfo is one object of the scene.
@@ -454,13 +454,13 @@ func (in *inspector) camera() *CameraInfo {
 	if in.camObj == nil {
 		p := in.cam.Projection
 		ci := &CameraInfo{
-			CutsceneTrack: in.o.CameraTrack,
-			Projection:    string(sceneformat.ProjectionPerspective),
-			Near:          r4(p.Near),
-			Far:           r4(p.Far),
-			Position:      vec(in.cam.Pos),
-			Forward:       vec(in.cam.Forward()),
-			Aspect:        r4(float32(in.o.Width) / float32(in.o.Height)),
+			CameraTrack: in.o.CameraTrack,
+			Projection:  string(sceneformat.ProjectionPerspective),
+			Near:        r4(p.Near),
+			Far:         r4(p.Far),
+			Position:    vec(in.cam.Pos),
+			Forward:     vec(in.cam.Forward()),
+			Aspect:      r4(float32(in.o.Width) / float32(in.o.Height)),
 		}
 		if p.Kind == scene3d.ProjectionOrthographic {
 			ci.Projection, ci.OrthoHeight = string(sceneformat.ProjectionOrthographic), r4(p.OrthoHeight)

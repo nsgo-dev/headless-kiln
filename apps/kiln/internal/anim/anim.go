@@ -75,6 +75,7 @@ type Clip struct {
 	Frames int // round(length × FPS); frame n (1..Frames) is posed at Time(n)
 
 	sc     *scene.Scene
+	aspect float32 // Options.Aspect
 	player *cutscene.TimelinePlayer
 	anims  map[string]*AnimFile // by the clean path the cutscene names
 	by     map[string][]string  // object id -> what moves it
@@ -128,7 +129,7 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 	clip := &Clip{
 		File: file, Data: data, Cutscene: c, Root: l.root,
 		FPS: o.FPS, Loop: o.Loop, Frames: int(math.Round(time.Duration(c.Length).Seconds() * float64(o.FPS))),
-		sc: sc, anims: l.anims, by: l.by,
+		sc: sc, aspect: o.Aspect, anims: l.anims, by: l.by,
 	}
 	for _, p := range l.order {
 		clip.Anims = append(clip.Anims, l.anims[p])
@@ -178,9 +179,9 @@ func (c *Clip) Pose(t time.Duration) { c.player.Seek(t) }
 // Reset puts the scene back in the pose it had when Load bound the cutscene.
 func (c *Clip) Reset() { c.player.Reset() }
 
-// Camera returns the cutscene camera to render the current pose through, when the cutscene has one at t: a camera clip covers t, or t is inside the blendOut at the end. Otherwise kiln renders through the scene's current camera. Call it after Pose(t).
+// Camera returns the cutscene camera to render the current pose through, as NSGo Game's timeline player places it: from the start of the first camera clip on, the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, and blendOut blends from there into the scene's current camera at the end. Before any camera clip has started, and in a cutscene without one, kiln renders through the scene's current camera instead (ok is false). Call it after Pose(t).
 func (c *Clip) Camera(t time.Duration) (*scene3d.Camera, bool) {
-	if !c.cameraAt(t) {
+	if c.cameraTrack(t) < 0 {
 		return nil, false
 	}
 	cam, ok := c.player.Camera3D()
@@ -190,42 +191,30 @@ func (c *Clip) Camera(t time.Duration) (*scene3d.Camera, bool) {
 	return &cam, true
 }
 
-// cameraAt reports whether a cutscene camera is in use at t.
-func (c *Clip) cameraAt(t time.Duration) bool {
-	length := c.Length()
-	has := false
-	for _, tr := range c.Cutscene.Tracks {
-		if tr.Kind != cutscene.TrackCamera {
-			continue
-		}
-		has = true
-		for _, cl := range tr.Clips {
-			if covers(cl, t, length) {
-				return true
-			}
-		}
-	}
-	bo := time.Duration(c.Cutscene.BlendOut)
-	return has && bo > 0 && t >= length-bo
-}
-
-// CameraTrack returns, for reports, the label of the first camera track whose clip covers t, else (inside the blendOut) of the first camera track; "" when the cutscene has none.
-func (c *Clip) CameraTrack(t time.Duration) string {
-	first := ""
+// cameraTrack returns the index of the camera track that holds the view at t, as the player's camera evaluation decides it: camera tracks in file order, each clip of a track from its start on, so the last track with a clip that has started wins. It is -1 before any camera clip has started.
+func (c *Clip) cameraTrack(t time.Duration) int {
+	held := -1
 	for i, tr := range c.Cutscene.Tracks {
 		if tr.Kind != cutscene.TrackCamera {
 			continue
 		}
-		if first == "" {
-			first = trackLabel(tr, i)
-		}
 		for _, cl := range tr.Clips {
-			if covers(cl, t, c.Length()) {
-				return trackLabel(tr, i)
+			if t < time.Duration(cl.Start) {
+				break
 			}
+			held = i
 		}
 	}
-	return first
+	return held
+}
+
+// CameraTrack returns, for reports, the label of the camera track that holds the view at t (see Camera); "" when the scene's camera does.
+func (c *Clip) CameraTrack(t time.Duration) string {
+	i := c.cameraTrack(t)
+	if i < 0 {
+		return ""
+	}
+	return trackLabel(c.Cutscene.Tracks[i], i)
 }
 
 // covers reports whether clip cl is active at t on a cutscene of the given length, as the timeline player decides it: start <= t < start+duration, and a clip that ends at the length also covers t = length.

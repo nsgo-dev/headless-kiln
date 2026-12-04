@@ -342,14 +342,65 @@ func TestCamera(t *testing.T) {
 		t    time.Duration
 		z    float32 // 0 when the scene's camera is used
 		name string
-	}{{0, 0, ""}, {700 * time.Millisecond, 5, "shots"}, {time.Second, 0, ""}, {2 * time.Second, 6, "shots"}} {
+	}{
+		// Before the first camera clip starts, the scene's camera.
+		{0, 0, ""},
+		{700 * time.Millisecond, 5, "shots"},
+		// Between clips the player holds the last clip's final pose.
+		{time.Second, 5, "shots"},
+		{1400 * time.Millisecond, 5, "shots"},
+		{2 * time.Second, 6, "shots"},
+	} {
 		c.Pose(tc.t)
 		cam, ok := c.Camera(tc.t)
 		if ok != (tc.z != 0) || ok && math.Abs(float64(cam.Pos.Z-tc.z)) > 1e-5 {
 			t.Errorf("t=%v: camera %v %+v, want z %v", tc.t, ok, cam, tc.z)
 		}
-		if ok && c.CameraTrack(tc.t) != tc.name {
-			t.Errorf("t=%v: track %q", tc.t, c.CameraTrack(tc.t))
+		if c.CameraTrack(tc.t) != tc.name {
+			t.Errorf("t=%v: track %q, want %q", tc.t, c.CameraTrack(tc.t), tc.name)
 		}
+	}
+
+	// A later camera track whose clip has started takes the view from an earlier one, as the player evaluates tracks in file order.
+	late := "  - id: late\n    kind: camera\n    clips:\n      - {start: 1s, duration: 200ms, action: shot, pos: [0, 1, 7], lookAt: [0, 1, 0]}\n"
+	_, c = mustLoad(t, header+cams+late, nil, Options{Aspect: 2})
+	for _, tc := range []struct {
+		t    time.Duration
+		z    float32
+		name string
+	}{{700 * time.Millisecond, 5, "shots"}, {1100 * time.Millisecond, 7, "late"}, {2 * time.Second, 7, "late"}} {
+		c.Pose(tc.t)
+		if cam, ok := c.Camera(tc.t); !ok || math.Abs(float64(cam.Pos.Z-tc.z)) > 1e-5 || c.CameraTrack(tc.t) != tc.name {
+			t.Errorf("two tracks, t=%v: camera %v %+v track %q, want z %v on %q", tc.t, ok, cam, c.CameraTrack(tc.t), tc.z, tc.name)
+		}
+	}
+}
+
+// TestCameraBlendOutHolds checks that a shot that ended before blendOut is held until blendOut blends it into the scene's camera, with no cut back to the scene's camera in between.
+func TestCameraBlendOutHolds(t *testing.T) {
+	text := strings.Replace(header, "length: 2s\n", "length: 2s\nblendOut: 500ms\n", 1) +
+		"  - id: top\n    kind: camera\n    clips:\n      - {start: 0s, duration: 500ms, action: shot, pos: [0, 5, 0.01], lookAt: [0, 0, 0]}\n"
+	sc, c := mustLoad(t, text, nil, Options{FPS: 12, Aspect: 2})
+	scene, ok := sc.Built.ActiveCamera(2)
+	if !ok {
+		t.Fatal("the sweep scene has no camera")
+	}
+	prevY := float32(math.Inf(1))
+	for n := 1; n <= c.Frames; n++ {
+		tt := c.Time(n)
+		c.Pose(tt)
+		cam, ok := c.Camera(tt)
+		if !ok || c.CameraTrack(tt) != "top" {
+			t.Fatalf("frame %d (t=%v): camera %v, track %q", n, tt, ok, c.CameraTrack(tt))
+		}
+		// The camera stays on the shot until blendOut, then only descends towards the scene's camera.
+		if cam.Pos.Y > prevY+1e-5 || tt <= 1500*time.Millisecond && math.Abs(float64(cam.Pos.Y-5)) > 1e-5 {
+			t.Errorf("frame %d (t=%v): camera at %+v after y %v", n, tt, cam.Pos, prevY)
+		}
+		prevY = cam.Pos.Y
+	}
+	c.Pose(c.Length())
+	if cam, _ := c.Camera(c.Length()); cam.Pos.Sub(scene.Pos).Len() > 1e-4 {
+		t.Errorf("blendOut ends at %+v, not on the scene's camera at %+v", cam.Pos, scene.Pos)
 	}
 }

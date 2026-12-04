@@ -209,16 +209,16 @@ func (c *common) poseTime(clip *anim.Clip) (time.Duration, error) {
 		}
 		return clip.Time(c.frame), nil
 	case c.tSet:
-		t := time.Duration(math.Round(c.t * float64(time.Second)))
-		if t > clip.Length() {
+		// Compare in seconds before converting: a -t beyond the range of time.Duration would overflow the conversion, whose result Go leaves to the architecture.
+		if c.t > clip.Length().Seconds() {
 			return 0, usagef("-t %v is past the end of %s, which is %v long", c.t, c.anim, clip.Length())
 		}
-		return t, nil
+		return min(time.Duration(math.Round(c.t*float64(time.Second))), clip.Length()), nil
 	}
 	return 0, nil
 }
 
-// frameCamera returns the camera a frame posed at t renders through: the cutscene's while one of its camera clips covers t or its blendOut has begun, else the scene's current camera, which -camera may have chosen. track names the cutscene camera track, empty for the scene's camera.
+// frameCamera returns the camera a frame posed at t renders through: the cutscene's once one of its camera clips has started (see anim.Clip.Camera), else the scene's current camera, which -camera may have chosen. track names the cutscene camera track, empty for the scene's camera.
 func frameCamera(clip *anim.Clip, t time.Duration, sess *render.Session) (cam *scene3d.Camera, track string, ok bool) {
 	if clip != nil {
 		if cam, ok := clip.Camera(t); ok {

@@ -84,7 +84,7 @@ func TestSweepClean(t *testing.T) {
 	}
 	for n := 1; n <= a.Frames; n++ {
 		c.Pose(c.Time(n))
-		p := sc.Built.Objects["pedal_r_foot"].WorldTransform().Pos
+		p := sc.Built.Objects["pedal_r_foot"].WorldMatrix().TransformPoint(math3d.Vec3{})
 		if got := a.Tracks["pedal_r_foot"][n-1]; got != [3]float32{p.X, p.Y, p.Z} {
 			t.Errorf("frame %d: track %v, posed %v", n, got, p)
 		}
@@ -231,6 +231,62 @@ func TestSweepIKFlip(t *testing.T) {
 	}
 }
 
+func TestSweepIKFlipAcrossSeam(t *testing.T) {
+	// The goal sits 0.4 m below the hip line and the pole far below the goal, so the knee's side is the side of the goal the hip is on; sliding the pelican from x=-0.25 to 0.37 carries the hip across the goal once, near t=0.97 s, so frame 1 and the last frame bend opposite ways.
+	slide := animation("2", false, `{property: "x", keys: [{time: 0, value: -0.25}, {time: 2, value: 0.37}]}`)
+	files := map[string]string{"slide.animation.yaml": slide}
+	goal := "targetPos: [0, 0.6, 0.1], pole: [0, -5, 0.1]"
+	flips := func(text string, o Options) []int {
+		t.Helper()
+		_, _, a, _ := sweep(t, text, files, o)
+		return a.IK[0].FlipFrames
+	}
+	whole := header + animTrack("slide", "pelican", "slide.animation.yaml") + ikTrack("leg", "hip", "knee", "ankle", goal)
+	looped := flips(whole, looping)
+	if len(looped) != 2 || looped[0] != 1 {
+		t.Errorf("looping whole clip: flip frames %v, want frame 1 and the crossing", looped)
+	}
+	// Without -loop, frame 1 follows nothing.
+	if got := flips(whole, Options{}); !slices.Equal(got, looped[1:]) {
+		t.Errorf("non-looping: flip frames %v, want %v", got, looped[1:])
+	}
+	// A clip that does not cover the whole cutscene does not wrap: its last frame is not followed by its first.
+	partial := header + animTrack("slide", "pelican", "slide.animation.yaml") + "  - id: leg\n    kind: ik\n    upper: hip\n    lower: knee\n    end: ankle\n    clips:\n      - {start: 0s, duration: 1900ms, " + goal + "}\n"
+	if got := flips(partial, looping); !slices.Equal(got, looped[1:]) {
+		t.Errorf("partial clip: flip frames %v, want %v", got, looped[1:])
+	}
+}
+
+func TestSweepIKScaledAncestor(t *testing.T) {
+	// Stretching the pelican along y shears the rotated hip's children: WorldTransform no longer gives where they are drawn, while the player solves in the hip's parent space and the drawn ankle reaches the goal.
+	stretch := animation("2", false, `{property: scaleY, keys: [{time: 0, value: 2}]}`)
+	text := header + animTrack("stretch", "pelican", "stretch.animation.yaml") + ikTrack("leg", "hip", "knee", "ankle", "targetPos: [0.1, 0.4, 0.1], pole: [0.6, 0.8, 0.1]")
+	sc, c, a, ds := sweep(t, text, map[string]string{"stretch.animation.yaml": stretch}, Options{}, "ankle")
+	if len(ds) != 0 {
+		for _, d := range ds {
+			t.Log(d.String())
+		}
+		t.Errorf("codes = %v", codes(ds))
+	}
+	if ik := a.IK[0]; ik.Frames != 24 || ik.MaxError > 1e-4 || len(ik.ErrorFrames)+len(ik.ClampedFrames)+len(ik.NearLimitFrames)+len(ik.FlipFrames) != 0 {
+		t.Errorf("ik = %+v", ik)
+	}
+	goal := math3d.Vec3{X: 0.1, Y: 0.4, Z: 0.1}
+	c.Pose(0)
+	ankle := sc.Built.Objects["ankle"]
+	if drawn := ankle.WorldMatrix().TransformPoint(math3d.Vec3{}); drawn.Sub(goal).Len() > 1e-4 {
+		t.Fatalf("the player left the drawn ankle at %+v, not on the goal", drawn)
+	}
+	if ankle.WorldTransform().Pos.Sub(goal).Len() < 1e-2 {
+		t.Fatal("the fixture does not shear: WorldTransform agrees with the drawn ankle")
+	}
+	for n, p := range a.Tracks["ankle"] {
+		if d := vec3(p).Sub(goal).Len(); d > 1e-4 {
+			t.Errorf("frame %d: -track ankle %v is %.3g m off the goal it is drawn on", n+1, p, d)
+		}
+	}
+}
+
 func TestChainFlipAcrossSeam(t *testing.T) {
 	var k chain
 	for n, s := range []int{1, 1, 0, 1, -1, -1} {
@@ -313,6 +369,25 @@ func TestSweepLoopSeam(t *testing.T) {
 	checkPlaced(t, d, text, "test.cutscene.yaml", diag.StageSweep, "tracks[0]", "", "id: shots")
 	if !strings.Contains(d.Message, "cutscene camera") || !strings.Contains(d.Message, "moved 1 m") {
 		t.Errorf("message %q", d.Message)
+	}
+
+	// A camera clip that starts after frame 1 leaves frame 1 to the scene's camera, and the player holds the shot to the end, so the loop cuts from the shot back to the scene's camera.
+	text = header + "  - id: late\n    kind: camera\n    clips:\n      - {start: 1s, duration: 500ms, action: shot, pos: [0, 1, 6], lookAt: [0, 1, 0]}\n"
+	_, _, _, ds = sweep(t, text, nil, looping)
+	d = only(t, ds, diag.CodeLoopSeam)
+	checkPlaced(t, d, text, "test.cutscene.yaml", diag.StageSweep, "tracks[0]", "", "id: late")
+	if !strings.Contains(d.Message, "the scene's camera") || !strings.Contains(d.Message, `camera track "late"`) || !slices.Equal(d.Frames, [][2]int{{1, 1}, {24, 24}}) || len(ds) != 1 {
+		t.Errorf("codes %v, message %q, frames %v", codes(ds), d.Message, d.Frames)
+	}
+	// blendOut brings the view back to the scene's camera by the end, so that loop is seamless.
+	text = strings.Replace(text, "length: 2s\n", "length: 2s\nblendOut: 500ms\n", 1)
+	if _, _, _, ds = sweep(t, text, nil, looping); len(ds) != 0 {
+		t.Errorf("blendOut back to the scene's camera: codes %v", codes(ds))
+	}
+	// A shot that covers only the start is held to the end, so both ends are framed by it.
+	text = header + "  - id: early\n    kind: camera\n    clips:\n      - {start: 0s, duration: 1s, action: shot, pos: [0, 1, 6], lookAt: [0, 1, 0]}\n"
+	if _, _, _, ds = sweep(t, text, nil, looping); len(ds) != 0 {
+		t.Errorf("held shot: codes %v", codes(ds))
 	}
 }
 
