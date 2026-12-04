@@ -4,7 +4,7 @@
 
 | Path | What it holds |
 | --- | --- |
-| `apps/kiln` | The Kiln command line: a Go module (`github.com/nsgo-dev/kiln-app/apps/kiln`) that depends on NSGo Game (`github.com/nsgo-dev/game`) and NSGo (`github.com/nsgo-dev/nsgo`) at pinned commits, and on `go.yaml.in/yaml/v3` to walk YAML documents for the lints and for placing findings on their keys. NSGo Game is pinned to the head of [nsgo-dev/nsgo-game#3149](https://github.com/nsgo-dev/nsgo-game/pull/3149), which adds the `ik` cutscene track, until it merges. |
+| `apps/kiln` | The Kiln command line: a Go module (`github.com/nsgo-dev/kiln-app/apps/kiln`) that depends on NSGo Game (`github.com/nsgo-dev/game`) and NSGo (`github.com/nsgo-dev/nsgo`) at pinned commits, and on `go.yaml.in/yaml/v3` to walk YAML documents for the lints and for placing findings on their keys. |
 | `apps/kiln/cmd/kiln` | `main`: `os.Exit(cli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))`. |
 | `apps/kiln/examples/pelican` | The demo scene, its cutscene, animation files and materials; its tests are in `internal/cli/examples_test.go`. |
 | `docs` | [authoring.md](docs/authoring.md), the generated [cli-reference.md](docs/cli-reference.md) and the README's images. |
