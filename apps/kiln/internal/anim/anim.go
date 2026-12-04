@@ -277,10 +277,10 @@ func newDiag(sev, code, stage, file string, data []byte, field, object, msg, fix
 	return d
 }
 
-// matchScene sets the root the cutscene's paths resolve against and reports anim-scene-mismatch when its scene does not name the scene being rendered. The root is the cutscene's directory or the nearest directory above it from which scene names that scene, so a cutscene written for an NSGo Game project, whose paths start at the project's root, resolves too.
+// matchScene sets the root the cutscene's paths resolve against, with / between directories on every system so reported paths and manifest.json are alike on Windows, and reports anim-scene-mismatch when its scene does not name the scene being rendered. The root is the cutscene's directory or the nearest directory above it from which scene names that scene, so a cutscene written for an NSGo Game project, whose paths start at the project's root, resolves too.
 func (l *loader) matchScene() {
 	dir := filepath.Dir(l.file)
-	l.root = dir
+	l.root = filepath.ToSlash(dir)
 	if l.sc == nil {
 		return
 	}
@@ -292,7 +292,7 @@ func (l *loader) matchScene() {
 	if ref != "" && !filepath.IsAbs(filepath.FromSlash(ref)) {
 		for d := dir; ; d = filepath.Join(d, "..") {
 			if fi, err := os.Stat(filepath.Join(d, filepath.FromSlash(ref))); err == nil && os.SameFile(fi, want) {
-				l.root = d
+				l.root = filepath.ToSlash(d)
 				return
 			}
 			abs, err1 := filepath.Abs(d)
@@ -435,7 +435,7 @@ func (l *loader) animation(rel, field string) *AnimFile {
 		l.errorf(diag.CodeAnimParse, field, "", fmt.Sprintf("write the path relative to %s, with / between directories and no ..", l.root), "animation path %q is not a relative path inside %s", rel, l.root)
 		return nil
 	}
-	file := filepath.Join(l.root, filepath.FromSlash(clean))
+	file := path.Join(l.root, clean)
 	data, err := os.ReadFile(file)
 	if err != nil {
 		l.errorf(diag.CodeMissingAsset, field, "", fmt.Sprintf("create %s, or name an existing *.animation.yaml relative to %s", file, l.root), "cannot read animation %s: %v", file, unwrapPathError(err))
