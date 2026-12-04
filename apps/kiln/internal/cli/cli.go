@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
 
 // Exit codes Run returns.
@@ -294,6 +295,7 @@ type common struct {
 	size   size
 	ss     int
 	msaa   int
+	shadow int
 	anim   string
 	camera string
 	json   bool
@@ -315,6 +317,7 @@ func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 	} else {
 		fs.Var(&c.size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
 	}
+	fs.IntVar(&c.shadow, "shadow-res", 0, "width and height in `texels` of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it")
 	fs.StringVar(&c.anim, "anim", "", "animation sidecar `file` (*.anim.yaml)")
 	fs.StringVar(&c.camera, "camera", "", "render through the camera object with this `id` instead of the scene's current camera")
 	fs.BoolVar(&c.json, "json", false, "write one JSON document to stdout, also on failure")
@@ -332,6 +335,9 @@ func (c *common) validate(fs *flag.FlagSet) error {
 	}
 	if c.msaa != 0 && c.msaa != 1 && c.msaa != 4 {
 		return usagef("-msaa must be 0, 1 or 4, got %d", c.msaa)
+	}
+	if !render.ValidShadowRes(c.shadow) {
+		return usagef("-shadow-res must be 0 or a power of two from 16 to 8192, got %d", c.shadow)
 	}
 	if w, h := c.size.W*c.ss, c.size.H*c.ss; w > maxEdge || h > maxEdge {
 		return usagef("-size %s with -ss %d renders at %dx%d, larger than %dx%d", c.size.String(), c.ss, w, h, maxEdge, maxEdge)

@@ -131,7 +131,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Tracks = roundTracks(analysis.Tracks)
 			in.rig.Pose(doc.Scene.Time)
 		}
-		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, Nodes: nodes}
+		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow, Nodes: nodes}
 		if in.rig != nil {
 			opts.AnimatedBy = in.rig.AnimatedBy
 		}
@@ -203,7 +203,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				// The framing checks look at the first frame.
 				in.rig.Pose(in.rig.Spec().Time(1))
 			}
-			_, ids := scene.Inspect(in.sc, scene.InspectOptions{Width: c.size.W, Height: c.size.H})
+			_, ids := scene.Inspect(in.sc, scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow})
 			doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 			diag.Sort(doc.Diagnostics)
 		}

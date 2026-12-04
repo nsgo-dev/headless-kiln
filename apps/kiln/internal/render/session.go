@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
@@ -35,6 +36,13 @@ type Options struct {
 	SS int
 	// MSAA is the multisample count, 1 or 4, the software GPU's only counts. Zero means the scene's environment.antialiasing: 4 for msaa2x and msaa4x (the software GPU has no 2x), otherwise 1; when that 4 meets a scene with local fog volumes, which need a single-sampled renderer, it falls back to 1.
 	MSAA int
+	// ShadowRes is the width and height in texels of the directional and spot shadow maps, a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution]. Zero means scenemodel.DefaultShadowResolution.
+	ShadowRes int
+}
+
+// ValidShadowRes reports whether res is 0 or a shadow-map resolution scenemodel.Renderer accepts: a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution].
+func ValidShadowRes(res int) bool {
+	return res == 0 || (res >= int(render3d.MinShadowResolution) && res <= int(render3d.MaxShadowResolution) && res&(res-1) == 0)
 }
 
 func (o Options) normalized() (Options, error) {
@@ -43,6 +51,9 @@ func (o Options) normalized() (Options, error) {
 	}
 	if o.MSAA != 0 && o.MSAA != 1 && o.MSAA != 4 {
 		return o, fmt.Errorf("render: msaa %d is not 1 or 4", o.MSAA)
+	}
+	if !ValidShadowRes(o.ShadowRes) {
+		return o, fmt.Errorf("render: shadow resolution %d is not a power of two in [%d, %d]", o.ShadowRes, render3d.MinShadowResolution, render3d.MaxShadowResolution)
 	}
 	if o.W <= 0 || o.H <= 0 {
 		return o, fmt.Errorf("render: size %dx%d must be positive", o.W, o.H)
@@ -113,7 +124,7 @@ func (s *Session) Options() Options { return s.opts }
 
 func (s *Session) open(msaa int) error {
 	sr := gpu.NewSoftwareRendererWithConfig(s.opts.W*s.opts.SS, s.opts.H*s.opts.SS, gpu.FormatUndefined, gpu.FormatDepth24Plus, msaa)
-	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{Label: "kiln", SampleCount: msaa})
+	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{Label: "kiln", SampleCount: msaa, ShadowResolution: uint32(s.opts.ShadowRes)})
 	if err != nil {
 		sr.Close()
 		return fmt.Errorf("render: %w", err)

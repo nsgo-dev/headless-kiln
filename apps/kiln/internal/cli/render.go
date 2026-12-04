@@ -276,5 +276,5 @@ func clearRGBA() color.RGBA {
 
 // renderOptions returns the render.Options the shared flags ask for.
 func (c *common) renderOptions() render.Options {
-	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa}
+	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, ShadowRes: c.shadow}
 }

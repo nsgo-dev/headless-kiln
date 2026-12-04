@@ -356,6 +356,8 @@ func TestNewSessionValidates(t *testing.T) {
 		{"ss negative", Options{W: 64, H: 36, SS: -1}, "outside 1..3"},
 		{"internal edge", Options{W: 4097, H: 36, SS: 2}, "exceeds 8192"},
 		{"msaa 2", Options{W: 64, H: 36, MSAA: 2}, "not 1 or 4"},
+		{"shadow not a power of two", Options{W: 64, H: 36, ShadowRes: 1000}, "not a power of two"},
+		{"shadow too large", Options{W: 64, H: 36, ShadowRes: 16384}, "not a power of two in [16, 8192]"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, err := NewSession(b, tc.o)
@@ -464,5 +466,28 @@ func TestPixelHash(t *testing.T) {
 	img.SetRGBA(1, 0, color.RGBA{A: 1})
 	if PixelHash(sub) == PixelHash(img) {
 		t.Error("changing one byte did not change the hash")
+	}
+}
+
+// TestShadowRes checks that ShadowRes reaches the renderer: the basic scene's shadow changes when its map is 16 texels instead of the default.
+func TestShadowRes(t *testing.T) {
+	b := loadBasic(t)
+	frame := func(res int) string {
+		s := newSession(t, b, Options{W: 64, H: 36, ShadowRes: res})
+		cam, ok := s.Camera()
+		if !ok {
+			t.Fatal("no camera")
+		}
+		img, _, err := s.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return PixelHash(img)
+	}
+	if frame(0) != frame(512) {
+		t.Error("ShadowRes 512 differs from the default")
+	}
+	if frame(0) == frame(16) {
+		t.Error("ShadowRes 16 renders the same as the default 512")
 	}
 }

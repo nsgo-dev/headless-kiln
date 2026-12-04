@@ -206,8 +206,11 @@ func (l *linter) polygon(o *sceneformat.ObjectDoc) {
 // unrenderedObject flags object settings scenemodel's renderer records but does not draw.
 func (l *linter) unrenderedObject(o *sceneformat.ObjectDoc) {
 	if lt := o.Light; lt != nil {
-		if !reflect.ValueOf(lt.Shadow).IsZero() {
-			l.unrendered(o.ID, "light.shadow")
+		if lt.Shadow.Softness != 0 {
+			l.unrendered(o.ID, "light.shadow.softness")
+		}
+		if lt.Shadow.Cascades != 0 {
+			l.unrendered(o.ID, "light.shadow.cascades")
 		}
 		if !reflect.ValueOf(lt.Fade).IsZero() {
 			l.unrendered(o.ID, "light.fade")

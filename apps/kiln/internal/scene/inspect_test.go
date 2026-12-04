@@ -162,11 +162,11 @@ func TestInspectTwoBox(t *testing.T) {
 	}
 	sun := rep.Lights[0]
 	bounds, _ := s.Built.WorldBounds()
-	if !sun.ShadowActive || sun.ShadowMapPx != 512 || sun.ShadowTexelWorld != r4(ShadowExtent(bounds)/512) {
-		t.Errorf("sun = %+v, extent %v", sun, ShadowExtent(bounds))
+	if !sun.ShadowActive || sun.ShadowMapPx != 512 || sun.ShadowTexelWorld != r4(ShadowExtent(bounds, DirShadowPx)/512) {
+		t.Errorf("sun = %+v, extent %v", sun, ShadowExtent(bounds, DirShadowPx))
 	}
 	// The scene spans [-2,0,-2]..[2,1.5,2]: diagonal 5.852, times 1.02 is 5.969, rounded up to a sixteenth of 8 is 6.
-	if got := ShadowExtent(bounds); got != 6 {
+	if got := ShadowExtent(bounds, DirShadowPx); got != 6 {
 		t.Errorf("ShadowExtent = %v, want 6", got)
 	}
 	if rep.WorldBounds == nil || *rep.WorldBounds != (Box{Min: Vec{-2, 0, -2}, Max: Vec{2, 1.5, 2}}) {
@@ -184,21 +184,23 @@ func nodeIDs(rep *Report) []string {
 
 // TestShadowExtentMatchesFitBounds checks ShadowExtent against the light frustum render3d actually fits: an orthographic projection of width e scales the light's view axes by 2/e.
 func TestShadowExtentMatchesFitBounds(t *testing.T) {
-	cfg := render3d.DefaultDirectionalShadowConfig()
-	cfg.Resolution = DirShadowPx
-	for _, b := range []math3d.AABB{
-		{Min: math3d.Vec3{X: -2, Z: -2}, Max: math3d.Vec3{X: 2, Y: 1.5, Z: 2}},
-		{Min: math3d.Vec3{X: -100, Z: -100}, Max: math3d.Vec3{X: 100, Y: 0.2, Z: 100}},
-		{Min: math3d.Vec3{X: 0.1, Y: 0.1, Z: 0.1}, Max: math3d.Vec3{X: 0.15, Y: 0.12, Z: 0.3}},
-	} {
-		m, err := cfg.FitBounds(math3d.Vec3{X: -0.3, Y: -1, Z: -0.2}, b)
-		if err != nil {
-			t.Fatal(err)
-		}
-		row := math.Sqrt(float64(m[0]*m[0] + m[4]*m[4] + m[8]*m[8]))
-		fitted := 2 / row
-		if got := float64(ShadowExtent(b)); math.Abs(got-fitted) > 1e-4*fitted {
-			t.Errorf("bounds %v: ShadowExtent %v, FitBounds width %v", b, got, fitted)
+	for _, res := range []int{DirShadowPx, 16, 4096} {
+		cfg := render3d.DefaultDirectionalShadowConfig()
+		cfg.Resolution = uint32(res)
+		for _, b := range []math3d.AABB{
+			{Min: math3d.Vec3{X: -2, Z: -2}, Max: math3d.Vec3{X: 2, Y: 1.5, Z: 2}},
+			{Min: math3d.Vec3{X: -100, Z: -100}, Max: math3d.Vec3{X: 100, Y: 0.2, Z: 100}},
+			{Min: math3d.Vec3{X: 0.1, Y: 0.1, Z: 0.1}, Max: math3d.Vec3{X: 0.15, Y: 0.12, Z: 0.3}},
+		} {
+			m, err := cfg.FitBounds(math3d.Vec3{X: -0.3, Y: -1, Z: -0.2}, b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := math.Sqrt(float64(m[0]*m[0] + m[4]*m[4] + m[8]*m[8]))
+			fitted := 2 / row
+			if got := float64(ShadowExtent(b, res)); math.Abs(got-fitted) > 1e-4*fitted {
+				t.Errorf("res %d, bounds %v: ShadowExtent %v, FitBounds width %v", res, b, got, fitted)
+			}
 		}
 	}
 }
@@ -327,6 +329,44 @@ func TestCoarseShadow(t *testing.T) {
 	// The ground's 200 m diagonal (283 m) gives a 320 m shadow map: 0.625 m per texel against a 0.2 m die.
 	if rep.Lights[0].ShadowTexelWorld != 0.625 {
 		t.Errorf("texel = %v", rep.Lights[0].ShadowTexelWorld)
+	}
+	// 4096 texels give 0.078 m, still more than a quarter of the die; 8192 give 0.039 m.
+	if !strings.Contains(cs[0].Fix, "-shadow-res 8192 (0.0391 m per texel)") || !strings.Contains(cs[0].Fix, "light.shadow.maxDistance") {
+		t.Errorf("fix = %s", cs[0].Fix)
+	}
+
+	// At -shadow-res 8192 the die's shadow is fine.
+	_, rep, ds = inspectFixture(t, "coarse", InspectOptions{ShadowRes: 8192})
+	if len(codes(ds, diag.CodeCoarseShadow)) != 0 || rep.Lights[0].ShadowMapPx != 8192 {
+		t.Errorf("at 8192: lights %+v, findings:\n%s", rep.Lights, dump(ds))
+	}
+}
+
+// TestShadowMaxDistance checks that light.shadow.maxDistance shrinks the measured shadow map as the renderer fits it: the scene's bounds clipped to the cube of that half-width around the camera.
+func TestShadowMaxDistance(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "inspect", "coarse.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := strings.Replace(string(data), "          shadows: true\n", "          shadows: true\n          shadow:\n            maxDistance: 3\n", 1)
+	if src == string(data) {
+		t.Fatal("fixture layout changed")
+	}
+	path := filepath.Join(t.TempDir(), "near.scene.yaml")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, lds, err := Load(path, LoadOptions{})
+	if err != nil || diag.HasErrors(lds) {
+		t.Fatalf("Load: %v\n%s", err, dump(lds))
+	}
+	rep, ds := Inspect(s, inspectSize)
+	if len(codes(ds, diag.CodeCoarseShadow)) != 0 {
+		t.Errorf("coarse-shadow with maxDistance 3:\n%s", dump(ds))
+	}
+	// The camera at (0, 0.6, 1.5): x -3..3, y 0..0.2, z -1.5..4.5, an 8.49 m diagonal, give a 9 m map.
+	if got, want := rep.Lights[0].ShadowTexelWorld, r4(9.0/512); got != want {
+		t.Errorf("texel = %v, want %v", got, want)
 	}
 }
 
