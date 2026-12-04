@@ -433,7 +433,7 @@ layers:
           - id: block_body
             csg: {shape: box, size: [1, 1, 1]}
           - id: hole
-            csg: {shape: sphere, radius: 0.6, op: subtract}
+            csg: {shape: sphere, radius: 0.6, segments: 64, rings: 32, op: subtract}
 `,
 			head:   `scenemodel: layer "we\"ird" object "block": `,
 			detail: `csg combine "hole" (subtract): `,

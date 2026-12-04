@@ -39,6 +39,8 @@ layers:
             csg:
               shape: sphere
               radius: 0.6
+              segments: 64
+              rings: 32
               op: subtract
       - id: ball
         x: -1.5

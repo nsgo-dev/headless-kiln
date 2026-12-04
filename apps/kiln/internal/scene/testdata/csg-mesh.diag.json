@@ -11,7 +11,7 @@
       "column": 9,
       "field": "layers[0].objects[3].csg",
       "message": "sceneformat: layer \"main\" object \"crate\" names both csg and mesh \"box\"; keep one",
-      "fix": "correct the scene document to match its version's schema in docs/en/scene.md"
+      "fix": "correct the scene document to match its version's schema at https://nsgo.games/schemas/scene.v4.json"
     }
   ]
 }

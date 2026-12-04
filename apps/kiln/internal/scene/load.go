@@ -314,7 +314,7 @@ func (s *Scene) selectCamera(doc *sceneformat.SceneDoc, id string) (diag.Diagnos
 	return diag.Diagnostic{}, true
 }
 
-// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. The object comes from the message's pinned prefix; a CSG error carries a *sceneformat.FieldError with the field's document path, and material and model errors are plain strings that name their file, so those are parsed (https://github.com/nsgo-dev/nsgo-game/issues/3146).
+// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. The object comes from the message's pinned prefix; CSG, material and model errors carry a *sceneformat.FieldError with the field's document path; for an error without one, the file a material or model error names is parsed from its message.
 type buildFailure struct {
 	layer  string // the layer Build named, "" when the message has none
 	object string // the object Build named, which Load leaves out to retry; "" when the message names none
@@ -358,8 +358,13 @@ func splitBuildError(doc *sceneformat.SceneDoc, err error) buildFailure {
 		if o.ID != object {
 			f.inner = o.ID
 		}
-		if field == "csg.mesh" {
+		switch field {
+		case "csg.mesh":
 			f.asset = o.CSG.Mesh
+		case "material":
+			f.asset = o.Material
+		case "model":
+			f.asset = o.Model
 		}
 		return f
 	}
