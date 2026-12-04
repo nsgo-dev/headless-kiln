@@ -296,8 +296,8 @@ func TestLoadDiagnostics(t *testing.T) {
 	}
 }
 
-// TestRejectedWithoutFieldPath holds kiln's placement of a timeline player refusal that NSGo Game still returns as a plain string, without a cutscene.TimelineFieldError: a nested cutscene the player cannot read lands on the clip its message names (https://github.com/nsgo-dev/nsgo-game/issues/3158).
-func TestRejectedWithoutFieldPath(t *testing.T) {
+// TestRejectedNestedCutscene holds the placement of a refusal inside a clip: the player's field path for a nested cutscene it cannot read, tracks[0].clips[0].cutscene, puts the finding on that clip.
+func TestRejectedNestedCutscene(t *testing.T) {
 	text := header + "  - id: c\n    kind: control\n    clips:\n      - {start: 0s, duration: 1s, cutscene: missing.cutscene.yaml}\n"
 	_, c, ds := loadCutscene(t, text, nil, Options{})
 	if c != nil {

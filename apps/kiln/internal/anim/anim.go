@@ -9,9 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -534,25 +532,15 @@ func uniformScale(x, y, z float32) bool {
 	return near(x, y) && near(y, z)
 }
 
-// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip at fault. Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera. A scene-target refusal carries its field path as a cutscene.TimelineFieldError; the finding stays on the clip, or the track, that the path lies in. The player's other refusals, such as a nested cutscene it cannot read, are still plain strings that only name the track and clip in the message, so for those trackRE reads them from it (https://github.com/nsgo-dev/nsgo-game/issues/3158).
+// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip at fault. Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera. The player gives each refusal its field path as a cutscene.TimelineFieldError; the finding stays on the clip, or the track, that the path lies in.
 func (l *loader) rejected(err error) {
 	msg := strings.TrimPrefix(err.Error(), "cutscene: ")
 	field := ""
 	if fe := (*cutscene.TimelineFieldError)(nil); errors.As(err, &fe) {
 		field = l.trackOrClip(fe.Field)
-	} else if m := trackRE.FindStringSubmatch(msg); m != nil {
-		ti, _ := strconv.Atoi(m[1])
-		field = loaderr.Path("tracks", ti)
-		if m[2] != "" {
-			ci, _ := strconv.Atoi(m[2])
-			field = loaderr.Join(field, "clips", ci)
-		}
 	}
 	l.errorf(diag.CodeAnimRejected, field, "", "correct the track so it fits the scene; the message is NSGo Game's timeline player's", "%s", msg)
 }
-
-// trackRE finds the track and clip that a refusal of cutscene.NewTimelinePlayer without a field path names in its message.
-var trackRE = regexp.MustCompile(`track (\d+)(?: clip (\d+))?`)
 
 // trackOrClip returns the clip, else the track, of the cutscene that field lies in, or "" when it lies in neither.
 func (l *loader) trackOrClip(field string) string {
