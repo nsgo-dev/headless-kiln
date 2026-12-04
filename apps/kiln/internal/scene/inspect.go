@@ -519,21 +519,21 @@ func (in *inspector) shadowRes() int {
 	return DirShadowPx
 }
 
-// dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it, and the light's direction: the scene's world bounds, clipped to the cube of half-width light.shadow.maxDistance around the camera when that is set and there is a camera. The renderer keeps that box unexported (it reports only the fitted width, after drawing a frame), so kiln repeats the clip to inspect a scene without rendering it (https://github.com/nsgo-dev/nsgo-game/issues/3163). It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
+// dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it, and the light's direction: scenemodel.DirectionalShadowRegion of the scene's world bounds, clipped by light.shadow.maxDistance around the camera when there is a camera. Without a camera there is no eye to clip around, so the region is the whole bounds. The caster padding it also returns moves only the map's near plane, not its width, so it is not needed here. It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
 func (in *inspector) dirShadowRegion(l *scenemodel.Light) (region math3d.AABB, dir math3d.Vec3, ok bool) {
-	region, ok = in.s.Built.WorldBounds()
+	bounds, ok := in.s.Built.WorldBounds()
 	if !ok {
-		return region, dir, false
+		return bounds, dir, false
 	}
-	if d := l.Doc.Shadow.MaxDistance; d > 0 && in.cam != nil {
-		eye := in.cam.Pos
-		region = math3d.AABB{
-			Min: math3d.Vec3{X: max(region.Min.X, eye.X-d), Y: max(region.Min.Y, eye.Y-d), Z: max(region.Min.Z, eye.Z-d)},
-			Max: math3d.Vec3{X: min(region.Max.X, eye.X+d), Y: min(region.Max.Y, eye.Y+d), Z: min(region.Max.Z, eye.Z+d)},
-		}
-		if region.Empty() {
-			return region, dir, false
-		}
+	var eye math3d.Vec3
+	maxDistance := l.Doc.Shadow.MaxDistance
+	if in.cam != nil {
+		eye = in.cam.Pos
+	} else {
+		maxDistance = 0
+	}
+	if region, _, ok = scenemodel.DirectionalShadowRegion(bounds, eye, maxDistance); !ok {
+		return region, dir, false
 	}
 	dir = l.Node.WorldTransform().Rot.Norm().RotateVec3(math3d.Vec3Forward())
 	if dir.LenSq() <= 1e-12 {
