@@ -14,7 +14,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
 
 // update rewrites the goldens under testdata/golden. It is the package's one -update flag; every golden test in package cli reads it.
@@ -27,11 +26,9 @@ const (
 )
 
 // Tolerances of the example goldens: poses carry the cross-architecture guarantee at 1e-4; the tiny renders follow the render package's tolerant pixel policy.
-const (
-	poseTol      = 1e-4
-	pixelTol     = 3
-	pixelBadFrac = 0.005
-)
+const poseTol = 1e-4
+
+var pixelTolerance = gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005}
 
 // TestPelicanCheck runs kiln check over every frame of the example and requires a clean result: no errors and no warnings, so in particular no floating parts, nothing outside the view, no IK findings and no loop seam.
 func TestPelicanCheck(t *testing.T) {
@@ -266,7 +263,7 @@ func encodePelicanPose(t *testing.T, g pelicanPose) []byte {
 	return []byte(b.String())
 }
 
-// TestPelicanRenderGoldens renders frames 1 and 7 of the example at 64x36 with kiln render and compares them with testdata/golden/pelican-f1.png and pelican-f7.png: per channel within 3, at most 0.5% of pixels off. On a mismatch it writes <name>.got.png and <name>.diff.png next to the golden (gitignored).
+// TestPelicanRenderGoldens renders frames 1 and 7 of the example at 64x36 with kiln render and compares them with testdata/golden/pelican-f1.png and pelican-f7.png with gametest.AssertGoldenTolerant: per channel within 3, at most 0.5% of pixels off. On a mismatch gametest writes <name>.got.png and <name>.diff.png next to the golden (gitignored).
 func TestPelicanRenderGoldens(t *testing.T) {
 	for _, frame := range []int{1, 7} {
 		name := fmt.Sprintf("pelican-f%d", frame)
@@ -277,9 +274,7 @@ func TestPelicanRenderGoldens(t *testing.T) {
 				t.Fatalf("kiln render exit %d: %s", code, stderr)
 			}
 			got := readPNG(t, out)
-			dir := filepath.Join("testdata", "golden")
-			path := filepath.Join(dir, name+".png")
-			gotPath, diffPath := filepath.Join(dir, name+".got.png"), filepath.Join(dir, name+".diff.png")
+			path := filepath.Join("testdata", "golden", name+".png")
 			if *update {
 				if err := gametest.WritePNG(path, got); err != nil {
 					t.Fatal(err)
@@ -288,21 +283,7 @@ func TestPelicanRenderGoldens(t *testing.T) {
 			if _, err := os.Stat(path); err != nil {
 				t.Fatalf("%v (go test ./internal/cli -run TestPelicanRenderGoldens -update writes it)", err)
 			}
-			want := readPNG(t, path)
-			bad, ok := render.Compare(got, want, pixelTol, pixelBadFrac)
-			if ok {
-				_ = os.Remove(gotPath)
-				_ = os.Remove(diffPath)
-				return
-			}
-			diff, _ := gametest.DiffImage(got, want)
-			if err := gametest.WritePNG(gotPath, got); err != nil {
-				t.Error(err)
-			}
-			if err := gametest.WritePNG(diffPath, diff); err != nil {
-				t.Error(err)
-			}
-			t.Fatalf("%s: %d of %d pixels differ by more than %d (limit %.1f%%); wrote %s and %s", name, bad, got.Bounds().Dx()*got.Bounds().Dy(), pixelTol, pixelBadFrac*100, gotPath, diffPath)
+			gametest.AssertGoldenTolerant(t, path, got, pixelTolerance)
 		})
 	}
 }

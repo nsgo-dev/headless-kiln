@@ -248,6 +248,7 @@ func TestLoadDiagnostics(t *testing.T) {
 		fixWants string
 	}{
 		{"cutscene parse", header + "  - id: x\n    kind: wobble\n", nil, diag.CodeAnimParse, "", "", "", "kind: wobble", ""},
+		{"bad duration", header + "  - id: cam\n    kind: camera\n    clips:\n      - {start: 0s, duration: oops, action: shot}\n", nil, diag.CodeAnimParse, "", "tracks[0].clips[0].duration", "", "duration: oops", ""},
 		{"2D action", header + "  - id: cam\n    kind: camera\n    clips:\n      - {start: 0s, duration: 1s, action: pan, target: pelican}\n", nil, diag.CodeAnimRejected, "", "tracks[0].clips[0].action", "", "action: pan", "3D actions"},
 		{"missing animation", header + animTrack("bob", "pelican", "nope.animation.yaml"), nil, diag.CodeMissingAsset, "", "tracks[0].clips[0].animation", "", "nope.animation.yaml", "nope.animation.yaml"},
 		{"animation outside the root", header + animTrack("bob", "pelican", "../bob.animation.yaml"), nil, diag.CodeAnimParse, "", "tracks[0].clips[0].animation", "", "../bob", "no .."},

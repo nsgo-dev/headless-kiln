@@ -19,11 +19,8 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the golden PNGs in testdata/golden")
 
-// Golden policy (design §8): at most 64x36, channel tolerance 3, at most 0.5% of the pixels.
-const (
-	goldenTol  = 3
-	goldenFrac = 0.005
-)
+// goldenTolerance is the golden policy (design §8): at most 64x36, channel tolerance 3, at most 0.5% of the pixels.
+var goldenTolerance = gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005}
 
 func buildScene(t *testing.T, data []byte, file string) *scenemodel.Built {
 	t.Helper()
@@ -74,41 +71,19 @@ func frame(t *testing.T, s *Session) (*image.RGBA, Stats) {
 	return img, st
 }
 
-// assertGolden compares got with testdata/golden/<name>.png under the tolerant policy. On a mismatch it writes <name>.got.png and <name>.diff.png next to the golden (gitignored) so the difference can be inspected after the test.
+// assertGolden compares got with testdata/golden/<name>.png under the tolerant policy (gametest.AssertGoldenTolerant). On a mismatch gametest writes <name>.got.png and <name>.diff.png next to the golden (gitignored) so the difference can be inspected after the test.
 func assertGolden(t *testing.T, name string, got *image.RGBA) {
 	t.Helper()
-	dir := filepath.Join("testdata", "golden")
-	path := filepath.Join(dir, name+".png")
-	gotPath, diffPath := filepath.Join(dir, name+".got.png"), filepath.Join(dir, name+".diff.png")
+	path := filepath.Join("testdata", "golden", name+".png")
 	if *update {
 		if err := gametest.WritePNG(path, got); err != nil {
 			t.Fatal(err)
 		}
 	}
-	raw, err := gametest.ReadPNG(path)
-	if err != nil {
-		t.Fatalf("read golden: %v (go test ./internal/render -run %s -update writes it)", err, t.Name())
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("%v (go test ./internal/render -run %s -update writes it)", err, t.Name())
 	}
-	want := image.NewRGBA(raw.Bounds())
-	for y := raw.Bounds().Min.Y; y < raw.Bounds().Max.Y; y++ {
-		for x := raw.Bounds().Min.X; x < raw.Bounds().Max.X; x++ {
-			want.Set(x, y, raw.At(x, y))
-		}
-	}
-	bad, ok := Compare(got, want, goldenTol, goldenFrac)
-	if ok {
-		_ = os.Remove(gotPath)
-		_ = os.Remove(diffPath)
-		return
-	}
-	diff, _ := gametest.DiffImage(got, want)
-	if err := gametest.WritePNG(gotPath, got); err != nil {
-		t.Error(err)
-	}
-	if err := gametest.WritePNG(diffPath, diff); err != nil {
-		t.Error(err)
-	}
-	t.Fatalf("%s: %d of %d pixels differ by more than %d (limit %.1f%%); wrote %s and %s", name, bad, got.Bounds().Dx()*got.Bounds().Dy(), goldenTol, goldenFrac*100, gotPath, diffPath)
+	gametest.AssertGoldenTolerant(t, path, got, goldenTolerance)
 }
 
 func TestGoldens(t *testing.T) {
@@ -403,51 +378,6 @@ func TestFrameNilCamera(t *testing.T) {
 	s := newSession(t, loadBasic(t), Options{W: 8, H: 8})
 	if _, _, err := s.Frame(nil); err == nil {
 		t.Error("Frame(nil) succeeded")
-	}
-}
-
-func TestCompare(t *testing.T) {
-	solid := func(w, h int, v uint8) *image.RGBA {
-		img := image.NewRGBA(image.Rect(0, 0, w, h))
-		for i := range img.Pix {
-			img.Pix[i] = v
-		}
-		return img
-	}
-	base := solid(10, 10, 100)
-	off := func(n int, delta uint8) *image.RGBA {
-		img := solid(10, 10, 100)
-		for i := range n {
-			img.Pix[i*4+1] = 100 + delta
-		}
-		return img
-	}
-	for _, tc := range []struct {
-		name    string
-		got     *image.RGBA
-		tol     uint8
-		frac    float64
-		wantBad int
-		wantOK  bool
-	}{
-		{"equal", solid(10, 10, 100), 0, 0, 0, true},
-		{"within tolerance", off(50, 3), 3, 0, 0, true},
-		{"over tolerance at the limit", off(1, 4), 3, 0.01, 1, true},
-		{"over tolerance past the limit", off(2, 4), 3, 0.01, 2, false},
-		{"size mismatch", solid(10, 9, 100), 255, 1, 100, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			bad, ok := Compare(tc.got, base, tc.tol, tc.frac)
-			if bad != tc.wantBad || ok != tc.wantOK {
-				t.Errorf("Compare = %d, %v; want %d, %v", bad, ok, tc.wantBad, tc.wantOK)
-			}
-		})
-	}
-	// Sub-images compare by their own origin.
-	big := solid(20, 20, 7)
-	sub := big.SubImage(image.Rect(5, 5, 15, 15)).(*image.RGBA)
-	if bad, ok := Compare(sub, solid(10, 10, 7), 0, 0); bad != 0 || !ok {
-		t.Errorf("sub-image Compare = %d, %v", bad, ok)
 	}
 }
 

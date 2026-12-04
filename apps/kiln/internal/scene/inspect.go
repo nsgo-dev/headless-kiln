@@ -497,8 +497,8 @@ func (in *inspector) lights() []LightInfo {
 			first[l.Doc.Kind] = true
 			switch l.Doc.Kind {
 			case sceneformat.LightDirectional:
-				if region, ok := in.dirShadowRegion(l); ok {
-					li.ShadowActive, li.ShadowMapPx, li.ShadowTexelWorld = true, in.shadowRes(), r4(ShadowExtent(region, in.shadowRes())/float32(in.shadowRes()))
+				if region, dir, ok := in.dirShadowRegion(l); ok {
+					li.ShadowActive, li.ShadowMapPx, li.ShadowTexelWorld = true, in.shadowRes(), r4(shadowExtent(dir, region, in.shadowRes())/float32(in.shadowRes()))
 				}
 			case sceneformat.LightSpot:
 				li.ShadowActive, li.ShadowMapPx = true, in.shadowRes()
@@ -519,11 +519,11 @@ func (in *inspector) shadowRes() int {
 	return DirShadowPx
 }
 
-// dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it: the scene's world bounds, clipped to the cube of half-width light.shadow.maxDistance around the camera when that is set and there is a camera. It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
-func (in *inspector) dirShadowRegion(l *scenemodel.Light) (math3d.AABB, bool) {
-	region, ok := in.s.Built.WorldBounds()
+// dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it, and the light's direction: the scene's world bounds, clipped to the cube of half-width light.shadow.maxDistance around the camera when that is set and there is a camera. The renderer keeps that box unexported (it reports only the fitted width, after drawing a frame), so kiln repeats the clip to inspect a scene without rendering it. It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
+func (in *inspector) dirShadowRegion(l *scenemodel.Light) (region math3d.AABB, dir math3d.Vec3, ok bool) {
+	region, ok = in.s.Built.WorldBounds()
 	if !ok {
-		return region, false
+		return region, dir, false
 	}
 	if d := l.Doc.Shadow.MaxDistance; d > 0 && in.cam != nil {
 		eye := in.cam.Pos
@@ -532,28 +532,27 @@ func (in *inspector) dirShadowRegion(l *scenemodel.Light) (math3d.AABB, bool) {
 			Max: math3d.Vec3{X: min(region.Max.X, eye.X+d), Y: min(region.Max.Y, eye.Y+d), Z: min(region.Max.Z, eye.Z+d)},
 		}
 		if region.Empty() {
-			return region, false
+			return region, dir, false
 		}
 	}
-	cfg := render3d.DefaultDirectionalShadowConfig()
-	cfg.Resolution = uint32(in.shadowRes())
-	dir := l.Node.WorldTransform().Rot.Norm().RotateVec3(math3d.Vec3Forward())
+	dir = l.Node.WorldTransform().Rot.Norm().RotateVec3(math3d.Vec3Forward())
 	if dir.LenSq() <= 1e-12 {
 		dir = math3d.Vec3Forward()
 	}
-	if _, err := cfg.FitBounds(dir, region); err != nil {
-		return region, false
+	cfg := render3d.DefaultDirectionalShadowConfig()
+	cfg.Resolution = uint32(in.shadowRes())
+	if _, err := cfg.FitExtent(dir, region); err != nil {
+		return region, dir, false
 	}
-	return region, true
+	return region, dir, true
 }
 
-// ShadowExtent is the width in metres of a res-texel directional shadow map fitted to bounds with texel snapping on: the bounds' diagonal with a margin of at least one texel per side, rounded up to a sixteenth of the next power of two (render3d shadow.go, DirectionalShadowConfig.FitBounds and quantizeShadowExtent). It repeats the unexported formula: https://github.com/nsgo-dev/nsgo-game/issues/3100.
-func ShadowExtent(bounds math3d.AABB, res int) float32 {
-	diameter := max(bounds.Max.Sub(bounds.Min).Len(), 1e-3)
-	v := diameter * max(1.02, 1+2/float32(res))
-	pow2 := float32(math.Exp2(math.Ceil(math.Log2(float64(v)))))
-	step := pow2 / 16
-	return float32(math.Ceil(float64(v/step))) * step
+// shadowExtent is the width in metres of a res-texel directional shadow map along dir fitted to region, as scenemodel.Renderer fits it from the default config (render3d DirectionalShadowConfig.FitExtent).
+func shadowExtent(dir math3d.Vec3, region math3d.AABB, res int) float32 {
+	cfg := render3d.DefaultDirectionalShadowConfig()
+	cfg.Resolution = uint32(res)
+	extent, _ := cfg.FitExtent(dir, region)
+	return extent
 }
 
 // coarseShadow reports a directional shadow map whose texel is too large for the smallest visible caster to cast a recognisable shadow. A caster's size is the middle edge of its bounds, so a thin plate or rod still counts by its width.
@@ -585,26 +584,27 @@ func (in *inspector) coarseShadow(lights []LightInfo) {
 		return
 	}
 	var region math3d.AABB
+	var dir math3d.Vec3
 	for _, l := range in.s.Built.Lights {
 		if l.Object == sun.ID {
-			region, _ = in.dirShadowRegion(l)
+			region, dir, _ = in.dirShadowRegion(l)
 			break
 		}
 	}
-	extent := ShadowExtent(region, in.shadowRes())
+	extent := shadowExtent(dir, region, in.shadowRes())
 	fix := fmt.Sprintf("set light.shadow.maxDistance to shadow only what is near the camera, or shrink the scene's extent, usually the ground: the %d px shadow map spans %s m", in.shadowRes(), num(r4(extent)))
-	if res := in.shadowResFor(region, CoarseShadowFrac*size); res > 0 {
-		fix = fmt.Sprintf("pass -shadow-res %d (%s m per texel), or %s", res, num(r4(ShadowExtent(region, res)/float32(res))), fix)
+	if res := in.shadowResFor(dir, region, CoarseShadowFrac*size); res > 0 {
+		fix = fmt.Sprintf("pass -shadow-res %d (%s m per texel), or %s", res, num(r4(shadowExtent(dir, region, res)/float32(res))), fix)
 	}
 	in.add(sun.ID, "light.shadows", diag.Info, diag.CodeCoarseShadow,
 		fmt.Sprintf("one shadow-map texel is %s m, more than a quarter of %q (%s m across), so its shadow will be blocky or missing", num(float64(texel)), smallest, num(r4(size))),
 		fix)
 }
 
-// shadowResFor returns the smallest shadow-map resolution above the current one, up to render3d.MaxShadowResolution, whose texel over region is at most texel metres, or 0 when none is.
-func (in *inspector) shadowResFor(region math3d.AABB, texel float32) int {
+// shadowResFor returns the smallest shadow-map resolution above the current one, up to render3d.MaxShadowResolution, whose texel along dir over region is at most texel metres, or 0 when none is.
+func (in *inspector) shadowResFor(dir math3d.Vec3, region math3d.AABB, texel float32) int {
 	for res := in.shadowRes() * 2; res <= int(render3d.MaxShadowResolution); res *= 2 {
-		if ShadowExtent(region, res)/float32(res) <= texel {
+		if shadowExtent(dir, region, res)/float32(res) <= texel {
 			return res
 		}
 	}

@@ -97,7 +97,7 @@ func TestInspectGolden(t *testing.T) {
 
 // TestInspectTwoBox checks the two-box facts independently of the golden.
 func TestInspectTwoBox(t *testing.T) {
-	s, rep, ds := inspectFixture(t, "two-box", InspectOptions{Nodes: true, AnimatedBy: func(id string) []string {
+	_, rep, ds := inspectFixture(t, "two-box", InspectOptions{Nodes: true, AnimatedBy: func(id string) []string {
 		if id == "stack" {
 			return []string{"spin"}
 		}
@@ -161,13 +161,9 @@ func TestInspectTwoBox(t *testing.T) {
 		t.Fatalf("lights = %+v", rep.Lights)
 	}
 	sun := rep.Lights[0]
-	bounds, _ := s.Built.WorldBounds()
-	if !sun.ShadowActive || sun.ShadowMapPx != 512 || sun.ShadowTexelWorld != r4(ShadowExtent(bounds, DirShadowPx)/512) {
-		t.Errorf("sun = %+v, extent %v", sun, ShadowExtent(bounds, DirShadowPx))
-	}
-	// The scene spans [-2,0,-2]..[2,1.5,2]: diagonal 5.852, times 1.02 is 5.969, rounded up to a sixteenth of 8 is 6.
-	if got := ShadowExtent(bounds, DirShadowPx); got != 6 {
-		t.Errorf("ShadowExtent = %v, want 6", got)
+	// The scene spans [-2,0,-2]..[2,1.5,2]: diagonal 5.852, times 1.02 is 5.969, rounded up to a sixteenth of 8 is a 6 m wide map.
+	if !sun.ShadowActive || sun.ShadowMapPx != 512 || sun.ShadowTexelWorld != r4(float32(6)/512) {
+		t.Errorf("sun = %+v", sun)
 	}
 	if rep.WorldBounds == nil || *rep.WorldBounds != (Box{Min: Vec{-2, 0, -2}, Max: Vec{2, 1.5, 2}}) {
 		t.Errorf("worldBounds = %+v", rep.WorldBounds)
@@ -180,29 +176,6 @@ func nodeIDs(rep *Report) []string {
 		ids[i] = n.ID
 	}
 	return ids
-}
-
-// TestShadowExtentMatchesFitBounds checks ShadowExtent against the light frustum render3d actually fits: an orthographic projection of width e scales the light's view axes by 2/e.
-func TestShadowExtentMatchesFitBounds(t *testing.T) {
-	for _, res := range []int{DirShadowPx, 16, 4096} {
-		cfg := render3d.DefaultDirectionalShadowConfig()
-		cfg.Resolution = uint32(res)
-		for _, b := range []math3d.AABB{
-			{Min: math3d.Vec3{X: -2, Z: -2}, Max: math3d.Vec3{X: 2, Y: 1.5, Z: 2}},
-			{Min: math3d.Vec3{X: -100, Z: -100}, Max: math3d.Vec3{X: 100, Y: 0.2, Z: 100}},
-			{Min: math3d.Vec3{X: 0.1, Y: 0.1, Z: 0.1}, Max: math3d.Vec3{X: 0.15, Y: 0.12, Z: 0.3}},
-		} {
-			m, err := cfg.FitBounds(math3d.Vec3{X: -0.3, Y: -1, Z: -0.2}, b)
-			if err != nil {
-				t.Fatal(err)
-			}
-			row := math.Sqrt(float64(m[0]*m[0] + m[4]*m[4] + m[8]*m[8]))
-			fitted := 2 / row
-			if got := float64(ShadowExtent(b, res)); math.Abs(got-fitted) > 1e-4*fitted {
-				t.Errorf("res %d, bounds %v: ShadowExtent %v, FitBounds width %v", res, b, got, fitted)
-			}
-		}
-	}
 }
 
 func TestFloatingPart(t *testing.T) {
