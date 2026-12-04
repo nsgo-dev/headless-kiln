@@ -28,8 +28,8 @@ github.com/makiuchi-d/gozxing v0.1.1 h1:xxqijhoedi+/lZlhINteGbywIrewVdVv2wl9r5O9
 github.com/makiuchi-d/gozxing v0.1.1/go.mod h1:eRIHbOjX7QWxLIDJoQuMLhuXg9LAuw6znsUtRkNw9DU=
 github.com/modelcontextprotocol/go-sdk v1.9.0 h1:XVjBrIMg82x7ff2bqwSPgRThLp4TC1lGTX74Ofaie1g=
 github.com/modelcontextprotocol/go-sdk v1.9.0/go.mod h1:dL7u98E/zjJTGzEq+j30jQ8K2k1mb6LeAH4inEcSGts=
-github.com/nsgo-dev/game v0.4.0-rc.1.0.20261204062218-4892a5560e10 h1:i+U3E8XcmmsXHiZaR/8/reHWWBpDRRgsseS1dqf+xgY=
-github.com/nsgo-dev/game v0.4.0-rc.1.0.20261204062218-4892a5560e10/go.mod h1:9v7Xf7mjCEqZjclRhKgOCeX2UmJSdF2IWWA1+RJ6/Iw=
+github.com/nsgo-dev/game v0.4.0-rc.3.0.20261204084924-372d704a41f2 h1:oP2YHnqtEeeBI21u0tQiL3x7KIpgDfb25jyDoctj3cc=
+github.com/nsgo-dev/game v0.4.0-rc.3.0.20261204084924-372d704a41f2/go.mod h1:9v7Xf7mjCEqZjclRhKgOCeX2UmJSdF2IWWA1+RJ6/Iw=
 github.com/nsgo-dev/nsgo v0.4.1-nightly.20261204.0.20261204063235-f2993d1e6068 h1:tiXSzDmyLoi+QmVxCK5rLyKCWsM4cq11XOY+28JIXqs=
 github.com/nsgo-dev/nsgo v0.4.1-nightly.20261204.0.20261204063235-f2993d1e6068/go.mod h1:weK7ObZRZGoiy/bZRJuEcVEtz9Za5IJC5/t7jvJ6up0=
 github.com/quic-go/qpack v0.6.0 h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=

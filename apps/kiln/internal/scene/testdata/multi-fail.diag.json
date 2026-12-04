@@ -50,7 +50,7 @@
       "column": 13,
       "field": "layers[0].objects[4].children[1].csg",
       "object": "hole",
-      "message": "csg combine \"hole\" (subtract): csg: complexity limit exceeded",
+      "message": "csg combine \"hole\" (subtract): csg: complexity limit exceeded: boolean exceeded 1000000 polygon operations; lower the segments or rings of high-resolution primitives",
       "fix": "correct the CSG shape's parameters"
     }
   ]
