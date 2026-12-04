@@ -27,7 +27,7 @@ A frame goes through the packages in this order: `scene.Load` builds the scene o
 
 ## Rendering
 
-Kiln renders without a window or GPU through NSGo's pure-Go software GPU device (`gpu.NewSoftwareRenderer`), drawing scenes that NSGo Game builds from scene files (`scenemodel.Build`, `scenemodel.NewRenderer`). Upstream does not offer this as a command yet: [nsgo-dev/nsgo-game#3075](https://github.com/nsgo-dev/nsgo-game/issues/3075) proposes `game render`, and Kiln keeps its own render path until it lands.
+Kiln renders without a window or GPU through NSGo's pure-Go software GPU device (`gpu.NewSoftwareRenderer`), drawing scenes that NSGo Game builds from scene files (`scenemodel.Build`, `scenemodel.NewRenderer`). NSGo Game's `game render` and `scenemodel.RenderImage` build the scene on every call and cannot render a scene a timeline has posed ([nsgo-dev/nsgo-game#3191](https://github.com/nsgo-dev/nsgo-game/issues/3191)), so Kiln keeps its own render path.
 
 The software device rasterizes each draw on every core since [nsgo-dev/nsgo#3076](https://github.com/nsgo-dev/nsgo/pull/3076), which fixed [nsgo-dev/nsgo#3067](https://github.com/nsgo-dev/nsgo/issues/3067), so a single frame already uses the whole machine and `kiln frames` renders frames one after another rather than in parallel. A frame costs about 8 us per pixel on 12 cores.
 
@@ -37,8 +37,7 @@ Pixels are exact within one architecture (GOARCH) and differ slightly across arc
 
 | Upstream gap | Kiln's workaround |
 | --- | --- |
-| No headless render command ([nsgo-dev/nsgo-game#3075](https://github.com/nsgo-dev/nsgo-game/issues/3075)). | `render.Session` drives the software GPU and `scenemodel.Renderer` itself. |
+| `scenemodel.RenderImage` builds the scene and opens a device on every call, so it cannot render a scene posed by a timeline ([nsgo-dev/nsgo-game#3191](https://github.com/nsgo-dev/nsgo-game/issues/3191)). | `render.Session` drives the software GPU and `scenemodel.Renderer` itself over one built scene. |
 | A light's `shadow.softness` and `shadow.cascades` are not read ([nsgo-dev/nsgo-game#3084](https://github.com/nsgo-dev/nsgo-game/issues/3084)). | The `unrendered-field` lint flags softness and cascades. |
 | `scenemodel.Build` names the object it was building only in its message, not as a field path. Model, material and CSG errors carry a `sceneformat.FieldError` to the field at fault ([nsgo-dev/nsgo-game#3146](https://github.com/nsgo-dev/nsgo-game/issues/3146)). | `scene.Load` reads the object id from the error's pinned prefix (`scenemodel: layer %q object %q: `, held by a test), follows a `FieldError`'s path to the object and field (for an error without one it still parses the file a material or model error names), places the finding on its line, removes the object and builds again. |
 | `Built.CSGColliders` are baked in world space at build time and go stale when nodes move. | `scene.Inspect` recomputes world bounds at the current pose and never reads them. |
-| `cutscene.NewTimelinePlayer` gives its scene-target refusals a field path (`cutscene.TimelineFieldError`), but its other refusals, such as a nested cutscene it cannot read or an ik track in a 2D scene, are still plain strings ([nsgo-dev/nsgo-game#3158](https://github.com/nsgo-dev/nsgo-game/issues/3158)). | `anim.Load` checks objects, ik chains, scales and targets against the scene itself first, with field paths; for the rest (`anim-rejected`) it places the finding on the clip or track the player's field path lies in, and without one reads the track and clip numbers from the message. |
