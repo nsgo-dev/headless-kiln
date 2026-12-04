@@ -24,6 +24,7 @@ layers:
           shadows: true
           shadow:
             bias: 0.01
+            softness: 0.5
       - id: ground
         scaleX: 4
         scaleZ: 4
