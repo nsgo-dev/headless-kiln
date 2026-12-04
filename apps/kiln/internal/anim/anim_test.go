@@ -322,7 +322,8 @@ func TestSceneMatch(t *testing.T) {
 	if err != nil || len(ds) != 0 || c == nil {
 		t.Fatalf("project cutscene: %v %v", err, ds)
 	}
-	if c.Root != dir || c.Anims[0].File != filepath.Join(dir, "anims", "bob.animation.yaml") {
+	// Paths use / on every system.
+	if root := filepath.ToSlash(dir); c.Root != root || c.Anims[0].File != root+"/anims/bob.animation.yaml" {
 		t.Errorf("root %q, animation %q", c.Root, c.Anims[0].File)
 	}
 
