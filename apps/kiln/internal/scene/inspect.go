@@ -519,7 +519,7 @@ func (in *inspector) shadowRes() int {
 	return DirShadowPx
 }
 
-// dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it, and the light's direction: the scene's world bounds, clipped to the cube of half-width light.shadow.maxDistance around the camera when that is set and there is a camera. The renderer keeps that box unexported (it reports only the fitted width, after drawing a frame), so kiln repeats the clip to inspect a scene without rendering it. It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
+// dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it, and the light's direction: the scene's world bounds, clipped to the cube of half-width light.shadow.maxDistance around the camera when that is set and there is a camera. The renderer keeps that box unexported (it reports only the fitted width, after drawing a frame), so kiln repeats the clip to inspect a scene without rendering it (https://github.com/nsgo-dev/nsgo-game/issues/3163). It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
 func (in *inspector) dirShadowRegion(l *scenemodel.Light) (region math3d.AABB, dir math3d.Vec3, ok bool) {
 	region, ok = in.s.Built.WorldBounds()
 	if !ok {
