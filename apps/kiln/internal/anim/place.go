@@ -5,7 +5,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// place names the field of e, an error from parsing the YAML document data, when loaderr knows where the error is but not which field: a value a field's own decoder rejects, such as a cutscene duration ("time: invalid duration"), comes with the value's line and column and no field path. place finds the field whose value starts there. loaderr already places unknown-field, duplicate-key and type errors on their key with a field path.
+// place names the field of e, an error from parsing the YAML document data, when loaderr knows where the error is but not which field: a value a field's own decoder rejects, such as a cutscene duration ("time: invalid duration"), comes with the value's line and column and no field path. place finds the field whose value starts there. loaderr already places unknown-field, duplicate-key and type errors on their key with a field path. Remove this once loaderr names the field itself (https://github.com/nsgo-dev/nsgo-game/issues/3162).
 func place(e *loaderr.Error, data []byte) {
 	if e.Line == 0 || e.Field != "" {
 		return
