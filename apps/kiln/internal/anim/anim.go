@@ -538,7 +538,7 @@ func uniformScale(x, y, z float32) bool {
 // trackRE finds the track and clip an error of cutscene.NewTimelinePlayer names in its message.
 var trackRE = regexp.MustCompile(`track (\d+)(?: clip (\d+))?`)
 
-// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip its message names. The player's errors are plain strings without a loaderr field path, so the track and clip are read from the message; Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera.
+// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip its message names. The player's errors are plain strings without a loaderr field path, so the track and clip are read from the message; Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera. Drop the regex once the player's errors carry a field path (https://github.com/nsgo-dev/nsgo-game/issues/3158).
 func (l *loader) rejected(err error) {
 	msg := strings.TrimPrefix(err.Error(), "cutscene: ")
 	field := ""
