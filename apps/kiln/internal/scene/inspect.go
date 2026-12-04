@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/physics3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
@@ -19,7 +20,7 @@ import (
 const (
 	// TooSmallPx is the projected area in square output pixels below which an object is too small to see.
 	TooSmallPx = 16
-	// IslandGap is how far, in metres, each drawable's world bounds grow before two drawables count as touching.
+	// IslandGap is how far, in metres, each drawable grows before two drawables count as touching: two drawables touch when their convex hulls are at most 2*IslandGap apart, or, for a drawable without an exact hull, when their world bounds are.
 	IslandGap = 1e-3
 	// GroundY is the height in metres at or below which a drawable's bounds rest on the ground plane y=0.
 	GroundY = 1e-3
@@ -221,6 +222,9 @@ type drawInfo struct {
 	d     *scenemodel.Drawable
 	owner *objInfo
 	box   math3d.AABB
+	// hull is the convex hull of the drawable's world-space vertices, set when it is exact: the drawable spans a volume and its hull fits in physics3d.MaxHullVertices.
+	hull    physics3d.Shape
+	hasHull bool
 }
 
 func newInspector(s *Scene, o InspectOptions) *inspector {
@@ -264,7 +268,9 @@ func newInspector(s *Scene, o InspectOptions) *inspector {
 		owner.casts = owner.casts || d.Shadow.CastsShadow()
 		owner.own = owner.own.Union(b)
 		owner.draws = append(owner.draws, len(in.draws))
-		in.draws = append(in.draws, drawInfo{d: d, owner: owner, box: b})
+		di := drawInfo{d: d, owner: owner, box: b}
+		di.hull, di.hasHull = drawableHull(d)
+		in.draws = append(in.draws, di)
 	}
 	// Subtree bounds and drawables: children follow their parent in document order, so a reverse walk sees every child before its parent.
 	for i := len(in.objs) - 1; i >= 0; i-- {
@@ -306,6 +312,23 @@ func drawableBounds(d *scenemodel.Drawable) math3d.AABB {
 		}
 	}
 	return b
+}
+
+// drawableHull returns the convex hull of every vertex d draws, in world space. It reports false when the vertices span no volume (a plane), or when the hull would need more than physics3d.MaxHullVertices vertices, since a hull cut short lies inside the drawable and would measure it as smaller than it is.
+func drawableHull(d *scenemodel.Drawable) (physics3d.Shape, bool) {
+	world := d.Node.WorldMatrix()
+	var pts []physics3d.Vec3
+	for pi := range d.Parts {
+		for _, p := range d.Parts[pi].Mesh.Positions {
+			w := world.TransformPoint(p)
+			pts = append(pts, physics3d.Vec3{X: w.X, Y: w.Y, Z: w.Z})
+		}
+	}
+	h, err := physics3d.NewConvexHull(pts, physics3d.MaxHullVertices)
+	if err != nil || h.NumVertices() >= physics3d.MaxHullVertices {
+		return physics3d.Shape{}, false
+	}
+	return physics3d.ConvexHullShape(h), true
 }
 
 // countTriangles returns how many triangles m has and how many of them have no area.
@@ -564,7 +587,7 @@ func strictlyInside(b math3d.AABB, p math3d.Vec3) bool {
 	return p.X > b.Min.X && p.X < b.Max.X && p.Y > b.Min.Y && p.Y < b.Max.Y && p.Z > b.Min.Z && p.Z < b.Max.Z
 }
 
-// islandSets groups the drawables into islands by union-find over bounds grown by IslandGap, and returns each island's drawable indices, islands ordered by their first drawable, and which are grounded.
+// islandSets groups the drawables into islands by union-find over the touching relation (see IslandGap), and returns each island's drawable indices, islands ordered by their first drawable, and which are grounded.
 func (in *inspector) islandSets() (sets [][]int, grounded []bool) {
 	n := len(in.draws)
 	parent := make([]int, n)
@@ -581,7 +604,7 @@ func (in *inspector) islandSets() (sets [][]int, grounded []bool) {
 	}
 	for i := range n {
 		for j := i + 1; j < n; j++ {
-			if touching(in.draws[i].box, in.draws[j].box) {
+			if in.touching(i, j) {
 				ri, rj := find(i), find(j)
 				if ri != rj {
 					parent[max(ri, rj)] = min(ri, rj)
@@ -620,7 +643,21 @@ func (in *inspector) groundPlane() int {
 	return best
 }
 
-func touching(a, b math3d.AABB) bool {
+// touching reports whether drawables i and j touch: their bounds, grown by IslandGap, overlap, and when both have exact hulls, the hulls are at most 2*IslandGap apart.
+func (in *inspector) touching(i, j int) bool {
+	a, b := &in.draws[i], &in.draws[j]
+	if !boxesTouch(a.box, b.box) {
+		return false
+	}
+	if !a.hasHull || !b.hasHull {
+		return true
+	}
+	_, _, dist, _ := physics3d.ClosestPoints(a.hull, b.hull)
+	return dist <= 2*IslandGap
+}
+
+// boxesTouch reports whether a and b, each grown by IslandGap, overlap.
+func boxesTouch(a, b math3d.AABB) bool {
 	return a.Min.X-IslandGap <= b.Max.X+IslandGap && a.Max.X+IslandGap >= b.Min.X-IslandGap &&
 		a.Min.Y-IslandGap <= b.Max.Y+IslandGap && a.Max.Y+IslandGap >= b.Min.Y-IslandGap &&
 		a.Min.Z-IslandGap <= b.Max.Z+IslandGap && a.Max.Z+IslandGap >= b.Min.Z-IslandGap
@@ -666,7 +703,7 @@ func (in *inspector) floating() {
 		bestLen, toward := float32(math.Inf(1)), ""
 		for _, i := range set {
 			for _, g := range ground {
-				d := separation(in.draws[i].box, in.draws[g].box)
+				d := in.gap(i, g)
 				if l := d.Len(); l < bestLen {
 					best, bestLen, toward = d, l, in.draws[g].owner.id
 				}
@@ -716,6 +753,18 @@ func (in *inspector) islandRoots(set []int, inIsland map[int]bool) []*objInfo {
 		}
 	}
 	return roots
+}
+
+// gap returns the shift that moves drawable i until it touches drawable g: from i's nearest point to g's when both have exact hulls, otherwise the per-axis separation of their bounds.
+func (in *inspector) gap(i, g int) math3d.Vec3 {
+	a, b := &in.draws[i], &in.draws[g]
+	if a.hasHull && b.hasHull {
+		pa, pb, dist, _ := physics3d.ClosestPoints(a.hull, b.hull)
+		if !math.IsInf(float64(dist), 0) {
+			return math3d.Vec3{X: pb.X - pa.X, Y: pb.Y - pa.Y, Z: pb.Z - pa.Z}
+		}
+	}
+	return separation(a.box, b.box)
 }
 
 // separation returns the per-axis shift that moves a until it touches b: zero on an axis where they overlap.
