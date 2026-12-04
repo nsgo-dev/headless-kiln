@@ -2,6 +2,7 @@
 package anim
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"math"
@@ -109,7 +110,6 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 			e = &loaderr.Error{Problem: err.Error(), Fix: fixCutscene}
 		}
 		e.File = file
-		place(e, data)
 		d, _ := diag.FromLoadErr(e, diag.StageAnim)
 		return nil, []diag.Diagnostic{d}, nil
 	}
@@ -448,7 +448,6 @@ func (l *loader) animation(rel, field string) *AnimFile {
 			e = &loaderr.Error{Problem: err.Error()}
 		}
 		e.File = file
-		place(e, data)
 		d, _ := diag.FromLoadErr(e, diag.StageAnim)
 		if e.Field == "keys" || strings.Contains(e.Field, ".keys") {
 			d.Code = diag.CodeKeysInvalid
@@ -535,14 +534,13 @@ func uniformScale(x, y, z float32) bool {
 	return near(x, y) && near(y, z)
 }
 
-// trackRE finds the track and clip an error of cutscene.NewTimelinePlayer names in its message.
-var trackRE = regexp.MustCompile(`track (\d+)(?: clip (\d+))?`)
-
-// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip its message names. The player's errors are plain strings without a loaderr field path, so the track and clip are read from the message; Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera. Drop the regex once the player's errors carry a field path (https://github.com/nsgo-dev/nsgo-game/issues/3158).
+// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip at fault. Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera. A scene-target refusal carries its field path as a cutscene.TimelineFieldError; the finding stays on the clip, or the track, that the path lies in. The player's other refusals, such as a nested cutscene it cannot read, are still plain strings that only name the track and clip in the message, so for those trackRE reads them from it (https://github.com/nsgo-dev/nsgo-game/issues/3158).
 func (l *loader) rejected(err error) {
 	msg := strings.TrimPrefix(err.Error(), "cutscene: ")
 	field := ""
-	if m := trackRE.FindStringSubmatch(msg); m != nil {
+	if fe := (*cutscene.TimelineFieldError)(nil); errors.As(err, &fe) {
+		field = l.trackOrClip(fe.Field)
+	} else if m := trackRE.FindStringSubmatch(msg); m != nil {
 		ti, _ := strconv.Atoi(m[1])
 		field = loaderr.Path("tracks", ti)
 		if m[2] != "" {
@@ -551,6 +549,27 @@ func (l *loader) rejected(err error) {
 		}
 	}
 	l.errorf(diag.CodeAnimRejected, field, "", "correct the track so it fits the scene; the message is NSGo Game's timeline player's", "%s", msg)
+}
+
+// trackRE finds the track and clip that a refusal of cutscene.NewTimelinePlayer without a field path names in its message.
+var trackRE = regexp.MustCompile(`track (\d+)(?: clip (\d+))?`)
+
+// trackOrClip returns the clip, else the track, of the cutscene that field lies in, or "" when it lies in neither.
+func (l *loader) trackOrClip(field string) string {
+	in := func(base string) bool { return field == base || strings.HasPrefix(field, base+".") }
+	for ti, tr := range l.c.Tracks {
+		tp := loaderr.Path("tracks", ti)
+		if !in(tp) {
+			continue
+		}
+		for ci := range tr.Clips {
+			if cp := loaderr.Join(tp, "clips", ci); in(cp) {
+				return cp
+			}
+		}
+		return tp
+	}
+	return ""
 }
 
 // nearest returns the candidate closest to s by edit distance, or "" when there is none.
