@@ -182,7 +182,7 @@ Anything that turns is an **unscaled empty object** at the point it turns about:
 
 A non-uniform scale on an object with children shears the children's rotations, so their world transforms are no longer exact (`scaled-parent`). IK needs exact transforms: a non-uniformly scaled joint or ancestor of one is an error (`scaled-joint`). A spin pivot should sit on the centre of what it turns, or the part wobbles (`pivot-off-axis`, which suggests the offset to move it by).
 
-Parts should touch. kiln groups the drawn parts whose bounds touch into islands, and an island that touches neither the ground nor anything resting on it is reported with the move that would make it touch (`floating-part`): the spindles in the scene above exist so the pedals are connected to the crank arm.
+Parts should touch. kiln groups the drawn parts that touch into islands, measuring the gap between their convex hulls (bounds for a flat part or one whose hull needs more than 256 corners), and an island that touches neither the ground nor anything resting on it is reported with the move that would make it touch (`floating-part`): the spindles in the scene above exist so the pedals are connected to the crank arm.
 
 ### CSG
 

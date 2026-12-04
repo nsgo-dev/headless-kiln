@@ -250,6 +250,30 @@ func TestFloatingPart(t *testing.T) {
 	}
 }
 
+// TestFloatingByHull checks that islands are measured by the drawables' convex hulls, not their bounds: a leaning rod whose bounds overlap the table's but which passes 0.54 m from it floats, and the suggested move is the shortest one, along the corner's normal to the rod, after which it touches.
+func TestFloatingByHull(t *testing.T) {
+	_, rep, ds := inspectFixture(t, "leaning", InspectOptions{})
+	want := []Island{{Members: []string{"ground", "table"}, Grounded: true}, {Members: []string{"rod"}, Grounded: false}}
+	if len(rep.Islands) != len(want) {
+		t.Fatalf("islands = %+v", rep.Islands)
+	}
+	for i := range want {
+		if !slices.Equal(rep.Islands[i].Members, want[i].Members) || rep.Islands[i].Grounded != want[i].Grounded {
+			t.Errorf("island %d = %+v, want %+v", i, rep.Islands[i], want[i])
+		}
+	}
+	fl := codes(ds, diag.CodeFloatingPart)
+	if len(fl) != 1 || fl[0].Object != "rod" || fl[0].Suggest == nil {
+		t.Fatalf("floating-part findings:\n%s", dump(ds))
+	}
+	// The table's corner (0.5, 1) lies on the rod's perpendicular through its centre, 0.4*sqrt(2) from its axis, so the gap is that less half the rod's 0.05 width, straight down and to the left at 45 degrees.
+	d := fl[0].Suggest.PosDelta
+	gap := 0.4*math.Sqrt2 - 0.025
+	if math.Abs(float64(d[0])+gap/math.Sqrt2) > 1e-3 || math.Abs(float64(d[1])+gap/math.Sqrt2) > 1e-3 || math.Abs(float64(d[2])) > 1e-3 {
+		t.Errorf("suggested move %v, want about (%.4f, %.4f, 0)", d, -gap/math.Sqrt2, -gap/math.Sqrt2)
+	}
+}
+
 func TestFramingChecks(t *testing.T) {
 	_, rep, ds := inspectFixture(t, "framing", InspectOptions{Nodes: true})
 	check := func(code, severity, object string) {
