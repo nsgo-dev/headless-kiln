@@ -127,7 +127,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 			s.Built, s.World = b, world
 			break
 		}
-		f := splitBuildError(err)
+		f := splitBuildError(built, err)
 		ds = append(ds, s.buildDiag(built, f, err))
 		if f.object == "" || attempt == maxBuildAttempts || !removeObject(built, f.object) {
 			break
@@ -314,7 +314,7 @@ func (s *Scene) selectCamera(doc *sceneformat.SceneDoc, id string) (diag.Diagnos
 	return diag.Diagnostic{}, true
 }
 
-// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. Build errors are plain strings without a field path (https://github.com/nsgo-dev/nsgo-game/issues/3090), so this parses their pinned prefix.
+// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. The object comes from the message's pinned prefix; a CSG error carries a *sceneformat.FieldError with the field's document path, and material and model errors are plain strings that name their file, so those are parsed (https://github.com/nsgo-dev/nsgo-game/issues/3146).
 type buildFailure struct {
 	layer  string // the layer Build named, "" when the message has none
 	object string // the object Build named, which Load leaves out to retry; "" when the message names none
@@ -330,17 +330,13 @@ const quoted = `("(?:[^"\\]|\\.)*")`
 var (
 	// buildPrefix matches the prefix scenemodel.Build puts on an object's error (scenemodel build.go: "scenemodel: layer %q object %q: %w").
 	buildPrefix = regexp.MustCompile(`^scenemodel: layer ` + quoted + ` object ` + quoted + `: `)
-	// detailPrefixes match the start of the wrapped error, naming the object or asset the problem is in (scenemodel csg.go and build.go).
-	csgShapePrefix   = regexp.MustCompile(`^csg shape ` + quoted + `: `)
-	csgCombinePrefix = regexp.MustCompile(`^csg combine ` + quoted + ` \(`)
-	csgPathPrefix    = regexp.MustCompile(`^csg polygon ` + quoted + `: path `)
-	materialPrefix   = regexp.MustCompile(`^material ` + quoted + `[: ]`)
-	modelPrefix      = regexp.MustCompile(`^model ` + quoted + `[: ]`)
-	csgMeshPrefix    = regexp.MustCompile(`^csg mesh ` + quoted + ` `)
+	// materialPrefix and modelPrefix match the start of the wrapped error for a material or model file that fails (scenemodel build.go).
+	materialPrefix = regexp.MustCompile(`^material ` + quoted + `[: ]`)
+	modelPrefix    = regexp.MustCompile(`^model ` + quoted + `[: ]`)
 )
 
-// splitBuildError takes a scenemodel.Build error apart. When the message does not have the object prefix, only detail is set.
-func splitBuildError(err error) buildFailure {
+// splitBuildError takes a scenemodel.Build error of doc apart. When the message does not have the object prefix, only detail is set.
+func splitBuildError(doc *sceneformat.SceneDoc, err error) buildFailure {
 	msg := err.Error()
 	m := buildPrefix.FindStringSubmatch(msg)
 	if m == nil {
@@ -352,6 +348,21 @@ func splitBuildError(err error) buildFailure {
 		return buildFailure{detail: msg}
 	}
 	f := buildFailure{layer: layer, object: object, detail: msg[len(m[0]):]}
+	var fe *sceneformat.FieldError
+	if errors.As(err, &fe) {
+		o, field := fieldAt(doc, fe.Path)
+		if o == nil {
+			return f
+		}
+		f.field = field
+		if o.ID != object {
+			f.inner = o.ID
+		}
+		if field == "csg.mesh" {
+			f.asset = o.CSG.Mesh
+		}
+		return f
+	}
 	unq := func(re *regexp.Regexp) (string, bool) {
 		sm := re.FindStringSubmatch(f.detail)
 		if sm == nil {
@@ -360,20 +371,49 @@ func splitBuildError(err error) buildFailure {
 		v, err := strconv.Unquote(sm[1])
 		return v, err == nil
 	}
-	if id, ok := unq(csgShapePrefix); ok {
-		f.inner, f.field = id, "csg"
-	} else if id, ok := unq(csgCombinePrefix); ok {
-		f.inner, f.field = id, "csg"
-	} else if id, ok := unq(csgPathPrefix); ok {
-		f.inner, f.field = id, "csg.path"
-	} else if p, ok := unq(materialPrefix); ok {
+	if p, ok := unq(materialPrefix); ok {
 		f.asset, f.field = p, "material"
 	} else if p, ok := unq(modelPrefix); ok {
 		f.asset, f.field = p, "model"
-	} else if p, ok := unq(csgMeshPrefix); ok {
-		f.asset, f.field = p, "csg.mesh"
 	}
 	return f
+}
+
+// fieldAt follows path, a sceneformat.FieldError document path, through doc to the deepest object on it. It returns that object and the rest of the path as a field on it, such as "csg.op", or nil when path does not lead to an object.
+func fieldAt(doc *sceneformat.SceneDoc, path []string) (*sceneformat.ObjectDoc, string) {
+	if len(path) < 4 || path[0] != "layers" || path[2] != "objects" {
+		return nil, ""
+	}
+	li, err := strconv.Atoi(path[1])
+	if err != nil || li < 0 || li >= len(doc.Layers) {
+		return nil, ""
+	}
+	objs := doc.Layers[li].Objects
+	var o *sceneformat.ObjectDoc
+	rest := path[3:]
+	for {
+		i, err := strconv.Atoi(rest[0])
+		if err != nil || i < 0 || i >= len(objs) {
+			return nil, ""
+		}
+		o, rest = &objs[i], rest[1:]
+		if len(rest) < 2 || rest[0] != "children" {
+			break
+		}
+		objs, rest = o.Children, rest[1:]
+	}
+	var b strings.Builder
+	for _, step := range rest {
+		if _, err := strconv.Atoi(step); err == nil {
+			b.WriteString("[" + step + "]")
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('.')
+		}
+		b.WriteString(step)
+	}
+	return o, b.String()
 }
 
 // buildDiag reports a failed build, placed on the object (or the CSG child or the field naming the asset) it is about.

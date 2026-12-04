@@ -1,44 +1,17 @@
 {
-  "built": true,
-  "skipped": [
-    "vase"
-  ],
+  "built": false,
+  "skipped": [],
   "diagnostics": [
     {
-      "severity": "info",
-      "code": "object-skipped",
-      "stage": "build",
-      "file": "spin-negative.scene.yaml",
-      "line": 24,
-      "column": 9,
-      "field": "layers[0].objects[3]",
-      "object": "vase",
-      "message": "object \"vase\" and its children were left out so the rest of the scene could be built",
-      "fix": "fix the build error reported for \"vase\""
-    },
-    {
       "severity": "error",
-      "code": "csg-failed",
-      "stage": "build",
-      "file": "spin-negative.scene.yaml",
-      "line": 29,
-      "column": 13,
-      "field": "layers[0].objects[3].children[0].csg",
-      "object": "vase_body",
-      "message": "csg shape \"vase_body\": csg: invalid input: polygon spin requires all points to have X \u003e= 0",
-      "fix": "correct the CSG shape's parameters"
-    },
-    {
-      "severity": "error",
-      "code": "spin-negative-x",
-      "stage": "lint",
+      "code": "parse",
+      "stage": "parse",
       "file": "spin-negative.scene.yaml",
       "line": 33,
       "column": 19,
       "field": "layers[0].objects[3].children[0].csg.points[0]",
-      "object": "vase_body",
-      "message": "spin profile point 0 has x = -0.1; a spin needs every x \u003e= 0 (the axis is local Y), or the build fails",
-      "fix": "move the profile to x \u003e= 0, putting points on the axis at x: 0"
+      "message": "sceneformat: layer \"main\" object \"vase_body\" CSG polygon point 0 has X \u003c 0; spin requires all points to have X \u003e= 0",
+      "fix": "correct the scene document to match its version's schema in docs/en/scene.md"
     }
   ]
 }

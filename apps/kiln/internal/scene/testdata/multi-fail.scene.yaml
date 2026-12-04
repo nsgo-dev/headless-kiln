@@ -25,16 +25,21 @@ layers:
         "y": 0.5
         mesh: box
         material: materials/missing.material.yaml
-      - id: bowtie
+      - id: block
         x: 1.5
+        "y": 0.5
         csg:
           op: union
         children:
-          - id: bowtie_body
+          - id: block_body
             csg:
-              shape: polygon
-              depth: 0.2
-              points: [[0, 0], [1, 1], [1, 0], [0, 1]]
+              shape: box
+              size: [1, 1, 1]
+          - id: hole
+            csg:
+              shape: sphere
+              radius: 0.6
+              op: subtract
       - id: ball
         x: -1.5
         "y": 0.5

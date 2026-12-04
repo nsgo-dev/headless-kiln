@@ -129,21 +129,17 @@ func TestLoadFindings(t *testing.T) {
 		{"unknown-field", false, []want{{diag.CodeSchema, diag.Error, "", "rotY2: 0.5", true}}},
 		{"radians", true, []want{{diag.CodeRadiansExpected, diag.Warning, "crate", "rotY: 90", true}}},
 		{"z-mesh", true, []want{{diag.CodeZIsDrawOrder, diag.Warning, "crate", "z: 2", true}}},
-		{"csg-mesh", true, []want{{diag.CodeCSGMeshConflict, diag.Error, "crate", "mesh: box", true}}},
+		{"csg-mesh", false, []want{{diag.CodeParse, diag.Error, "", "csg:", true}}},
 		{"first-subtract", true, []want{{diag.CodeCSGFirstOpIgnored, diag.Warning, "hole", "op: subtract", true}}},
-		{"spin-negative", true, []want{
-			{diag.CodeSpinNegativeX, diag.Error, "vase_body", "[-0.1, 0]", true},
-			{diag.CodeCSGFailed, diag.Error, "vase_body", "csg:", true},
-			{diag.CodeObjectSkipped, diag.Info, "vase", "id: vase", true},
-		}},
+		{"spin-negative", false, []want{{diag.CodeParse, diag.Error, "", "[-0.1, 0]", true}}},
 		{"winding", true, []want{{diag.CodePolygonWinding, diag.Info, "wedge_body", "points:", true}}},
 		{"disjoint-union", true, []want{{diag.CodeCSGDisjointUnion, diag.Warning, "pair", "csg:", true}}},
 		{"shadow-lights", true, []want{{diag.CodeExtraShadowLight, diag.Warning, "fill", "shadows: true", true}}},
 		{"multi-fail", true, []want{
 			{diag.CodeMissingAsset, diag.Error, "crate", "material: materials/missing", true},
-			{diag.CodeCSGFailed, diag.Error, "bowtie_body", "csg:", true},
+			{diag.CodeCSGFailed, diag.Error, "hole", "csg:", true},
 			{diag.CodeObjectSkipped, diag.Info, "crate", "id: crate", true},
-			{diag.CodeObjectSkipped, diag.Info, "bowtie", "id: bowtie", true},
+			{diag.CodeObjectSkipped, diag.Info, "block", "id: block", true},
 		}},
 		{"duplicate-id", false, []want{{diag.CodeParse, diag.Error, "", "", false}}},
 		{"nested", true, []want{{diag.CodeRadiansExpected, diag.Warning, "finger", "rotZ: 45", true}}},
@@ -157,7 +153,6 @@ func TestLoadFindings(t *testing.T) {
 			{diag.CodeUnrenderedField, diag.Info, "", "glow:", true},
 			{diag.CodeUnrenderedField, diag.Info, "sun", "shadow:", true},
 			{diag.CodeRotationIs2D, diag.Warning, "puck", "rotation: 0.5", true},
-			{diag.CodeCSGStandalone, diag.Info, "puck", "csg:", true},
 			{diag.CodeScaledParent, diag.Warning, "stretch", "scaleX: 2", true},
 		}},
 	}
@@ -274,7 +269,7 @@ func TestMultiFailBuildsTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if want := []string{"crate", "bowtie"}; !slices.Equal(s.Skipped, want) {
+	if want := []string{"crate", "block"}; !slices.Equal(s.Skipped, want) {
 		t.Errorf("Skipped = %q, want %q", s.Skipped, want)
 	}
 	for _, id := range []string{"cam", "sun", "ground", "ball"} {
@@ -282,7 +277,7 @@ func TestMultiFailBuildsTheRest(t *testing.T) {
 			t.Errorf("%q was not built", id)
 		}
 	}
-	for _, id := range []string{"crate", "bowtie", "bowtie_body"} {
+	for _, id := range []string{"crate", "block", "block_body", "hole"} {
 		if s.Built.Objects[id] != nil {
 			t.Errorf("skipped %q was built", id)
 		}
@@ -432,15 +427,31 @@ layers:
 layers:
   - name: "we\"ird"
     objects:
-      - id: bow
+      - id: block
         csg: {op: union}
         children:
-          - id: bow_body
-            csg: {shape: polygon, depth: 1, points: [[0, 0], [1, 1], [1, 0], [0, 1]]}
+          - id: block_body
+            csg: {shape: box, size: [1, 1, 1]}
+          - id: hole
+            csg: {shape: sphere, radius: 0.6, op: subtract}
 `,
-			head:   `scenemodel: layer "we\"ird" object "bow": `,
-			detail: `csg shape "bow_body": `,
-			want:   buildFailure{layer: `we"ird`, object: "bow", inner: "bow_body", field: "csg"},
+			head:   `scenemodel: layer "we\"ird" object "block": `,
+			detail: `csg combine "hole" (subtract): `,
+			want:   buildFailure{layer: `we"ird`, object: "block", inner: "hole", field: "csg"},
+		},
+		{
+			name: "missing csg mesh",
+			yaml: `version: 4
+layers:
+  - name: main
+    objects:
+      - id: rock
+        csg: {shape: mesh, mesh: models/rock.glb}
+`,
+			head:   `scenemodel: layer "main" object "rock": `,
+			detail: `model "models/rock.glb": `,
+			want:   buildFailure{layer: "main", object: "rock", asset: "models/rock.glb", field: "csg.mesh"},
+			isNot:  true,
 		},
 	}
 	for _, tt := range tests {
@@ -457,7 +468,7 @@ layers:
 			if !strings.HasPrefix(err.Error(), tt.head+tt.detail) {
 				t.Fatalf("Build error %q does not start with %q", err, tt.head+tt.detail)
 			}
-			f := splitBuildError(err)
+			f := splitBuildError(doc, err)
 			if f.detail != strings.TrimPrefix(err.Error(), tt.head) {
 				t.Errorf("detail = %q", f.detail)
 			}
@@ -470,7 +481,7 @@ layers:
 			}
 		})
 	}
-	if f := splitBuildError(errors.New("scenemodel: layer \"main\": boom")); f.object != "" || f.detail == "" {
+	if f := splitBuildError(&sceneformat.SceneDoc{}, errors.New("scenemodel: layer \"main\": boom")); f.object != "" || f.detail == "" {
 		t.Errorf("a message without an object gave %+v", f)
 	}
 }

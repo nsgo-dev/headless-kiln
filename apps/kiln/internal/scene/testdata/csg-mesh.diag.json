@@ -1,18 +1,17 @@
 {
-  "built": true,
+  "built": false,
   "skipped": [],
   "diagnostics": [
     {
       "severity": "error",
-      "code": "csg-mesh-conflict",
-      "stage": "lint",
+      "code": "parse",
+      "stage": "parse",
       "file": "csg-mesh.scene.yaml",
-      "line": 26,
+      "line": 27,
       "column": 9,
-      "field": "layers[0].objects[3].mesh",
-      "object": "crate",
-      "message": "an object with csg draws only the CSG solid: its mesh is dropped",
-      "fix": "move the mesh to its own object"
+      "field": "layers[0].objects[3].csg",
+      "message": "sceneformat: layer \"main\" object \"crate\" names both csg and mesh \"box\"; keep one",
+      "fix": "correct the scene document to match its version's schema in docs/en/scene.md"
     }
   ]
 }

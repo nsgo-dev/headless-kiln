@@ -186,12 +186,12 @@ Parts should touch. kiln groups the drawn parts whose bounds touch into islands,
 
 ### CSG
 
-Every object with `mesh:` or a CSG shape is its own drawable; booleans are only for real cuts, such as a hole or a hollow. Wrap each CSG primitive in a one-child union combiner, as `axle` in the scene above does: the object carries the transform, the material and `csg: {op: union}`, and its only child carries the shape. A bare primitive renders, but NSGo Game's `game check` rejects it (`csg-standalone`). The rules around combiners:
+Every object with `mesh:` or a CSG shape is its own drawable; booleans are only for real cuts, such as a hole or a hollow. A CSG primitive can stand on its own, with its transform, material and `csg: {shape: ...}` on one object; a one-child union combiner, as `axle` in the scene above uses, builds the same solid. A `cylinder` or `cone` takes an optional `topRadius` for a tapered tube or a frustum. The rules around combiners:
 
 - A combiner's children are combined in order; the first child's `op` is ignored, so a combiner whose first child subtracts does not subtract anything (`csg-first-op-ignored`). Put the solid first and the cutters after it.
 - A union of parts that do not touch costs a boolean and merges separate parts into one mesh (`csg-disjoint-union`): make them separate objects under an empty parent.
-- An object is a CSG node, a `mesh:` primitive or a model, never two of them: with `csg` and `mesh` together the mesh is dropped (`csg-mesh-conflict`).
-- A polygon revolved with `mode: spin` needs every point at x ≥ 0 (`spin-negative-x`); a clockwise polygon is reversed for you (`polygon-winding`).
+- An object is a CSG node, a `mesh:` primitive or a model, never two of them: the scene format refuses `csg` together with `mesh`, `model`, `gridMap` or `terrain` (`parse`).
+- A polygon must be a simple outline, and one revolved with `mode: spin` needs every point at x ≥ 0; the scene format refuses others with the point's line (`parse`). A clockwise polygon is reversed for you (`polygon-winding`).
 - Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
 
 ## The animation sidecar
@@ -239,7 +239,7 @@ Then the IK chains are solved in file order, turning the upper and lower joints 
 
 This scene has five of them:
 
-<!-- kiln: mistakes.scene.yaml expect=z-is-draw-order,radians-expected,scaled-parent,csg-standalone,csg-disjoint-union -->
+<!-- kiln: mistakes.scene.yaml expect=z-is-draw-order,radians-expected,scaled-parent,csg-first-op-ignored,csg-disjoint-union -->
 ```yaml
 version: 4
 name: Mistakes
@@ -280,10 +280,15 @@ layers:
           - id: lamp
             "y": 0.75
             mesh: sphere
-      - id: bolt
+      - id: nut
         x: 0.9
         "y": 0.1
-        csg: {shape: cylinder, radius: 0.05, height: 0.2}
+        csg: {op: union}
+        children:
+          - id: nut_hole
+            csg: {shape: cylinder, radius: 0.02, height: 0.3, op: subtract}
+          - id: nut_body
+            csg: {shape: cylinder, radius: 0.05, height: 0.2, segments: 6}
       - id: pair
         x: 0.6
         "y": 0.1
@@ -303,8 +308,8 @@ layers:
 mistakes.scene.yaml:24:9: warning z-is-draw-order: z: 1 is the 2D draw order, not a position; it does not move a 3D object; fix: posZ: 1
 mistakes.scene.yaml:25:9: warning radians-expected: rotY: 45 is more than a full turn; scene rotations are radians; fix: rotY: 0.7854 (45 degrees in radians)
 mistakes.scene.yaml:33:9: warning scaled-parent: non-uniform scale (2, 0.4, 1) on an object with children shears their rotations, so their world transforms are inexact; fix: keep parents and joints unscaled: move the scale to a leaf child that holds the geometry
-mistakes.scene.yaml:43:9: info csg-standalone: a CSG primitive outside a combiner renders here, but game check rejects it; fix: make it the only child of an object with csg: {op: union}
-mistakes.scene.yaml:48:9: warning csg-disjoint-union: union "pair" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh; fix: make each part its own object under an empty parent, and keep csg unions for parts that overlap
+mistakes.scene.yaml:46:63: warning csg-first-op-ignored: op: subtract on the first part of combiner "nut" is ignored: the first part is the solid the others combine with; fix: put the solid to cut from first and give this part's op to a later part, or remove the op
+mistakes.scene.yaml:53:9: warning csg-disjoint-union: union "pair" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh; fix: make each part its own object under an empty parent, and keep csg unions for parts that overlap
 ```
 
 Warnings do not fail `check`; errors do. In the sidecar, a spin that does not close the loop and a misspelt id:
@@ -358,11 +363,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `radians-expected` | lint | warning | A rotation is over a full turn: probably degrees. The fix gives the radians. |
 | `z-is-draw-order` | lint | warning | `z` is set on a 3D object; the position is `posZ`. |
 | `rotation-is-2d` | lint | warning | `rotation` is set on a 3D object; use `rotX`, `rotY` and `rotZ`. |
-| `csg-mesh-conflict` | lint | error | An object has `csg` together with `mesh`, a model, a grid map or terrain; the build keeps only the CSG. |
 | `csg-first-op-ignored` | lint | warning | A combiner's first child has an op other than union, which is ignored. |
-| `csg-standalone` | lint | info | A CSG primitive outside a combiner; it renders, but `game check` rejects it. |
 | `csg-disjoint-union` | lint | warning | A union joins parts that do not touch. |
-| `spin-negative-x` | lint | error | A polygon revolved with `mode: spin` has a point with x < 0. |
 | `polygon-winding` | lint | info | A polygon is clockwise; it is reversed when built. |
 | `scaled-parent` | lint | warning | A non-uniform scale on an object with children. |
 | `unrendered-field` | lint | info | A valid field the renderer does not draw. |

@@ -2,7 +2,7 @@
   "built": true,
   "skipped": [
     "crate",
-    "bowtie"
+    "block"
   ],
   "diagnostics": [
     {
@@ -37,20 +37,20 @@
       "line": 28,
       "column": 9,
       "field": "layers[0].objects[4]",
-      "object": "bowtie",
-      "message": "object \"bowtie\" and its children were left out so the rest of the scene could be built",
-      "fix": "fix the build error reported for \"bowtie\""
+      "object": "block",
+      "message": "object \"block\" and its children were left out so the rest of the scene could be built",
+      "fix": "fix the build error reported for \"block\""
     },
     {
       "severity": "error",
       "code": "csg-failed",
       "stage": "build",
       "file": "multi-fail.scene.yaml",
-      "line": 34,
+      "line": 39,
       "column": 13,
-      "field": "layers[0].objects[4].children[0].csg",
-      "object": "bowtie_body",
-      "message": "csg shape \"bowtie_body\": csg: invalid input: polygon has zero area",
+      "field": "layers[0].objects[4].children[1].csg",
+      "object": "hole",
+      "message": "csg combine \"hole\" (subtract): csg: complexity limit exceeded",
       "fix": "correct the CSG shape's parameters"
     }
   ]
