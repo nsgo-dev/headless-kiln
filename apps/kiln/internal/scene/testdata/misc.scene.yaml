@@ -3,7 +3,7 @@ name: Test
 environment:
   sky:
     kind: procedural
-  antialiasing: msaa4x
+  antialiasing: fxaa
   glow:
     intensity: 0.5
 layers:

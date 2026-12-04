@@ -24,7 +24,7 @@ const (
 // ClearColor is the color the frame is cleared to before the sky and the scene draw; a scene with a solid-color sky clears to that color instead.
 var ClearColor = core.RGB(0x10141c)
 
-// ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color because the GPU dropped the draws (nsgo drops a draw whose pipeline does not fit the pass without an error, https://github.com/nsgo-dev/nsgo/issues/3086).
+// ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color. A draw the GPU drops, such as a pipeline that does not fit the pass, is reported by the device's LastError instead, so the clear-color check is a last guard for a blank frame with another cause.
 var ErrEmptyRender = errors.New("render: nothing was drawn")
 
 // Options configures a Session.

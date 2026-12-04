@@ -26,8 +26,8 @@ func Lint(s *Scene) []diag.Diagnostic {
 	}
 	l := linter{s: s}
 	shadowed := map[sceneformat.LightKind]string{}
-	walkDoc(s.src, func(o, parent *sceneformat.ObjectDoc, path string) {
-		l.object(o, parent, path)
+	walkDoc(s.src, func(o, _ *sceneformat.ObjectDoc, path string) {
+		l.object(o, path)
 		if o.Light != nil && o.Light.Shadows {
 			if first, ok := shadowed[o.Light.Kind]; ok {
 				l.add(o.ID, "light.shadows", diag.Warning, diag.CodeExtraShadowLight,
@@ -76,8 +76,8 @@ func (l *linter) addDoc(field, severity, code, msg, fix string) {
 	l.ds = append(l.ds, d)
 }
 
-// object lints o, found at path in the document, whose parent object is parent (nil at the top of a layer).
-func (l *linter) object(o, parent *sceneformat.ObjectDoc, path string) {
+// object lints o, found at path in the document.
+func (l *linter) object(o *sceneformat.ObjectDoc, path string) {
 	l.rotations(o)
 	if has3DPayload(o) {
 		if z, ok := l.drawOrder(o, path); ok {
@@ -92,7 +92,7 @@ func (l *linter) object(o, parent *sceneformat.ObjectDoc, path string) {
 			fmt.Sprintf("rotZ: %s (counter-clockwise radians about Z; rotation turns clockwise)", num(-float64(o.Rotation))))
 	}
 	if o.CSG != nil {
-		l.csg(o, parent)
+		l.csg(o)
 	}
 	if len(o.Children) > 0 && !isCombiner(o) {
 		sx, sy, sz := o.EffectiveScaleX(), o.EffectiveScaleY(), o.EffectiveScaleZ()
@@ -141,32 +141,17 @@ func (l *linter) rotations(o *sceneformat.ObjectDoc) {
 	}
 }
 
-// csg checks a CSG node for combinations sceneformat accepts but Build mishandles: csg with other geometry (https://github.com/nsgo-dev/nsgo-game/issues/3089) and a primitive outside a combiner, which game check rejects (https://github.com/nsgo-dev/nsgo-game/issues/3087).
-func (l *linter) csg(o, parent *sceneformat.ObjectDoc) {
-	c := o.CSG
-	for _, other := range []struct{ field, value string }{{"mesh", o.Mesh}, {"model", o.Model}, {"gridMap", o.GridMap}, {"terrain", o.Terrain}} {
-		if other.value != "" {
-			l.add(o.ID, other.field, diag.Error, diag.CodeCSGMeshConflict,
-				fmt.Sprintf("an object with csg draws only the CSG solid: its %s is dropped", other.field),
-				fmt.Sprintf("move the %s to its own object", other.field))
-			break
-		}
-	}
-	if c.Shape == "" {
+// csg checks a CSG node. sceneformat itself refuses csg together with other geometry and a spin profile left of its axis, and accepts a primitive outside a combiner, so what is left here is what the format accepts but the file most likely does not mean.
+func (l *linter) csg(o *sceneformat.ObjectDoc) {
+	switch o.CSG.Shape {
+	case "":
 		l.combiner(o)
-		return
-	}
-	if !isCombiner(parent) {
-		l.add(o.ID, "csg", diag.Info, diag.CodeCSGStandalone,
-			"a CSG primitive outside a combiner renders here, but game check rejects it",
-			"make it the only child of an object with csg: {op: union}")
-	}
-	if c.Shape == "polygon" {
+	case "polygon":
 		l.polygon(o)
 	}
 }
 
-// combiner checks a CSG combiner's children: the first child's op, which Build ignores (https://github.com/nsgo-dev/nsgo-game/issues/3088), and unions of parts that do not touch.
+// combiner checks a CSG combiner's children: the first child's op, which Build ignores and game check warns about, and unions of parts that do not touch.
 func (l *linter) combiner(o *sceneformat.ObjectDoc) {
 	var parts []*sceneformat.ObjectDoc
 	for i := range o.Children {
@@ -208,24 +193,10 @@ func (l *linter) combiner(o *sceneformat.ObjectDoc) {
 		"make each part its own object under an empty parent, and keep csg unions for parts that overlap")
 }
 
-// polygon checks a polygon's profile: spin points left of the axis and clockwise winding, rules Build enforces without a position (https://github.com/nsgo-dev/nsgo-game/issues/3090).
+// polygon checks a polygon's profile for clockwise winding, which the CSG builder reverses.
 func (l *linter) polygon(o *sceneformat.ObjectDoc) {
 	c := o.CSG
-	mode := c.Mode
-	if mode == "" {
-		mode = "depth"
-	}
-	if mode == "spin" {
-		for i, p := range c.Points {
-			if p[0] < 0 {
-				l.add(o.ID, "csg.points["+strconv.Itoa(i)+"]", diag.Error, diag.CodeSpinNegativeX,
-					fmt.Sprintf("spin profile point %d has x = %s; a spin needs every x >= 0 (the axis is local Y), or the build fails", i, num(float64(p[0]))),
-					"move the profile to x >= 0, putting points on the axis at x: 0")
-				break
-			}
-		}
-	}
-	if (mode == "spin" || mode == "depth") && len(c.Points) >= 3 && signedArea(c.Points) < 0 {
+	if (c.Mode == "" || c.Mode == "spin" || c.Mode == "depth") && len(c.Points) >= 3 && signedArea(c.Points) < 0 {
 		l.add(o.ID, "csg.points", diag.Info, diag.CodePolygonWinding,
 			"the profile points run clockwise; the CSG builder reverses them to counter-clockwise",
 			"list the points counter-clockwise so the file matches what is built")
@@ -279,7 +250,7 @@ func (l *linter) environment(env *sceneformat.EnvironmentDoc) {
 	if env.SSAO != nil {
 		fields = append(fields, "environment.ssao")
 	}
-	if env.Antialiasing != "" {
+	if env.Antialiasing == "fxaa" {
 		fields = append(fields, "environment.antialiasing")
 	}
 	for _, f := range fields {
@@ -290,7 +261,8 @@ func (l *linter) environment(env *sceneformat.EnvironmentDoc) {
 			msg = fmt.Sprintf("sky kind %s draws no sky in the renderer kiln uses", env.Sky.Kind)
 			fix = "use kind: gradient, color or hdr"
 		case "environment.antialiasing":
-			fix = "remove it and pass -ss 2 or -ss 3 to supersample instead"
+			msg = "antialiasing: fxaa is recorded, but the renderer kiln uses has no FXAA pass"
+			fix = "use msaa4x, or pass -ss 2 or -ss 3 to supersample"
 		}
 		l.addDoc(f, diag.Info, diag.CodeUnrenderedField, msg, fix)
 	}
@@ -347,7 +319,8 @@ func csgBounds(o *sceneformat.ObjectDoc) (math3d.AABB, bool) {
 	case "sphere":
 		return box(c.Radius, c.Radius, c.Radius)
 	case "cylinder", "cone":
-		return box(c.Radius, c.Height/2, c.Radius)
+		r := max(c.Radius, c.TopRadius) // a frustum's widest ring
+		return box(r, c.Height/2, r)
 	case "capsule":
 		return box(c.Radius, max(c.Height/2, c.Radius), c.Radius)
 	case "torus":
