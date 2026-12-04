@@ -64,25 +64,25 @@ const (
 	CodeFloatingPart = "floating-part"
 	CodeCoarseShadow = "coarse-shadow"
 
-	// animation sidecar
-	CodeAnimParse       = "anim-parse"
-	CodeAnimNodeMissing = "anim-node-missing"
-	CodeAnimBadProp     = "anim-bad-prop"
-	CodeAnimDuplicate   = "anim-duplicate-channel"
-	CodeKeysInvalid     = "keys-invalid"
-	CodeIKChainBroken   = "ik-chain-broken"
-	CodeIKTargetInChain = "ik-target-in-chain"
-	CodeScaledJoint     = "scaled-joint"
-	CodePivotOffAxis    = "pivot-off-axis"
+	// animation: the cutscene and its animation files against the scene
+	CodeAnimParse         = "anim-parse"
+	CodeAnimSceneMismatch = "anim-scene-mismatch"
+	CodeAnimNodeMissing   = "anim-node-missing"
+	CodeAnimBadProp       = "anim-bad-prop"
+	CodeAnimRejected      = "anim-rejected"
+	CodeKeysInvalid       = "keys-invalid"
+	CodeIKChainBroken     = "ik-chain-broken"
+	CodeIKTargetInChain   = "ik-target-in-chain"
+	CodeScaledJoint       = "scaled-joint"
+	CodePivotOffAxis      = "pivot-off-axis"
 
 	// sweep over every frame
-	CodeIKUnreachable      = "ik-unreachable"
-	CodeIKNearLimit        = "ik-near-limit"
-	CodeIKFlip             = "ik-flip"
-	CodeIKError            = "ik-error"
-	CodeLoopSeam           = "loop-seam"
-	CodeSpinFractionalLoop = "spin-fractional-loop"
-	CodeCycleSeam          = "cycle-seam"
+	CodeIKUnreachable = "ik-unreachable"
+	CodeIKNearLimit   = "ik-near-limit"
+	CodeIKFlip        = "ik-flip"
+	CodeIKError       = "ik-error"
+	CodeLoopSeam      = "loop-seam"
+	CodeCycleSeam     = "cycle-seam"
 
 	// render
 	CodeEmptyRender = "empty-render"
@@ -96,7 +96,7 @@ type Diagnostic struct {
 	File     string   `json:"file,omitempty"`
 	Line     int      `json:"line,omitempty"`   // 1-based, 0 when unknown
 	Column   int      `json:"column,omitempty"` // 1-based, 0 when unknown
-	Field    string   `json:"field,omitempty"`  // loaderr path, e.g. layers[0].objects[3].csg.radius or ik[0].target
+	Field    string   `json:"field,omitempty"`  // loaderr path, e.g. layers[0].objects[3].csg.radius or tracks[2].clips[0].pole
 	Object   string   `json:"object,omitempty"` // object id the finding is about
 	Frames   [][2]int `json:"frames,omitempty"` // merged 1-based inclusive frame ranges, for sweep diagnostics
 	Message  string   `json:"message"`

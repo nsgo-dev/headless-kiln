@@ -25,14 +25,17 @@ const (
 // Pixels are exact only within one GOARCH, because the software GPU's floating point differs between architectures (arm64 fuses multiply-adds), so two manifests can be compared pixel hash by pixel hash only when their GOARCH matches.
 type Manifest struct {
 	Version int `json:"version"`
-	// Scene and Anim are the input files as given on the command line; Anim is empty without an animation. Their SHA-256 sums are of the file bytes.
-	Scene       string `json:"scene"`
-	SceneSHA256 string `json:"sceneSha256"`
-	Anim        string `json:"anim,omitempty"`
-	AnimSHA256  string `json:"animSha256,omitempty"`
-	// FPS and Frames are the animation's frame rate and length, so frame n is at t=(n-1)/FPS; both are 0 for a still.
-	FPS    int `json:"fps"`
-	Frames int `json:"frames"`
+	// Scene and Anim are the input files as given on the command line: the scene and the timeline cutscene; Anim is empty without an animation. AnimFiles are the animation files the cutscene plays, as paths from the working directory. Every SHA-256 sum is of the file bytes.
+	Scene       string      `json:"scene"`
+	SceneSHA256 string      `json:"sceneSha256"`
+	Anim        string      `json:"anim,omitempty"`
+	AnimSHA256  string      `json:"animSha256,omitempty"`
+	AnimFiles   []InputFile `json:"animFiles,omitempty"`
+	// FPS and Frames are the frame rate (-fps) and the number of frames, round(Length × FPS), so frame n is at t=(n-1)/FPS; Length is the cutscene's length in seconds, and Loop says the clip repeats (-loop), so frame 1 follows the last frame. All are zero for a still.
+	FPS    int     `json:"fps"`
+	Frames int     `json:"frames"`
+	Length float64 `json:"length"`
+	Loop   bool    `json:"loop"`
 	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample, and MSAA the multisample count.
 	Width  int `json:"width"`
 	Height int `json:"height"`
@@ -52,6 +55,12 @@ type Manifest struct {
 	FFmpeg string `json:"ffmpeg,omitempty"`
 }
 
+// InputFile is an input file and the SHA-256 sum of its bytes.
+type InputFile struct {
+	File   string `json:"file"`
+	SHA256 string `json:"sha256"`
+}
+
 // ManifestFrame is one rendered frame.
 type ManifestFrame struct {
 	// Frame is the 1-based frame number and T its pose time in seconds.
@@ -59,6 +68,8 @@ type ManifestFrame struct {
 	T     float64 `json:"t"`
 	// File is the PNG's name in the frames directory.
 	File string `json:"file"`
+	// CameraTrack names the cutscene camera track the frame was rendered through; empty when it was the scene's camera.
+	CameraTrack string `json:"cameraTrack,omitempty"`
 	// PixelSHA256 hashes the RGBA pixel buffer, not the PNG bytes, so it does not depend on the PNG encoder.
 	PixelSHA256 string `json:"pixelSha256"`
 	// MS is how long the frame took to render, in milliseconds. It is the one field that varies between runs.

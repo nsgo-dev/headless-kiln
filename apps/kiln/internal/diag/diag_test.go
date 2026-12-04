@@ -84,9 +84,9 @@ func TestFromLoadErr(t *testing.T) {
 		},
 		{
 			name:   "anim code follows stage and wrapped errors are unwrapped",
-			err:    fmt.Errorf("reading: %w", &loaderr.Error{Field: "ik[0].target", Err: errors.New("boom")}),
+			err:    fmt.Errorf("reading: %w", &loaderr.Error{Field: "tracks[2].clips[0].target", Err: errors.New("boom")}),
 			stage:  StageAnim,
-			want:   Diagnostic{Severity: Error, Code: CodeAnimParse, Stage: StageAnim, Field: "ik[0].target", Message: "boom"},
+			want:   Diagnostic{Severity: Error, Code: CodeAnimParse, Stage: StageAnim, Field: "tracks[2].clips[0].target", Message: "boom"},
 			wantOK: true,
 		},
 		{
@@ -157,7 +157,7 @@ func TestString(t *testing.T) {
 func TestSortIsDeterministic(t *testing.T) {
 	want := []Diagnostic{
 		{File: "", Line: 0, Code: CodeEmptyRender, Severity: Error},
-		{File: "a.anim.yaml", Line: 2, Code: CodeAnimNodeMissing, Severity: Error},
+		{File: "a.cutscene.yaml", Line: 2, Code: CodeAnimNodeMissing, Severity: Error},
 		{File: "a.scene.yaml", Line: 0, Code: CodeNoLights, Severity: Warning},
 		{File: "a.scene.yaml", Line: 3, Column: 1, Code: CodeParse, Severity: Error},
 		{File: "a.scene.yaml", Line: 3, Column: 4, Code: CodeRadiansExpected, Object: "a", Severity: Warning},

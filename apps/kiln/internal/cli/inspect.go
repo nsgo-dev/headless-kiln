@@ -9,6 +9,9 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -20,7 +23,7 @@ import (
 var inspectCommand = &command{
 	name:    "inspect",
 	args:    "<scene.yaml>",
-	summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation, with every diagnostic; CPU only unless -render",
+	summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic; CPU only unless -render",
 	define:  defineInspect,
 }
 
@@ -28,7 +31,7 @@ var inspectCommand = &command{
 var checkCommand = &command{
 	name:    "check",
 	args:    "<scene.yaml>",
-	summary: "Check the scene and -anim on the CPU (schema, lint, build, framing, animation sweep over every frame) and print the findings; exit 1 on any error",
+	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame) and print the findings; exit 1 on any error",
 	define:  defineCheck,
 }
 
@@ -104,7 +107,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-track needs -anim, whose frames it samples")
 		}
 		scenePath := args[0]
-		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
 			return err
 		}
@@ -116,31 +119,28 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if in.sc.Built == nil {
 			return a.finishReport(c.json, &doc, &doc.result, nil)
 		}
-		if in.rig != nil {
-			spec := in.rig.Spec()
-			if c.frame > spec.Frames {
-				return usagef("-frame %d is past the last frame of %s, which has %d", c.frame, c.anim, spec.Frames)
+		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow, Nodes: nodes}
+		var t time.Duration
+		if in.clip != nil {
+			if t, err = c.poseTime(in.clip); err != nil {
+				return err
 			}
-			if c.frame > 0 {
-				doc.Scene.Frame, doc.Scene.Time = c.frame, spec.Time(c.frame)
-			}
-			// Sweep poses every frame and leaves the scene at rest, so the pose to inspect comes after it.
-			analysis, sds := anim.Sweep(in.rig, in.sc, tracked)
+			doc.Scene.Frame, doc.Scene.Time = c.frame, t.Seconds()
+			// Sweep poses every frame and puts the scene back, so the pose to inspect comes after it.
+			analysis, sds := anim.Sweep(in.clip, tracked)
 			doc.Diagnostics = append(doc.Diagnostics, sds...)
 			doc.Animation = analysis
 			doc.Tracks = roundTracks(analysis.Tracks)
-			in.rig.Pose(doc.Scene.Time)
-		}
-		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow, Nodes: nodes}
-		if in.rig != nil {
-			opts.AnimatedBy = in.rig.AnimatedBy
+			in.clip.Pose(t)
+			opts.AnimatedBy = in.clip.AnimatedBy
+			opts.Camera, opts.CameraTrack = cutsceneCamera(in.clip, t)
 		}
 		rep, ids := scene.Inspect(in.sc, opts)
 		doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 		doc.Scene.Counts, doc.Scene.WorldBounds = &rep.Counts, rep.WorldBounds
 		doc.Camera, doc.Nodes, doc.Lights, doc.Islands = rep.Camera, rep.Nodes, rep.Lights, rep.Islands
 		if doRender && rep.Camera != nil {
-			if err := renderOnce(&doc, in, c, scenePath); err != nil {
+			if err := renderOnce(&doc, in, c, scenePath, t); err != nil {
 				return err
 			}
 		}
@@ -149,13 +149,13 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// renderOnce renders the scene's current pose for kiln inspect -render and records the stats and which nodes survived culling.
-func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath string) error {
+// renderOnce renders the scene's current pose, at t of the cutscene when there is one, for kiln inspect -render and records the stats and which nodes survived culling.
+func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath string, t time.Duration) error {
 	sess, err := render.NewSession(in.sc.Built, c.renderOptions())
 	if err != nil {
 		return err
 	}
-	cam, ok := sess.Camera()
+	cam, _, ok := frameCamera(in.clip, t, sess)
 	if !ok {
 		return errors.Join(errors.New("the scene has no camera"), sess.Close())
 	}
@@ -191,19 +191,21 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("check takes one scene file, got %d arguments", len(args))
 		}
 		scenePath := args[0]
-		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
 			return err
 		}
 		doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: in.ds}, Scene: scenePath, Anim: c.anim}
 		if in.sc.Built != nil {
-			if in.rig != nil {
-				_, sds := anim.Sweep(in.rig, in.sc, nil)
+			opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow}
+			if in.clip != nil {
+				_, sds := anim.Sweep(in.clip, nil)
 				doc.Diagnostics = append(doc.Diagnostics, sds...)
-				// The framing checks look at the first frame.
-				in.rig.Pose(in.rig.Spec().Time(1))
+				// The framing checks look at the first frame, through the camera it renders through.
+				in.clip.Pose(0)
+				opts.Camera, opts.CameraTrack = cutsceneCamera(in.clip, 0)
 			}
-			_, ids := scene.Inspect(in.sc, scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow})
+			_, ids := scene.Inspect(in.sc, opts)
 			doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 			diag.Sort(doc.Diagnostics)
 		}
@@ -265,7 +267,7 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	}
 	fmt.Fprintf(w, "islands: %d, %d not grounded\n", len(doc.Islands), floating)
 	if an := doc.Animation; an != nil {
-		fmt.Fprintf(w, "animation: %d frames at %d fps, loop %v\n", an.Frames, an.FPS, an.Loop)
+		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)
 	}
 	for _, id := range sortedKeys(doc.Tracks) {
 		pts := doc.Tracks[id]
@@ -276,6 +278,14 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	if r := doc.Render; r != nil {
 		fmt.Fprintf(w, "render: %dx%d ss %d, %d of %d items visible, %d triangles, %d ms\n", r.Width, r.Height, r.SS, r.VisibleItems, r.TotalItems, r.Triangles, r.MS)
 	}
+}
+
+// cutsceneCamera returns the cutscene camera the pose at t is seen through and its track's label, or nil when the scene's camera is.
+func cutsceneCamera(clip *anim.Clip, t time.Duration) (*scene3d.Camera, string) {
+	if cam, ok := clip.Camera(t); ok {
+		return cam, clip.CameraTrack(t)
+	}
+	return nil, ""
 }
 
 // parseIDs splits a comma-separated list of object ids, dropping blanks and repeats.

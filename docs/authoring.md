@@ -1,6 +1,6 @@
 # Authoring scenes for kiln
 
-kiln reads two kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where, and an optional animation sidecar (`*.anim.yaml`), which says how it moves. This guide covers the conventions both follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
+kiln reads two kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where, and an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
 
 Every YAML file in this guide is a complete file that a test runs through `kiln check`, and every output block is what `kiln check` prints for it.
 
@@ -9,13 +9,13 @@ Every YAML file in this guide is a complete file that a test runs through `kiln 
 Work from cheap to expensive. `check` and `inspect` run on the CPU without rendering and take well under a second; a render costs about 8 us per pixel on 12 cores, so a 960x540 frame takes about 4 s and a 480x270 frame about 1 s.
 
 ```sh
-kiln check   pedal.scene.yaml -anim pedal.anim.yaml
-kiln inspect pedal.scene.yaml -anim pedal.anim.yaml -track ankle,pedal_r_foot -json
-kiln frames  pedal.scene.yaml -anim pedal.anim.yaml -only 1,7,13,19 -size 480x270
-kiln frames  pedal.scene.yaml -anim pedal.anim.yaml -size 480x270 -ss 2 -gif
+kiln check   pedal.scene.yaml -anim pedal.cutscene.yaml -loop
+kiln inspect pedal.scene.yaml -anim pedal.cutscene.yaml -loop -track ankle,pedal_r_foot -json
+kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -only 1,7,13,19 -size 480x270
+kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-1. `check` loads the scene (schema, parse, lint, build), compiles the sidecar, poses every frame, and prints one line per finding: `file:line:col: severity code: message; fix: ...`. It exits 1 on any error. When the sidecar does not parse or compile, the framing findings (`floating-part`, `outside-view` and the like) are left out, since the parts are not where the animation puts them; fix the sidecar and run it again.
+1. `check` loads the scene (schema, parse, lint, build), loads the cutscene and its animation files against the built scene, poses every frame, and prints one line per finding: `file:line:col: severity code: message; fix: ...`. It exits 1 on any error. When the cutscene or an animation file has errors, the framing findings (`floating-part`, `outside-view` and the like) are left out, since the parts are not where the animation puts them; fix the animation and run it again.
 2. `inspect -json` reports what was built: counts, bounds, the camera, lights, islands of touching parts, and with `-anim` the IK reach and seam of the animation; `-track` adds the world position of the listed objects at every frame, `-nodes` a record per object.
 3. `frames -only` renders a few key frames and a contact sheet (`contact.png`) to look at before paying for the whole clip.
 4. `frames -gif` renders every frame, the GIF and `manifest.json`.
@@ -180,7 +180,7 @@ An object without `material` draws in a plain default material.
 
 Anything that turns is an **unscaled empty object** at the point it turns about: a pivot. Its geometry hangs below it on **leaf** children that carry the scale. In the scene above, `crank` is a pivot at the axle holding the scaled leaf `crank_arm` and the pivots `pedal_l` and `pedal_r`; `hip` and `knee` are joints, and `thigh` and `shin` are leaves placed halfway along each bone and turned along it.
 
-A non-uniform scale on an object with children shears the children's rotations, so their world transforms are no longer exact (`scaled-parent`). IK needs exact transforms: a non-uniformly scaled joint or ancestor of one is an error (`scaled-joint`). A spin pivot should sit on the centre of what it turns, or the part wobbles (`pivot-off-axis`, which suggests the offset to move it by).
+A non-uniform scale on an object with children shears the children's rotations, so their world transforms are no longer exact (`scaled-parent`). IK needs exact transforms: NSGo Game's ik track refuses an upper joint that does not scale every axis alike (`scaled-joint`). A spin pivot should sit on the centre of what it turns, or the part wobbles (`pivot-off-axis`, which suggests the offset to move it by).
 
 Parts should touch. kiln groups the drawn parts that touch into islands, measuring the gap between their convex hulls (bounds for a flat part or one whose hull needs more than 256 corners), and an island that touches neither the ground nor anything resting on it is reported with the move that would make it touch (`floating-part`): the spindles in the scene above exist so the pedals are connected to the crank arm.
 
@@ -194,46 +194,75 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - A polygon must be a simple outline, and one revolved with `mode: spin` needs every point at x ≥ 0; the scene format refuses others with the point's line (`parse`). A clockwise polygon is reversed for you (`polygon-winding`).
 - Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
 
-## The animation sidecar
+## Animation
 
-The sidecar is kiln's own format, version 1, read strictly: an unknown key or a second YAML document is an error with its line (`anim-parse`). Angles in the sidecar are **degrees** and times are seconds.
+kiln animates a scene with NSGo Game's timeline cutscenes (`*.cutscene.yaml`, version 2, `kind: timeline`) and the animation resources they play (`*.animation.yaml`): the same files an NSGo Game project plays at run time, read by NSGo Game's own parsers and posed by its timeline player. A file NSGo Game does not accept is an error with its line (`anim-parse`, `keys-invalid`). Lengths are durations such as `2s` or `500ms` in the cutscene and seconds in an animation file; angles are **radians**, as in the scene.
 
-<!-- kiln: pedal.anim.yaml scene=pedal.scene.yaml -->
+<!-- kiln: pedal.cutscene.yaml scene=pedal.scene.yaml flags=-loop -->
 ```yaml
-version: 1
-fps: 12
-frames: 24
-loop: true
-spin:
-  - {node: crank, axis: [0, 0, 1], degPerSec: -360}
-  - {node: pedal_l, axis: [0, 0, 1], degPerSec: 360}
-  - {node: pedal_r, axis: [0, 0, 1], degPerSec: 360}
-keys:
-  - node: hip
-    prop: pos.y
-    cycle: 1
-    keys: [{time: 0, value: 0, interp: sine_in_out}, {time: 0.5, value: 0.01, interp: sine_in_out}, {time: 1, value: 0}]
-ik:
-  - {name: leg, upper: hip, lower: knee, end: ankle, target: pedal_r_foot, pole: [0.6, 0.8, 0.1]}
+version: 2
+kind: timeline
+scene: pedal.scene.yaml
+length: 2s
+tracks:
+  - id: pedalling
+    kind: animation
+    target: crank
+    clips:
+      - {start: 0s, duration: 2s, animation: pedalling.animation.yaml}
+  - id: bob
+    kind: animation
+    target: hip
+    clips:
+      - {start: 0s, duration: 2s, animation: bob.animation.yaml}
+  - id: leg
+    kind: ik
+    upper: hip
+    lower: knee
+    end: ankle
+    clips:
+      - {start: 0s, duration: 2s, target: pedal_r_foot, pole: [0.6, 0.8, 0.1]}
 ```
 
-- `fps` and `frames` set the clip: frame n (1 to `frames`, as in `frame-000001.png`) is posed at t = (n-1)/fps, computed from the whole number n.
-- `loop: true` says the clip repeats, so the pose at t = frames/fps must equal the pose at t = 0; the last frame is not a copy of the first. kiln then checks the seam (`loop-seam`, `spin-fractional-loop`).
-- `spin` turns a node about `axis`, in the node's own rest frame, at `degPerSec`, starting at `phaseDeg`. The angle is computed in float64 and reduced modulo 360 before it becomes a rotation, so it stays exact over long clips. `symmetry: N` says the part looks the same every 360/N degrees, so the seam only needs whole multiples of that.
-- `keys` drives one `prop` of a node with an NSGo Game curve: `time`, `value`, `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings) and the bezier handles `in` and `out`. `pos.x`, `pos.y` and `pos.z` add metres to the rest position, in the parent's space; `rot.x`, `rot.y` and `rot.z` add degrees; `scale.x`, `scale.y` and `scale.z` multiply the rest scale. `cycle` repeats the curve with that period, so the curve must end the cycle where it starts (`cycle-seam`).
-- `ik` solves a two-bone chain: `upper`, `lower` and `end` are joints, each the child of the one before, and `target` is an object id or a world point `[x, y, z]`. The knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip.
+<!-- kiln: pedalling.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 2
+tracks:
+  # Two turns of the crank, -4π radians, in 2 s; each pedal turns back as much, so it stays level.
+  - property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: -12.566371}]
+  - target: pedal_l
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: 12.566371}]
+  - target: pedal_r
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: 12.566371}]
+```
 
-Each node has at most one spin and one curve per prop (`anim-duplicate-channel`).
+<!-- kiln: bob.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 1
+loop: true
+tracks:
+  - property: "y"
+    keys: [{time: 0, value: 1, interp: sine_in_out}, {time: 0.5, value: 1.01, interp: sine_in_out}, {time: 1, value: 1}]
+```
+
+- `length` is the clip. `-fps` (12 unless given) sets the frame rate: the clip has round(length × fps) frames, and frame n (1 to frames, as in `frame-000001.png`) is posed at t = (n-1)/fps, computed from the whole number n.
+- `-loop` says the clip repeats, so the pose at t = length must equal the pose at t = 0; the last frame is not a copy of the first, and the length must be a whole number of frames. kiln then checks the seam (`loop-seam`) and the GIF repeats.
+- `scene` names the scene file from the cutscene's directory, or from a directory above it, as in an NSGo Game project whose paths start at its root; the `animation` paths start from the same directory. A cutscene whose `scene` does not name the scene being rendered still plays, with a warning (`anim-scene-mismatch`).
+- An `animation` track plays its clips' animation files on `target`, and an animation track that names its own `target` moves that object instead. Keys are the values of the scene file's transform fields, not offsets from them: `x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ` and `scaleX`, `scaleY`, `scaleZ`, with `time`, `value` and `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings). A spin is a linear rotation over whole turns. An animation with `loop: true` repeats inside a longer clip, so it must end where it starts (`cycle-seam`).
+- An `ik` track solves a two-bone chain: `upper`, `lower` and `end` are joints, each a direct child of the one before, and each clip aims `end` at its `target` object or its `targetPos` world point. The knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip. `easeIn` and `easeOut` blend the solve in and out; kiln measures a chain only where its clip holds at full weight.
+- `actor` tracks (`move3d` and `state`) and `activation` tracks play as in NSGo Game. The 2D actions are refused (`anim-rejected`).
+- A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view while one of its clips covers t, and during `blendOut` at the end; at other times kiln renders through the scene's current camera, or the one `-camera` picks. `inspect` names the camera track a frame was framed through, and `manifest.json` records it per frame.
 
 ### Composition order
 
-Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. On each animated node, in document order:
-
-- position = rest position + the sum of the `pos.*` offsets
-- rotation = rest rotation · R_keys · R_spin, where R_keys is Rz·Ry·Rx of the `rot.*` degrees. The spin is applied first, so it turns about the node's own rest axis, and the keyed rotation turns the spinning part as a whole.
-- scale = rest scale × the `scale.*` factors, per axis
-
-Then the IK chains are solved in file order, turning the upper and lower joints from wherever the spins and keys left them. To orbit a camera, spin an empty parent of the camera.
+Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. At each t the timeline player sets the actor tracks, then the animation tracks, then the activation tracks; it then solves the ik tracks in file order, turning the upper and lower joints from wherever the other tracks left them, and last places the cutscene camera. A rotation is Rz·Ry·Rx of `rotX`, `rotY` and `rotZ`, as in the scene file; a property no track keys keeps its rest value. To orbit a camera, turn an empty parent of it, or use a camera track's `orbit`.
 
 ## Common mistakes
 
@@ -312,29 +341,71 @@ mistakes.scene.yaml:46:63: warning csg-first-op-ignored: op: subtract on the fir
 mistakes.scene.yaml:53:9: warning csg-disjoint-union: union "pair" joins 2 parts that do not touch, which costs a boolean and merges separate parts into one mesh; fix: make each part its own object under an empty parent, and keep csg unions for parts that overlap
 ```
 
-Warnings do not fail `check`; errors do. In the sidecar, a spin that does not close the loop and a misspelt id:
+Warnings do not fail `check`; errors do. In this cutscene the crank turns a little short of two turns, and the pole sits at the crank axle, inside the circle the foot draws:
 
-<!-- kiln: slips.anim.yaml scene=pedal.scene.yaml expect=spin-fractional-loop,anim-node-missing -->
+<!-- kiln: slips.cutscene.yaml scene=pedal.scene.yaml flags=-loop expect=loop-seam,ik-flip -->
 ```yaml
-version: 1
-fps: 12
-frames: 24
-loop: true
-spin:
-  - {node: crank, axis: [0, 0, 1], degPerSec: -350}
-  - {node: pedal_left, axis: [0, 0, 1], degPerSec: 350}
-ik:
-  - {name: leg, upper: hip, lower: knee, end: ankle, target: pedal_r_foot, pole: [0.6, 0.8, 0.1]}
+version: 2
+kind: timeline
+scene: pedal.scene.yaml
+length: 2s
+tracks:
+  - id: pedalling
+    kind: animation
+    target: crank
+    clips:
+      - {start: 0s, duration: 2s, animation: slips.animation.yaml}
+  - id: leg
+    kind: ik
+    upper: hip
+    lower: knee
+    end: ankle
+    clips:
+      - {start: 0s, duration: 2s, target: pedal_r_foot, pole: [0, 0.4, 0.1]}
 ```
 
-<!-- kiln: output check pedal.scene.yaml -anim slips.anim.yaml -->
+<!-- kiln: slips.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 2
+tracks:
+  - property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: -12.2}]
+```
+
+<!-- kiln: output check pedal.scene.yaml -anim slips.cutscene.yaml -loop -->
 ```text
 pedal.scene.yaml:21:11: info coarse-shadow: one shadow-map texel is 0.0049 m, more than a quarter of "spindle_l" (0.015 m across), so its shadow will be blocky or missing; fix: pass -shadow-res 1024 (0.0024 m per texel), or set light.shadow.maxDistance to shadow only what is near the camera, or shrink the scene's extent, usually the ground: the 512 px shadow map spans 2.5 m
-slips.anim.yaml:6:36: warning spin-fractional-loop: "crank" turns -700° over the 2 s loop, 20° off a multiple of 360°, so it jumps at the loop seam [frames 1,24]; fix: set degPerSec to -360, which turns 2 × 360° over the loop
-slips.anim.yaml:7:6: error anim-node-missing: no object "pedal_left" in the scene; fix: the nearest id is "pedal_l"
+slips.cutscene.yaml:10:35: warning loop-seam: "crank" does not end the loop where frame 1 starts: at t=2 s it is turned 21° from t=0 [frames 1,24]; fix: make each track of slips.animation.yaml that keys "crank" end where it starts (its value at t=2 s of the cutscene equal to its value at t=0), or loop the animation with a length that divides 2 s
+slips.cutscene.yaml:11:5: warning loop-seam: "hip" does not end the loop where frame 1 starts: at t=2 s it is turned 5.95° from t=0 [frames 1,24]; fix: ik "leg" follows its goal and its upper joint; loop the tracks that move them so they return to their frame-1 pose at t=2 s
+slips.cutscene.yaml:11:5: warning loop-seam: "knee" does not end the loop where frame 1 starts: at t=2 s it is turned 12.1° from t=0 [frames 1,24]; fix: ik "leg" follows its goal and its upper joint; loop the tracks that move them so they return to their frame-1 pose at t=2 s
+slips.cutscene.yaml:17:57: warning ik-flip: ik "leg": the knee flips to the other side of the leg 4 times [frames 5,11,17,23]; fix: move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the goal
 ```
 
-The `[frames 1,24]` part lists the frames a finding holds for, merged into ranges such as `3-4,15-16`. With `-json` the same findings are objects with `severity`, `code`, `stage`, `file`, `line`, `column`, `field` (the path in the file, such as `spin[0].degPerSec`), `object`, `frames`, `message`, `fix` and, for `floating-part` and `pivot-off-axis`, `suggest: {object, posDelta}`, the move that fixes it.
+A misspelt id is an error, and an animation with errors is not swept:
+
+<!-- kiln: typo.cutscene.yaml scene=pedal.scene.yaml expect=anim-node-missing -->
+```yaml
+version: 2
+kind: timeline
+scene: pedal.scene.yaml
+length: 2s
+tracks:
+  - id: pedalling
+    kind: animation
+    target: crnak
+    clips:
+      - {start: 0s, duration: 2s, animation: pedalling.animation.yaml}
+```
+
+<!-- kiln: output check pedal.scene.yaml -anim typo.cutscene.yaml -->
+```text
+pedal.scene.yaml:21:11: info coarse-shadow: one shadow-map texel is 0.0049 m, more than a quarter of "spindle_l" (0.015 m across), so its shadow will be blocky or missing; fix: pass -shadow-res 1024 (0.0024 m per texel), or set light.shadow.maxDistance to shadow only what is near the camera, or shrink the scene's extent, usually the ground: the 512 px shadow map spans 2.5 m
+typo.cutscene.yaml:8:5: error anim-node-missing: no object "crnak" in the scene; fix: the nearest id is "crank"
+```
+
+The `[frames 5,11,17,23]` part lists the frames a finding holds for, merged into ranges such as `3-4,15-16`. The hip and the knee miss the seam only because the crank does; fixing the crank's animation fixes theirs. With `-json` the same findings are objects with `severity`, `code`, `stage`, `file`, `line`, `column`, `field` (the path in the file, such as `tracks[2].clips[0].pole`), `object`, `frames`, `message`, `fix` and, for `floating-part` and `pivot-off-axis`, `suggest: {object, posDelta}`, the move that fixes it.
 
 ## Rendering limits
 
@@ -348,13 +419,13 @@ kiln renders on NSGo's software GPU, on the CPU, with no window. A few things fo
 
 ## Determinism
 
-- The same scene, sidecar, time, `-size`, `-ss` and `-msaa` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes.
-- Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln computes itself and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
+- The same scene, cutscene and animation files, time, `-fps`, `-size`, `-ss` and `-msaa` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes.
+- Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln and NSGo Game compute in software and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
 - A GIF made from the same frames is the same bytes: one palette for the whole clip, chosen deterministically, with no dithering.
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` compiles the sidecar, `sweep` poses every frame, and `render` draws.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, and `render` draws.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -372,7 +443,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-unknown` | scene | error | `-camera` names no camera object. |
 | `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
 | `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
-| `missing-asset` | build | error | A material or model file does not exist. |
+| `missing-asset` | build or anim | error | A material, model or animation file does not exist. |
 | `object-skipped` | build | info | An object left out of the build because of the error before it. |
 | `no-camera` | scene | error | The scene has no camera. |
 | `no-lights` | scene | warning | The scene declares no light, no `environment` section and no baked lighting. |
@@ -382,20 +453,20 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-inside` | scene | warning | The camera is inside an object. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
-| `anim-parse` | anim | error | The sidecar is not valid: an unknown key, a wrong type, a missing or out-of-range value. |
+| `anim-parse` | anim | error | NSGo Game does not accept the cutscene or an animation file: an unknown key, a wrong type, a missing or out-of-range value; or the cutscene plays a video, or names an animation outside its directory. |
+| `anim-scene-mismatch` | anim | warning | The cutscene's `scene` does not name the scene being rendered; the fix gives the path that does. |
 | `anim-node-missing` | anim or sweep | error | No object has this id; the fix names the nearest one. In the sweep stage the id came from `-track`. |
-| `anim-bad-prop` | anim | error | `prop` is not one of the nine `pos.*`, `rot.*` and `scale.*` names. |
-| `anim-duplicate-channel` | anim | error | A second spin on a node, or a second curve for the same node and prop. |
-| `keys-invalid` | anim | error | The curve's keys are invalid, such as times out of order. |
+| `anim-bad-prop` | anim | error | An animation file keys a property other than the nine transform fields `x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ`, `scaleX`, `scaleY` and `scaleZ`, or keys one with frames or colours. |
+| `keys-invalid` | anim | error | An animation file's keys are invalid, such as times out of order. |
 | `ik-chain-broken` | anim | error | `lower` is not a child of `upper`, `end` is not a child of `lower`, or a bone has no length. |
 | `ik-target-in-chain` | anim | error | The IK target moves with the chain it is the target of. |
-| `scaled-joint` | anim | error | An IK joint or an ancestor of one has a non-uniform scale. |
-| `pivot-off-axis` | anim | warning | A spin pivot is off the centre of what it turns, so it wobbles; comes with `suggest`. |
+| `scaled-joint` | anim | error | An ik track's upper joint has a non-uniform scale. |
+| `anim-rejected` | anim | error | NSGo Game's timeline player refuses a track, such as a 2D action or a `useCamera` target that is not a camera; the message is the player's. |
+| `pivot-off-axis` | anim | warning | An object an animation spins (one rotation keyed over at least a full turn) is off the centre of what it turns, so it wobbles; comes with `suggest`. |
 | `ik-unreachable` | sweep | warning | Frames where the target is out of the chain's reach, with the largest overshoot. |
 | `ik-near-limit` | sweep | warning | Frames where the chain is within 2% of its reach of fully stretched or fully folded. |
 | `ik-flip` | sweep | warning | Frames where the knee changes side. |
-| `ik-error` | sweep | warning | Frames where the end is more than 1 mm from its goal after every chain is solved. |
-| `loop-seam` | sweep | warning | With `loop`, a node's pose at the end of the clip differs from its pose at the start. |
-| `spin-fractional-loop` | sweep | warning | With `loop`, a spin does not turn a whole number of times (of 360/symmetry degrees) over the clip; the fix gives a rate that does. |
-| `cycle-seam` | sweep | warning | A keyed track with `cycle` does not end the cycle where it starts, so its value jumps each time the cycle repeats inside the clip. |
+| `ik-error` | sweep | warning | Frames where the end is more than 1 mm from its goal after every ik track is solved. |
+| `loop-seam` | sweep | warning | With `-loop`, an object's pose, or the cutscene camera, at t = length differs from t = 0. |
+| `cycle-seam` | sweep | warning | A track of a looping animation does not end where it starts, so its value jumps each time the animation repeats inside its clip. |
 | `empty-render` | render | error | Nothing was drawn. |

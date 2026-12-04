@@ -1,0 +1,7 @@
+type: animation
+version: 1
+length: 1
+loop: true
+tracks:
+  - property: "y"
+    keys: [{time: 0, value: 1, interp: sine_in_out}, {time: 0.5, value: 1.02, interp: sine_in_out}, {time: 1, value: 1}]

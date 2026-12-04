@@ -76,12 +76,13 @@ func parseBlocks(t *testing.T, path string) []mdBlock {
 // snippet is a YAML file of the authoring guide and what kiln check must say about it.
 type snippet struct {
 	file   string
-	scene  string   // for a sidecar, the scene it is checked against
+	scene  string   // for a cutscene, the scene it is checked against
+	flags  []string // for a cutscene, extra flags of kiln check, such as -loop
 	expect []string // codes check must report; any other warning or error fails the test
 	line   int
 }
 
-// parseMarker reads a YAML block's marker: the file name, then optional scene=<file> and expect=<code,...>.
+// parseMarker reads a YAML block's marker: the file name, then optional scene=<file>, flags=<flag,...> and expect=<code,...>.
 func parseMarker(t *testing.T, b mdBlock) snippet {
 	t.Helper()
 	fields := strings.Fields(b.marker)
@@ -94,6 +95,8 @@ func parseMarker(t *testing.T, b mdBlock) snippet {
 		switch {
 		case ok && key == "scene":
 			s.scene = value
+		case ok && key == "flags":
+			s.flags = strings.Split(value, ",")
 		case ok && key == "expect":
 			s.expect = strings.Split(value, ",")
 		default:
@@ -103,7 +106,7 @@ func parseMarker(t *testing.T, b mdBlock) snippet {
 	return s
 }
 
-// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each sidecar, and requires exactly the findings the marker expects; every text block marked as output must be what kiln prints for its command.
+// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each cutscene, and requires exactly the findings the marker expects; every text block marked as output must be what kiln prints for its command.
 func TestAuthoringSnippets(t *testing.T) {
 	blocks := parseBlocks(t, authoringDoc)
 	dir := t.TempDir()
@@ -151,14 +154,14 @@ func TestAuthoringSnippets(t *testing.T) {
 		switch {
 		case strings.HasSuffix(s.file, ".scene.yaml"):
 			args = []string{"check", s.file, "-json"}
-		case strings.HasSuffix(s.file, ".anim.yaml"):
+		case strings.HasSuffix(s.file, ".cutscene.yaml"):
 			if s.scene == "" {
-				t.Fatalf("authoring.md:%d: sidecar %s needs scene=<file> in its marker", s.line, s.file)
+				t.Fatalf("authoring.md:%d: cutscene %s needs scene=<file> in its marker", s.line, s.file)
 			}
-			args = []string{"check", s.scene, "-anim", s.file, "-json"}
+			args = append([]string{"check", s.scene, "-anim", s.file, "-json"}, s.flags...)
 		default:
-			if s.scene != "" || s.expect != nil {
-				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene or expect", s.line, s.file)
+			if s.scene != "" || s.flags != nil || s.expect != nil {
+				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene, flags or expect", s.line, s.file)
 			}
 			continue
 		}

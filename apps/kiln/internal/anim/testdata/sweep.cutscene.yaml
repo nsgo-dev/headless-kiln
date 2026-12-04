@@ -1,0 +1,29 @@
+version: 2
+kind: timeline
+scene: sweep.scene.yaml
+length: 2s
+tracks:
+  - id: spin
+    kind: animation
+    target: bike
+    clips:
+      - start: 0s
+        duration: 2s
+        animation: spin.animation.yaml
+  - id: bob
+    kind: animation
+    target: pelican
+    clips:
+      - start: 0s
+        duration: 2s
+        animation: bob.animation.yaml
+  - id: leg
+    kind: ik
+    upper: hip
+    lower: knee
+    end: ankle
+    clips:
+      - start: 0s
+        duration: 2s
+        target: pedal_r_foot
+        pole: [0.6, 0.8, 0.1]

@@ -1,0 +1,7 @@
+type: animation
+version: 1
+length: 1
+tracks:
+  # One turn a second about Y: 30 degrees a frame at 12 fps.
+  - property: rotY
+    keys: [{time: 0, value: 0}, {time: 1, value: 6.2831855}]

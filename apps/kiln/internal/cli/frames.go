@@ -31,7 +31,7 @@ const (
 var framesCommand = &command{
 	name:    "frames",
 	args:    "<scene.yaml>",
-	summary: "Render the frames of -anim to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4",
+	summary: "Render the frames of -anim, a timeline cutscene at -fps, to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4",
 	define:  defineFrames,
 }
 
@@ -76,7 +76,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if f.out == "" {
 			f.out = filepath.Join("out", sceneBase(scenePath))
 		}
-		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
 			return err
 		}
@@ -84,8 +84,8 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(in.ds) {
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		spec := in.rig.Spec()
-		frames, err := sel.frames(spec.Frames)
+		clip := in.clip
+		frames, err := sel.frames(clip.Frames)
 		if err != nil {
 			return err
 		}
@@ -105,8 +105,11 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		m := media.NewManifest()
 		m.Scene, m.SceneSHA256 = scenePath, media.SHA256(in.sc.Data)
-		m.Anim, m.AnimSHA256 = c.anim, media.SHA256(spec.Data)
-		m.FPS, m.Frames = spec.FPS, spec.Frames
+		m.Anim, m.AnimSHA256 = c.anim, media.SHA256(clip.Data)
+		for _, af := range clip.Anims {
+			m.AnimFiles = append(m.AnimFiles, media.InputFile{File: af.File, SHA256: media.SHA256(af.Data)})
+		}
+		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
 		m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
 
 		sess, err := render.NewSession(in.sc.Built, c.renderOptions())
@@ -121,9 +124,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		var empty []int
 		var emptyStats render.Stats
 		for i, n := range frames {
-			t := spec.Time(n)
-			in.rig.Pose(t)
-			cam, ok := sess.Camera()
+			t := clip.Time(n)
+			clip.Pose(t)
+			cam, track, ok := frameCamera(clip, t, sess)
 			if !ok {
 				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
 				return a.finish(c.json, &doc, &doc.result)
@@ -140,7 +143,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			ms := st.Elapsed.Milliseconds()
-			m.Rendered = append(m.Rendered, media.ManifestFrame{Frame: n, T: t, File: name, PixelSHA256: render.PixelHash(img), MS: ms})
+			m.Rendered = append(m.Rendered, media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: track, PixelSHA256: render.PixelHash(img), MS: ms})
 			if keep {
 				imgs = append(imgs, img)
 			}
@@ -164,7 +167,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			m.ContactSheet = contactName
 		}
 		if f.gif {
-			if err := media.WriteGIF(filepath.Join(f.out, gifName), imgs, spec.FPS, spec.Loop, clearRGBA()); err != nil {
+			if err := media.WriteGIF(filepath.Join(f.out, gifName), imgs, clip.FPS, clip.Loop, clearRGBA()); err != nil {
 				return err
 			}
 			m.GIF = gifName
@@ -174,7 +177,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			if lookPath == nil {
 				lookPath = exec.LookPath
 			}
-			cmdline, err := media.EncodeMP4(context.Background(), lookPath, f.out, frames[0], spec.FPS, filepath.Join(f.out, mp4Name))
+			cmdline, err := media.EncodeMP4(context.Background(), lookPath, f.out, frames[0], clip.FPS, filepath.Join(f.out, mp4Name))
 			m.FFmpeg = cmdline
 			if err != nil {
 				doc.Error = err.Error()

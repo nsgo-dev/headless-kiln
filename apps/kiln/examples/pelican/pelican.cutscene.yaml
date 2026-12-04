@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://nsgo.games/schemas/cutscene.v2.json
+version: 2
+kind: timeline
+scene: pelican.scene.yaml
+length: 2s
+tracks:
+  # The crank, the pedals and the wheels turn twice in the 2 s loop.
+  - id: spin
+    kind: animation
+    target: bike
+    clips:
+      - start: 0s
+        duration: 2s
+        animation: spin.animation.yaml
+  # The rider bobs and the head sways once a second, twice in the loop.
+  - id: ride
+    kind: animation
+    target: pelican
+    clips:
+      - start: 0s
+        duration: 2s
+        animation: ride.animation.yaml
+  # Each leg follows its pedal. The poles, in front of and above the knees and in each leg's plane (z of the hip), keep both knees bending forward.
+  - id: leg_r
+    kind: ik
+    upper: hip_r
+    lower: knee_r
+    end: ankle_r
+    clips:
+      - start: 0s
+        duration: 2s
+        target: pedal_r_foot
+        pole: [0.6, 1.2, 0.09]
+  - id: leg_l
+    kind: ik
+    upper: hip_l
+    lower: knee_l
+    end: ankle_l
+    clips:
+      - start: 0s
+        duration: 2s
+        target: pedal_l_foot
+        pole: [0.6, 1.2, -0.09]

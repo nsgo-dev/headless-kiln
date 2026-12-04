@@ -1,0 +1,12 @@
+version: 2
+kind: timeline
+scene: spin.scene.yaml
+length: 250ms
+tracks:
+  - id: spin
+    kind: animation
+    target: spinnr
+    clips:
+      - start: 0s
+        duration: 250ms
+        animation: spin.animation.yaml

@@ -6,11 +6,15 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -19,7 +23,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// renderCommand renders one still of a scene, optionally posed by an animation sidecar.
+// renderCommand renders one still of a scene, optionally posed by a timeline cutscene.
 var renderCommand = &command{
 	name:    "render",
 	args:    "<scene.yaml>",
@@ -35,6 +39,8 @@ type renderResult struct {
 	// T is the pose time in seconds; Frame is the 1-based frame it came from when -frame was given.
 	T     float64 `json:"t"`
 	Frame int     `json:"frame,omitempty"`
+	// CameraTrack names the cutscene camera track the frame was rendered through; empty when it was the scene's camera.
+	CameraTrack string `json:"cameraTrack,omitempty"`
 	// File is the PNG written, empty when nothing was rendered.
 	File   string `json:"file,omitempty"`
 	Width  int    `json:"width"`
@@ -80,7 +86,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			out = filepath.Join("out", sceneBase(scenePath)+".png")
 		}
-		in, err := loadRenderInputs(scenePath, c.anim, c.camera)
+		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
 			return err
 		}
@@ -92,22 +98,21 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(in.ds) {
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		if c.frame > 0 {
-			spec := in.rig.Spec()
-			if c.frame > spec.Frames {
-				return usagef("-frame %d is past the last frame of %s, which has %d", c.frame, c.anim, spec.Frames)
-			}
-			doc.Frame, doc.T = c.frame, spec.Time(c.frame)
+		t, err := c.poseTime(in.clip)
+		if err != nil {
+			return err
 		}
-		if in.rig != nil {
-			in.rig.Pose(doc.T)
+		doc.Frame, doc.T = c.frame, t.Seconds()
+		if in.clip != nil {
+			in.clip.Pose(t)
 		}
 		sess, err := render.NewSession(in.sc.Built, c.renderOptions())
 		if err != nil {
 			return err
 		}
 		doc.MSAA = sess.Options().MSAA
-		cam, ok := sess.Camera()
+		cam, track, ok := frameCamera(in.clip, t, sess)
+		doc.CameraTrack = track
 		if !ok {
 			doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
 			if err := sess.Close(); err != nil {
@@ -136,16 +141,16 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// renderInputs is a loaded scene and, when an animation was given, its spec compiled against the scene.
+// renderInputs is a loaded scene and, when an animation was given, the cutscene bound to it.
 type renderInputs struct {
-	sc  *scene.Scene
-	rig *anim.Rig // nil without -anim, or when nothing was built
-	ds  []diag.Diagnostic
-	// animFailed is set when -anim was given but its sidecar did not parse or did not compile cleanly, so the scene cannot be posed as the animation means.
+	sc   *scene.Scene
+	clip *anim.Clip // nil without -anim, when nothing was built, or when the cutscene has errors
+	ds   []diag.Diagnostic
+	// animFailed is set when -anim was given but the cutscene or an animation file it plays did not load cleanly against the scene, so the scene cannot be posed as the animation means.
 	animFailed bool
 }
 
-// poseFindings drops from ds, the findings of scene.Inspect, the framing findings that depend on where the parts are, when the animation that poses them failed: measured at rest they would be a cascade of the sidecar error, with fixes that damage the scene, such as moving a foot that IK puts on a pedal.
+// poseFindings drops from ds, the findings of scene.Inspect, the framing findings that depend on where the parts are, when the animation that poses them failed: measured at rest they would be a cascade of the cutscene error, with fixes that damage the scene, such as moving a foot that IK puts on a pedal.
 func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
 	if !in.animFailed {
 		return ds
@@ -159,9 +164,9 @@ func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
 	})
 }
 
-// loadRenderInputs loads the scene at scenePath through camera and, when animPath is set, parses the sidecar and compiles it against the built scene. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read or nothing explains why the scene was not built.
-func loadRenderInputs(scenePath, animPath, camera string) (*renderInputs, error) {
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: camera})
+// loadRenderInputs loads the scene at scenePath through -camera and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
+func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
+	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
 	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
 		return nil, err
 	}
@@ -169,30 +174,59 @@ func loadRenderInputs(scenePath, animPath, camera string) (*renderInputs, error)
 		return nil, err
 	}
 	in := &renderInputs{sc: sc, ds: ds}
-	if animPath == "" {
+	if c.anim == "" {
 		return in, nil
 	}
-	data, err := os.ReadFile(animPath)
+	clip, ads, err := anim.Load(c.anim, sc, anim.Options{FPS: c.fps, Loop: c.loop, Aspect: float32(c.size.W) / float32(c.size.H)})
 	if err != nil {
 		return nil, err
 	}
-	spec, err := anim.Parse(data, animPath)
-	if err != nil {
-		d, ok := diag.FromLoadErr(err, diag.StageAnim)
-		if !ok {
-			return nil, err
-		}
-		in.ds = append(in.ds, d)
-		diag.Sort(in.ds)
-		in.animFailed = true
-		return in, nil
-	}
-	rig, ads := anim.Compile(spec, sc)
-	in.rig = rig
+	in.clip = clip
 	in.animFailed = diag.HasErrors(ads)
 	in.ds = append(in.ds, ads...)
 	diag.Sort(in.ds)
+	if clip != nil {
+		length := clip.Length()
+		switch {
+		case clip.Frames < 1:
+			return nil, usagef("%s is %v long, less than one frame at -fps %d", c.anim, length, c.fps)
+		case c.loop && !clip.FramesExact():
+			return nil, usagef("-loop needs a length that is a whole number of frames: %s is %v long, %.4g frames at -fps %d; change its length or -fps", c.anim, length, length.Seconds()*float64(c.fps), c.fps)
+		}
+	}
 	return in, nil
+}
+
+// poseTime returns the time -t or -frame asks for in clip: 0 when neither is given or there is no clip.
+func (c *common) poseTime(clip *anim.Clip) (time.Duration, error) {
+	if clip == nil {
+		return 0, nil
+	}
+	switch {
+	case c.frame > 0:
+		if c.frame > clip.Frames {
+			return 0, usagef("-frame %d is past the last frame of %s, which has %d at -fps %d", c.frame, c.anim, clip.Frames, c.fps)
+		}
+		return clip.Time(c.frame), nil
+	case c.tSet:
+		t := time.Duration(math.Round(c.t * float64(time.Second)))
+		if t > clip.Length() {
+			return 0, usagef("-t %v is past the end of %s, which is %v long", c.t, c.anim, clip.Length())
+		}
+		return t, nil
+	}
+	return 0, nil
+}
+
+// frameCamera returns the camera a frame posed at t renders through: the cutscene's while one of its camera clips covers t or its blendOut has begun, else the scene's current camera, which -camera may have chosen. track names the cutscene camera track, empty for the scene's camera.
+func frameCamera(clip *anim.Clip, t time.Duration, sess *render.Session) (cam *scene3d.Camera, track string, ok bool) {
+	if clip != nil {
+		if cam, ok := clip.Camera(t); ok {
+			return cam, clip.CameraTrack(t), true
+		}
+	}
+	cam, ok = sess.Camera()
+	return cam, "", ok
 }
 
 // finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns errReported when any diagnostic is an error or r.Error is set.

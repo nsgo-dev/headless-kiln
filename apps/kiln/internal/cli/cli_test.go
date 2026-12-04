@@ -102,7 +102,7 @@ func TestExitCodes(t *testing.T) {
 		{"usage error from command", []string{"probe", "what"}, ExitUsage},
 		{"bad flag value", []string{"probe", "-size", "big", "ok"}, ExitUsage},
 		{"bad -ss", []string{"probe", "-ss", "4", "ok"}, ExitUsage},
-		{"-t and -frame", []string{"probe", "-t", "1", "-frame", "2", "-anim", "a.anim.yaml", "ok"}, ExitUsage},
+		{"-t and -frame", []string{"probe", "-t", "1", "-frame", "2", "-anim", "a.cutscene.yaml", "ok"}, ExitUsage},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -290,7 +290,7 @@ func TestCommonFlags(t *testing.T) {
 		check    func(t *testing.T, c *common)
 	}{
 		{name: "defaults", pose: true, check: func(t *testing.T, c *common) {
-			if c.size != (size{960, 540}) || c.ss != 1 || c.json || c.anim != "" || c.camera != "" || c.tSet || c.frame != 0 {
+			if c.size != (size{960, 540}) || c.ss != 1 || c.json || c.anim != "" || c.camera != "" || c.tSet || c.frame != 0 || c.fps != 12 || c.loop {
 				t.Errorf("defaults = %+v", *c)
 			}
 		}},
@@ -309,7 +309,7 @@ func TestCommonFlags(t *testing.T) {
 				t.Error("-t 0 not recorded as given")
 			}
 		}},
-		{name: "-frame", pose: true, args: []string{"-frame", "4", "-anim", "a.anim.yaml"}, check: func(t *testing.T, c *common) {
+		{name: "-frame", pose: true, args: []string{"-frame", "4", "-anim", "a.cutscene.yaml"}, check: func(t *testing.T, c *common) {
 			if c.frame != 4 || c.tSet {
 				t.Errorf("got %+v", *c)
 			}
@@ -326,6 +326,14 @@ func TestCommonFlags(t *testing.T) {
 		{name: "NaN t", pose: true, args: []string{"-t", "NaN"}, wantErr: "-t must be a time of 0 or more seconds"},
 		{name: "frame zero", pose: true, args: []string{"-frame", "0", "-anim", "a"}, wantErr: "-frame is 1-based, got 0"},
 		{name: "frame without anim", pose: true, args: []string{"-frame", "2"}, wantErr: "-frame needs -anim"},
+		{name: "fps", args: []string{"-fps", "24", "-loop", "-anim", "a"}, check: func(t *testing.T, c *common) {
+			if c.fps != 24 || !c.loop {
+				t.Errorf("got %+v", *c)
+			}
+		}},
+		{name: "fps zero", args: []string{"-fps", "0", "-anim", "a"}, wantErr: "-fps must be between 1 and 240, got 0"},
+		{name: "fps too high", args: []string{"-fps", "241", "-anim", "a"}, wantErr: "-fps must be between 1 and 240, got 241"},
+		{name: "fps and loop without anim", args: []string{"-fps", "24", "-loop"}, wantErr: "-fps and -loop need -anim"},
 		{name: "no pose flags without pose", args: []string{"-t", "1"}, wantErr: "flag provided but not defined: -t"},
 		// check never renders: it has no -ss, and -size only sets the viewport the framing checks measure against.
 		{name: "no ss without rendering", noRender: true, args: []string{"-ss", "2"}, wantErr: "flag provided but not defined: -ss"},

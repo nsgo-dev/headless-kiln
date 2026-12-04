@@ -47,8 +47,11 @@ type InspectOptions struct {
 	ShadowRes int
 	// Nodes adds one record per object to the report.
 	Nodes bool
-	// AnimatedBy, when set, names the animation channels that move an object (spin, keys, ik); it fills the nodes' animatedBy.
+	// AnimatedBy, when set, names the kinds of the cutscene tracks that move or show an object (actor, animation, ik, activation); it fills the nodes' animatedBy.
 	AnimatedBy func(id string) []string
+	// Camera, when set, is the cutscene camera the pose is seen through, which replaces the scene's current camera; CameraTrack names its track for the report and the messages.
+	Camera      *scene3d.Camera
+	CameraTrack string
 }
 
 // Report is what Inspect measured on the built scene at its current pose. Its JSON form is part of kiln inspect's output; floats are rounded to 4 decimals so the output is stable.
@@ -82,17 +85,18 @@ type Box struct {
 	Max Vec `json:"max"`
 }
 
-// CameraInfo is the camera the scene is seen through.
+// CameraInfo is the camera the scene is seen through: a camera object of the scene, or the camera of a cutscene's camera track.
 type CameraInfo struct {
-	Object      string  `json:"object"`
-	Projection  string  `json:"projection"`
-	FOVDeg      float64 `json:"fovDeg,omitempty"`      // vertical field of view of a perspective camera
-	OrthoHeight float64 `json:"orthoHeight,omitempty"` // view height of an orthographic camera
-	Near        float64 `json:"near"`
-	Far         float64 `json:"far"`
-	Position    Vec     `json:"position"`
-	Forward     Vec     `json:"forward"`
-	Aspect      float64 `json:"aspect"`
+	Object        string  `json:"object,omitempty"`
+	CutsceneTrack string  `json:"cutsceneTrack,omitempty"`
+	Projection    string  `json:"projection"`
+	FOVDeg        float64 `json:"fovDeg,omitempty"`      // vertical field of view of a perspective camera
+	OrthoHeight   float64 `json:"orthoHeight,omitempty"` // view height of an orthographic camera
+	Near          float64 `json:"near"`
+	Far           float64 `json:"far"`
+	Position      Vec     `json:"position"`
+	Forward       Vec     `json:"forward"`
+	Aspect        float64 `json:"aspect"`
 }
 
 // NodeInfo is one object of the scene.
@@ -186,9 +190,10 @@ type inspector struct {
 	o       InspectOptions
 	objs    []*objInfo // document order
 	byID    map[string]*objInfo
-	draws   []drawInfo // visible drawables, in Built.Drawables order
-	camObj  *scenemodel.Camera
-	cam     *scene3d.Camera // nil without a camera
+	draws   []drawInfo         // visible drawables, in Built.Drawables order
+	camObj  *scenemodel.Camera // nil without a camera, or when the camera is a cutscene's
+	cam     *scene3d.Camera    // nil without a camera
+	camRef  string             // the camera as messages name it: camera "id", or cutscene camera "track"
 	frustum math3d.Frustum
 	view    math3d.Mat4
 	ds      []diag.Diagnostic
@@ -284,9 +289,14 @@ func newInspector(s *Scene, o InspectOptions) *inspector {
 			p.subDraws = append(slices.Clone(oi.subDraws), p.subDraws...)
 		}
 	}
-	if c, ok := s.Built.ActiveCameraObject(); ok {
-		in.camObj = c
-		in.cam = c.SceneCamera(float32(o.Width) / float32(o.Height))
+	if c, ok := s.Built.ActiveCameraObject(); ok || o.Camera != nil {
+		if o.Camera != nil {
+			cam := *o.Camera
+			in.cam, in.camRef = &cam, fmt.Sprintf("cutscene camera %q", o.CameraTrack)
+		} else {
+			in.camObj = c
+			in.cam, in.camRef = c.SceneCamera(float32(o.Width)/float32(o.Height)), fmt.Sprintf("camera %q", c.Object)
+		}
 		in.frustum = in.cam.Frustum()
 		in.view = in.cam.ViewMatrix()
 		for _, oi := range in.objs {
@@ -441,6 +451,24 @@ func (in *inspector) camera() *CameraInfo {
 	if in.cam == nil {
 		return nil
 	}
+	if in.camObj == nil {
+		p := in.cam.Projection
+		ci := &CameraInfo{
+			CutsceneTrack: in.o.CameraTrack,
+			Projection:    string(sceneformat.ProjectionPerspective),
+			Near:          r4(p.Near),
+			Far:           r4(p.Far),
+			Position:      vec(in.cam.Pos),
+			Forward:       vec(in.cam.Forward()),
+			Aspect:        r4(float32(in.o.Width) / float32(in.o.Height)),
+		}
+		if p.Kind == scene3d.ProjectionOrthographic {
+			ci.Projection, ci.OrthoHeight = string(sceneformat.ProjectionOrthographic), r4(p.OrthoHeight)
+		} else {
+			ci.FOVDeg = r4(p.FOVY * 180 / math.Pi)
+		}
+		return ci
+	}
 	doc := &in.camObj.Doc
 	ci := &CameraInfo{
 		Object:     in.camObj.Object,
@@ -588,7 +616,7 @@ func (in *inspector) framing() {
 	if in.cam == nil {
 		return
 	}
-	camID := in.camObj.Object
+	camRef := in.camRef
 	outside := func(oi *objInfo) bool { return oi.screen.valid && !oi.screen.inFrustum }
 	// A horizontal plane, such as the ground, reaching behind the camera hides nothing.
 	behind := func(oi *objInfo) bool {
@@ -605,21 +633,21 @@ func (in *inspector) framing() {
 		switch {
 		case topmost(oi, outside):
 			in.add(oi.id, "", diag.Error, diag.CodeOutsideView,
-				fmt.Sprintf("%q is outside the view of camera %q: nothing of it is drawn", oi.id, camID),
-				fmt.Sprintf("move it into view, or aim camera %q at its centre %s", camID, fmtVec(vec(c))))
+				fmt.Sprintf("%q is outside the view of %s: nothing of it is drawn", oi.id, camRef),
+				fmt.Sprintf("move it into view, or aim %s at its centre %s", camRef, fmtVec(vec(c))))
 		case topmost(oi, behind):
 			in.add(oi.id, "", diag.Warning, diag.CodeBehindCamera,
-				fmt.Sprintf("part of %q is behind camera %q, so the camera sits in or right next to it and the near plane cuts it", oi.id, camID),
-				fmt.Sprintf("move camera %q back, or move %q in front of it", camID, oi.id))
+				fmt.Sprintf("part of %q is behind %s, so the camera sits in or right next to it and the near plane cuts it", oi.id, camRef),
+				fmt.Sprintf("move %s back, or move %q in front of it", camRef, oi.id))
 		case topmost(oi, small):
 			in.add(oi.id, "", diag.Warning, diag.CodeTooSmall,
 				fmt.Sprintf("%q covers %s square pixels at %dx%d, too small to see", oi.id, num(r4(oi.screen.area)), in.o.Width, in.o.Height),
-				fmt.Sprintf("move camera %q closer, narrow its field of view, or render larger", camID))
+				fmt.Sprintf("move %s closer, narrow its field of view, or render larger", camRef))
 		}
 		if !oi.own.Empty() && strictlyInside(oi.own, in.cam.Pos) {
 			in.add(oi.id, "", diag.Warning, diag.CodeCameraInside,
-				fmt.Sprintf("camera %q is inside the bounds of %q, so it may look out from within it", camID, oi.id),
-				fmt.Sprintf("move camera %q out of %q", camID, oi.id))
+				fmt.Sprintf("%s is inside the bounds of %q, so it may look out from within it", camRef, oi.id),
+				fmt.Sprintf("move %s out of %q", camRef, oi.id))
 		}
 	}
 }
