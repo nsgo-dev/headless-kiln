@@ -1,0 +1,586 @@
+// Package anim plays a kiln animation, an NSGo Game timeline cutscene (*.cutscene.yaml), on a scene kiln built. Load checks the cutscene and the animation files it names against the scene and reports every problem as a located diagnostic; the Clip it returns poses the scene at any time through cutscene.TimelinePlayer.Seek, a pure function of time; Sweep poses every frame for the IK, seam and pivot checks.
+package anim
+
+import (
+	"fmt"
+	"io/fs"
+	"math"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/cutscene"
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/resource"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// Frame rates kiln accepts.
+const (
+	DefaultFPS = 12  // the frame rate when -fps is not given
+	MaxFPS     = 240 // the highest -fps
+)
+
+// What moves an object, as AnimatedBy reports it: the kind of the cutscene track.
+const (
+	ByActor      = string(cutscene.TrackActor)
+	ByAnimation  = string(cutscene.TrackAnimation)
+	ByIK         = string(cutscene.TrackIK)
+	ByActivation = string(cutscene.TrackActivation)
+)
+
+// TransformProps are the animation properties that move a 3D object, in the order the authoring guide lists them. Rotations are radians.
+var TransformProps = []string{"x", "y", "posZ", "rotX", "rotY", "rotZ", "scaleX", "scaleY", "scaleZ"}
+
+var propList = strings.Join(TransformProps, ", ")
+
+// minBone is the shortest bone, in metres, an ik track may have.
+const minBone = 1e-6
+
+// Fixes of the findings Load reports.
+const (
+	fixCutscene = "correct the field; see the animation chapter of the authoring guide"
+	fixKind     = "kiln plays timeline cutscenes: set version: 2 and kind: timeline, with length and tracks"
+)
+
+// Options configures Load.
+type Options struct {
+	// FPS is the frame rate: frame n is posed at t = (n-1)/FPS. Zero means DefaultFPS.
+	FPS int
+	// Loop says the clip repeats, so the pose at t = length must equal the pose at t = 0; Sweep then checks the seam.
+	Loop bool
+	// Aspect is the viewport's width over its height, which a cutscene camera projects with. Zero means 16/9.
+	Aspect float32
+}
+
+// Clip is a timeline cutscene bound to a built scene by NSGo Game's timeline player.
+type Clip struct {
+	File     string            // the cutscene file as given to Load
+	Data     []byte            // its bytes
+	Cutscene cutscene.Cutscene // as cutscene.Parse read it
+	// Root is the directory the cutscene's paths (scene, animation) resolve against: the one from which scene names the scene being rendered, else the cutscene's own directory.
+	Root  string
+	Anims []*AnimFile // the animation files the cutscene plays, in the order it names them
+
+	FPS    int
+	Loop   bool
+	Frames int // round(length × FPS); frame n (1..Frames) is posed at Time(n)
+
+	sc     *scene.Scene
+	aspect float32 // Options.Aspect
+	player *cutscene.TimelinePlayer
+	anims  map[string]*AnimFile // by the clean path the cutscene names
+	by     map[string][]string  // object id -> what moves it
+}
+
+// AnimFile is one *.animation.yaml file a cutscene plays.
+type AnimFile struct {
+	Path string // as the cutscene names it, cleaned, relative to Clip.Root
+	File string // the path on disk, for diagnostics
+	Data []byte
+	Anim *resource.Animation
+}
+
+// Load reads the timeline cutscene at file and binds it to the built scene sc. It reports every problem as a diagnostic located in the cutscene or in the animation file at fault: anim-parse and keys-invalid for files NSGo Game does not accept, anim-scene-mismatch when the cutscene's scene is not sc, missing-asset, anim-node-missing, anim-bad-prop, ik-chain-broken, ik-target-in-chain, scaled-joint and anim-rejected for what does not fit the scene. The Clip is nil when any of them is an error or nothing was built. The error is non-nil only when file cannot be read.
+func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, nil, err
+	}
+	if o.FPS == 0 {
+		o.FPS = DefaultFPS
+	}
+	if o.Aspect <= 0 {
+		o.Aspect = 16.0 / 9
+	}
+	l := &loader{file: file, data: data, sc: sc, anims: map[string]*AnimFile{}, by: map[string][]string{}}
+	c, err := cutscene.Parse(data)
+	if err != nil {
+		e, ok := loaderr.As(loaderr.Locate(err, file, data, fixCutscene))
+		if !ok {
+			e = &loaderr.Error{Problem: err.Error(), Fix: fixCutscene}
+		}
+		e.File = file
+		place(e, data)
+		d, _ := diag.FromLoadErr(e, diag.StageAnim)
+		return nil, []diag.Diagnostic{d}, nil
+	}
+	l.c = &c
+	if c.EffectiveKind() != cutscene.KindTimeline {
+		l.errorf(diag.CodeAnimParse, "kind", "", fixKind, "%s is a video cutscene; kiln plays timeline cutscenes", file)
+		return nil, l.sorted(), nil
+	}
+	l.matchScene()
+	if sc == nil || sc.Built == nil {
+		return nil, l.sorted(), nil
+	}
+	l.check()
+	if diag.HasErrors(l.ds) {
+		return nil, l.sorted(), nil
+	}
+	clip := &Clip{
+		File: file, Data: data, Cutscene: c, Root: l.root,
+		FPS: o.FPS, Loop: o.Loop, Frames: int(math.Round(time.Duration(c.Length).Seconds() * float64(o.FPS))),
+		sc: sc, aspect: o.Aspect, anims: l.anims, by: l.by,
+	}
+	for _, p := range l.order {
+		clip.Anims = append(clip.Anims, l.anims[p])
+	}
+	target := &cutscene.Scene3DTarget{Built: sc.Built, Doc: sc.Doc, Aspect: o.Aspect}
+	if _, ok := sc.Built.ActiveCamera(o.Aspect); ok {
+		// blendOut blends into the camera kiln renders through without a cutscene camera: the scene's current one, as the cutscene poses it.
+		target.GameplayCamera = func() scene3d.Camera {
+			cam, _ := sc.Built.ActiveCamera(o.Aspect)
+			return *cam
+		}
+	}
+	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{
+		Scene3D: target,
+		FS:      os.DirFS(l.root),
+		LoadAnimation: func(p string) (*resource.Animation, error) {
+			if a := l.anims[p]; a != nil {
+				return a.Anim, nil
+			}
+			return nil, fmt.Errorf("animation %q was not loaded", p)
+		},
+	})
+	if err != nil {
+		l.rejected(err)
+		return nil, l.sorted(), nil
+	}
+	clip.player = p
+	return clip, l.sorted(), nil
+}
+
+// FramesExact reports whether the cutscene's length is a whole number of frames, which a loop needs so its last frame is one frame before the seam.
+func (c *Clip) FramesExact() bool {
+	return int64(c.Cutscene.Length)*int64(c.FPS)%int64(time.Second) == 0
+}
+
+// Length returns the cutscene's length.
+func (c *Clip) Length() time.Duration { return time.Duration(c.Cutscene.Length) }
+
+// Time returns the time frame n (1-based) is posed at, (n-1)/FPS rounded to the nanosecond, computed from the whole number n so every frame's time is exact and independent of the others.
+func (c *Clip) Time(n int) time.Duration {
+	return time.Duration(math.Round(float64(n-1) * float64(time.Second) / float64(c.FPS)))
+}
+
+// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates actor, animation, activation, ik and camera tracks and depends only on t.
+func (c *Clip) Pose(t time.Duration) { c.player.Seek(t) }
+
+// Reset puts the scene back in the pose it had when Load bound the cutscene.
+func (c *Clip) Reset() { c.player.Reset() }
+
+// Camera returns the cutscene camera to render the current pose through, as NSGo Game's timeline player places it: from the start of the first camera clip on, the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, and blendOut blends from there into the scene's current camera at the end. Before any camera clip has started, and in a cutscene without one, kiln renders through the scene's current camera instead (ok is false). Call it after Pose(t).
+func (c *Clip) Camera(t time.Duration) (*scene3d.Camera, bool) {
+	if c.cameraTrack(t) < 0 {
+		return nil, false
+	}
+	cam, ok := c.player.Camera3D()
+	if !ok {
+		return nil, false
+	}
+	return &cam, true
+}
+
+// cameraTrack returns the index of the camera track that holds the view at t, as the player's camera evaluation decides it: camera tracks in file order, each clip of a track from its start on, so the last track with a clip that has started wins. It is -1 before any camera clip has started.
+func (c *Clip) cameraTrack(t time.Duration) int {
+	held := -1
+	for i, tr := range c.Cutscene.Tracks {
+		if tr.Kind != cutscene.TrackCamera {
+			continue
+		}
+		for _, cl := range tr.Clips {
+			if t < time.Duration(cl.Start) {
+				break
+			}
+			held = i
+		}
+	}
+	return held
+}
+
+// CameraTrack returns, for reports, the label of the camera track that holds the view at t (see Camera); "" when the scene's camera does.
+func (c *Clip) CameraTrack(t time.Duration) string {
+	i := c.cameraTrack(t)
+	if i < 0 {
+		return ""
+	}
+	return trackLabel(c.Cutscene.Tracks[i], i)
+}
+
+// covers reports whether clip cl is active at t on a cutscene of the given length, as the timeline player decides it: start <= t < start+duration, and a clip that ends at the length also covers t = length.
+func covers(cl cutscene.Clip, t, length time.Duration) bool {
+	start := time.Duration(cl.Start)
+	end := start + time.Duration(cl.Duration)
+	return t >= start && (t < end || t == length && end == length)
+}
+
+// AnimatedBy returns the kinds of the tracks that move or show the object id (actor, animation, ik, activation), in that order, or nil when no track does.
+func (c *Clip) AnimatedBy(id string) []string {
+	return slices.Clone(c.by[id])
+}
+
+// trackLabel names track i of a cutscene for messages: its id, else its name, else tracks[i].
+func trackLabel(tr cutscene.Track, i int) string {
+	switch {
+	case tr.ID != "":
+		return tr.ID
+	case tr.Name != "":
+		return tr.Name
+	}
+	return loaderr.Path("tracks", i)
+}
+
+// loader collects what Load finds.
+type loader struct {
+	file  string
+	data  []byte
+	c     *cutscene.Cutscene
+	sc    *scene.Scene
+	root  string
+	anims map[string]*AnimFile // nil for a file that failed
+	order []string             // anims keys in the order the cutscene names them
+	by    map[string][]string
+	ds    []diag.Diagnostic
+}
+
+func (l *loader) sorted() []diag.Diagnostic {
+	diag.Sort(l.ds)
+	return l.ds
+}
+
+// add reports a finding on field of the cutscene file.
+func (l *loader) add(sev, code, field, object, fix, format string, args ...any) {
+	l.ds = append(l.ds, newDiag(sev, code, diag.StageAnim, l.file, l.data, field, object, fmt.Sprintf(format, args...), fix, nil))
+}
+
+func (l *loader) errorf(code, field, object, fix, format string, args ...any) {
+	l.add(diag.Error, code, field, object, fix, format, args...)
+}
+
+// newDiag returns a diagnostic located on field of file, whose bytes are data.
+func newDiag(sev, code, stage, file string, data []byte, field, object, msg, fix string, frames []int) diag.Diagnostic {
+	d := diag.Diagnostic{Severity: sev, Code: code, Stage: stage, File: file, Field: field, Object: object, Frames: diag.Ranges(frames), Message: msg, Fix: fix}
+	d.Locate(data)
+	if d.Line == 0 {
+		d.Line, d.Column = 1, 1
+	}
+	return d
+}
+
+// matchScene sets the root the cutscene's paths resolve against, with / between directories on every system so reported paths and manifest.json are alike on Windows, and reports anim-scene-mismatch when its scene does not name the scene being rendered. The root is the cutscene's directory or the nearest directory above it from which scene names that scene, so a cutscene written for an NSGo Game project, whose paths start at the project's root, resolves too.
+func (l *loader) matchScene() {
+	dir := filepath.Dir(l.file)
+	l.root = filepath.ToSlash(dir)
+	if l.sc == nil {
+		return
+	}
+	want, err := os.Stat(l.sc.Path)
+	if err != nil {
+		return
+	}
+	ref := l.c.Scene
+	if ref != "" && !filepath.IsAbs(filepath.FromSlash(ref)) {
+		for d := dir; ; d = filepath.Join(d, "..") {
+			if fi, err := os.Stat(filepath.Join(d, filepath.FromSlash(ref))); err == nil && os.SameFile(fi, want) {
+				l.root = filepath.ToSlash(d)
+				return
+			}
+			abs, err1 := filepath.Abs(d)
+			up, err2 := filepath.Abs(filepath.Join(d, ".."))
+			if err1 != nil || err2 != nil || abs == up {
+				break
+			}
+		}
+	}
+	rel := filepath.Base(l.sc.Path)
+	if a, err1 := filepath.Abs(dir); err1 == nil {
+		if b, err2 := filepath.Abs(l.sc.Path); err2 == nil {
+			if r, err := filepath.Rel(a, b); err == nil {
+				rel = filepath.ToSlash(r)
+			}
+		}
+	}
+	fix := fmt.Sprintf("set scene: %s, the scene's path from the cutscene's directory", rel)
+	if ref == "" {
+		l.add(diag.Warning, diag.CodeAnimSceneMismatch, "scene", "", fix, "the cutscene names no scene; kiln plays it on %s", l.sc.Path)
+		return
+	}
+	l.add(diag.Warning, diag.CodeAnimSceneMismatch, "scene", "", fix+", or render the scene the cutscene was written for", "scene %q does not name %s, the scene being rendered, from the cutscene's directory or any directory above it", ref, l.sc.Path)
+}
+
+// object returns the built node of id, reporting anim-node-missing on field (of the animation file af, or of the cutscene when af is nil) when the scene has none.
+func (l *loader) object(id, field string, af *AnimFile) (*scene3d.Node, bool) {
+	if n := l.sc.Built.Objects[id]; n != nil {
+		return n, true
+	}
+	msg := fmt.Sprintf("no object %q in the scene", id)
+	if slices.Contains(l.sc.Skipped, id) {
+		msg = fmt.Sprintf("object %q was left out of the build because it failed", id)
+	}
+	fix := "name an object id from the scene file"
+	if near := nearest(id, l.sc.Order); near != "" {
+		fix = fmt.Sprintf("the nearest id is %q", near)
+	}
+	if af != nil {
+		l.ds = append(l.ds, newDiag(diag.Error, diag.CodeAnimNodeMissing, diag.StageAnim, af.File, af.Data, field, id, msg, fix, nil))
+	} else {
+		l.errorf(diag.CodeAnimNodeMissing, field, id, fix, "%s", msg)
+	}
+	return nil, false
+}
+
+// moves records that a track of kind moves the object id.
+func (l *loader) moves(id, kind string) {
+	if id == "" || slices.Contains(l.by[id], kind) {
+		return
+	}
+	l.by[id] = append(l.by[id], kind)
+	order := []string{ByActor, ByAnimation, ByIK, ByActivation}
+	slices.SortFunc(l.by[id], func(a, b string) int { return slices.Index(order, a) - slices.Index(order, b) })
+}
+
+// check checks every track against the scene.
+func (l *loader) check() {
+	for ti := range l.c.Tracks {
+		tr := &l.c.Tracks[ti]
+		tp := loaderr.Path("tracks", ti)
+		for ci, cl := range tr.Clips {
+			if cl.Action.Is2DOnly() {
+				l.errorf(diag.CodeAnimRejected, loaderr.Join(tp, "clips", ci, "action"), tr.Target, "use the 3D actions: shot, move, orbit, dolly or useCamera on camera tracks, move3d or state on actor tracks",
+					"action %q is a 2D action; kiln plays cutscenes on 3D scenes", cl.Action)
+			}
+			if cl.Path != "" {
+				l.object(cl.Path, loaderr.Join(tp, "clips", ci, "path"), nil)
+			}
+		}
+		switch tr.Kind {
+		case cutscene.TrackActor, cutscene.TrackActivation:
+			if _, ok := l.object(tr.Target, loaderr.Join(tp, "target"), nil); ok {
+				l.moves(tr.Target, string(tr.Kind))
+			}
+		case cutscene.TrackAnimation:
+			l.animationTrack(ti, tr)
+		case cutscene.TrackControl:
+			if tr.Target != "" {
+				l.object(tr.Target, loaderr.Join(tp, "target"), nil)
+			}
+		case cutscene.TrackCamera:
+			for ci, cl := range tr.Clips {
+				if cl.Target != "" {
+					l.object(cl.Target, loaderr.Join(tp, "clips", ci, "target"), nil)
+				}
+			}
+		case cutscene.TrackIK:
+			l.ikTrack(ti, tr)
+		}
+	}
+}
+
+// animationTrack loads the animation files of an animation track and checks what they key.
+func (l *loader) animationTrack(ti int, tr *cutscene.Track) {
+	tp := loaderr.Path("tracks", ti)
+	_, targetOK := l.object(tr.Target, loaderr.Join(tp, "target"), nil)
+	for ci, cl := range tr.Clips {
+		af := l.animation(cl.Animation, loaderr.Join(tp, "clips", ci, "animation"))
+		if af == nil {
+			continue
+		}
+		for k := range af.Anim.Tracks {
+			at := &af.Anim.Tracks[k]
+			kp := loaderr.Path("tracks", k)
+			if !slices.Contains(TransformProps, at.Property) || at.IsFrameTrack() || at.IsColorTrack() {
+				l.ds = append(l.ds, newDiag(diag.Error, diag.CodeAnimBadProp, diag.StageAnim, af.File, af.Data, loaderr.Join(kp, "property"), cmpOr(at.Target, tr.Target),
+					fmt.Sprintf("property %q does not move a 3D object", at.Property), "key one of "+propList+" with numeric keys; rotations are radians", nil))
+				continue
+			}
+			id := tr.Target
+			if at.Target != "" {
+				id = at.Target
+				if _, ok := l.object(id, loaderr.Join(kp, "target"), af); !ok {
+					continue
+				}
+			} else if !targetOK {
+				continue
+			}
+			l.moves(id, ByAnimation)
+		}
+	}
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// animation reads and parses the animation file the cutscene names as rel on field, once per path; it returns nil, after reporting why, when the file is missing or NSGo Game does not accept it.
+func (l *loader) animation(rel, field string) *AnimFile {
+	clean := path.Clean(rel)
+	if af, seen := l.anims[clean]; seen {
+		return af
+	}
+	l.anims[clean] = nil
+	if strings.HasPrefix(rel, "/") || slices.Contains(strings.Split(rel, "/"), "..") || !fs.ValidPath(clean) || clean == "." {
+		l.errorf(diag.CodeAnimParse, field, "", fmt.Sprintf("write the path relative to %s, with / between directories and no ..", l.root), "animation path %q is not a relative path inside %s", rel, l.root)
+		return nil
+	}
+	file := path.Join(l.root, clean)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		l.errorf(diag.CodeMissingAsset, field, "", fmt.Sprintf("create %s, or name an existing *.animation.yaml relative to %s", file, l.root), "cannot read animation %s: %v", file, unwrapPathError(err))
+		return nil
+	}
+	a, err := resource.ParseAs[*resource.Animation](data)
+	if err != nil {
+		e, ok := loaderr.As(loaderr.Locate(err, file, data, "correct the field; see the animation resource format in the authoring guide"))
+		if !ok {
+			e = &loaderr.Error{Problem: err.Error()}
+		}
+		e.File = file
+		place(e, data)
+		d, _ := diag.FromLoadErr(e, diag.StageAnim)
+		if e.Field == "keys" || strings.Contains(e.Field, ".keys") {
+			d.Code = diag.CodeKeysInvalid
+		}
+		if d.Line == 0 {
+			d.Line, d.Column = 1, 1
+		}
+		l.ds = append(l.ds, d)
+		return nil
+	}
+	af := &AnimFile{Path: clean, File: file, Data: data, Anim: a}
+	l.anims[clean] = af
+	l.order = append(l.order, clean)
+	return af
+}
+
+// unwrapPathError drops the operation and path a *fs.PathError repeats.
+func unwrapPathError(err error) error {
+	if pe, ok := err.(*fs.PathError); ok {
+		return pe.Err
+	}
+	return err
+}
+
+// ikTrack checks an ik track's chain and goals against the scene: the joints exist and form a parent chain with bones of some length, upper scales every axis alike, and no target moves with the chain.
+func (l *loader) ikTrack(ti int, tr *cutscene.Track) {
+	tp := loaderr.Path("tracks", ti)
+	name := trackLabel(*tr, ti)
+	upper, okU := l.object(tr.Upper, loaderr.Join(tp, "upper"), nil)
+	lower, okL := l.object(tr.Lower, loaderr.Join(tp, "lower"), nil)
+	end, okE := l.object(tr.End, loaderr.Join(tp, "end"), nil)
+	targets := make([]*scene3d.Node, len(tr.Clips))
+	for ci, cl := range tr.Clips {
+		if cl.Target != "" {
+			targets[ci], _ = l.object(cl.Target, loaderr.Join(tp, "clips", ci, "target"), nil)
+		}
+	}
+	if !okU || !okL || !okE {
+		return
+	}
+	ok := true
+	if lower.Parent() != upper {
+		ok = false
+		l.errorf(diag.CodeIKChainBroken, loaderr.Join(tp, "lower"), tr.Lower, "make the knee object a direct child of the hip object in the scene, or name the right objects", "ik %q: lower %q is not a child of upper %q", name, tr.Lower, tr.Upper)
+	}
+	if end.Parent() != lower {
+		ok = false
+		l.errorf(diag.CodeIKChainBroken, loaderr.Join(tp, "end"), tr.End, "make the ankle object a direct child of the knee object in the scene, or name the right objects", "ik %q: end %q is not a child of lower %q", name, tr.End, tr.Lower)
+	}
+	if ok {
+		if lower.Local.Pos.Len() < minBone {
+			ok = false
+			l.errorf(diag.CodeIKChainBroken, loaderr.Join(tp, "lower"), tr.Lower, "offset the knee object from the hip object", "ik %q: lower %q sits on upper %q, so the upper bone has no length", name, tr.Lower, tr.Upper)
+		}
+		if end.Local.Pos.Len() < minBone {
+			ok = false
+			l.errorf(diag.CodeIKChainBroken, loaderr.Join(tp, "end"), tr.End, "offset the ankle object from the knee object", "ik %q: end %q sits on lower %q, so the lower bone has no length", name, tr.End, tr.Lower)
+		}
+	}
+	if s := upper.Local.Scale; !uniformScale(s.X, s.Y, s.Z) {
+		ok = false
+		l.errorf(diag.CodeScaledJoint, loaderr.Join(tp, "upper"), tr.Upper, "keep the upper joint unscaled (or uniformly scaled) and put the scale on a leaf child that holds the geometry",
+			"ik %q: upper %q has non-uniform scale [%g, %g, %g]; NSGo Game's ik track needs it to scale every axis alike", name, tr.Upper, s.X, s.Y, s.Z)
+	}
+	for ci, t := range targets {
+		if t != nil && (t == upper || t.IsDescendantOf(upper)) {
+			ok = false
+			l.errorf(diag.CodeIKTargetInChain, loaderr.Join(tp, "clips", ci, "target"), tr.Clips[ci].Target, "target an object outside the chain's subtree, such as a foot marker on the pedal", "ik %q: target %q moves with the chain it drives", name, tr.Clips[ci].Target)
+		}
+	}
+	if ok {
+		l.moves(tr.Upper, ByIK)
+		l.moves(tr.Lower, ByIK)
+	}
+}
+
+// uniformScale reports whether a scale is alike on every axis within float32 rounding, as NSGo Game's ik track requires of its upper joint.
+func uniformScale(x, y, z float32) bool {
+	const tol = 1e-4
+	near := func(a, b float32) bool {
+		d := math.Abs(float64(a - b))
+		return d <= tol*math.Max(1, math.Max(math.Abs(float64(a)), math.Abs(float64(b))))
+	}
+	return near(x, y) && near(y, z)
+}
+
+// trackRE finds the track and clip an error of cutscene.NewTimelinePlayer names in its message.
+var trackRE = regexp.MustCompile(`track (\d+)(?: clip (\d+))?`)
+
+// rejected reports an error of cutscene.NewTimelinePlayer as anim-rejected on the track or clip its message names. The player's errors are plain strings without a loaderr field path, so the track and clip are read from the message; Load checks what it can itself first (objects, chains, scales, targets), so this covers the rest, such as a useCamera target that is not a camera. Drop the regex once the player's errors carry a field path (https://github.com/nsgo-dev/nsgo-game/issues/3158).
+func (l *loader) rejected(err error) {
+	msg := strings.TrimPrefix(err.Error(), "cutscene: ")
+	field := ""
+	if m := trackRE.FindStringSubmatch(msg); m != nil {
+		ti, _ := strconv.Atoi(m[1])
+		field = loaderr.Path("tracks", ti)
+		if m[2] != "" {
+			ci, _ := strconv.Atoi(m[2])
+			field = loaderr.Join(field, "clips", ci)
+		}
+	}
+	l.errorf(diag.CodeAnimRejected, field, "", "correct the track so it fits the scene; the message is NSGo Game's timeline player's", "%s", msg)
+}
+
+// nearest returns the candidate closest to s by edit distance, or "" when there is none.
+func nearest(s string, candidates []string) string {
+	best, bestD := "", 0
+	for _, c := range candidates {
+		if d := editDistance(strings.ToLower(s), strings.ToLower(c)); best == "" || d < bestD {
+			best, bestD = c, d
+		}
+	}
+	return best
+}
+
+// editDistance is the Levenshtein distance between a and b, in bytes.
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(b)]
+}

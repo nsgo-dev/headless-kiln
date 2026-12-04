@@ -1,0 +1,23 @@
+type: animation
+version: 1
+name: Spin
+length: 2
+tracks:
+  # Pedalling forward turns the crank clockwise seen from the right (+Z) side: two turns, -4π radians, in 2 s.
+  - target: crank
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: -12.566371}]
+  # Each pedal turns back by the crank's angle, so it stays level.
+  - target: pedal_r
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: 12.566371}]
+  - target: pedal_l
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: 12.566371}]
+  # 30 degrees a frame at 12 fps: less than half the 90 degrees between the four spokes, so the wheels read as turning forward. The reflector breaks the symmetry, so the loop needs whole turns.
+  - target: wheel_rear
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: -12.566371}]
+  - target: wheel_front
+    property: rotZ
+    keys: [{time: 0, value: 0}, {time: 2, value: -12.566371}]

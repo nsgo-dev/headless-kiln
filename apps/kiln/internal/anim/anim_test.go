@@ -3,37 +3,106 @@ package anim
 import (
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/resource"
-	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-const rigScene = "testdata/rig.scene.yaml"
+const (
+	sweepScene    = "testdata/sweep.scene.yaml"
+	sweepCutscene = "testdata/sweep.cutscene.yaml"
+	// header starts the inline cutscenes: 2 s on the sweep scene, which project copies next to them.
+	header = "version: 2\nkind: timeline\nscene: sweep.scene.yaml\nlength: 2s\ntracks:\n"
+	// pedalling turns the crank twice in 2 s and the right pedal back by as much, keeping it level.
+	pedalling = "type: animation\nversion: 1\nlength: 2\ntracks:\n  - {target: crank, property: rotZ, keys: [{time: 0, value: 0}, {time: 2, value: -12.566371}]}\n  - {target: pedal_r, property: rotZ, keys: [{time: 0, value: 0}, {time: 2, value: 12.566371}]}\n"
+	// pedalTrack plays pedalling over the whole cutscene.
+	pedalTrack = "  - id: pedal\n    kind: animation\n    target: bike\n    clips:\n      - {start: 0s, duration: 2s, animation: pedal.animation.yaml}\n"
+)
 
-// load loads the rig scene and compiles spec against it, failing on any diagnostic error.
-func load(t *testing.T, spec string) (*scene.Scene, *Rig) {
-	t.Helper()
-	s, err := Parse([]byte(spec), "test.anim.yaml")
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
+// animation returns an animation file of the given length (seconds) whose tracks are the YAML list items given.
+func animation(length string, loop bool, tracks ...string) string {
+	s := "type: animation\nversion: 1\nlength: " + length + "\n"
+	if loop {
+		s += "loop: true\n"
 	}
-	sc, ds, err := scene.Load(rigScene, scene.LoadOptions{})
+	s += "tracks:\n"
+	for _, tr := range tracks {
+		s += "  - " + tr + "\n"
+	}
+	return s
+}
+
+// animTrack is an animation track playing file on target for the whole cutscene.
+func animTrack(id, target, file string) string {
+	return "  - id: " + id + "\n    kind: animation\n    target: " + target + "\n    clips:\n      - {start: 0s, duration: 2s, animation: " + file + "}\n"
+}
+
+// ikTrack is an ik track on the chain upper, lower, end for the whole cutscene; goal is the clip's target or targetPos and pole.
+func ikTrack(id, upper, lower, end, goal string) string {
+	return "  - id: " + id + "\n    kind: ik\n    upper: " + upper + "\n    lower: " + lower + "\n    end: " + end + "\n    clips:\n      - {start: 0s, duration: 2s, " + goal + "}\n"
+}
+
+// legTrack drives the sweep scene's leg to the right pedal with a pole that keeps the knee forward.
+var legTrack = ikTrack("leg", "hip", "knee", "ankle", "target: pedal_r_foot, pole: [0.6, 0.8, 0.1]")
+
+// project writes the sweep scene and files (name -> content) into a new directory and returns it.
+func project(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	files["sweep.scene.yaml"] = readFile(t, sweepScene)
+	for name, text := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// loadScene loads a scene file, failing on any error.
+func loadScene(t *testing.T, path string) *scene.Scene {
+	t.Helper()
+	sc, ds, err := scene.Load(path, scene.LoadOptions{})
 	if err != nil {
 		t.Fatalf("scene.Load: %v %v", err, ds)
 	}
-	r, ds := Compile(s, sc)
-	if diag.HasErrors(ds) {
-		t.Fatalf("Compile: %v", ds)
+	return sc
+}
+
+// loadCutscene writes the cutscene text and files into a project and loads it against the sweep scene there.
+func loadCutscene(t *testing.T, text string, files map[string]string, o Options) (*scene.Scene, *Clip, []diag.Diagnostic) {
+	t.Helper()
+	if files == nil {
+		files = map[string]string{}
 	}
-	return sc, r
+	files["test.cutscene.yaml"] = text
+	dir := project(t, files)
+	sc := loadScene(t, filepath.Join(dir, "sweep.scene.yaml"))
+	c, ds, err := Load(filepath.Join(dir, "test.cutscene.yaml"), sc, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sc, c, ds
+}
+
+// mustLoad is loadCutscene failing on any diagnostic.
+func mustLoad(t *testing.T, text string, files map[string]string, o Options) (*scene.Scene, *Clip) {
+	t.Helper()
+	sc, c, ds := loadCutscene(t, text, files, o)
+	if len(ds) != 0 || c == nil {
+		t.Fatalf("Load: %v", ds)
+	}
+	return sc, c
 }
 
 func readFile(t *testing.T, name string) string {
@@ -45,444 +114,294 @@ func readFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// lineOf returns the 1-based line of the first line of text containing marker.
+// lineOf returns the 1-based line of text holding marker.
 func lineOf(t *testing.T, text, marker string) int {
 	t.Helper()
-	for i, l := range strings.Split(text, "\n") {
-		if strings.Contains(l, marker) {
-			return i + 1
+	i := strings.Index(text, marker)
+	if i < 0 {
+		t.Fatalf("marker %q not in the text", marker)
+	}
+	return strings.Count(text[:i], "\n") + 1
+}
+
+func codes(ds []diag.Diagnostic) []string {
+	var out []string
+	for _, d := range ds {
+		out = append(out, d.Code)
+	}
+	return out
+}
+
+// only returns the single diagnostic with code, failing when there is not exactly one.
+func only(t *testing.T, ds []diag.Diagnostic, code string) diag.Diagnostic {
+	t.Helper()
+	var found []diag.Diagnostic
+	for _, d := range ds {
+		if d.Code == code {
+			found = append(found, d)
 		}
 	}
-	t.Fatalf("marker %q not found", marker)
-	return 0
+	if len(found) != 1 {
+		t.Fatalf("%d %s diagnostics in %v", len(found), code, ds)
+	}
+	return found[0]
 }
 
-func TestParseValid(t *testing.T) {
-	s, err := Parse([]byte(readFile(t, "testdata/leg.anim.yaml")), "leg.anim.yaml")
-	if err != nil {
-		t.Fatal(err)
+func TestLoadClean(t *testing.T) {
+	sc := loadScene(t, sweepScene)
+	c, ds, err := Load(sweepCutscene, sc, Options{})
+	if err != nil || len(ds) != 0 || c == nil {
+		t.Fatalf("Load: %v %v", err, ds)
 	}
-	if s.FPS != 12 || s.Frames != 24 || !s.Loop || len(s.Spin) != 3 || len(s.Keys) != 1 || len(s.IK) != 1 {
-		t.Fatalf("spec = %+v", s)
+	if c.FPS != DefaultFPS || c.Frames != 24 || c.Loop || c.Length() != 2*time.Second || !c.FramesExact() || c.Root != "testdata" {
+		t.Errorf("clip = fps %d frames %d loop %v length %v root %q", c.FPS, c.Frames, c.Loop, c.Length(), c.Root)
 	}
-	if s.Spin[2].Symmetry != 6 || s.Spin[0].Axis != (Vec3{0, 0, 1}) || s.Spin[0].DegPerSec != -360 {
-		t.Errorf("spin = %+v", s.Spin)
+	var paths []string
+	for _, a := range c.Anims {
+		paths = append(paths, a.Path)
 	}
-	if k := s.Keys[0]; k.Prop != "pos.y" || k.Cycle != 1 || len(k.Keys) != 3 || k.Keys[1].Interp != resource.InterpSineInOut || k.Keys[1].Value != 0.02 {
-		t.Errorf("keys = %+v", k)
+	if !slices.Equal(paths, []string{"spin.animation.yaml", "bob.animation.yaml"}) {
+		t.Errorf("animation files %v", paths)
 	}
-	ik := s.IK[0]
-	if ik.Target.Node != "pedal_foot" || ik.Target.Point != nil || *ik.Pole != (Vec3{0.6, 0.8, 0.1}) {
-		t.Errorf("ik = %+v", ik)
+	for id, want := range map[string][]string{"crank": {ByAnimation}, "pelican": {ByAnimation}, "hip": {ByIK}, "knee": {ByIK}, "ankle": nil, "bike": nil} {
+		if got := c.AnimatedBy(id); !slices.Equal(got, want) {
+			t.Errorf("AnimatedBy(%s) = %v, want %v", id, got, want)
+		}
 	}
-	if s.File != "leg.anim.yaml" || s.Data == nil {
-		t.Errorf("File/Data not kept")
-	}
-
-	pt, err := Parse([]byte("version: 1\nfps: 1\nframes: 1\nik: [{name: a, upper: u, lower: l, end: e, target: [1, 2, 3], pole: [0, 1, 0]}]\n"), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if p := pt.IK[0].Target; p.Node != "" || p.Point == nil || *p.Point != (Vec3{1, 2, 3}) {
-		t.Errorf("point target = %+v", p)
+	if _, ok := c.Camera(0); ok || c.CameraTrack(0) != "" {
+		t.Error("a cutscene without a camera track has no camera")
 	}
 }
 
-func TestParseErrors(t *testing.T) {
-	const head = "version: 1\nfps: 12\nframes: 24\n"
-	ik := func(fields string) string {
-		return head + "ik:\n  - {name: a, upper: u, lower: l, end: e" + fields + "}\n"
+func TestTime(t *testing.T) {
+	short := strings.Replace(header, "2s", "300ms", 1) + "  - id: empty\n    kind: animation\n    target: bike\n    clips: []\n"
+	_, c := mustLoad(t, short, nil, Options{FPS: 12})
+	if c.Frames != 4 || c.FramesExact() {
+		t.Errorf("300 ms at 12 fps: %d frames, exact %v", c.Frames, c.FramesExact())
 	}
+	if c.Time(1) != 0 || c.Time(2) != 83333333 || c.Time(13) != time.Second {
+		t.Errorf("times %v %v %v", c.Time(1), c.Time(2), c.Time(13))
+	}
+	_, c = mustLoad(t, short, nil, Options{FPS: 10})
+	if c.Frames != 3 || !c.FramesExact() {
+		t.Errorf("300 ms at 10 fps: %d frames, exact %v", c.Frames, c.FramesExact())
+	}
+}
+
+// worldTransforms returns every built object's world transform, in document order.
+func worldTransforms(sc *scene.Scene) []math3d.Transform {
+	var out []math3d.Transform
+	for _, id := range sc.Order {
+		if n := sc.Built.Objects[id]; n != nil {
+			out = append(out, n.WorldTransform())
+		}
+	}
+	return out
+}
+
+func TestPosePure(t *testing.T) {
+	sc := loadScene(t, sweepScene)
+	c, ds, err := Load(sweepCutscene, sc, Options{})
+	if err != nil || c == nil {
+		t.Fatalf("Load: %v %v", err, ds)
+	}
+	rest := worldTransforms(sc)
+	c.Pose(700 * time.Millisecond)
+	a := worldTransforms(sc)
+	c.Pose(1900 * time.Millisecond)
+	c.Pose(300 * time.Millisecond)
+	c.Pose(700 * time.Millisecond)
+	if b := worldTransforms(sc); !slices.Equal(a, b) {
+		t.Error("the pose at 0.7 s depends on the poses before it")
+	}
+	if slices.Equal(a, rest) {
+		t.Error("the pose at 0.7 s is the rest pose")
+	}
+	c.Reset()
+	if got := worldTransforms(sc); !slices.Equal(got, rest) {
+		t.Error("Reset does not restore the rest pose")
+	}
+}
+
+func TestIKReachesTarget(t *testing.T) {
+	sc, c := mustLoad(t, header+pedalTrack+legTrack, map[string]string{"pedal.animation.yaml": pedalling}, Options{})
+	ankle, foot := sc.Built.Objects["ankle"], sc.Built.Objects["pedal_r_foot"]
+	for n := 1; n <= c.Frames; n++ {
+		c.Pose(c.Time(n))
+		if d := pos(ankle).sub(pos(foot)).len(); d > 1e-4 {
+			t.Errorf("frame %d: ankle %.3g m off the pedal", n, d)
+		}
+	}
+}
+
+func TestLoadDiagnostics(t *testing.T) {
+	bob := animation("1", false, `{property: "y", keys: [{time: 0, value: 1}]}`)
 	tests := []struct {
-		name, data string
-		field      string // "" means the document; a field the file does not write is placed on its object's line
-		line       int
-		problem    string
+		name     string
+		text     string
+		files    map[string]string
+		code     string
+		file     string // the file the diagnostic is in, relative to the project; "" for the cutscene
+		field    string
+		object   string
+		marker   string // text on the line the diagnostic points at
+		fixWants string
 	}{
-		{"unknown top field", head + "fsp: 3\n", "fsp", 4, "unknown field"},
-		{"unknown nested field", head + "spin:\n  - node: crank\n    axs: [0, 0, 1]\n", "spin[0].axs", 6, "unknown field"},
-		{"unknown key field", head + "keys:\n  - node: a\n    prop: pos.x\n    keys:\n      - {time: 0, value: 0, ease: x}\n", "keys[0].keys[0].ease", 8, "unknown field"},
-		{"second document", head + "---\nversion: 1\n", "", 5, "second YAML document"},
-		{"empty", "  \n", "", 1, "empty document"},
-		{"version", "version: 2\nfps: 12\nframes: 1\n", "version", 1, "unsupported version"},
-		{"fps", "version: 1\nfps: 0\nframes: 1\n", "fps", 2, "fps 0"},
-		{"frames", "version: 1\nfps: 12\n", "frames", 1, "frames 0"},
-		{"fps fraction", "version: 1\nfps: 12.5\nframes: 1\n", "fps", 2, "whole number"},
-		{"frames type", "version: 1\nfps: 12\nframes: many\n", "frames", 3, "cannot use"},
-		{"symmetry fraction", head + "spin:\n  - {node: c, axis: [0, 0, 1], degPerSec: 1, symmetry: 1.5}\n", "spin[0].symmetry", 5, "whole number"},
-		{"axis length", head + "spin:\n  - node: c\n    axis: [0, 1]\n    degPerSec: 1\n", "spin[0].axis", 6, "list of 2 items"},
-		{"axis zero", head + "spin:\n  - node: c\n    axis: [0, 0, 0]\n    degPerSec: 1\n", "spin[0].axis", 6, "axis is zero"},
-		{"axis type", head + "spin:\n  - node: c\n    axis: [0, a, 1]\n    degPerSec: 1\n", "spin[0].axis[1]", 6, "cannot use"},
-		{"spin rate", head + "spin:\n  - node: c\n    axis: [0, 0, 1]\n", "spin[0].degPerSec", 5, "non-zero"},
-		{"spin node", head + "spin:\n  - axis: [0, 0, 1]\n    degPerSec: 1\n", "spin[0].node", 5, "no node"},
-		{"negative symmetry", head + "spin:\n  - node: c\n    axis: [0, 0, 1]\n    degPerSec: 1\n    symmetry: -2\n", "spin[0].symmetry", 8, "negative"},
-		{"negative cycle", head + "keys:\n  - node: a\n    prop: pos.x\n    cycle: -1\n    keys: [{time: 0, value: 0}]\n", "keys[0].cycle", 7, "cycle"},
-		{"track prop", head + "keys:\n  - node: a\n    keys: [{time: 0, value: 0}]\n", "keys[0].prop", 5, "no prop"},
-		{"ik target map", ik(", target: {x: 1}, pole: [0, 1, 0]"), "ik[0].target", 5, "cannot use a mapping"},
-		{"ik target missing", ik(", pole: [0, 1, 0]"), "ik[0].target", 5, "no target"},
-		{"ik pole missing", ik(", target: foot"), "ik[0].pole", 5, "no pole"},
-		{"ik pole nan", ik(", target: foot, pole: [.nan, 1, 0]"), "ik[0].pole", 5, "not finite"},
-		{"ik duplicate name", head + "ik:\n  - {name: a, upper: u, lower: l, end: e, target: f, pole: [0, 1, 0]}\n  - {name: a, upper: u, lower: l, end: e, target: f, pole: [0, 1, 0]}\n", "ik[1].name", 6, "used twice"},
+		{"cutscene parse", header + "  - id: x\n    kind: wobble\n", nil, diag.CodeAnimParse, "", "", "", "kind: wobble", ""},
+		{"2D action", header + "  - id: cam\n    kind: camera\n    clips:\n      - {start: 0s, duration: 1s, action: pan, target: pelican}\n", nil, diag.CodeAnimRejected, "", "tracks[0].clips[0].action", "", "action: pan", "3D actions"},
+		{"missing animation", header + animTrack("bob", "pelican", "nope.animation.yaml"), nil, diag.CodeMissingAsset, "", "tracks[0].clips[0].animation", "", "nope.animation.yaml", "nope.animation.yaml"},
+		{"animation outside the root", header + animTrack("bob", "pelican", "../bob.animation.yaml"), nil, diag.CodeAnimParse, "", "tracks[0].clips[0].animation", "", "../bob", "no .."},
+		{"animation parse", header + animTrack("bob", "pelican", "bob.animation.yaml"), map[string]string{"bob.animation.yaml": "type: animation\nversion: 1\nlength: 1\ntracks: 3\n"}, diag.CodeAnimParse, "bob.animation.yaml", "", "", "tracks: 3", ""},
+		{"keys invalid", header + animTrack("bob", "pelican", "bob.animation.yaml"), map[string]string{"bob.animation.yaml": animation("1", false, `{property: "y", keys: [{time: 1, value: 1}, {time: 0, value: 0}]}`)}, diag.CodeKeysInvalid, "bob.animation.yaml", "", "", "keys:", ""},
+		{"bad property", header + animTrack("bob", "pelican", "bob.animation.yaml"), map[string]string{"bob.animation.yaml": animation("1", false, `{property: alpha, keys: [{time: 0, value: 1}]}`)}, diag.CodeAnimBadProp, "bob.animation.yaml", "tracks[0].property", "pelican", "alpha", "rotations are radians"},
+		{"unknown track target", header + animTrack("bob", "pelicna", "bob.animation.yaml"), map[string]string{"bob.animation.yaml": bob}, diag.CodeAnimNodeMissing, "", "tracks[0].target", "pelicna", "target: pelicna", `"pelican"`},
+		{"unknown key target", header + animTrack("bob", "pelican", "bob.animation.yaml"), map[string]string{"bob.animation.yaml": animation("1", false, `{target: hipp, property: rotZ, keys: [{time: 0, value: 1}]}`)}, diag.CodeAnimNodeMissing, "bob.animation.yaml", "tracks[0].target", "hipp", "hipp", `"hip"`},
+		{"ik chain broken", header + ikTrack("leg", "hip", "ankle", "toe", "targetPos: [0, 0.4, 0.1], pole: [0.6, 0.8, 0.1]"), nil, diag.CodeIKChainBroken, "", "tracks[0].lower", "ankle", "lower: ankle", "child"},
+		{"ik target in chain", header + ikTrack("leg", "hip", "knee", "ankle", "target: toe, pole: [0.6, 0.8, 0.1]"), nil, diag.CodeIKTargetInChain, "", "tracks[0].clips[0].target", "toe", "target: toe", "outside"},
+		{"scaled joint", header + ikTrack("leg", "stretch", "shin2", "foot2", "targetPos: [2, 0.4, 0], pole: [2, 1, 1]"), nil, diag.CodeScaledJoint, "", "tracks[0].upper", "stretch", "upper: stretch", "uniformly"},
+		{"rejected by the player", header + "  - id: cam\n    kind: camera\n    clips:\n      - {start: 0s, duration: 1s, action: useCamera, target: bike}\n", nil, diag.CodeAnimRejected, "", "tracks[0].clips[0]", "", "useCamera", "timeline player"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := Parse([]byte(tc.data), "x.anim.yaml")
-			e, ok := loaderr.As(err)
-			if !ok {
-				t.Fatalf("err = %v, want a *loaderr.Error", err)
+			files := map[string]string{}
+			for k, v := range tc.files {
+				files[k] = v
 			}
-			if e.File != "x.anim.yaml" {
-				t.Errorf("File = %q", e.File)
+			_, c, ds := loadCutscene(t, tc.text, files, Options{})
+			if c != nil {
+				t.Error("a cutscene with errors gives no clip")
 			}
-			if tc.field != "" && e.Field != tc.field {
-				t.Errorf("Field = %q, want %q (%v)", e.Field, tc.field, e)
+			d := only(t, ds, tc.code)
+			if len(ds) != 1 {
+				t.Errorf("diagnostics %v", ds)
 			}
-			if e.Line != tc.line || e.Column == 0 && tc.field != "" {
-				t.Errorf("Line:Column = %d:%d, want line %d (%v)", e.Line, e.Column, tc.line, e)
+			file, text := "test.cutscene.yaml", tc.text
+			if tc.file != "" {
+				file, text = tc.file, tc.files[tc.file]
 			}
-			if !strings.Contains(e.Error(), tc.problem) {
-				t.Errorf("error %q does not mention %q", e.Error(), tc.problem)
+			if d.Severity != diag.Error || d.Stage != diag.StageAnim || filepath.Base(d.File) != file || d.Message == "" || d.Fix == "" {
+				t.Errorf("diagnostic %+v", d)
 			}
-			d, ok := diag.FromLoadErr(err, diag.StageAnim)
-			if !ok || d.Code != diag.CodeAnimParse || d.Line != tc.line {
-				t.Errorf("diagnostic = %+v", d)
+			if tc.field != "" && d.Field != tc.field || d.Object != tc.object {
+				t.Errorf("field %q object %q, want %q %q", d.Field, d.Object, tc.field, tc.object)
+			}
+			if want := lineOf(t, text, tc.marker); d.Line != want || d.Column < 1 {
+				t.Errorf("at %d:%d, want line %d (%s)", d.Line, d.Column, want, d.String())
+			}
+			if !strings.Contains(d.Fix, tc.fixWants) {
+				t.Errorf("fix %q does not contain %q", d.Fix, tc.fixWants)
 			}
 		})
 	}
 }
 
-func TestTime(t *testing.T) {
-	for _, fps := range []int{1, 12, 24, 25, 30, 60} {
-		s := &Spec{FPS: fps, Frames: 1}
-		for n := 1; n <= 10000; n++ {
-			if got, want := s.Time(n), float64(n-1)/float64(fps); got != want {
-				t.Fatalf("fps %d: Time(%d) = %v, want %v", fps, n, got, want)
-			}
-		}
-	}
-	if s := (&Spec{FPS: 12, Frames: 24}); s.Duration() != 2 || s.Time(1) != 0 {
-		t.Errorf("Duration = %v, Time(1) = %v", s.Duration(), s.Time(1))
+func TestLoadVideoCutscene(t *testing.T) {
+	_, c, ds := loadCutscene(t, "version: 2\nkind: video\nsource: intro.mp4\n", nil, Options{})
+	if d := only(t, ds, diag.CodeAnimParse); c != nil || d.Field != "kind" || d.Fix != fixKind {
+		t.Errorf("clip %v, diagnostic %+v", c, d)
 	}
 }
 
-func TestSpin(t *testing.T) {
-	_, r := load(t, "version: 1\nfps: 12\nframes: 1\nspin:\n  - {node: crank, axis: [0, 0, 1], degPerSec: 360}\n")
-	n := r.nodes[0].node
-	rest := r.nodes[0].rest
+func TestSceneMatch(t *testing.T) {
+	bob := animation("1", false, `{property: "y", keys: [{time: 0, value: 1}]}`)
 
-	r.Pose(0.25)
-	want := rest.Rot.Mul(math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, math.Pi/2))
-	if n.Local.Rot != want {
-		t.Errorf("t=0.25: rot %v, want %v", n.Local.Rot, want)
+	// A cutscene of an NSGo Game project names the scene and its animations from the project root, above the cutscene's directory.
+	files := map[string]string{
+		"cutscenes/ride.cutscene.yaml": strings.Replace(header, "sweep.scene.yaml", "scenes/sweep.scene.yaml", 1) + animTrack("bob", "pelican", "anims/bob.animation.yaml"),
+		"anims/bob.animation.yaml":     bob,
 	}
-	if v := n.Local.Rot.RotateVec3(math3d.Vec3{X: 1}); !v.ApproxEqual(math3d.Vec3{Y: 1}, 1e-6) {
-		t.Errorf("t=0.25 turns x to %v, want +y", v)
-	}
-	if n.Local.Pos != rest.Pos || n.Local.Scale != rest.Scale {
-		t.Errorf("a spin moved or scaled the node")
-	}
-
-	// 360*1000.5 = 360180 degrees: the float64 reduction gives exactly 180.
-	sp := r.spec.Spin[0]
-	if d := sp.DegreesAt(1000.5); d != 180 {
-		t.Errorf("DegreesAt(1000.5) = %v, want 180", d)
-	}
-	r.Pose(1000.5)
-	want = rest.Rot.Mul(math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, float32(math.Mod(360*1000.5, 360)*math.Pi/180)))
-	if n.Local.Rot != want {
-		t.Errorf("t=1000.5: rot %v, want %v", n.Local.Rot, want)
-	}
-	if v := n.Local.Rot.RotateVec3(math3d.Vec3{X: 1}); !v.ApproxEqual(math3d.Vec3{X: -1}, 1e-6) {
-		t.Errorf("t=1000.5 turns x to %v, want -x", v)
-	}
-
-	if d := (Spin{DegPerSec: -720, PhaseDeg: 30}).DegreesAt(0.5); d != math.Mod(30-360, 360) {
-		t.Errorf("DegreesAt with phase = %v", d)
-	}
-}
-
-func TestKeys(t *testing.T) {
-	_, r := load(t, readFile(t, "testdata/leg.anim.yaml"))
-	i := r.index["pelican"]
-	n, rest := r.nodes[i].node, r.nodes[i].rest
-	tr := r.spec.Keys[0]
-	curve := resource.Curve{Keys: tr.Keys}
-	for _, tc := range []struct{ t, sample float64 }{
-		{0, 0}, {0.25, 0.25}, {0.5, 0.5}, {0.8, 0.8}, {1, 0}, {1.25, 0.25}, {3.75, 0.75}, {-0.25, 0.75},
-	} {
-		r.Pose(tc.t)
-		want := curve.Eval(float32(tc.sample))
-		if got := tr.Eval(tc.t); got != want {
-			t.Errorf("Eval(%v) = %v, want Curve.Eval(%v) = %v", tc.t, got, tc.sample, want)
-		}
-		if n.Local.Pos.Y != rest.Pos.Y+want || n.Local.Pos.X != rest.Pos.X || n.Local.Rot != rest.Rot {
-			t.Errorf("t=%v: local %+v, want y %v", tc.t, n.Local, rest.Pos.Y+want)
-		}
-	}
-	// Without a cycle the curve holds its last value.
-	hold := Track{Keys: []resource.Key{{Time: 0, Value: 1}, {Time: 1, Value: 3}}}
-	if hold.Eval(5) != 3 || hold.Eval(0.5) != 2 {
-		t.Errorf("hold = %v %v", hold.Eval(5), hold.Eval(0.5))
-	}
-}
-
-func TestComposition(t *testing.T) {
-	_, r := load(t, `version: 1
-fps: 12
-frames: 1
-spin:
-  - {node: wheel, axis: [0, 0, 1], degPerSec: 90}
-keys:
-  - {node: wheel, prop: rot.x, keys: [{time: 0, value: 30}]}
-  - {node: wheel, prop: rot.y, keys: [{time: 0, value: -20}]}
-  - {node: wheel, prop: pos.x, keys: [{time: 0, value: 0.1}]}
-  - {node: wheel, prop: pos.z, keys: [{time: 0, value: -0.2}]}
-  - {node: wheel, prop: scale.y, keys: [{time: 0, value: 2}]}
-`)
-	i := r.index["wheel"]
-	n, rest := r.nodes[i].node, r.nodes[i].rest
-	if rest.Rot == math3d.QuatIdentity() {
-		t.Fatal("the fixture's wheel should have a rest rotation")
-	}
-	r.Pose(1)
-	rad := func(d float64) float32 { return float32(d * math.Pi / 180) }
-	keys := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, 0).
-		Mul(math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, rad(-20))).
-		Mul(math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rad(30)))
-	spin := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, rad(90))
-	want := math3d.Transform{
-		Pos:   rest.Pos.Add(math3d.Vec3{X: 0.1, Z: -0.2}),
-		Rot:   rest.Rot.Mul(keys).Mul(spin),
-		Scale: rest.Scale.Mul(math3d.Vec3{X: 1, Y: 2, Z: 1}),
-	}
-	if n.Local != want {
-		t.Errorf("local = %+v\nwant    %+v", n.Local, want)
-	}
-	// Rest·Keys·Spin is not Rest·Spin·Keys: the order matters and is pinned.
-	if other := rest.Rot.Mul(spin).Mul(keys); other.ApproxEqual(n.Local.Rot, 1e-3) {
-		t.Errorf("the composition order is not observable in this fixture")
-	}
-	if got := r.AnimatedBy("wheel"); !slices.Equal(got, []string{BySpin, ByKeys}) {
-		t.Errorf("AnimatedBy = %v", got)
-	}
-	r.Reset()
-	if n.Local != rest {
-		t.Errorf("Reset left %+v", n.Local)
-	}
-}
-
-// worldTransforms returns every node's world transform under the scene root, in tree order.
-func worldTransforms(sc *scene.Scene) []math3d.Transform {
-	var out []math3d.Transform
-	sc.World.Root().Walk(func(n *scene3d.Node) bool {
-		out = append(out, n.WorldTransform())
-		return true
-	})
-	return out
-}
-
-func bitEqual(a, b []math3d.Transform) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	bits := func(t math3d.Transform) [10]uint32 {
-		f := math.Float32bits
-		return [10]uint32{f(t.Pos.X), f(t.Pos.Y), f(t.Pos.Z), f(t.Rot.X), f(t.Rot.Y), f(t.Rot.Z), f(t.Rot.W), f(t.Scale.X), f(t.Scale.Y), f(t.Scale.Z)}
-	}
-	for i := range a {
-		if bits(a[i]) != bits(b[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func TestPosePure(t *testing.T) {
-	spec := readFile(t, "testdata/leg.anim.yaml")
-	sc, r := load(t, spec)
-	r.Pose(0.7)
-	r.Pose(1.3)
-	after := worldTransforms(sc)
-
-	fresh, rf := load(t, spec)
-	resFresh := rf.Pose(1.3)
-	if !bitEqual(after, worldTransforms(fresh)) {
-		t.Error("Pose(1.3) after Pose(0.7) differs from a fresh Pose(1.3)")
-	}
-	if res := r.Pose(1.3); !slices.Equal(res, resFresh) {
-		t.Errorf("IK results differ: %+v vs %+v", res, resFresh)
-	}
-	r.Pose(5.9)
-	r.Pose(1.3)
-	if !bitEqual(after, worldTransforms(sc)) {
-		t.Error("Pose(1.3) is not repeatable")
-	}
-}
-
-func TestDocumentOrder(t *testing.T) {
-	// The spec names the nodes out of scene order; the rig writes them in scene order.
-	_, r := load(t, `version: 1
-fps: 12
-frames: 1
-keys:
-  - {node: knee, prop: rot.z, keys: [{time: 0, value: 5}]}
-  - {node: pelican, prop: pos.y, keys: [{time: 0, value: 0.1}]}
-spin:
-  - {node: wheel, axis: [0, 0, 1], degPerSec: 10}
-  - {node: crank, axis: [0, 0, 1], degPerSec: 10}
-`)
-	if got, want := r.Animated(), []string{"crank", "wheel", "pelican", "knee"}; !slices.Equal(got, want) {
-		t.Errorf("Animated = %v, want %v", got, want)
-	}
-}
-
-func TestIKReachesTarget(t *testing.T) {
-	sc, r := load(t, readFile(t, "testdata/leg.anim.yaml"))
-	obj := sc.Built.Objects
-	pole := vec{0.6, 0.8, 0.1}
-	firstBend := float32(0)
-	for k := range 32 {
-		tt := float64(k) / 32 // the crank turns once a second
-		res := r.Pose(tt)
-		if len(res) != 1 || res[0].Name != "leg" {
-			t.Fatalf("results = %+v", res)
-		}
-		ir := res[0]
-		hip, knee, ankle, foot := pos(obj["hip"]), pos(obj["knee"]), pos(obj["ankle"]), pos(obj["pedal_foot"])
-		if d := ankle.sub(foot).len(); d > 1e-4 {
-			t.Errorf("t=%v: ankle is %.3g from the pedal", tt, d)
-		}
-		if ir.Clamped || ir.Error > 1e-4 {
-			t.Errorf("t=%v: %+v", tt, ir)
-		}
-		if math.Abs(float64(ir.Dist)-foot.sub(hip).len()) > 1e-5 || math.Abs(float64(ir.Reach)-2*math.Hypot(0.1, 0.38)) > 1e-5 {
-			t.Errorf("t=%v: dist %v reach %v", tt, ir.Dist, ir.Reach)
-		}
-		// The bones keep their lengths.
-		if l1, l2 := knee.sub(hip).len(), ankle.sub(knee).len(); math.Abs(l1-math.Hypot(0.1, 0.38)) > 1e-5 || math.Abs(l2-math.Hypot(0.1, 0.38)) > 1e-5 {
-			t.Errorf("t=%v: bone lengths %v %v", tt, l1, l2)
-		}
-		// The knee is on the pole's side of the hip-to-foot line.
-		dir := foot.sub(hip).norm()
-		if s := reject(knee.sub(hip), dir).dot(reject(pole.sub(hip), dir)); s <= 0 {
-			t.Errorf("t=%v: knee is on the far side of the pole (%v)", tt, s)
-		}
-		if k == 0 {
-			firstBend = ir.Bend
-		}
-		if ir.Bend == 0 || (ir.Bend > 0) != (firstBend > 0) {
-			t.Errorf("t=%v: bend %v changed side from %v", tt, ir.Bend, firstBend)
-		}
-	}
-}
-
-func TestIKUnreachable(t *testing.T) {
-	sc, r := load(t, "version: 1\nfps: 12\nframes: 1\nik:\n  - {name: far, upper: hip, lower: knee, end: ankle, target: [3, 1, 0.1], pole: [0, 2, 0.1]}\n")
-	res := r.Pose(0)[0]
-	if !res.Clamped || res.Dist <= res.Reach {
-		t.Fatalf("result = %+v, want clamped", res)
-	}
-	if res.Error > 1e-4 {
-		t.Errorf("the end missed the nearest reachable point by %v", res.Error)
-	}
-	hip, ankle := pos(sc.Built.Objects["hip"]), pos(sc.Built.Objects["ankle"])
-	want := hip.add(vec{3, 1, 0.1}.sub(hip).norm().scale(float64(res.Reach)))
-	if d := ankle.sub(want).len(); d > 1e-4 {
-		t.Errorf("the stretched leg ends %.3g from the point at full reach towards the target", d)
-	}
-	if math.Abs(float64(res.Bend)) > 1e-3 {
-		t.Errorf("a fully stretched leg should be straight, bend %v", res.Bend)
-	}
-}
-
-func TestCompileDiagnostics(t *testing.T) {
-	text := readFile(t, "testdata/bad.anim.yaml")
-	s, err := Parse([]byte(text), "bad.anim.yaml")
-	if err != nil {
+	dir := project(t, files)
+	if err := os.MkdirAll(filepath.Join(dir, "scenes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	sc, _, err := scene.Load(rigScene, scene.LoadOptions{})
-	if err != nil {
+	if err := os.Rename(filepath.Join(dir, "sweep.scene.yaml"), filepath.Join(dir, "scenes", "sweep.scene.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	r, ds := Compile(s, sc)
-	want := []struct {
-		code, field, object, marker string
-	}{
-		{diag.CodeAnimNodeMissing, "spin[0].node", "crnak", "crnak"},
-		{diag.CodeAnimDuplicate, "spin[2].node", "wheel", "degPerSec: 720"},
-		{diag.CodeAnimBadProp, "keys[0].prop", "pelican", "pos.w"},
-		{diag.CodeAnimDuplicate, "keys[2].prop", "pelican", "value: 1}]}"},
-		{diag.CodeKeysInvalid, "keys[3].keys[1].time", "pelican", "time: 0.5"},
-		{diag.CodeIKChainBroken, "ik[0].lower", "ankle", "name: broken"},
-		{diag.CodeIKChainBroken, "ik[0].end", "knee", "name: broken"},
-		{diag.CodeIKTargetInChain, "ik[1].target", "ankle", "name: inchain"},
-		{diag.CodeScaledJoint, "ik[2].upper", "squashed", "name: scaled"},
+	sc := loadScene(t, filepath.Join(dir, "scenes", "sweep.scene.yaml"))
+	c, ds, err := Load(filepath.Join(dir, "cutscenes", "ride.cutscene.yaml"), sc, Options{})
+	if err != nil || len(ds) != 0 || c == nil {
+		t.Fatalf("project cutscene: %v %v", err, ds)
 	}
-	if len(ds) != len(want) {
-		for _, d := range ds {
-			t.Log(d.String())
-		}
-		t.Fatalf("got %d diagnostics, want %d", len(ds), len(want))
+	// Paths use / on every system.
+	if root := filepath.ToSlash(dir); c.Root != root || c.Anims[0].File != root+"/anims/bob.animation.yaml" {
+		t.Errorf("root %q, animation %q", c.Root, c.Anims[0].File)
 	}
-	for _, w := range want {
-		i := slices.IndexFunc(ds, func(d diag.Diagnostic) bool { return d.Code == w.code && d.Field == w.field })
-		if i < 0 {
-			t.Errorf("no %s on %s", w.code, w.field)
-			continue
-		}
-		d := ds[i]
-		if d.Severity != diag.Error || d.Stage != diag.StageAnim || d.File != "bad.anim.yaml" || d.Object != w.object || d.Message == "" || d.Fix == "" {
-			t.Errorf("%s: %+v", w.code, d)
-		}
-		if line := lineOf(t, text, w.marker); d.Line != line || d.Column == 0 {
-			t.Errorf("%s on %s at %d:%d, want line %d", w.code, w.field, d.Line, d.Column, line)
-		}
-	}
-	if d := ds[slices.IndexFunc(ds, func(d diag.Diagnostic) bool { return d.Code == diag.CodeAnimNodeMissing })]; !strings.Contains(d.Fix, `"crank"`) {
-		t.Errorf("node-missing fix %q does not name the nearest id", d.Fix)
-	}
-	if !slices.IsSortedFunc(ds, func(a, b diag.Diagnostic) int { return a.Line - b.Line }) {
-		t.Error("diagnostics are not sorted")
-	}
-	// The valid channels still pose: the first wheel spin and the first pos.y track; nothing else.
-	if got := r.Animated(); !slices.Equal(got, []string{"wheel", "pelican"}) {
-		t.Errorf("Animated = %v", got)
-	}
-	if res := r.Pose(0.5); len(res) != 0 {
-		t.Errorf("broken chains were solved: %+v", res)
+
+	// A cutscene written for another scene still plays, with a warning, and resolves from its own directory.
+	text := strings.Replace(header, "sweep.scene.yaml", "other.scene.yaml", 1) + animTrack("bob", "pelican", "bob.animation.yaml")
+	_, c, ds = loadCutscene(t, text, map[string]string{"bob.animation.yaml": bob}, Options{})
+	d := only(t, ds, diag.CodeAnimSceneMismatch)
+	if c == nil || len(ds) != 1 || d.Severity != diag.Warning || d.Field != "scene" || d.Line != lineOf(t, text, "scene:") || !strings.Contains(d.Fix, "set scene: sweep.scene.yaml") {
+		t.Errorf("clip %v, diagnostics %v", c != nil, ds)
 	}
 }
 
-func TestCompileSkippedAndUnbuilt(t *testing.T) {
-	sc, _, err := scene.Load(rigScene, scene.LoadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sc.Skipped = append(sc.Skipped, "gone")
-	s, err := Parse([]byte("version: 1\nfps: 1\nframes: 1\nspin: [{node: gone, axis: [0, 1, 0], degPerSec: 1}]\n"), "a.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, ds := Compile(s, sc)
-	if len(ds) != 1 || ds[0].Code != diag.CodeAnimNodeMissing || !strings.Contains(ds[0].Message, "left out of the build") {
-		t.Errorf("diagnostics = %v", ds)
-	}
-	if r, ds := Compile(s, &scene.Scene{}); r != nil || ds != nil {
-		t.Errorf("Compile on an unbuilt scene = %v, %v", r, ds)
-	}
-}
-
-func TestEditDistance(t *testing.T) {
+func TestCamera(t *testing.T) {
+	cams := "  - id: shots\n    kind: camera\n    clips:\n      - {start: 500ms, duration: 500ms, action: shot, pos: [0, 1, 5], lookAt: [0, 1, 0]}\n      - {start: 1500ms, duration: 500ms, action: shot, pos: [0, 1, 6], lookAt: [0, 1, 0]}\n"
+	_, c := mustLoad(t, header+cams, nil, Options{Aspect: 2})
 	for _, tc := range []struct {
-		a, b string
-		d    int
-	}{{"", "", 0}, {"crnak", "crank", 2}, {"knee", "knee", 0}, {"hip", "ship", 1}, {"a", "", 1}} {
-		if got := editDistance(tc.a, tc.b); got != tc.d {
-			t.Errorf("editDistance(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.d)
+		t    time.Duration
+		z    float32 // 0 when the scene's camera is used
+		name string
+	}{
+		// Before the first camera clip starts, the scene's camera.
+		{0, 0, ""},
+		{700 * time.Millisecond, 5, "shots"},
+		// Between clips the player holds the last clip's final pose.
+		{time.Second, 5, "shots"},
+		{1400 * time.Millisecond, 5, "shots"},
+		{2 * time.Second, 6, "shots"},
+	} {
+		c.Pose(tc.t)
+		cam, ok := c.Camera(tc.t)
+		if ok != (tc.z != 0) || ok && math.Abs(float64(cam.Pos.Z-tc.z)) > 1e-5 {
+			t.Errorf("t=%v: camera %v %+v, want z %v", tc.t, ok, cam, tc.z)
+		}
+		if c.CameraTrack(tc.t) != tc.name {
+			t.Errorf("t=%v: track %q, want %q", tc.t, c.CameraTrack(tc.t), tc.name)
 		}
 	}
-	if got := nearest("PEDAL", []string{"crank", "pedal_foot", "pedal"}); got != "pedal" {
-		t.Errorf("nearest = %q", got)
+
+	// A later camera track whose clip has started takes the view from an earlier one, as the player evaluates tracks in file order.
+	late := "  - id: late\n    kind: camera\n    clips:\n      - {start: 1s, duration: 200ms, action: shot, pos: [0, 1, 7], lookAt: [0, 1, 0]}\n"
+	_, c = mustLoad(t, header+cams+late, nil, Options{Aspect: 2})
+	for _, tc := range []struct {
+		t    time.Duration
+		z    float32
+		name string
+	}{{700 * time.Millisecond, 5, "shots"}, {1100 * time.Millisecond, 7, "late"}, {2 * time.Second, 7, "late"}} {
+		c.Pose(tc.t)
+		if cam, ok := c.Camera(tc.t); !ok || math.Abs(float64(cam.Pos.Z-tc.z)) > 1e-5 || c.CameraTrack(tc.t) != tc.name {
+			t.Errorf("two tracks, t=%v: camera %v %+v track %q, want z %v on %q", tc.t, ok, cam, c.CameraTrack(tc.t), tc.z, tc.name)
+		}
+	}
+}
+
+// TestCameraBlendOutHolds checks that a shot that ended before blendOut is held until blendOut blends it into the scene's camera, with no cut back to the scene's camera in between.
+func TestCameraBlendOutHolds(t *testing.T) {
+	text := strings.Replace(header, "length: 2s\n", "length: 2s\nblendOut: 500ms\n", 1) +
+		"  - id: top\n    kind: camera\n    clips:\n      - {start: 0s, duration: 500ms, action: shot, pos: [0, 5, 0.01], lookAt: [0, 0, 0]}\n"
+	sc, c := mustLoad(t, text, nil, Options{FPS: 12, Aspect: 2})
+	scene, ok := sc.Built.ActiveCamera(2)
+	if !ok {
+		t.Fatal("the sweep scene has no camera")
+	}
+	prevY := float32(math.Inf(1))
+	for n := 1; n <= c.Frames; n++ {
+		tt := c.Time(n)
+		c.Pose(tt)
+		cam, ok := c.Camera(tt)
+		if !ok || c.CameraTrack(tt) != "top" {
+			t.Fatalf("frame %d (t=%v): camera %v, track %q", n, tt, ok, c.CameraTrack(tt))
+		}
+		// The camera stays on the shot until blendOut, then only descends towards the scene's camera.
+		if cam.Pos.Y > prevY+1e-5 || tt <= 1500*time.Millisecond && math.Abs(float64(cam.Pos.Y-5)) > 1e-5 {
+			t.Errorf("frame %d (t=%v): camera at %+v after y %v", n, tt, cam.Pos, prevY)
+		}
+		prevY = cam.Pos.Y
+	}
+	c.Pose(c.Length())
+	if cam, _ := c.Camera(c.Length()); cam.Pos.Sub(scene.Pos).Len() > 1e-4 {
+		t.Errorf("blendOut ends at %+v, not on the scene's camera at %+v", cam.Pos, scene.Pos)
 	}
 }

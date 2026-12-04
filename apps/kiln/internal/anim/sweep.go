@@ -3,53 +3,57 @@ package anim
 import (
 	"fmt"
 	"math"
+	"path"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Thresholds of the sweep checks.
 const (
-	// NearLimitFrac is the ik-near-limit margin: a chain whose target is within this fraction of its reach from full stretch (or full fold) is about to snap straight.
+	// NearLimitFrac is the ik-near-limit margin: a chain whose goal is within this fraction of its reach from full stretch (or full fold) is about to snap straight.
 	NearLimitFrac = 0.02
-	// IKErrorTol is the ik-error distance in metres between a chain's end and its goal once every chain is solved.
+	// IKErrorTol is the ik-error distance in metres between a chain's end and its goal once every track is evaluated.
 	IKErrorTol = 1e-3
-	// StraightBend is the |IKResult.Bend| below which a leg counts as straight: it has no knee side, so ik-flip neither starts nor ends a side there.
+	// StraightBend is the |sine of the knee angle| below which a leg counts as straight: it has no knee side, so ik-flip neither starts nor ends a side there.
 	StraightBend = 1e-3
-	// SeamPosTol, SeamRotTolDeg and SeamScaleTol are the loop-seam tolerances on an animated node's local transform.
+	// SeamPosTol, SeamRotTolDeg and SeamScaleTol are the loop-seam and cycle-seam tolerances on a transform.
 	SeamPosTol    = 1e-4
 	SeamRotTolDeg = 0.01
 	SeamScaleTol  = 1e-4
-	// SpinSeamTolDeg is the spin-fractional-loop tolerance in degrees.
-	SpinSeamTolDeg = 1e-6
 	// PivotOffFrac is the pivot-off-axis threshold, as a fraction of the spun geometry's radius.
 	PivotOffFrac = 0.03
 )
 
 // Analysis is what Sweep measured over every frame of the clip. Its JSON form is the "animation" object of kiln inspect; Tracks are emitted separately as "tracks".
 type Analysis struct {
-	FPS    int       `json:"fps"`
-	Frames int       `json:"frames"`
-	Loop   bool      `json:"loop"`
-	IK     []IKStats `json:"ik"` // one per compiled chain, in file order
-	// Seam is the jump from the last frame back to frame 1, measured in world space over every object between the pose at t=Duration (each spin reduced modulo its symmetry) and the pose at t=0. It is nil when the clip does not loop.
+	FPS    int     `json:"fps"`
+	Frames int     `json:"frames"`
+	Loop   bool    `json:"loop"`
+	Length float64 `json:"length"` // the cutscene's length in seconds
+	// IK has one entry per clip of every ik track, in file order.
+	IK []IKStats `json:"ik"`
+	// Seam is the jump from the last frame back to frame 1, measured in world space over every object between the pose at t = length and the pose at t = 0. It is nil when the clip does not loop.
 	Seam *SeamStats `json:"seam,omitempty"`
 	// Tracks holds, for each id Sweep was asked to track, its world position at every frame: Tracks[id][n-1] is frame n.
 	Tracks map[string][][3]float32 `json:"-"`
 }
 
-// IKStats summarises one IK chain over the clip. Frame lists are 1-based and ascending.
+// IKStats summarises one clip of an ik track over the frames in which it holds at full weight. Frame lists are 1-based and ascending. Lengths are measured where NSGo Game solves the chain, in the space of the upper joint's parent, and are metres when that parent and its ancestors scale every axis alike (see chain.space).
 type IKStats struct {
-	Name            string  `json:"name"`
+	Track           string  `json:"track"` // the track's id, else its name, else tracks[i]
+	Field           string  `json:"field"` // the clip's path in the cutscene, tracks[i].clips[j]
+	Frames          int     `json:"frames"`
 	Reach           float32 `json:"reach"` // upper plus lower bone length
-	Dist            Span    `json:"dist"`  // distance from the upper joint to the target
+	Dist            Span    `json:"dist"`  // distance from the upper joint to the goal
 	MaxError        float32 `json:"maxError"`
 	ClampedFrames   []int   `json:"clampedFrames"`
 	NearLimitFrames []int   `json:"nearLimitFrames"`
@@ -70,49 +74,51 @@ type SeamStats struct {
 	MaxScaleDelta float32 `json:"maxScaleDelta"`
 }
 
-// Sweep poses every frame of the clip on the CPU and reports what would look wrong in the rendered animation, as warnings located in the animation file:
-//   - pivot-off-axis: a spun node's geometry is not centred on its spin axis, so it wobbles; it carries a suggest.posDelta for the node.
-//   - ik-unreachable, ik-near-limit, ik-flip, ik-error: per IK chain, with the frames they happen in.
-//   - spin-fractional-loop and loop-seam, when the clip loops: a spin that does not end on a multiple of 360/symmetry degrees, and any other animated node whose local transform at t=Duration differs from t=0.
+// Sweep poses every frame of the clip with the timeline player and reports what would look wrong in the rendered animation, as warnings located in the cutscene or the animation file:
+//   - pivot-off-axis: an object an animation spins (one rotation property keyed over at least a full turn) is not centred on its spin axis, so it wobbles; it carries a suggest.posDelta for the object.
+//   - ik-unreachable, ik-near-limit, ik-flip and ik-error: per ik clip, with the frames they happen in.
+//   - cycle-seam: an animation that loops inside its clip does not end where it starts, so it jumps each time it repeats.
+//   - loop-seam, when the clip loops: an object whose pose at t = length differs from t = 0, or a camera the pose at t = length is rendered through that is not where frame 1's is, the cutscene camera or the scene's.
 //
-// track lists object ids whose world position is recorded at every frame into Analysis.Tracks; an id the scene does not have is an error diagnostic. sc must be the scene r was compiled against. Sweep leaves the scene in its rest pose. It returns nil, nil when r is nil.
-func Sweep(r *Rig, sc *scene.Scene, track []string) (*Analysis, []diag.Diagnostic) {
-	if r == nil {
+// track lists object ids whose world position is recorded at every frame into Analysis.Tracks; an id the scene does not have is an error diagnostic. Sweep leaves the scene in the pose Load found it in. It returns nil, nil when c is nil.
+func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
+	if c == nil {
 		return nil, nil
 	}
-	s := r.spec
-	w := &sweeper{r: r, sc: sc, spec: s}
-	a := &Analysis{FPS: s.FPS, Frames: s.Frames, Loop: s.Loop, IK: make([]IKStats, len(r.ik))}
+	w := &sweeper{c: c}
+	a := &Analysis{FPS: c.FPS, Frames: c.Frames, Loop: c.Loop, Length: c.Length().Seconds()}
 	tracked := w.trackNodes(track)
 	if len(tracked) > 0 {
 		a.Tracks = map[string][][3]float32{}
 	}
 
-	r.Reset()
-	defer r.Reset()
+	c.Reset()
+	defer c.Reset()
 	w.pivots()
+	chains := w.chains()
 
-	chains := make([]chainSweep, len(r.ik))
-	for n := 1; n <= s.Frames; n++ {
-		res := r.Pose(s.Time(n))
-		for i := range r.ik {
-			chains[i].frame(n, res[i], r.ik[i])
+	for n := 1; n <= c.Frames; n++ {
+		t := c.Time(n)
+		c.Pose(t)
+		for i := range chains {
+			chains[i].frame(n, t, c.Length())
 		}
 		for _, tn := range tracked {
-			p := tn.node.WorldTransform().Pos
+			p := tn.node.WorldMatrix().TransformPoint(math3d.Vec3{}) // where it is drawn; see pos
 			a.Tracks[tn.id] = append(a.Tracks[tn.id], [3]float32{p.X, p.Y, p.Z})
 		}
 	}
-	for i := range r.ik {
-		if s.Loop {
-			chains[i].wrap()
+	a.IK = make([]IKStats, len(chains))
+	for i := range chains {
+		k := &chains[i]
+		if c.Loop && k.wholeClip {
+			k.wrap()
 		}
-		a.IK[i] = chains[i].stats(r.ik[i].spec.Name)
-		w.ikDiags(i, &chains[i], a.IK[i])
+		a.IK[i] = k.stats()
+		w.ikDiags(k)
 	}
 	w.cycleSeams()
-	if s.Loop {
-		w.spinSeams()
+	if c.Loop {
 		a.Seam = w.seam()
 	}
 	diag.Sort(w.ds)
@@ -120,28 +126,18 @@ func Sweep(r *Rig, sc *scene.Scene, track []string) (*Analysis, []diag.Diagnosti
 }
 
 type sweeper struct {
-	r    *Rig
-	sc   *scene.Scene
-	spec *Spec
-	ds   []diag.Diagnostic
+	c  *Clip
+	ds []diag.Diagnostic
 }
 
-// warn adds a warning located on field of the animation file.
-func (w *sweeper) warn(code, stage, field, object, msg, fix string, frames []int) *diag.Diagnostic {
-	line, col := loaderr.FindField(w.spec.Data, field)
-	w.ds = append(w.ds, diag.Diagnostic{
-		Severity: diag.Warning,
-		Code:     code,
-		Stage:    stage,
-		File:     w.spec.File,
-		Line:     line,
-		Column:   col,
-		Field:    field,
-		Object:   object,
-		Frames:   diag.Ranges(frames),
-		Message:  msg,
-		Fix:      fix,
-	})
+// warn adds a warning located on field of the cutscene.
+func (w *sweeper) warn(code, field, object, msg, fix string, frames []int) *diag.Diagnostic {
+	return w.warnIn(w.c.File, w.c.Data, code, field, object, msg, fix, frames)
+}
+
+// warnIn adds a warning located on field of file, whose bytes are data.
+func (w *sweeper) warnIn(file string, data []byte, code, field, object, msg, fix string, frames []int) *diag.Diagnostic {
+	w.ds = append(w.ds, newDiag(diag.Warning, code, diag.StageSweep, file, data, field, object, msg, fix, frames))
 	return &w.ds[len(w.ds)-1]
 }
 
@@ -152,6 +148,7 @@ type trackedNode struct {
 
 // trackNodes resolves the ids to track, in the order given and without repeats, reporting each unknown id.
 func (w *sweeper) trackNodes(ids []string) []trackedNode {
+	sc := w.c.sc
 	var out []trackedNode
 	seen := map[string]bool{}
 	for _, id := range ids {
@@ -159,16 +156,16 @@ func (w *sweeper) trackNodes(ids []string) []trackedNode {
 			continue
 		}
 		seen[id] = true
-		if n, ok := w.sc.Built.Objects[id]; ok && n != nil {
+		if n := sc.Built.Objects[id]; n != nil {
 			out = append(out, trackedNode{id, n})
 			continue
 		}
 		msg := fmt.Sprintf("cannot track %q: no object with that id in the scene", id)
-		if slices.Contains(w.sc.Skipped, id) {
+		if slices.Contains(sc.Skipped, id) {
 			msg = fmt.Sprintf("cannot track %q: it was left out of the build because it failed", id)
 		}
 		fix := "track an object id from the scene file"
-		if near := nearest(id, w.sc.Order); near != "" {
+		if near := nearest(id, sc.Order); near != "" {
 			fix = fmt.Sprintf("the nearest id is %q", near)
 		}
 		w.ds = append(w.ds, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeAnimNodeMissing, Stage: diag.StageSweep, Object: id, Message: msg, Fix: fix})
@@ -176,29 +173,81 @@ func (w *sweeper) trackNodes(ids []string) []trackedNode {
 	return out
 }
 
-// spinIndex returns the index in the spec of the spin sp, which points into spec.Spin.
-func (w *sweeper) spinIndex(sp *Spin) int {
-	for i := range w.spec.Spin {
-		if &w.spec.Spin[i] == sp {
-			return i
-		}
-	}
-	return -1
+// keyed is one numeric track of an animation file the cutscene plays, with where it is.
+type keyed struct {
+	af     *AnimFile
+	k      int    // index in af.Anim.Tracks
+	object string // the object it moves
+	track  int    // the cutscene track that plays it
+	clip   int    // the clip of that track
 }
 
-// pivots reports pivot-off-axis for every spun node whose geometry is centred off its spin axis. It runs in the rest pose; the geometry's bounds are taken in the node's own space, so they do not depend on the pose.
-func (w *sweeper) pivots() {
-	for i := range w.r.nodes {
-		n := &w.r.nodes[i]
-		if n.spin == nil {
+// keyedTracks returns every numeric transform track of the animation files the cutscene plays, in cutscene order.
+func (w *sweeper) keyedTracks() []keyed {
+	var out []keyed
+	for ti, tr := range w.c.Cutscene.Tracks {
+		if tr.Kind != cutscene.TrackAnimation {
 			continue
 		}
-		inv, ok := n.node.WorldMatrix().Inverse()
+		for ci, cl := range tr.Clips {
+			af := w.c.anims[path.Clean(cl.Animation)]
+			if af == nil {
+				continue
+			}
+			for k := range af.Anim.Tracks {
+				at := &af.Anim.Tracks[k]
+				if len(at.Keys) == 0 || !slices.Contains(TransformProps, at.Property) {
+					continue
+				}
+				out = append(out, keyed{af: af, k: k, object: cmpOr(at.Target, tr.Target), track: ti, clip: ci})
+			}
+		}
+	}
+	return out
+}
+
+// pivots reports pivot-off-axis for every object an animation spins, whose geometry is centred off its spin axis. A spin is one of rotX, rotY and rotZ keyed over at least a full turn, with the object's other two rotation properties not keyed. It runs in the rest pose; the geometry's bounds are taken in the object's own space, so they do not depend on the pose.
+func (w *sweeper) pivots() {
+	type spin struct {
+		first    keyed
+		props    []string
+		min, max float64
+	}
+	spins := map[string]*spin{}
+	var order []string
+	for _, kt := range w.keyedTracks() {
+		at := &kt.af.Anim.Tracks[kt.k]
+		if !strings.HasPrefix(at.Property, "rot") {
+			continue
+		}
+		s := spins[kt.object]
+		if s == nil {
+			s = &spin{first: kt, min: math.Inf(1), max: math.Inf(-1)}
+			spins[kt.object] = s
+			order = append(order, kt.object)
+		}
+		if !slices.Contains(s.props, at.Property) {
+			s.props = append(s.props, at.Property)
+		}
+		for _, key := range at.Keys {
+			s.min, s.max = min(s.min, float64(key.Value)), max(s.max, float64(key.Value))
+		}
+	}
+	for _, id := range order {
+		s := spins[id]
+		if len(s.props) != 1 || s.max-s.min < 2*math.Pi-1e-3 {
+			continue
+		}
+		n := w.c.sc.Built.Objects[id]
+		if n == nil {
+			continue
+		}
+		inv, ok := n.WorldMatrix().Inverse()
 		if !ok {
 			continue
 		}
 		b := math3d.AABBEmpty()
-		n.node.Walk(func(d *scene3d.Node) bool {
+		n.Walk(func(d *scene3d.Node) bool {
 			if !d.LocalBounds.Empty() {
 				b = b.Union(d.LocalBounds.Transform(inv.Mul(d.WorldMatrix())))
 			}
@@ -208,75 +257,202 @@ func (w *sweeper) pivots() {
 			continue
 		}
 		radius := float64(b.Size().Len()) / 2
-		axis := math3d.Vec3{X: n.spin.Axis[0], Y: n.spin.Axis[1], Z: n.spin.Axis[2]}.Norm()
+		axis := spinAxis(n, s.props[0])
 		c := b.Center()
 		off := c.Sub(axis.Scale(c.Dot(axis)))
 		dist := float64(off.Len())
 		if radius == 0 || dist <= PivotOffFrac*radius {
 			continue
 		}
-		delta, off := snap(n.rest.TransformDir(off)), snap(off)
-		field := loaderr.Join(loaderr.Path("spin", w.spinIndex(n.spin)), "node")
-		d := w.warn(diag.CodePivotOffAxis, diag.StageAnim, field, n.id,
-			fmt.Sprintf("the geometry under %q is centred %.3g m off its spin axis (%.0f%% of its %.3g m radius), so it wobbles as it turns", n.id, dist, 100*dist/radius, radius),
-			fmt.Sprintf("move %q by %s in its parent's space and each of its children by %s, so the axis runs through the geometry's centre and the geometry stays where it is", n.id, fmtVec(delta), fmtVec(snap(off.Neg()))),
+		delta, off := snap(n.Local.TransformDir(off)), snap(off)
+		af := s.first.af
+		d := w.warnIn(af.File, af.Data, diag.CodePivotOffAxis, loaderr.Join(loaderr.Path("tracks", s.first.k), "property"), id,
+			fmt.Sprintf("the geometry under %q is centred %.3g m off the axis its %s spins about (%.0f%% of its %.3g m radius), so it wobbles as it turns", id, dist, s.props[0], 100*dist/radius, radius),
+			fmt.Sprintf("move %q by %s in its parent's space and each of its children by %s, so the axis runs through the geometry's centre and the geometry stays where it is", id, fmtVec(delta), fmtVec(snap(off.Neg()))),
 			nil)
-		d.Suggest = &diag.Suggest{Object: n.id, PosDelta: [3]float32{delta.X, delta.Y, delta.Z}}
+		d.Stage = diag.StageAnim
+		d.Suggest = &diag.Suggest{Object: id, PosDelta: [3]float32{delta.X, delta.Y, delta.Z}}
 	}
 }
 
-// chainSweep accumulates one IK chain's per-frame results.
-type chainSweep struct {
+// spinAxis returns, in the object's own space, the axis that keying prop (rotX, rotY or rotZ) turns n about. The scene's rotation is Rz·Ry·Rx of rotX, rotY and rotZ, so rotX turns about the object's own X, rotY about Rx⁻¹·Y and rotZ about Rx⁻¹·Ry⁻¹·Z.
+func spinAxis(n *scene3d.Node, prop string) math3d.Vec3 {
+	var rx, ry float32
+	if o, ok := n.UserData.(*sceneformat.ObjectDoc); ok && o != nil {
+		rx, ry = o.RotX, o.RotY
+	}
+	qx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rx)
+	qy := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, ry)
+	switch prop {
+	case "rotX":
+		return math3d.Vec3{X: 1}
+	case "rotY":
+		return qx.Inverse().RotateVec3(math3d.Vec3{Y: 1}).Norm()
+	}
+	return qx.Inverse().Mul(qy.Inverse()).RotateVec3(math3d.Vec3{Z: 1}).Norm()
+}
+
+// chain is one clip of an ik track and what the sweep measured of it.
+type chain struct {
+	label, field       string
+	clip               cutscene.Clip
+	wholeClip          bool // the clip covers the whole cutscene, so a loop wraps it
+	upper, lower, ee   *scene3d.Node
+	target             *scene3d.Node // nil for a targetPos goal
+	point, pole        vec
+	targetField, endID string
+	upperID            string
+	// hinge is the rest-pose knee hinge axis in the space of upper's parent, the reference the knee side is signed against.
+	hinge vec
+
 	reach               float64
 	dist                Span
 	maxErr              float64
 	clamped, near       []int
 	flips, errs         []int
 	overshoot, margin   float64 // the worst clamped overshoot and the smallest unclamped margin, metres
-	firstSide, lastSide int     // the sign of Bend at the first and at the latest frame with a knee side, 0 before one
+	firstSide, lastSide int     // the sign of the bend at the first and at the latest frame with a knee side, 0 before one
 	frames              int
 }
 
-func (c *chainSweep) frame(n int, res IKResult, k ikChain) {
-	errAfter, lo := k.residual()
-	d := float64(res.Dist)
-	if c.frames == 0 {
-		c.dist = Span{res.Dist, res.Dist}
-		c.margin = math.Inf(1)
+// chains returns one chain per clip of every ik track, in file order, with its hinge taken from the rest pose the scene is in.
+func (w *sweeper) chains() []chain {
+	var out []chain
+	objs := w.c.sc.Built.Objects
+	length := w.c.Length()
+	for ti, tr := range w.c.Cutscene.Tracks {
+		if tr.Kind != cutscene.TrackIK {
+			continue
+		}
+		for ci, cl := range tr.Clips {
+			start := time.Duration(cl.Start)
+			dur := time.Duration(cl.Duration)
+			k := chain{
+				label: trackLabel(tr, ti), field: loaderr.Path("tracks", ti, "clips", ci),
+				clip:      cl,
+				wholeClip: start == 0 && start+dur == length,
+				upper:     objs[tr.Upper], lower: objs[tr.Lower], ee: objs[tr.End],
+				pole:    vecOf(math3d.Vec3{X: cl.Pole[0], Y: cl.Pole[1], Z: cl.Pole[2]}),
+				endID:   tr.End,
+				upperID: tr.Upper,
+			}
+			k.targetField = loaderr.Join(k.field, "target")
+			if cl.TargetPos != nil {
+				k.point = vec{float64(cl.TargetPos[0]), float64(cl.TargetPos[1]), float64(cl.TargetPos[2])}
+				k.targetField = loaderr.Join(k.field, "targetPos")
+			} else {
+				k.target = objs[cl.Target]
+			}
+			k.bindRest()
+			out = append(out, k)
+		}
 	}
-	c.frames++
-	c.reach = float64(res.Reach)
-	c.dist.Min, c.dist.Max = min(c.dist.Min, res.Dist), max(c.dist.Max, res.Dist)
-	if res.Clamped {
-		c.clamped = append(c.clamped, n)
-		c.overshoot = max(c.overshoot, d-c.reach, lo-d)
-	} else if m := min(c.reach-d, d-lo); m < NearLimitFrac*c.reach {
-		c.near = append(c.near, n)
-		c.margin = min(c.margin, m)
+	return out
+}
+
+// goal returns the chain's goal in world space.
+func (k *chain) goal() vec {
+	if k.target != nil {
+		return pos(k.target)
 	}
-	c.maxErr = max(c.maxErr, errAfter)
+	return k.point
+}
+
+// space measures the chain where NSGo Game's ik track solves it: in the space of upper's parent, whose world matrix the solver inverts because a non-uniformly scaled ancestor shears what WorldTransform reports. It returns the upper, lower and end joints, taken from their local transforms as the solver takes them, and the goal and pole mapped into that space, all scaled by the cube root of the space's volume scale so lengths read in metres (exactly so when every ancestor scales its axes alike). ok is false when the parent's matrix cannot be inverted, which the solver skips too.
+func (k *chain) space() (a, b, c, goal, pole vec, ok bool) {
+	m := k.upper.Parent().WorldMatrix() // a nil parent gives the identity
+	inv, ok := m.Inverse()
+	if !ok {
+		return a, b, c, goal, pole, false
+	}
+	s := math.Cbrt(math.Abs(float64(m.Det())))
+	toParent := func(w vec) vec {
+		return vecOf(inv.TransformPoint(math3d.Vec3{X: float32(w[0]), Y: float32(w[1]), Z: float32(w[2])})).scale(s)
+	}
+	um := k.upper.Local.ToMat4()
+	a = vecOf(k.upper.Local.Pos).scale(s)
+	b = vecOf(um.TransformPoint(k.lower.Local.Pos)).scale(s)
+	c = vecOf(um.Mul(k.lower.Local.ToMat4()).TransformPoint(k.ee.Local.Pos)).scale(s)
+	return a, b, c, toParent(k.goal()), toParent(k.pole), true
+}
+
+// bindRest records the chain's rest-pose hinge axis.
+func (k *chain) bindRest() {
+	a, b, c, _, pole, ok := k.space()
+	if !ok {
+		return
+	}
+	h := b.sub(a).cross(c.sub(b))
+	if h.len() < 1e-9 {
+		// A straight leg has no hinge yet; use the one the pole gives.
+		h = c.sub(a).cross(pole.sub(a))
+	}
+	if h.len() < 1e-9 {
+		h = perpendicular(c.sub(a))
+	}
+	k.hinge = h.norm()
+}
+
+// frame measures the chain at frame n, posed at t, when the clip holds at full weight there: it covers t and t is outside its easeIn and easeOut ramps.
+func (k *chain) frame(n int, t, length time.Duration) {
+	start := time.Duration(k.clip.Start)
+	end := start + time.Duration(k.clip.Duration)
+	if !covers(k.clip, t, length) || t-start < time.Duration(k.clip.EaseIn) || end-t < time.Duration(k.clip.EaseOut) {
+		return
+	}
+	a, b, c, g, _, ok := k.space()
+	if !ok {
+		return
+	}
+	l1, l2 := b.sub(a).len(), c.sub(b).len()
+	reach, lo := l1+l2, math.Abs(l1-l2)
+	d := g.sub(a).len()
+	aim := g
+	if d > 1e-12 {
+		aim = a.add(g.sub(a).scale(min(max(d, lo), reach) / d))
+	}
+	errAfter := c.sub(aim).len()
+	if k.frames == 0 {
+		k.dist = Span{float32(d), float32(d)}
+		k.margin = math.Inf(1)
+	}
+	k.frames++
+	k.reach = reach
+	k.dist.Min, k.dist.Max = min(k.dist.Min, float32(d)), max(k.dist.Max, float32(d))
+	if d > reach || d < lo {
+		k.clamped = append(k.clamped, n)
+		k.overshoot = max(k.overshoot, d-reach, lo-d)
+	} else if m := min(reach-d, d-lo); m < NearLimitFrac*reach {
+		k.near = append(k.near, n)
+		k.margin = min(k.margin, m)
+	}
+	k.maxErr = max(k.maxErr, errAfter)
 	if errAfter > IKErrorTol {
-		c.errs = append(c.errs, n)
+		k.errs = append(k.errs, n)
 	}
-	if side := sideOf(res.Bend); side != 0 {
-		if c.lastSide != 0 && side != c.lastSide {
-			c.flips = append(c.flips, n)
+	bend := 0.0
+	if u, l := b.sub(a), c.sub(b); u.len() > 0 && l.len() > 0 {
+		bend = u.norm().cross(l.norm()).dot(k.hinge)
+	}
+	if side := sideOf(bend); side != 0 {
+		if k.lastSide != 0 && side != k.lastSide {
+			k.flips = append(k.flips, n)
 		}
-		if c.firstSide == 0 {
-			c.firstSide = side
+		if k.firstSide == 0 {
+			k.firstSide = side
 		}
-		c.lastSide = side
+		k.lastSide = side
 	}
 }
 
 // wrap checks the knee side across the loop seam: frame 1 follows the last frame.
-func (c *chainSweep) wrap() {
-	if c.firstSide != 0 && c.lastSide != 0 && c.firstSide != c.lastSide {
-		c.flips = append([]int{1}, c.flips...)
+func (k *chain) wrap() {
+	if k.firstSide != 0 && k.lastSide != 0 && k.firstSide != k.lastSide {
+		k.flips = append([]int{1}, k.flips...)
 	}
 }
 
-func (c *chainSweep) stats(name string) IKStats {
+func (k *chain) stats() IKStats {
 	nz := func(v []int) []int {
 		if v == nil {
 			return []int{}
@@ -284,18 +460,13 @@ func (c *chainSweep) stats(name string) IKStats {
 		return v
 	}
 	return IKStats{
-		Name:            name,
-		Reach:           float32(c.reach),
-		Dist:            c.dist,
-		MaxError:        float32(c.maxErr),
-		ClampedFrames:   nz(c.clamped),
-		NearLimitFrames: nz(c.near),
-		FlipFrames:      nz(c.flips),
-		ErrorFrames:     nz(c.errs),
+		Track: k.label, Field: k.field, Frames: k.frames,
+		Reach: float32(k.reach), Dist: k.dist, MaxError: float32(k.maxErr),
+		ClampedFrames: nz(k.clamped), NearLimitFrames: nz(k.near), FlipFrames: nz(k.flips), ErrorFrames: nz(k.errs),
 	}
 }
 
-func sideOf(bend float32) int {
+func sideOf(bend float64) int {
 	switch {
 	case bend > StraightBend:
 		return 1
@@ -305,210 +476,196 @@ func sideOf(bend float32) int {
 	return 0
 }
 
-// residual measures the chain as it stands after every chain is solved: the distance from its end to the point the solve aims at (the target, or the nearest reachable point), and the shortest distance the chain can fold to, |upper bone − lower bone|.
-func (k *ikChain) residual() (errAfter, lo float64) {
-	a, b, c := pos(k.upper), pos(k.lower), pos(k.end)
-	l1, l2 := b.sub(a).len(), c.sub(b).len()
-	lo = math.Abs(l1 - l2)
-	t := k.goal()
-	aim := t
-	if d := t.sub(a); d.len() > 1e-12 {
-		aim = a.add(d.scale(min(max(d.len(), lo), l1+l2) / d.len()))
+func (w *sweeper) ikDiags(k *chain) {
+	if len(k.clamped) > 0 {
+		w.warn(diag.CodeIKUnreachable, k.targetField, k.endID,
+			fmt.Sprintf("ik %q cannot reach its goal in %d of %d frames; the goal is up to %.3g m out of reach (reach %.3g m, goal distance %.3g-%.3g m)", k.label, len(k.clamped), k.frames, k.overshoot, k.reach, k.dist.Min, k.dist.Max),
+			fmt.Sprintf("move the goal or the %q joint so the distance stays within the reach, or lengthen the bones by at least %.3g m", k.upperID, k.overshoot),
+			k.clamped)
 	}
-	return c.sub(aim).len(), lo
-}
-
-func (w *sweeper) ikDiags(i int, c *chainSweep, st IKStats) {
-	ik := w.r.ik[i].spec
-	field := loaderr.Path("ik", i)
-	obj := ik.End
-	if len(c.clamped) > 0 {
-		w.warn(diag.CodeIKUnreachable, diag.StageSweep, loaderr.Join(field, "target"), obj,
-			fmt.Sprintf("ik %q cannot reach its target in %d of %d frames; the target is up to %.3g m out of reach (reach %.3g m, target distance %.3g-%.3g m)", ik.Name, len(c.clamped), c.frames, c.overshoot, c.reach, st.Dist.Min, st.Dist.Max),
-			fmt.Sprintf("move the target or the %q joint so the distance stays within the reach, or lengthen the bones by at least %.3g m", ik.Upper, c.overshoot),
-			c.clamped)
+	if len(k.near) > 0 {
+		w.warn(diag.CodeIKNearLimit, k.targetField, k.endID,
+			fmt.Sprintf("ik %q is within %.0f%% of its limit in %d of %d frames (smallest margin %.3g m of %.3g m reach), so the knee snaps almost straight", k.label, 100*NearLimitFrac, len(k.near), k.frames, k.margin, k.reach),
+			fmt.Sprintf("bring the %q joint and the goal closer together, or lengthen the bones by about %.3g m, so the leg stays bent", k.upperID, NearLimitFrac*k.reach-k.margin),
+			k.near)
 	}
-	if len(c.near) > 0 {
-		w.warn(diag.CodeIKNearLimit, diag.StageSweep, loaderr.Join(field, "target"), obj,
-			fmt.Sprintf("ik %q is within %.0f%% of its limit in %d of %d frames (smallest margin %.3g m of %.3g m reach), so the knee snaps almost straight", ik.Name, 100*NearLimitFrac, len(c.near), c.frames, c.margin, c.reach),
-			fmt.Sprintf("bring the %q joint and the target closer together, or lengthen the bones by about %.3g m, so the leg stays bent", ik.Upper, NearLimitFrac*c.reach-c.margin),
-			c.near)
+	if len(k.flips) > 0 {
+		w.warn(diag.CodeIKFlip, loaderr.Join(k.field, "pole"), k.endID,
+			fmt.Sprintf("ik %q: the knee flips to the other side of the leg %d times", k.label, len(k.flips)),
+			"move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the goal",
+			k.flips)
 	}
-	if len(c.flips) > 0 {
-		w.warn(diag.CodeIKFlip, diag.StageSweep, loaderr.Join(field, "pole"), obj,
-			fmt.Sprintf("ik %q: the knee flips to the other side of the leg %d times", ik.Name, len(c.flips)),
-			"move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the target",
-			c.flips)
-	}
-	if len(c.errs) > 0 {
-		w.warn(diag.CodeIKError, diag.StageSweep, field, obj,
-			fmt.Sprintf("ik %q: once every chain is solved its end %q is up to %.3g m from its goal in %d of %d frames", ik.Name, ik.End, c.maxErr, len(c.errs), c.frames),
-			"a later ik chain or a keyed channel moves this chain's joints or target after it is solved; give each chain its own joints and target",
-			c.errs)
+	if len(k.errs) > 0 {
+		w.warn(diag.CodeIKError, k.field, k.endID,
+			fmt.Sprintf("ik %q: once every track is evaluated its end %q is up to %.3g m from its goal in %d of %d frames", k.label, k.endID, k.maxErr, len(k.errs), k.frames),
+			"a later ik track moves this chain's joints or goal after it is solved, or the upper joint is scaled unevenly during playback; give each chain its own joints and goal",
+			k.errs)
 	}
 }
 
-// seamPeriod returns the angle after which the spin looks the same: 360/Symmetry degrees, or 360 without symmetry.
-func seamPeriod(sp *Spin) float64 {
-	if sp.Symmetry > 0 {
-		return 360 / float64(sp.Symmetry)
-	}
-	return 360
-}
-
-// spinResidual returns how far, in degrees, the spin ends the clip from a whole number of periods: the signed remainder of degPerSec × duration by seamPeriod, in [-period/2, period/2].
-func spinResidual(sp *Spin, duration float64) float64 {
-	return math.Remainder(sp.DegPerSec*duration, seamPeriod(sp))
-}
-
-// spinSeams reports spin-fractional-loop for every compiled spin that does not end the clip on a whole number of periods.
-func (w *sweeper) spinSeams() {
-	dur := w.spec.Duration()
-	for i := range w.r.nodes {
-		n := &w.r.nodes[i]
-		sp := n.spin
-		if sp == nil {
-			continue
-		}
-		res := spinResidual(sp, dur)
-		if math.Abs(res) <= SpinSeamTolDeg {
-			continue
-		}
-		period := seamPeriod(sp)
-		total := sp.DegPerSec * dur
-		turns := math.Round(total / period)
-		if turns == 0 {
-			turns = math.Copysign(1, total)
-		}
-		what := "360°"
-		if sp.Symmetry > 0 {
-			what = fmt.Sprintf("%.6g° (360/symmetry %d)", period, sp.Symmetry)
-		}
-		w.warn(diag.CodeSpinFractionalLoop, diag.StageSweep, loaderr.Join(loaderr.Path("spin", w.spinIndex(sp)), "degPerSec"), n.id,
-			fmt.Sprintf("%q turns %.6g° over the %.6g s loop, %.4g° off a multiple of %s, so it jumps at the loop seam", n.id, total, dur, math.Abs(res), what),
-			fmt.Sprintf("set degPerSec to %.6g, which turns %.6g × %.6g° over the loop", turns*period/dur, math.Abs(turns), period),
-			[]int{1, w.spec.Frames})
-	}
-}
-
-// cycleSeams reports cycle-seam for each keyed track with a cycle that wraps between two frames of the clip while its curve does not end the cycle where it starts: the value jumps at every wrap. The seam at the end of a looping clip is loop-seam's, which compares t=frames/fps with t=0 and cannot see these, since the cycle makes both read the same point of the curve.
+// cycleSeams reports cycle-seam for each track of a looping animation that repeats inside its clip while it does not end where it starts: the value jumps at every repeat. The seam at the end of a looping cutscene is loop-seam's.
 func (w *sweeper) cycleSeams() {
-	for i := range w.r.nodes {
-		n := &w.r.nodes[i]
-		for p, tr := range n.tracks {
-			if tr == nil || tr.Cycle <= 0 {
-				continue
-			}
-			var frames []int
-			for f := 1; f < w.spec.Frames; f++ {
-				if math.Floor(w.spec.Time(f)/tr.Cycle) != math.Floor(w.spec.Time(f+1)/tr.Cycle) {
-					frames = append(frames, f, f+1)
-				}
-			}
-			if len(frames) == 0 {
-				continue
-			}
-			c := resource.Curve{Keys: tr.Keys}
-			start, end := c.Eval(0), c.Eval(float32(tr.Cycle))
-			tol := SeamPosTol
-			switch Props[p][:strings.IndexByte(Props[p], '.')] {
-			case "rot":
-				tol = SeamRotTolDeg
-			case "scale":
-				tol = SeamScaleTol
-			}
-			if math.Abs(float64(end-start)) <= tol {
-				continue
-			}
-			k := w.trackIndex(tr)
-			w.warn(diag.CodeCycleSeam, diag.StageSweep, loaderr.Join(loaderr.Path("keys", k), "cycle"), n.id,
-				fmt.Sprintf("%s of %q is %.6g at the end of its %.6g s cycle and %.6g at its start, so it jumps by %.6g each time the cycle repeats", tr.Prop, n.id, end, tr.Cycle, start, end-start),
-				fmt.Sprintf("make the curve end the cycle where it starts: the value at t=%.6g equal to the value at t=0 (%.6g)", tr.Cycle, start),
-				frames)
+	length := w.c.Length()
+	for _, kt := range w.keyedTracks() {
+		anim := kt.af.Anim
+		if !anim.Loop || anim.Length <= 0 {
+			continue
 		}
+		cl := w.c.Cutscene.Tracks[kt.track].Clips[kt.clip]
+		start := time.Duration(cl.Start)
+		period := time.Duration(math.Round(float64(anim.Length) * float64(time.Second)))
+		if period <= 0 || time.Duration(cl.Duration) <= period {
+			continue
+		}
+		var frames []int
+		for f := 1; f < w.c.Frames; f++ {
+			t0, t1 := w.c.Time(f), w.c.Time(f+1)
+			if !covers(cl, t0, length) || !covers(cl, t1, length) {
+				continue
+			}
+			if (t0-start)/period != (t1-start)/period {
+				frames = append(frames, f, f+1)
+			}
+		}
+		if len(frames) == 0 {
+			continue
+		}
+		at := &anim.Tracks[kt.k]
+		first, last := at.Eval(0), at.Eval(anim.Length)
+		if seamClose(at.Property, float64(last-first)) {
+			continue
+		}
+		w.warnIn(kt.af.File, kt.af.Data, diag.CodeCycleSeam, loaderr.Join(loaderr.Path("tracks", kt.k), "keys"), kt.object,
+			fmt.Sprintf("%s of %q is %.6g at the end of the %.6g s loop of %s and %.6g at its start, so it jumps by %.3g each time the animation repeats", at.Property, kt.object, last, anim.Length, kt.af.Path, first, last-first),
+			fmt.Sprintf("make the track end where it starts: the value at time %.6g equal to the value at time 0 (%.6g)", anim.Length, first),
+			frames)
 	}
 }
 
-// trackIndex returns the index in the spec's keys of tr, a pointer into them.
-func (w *sweeper) trackIndex(tr *Track) int {
-	for i := range w.spec.Keys {
-		if &w.spec.Keys[i] == tr {
-			return i
-		}
+// seamClose reports whether a change of a property's value is within the seam tolerance: rotations are radians, held to SeamRotTolDeg.
+func seamClose(prop string, d float64) bool {
+	d = math.Abs(d)
+	switch {
+	case strings.HasPrefix(prop, "rot"):
+		return d*180/math.Pi <= SeamRotTolDeg
+	case strings.HasPrefix(prop, "scale"):
+		return d <= SeamScaleTol
 	}
-	return -1
+	return d <= SeamPosTol
 }
 
-// seam measures the jump at the loop seam and reports loop-seam for each animated node whose local transform at the end of the clip differs from frame 1. Spins are left out of the blame, since spinSeams reports them: the end pose for the blame turns each spin to its start angle. The returned world-space stats keep each spin's residual modulo its symmetry, which is what the viewer sees.
+// seam measures the jump at the loop seam and reports loop-seam for each object whose local transform at t = length differs from t = 0, and for the camera each end is rendered through (see cameraSeam).
 func (w *sweeper) seam() *SeamStats {
-	r, dur := w.r, w.spec.Duration()
-	r.Pose(0)
-	start := w.worlds()
-	locals := make([]math3d.Transform, len(r.nodes))
-	for i := range r.nodes {
-		locals[i] = r.nodes[i].node.Local
+	c := w.c
+	sc := c.sc
+	length := c.Length()
+	type pose struct{ local, world math3d.Transform }
+	capture := func() map[string]pose {
+		out := map[string]pose{}
+		for _, id := range sc.Order {
+			if n := sc.Built.Objects[id]; n != nil {
+				out[id] = pose{n.Local, n.WorldTransform()}
+			}
+		}
+		return out
 	}
+	c.Pose(0)
+	start := capture()
+	cam0, track0, ok0 := w.renderedCamera(0)
+	c.Pose(length)
+	end := capture()
+	cam1, track1, ok1 := w.renderedCamera(length)
 
-	r.pose(dur, func(sp *Spin) float64 { return sp.DegreesAt(0) + spinResidual(sp, dur) })
 	st := &SeamStats{}
-	for i, end := range w.worlds() {
-		dp, dr, ds := transformDelta(start[i], end)
+	for _, id := range sc.Order {
+		s, ok1 := start[id]
+		e, ok2 := end[id]
+		if !ok1 || !ok2 {
+			continue
+		}
+		dp, dr, ds := transformDelta(s.world, e.world)
 		st.MaxPosDelta = max(st.MaxPosDelta, float32(dp))
 		st.MaxRotDeg = max(st.MaxRotDeg, float32(dr))
 		st.MaxScaleDelta = max(st.MaxScaleDelta, float32(ds))
-	}
-
-	r.pose(dur, func(sp *Spin) float64 { return sp.DegreesAt(0) })
-	for i := range r.nodes {
-		n := &r.nodes[i]
-		dp, dr, ds := transformDelta(locals[i], n.node.Local)
+		dp, dr, ds = transformDelta(s.local, e.local)
 		if dp <= SeamPosTol && dr <= SeamRotTolDeg && ds <= SeamScaleTol {
 			continue
 		}
-		field, fix := w.seamChannel(n)
-		w.warn(diag.CodeLoopSeam, diag.StageSweep, field, n.id,
-			fmt.Sprintf("%q does not end the loop where frame 1 starts: at t=%.6g s it is %s from t=0", n.id, dur, seamChange(dp, dr, ds)),
-			fix,
-			[]int{1, w.spec.Frames})
+		field, fix := w.seamTrack(id)
+		w.warn(diag.CodeLoopSeam, field, id,
+			fmt.Sprintf("%q does not end the loop where frame 1 starts: at t=%.6g s it is %s from t=0", id, length.Seconds(), seamChange(dp, dr, ds)),
+			fix, []int{1, c.Frames})
+	}
+	if ok0 && ok1 {
+		w.cameraSeam(cam0, cam1, track0, track1)
 	}
 	return st
 }
 
-// seamChannel returns the spec field a loop-seam finding on n is placed on, and its fix: n's first keyed track, else the IK chain that turns it, else its spin.
-func (w *sweeper) seamChannel(n *animNode) (field, fix string) {
-	dur := w.spec.Duration()
-	for i, tr := range w.spec.Keys {
-		if tr.Node == n.id && slices.Contains(n.tracks[:], &w.spec.Keys[i]) {
-			return loaderr.Path("keys", i), fmt.Sprintf("make each curve on %q end where it starts (the value at t=%.6g equal to the value at t=0), or set cycle to a period that divides %.6g s", n.id, dur, dur)
-		}
+// renderedCamera returns the camera the pose at t is rendered through, after Pose(t): the cutscene camera when one holds the view, with the index of its track, else the scene's current camera, with track -1. ok is false when there is neither.
+func (w *sweeper) renderedCamera(t time.Duration) (cam scene3d.Camera, track int, ok bool) {
+	if cc, ok := w.c.Camera(t); ok {
+		return *cc, w.c.cameraTrack(t), true
 	}
-	for i, ik := range w.spec.IK {
-		if ik.Upper == n.id || ik.Lower == n.id {
-			return loaderr.Path("ik", i), fmt.Sprintf("ik %q follows its target and its upper joint; loop the channels that move them so they return to their frame-1 pose at t=%.6g", ik.Name, dur)
-		}
+	sc, ok := w.c.sc.Built.ActiveCamera(w.c.aspect)
+	if !ok {
+		return cam, -1, false
 	}
-	return loaderr.Join(loaderr.Path("spin", w.spinIndex(n.spin)), "degPerSec"), "make the spin end on a whole number of turns"
+	return *sc, -1, true
 }
 
-// worlds returns the world transform of every built object, in document order.
-func (w *sweeper) worlds() []math3d.Transform {
-	out := make([]math3d.Transform, 0, len(w.sc.Order))
-	for _, id := range w.sc.Order {
-		if n := w.sc.Built.Objects[id]; n != nil {
-			out = append(out, n.WorldTransform())
-		}
+// cameraSeam reports loop-seam when the camera frame 1 is rendered through, cam0, is not where the one at t = length, cam1, is: the loop cuts between them. track0 and track1 are the cutscene camera tracks holding the view at each end, -1 for the scene's camera, so a loop that hands the view between a cutscene camera and the scene's is caught too.
+func (w *sweeper) cameraSeam(cam0, cam1 scene3d.Camera, track0, track1 int) {
+	c := w.c
+	dp := float64(cam1.Pos.Sub(cam0.Pos).Len())
+	dr := angleDeg(cam0.Rot, cam1.Rot)
+	if dp <= SeamPosTol && dr <= SeamRotTolDeg {
+		return
 	}
-	return out
+	label := func(i int) string {
+		if i < 0 {
+			return "the scene's camera"
+		}
+		return fmt.Sprintf("camera track %q", trackLabel(c.Cutscene.Tracks[i], i))
+	}
+	at := track1
+	if at < 0 {
+		at = track0
+	}
+	field := loaderr.Path("tracks", at)
+	sec := c.Length().Seconds()
+	switch {
+	case track0 >= 0 && track1 >= 0:
+		w.warn(diag.CodeLoopSeam, field, "",
+			fmt.Sprintf("the cutscene camera does not end the loop where frame 1 starts: at t=%.6g s it is %s from t=0", sec, seamChange(dp, dr, 0)),
+			"end the last camera clip on the shot the first one starts with", []int{1, c.Frames})
+	default:
+		w.warn(diag.CodeLoopSeam, field, "",
+			fmt.Sprintf("the loop cuts between cameras: frame 1 is framed through %s and t=%.6g s through %s, %s from it", label(track0), sec, label(track1), seamChange(dp, dr, 0)),
+			"start a camera clip at 0s on the shot the loop ends on, or set blendOut so the view is back on the scene's camera at the end", []int{1, c.Frames})
+	}
 }
 
-// transformDelta returns how far b is from a: the position distance, the rotation angle in degrees and the largest scale component difference. The angle is 2·atan2(|v|, |w|) of a⁻¹·b in float64, which stays accurate near zero where acos does not.
-func transformDelta(a, b math3d.Transform) (pos, rotDeg, scale float64) {
-	pos = float64(b.Pos.Sub(a.Pos).Len())
-	d := quat(a.Rot).conj().mul(quat(b.Rot))
-	rotDeg = 2 * math.Atan2(math.Sqrt(d.x*d.x+d.y*d.y+d.z*d.z), math.Abs(d.w)) * 180 / math.Pi
-	s := b.Scale.Sub(a.Scale)
-	scale = float64(max(abs32(s.X), abs32(s.Y), abs32(s.Z)))
-	return pos, rotDeg, scale
+// seamTrack returns the cutscene field a loop-seam finding on object id is placed on, and its fix: the first animation clip that keys it, else the actor track that moves it, else the ik track that turns it, else length.
+func (w *sweeper) seamTrack(id string) (field, fix string) {
+	cs := &w.c.Cutscene
+	sec := w.c.Length().Seconds()
+	for _, kt := range w.keyedTracks() {
+		if kt.object == id {
+			return loaderr.Path("tracks", kt.track, "clips", kt.clip, "animation"), fmt.Sprintf("make each track of %s that keys %q end where it starts (its value at t=%.6g s of the cutscene equal to its value at t=0), or loop the animation with a length that divides %.6g s", kt.af.Path, id, sec, sec)
+		}
+	}
+	for i, tr := range cs.Tracks {
+		if tr.Kind == cutscene.TrackActor && tr.Target == id {
+			return loaderr.Path("tracks", i), fmt.Sprintf("end the track's last clip with %q where its first clip starts it", id)
+		}
+	}
+	for i, tr := range cs.Tracks {
+		if tr.Kind == cutscene.TrackIK && (tr.Upper == id || tr.Lower == id) {
+			return loaderr.Path("tracks", i), fmt.Sprintf("ik %q follows its goal and its upper joint; loop the tracks that move them so they return to their frame-1 pose at t=%.6g s", trackLabel(tr, i), sec)
+		}
+	}
+	return "length", "make every track end the loop where it starts"
 }
 
 // seamChange describes the parts of a seam jump that exceed their tolerance.

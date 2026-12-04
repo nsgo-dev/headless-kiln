@@ -2,17 +2,17 @@
 
 ![A pelican pedalling a red bicycle](../../../../docs/images/pelican.gif)
 
-A pelican pedals a bicycle in a 2 second loop: 24 frames at 12 fps. The scene is `pelican.scene.yaml`, an NSGo Game scene file, and the motion is the sidecar `pelican.anim.yaml`.
+A pelican pedals a bicycle in a 2 second loop: 24 frames at the default 12 fps. The scene is `pelican.scene.yaml`, an NSGo Game scene file, and the motion is the NSGo Game timeline cutscene `pelican.cutscene.yaml`, which plays the animation files `spin.animation.yaml` and `ride.animation.yaml` and solves the legs with ik tracks.
 
 ## Run it
 
 From `apps/kiln` (the output lands in the repository's ignored `out/`):
 
 ```sh
-go run ./cmd/kiln check   examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.anim.yaml
-go run ./cmd/kiln inspect examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.anim.yaml -track ankle_r,pedal_r_foot -json
-go run ./cmd/kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.anim.yaml -only 1,7,13,19 -size 320x180 -o ../../out/pelican-keys
-go run ./cmd/kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.anim.yaml -size 480x270 -ss 2 -gif -o ../../out/pelican
+go run ./cmd/kiln check   examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop
+go run ./cmd/kiln inspect examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -track ankle_r,pedal_r_foot -json
+go run ./cmd/kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -only 1,7,13,19 -size 320x180 -o ../../out/pelican-keys
+go run ./cmd/kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif -o ../../out/pelican
 ```
 
 `check` sweeps every frame on the CPU in well under a second and prints only a `coarse-shadow` info: the thin spokes are narrower than four shadow-map texels. The last command renders 24 frames at 960x540 internally (480x270 with 2x supersampling), about 2-3 s a frame on a 12-core machine, and writes `anim.gif`, `contact.png`, the frames and `manifest.json`.
@@ -27,11 +27,11 @@ The bicycle faces +X with its right side towards +Z, so the wheels and the crank
 - `pelican` sits on the seat. The body, wings, neck parts, skull and eyes are scaled primitive meshes on leaves; the tail and beak are extruded polygons; the pouch is the one real boolean, an egg minus a wider egg set higher.
 - Each leg is a chain of unscaled joints `hip_*` → `knee_*` → `ankle_*` with the thigh, shin and webbed foot as leaves, so IK can turn the joints without shearing anything.
 
-The sidecar animates it:
+The cutscene animates it:
 
-- `crank` spins at -360°/s, two turns in the loop; `pedal_r` and `pedal_l` spin at +360°/s, which cancels the crank's turn, so the pedals stay level.
-- The wheels spin at -360°/s. That is 30° a frame, less than half the 90° between spokes, so they read as turning forward rather than backward, and two whole turns, so the reflector closes the loop.
-- `pelican` bobs 15 mm and `head` sways ±4° once a second.
-- Two-bone IK puts each ankle on its pedal's foot target, with the knee bending towards a pole in front of and above it, in the leg's plane.
+- `spin.animation.yaml` turns `crank` by -4π radians over the 2 s, two turns at -360°/s; `pedal_r` and `pedal_l` turn by +4π, which cancels the crank's turn, so the pedals stay level.
+- The wheels turn the same -4π. That is 30° a frame, less than half the 90° between spokes, so they read as turning forward rather than backward, and two whole turns, so the reflector closes the loop.
+- `ride.animation.yaml`, a 1 s animation with `loop: true`, bobs `pelican` 15 mm and sways `head` ±4°, twice in the loop.
+- The ik tracks `leg_r` and `leg_l` put each ankle on its pedal's foot target, with the knee bending towards a pole in front of and above it, in the leg's plane.
 
-Every rate fits a whole number of cycles into the 2 s loop, so `check` finds no seam. The example's tests in `internal/cli/examples_test.go` hold `check` clean, keep each ankle within 1 mm of its pedal and each pedal level at every frame, and compare world poses (at 1e-4) and two 64x36 frames with goldens.
+Every track ends where it starts, a whole number of turns or cycles into the 2 s loop, so `check -loop` finds no seam. The example's tests in `internal/cli/examples_test.go` hold `check` clean, keep each ankle within 1 mm of its pedal and each pedal level at every frame, and compare world poses (at 1e-4) and two 64x36 frames with goldens.

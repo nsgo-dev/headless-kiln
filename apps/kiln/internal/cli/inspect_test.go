@@ -106,7 +106,7 @@ func TestInspectTrack(t *testing.T) {
 	if sp := doc.Tracks["spinner"]; sp[0] != sp[2] || sp[0] != (scene.Vec{0, 0.3, 0}) {
 		t.Errorf("spinner track = %v", sp)
 	}
-	if doc.Scene.Frame != 2 || doc.Scene.Time != 1.0/12 {
+	if doc.Scene.Frame != 2 || math.Abs(doc.Scene.Time-1.0/12) > 1e-9 {
 		t.Errorf("pose: frame %d time %v", doc.Scene.Frame, doc.Scene.Time)
 	}
 	for _, n := range doc.Nodes {
@@ -116,7 +116,7 @@ func TestInspectTrack(t *testing.T) {
 				t.Errorf("crate at %v, its track says %v at frame 2", n.World.Pos, doc.Tracks["crate"][1])
 			}
 		case "spinner":
-			if !slices.Equal(n.AnimatedBy, []string{"spin"}) {
+			if !slices.Equal(n.AnimatedBy, []string{"animation"}) {
 				t.Errorf("spinner animatedBy = %v", n.AnimatedBy)
 			}
 		}
@@ -282,13 +282,13 @@ func TestCheckFindings(t *testing.T) {
 	}
 
 	code, stdout, _ = runCapture(t, "check", spinScene, "-anim", badAnim)
-	if code != ExitFailed || !strings.Contains(stdout, badAnim+":5:") || !strings.Contains(stdout, "error anim-node-missing") {
+	if code != ExitFailed || !strings.Contains(stdout, badAnim+":8:") || !strings.Contains(stdout, "error anim-node-missing") {
 		t.Errorf("bad anim: exit %d\n%s", code, stdout)
 	}
 
 	// The sweep runs over every frame: the spinner's off-axis geometry is a warning, so the check passes.
 	code, stdout, _ = runCapture(t, "check", spinScene, "-anim", spinAnim)
-	if code != ExitOK || !strings.Contains(stdout, spinAnim+":6:6: warning pivot-off-axis: ") || !strings.Contains(stdout, "warning floating-part: ") {
+	if code != ExitOK || !strings.Contains(stdout, "testdata/spin.animation.yaml:6:5: warning pivot-off-axis: ") || !strings.Contains(stdout, "warning floating-part: ") {
 		t.Errorf("spin: exit %d\n%s", code, stdout)
 	}
 
@@ -315,5 +315,18 @@ func TestCheckUsageErrors(t *testing.T) {
 		if code != ExitUsage || stdout != "" {
 			t.Errorf("check %v: exit %d, stdout %q, stderr:\n%s", args, code, stdout, stderr)
 		}
+	}
+}
+
+// TestInspectCameraTrack checks that inspect names the cutscene camera track a pose is seen through as cameraTrack, the key render -json and manifest.json use, and leaves out the camera object.
+func TestInspectCameraTrack(t *testing.T) {
+	cut := filepath.Join(t.TempDir(), "shot.cutscene.yaml")
+	text := "version: 2\nkind: timeline\nlength: 250ms\ntracks:\n  - id: overhead\n    kind: camera\n    clips:\n      - {start: 0s, duration: 250ms, action: shot, pos: [0, 4, 0.01], lookAt: [0, 0, 0]}\n"
+	if err := os.WriteFile(cut, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, doc, stdout := inspectDoc(t, spinScene, "-anim", cut, "-frame", "2", "-size", tinySize)
+	if doc.Camera == nil || doc.Camera.CameraTrack != "overhead" || doc.Camera.Object != "" || !strings.Contains(stdout, `"cameraTrack": "overhead"`) {
+		t.Errorf("camera = %+v", doc.Camera)
 	}
 }

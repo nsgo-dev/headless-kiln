@@ -1,5 +1,0 @@
-version: 1
-fps: 12
-frames: 3
-spin:
-  - {node: spinnr, axis: [0, 1, 0], degPerSec: 360}

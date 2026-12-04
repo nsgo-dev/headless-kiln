@@ -76,3 +76,20 @@ layers:
                     children:
                       - id: toe
                         x: 0.1
+      - id: cam
+        "y": 0.8
+        posZ: 3
+        camera:
+          fov: 40
+          current: true
+      # A chain whose upper joint is scaled unevenly, which an ik track refuses.
+      - id: stretch
+        x: 2
+        "y": 1
+        scaleX: 2
+        children:
+          - id: shin2
+            "y": -0.4
+            children:
+              - id: foot2
+                "y": -0.4

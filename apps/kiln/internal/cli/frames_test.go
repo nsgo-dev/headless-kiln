@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/draw"
 	"image/gif"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -23,9 +24,11 @@ import (
 // The fixture: a box on a pivot that spins 360 degrees per second about Y, three frames at 12 fps, rendered at 32x18.
 const (
 	spinScene = "testdata/spin.scene.yaml"
-	spinAnim  = "testdata/spin.anim.yaml"
-	badAnim   = "testdata/bad.anim.yaml"
-	tinySize  = "32x18"
+	spinAnim  = "testdata/spin.cutscene.yaml"
+	badAnim   = "testdata/bad.cutscene.yaml"
+	// spinAnimation is the animation file spinAnim plays, as the manifest names it.
+	spinAnimation = "testdata/spin.animation.yaml"
+	tinySize      = "32x18"
 )
 
 // runApp runs kiln with args on an app whose lookPath is lookPath.
@@ -128,8 +131,12 @@ func TestFramesWritesFramesManifestAndSheet(t *testing.T) {
 	if m.Scene != spinScene || m.SceneSHA256 != media.SHA256(sceneData) || m.Anim != spinAnim || m.AnimSHA256 != media.SHA256(animData) {
 		t.Errorf("inputs = %q %s %q %s", m.Scene, m.SceneSHA256, m.Anim, m.AnimSHA256)
 	}
-	if m.FPS != 12 || m.Frames != 3 || m.Width != 32 || m.Height != 18 || m.SS != 1 {
-		t.Errorf("fps %d frames %d size %dx%d ss %d", m.FPS, m.Frames, m.Width, m.Height, m.SS)
+	spinData, _ := os.ReadFile(spinAnimation)
+	if want := []media.InputFile{{File: spinAnimation, SHA256: media.SHA256(spinData)}}; !reflect.DeepEqual(m.AnimFiles, want) {
+		t.Errorf("animation files %+v, want %+v", m.AnimFiles, want)
+	}
+	if m.FPS != 12 || m.Frames != 3 || m.Length != 0.25 || m.Loop || m.Width != 32 || m.Height != 18 || m.SS != 1 {
+		t.Errorf("fps %d frames %d length %v loop %v size %dx%d ss %d", m.FPS, m.Frames, m.Length, m.Loop, m.Width, m.Height, m.SS)
 	}
 	if m.Renderer != media.Renderer || m.GOARCH != runtime.GOARCH || m.GoVersion != runtime.Version() {
 		t.Errorf("renderer %q goarch %q go %q", m.Renderer, m.GOARCH, m.GoVersion)
@@ -142,7 +149,7 @@ func TestFramesWritesFramesManifestAndSheet(t *testing.T) {
 	}
 	for i, f := range m.Rendered {
 		n := i + 1
-		if f.Frame != n || f.T != float64(n-1)/12 || f.File != media.FrameName(n) || f.MS < 0 {
+		if f.Frame != n || math.Abs(f.T-float64(n-1)/12) > 1e-9 || f.CameraTrack != "" || f.File != media.FrameName(n) || f.MS < 0 {
 			t.Errorf("rendered[%d] = %+v", i, f)
 		}
 		img := readPNG(t, filepath.Join(dir, f.File))
@@ -223,6 +230,26 @@ func TestFramesGIFAndNoSheet(t *testing.T) {
 	}
 }
 
+// TestFramesFPSAndLoop checks that -fps sets the frame count and times and -loop makes the GIF repeat.
+func TestFramesFPSAndLoop(t *testing.T) {
+	dir, m := renderFrames(t, "-fps", "24", "-loop", "-gif", "-sheet=false")
+	if m.FPS != 24 || m.Frames != 6 || !m.Loop || len(m.Rendered) != 6 || math.Abs(m.Rendered[1].T-1.0/24) > 1e-9 {
+		t.Fatalf("fps %d frames %d loop %v rendered %d", m.FPS, m.Frames, m.Loop, len(m.Rendered))
+	}
+	f, err := os.Open(filepath.Join(dir, gifName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	g, err := gif.DecodeAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.LoopCount != 0 || g.Delay[0] != 4 {
+		t.Errorf("loop count %d, delay %d", g.LoopCount, g.Delay[0])
+	}
+}
+
 func TestFramesJSON(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 	code, stdout, stderr := runCapture(t, "frames", spinScene, "-anim", spinAnim, "-size", tinySize, "-o", dir, "-only", "1", "-json")
@@ -265,6 +292,10 @@ func TestFramesUsageErrors(t *testing.T) {
 		{"only past end", []string{spinScene, "-anim", spinAnim, "-only", "1,4"}, "-only frame 4 is past the last frame, 3"},
 		{"mp4 with gaps", []string{spinScene, "-anim", spinAnim, "-only", "1,3", "-mp4"}, "-mp4 needs consecutive frames, got 1,3"},
 		{"bad size", []string{spinScene, "-anim", spinAnim, "-size", "0x5"}, "invalid value"},
+		{"fps zero", []string{spinScene, "-anim", spinAnim, "-fps", "0"}, "-fps"},
+		{"fps too high", []string{spinScene, "-anim", spinAnim, "-fps", "241"}, "-fps"},
+		{"loop with a fractional frame count", []string{spinScene, "-anim", spinAnim, "-fps", "10", "-loop"}, "-loop needs a length that is a whole number of frames"},
+		{"less than a frame", []string{spinScene, "-anim", spinAnim, "-fps", "1"}, "less than one frame at -fps 1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -289,7 +320,7 @@ func TestFramesAnimErrorsRenderNothing(t *testing.T) {
 	}
 	var doc framesResult
 	decodeOne(t, stdout, &doc)
-	if doc.OK || doc.Manifest != nil || len(doc.Diagnostics) == 0 || doc.Diagnostics[0].Code != diag.CodeAnimNodeMissing || doc.Diagnostics[0].Line != 5 {
+	if doc.OK || doc.Manifest != nil || len(doc.Diagnostics) == 0 || doc.Diagnostics[0].Code != diag.CodeAnimNodeMissing || doc.Diagnostics[0].Line != 8 {
 		t.Errorf("document = %+v", doc)
 	}
 	if exists(dir) {
@@ -297,7 +328,7 @@ func TestFramesAnimErrorsRenderNothing(t *testing.T) {
 	}
 	// Without -json the same diagnostic goes to stderr as a line.
 	code, stdout, stderr = runCapture(t, "frames", spinScene, "-anim", badAnim, "-o", dir)
-	if code != ExitFailed || stdout != "" || !strings.Contains(stderr, "testdata/bad.anim.yaml:5:") || !strings.Contains(stderr, "error anim-node-missing") {
+	if code != ExitFailed || stdout != "" || !strings.Contains(stderr, "testdata/bad.cutscene.yaml:8:") || !strings.Contains(stderr, "error anim-node-missing") {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}
 }

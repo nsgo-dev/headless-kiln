@@ -20,10 +20,10 @@ import (
 // update rewrites the goldens under testdata/golden. It is the package's one -update flag; every golden test in package cli reads it.
 var update = flag.Bool("update", false, "rewrite the goldens in testdata/golden")
 
-// The pelican example: a pelican pedalling a bicycle, 24 frames at 12 fps, looping.
+// The pelican example: a pelican pedalling a bicycle, a 2 s cutscene that loops, 24 frames at the default 12 fps.
 const (
 	pelicanScene = "../../examples/pelican/pelican.scene.yaml"
-	pelicanAnim  = "../../examples/pelican/pelican.anim.yaml"
+	pelicanAnim  = "../../examples/pelican/pelican.cutscene.yaml"
 )
 
 // Tolerances of the example goldens: poses carry the cross-architecture guarantee at 1e-4; the tiny renders follow the render package's tolerant pixel policy.
@@ -35,7 +35,7 @@ const (
 
 // TestPelicanCheck runs kiln check over every frame of the example and requires a clean result: no errors and no warnings, so in particular no floating parts, nothing outside the view, no IK findings and no loop seam.
 func TestPelicanCheck(t *testing.T) {
-	code, stdout, stderr := runApp(t, nil, "check", pelicanScene, "-anim", pelicanAnim, "-json")
+	code, stdout, stderr := runApp(t, nil, "check", pelicanScene, "-anim", pelicanAnim, "-loop", "-json")
 	var doc checkResult
 	decodeOne(t, stdout, &doc)
 	if code != ExitOK || !doc.OK || doc.Error != "" {
@@ -48,14 +48,14 @@ func TestPelicanCheck(t *testing.T) {
 	}
 }
 
-// TestPelicanBrokenAnimNoCascade checks that when the sidecar does not parse, check and inspect report it without the framing findings of the unposed rest pose: at rest the ankles float off the pedals that IK puts them on, and a fix moving them would damage the scene.
+// TestPelicanBrokenAnimNoCascade checks that when the cutscene does not parse, check and inspect report it without the framing findings of the unposed rest pose: at rest the ankles float off the pedals that IK puts them on, and a fix moving them would damage the scene.
 func TestPelicanBrokenAnimNoCascade(t *testing.T) {
 	data, err := os.ReadFile(pelicanAnim)
 	if err != nil {
 		t.Fatal(err)
 	}
-	broken := filepath.Join(t.TempDir(), "broken.anim.yaml")
-	if err := os.WriteFile(broken, []byte(strings.Replace(string(data), "version: 1\n", "version: 2\n", 1)), 0o644); err != nil {
+	broken := filepath.Join(t.TempDir(), "broken.cutscene.yaml")
+	if err := os.WriteFile(broken, []byte(strings.Replace(string(data), "version: 2\n", "version: 3\n", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, cmd := range []string{"check", "inspect"} {
@@ -66,7 +66,7 @@ func TestPelicanBrokenAnimNoCascade(t *testing.T) {
 			t.Fatalf("%s: exit %d, ok %v, stderr %q, diagnostics %v", cmd, code, doc.OK, stderr, doc.Diagnostics)
 		}
 		if hasCode(doc.Diagnostics, diag.CodeFloatingPart) {
-			t.Errorf("%s: floating-part reported at the rest pose of a sidecar that failed: %v", cmd, doc.Diagnostics)
+			t.Errorf("%s: floating-part reported at the rest pose of a cutscene that failed: %v", cmd, doc.Diagnostics)
 		}
 	}
 }
@@ -74,9 +74,8 @@ func TestPelicanBrokenAnimNoCascade(t *testing.T) {
 // TestPelicanFeetOnPedals poses the example at eight frames spread over the clip and checks that each ankle sits on its pedal's foot target.
 func TestPelicanFeetOnPedals(t *testing.T) {
 	in := loadPelican(t)
-	spec := in.rig.Spec()
 	for _, n := range []int{1, 4, 7, 10, 13, 16, 19, 22} {
-		in.rig.Pose(spec.Time(n))
+		in.clip.Pose(in.clip.Time(n))
 		for _, side := range []string{"r", "l"} {
 			ankle, foot := in.sc.Built.Objects["ankle_"+side], in.sc.Built.Objects["pedal_"+side+"_foot"]
 			if ankle == nil || foot == nil {
@@ -93,14 +92,13 @@ func TestPelicanFeetOnPedals(t *testing.T) {
 // TestPelicanPedalsLevel checks that the counter-spun pedals keep their rest orientation in the world at every frame while the crank turns.
 func TestPelicanPedalsLevel(t *testing.T) {
 	in := loadPelican(t)
-	spec := in.rig.Spec()
-	in.rig.Pose(0)
+	in.clip.Pose(0)
 	rest := map[string]math3d.Quat{}
 	for _, id := range []string{"pedal_r", "pedal_l", "crank"} {
 		rest[id] = in.sc.Built.Objects[id].WorldTransform().Rot
 	}
-	for n := 2; n <= spec.Frames; n++ {
-		in.rig.Pose(spec.Time(n))
+	for n := 2; n <= in.clip.Frames; n++ {
+		in.clip.Pose(in.clip.Time(n))
 		for _, id := range []string{"pedal_r", "pedal_l"} {
 			if deg := angleDeg(rest[id], in.sc.Built.Objects[id].WorldTransform().Rot); deg > 0.01 {
 				t.Errorf("frame %d: %s turned %.4f degrees from level", n, id, deg)
@@ -123,10 +121,10 @@ func angleDeg(a, b math3d.Quat) float64 {
 	return 2 * math.Acos(min(1, dot)) * 180 / math.Pi
 }
 
-// loadPelican loads the example scene and compiles its animation, failing on any error diagnostic.
+// loadPelican loads the example scene and binds its cutscene at 12 fps, looping, failing on any error diagnostic.
 func loadPelican(t *testing.T) *renderInputs {
 	t.Helper()
-	in, err := loadRenderInputs(pelicanScene, pelicanAnim, "")
+	in, err := loadRenderInputs(pelicanScene, &common{anim: pelicanAnim, fps: 12, loop: true, size: size{960, 540}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,8 +133,8 @@ func loadPelican(t *testing.T) *renderInputs {
 			t.Fatalf("%s", d.String())
 		}
 	}
-	if in.rig == nil {
-		t.Fatal("the example's animation did not compile")
+	if in.clip == nil {
+		t.Fatal("the example's cutscene did not load")
 	}
 	return in
 }
@@ -163,12 +161,11 @@ type pelicanNodePose struct {
 // TestPelicanPoseGolden compares the world transform of every object at frames 1, 4, 7, 13 and 19 with testdata/golden/pelican.pose.json at 1e-4. Regenerate with go test ./internal/cli -run TestPelicanPoseGolden -update.
 func TestPelicanPoseGolden(t *testing.T) {
 	in := loadPelican(t)
-	spec := in.rig.Spec()
 	got := pelicanPose{Scene: filepath.Base(pelicanScene), Anim: filepath.Base(pelicanAnim)}
 	for _, n := range []int{1, 4, 7, 13, 19} {
-		tt := spec.Time(n)
-		in.rig.Pose(tt)
-		p := pelicanPoseAtT{T: tt}
+		tt := in.clip.Time(n)
+		in.clip.Pose(tt)
+		p := pelicanPoseAtT{T: tt.Seconds()}
 		for _, id := range in.sc.Order {
 			node := in.sc.Built.Objects[id]
 			if node == nil {

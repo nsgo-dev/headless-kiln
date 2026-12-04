@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"math"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -26,14 +27,14 @@ func renderJSON(t *testing.T, extra ...string) (int, renderResult) {
 }
 
 func TestRenderJSONPosed(t *testing.T) {
-	code, doc := renderJSON(t, "-anim", spinAnim, "-t", "0.5")
+	code, doc := renderJSON(t, "-anim", spinAnim, "-t", "0.2")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %+v", code, doc)
 	}
 	if !doc.OK || doc.Command != "render" || doc.Version != 1 || doc.Diagnostics == nil || doc.Error != "" {
 		t.Errorf("document = %+v", doc)
 	}
-	if doc.Scene != spinScene || doc.Anim != spinAnim || doc.T != 0.5 || doc.Frame != 0 || doc.Width != 32 || doc.Height != 18 || doc.SS != 1 || doc.GOARCH != runtime.GOARCH {
+	if doc.Scene != spinScene || doc.Anim != spinAnim || doc.T != 0.2 || doc.Frame != 0 || doc.Width != 32 || doc.Height != 18 || doc.SS != 1 || doc.GOARCH != runtime.GOARCH {
 		t.Errorf("document = %+v", doc)
 	}
 	if doc.Render == nil || doc.Render.VisibleItems == 0 || doc.Render.Triangles == 0 || doc.MS < 0 {
@@ -48,15 +49,15 @@ func TestRenderJSONPosed(t *testing.T) {
 func TestRenderPoses(t *testing.T) {
 	_, still := renderJSON(t)
 	_, t0 := renderJSON(t, "-anim", spinAnim, "-t", "0")
-	_, half := renderJSON(t, "-anim", spinAnim, "-t", "0.5")
+	_, half := renderJSON(t, "-anim", spinAnim, "-t", "0.2")
 	_, f2 := renderJSON(t, "-anim", spinAnim, "-frame", "2")
 	if still.PixelSHA256 != t0.PixelSHA256 {
 		t.Error("the pose at t=0 differs from the scene at rest")
 	}
 	if half.PixelSHA256 == t0.PixelSHA256 {
-		t.Error("-t 0.5 rendered the rest pose")
+		t.Error("-t 0.2 rendered the rest pose")
 	}
-	if f2.Frame != 2 || f2.T != 1.0/12 {
+	if f2.Frame != 2 || math.Abs(f2.T-1.0/12) > 1e-9 || f2.CameraTrack != "" {
 		t.Errorf("-frame 2: frame %d t %v", f2.Frame, f2.T)
 	}
 	_, m := renderFrames(t, "-only", "2", "-sheet=false")
@@ -126,6 +127,10 @@ func TestRenderUsageErrors(t *testing.T) {
 		{"-t without -anim", []string{spinScene, "-t", "1"}, "-t needs -anim"},
 		{"-frame past end", []string{spinScene, "-anim", spinAnim, "-frame", "4"}, "-frame 4 is past the last frame"},
 		{"-t and -frame", []string{spinScene, "-anim", spinAnim, "-t", "1", "-frame", "1"}, "mutually exclusive"},
+		{"-t past end", []string{spinScene, "-anim", spinAnim, "-t", "0.3"}, "-t 0.3 is past the end of testdata/spin.cutscene.yaml, which is 250ms long"},
+		{"-t beyond time.Duration", []string{spinScene, "-anim", spinAnim, "-t", "1e10"}, "-t 1e+10 is past the end of testdata/spin.cutscene.yaml, which is 250ms long"},
+		{"-fps without -anim", []string{spinScene, "-fps", "24"}, "-fps"},
+		{"-loop without -anim", []string{spinScene, "-loop"}, "-loop"},
 		{"bad size", []string{spinScene, "-size", "32"}, "want WxH"},
 		{"zero size", []string{spinScene, "-size", "0x18"}, "between 1 and"},
 		{"too large with -ss", []string{spinScene, "-size", "4000x10", "-ss", "3"}, "larger than 8192x8192"},

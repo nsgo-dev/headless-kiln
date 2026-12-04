@@ -12,6 +12,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
@@ -297,6 +298,8 @@ type common struct {
 	msaa   int
 	shadow int
 	anim   string
+	fps    int
+	loop   bool
 	camera string
 	json   bool
 
@@ -318,11 +321,13 @@ func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 		fs.Var(&c.size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
 	}
 	fs.IntVar(&c.shadow, "shadow-res", 0, "width and height in `texels` of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it")
-	fs.StringVar(&c.anim, "anim", "", "animation sidecar `file` (*.anim.yaml)")
-	fs.StringVar(&c.camera, "camera", "", "render through the camera object with this `id` instead of the scene's current camera")
+	fs.StringVar(&c.anim, "anim", "", "timeline cutscene `file` (*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument")
+	fs.IntVar(&c.fps, "fps", anim.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim, 1-%d: the clip has round(length*N) frames, and frame n is posed at t=(n-1)/N", anim.MaxFPS))
+	fs.BoolVar(&c.loop, "loop", false, "-anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames")
+	fs.StringVar(&c.camera, "camera", "", "render through the camera object with this `id` instead of the scene's current camera; a camera track of -anim takes over once its first clip starts")
 	fs.BoolVar(&c.json, "json", false, "write one JSON document to stdout, also on failure")
 	if pose {
-		fs.Float64Var(&c.t, "t", 0, "pose time in `seconds`; excludes -frame")
+		fs.Float64Var(&c.t, "t", 0, "pose time in `seconds`, from 0 to the length of -anim; excludes -frame")
 		fs.IntVar(&c.frame, "frame", 0, "pose at 1-based frame `n` of -anim, at t=(n-1)/fps; excludes -t")
 	}
 	return c
@@ -335,6 +340,23 @@ func (c *common) validate(fs *flag.FlagSet) error {
 	}
 	if c.msaa != 0 && c.msaa != 1 && c.msaa != 4 {
 		return usagef("-msaa must be 0, 1 or 4, got %d", c.msaa)
+	}
+	if c.fps < 1 || c.fps > anim.MaxFPS {
+		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, c.fps)
+	}
+	if c.anim == "" {
+		var flags []string
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "fps" || f.Name == "loop" {
+				flags = append(flags, "-"+f.Name)
+			}
+		})
+		switch len(flags) {
+		case 1:
+			return usagef("%s needs -anim, the cutscene it times", flags[0])
+		case 2:
+			return usagef("%s need -anim, the cutscene they time", strings.Join(flags, " and "))
+		}
 	}
 	if !render.ValidShadowRes(c.shadow) {
 		return usagef("-shadow-res must be 0 or a power of two from 16 to 8192, got %d", c.shadow)
