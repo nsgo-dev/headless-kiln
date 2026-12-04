@@ -329,7 +329,7 @@ ik:
 
 <!-- kiln: output check pedal.scene.yaml -anim slips.anim.yaml -->
 ```text
-pedal.scene.yaml:21:11: info coarse-shadow: one shadow-map texel is 0.0049 m, more than a quarter of "spindle_l" (0.015 m across), so its shadow will be blocky or missing; fix: shrink the scene's extent, usually the ground: the 512 px shadow map spans every drawable's bounds, 2.5 m across
+pedal.scene.yaml:21:11: info coarse-shadow: one shadow-map texel is 0.0049 m, more than a quarter of "spindle_l" (0.015 m across), so its shadow will be blocky or missing; fix: pass -shadow-res 1024 (0.0024 m per texel), or set light.shadow.maxDistance to shadow only what is near the camera, or shrink the scene's extent, usually the ground: the 512 px shadow map spans 2.5 m
 slips.anim.yaml:6:36: warning spin-fractional-loop: "crank" turns -700° over the 2 s loop, 20° off a multiple of 360°, so it jumps at the loop seam [frames 1,24]; fix: set degPerSec to -360, which turns 2 × 360° over the loop
 slips.anim.yaml:7:6: error anim-node-missing: no object "pedal_left" in the scene; fix: the nearest id is "pedal_l"
 ```
@@ -340,9 +340,9 @@ The `[frames 1,24]` part lists the frames a finding holds for, merged into range
 
 kiln renders on NSGo's software GPU, on the CPU, with no window. A few things follow from the renderer it draws through:
 
-- The directional shadow map is 512 px and spans the bounds of everything drawn, so a large ground makes every shadow coarse (`coarse-shadow`). Keep the ground just large enough for the shot.
+- The directional shadow map is 512 px unless you pass `-shadow-res`, and spans the bounds of everything drawn, so a large ground makes every shadow coarse (`coarse-shadow`, whose fix names the resolution that would be fine). Keep the ground just large enough for the shot, or set the light's `shadow.maxDistance` so the map covers only what is within that distance of the camera.
 - Only the first light of each kind with `shadows: true` casts shadows (`extra-shadow-light`).
-- Some fields are valid but not drawn, such as light shadow settings, decals, particles and a procedural sky (`unrendered-field`).
+- Some fields are valid but not drawn, such as a light's `shadow.softness` and `shadow.cascades`, decals, particles and a procedural sky (`unrendered-field`); `shadow.bias`, `normalBias`, `opacity` and `maxDistance` are drawn.
 - For smoother edges render with `-msaa 4`, which costs about 15% more than one sample, or follow the scene's `environment.antialiasing` (`msaa2x` and `msaa4x` give 4 samples, as the software GPU has no 2x; `fxaa` is not applied). `-ss 2` or `-ss 3` renders N times larger in each direction and averages each N×N block, which also smooths shading detail inside triangles, at N² the cost. A scene with local fog volumes renders with one sample, because the fog pass reads the scene depth: `-msaa 4` is then an error, and `msaa4x` in the scene falls back to one sample.
 - A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
 
