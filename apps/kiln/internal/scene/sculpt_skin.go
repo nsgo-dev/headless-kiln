@@ -1,0 +1,291 @@
+package scene
+
+import (
+	"errors"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// sculptRootName is the name of the root node WrapSculptAsScene puts the mesh and the bones under, which a bone may not take, since a glTF node path names a node by its unique name.
+const sculptRootName = "main"
+
+// compileSculptBones validates doc.Bones and returns them compiled, with a name-to-index map. Each bone needs a unique name without '/' or '#' that is neither the sculpt's mesh node nor its root node, a parent declared before it, and a head distinct from its tail; there are at most render3d.MaxSkinJoints bones.
+func compileSculptBones(doc *SculptDoc) ([]sculptBone, map[string]int, error) {
+	if len(doc.Bones) == 0 {
+		return nil, nil, nil
+	}
+	if len(doc.Bones) > render3d.MaxSkinJoints {
+		return nil, nil, sculptFieldErr("bones", "has %d bones; a skin holds at most %d joints", len(doc.Bones), render3d.MaxSkinJoints)
+	}
+	meshName := doc.Name
+	if meshName == "" {
+		meshName = "sculpt"
+	}
+	bones := make([]sculptBone, 0, len(doc.Bones))
+	byName := make(map[string]int, len(doc.Bones))
+	for i, b := range doc.Bones {
+		field := func(key string) string { return loaderr.Path("bones", i, key) }
+		name := strings.TrimSpace(b.Name)
+		switch {
+		case name == "":
+			return nil, nil, sculptFieldErr(field("name"), "every bone needs a name")
+		case strings.ContainsAny(name, "/#"):
+			return nil, nil, sculptFieldErr(field("name"), "bone name %q contains '/' or '#', which a cutscene's node path reserves", name)
+		case name == meshName || name == sculptRootName:
+			return nil, nil, sculptFieldErr(field("name"), "bone name %q is also the name of the sculpt's %s node, so a cutscene could not name the bone; rename the bone", name, map[bool]string{true: "mesh", false: "root"}[name == meshName])
+		}
+		if _, dup := byName[name]; dup {
+			return nil, nil, sculptFieldErr(field("name"), "bone %q is declared twice", name)
+		}
+		if err := checkFinite(field("head"), b.Head[:]...); err != nil {
+			return nil, nil, err
+		}
+		if err := checkFinite(field("tail"), b.Tail[:]...); err != nil {
+			return nil, nil, err
+		}
+		if b.Head == b.Tail {
+			return nil, nil, sculptFieldErr(field("tail"), "bone %q has its tail at its head; give it a direction and length", name)
+		}
+		parent := -1
+		if pn := strings.TrimSpace(b.Parent); pn != "" {
+			pi, ok := byName[pn]
+			if !ok {
+				return nil, nil, sculptFieldErr(field("parent"), "parent %q is not a bone declared before %q (list parents before their children)", pn, name)
+			}
+			parent = pi
+		}
+		byName[name] = len(bones)
+		bones = append(bones, sculptBone{name: name, parent: parent, head: b.Head, tail: b.Tail})
+	}
+	return bones, byName, nil
+}
+
+// HasBones reports whether the sculpt declares a skeleton, which SkinSculpt binds the mesh to.
+func (f *SculptField) HasBones() bool { return len(f.bones) > 0 }
+
+// SculptBoneInfo reports one bone of a skinned sculpt.
+type SculptBoneInfo struct {
+	Name   string `json:"name"`
+	Parent string `json:"parent,omitempty"`
+	// InfluencedVertices counts the vertices the bone weights above zero, over every part.
+	InfluencedVertices int `json:"influencedVertices"`
+}
+
+// SculptSkin reports how SkinSculpt bound a sculpt to its bones.
+type SculptSkin struct {
+	Bones []SculptBoneInfo
+	// MaxInfluences is the most bones with a weight above zero on any one vertex, at most 4.
+	MaxInfluences int
+}
+
+// SkinSculpt binds sc, a sculpt wrapped by WrapSculptAsScene and painted by PaintSculpt (so its parts are final), to the bones of f, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). It adds one joint node per bone under the root node, in the bones' hierarchy, each at toWorld applied to its head with identity rotation and unit scale (so IK, which needs uniform scale, can turn it), builds a glTF-style skin whose inverse bind matrices invert the joints' rest world matrices (the mesh stays in the root's identity space, so every joint matrix is the identity at rest), and gives every part one set of four influences per vertex, evaluated at the vertex's sculpt-space position (see SculptField.boneWeights).
+func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, error) {
+	var out SculptSkin
+	if !f.HasBones() {
+		return out, errors.New("sculpt skin: the sculpt declares no bones")
+	}
+	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[sculptRootName] == nil {
+		return out, errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
+	}
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return out, errors.New("sculpt skin: the mesh transform is not invertible")
+	}
+	b := sc.Built
+	d := b.Drawables[0]
+	root := b.Layers[sculptRootName]
+
+	joints := make([]*scene3d.Node, len(f.bones))
+	world := make([]math3d.Vec3, len(f.bones))
+	for i, bn := range f.bones {
+		world[i] = toWorld.TransformPoint(vec3f(bn.head))
+		n := scene3d.NewNode(bn.name)
+		parent, local := root, world[i]
+		if bn.parent >= 0 {
+			parent, local = joints[bn.parent], world[i].Sub(world[bn.parent])
+		}
+		n.SetPosition(local)
+		if err := parent.AddChild(n); err != nil {
+			return out, err
+		}
+		joints[i] = n
+	}
+	ibm := make([]math3d.Mat4, len(joints))
+	for i, j := range joints {
+		m, ok := j.WorldMatrix().Inverse()
+		if !ok {
+			return out, errors.New("sculpt skin: a joint's rest matrix is not invertible")
+		}
+		ibm[i] = m
+	}
+	skin := &scenemodel.Skin{Name: d.Object, Joints: joints, InverseBind: ibm}
+	d.Skin = skin
+	b.Skins = append(b.Skins, skin)
+
+	out.Bones = make([]SculptBoneInfo, len(f.bones))
+	for i, bn := range f.bones {
+		out.Bones[i].Name = bn.name
+		if bn.parent >= 0 {
+			out.Bones[i].Parent = f.bones[bn.parent].name
+		}
+	}
+	ws := newSculptWeightScratch(f)
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
+		for v, pos := range p.Mesh.Positions {
+			q := inv.TransformPoint(pos)
+			js, w := f.boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
+			ps.Joints[v], ps.Weights[v] = js, w
+			infl := 0
+			for k, wk := range [4]float32{w.X, w.Y, w.Z, w.W} {
+				if wk > 0 {
+					infl++
+					out.Bones[js[k]].InfluencedVertices++
+				}
+			}
+			out.MaxInfluences = max(out.MaxInfluences, infl)
+		}
+		p.Skin = ps
+	}
+	return out, nil
+}
+
+func vec3f(v [3]float64) math3d.Vec3 {
+	return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+}
+
+// sculptWeightScratch holds the buffers boneWeights reuses across vertices.
+type sculptWeightScratch struct {
+	prim     []float64
+	mirrored []bool
+	bone     []float64
+	env      []float64
+	dists    []float64
+}
+
+func newSculptWeightScratch(f *SculptField) *sculptWeightScratch {
+	return &sculptWeightScratch{prim: make([]float64, len(f.prims)), mirrored: make([]bool, len(f.prims)), bone: make([]float64, len(f.bones)), env: make([]float64, len(f.bones)), dists: make([]float64, len(f.bones))}
+}
+
+// boneWeights returns the four strongest bone influences at (x, y, z) in sculpt space, normalised by render3d.NormalizeSkinWeights. Each primitive's share of the surface comes from SculptField.Blend widened to the skin blend radius, so the weights change smoothly across max(k, skinBlend) even where shapes meet with a hard edge, and goes to the primitive's bone, or to its mirrorBone where its reflection is the nearer side. The share of primitives without a bone is spread over all bones by distance to their segments (envelopeWeights). Ties keep the lower bone index.
+func (f *SculptField) boneWeights(x, y, z float64, s *sculptWeightScratch) ([4]uint16, math3d.Vec4) {
+	f.Blend(x, y, z, f.skinBlend, s.prim, s.mirrored)
+	clear(s.bone)
+	unbound := 0.0
+	for i, wi := range s.prim {
+		if wi == 0 {
+			continue
+		}
+		b := f.prims[i].bone
+		if s.mirrored[i] && f.prims[i].mirrorBone >= 0 {
+			b = f.prims[i].mirrorBone
+		}
+		if b < 0 {
+			unbound += wi
+			continue
+		}
+		s.bone[b] += wi
+	}
+	if unbound > 0 {
+		f.envelopeWeights([3]float64{x, y, z}, s.env, s.dists)
+		for j, e := range s.env {
+			s.bone[j] += unbound * e
+		}
+	}
+	var idx [4]uint16
+	var top [4]float64
+	for j, w := range s.bone {
+		insertTop4(&idx, &top, uint16(j), w)
+	}
+	if !(top[0] > 0) {
+		return [4]uint16{}, math3d.Vec4{X: 1}
+	}
+	scale := 1 / top[0]
+	return idx, render3d.NormalizeSkinWeights(math3d.Vec4{X: float32(top[0] * scale), Y: float32(top[1] * scale), Z: float32(top[2] * scale), W: float32(top[3] * scale)})
+}
+
+// envelopeWeights writes into env (one entry per bone, with dists as scratch of the same length) the envelope weights of point p in sculpt space, summing to 1 over at most four bones: a cubic Hermite falloff (1-t)²(1+2t) of the distance to each bone's head-tail segment within a radius of four skin blend radii, else inverse-square distance, else the nearest bone, ties to the lower bone index. It reimplements NSGo Game's unexported computeEnvelopeWeights (pkg/scenemodel/envelope_skin.go), which takes whole meshes and scene object joints rather than one point and bone segments, so kiln cannot call it.
+func (f *SculptField) envelopeWeights(p [3]float64, env, dists []float64) {
+	clear(env)
+	radius := 4 * f.skinBlend
+	var idx [4]uint16
+	var top [4]float64
+	for j, bn := range f.bones {
+		d := pointSegmentDist(p, bn.head, bn.tail)
+		dists[j] = d
+		if d < radius {
+			t := d / radius
+			insertTop4(&idx, &top, uint16(j), (1-t)*(1-t)*(1+2*t))
+		}
+	}
+	if top[0] <= 1e-30 {
+		idx, top = [4]uint16{}, [4]float64{}
+		for j, d := range dists {
+			insertTop4(&idx, &top, uint16(j), 1/(d*d+1e-12))
+		}
+	}
+	if !(top[0] > 0) || math.IsInf(top[0], 0) {
+		best := 0
+		for j, d := range dists {
+			if d < dists[best] {
+				best = j
+			}
+		}
+		env[best] = 1
+		return
+	}
+	sum := top[0] + top[1] + top[2] + top[3]
+	for k := range 4 {
+		if top[k] > 0 {
+			env[idx[k]] += top[k] / sum
+		}
+	}
+}
+
+// insertTop4 keeps the four largest weights above zero in descending order; an equal weight does not displace an earlier one, so ties keep the lower index when indices arrive in ascending order.
+func insertTop4(idx *[4]uint16, w *[4]float64, joint uint16, weight float64) {
+	if !(weight > w[3]) {
+		return
+	}
+	pos := 3
+	for pos > 0 && weight > w[pos-1] {
+		idx[pos] = idx[pos-1]
+		w[pos] = w[pos-1]
+		pos--
+	}
+	idx[pos] = joint
+	w[pos] = weight
+}
+
+// pointSegmentDist is the distance from p to the segment from a to b.
+func pointSegmentDist(p, a, b [3]float64) float64 {
+	ab := [3]float64{b[0] - a[0], b[1] - a[1], b[2] - a[2]}
+	ap := [3]float64{p[0] - a[0], p[1] - a[1], p[2] - a[2]}
+	l2 := ab[0]*ab[0] + ab[1]*ab[1] + ab[2]*ab[2]
+	t := 0.0
+	if l2 > 1e-24 {
+		t = clampF64((ap[0]*ab[0]+ap[1]*ab[1]+ap[2]*ab[2])/l2, 0, 1)
+	}
+	dx, dy, dz := ap[0]-t*ab[0], ap[1]-t*ab[1], ap[2]-t*ab[2]
+	return math.Sqrt(dx*dx + dy*dy + dz*dz)
+}
+
+// SkinCheckDiagnostics runs kiln inspect's skin checks (skin-weights-invalid, skin-influences-dropped, skin-joint-unweighted) on the skins of s, a scene built without a scene file such as a skinned sculpt.
+func SkinCheckDiagnostics(s *Scene) []diag.Diagnostic {
+	if s == nil || s.Built == nil {
+		return nil
+	}
+	in := &inspector{s: s, byID: map[string]*objInfo{}}
+	in.skinChecks()
+	diag.Sort(in.ds)
+	return in.ds
+}

@@ -340,3 +340,262 @@ func TestSculptMaterialErrors(t *testing.T) {
 		})
 	}
 }
+
+// legSculpt is a two-segment leg and a foot, each primitive bound to its own bone, with a 0.04 m geometric blend and a 0.08 m skin blend.
+func legSculpt() *SculptDoc {
+	k0 := 0.0
+	blend := 0.08
+	return &SculptDoc{
+		Version: 1, Name: "leg", Resolution: 40, Smoothness: 0.04, SkinBlend: &blend,
+		Bones: []SculptBone{
+			{Name: "hip", Head: [3]float64{0, 1, 0}, Tail: [3]float64{0, 0.55, 0}},
+			{Name: "knee", Parent: "hip", Head: [3]float64{0, 0.55, 0}, Tail: [3]float64{0, 0.1, 0}},
+			{Name: "ankle", Parent: "knee", Head: [3]float64{0, 0.1, 0}, Tail: [3]float64{0, 0, 0.15}},
+		},
+		Primitives: []SculptPrimitive{
+			{Shape: "capsule", A: [3]float64{0, 1, 0}, B: [3]float64{0, 0.55, 0}, Radius: 0.09, RadiusB: 0.07, Bone: "hip"},
+			{Shape: "capsule", A: [3]float64{0, 0.55, 0}, B: [3]float64{0, 0.1, 0}, Radius: 0.07, RadiusB: 0.05, Bone: "knee"},
+			{Shape: "ellipsoid", Pos: [3]float64{0, 0.05, 0.06}, Radii: [3]float64{0.06, 0.05, 0.12}, Bone: "ankle", K: &k0},
+		},
+	}
+}
+
+// skinSculpt compiles, polygonises, wraps, paints and skins doc the way kiln sculpt does, with toWorld standing in for the mesh modifiers' transform (the vertices are moved by it first).
+func skinSculpt(t *testing.T, doc *SculptDoc, toWorld math3d.Mat4) (*Scene, SculptSkin) {
+	t.Helper()
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, _, err := f.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range mesh.Positions {
+		mesh.Positions[i] = toWorld.TransformPoint(p)
+	}
+	sc := WrapSculptAsScene(doc.Name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial()}})
+	if _, err := PaintSculpt(sc, f, toWorld, true); err != nil {
+		t.Fatal(err)
+	}
+	skin, err := SkinSculpt(sc, f, toWorld)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sc, skin
+}
+
+// boneWeight returns the weight vertex v of part p gives bone b.
+func boneWeight(p *scenemodel.Part, v int, b uint16) float32 {
+	w := p.Skin.Weights[v]
+	var sum float32
+	for k, wk := range [4]float32{w.X, w.Y, w.Z, w.W} {
+		if p.Skin.Joints[v][k] == b {
+			sum += wk
+		}
+	}
+	return sum
+}
+
+// TestSkinSculptWeights checks the automatic weights of a boned sculpt: every vertex has at most four normalised influences, a vertex deep inside one bone's primitive follows that bone alone, vertices in the blend band around the knee follow both the hip and the knee, and skinning twice gives the same weights.
+func TestSkinSculptWeights(t *testing.T) {
+	sc, skin := skinSculpt(t, legSculpt(), math3d.Mat4Identity())
+	d := sc.Built.Drawables[0]
+	if d.Skin == nil || len(sc.Built.Skins) != 1 || sc.Built.Skins[0] != d.Skin || len(d.Skin.Joints) != 3 || d.Skin.WorldSpace {
+		t.Fatalf("skin = %+v, want one hierarchical 3-joint skin on the drawable and in Built.Skins", d.Skin)
+	}
+	wantBones := []SculptBoneInfo{{Name: "hip"}, {Name: "knee", Parent: "hip"}, {Name: "ankle", Parent: "knee"}}
+	for i := range wantBones {
+		if skin.Bones[i].Name != wantBones[i].Name || skin.Bones[i].Parent != wantBones[i].Parent || skin.Bones[i].InfluencedVertices == 0 {
+			t.Errorf("bone %d = %+v, want %+v with influenced vertices", i, skin.Bones[i], wantBones[i])
+		}
+	}
+	if skin.MaxInfluences < 2 || skin.MaxInfluences > 4 {
+		t.Errorf("max influences = %d, want 2 to 4", skin.MaxInfluences)
+	}
+	p := &d.Parts[0]
+	if len(p.Skin.Joints) != len(p.Mesh.Positions) || len(p.Skin.Weights) != len(p.Mesh.Positions) {
+		t.Fatalf("part skin has %d joints and %d weights for %d vertices", len(p.Skin.Joints), len(p.Skin.Weights), len(p.Mesh.Positions))
+	}
+	var deepHip, deepKnee, band int
+	for v, pos := range p.Mesh.Positions {
+		w := p.Skin.Weights[v]
+		if s := w.X + w.Y + w.Z + w.W; math.Abs(float64(s)-1) > 1e-5 || w.X < 0 || w.Y < 0 || w.Z < 0 || w.W < 0 {
+			t.Fatalf("vertex %d weights %v sum to %v", v, w, s)
+		}
+		for k, wk := range [4]float32{w.X, w.Y, w.Z, w.W} {
+			if wk > 0 && int(p.Skin.Joints[v][k]) >= 3 {
+				t.Fatalf("vertex %d names joint %d", v, p.Skin.Joints[v][k])
+			}
+		}
+		switch y := pos.Y; {
+		case y > 0.8:
+			deepHip++
+			if hw := boneWeight(p, v, 0); hw < 0.99 {
+				t.Errorf("vertex %d at %v deep in the thigh weights the hip %v, want >= 0.99", v, pos, hw)
+			}
+		case y > 0.25 && y < 0.4:
+			deepKnee++
+			if kw := boneWeight(p, v, 1); kw < 0.99 {
+				t.Errorf("vertex %d at %v deep in the shin weights the knee %v, want >= 0.99", v, pos, kw)
+			}
+		case math.Abs(float64(y)-0.55) < 0.02:
+			if boneWeight(p, v, 0) > 0.05 && boneWeight(p, v, 1) > 0.05 {
+				band++
+			}
+		}
+	}
+	if deepHip == 0 || deepKnee == 0 || band == 0 {
+		t.Errorf("found %d thigh, %d shin and %d knee-band vertices weighting both bones; want some of each", deepHip, deepKnee, band)
+	}
+	sc2, skin2 := skinSculpt(t, legSculpt(), math3d.Mat4Identity())
+	q := &sc2.Built.Drawables[0].Parts[0]
+	if !slices.Equal(p.Skin.Joints, q.Skin.Joints) || !slices.Equal(p.Skin.Weights, q.Skin.Weights) || !slices.Equal(skin.Bones, skin2.Bones) {
+		t.Error("skin weights differ between runs")
+	}
+}
+
+// TestSkinSculptHardJointSmoothWeights checks that primitives joined with a hard edge (k = 0) still get weights that blend across the skin blend radius.
+func TestSkinSculptHardJointSmoothWeights(t *testing.T) {
+	doc := legSculpt()
+	doc.Smoothness = 0
+	sc, _ := skinSculpt(t, doc, math3d.Mat4Identity())
+	p := &sc.Built.Drawables[0].Parts[0]
+	mixed := 0
+	for v, pos := range p.Mesh.Positions {
+		if math.Abs(float64(pos.Y)-0.55) < 0.03 && boneWeight(p, v, 0) > 0.1 && boneWeight(p, v, 1) > 0.1 {
+			mixed++
+		}
+	}
+	if mixed == 0 {
+		t.Error("no vertex at the hard knee joint weights both the hip and the knee; the skin blend radius should smooth them")
+	}
+}
+
+// TestSkinSculptBindPose checks that every joint sits at its head moved by the mesh transform, under its parent bone with identity rotation and unit scale, and that each inverse bind matrix times its joint's rest world matrix is the identity, so the skinned mesh rests where it was extracted.
+func TestSkinSculptBindPose(t *testing.T) {
+	toWorld := math3d.Translate(math3d.Vec3{X: 0.5, Y: -0.2, Z: 1}).Mul(math3d.Scale(math3d.Vec3{X: 2, Y: 2, Z: 2}))
+	sc, _ := skinSculpt(t, legSculpt(), toWorld)
+	sk := sc.Built.Drawables[0].Skin
+	heads := []math3d.Vec3{{Y: 1}, {Y: 0.55}, {Y: 0.1}}
+	for i, j := range sk.Joints {
+		want := toWorld.TransformPoint(heads[i])
+		if got := j.WorldTransform().Pos; got.Sub(want).Len() > 1e-5 {
+			t.Errorf("joint %s rests at %v, want %v", j.Name, got, want)
+		}
+		if j.Local.Rot != math3d.QuatIdentity() || j.Local.Scale != (math3d.Vec3{X: 1, Y: 1, Z: 1}) {
+			t.Errorf("joint %s local = %+v, want identity rotation and unit scale", j.Name, j.Local)
+		}
+		wantParent := sc.Built.Layers["main"]
+		if i > 0 {
+			wantParent = sk.Joints[i-1]
+		}
+		if j.Parent() != wantParent {
+			t.Errorf("joint %s parent = %v", j.Name, j.Parent())
+		}
+		m := sk.InverseBind[i].Mul(j.WorldMatrix())
+		id := math3d.Mat4Identity()
+		for k := range m {
+			if math.Abs(float64(m[k]-id[k])) > 1e-5 {
+				t.Fatalf("joint %s: IBM x rest = %v, want the identity", j.Name, m)
+			}
+		}
+	}
+}
+
+// TestSkinSculptEnvelopeAndMirror checks that a primitive without a bone takes its weights from the bones' segments, a sculpt whose primitives bind no bone at all is weighted entirely that way, and a mirrored primitive's reflection follows its mirrorBone.
+func TestSkinSculptEnvelopeAndMirror(t *testing.T) {
+	doc := &SculptDoc{
+		Version: 1, Name: "crab", Resolution: 32, Smoothness: 0.05, Mirror: "x",
+		Bones: []SculptBone{
+			{Name: "body", Head: [3]float64{0, 0.3, 0}, Tail: [3]float64{0, 0.5, 0}},
+			{Name: "claw.L", Parent: "body", Head: [3]float64{0.2, 0.3, 0}, Tail: [3]float64{0.5, 0.3, 0}},
+			{Name: "claw.R", Parent: "body", Head: [3]float64{-0.2, 0.3, 0}, Tail: [3]float64{-0.5, 0.3, 0}},
+		},
+		Primitives: []SculptPrimitive{
+			{Shape: "sphere", Pos: [3]float64{0, 0.35, 0}, Radius: 0.2},
+			{Shape: "capsule", A: [3]float64{0.2, 0.3, 0}, B: [3]float64{0.5, 0.3, 0}, Radius: 0.06, Bone: "claw.L", MirrorBone: "claw.R"},
+		},
+	}
+	sc, skin := skinSculpt(t, doc, math3d.Mat4Identity())
+	p := &sc.Built.Drawables[0].Parts[0]
+	var leftTip, rightTip, body bool
+	for v, pos := range p.Mesh.Positions {
+		switch {
+		case pos.X > 0.42:
+			leftTip = true
+			if w := boneWeight(p, v, 1); w < 0.99 {
+				t.Errorf("vertex %d at %v on the left claw weights claw.L %v", v, pos, w)
+			}
+		case pos.X < -0.42:
+			rightTip = true
+			if w := boneWeight(p, v, 2); w < 0.99 {
+				t.Errorf("vertex %d at %v on the mirrored claw weights claw.R %v", v, pos, w)
+			}
+		case math.Abs(float64(pos.X)) < 0.06 && pos.Y > 0.5:
+			// The unbound body sphere's top is nearest the body bone's segment.
+			body = true
+			if w := boneWeight(p, v, 0); w < 0.5 {
+				t.Errorf("vertex %d at %v on the unbound body weights body %v", v, pos, w)
+			}
+		}
+	}
+	if !leftTip || !rightTip || !body || skin.Bones[2].InfluencedVertices == 0 {
+		t.Errorf("found left tip %v, right tip %v, body top %v, claw.R vertices %d", leftTip, rightTip, body, skin.Bones[2].InfluencedVertices)
+	}
+
+	// With no bone on any primitive, every weight comes from the envelope and still sums to 1.
+	doc.Primitives[1].Bone, doc.Primitives[1].MirrorBone = "", ""
+	sc, skin = skinSculpt(t, doc, math3d.Mat4Identity())
+	p = &sc.Built.Drawables[0].Parts[0]
+	for v := range p.Mesh.Positions {
+		w := p.Skin.Weights[v]
+		if s := w.X + w.Y + w.Z + w.W; math.Abs(float64(s)-1) > 1e-5 {
+			t.Fatalf("envelope vertex %d weights sum to %v", v, s)
+		}
+	}
+	for _, b := range skin.Bones {
+		if b.InfluencedVertices == 0 {
+			t.Errorf("bone %s influences no vertex under envelope weights", b.Name)
+		}
+	}
+}
+
+// TestSculptBoneErrors checks each skeleton mistake is a *SculptFieldError naming its key.
+func TestSculptBoneErrors(t *testing.T) {
+	zero := 0.0
+	for _, c := range []struct {
+		name  string
+		edit  func(d *SculptDoc)
+		field string
+	}{
+		{"unknown bone", func(d *SculptDoc) { d.Primitives[1].Bone = "shin" }, "primitives[1].bone"},
+		{"parent after child", func(d *SculptDoc) { d.Bones[1].Parent = "ankle" }, "bones[1].parent"},
+		{"duplicate bone", func(d *SculptDoc) { d.Bones[2].Name = "hip" }, "bones[2].name"},
+		{"empty bone name", func(d *SculptDoc) { d.Bones[0].Name = " " }, "bones[0].name"},
+		{"slash in bone name", func(d *SculptDoc) { d.Bones[0].Name = "leg/hip" }, "bones[0].name"},
+		{"hash in bone name", func(d *SculptDoc) { d.Bones[0].Name = "#0" }, "bones[0].name"},
+		{"bone named like the mesh", func(d *SculptDoc) { d.Bones[0].Name = "leg" }, "bones[0].name"},
+		{"bone named like the root", func(d *SculptDoc) { d.Bones[0].Name = "main" }, "bones[0].name"},
+		{"zero-length bone", func(d *SculptDoc) { d.Bones[2].Tail = d.Bones[2].Head }, "bones[2].tail"},
+		{"nan head", func(d *SculptDoc) { d.Bones[1].Head[0] = math.NaN() }, "bones[1].head"},
+		{"too many bones", func(d *SculptDoc) {
+			for i := len(d.Bones); i <= 128; i++ {
+				d.Bones = append(d.Bones, SculptBone{Name: "b" + strings.Repeat("x", i), Head: [3]float64{0, 0, 0}, Tail: [3]float64{0, 1, 0}})
+			}
+		}, "bones"},
+		{"mirrorBone without mirror", func(d *SculptDoc) { d.Primitives[0].MirrorBone = "knee" }, "primitives[0].mirrorBone"},
+		{"bone without bones", func(d *SculptDoc) { d.Bones = nil }, "primitives[0].bone"},
+		{"skinBlend", func(d *SculptDoc) { d.SkinBlend = &zero }, "skinBlend"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			doc := legSculpt()
+			c.edit(doc)
+			_, err := CompileSculpt(doc, 0)
+			var fe *SculptFieldError
+			if !errors.As(err, &fe) || fe.Field != c.field {
+				t.Errorf("error = %v, want a field error on %s", err, c.field)
+			}
+		})
+	}
+}

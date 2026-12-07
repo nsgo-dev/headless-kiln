@@ -367,7 +367,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 
 ## kiln sculpt
 
-Generate a watertight organic 3D mesh from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl.
+Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl.
 
 ```sh
 kiln sculpt [flags] <file.sculpt.yaml>

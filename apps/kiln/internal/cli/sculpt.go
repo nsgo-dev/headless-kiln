@@ -21,7 +21,7 @@ import (
 var sculptCommand = &command{
 	name:    "sculpt",
 	args:    "<file.sculpt.yaml>",
-	summary: "Generate a watertight organic 3D mesh from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl",
+	summary: "Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl",
 	define:  defineSculpt,
 }
 
@@ -41,6 +41,9 @@ type sculptResult struct {
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours.
 	VertexColors bool `json:"vertexColors"`
+	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
+	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
+	MaxInfluences int                    `json:"maxInfluences,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -162,15 +165,35 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.Materials = paint.Materials
 		doc.VertexColors = paint.VertexColors
+		// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
+		if field.HasBones() {
+			skin, err := scene.SkinSculpt(sc, field, rep.Transform)
+			if err != nil {
+				return err
+			}
+			doc.Bones = skin.Bones
+			doc.MaxInfluences = skin.MaxInfluences
+			for _, d := range scene.SkinCheckDiagnostics(sc) {
+				d.File = inPath
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
+		}
 
 		var outBytes []byte
 		switch format {
 		case "glb":
-			var buf bytes.Buffer
-			if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
-				return err
+			if scene.NeedsFullGLBExport(sc.Built) {
+				// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: upstream's exporter writes no glTF skins.
+				if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
+					return err
+				}
+			} else {
+				var buf bytes.Buffer
+				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
+					return err
+				}
+				outBytes = buf.Bytes()
 			}
-			outBytes = buf.Bytes()
 			if paint.GLBMaterialNames != nil {
 				if outBytes, err = scene.RenameGLBMaterials(outBytes, paint.GLBMaterialNames); err != nil {
 					return err
@@ -228,7 +251,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours and the several materials a painted sculpt has that an .obj or .stl output cannot carry.
+// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials and the skin a sculpt has that an .obj or .stl output cannot carry.
 func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	add := func(object, what string) {
@@ -238,7 +261,7 @@ func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) 
 			Stage:    diag.StageExport,
 			Object:   object,
 			Message:  fmt.Sprintf("%s: the %s output drops %s", object, format, what),
-			Fix:      "write .glb to keep the sculpt's colours and materials",
+			Fix:      "write .glb to keep the sculpt's colours, materials and bones",
 		})
 	}
 	for _, dr := range scene.MeshFormatDrops(sc.Built) {

@@ -429,6 +429,8 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `mirror` | `x`, `y` or `z`: every primitive also exists reflected across the plane through the origin normal to that axis, and the mesh comes out exactly symmetric. |
 | `color`, `roughness`, `metallic` | The document's material, which primitives without a `material` use: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
 | `materials` | Optional named materials, each a `name` and its own `color`, `roughness` and `metallic`; a key it leaves out falls back to the document's. The name `default` is reserved for the document's material. |
+| `bones` | Optional skeleton, each bone a `name`, a `head` and a `tail` (where the joint sits and where the bone points), and a `parent` naming a bone listed before it (a root without). At most 128 bones; see [Rigging a sculpt](#rigging-a-sculpt). |
+| `skinBlend` | The radius in metres over which bone weights blend between primitives, independent of their `k`; the larger of `smoothness` and two voxels when absent. |
 | `primitives` | The shapes, combined in order into one solid. |
 
 Each primitive has a `shape` and the keys that shape reads:
@@ -445,6 +447,7 @@ Each primitive has a `shape` and the keys that shape reads:
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
 - `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size.
 - `material` names one of `materials` for this primitive (or `default`, the document's material, the same as leaving it out), and `color` overrides the colour of its material for this primitive alone. A subtract or intersect paints the surface it cuts only when it sets one of them; without, the cut keeps the colour of what it cuts into.
+- `bone` names the bone the primitive's surface follows, and `mirrorBone`, on a mirrored primitive only, the bone its reflection follows (`bone` when absent), such as `arm.L` and `arm.R`.
 
 Colours blend across the same band as the surface: where two primitives meet over k metres their colours mix smoothly, and away from any blend each primitive keeps its own. When the primitives' colours differ, the mesh carries them as per-vertex colours (glTF `COLOR_0`) and every material's base colour is white, since glTF multiplies the two. When the primitives use more than one material, each triangle goes to the material that owns most of the surface at its centre, so the colour changes smoothly but the roughness and metallic change along triangle edges in the middle of the band, and the `.glb` holds one primitive per material, in the order of `materials` after the document's own, named `<name>_<material>`. Colours and materials are evaluated after `-smooth`, `-decimate` and the other modifiers, on the final vertices, and `-json` reports `materials` (each with its triangle count) and `vertexColors`. An `.obj` or `.stl` keeps neither and is written as one watertight mesh, which `kiln sculpt` reports as an `export-attribute-dropped` warning.
 
@@ -481,7 +484,97 @@ primitives:
 
 The head and shell blend from skin to dark shell across the 0.1 m band, and the legs are red in the document's material, so the `.glb` has three primitives: `beetle_default` (the legs), `beetle_shell` and `beetle_skin`.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology.
+### Rigging a sculpt
+
+With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
+
+<!-- kiln: leg.sculpt.yaml -->
+```yaml
+version: 1
+name: leg
+resolution: 32
+smoothness: 0.04
+skinBlend: 0.08
+color: '#c8a080'
+bones:
+  - name: hip
+    head: [0, 1.0, 0]
+    tail: [0, 0.55, 0]
+  - name: knee
+    parent: hip
+    head: [0, 0.55, 0]
+    tail: [0, 0.1, 0]
+  - name: ankle
+    parent: knee
+    head: [0, 0.1, 0]
+    tail: [0, 0.0, 0.15]
+primitives:
+  - shape: capsule
+    a: [0, 1.0, 0]
+    b: [0, 0.55, 0]
+    radius: 0.09
+    radiusB: 0.07
+    bone: hip
+  - shape: capsule
+    a: [0, 0.55, 0]
+    b: [0, 0.1, 0]
+    radius: 0.07
+    radiusB: 0.05
+    bone: knee
+  - shape: ellipsoid
+    pos: [0, 0.05, 0.06]
+    radii: [0.06, 0.05, 0.12]
+    bone: ankle
+```
+
+A vertex's weights follow the same blend as its colour: each primitive's share of the surface goes to its bone, so the thigh follows `hip` alone and the knee blends `hip` into `knee` across the band. The band is `skinBlend` wide wherever that is wider than the primitives' `k`, so a hard joint still bends smoothly without changing the surface. The share of a primitive without a `bone` is spread over the bones nearest it, by distance to each bone's segment from `head` to `tail`, and a sculpt whose primitives bind no bone is weighted that way throughout. Each vertex keeps its four strongest bones. Weights and joints are evaluated after the modifiers, so `-center`, `-ground` and `-normalize-size` move the joints with the vertices, and `-json` reports `bones`, each with the vertices it influences, and `maxInfluences`; the skin checks of `kiln inspect -skins` run on the result, and an `.obj` or `.stl` keeps only the rest pose.
+
+A scene loads the file with `model:`, and a cutscene poses the bones by their node paths, `<object>/<bone>`, as it poses any glTF model's joints:
+
+<!-- kiln: runner.scene.yaml -->
+```yaml
+version: 4
+name: Runner
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.6
+        posZ: 3
+        camera:
+          fov: 45
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: hero
+        model: leg.glb
+      - id: ball
+        "y": 0.35
+        posZ: 0.45
+```
+
+<!-- kiln: kick.cutscene.yaml scene=runner.scene.yaml expect=anim-model-joint -->
+```yaml
+version: 2
+kind: timeline
+scene: runner.scene.yaml
+length: 1s
+tracks:
+  - id: kick
+    kind: ik
+    upper: hero/hip
+    lower: hero/knee
+    end: hero/ankle
+    clips:
+      - {start: 0s, duration: 1s, easeIn: 500ms, target: ball, pole: [0, 0.6, -1]}
+```
+
+The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutscene.yaml -track hero/ankle` shows, with the `anim-model-joint` warnings every model node path carries. NSGo Game draws skinned parts without vertex colours, so a boned sculpt whose primitives' colours differ keeps `COLOR_0` in the file but is drawn in its white base colour (a `model-dropped-content` warning where a scene loads it); give a rigged sculpt one colour, or materials that differ only in roughness and metallic.
+
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology.
 
 ## Common mistakes
 

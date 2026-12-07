@@ -34,7 +34,17 @@ type SculptDoc struct {
 	Roughness  *float64          `yaml:"roughness"`  // optional 0..1
 	Metallic   *float64          `yaml:"metallic"`   // optional 0..1
 	Materials  []SculptMaterial  `yaml:"materials"`  // optional named materials primitives refer to, in list order
+	SkinBlend  *float64          `yaml:"skinBlend"`  // optional weight blend radius (metres) independent of each primitive's k; nil uses max(smoothness, 2 voxels)
+	Bones      []SculptBone      `yaml:"bones"`      // optional skeleton, parents before children
 	Primitives []SculptPrimitive `yaml:"primitives"`
+}
+
+// SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty).
+type SculptBone struct {
+	Name   string     `yaml:"name"`
+	Parent string     `yaml:"parent"`
+	Head   [3]float64 `yaml:"head"`
+	Tail   [3]float64 `yaml:"tail"`
 }
 
 // SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness or metallic.
@@ -62,6 +72,8 @@ type SculptPrimitive struct {
 	Mirror     *bool      `yaml:"mirror"`     // override doc mirror for this primitive
 	Material   string     `yaml:"material"`   // optional name from SculptDoc.Materials; "" uses the document's material
 	Color      string     `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
+	Bone       string     `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
+	MirrorBone string     `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
 }
 
 type compiledPrim struct {
@@ -79,6 +91,8 @@ type compiledPrim struct {
 	mat    int
 	color  math3d.Vec4
 	paints bool
+	// bone and mirrorBone index SculptField.bones, -1 for none: the bone the primitive's own surface follows, and the one its mirrored reflection follows.
+	bone, mirrorBone int
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -171,6 +185,16 @@ type SculptField struct {
 	nz        int
 	mirAx     int
 	half      int
+	// bones is the skeleton in file order (parents first) and skinBlend the blend radius of the skin weights, both unused without bones.
+	bones     []sculptBone
+	skinBlend float64
+}
+
+// sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
+type sculptBone struct {
+	name       string
+	parent     int
+	head, tail [3]float64
 }
 
 // sculptSurface is one material a sculpt can assign: index 0 is the document's own material (color, roughness and metallic at the top level), followed by SculptDoc.Materials in list order.
@@ -303,6 +327,18 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if err != nil {
 		return nil, err
 	}
+	bones, boneByName, err := compileSculptBones(doc)
+	if err != nil {
+		return nil, err
+	}
+	if doc.SkinBlend != nil {
+		if err := checkFinite("skinBlend", *doc.SkinBlend); err != nil {
+			return nil, err
+		}
+		if *doc.SkinBlend <= 0 {
+			return nil, sculptFieldErr("skinBlend", "must be positive, got %v", *doc.SkinBlend)
+		}
+	}
 
 	prims := make([]compiledPrim, 0, len(doc.Primitives))
 	minB := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -363,7 +399,27 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			mAxis = ""
 		}
 
-		cp := compiledPrim{shape: sh, op: op, k: kVal, pos: p.Pos, mirrorAxis: mAxis}
+		cp := compiledPrim{shape: sh, op: op, k: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1}
+		for _, b := range []struct {
+			key, name string
+			dst       *int
+		}{{"bone", p.Bone, &cp.bone}, {"mirrorBone", p.MirrorBone, &cp.mirrorBone}} {
+			name := strings.TrimSpace(b.name)
+			if name == "" {
+				continue
+			}
+			if len(bones) == 0 {
+				return nil, sculptFieldErr(field(b.key), "names bone %q, but the sculpt declares no bones", name)
+			}
+			idx, ok := boneByName[name]
+			if !ok {
+				return nil, sculptFieldErr(field(b.key), "unknown bone %q (declare it under bones)", name)
+			}
+			*b.dst = idx
+		}
+		if cp.mirrorBone >= 0 && mAxis == "" {
+			return nil, sculptFieldErr(field("mirrorBone"), "the primitive is not mirrored, so it has no reflection to bind; set the document's mirror, or drop mirrorBone")
+		}
 		if name := strings.TrimSpace(p.Material); name != "" {
 			idx, ok := matByName[name]
 			if !ok {
@@ -477,7 +533,11 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		minB[mirAx] = -float64(half) * voxel
 		maxB[mirAx] = float64(half) * voxel
 	}
-	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half}, nil
+	skinBlend := math.Max(defaultK, 2*voxel)
+	if doc.SkinBlend != nil {
+		skinBlend = *doc.SkinBlend
+	}
+	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, bones: bones, skinBlend: skinBlend}, nil
 }
 
 // gridCoord is the world coordinate of grid node i on axis c; on the mirror axis it is an exact integer multiple of the voxel, so mirrored nodes sample exactly mirrored points.

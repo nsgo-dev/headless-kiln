@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"image"
 	"image/color"
 	"math"
@@ -1144,6 +1145,319 @@ primitives:
 		sum := sha256.Sum256(data)
 		if h, ok := want[runtime.GOARCH]; ok && hex.EncodeToString(sum[:]) != h[i] {
 			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed)", args, sum, h[i])
+		}
+	}
+}
+
+// legSculptYAML is a two-segment leg with a foot, each primitive bound to its bone, the foot in its own material. Every primitive shares one colour, so the mesh carries no COLOR_0, which NSGo Game does not draw on skinned parts.
+const legSculptYAML = `version: 1
+name: leg
+resolution: 32
+smoothness: 0.04
+skinBlend: 0.08
+color: '#c8a080'
+materials:
+  - name: boot
+    roughness: 0.4
+bones:
+  - name: hip
+    head: [0, 1.0, 0]
+    tail: [0, 0.55, 0]
+  - name: knee
+    parent: hip
+    head: [0, 0.55, 0]
+    tail: [0, 0.1, 0]
+  - name: ankle
+    parent: knee
+    head: [0, 0.1, 0]
+    tail: [0, 0.0, 0.15]
+primitives:
+  - shape: capsule
+    a: [0, 1.0, 0]
+    b: [0, 0.55, 0]
+    radius: 0.09
+    radiusB: 0.07
+    bone: hip
+  - shape: capsule
+    a: [0, 0.55, 0]
+    b: [0, 0.1, 0]
+    radius: 0.07
+    radiusB: 0.05
+    bone: knee
+  - shape: ellipsoid
+    pos: [0, 0.05, 0.06]
+    radii: [0.06, 0.05, 0.12]
+    material: boot
+    bone: ankle
+`
+
+// sculptLeg runs kiln sculpt on legSculptYAML in dir with extra flags, writing out, and returns the result.
+func sculptLeg(t *testing.T, dir, out string, flags ...string) sculptResult {
+	t.Helper()
+	in := filepath.Join(dir, "leg.sculpt.yaml")
+	writeFile(t, in, legSculptYAML)
+	code, st, stderr := runCapture(t, append([]string{"sculpt", in, "-o", out, "-json"}, flags...)...)
+	if code != ExitOK {
+		t.Fatalf("kiln sculpt %v: exit %d, stdout=%s stderr=%s", flags, code, st, stderr)
+	}
+	var sr sculptResult
+	decodeOne(t, st, &sr)
+	return sr
+}
+
+// TestSculptBonesGLBCLI checks that a boned sculpt exports a valid skinned GLB: one skin whose joints are the bones, named and ordered as in the file, inverse bind matrices that undo the joints' rest world matrices, and JOINTS_0/WEIGHTS_0 on every primitive; that -json reports the bones and passes the skin checks; and that two runs write the same bytes.
+func TestSculptBonesGLBCLI(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "leg.glb")
+	sr := sculptLeg(t, dir, out)
+	if len(sr.Diagnostics) != 0 {
+		t.Errorf("diagnostics = %+v, want none on a clean rig", sr.Diagnostics)
+	}
+	if len(sr.Bones) != 3 || sr.Bones[0].Name != "hip" || sr.Bones[0].Parent != "" || sr.Bones[1].Parent != "hip" || sr.Bones[2].Name != "ankle" || sr.Bones[2].Parent != "knee" {
+		t.Fatalf("bones = %+v", sr.Bones)
+	}
+	for _, b := range sr.Bones {
+		if b.InfluencedVertices == 0 {
+			t.Errorf("bone %s influences no vertex", b.Name)
+		}
+	}
+	if sr.MaxInfluences < 2 || sr.MaxInfluences > 4 || len(sr.Materials) != 2 {
+		t.Errorf("maxInfluences %d, materials %+v; want 2 to 4 and two materials", sr.MaxInfluences, sr.Materials)
+	}
+
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "leg.glb")
+	if err != nil {
+		t.Fatalf("load leg.glb: %v", err)
+	}
+	assertUniqueNodeNames(t, gdoc)
+	if len(gdoc.Skins) != 1 || len(gdoc.Skins[0].Joints) != 3 || len(gdoc.Skins[0].InverseBindMatrices) != 3 {
+		t.Fatalf("skins = %+v, want one with 3 joints and 3 inverse bind matrices", gdoc.Skins)
+	}
+	sk := gdoc.Skins[0]
+	for i, want := range []string{"hip", "knee", "ankle"} {
+		n := gdoc.Nodes[sk.Joints[i]]
+		if n.Name != want {
+			t.Errorf("joint %d is node %q, want %q", i, n.Name, want)
+		}
+		m := sk.InverseBindMatrices[i].Mul(n.WorldMatrix)
+		id := math3d.Mat4Identity()
+		for k := range m {
+			if math.Abs(float64(m[k]-id[k])) > 1e-5 {
+				t.Fatalf("joint %s: IBM x rest world = %v, want the identity", want, m)
+			}
+		}
+	}
+	prims := 0
+	for _, m := range gdoc.Meshes {
+		for _, p := range m.Primitives {
+			prims++
+			if len(p.Joints0) != len(p.Positions) || len(p.Weights0) != len(p.Positions) || len(p.Positions) == 0 {
+				t.Errorf("primitive has %d JOINTS_0 and %d WEIGHTS_0 for %d vertices", len(p.Joints0), len(p.Weights0), len(p.Positions))
+			}
+		}
+	}
+	if prims != 2 {
+		t.Errorf("GLB has %d primitives, want one per material", prims)
+	}
+
+	out2 := filepath.Join(dir, "leg2.glb")
+	sculptLeg(t, dir, out2)
+	b1, err1 := os.ReadFile(out)
+	b2, err2 := os.ReadFile(out2)
+	if err1 != nil || err2 != nil || !bytes.Equal(b1, b2) {
+		t.Errorf("skinned sculpt differs between runs (errors %v, %v)", err1, err2)
+	}
+
+	// An .obj keeps the rest pose and warns that the skin is dropped.
+	obj := sculptLeg(t, dir, filepath.Join(dir, "leg.obj"))
+	dropped := false
+	for _, d := range obj.Diagnostics {
+		dropped = dropped || (d.Code == diag.CodeExportAttributeDropped && strings.Contains(d.Message, "the skin"))
+	}
+	if !dropped || len(obj.Bones) != 3 {
+		t.Errorf("obj diagnostics = %+v, bones %+v; want an export-attribute-dropped warning for the skin and the bones reported", obj.Diagnostics, obj.Bones)
+	}
+}
+
+// TestSculptBonesFollowModifiersCLI checks that -center and -normalize-size move the joints with the vertices: each joint keeps its place relative to the mesh bounds, scaled with them.
+func TestSculptBonesFollowModifiersCLI(t *testing.T) {
+	dir := t.TempDir()
+	joints := func(name string) []math3d.Vec3 {
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []math3d.Vec3
+		for _, ji := range gdoc.Skins[0].Joints {
+			w := gdoc.Nodes[ji].WorldMatrix
+			out = append(out, w.TransformPoint(math3d.Vec3{}))
+		}
+		return out
+	}
+	plain := sculptLeg(t, dir, filepath.Join(dir, "plain.glb"))
+	moved := sculptLeg(t, dir, filepath.Join(dir, "moved.glb"), "-center", "-normalize-size", "2")
+	j0, j1 := joints("plain.glb"), joints("moved.glb")
+	b0, b1 := plain.Bounds, moved.Bounds
+	s := (b1.Max[1] - b1.Min[1]) / (b0.Max[1] - b0.Min[1])
+	if math.Abs(s-2/(b0.Max[1]-b0.Min[1])) > 1e-3 {
+		t.Fatalf("scale %v does not match -normalize-size 2 on bounds %+v", s, b0)
+	}
+	for i := range j0 {
+		for c, v0 := range [3]float32{j0[i].X, j0[i].Y, j0[i].Z} {
+			want := b1.Min[c] + (float64(v0)-b0.Min[c])*s
+			got := float64([3]float32{j1[i].X, j1[i].Y, j1[i].Z}[c])
+			if math.Abs(got-want) > 2e-3 {
+				t.Errorf("joint %d axis %d at %.4f after -center -normalize-size, want %.4f", i, c, got, want)
+			}
+		}
+	}
+}
+
+// TestSculptBoneErrorsCLI checks that each skeleton mistake is an error diagnostic on its line and column, and nothing is written.
+func TestSculptBoneErrorsCLI(t *testing.T) {
+	dir := t.TempDir()
+	var many strings.Builder
+	many.WriteString("version: 1\nbones:\n")
+	for i := range 129 {
+		fmt.Fprintf(&many, "  - {name: b%d, head: [0, 0, 0], tail: [0, 1, 0]}\n", i)
+	}
+	many.WriteString("primitives:\n  - shape: sphere\n    radius: 0.5\n")
+	bones := "bones:\n  - name: hip\n    head: [0, 1, 0]\n    tail: [0, 0.5, 0]\n  - name: knee\n    parent: hip\n    head: [0, 0.5, 0]\n    tail: [0, 0, 0]\n"
+	for _, c := range []struct {
+		name, body, field string
+		line, col         int
+	}{
+		{"unknown bone", "version: 1\n" + bones + "primitives:\n  - shape: sphere\n    radius: 0.5\n    bone: shin\n", "primitives[0].bone", 13, 5},
+		{"parent after child", "version: 1\nbones:\n  - name: hip\n    parent: knee\n    head: [0, 1, 0]\n    tail: [0, 0.5, 0]\n  - name: knee\n    head: [0, 0.5, 0]\n    tail: [0, 0, 0]\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", "bones[0].parent", 4, 5},
+		{"duplicate bone", "version: 1\nbones:\n  - name: hip\n    head: [0, 1, 0]\n    tail: [0, 0.5, 0]\n  - name: hip\n    head: [0, 0.5, 0]\n    tail: [0, 0, 0]\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", "bones[1].name", 6, 5},
+		{"too many bones", many.String(), "bones", 2, 1},
+		{"mirrorBone without mirror", "version: 1\n" + bones + "primitives:\n  - shape: sphere\n    radius: 0.5\n    bone: hip\n    mirrorBone: knee\n", "primitives[0].mirrorBone", 14, 5},
+		{"bone without bones", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n    bone: hip\n", "primitives[0].bone", 5, 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
+			writeFile(t, path, c.body)
+			out := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".glb")
+			code, st, _ := runCapture(t, "sculpt", path, "-o", out, "-json")
+			if code != ExitFailed {
+				t.Fatalf("exit %d, want %d; stdout=%s", code, ExitFailed, st)
+			}
+			var sr sculptResult
+			decodeOne(t, st, &sr)
+			if len(sr.Diagnostics) != 1 {
+				t.Fatalf("diagnostics = %+v, want one", sr.Diagnostics)
+			}
+			d := sr.Diagnostics[0]
+			if d.Severity != diag.Error || d.Code != diag.CodeBuildFailed || d.Field != c.field || d.Line != c.line || d.Column != c.col || d.File != path {
+				t.Errorf("diagnostic = %+v, want build-failed on %s at %d:%d", d, c.field, c.line, c.col)
+			}
+			if _, err := os.Stat(out); err == nil {
+				t.Errorf("%s was written despite the error", out)
+			}
+		})
+	}
+}
+
+// legScene places leg.glb as the object hero, with a goal in front of and above its foot.
+const legScene = `version: 4
+name: Leg
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.6
+        posZ: 3
+        camera:
+          fov: 45
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: hero
+        model: leg.glb
+      - id: goal
+        "y": 0.35
+        posZ: 0.45
+`
+
+// legCutscene kicks hero's foot to the goal with an ik track on the sculpt's bones.
+const legCutscene = `version: 2
+kind: timeline
+scene: leg.scene.yaml
+length: 1s
+tracks:
+  - id: kick
+    kind: ik
+    upper: hero/hip
+    lower: hero/knee
+    end: hero/ankle
+    clips:
+      - {start: 0s, duration: 1s, easeIn: 500ms, target: goal, pole: [0, 0.6, -1]}
+`
+
+// TestSculptBonesPoseCLI checks the whole path from a boned sculpt to a posed scene: a scene loads the skinned GLB with model:, a cutscene ik track bends the sculpt's bones by their node paths, kiln check passes with only the anim-model-joint warnings, inspect -track shows the ankle reaching the goal, and inspect -skins lists the three joints, each weighting vertices.
+func TestSculptBonesPoseCLI(t *testing.T) {
+	dir := t.TempDir()
+	sculptLeg(t, dir, filepath.Join(dir, "leg.glb"))
+	scenePath, cut := filepath.Join(dir, "leg.scene.yaml"), filepath.Join(dir, "kick.cutscene.yaml")
+	writeFile(t, scenePath, legScene)
+	writeFile(t, cut, legCutscene)
+
+	code, stdout, stderr := runCapture(t, "check", scenePath, "-anim", cut, "-json")
+	var cr checkResult
+	decodeOne(t, stdout, &cr)
+	if code != ExitOK {
+		t.Fatalf("check: exit %d, stderr %s, diagnostics %+v", code, stderr, cr.Diagnostics)
+	}
+	var warned []string
+	for _, d := range cr.Diagnostics {
+		switch {
+		case d.Code == diag.CodeAnimModelJoint && d.Severity == diag.Warning:
+			warned = append(warned, d.Object)
+		case d.Severity != diag.Info:
+			t.Errorf("unexpected %s", d.String())
+		}
+	}
+	slices.Sort(warned)
+	if want := []string{"hero/ankle", "hero/hip", "hero/knee"}; !slices.Equal(warned, want) {
+		t.Errorf("anim-model-joint objects = %v, want %v", warned, want)
+	}
+
+	code, stdout, stderr = runCapture(t, "inspect", scenePath, "-anim", cut, "-frame", "12", "-track", "hero/ankle", "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect -track: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var ir inspectResult
+	decodeOne(t, stdout, &ir)
+	pts := ir.Tracks["hero/ankle"]
+	if len(pts) != 12 {
+		t.Fatalf("track hero/ankle has %d frames: %+v", len(pts), ir.Tracks)
+	}
+	dist := func(a, b scene.Vec) float64 {
+		return math.Sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]))
+	}
+	if d := dist(pts[0], scene.Vec{0, 0.1, 0}); d > 1e-3 {
+		t.Errorf("frame 1 ankle at %v, want its rest head [0 0.1 0]", pts[0])
+	}
+	if d := dist(pts[11], scene.Vec{0, 0.35, 0.45}); d > 1e-3 {
+		t.Errorf("frame 12 ankle at %v, %.4g m from the goal", pts[11], d)
+	}
+
+	code, stdout, stderr = runCapture(t, "inspect", scenePath, "-skins", "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect -skins: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var sk inspectResult
+	decodeOne(t, stdout, &sk)
+	if len(sk.Skins) != 1 || len(sk.Skins[0].Joints) != 3 || sk.Skins[0].Weights != (scene.SkinWeightLog{}) {
+		t.Fatalf("skins = %+v, want hero's one with 3 joints and clean weights", sk.Skins)
+	}
+	for i, want := range []string{"hero/hip", "hero/knee", "hero/ankle"} {
+		j := sk.Skins[0].Joints[i]
+		if j.ID != want || j.Vertices == 0 || j.WeightShare <= 0 || j.Parent != i-1 {
+			t.Errorf("joint %d = %+v, want %s weighting vertices under joint %d", i, j, want, i-1)
 		}
 	}
 }
