@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // OrganicDeformOptions configures symmetry, Taubin smoothing, and simple-deform modifiers (taper, twist, bend) in ApplyMeshModifiers.
@@ -42,11 +43,12 @@ func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, nextM
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				p.Mesh = mirrorMesh(p.Mesh, opts.MirrorAxis)
+				var ex vertexExtras
+				p.Mesh, ex = mirrorMesh(p.Mesh, opts.MirrorAxis, vertexExtras{Colors: p.VertexColors})
 				p.MeshID = *nextMeshID
 				*nextMeshID++
 				p.LODs = nil
-				p.VertexColors = nil
+				p.VertexColors = ex.Colors
 			}
 		}
 	}
@@ -122,7 +124,7 @@ func bakeWorldTransforms(b *scenemodel.Built, nextMeshID *uint32) {
 				m.Normals[vi] = wn
 			}
 			if flip {
-				flipMeshWinding(&m)
+				p.VertexColors = flipMeshWinding(&m, p.VertexColors)
 			}
 			p.Mesh = m
 			p.MeshID = *nextMeshID
@@ -165,11 +167,11 @@ func setVecAxis(v math3d.Vec3, ax int, c float32) math3d.Vec3 {
 	return v
 }
 
-// mirrorMesh makes m symmetric about the plane through the origin normal to axis, as Blender's mirror modifier with bisect and merge does: it keeps the side holding most of the geometry, cuts every triangle that crosses the plane, drops triangles lying in the plane (an authored seam face would become an internal wall), snaps vertices on the plane onto it and shares them between the halves so the seam closes with continuous normals, and then adds the reflected half with flipped winding.
-func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
+// mirrorMesh makes m symmetric about the plane through the origin normal to axis, as Blender's mirror modifier with bisect and merge does: it keeps the side holding most of the geometry, cuts every triangle that crosses the plane, drops triangles lying in the plane (an authored seam face would become an internal wall), snaps vertices on the plane onto it and shares them between the halves so the seam closes with continuous normals, and then adds the reflected half with flipped winding. Every per-vertex attribute, of m and of ex, is interpolated at a cut and copied to the reflected half.
+func mirrorMesh(m render3d.Mesh, axis string, ex vertexExtras) (render3d.Mesh, vertexExtras) {
 	nV := len(m.Positions)
 	if nV < 3 {
-		return m
+		return m, ex
 	}
 	ax := axisIdx(axis)
 	srcIdx := m.Indices
@@ -181,6 +183,7 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 	}
 	hasN, hasUV, hasUV2 := len(m.Normals) == nV, len(m.UVs) == nV, len(m.UV2s) == nV
 	hasT, hasC := len(m.Tangents) == nV, len(m.Colors) == nV
+	hasVC := len(ex.Colors) == nV
 
 	// Keep the side the bulk of the vertices is on; a mesh centred on the plane keeps the positive side.
 	var sum float64
@@ -194,11 +197,12 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 	dist := func(p math3d.Vec3) float32 { return side * vecAxis(p, ax) }
 
 	var out render3d.Mesh
+	var outEx vertexExtras
 	remap := make([]int32, nV)
 	for i := range remap {
 		remap[i] = -1
 	}
-	addVertex := func(p, n math3d.Vec3, uv, uv2 math3d.Vec2, t math3d.Vec4, src int) uint32 {
+	addVertex := func(p, n math3d.Vec3, uv, uv2 math3d.Vec2, t math3d.Vec4, c core.Color, vc math3d.Vec4) uint32 {
 		if d := dist(p); d <= mirrorPlaneEps && d >= -mirrorPlaneEps {
 			p = setVecAxis(p, ax, 0)
 		}
@@ -216,14 +220,18 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 			out.Tangents = append(out.Tangents, t)
 		}
 		if hasC {
-			out.Colors = append(out.Colors, m.Colors[src])
+			out.Colors = append(out.Colors, c)
+		}
+		if hasVC {
+			outEx.Colors = append(outEx.Colors, vc)
 		}
 		return uint32(len(out.Positions) - 1)
 	}
-	attr := func(i int) (math3d.Vec3, math3d.Vec2, math3d.Vec2, math3d.Vec4) {
+	attr := func(i int) (math3d.Vec3, math3d.Vec2, math3d.Vec2, math3d.Vec4, core.Color, math3d.Vec4) {
 		var n math3d.Vec3
 		var uv, uv2 math3d.Vec2
-		var t math3d.Vec4
+		var t, vc math3d.Vec4
+		var c core.Color
 		if hasN {
 			n = m.Normals[i]
 		}
@@ -236,12 +244,18 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 		if hasT {
 			t = m.Tangents[i]
 		}
-		return n, uv, uv2, t
+		if hasC {
+			c = m.Colors[i]
+		}
+		if hasVC {
+			vc = ex.Colors[i]
+		}
+		return n, uv, uv2, t, c, vc
 	}
 	keepVertex := func(i int) uint32 {
 		if remap[i] < 0 {
-			n, uv, uv2, t := attr(i)
-			remap[i] = int32(addVertex(m.Positions[i], n, uv, uv2, t, i))
+			n, uv, uv2, t, c, vc := attr(i)
+			remap[i] = int32(addVertex(m.Positions[i], n, uv, uv2, t, c, vc))
 		}
 		return uint32(remap[i])
 	}
@@ -258,8 +272,8 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 		lerp2 := func(x, y math3d.Vec2) math3d.Vec2 {
 			return math3d.Vec2{X: x.X + (y.X-x.X)*f, Y: x.Y + (y.Y-x.Y)*f}
 		}
-		na, uva, uv2a, ta := attr(a)
-		nb, uvb, uv2b, tb := attr(b)
+		na, uva, uv2a, ta, ca, vca := attr(a)
+		nb, uvb, uv2b, tb, cb, vcb := attr(b)
 		n := lerp3(na, nb)
 		if n.LenSq() > 1e-12 {
 			n = n.Norm()
@@ -269,7 +283,7 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 			t3 = t3.Norm()
 		}
 		p := setVecAxis(lerp3(m.Positions[a], m.Positions[b]), ax, 0)
-		idx := addVertex(p, n, lerp2(uva, uvb), lerp2(uv2a, uv2b), math3d.Vec4{X: t3.X, Y: t3.Y, Z: t3.Z, W: ta.W}, a)
+		idx := addVertex(p, n, lerp2(uva, uvb), lerp2(uv2a, uv2b), math3d.Vec4{X: t3.X, Y: t3.Y, Z: t3.Z, W: ta.W}, lerpColor(ca, cb, f), lerpVec4(vca, vcb, f))
 		cuts[key] = idx
 		return idx
 	}
@@ -363,6 +377,9 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 		if hasC {
 			out.Colors = append(out.Colors, out.Colors[i])
 		}
+		if hasVC {
+			outEx.Colors = append(outEx.Colors, outEx.Colors[i])
+		}
 		mirrorIdx[i] = uint32(len(out.Positions) - 1)
 	}
 	out.Indices = make([]uint32, 0, len(kept)*2)
@@ -370,7 +387,7 @@ func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
 	for k := 0; k+2 < len(kept); k += 3 {
 		out.Indices = append(out.Indices, mirrorIdx[kept[k]], mirrorIdx[kept[k+2]], mirrorIdx[kept[k+1]])
 	}
-	return out
+	return out, outEx
 }
 
 func taubinSmoothMesh(m render3d.Mesh, iters int) render3d.Mesh {

@@ -14,6 +14,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -616,6 +619,110 @@ func readOBJ(t *testing.T, path string) (pos, nrm [][3]float64) {
 		}
 	}
 	return pos, nrm
+}
+
+// writeColoredSphereGLB writes a GLB holding one indexed UV sphere of radius 0.5 whose COLOR_0 is derived from the unit normal, so every channel lies in [0, 1] and alpha is 1.
+func writeColoredSphereGLB(t *testing.T, path string) {
+	t.Helper()
+	const seg, rings = 16, 10
+	var m render3d.Mesh
+	var vc []math3d.Vec4
+	for i := 0; i <= rings; i++ {
+		th := math.Pi * float64(i) / rings
+		for j := 0; j <= seg; j++ {
+			ph := 2 * math.Pi * float64(j) / seg
+			n := math3d.Vec3{X: float32(math.Sin(th) * math.Cos(ph)), Y: float32(math.Cos(th)), Z: float32(math.Sin(th) * math.Sin(ph))}
+			m.Positions = append(m.Positions, n.Scale(0.5))
+			m.Normals = append(m.Normals, n)
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(j) / seg, Y: float32(i) / rings})
+			vc = append(vc, math3d.Vec4{X: (n.X + 1) / 2, Y: (n.Y + 1) / 2, Z: (n.Z + 1) / 2, W: 1})
+		}
+	}
+	for i := range uint32(rings) {
+		for j := range uint32(seg) {
+			a, b := i*(seg+1)+j, i*(seg+1)+j+1
+			m.Indices = append(m.Indices, a, b, a+seg+1, b, b+seg+1, a+seg+1)
+		}
+	}
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	node := scene3d.NewNode("ball")
+	_ = layer.AddChild(node)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.5}
+	built := &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{{Node: node, Object: "ball", Parts: []scenemodel.Part{{Mesh: m, MeshID: 1, Material: mat, MaterialID: 1, VertexColors: vc}}}},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"ball": node},
+	}
+	data, err := scene.EncodeGLBFull(built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMeshModifiersKeepGLBVertexColorsCLI(t *testing.T) {
+	dir := t.TempDir()
+	writeColoredSphereGLB(t, filepath.Join(dir, "ball.glb"))
+	// The ball straddles x = 0, so -mirror cuts it.
+	scenePath := filepath.Join(dir, "ball.scene.yaml")
+	if err := os.WriteFile(scenePath, []byte("version: 4\nname: ball\nlayers:\n  - name: main\n    objects:\n      - id: ball\n        x: 0.2\n        model: ball.glb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(out string, args ...string) []byte {
+		t.Helper()
+		full := append([]string{"mesh", scenePath}, args...)
+		full = append(full, "-o", filepath.Join(dir, out), "-json")
+		if code, _, stderr := runCapture(t, full...); code != ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", full, code, stderr)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), out)
+		if err != nil {
+			t.Fatalf("%v: gltf.LoadFS: %v", args, err)
+		}
+		prims := 0
+		for _, gm := range gdoc.Meshes {
+			for _, prim := range gm.Primitives {
+				prims++
+				if len(prim.Colors0) == 0 || len(prim.Colors0) != len(prim.Positions) {
+					t.Fatalf("%v: COLOR_0 has %d entries for %d positions", args, len(prim.Colors0), len(prim.Positions))
+				}
+				for i, c := range prim.Colors0 {
+					for _, v := range [4]float32{c.X, c.Y, c.Z, c.W} {
+						if v < -1e-5 || v > 1+1e-5 {
+							t.Fatalf("%v: COLOR_0[%d] = %v, outside the input range [0, 1]", args, i, c)
+						}
+					}
+				}
+			}
+		}
+		if prims == 0 {
+			t.Fatalf("%v: no primitives in the output", args)
+		}
+		return data
+	}
+	for _, args := range [][]string{
+		{"-mirror", "x"},
+		{"-subdivide", "1"},
+		{"-decimate", "0.5"},
+		{"-unwrap-uv"},
+		{"-smooth", "3"},
+		{"-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground"},
+	} {
+		run(strings.Join(args, "")+".glb", args...)
+	}
+	all := []string{"-mirror", "x", "-subdivide", "1", "-decimate", "0.5", "-unwrap-uv", "-smooth", "3"}
+	first, second := run("all1.glb", all...), run("all2.glb", all...)
+	if !bytes.Equal(first, second) {
+		t.Error("the same modifiers wrote different GLB bytes on two runs")
+	}
 }
 
 func TestSculptOrganicCLI(t *testing.T) {

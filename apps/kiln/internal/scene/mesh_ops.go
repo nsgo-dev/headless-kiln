@@ -2,12 +2,12 @@ package scene
 
 import (
 	"fmt"
-	"math"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // MeshProcessOptions configures ApplyMeshModifiers.
@@ -120,15 +120,13 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 		}
 	}
 
-	// mutatePart stores m as part p's new geometry under a fresh MeshID.
-	mutatePart := func(p *scenemodel.Part, m render3d.Mesh) {
+	// mutatePart stores m and its vertex colours vc (nil when the part has none) as part p's new geometry under a fresh MeshID.
+	mutatePart := func(p *scenemodel.Part, m render3d.Mesh, vc []math3d.Vec4) {
 		p.Mesh = m
 		p.MeshID = nextMeshID
 		nextMeshID++
 		p.LODs = nil
-		if len(p.VertexColors) != len(m.Positions) {
-			p.VertexColors = nil
-		}
+		p.VertexColors = vc
 	}
 
 	// 1. Subdivide each visible part in local space.
@@ -143,7 +141,8 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
-				mutatePart(p, sm)
+				ex := subdivideExtras(p.Mesh, sm, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
+				mutatePart(p, sm, ex.Colors)
 			}
 		}
 	}
@@ -169,7 +168,8 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
 				}
-				mutatePart(p, sm)
+				ex := transferExtrasNearest(p.Mesh.Positions, sm.Positions, vertexExtras{Colors: p.VertexColors})
+				mutatePart(p, sm, ex.Colors)
 			}
 		}
 	}
@@ -237,7 +237,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 						m.Normals[vi] = wn
 					}
 					if flip {
-						flipMeshWinding(&m)
+						p.VertexColors = flipMeshWinding(&m, p.VertexColors)
 					}
 					p.Mesh = m
 					p.MeshID = nextMeshID
@@ -270,14 +270,15 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
-				m := applyUnwrappedUV(p.Mesh, res)
-				p.Mesh = m
-				p.MeshID = nextMeshID
-				nextMeshID++
-				p.LODs = nil
-				if len(p.VertexColors) != len(m.Positions) {
-					p.VertexColors = nil
+				m, srcIdx, err := applyUnwrappedUV(p.Mesh, res)
+				if err != nil {
+					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
+				vc := p.VertexColors
+				if srcIdx != nil {
+					vc = expandVec4(vc, srcIdx, len(p.Mesh.Positions))
+				}
+				mutatePart(p, m, vc)
 				rep.UVCharts += len(res.Charts)
 			}
 		}
@@ -304,38 +305,87 @@ func cloneMesh(m render3d.Mesh) render3d.Mesh {
 	if len(m.Tangents) > 0 {
 		out.Tangents = append([]math3d.Vec4(nil), m.Tangents...)
 	}
+	if len(m.Colors) > 0 {
+		out.Colors = append([]core.Color(nil), m.Colors...)
+	}
 	if len(m.Indices) > 0 {
 		out.Indices = append([]uint32(nil), m.Indices...)
 	}
 	return out
 }
 
-func flipMeshWinding(m *render3d.Mesh) {
+// flipMeshWinding reverses the winding of every triangle of m, which the caller owns, and returns vc, the part's vertex colours, reordered to match: a copy when m is unindexed and its vertices move, vc itself otherwise.
+func flipMeshWinding(m *render3d.Mesh, vc []math3d.Vec4) []math3d.Vec4 {
 	if len(m.Indices) >= 3 {
 		for i := 0; i+2 < len(m.Indices); i += 3 {
 			m.Indices[i+1], m.Indices[i+2] = m.Indices[i+2], m.Indices[i+1]
 		}
-		return
+		return vc
 	}
-	for i := 0; i+2 < len(m.Positions); i += 3 {
+	n := len(m.Positions)
+	if len(vc) == n {
+		vc = append([]math3d.Vec4(nil), vc...)
+	}
+	swap := func(i int) {
 		m.Positions[i+1], m.Positions[i+2] = m.Positions[i+2], m.Positions[i+1]
-		if len(m.Normals) == len(m.Positions) {
+		if len(m.Normals) == n {
 			m.Normals[i+1], m.Normals[i+2] = m.Normals[i+2], m.Normals[i+1]
 		}
-		if len(m.UVs) == len(m.Positions) {
+		if len(m.UVs) == n {
 			m.UVs[i+1], m.UVs[i+2] = m.UVs[i+2], m.UVs[i+1]
 		}
+		if len(m.UV2s) == n {
+			m.UV2s[i+1], m.UV2s[i+2] = m.UV2s[i+2], m.UV2s[i+1]
+		}
+		if len(m.Tangents) == n {
+			m.Tangents[i+1], m.Tangents[i+2] = m.Tangents[i+2], m.Tangents[i+1]
+		}
+		if len(m.Colors) == n {
+			m.Colors[i+1], m.Colors[i+2] = m.Colors[i+2], m.Colors[i+1]
+		}
+		if len(vc) == n {
+			vc[i+1], vc[i+2] = vc[i+2], vc[i+1]
+		}
 	}
+	for i := 0; i+2 < n; i += 3 {
+		swap(i)
+	}
+	return vc
 }
 
-func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) render3d.Mesh {
+// expandVec4 returns vs re-indexed by srcIdx (one entry per new vertex naming its source vertex), or nil when vs does not hold one value per each of the n source vertices.
+func expandVec4(vs []math3d.Vec4, srcIdx []int, n int) []math3d.Vec4 {
+	if len(vs) != n || n == 0 {
+		return nil
+	}
+	out := make([]math3d.Vec4, len(srcIdx))
+	for i, s := range srcIdx {
+		out[i] = vs[s]
+	}
+	return out
+}
+
+// applyUnwrappedUV stores res's UVs on a copy of m as both UV sets. When res is per corner it rebuilds m with one vertex per triangle corner, copying normals and colours, and also returns each new vertex's source vertex in m so the caller can expand per-vertex data kept outside the mesh; otherwise the vertex order is unchanged and srcIdx is nil. Tangents, which follow the UVs, are regenerated when m had them.
+func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) (out render3d.Mesh, srcIdx []int, err error) {
+	hadTangents := len(m.Tangents) == len(m.Positions) && len(m.Tangents) > 0
 	if !res.PerCorner && len(res.UV2) == len(m.Positions) {
-		out := cloneMesh(m)
+		out = cloneMesh(m)
 		out.UVs = append([]math3d.Vec2(nil), res.UV2...)
 		out.UV2s = append([]math3d.Vec2(nil), res.UV2...)
-		return out
+	} else {
+		out, srcIdx = expandUnwrappedCorners(m, res)
 	}
-	// Expand per-corner vertices cleanly so chart seams never smear across shared indices.
+	if hadTangents {
+		out.Tangents = nil
+		if err := out.GenerateTangents(); err != nil {
+			return render3d.Mesh{}, nil, err
+		}
+	}
+	return out, srcIdx, nil
+}
+
+// expandUnwrappedCorners rebuilds m with one vertex per triangle corner carrying res's per-corner UV, so chart seams never smear across shared indices, and returns each new vertex's source vertex.
+func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render3d.Mesh, []int) {
 	indexed := len(m.Indices) >= 3
 	triCount := len(m.Positions) / 3
 	if indexed {
@@ -348,25 +398,32 @@ func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) render3d.Mesh
 		UV2s:      make([]math3d.Vec2, 0, nVerts),
 		Indices:   make([]uint32, 0, nVerts),
 	}
+	srcIdx := make([]int, 0, nVerts)
 	hasNorm := len(m.Normals) == len(m.Positions)
 	if hasNorm {
 		out.Normals = make([]math3d.Vec3, 0, nVerts)
 	}
+	hasColor := len(m.Colors) == len(m.Positions) && len(m.Colors) > 0
+	if hasColor {
+		out.Colors = make([]core.Color, 0, nVerts)
+	}
 	for ti := range triCount {
 		for k := range 3 {
 			corner := ti*3 + k
-			var srcIdx int
+			src := corner
 			if indexed {
-				srcIdx = int(m.Indices[corner])
-			} else {
-				srcIdx = corner
+				src = int(m.Indices[corner])
 			}
-			if srcIdx >= len(m.Positions) {
+			if src >= len(m.Positions) {
 				continue
 			}
-			out.Positions = append(out.Positions, m.Positions[srcIdx])
+			srcIdx = append(srcIdx, src)
+			out.Positions = append(out.Positions, m.Positions[src])
 			if hasNorm {
-				out.Normals = append(out.Normals, m.Normals[srcIdx])
+				out.Normals = append(out.Normals, m.Normals[src])
+			}
+			if hasColor {
+				out.Colors = append(out.Colors, m.Colors[src])
 			}
 			var uv math3d.Vec2
 			if corner < len(res.UV2) {
@@ -390,6 +447,5 @@ func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) render3d.Mesh
 			out.Normals[i], out.Normals[i+1], out.Normals[i+2] = n, n, n
 		}
 	}
-	_ = math.Pi
-	return out
+	return out, srcIdx
 }
