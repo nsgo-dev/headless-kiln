@@ -273,3 +273,36 @@ func TestSculptRotHugeAngles(t *testing.T) {
 		}
 	}
 }
+
+// TestSculptMirrorCentredRotation pins what docs/authoring.md promises for a primitive centred on the mirror plane: a turn about the mirror axis keeps it whole, while a turn about another axis joins it with its reflection as a cross, which mirror: false avoids.
+func TestSculptMirrorCentredRotation(t *testing.T) {
+	off := false
+	build := func(rot [3]float64, mirror *bool) *SculptField {
+		f, err := CompileSculpt(&SculptDoc{Version: SculptVersion, Resolution: 24, Mirror: "x", Primitives: []SculptPrimitive{
+			{Shape: "ellipsoid", Radii: [3]float64{0.5, 0.1, 0.1}, Rot: rot, Mirror: mirror},
+		}}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	// Turned about X, the mirror axis, the reflection is the primitive itself.
+	nod := [3]float64{0.5, 0, 0}
+	mirrored, single := build(nod, nil), build(nod, &off)
+	rng := rand.New(rand.NewPCG(37, 41))
+	for range 200 {
+		q := [3]float64{rng.Float64()*2 - 1, rng.Float64()*2 - 1, rng.Float64()*2 - 1}
+		if got, want := mirrored.SDF(q[0], q[1], q[2]), single.SDF(q[0], q[1], q[2]); math.Abs(got-want) > 1e-9 {
+			t.Fatalf("nod about x: mirrored distance at %v = %v, unmirrored %v", q, got, want)
+		}
+	}
+	// Turned about Z, a point on the reflected axis is inside the mirrored solid and outside the one kept off the mirror.
+	roll := [3]float64{0, 0, 0.5}
+	q := [3]float64{0.4 * math.Cos(0.5), -0.4 * math.Sin(0.5), 0}
+	if d := build(roll, nil).SDF(q[0], q[1], q[2]); d >= 0 {
+		t.Fatalf("roll about z: mirrored distance on the reflected axis = %v, want inside (a cross)", d)
+	}
+	if d := build(roll, &off).SDF(q[0], q[1], q[2]); d <= 0 {
+		t.Fatalf("roll about z with mirror: false: distance on the reflected axis = %v, want outside", d)
+	}
+}
