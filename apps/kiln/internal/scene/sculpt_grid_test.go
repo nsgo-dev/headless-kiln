@@ -15,7 +15,7 @@ import (
 func randomSculptDoc(rng *rand.Rand, res int) SculptDoc {
 	u := func(lo, hi float64) float64 { return lo + (hi-lo)*rng.Float64() }
 	v3 := func() [3]float64 { return [3]float64{u(-1, 1), u(-1, 1), u(-1, 1)} }
-	shapes := []string{"sphere", "ellipsoid", "capsule", "box", "torus"}
+	shapes := []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube"}
 	ops := []string{"union", "union", "subtract", "intersect"}
 	doc := SculptDoc{Version: SculptVersion, Resolution: res, Smoothness: []float64{0, 0.01, 0.05, 0.2}[rng.IntN(4)]}
 	if rng.Float64() < 0.4 {
@@ -37,6 +37,8 @@ func randomSculptDoc(rng *rand.Rand, res int) SculptDoc {
 			p.Pos, p.Size, p.Round = v3(), [3]float64{u(0.02, 1), u(0.02, 1), u(0.02, 1)}, u(0, 0.1)
 		case "torus":
 			p.Pos, p.Radius, p.TubeRadius = v3(), u(0.1, 0.6), u(0.005, 0.2)
+		case "tube":
+			p = randomTube(rng, p)
 		}
 		if rng.Float64() < 0.5 {
 			p.Rot = [3]float64{u(-math.Pi, math.Pi), u(-math.Pi, math.Pi), u(-math.Pi, math.Pi)}
@@ -50,10 +52,52 @@ func randomSculptDoc(rng *rand.Rand, res int) SculptDoc {
 	return doc
 }
 
+// randomTube gives p a random tube: open or closed, round or flat, twisted or not, with 2 to 8 points (3 or more when closed), an open one sometimes tapering to radius 0 at its end, and sometimes an up.
+func randomTube(rng *rand.Rand, p SculptPrimitive) SculptPrimitive {
+	u := func(lo, hi float64) float64 { return lo + (hi-lo)*rng.Float64() }
+	p.Closed = rng.IntN(4) == 0
+	n := 2 + rng.IntN(7)
+	if p.Closed {
+		n = max(n, 3)
+	}
+	flat := rng.IntN(2) == 0
+	c := [3]float64{u(-0.6, 0.6), u(-0.6, 0.6), u(-0.6, 0.6)}
+	// An open tube walks from c in a direction that wanders up to about a radian per point, as a limb or a tail does, rather than folding back on itself, which would only multiply its sub-segments.
+	dir := unit3([3]float64{u(-1, 1), u(-1, 1), u(-1, 1)})
+	pos := c
+	for j := range n {
+		if j > 0 {
+			dir = unit3([3]float64{dir[0] + u(-0.6, 0.6), dir[1] + u(-0.6, 0.6), dir[2] + u(-0.6, 0.6)})
+			pos = [3]float64{pos[0] + 0.25*dir[0], pos[1] + 0.25*dir[1], pos[2] + 0.25*dir[2]}
+		}
+		pt := SculptTubePoint{Pos: pos, Radius: u(0.005, 0.15)}
+		if p.Closed {
+			// Round a loop so its points do not fold back on each other.
+			a := 2 * math.Pi * float64(j) / float64(n)
+			pt.Pos = [3]float64{c[0] + 0.4*math.Cos(a), c[1] + u(-0.1, 0.1), c[2] + 0.4*math.Sin(a)}
+		}
+		if !p.Closed && j == n-1 && rng.IntN(3) == 0 {
+			pt.Radius = 0
+		}
+		if flat {
+			pt.Width = u(0, 0.15)
+		}
+		if rng.IntN(2) == 0 {
+			pt.Twist = u(-1, 1)
+		}
+		p.Points = append(p.Points, pt)
+	}
+	if rng.IntN(3) == 0 {
+		up := [3]float64{u(-1, 1), u(-1, 1), u(-1, 1)}
+		p.Up = &up
+	}
+	return p
+}
+
 // TestSculptBoundHolds checks the interval bounds the sparse grid relies on: at random points of random balls, every primitive's distance lies within primInterval, the field lies within bound, and folding only the primitives bound keeps gives exactly the float64 SDF gives, so a brick sampled with its kept primitives matches the whole field bit for bit.
 func TestSculptBoundHolds(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 5))
-	pruned := 0
+	pruned, prunedSegs := 0, 0
 	for n := range 200 {
 		doc := randomSculptDoc(rng, 48)
 		f, err := CompileSculpt(&doc, 0)
@@ -63,8 +107,18 @@ func TestSculptBoundHolds(t *testing.T) {
 		for range 20 {
 			c := [3]float64{rng.Float64()*3 - 1.5, rng.Float64()*3 - 1.5, rng.Float64()*3 - 1.5}
 			r := []float64{0.002, 0.02, 0.1, 0.5}[rng.IntN(4)]
-			lo, hi, keep := f.bound(c[0], c[1], c[2], r, nil)
-			pruned += len(f.prims) - len(keep)
+			keep := &sculptKeep{}
+			lo, hi := f.bound(c[0], c[1], c[2], r, keep)
+			pruned += len(f.prims) - len(keep.prims)
+			for k, i := range keep.prims {
+				if cp := &f.prims[i]; cp.tube != nil {
+					if segs := keep.tubeSegs(k); len(segs) == 0 {
+						t.Fatalf("sculpt %d: kept tube %d keeps no sub-segment", n, i)
+					} else {
+						prunedSegs += len(cp.tube.segs) - len(segs)
+					}
+				}
+			}
 			for range 30 {
 				// A random point in the ball, some on its sphere.
 				var d [3]float64
@@ -89,13 +143,13 @@ func TestSculptBoundHolds(t *testing.T) {
 					t.Fatalf("sculpt %d: field %v outside its bound [%v, %v]", n, whole, lo, hi)
 				}
 				if got := f.sdfOf(keep, x, y, z); got != whole {
-					t.Fatalf("sculpt %d: the %d kept of %d primitives give %v, the whole fold %v", n, len(keep), len(f.prims), got, whole)
+					t.Fatalf("sculpt %d: the %d kept of %d primitives give %v, the whole fold %v", n, len(keep.prims), len(f.prims), got, whole)
 				}
 			}
 		}
 	}
-	if pruned == 0 {
-		t.Error("no ball dropped any primitive, so the pruning was not exercised")
+	if pruned == 0 || prunedSegs == 0 {
+		t.Errorf("balls dropped %d primitives and %d tube sub-segments, so the pruning was not exercised", pruned, prunedSegs)
 	}
 }
 

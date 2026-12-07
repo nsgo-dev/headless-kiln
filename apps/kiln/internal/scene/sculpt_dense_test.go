@@ -295,6 +295,10 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 				p.Radii = [3]float64{p.Radii[0] * s, p.Radii[1] * s, p.Radii[2] * s}
 				p.Size[rng.IntN(3)] *= s
 				p.Round *= s
+				for j := range p.Points {
+					p.Points[j].Radius *= s
+					p.Points[j].Width *= s
+				}
 			}
 		}
 		f, err := CompileSculpt(&doc, 0)

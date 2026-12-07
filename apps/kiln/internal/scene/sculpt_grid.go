@@ -44,6 +44,9 @@ func primInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 		lo, hi = ellipsoidInterval(p, x, y, z, r)
 	case "capsule":
 		lo, hi = capsuleInterval(p, x, y, z, r)
+	case "tube":
+		// The margin is added once below.
+		lo, hi = p.tube.bound([][3]float64{{x, y, z}}, r, nil)
 	default:
 		d := evalPrim(p, x, y, z)
 		lo, hi = d-r, d+r
@@ -102,23 +105,54 @@ func ellipsoidInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 	return lo, hi
 }
 
-// primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union.
-func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64) (lo, hi float64) {
+// primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union. For a tube it also appends to segs, when not nil, the sub-segments that can be nearest in the ball or its reflection.
+func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64, segs *[]int32) (lo, hi float64) {
 	cp := &f.prims[i]
+	mx, my, mz := x, y, z
+	switch cp.mirrorAxis {
+	case "x":
+		mx = -x
+	case "y":
+		my = -y
+	case "z":
+		mz = -z
+	}
+	if cp.tube != nil {
+		centres := [][3]float64{{x, y, z}}
+		if cp.mirrorAxis != "" {
+			centres = append(centres, [3]float64{mx, my, mz})
+		}
+		lo, hi = cp.tube.bound(centres, r, segs)
+		return lo - sculptMargin(lo), hi + sculptMargin(hi)
+	}
 	lo, hi = primInterval(cp, x, y, z, r)
 	if cp.mirrorAxis == "" {
 		return lo, hi
 	}
-	switch cp.mirrorAxis {
-	case "x":
-		x = -x
-	case "y":
-		y = -y
-	case "z":
-		z = -z
-	}
-	mlo, mhi := primInterval(cp, x, y, z, r)
+	mlo, mhi := primInterval(cp, mx, my, mz, r)
 	return math.Min(lo, mlo), math.Min(hi, mhi)
+}
+
+// sculptKeep is what a region's bound keeps: the primitives that can change the field there, in file order, and for each kept tube the sub-segments that can be its nearest there, so a long tube costs a few sub-segments per sample rather than all of them.
+type sculptKeep struct {
+	prims []int32
+	// segs holds the kept tubes' sub-segments one after another, and span[k] is prims[k]'s range in it, empty for every other shape.
+	segs []int32
+	span [][2]int32
+}
+
+// reset empties k for reuse.
+func (k *sculptKeep) reset() {
+	k.prims, k.segs, k.span = k.prims[:0], k.segs[:0], k.span[:0]
+}
+
+// tubeSegs is the kept sub-segments of the k-th kept primitive, nil when it is not a tube.
+func (k *sculptKeep) tubeSegs(n int) []int32 {
+	sp := k.span[n]
+	if sp[0] == sp[1] {
+		return nil
+	}
+	return k.segs[sp[0]:sp[1]]
 }
 
 // sminTerm is the blend radius smin and smax apply: a k of at most 1e-6 is a hard minimum.
@@ -130,13 +164,17 @@ func sminTerm(k float64) float64 {
 }
 
 // bound bounds the field over the ball of radius r about (x, y, z) and appends to keep, in file order, the primitives that can change it there. smin and smax never decrease when either operand grows, so folding the primitives' intervals through them bounds the field. A union whose distance is at least k above the solid's everywhere in the ball leaves the smooth minimum exactly equal to the solid (its blend term is exactly 0), and likewise a subtract or intersect that cannot reach the smooth maximum, so dropping them gives the same float64 value as the whole fold at every point of the ball.
-func (f *SculptField) bound(x, y, z, r float64, keep []int32) (lo, hi float64, _ []int32) {
+//
+// A kept tube also keeps only its sub-segments that can be nearest in the ball (primDistanceInterval), which gives it exactly its whole distance there.
+func (f *SculptField) bound(x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
 	for i := range f.prims {
 		cp := &f.prims[i]
-		plo, phi := f.primDistanceInterval(i, x, y, z, r)
+		start := int32(len(keep.segs))
+		plo, phi := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
 		if i == 0 {
 			lo, hi = plo, phi
-			keep = append(keep, 0)
+			keep.prims = append(keep.prims, 0)
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 			continue
 		}
 		k := sminTerm(cp.k)
@@ -144,31 +182,35 @@ func (f *SculptField) bound(x, y, z, r float64, keep []int32) (lo, hi float64, _
 		case "subtract":
 			// smax(d, -dp) is d wherever -dp <= d - k.
 			if -plo <= lo-k-sculptMargin(lo) {
+				keep.segs = keep.segs[:start]
 				continue
 			}
 			lo, hi = smax(lo, -phi, cp.k), smax(hi, -plo, cp.k)
 		case "intersect":
 			if phi <= lo-k-sculptMargin(lo) {
+				keep.segs = keep.segs[:start]
 				continue
 			}
 			lo, hi = smax(lo, plo, cp.k), smax(hi, phi, cp.k)
 		default:
 			if plo >= hi+k+sculptMargin(hi) {
+				keep.segs = keep.segs[:start]
 				continue
 			}
 			lo, hi = smin(lo, plo, cp.k), smin(hi, phi, cp.k)
 		}
-		keep = append(keep, int32(i))
+		keep.prims = append(keep.prims, int32(i))
+		keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 	}
-	return lo, hi, keep
+	return lo, hi
 }
 
-// sdfOf is SDF folding only the primitives keep lists, which bound returns for a region; inside that region it equals SDF exactly.
-func (f *SculptField) sdfOf(keep []int32, x, y, z float64) float64 {
+// sdfOf is SDF folding only the primitives keep lists, and of each tube only the sub-segments it lists, which bound returns for a region; inside that region it equals SDF exactly.
+func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 	d := 1e9
-	for _, i := range keep {
+	for n, i := range keep.prims {
 		cp := &f.prims[i]
-		dp, _ := f.primDistance(int(i), x, y, z)
+		dp := f.primDistanceOf(int(i), keep.tubeSegs(n), x, y, z)
 		if i == 0 {
 			d = dp
 			continue
@@ -195,7 +237,7 @@ type sculptGrid struct {
 	// page is each brick's page number, -1 when none of its corners are sampled. vals holds each page's corner values, keeps the primitives its brick's bound keeps, and level how much of it is sampled: pageFaces for the corners on its three lower faces, which are all the cells of the bricks below it read, or pageFull.
 	page  []int32
 	vals  []*[sculptBrickCells]float64
-	keeps [][]int32
+	keeps []*sculptKeep
 	level []uint8
 	// slot is each cell brick's number among the active bricks, the ones whose bound does not exclude the surface, or -1; actives lists them in the order they became active. live marks, in a bitset per row of bricks along x, the active bricks with corners of both signs, the only ones with cells that change sign.
 	slot    []int32
@@ -289,12 +331,12 @@ func newSculptGrid(f *SculptField) *sculptGrid {
 	// A cell brick is active when its bound does not exclude 0: every cell with corners of both signs lies in one.
 	crosses := make([]bool, g.cbx*g.cby*g.cbz)
 	parallel(g.cbz, func(bz int) {
-		var keep []int32
+		var keep sculptKeep
 		for by := range g.cby {
 			for bx := range g.cbx {
 				x, y, z, r := g.brickCentre(bx, by, bz)
-				var lo, hi float64
-				lo, hi, keep = f.bound(x, y, z, r, keep[:0])
+				keep.reset()
+				lo, hi := f.bound(x, y, z, r, &keep)
 				crosses[(bz*g.cby+by)*g.cbx+bx] = lo <= sculptMargin(lo) && hi >= -sculptMargin(hi)
 			}
 		}
@@ -407,7 +449,8 @@ func (g *sculptGrid) samplePages(reqs []pageRequest) {
 		keep := g.keeps[p]
 		if keep == nil {
 			x, y, z, r := g.brickCentre(bx, by, bz)
-			_, _, keep = g.f.bound(x, y, z, r, nil)
+			keep = &sculptKeep{}
+			g.f.bound(x, y, z, r, keep)
 			g.keeps[p] = keep
 		}
 		vals := g.vals[p]

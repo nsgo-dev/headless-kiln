@@ -68,7 +68,7 @@ type SculptMaterial struct {
 
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.
 type SculptPrimitive struct {
-	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus
+	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube
 	Op         string     `yaml:"op"`         // union (default), subtract, intersect
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
 	Pos        [3]float64 `yaml:"pos"`        // center for sphere/ellipsoid/box/torus
@@ -85,8 +85,12 @@ type SculptPrimitive struct {
 	Color      string     `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
 	Bone       string     `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
 	MirrorBone string     `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
-	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos and a capsule about the midpoint of a and b; a sphere is unchanged by it.
+	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
+	// Points, Up and Closed are a tube's: the control points its centre line passes through, the reference for its cross-section's orientation at the first point, and whether the last point joins back to the first. Every other shape refuses them.
+	Points []SculptTubePoint `yaml:"points"`
+	Up     *[3]float64       `yaml:"up"`
+	Closed bool              `yaml:"closed"`
 }
 
 type compiledPrim struct {
@@ -111,6 +115,8 @@ type compiledPrim struct {
 	// rot is the primitive's rotation (row-major, its columns the primitive's own axes in sculpt space), and rotated whether evalPrim turns an ellipsoid, box or torus by it about pos; a capsule's rotation is applied to a and b when compiling, and a sphere has none to apply.
 	rotated bool
 	rot     [3][3]float64
+	// tube is a tube's centre line divided into sub-segments, nil for every other shape.
+	tube *compiledTube
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -369,6 +375,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	minB := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	maxB := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	maxK := defaultK
+	tubeSegs := 0
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -395,6 +402,16 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 		}
 		sh := strings.ToLower(strings.TrimSpace(p.Shape))
+		if sh != "tube" {
+			switch {
+			case len(p.Points) > 0:
+				return nil, sculptFieldErr(field("points"), "only a tube has points, not a %s", p.Shape)
+			case p.Up != nil:
+				return nil, sculptFieldErr(field("up"), "only a tube has up, not a %s", p.Shape)
+			case p.Closed:
+				return nil, sculptFieldErr(field("closed"), "only a tube can be closed, not a %s", p.Shape)
+			}
+		}
 		op := strings.ToLower(strings.TrimSpace(p.Op))
 		if op == "" {
 			op = "union"
@@ -500,8 +517,13 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, sculptFieldErr(field("radius"), "torus radius and tubeRadius must be positive")
 			}
 			cp.r1, cp.r2 = p.Radius, p.TubeRadius
+		case "tube":
+			if cp.tube, err = compileTube(i, &p, tubeSegs); err != nil {
+				return nil, err
+			}
+			tubeSegs += len(cp.tube.segs)
 		default:
-			return nil, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box or torus)", p.Shape)
+			return nil, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box, torus or tube)", p.Shape)
 		}
 		// A sphere is the same shape whatever its rotation, and a capsule's is already in a and b, so only an ellipsoid, box or torus evaluates in a rotated frame.
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus") {
@@ -574,7 +596,7 @@ func (f *SculptField) Voxel() float64 { return f.voxel }
 // sculptThinVoxels is how many voxels across a primitive must be for the grid to keep its shape: Surface Nets places one vertex per voxel, so a thinner primitive comes out thinner than authored, in pieces or not at all.
 const sculptThinVoxels = 2
 
-// primThickness is the smallest width of a primitive's solid: its smallest diameter, a box's smallest side with its bevel, or a torus's tube. A capsule is measured at its thicker end, so a tapered one, such as a horn or a claw narrowing to a point on purpose, is thin only when its thick end is.
+// primThickness is the smallest width of a primitive's solid: its smallest diameter, a box's smallest side with its bevel, or a torus's tube. A capsule is measured at its thicker end, so a tapered one, such as a horn or a claw narrowing to a point on purpose, is thin only when its thick end is, and a tube at its thickest point, twice its largest radius: a flat ribbon is as thin as its radius makes it, whatever its width.
 func primThickness(cp *compiledPrim) float64 {
 	switch cp.shape {
 	case "sphere":
@@ -587,6 +609,8 @@ func primThickness(cp *compiledPrim) float64 {
 		return 2*math.Min(cp.halfSize[0], math.Min(cp.halfSize[1], cp.halfSize[2])) + 2*cp.round
 	case "torus":
 		return 2 * cp.r2
+	case "tube":
+		return 2 * cp.tube.rmax
 	}
 	return math.Inf(1)
 }
@@ -597,11 +621,14 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 	for i := range f.prims {
 		cp := &f.prims[i]
 		t := primThickness(cp)
-		if t >= sculptThinVoxels*f.voxel {
-			continue
-		}
 		field := loaderr.Path("primitives", i)
 		line, col := loaderr.FindField(data, field)
+		if t >= sculptThinVoxels*f.voxel {
+			if d, ok := f.tubeTipDiagnostic(file, field, line, col, cp); ok {
+				out = append(out, d)
+			}
+			continue
+		}
 		fix := ""
 		for res := f.res + 1; res <= SculptMaxResolution; res++ {
 			if _, v := sculptPadVoxel(f.span, f.inflation, res); t >= sculptThinVoxels*v {
@@ -628,6 +655,33 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 	return out
 }
 
+// tubeTipDiagnostic is the sculpt-thin-feature info about an open tube that is thick enough but tapers to an end thinner than two voxels: a tip is meant to be thin, so it is not a warning, but the grid rounds it off shorter than written.
+func (f *SculptField) tubeTipDiagnostic(file, field string, line, col int, cp *compiledPrim) (diag.Diagnostic, bool) {
+	if cp.tube == nil || cp.tube.closed {
+		return diag.Diagnostic{}, false
+	}
+	var ends []string
+	for k, r := range cp.tube.tips {
+		if 2*r < sculptThinVoxels*f.voxel {
+			ends = append(ends, [2]string{"first", "last"}[k])
+		}
+	}
+	if len(ends) == 0 {
+		return diag.Diagnostic{}, false
+	}
+	return diag.Diagnostic{
+		Severity: diag.Info,
+		Code:     diag.CodeSculptThinFeature,
+		Stage:    diag.StageBuild,
+		File:     file,
+		Line:     line,
+		Column:   col,
+		Field:    field,
+		Message:  fmt.Sprintf("%s (%s tube) tapers at its %s point to less than two voxels of %.3g m at resolution %d, so the tip comes out rounded off and a little shorter than written", field, cp.op, strings.Join(ends, " and "), f.voxel, f.res),
+		Fix:      "nothing, if the tip is meant to be fine; raise resolution for a sharper one",
+	}, true
+}
+
 // gridCoord is the world coordinate of grid node i on axis c; on the mirror axis it is an exact integer multiple of the voxel, so mirrored nodes sample exactly mirrored points.
 func (f *SculptField) gridCoord(c, i int) float64 {
 	if c == f.mirAx {
@@ -638,8 +692,27 @@ func (f *SculptField) gridCoord(c, i int) float64 {
 
 // primDistance is primitive i's signed distance at (x, y, z), joined with its reflection by a hard union when it mirrors, and whether the reflection was the nearer of the two.
 func (f *SculptField) primDistance(i int, x, y, z float64) (float64, bool) {
+	return f.primDistanceSegs(i, nil, x, y, z)
+}
+
+// primDistanceOf is primDistance's distance evaluating a tube over only the sub-segments segs lists (all of them when nil), as a region's sculptKeep gives them.
+func (f *SculptField) primDistanceOf(i int, segs []int32, x, y, z float64) float64 {
+	d, _ := f.primDistanceSegs(i, segs, x, y, z)
+	return d
+}
+
+// evalPrimSegs is evalPrim with a tube evaluated over only the sub-segments segs lists, all of them when nil.
+func evalPrimSegs(p *compiledPrim, segs []int32, x, y, z float64) float64 {
+	if p.tube != nil {
+		return p.tube.eval(segs, x, y, z)
+	}
+	return evalPrim(p, x, y, z)
+}
+
+// primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil.
+func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (float64, bool) {
 	cp := &f.prims[i]
-	dp := evalPrim(cp, x, y, z)
+	dp := evalPrimSegs(cp, segs, x, y, z)
 	if cp.mirrorAxis == "" {
 		return dp, false
 	}
@@ -653,7 +726,7 @@ func (f *SculptField) primDistance(i int, x, y, z float64) (float64, bool) {
 		mz = -z
 	}
 	// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
-	dm := evalPrim(cp, mx, my, mz)
+	dm := evalPrimSegs(cp, segs, mx, my, mz)
 	return math.Min(dp, dm), dm < dp
 }
 
@@ -1159,6 +1232,8 @@ func primBounds(cp *compiledPrim) (lo, hi [3]float64) {
 		}
 		// The bevel is a sphere swept around the box, the same in every direction.
 		bevel = cp.round
+	case "tube":
+		return tubeBounds(cp.tube)
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
 		n := [3]float64{0, 1, 0}
@@ -1233,6 +1308,8 @@ func evalPrim(p *compiledPrim, x, y, z float64) float64 {
 		px, py, pz := p.local(x, y, z)
 		qx := math.Sqrt(px*px+pz*pz) - p.r1
 		return math.Sqrt(qx*qx+py*py) - p.r2
+	case "tube":
+		return p.tube.eval(nil, x, y, z)
 	default:
 		return 1e9
 	}

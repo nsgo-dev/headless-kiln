@@ -464,6 +464,12 @@ primitives:
     radius: 0.11
     radiusB: 0.085
     k: 0.08
+  - shape: tube
+    k: 0.06
+    points:
+      - {pos: [0, 0.72, -0.15], radius: 0.1}
+      - {pos: [0, 0.5, -0.42], radius: 0.065}
+      - {pos: [0, 0.6, -0.72], radius: 0.045}
   - shape: sphere
     pos: [0.09, 1.42, 0.22]
     radius: 0.055
