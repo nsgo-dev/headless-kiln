@@ -116,7 +116,7 @@ layers:
 	if len(doc.IDMap) == 0 {
 		t.Errorf("expected non-empty idMap for -passes all")
 	}
-	for _, p := range []string{"beauty", "unlit", "depth", "normal", "id"} {
+	for _, p := range []string{"beauty", "unlit", "depth", "normal", "id", "ao"} {
 		if doc.Passes[p] != outEXR {
 			t.Errorf("pass %q mapped to %q, want single file %q", p, doc.Passes[p], outEXR)
 		}
@@ -138,7 +138,7 @@ layers:
 	if w != 24 || h != 16 {
 		t.Fatalf("exr size=%dx%d, want 24x16", w, h)
 	}
-	wantChans := []string{"R", "G", "B", "A", "depth.Z", "normal.X", "normal.Y", "normal.Z", "unlit.R", "unlit.G", "unlit.B", "id.R", "id.G", "id.B"}
+	wantChans := []string{"R", "G", "B", "A", "depth.Z", "normal.X", "normal.Y", "normal.Z", "unlit.R", "unlit.G", "unlit.B", "id.R", "id.G", "id.B", "ao.Y"}
 	for _, name := range wantChans {
 		if _, ok := chans[name]; !ok {
 			t.Errorf("multi-layer EXR missing channel %q", name)

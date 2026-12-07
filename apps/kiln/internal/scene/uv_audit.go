@@ -1,0 +1,323 @@
+package scene
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
+)
+
+// UVObjectStats reports 2D UV layout coverage, overlap and validity metrics for one object.
+type UVObjectStats struct {
+	Triangles            int         `json:"triangles"`
+	HasUV                bool        `json:"hasUV"`
+	Coverage             float64     `json:"coverage"`
+	OverlapRatio         float64     `json:"overlapRatio"`
+	OutOfBoundsTriangles int         `json:"outOfBoundsTriangles"`
+	ZeroAreaUVTriangles  int         `json:"zeroAreaUVTriangles"`
+	Bounds               *[4]float64 `json:"bounds,omitempty"`
+}
+
+// RenderUVLayout renders the 2D [0,1]x[0,1] UV wireframe layout of s (or objectID and its descendants when non-empty) to a square size x size RGBA image and computes per-object UV audit statistics.
+func RenderUVLayout(s *Scene, objectID string, size int) (*image.RGBA, map[string]UVObjectStats, error) {
+	if s == nil || s.Built == nil {
+		return nil, nil, fmt.Errorf("scene is not built")
+	}
+	if size < 16 {
+		return nil, nil, fmt.Errorf("size must be at least 16, got %d", size)
+	}
+	var root *scene3d.Node
+	if objectID != "" {
+		root = s.Built.Objects[objectID]
+		if root == nil {
+			return nil, nil, fmt.Errorf("unknown object id %q", objectID)
+		}
+	}
+
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
+	// Dark UV editor canvas background.
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i+0], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = 26, 29, 36, 255
+	}
+	// Draw subtle 16x16 sub-grid and 4x4 major grid lines.
+	drawGridLine := func(v int, horiz bool, col color.RGBA) {
+		if v < 0 || v >= size {
+			return
+		}
+		for k := range size {
+			x, y := k, v
+			if !horiz {
+				x, y = v, k
+			}
+			off := img.PixOffset(x, y)
+			img.Pix[off+0], img.Pix[off+1], img.Pix[off+2], img.Pix[off+3] = col.R, col.G, col.B, 255
+		}
+	}
+	subCol := color.RGBA{R: 36, G: 40, B: 48, A: 255}
+	majCol := color.RGBA{R: 54, G: 60, B: 72, A: 255}
+	for i := 1; i < 16; i++ {
+		pos := i * size / 16
+		col := subCol
+		if i%4 == 0 {
+			col = majCol
+		}
+		drawGridLine(pos, true, col)
+		drawGridLine(pos, false, col)
+	}
+
+	type uvAcc struct {
+		tris    int
+		hasUV   bool
+		oob     int
+		zero    int
+		haveB   bool
+		minU    float64
+		minV    float64
+		maxU    float64
+		maxV    float64
+		hitCnt  []uint16
+		edgeSeg [][5]float64 // x0,y0,x1,y1,oobFlag
+	}
+	byObj := make(map[string]*uvAcc)
+	totalHits := make([]uint16, size*size)
+
+	for _, d := range s.Built.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		if root != nil && !isDescendantOrSelf(d.Node, root) {
+			continue
+		}
+		id := d.Object
+		if id == "" {
+			id = d.Node.Name
+		}
+		if id == "" {
+			continue
+		}
+		st := byObj[id]
+		if st == nil {
+			st = &uvAcc{hitCnt: make([]uint16, size*size)}
+			byObj[id] = st
+		}
+		for pi := range d.Parts {
+			m := d.Parts[pi].Mesh
+			if len(m.Positions) < 3 {
+				continue
+			}
+			indexed := len(m.Indices) >= 3
+			triCount := len(m.Positions) / 3
+			if indexed {
+				triCount = len(m.Indices) / 3
+			}
+			hasUV := len(m.UVs) == len(m.Positions)
+			if hasUV {
+				st.hasUV = true
+			}
+			for ti := range triCount {
+				var i0, i1, i2 int
+				if indexed {
+					i0, i1, i2 = int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])
+				} else {
+					i0, i1, i2 = ti*3, ti*3+1, ti*3+2
+				}
+				if i0 >= len(m.Positions) || i1 >= len(m.Positions) || i2 >= len(m.Positions) {
+					continue
+				}
+				st.tris++
+				if !hasUV {
+					continue
+				}
+				uv0, uv1, uv2 := m.UVs[i0], m.UVs[i1], m.UVs[i2]
+				u0, v0 := float64(uv0.X), float64(uv0.Y)
+				u1, v1 := float64(uv1.X), float64(uv1.Y)
+				u2, v2 := float64(uv2.X), float64(uv2.Y)
+
+				for _, uv := range [3][2]float64{{u0, v0}, {u1, v1}, {u2, v2}} {
+					if !st.haveB {
+						st.minU, st.maxU, st.minV, st.maxV = uv[0], uv[0], uv[1], uv[1]
+						st.haveB = true
+					} else {
+						st.minU = math.Min(st.minU, uv[0])
+						st.maxU = math.Max(st.maxU, uv[0])
+						st.minV = math.Min(st.minV, uv[1])
+						st.maxV = math.Max(st.maxV, uv[1])
+					}
+				}
+				oob := u0 < -1e-4 || u0 > 1+1e-4 || v0 < -1e-4 || v0 > 1+1e-4 ||
+					u1 < -1e-4 || u1 > 1+1e-4 || v1 < -1e-4 || v1 > 1+1e-4 ||
+					u2 < -1e-4 || u2 > 1+1e-4 || v2 < -1e-4 || v2 > 1+1e-4
+				if oob {
+					st.oob++
+				}
+				area2 := math.Abs((u1-u0)*(v2-v0) - (v1-v0)*(u2-u0))
+				if area2 < 2e-8 {
+					st.zero++
+				}
+
+				// Map UV [0,1]^2 to image coordinates (v=0 at top, matching glTF convention).
+				sf := float64(size - 1)
+				x0, y0 := u0*sf, v0*sf
+				x1, y1 := u1*sf, v1*sf
+				x2, y2 := u2*sf, v2*sf
+				rasterizeUVTri(st.hitCnt, totalHits, size, x0, y0, x1, y1, x2, y2)
+
+				oobFlag := 0.0
+				if oob {
+					oobFlag = 1.0
+				}
+				st.edgeSeg = append(st.edgeSeg,
+					[5]float64{x0, y0, x1, y1, oobFlag},
+					[5]float64{x1, y1, x2, y2, oobFlag},
+					[5]float64{x2, y2, x0, y0, oobFlag},
+				)
+			}
+		}
+	}
+
+	// Paint coverage / overlap fill onto img.
+	for y := range size {
+		for x := range size {
+			c := totalHits[y*size+x]
+			if c == 0 {
+				continue
+			}
+			var fill color.RGBA
+			if c == 1 {
+				fill = color.RGBA{R: 54, G: 118, B: 178, A: 255}
+			} else {
+				fill = color.RGBA{R: 224, G: 136, B: 42, A: 255}
+			}
+			off := img.PixOffset(x, y)
+			// Blend 60% over grid so grid remains faintly visible.
+			img.Pix[off+0] = uint8((int(img.Pix[off+0])*4 + int(fill.R)*6) / 10)
+			img.Pix[off+1] = uint8((int(img.Pix[off+1])*4 + int(fill.G)*6) / 10)
+			img.Pix[off+2] = uint8((int(img.Pix[off+2])*4 + int(fill.B)*6) / 10)
+		}
+	}
+
+	// Draw crisp wireframe edges on top (cyan-white for valid UVs, bright red for out-of-bounds triangles).
+	edgeOK := color.RGBA{R: 215, G: 238, B: 255, A: 255}
+	edgeOOB := color.RGBA{R: 255, G: 72, B: 72, A: 255}
+	for _, st := range byObj {
+		for _, seg := range st.edgeSeg {
+			col := edgeOK
+			if seg[4] > 0.5 {
+				col = edgeOOB
+			}
+			drawUVLine(img, size, seg[0], seg[1], seg[2], seg[3], col)
+		}
+	}
+
+	// Border around [0,1]^2.
+	borderCol := color.RGBA{R: 96, G: 108, B: 126, A: 255}
+	drawGridLine(0, true, borderCol)
+	drawGridLine(size-1, true, borderCol)
+	drawGridLine(0, false, borderCol)
+	drawGridLine(size-1, false, borderCol)
+
+	stats := make(map[string]UVObjectStats, len(byObj))
+	totalPix := float64(size * size)
+	for id, st := range byObj {
+		var covered, overlapped int
+		for _, c := range st.hitCnt {
+			if c > 0 {
+				covered++
+				if c > 1 {
+					overlapped++
+				}
+			}
+		}
+		var overlapRatio float64
+		if covered > 0 {
+			overlapRatio = float64(overlapped) / float64(covered)
+		}
+		info := UVObjectStats{
+			Triangles:            st.tris,
+			HasUV:                st.hasUV,
+			Coverage:             round4Topo(float64(covered) / totalPix),
+			OverlapRatio:         round4Topo(overlapRatio),
+			OutOfBoundsTriangles: st.oob,
+			ZeroAreaUVTriangles:  st.zero,
+		}
+		if st.haveB {
+			b := [4]float64{round4Topo(st.minU), round4Topo(st.minV), round4Topo(st.maxU), round4Topo(st.maxV)}
+			info.Bounds = &b
+		}
+		stats[id] = info
+	}
+	return img, stats, nil
+}
+
+func rasterizeUVTri(objHits, totalHits []uint16, size int, x0, y0, x1, y1, x2, y2 float64) {
+	area := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
+	if math.Abs(area) < 1e-6 {
+		return
+	}
+	invA := 1.0 / area
+	minX := max(0, int(math.Floor(min(x0, min(x1, x2)))))
+	maxX := min(size-1, int(math.Ceil(max(x0, max(x1, x2)))))
+	minY := max(0, int(math.Floor(min(y0, min(y1, y2)))))
+	maxY := min(size-1, int(math.Ceil(max(y0, max(y1, y2)))))
+	if minX > maxX || minY > maxY {
+		return
+	}
+	for y := minY; y <= maxY; y++ {
+		py := float64(y) + 0.5
+		row := y * size
+		for x := minX; x <= maxX; x++ {
+			px := float64(x) + 0.5
+			w0 := ((x1-px)*(y2-py) - (y1-py)*(x2-px)) * invA
+			w1 := ((x2-px)*(y0-py) - (y2-py)*(x0-px)) * invA
+			w2 := 1 - w0 - w1
+			if w0 >= -1e-4 && w1 >= -1e-4 && w2 >= -1e-4 {
+				idx := row + x
+				if objHits[idx] < math.MaxUint16 {
+					objHits[idx]++
+				}
+				if totalHits[idx] < math.MaxUint16 {
+					totalHits[idx]++
+				}
+			}
+		}
+	}
+}
+
+func drawUVLine(img *image.RGBA, size int, x0, y0, x1, y1 float64, col color.RGBA) {
+	ix0, iy0 := int(math.Round(x0)), int(math.Round(y0))
+	ix1, iy1 := int(math.Round(x1)), int(math.Round(y1))
+	dx := ix1 - ix0
+	sx := 1
+	if dx < 0 {
+		dx, sx = -dx, -1
+	}
+	dy := iy1 - iy0
+	sy := 1
+	if dy < 0 {
+		dy, sy = -dy, -1
+	}
+	err := dx - dy
+	x, y := ix0, iy0
+	// Guard against extreme out-of-bounds UV coordinates causing huge line loops.
+	maxSteps := size * 4
+	for range maxSteps {
+		if x >= 0 && x < size && y >= 0 && y < size {
+			off := img.PixOffset(x, y)
+			img.Pix[off+0], img.Pix[off+1], img.Pix[off+2], img.Pix[off+3] = col.R, col.G, col.B, 255
+		}
+		if x == ix1 && y == iy1 {
+			break
+		}
+		e2 := 2 * err
+		if e2 > -dy {
+			err -= dy
+			x += sx
+		}
+		if e2 < dx {
+			err += dx
+			y += sy
+		}
+	}
+}

@@ -38,3 +38,11 @@
 - Added single-file multi-layer OpenEXR output when `-format exr` is combined with `-passes` (packing `R/G/B/A`, `depth.Z`, `normal.X/Y/Z`, `unlit.R/G/B` and `id.R/G/B` into one `.exr` file).
 - Added `inspect -topology` for per-object mesh topology and 3D-printability auditing (`surfaceArea`, `volume`, `uniqueVertices`, `edges`, `boundaryEdges`, `nonManifoldEdges`, `watertight`, `invertedWinding`).
 - Added `render -all-cameras` to render every scene camera in one session, and `kiln batch <jobs.yaml>` to execute multi-job YAML render queues reusing loaded scenes.
+- Added free-camera rigging and 35mm lens overrides (`-orbit az,el[,dist]`, `-cam-pos x,y,z`, `-look-at x,y,z`, `-focal-length <mm>`) on `render`, `frames` and `inspect`.
+- Added lookdev & technical shading modes (`-shading uv` color grid checker, `-shading matcap` with `-matcap clay|pearl|chrome|normal`, `-shading ao` hemisphere ambient occlusion) and the `ao` AOV pass (including `ao.Y` in multi-layer OpenEXR).
+- Added a deterministic 5-level À-Trous edge-stopping wavelet denoiser (`-denoise`) and sub-frustum `-region` rendering for `-renderer pathtrace`.
+- Added X-ray armature bone/joint overlays (`-skeleton`) and light/camera wireframe gizmos (`-gizmos`) on `render` and `frames`.
+- Added `kiln uv <scene.yaml>` to export 2D `[0,1]` UV wireframe layout PNGs and audit per-object UV coverage, overlap ratio, out-of-bounds and zero-area UV triangles.
+- Added `kiln material <file.material.yaml>` to render standalone Blender-style shader ball previews (`sphere`, `box`, `torus`, `cylinder`, `capsule`, `plane`) under calibrated 3-point studio lighting.
+- Added `kiln import <model.glb|.gltf|.obj|.stl>` to scaffold ready-to-render `*.scene.yaml` files with auto-framing, grounding, scale normalization and optional preview rendering, and `kiln mesh` to run Loop subdivision (`-subdivide`), QEM decimation (`-decimate`/`-target-tris`), auto-UV unwrapping (`-unwrap-uv`), centering, grounding and scale normalization.
+- Added `kiln scopes <image.png|.exr|.hdr>` for exposure/luminance/clipping/dynamic-range auditing and visual RGB/luminance histogram charts, plus `-bg-color` and `-bg-image` alpha-over backdrop compositing on `render` and `frames`.

@@ -134,8 +134,8 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if allCameras && c.camera != "" {
 			return usagef("-all-cameras and -camera cannot be used together")
 		}
-		if allCameras && o.view != "" {
-			return usagef("-all-cameras and -view cannot be used together")
+		if allCameras && (o.view != "" || o.orbitSet || o.camPosSet) {
+			return usagef("-all-cameras cannot be used with -view, -orbit or -cam-pos")
 		}
 		if len(args) != 1 {
 			return usagef("render takes one scene file, got %d arguments", len(args))
@@ -340,7 +340,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				} else {
 					if o.wantsBeauty() {
-						if in.clip != nil && (o.grid || o.bounds || o.wireframe) {
+						if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos) {
 							in.clip.Pose(t)
 						}
 						applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
@@ -393,7 +393,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				in.clip.Pose(t)
 			}
 			var ok bool
-			sf.cam, sf.track, ok = frameCamera(in.clip, t, sess)
+			sf.cam, sf.track, ok = resolveCamera(in.sc, in.clip, sess, t, float32(c.size.W)/float32(c.size.H), o)
 			sf.noCam = !ok
 		}
 		doc.CameraTrack = sf.track
@@ -467,7 +467,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			if o.wantsBeauty() {
-				if in.clip != nil && (o.grid || o.bounds || o.wireframe) {
+				if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos) {
 					in.clip.Pose(t)
 				}
 				var fps int

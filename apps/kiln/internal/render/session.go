@@ -42,7 +42,7 @@ const (
 // ParseShading converts a -shading flag value into a scenemodel.Shading.
 func ParseShading(s string) (scenemodel.Shading, error) {
 	switch s {
-	case "", ShadingLit, ShadingClay, ShadingFaceOrientation:
+	case "", ShadingLit, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO:
 		return scenemodel.ShadingLit, nil
 	case ShadingUnlit:
 		return scenemodel.ShadingUnlit, nil
@@ -53,7 +53,7 @@ func ParseShading(s string) (scenemodel.Shading, error) {
 	case ShadingID:
 		return scenemodel.ShadingObjectID, nil
 	default:
-		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, clay, unlit, depth, normal, id or face-orientation", s)
+		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao", s)
 	}
 }
 
@@ -93,8 +93,10 @@ type Options struct {
 	Transparent bool
 	// Format selects "png" (8-bit, default) or "png16" (16-bit tone-mapped PNG from a linear RGBA16Float render).
 	Format string
-	// Shading selects "lit" (default), "unlit", "depth", "normal" or "id".
+	// Shading selects "lit" (default), "clay", "unlit", "depth", "normal", "id", "face-orientation", "uv", "matcap" or "ao".
 	Shading string
+	// Matcap selects the MatCap preset ("clay", "pearl", "chrome", "normal") when Shading == ShadingMatcap.
+	Matcap string
 	// Region optionally crops rendering to a sub-rectangle of the W x H frame (in output pixels), preserving full-frame projection, LOD and shadows. The zero rectangle renders the whole frame.
 	Region image.Rectangle
 	// DepthNear and DepthFar optionally override the linear depth range of ShadingDepth (both zero means use the camera's near and far planes).
@@ -416,9 +418,23 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	if cam == nil {
 		return nil, Stats{}, errors.New("render: nil camera")
 	}
-	if s.opts.Shading == ShadingFaceOrientation {
+	switch s.opts.Shading {
+	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO:
 		start := time.Now()
-		img, empty := RenderFaceOrientation(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		var (
+			img   *image.RGBA
+			empty bool
+		)
+		switch s.opts.Shading {
+		case ShadingFaceOrientation:
+			img, empty = RenderFaceOrientation(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		case ShadingUV:
+			img, empty = RenderUVChecker(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		case ShadingMatcap:
+			img, empty = RenderMatcap(s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.Matcap)
+		case ShadingAO:
+			img, empty = RenderAO(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		}
 		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start)}
 		if empty {
 			return img, st, ErrEmptyRender
