@@ -19,11 +19,11 @@ type SculptMaterialUse struct {
 
 // SculptPaint reports how PaintSculpt coloured and split a sculpt.
 type SculptPaint struct {
-	// Materials lists the materials the mesh uses in the sculpt file's order (the document's own material, named SculptDefaultMaterialName, first), one per part.
+	// Materials lists the materials the mesh uses in the sculpt file's order (the document's own material, named SculptDefaultMaterialName, first), one per part when the part was split.
 	Materials []SculptMaterialUse
 	// VertexColors reports whether the parts carry blended per-vertex colours, which happens when the primitives' colours differ.
 	VertexColors bool
-	// GLBMaterialNames names each part's glTF material "<object>_<material>", or is nil when the sculpt declares no materials and the exporter's own names stand.
+	// GLBMaterialNames names each part's glTF material "<object>_<material>", or is nil when the sculpt declares no materials and the exporter's own names stand, or when the part was not split.
 	GLBMaterialNames []string
 }
 
@@ -74,8 +74,8 @@ func (f *SculptField) BaseMaterial() scenemodel.Material {
 	return mat
 }
 
-// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material) and the part is split into one part per used material, in material list order. A sculpt with one colour and one material is left as it is.
-func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptPaint, error) {
+// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is.
+func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (SculptPaint, error) {
 	var out SculptPaint
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != 1 {
 		return out, errors.New("sculpt paint: expected one drawable with one part")
@@ -156,6 +156,19 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptPaint, e
 		triMat[t] = best
 		counts[best]++
 	}
+	if !split {
+		var mats, partCounts []int
+		for _, m := range used {
+			if counts[m] > 0 {
+				mats = append(mats, m)
+				partCounts = append(partCounts, counts[m])
+			}
+		}
+		// The whole part keeps BaseMaterial and there is no per-material glTF primitive to name.
+		res, err := finish(mats, partCounts)
+		res.GLBMaterialNames = nil
+		return res, err
+	}
 	var parts []scenemodel.Part
 	var mats, partCounts []int
 	for _, m := range used {
@@ -224,7 +237,7 @@ func subMesh(m render3d.Mesh, vc []math3d.Vec4, triMat []int, mat int) (render3d
 	return out, outVC
 }
 
-// RenameGLBMaterials sets the name of the material each mesh primitive of glb uses, in the order the primitives appear across the meshes, to names (one per primitive), and repacks the binary glTF. ExportGLB names materials it did not load from a file "material_<id>", and scenemodel.Part carries no material name to give it instead.
+// RenameGLBMaterials sets the name of the material each mesh primitive of glb uses, in the order the primitives appear across the meshes, to names (one per primitive), and repacks the binary glTF. This works around a gap in NSGo Game: ExportGLB (materialExportName in pkg/scenemodel/export_glb.go) names materials it did not load from a file "material_<id>", and scenemodel.Part carries no material name to give it instead.
 func RenameGLBMaterials(glb []byte, names []string) ([]byte, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		return nil, errors.New("rename glb materials: not a binary glTF with a JSON chunk")

@@ -37,7 +37,7 @@ type sculptResult struct {
 	UVCharts  int                           `json:"uvCharts,omitempty"`
 	Bounds    *scene.Box                    `json:"bounds,omitempty"`
 	Topology  map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	// Materials lists the materials the mesh uses, one per part, with the triangles each covers.
+	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours.
 	VertexColors bool `json:"vertexColors"`
@@ -155,8 +155,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them.
-		paint, err := scene.PaintSculpt(sc, field, rep.Transform)
+		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Only .glb carries materials; .obj and .stl stay one welded mesh so the file is watertight by index.
+		paint, err := scene.PaintSculpt(sc, field, rep.Transform, format == "glb")
 		if err != nil {
 			return err
 		}

@@ -196,7 +196,7 @@ func paintSculpt(t *testing.T, doc *SculptDoc, res int) (*Scene, SculptPaint) {
 		t.Fatal(err)
 	}
 	sc := WrapSculptAsScene(doc.Name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial()}})
-	paint, err := PaintSculpt(sc, f, math3d.Mat4Identity())
+	paint, err := PaintSculpt(sc, f, math3d.Mat4Identity(), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +260,59 @@ func TestPaintSculptSplitsMaterials(t *testing.T) {
 	}
 }
 
+// TestPaintSculptUnsplit checks that painting without a split, as kiln sculpt does for .obj and .stl, keeps the whole mesh as one part with its shared vertices (so it stays closed by index along the material seams) while still reporting every material's triangles.
+func TestPaintSculptUnsplit(t *testing.T) {
+	doc := paintedSculpt()
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, _, err := f.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := WrapSculptAsScene(doc.Name, []scenemodel.Part{{Mesh: whole, Material: f.BaseMaterial()}})
+	paint, err := PaintSculpt(sc, f, math3d.Mat4Identity(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, split := paintSculpt(t, doc, 0)
+	if !slices.Equal(paint.Materials, split.Materials) || paint.GLBMaterialNames != nil || !paint.VertexColors {
+		t.Fatalf("unsplit paint = %+v, want the split's materials %+v, no glTF names and vertex colours", paint, split.Materials)
+	}
+	parts := sc.Built.Drawables[0].Parts
+	if len(parts) != 1 || len(parts[0].Mesh.Positions) != len(whole.Positions) || !slices.Equal(parts[0].Mesh.Indices, whole.Indices) {
+		t.Fatalf("got %d parts, want the extracted mesh as one part", len(parts))
+	}
+	// Count edges by vertex index: a closed mesh uses every edge exactly twice.
+	edges := map[[2]uint32]int{}
+	idx := parts[0].Mesh.Indices
+	for t3 := 0; t3 < len(idx); t3 += 3 {
+		for k := range 3 {
+			a, b := idx[t3+k], idx[t3+(k+1)%3]
+			edges[[2]uint32{min(a, b), max(a, b)}]++
+		}
+	}
+	for e, n := range edges {
+		if n != 2 {
+			t.Fatalf("edge %v is used %d times by index, want 2", e, n)
+		}
+	}
+}
+
+// TestSculptDefaultMaterialReference checks that `material: default` on a primitive names the document's own material, the same as leaving the key out.
+func TestSculptDefaultMaterialReference(t *testing.T) {
+	doc := paintedSculpt()
+	doc.Primitives[0].Material = "default"
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.prims[0].mat != 0 || f.materials[0].name != SculptDefaultMaterialName {
+		t.Errorf("primitive 0 uses material %d (%q), want the document's material 0", f.prims[0].mat, f.materials[f.prims[0].mat].name)
+	}
+}
+
 // TestSculptMaterialErrors checks each material and colour mistake is a *SculptFieldError naming its key.
 func TestSculptMaterialErrors(t *testing.T) {
 	two := 2.0
@@ -270,6 +323,7 @@ func TestSculptMaterialErrors(t *testing.T) {
 	}{
 		{"unknown material", func(d *SculptDoc) { d.Primitives[1].Material = "chitin" }, "primitives[1].material"},
 		{"duplicate material", func(d *SculptDoc) { d.Materials[1].Name = "shell" }, "materials[1].name"},
+		{"reserved material name", func(d *SculptDoc) { d.Materials[1].Name = " default " }, "materials[1].name"},
 		{"empty material name", func(d *SculptDoc) { d.Materials[0].Name = " " }, "materials[0].name"},
 		{"bad material colour", func(d *SculptDoc) { d.Materials[0].Color = "#12345" }, "materials[0].color"},
 		{"material roughness", func(d *SculptDoc) { d.Materials[1].Roughness = &two }, "materials[1].roughness"},

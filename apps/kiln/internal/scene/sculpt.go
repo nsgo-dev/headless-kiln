@@ -223,7 +223,7 @@ func sculptUnit(field string, v *float64, def float32) (float32, error) {
 	return float32(*v), nil
 }
 
-// compileSculptMaterials validates the document-level material and doc.Materials and returns them as sculptSurfaces (the document's first) with a name-to-index map.
+// compileSculptMaterials validates the document-level material and doc.Materials and returns them as sculptSurfaces (the document's first) with a name-to-index map, in which SculptDefaultMaterialName is the document's material and is reserved.
 func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, error) {
 	base := scenemodel.Material{BaseColor: sculptDefaultColor, Roughness: 0.55}
 	if strings.TrimSpace(doc.Color) != "" {
@@ -241,12 +241,16 @@ func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, er
 		return nil, nil, err
 	}
 	surfaces := []sculptSurface{{name: SculptDefaultMaterialName, mat: base}}
-	byName := make(map[string]int, len(doc.Materials))
+	// The document's material is reachable by its reported name too, so `material: default` on a primitive means the same as leaving the key out, and no declared material can share that name in -json or the .glb.
+	byName := map[string]int{SculptDefaultMaterialName: 0}
 	for i, m := range doc.Materials {
 		field := func(key string) string { return loaderr.Path("materials", i, key) }
 		name := strings.TrimSpace(m.Name)
 		if name == "" {
 			return nil, nil, sculptFieldErr(field("name"), "every material needs a name")
+		}
+		if name == SculptDefaultMaterialName {
+			return nil, nil, sculptFieldErr(field("name"), "%q names the document's own material (color, roughness and metallic at the top of the file); give this material another name", name)
 		}
 		if _, dup := byName[name]; dup {
 			return nil, nil, sculptFieldErr(field("name"), "material %q is declared twice", name)
