@@ -1,0 +1,310 @@
+package scene
+
+import (
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// randomSculptDoc is a random sculpt for the grid tests: every shape and op, tapered capsules, flat ellipsoids, rotations, per-primitive k and a mirror, at resolution res.
+func randomSculptDoc(rng *rand.Rand, res int) SculptDoc {
+	u := func(lo, hi float64) float64 { return lo + (hi-lo)*rng.Float64() }
+	v3 := func() [3]float64 { return [3]float64{u(-1, 1), u(-1, 1), u(-1, 1)} }
+	shapes := []string{"sphere", "ellipsoid", "capsule", "box", "torus"}
+	ops := []string{"union", "union", "subtract", "intersect"}
+	doc := SculptDoc{Version: SculptVersion, Resolution: res, Smoothness: []float64{0, 0.01, 0.05, 0.2}[rng.IntN(4)]}
+	if rng.Float64() < 0.4 {
+		doc.Mirror = []string{"x", "y", "z"}[rng.IntN(3)]
+	}
+	for i := range 2 + rng.IntN(10) {
+		p := SculptPrimitive{Shape: shapes[rng.IntN(len(shapes))], Op: "union"}
+		if i > 0 {
+			p.Op = ops[rng.IntN(len(ops))]
+		}
+		switch p.Shape {
+		case "sphere":
+			p.Pos, p.Radius = v3(), u(0.005, 0.6)
+		case "ellipsoid":
+			p.Pos, p.Radii = v3(), [3]float64{u(0.005, 0.6), u(0.005, 0.6), u(0.005, 0.6)}
+		case "capsule":
+			p.A, p.B, p.Radius, p.RadiusB = v3(), v3(), u(0.005, 0.3), u(0, 0.3)
+		case "box":
+			p.Pos, p.Size, p.Round = v3(), [3]float64{u(0.02, 1), u(0.02, 1), u(0.02, 1)}, u(0, 0.1)
+		case "torus":
+			p.Pos, p.Radius, p.TubeRadius = v3(), u(0.1, 0.6), u(0.005, 0.2)
+		}
+		if rng.Float64() < 0.5 {
+			p.Rot = [3]float64{u(-math.Pi, math.Pi), u(-math.Pi, math.Pi), u(-math.Pi, math.Pi)}
+		}
+		if rng.Float64() < 0.3 {
+			k := u(0, 0.2)
+			p.K = &k
+		}
+		doc.Primitives = append(doc.Primitives, p)
+	}
+	return doc
+}
+
+// TestSculptBoundHolds checks the interval bounds the sparse grid relies on: at random points of random balls, every primitive's distance lies within primInterval, the field lies within bound, and folding only the primitives bound keeps gives exactly the float64 SDF gives, so a brick sampled with its kept primitives matches the whole field bit for bit.
+func TestSculptBoundHolds(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 5))
+	pruned := 0
+	for n := range 200 {
+		doc := randomSculptDoc(rng, 48)
+		f, err := CompileSculpt(&doc, 0)
+		if err != nil {
+			t.Fatalf("sculpt %d: %v", n, err)
+		}
+		for range 20 {
+			c := [3]float64{rng.Float64()*3 - 1.5, rng.Float64()*3 - 1.5, rng.Float64()*3 - 1.5}
+			r := []float64{0.002, 0.02, 0.1, 0.5}[rng.IntN(4)]
+			lo, hi, keep := f.bound(c[0], c[1], c[2], r, nil)
+			pruned += len(f.prims) - len(keep)
+			for range 30 {
+				// A random point in the ball, some on its sphere.
+				var d [3]float64
+				for {
+					d = [3]float64{rng.Float64()*2 - 1, rng.Float64()*2 - 1, rng.Float64()*2 - 1}
+					if l := math.Sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]); l <= 1 && l > 1e-9 {
+						if rng.IntN(4) == 0 {
+							d = [3]float64{d[0] / l, d[1] / l, d[2] / l}
+						}
+						break
+					}
+				}
+				x, y, z := c[0]+d[0]*r, c[1]+d[1]*r, c[2]+d[2]*r
+				for i := range f.prims {
+					plo, phi := primInterval(&f.prims[i], c[0], c[1], c[2], r)
+					if v := evalPrim(&f.prims[i], x, y, z); v < plo || v > phi {
+						t.Fatalf("sculpt %d primitive %d (%s): distance %v outside its bound [%v, %v] in the ball of radius %v about %v", n, i, f.prims[i].shape, v, plo, phi, r, c)
+					}
+				}
+				whole := f.SDF(x, y, z)
+				if whole < lo || whole > hi {
+					t.Fatalf("sculpt %d: field %v outside its bound [%v, %v]", n, whole, lo, hi)
+				}
+				if got := f.sdfOf(keep, x, y, z); got != whole {
+					t.Fatalf("sculpt %d: the %d kept of %d primitives give %v, the whole fold %v", n, len(keep), len(f.prims), got, whole)
+				}
+			}
+		}
+	}
+	if pruned == 0 {
+		t.Error("no ball dropped any primitive, so the pruning was not exercised")
+	}
+}
+
+// TestSculptGridCoversEverySignChange samples random sculpts on the whole grid and checks the sparse grid against it: every corner it sampled holds the whole grid's value, and every cell whose corners have both signs lies in a live brick, so extraction sees every cell the whole grid would.
+func TestSculptGridCoversEverySignChange(t *testing.T) {
+	rng := rand.New(rand.NewPCG(9, 2))
+	mixedCells := 0
+	for n := range 40 {
+		doc := randomSculptDoc(rng, []int{24, 48, 80}[rng.IntN(3)])
+		f, err := CompileSculpt(&doc, 0)
+		if err != nil {
+			t.Fatalf("sculpt %d: %v", n, err)
+		}
+		g := newSculptGrid(f)
+		sx, sy := f.nx+1, f.ny+1
+		dense := make([]float64, sx*sy*(f.nz+1))
+		for z := range f.nz + 1 {
+			for y := range sy {
+				for x := range sx {
+					dense[(z*sy+y)*sx+x] = f.SDF(f.gridCoord(0, x), f.gridCoord(1, y), f.gridCoord(2, z))
+				}
+			}
+		}
+		sampled := func(x, y, z int) bool {
+			p := g.page[g.brick(x>>sculptBrickShift, y>>sculptBrickShift, z>>sculptBrickShift)]
+			if p < 0 {
+				return false
+			}
+			onFace := x&sculptBrickMask == 0 || y&sculptBrickMask == 0 || z&sculptBrickMask == 0
+			return g.level[p] == pageFull || onFace
+		}
+		for z := range f.nz + 1 {
+			for y := range sy {
+				for x := range sx {
+					if sampled(x, y, z) && *g.at(x, y, z) != dense[(z*sy+y)*sx+x] {
+						t.Fatalf("sculpt %d: corner (%d, %d, %d) sampled %v, the whole grid %v", n, x, y, z, *g.at(x, y, z), dense[(z*sy+y)*sx+x])
+					}
+				}
+			}
+		}
+		for z := range f.nz {
+			for y := range f.ny {
+				for x := range f.nx {
+					neg, pos := false, false
+					for c := range 8 {
+						dx, dy, dz := c&1, (c>>1)&1, (c>>2)&1
+						if dense[((z+dz)*sy+y+dy)*sx+x+dx] < 0 {
+							neg = true
+						} else {
+							pos = true
+						}
+					}
+					if !neg || !pos {
+						continue
+					}
+					mixedCells++
+					b := g.brick(x>>sculptBrickShift, y>>sculptBrickShift, z>>sculptBrickShift)
+					if g.slot[b] < 0 || !g.isLive(b) {
+						t.Fatalf("sculpt %d: cell (%d, %d, %d) changes sign but its brick is not live", n, x, y, z)
+					}
+					for c := range 8 {
+						if cx, cy, cz := x+c&1, y+(c>>1)&1, z+(c>>2)&1; !sampled(cx, cy, cz) {
+							t.Fatalf("sculpt %d: cell (%d, %d, %d) changes sign but its corner (%d, %d, %d) is not sampled", n, x, y, z, cx, cy, cz)
+						}
+					}
+				}
+			}
+		}
+	}
+	if mixedCells == 0 {
+		t.Fatal("no random sculpt had a surface")
+	}
+}
+
+// fineDetailSculpt is a 0.3 m head with 4 mm eyes, a beak and a 1.5 mm crease cut across its crown: detail resolution 48 (6.6 mm voxels) loses, and 512 keeps.
+func fineDetailSculpt(res int) SculptDoc {
+	k := 0.002
+	return SculptDoc{Version: SculptVersion, Resolution: res, Smoothness: 0.01, Mirror: "x", Primitives: []SculptPrimitive{
+		{Shape: "ellipsoid", Pos: [3]float64{0, 0.15, 0}, Radii: [3]float64{0.1, 0.12, 0.11}},
+		{Shape: "sphere", Pos: [3]float64{0.04, 0.2, 0.105}, Radius: 0.002, K: &k},
+		{Shape: "capsule", A: [3]float64{0, 0.15, 0.1}, B: [3]float64{0, 0.14, 0.16}, Radius: 0.012, RadiusB: 0.0015, Mirror: new(false)},
+		{Shape: "box", Op: "subtract", Pos: [3]float64{0, 0.27, 0}, Size: [3]float64{0.0015, 0.01, 0.2}, Mirror: new(false), K: &k},
+	}}
+}
+
+// TestSculptHighResolutionWatertight extracts fine detail at resolution 512: the surface is closed and manifold, the 4 mm eyes and the walls of the 1.5 mm crease are on it (resolution 48 has no vertex around the eyes and 2 in the crease), and the same document gives exactly the same mesh twice.
+func TestSculptHighResolutionWatertight(t *testing.T) {
+	doc := fineDetailSculpt(512)
+	m1, _, err := BuildSculptMesh(&doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, nm := countOpenEdges(m1.Indices); b != 0 || nm != 0 {
+		t.Fatalf("%d boundary and %d non-manifold edges", b, nm)
+	}
+	near := func(p [3]float64, r float64) int {
+		n := 0
+		for _, v := range m1.Positions {
+			if math.Hypot(math.Hypot(float64(v.X)-p[0], float64(v.Y)-p[1]), float64(v.Z)-p[2]) < r {
+				n++
+			}
+		}
+		return n
+	}
+	// The eye sticks out of the head by about its radius; vertices on its far side, beyond the head, are the eye's own.
+	for _, eye := range [][3]float64{{0.04, 0.2, 0.107}, {-0.04, 0.2, 0.107}} {
+		if near(eye, 0.0015) < 3 {
+			t.Errorf("no surface around the eye at %v", eye)
+		}
+	}
+	crease := 0
+	for _, v := range m1.Positions {
+		if math.Abs(float64(v.X)) < 0.0008 && v.Y > 0.255 && v.Y < 0.268 {
+			crease++
+		}
+	}
+	if crease < 100 {
+		t.Errorf("%d vertices inside the crease, want the walls of the cut", crease)
+	}
+	m2, _, err := BuildSculptMesh(&doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(m1, m2) {
+		t.Error("the same sculpt gave two different meshes")
+	}
+}
+
+// TestSculptThinDiagnostics checks that every primitive thinner than two voxels is reported on its line with the resolution that samples it, and that at that resolution it is no longer reported.
+func TestSculptThinDiagnostics(t *testing.T) {
+	src := []byte(`version: 1
+resolution: 48
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.15, 0]
+    radii: [0.1, 0.12, 0.11]
+  - shape: sphere
+    pos: [0.04, 0.2, 0.105]
+    radius: 0.002
+`)
+	doc, ds := ParseSculpt("head.sculpt.yaml", src)
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := SculptThinDiagnostics("head.sculpt.yaml", src, f)
+	if len(got) != 1 {
+		t.Fatalf("got %d diagnostics, want one for the eye: %+v", len(got), got)
+	}
+	d := got[0]
+	if d.Code != diag.CodeSculptThinFeature || d.Severity != diag.Warning || d.Field != "primitives[1]" || d.Line != 7 {
+		t.Fatalf("diagnostic = %+v, want a sculpt-thin-feature warning on primitives[1] at line 7", d)
+	}
+	var res int
+	i := strings.Index(d.Fix, "set resolution to ")
+	if i < 0 {
+		t.Fatalf("fix %q names no resolution", d.Fix)
+	}
+	if _, err := fmt.Sscanf(d.Fix[i+len("set resolution to "):], "%d", &res); err != nil {
+		t.Fatalf("fix %q: %v", d.Fix, err)
+	}
+	f2, err := CompileSculpt(doc, res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again := SculptThinDiagnostics("head.sculpt.yaml", src, f2); len(again) != 0 {
+		t.Errorf("at the resolution %d the fix names, still %+v", res, again)
+	}
+	f3, err := CompileSculpt(doc, res-1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if below := SculptThinDiagnostics("head.sculpt.yaml", src, f3); len(below) != 1 {
+		t.Errorf("at resolution %d, one below the fix, got %d diagnostics, want 1", res-1, len(below))
+	}
+
+	// A primitive too thin even at the finest resolution names the thickness it needs instead.
+	doc.Primitives[1].Radius = 0.0001
+	f4, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds := SculptThinDiagnostics("head.sculpt.yaml", src, f4); len(ds) != 1 || !strings.Contains(ds[0].Fix, "even resolution 1024") {
+		t.Errorf("diagnostics = %+v, want one whose fix names the thickness resolution 1024 needs", ds)
+	}
+}
+
+// TestSculptResolutionAndTrianglesChecked checks that a resolution outside SculptMinResolution..SculptMaxResolution and a negative triangles are errors naming their key.
+func TestSculptResolutionAndTrianglesChecked(t *testing.T) {
+	for _, c := range []struct {
+		doc   SculptDoc
+		field string
+	}{
+		{SculptDoc{Version: 1, Resolution: SculptMaxResolution + 1}, "resolution"},
+		{SculptDoc{Version: 1, Resolution: SculptMinResolution - 1}, "resolution"},
+		{SculptDoc{Version: 1, Triangles: -1}, "triangles"},
+	} {
+		c.doc.Primitives = []SculptPrimitive{{Shape: "sphere", Radius: 0.1}}
+		_, err := CompileSculpt(&c.doc, 0)
+		fe, ok := err.(*SculptFieldError)
+		if !ok || fe.Field != c.field {
+			t.Errorf("%+v: error %v, want one on %s", c.doc, err, c.field)
+		}
+	}
+	doc := SculptDoc{Version: 1, Resolution: SculptMaxResolution, Primitives: []SculptPrimitive{{Shape: "sphere", Radius: 0.1}}}
+	if _, err := CompileSculpt(&doc, 0); err != nil {
+		t.Errorf("resolution %d: %v", SculptMaxResolution, err)
+	}
+}

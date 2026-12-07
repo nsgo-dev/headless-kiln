@@ -24,11 +24,18 @@ import (
 // SculptVersion is the only *.sculpt.yaml format version kiln reads.
 const SculptVersion = 1
 
+// SculptMinResolution and SculptMaxResolution bound a sculpt's resolution, the voxels along the longest side of its sampled box.
+const (
+	SculptMinResolution = 12
+	SculptMaxResolution = 1024
+)
+
 // SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/authoring.md.
 type SculptDoc struct {
 	Version    int               `yaml:"version"`
 	Name       string            `yaml:"name"`
-	Resolution int               `yaml:"resolution"` // voxel resolution along longest axis (default 48, 12..160)
+	Resolution int               `yaml:"resolution"` // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
+	Triangles  int               `yaml:"triangles"`  // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
 	Smoothness float64           `yaml:"smoothness"` // default polynomial smooth-blend radius k (metres)
 	Mirror     string            `yaml:"mirror"`     // optional "", "x", "y", or "z"
 	Color      string            `yaml:"color"`      // optional hex #rrggbb base color
@@ -193,6 +200,10 @@ type SculptField struct {
 	nz        int
 	mirAx     int
 	half      int
+	// res is the resolution the grid was sized for, and span and inflation the unpadded longest side of the sampled box and the most the smooth unions can swell the surface, from which voxelFor sizes the grid for any resolution.
+	res       int
+	span      float64
+	inflation float64
 	// bones is the skeleton in file order (parents first) and skinBlend the blend radius of the skin weights, both unused without bones.
 	bones     []sculptBone
 	skinBlend float64
@@ -317,8 +328,8 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if res == 0 {
 		res = 48
 	}
-	if res < 12 || res > 160 {
-		return nil, fmt.Errorf("resolution must be between 12 and 160, got %d", res)
+	if res < SculptMinResolution || res > SculptMaxResolution {
+		return nil, sculptFieldErr("resolution", "must be between %d and %d, got %d", SculptMinResolution, SculptMaxResolution, res)
 	}
 	docMirror := strings.ToLower(strings.TrimSpace(doc.Mirror))
 	if docMirror != "" && docMirror != "x" && docMirror != "y" && docMirror != "z" {
@@ -338,6 +349,9 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	bones, boneByName, err := compileSculptBones(doc)
 	if err != nil {
 		return nil, err
+	}
+	if doc.Triangles < 0 {
+		return nil, sculptFieldErr("triangles", "must be positive, or absent to keep every triangle, got %d", doc.Triangles)
 	}
 	if doc.SkinBlend != nil {
 		if err := checkFinite("skinBlend", *doc.SkinBlend); err != nil {
@@ -512,18 +526,16 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		minB[mirAx], maxB[mirAx] = -h, h
 	}
 
-	// Pad the bounds by the most a chain of smooth unions can grow the surface (each polynomial smin adds at most k/4, and a chain of them stays below the largest k), plus 2.5 exterior voxels so the outer grid layer is always outside and the mesh is closed. The voxel size depends on the padded span, so solve pad >= inflation + 2.5 * (span + 2*pad) / res for pad.
 	span := [3]float64{maxB[0] - minB[0], maxB[1] - minB[1], maxB[2] - minB[2]}
-	maxSpan := math.Max(span[0], math.Max(span[1], span[2]))
-	inflation := math.Max(maxK, maxSpan*0.08)
-	pad := (inflation + 2.5*maxSpan/float64(res)) / (1 - 5/float64(res))
+	rawSpan := math.Max(span[0], math.Max(span[1], span[2]))
+	inflation := math.Max(maxK, rawSpan*0.08)
+	pad, _ := sculptPadVoxel(rawSpan, inflation, res)
 	for c := range 3 {
 		minB[c] -= pad
 		maxB[c] += pad
 		span[c] = maxB[c] - minB[c]
 	}
-	maxSpan = math.Max(span[0], math.Max(span[1], span[2]))
-	voxel := maxSpan / float64(res)
+	voxel := math.Max(span[0], math.Max(span[1], span[2])) / float64(res)
 
 	nx := max(4, int(math.Ceil(span[0]/voxel)))
 	ny := max(4, int(math.Ceil(span[1]/voxel)))
@@ -541,7 +553,76 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, bones: bones, skinBlend: skinBlend}, nil
+	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend}, nil
+}
+
+// sculptPadVoxel is the padding around a sampled box whose longest side is span and the voxel size at resolution res (up to rounding, which CompileSculpt takes from the padded box itself). The bounds are padded by the most a chain of smooth unions can grow the surface (inflation: each polynomial smin adds at most k/4, and a chain of them stays below the largest k), plus 2.5 exterior voxels so the outer grid layer is always outside and the mesh is closed. The voxel size depends on the padded span, so pad >= inflation + 2.5 * (span + 2*pad) / res is solved for pad.
+func sculptPadVoxel(span, inflation float64, res int) (pad, voxel float64) {
+	pad = (inflation + 2.5*span/float64(res)) / (1 - 5/float64(res))
+	return pad, (span + 2*pad) / float64(res)
+}
+
+// Resolution is the resolution the field's grid was sized for, and Voxel the edge of one voxel in metres.
+func (f *SculptField) Resolution() int { return f.res }
+
+// Voxel is the edge of one of the field's voxels in metres.
+func (f *SculptField) Voxel() float64 { return f.voxel }
+
+// sculptThinVoxels is how many voxels across a primitive must be for the grid to keep its shape: Surface Nets places one vertex per voxel, so a thinner primitive comes out thinner than authored, in pieces or not at all.
+const sculptThinVoxels = 2
+
+// primThickness is the smallest width of a primitive's solid: its smallest diameter, a box's smallest side with its bevel, or a torus's tube.
+func primThickness(cp *compiledPrim) float64 {
+	switch cp.shape {
+	case "sphere":
+		return 2 * cp.r1
+	case "ellipsoid":
+		return 2 * math.Min(cp.radii[0], math.Min(cp.radii[1], cp.radii[2]))
+	case "capsule":
+		return 2 * math.Min(cp.r1, cp.r2)
+	case "box":
+		return 2*math.Min(cp.halfSize[0], math.Min(cp.halfSize[1], cp.halfSize[2])) + 2*cp.round
+	case "torus":
+		return 2 * cp.r2
+	}
+	return math.Inf(1)
+}
+
+// SculptThinDiagnostics warns, with sculpt-thin-feature on the primitive's line, about every primitive thinner than two of the field's voxels, which the grid cannot keep: Polygonize still gives a closed surface, but the primitive comes out thinner, broken into pieces or missing, and a cut that thin may not cut at all. The fix names the resolution that samples it, or how thick it must be at SculptMaxResolution.
+func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for i := range f.prims {
+		cp := &f.prims[i]
+		t := primThickness(cp)
+		if t >= sculptThinVoxels*f.voxel {
+			continue
+		}
+		field := loaderr.Path("primitives", i)
+		line, col := loaderr.FindField(data, field)
+		fix := ""
+		for res := f.res + 1; res <= SculptMaxResolution; res++ {
+			if _, v := sculptPadVoxel(f.span, f.inflation, res); t >= sculptThinVoxels*v {
+				fix = fmt.Sprintf("set resolution to %d or more, or make the %s at least %.3g m thick", res, cp.shape, sculptThinVoxels*f.voxel)
+				break
+			}
+		}
+		if fix == "" {
+			_, v := sculptPadVoxel(f.span, f.inflation, SculptMaxResolution)
+			fix = fmt.Sprintf("make the %s at least %.3g m thick: even resolution %d samples voxels of %.3g m", cp.shape, sculptThinVoxels*v, SculptMaxResolution, v)
+		}
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptThinFeature,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    field,
+			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", field, cp.op, cp.shape, t, f.voxel, f.res),
+			Fix:      fix,
+		})
+	}
+	return out
 }
 
 // gridCoord is the world coordinate of grid node i on axis c; on the mirror axis it is an exact integer multiple of the voxel, so mirrored nodes sample exactly mirrored points.
@@ -657,69 +738,51 @@ func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool,
 }
 
 // Polygonize samples the field on its padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets; a surface that does not come out closed is an error rather than a mesh with holes.
+//
+// It samples only the 8x8x8-cell bricks whose interval bound (sculptGrid) does not exclude the surface, evaluating each with the primitives that can change the field there, and walks the cells, faces and edges of those bricks in the order a sweep of the whole grid would. Every other cell has corners of one sign and adds nothing, so the mesh is the one the whole grid gives, while the time and memory follow the surface's area.
 func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
 	nx, ny, nz := f.nx, f.ny, f.nz
 	minB, voxel := f.minB, f.voxel
 	gridCoord := f.gridCoord
-	evalSDF := f.SDF
+	g := newSculptGrid(f)
 
-	// Sample scalar field on (nx+1)*(ny+1)*(nz+1) corners.
-	sx, sy, sz := nx+1, ny+1, nz+1
-	field := make([]float64, sx*sy*sz)
-	fIdx := func(x, y, z int) int { return (z*sy+y)*sx + x }
-	for z := range sz {
-		wz := gridCoord(2, z)
-		for y := range sy {
-			wy := gridCoord(1, y)
-			base := (z*sy + y) * sx
-			for x := range sx {
-				wx := gridCoord(0, x)
-				field[base+x] = evalSDF(wx, wy, wz)
-			}
+	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness). A face is resolved by moving its inside corner closest to the surface just outside. The move only ever turns inside corners outside, never back, so the passes converge: each one that changes anything removes at least one inside corner. A face with corners of both signs lies in a cell with corners of both signs, so only the live bricks hold one; the cells around a moved corner may gain corners of both signs, so their bricks become live, and the sweep reaches them as it would on the whole grid.
+	resolveCheckerboard := func(c [4][3]int) bool {
+		var v [4]*float64
+		for i, p := range c {
+			v[i] = g.at(p[0], p[1], p[2])
 		}
-	}
-
-	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness). A face is resolved by moving its inside corner closest to the surface just outside. The move only ever turns inside corners outside, never back, so the passes converge: each one that changes anything removes at least one inside corner.
-	resolveCheckerboard := func(i0, i1, i2, i3 int) bool {
-		s0, s1, s2, s3 := field[i0] < 0, field[i1] < 0, field[i2] < 0, field[i3] < 0
+		s0, s1, s2, s3 := *v[0] < 0, *v[1] < 0, *v[2] < 0, *v[3] < 0
 		if s0 != s3 || s1 != s2 || s0 == s1 {
 			return false
 		}
 		best := -1
-		for _, id := range [4]int{i0, i1, i2, i3} {
-			if field[id] < 0 && (best < 0 || field[id] > field[best]) {
-				best = id
+		for i := range v {
+			if *v[i] < 0 && (best < 0 || *v[i] > *v[best]) {
+				best = i
 			}
 		}
-		field[best] = 1e-6
+		*v[best] = 1e-6
+		g.activateAround(c[best][0], c[best][1], c[best][2])
 		return true
 	}
 	for {
 		changed := false
-		for z := range nz {
-			for y := range ny {
-				for x := range sx {
-					if resolveCheckerboard(fIdx(x, y, z), fIdx(x, y+1, z), fIdx(x, y, z+1), fIdx(x, y+1, z+1)) {
-						changed = true
-					}
-				}
-			}
-		}
-		for z := range nz {
-			for y := range sy {
-				for x := range nx {
-					if resolveCheckerboard(fIdx(x, y, z), fIdx(x+1, y, z), fIdx(x, y, z+1), fIdx(x+1, y, z+1)) {
-						changed = true
-					}
-				}
-			}
-		}
-		for z := range sz {
-			for y := range ny {
-				for x := range nx {
-					if resolveCheckerboard(fIdx(x, y, z), fIdx(x+1, y, z), fIdx(x, y+1, z), fIdx(x+1, y+1, z)) {
-						changed = true
-					}
+		// The three face orientations in turn, each swept in z, y, x order: faces normal to x, to y and to z.
+		for _, face := range [3][2][3]int{{{0, 1, 0}, {0, 0, 1}}, {{1, 0, 0}, {0, 0, 1}}, {{1, 0, 0}, {0, 1, 0}}} {
+			u, w := face[0], face[1]
+			for z := range nz {
+				for y := range ny {
+					g.eachLiveCell(y, z, func(x int) {
+						if resolveCheckerboard([4][3]int{
+							{x, y, z},
+							{x + u[0], y + u[1], z + u[2]},
+							{x + w[0], y + w[1], z + w[2]},
+							{x + u[0] + w[0], y + u[1] + w[1], z + u[2] + w[2]},
+						}) {
+							changed = true
+						}
+					})
 				}
 			}
 		}
@@ -728,105 +791,143 @@ func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
 		}
 	}
 
-	// Surface Nets pass 1: place one vertex inside every sign-changing cell and project onto f=0.
-	cIdx := func(x, y, z int) int { return (z*ny+y)*nx + x }
-	cellVert := make([]int32, nx*ny*nz)
-	for i := range cellVert {
-		cellVert[i] = -1
-	}
-
 	cubeEdges := [12][2][3]int{
 		{{0, 0, 0}, {1, 0, 0}}, {{0, 1, 0}, {1, 1, 0}}, {{0, 0, 1}, {1, 0, 1}}, {{0, 1, 1}, {1, 1, 1}},
 		{{0, 0, 0}, {0, 1, 0}}, {{1, 0, 0}, {1, 1, 0}}, {{0, 0, 1}, {0, 1, 1}}, {{1, 0, 1}, {1, 1, 1}},
 		{{0, 0, 0}, {0, 0, 1}}, {{1, 0, 0}, {1, 0, 1}}, {{0, 1, 0}, {0, 1, 1}}, {{1, 1, 0}, {1, 1, 1}},
 	}
-
-	var positions []math3d.Vec3
-	var normals []math3d.Vec3
 	gradEps := voxel * 0.25
 
-	for z := range nz {
-		for y := range ny {
-			for x := range nx {
-				var cval [2][2][2]float64
-				neg, pos := 0, 0
-				for dz := range 2 {
-					for dy := range 2 {
-						for dx := range 2 {
-							v := field[fIdx(x+dx, y+dy, z+dz)]
-							cval[dx][dy][dz] = v
-							if v < 0 {
-								neg++
-							} else {
-								pos++
+	// Surface Nets pass 1: place one vertex inside every sign-changing cell and project onto f=0, each live brick on its own core with the primitives its bound keeps. cellVert holds, per active brick and cell, the vertex's index in its brick's list and then in the mesh.
+	type brickVerts struct {
+		pos, nrm []math3d.Vec3
+	}
+	cellVert := make([]int32, len(g.actives)*sculptBrickCells)
+	verts := make([]brickVerts, len(g.actives))
+	parallel(len(g.actives), func(s int) {
+		b := int(g.actives[s])
+		bx, by, bz := b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby)
+		keep := g.keeps[g.page[b]]
+		evalSDF := func(x, y, z float64) float64 { return f.sdfOf(keep, x, y, z) }
+		cv := cellVert[s*sculptBrickCells : (s+1)*sculptBrickCells]
+		if !g.isLive(b) {
+			for i := range cv {
+				cv[i] = -1
+			}
+			return
+		}
+		bv := &verts[s]
+		for lz := range sculptBrick {
+			for ly := range sculptBrick {
+				for lx := range sculptBrick {
+					li := (lz*sculptBrick+ly)*sculptBrick + lx
+					cv[li] = -1
+					x, y, z := bx*sculptBrick+lx, by*sculptBrick+ly, bz*sculptBrick+lz
+					if x >= nx || y >= ny || z >= nz {
+						continue
+					}
+					var cval [2][2][2]float64
+					neg, pos := 0, 0
+					for dz := range 2 {
+						for dy := range 2 {
+							for dx := range 2 {
+								v := *g.at(x+dx, y+dy, z+dz)
+								cval[dx][dy][dz] = v
+								if v < 0 {
+									neg++
+								} else {
+									pos++
+								}
 							}
 						}
 					}
-				}
-				if neg == 0 || pos == 0 {
-					continue
-				}
-				var sumX, sumY, sumZ float64
-				crossings := 0
-				for _, e := range cubeEdges {
-					a, b := e[0], e[1]
-					va := cval[a[0]][a[1]][a[2]]
-					vb := cval[b[0]][b[1]][b[2]]
-					if (va < 0) == (vb < 0) {
+					if neg == 0 || pos == 0 {
 						continue
 					}
-					t := va / (va - vb)
-					sumX += float64(a[0]) + t*float64(b[0]-a[0])
-					sumY += float64(a[1]) + t*float64(b[1]-a[1])
-					sumZ += float64(a[2]) + t*float64(b[2]-a[2])
-					crossings++
-				}
-				if crossings == 0 {
-					continue
-				}
-				invC := 1.0 / float64(crossings)
-				px := minB[0] + (float64(x)+sumX*invC)*voxel
-				py := minB[1] + (float64(y)+sumY*invC)*voxel
-				pz := minB[2] + (float64(z)+sumZ*invC)*voxel
-
-				// Project onto exact zero-isosurface with 2 Newton steps, staying strictly inside the cell so adjacent cell vertices never weld and pinch.
-				inset := voxel * 0.05
-				loX, hiX := gridCoord(0, x)+inset, gridCoord(0, x+1)-inset
-				loY, hiY := gridCoord(1, y)+inset, gridCoord(1, y+1)-inset
-				loZ, hiZ := gridCoord(2, z)+inset, gridCoord(2, z+1)-inset
-				var gx, gy, gz float64
-				for range 2 {
-					fv := evalSDF(px, py, pz)
-					gx = (evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)) / (2 * gradEps)
-					gy = (evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)) / (2 * gradEps)
-					gz = (evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)) / (2 * gradEps)
-					g2 := gx*gx + gy*gy + gz*gz
-					if g2 < 1e-12 {
-						break
+					var sumX, sumY, sumZ float64
+					crossings := 0
+					for _, e := range cubeEdges {
+						a, b := e[0], e[1]
+						va := cval[a[0]][a[1]][a[2]]
+						vb := cval[b[0]][b[1]][b[2]]
+						if (va < 0) == (vb < 0) {
+							continue
+						}
+						t := va / (va - vb)
+						sumX += float64(a[0]) + t*float64(b[0]-a[0])
+						sumY += float64(a[1]) + t*float64(b[1]-a[1])
+						sumZ += float64(a[2]) + t*float64(b[2]-a[2])
+						crossings++
 					}
-					step := fv / g2
-					px = clampF64(px-gx*step, loX, hiX)
-					py = clampF64(py-gy*step, loY, hiY)
-					pz = clampF64(pz-gz*step, loZ, hiZ)
+					if crossings == 0 {
+						continue
+					}
+					invC := 1.0 / float64(crossings)
+					px := minB[0] + (float64(x)+sumX*invC)*voxel
+					py := minB[1] + (float64(y)+sumY*invC)*voxel
+					pz := minB[2] + (float64(z)+sumZ*invC)*voxel
+
+					// Project onto exact zero-isosurface with 2 Newton steps, staying strictly inside the cell so adjacent cell vertices never weld and pinch.
+					inset := voxel * 0.05
+					loX, hiX := gridCoord(0, x)+inset, gridCoord(0, x+1)-inset
+					loY, hiY := gridCoord(1, y)+inset, gridCoord(1, y+1)-inset
+					loZ, hiZ := gridCoord(2, z)+inset, gridCoord(2, z+1)-inset
+					var gx, gy, gz float64
+					for range 2 {
+						fv := evalSDF(px, py, pz)
+						gx = (evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)) / (2 * gradEps)
+						gy = (evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)) / (2 * gradEps)
+						gz = (evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)) / (2 * gradEps)
+						g2 := gx*gx + gy*gy + gz*gz
+						if g2 < 1e-12 {
+							break
+						}
+						step := fv / g2
+						px = clampF64(px-gx*step, loX, hiX)
+						py = clampF64(py-gy*step, loY, hiY)
+						pz = clampF64(pz-gz*step, loZ, hiZ)
+					}
+					// Final analytical gradient normal at projected point.
+					gx = evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)
+					gy = evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)
+					gz = evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)
+					n := math3d.Vec3{X: float32(gx), Y: float32(gy), Z: float32(gz)}
+					if n.LenSq() > 1e-12 {
+						n = n.Norm()
+					} else {
+						n = math3d.Vec3{Y: 1}
+					}
+					cv[li] = int32(len(bv.pos))
+					bv.pos = append(bv.pos, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
+					bv.nrm = append(bv.nrm, n)
 				}
-				// Final analytical gradient normal at projected point.
-				gx = evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)
-				gy = evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)
-				gz = evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)
-				n := math3d.Vec3{X: float32(gx), Y: float32(gy), Z: float32(gz)}
-				if n.LenSq() > 1e-12 {
-					n = n.Norm()
-				} else {
-					n = math3d.Vec3{Y: 1}
-				}
-				cellVert[cIdx(x, y, z)] = int32(len(positions))
-				positions = append(positions, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
-				normals = append(normals, n)
 			}
+		}
+	})
+	// Number the vertices in the z, y, x order of their cells across the whole grid.
+	var positions []math3d.Vec3
+	var normals []math3d.Vec3
+	for z := range nz {
+		for y := range ny {
+			g.eachLiveCell(y, z, func(x int) {
+				s, li := g.cellSlot(x, y, z)
+				c := &cellVert[int(s)*sculptBrickCells+li]
+				if *c < 0 {
+					return
+				}
+				*c, positions, normals = int32(len(positions)), append(positions, verts[s].pos[*c]), append(normals, verts[s].nrm[*c])
+			})
 		}
 	}
 	if len(positions) < 4 {
 		return render3d.Mesh{}, math3d.AABB{}, errors.New("sculpt produced empty surface (primitives may be too small for resolution)")
+	}
+	vertAt := func(x, y, z int) int32 {
+		s, li := g.cellSlot(x, y, z)
+		if s < 0 {
+			return -1
+		}
+		return cellVert[int(s)*sculptBrickCells+li]
 	}
 
 	// Surface Nets pass 2: emit one outward-oriented quad (2 triangles) per sign-changing interior grid edge.
@@ -847,62 +948,51 @@ func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
 			indices = append(indices, uint32(v0), uint32(v1), uint32(v3), uint32(v1), uint32(v2), uint32(v3))
 		}
 	}
-
+	// A sign-changing edge lies in the cell at its lower corner, which therefore has corners of both signs and is in a live brick; edges on the grid's lower faces have no quad of four cells around them.
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
 	for z := 1; z < nz; z++ {
 		for y := 1; y < ny; y++ {
-			for x := 0; x < nx; x++ {
-				va := field[fIdx(x, y, z)]
-				vb := field[fIdx(x+1, y, z)]
+			g.eachLiveCell(y, z, func(x int) {
+				va := *g.at(x, y, z)
+				vb := *g.at(x+1, y, z)
 				if (va < 0) == (vb < 0) {
-					continue
+					return
 				}
-				emitQuad(
-					cellVert[cIdx(x, y-1, z-1)],
-					cellVert[cIdx(x, y, z-1)],
-					cellVert[cIdx(x, y, z)],
-					cellVert[cIdx(x, y-1, z)],
-					va >= 0, // if va < 0 && vb >= 0, outward is +X -> (c0,c1,c2,c3); else flip
-				)
-			}
+				// if va < 0 && vb >= 0, outward is +X -> (c0,c1,c2,c3); else flip
+				emitQuad(vertAt(x, y-1, z-1), vertAt(x, y, z-1), vertAt(x, y, z), vertAt(x, y-1, z), va >= 0)
+			})
 		}
 	}
 	// Y-aligned edges (y -> y+1) shared by 4 cells around (x-1..x, z-1..z).
 	for z := 1; z < nz; z++ {
-		for y := 0; y < ny; y++ {
-			for x := 1; x < nx; x++ {
-				va := field[fIdx(x, y, z)]
-				vb := field[fIdx(x, y+1, z)]
-				if (va < 0) == (vb < 0) {
-					continue
+		for y := range ny {
+			g.eachLiveCell(y, z, func(x int) {
+				if x == 0 {
+					return
 				}
-				emitQuad(
-					cellVert[cIdx(x-1, y, z-1)],
-					cellVert[cIdx(x-1, y, z)],
-					cellVert[cIdx(x, y, z)],
-					cellVert[cIdx(x, y, z-1)],
-					va >= 0,
-				)
-			}
+				va := *g.at(x, y, z)
+				vb := *g.at(x, y+1, z)
+				if (va < 0) == (vb < 0) {
+					return
+				}
+				emitQuad(vertAt(x-1, y, z-1), vertAt(x-1, y, z), vertAt(x, y, z), vertAt(x, y, z-1), va >= 0)
+			})
 		}
 	}
 	// Z-aligned edges (z -> z+1) shared by 4 cells around (x-1..x, y-1..y).
-	for z := 0; z < nz; z++ {
+	for z := range nz {
 		for y := 1; y < ny; y++ {
-			for x := 1; x < nx; x++ {
-				va := field[fIdx(x, y, z)]
-				vb := field[fIdx(x, y, z+1)]
-				if (va < 0) == (vb < 0) {
-					continue
+			g.eachLiveCell(y, z, func(x int) {
+				if x == 0 {
+					return
 				}
-				emitQuad(
-					cellVert[cIdx(x-1, y-1, z)],
-					cellVert[cIdx(x, y-1, z)],
-					cellVert[cIdx(x, y, z)],
-					cellVert[cIdx(x-1, y, z)],
-					va >= 0,
-				)
-			}
+				va := *g.at(x, y, z)
+				vb := *g.at(x, y, z+1)
+				if (va < 0) == (vb < 0) {
+					return
+				}
+				emitQuad(vertAt(x-1, y-1, z), vertAt(x, y-1, z), vertAt(x, y, z), vertAt(x-1, y, z), va >= 0)
+			})
 		}
 	}
 

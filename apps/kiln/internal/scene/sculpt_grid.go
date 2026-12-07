@@ -1,0 +1,451 @@
+package scene
+
+import (
+	"math"
+	"math/bits"
+	"runtime"
+	"sync"
+	"sync/atomic"
+)
+
+// The sampling grid is split into bricks of 8x8x8 cells. Polygonize bounds the field over each brick by interval arithmetic and samples only the bricks the surface can cross, so its time and memory follow the surface's area rather than the box's volume, and it evaluates each brick with only the primitives that can change the field there.
+const (
+	sculptBrickShift = 3
+	sculptBrick      = 1 << sculptBrickShift
+	sculptBrickMask  = sculptBrick - 1
+	sculptBrickCells = sculptBrick * sculptBrick * sculptBrick
+)
+
+// sculptBrickReach is how far, in voxels along each axis from a brick's centre, a brick's interval bound holds: its 8 cells on either side of the centre (4 voxels) plus the half voxel the gradient and Newton samples of a cell may reach outside it.
+const sculptBrickReach = 4.5
+
+// sculptMargin is the slack every interval decision keeps, far above the rounding of the float64 evaluation, so a primitive is dropped from a brick or a brick is skipped only when that cannot change any value Polygonize computes.
+func sculptMargin(v float64) float64 { return 1e-7 * (1 + math.Abs(v)) }
+
+// lipschitz is how fast the primitive's distance can change per metre, so its distance over a ball of radius r about c lies within evalPrim(c) ± lipschitz*r. The sphere, box and torus distances are exact (1); a tapered capsule's radius changes along the segment, adding |r2-r1|/|b-a|. An ellipsoid is bounded separately by ellipsoidInterval.
+func (p *compiledPrim) lipschitz() float64 {
+	if p.shape != "capsule" {
+		return 1
+	}
+	var b2 float64
+	for c := range 3 {
+		b2 += sq(p.b[c] - p.a[c])
+	}
+	if b2 <= 1e-12 {
+		return 1
+	}
+	return 1 + math.Abs(p.r2-p.r1)/math.Sqrt(b2)
+}
+
+// primInterval bounds evalPrim(p) over the ball of radius r about (x, y, z).
+func primInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
+	if p.shape == "ellipsoid" {
+		lo, hi = ellipsoidInterval(p, x, y, z, r)
+	} else {
+		d := evalPrim(p, x, y, z)
+		l := p.lipschitz()
+		lo, hi = d-l*r, d+l*r
+	}
+	return lo - sculptMargin(lo), hi + sculptMargin(hi)
+}
+
+// ellipsoidInterval bounds the ellipsoid's distance estimate k0(k0-1)/k1 over the ball of radius r about (x, y, z). It is (k0-1)*g with g = k0/k1, which always lies between the smallest and largest radius; k0 = |p/radii| changes by at most 1/rmin per metre and k1 = |p/radii²| by at most 1/rmin², so bounding k0 and g bounds the estimate without assuming it is a true distance.
+func ellipsoidInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
+	px, py, pz := p.local(x, y, z)
+	rx, ry, rz := p.radii[0], p.radii[1], p.radii[2]
+	rmin, rmax := math.Min(rx, math.Min(ry, rz)), math.Max(rx, math.Max(ry, rz))
+	k0 := math.Sqrt(sq(px/rx) + sq(py/ry) + sq(pz/rz))
+	k1 := math.Sqrt(sq(px/(rx*rx)) + sq(py/(ry*ry)) + sq(pz/(rz*rz)))
+	k0lo, k0hi := math.Max(0, k0-r/rmin), k0+r/rmin
+	k1lo, k1hi := math.Max(0, k1-r/(rmin*rmin)), k1+r/(rmin*rmin)
+	g1, g2 := rmin, rmax
+	if k0lo > 1e-6 && k1lo > 0 {
+		g1, g2 = math.Max(g1, k0lo/k1hi), math.Min(g2, k0hi/k1lo)
+	}
+	a1, a2 := k0lo-1, k0hi-1
+	lo, hi = a1*g1, a2*g2
+	if a1 < 0 {
+		lo = a1 * g2
+	}
+	if a2 < 0 {
+		hi = a2 * g1
+	}
+	if k0lo <= 1e-6 {
+		// evalPrim returns -rmin at the centre itself, where the estimate is undefined.
+		lo, hi = math.Min(lo, -rmin), math.Max(hi, -rmin)
+	}
+	return lo, hi
+}
+
+// primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union.
+func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64) (lo, hi float64) {
+	cp := &f.prims[i]
+	lo, hi = primInterval(cp, x, y, z, r)
+	if cp.mirrorAxis == "" {
+		return lo, hi
+	}
+	switch cp.mirrorAxis {
+	case "x":
+		x = -x
+	case "y":
+		y = -y
+	case "z":
+		z = -z
+	}
+	mlo, mhi := primInterval(cp, x, y, z, r)
+	return math.Min(lo, mlo), math.Min(hi, mhi)
+}
+
+// sminTerm is the blend radius smin and smax apply: a k of at most 1e-6 is a hard minimum.
+func sminTerm(k float64) float64 {
+	if k <= 1e-6 {
+		return 0
+	}
+	return k
+}
+
+// bound bounds the field over the ball of radius r about (x, y, z) and appends to keep, in file order, the primitives that can change it there. smin and smax never decrease when either operand grows, so folding the primitives' intervals through them bounds the field. A union whose distance is at least k above the solid's everywhere in the ball leaves the smooth minimum exactly equal to the solid (its blend term is exactly 0), and likewise a subtract or intersect that cannot reach the smooth maximum, so dropping them gives the same float64 value as the whole fold at every point of the ball.
+func (f *SculptField) bound(x, y, z, r float64, keep []int32) (lo, hi float64, _ []int32) {
+	for i := range f.prims {
+		cp := &f.prims[i]
+		plo, phi := f.primDistanceInterval(i, x, y, z, r)
+		if i == 0 {
+			lo, hi = plo, phi
+			keep = append(keep, 0)
+			continue
+		}
+		k := sminTerm(cp.k)
+		switch cp.op {
+		case "subtract":
+			// smax(d, -dp) is d wherever -dp <= d - k.
+			if -plo <= lo-k-sculptMargin(lo) {
+				continue
+			}
+			lo, hi = smax(lo, -phi, cp.k), smax(hi, -plo, cp.k)
+		case "intersect":
+			if phi <= lo-k-sculptMargin(lo) {
+				continue
+			}
+			lo, hi = smax(lo, plo, cp.k), smax(hi, phi, cp.k)
+		default:
+			if plo >= hi+k+sculptMargin(hi) {
+				continue
+			}
+			lo, hi = smin(lo, plo, cp.k), smin(hi, phi, cp.k)
+		}
+		keep = append(keep, int32(i))
+	}
+	return lo, hi, keep
+}
+
+// sdfOf is SDF folding only the primitives keep lists, which bound returns for a region; inside that region it equals SDF exactly.
+func (f *SculptField) sdfOf(keep []int32, x, y, z float64) float64 {
+	d := 1e9
+	for _, i := range keep {
+		cp := &f.prims[i]
+		dp, _ := f.primDistance(int(i), x, y, z)
+		if i == 0 {
+			d = dp
+			continue
+		}
+		switch cp.op {
+		case "subtract":
+			d = smax(d, -dp, cp.k)
+		case "intersect":
+			d = smax(d, dp, cp.k)
+		default:
+			d = smin(d, dp, cp.k)
+		}
+	}
+	return d
+}
+
+// sculptGrid holds the corner samples of the bricks Polygonize needs, a page of 8x8x8 corners per brick, and the bricks whose cells it extracts. A brick's page holds the corners at its own lower indices, so a cell at a brick's upper faces reads corners from the pages of the bricks above it.
+type sculptGrid struct {
+	f          *SculptField
+	nx, ny, nz int
+	// pbx, pby, pbz count the bricks along each axis that hold corners (corner indices 0..n), cbx, cby, cbz the ones that hold cells (0..n-1).
+	pbx, pby, pbz int
+	cbx, cby, cbz int
+	// page is each brick's page number, -1 when none of its corners are sampled. vals holds each page's corner values, keeps the primitives its brick's bound keeps, and level how much of it is sampled: pageFaces for the corners on its three lower faces, which are all the cells of the bricks below it read, or pageFull.
+	page  []int32
+	vals  []*[sculptBrickCells]float64
+	keeps [][]int32
+	level []uint8
+	// slot is each cell brick's number among the active bricks, the ones whose bound does not exclude the surface, or -1; actives lists them in the order they became active. live marks, in a bitset per row of bricks along x, the active bricks with corners of both signs, the only ones with cells that change sign.
+	slot    []int32
+	actives []int32
+	live    []uint64
+	words   int
+}
+
+const (
+	pageFaces = 1
+	pageFull  = 2
+)
+
+// pageRequest asks samplePages to sample the page of brick from level from (0 when nothing of it is sampled yet) to level to.
+type pageRequest struct {
+	brick    int
+	from, to uint8
+}
+
+func (g *sculptGrid) brick(bx, by, bz int) int { return (bz*g.pby+by)*g.pbx + bx }
+
+// brickCentre is the sculpt-space centre of brick (bx, by, bz) and the radius of the ball its interval bound covers.
+func (g *sculptGrid) brickCentre(bx, by, bz int) (x, y, z, r float64) {
+	c := func(axis, b int) float64 {
+		i := float64(b*sculptBrick) + sculptBrick/2
+		if axis == g.f.mirAx {
+			return (i - float64(g.f.half)) * g.f.voxel
+		}
+		return g.f.minB[axis] + i*g.f.voxel
+	}
+	return c(0, bx), c(1, by), c(2, bz), (sculptBrickReach*math.Sqrt(3) + 0.01) * g.f.voxel
+}
+
+// at is the sample at corner (x, y, z), which must be sampled.
+func (g *sculptGrid) at(x, y, z int) *float64 {
+	p := g.page[g.brick(x>>sculptBrickShift, y>>sculptBrickShift, z>>sculptBrickShift)]
+	return &g.vals[p][((z&sculptBrickMask)*sculptBrick+(y&sculptBrickMask))*sculptBrick+(x&sculptBrickMask)]
+}
+
+// cellSlot is the active slot of the brick holding cell (x, y, z) and the cell's index within it.
+func (g *sculptGrid) cellSlot(x, y, z int) (int32, int) {
+	b := g.brick(x>>sculptBrickShift, y>>sculptBrickShift, z>>sculptBrickShift)
+	return g.slot[b], ((z&sculptBrickMask)*sculptBrick+(y&sculptBrickMask))*sculptBrick + (x & sculptBrickMask)
+}
+
+// parallel runs fn(i) for every i in [0, n) on every core. Each call must write only its own outputs, so the result does not depend on the scheduling.
+func parallel(n int, fn func(i int)) {
+	workers := min(runtime.GOMAXPROCS(0), n)
+	if workers <= 1 {
+		for i := range n {
+			fn(i)
+		}
+		return
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for {
+				i := int(next.Add(1) - 1)
+				if i >= n {
+					return
+				}
+				fn(i)
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// parallelChunks runs fn over [0, n) in chunks of 1024 on every core, so fn can set up scratch buffers once per chunk; like parallel, each call must write only its own outputs.
+func parallelChunks(n int, fn func(lo, hi int)) {
+	const chunk = 1024
+	parallel((n+chunk-1)/chunk, func(c int) { fn(c*chunk, min(c*chunk+chunk, n)) })
+}
+
+// newSculptGrid bounds the field over every cell brick, samples the pages of the bricks the surface can cross, and marks the ones it does cross live.
+func newSculptGrid(f *SculptField) *sculptGrid {
+	g := &sculptGrid{f: f, nx: f.nx, ny: f.ny, nz: f.nz}
+	g.pbx, g.pby, g.pbz = f.nx>>sculptBrickShift+1, f.ny>>sculptBrickShift+1, f.nz>>sculptBrickShift+1
+	g.cbx, g.cby, g.cbz = (f.nx+sculptBrickMask)>>sculptBrickShift, (f.ny+sculptBrickMask)>>sculptBrickShift, (f.nz+sculptBrickMask)>>sculptBrickShift
+	nb := g.pbx * g.pby * g.pbz
+	g.page = make([]int32, nb)
+	g.slot = make([]int32, nb)
+	for i := range g.page {
+		g.page[i], g.slot[i] = -1, -1
+	}
+	g.words = (g.cbx + 63) / 64
+	g.live = make([]uint64, g.cby*g.cbz*g.words)
+
+	// A cell brick is active when its bound does not exclude 0: every cell with corners of both signs lies in one.
+	crosses := make([]bool, g.cbx*g.cby*g.cbz)
+	parallel(g.cbz, func(bz int) {
+		var keep []int32
+		for by := range g.cby {
+			for bx := range g.cbx {
+				x, y, z, r := g.brickCentre(bx, by, bz)
+				var lo, hi float64
+				lo, hi, keep = f.bound(x, y, z, r, keep[:0])
+				crosses[(bz*g.cby+by)*g.cbx+bx] = lo <= sculptMargin(lo) && hi >= -sculptMargin(hi)
+			}
+		}
+	})
+	var reqs []pageRequest
+	for bz := range g.cbz {
+		for by := range g.cby {
+			for bx := range g.cbx {
+				if crosses[(bz*g.cby+by)*g.cbx+bx] {
+					g.markActive(bx, by, bz, &reqs)
+				}
+			}
+		}
+	}
+	g.samplePages(reqs)
+
+	// An active brick whose corners all have one sign has no cell, face or edge that changes sign, so the sweeps skip it.
+	mixed := make([]bool, len(g.actives))
+	parallel(len(g.actives), func(s int) {
+		b := int(g.actives[s])
+		x0, y0, z0 := b%g.pbx*sculptBrick, b/g.pbx%g.pby*sculptBrick, b/(g.pbx*g.pby)*sculptBrick
+		neg, pos := false, false
+		for z := z0; z <= min(z0+sculptBrick, g.nz); z++ {
+			for y := y0; y <= min(y0+sculptBrick, g.ny); y++ {
+				for x := x0; x <= min(x0+sculptBrick, g.nx); x++ {
+					if *g.at(x, y, z) < 0 {
+						neg = true
+					} else {
+						pos = true
+					}
+				}
+			}
+		}
+		mixed[s] = neg && pos
+	})
+	for s, b := range g.actives {
+		if mixed[s] {
+			g.setLive(int(b))
+		}
+	}
+	return g
+}
+
+// isLive reports whether cell brick b is live.
+func (g *sculptGrid) isLive(b int) bool {
+	bx, by, bz := b%g.pbx, b/g.pbx%g.pby, b/(g.pbx*g.pby)
+	return g.live[(bz*g.cby+by)*g.words+bx/64]&(1<<(bx%64)) != 0
+}
+
+// setLive marks cell brick b live.
+func (g *sculptGrid) setLive(b int) {
+	bx, by, bz := b%g.pbx, b/g.pbx%g.pby, b/(g.pbx*g.pby)
+	g.live[(bz*g.cby+by)*g.words+bx/64] |= 1 << (bx % 64)
+}
+
+// markActive makes cell brick (bx, by, bz) active and requests the corners its cells read that are not sampled yet: its own page whole, and the lower faces of the pages above it.
+func (g *sculptGrid) markActive(bx, by, bz int, reqs *[]pageRequest) {
+	b := g.brick(bx, by, bz)
+	if g.slot[b] >= 0 {
+		return
+	}
+	g.slot[b] = int32(len(g.actives))
+	g.actives = append(g.actives, int32(b))
+	for dz := range 2 {
+		for dy := range 2 {
+			for dx := range 2 {
+				// The last brick along an axis may hold its cells' upper corners itself, with no page above it.
+				if bx+dx >= g.pbx || by+dy >= g.pby || bz+dz >= g.pbz {
+					continue
+				}
+				pb := g.brick(bx+dx, by+dy, bz+dz)
+				want := uint8(pageFaces)
+				if dx == 0 && dy == 0 && dz == 0 {
+					want = pageFull
+				}
+				p := g.page[pb]
+				if p < 0 {
+					p = int32(len(g.vals))
+					g.page[pb] = p
+					g.vals = append(g.vals, new([sculptBrickCells]float64))
+					g.keeps = append(g.keeps, nil)
+					g.level = append(g.level, 0)
+				}
+				if g.level[p] < want {
+					*reqs = append(*reqs, pageRequest{brick: pb, from: g.level[p], to: want})
+					g.level[p] = want
+				}
+			}
+		}
+	}
+}
+
+// samplePages evaluates the requested corners, each page with the primitives its brick's bound keeps.
+func (g *sculptGrid) samplePages(reqs []pageRequest) {
+	// A page first asked for its faces and then raised to full in one batch is sampled once, by one worker.
+	seen := make(map[int]int, len(reqs))
+	uniq := reqs[:0:0]
+	for _, r := range reqs {
+		if i, ok := seen[r.brick]; ok {
+			uniq[i].from, uniq[i].to = min(uniq[i].from, r.from), max(uniq[i].to, r.to)
+			continue
+		}
+		seen[r.brick] = len(uniq)
+		uniq = append(uniq, r)
+	}
+	parallel(len(uniq), func(n int) {
+		b, from, to := uniq[n].brick, uniq[n].from, uniq[n].to
+		bx, by, bz := b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby)
+		p := g.page[b]
+		keep := g.keeps[p]
+		if keep == nil {
+			x, y, z, r := g.brickCentre(bx, by, bz)
+			_, _, keep = g.f.bound(x, y, z, r, nil)
+			g.keeps[p] = keep
+		}
+		vals := g.vals[p]
+		for lz := range min(sculptBrick, g.nz+1-bz*sculptBrick) {
+			wz := g.f.gridCoord(2, bz*sculptBrick+lz)
+			for ly := range min(sculptBrick, g.ny+1-by*sculptBrick) {
+				wy := g.f.gridCoord(1, by*sculptBrick+ly)
+				for lx := range min(sculptBrick, g.nx+1-bx*sculptBrick) {
+					onFace := lx == 0 || ly == 0 || lz == 0
+					if (to == pageFaces && !onFace) || (from == pageFaces && onFace) {
+						continue
+					}
+					vals[(lz*sculptBrick+ly)*sculptBrick+lx] = g.f.sdfOf(keep, g.f.gridCoord(0, bx*sculptBrick+lx), wy, wz)
+				}
+			}
+		}
+	})
+}
+
+// activateAround makes active and live the bricks of the up to eight cells around corner (x, y, z), whose sign a checkerboard fix just changed, sampling the corners they need.
+func (g *sculptGrid) activateAround(x, y, z int) {
+	var reqs []pageRequest
+	for cz := z - 1; cz <= z; cz++ {
+		for cy := y - 1; cy <= y; cy++ {
+			for cx := x - 1; cx <= x; cx++ {
+				if cx >= 0 && cy >= 0 && cz >= 0 && cx < g.nx && cy < g.ny && cz < g.nz {
+					g.markActive(cx>>sculptBrickShift, cy>>sculptBrickShift, cz>>sculptBrickShift, &reqs)
+				}
+			}
+		}
+	}
+	g.samplePages(reqs)
+	for cz := z - 1; cz <= z; cz++ {
+		for cy := y - 1; cy <= y; cy++ {
+			for cx := x - 1; cx <= x; cx++ {
+				if cx >= 0 && cy >= 0 && cz >= 0 && cx < g.nx && cy < g.ny && cz < g.nz {
+					g.setLive(g.brick(cx>>sculptBrickShift, cy>>sculptBrickShift, cz>>sculptBrickShift))
+				}
+			}
+		}
+	}
+}
+
+// eachLiveCell calls fn for every cell of the live bricks in row (y, z), in increasing x, reading the row's bitset afresh after each brick so a brick fn makes live further along the row is visited too.
+func (g *sculptGrid) eachLiveCell(y, z int, fn func(x int)) {
+	row := ((z>>sculptBrickShift)*g.cby + (y >> sculptBrickShift)) * g.words
+	for bx := g.nextLive(row, 0); bx >= 0; bx = g.nextLive(row, bx+1) {
+		for x := bx * sculptBrick; x < min(bx*sculptBrick+sculptBrick, g.nx); x++ {
+			fn(x)
+		}
+	}
+}
+
+// nextLive is the first live brick at or after bx in the row whose bitset starts at word row, or -1.
+func (g *sculptGrid) nextLive(row, bx int) int {
+	for w := bx / 64; w < g.words; w++ {
+		bitsLeft := g.live[row+w]
+		if w == bx/64 {
+			bitsLeft &^= 1<<(bx%64) - 1
+		}
+		if bitsLeft != 0 {
+			return w*64 + bits.TrailingZeros64(bitsLeft)
+		}
+	}
+	return -1
+}

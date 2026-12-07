@@ -377,16 +377,16 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | --- | --- | --- |
 | `-center` |  | center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground) |
 | `-color-texture size` | `auto` | bake blended vertex colours into a base-colour texture of size texels: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ) |
-| `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1) (excludes -target-tris) |
+| `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
-| `-resolution resolution` |  | override voxel grid resolution along the longest axis (12-160; 0 uses file value or 48) |
+| `-resolution resolution` |  | override voxel grid resolution along the longest axis (12-1024; 0 uses file value or 48) |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
 | `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) |
-| `-target-tris N` |  | optional QEM decimation target triangle count N (excludes -decimate) |
+| `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
 
 ## kiln export

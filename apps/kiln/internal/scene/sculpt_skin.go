@@ -137,14 +137,18 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 			out.Bones[i].Parent = f.bones[bn.parent].name
 		}
 	}
-	ws := newSculptWeightScratch(f)
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
 		ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
-		for v, pos := range p.Mesh.Positions {
-			q := inv.TransformPoint(pos)
-			js, w := f.boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
-			ps.Joints[v], ps.Weights[v] = js, w
+		parallelChunks(len(p.Mesh.Positions), func(lo, hi int) {
+			ws := newSculptWeightScratch(f)
+			for v := lo; v < hi; v++ {
+				q := inv.TransformPoint(p.Mesh.Positions[v])
+				ps.Joints[v], ps.Weights[v] = f.boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
+			}
+		})
+		for v, js := range ps.Joints {
+			w := ps.Weights[v]
 			infl := 0
 			for k, wk := range [4]float32{w.X, w.Y, w.Z, w.W} {
 				if wk > 0 {
