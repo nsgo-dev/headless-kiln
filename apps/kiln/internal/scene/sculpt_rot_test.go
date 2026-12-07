@@ -244,3 +244,32 @@ func TestSculptRotErrors(t *testing.T) {
 		t.Fatalf("err = %v, want a field error on primitives[0].rot", err)
 	}
 }
+
+// TestSculptRotHugeAngles holds a finite rot beyond the float32 range, which once narrowed to an infinity and left the primitive NaN and the sculpt an empty surface: the angle is reduced first, so the primitive turns by its remainder modulo a full turn.
+func TestSculptRotHugeAngles(t *testing.T) {
+	for _, r := range [][3]float64{{1e39, 0, 0}, {0, 0, 1e300}, {3.5e38, -1e39, 2e38}} {
+		m := sculptRotation(r)
+		want := sculptRotation([3]float64{math.Remainder(r[0], 2*math.Pi), math.Remainder(r[1], 2*math.Pi), math.Remainder(r[2], 2*math.Pi)})
+		for i := range 3 {
+			for j := range 3 {
+				if math.IsNaN(m[i][j]) || math.Abs(m[i][j]-want[i][j]) > 1e-12 {
+					t.Fatalf("rot %v: matrix %v, want %v", r, m, want)
+				}
+			}
+		}
+		for _, p := range []SculptPrimitive{
+			{Shape: "box", Size: [3]float64{1, 0.6, 0.4}, Rot: r},
+			{Shape: "ellipsoid", Radii: [3]float64{0.5, 0.3, 0.2}, Rot: r},
+			{Shape: "torus", Radius: 0.4, TubeRadius: 0.1, Rot: r},
+			{Shape: "capsule", A: [3]float64{-0.4, 0, 0}, B: [3]float64{0.4, 0, 0}, Radius: 0.15, Rot: r},
+		} {
+			mesh, _, err := BuildSculptMesh(&SculptDoc{Version: SculptVersion, Resolution: 24, Primitives: []SculptPrimitive{p}}, 0)
+			if err != nil {
+				t.Fatalf("%s rot %v: %v", p.Shape, r, err)
+			}
+			if len(mesh.Indices) == 0 {
+				t.Fatalf("%s rot %v: empty mesh", p.Shape, r)
+			}
+		}
+	}
+}

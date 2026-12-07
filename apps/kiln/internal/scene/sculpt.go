@@ -1006,8 +1006,11 @@ func smax(a, b, k float64) float64 {
 }
 
 // sculptRotation is the rotation matrix of a primitive's rot (row-major, mapping the primitive's own axes into sculpt space), from the same quaternion NSGo Game builds for a scene object's rotX, rotY and rotZ, renormalised in float64 so the matrix is orthonormal and the primitive's distance stays exact: a rotation preserves distances, so a rotated primitive's SDF never overestimates the distance to its surface.
+//
+// Each angle is first reduced to [-pi, pi] in float64: a finite angle beyond the float32 range would otherwise narrow to an infinity whose sine is NaN and leave the primitive empty, and a large angle keeps its precision. An angle already in that range is unchanged, so it turns the primitive exactly as a scene object.
 func sculptRotation(r [3]float64) [3][3]float64 {
-	q := sceneformat.ObjectLocalTransform3D(&sceneformat.ObjectDoc{RotX: float32(r[0]), RotY: float32(r[1]), RotZ: float32(r[2])}).Rot
+	a := func(v float64) float32 { return float32(math.Remainder(v, 2*math.Pi)) }
+	q := sceneformat.ObjectLocalTransform3D(&sceneformat.ObjectDoc{RotX: a(r[0]), RotY: a(r[1]), RotZ: a(r[2])}).Rot
 	x, y, z, w := float64(q.X), float64(q.Y), float64(q.Z), float64(q.W)
 	n := math.Sqrt(x*x + y*y + z*z + w*w)
 	x, y, z, w = x/n, y/n, z/n, w/n
