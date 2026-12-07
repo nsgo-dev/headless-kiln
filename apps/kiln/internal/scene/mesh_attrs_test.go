@@ -115,7 +115,7 @@ func TestSubdivideExtrasBlendsParentCorners(t *testing.T) {
 		Indices:   []uint32{0, 1, 2, 0, 2, 3},
 	}
 	vc := []math3d.Vec4{{X: 1, W: 1}, {Y: 1, W: 1}, {Z: 1, W: 1}, {X: 1, Y: 1, W: 0}}
-	sm, ex, err := subdivideWithExtras(m, 1, vertexExtras{Colors: vc})
+	sm, ex, err := subdivideWithExtras(m, 1, vertexExtras{Colors: vc}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSubdivideVertexColorsMatchUpstreamColors(t *testing.T) {
 			vc[i] = math3d.Vec4{X: float32((i/3)%2) * 1, Y: float32(i % 2), Z: 0.25, W: 1}
 			m.Colors[i] = quantizeColor(vc[i])
 		}
-		sm, ex, err := subdivideWithExtras(m, levels, vertexExtras{Colors: vc})
+		sm, ex, err := subdivideWithExtras(m, levels, vertexExtras{Colors: vc}, false)
 		if err != nil {
 			t.Fatal(err)
 		}

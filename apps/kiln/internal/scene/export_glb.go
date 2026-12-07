@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// NeedsFullGLBExport reports whether b contains glTF skins or non-baseColor PBR maps that upstream scenemodel.EncodeGLB currently omits.
+// NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map) that upstream scenemodel.EncodeGLB currently omits.
 // Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594; remove once upstream lands skin and PBR map export.
 func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	if b == nil {
@@ -44,7 +44,8 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 			}
 			m := p.Material
 			if m.NormalTexture != nil || m.MetallicRoughnessTexture != nil || m.RoughnessTexture != nil ||
-				m.OcclusionTexture != nil || m.EmissiveTexture != nil || m.Unlit {
+				m.OcclusionTexture != nil || m.EmissiveTexture != nil || m.Unlit ||
+				m.Transmission > 0 || m.TransmissionTexture != nil {
 				return true
 			}
 		}
@@ -52,7 +53,7 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	return false
 }
 
-// EncodeGLBFull serializes b (including rigid and skinned meshes with COLOR_0 vertex colors, glTF skins with JOINTS_0/WEIGHTS_0/inverseBindMatrices, full PBR texture maps with their samplers and KHR_texture_transform, scene cameras, the cutscene camera node, and multi-clip TRS animations) to a deterministic binary glTF 2.0 (.glb) buffer. A material map that carries only KTX2 data is an error, since this exporter embeds PNG images only.
+// EncodeGLBFull serializes b (including rigid and skinned meshes with COLOR_0 vertex colors, glTF skins with JOINTS_0/WEIGHTS_0/inverseBindMatrices, full PBR texture maps with their samplers and KHR_texture_transform, KHR_materials_transmission, scene cameras, the cutscene camera node, and multi-clip TRS animations) to a deterministic binary glTF 2.0 (.glb) buffer. A material map that carries only KTX2 data is an error, since this exporter embeds PNG images only.
 // Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	if b == nil {
@@ -785,6 +786,26 @@ func (e *fullGLBExporter) addMaterial(m scenemodel.Material, name string) (int, 
 			ef := [3]float32{m.Emissive.X, m.Emissive.Y, m.Emissive.Z}
 			gm.EmissiveFactor = &ef
 		}
+	}
+	transImg, err := mapImage(m.TransmissionTexture, "transmissionTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	if m.Transmission > 0 || transImg != nil {
+		// glTF's default transmissionFactor is 0, which would turn the map off, so the factor is always written.
+		tr := map[string]any{"transmissionFactor": m.Transmission}
+		if transImg != nil {
+			ti, err := e.addTexture(m.TransmissionTexture)
+			if err != nil {
+				return -1, err
+			}
+			tr["transmissionTexture"] = glbTexInfo{Index: ti, Extensions: uvExt}
+		}
+		if gm.Extensions == nil {
+			gm.Extensions = map[string]any{}
+		}
+		gm.Extensions["KHR_materials_transmission"] = tr
+		e.extUsed["KHR_materials_transmission"] = true
 	}
 	switch m.AlphaMode {
 	case render3d.AlphaMask:

@@ -135,3 +135,43 @@ func TestEncodeGLBFullRefusesMismatchedPartSkin(t *testing.T) {
 		t.Fatalf("EncodeGLBFull with a matching skin: %v", err)
 	}
 }
+
+// TestEncodeGLBFullKeepsTransmission checks that a transmission factor and map select the full exporter and come back through KHR_materials_transmission, where upstream's geometry-only exporter drops them without a report.
+func TestEncodeGLBFullKeepsTransmission(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		factor float32
+		tex    *scenemodel.Texture
+	}{
+		{"map", 0.8, solidTexture("tr")},
+		{"map without factor", 0, solidTexture("tr")},
+		{"factor", 0.5, nil},
+	} {
+		m := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Transmission: c.factor, TransmissionTexture: c.tex}
+		b := fullGLBTestScene(m, nil)
+		if !NeedsFullGLBExport(b) {
+			t.Fatalf("%s: transmission does not select the full exporter", c.name)
+		}
+		data, err := EncodeGLBFull(b, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gdoc, err := gltf.LoadFS(fstest.MapFS{"a.glb": {Data: data}}, "a.glb")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr := gdoc.Materials[0].Transmission
+		if tr == nil || tr.Factor != c.factor || (tr.Texture != nil) != (c.tex != nil) {
+			t.Errorf("%s: transmission = %+v, want factor %v with map %v", c.name, tr, c.factor, c.tex != nil)
+		}
+	}
+}
+
+// TestMeshFormatDropsBaseColourMap checks that OBJ/STL report a base colour map as dropped, since neither writes materials.
+func TestMeshFormatDropsBaseColourMap(t *testing.T) {
+	b := fullGLBTestScene(scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: solidTexture("albedo")}, nil)
+	drops := MeshFormatDrops(b)
+	if len(drops) != 1 || !strings.Contains(drops[0].What, "base colour") {
+		t.Fatalf("MeshFormatDrops = %+v, want the base colour map", drops)
+	}
+}

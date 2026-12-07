@@ -49,6 +49,24 @@ type meshResult struct {
 	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
 }
 
+// meshSceneObjectKinds are the scenemodel.ExportReport.Skipped kinds that name scene objects rather than data of a mesh. kiln mesh writes the visible meshes only, in every output format, so leaving these out is not reported.
+var meshSceneObjectKinds = map[string]bool{
+	"camera":           true,
+	"light":            true,
+	"terrain":          true,
+	"decal":            true,
+	"fog_volume":       true,
+	"particles3d":      true,
+	"reflection_probe": true,
+	"light_probe_grid": true,
+}
+
+// meshSkipFix is the fix for each remaining Skipped kind that has one; kinds without a remedy in kiln, such as a custom shader or a lightmap, get none.
+var meshSkipFix = map[string]string{
+	"ktx2_texture": "convert the texture to PNG or JPEG, which the .glb output embeds",
+	"lod":          "the output keeps LOD 0 only; write a LOD chain with -lods",
+}
+
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out           string
@@ -216,8 +234,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			ds  []diag.Diagnostic
 			err error
 		)
+		modelInput := false
 		switch inExt {
 		case ".glb", ".gltf", ".obj", ".stl":
+			modelInput = true
 			if strings.TrimSpace(onlyStr) != "" {
 				return usagef("-only applies only to *.scene.yaml inputs")
 			}
@@ -291,11 +311,14 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					return nil, err
 				}
 				for _, sk := range report.Skipped {
+					if meshSceneObjectKinds[sk.Kind] {
+						continue
+					}
 					what := strings.ReplaceAll(sk.Kind, "_", " ")
 					if sk.Detail != "" {
 						what += " (" + sk.Detail + ")"
 					}
-					warnDropped(sk.Target, what, "kiln mesh writes geometry and materials only; use kiln export when the file must carry this")
+					warnDropped(sk.Target, what, meshSkipFix[sk.Kind])
 				}
 				return buf.Bytes(), nil
 			case "obj":
@@ -320,13 +343,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			if !ok {
 				return false, err
 			}
+			fix := fmt.Sprintf("drop %s for this input", me.Modifier)
+			if !modelInput {
+				fix += ", or process the other objects alone with -only"
+			}
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 				Severity: diag.Error,
 				Code:     diag.CodeMeshModifierUnsupported,
 				Stage:    diag.StageMesh,
 				Object:   me.Object,
 				Message:  me.Error(),
-				Fix:      fmt.Sprintf("drop %s for this input, or process the other objects alone with -only", me.Modifier),
+				Fix:      fix,
 			})
 			return true, a.finish(asJSON, &doc, &doc.result)
 		}

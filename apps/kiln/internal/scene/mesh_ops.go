@@ -229,7 +229,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
+				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors}, p.Skin != nil)
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}

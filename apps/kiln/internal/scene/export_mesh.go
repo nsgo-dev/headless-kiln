@@ -246,7 +246,7 @@ func mulMat3Vec3(m [9]float32, v math3d.Vec3) math3d.Vec3 {
 	}
 }
 
-// skinnedRestMesh returns a copy of the skinned part p of d with its positions and normals at their rest world pose, the way the renderer places them, caching each skin's rest joint matrices in jms; it reports false for a rigid part, which the caller places with its node's world matrix.
+// skinnedRestMesh returns a copy of the skinned part p of d with its positions and normals at their rest world pose, the way the renderer places them, and the winding of the triangles a mirroring rest matrix reverses put back, caching each skin's rest joint matrices in jms; it reports false for a rigid part, which the caller places with its node's world matrix.
 func skinnedRestMesh(d *scenemodel.Drawable, p *scenemodel.Part, jms map[*scenemodel.Skin][]math3d.Mat4) (render3d.Mesh, bool) {
 	if !partSkinned(d, p) || !skinLengthsMatch(p) {
 		return render3d.Mesh{}, false
@@ -261,6 +261,7 @@ func skinnedRestMesh(d *scenemodel.Drawable, p *scenemodel.Part, jms map[*scenem
 	}
 	m := cloneMesh(p.Mesh)
 	hasN := len(m.Normals) == len(m.Positions)
+	mats := make([]math3d.Mat4, len(m.Positions))
 	for v, pos := range m.Positions {
 		var n math3d.Vec3
 		if hasN {
@@ -271,6 +272,11 @@ func skinnedRestMesh(d *scenemodel.Drawable, p *scenemodel.Part, jms map[*scenem
 		if hasN {
 			m.Normals[v] = sn
 		}
+		mats[v] = blendRestMatrix(p.Skin.Joints[v], p.Skin.Weights[v], jm)
+	}
+	// A mirroring rest matrix reverses the triangles it maps, as a mirroring node does, so their winding is put back to agree with the normals.
+	if flip := mirroredTriangles(m, mats); flip != nil {
+		flipTriangles(&m, flip)
 	}
 	return m, true
 }
@@ -281,7 +287,7 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what EncodeOBJ and EncodeSTL leave out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and material maps other than the base colour map.
+// MeshFormatDrops lists, per visible object in document order, what EncodeOBJ and EncodeSTL leave out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map, the base colour map included, since neither writes materials.
 func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
 	if b == nil {
 		return nil
@@ -303,6 +309,7 @@ func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
 			skin = skin || partSkinned(d, p)
 			colours = colours || len(p.VertexColors) > 0 || len(p.Mesh.Colors) > 0
 			m := p.Material
+			addMap("base colour", m.BaseColorTexture)
 			addMap("normal", m.NormalTexture)
 			addMap("metallic-roughness", m.MetallicRoughnessTexture)
 			addMap("roughness", m.RoughnessTexture)
@@ -317,7 +324,11 @@ func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
 			out = append(out, MeshDrop{Object: d.Object, What: "vertex colours"})
 		}
 		if len(maps) > 0 {
-			out = append(out, MeshDrop{Object: d.Object, What: "the " + strings.Join(maps, ", ") + " maps"})
+			what := "the " + maps[0] + " map"
+			if len(maps) > 1 {
+				what = "the " + strings.Join(maps, ", ") + " maps"
+			}
+			out = append(out, MeshDrop{Object: d.Object, What: what})
 		}
 	}
 	return out

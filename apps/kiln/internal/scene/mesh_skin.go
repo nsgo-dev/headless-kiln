@@ -275,15 +275,63 @@ func rebaseRigid(b *scenemodel.Built, mm *meshMutator, modifier string) error {
 	return nil
 }
 
-// worldSpaceBake is the state of an organic-modifier pass that works on every visible part in world space: the joints to restore and, for each skinned part, the per-vertex rest matrices that took it there (nil for a WorldSpace skin).
+// worldSpaceBake is the state of an organic-modifier pass that works on every visible part in world space: the joints to restore and, for each skinned part, the per-vertex rest matrices that took it there (nil for a WorldSpace skin) and the triangles whose winding was reversed because those matrices mirror them.
 type worldSpaceBake struct {
 	joints  *jointRecord
 	restMat map[*scenemodel.Part][]math3d.Mat4
+	flipped map[*scenemodel.Part][]bool
 }
 
-// enterWorldSpace moves every visible part's vertices into world space: rigid parts through their node's world matrix, as before, and skinned parts through their rest blend matrices M_v (a WorldSpace skin's vertices already are), then resets the drawables' node chains to the identity. It refuses, naming modifier, a skinned vertex whose rest matrix is singular.
+// triangleCount returns the number of triangles of m, indexed or not.
+func triangleCount(m render3d.Mesh) int {
+	if len(m.Indices) >= 3 {
+		return len(m.Indices) / 3
+	}
+	return len(m.Positions) / 3
+}
+
+// mirroredTriangles returns, for every triangle of m, whether the rest matrices mats (one per vertex) mirror it, so its winding no longer agrees with its normals once it is mapped through them: the sum of its corners' 3x3 determinants is negative. It returns nil when no triangle is mirrored.
+func mirroredTriangles(m render3d.Mesh, mats []math3d.Mat4) []bool {
+	indexed := len(m.Indices) >= 3
+	tris := triangleCount(m)
+	var out []bool
+	for t := range tris {
+		var det float64
+		for k := range 3 {
+			v := t*3 + k
+			if indexed {
+				v = int(m.Indices[v])
+			}
+			det += float64(mat3Det(mats[v]))
+		}
+		if det < 0 {
+			if out == nil {
+				out = make([]bool, tris)
+			}
+			out[t] = true
+		}
+	}
+	return out
+}
+
+// flipTriangles reverses the winding of the triangles of m, which the caller owns, that flip marks, by swapping their last two indices. An unindexed mesh first gets the identity index buffer, so no vertex moves and per-vertex data held outside m, such as a skin, stays aligned.
+func flipTriangles(m *render3d.Mesh, flip []bool) {
+	if len(m.Indices) < 3 {
+		m.Indices = make([]uint32, len(m.Positions)/3*3)
+		for i := range m.Indices {
+			m.Indices[i] = uint32(i)
+		}
+	}
+	for t, f := range flip {
+		if f {
+			m.Indices[t*3+1], m.Indices[t*3+2] = m.Indices[t*3+2], m.Indices[t*3+1]
+		}
+	}
+}
+
+// enterWorldSpace moves every visible part's vertices into world space: rigid parts through their node's world matrix, as before, and skinned parts through their rest blend matrices M_v (a WorldSpace skin's vertices already are), reversing the winding of the triangles M_v mirrors as a mirroring node's parts are reversed, so the deformers' recomputed normals face the way the part's normals do. It then resets the drawables' node chains to the identity. It refuses, naming modifier, a skinned vertex whose rest matrix is singular.
 func enterWorldSpace(b *scenemodel.Built, mm *meshMutator, modifier string) (*worldSpaceBake, error) {
-	ws := &worldSpaceBake{joints: recordJoints(b), restMat: map[*scenemodel.Part][]math3d.Mat4{}}
+	ws := &worldSpaceBake{joints: recordJoints(b), restMat: map[*scenemodel.Part][]math3d.Mat4{}, flipped: map[*scenemodel.Part][]bool{}}
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, sk := range ws.joints.skins {
 		jms[sk] = skinRestJointMatrices(sk)
@@ -322,6 +370,10 @@ func enterWorldSpace(b *scenemodel.Built, mm *meshMutator, modifier string) (*wo
 					}
 				}
 			}
+			if flip := mirroredTriangles(m, mats); flip != nil {
+				flipTriangles(&m, flip)
+				ws.flipped[p] = flip
+			}
 			skinned = append(skinned, pending{d: d, pi: pi, m: m})
 		}
 	}
@@ -338,7 +390,7 @@ func enterWorldSpace(b *scenemodel.Built, mm *meshMutator, modifier string) (*wo
 	return ws, nil
 }
 
-// leave maps the skinned parts back into their bind space with the inverse of the rest matrices that took them out (normals by the transpose), restores the joints, and maps rigid parts left under a restored joint back into their node's space.
+// leave maps the skinned parts back into their bind space with the inverse of the rest matrices that took them out (normals by the transpose) and restores the winding of the triangles enterWorldSpace reversed, restores the joints, and maps rigid parts left under a restored joint back into their node's space.
 func (ws *worldSpaceBake) leave(b *scenemodel.Built, mm *meshMutator, modifier string) error {
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -362,6 +414,12 @@ func (ws *worldSpaceBake) leave(b *scenemodel.Built, mm *meshMutator, modifier s
 				if bn := mats[v].Mat3().Transpose().MulVec3(n); bn.LenSq() > 1e-12 {
 					m.Normals[v] = bn.Norm()
 				}
+			}
+			if flip := ws.flipped[p]; flip != nil {
+				if triangleCount(m) != len(flip) {
+					return fmt.Errorf("%s part %d: %s changed the triangle count of a mirrored skinned part from %d to %d", d.Object, pi, modifier, len(flip), triangleCount(m))
+				}
+				flipTriangles(&m, flip)
 			}
 			if err := mm.set(d, pi, m, p.VertexColors, p.Skin, modifier); err != nil {
 				return err

@@ -240,6 +240,12 @@ func TestMeshKeepsSkinsAndPBRMapsCLI(t *testing.T) {
 		if !found {
 			t.Errorf("%v: diagnostics %+v, want %s naming %s", full, mr.Diagnostics, diag.CodeMeshModifierUnsupported, c.flag)
 		}
+		// -only is a usage error on model inputs, so only a scene input's fix may suggest it.
+		for _, d := range mr.Diagnostics {
+			if d.Code == diag.CodeMeshModifierUnsupported && strings.Contains(d.Fix, "-only") != (c.in == scenePath) {
+				t.Errorf("%v: fix %q, want -only suggested for scene inputs only", full, d.Fix)
+			}
+		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, "refused.glb")); !os.IsNotExist(err) {
 		t.Errorf("a refused run wrote its output: %v", err)

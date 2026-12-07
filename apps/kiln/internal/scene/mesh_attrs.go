@@ -33,17 +33,21 @@ func lerpVec4(a, b math3d.Vec4, f float32) math3d.Vec4 {
 
 // subdivideWithExtras returns m.Subdivide(levels) and ex carried onto it with the interpolation upstream gives Mesh.Colors: an original vertex keeps its value and every new one is the linear blend, within its parent triangle, of the parent corners'.
 //
-// It subdivides a carrier copy of m, the positions and indices with ex packed into UVs and UV2s (float32, so there is no 8-bit rounding), and reads each result vertex's values from the carrier vertex at the same triangle corner, which render3d.Mesh.Subdivide documents: triangle i of the result lies in triangle i/4^levels of the input, and topology comes from welded positions only. When m has no UVs, UV2s or Mesh.Colors, upstream would weld every vertex that shares a position and so merge the faces of a vertex-colour seam into one vertex; the carrier result, which keeps one wedge per input vertex like a mesh with attributes does, is then returned with its carrier UVs removed.
-func subdivideWithExtras(m render3d.Mesh, levels int, ex vertexExtras) (render3d.Mesh, vertexExtras, error) {
+// It subdivides a carrier copy of m, the positions and indices with ex packed into UVs and UV2s (float32, so there is no 8-bit rounding), and reads each result vertex's values from the carrier vertex at the same triangle corner, which render3d.Mesh.Subdivide documents: triangle i of the result lies in triangle i/4^levels of the input, and topology comes from welded positions only. When m has no UVs, UV2s or Mesh.Colors, upstream would weld every vertex that shares a position and so merge the faces of a vertex-colour seam into one vertex; the carrier result, which keeps one wedge per input vertex like a mesh with attributes does, is then returned with its carrier UVs removed. keepWedges asks for that carrier result even without ex, for data carried per vertex outside m and ex, such as a skin whose co-located vertices are bound to different joints.
+func subdivideWithExtras(m render3d.Mesh, levels int, ex vertexExtras, keepWedges bool) (render3d.Mesh, vertexExtras, error) {
 	n := len(m.Positions)
-	if len(ex.Colors) != n || n == 0 {
+	hasColors := len(ex.Colors) == n && n > 0
+	noAttrs := len(m.UVs) == 0 && len(m.UV2s) == 0 && len(m.Colors) == 0
+	if !hasColors && (!keepWedges || !noAttrs || n == 0) {
 		sm, err := m.Subdivide(levels)
 		return sm, vertexExtras{}, err
 	}
 	carrier := render3d.Mesh{Positions: m.Positions, Indices: m.Indices, UVs: make([]math3d.Vec2, n), UV2s: make([]math3d.Vec2, n)}
-	for i, c := range ex.Colors {
-		carrier.UVs[i] = math3d.Vec2{X: c.X, Y: c.Y}
-		carrier.UV2s[i] = math3d.Vec2{X: c.Z, Y: c.W}
+	if hasColors {
+		for i, c := range ex.Colors {
+			carrier.UVs[i] = math3d.Vec2{X: c.X, Y: c.Y}
+			carrier.UV2s[i] = math3d.Vec2{X: c.Z, Y: c.W}
+		}
 	}
 	cm, err := carrier.Subdivide(levels)
 	if err != nil {
@@ -52,10 +56,13 @@ func subdivideWithExtras(m render3d.Mesh, levels int, ex vertexExtras) (render3d
 	colorAt := func(v uint32) math3d.Vec4 {
 		return math3d.Vec4{X: cm.UVs[v].X, Y: cm.UVs[v].Y, Z: cm.UV2s[v].X, W: cm.UV2s[v].Y}
 	}
-	if len(m.UVs) == 0 && len(m.UV2s) == 0 && len(m.Colors) == 0 {
-		res := vertexExtras{Colors: make([]math3d.Vec4, len(cm.Positions))}
-		for v := range cm.Positions {
-			res.Colors[v] = colorAt(uint32(v))
+	if noAttrs {
+		var res vertexExtras
+		if hasColors {
+			res.Colors = make([]math3d.Vec4, len(cm.Positions))
+			for v := range cm.Positions {
+				res.Colors[v] = colorAt(uint32(v))
+			}
 		}
 		cm.UVs, cm.UV2s = nil, nil
 		return cm, res, nil

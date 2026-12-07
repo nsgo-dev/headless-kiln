@@ -283,3 +283,138 @@ func TestDecimateSkinnedKeepsAttributes(t *testing.T) {
 		}
 	}
 }
+
+// skinnedSeamBuilt builds two stacked unit quads without UVs or colours whose vertices on the shared edge y=1 are duplicated: the lower quad is bound fully to joint 0 and the upper one to joint 1, as two rigid pieces touching at a seam are.
+func skinnedSeamBuilt() *scenemodel.Built {
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	j0, j1 := scene3d.NewNode("j0"), scene3d.NewNode("j1")
+	_ = layer.AddChild(j0)
+	_ = layer.AddChild(j1)
+	body := scene3d.NewNode("body")
+	_ = layer.AddChild(body)
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {X: 1, Y: 1}, {Y: 1}, {Y: 1}, {X: 1, Y: 1}, {X: 1, Y: 2}, {Y: 2}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7},
+	}
+	ps := &scenemodel.PartSkin{}
+	for v := range m.Positions {
+		j := uint16(0)
+		if v >= 4 {
+			j = 1
+		}
+		ps.Joints = append(ps.Joints, [4]uint16{j})
+		ps.Weights = append(ps.Weights, math3d.Vec4{X: 1})
+	}
+	skin := &scenemodel.Skin{Name: "rig", Joints: []*scene3d.Node{j0, j1}, InverseBind: []math3d.Mat4{math3d.Mat4Identity(), math3d.Mat4Identity()}}
+	d := &scenemodel.Drawable{Node: body, Object: "body", Skin: skin, Parts: []scenemodel.Part{{Mesh: m, MeshID: 1, MaterialID: 1, Skin: ps}}}
+	return &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{d},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"j0": j0, "j1": j1, "body": body},
+	}
+}
+
+// TestSubdivideSkinKeepsSeam checks that subdividing a skinned part without UVs or colours keeps co-located vertices bound to different joints apart, so no triangle of one piece is weighted to the other piece's joint.
+func TestSubdivideSkinKeepsSeam(t *testing.T) {
+	b := skinnedSeamBuilt()
+	if _, err := ApplyMeshModifiers(b, MeshProcessOptions{SubdivideLevels: 1}); err != nil {
+		t.Fatal(err)
+	}
+	p := b.Drawables[0].Parts[0]
+	m := p.Mesh
+	if len(m.UVs) != 0 {
+		t.Errorf("subdivision added %d UVs", len(m.UVs))
+	}
+	for i := 0; i+2 < len(m.Indices); i += 3 {
+		var cy float32
+		for k := range 3 {
+			cy += m.Positions[m.Indices[i+k]].Y / 3
+		}
+		other := uint16(1)
+		if cy > 1 {
+			other = 0
+		}
+		for k := range 3 {
+			v := m.Indices[i+k]
+			w := p.Skin.Weights[v]
+			ws := [4]float32{w.X, w.Y, w.Z, w.W}
+			for s, j := range p.Skin.Joints[v] {
+				if j == other && ws[s] > 0 {
+					t.Fatalf("triangle %d (centroid y %v) corner %d is weighted %v to joint %d", i/3, cy, k, ws[s], other)
+				}
+			}
+		}
+	}
+}
+
+// mirroredSkinBuilt builds a sphere skinned fully to one joint whose world matrix mirrors X.
+func mirroredSkinBuilt() *scenemodel.Built {
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	j0 := scene3d.NewNode("j0")
+	j0.SetLocal(math3d.Transform{Pos: math3d.Vec3{Y: 1}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: -2, Y: 2, Z: 2}})
+	_ = layer.AddChild(j0)
+	body := scene3d.NewNode("body")
+	_ = layer.AddChild(body)
+	m, _ := coloredSphere(math3d.Vec3{}, 0.5, 12, 8)
+	ps := &scenemodel.PartSkin{}
+	for range m.Positions {
+		ps.Joints = append(ps.Joints, [4]uint16{})
+		ps.Weights = append(ps.Weights, math3d.Vec4{X: 1})
+	}
+	skin := &scenemodel.Skin{Name: "rig", Joints: []*scene3d.Node{j0}, InverseBind: []math3d.Mat4{math3d.Mat4Identity()}}
+	d := &scenemodel.Drawable{Node: body, Object: "body", Skin: skin, Parts: []scenemodel.Part{{Mesh: m, MeshID: 1, MaterialID: 1, Skin: ps}}}
+	return &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{d},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"j0": j0, "body": body},
+	}
+}
+
+// windingAgreement counts the non-degenerate triangles of m whose winding normal points the same way as the mean of their corners' normals, and those that point the other way.
+func windingAgreement(m render3d.Mesh) (agree, disagree int) {
+	for i := 0; i+2 < len(m.Indices); i += 3 {
+		a, b, c := m.Indices[i], m.Indices[i+1], m.Indices[i+2]
+		fn := m.Positions[b].Sub(m.Positions[a]).Cross(m.Positions[c].Sub(m.Positions[a]))
+		vn := m.Normals[a].Add(m.Normals[b]).Add(m.Normals[c])
+		if fn.LenSq() < 1e-12 {
+			continue
+		}
+		if fn.Dot(vn) > 0 {
+			agree++
+		} else {
+			disagree++
+		}
+	}
+	return agree, disagree
+}
+
+// TestMirroredSkinKeepsNormals checks that the world-space deformers keep a mirrored rig's bind-space normals facing the way its winding does, and that the OBJ/STL rest mesh rewinds mirrored triangles to agree with their skinned normals.
+func TestMirroredSkinKeepsNormals(t *testing.T) {
+	if a, d := windingAgreement(mirroredSkinBuilt().Drawables[0].Parts[0].Mesh); d != 0 || a == 0 {
+		t.Fatalf("fixture sphere: %d triangles agree with their normals, %d disagree", a, d)
+	}
+	for _, opts := range []MeshProcessOptions{
+		{Organic: OrganicDeformOptions{SmoothIterations: 1}},
+		{Organic: OrganicDeformOptions{TaperAxis: "y", TaperFactor: -0.2}},
+	} {
+		b := mirroredSkinBuilt()
+		if _, err := ApplyMeshModifiers(b, opts); err != nil {
+			t.Fatal(err)
+		}
+		if a, d := windingAgreement(b.Drawables[0].Parts[0].Mesh); d != 0 {
+			t.Errorf("%s: %d triangles agree with their normals, %d disagree", opts.Organic.label(), a, d)
+		}
+	}
+	b := mirroredSkinBuilt()
+	rm, ok := skinnedRestMesh(b.Drawables[0], &b.Drawables[0].Parts[0], map[*scenemodel.Skin][]math3d.Mat4{})
+	if !ok {
+		t.Fatal("skinnedRestMesh did not treat the box as skinned")
+	}
+	if a, d := windingAgreement(rm); d != 0 {
+		t.Errorf("rest mesh: %d triangles agree with their normals, %d disagree", a, d)
+	}
+}
