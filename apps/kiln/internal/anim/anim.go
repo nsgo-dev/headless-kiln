@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -34,7 +35,33 @@ const (
 	ByAnimation  = string(cutscene.TrackAnimation)
 	ByIK         = string(cutscene.TrackIK)
 	ByActivation = string(cutscene.TrackActivation)
+	ByAim        = string(cutscene.TrackAim)
+	BySplineIK   = string(cutscene.TrackSplineIK)
+	ByRagdoll    = string(cutscene.TrackRagdoll)
+	ByCopy       = string(cutscene.TrackCopy)
+	ByDriver     = string(cutscene.TrackDriver)
+	ByParent     = string(cutscene.TrackParent)
+	BySpring     = string(cutscene.TrackSpring)
+	BySimulation = string(cutscene.TrackSimulation)
+	ByStretch    = string(cutscene.TrackStretch)
 )
+
+// is3DAnimProperty reports whether a resource.Animation track property is supported by NSGo Game's 3D timeline player: transform fields, light.*, camera.*, material.*, or morph.*.
+func is3DAnimProperty(prop string, isFrame, isColor bool) bool {
+	if isFrame {
+		return false
+	}
+	if slices.Contains(TransformProps, prop) {
+		return !isColor
+	}
+	if strings.HasPrefix(prop, "light.") || strings.HasPrefix(prop, "material.") {
+		return true
+	}
+	if strings.HasPrefix(prop, "camera.") || strings.HasPrefix(prop, "morph.") {
+		return !isColor
+	}
+	return false
+}
 
 // TransformProps are the animation properties that move a 3D object, in the order the authoring guide lists them. Rotations are radians.
 var TransformProps = []string{"x", "y", "posZ", "rotX", "rotY", "rotZ", "scaleX", "scaleY", "scaleZ"}
@@ -140,9 +167,14 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 			return *cam
 		}
 	}
+	cutsceneRel := filepath.ToSlash(file)
+	if r, err := filepath.Rel(filepath.FromSlash(l.root), file); err == nil && !strings.HasPrefix(r, "..") {
+		cutsceneRel = filepath.ToSlash(r)
+	}
 	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{
-		Scene3D: target,
-		FS:      os.DirFS(l.root),
+		Scene3D:      target,
+		FS:           os.DirFS(l.root),
+		CutscenePath: cutsceneRel,
 		LoadAnimation: func(p string) (*resource.Animation, error) {
 			if a := l.anims[p]; a != nil {
 				return a.Anim, nil
@@ -171,11 +203,21 @@ func (c *Clip) Time(n int) time.Duration {
 	return time.Duration(math.Round(float64(n-1) * float64(time.Second) / float64(c.FPS)))
 }
 
-// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates actor, animation, activation, ik and camera tracks and depends only on t.
-func (c *Clip) Pose(t time.Duration) { c.player.Seek(t) }
+// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains.
+func (c *Clip) Pose(t time.Duration) {
+	c.player.Seek(t)
+	if c.sc != nil && c.sc.Built != nil {
+		c.sc.Built.SeekTime(t)
+	}
+}
 
 // Reset puts the scene back in the pose it had when Load bound the cutscene.
-func (c *Clip) Reset() { c.player.Reset() }
+func (c *Clip) Reset() {
+	c.player.Reset()
+	if c.sc != nil && c.sc.Built != nil {
+		c.sc.Built.SeekTime(0)
+	}
+}
 
 // Camera returns the cutscene camera to render the current pose through, as NSGo Game's timeline player places it: from the start of the first camera clip on, the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, and blendOut blends from there into the scene's current camera at the end. Before any camera clip has started, and in a cutscene without one, kiln renders through the scene's current camera instead (ok is false). Call it after Pose(t).
 func (c *Clip) Camera(t time.Duration) (*scene3d.Camera, bool) {
@@ -343,7 +385,7 @@ func (l *loader) moves(id, kind string) {
 		return
 	}
 	l.by[id] = append(l.by[id], kind)
-	order := []string{ByActor, ByAnimation, ByIK, ByActivation}
+	order := []string{ByActor, ByAnimation, ByIK, ByActivation, ByAim, BySplineIK, ByRagdoll, ByCopy, ByDriver, ByParent, BySpring, BySimulation, ByStretch}
 	slices.SortFunc(l.by[id], func(a, b string) int { return slices.Index(order, a) - slices.Index(order, b) })
 }
 
@@ -362,10 +404,37 @@ func (l *loader) check() {
 			}
 		}
 		switch tr.Kind {
-		case cutscene.TrackActor, cutscene.TrackActivation:
-			if _, ok := l.object(tr.Target, loaderr.Join(tp, "target"), nil); ok {
-				l.moves(tr.Target, string(tr.Kind))
+		case cutscene.TrackActor, cutscene.TrackActivation,
+			cutscene.TrackAim, cutscene.TrackRagdoll, cutscene.TrackCopy,
+			cutscene.TrackDriver, cutscene.TrackParent:
+			if tr.Target != "" {
+				if _, ok := l.object(tr.Target, loaderr.Join(tp, "target"), nil); ok {
+					l.moves(tr.Target, string(tr.Kind))
+				}
 			}
+		case cutscene.TrackStretch:
+			if tr.Object != "" {
+				if _, ok := l.object(tr.Object, loaderr.Join(tp, "object"), nil); ok {
+					l.moves(tr.Object, ByStretch)
+				}
+			}
+		case cutscene.TrackSplineIK:
+			for ci, id := range tr.Chain {
+				if _, ok := l.object(id, loaderr.Join(tp, "chain", ci), nil); ok {
+					l.moves(id, BySplineIK)
+				}
+			}
+		case cutscene.TrackSpring:
+			if tr.Root != "" {
+				if _, ok := l.object(tr.Root, loaderr.Join(tp, "root"), nil); ok {
+					l.moves(tr.Root, BySpring)
+				}
+			}
+			if tr.Tip != "" {
+				l.object(tr.Tip, loaderr.Join(tp, "tip"), nil)
+			}
+		case cutscene.TrackSimulation:
+			// Simulation tracks drive every dynamic rigid body in the scene; TimelinePlayer validates them.
 		case cutscene.TrackAnimation:
 			l.animationTrack(ti, tr)
 		case cutscene.TrackControl:
@@ -389,6 +458,12 @@ func (l *loader) animationTrack(ti int, tr *cutscene.Track) {
 	tp := loaderr.Path("tracks", ti)
 	_, targetOK := l.object(tr.Target, loaderr.Join(tp, "target"), nil)
 	for ci, cl := range tr.Clips {
+		if cl.GLTFClip != "" {
+			if targetOK {
+				l.moves(tr.Target, ByAnimation)
+			}
+			continue
+		}
 		af := l.animation(cl.Animation, loaderr.Join(tp, "clips", ci, "animation"))
 		if af == nil {
 			continue
@@ -396,9 +471,9 @@ func (l *loader) animationTrack(ti int, tr *cutscene.Track) {
 		for k := range af.Anim.Tracks {
 			at := &af.Anim.Tracks[k]
 			kp := loaderr.Path("tracks", k)
-			if !slices.Contains(TransformProps, at.Property) || at.IsFrameTrack() || at.IsColorTrack() {
+			if !is3DAnimProperty(at.Property, at.IsFrameTrack(), at.IsColorTrack()) {
 				l.ds = append(l.ds, newDiag(diag.Error, diag.CodeAnimBadProp, diag.StageAnim, af.File, af.Data, loaderr.Join(kp, "property"), cmpOr(at.Target, tr.Target),
-					fmt.Sprintf("property %q does not move a 3D object", at.Property), "key one of "+propList+" with numeric keys; rotations are radians", nil))
+					fmt.Sprintf("property %q does not animate a 3D object", at.Property), "key one of "+propList+", or a light.*, camera.*, material.* or morph.* property; rotations are radians", nil))
 				continue
 			}
 			id := tr.Target
@@ -473,6 +548,20 @@ func unwrapPathError(err error) error {
 // ikTrack checks an ik track's chain and goals against the scene: the joints exist and form a parent chain with bones of some length, upper scales every axis alike, and no target moves with the chain.
 func (l *loader) ikTrack(ti int, tr *cutscene.Track) {
 	tp := loaderr.Path("tracks", ti)
+	if len(tr.Chain) > 0 {
+		// Arbitrary-length chain IK (FABRIK/CCD): check the chain objects and targets, and let TimelinePlayer validate chain structure.
+		for ci, id := range tr.Chain {
+			if _, ok := l.object(id, loaderr.Join(tp, "chain", ci), nil); ok && ci < len(tr.Chain)-1 {
+				l.moves(id, ByIK)
+			}
+		}
+		for ci, cl := range tr.Clips {
+			if cl.Target != "" {
+				l.object(cl.Target, loaderr.Join(tp, "clips", ci, "target"), nil)
+			}
+		}
+		return
+	}
 	name := trackLabel(*tr, ti)
 	upper, okU := l.object(tr.Upper, loaderr.Join(tp, "upper"), nil)
 	lower, okL := l.object(tr.Lower, loaderr.Join(tp, "lower"), nil)
@@ -590,4 +679,13 @@ func editDistance(a, b string) int {
 		prev, cur = cur, prev
 	}
 	return prev[len(b)]
+}
+
+// SampleGLTFAnimation samples c at fps frames per second into a glTF animation ready for scenemodel.EncodeGLB, restoring the rest pose afterward.
+func (c *Clip) SampleGLTFAnimation(fps int) (scenemodel.GLBAnimation, error) {
+	if c == nil || c.player == nil || c.sc == nil || c.sc.Built == nil {
+		return scenemodel.GLBAnimation{}, errors.New("anim: clip is not bound to a built scene")
+	}
+	defer c.Reset()
+	return cutscene.SampleGLTFAnimation(c.player, c.sc.Built, fps)
 }

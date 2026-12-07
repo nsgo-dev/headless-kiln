@@ -11,9 +11,11 @@ An agent writes a scene as an NSGo Game scene file and its motion as an NSGo Gam
 ## Commands
 
 - `kiln check` loads the scene and the cutscene, poses every frame on the CPU, and prints every finding: wrong units, parts that float or fall outside the view, IK targets out of reach, a loop that does not close. It exits 1 on any error.
-- `kiln inspect` reports what was built as JSON: counts, bounds, the camera, lights, groups of touching parts, IK reach over the clip and the world path of any object you track.
-- `kiln render` renders one still, posed at any time or frame of the animation.
+- `kiln inspect` reports what was built as JSON: counts, bounds, the camera, lights, baked lightmaps, groups of touching parts, IK reach over the clip and the world path of any object you track.
+- `kiln render` renders one still, posed at any time or frame of the animation, with optional FXAA, transparent or 16-bit PNG output, motion blur, 360° equirectangular panorama, motion-path overlays, diagnostic shading passes (`lit`, `unlit`, `depth`, `normal`, `id`) or offline CPU path tracing.
 - `kiln frames` renders the animation's frames with a contact sheet and a manifest of pixel hashes, and optionally a GIF and, with ffmpeg, an MP4.
+- `kiln bake` bakes static lightmaps and light probes to `<scene>.lightmaps.yaml` beside the scene, which `render`, `frames`, `inspect` and `check` load automatically.
+- `kiln export` exports a built 3D scene (and optional timeline cutscene) to a binary glTF 2.0 (`.glb`) file.
 - `kiln schema` prints the JSON Schema of the scene format.
 
 Every command takes `-json` and then writes exactly one JSON document to stdout, also on failure.

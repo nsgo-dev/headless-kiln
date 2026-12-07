@@ -321,7 +321,7 @@ func (w *sweeper) chains() []chain {
 	objs := w.c.sc.Built.Objects
 	length := w.c.Length()
 	for ti, tr := range w.c.Cutscene.Tracks {
-		if tr.Kind != cutscene.TrackIK {
+		if tr.Kind != cutscene.TrackIK || len(tr.Chain) > 0 {
 			continue
 		}
 		for ci, cl := range tr.Clips {

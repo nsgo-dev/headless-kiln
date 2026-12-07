@@ -11,9 +11,11 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 ## 命令
 
 - `kiln check` 加载场景和过场动画，在 CPU 上摆出每一帧的姿态，并列出所有发现：单位写错、零件悬空或落在视野外、IK 目标够不着、循环首尾接不上。有任何错误时退出码为 1。
-- `kiln inspect` 以 JSON 报告构建结果：数量、包围盒、相机、灯光、相互接触的零件分组、整段动画中的 IK 伸展范围，以及所跟踪对象的世界坐标轨迹。
-- `kiln render` 渲染一张静帧，可以摆到动画的任意时间或帧。
+- `kiln inspect` 以 JSON 报告构建结果：数量、包围盒、相机、灯光、烘焙光照贴图、相互接触的零件分组、整段动画中的 IK 伸展范围，以及所跟踪对象的世界坐标轨迹。
+- `kiln render` 渲染一张静帧，可以摆到动画的任意时间或帧，并支持 FXAA、透明背景或 16 位 PNG 输出、运动模糊、360° 全景、运动路径叠加、诊断着色模式（`lit`、`unlit`、`depth`、`normal`、`id`）以及离线 CPU 路径追踪。
 - `kiln frames` 渲染动画的各帧，附带联系表和记录像素哈希的清单，并可选输出 GIF，以及借助 ffmpeg 输出 MP4。
+- `kiln bake` 将静态光照贴图和光照探针烘焙到场景旁的 `<scene>.lightmaps.yaml`，`render`、`frames`、`inspect` 和 `check` 会自动加载。
+- `kiln export` 将构建好的 3D 场景（及可选时间线过场动画）导出为二进制 glTF 2.0（`.glb`）文件。
 - `kiln schema` 输出场景格式的 JSON Schema。
 
 每个命令都支持 `-json`，此时 stdout 上恰好输出一个 JSON 文档，失败时也是如此。

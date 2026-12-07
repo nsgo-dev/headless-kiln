@@ -2,11 +2,17 @@ package scene
 
 import (
 	"fmt"
+	"io/fs"
 	"math"
-	"reflect"
+	"path"
+	"slices"
 	"strconv"
+	"strings"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"go.yaml.in/yaml/v3"
 
@@ -25,21 +31,35 @@ func Lint(s *Scene) []diag.Diagnostic {
 		return nil
 	}
 	l := linter{s: s}
-	shadowed := map[sceneformat.LightKind]string{}
+	shadowed := map[sceneformat.LightKind][]string{}
 	walkDoc(s.src, func(o, _ *sceneformat.ObjectDoc, path string) {
 		l.object(o, path)
 		if o.Light != nil && o.Light.Shadows {
-			if first, ok := shadowed[o.Light.Kind]; ok {
+			limit := shadowLightLimit(o.Light.Kind)
+			if len(shadowed[o.Light.Kind]) >= limit {
+				first := shadowed[o.Light.Kind][0]
+				msg := fmt.Sprintf("%s light %q also casts shadows, but only the first shadowed %s light (%q) gets a shadow map", o.Light.Kind, o.ID, o.Light.Kind, first)
+				if limit > 1 {
+					msg = fmt.Sprintf("%s light %q also casts shadows, but only the first %d shadowed %s lights get shadow maps", o.Light.Kind, o.ID, limit, o.Light.Kind)
+				}
 				l.add(o.ID, "light.shadows", diag.Warning, diag.CodeExtraShadowLight,
-					fmt.Sprintf("%s light %q also casts shadows, but only the first shadowed %s light (%q) gets a shadow map", o.Light.Kind, o.ID, o.Light.Kind, first),
+					msg,
 					fmt.Sprintf("remove shadows: true here, or move it from %q to this light", first))
 			} else {
-				shadowed[o.Light.Kind] = o.ID
+				shadowed[o.Light.Kind] = append(shadowed[o.Light.Kind], o.ID)
 			}
 		}
 	})
 	l.environment(s.src.Environment)
+	l.materials()
 	return l.ds
+}
+
+func shadowLightLimit(kind sceneformat.LightKind) int {
+	if kind == sceneformat.LightSpot {
+		return render3d.MaxShadowedSpotLights
+	}
+	return 1
 }
 
 type linter struct {
@@ -206,26 +226,22 @@ func (l *linter) polygon(o *sceneformat.ObjectDoc) {
 // unrenderedObject flags object settings scenemodel's renderer records but does not draw.
 func (l *linter) unrenderedObject(o *sceneformat.ObjectDoc) {
 	if lt := o.Light; lt != nil {
+		// nsgo-game#3084: shadow.softness and shadow.cascades are not read by scenemodel.Renderer.
 		if lt.Shadow.Softness != 0 {
 			l.unrendered(o.ID, "light.shadow.softness")
 		}
 		if lt.Shadow.Cascades != 0 {
 			l.unrendered(o.ID, "light.shadow.cascades")
 		}
-		if !reflect.ValueOf(lt.Fade).IsZero() {
-			l.unrendered(o.ID, "light.fade")
-		}
-		if lt.Projector != "" {
-			l.unrendered(o.ID, "light.projector")
-		}
 	}
-	if o.Camera != nil && o.Camera.DOF != nil {
-		l.unrendered(o.ID, "camera.dof")
+	if o.Decal != nil && o.Decal.Normal != "" {
+		// nsgo-game pkg/scenemodel/build.go: Decal.Normal is loaded but not sampled by Renderer yet.
+		l.unrendered(o.ID, "decal.normal")
 	}
 	for _, f := range []struct {
 		field string
 		set   bool
-	}{{"decal", o.Decal != nil}, {"label3d", o.Label3D != nil}, {"sprite3d", o.Sprite3D != nil}, {"particles3d", o.Particles3D != nil}} {
+	}{{"label3d", o.Label3D != nil}, {"sprite3d", o.Sprite3D != nil}} {
 		if f.set {
 			l.unrendered(o.ID, f.field)
 		}
@@ -238,36 +254,142 @@ func (l *linter) unrendered(id, field string) {
 		"remove it, or expect no visible effect")
 }
 
+// unrenderedEnvRules lists environment fields scenemodel resolves but does not draw, each naming the upstream issue so entries are easy to drop once drawn.
+var unrenderedEnvRules = []struct {
+	field string
+	set   func(*sceneformat.EnvironmentDoc) bool
+	msg   string
+	fix   string
+}{
+	{
+		// nsgo-game#1389: Environment.AutoExposure is resolved in scenemodel/environment.go but not read by Renderer or PostTarget.
+		field: "environment.autoExposure",
+		set:   func(e *sceneformat.EnvironmentDoc) bool { return e.AutoExposure != nil && e.AutoExposure.EffectiveEnabled() },
+		fix:   "remove it, or expect no visible effect",
+	},
+}
+
+// unrenderedMaterialRules lists material-file fields resource.Material accepts but scenemodel.MaterialFromFile does not draw in 3D, each naming the upstream issue so entries are easy to drop once drawn.
+var unrenderedMaterialRules = []struct {
+	field string
+	set   func(*resource.Material) bool
+	fix   string
+}{
+	{
+		// nsgo-game#1390: 2D blend mode does not apply in 3D (scenemodel.MaterialFromFile).
+		field: "blend",
+		set:   func(m *resource.Material) bool { return m.Blend != "" },
+		fix:   "remove it, or use alpha.mode in 3D",
+	},
+	{
+		// nsgo-game#3195: MaterialFromFile does not read vertexColors; glTF COLOR_0 draws automatically on unskinned built-in PBR parts.
+		field: "vertexColors",
+		set:   func(m *resource.Material) bool { return m.VertexColors },
+		fix:   "remove it, or expect no visible effect",
+	},
+}
+
 // environment flags environment settings the renderer records but does not draw.
 func (l *linter) environment(env *sceneformat.EnvironmentDoc) {
 	if env == nil {
 		return
 	}
-	var fields []string
-	if env.Sky != nil && (env.Sky.Kind == sceneformat.SkyProcedural || env.Sky.Kind == sceneformat.SkyPhysical) {
-		fields = append(fields, "environment.sky.kind")
-	}
-	if env.Glow != nil {
-		fields = append(fields, "environment.glow")
-	}
-	if env.SSAO != nil {
-		fields = append(fields, "environment.ssao")
-	}
-	if env.Antialiasing == "fxaa" {
-		fields = append(fields, "environment.antialiasing")
-	}
-	for _, f := range fields {
-		msg := fmt.Sprintf("%s is recorded, but the renderer kiln uses ignores it", f)
-		fix := "remove it, or expect no visible effect"
-		switch f {
-		case "environment.sky.kind":
-			msg = fmt.Sprintf("sky kind %s draws no sky in the renderer kiln uses", env.Sky.Kind)
-			fix = "use kind: gradient, color or hdr"
-		case "environment.antialiasing":
-			msg = "antialiasing: fxaa is recorded, but the renderer kiln uses has no FXAA pass"
-			fix = "use msaa4x, or pass -ss 2 or -ss 3 to supersample"
+	for _, r := range unrenderedEnvRules {
+		if !r.set(env) {
+			continue
 		}
-		l.addDoc(f, diag.Info, diag.CodeUnrenderedField, msg, fix)
+		msg := r.msg
+		if msg == "" {
+			msg = fmt.Sprintf("%s is recorded, but the renderer kiln uses ignores it", r.field)
+		}
+		l.addDoc(r.field, diag.Info, diag.CodeUnrenderedField, msg, r.fix)
+	}
+}
+
+// materials lints each distinct material file referenced by the scene (objects, CSG children, and overrides) for fields the 3D renderer ignores.
+func (l *linter) materials() {
+	if l.s.fsys == nil {
+		return
+	}
+	type ref struct {
+		path   string
+		object string
+	}
+	seen := map[string]bool{}
+	var refs []ref
+	record := func(matPath, objID string) {
+		p := strings.TrimSpace(matPath)
+		if p == "" {
+			return
+		}
+		clean := path.Clean(strings.ReplaceAll(p, "\\", "/"))
+		if seen[clean] {
+			return
+		}
+		seen[clean] = true
+		refs = append(refs, ref{path: p, object: objID})
+	}
+	walkDoc(l.s.src, func(o, _ *sceneformat.ObjectDoc, _ string) {
+		if o.Material != "" {
+			record(o.Material, o.ID)
+		}
+		if len(o.Overrides) > 0 {
+			keys := make([]string, 0, len(o.Overrides))
+			for k := range o.Overrides {
+				keys = append(keys, k)
+			}
+			slices.Sort(keys)
+			for _, k := range keys {
+				ov := o.Overrides[k]
+				if ov.Material != nil && *ov.Material != "" {
+					record(*ov.Material, o.ID+"/"+k)
+				}
+			}
+		}
+	})
+	if len(l.s.src.Overrides) > 0 {
+		keys := make([]string, 0, len(l.s.src.Overrides))
+		for k := range l.s.src.Overrides {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			ov := l.s.src.Overrides[k]
+			if ov.Material != nil && *ov.Material != "" {
+				record(*ov.Material, k)
+			}
+		}
+	}
+	for _, r := range refs {
+		clean := path.Clean(strings.ReplaceAll(r.path, "\\", "/"))
+		if !fs.ValidPath(clean) {
+			continue
+		}
+		data, err := fs.ReadFile(l.s.fsys, clean)
+		if err != nil {
+			// A missing or unreadable material is reported by build; do not duplicate it here.
+			continue
+		}
+		mat, err := resource.ParseAs[*resource.Material](data)
+		if err != nil {
+			continue
+		}
+		for _, rule := range unrenderedMaterialRules {
+			if !rule.set(mat) {
+				continue
+			}
+			d := diag.Diagnostic{
+				Severity: diag.Info,
+				Code:     diag.CodeUnrenderedField,
+				Stage:    diag.StageLint,
+				File:     clean,
+				Field:    rule.field,
+				Message:  fmt.Sprintf("material %s (used by %q): %s is recorded, but the renderer kiln uses ignores it", clean, r.object, rule.field),
+				Fix:      rule.fix,
+			}
+			d.Line, d.Column = loaderr.FindField(data, rule.field)
+			l.ds = append(l.ds, d)
+		}
 	}
 }
 

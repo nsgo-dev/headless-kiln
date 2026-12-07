@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -20,7 +21,35 @@ const (
 	MaxSS = 3
 	// MaxInternalEdge is the largest internal (supersampled) width or height in pixels.
 	MaxInternalEdge = 8192
+	// FormatPNG writes 8-bit sRGB PNG frames (default).
+	FormatPNG = "png"
+	// FormatPNG16 writes 16-bit tone-mapped PNG frames from a linear RGBA16Float render.
+	FormatPNG16 = "png16"
+	// Shading modes matching scenemodel.Shading.
+	ShadingLit    = "lit"
+	ShadingUnlit  = "unlit"
+	ShadingDepth  = "depth"
+	ShadingNormal = "normal"
+	ShadingID     = "id"
 )
+
+// ParseShading converts a -shading flag value into a scenemodel.Shading.
+func ParseShading(s string) (scenemodel.Shading, error) {
+	switch s {
+	case "", ShadingLit:
+		return scenemodel.ShadingLit, nil
+	case ShadingUnlit:
+		return scenemodel.ShadingUnlit, nil
+	case ShadingDepth:
+		return scenemodel.ShadingDepth, nil
+	case ShadingNormal:
+		return scenemodel.ShadingNormal, nil
+	case ShadingID:
+		return scenemodel.ShadingObjectID, nil
+	default:
+		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, unlit, depth, normal or id", s)
+	}
+}
 
 // ClearColor is the color the frame is cleared to before the sky and the scene draw; a scene with a solid-color sky clears to that color instead.
 var ClearColor = core.RGB(0x10141c)
@@ -28,16 +57,38 @@ var ClearColor = core.RGB(0x10141c)
 // ErrEmptyRender means a frame drew nothing: no drawable survived culling, or every pixel still holds the clear color. A draw the GPU drops, such as a pipeline that does not fit the pass, is reported by the device's LastError instead, so the clear-color check is a last guard for a blank frame with another cause.
 var ErrEmptyRender = errors.New("render: nothing was drawn")
 
+// FXAAMode selects whether Session runs the CPU FXAA pass on the downsampled output image.
+type FXAAMode int
+
+const (
+	// FXAAAuto follows the scene's environment.antialiasing (on for fxaa, off otherwise).
+	FXAAAuto FXAAMode = iota
+	// FXAAOn forces the FXAA pass on regardless of the scene.
+	FXAAOn
+	// FXAAOff forces the FXAA pass off regardless of the scene.
+	FXAAOff
+)
+
 // Options configures a Session.
 type Options struct {
 	// W and H are the output size in pixels.
 	W, H int
 	// SS is the supersampling factor 1..MaxSS: the frame is rendered at W·SS x H·SS and box-averaged down to W x H. Zero means 1.
 	SS int
-	// MSAA is the multisample count, 1 or 4, the software GPU's only counts. Zero means the scene's environment.antialiasing: 4 for msaa2x and msaa4x (the software GPU has no 2x), otherwise 1; when that 4 meets a scene with local fog volumes, which need a single-sampled renderer, it falls back to 1.
+	// MSAA is the multisample count, 1 or 4, the software GPU's only counts. Zero means the scene's environment.antialiasing: 4 for msaa2x and msaa4x (the software GPU has no 2x), otherwise 1; when that 4 meets a scene with local fog volumes, SSR or depth of field, which need a single-sampled renderer, it falls back to 1.
 	MSAA int
+	// FXAA controls the CPU FXAA post pass on the W x H output image: FXAAAuto (default) follows environment.antialiasing, FXAAOn forces it on, FXAAOff forces it off.
+	FXAA FXAAMode
 	// ShadowRes is the width and height in texels of the directional and spot shadow maps, a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution]. Zero means scenemodel.DefaultShadowResolution.
 	ShadowRes int
+	// FogShadowSamples is how many points along each local fog volume ray sample the directional shadow map for light shafts, in [0, render3d.MaxFogVolumeShadowSamples]; 0 disables shadow sampling.
+	FogShadowSamples int
+	// Transparent leaves the background (sky and clear color) at alpha 0 while keeping sky IBL lighting on surfaces.
+	Transparent bool
+	// Format selects "png" (8-bit, default) or "png16" (16-bit tone-mapped PNG from a linear RGBA16Float render).
+	Format string
+	// Shading selects "lit" (default), "unlit", "depth", "normal" or "id".
+	Shading string
 }
 
 // ValidShadowRes reports whether res is 0 or a shadow-map resolution scenemodel.Renderer accepts: a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution].
@@ -52,8 +103,26 @@ func (o Options) normalized() (Options, error) {
 	if o.MSAA != 0 && o.MSAA != 1 && o.MSAA != 4 {
 		return o, fmt.Errorf("render: msaa %d is not 1 or 4", o.MSAA)
 	}
+	if o.FXAA != FXAAAuto && o.FXAA != FXAAOn && o.FXAA != FXAAOff {
+		return o, fmt.Errorf("render: fxaa mode %d is invalid", o.FXAA)
+	}
 	if !ValidShadowRes(o.ShadowRes) {
 		return o, fmt.Errorf("render: shadow resolution %d is not a power of two in [%d, %d]", o.ShadowRes, render3d.MinShadowResolution, render3d.MaxShadowResolution)
+	}
+	if o.FogShadowSamples < 0 || o.FogShadowSamples > render3d.MaxFogVolumeShadowSamples {
+		return o, fmt.Errorf("render: fog shadow samples %d is outside 0..%d", o.FogShadowSamples, render3d.MaxFogVolumeShadowSamples)
+	}
+	if o.Format == "" {
+		o.Format = FormatPNG
+	}
+	if o.Format != FormatPNG && o.Format != FormatPNG16 {
+		return o, fmt.Errorf("render: format %q must be %q or %q", o.Format, FormatPNG, FormatPNG16)
+	}
+	if o.Shading == "" {
+		o.Shading = ShadingLit
+	}
+	if _, err := ParseShading(o.Shading); err != nil {
+		return o, err
 	}
 	if o.W <= 0 || o.H <= 0 {
 		return o, fmt.Errorf("render: size %dx%d must be positive", o.W, o.H)
@@ -69,8 +138,10 @@ func (o Options) normalized() (Options, error) {
 
 // Stats describes one rendered frame.
 type Stats struct {
-	// Width and Height are the output size; SS and MSAA are the supersampling factor and multisample count it was rendered with.
+	// Width and Height are the output size; SS and MSAA are the supersampling factor and multisample count it was rendered with; FXAA reports whether the FXAA pass ran.
 	Width, Height, SS, MSAA int
+	FXAA                    bool
+	FogShadowSamples        int
 	// TotalItems, VisibleItems and CulledItems count draw items before and after culling.
 	TotalItems, VisibleItems, CulledItems int
 	// DrawCalls is the number of draw calls of the main pass plan.
@@ -83,11 +154,15 @@ type Stats struct {
 
 // Session renders frames of one built scene on one software device and scene renderer. A Session is not safe for concurrent use.
 type Session struct {
-	built  *scenemodel.Built
-	opts   Options
-	sr     *gpu.SoftwareRenderer
-	r      *scenemodel.Renderer
-	closed bool
+	built       *scenemodel.Built
+	opts        Options
+	sr          *gpu.SoftwareRenderer
+	post        *scenemodel.PostTarget
+	hdrRT       *gpu.RenderTarget // offscreen RGBA16Float target for FormatPNG16
+	readScratch []byte
+	r           *scenemodel.Renderer
+	depthFormat gpu.TextureFormat
+	closed      bool
 }
 
 // NewSession validates o and creates the software device and scene renderer for b. The returned Session's Options carry the resolved MSAA.
@@ -107,8 +182,9 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 			msaa = 4
 		}
 	}
+	needsSingleSample := len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 || b.Environment.HasSSR || anyCameraHasDOF(b)
 	err = s.open(msaa)
-	if err != nil && fromScene && msaa > 1 && len(b.FogVolumes) > 0 {
+	if err != nil && fromScene && msaa > 1 && needsSingleSample {
 		msaa = 1
 		err = s.open(msaa)
 	}
@@ -116,15 +192,108 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		return nil, err
 	}
 	s.opts.MSAA = msaa
+	if s.opts.FXAA == FXAAAuto {
+		if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingUnlit) && b.Environment.Antialiasing.UsesFXAA() {
+			s.opts.FXAA = FXAAOn
+		} else {
+			s.opts.FXAA = FXAAOff
+		}
+	}
 	return s, nil
 }
 
 // Options returns the session's options with defaults applied.
 func (s *Session) Options() Options { return s.opts }
 
+func anyCameraHasDOF(b *scenemodel.Built) bool {
+	for _, c := range b.Cameras {
+		if _, ok := c.DepthOfField(nil, 1); ok {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Session) open(msaa int) error {
-	sr := gpu.NewSoftwareRendererWithConfig(s.opts.W*s.opts.SS, s.opts.H*s.opts.SS, gpu.FormatUndefined, gpu.FormatDepth24Plus, msaa)
-	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{Label: "kiln", SampleCount: msaa, ShadowResolution: uint32(s.opts.ShadowRes)})
+	w, h := s.opts.W*s.opts.SS, s.opts.H*s.opts.SS
+	hasVolumes := len(s.built.FogVolumes) > 0 || len(s.built.SmokeDomains) > 0
+	if s.opts.Transparent && hasVolumes {
+		return errors.New("render: -transparent cannot be used with local fog volumes or smoke domains")
+	}
+	shading, _ := ParseShading(s.opts.Shading)
+	isLit := shading == scenemodel.ShadingLit
+	hasSSR := isLit && s.built.Environment.HasSSR
+	hasDOF := isLit && anyCameraHasDOF(s.built)
+	if hasSSR && msaa > 1 {
+		return errors.New("render: environment.ssr requires -msaa 1")
+	}
+	if hasDOF && msaa > 1 {
+		return errors.New("render: camera.dof requires -msaa 1")
+	}
+	depthFmt := gpu.FormatDepth24Plus
+	if hasSSR || hasDOF || (isLit && hasVolumes) {
+		depthFmt = gpu.FormatDepth32Float
+	}
+	s.depthFormat = depthFmt
+
+	if s.opts.Format == FormatPNG16 {
+		return s.openPNG16(w, h, msaa, depthFmt)
+	}
+
+	usePost := isLit && !s.opts.Transparent && (s.built.Environment.RequiresToneMapPass() || hasVolumes)
+	if usePost {
+		sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
+		dev := sr.Device()
+		post, err := scenemodel.NewPostTarget(nil, dev, s.built, scenemodel.PostTargetOptions{
+			Label:        "kiln.post",
+			Width:        w,
+			Height:       h,
+			SampleCount:  msaa,
+			TargetFormat: gpu.FormatUndefined,
+			DepthFormat:  depthFmt,
+		})
+		if err != nil {
+			sr.Close()
+			return fmt.Errorf("render: %w", err)
+		}
+		if got := post.SampleCount(); got != msaa {
+			_ = post.Close()
+			sr.Close()
+			return fmt.Errorf("render: the HDR target resolved msaa %d to %d", msaa, got)
+		}
+		r, err := scenemodel.NewRenderer(nil, dev, s.built, scenemodel.RendererOptions{
+			Label:                  "kiln",
+			ColorFormat:            post.ColorFormat(),
+			DepthFormat:            post.DepthFormat(),
+			SampleCount:            msaa,
+			ShadowResolution:       uint32(s.opts.ShadowRes),
+			FogVolumeShadowSamples: s.opts.FogShadowSamples,
+			LinearOutput:           true,
+		})
+		if err != nil {
+			_ = post.Close()
+			sr.Close()
+			return fmt.Errorf("render: %w", err)
+		}
+		if got := r.SampleCount(); got != msaa {
+			_ = r.Close()
+			_ = post.Close()
+			sr.Close()
+			return fmt.Errorf("render: the scene renderer resolved msaa %d to %d", msaa, got)
+		}
+		r.SetViewport(float32(w), float32(h))
+		s.sr, s.post, s.r = sr, post, r
+		return nil
+	}
+
+	sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, depthFmt, msaa)
+	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{
+		Label:                  "kiln",
+		DepthFormat:            depthFmt,
+		SampleCount:            msaa,
+		ShadowResolution:       uint32(s.opts.ShadowRes),
+		FogVolumeShadowSamples: s.opts.FogShadowSamples,
+	})
 	if err != nil {
 		sr.Close()
 		return fmt.Errorf("render: %w", err)
@@ -134,8 +303,25 @@ func (s *Session) open(msaa int) error {
 		sr.Close()
 		return fmt.Errorf("render: the scene renderer resolved msaa %d to %d", msaa, got)
 	}
-	s.sr, s.r = sr, r
+	r.SetShading(shading)
+	s.sr, s.post, s.r = sr, nil, r
 	return nil
+}
+
+// dofFor returns the camera's resolved depth-of-field config when cam matches a built camera object that enables DOF.
+func (s *Session) dofFor(cam *scene3d.Camera) (render3d.DepthOfFieldConfig, bool) {
+	if s.built == nil || cam == nil {
+		return render3d.DepthOfFieldConfig{}, false
+	}
+	for _, c := range s.built.Cameras {
+		if c == nil || c.Doc.DOF == nil || c.Doc.DOF.MaxBlur <= 0 || c.Node == nil {
+			continue
+		}
+		if c.Node.WorldTransform().Pos == cam.Pos {
+			return c.DepthOfField(cam, float32(s.opts.SS))
+		}
+	}
+	return render3d.DepthOfFieldConfig{}, false
 }
 
 // Camera returns the scene's active camera with the session's aspect ratio. Call it after posing the scene, so an animated camera node is read at its current transform.
@@ -151,29 +337,73 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	if cam == nil {
 		return nil, Stats{}, errors.New("render: nil camera")
 	}
+	if s.opts.Format == FormatPNG16 {
+		_, img8, st, err := s.Frame16(cam)
+		return img8, st, err
+	}
 	start := time.Now()
 	ps, err := s.r.PrepareScene(cam)
 	if err != nil {
 		return nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
 	bg := s.r.ClearColor(ClearColor)
+	if s.opts.Transparent {
+		bg = core.Color(0)
+	}
 	dev := s.sr.Device()
 	enc := dev.BeginEncoder()
-	s.r.RecordScene(enc, gpu.RenderPassDesc{
-		Label:            "kiln",
-		ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: bg}},
-		DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
-	})
+
+	var closers []func() error
+	defer func() {
+		for _, c := range closers {
+			_ = c()
+		}
+	}()
+
+	var dof render3d.DepthOfFieldConfig
+	var hasDOF bool
+	if s.opts.Shading == ShadingLit {
+		dof, hasDOF = s.dofFor(cam)
+	}
+	switch {
+	case s.opts.Transparent:
+		closers, err = s.recordTransparent(enc)
+	case s.post != nil:
+		closers, err = s.recordHDR(enc, bg, dof, hasDOF)
+	default:
+		closers, err = s.recordDirect(enc, bg, dof, hasDOF)
+	}
+	if err != nil {
+		return nil, Stats{}, fmt.Errorf("render: %w", err)
+	}
 	dev.Submit(enc.Finish())
 	s.sr.WaitIdle()
 	if err := s.sr.LastError(); err != nil {
 		return nil, Stats{}, fmt.Errorf("render: software gpu: %w", err)
 	}
 	raw := s.sr.Image()
-	empty := ps.VisibleItems == 0 || uniform(raw, rgba8(bg))
+	checkBg := bg
+	if s.post != nil && s.built.Environment.SkyKind == sceneformat.SkyColor {
+		checkBg = s.built.Environment.SkyClearColor
+	}
+	empty := ps.VisibleItems == 0 || uniform(raw, rgba8(checkBg))
 	img := downsample(raw, s.opts.SS)
+	if s.opts.Shading == ShadingLit && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
+		if img == raw {
+			cp := image.NewRGBA(raw.Bounds())
+			copy(cp.Pix, raw.Pix)
+			img = cp
+		}
+		if img, err = s.built.ApplyScreenEffects(img); err != nil {
+			return nil, Stats{}, fmt.Errorf("render: screen effects: %w", err)
+		}
+	}
+	if s.opts.FXAA == FXAAOn {
+		img = render3d.ApplyFXAA(img, render3d.DefaultFXAAOptions())
+	}
 	st := Stats{
 		Width: s.opts.W, Height: s.opts.H, SS: s.opts.SS, MSAA: s.opts.MSAA,
+		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
 		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
 		Elapsed: time.Since(start),
@@ -184,20 +414,194 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	return img, st, nil
 }
 
+func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.DepthOfFieldConfig, hasDOF bool) (closers []func() error, err error) {
+	dev := s.sr.Device()
+	w, h := uint32(s.opts.W*s.opts.SS), uint32(s.opts.H*s.opts.SS)
+	if err := s.r.RecordDepthPrepass(enc); err != nil {
+		return nil, err
+	}
+	if s.r.HasSSR() {
+		sceneRT, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{
+			Label:       "kiln.ssr.scene",
+			Width:       w,
+			Height:      h,
+			ColorFormat: gpu.FormatUndefined,
+			DepthFormat: s.depthFormat,
+		})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, sceneRT.Close)
+		s.r.RecordScene(enc, gpu.RenderPassDesc{
+			Label:            "kiln",
+			ColorAttachments: []gpu.ColorAttachment{{Texture: sceneRT.Color, LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: bg}},
+			DepthStencil:     &gpu.DepthStencilAttachment{Texture: sceneRT.Depth, DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreStore, ClearDepth: 1},
+		})
+		if !hasDOF {
+			return closers, s.r.RecordPost(enc, sceneRT.Color, sceneRT.Depth, nil)
+		}
+		ssrRT, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{
+			Label:       "kiln.ssr.out",
+			Width:       w,
+			Height:      h,
+			ColorFormat: gpu.FormatUndefined,
+		})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, ssrRT.Close)
+		if err := s.r.RecordPost(enc, sceneRT.Color, sceneRT.Depth, ssrRT.Color); err != nil {
+			return closers, err
+		}
+		dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
+			Label:        "kiln.dof",
+			Width:        w,
+			Height:       h,
+			ColorFormat:  gpu.FormatUndefined,
+			OutputFormat: gpu.FormatUndefined,
+			Config:       dof,
+		})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, dofPass.Close)
+		return closers, dofPass.Apply(dev, enc, ssrRT.Color, sceneRT.Depth, nil)
+	}
+	if hasDOF {
+		post, err := render3d.NewPostStack3D(nil, dev, render3d.PostStack3DOptions{
+			Width: w, Height: h,
+			ColorFormat: gpu.FormatUndefined, DepthFormat: gpu.FormatDepth32Float,
+			OutputFormat: gpu.FormatUndefined, EnableDoF: true, DoF: dof,
+		})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, post.Close)
+		s.r.RecordShadows(enc)
+		if err := s.r.RecordTransmissionBackground(enc, bg, nil); err != nil {
+			return closers, err
+		}
+		pass := post.BeginScenePass(enc, bg)
+		if pass == nil {
+			return closers, errors.New("failed to begin DOF scene pass")
+		}
+		s.r.DrawSky(pass)
+		s.r.Draw(pass)
+		pass.End()
+		return closers, post.ApplyScene(dev, enc, nil)
+	}
+	s.r.RecordScene(enc, gpu.RenderPassDesc{
+		Label:            "kiln",
+		ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: bg}},
+		DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
+	})
+	return nil, nil
+}
+
+func (s *Session) recordHDR(enc *gpu.Encoder, bg core.Color, dof render3d.DepthOfFieldConfig, hasDOF bool) (closers []func() error, err error) {
+	dev := s.sr.Device()
+	if err := s.r.RecordDepthPrepass(enc); err != nil {
+		return nil, err
+	}
+	s.r.RecordScene(enc, s.post.RenderPassDesc(bg))
+	colorTex := s.post.HDRTarget().ColorTexture()
+	w, h := s.post.HDRTarget().Width(), s.post.HDRTarget().Height()
+	if s.r.HasSSR() {
+		ssrOut, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{Label: "kiln.ssr.out", Width: w, Height: h, ColorFormat: s.post.ColorFormat()})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, ssrOut.Close)
+		if err := s.r.RecordPost(enc, colorTex, s.post.DepthTexture(), ssrOut.Color); err != nil {
+			return closers, err
+		}
+		colorTex = ssrOut.Color
+	}
+	if hasDOF {
+		dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
+			Label: "kiln.dof", Width: w, Height: h, ColorFormat: s.post.ColorFormat(), OutputFormat: s.post.ColorFormat(), Config: dof,
+		})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, dofPass.Close)
+		blurred, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{Label: "kiln.dof.out", Width: w, Height: h, ColorFormat: s.post.ColorFormat()})
+		if err != nil {
+			return closers, err
+		}
+		closers = append(closers, blurred.Close)
+		if err := dofPass.Apply(dev, enc, colorTex, s.post.DepthTexture(), blurred.Color); err != nil {
+			return closers, err
+		}
+		colorTex = blurred.Color
+	}
+	if s.post.HasBloom() {
+		colorTex, err = s.post.ApplyBloom(enc, colorTex)
+		if err != nil {
+			return closers, err
+		}
+	}
+	pass := enc.BeginRenderPass(gpu.RenderPassDesc{ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore}}})
+	if pass == nil {
+		return closers, errors.New("failed to begin post tonemap pass")
+	}
+	if err := s.post.ResolveTexture(pass, colorTex); err != nil {
+		pass.End()
+		return closers, err
+	}
+	pass.End()
+	return closers, nil
+}
+
 // Visible reports whether any part of the scene object objectID survived culling in the most recent frame.
 func (s *Session) Visible(objectID string) bool {
 	return s.r != nil && s.r.Visible(objectID)
 }
 
-// Close releases the scene renderer, then the software device. It is safe to call more than once.
+// recordTransparent draws the scene over transparent black without the skybox so background pixels stay alpha 0 while sky IBL still lights surfaces.
+func (s *Session) recordTransparent(enc *gpu.Encoder) (closers []func() error, err error) {
+	if err := s.r.RecordDepthPrepass(enc); err != nil {
+		return nil, err
+	}
+	s.r.RecordShadows(enc)
+	if s.r.HasTransmission() {
+		if err := s.r.RecordTransmissionBackground(enc, core.Color(0), func(*gpu.RenderPass) {}); err != nil {
+			return nil, err
+		}
+	}
+	pass := enc.BeginRenderPass(gpu.RenderPassDesc{
+		Label:            "kiln.transparent",
+		ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: core.Color(0)}},
+		DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
+	})
+	if pass == nil {
+		return nil, errors.New("failed to begin transparent render pass")
+	}
+	s.r.Draw(pass)
+	pass.End()
+	return nil, nil
+}
+
+// Close releases the scene renderer, post target, offscreen target, then the software device. It is safe to call more than once.
 func (s *Session) Close() error {
 	if s.closed {
 		return nil
 	}
 	s.closed = true
-	err := s.r.Close()
-	s.sr.Close()
-	s.r, s.sr = nil, nil
+	var err error
+	if s.r != nil {
+		err = errors.Join(err, s.r.Close())
+	}
+	if s.post != nil {
+		err = errors.Join(err, s.post.Close())
+	}
+	if s.hdrRT != nil {
+		err = errors.Join(err, s.hdrRT.Close())
+	}
+	if s.sr != nil {
+		s.sr.Close()
+	}
+	s.r, s.post, s.hdrRT, s.sr = nil, nil, nil, nil
 	return err
 }
 

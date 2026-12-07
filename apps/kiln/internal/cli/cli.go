@@ -12,9 +12,12 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/nsgo-dev/game/pkg/render3d"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Exit codes Run returns.
@@ -31,6 +34,8 @@ type app struct {
 	stdout, stderr io.Writer
 	// lookPath finds an external program such as ffmpeg; nil means exec.LookPath.
 	lookPath func(file string) (string, error)
+	// probeBakeOpts optionally overrides scene.ProbeBakeOptions in tests (e.g. cache dir and bake counters).
+	probeBakeOpts *scene.ProbeBakeOptions
 }
 
 // command is one subcommand of kiln.
@@ -46,7 +51,7 @@ type command struct {
 }
 
 // commands are kiln's subcommands in the order kiln help lists them, help itself last. A command joins the table only once it is implemented.
-var commands = []*command{renderCommand, framesCommand, inspectCommand, checkCommand, schemaCommand}
+var commands = []*command{renderCommand, framesCommand, bakeCommand, exportCommand, inspectCommand, checkCommand, schemaCommand}
 
 // helpSummary is the help subcommand's line in the listing.
 const helpSummary = "Show the commands, or one command's flags"
@@ -293,16 +298,21 @@ const (
 
 // common holds the flags render, frames, inspect and check share; addCommon defines them.
 type common struct {
-	size   size
-	ss     int
-	msaa   int
-	shadow int
-	anim   string
-	fps    int
-	loop   bool
-	camera string
-	json   bool
+	size             size
+	ss               int
+	msaa             int
+	fxaa             string
+	fxaaMode         render.FXAAMode
+	fogShadowSamples int
+	shadow           int
+	anim             string
+	fps              int
+	loop             bool
+	camera           string
+	json             bool
 
+	// renders is whether rendering flags (-ss, -msaa, -fxaa, -fog-shadow-samples) are defined.
+	renders bool
 	// pose is whether -t and -frame are defined (render and inspect).
 	pose  bool
 	t     float64
@@ -310,13 +320,15 @@ type common struct {
 	tSet  bool // -t was given
 }
 
-// addCommon adds the shared flags to fs. With renders it adds -ss and -msaa and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.
+// addCommon adds the shared flags to fs. With renders it adds -ss, -msaa, -fxaa and -fog-shadow-samples and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.
 func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
-	c := &common{size: size{W: 960, H: 540}, ss: 1, pose: pose}
+	c := &common{size: size{W: 960, H: 540}, ss: 1, fxaa: "auto", fogShadowSamples: 4, pose: pose, renders: renders}
 	if renders {
 		fs.Var(&c.size, "size", "output size `WxH`. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s")
 		fs.IntVar(&c.ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame", maxSS))
 		fs.IntVar(&c.msaa, "msaa", 0, "multisample count `N`, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1")
+		fs.StringVar(&c.fxaa, "fxaa", "auto", "FXAA post-process `mode` (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss")
+		fs.IntVar(&c.fogShadowSamples, "fog-shadow-samples", 4, fmt.Sprintf("directional shadow samples `N` per local fog volume ray (0-%d, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light", render3d.MaxFogVolumeShadowSamples))
 	} else {
 		fs.Var(&c.size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
 	}
@@ -340,6 +352,21 @@ func (c *common) validate(fs *flag.FlagSet) error {
 	}
 	if c.msaa != 0 && c.msaa != 1 && c.msaa != 4 {
 		return usagef("-msaa must be 0, 1 or 4, got %d", c.msaa)
+	}
+	if c.renders {
+		switch strings.ToLower(strings.TrimSpace(c.fxaa)) {
+		case "auto":
+			c.fxaaMode = render.FXAAAuto
+		case "on":
+			c.fxaaMode = render.FXAAOn
+		case "off":
+			c.fxaaMode = render.FXAAOff
+		default:
+			return usagef("-fxaa must be auto, on or off, got %q", c.fxaa)
+		}
+		if c.fogShadowSamples < 0 || c.fogShadowSamples > render3d.MaxFogVolumeShadowSamples {
+			return usagef("-fog-shadow-samples must be between 0 and %d, got %d", render3d.MaxFogVolumeShadowSamples, c.fogShadowSamples)
+		}
 	}
 	if c.fps < 1 || c.fps > anim.MaxFPS {
 		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, c.fps)

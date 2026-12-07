@@ -41,8 +41,9 @@ type inspectResult struct {
 	Scene   inspectScene      `json:"scene"`
 	Camera  *scene.CameraInfo `json:"camera,omitempty"`
 	Nodes   []scene.NodeInfo  `json:"nodes,omitempty"`
-	Lights  []scene.LightInfo `json:"lights"`
-	Islands []scene.Island    `json:"islands"`
+	Lights    []scene.LightInfo   `json:"lights"`
+	Islands   []scene.Island      `json:"islands"`
+	Lightmaps *scene.LightmapInfo `json:"lightmaps,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
 	Animation *anim.Analysis `json:"animation,omitempty"`
 	// Tracks holds, for each -track id, its world position at every frame: tracks[id][n-1] is frame n.
@@ -64,12 +65,14 @@ type inspectScene struct {
 
 // inspectRender is what kiln inspect -render measured on one rendered frame.
 type inspectRender struct {
-	Width       int    `json:"width"`
-	Height      int    `json:"height"`
-	SS          int    `json:"ss"`
-	MSAA        int    `json:"msaa"`
-	PixelSHA256 string `json:"pixelSha256"`
-	MS          int64  `json:"ms"`
+	Width            int    `json:"width"`
+	Height           int    `json:"height"`
+	SS               int    `json:"ss"`
+	MSAA             int    `json:"msaa"`
+	FXAA             bool   `json:"fxaa"`
+	FogShadowSamples int    `json:"fogShadowSamples"`
+	PixelSHA256      string `json:"pixelSha256"`
+	MS               int64  `json:"ms"`
 	renderStats
 }
 
@@ -138,7 +141,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		rep, ids := scene.Inspect(in.sc, opts)
 		doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 		doc.Scene.Counts, doc.Scene.WorldBounds = &rep.Counts, rep.WorldBounds
-		doc.Camera, doc.Nodes, doc.Lights, doc.Islands = rep.Camera, rep.Nodes, rep.Lights, rep.Islands
+		doc.Camera, doc.Nodes, doc.Lights, doc.Islands, doc.Lightmaps = rep.Camera, rep.Nodes, rep.Lights, rep.Islands, rep.Lightmaps
 		if doRender && rep.Camera != nil {
 			if err := renderOnce(&doc, in, c, scenePath, t); err != nil {
 				return err
@@ -174,7 +177,7 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath strin
 		doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, st))
 	}
 	doc.Render = &inspectRender{
-		Width: c.size.W, Height: c.size.H, SS: c.ss, MSAA: st.MSAA,
+		Width: c.size.W, Height: c.size.H, SS: c.ss, MSAA: st.MSAA, FXAA: st.FXAA, FogShadowSamples: st.FogShadowSamples,
 		PixelSHA256: render.PixelHash(img), MS: st.Elapsed.Milliseconds(),
 		renderStats: *statsOf(st),
 	}
@@ -266,6 +269,9 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 		}
 	}
 	fmt.Fprintf(w, "islands: %d, %d not grounded\n", len(doc.Islands), floating)
+	if lm := doc.Lightmaps; lm != nil {
+		fmt.Fprintf(w, "lightmaps: %d atlas(es), %d object(s), probe grid %v\n", lm.Atlases, len(lm.LightmappedObjects), lm.ProbeGrid)
+	}
 	if an := doc.Animation; an != nil {
 		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)
 	}

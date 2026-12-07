@@ -63,6 +63,15 @@ type Report struct {
 	Nodes   []NodeInfo  `json:"nodes,omitempty"`
 	Lights  []LightInfo `json:"lights"`
 	Islands []Island    `json:"islands"`
+	// Lightmaps summarizes baked lightmaps and/or a baked light probe grid loaded with the scene; nil when none is loaded.
+	Lightmaps *LightmapInfo `json:"lightmaps,omitempty"`
+}
+
+// LightmapInfo summarizes baked GI loaded for the scene (from a sidecar or glTF lightmaps).
+type LightmapInfo struct {
+	Atlases            int      `json:"atlases"`
+	LightmappedObjects []string `json:"lightmappedObjects"`
+	ProbeGrid          bool     `json:"probeGrid"`
 }
 
 // Counts are the sizes of the built scene.
@@ -164,7 +173,7 @@ func Inspect(s *Scene, o InspectOptions) (*Report, []diag.Diagnostic) {
 		o.Width, o.Height = 1, 1
 	}
 	in := newInspector(s, o)
-	rep := &Report{Counts: in.counts(), Lights: in.lights(), Islands: in.islands()}
+	rep := &Report{Counts: in.counts(), Lights: in.lights(), Islands: in.islands(), Lightmaps: in.lightmaps()}
 	if b, ok := s.Built.WorldBounds(); ok {
 		rep.WorldBounds = box(b)
 	}
@@ -487,14 +496,14 @@ func (in *inspector) camera() *CameraInfo {
 	return ci
 }
 
-// lights lists the scene's lights. The renderer gives a shadow map to the first visible, enabled shadowed light of each kind (scenemodel Built.ShadowLights); the directional one is fitted to the scene's world bounds every frame (scenemodel Renderer.PrepareScene).
+// lights lists the scene's lights. The renderer gives a shadow map to the first visible, enabled shadowed directional and point lights and up to render3d.MaxShadowedSpotLights spot lights; the directional one is fitted to the scene's world bounds every frame (scenemodel Renderer.PrepareScene).
 func (in *inspector) lights() []LightInfo {
 	out := []LightInfo{}
-	first := map[sceneformat.LightKind]bool{}
+	activeCount := map[sceneformat.LightKind]int{}
 	for _, l := range in.s.Built.Lights {
 		li := LightInfo{ID: l.Object, Kind: string(l.Doc.Kind), Shadows: l.Doc.Shadows}
-		if l.Doc.Shadows && shown(l.Node) && !first[l.Doc.Kind] {
-			first[l.Doc.Kind] = true
+		if l.Doc.Shadows && shown(l.Node) && activeCount[l.Doc.Kind] < shadowLightLimit(l.Doc.Kind) {
+			activeCount[l.Doc.Kind]++
 			switch l.Doc.Kind {
 			case sceneformat.LightDirectional:
 				if region, dir, ok := in.dirShadowRegion(l); ok {
@@ -509,6 +518,41 @@ func (in *inspector) lights() []LightInfo {
 		out = append(out, li)
 	}
 	return out
+}
+
+// lightmaps reports baked lightmaps and/or baked light probe grid loaded for the scene, or nil when none is loaded.
+func (in *inspector) lightmaps() *LightmapInfo {
+	b := in.s.Built
+	hasLM := b.HasLightmaps()
+	hasGrid := b.HasBakedLightProbeGrid()
+	if !hasLM && !hasGrid && b.LightmapSidecar == nil {
+		return nil
+	}
+	seenObj := map[string]bool{}
+	seenTex := map[*scenemodel.LightmapTexture]bool{}
+	objs := []string{}
+	for _, d := range b.Drawables {
+		for pi := range d.Parts {
+			lm := d.Parts[pi].Lightmap
+			if lm == nil || lm.Texture == nil {
+				continue
+			}
+			seenTex[lm.Texture] = true
+			if !seenObj[d.Object] {
+				seenObj[d.Object] = true
+				objs = append(objs, d.Object)
+			}
+		}
+	}
+	atlases := len(seenTex)
+	if b.LightmapSidecar != nil && len(b.LightmapSidecar.Atlases) > atlases {
+		atlases = len(b.LightmapSidecar.Atlases)
+	}
+	return &LightmapInfo{
+		Atlases:            atlases,
+		LightmappedObjects: objs,
+		ProbeGrid:          hasGrid,
+	}
 }
 
 // shadowRes is the directional and spot shadow-map resolution the scene is rendered with.

@@ -53,12 +53,16 @@ type Scene struct {
 	src *sceneformat.SceneDoc
 	// paths maps each object id in src to its loaderr path.
 	paths map[string]string
+	// fsys is the filesystem backing Assets, rooted at Dir (or LoadOptions.FS when set).
+	fsys fs.FS
 }
 
 // LoadOptions configures Load.
 type LoadOptions struct {
 	// Camera, when set, names the camera object to look through: it becomes the only current camera.
 	Camera string
+	// FS, when non-nil, replaces os.DirFS(filepath.Dir(path)) as the asset filesystem for resolving materials, models, lightmaps and instanced scenes.
+	FS fs.FS
 }
 
 // Load reads the scene file at path and builds it:
@@ -66,7 +70,7 @@ type LoadOptions struct {
 //  1. schema: the file is checked against sceneformat.SceneSchema(nil), which reports every issue at once;
 //  2. parse: sceneformat.ParseWith, the authority on what the file means; when it fails, the lints still run on a lenient decode and Load stops;
 //  3. lint: kiln's document rules (Lint);
-//  4. build: scenemodel.Build; when an object fails, it is reported, left out, and the rest is built again, up to maxBuildAttempts times.
+//  4. build: scenemodel.BuildWith; when an object fails, it is reported, left out, and the rest is built again, up to maxBuildAttempts times.
 //
 // The diagnostics are sorted. The error is non-nil only when the file cannot be read, or when nothing could be built (ErrNotBuilt); a Scene is returned in the second case too, for its diagnostics' context.
 func Load(path string, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
@@ -75,7 +79,11 @@ func Load(path string, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
 		return nil, nil, err
 	}
 	dir := filepath.Dir(path)
-	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(os.DirFS(dir))}
+	fsys := o.FS
+	if fsys == nil {
+		fsys = os.DirFS(dir)
+	}
+	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(fsys), fsys: fsys}
 	ds, err := s.load(o)
 	diag.Sort(ds)
 	return s, ds, err
@@ -121,8 +129,9 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 	}
 
 	world := scene3d.NewScene()
+	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path)}
 	for attempt := 1; ; attempt++ {
-		b, err := scenemodel.Build(built, world.Root(), s.Assets)
+		b, err := scenemodel.BuildWith(built, world.Root(), s.Assets, buildOpts)
 		if err == nil {
 			s.Built, s.World = b, world
 			break
@@ -140,6 +149,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 	if s.Built == nil {
 		return ds, ErrNotBuilt
 	}
+	ds = append(ds, s.checkModels()...)
 	return ds, nil
 }
 

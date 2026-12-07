@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Names of the files kiln frames writes next to the frames.
@@ -51,6 +52,7 @@ type framesFlags struct {
 
 func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, false, true)
+	o := addOutputFlags(fs)
 	var f framesFlags
 	fs.StringVar(&f.out, "o", "", "output `dir` (default out/<scene name>)")
 	fs.StringVar(&f.span, "range", "", "render frames `A:B` only, 1-based and inclusive")
@@ -62,11 +64,20 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
 		}
+		if err := o.validate(fs, c); err != nil {
+			return err
+		}
 		if len(args) != 1 {
 			return usagef("frames takes one scene file, got %d arguments", len(args))
 		}
 		if c.anim == "" {
 			return usagef("frames needs -anim, the animation to render")
+		}
+		if o.transparent && f.gif {
+			return usagef("-transparent cannot be combined with -gif: the GIF palette is opaque")
+		}
+		if o.transparent && f.mp4 {
+			return usagef("-transparent cannot be combined with -mp4: yuv420p video has no alpha channel")
 		}
 		sel, err := parseSelection(f.span, f.only)
 		if err != nil {
@@ -83,6 +94,21 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc := framesResult{result: result{Version: jsonVersion, Command: "frames", Diagnostics: in.ds}, Dir: f.out}
 		if diag.HasErrors(in.ds) {
 			return a.finish(c.json, &doc, &doc.result)
+		}
+		if o.transparent && (len(in.sc.Built.FogVolumes) > 0 || len(in.sc.Built.SmokeDomains) > 0) {
+			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
+		}
+		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
+		if err != nil {
+			return err
+		}
+		if o.renderer != rendererPathtrace && o.probes == "auto" {
+			var pOpts scene.ProbeBakeOptions
+			if a.probeBakeOpts != nil {
+				pOpts = *a.probeBakeOpts
+			}
+			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+			diag.Sort(doc.Diagnostics)
 		}
 		clip := in.clip
 		frames, err := sel.frames(clip.Frames)
@@ -111,46 +137,75 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
 		m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
-
-		sess, err := render.NewSession(in.sc.Built, c.renderOptions())
-		if err != nil {
-			return err
+		m.Format, m.Transparent, m.Panorama = o.format, o.transparent, o.panorama
+		if o.shading != render.ShadingLit {
+			m.Shading = o.shading
 		}
-		m.MSAA = sess.Options().MSAA
-		// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
-		defer sess.Close()
+		m.MotionPath = o.motionPathIDs
+		if o.motionBlur > 1 {
+			m.MotionBlur, m.Shutter = o.motionBlur, o.shutter
+		}
+
+		var sess *render.Session
+		if o.renderer == rendererPathtrace {
+			m.Renderer, m.SPP, m.Bounces, m.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
+		} else {
+			sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
+			if err != nil {
+				return err
+			}
+			m.MSAA = sess.Options().MSAA
+			m.FXAA = sess.Options().FXAA == render.FXAAOn
+			m.FogShadowSamples = sess.Options().FogShadowSamples
+			// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
+			defer sess.Close()
+		}
 		keep := f.gif || f.sheet
 		var imgs []*image.RGBA
 		var empty []int
 		var emptyStats render.Stats
+		warnedFOV := false
 		for i, n := range frames {
 			t := clip.Time(n)
-			clip.Pose(t)
-			cam, track, ok := frameCamera(clip, t, sess)
-			if !ok {
+			img, preview, frameCam, track, st, extra, noCam, err := renderSampledFrame(in.sc, clip, sess, c, o, t, &warnedFOV)
+			if len(extra) > 0 {
+				doc.Diagnostics = append(doc.Diagnostics, extra...)
+				diag.Sort(doc.Diagnostics)
+			}
+			if noCam {
 				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
 				return a.finish(c.json, &doc, &doc.result)
 			}
-			img, st, err := sess.Frame(cam)
+			if diag.HasErrors(extra) {
+				return a.finish(c.json, &doc, &doc.result)
+			}
 			switch {
 			case errors.Is(err, render.ErrEmptyRender):
 				empty, emptyStats = append(empty, n), st
 			case err != nil:
 				return fmt.Errorf("frame %d: %w", n, err)
 			}
+			if len(o.motionPathIDs) > 0 {
+				img, preview = applyMotionPathOverlay(img, preview, frameCam, o.motionPathIDs, tracks, clip.FPS, clip.Loop, n)
+			}
 			name := media.FrameName(n)
 			if err := media.WritePNG(filepath.Join(f.out, name), img); err != nil {
 				return err
 			}
 			ms := st.Elapsed.Milliseconds()
-			m.Rendered = append(m.Rendered, media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: track, PixelSHA256: render.PixelHash(img), MS: ms})
+			m.Rendered = append(m.Rendered, media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: track, PixelSHA256: render.PixelHashImage(img), MS: ms})
 			if keep {
-				imgs = append(imgs, img)
+				// Copy when SS == 1 on 8-bit so the next Frame does not overwrite the surface buffer.
+				cp := image.NewRGBA(preview.Bounds())
+				copy(cp.Pix, preview.Pix)
+				imgs = append(imgs, cp)
 			}
 			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), ms)
 		}
-		if err := sess.Close(); err != nil {
-			return err
+		if sess != nil {
+			if err := sess.Close(); err != nil {
+				return err
+			}
 		}
 		if len(empty) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, empty, emptyStats))
