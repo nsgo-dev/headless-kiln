@@ -308,3 +308,39 @@ func TestSculptResolutionAndTrianglesChecked(t *testing.T) {
 		t.Errorf("resolution %d: %v", SculptMaxResolution, err)
 	}
 }
+
+// TestSculptShortTaperedCapsuleStaysSparse checks that a tapered capsule much shorter than its taper keeps the grid sparse: its Lipschitz bound grows as 1/length, and without the slope-free bound every brick near it becomes active. It also checks the capsule's interval still holds around it.
+func TestSculptShortTaperedCapsuleStaysSparse(t *testing.T) {
+	for _, length := range []float64{0.2, 0.01, 1e-4} {
+		doc := SculptDoc{Version: SculptVersion, Resolution: 128, Primitives: []SculptPrimitive{
+			{Shape: "sphere", Radius: 0.5},
+			{Shape: "capsule", A: [3]float64{0.6, 0, 0}, B: [3]float64{0.6 + length, 0, 0}, Radius: 0.02, RadiusB: 0.1},
+		}}
+		f, err := CompileSculpt(&doc, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := newSculptGrid(f)
+		live := 0
+		for _, b := range g.actives {
+			if g.isLive(int(b)) {
+				live++
+			}
+		}
+		if len(g.actives) > 2*live {
+			t.Errorf("length %v: %d active bricks for %d live ones, want at most twice as many", length, len(g.actives), live)
+		}
+		rng := rand.New(rand.NewPCG(uint64(length*1e6), 7))
+		cp := &f.prims[1]
+		for range 2000 {
+			c := [3]float64{0.6 + rng.Float64()*0.4 - 0.2, rng.Float64()*0.4 - 0.2, rng.Float64()*0.4 - 0.2}
+			r := []float64{0.001, 0.01, 0.05}[rng.IntN(3)]
+			lo, hi := primInterval(cp, c[0], c[1], c[2], r)
+			d := [3]float64{rng.Float64()*2 - 1, rng.Float64()*2 - 1, rng.Float64()*2 - 1}
+			l := math.Max(math.Sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]), 1)
+			if v := evalPrim(cp, c[0]+d[0]/l*r, c[1]+d[1]/l*r, c[2]+d[2]/l*r); v < lo || v > hi {
+				t.Fatalf("length %v: distance %v outside its bound [%v, %v] in the ball of radius %v about %v", length, v, lo, hi, r, c)
+			}
+		}
+	}
+}

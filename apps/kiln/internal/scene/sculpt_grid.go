@@ -22,7 +22,7 @@ const sculptBrickReach = 4.5
 // sculptMargin is the slack every interval decision keeps, far above the rounding of the float64 evaluation, so a primitive is dropped from a brick or a brick is skipped only when that cannot change any value Polygonize computes.
 func sculptMargin(v float64) float64 { return 1e-7 * (1 + math.Abs(v)) }
 
-// lipschitz is how fast the primitive's distance can change per metre, so its distance over a ball of radius r about c lies within evalPrim(c) ± lipschitz*r. The sphere, box and torus distances are exact (1); a tapered capsule's radius changes along the segment, adding |r2-r1|/|b-a|. An ellipsoid is bounded separately by ellipsoidInterval.
+// lipschitz is how fast the primitive's distance can change per metre, so its distance over a ball of radius r about c lies within evalPrim(c) ± lipschitz*r. The sphere, box and torus distances are exact (1); a tapered capsule's radius changes along the segment, adding |r2-r1|/|b-a|, which capsuleInterval caps. An ellipsoid is bounded separately by ellipsoidInterval.
 func (p *compiledPrim) lipschitz() float64 {
 	if p.shape != "capsule" {
 		return 1
@@ -39,14 +39,39 @@ func (p *compiledPrim) lipschitz() float64 {
 
 // primInterval bounds evalPrim(p) over the ball of radius r about (x, y, z).
 func primInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
-	if p.shape == "ellipsoid" {
+	switch p.shape {
+	case "ellipsoid":
 		lo, hi = ellipsoidInterval(p, x, y, z, r)
-	} else {
+	case "capsule":
+		lo, hi = capsuleInterval(p, x, y, z, r)
+	default:
 		d := evalPrim(p, x, y, z)
-		l := p.lipschitz()
-		lo, hi = d-l*r, d+l*r
+		lo, hi = d-r, d+r
 	}
 	return lo - sculptMargin(lo), hi + sculptMargin(hi)
+}
+
+// capsuleInterval bounds a capsule's distance over the ball of radius r about (x, y, z) by the tighter of two bounds. Its Lipschitz bound grows without limit as a tapered capsule gets short compared with its taper, so it also uses the one that does not depend on the slope: the distance is the distance to the segment, which changes by at most 1 per metre, less a radius between the smaller and the larger end radius.
+func capsuleInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
+	d := evalPrim(p, x, y, z)
+	l := p.lipschitz()
+	lo, hi = d-l*r, d+l*r
+	seg := capsuleSegmentDistance(p, x, y, z)
+	rmin, rmax := math.Min(p.r1, p.r2), math.Max(p.r1, p.r2)
+	return math.Max(lo, math.Max(0, seg-r)-rmax), math.Min(hi, seg+r-rmin)
+}
+
+// capsuleSegmentDistance is the distance from (x, y, z) to the capsule's segment, computed as evalPrim computes it before subtracting the radius.
+func capsuleSegmentDistance(p *compiledPrim, x, y, z float64) float64 {
+	pax, pay, paz := x-p.a[0], y-p.a[1], z-p.a[2]
+	bax, bay, baz := p.b[0]-p.a[0], p.b[1]-p.a[1], p.b[2]-p.a[2]
+	b2 := bax*bax + bay*bay + baz*baz
+	h := 0.0
+	if b2 > 1e-12 {
+		h = clampF64((pax*bax+pay*bay+paz*baz)/b2, 0, 1)
+	}
+	dx, dy, dz := pax-bax*h, pay-bay*h, paz-baz*h
+	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
 // ellipsoidInterval bounds the ellipsoid's distance estimate k0(k0-1)/k1 over the ball of radius r about (x, y, z). It is (k0-1)*g with g = k0/k1, which always lies between the smallest and largest radius; k0 = |p/radii| changes by at most 1/rmin per metre and k1 = |p/radii²| by at most 1/rmin², so bounding k0 and g bounds the estimate without assuming it is a true distance.
