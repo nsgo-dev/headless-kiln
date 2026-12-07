@@ -574,7 +574,7 @@ func (f *SculptField) Voxel() float64 { return f.voxel }
 // sculptThinVoxels is how many voxels across a primitive must be for the grid to keep its shape: Surface Nets places one vertex per voxel, so a thinner primitive comes out thinner than authored, in pieces or not at all.
 const sculptThinVoxels = 2
 
-// primThickness is the smallest width of a primitive's solid: its smallest diameter, a box's smallest side with its bevel, or a torus's tube.
+// primThickness is the smallest width of a primitive's solid: its smallest diameter, a box's smallest side with its bevel, or a torus's tube. A capsule is measured at its thicker end, so a tapered one, such as a horn or a claw narrowing to a point on purpose, is thin only when its thick end is.
 func primThickness(cp *compiledPrim) float64 {
 	switch cp.shape {
 	case "sphere":
@@ -582,7 +582,7 @@ func primThickness(cp *compiledPrim) float64 {
 	case "ellipsoid":
 		return 2 * math.Min(cp.radii[0], math.Min(cp.radii[1], cp.radii[2]))
 	case "capsule":
-		return 2 * math.Min(cp.r1, cp.r2)
+		return 2 * math.Max(cp.r1, cp.r2)
 	case "box":
 		return 2*math.Min(cp.halfSize[0], math.Min(cp.halfSize[1], cp.halfSize[2])) + 2*cp.round
 	case "torus":

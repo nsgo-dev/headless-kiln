@@ -382,3 +382,31 @@ func TestSculptSampledTrianglesLimited(t *testing.T) {
 		t.Errorf("at resolution %d, which the message names: %v", fit, err)
 	}
 }
+
+// TestSculptPrimThickness checks the width every shape is measured by, and that a horn tapering to a point from a well-sampled base is not reported thin while a capsule thin at both ends still is.
+func TestSculptPrimThickness(t *testing.T) {
+	doc := SculptDoc{Version: SculptVersion, Resolution: 64, Primitives: []SculptPrimitive{
+		{Shape: "sphere", Radius: 0.3},
+		{Shape: "capsule", A: [3]float64{0, 0.25, 0}, B: [3]float64{0, 0.6, 0}, Radius: 0.08, RadiusB: 0.001},
+		{Shape: "capsule", A: [3]float64{0.2, 0, 0}, B: [3]float64{0.4, 0, 0}, Radius: 0.001, RadiusB: 0.002},
+		{Shape: "box", Pos: [3]float64{0, -0.3, 0}, Size: [3]float64{0.3, 0.04, 0.2}, Round: 0.005},
+		{Shape: "torus", Pos: [3]float64{0, 0, 0.3}, Radius: 0.1, TubeRadius: 0.004},
+		{Shape: "ellipsoid", Pos: [3]float64{0, 0, -0.3}, Radii: [3]float64{0.1, 0.03, 0.05}},
+	}}
+	f, err := CompileSculpt(&doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []float64{0.6, 0.16, 0.004, 0.05, 0.008, 0.06} {
+		if got := primThickness(&f.prims[i]); math.Abs(got-want) > 1e-12 {
+			t.Errorf("primitives[%d] (%s) is %v thick, want %v", i, f.prims[i].shape, got, want)
+		}
+	}
+	var thin []string
+	for _, d := range SculptThinDiagnostics("horn.sculpt.yaml", nil, f) {
+		thin = append(thin, d.Field)
+	}
+	if want := []string{"primitives[2]", "primitives[4]"}; !reflect.DeepEqual(thin, want) {
+		t.Errorf("thin primitives %v, want %v (voxel %v)", thin, want, f.voxel)
+	}
+}
