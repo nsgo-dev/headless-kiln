@@ -178,7 +178,7 @@ func newSculptWeightScratch(f *SculptField) *sculptWeightScratch {
 
 // boneWeights returns the four strongest bone influences at (x, y, z) in sculpt space, normalised by render3d.NormalizeSkinWeights. Each primitive's share of the surface comes from SculptField.Blend widened to the skin blend radius, so the weights change smoothly across max(k, skinBlend) even where shapes meet with a hard edge, and goes to the primitive's bone, or to its mirrorBone where its reflection is the nearer side. The share of primitives without a bone is spread over all bones by distance to their segments (envelopeWeights). Ties keep the lower bone index.
 func (f *SculptField) boneWeights(x, y, z float64, s *sculptWeightScratch) ([4]uint16, math3d.Vec4) {
-	f.Blend(x, y, z, f.skinBlend, s.prim, s.mirrored)
+	f.Blend(x, y, z, f.skinBlend, s.prim, s.mirrored, true)
 	clear(s.bone)
 	unbound := 0.0
 	for i, wi := range s.prim {
@@ -213,7 +213,10 @@ func (f *SculptField) boneWeights(x, y, z float64, s *sculptWeightScratch) ([4]u
 	return idx, render3d.NormalizeSkinWeights(math3d.Vec4{X: float32(top[0] * scale), Y: float32(top[1] * scale), Z: float32(top[2] * scale), W: float32(top[3] * scale)})
 }
 
-// envelopeWeights writes into env (one entry per bone, with dists as scratch of the same length) the envelope weights of point p in sculpt space, summing to 1 over at most four bones: a cubic Hermite falloff (1-t)²(1+2t) of the distance to each bone's head-tail segment within a radius of four skin blend radii, else inverse-square distance, else the nearest bone, ties to the lower bone index. It reimplements NSGo Game's unexported computeEnvelopeWeights (pkg/scenemodel/envelope_skin.go), which takes whole meshes and scene object joints rather than one point and bone segments, so kiln cannot call it.
+// envelopeFloor is the Hermite term every bone keeps in envelopeWeights beyond its radius, so a vertex outside every radius still falls back to inverse-square weighting, and one inside a single radius blends into it continuously rather than stepping. The smaller it is, the more local the weights inside a radius but the steeper their change near its edge; 0.03 keeps a bone out of range under 1.5% of the weight halfway into another bone's radius when it is at least twice as far away, and keeps the change across the edge of the only bone in range to about 2% per 1.25 cm.
+const envelopeFloor = 0.03
+
+// envelopeWeights writes into env (one entry per bone, with dists as scratch of the same length) the envelope weights of point p in sculpt space, summing to 1 over the four strongest bones. Each bone weighs (h + envelopeFloor) / d², with d the distance to the bone's head-tail segment and h the cubic Hermite falloff (1-t)²(1+2t) of t = d over four skin blend radii (0 beyond them), so the weights stay local within the radius, fall back to inverse-square distance beyond every radius, and change continuously everywhere: unlike NSGo Game's computeEnvelopeWeights (pkg/scenemodel/envelope_skin.go), which normalises the Hermite term alone and switches to inverse-square only when no bone is in range, a vertex leaving the one bone in range does not jump from that bone's full weight to the inverse-square split. Ties keep the lower bone index; a degenerate case falls to the nearest bone.
 func (f *SculptField) envelopeWeights(p [3]float64, env, dists []float64) {
 	clear(env)
 	radius := 4 * f.skinBlend
@@ -222,16 +225,12 @@ func (f *SculptField) envelopeWeights(p [3]float64, env, dists []float64) {
 	for j, bn := range f.bones {
 		d := pointSegmentDist(p, bn.head, bn.tail)
 		dists[j] = d
+		h := 0.0
 		if d < radius {
 			t := d / radius
-			insertTop4(&idx, &top, uint16(j), (1-t)*(1-t)*(1+2*t))
+			h = (1 - t) * (1 - t) * (1 + 2*t)
 		}
-	}
-	if top[0] <= 1e-30 {
-		idx, top = [4]uint16{}, [4]float64{}
-		for j, d := range dists {
-			insertTop4(&idx, &top, uint16(j), 1/(d*d+1e-12))
-		}
+		insertTop4(&idx, &top, uint16(j), (h+envelopeFloor)/(d*d+1e-12))
 	}
 	if !(top[0] > 0) || math.IsInf(top[0], 0) {
 		best := 0

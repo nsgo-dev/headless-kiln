@@ -101,7 +101,7 @@ func TestSculptBlendWeights(t *testing.T) {
 	for range 4000 {
 		x, y, z := rng.Float64()*2-1, rng.Float64()*2-1, rng.Float64()*2-1
 		for _, minK := range []float64{0, 0.3} {
-			f.Blend(x, y, z, minK, w, mir)
+			f.Blend(x, y, z, minK, w, mir, false)
 			sum := 0.0
 			for i, wi := range w {
 				if wi < 0 || wi > 1 {
@@ -115,11 +115,11 @@ func TestSculptBlendWeights(t *testing.T) {
 		}
 	}
 	// Deep inside the skin sphere, far from the shell, the skin owns everything; the leg mirrors, so the -x copy reports its reflection.
-	f.Blend(0, 0, 0.7, 0, w, mir)
+	f.Blend(0, 0, 0.7, 0, w, mir, false)
 	if w[0] != 1 {
 		t.Errorf("weights deep in the skin sphere = %v, want all on primitive 0", w)
 	}
-	f.Blend(-0.5, -0.3, 0, 0, w, mir)
+	f.Blend(-0.5, -0.3, 0, 0, w, mir, false)
 	if w[2] != 1 || !mir[2] {
 		t.Errorf("weights in the mirrored leg = %v (mirrored %v), want all on primitive 2 from its reflection", w, mir)
 	}
@@ -137,7 +137,7 @@ func TestSculptBlendBand(t *testing.T) {
 	}
 	w := make([]float64, 2)
 	red := func(x float64) float64 {
-		f.Blend(x, 0, 0, 0, w, nil)
+		f.Blend(x, 0, 0, 0, w, nil, false)
 		return w[0]
 	}
 	if r := red(-0.75); r != 1 {
@@ -558,6 +558,93 @@ func TestSkinSculptEnvelopeAndMirror(t *testing.T) {
 		if b.InfluencedVertices == 0 {
 			t.Errorf("bone %s influences no vertex under envelope weights", b.Name)
 		}
+	}
+}
+
+// TestSkinSculptBoundCutTakesWeight checks that a subtract bound to a bone owns the surface it cuts in the weight fold whether or not it paints: the cavity wall follows the cut's bone, and adding a color to the cut, which only paints, leaves every weight unchanged.
+func TestSkinSculptBoundCutTakesWeight(t *testing.T) {
+	cavity := func(color string) *SculptDoc {
+		return &SculptDoc{
+			Version: 1, Name: "cav", Resolution: 32, Smoothness: 0.04,
+			Bones: []SculptBone{
+				{Name: "body", Head: [3]float64{0, 0, 0}, Tail: [3]float64{0, 0.3, 0}},
+				{Name: "mouth", Parent: "body", Head: [3]float64{0, 0.1, 0.2}, Tail: [3]float64{0, 0.1, 0.35}},
+			},
+			Primitives: []SculptPrimitive{
+				{Shape: "sphere", Pos: [3]float64{0, 0.15, 0}, Radius: 0.25, Bone: "body"},
+				{Shape: "sphere", Op: "subtract", Pos: [3]float64{0, 0.1, 0.25}, Radius: 0.1, Bone: "mouth", Color: color},
+			},
+		}
+	}
+	sc, skin := skinSculpt(t, cavity(""), math3d.Mat4Identity())
+	if skin.Bones[1].InfluencedVertices == 0 {
+		t.Fatalf("bones = %+v: the uncoloured cut bound to mouth gave it no vertex", skin.Bones)
+	}
+	p := &sc.Built.Drawables[0].Parts[0]
+	wall := 0
+	for v, pos := range p.Mesh.Positions {
+		// Vertices on the cavity wall lie on the cutting sphere, well inside the body sphere.
+		dc := math.Sqrt(float64(pos.X*pos.X + (pos.Y-0.1)*(pos.Y-0.1) + (pos.Z-0.25)*(pos.Z-0.25)))
+		if math.Abs(dc-0.1) < 0.01 && pos.Z < 0.18 {
+			wall++
+			if w := boneWeight(p, v, 1); w < 0.9 {
+				t.Errorf("cavity wall vertex %d at %v weights mouth %v, want >= 0.9", v, pos, w)
+			}
+		}
+	}
+	if wall == 0 {
+		t.Fatal("found no cavity wall vertex")
+	}
+	plain, err := CompileSculpt(cavity(""), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	colored, err := CompileSculpt(cavity("#ff0000"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp, sc2 := newSculptWeightScratch(plain), newSculptWeightScratch(colored)
+	for _, pos := range p.Mesh.Positions {
+		x, y, z := float64(pos.X), float64(pos.Y), float64(pos.Z)
+		j1, w1 := plain.boneWeights(x, y, z, sp)
+		j2, w2 := colored.boneWeights(x, y, z, sc2)
+		if j1 != j2 || w1 != w2 {
+			t.Fatalf("at %v the uncoloured cut weights %v %v, the coloured one %v %v; color must not change weights", pos, j1, w1, j2, w2)
+		}
+	}
+}
+
+// TestSculptEnvelopeWeightsContinuous checks that envelope weights change continuously where a point leaves the radius of the only bone in range: crossing it in 0.1 mm steps never moves a weight by more than 0.005, where a switch from Hermite weights to inverse-square weights once jumped by about 0.38.
+func TestSculptEnvelopeWeightsContinuous(t *testing.T) {
+	blend := 0.07
+	f, err := CompileSculpt(&SculptDoc{
+		Version: 1, Name: "blob", Resolution: 24, SkinBlend: &blend,
+		Bones: []SculptBone{
+			{Name: "a", Head: [3]float64{0, -0.05, 0}, Tail: [3]float64{0, 0.05, 0}},
+			{Name: "b", Head: [3]float64{0.6, 0, 0}, Tail: [3]float64{0.7, 0, 0}},
+		},
+		Primitives: []SculptPrimitive{{Shape: "sphere", Radius: 0.3}},
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, dists := make([]float64, 2), make([]float64, 2)
+	// The point moves from inside bone a's 0.28 m radius to outside it, along a line away from b's radius.
+	prev := -1.0
+	for x := 0.2; x < 0.36; x += 1e-4 {
+		f.envelopeWeights([3]float64{x, 0.15, 0}, env, dists)
+		if s := env[0] + env[1]; math.Abs(s-1) > 1e-9 {
+			t.Fatalf("at x %v weights %v sum to %v", x, env, s)
+		}
+		if prev >= 0 && math.Abs(env[0]-prev) > 0.005 {
+			t.Fatalf("at x %v (distance to a %v) bone a's weight jumps from %v to %v", x, dists[0], prev, env[0])
+		}
+		prev = env[0]
+	}
+	// Deep inside a's radius, a still dominates.
+	f.envelopeWeights([3]float64{0.05, 0, 0}, env, dists)
+	if env[0] < 0.99 {
+		t.Errorf("near bone a its envelope weight is %v, want >= 0.99", env[0])
 	}
 }
 

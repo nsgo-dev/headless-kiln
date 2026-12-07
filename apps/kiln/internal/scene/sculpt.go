@@ -93,6 +93,8 @@ type compiledPrim struct {
 	paints bool
 	// bone and mirrorBone index SculptField.bones, -1 for none: the bone the primitive's own surface follows, and the one its mirrored reflection follows.
 	bone, mirrorBone int
+	// weighs is whether the primitive takes bone weight in the skin's weight fold, independent of paints: every union does, and a subtract or intersect only when it binds a bone or mirrorBone, so the surface it cuts follows that bone, while an unbound cut keeps the weights of what it cuts whatever its colour.
+	weighs bool
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -434,6 +436,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 		}
 		cp.paints = op == "union" || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != ""
+		cp.weighs = op == "union" || cp.bone >= 0 || cp.mirrorBone >= 0
 		var lo, hi [3]float64
 		switch sh {
 		case "sphere":
@@ -594,8 +597,8 @@ func (f *SculptField) SDF(x, y, z float64) float64 {
 // Primitives is the number of primitives, the length Blend's weight vector needs.
 func (f *SculptField) Primitives() int { return len(f.prims) }
 
-// Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(k-|a-b|, 0)/k, so the weights change smoothly across the k-wide blend band and always sum to 1. A k of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. The distance follows each primitive's own k, while the weights blend over max(k, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
-func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool) {
+// Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(k-|a-b|, 0)/k, so the weights change smoothly across the k-wide blend band and always sum to 1. A k of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. With weights set the fold runs for bone weights instead, where a primitive takes its share when it weighs rather than when it paints, so a cut bound to a bone owns the surface it cuts whatever its colour. The distance follows each primitive's own k, while the weights blend over max(k, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
+func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
 	for i := range w {
 		w[i] = 0
 	}
@@ -617,7 +620,7 @@ func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool)
 		if cp.op == "subtract" {
 			b = -dp
 		}
-		if cp.paints {
+		if (weights && cp.weighs) || (!weights && cp.paints) {
 			k := math.Max(cp.k, minK)
 			// own is the weight the primitive's operand takes: it wins the min (or max) outright, loses it, or shares it inside the band.
 			var own float64

@@ -108,7 +108,7 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	w := make([]float64, len(f.prims))
 	blendAt := func(v math3d.Vec3) {
 		q := inv.TransformPoint(v)
-		f.Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil)
+		f.Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
 	}
 	if !uniform {
 		vc := make([]math3d.Vec4, len(p.Mesh.Positions))
