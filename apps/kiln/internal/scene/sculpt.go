@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -74,6 +75,8 @@ type SculptPrimitive struct {
 	Color      string     `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
 	Bone       string     `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
 	MirrorBone string     `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
+	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos and a capsule about the midpoint of a and b; a sphere is unchanged by it.
+	Rot [3]float64 `yaml:"rot"`
 }
 
 type compiledPrim struct {
@@ -95,6 +98,9 @@ type compiledPrim struct {
 	bone, mirrorBone int
 	// weighs is whether the primitive takes bone weight in the skin's weight fold, independent of paints: every union does, and a subtract or intersect only when it binds a bone or mirrorBone, so the surface it cuts follows that bone, while an unbound cut keeps the weights of what it cuts whatever its colour.
 	weighs bool
+	// rot is the primitive's rotation (row-major, its columns the primitive's own axes in sculpt space), and rotated whether evalPrim turns an ellipsoid, box or torus by it about pos; a capsule's rotation is applied to a and b when compiling, and a sphere has none to apply.
+	rotated bool
+	rot     [3][3]float64
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -365,7 +371,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			vs  []float64
 		}{
 			{"pos", p.Pos[:]}, {"radius", []float64{p.Radius}}, {"radiusB", []float64{p.RadiusB}}, {"tubeRadius", []float64{p.TubeRadius}},
-			{"radii", p.Radii[:]}, {"size", p.Size[:]}, {"round", []float64{p.Round}}, {"a", p.A[:]}, {"b", p.B[:]},
+			{"radii", p.Radii[:]}, {"size", p.Size[:]}, {"round", []float64{p.Round}}, {"a", p.A[:]}, {"b", p.B[:]}, {"rot", p.Rot[:]},
 		} {
 			if err := checkFinite(field(fv.key), fv.vs...); err != nil {
 				return nil, err
@@ -437,24 +443,17 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 		cp.paints = op == "union" || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != ""
 		cp.weighs = op == "union" || cp.bone >= 0 || cp.mirrorBone >= 0
-		var lo, hi [3]float64
 		switch sh {
 		case "sphere":
 			if p.Radius <= 0 {
 				return nil, sculptFieldErr(field("radius"), "sphere radius must be positive")
 			}
 			cp.r1 = p.Radius
-			for c := range 3 {
-				lo[c], hi[c] = p.Pos[c]-p.Radius, p.Pos[c]+p.Radius
-			}
 		case "ellipsoid":
 			if p.Radii[0] <= 0 || p.Radii[1] <= 0 || p.Radii[2] <= 0 {
 				return nil, sculptFieldErr(field("radii"), "ellipsoid radii must be positive")
 			}
 			cp.radii = p.Radii
-			for c := range 3 {
-				lo[c], hi[c] = p.Pos[c]-p.Radii[c], p.Pos[c]+p.Radii[c]
-			}
 		case "capsule":
 			if p.Radius <= 0 {
 				return nil, sculptFieldErr(field("radius"), "capsule radius must be positive")
@@ -464,10 +463,14 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				r2 = p.Radius
 			}
 			cp.a, cp.b, cp.r1, cp.r2 = p.A, p.B, p.Radius, r2
-			rMax := math.Max(p.Radius, r2)
-			for c := range 3 {
-				lo[c] = math.Min(p.A[c], p.B[c]) - rMax
-				hi[c] = math.Max(p.A[c], p.B[c]) + rMax
+			if p.Rot != [3]float64{} {
+				// A capsule turns about the midpoint of its segment: rotating its ends there rotates the whole shape, so evalPrim needs no frame for it.
+				rot := sculptRotation(p.Rot)
+				var mid [3]float64
+				for c := range 3 {
+					mid[c] = (p.A[c] + p.B[c]) * 0.5
+				}
+				cp.a, cp.b = rotateAbout(rot, mid, p.A), rotateAbout(rot, mid, p.B)
 			}
 		case "box":
 			if p.Size[0] <= 0 || p.Size[1] <= 0 || p.Size[2] <= 0 {
@@ -475,21 +478,19 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 			cp.halfSize = [3]float64{p.Size[0] * 0.5, p.Size[1] * 0.5, p.Size[2] * 0.5}
 			cp.round = math.Max(0, p.Round)
-			for c := range 3 {
-				lo[c] = p.Pos[c] - cp.halfSize[c] - cp.round
-				hi[c] = p.Pos[c] + cp.halfSize[c] + cp.round
-			}
 		case "torus":
 			if p.Radius <= 0 || p.TubeRadius <= 0 {
 				return nil, sculptFieldErr(field("radius"), "torus radius and tubeRadius must be positive")
 			}
 			cp.r1, cp.r2 = p.Radius, p.TubeRadius
-			extXZ := p.Radius + p.TubeRadius
-			lo = [3]float64{p.Pos[0] - extXZ, p.Pos[1] - p.TubeRadius, p.Pos[2] - extXZ}
-			hi = [3]float64{p.Pos[0] + extXZ, p.Pos[1] + p.TubeRadius, p.Pos[2] + extXZ}
 		default:
 			return nil, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box or torus)", p.Shape)
 		}
+		// A sphere is the same shape whatever its rotation, and a capsule's is already in a and b, so only an ellipsoid, box or torus evaluates in a rotated frame.
+		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus") {
+			cp.rotated, cp.rot = true, sculptRotation(p.Rot)
+		}
+		lo, hi := primBounds(&cp)
 
 		if op == "union" {
 			expandBounds(lo, hi)
@@ -1004,13 +1005,97 @@ func smax(a, b, k float64) float64 {
 	return -smin(-a, -b, k)
 }
 
+// sculptRotation is the rotation matrix of a primitive's rot (row-major, mapping the primitive's own axes into sculpt space), from the same quaternion NSGo Game builds for a scene object's rotX, rotY and rotZ, renormalised in float64 so the matrix is orthonormal and the primitive's distance stays exact: a rotation preserves distances, so a rotated primitive's SDF never overestimates the distance to its surface.
+func sculptRotation(r [3]float64) [3][3]float64 {
+	q := sceneformat.ObjectLocalTransform3D(&sceneformat.ObjectDoc{RotX: float32(r[0]), RotY: float32(r[1]), RotZ: float32(r[2])}).Rot
+	x, y, z, w := float64(q.X), float64(q.Y), float64(q.Z), float64(q.W)
+	n := math.Sqrt(x*x + y*y + z*z + w*w)
+	x, y, z, w = x/n, y/n, z/n, w/n
+	return [3][3]float64{
+		{1 - 2*(y*y+z*z), 2 * (x*y - w*z), 2 * (x*z + w*y)},
+		{2 * (x*y + w*z), 1 - 2*(x*x+z*z), 2 * (y*z - w*x)},
+		{2 * (x*z - w*y), 2 * (y*z + w*x), 1 - 2*(x*x+y*y)},
+	}
+}
+
+// primBounds is the exact axis-aligned box of a compiled primitive's solid in sculpt space, its rotation included, before any mirror (or a conservative one for a tapered capsule, padded by its larger radius at both ends).
+func primBounds(cp *compiledPrim) (lo, hi [3]float64) {
+	var ext [3]float64
+	bevel := 0.0
+	r := &cp.rot
+	switch cp.shape {
+	case "sphere":
+		ext = [3]float64{cp.r1, cp.r1, cp.r1}
+	case "ellipsoid":
+		for c := range 3 {
+			ext[c] = cp.radii[c]
+			if cp.rotated {
+				// Along world axis c the ellipsoid reaches the length of row c of R * diag(radii).
+				ext[c] = math.Sqrt(sq(r[c][0]*cp.radii[0]) + sq(r[c][1]*cp.radii[1]) + sq(r[c][2]*cp.radii[2]))
+			}
+		}
+	case "capsule":
+		rMax := math.Max(cp.r1, cp.r2)
+		for c := range 3 {
+			lo[c] = math.Min(cp.a[c], cp.b[c]) - rMax
+			hi[c] = math.Max(cp.a[c], cp.b[c]) + rMax
+		}
+		return lo, hi
+	case "box":
+		for c := range 3 {
+			ext[c] = cp.halfSize[c]
+			if cp.rotated {
+				// The box's corners reach |row c of R| . halfSize along world axis c.
+				ext[c] = math.Abs(r[c][0])*cp.halfSize[0] + math.Abs(r[c][1])*cp.halfSize[1] + math.Abs(r[c][2])*cp.halfSize[2]
+			}
+		}
+		// The bevel is a sphere swept around the box, the same in every direction.
+		bevel = cp.round
+	case "torus":
+		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
+		n := [3]float64{0, 1, 0}
+		if cp.rotated {
+			n = [3]float64{r[0][1], r[1][1], r[2][1]}
+		}
+		for c := range 3 {
+			ext[c] = cp.r1*math.Sqrt(math.Max(0, 1-n[c]*n[c])) + cp.r2
+		}
+	}
+	for c := range 3 {
+		lo[c], hi[c] = cp.pos[c]-ext[c]-bevel, cp.pos[c]+ext[c]+bevel
+	}
+	return lo, hi
+}
+
+// rotateAbout turns p by r about the point c.
+func rotateAbout(r [3][3]float64, c, p [3]float64) [3]float64 {
+	d := [3]float64{p[0] - c[0], p[1] - c[1], p[2] - c[2]}
+	var out [3]float64
+	for i := range 3 {
+		out[i] = c[i] + r[i][0]*d[0] + r[i][1]*d[1] + r[i][2]*d[2]
+	}
+	return out
+}
+
+func sq(v float64) float64 { return v * v }
+
+// local is (x, y, z) relative to p's pos in p's own frame: the transpose of its rotation applied to the offset, which is the inverse since the rotation is orthonormal.
+func (p *compiledPrim) local(x, y, z float64) (float64, float64, float64) {
+	px, py, pz := x-p.pos[0], y-p.pos[1], z-p.pos[2]
+	if !p.rotated {
+		return px, py, pz
+	}
+	r := &p.rot
+	return r[0][0]*px + r[1][0]*py + r[2][0]*pz, r[0][1]*px + r[1][1]*py + r[2][1]*pz, r[0][2]*px + r[1][2]*py + r[2][2]*pz
+}
+
 func evalPrim(p *compiledPrim, x, y, z float64) float64 {
 	switch p.shape {
 	case "sphere":
 		dx, dy, dz := x-p.pos[0], y-p.pos[1], z-p.pos[2]
 		return math.Sqrt(dx*dx+dy*dy+dz*dz) - p.r1
 	case "ellipsoid":
-		px, py, pz := x-p.pos[0], y-p.pos[1], z-p.pos[2]
+		px, py, pz := p.local(x, y, z)
 		rx, ry, rz := p.radii[0], p.radii[1], p.radii[2]
 		k0 := math.Sqrt((px/rx)*(px/rx) + (py/ry)*(py/ry) + (pz/rz)*(pz/rz))
 		if k0 < 1e-9 {
@@ -1030,13 +1115,14 @@ func evalPrim(p *compiledPrim, x, y, z float64) float64 {
 		r := p.r1 + (p.r2-p.r1)*h
 		return math.Sqrt(dx*dx+dy*dy+dz*dz) - r
 	case "box":
-		qx := math.Abs(x-p.pos[0]) - p.halfSize[0]
-		qy := math.Abs(y-p.pos[1]) - p.halfSize[1]
-		qz := math.Abs(z-p.pos[2]) - p.halfSize[2]
+		px, py, pz := p.local(x, y, z)
+		qx := math.Abs(px) - p.halfSize[0]
+		qy := math.Abs(py) - p.halfSize[1]
+		qz := math.Abs(pz) - p.halfSize[2]
 		ox, oy, oz := math.Max(qx, 0), math.Max(qy, 0), math.Max(qz, 0)
 		return math.Sqrt(ox*ox+oy*oy+oz*oz) + math.Min(math.Max(qx, math.Max(qy, qz)), 0) - p.round
 	case "torus":
-		px, py, pz := x-p.pos[0], y-p.pos[1], z-p.pos[2]
+		px, py, pz := p.local(x, y, z)
 		qx := math.Sqrt(px*px+pz*pz) - p.r1
 		return math.Sqrt(qx*qx+py*py) - p.r2
 	default:

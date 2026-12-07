@@ -410,6 +410,7 @@ primitives:
     pos: [0, 0.95, 0]
     radius: 0.12
     tubeRadius: 0.03
+    rot: [0.3, 0, 0]
     k: 0.04
   - shape: sphere
     op: subtract
@@ -441,11 +442,12 @@ Each primitive has a `shape` and the keys that shape reads:
 | `ellipsoid` | `pos`, `radii` (half-axes along x, y and z) |
 | `capsule` | `a` and `b` (the segment's ends), `radius` at `a`, and `radiusB` at `b` for a tapered capsule (`radius` when absent) |
 | `box` | `pos`, `size` (full dimensions), `round` (the bevel radius added around it, 0 when absent) |
-| `torus` | `pos`, `radius` (centre of the tube, in the XZ plane), `tubeRadius` |
+| `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
 
 - `op` is `union` (the default), `subtract` or `intersect`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract` or `intersect`.
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
-- `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size.
+- `rot: [x, y, z]` turns the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz·Ry·Rx), the way a scene object's `rotX`, `rotY` and `rotZ` turn it. An ellipsoid, box or torus turns about its `pos` and a capsule about the midpoint of `a` and `b`; a sphere is the same whatever its `rot`, and accepts the key so a shape can change without dropping it. A rotation keeps every distance, so a rotated primitive blends, cuts, paints and weighs bones exactly as an unrotated one does, and the sampled box grows to hold its rotated extents.
+- `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size. The reflection is reflected with its rotation, so across `mirror: x` its angles about Y and Z change sign: an arm tilted up and forward on one side is tilted up and forward on the other.
 - `material` names one of `materials` for this primitive (or `default`, the document's material, the same as leaving it out), and `color` overrides the colour of its material for this primitive alone. A subtract or intersect paints the surface it cuts only when it sets one of them; without, the cut keeps the colour of what it cuts into.
 - `bone` names the bone the primitive's surface follows, and `mirrorBone`, on a mirrored primitive only, the bone its reflection follows (`bone` when absent), such as `arm.L` and `arm.R`.
 

@@ -14,7 +14,17 @@ import (
 
 // TestBuildSculptMeshRandomClosed builds many random sculpts, as a fuzzer would, and requires every surface that comes out to be closed and manifold: BuildSculptMesh rejects one with open or non-manifold edges, which an oscillating checkerboard-face resolver or a grid clipping the surface produced.
 func TestBuildSculptMeshRandomClosed(t *testing.T) {
-	rng := rand.New(rand.NewPCG(7, 11))
+	checkRandomSculptsClosed(t, rand.New(rand.NewPCG(7, 11)), false)
+}
+
+// TestBuildSculptMeshRandomRotatedClosed does the same with every primitive rotated at random, so a rotated primitive the sampling grid clips, or a rotation that stretches the field, shows up as an open surface.
+func TestBuildSculptMeshRandomRotatedClosed(t *testing.T) {
+	checkRandomSculptsClosed(t, rand.New(rand.NewPCG(37, 41)), true)
+}
+
+// checkRandomSculptsClosed builds 160 random sculpts from rng, each primitive with a random rot when rotate is set, and requires every surface that comes out to be closed and manifold.
+func checkRandomSculptsClosed(t *testing.T, rng *rand.Rand, rotate bool) {
+	t.Helper()
 	u := func(lo, hi float64) float64 { return lo + (hi-lo)*rng.Float64() }
 	v3 := func() [3]float64 { return [3]float64{u(-1, 1), u(-1, 1), u(-1, 1)} }
 	shapes := []string{"sphere", "ellipsoid", "capsule", "box", "torus"}
@@ -45,6 +55,9 @@ func TestBuildSculptMeshRandomClosed(t *testing.T) {
 				p.Pos, p.Size, p.Round = v3(), [3]float64{u(0.02, 1), u(0.02, 1), u(0.02, 1)}, u(0, 0.1)
 			case "torus":
 				p.Pos, p.Radius, p.TubeRadius = v3(), u(0.1, 0.6), u(0.01, 0.2)
+			}
+			if rotate {
+				p.Rot = [3]float64{u(-math.Pi, math.Pi), u(-math.Pi, math.Pi), u(-math.Pi, math.Pi)}
 			}
 			doc.Primitives = append(doc.Primitives, p)
 		}
