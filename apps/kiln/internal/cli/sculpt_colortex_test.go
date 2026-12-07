@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -249,7 +251,21 @@ func TestSculptColorTextureCLI(t *testing.T) {
 	}
 }
 
-// TestSculptColorTextureUnchanged checks that auto leaves the sculpts it does not bake byte-identical to -color-texture off: an unboned sculpt with two colours and a boned sculpt with one, and that an explicit size bakes an unboned sculpt's colours at that size.
+// ringSculptYAML is 48 small spheres on a ring in four rows, each a different colour from its neighbours, whose smooth surface unwraps into a few hundred charts, more than a 64-texel texture holds with room between them.
+func ringSculptYAML() string {
+	var b strings.Builder
+	b.WriteString("version: 1\nname: ring\nresolution: 48\nsmoothness: 0.08\nprimitives:\n")
+	colors := []string{"#ff0000", "#00ff00", "#0000ff", "#ffff00"}
+	for i := range 12 {
+		a := float64(i) * math.Pi / 6
+		for row := range 4 {
+			fmt.Fprintf(&b, "  - shape: sphere\n    pos: [%.3f, %.3f, %.3f]\n    radius: 0.14\n    color: '%s'\n", 0.4*math.Cos(a), 0.25*float64(row), 0.4*math.Sin(a), colors[(i+row)%4])
+		}
+	}
+	return b.String()
+}
+
+// TestSculptColorTextureUnchanged checks that auto leaves the sculpts it does not bake byte-identical to -color-texture off: an unboned sculpt with two colours and a boned sculpt with one; that an explicit size bakes an unboned sculpt's colours at that size; that an explicit size on a one-colour sculpt unwraps its UVs and reports, as info, that it baked nothing; and that a size too small for a sculpt's charts is refused with sculpt-color-texture-size.
 func TestSculptColorTextureUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	unboned := twoToneLegYAML[:strings.Index(twoToneLegYAML, "bones:\n")] + twoToneLegYAML[strings.Index(twoToneLegYAML, "primitives:\n"):]
@@ -281,6 +297,34 @@ func TestSculptColorTextureUnchanged(t *testing.T) {
 	img, err := gdoc.DecodeImage(gdoc.Textures[gdoc.Materials[gdoc.Meshes[0].Primitives[0].Material].BaseColorTexture.TextureIndex].ImageIndex())
 	if err != nil || img.Bounds() != image.Rect(0, 0, 64, 64) {
 		t.Errorf("baked image bounds %v (error %v), want 64x64", img.Bounds(), err)
+	}
+
+	// An explicit size on a one-colour sculpt bakes nothing, says so, and still unwraps the UVs it promises.
+	one, _ := sculptIn(t, dir, "onecolor", oneColor, filepath.Join(dir, "onecolor-256.glb"), "-color-texture", "256")
+	skipped := false
+	for _, d := range one.Diagnostics {
+		skipped = skipped || (d.Code == diag.CodeSculptColorTextureSkipped && d.Severity == diag.Info && d.Object == "leg")
+	}
+	if !skipped || one.ColorTexture != nil || one.UVCharts == 0 || !one.OK {
+		t.Errorf("one colour, -color-texture 256: ok %v, diagnostics %+v, colorTexture %+v, %d UV charts; want an info sculpt-color-texture-skipped, no texture and unwrapped UVs", one.OK, one.Diagnostics, one.ColorTexture, one.UVCharts)
+	}
+
+	// A texture too small for the sculpt's charts with room between them is refused, and auto grows past 512 rather than refusing.
+	ring := filepath.Join(dir, "ring.sculpt.yaml")
+	writeFile(t, ring, ringSculptYAML())
+	ringOut := filepath.Join(dir, "ring-64.glb")
+	code, st, stderr := runCapture(t, "sculpt", ring, "-o", ringOut, "-color-texture", "64", "-json")
+	var small sculptResult
+	decodeOne(t, st, &small)
+	refused := false
+	for _, d := range small.Diagnostics {
+		refused = refused || (d.Code == diag.CodeSculptColorTextureSize && d.Severity == diag.Error && strings.Contains(d.Fix, "-color-texture"))
+	}
+	if code != ExitFailed || !refused || small.OK {
+		t.Errorf("-color-texture 64 on a many-chart sculpt: exit %d, diagnostics %+v, stderr %s; want a sculpt-color-texture-size error", code, small.Diagnostics, stderr)
+	}
+	if _, err := os.Stat(ringOut); !os.IsNotExist(err) {
+		t.Errorf("the refused sculpt wrote %s (stat error %v)", ringOut, err)
 	}
 
 	in := filepath.Join(dir, "unboned.sculpt.yaml")

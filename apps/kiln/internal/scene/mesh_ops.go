@@ -1,7 +1,9 @@
 package scene
 
 import (
+	"errors"
 	"fmt"
+	"math"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -21,6 +23,9 @@ type MeshProcessOptions struct {
 	Center          bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
 	Ground          bool    // shift Y so bounds minY == 0
 	NormalizeSize   float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
+	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
+	UnwrapAtlasSize int
+	UnwrapAtlasMax  int
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -32,6 +37,8 @@ type MeshProcessReport struct {
 	UVCharts        int     `json:"uvCharts,omitempty"`
 	ScaleApplied    float64 `json:"scaleApplied,omitempty"`
 	OffsetApplied   *Vec    `json:"offsetApplied,omitempty"`
+	// UVAtlasSize is, with MeshProcessOptions.UnwrapAtlasSize, the largest texture size in texels any part's charts were packed for.
+	UVAtlasSize int `json:"-"`
 	// Transform is the unrounded world-space similarity normalize-size, center and ground applied (the offset times the uniform scale), the identity when none ran, so a caller can map a modified vertex back to where it came from.
 	Transform math3d.Mat4 `json:"-"`
 }
@@ -363,7 +370,21 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 						}
 					}
 				}
-				res, err := lightbake.UnwrapMesh(src, srcWM, 16, 2, 1024)
+				var res lightbake.UnwrapResult
+				var err error
+				if opts.UnwrapAtlasSize > 0 {
+					var size int
+					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize))
+					if err != nil {
+						if ae, ok := errors.AsType[*AtlasTooSmallError](err); ok {
+							ae.Object, ae.Part = d.Object, pi
+						}
+						return rep, err
+					}
+					rep.UVAtlasSize = max(rep.UVAtlasSize, size)
+				} else {
+					res, err = lightbake.UnwrapMesh(src, srcWM, 16, 2, 1024)
+				}
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
@@ -643,4 +664,60 @@ func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render
 		}
 	}
 	return out, srcIdx
+}
+
+// AtlasTooSmallError reports that a part's UV charts, each at least two texels wide with atlasPadding texels between them, do not fit a texture of Size texels per side.
+type AtlasTooSmallError struct {
+	Object string
+	Part   int
+	Size   int
+	Charts int
+}
+
+func (e *AtlasTooSmallError) Error() string {
+	return fmt.Sprintf("%s part %d: -unwrap-uv: its %d UV charts do not fit a %d-texel texture with %d texels between them", e.Object, e.Part, e.Charts, e.Size, atlasPadding)
+}
+
+// atlasPadding is the number of empty texels unwrapForAtlas keeps between charts and around the texture's border: twice colorTextureDilation, so two neighbouring charts grown by the bake never reach each other.
+const atlasPadding = 2 * colorTextureDilation
+
+// unwrapForAtlas unwraps m, positioned by world, so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, and returns the result and the size it fits. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
+func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int) (lightbake.UnwrapResult, int, error) {
+	area := meshSurfaceArea(m, world)
+	charts := 0
+	for ; size <= maxSize; size *= 2 {
+		tpu := float32(1)
+		if area > 0 {
+			tpu = float32(2 * float64(size) / math.Sqrt(area))
+		}
+		res, err := lightbake.UnwrapMesh(m, world, tpu, atlasPadding, size)
+		if err != nil {
+			return lightbake.UnwrapResult{}, 0, err
+		}
+		if res.Width <= size && res.Height <= size {
+			return res, size, nil
+		}
+		charts = len(res.Charts)
+	}
+	return lightbake.UnwrapResult{}, 0, &AtlasTooSmallError{Size: maxSize, Charts: charts}
+}
+
+// meshSurfaceArea returns the total area of m's triangles positioned by world.
+func meshSurfaceArea(m render3d.Mesh, world math3d.Mat4) float64 {
+	n := len(m.Positions) / 3 * 3
+	if len(m.Indices) > 0 {
+		n = len(m.Indices) / 3 * 3
+	}
+	at := func(i int) math3d.Vec3 {
+		if len(m.Indices) > 0 {
+			return world.TransformPoint(m.Positions[m.Indices[i]])
+		}
+		return world.TransformPoint(m.Positions[i])
+	}
+	area := 0.0
+	for i := 0; i < n; i += 3 {
+		p0 := at(i)
+		area += 0.5 * float64(at(i+1).Sub(p0).Cross(at(i+2).Sub(p0)).Len())
+	}
+	return area
 }

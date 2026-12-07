@@ -2,6 +2,12 @@ package scene
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	"math"
+	"slices"
+	"strings"
 	"image/png"
 	"testing"
 
@@ -117,5 +123,132 @@ func TestBakeSculptColorsParts(t *testing.T) {
 	bad := WrapSculptAsScene("blob", []scenemodel.Part{{Mesh: render3d.Mesh{Positions: m.Positions, Indices: m.Indices}, VertexColors: vc, Material: mat}})
 	if _, err := BakeSculptColors(bad, 64); err == nil {
 		t.Error("baking a part without UVs succeeded")
+	}
+}
+
+// ringBlobYAML is 48 spheres on a ring in four rows, each a different colour from its neighbours, which a smooth surface unwraps into a few hundred small charts.
+func ringBlobYAML() string {
+	var b strings.Builder
+	b.WriteString("version: 1\nname: blob\nresolution: 48\nsmoothness: 0.08\nprimitives:\n")
+	colors := []string{"#ff0000", "#00ff00", "#0000ff", "#ffff00"}
+	for i := range 12 {
+		a := float64(i) * math.Pi / 6
+		for row := range 4 {
+			fmt.Fprintf(&b, "  - shape: sphere\n    pos: [%.3f, %.3f, %.3f]\n    radius: 0.14\n    color: '%s'\n", 0.4*math.Cos(a), 0.25*float64(row), 0.4*math.Sin(a), colors[(i+row)%4])
+		}
+	}
+	return b.String()
+}
+
+// sampleBilinear samples img, a size x size sRGB texture, bilinearly at uv with texel (x, y) centred on ((x + 0.5) / size, (y + 0.5) / size) and clamped edges, and returns the linear colour.
+func sampleBilinear(img *image.NRGBA, uv math3d.Vec2) [3]float64 {
+	size := img.Bounds().Dx()
+	fx, fy := float64(uv.X)*float64(size)-0.5, float64(uv.Y)*float64(size)-0.5
+	x0, y0 := int(math.Floor(fx)), int(math.Floor(fy))
+	tx, ty := fx-float64(x0), fy-float64(y0)
+	at := func(x, y int) [3]float64 {
+		x, y = min(max(x, 0), size-1), min(max(y, 0), size-1)
+		o := img.PixOffset(x, y)
+		return [3]float64{float64(srgbByteToLinear(img.Pix[o])), float64(srgbByteToLinear(img.Pix[o+1])), float64(srgbByteToLinear(img.Pix[o+2]))}
+	}
+	var out [3]float64
+	c00, c10, c01, c11 := at(x0, y0), at(x0+1, y0), at(x0, y0+1), at(x0+1, y0+1)
+	for k := range 3 {
+		out[k] = (c00[k]*(1-tx)+c10[k]*tx)*(1-ty) + (c01[k]*(1-tx)+c11[k]*tx)*ty
+	}
+	return out
+}
+
+// TestBakeSculptColorsSmallAtlas bakes a many-chart sculpt normalized to 40 m, whose default 16-texel-per-metre unwrap needs a 1024-texel grid, into textures smaller than that grid. The charts are packed for the texture, so every vertex's bilinear sample of the texture stays within the colours of the triangles around it, where a chart squeezed against its neighbours samples their colours; and a texture its charts cannot fit with room for the dilation is refused with an *AtlasTooSmallError rather than baked with charts bleeding into each other.
+func TestBakeSculptColorsSmallAtlas(t *testing.T) {
+	parsed, diags := ParseSculpt("blob.sculpt.yaml", []byte(ringBlobYAML()))
+	if len(diags) > 0 {
+		t.Fatal(diags)
+	}
+	field, err := CompileSculpt(parsed, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, _, err := field.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ size, max int }{{64, 64}, {128, 128}, {64, 2048}, {512, 512}} {
+		sc := WrapSculptAsScene("blob", []scenemodel.Part{{Mesh: cloneMesh(mesh), Material: field.BaseMaterial()}})
+		rep, err := ApplyMeshModifiers(sc.Built, MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: c.size, UnwrapAtlasMax: c.max, NormalizeSize: 40, Center: true, Ground: true})
+		if ae, ok := errors.AsType[*AtlasTooSmallError](err); ok {
+			if c.max > c.size || ae.Size != c.max || ae.Charts == 0 || ae.Object != "blob" {
+				t.Errorf("size %d up to %d: %v", c.size, c.max, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("size %d: %v", c.size, err)
+		}
+		if rep.UVAtlasSize < c.size || rep.UVAtlasSize > c.max {
+			t.Fatalf("size %d up to %d: packed for %d", c.size, c.max, rep.UVAtlasSize)
+		}
+		if _, err := PaintSculpt(sc, field, rep.Transform, true); err != nil {
+			t.Fatal(err)
+		}
+		// lo and hi bound, per UV point, the linear colours within four triangles of it, walking only between corners that share a UV. The unwrap gives every triangle corner its own vertex, and corners share a UV only inside one chart, so these bound the colours a bilinear sample blurred within the point's chart can take.
+		type point struct{ lo, hi [3]float64 }
+		var pts []point
+		var uvs []math3d.Vec2
+		var tris [][3]int
+		ids := map[math3d.Vec2]int{}
+		for _, p := range sc.Built.Drawables[0].Parts {
+			for t3 := 0; t3+2 < len(p.Mesh.Indices); t3 += 3 {
+				var tri [3]int
+				for k, vi := range p.Mesh.Indices[t3 : t3+3] {
+					uv, c := p.Mesh.UVs[vi], p.VertexColors[vi]
+					id, ok := ids[uv]
+					if !ok {
+						id = len(pts)
+						ids[uv] = id
+						pts = append(pts, point{lo: [3]float64{2, 2, 2}, hi: [3]float64{-1, -1, -1}})
+						uvs = append(uvs, uv)
+					}
+					for k, ch := range [3]float32{c.X, c.Y, c.Z} {
+						pts[id].lo[k], pts[id].hi[k] = min(pts[id].lo[k], float64(ch)), max(pts[id].hi[k], float64(ch))
+					}
+					tri[k] = id
+				}
+				tris = append(tris, tri)
+			}
+		}
+		for range 4 {
+			prev := slices.Clone(pts)
+			for _, tri := range tris {
+				for _, a := range tri {
+					for _, b := range tri {
+						for k := range 3 {
+							pts[a].lo[k], pts[a].hi[k] = min(pts[a].lo[k], prev[b].lo[k]), max(pts[a].hi[k], prev[b].hi[k])
+						}
+					}
+				}
+			}
+		}
+		if _, err := BakeSculptColors(sc, rep.UVAtlasSize); err != nil {
+			t.Fatal(err)
+		}
+		img := sc.Built.Drawables[0].Parts[0].Material.BaseColorTexture.Image.(*image.NRGBA)
+		off, worst := 0, 0.0
+		for i, uv := range uvs {
+			v := pts[i]
+			s := sampleBilinear(img, uv)
+			d := 0.0
+			for k := range 3 {
+				d = max(d, v.lo[k]-s[k], s[k]-v.hi[k])
+			}
+			worst = max(worst, d)
+			if d > 0.1 {
+				off++
+			}
+		}
+		t.Logf("size %d up to %d: packed for %d, %d of %d UV points off, worst %.3f", c.size, c.max, rep.UVAtlasSize, off, len(uvs), worst)
+		if off > 0 {
+			t.Errorf("size %d up to %d (packed for %d): %d of %d UV points sample a colour more than 0.1 outside the colours around them in their chart, worst %.3f", c.size, c.max, rep.UVAtlasSize, off, len(uvs), worst)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -76,7 +77,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", "auto", "bake blended vertex colours into a base-colour texture of `size` texels: auto (512 for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv)")
+	fs.StringVar(&colorTexture, "color-texture", "auto", "bake blended vertex colours into a base-colour texture of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -157,12 +158,22 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// The colours are baked only when they differ; auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
 		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
-		bakeSize := 0
+		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows from 512 until the charts fit, an explicit size is kept or refused.
+		bakeSize, bakeMax := 0, 0
 		switch {
 		case colorTexture == "auto" && skinColors:
-			bakeSize = 512
+			bakeSize, bakeMax = 512, 2048
 		case colorTexSize > 0 && field.ColorsVary():
-			bakeSize = colorTexSize
+			bakeSize, bakeMax = colorTexSize, colorTexSize
+		case colorTexSize > 0:
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Info,
+				Code:     diag.CodeSculptColorTextureSkipped,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: every primitive has the same colour, so -color-texture %d baked no texture; the material's base colour carries it, and the UVs were still unwrapped", sdoc.Name, colorTexSize),
+			})
 		}
 
 		sc := scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
@@ -172,12 +183,26 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
 			},
-			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas.
-			UnwrapUV:      unwrapUV || bakeSize > 0,
-			Center:        center,
-			Ground:        ground,
-			NormalizeSize: float32(normalizeSize),
+			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels.
+			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,
+			UnwrapAtlasSize: bakeSize,
+			UnwrapAtlasMax:  bakeMax,
+			Center:          center,
+			Ground:          ground,
+			NormalizeSize:   float32(normalizeSize),
 		})
+		if ae, ok := errors.AsType[*scene.AtlasTooSmallError](err); ok {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Error,
+				Code:     diag.CodeSculptColorTextureSize,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel colour texture with room between them, so their colours would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
+				Fix:      "use a larger -color-texture, or -decimate or -target-tris to cut the number of charts",
+			})
+			return a.finish(asJSON, &doc, &doc.result)
+		}
 		if err != nil {
 			return err
 		}
@@ -189,7 +214,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Materials = paint.Materials
 		doc.VertexColors = paint.VertexColors
 		if bakeSize > 0 {
-			ct, err := scene.BakeSculptColors(sc, bakeSize)
+			ct, err := scene.BakeSculptColors(sc, rep.UVAtlasSize)
 			if err != nil {
 				return err
 			}

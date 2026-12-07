@@ -115,7 +115,9 @@ const (
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 
 	// sculpt
-	CodeSculptSkinColors = "sculpt-skin-colors"
+	CodeSculptSkinColors          = "sculpt-skin-colors"
+	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"
+	CodeSculptColorTextureSize    = "sculpt-color-texture-size"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.
