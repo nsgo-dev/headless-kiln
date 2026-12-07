@@ -1,0 +1,311 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"image"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var materialCommand = &command{
+	name:    "material",
+	args:    "<file.material.yaml>",
+	summary: "Render a standalone Blender-style shader ball preview of a *.material.yaml file under calibrated 3-point studio lighting",
+	define:  defineMaterial,
+}
+
+type materialResult struct {
+	result
+	Material    string `json:"material"`
+	Shape       string `json:"shape"`
+	File        string `json:"file,omitempty"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	GOARCH      string `json:"goarch"`
+	PixelSHA256 string `json:"pixelSha256,omitempty"`
+	MS          int64  `json:"ms"`
+}
+
+func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
+	sz := size{W: 480, H: 480}
+	var (
+		out         string
+		shape       string
+		rootDir     string
+		ss          int
+		msaa        int
+		exposureEV  float64
+		tonemap     string
+		renderer    string
+		spp         int
+		bounces     int
+		denoise     bool
+		asJSON      bool
+	)
+	fs.Var(&sz, "size", "output preview size `WxH`")
+	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
+	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
+	fs.StringVar(&rootDir, "root", "", "project root `dir` for resolving textures inside the material file (default auto-detected)")
+	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
+	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
+	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
+	fs.StringVar(&tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor")
+	fs.StringVar(&renderer, "renderer", rendererRaster, "renderer `backend`: raster or pathtrace")
+	fs.IntVar(&spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
+	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
+	fs.BoolVar(&denoise, "denoise", false, "apply edge-stopping denoiser (needs -renderer pathtrace)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	return func(args []string) error {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if len(args) != 1 {
+			return usagef("material takes one *.material.yaml file, got %d arguments", len(args))
+		}
+		shape = strings.ToLower(strings.TrimSpace(shape))
+		switch shape {
+		case "sphere", "box", "torus", "cylinder", "capsule", "plane":
+		default:
+			return usagef("-shape must be sphere, box, torus, cylinder, capsule or plane, got %q", shape)
+		}
+		if ss < 1 || ss > maxSS {
+			return usagef("-ss must be between 1 and %d, got %d", maxSS, ss)
+		}
+		if msaa != 1 && msaa != 4 {
+			return usagef("-msaa must be 1 or 4, got %d", msaa)
+		}
+		if sz.W*ss > maxEdge || sz.H*ss > maxEdge {
+			return usagef("-size %s with -ss %d exceeds %dx%d", sz.String(), ss, maxEdge, maxEdge)
+		}
+		tonemap = strings.ToLower(strings.TrimSpace(tonemap))
+		if tonemap != "" {
+			if _, _, err := render.ParseToneMap(tonemap); err != nil {
+				return usagef("-%v", err)
+			}
+		}
+		if set["exposure"] && (math.IsNaN(exposureEV) || math.IsInf(exposureEV, 0)) {
+			return usagef("-exposure must be finite, got %v", exposureEV)
+		}
+		renderer = strings.ToLower(strings.TrimSpace(renderer))
+		if renderer != rendererRaster && renderer != rendererPathtrace {
+			return usagef("-renderer must be raster or pathtrace, got %q", renderer)
+		}
+		if renderer == rendererRaster {
+			for _, f := range []string{"spp", "bounces", "denoise"} {
+				if set[f] {
+					return usagef("-%s needs -renderer pathtrace", f)
+				}
+			}
+		}
+
+		matPath := args[0]
+		absMat, err := filepath.Abs(matPath)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Stat(absMat); err != nil {
+			return err
+		}
+		baseDir := rootDir
+		if baseDir == "" {
+			matDir := filepath.Dir(absMat)
+			if strings.EqualFold(filepath.Base(matDir), "materials") {
+				baseDir = filepath.Dir(matDir)
+			} else {
+				baseDir = matDir
+			}
+		} else {
+			baseDir, err = filepath.Abs(baseDir)
+			if err != nil {
+				return err
+			}
+		}
+		relMat, err := filepath.Rel(baseDir, absMat)
+		if err != nil || strings.HasPrefix(relMat, "..") {
+			baseDir = filepath.Dir(absMat)
+			relMat = filepath.Base(absMat)
+		}
+		relMat = filepath.ToSlash(relMat)
+
+		if out == "" {
+			stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(matPath), ".yaml"), ".yml")
+			stem = strings.TrimSuffix(stem, ".material")
+			out = filepath.Join("out", stem+"-preview.png")
+		}
+
+		stageYAML := buildMaterialStageYAML(shape, relMat)
+		logicalPath := filepath.Join(baseDir, "_kiln_material_preview.scene.yaml")
+		sc, ds, err := scene.LoadBytes(logicalPath, []byte(stageYAML), scene.LoadOptions{FS: os.DirFS(baseDir)})
+		if err != nil && sc == nil {
+			return err
+		}
+		doc := materialResult{
+			result:   result{Version: jsonVersion, Command: "material", Diagnostics: ds},
+			Material: matPath,
+			Shape:    shape,
+			Width:    sz.W,
+			Height:   sz.H,
+			GOARCH:   runtime.GOARCH,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		// Apply calibrated 3-point studio lookdev lighting.
+		defer scene.ApplyStudioLighting(sc.Built)()
+
+		aspect := float32(sz.W) / float32(sz.H)
+		cam, ok := sc.Built.ActiveCamera(aspect)
+		if !ok {
+			return fmt.Errorf("material preview stage missing camera")
+		}
+		t0 := time.Now()
+		rOpts := render.Options{
+			W:           sz.W,
+			H:           sz.H,
+			SS:          ss,
+			MSAA:        msaa,
+			ExposureSet: set["exposure"],
+			ExposureEV:  float32(exposureEV),
+			ToneMap:     tonemap,
+		}
+		if renderer == rendererPathtrace {
+			restoreColor := render.ApplyColorManagementOverride(sc.Built, rOpts)
+			defer restoreColor()
+			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
+				Width:      sz.W,
+				Height:     sz.H,
+				Samples:    spp,
+				Bounces:    bounces,
+				DirectOnly: bounces == 0,
+				Seed:       1,
+			})
+			if perr != nil {
+				return perr
+			}
+			if denoise {
+				ci = render.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
+			}
+			var img = ci.ToneMap(sc.Built.Environment.ToneMap)
+			if tonemap == render.ToneMapFalseColor {
+				img = render.FalseColorImage(render.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
+			}
+			if err := writePNGFile(out, img); err != nil {
+				return err
+			}
+			doc.File = out
+			doc.PixelSHA256 = render.PixelHash(img)
+		} else {
+			sess, serr := render.NewSession(sc.Built, rOpts)
+			if serr != nil {
+				return serr
+			}
+			defer sess.Close()
+			img, _, ferr := sess.Frame(cam)
+			if ferr != nil {
+				return ferr
+			}
+			if err := writePNGFile(out, img); err != nil {
+				return err
+			}
+			doc.File = out
+			doc.PixelSHA256 = render.PixelHash(img)
+		}
+		doc.MS = time.Since(t0).Milliseconds()
+		if !asJSON {
+			fmt.Fprintln(a.stdout, out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func buildMaterialStageYAML(shape, relMat string) string {
+	var objSpec string
+	switch shape {
+	case "box":
+		objSpec = fmt.Sprintf(`      - id: specimen
+        "y": 0.5
+        rotY: 0.55
+        mesh: box
+        material: %q`, relMat)
+	case "torus":
+		objSpec = fmt.Sprintf(`      - id: specimen
+        "y": 0.52
+        rotX: 0.55
+        rotY: 0.35
+        material: %q
+        csg:
+          shape: torus
+          radius: 0.36
+          tubeRadius: 0.16
+          segments: 48
+          rings: 24`, relMat)
+	case "cylinder":
+		objSpec = fmt.Sprintf(`      - id: specimen
+        "y": 0.5
+        material: %q
+        csg:
+          shape: cylinder
+          radius: 0.44
+          height: 1.0
+          segments: 48`, relMat)
+	case "capsule":
+		objSpec = fmt.Sprintf(`      - id: specimen
+        "y": 0.55
+        rotZ: 0.25
+        scaleX: 0.65
+        scaleY: 0.65
+        scaleZ: 0.65
+        mesh: capsule
+        material: %q`, relMat)
+	case "plane":
+		objSpec = fmt.Sprintf(`      - id: specimen
+        "y": 0.55
+        rotX: 0.85
+        scaleX: 1.15
+        scaleZ: 1.15
+        mesh: plane
+        material: %q`, relMat)
+	default: // sphere
+		objSpec = fmt.Sprintf(`      - id: specimen
+        "y": 0.5
+        material: %q
+        csg:
+          shape: sphere
+          radius: 0.5
+          segments: 48
+          rings: 32`, relMat)
+	}
+	return fmt.Sprintf(`version: 4
+name: MaterialPreview
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.3
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.15
+        posZ: 2.35
+        rotX: -0.28
+        camera:
+          fov: 35
+          current: true
+      - id: plinth
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+%s
+`, objSpec)
+}

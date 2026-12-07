@@ -1,0 +1,319 @@
+package render
+
+import (
+	"image"
+	"math"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// DenoiseCameraImage applies a deterministic 5-level À-Trous edge-stopping wavelet denoiser to linear HDR path-traced radiance ci, guided by exact float32 world-position, world-normal and object-ID G-buffers.
+func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, ci *lightbake.CameraImage) *lightbake.CameraImage {
+	if ci == nil || ci.Width <= 0 || ci.Height <= 0 || len(ci.Pix) != ci.Width*ci.Height {
+		return ci
+	}
+	if region.Empty() {
+		region = image.Rect(0, 0, fullW, fullH)
+	}
+	w, h := ci.Width, ci.Height
+	nPix := w * h
+
+	// Build exact float32 G-buffer for edge-stopping weights.
+	zbuf := make([]float32, nPix)
+	posBuf := make([]math3d.Vec3, nPix)
+	normBuf := make([]math3d.Vec3, nPix)
+	objBuf := make([]uint32, nPix)
+	for i := range zbuf {
+		zbuf[i] = float32(math.Inf(1))
+	}
+
+	if b != nil && cam != nil {
+		vp := cam.ViewProj()
+		fw, fh := float32(fullW), float32(fullH)
+		offX, offY := float32(region.Min.X), float32(region.Min.Y)
+		const nearEps = float32(1e-4)
+		for objIdx, d := range b.Drawables {
+			if d == nil || d.Node == nil || !nodeVisible(d.Node) {
+				continue
+			}
+			oid := uint32(objIdx + 1)
+			wm := d.Node.WorldMatrix()
+			nMat := lookdevNormalMatrix(wm)
+			mvp := vp.Mul(wm)
+			for pi := range d.Parts {
+				m := d.Parts[pi].Mesh
+				if len(m.Positions) < 3 {
+					continue
+				}
+				hasNorm := len(m.Normals) == len(m.Positions)
+				indexed := len(m.Indices) >= 3
+				triCount := len(m.Positions) / 3
+				if indexed {
+					triCount = len(m.Indices) / 3
+				}
+				for ti := range triCount {
+					var idx [3]int
+					if indexed {
+						idx = [3]int{int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])}
+					} else {
+						idx = [3]int{ti * 3, ti*3 + 1, ti*3 + 2}
+					}
+					if idx[0] >= len(m.Positions) || idx[1] >= len(m.Positions) || idx[2] >= len(m.Positions) {
+						continue
+					}
+					var tri [3]clipVertex
+					var wp [3]math3d.Vec3
+					for k := range 3 {
+						p := m.Positions[idx[k]]
+						wp[k] = wm.TransformPoint(p)
+						tri[k].clip = mvp.MulVec4(p.Vec4(1))
+						tri[k].pos = wp[k]
+					}
+					faceN := wp[1].Sub(wp[0]).Cross(wp[2].Sub(wp[0]))
+					if faceN.LenSq() <= 1e-12 {
+						continue
+					}
+					faceN = faceN.Norm()
+					for k := range 3 {
+						if hasNorm {
+							wn := mulNormMat(nMat, m.Normals[idx[k]])
+							if wn.LenSq() > 1e-12 {
+								tri[k].norm = wn.Norm()
+							} else {
+								tri[k].norm = faceN
+							}
+						} else {
+							tri[k].norm = faceN
+						}
+					}
+					if tri[0].clip.W <= nearEps && tri[1].clip.W <= nearEps && tri[2].clip.W <= nearEps {
+						continue
+					}
+					poly := clipNearPlaneVerts(tri, nearEps)
+					if len(poly) < 3 {
+						continue
+					}
+					for k := 1; k+1 < len(poly); k++ {
+						rasterizeDenoiseGBuffer(zbuf, posBuf, normBuf, objBuf, oid, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1])
+					}
+				}
+			}
+		}
+	}
+
+	// Copy input radiance and suppress isolated single-pixel Monte Carlo fireflies on geometry.
+	src := make([]math3d.Vec3, nPix)
+	copy(src, ci.Pix)
+	dst := make([]math3d.Vec3, nPix)
+	for y := range h {
+		for x := range w {
+			idx := y*w + x
+			c := src[idx]
+			if objBuf[idx] == 0 {
+				dst[idx] = c
+				continue
+			}
+			// Clamp extreme single-pixel spikes > 3x neighborhood average of same-object pixels.
+			var sumL float64
+			var cnt int
+			for dy := -1; dy <= 1; dy++ {
+				ny := y + dy
+				if ny < 0 || ny >= h {
+					continue
+				}
+				for dx := -1; dx <= 1; dx++ {
+					if dx == 0 && dy == 0 {
+						continue
+					}
+					nx := x + dx
+					if nx < 0 || nx >= w {
+						continue
+					}
+					nIdx := ny*w + nx
+					if objBuf[nIdx] != objBuf[idx] {
+						continue
+					}
+					sumL += vec3Luma(src[nIdx])
+					cnt++
+				}
+			}
+			l := vec3Luma(c)
+			if cnt >= 4 {
+				avg := sumL / float64(cnt)
+				capL := math.Max(avg*3.0, 0.25)
+				if l > capL && l > 1e-6 {
+					scale := float32(capL / l)
+					c = c.Scale(scale)
+				}
+			}
+			dst[idx] = c
+		}
+	}
+	src, dst = dst, src
+
+	// Scale position tolerance with scene bounds so small and large scenes both preserve crisp geometry edges.
+	posScale := float64(0.25)
+	if b != nil {
+		if wb, ok := b.WorldBounds(); ok {
+			diag := float64(wb.Size().Len())
+			if diag > 0 {
+				posScale = math.Max(0.05, diag*0.04)
+			}
+		}
+	}
+
+	// 5-level À-Trous wavelet filter with 5x5 separable B3-spline kernel weights [1/16, 1/4, 3/8, 1/4, 1/16].
+	k1d := [5]float64{1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0}
+	var kernel [5][5]float64
+	for j := range 5 {
+		for i := range 5 {
+			kernel[j][i] = k1d[j] * k1d[i]
+		}
+	}
+
+	sigmaColor := 0.65
+	for level := range 5 {
+		step := 1 << level
+		invTwoSigP := 1.0 / (2.0 * posScale * posScale * float64(step))
+		invTwoSigPlane := 1.0 / (2.0 * (posScale * 0.15) * (posScale * 0.15))
+
+		for y := range h {
+			for x := range w {
+				idx := y*w + x
+				oid := objBuf[idx]
+				c0 := src[idx]
+				if oid == 0 {
+					// Keep sky/background crisp and unblurred.
+					dst[idx] = c0
+					continue
+				}
+				p0 := posBuf[idx]
+				n0 := normBuf[idx]
+				l0 := vec3Luma(c0)
+				sigC := sigmaColor * (0.35 + l0)
+				invTwoSigC := 1.0 / (2.0 * sigC * sigC)
+
+				var sumR, sumG, sumB, wSum float64
+				for ky := -2; ky <= 2; ky++ {
+					ny := y + ky*step
+					if ny < 0 || ny >= h {
+						continue
+					}
+					for kx := -2; kx <= 2; kx++ {
+						nx := x + kx*step
+						if nx < 0 || nx >= w {
+							continue
+						}
+						nIdx := ny*w + nx
+						if objBuf[nIdx] != oid {
+							continue
+						}
+						nDot := float64(n0.Dot(normBuf[nIdx]))
+						if nDot <= 0.1 {
+							continue
+						}
+						wN := math.Pow(nDot, 32)
+						dp := posBuf[nIdx].Sub(p0)
+						distSq := float64(dp.LenSq())
+						planeDist := float64(dp.Dot(n0))
+						wP := math.Exp(-distSq*invTwoSigP - planeDist*planeDist*invTwoSigPlane)
+
+						cq := src[nIdx]
+						dl := vec3Luma(cq) - l0
+						wC := math.Exp(-(dl * dl) * invTwoSigC)
+
+						wt := kernel[ky+2][kx+2] * wN * wP * wC
+						sumR += float64(cq.X) * wt
+						sumG += float64(cq.Y) * wt
+						sumB += float64(cq.Z) * wt
+						wSum += wt
+					}
+				}
+				if wSum > 1e-12 {
+					inv := 1.0 / wSum
+					dst[idx] = math3d.Vec3{
+						X: float32(sumR * inv),
+						Y: float32(sumG * inv),
+						Z: float32(sumB * inv),
+					}
+				} else {
+					dst[idx] = c0
+				}
+			}
+		}
+		src, dst = dst, src
+		sigmaColor *= 0.72
+	}
+
+	return &lightbake.CameraImage{Width: w, Height: h, Pix: src}
+}
+
+func vec3Luma(c math3d.Vec3) float64 {
+	return 0.2126*float64(c.X) + 0.7152*float64(c.Y) + 0.0722*float64(c.Z)
+}
+
+func rasterizeDenoiseGBuffer(
+	zbuf []float32,
+	posBuf, normBuf []math3d.Vec3,
+	objBuf []uint32,
+	oid uint32,
+	w, h int,
+	fw, fh, offX, offY float32,
+	v0, v1, v2 clipVertex,
+) {
+	invW0, invW1, invW2 := 1/v0.clip.W, 1/v1.clip.W, 1/v2.clip.W
+	x0, y0, z0 := (v0.clip.X*invW0+1)*0.5*fw-offX, (1-v0.clip.Y*invW0)*0.5*fh-offY, v0.clip.Z*invW0
+	x1, y1, z1 := (v1.clip.X*invW1+1)*0.5*fw-offX, (1-v1.clip.Y*invW1)*0.5*fh-offY, v1.clip.Z*invW1
+	x2, y2, z2 := (v2.clip.X*invW2+1)*0.5*fw-offX, (1-v2.clip.Y*invW2)*0.5*fh-offY, v2.clip.Z*invW2
+
+	area := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
+	if math.Abs(float64(area)) < 1e-4 {
+		return
+	}
+	invArea := 1 / area
+	minX := max(0, int(math.Floor(float64(min(x0, min(x1, x2))))))
+	maxX := min(w-1, int(math.Ceil(float64(max(x0, max(x1, x2))))))
+	minY := max(0, int(math.Floor(float64(min(y0, min(y1, y2))))))
+	maxY := min(h-1, int(math.Ceil(float64(max(y0, max(y1, y2))))))
+	if minX > maxX || minY > maxY {
+		return
+	}
+	for y := minY; y <= maxY; y++ {
+		py := float32(y) + 0.5
+		for x := minX; x <= maxX; x++ {
+			px := float32(x) + 0.5
+			w0 := ((x1-px)*(y2-py) - (y1-py)*(x2-px)) * invArea
+			w1 := ((x2-px)*(y0-py) - (y2-py)*(x0-px)) * invArea
+			w2 := 1 - w0 - w1
+			if w0 < -1e-5 || w1 < -1e-5 || w2 < -1e-5 {
+				continue
+			}
+			z := w0*z0 + w1*z1 + w2*z2
+			if z < 0 || z > 1 {
+				continue
+			}
+			idx := y*w + x
+			if z >= zbuf[idx] {
+				continue
+			}
+			zbuf[idx] = z
+			p0, p1, p2 := w0*invW0, w1*invW1, w2*invW2
+			denom := p0 + p1 + p2
+			if denom <= 1e-12 {
+				continue
+			}
+			invD := 1 / denom
+			a0, a1, a2 := p0*invD, p1*invD, p2*invD
+			posBuf[idx] = v0.pos.Scale(a0).Add(v1.pos.Scale(a1)).Add(v2.pos.Scale(a2))
+			norm := v0.norm.Scale(a0).Add(v1.norm.Scale(a1)).Add(v2.norm.Scale(a2))
+			if norm.LenSq() > 1e-12 {
+				norm = norm.Norm()
+			}
+			normBuf[idx] = norm
+			objBuf[idx] = oid
+		}
+	}
+}

@@ -66,6 +66,8 @@ type outputFlags struct {
 	bounds         bool
 	guides         bool
 	stamp          bool
+	skeleton       bool
+	gizmos         bool
 	isolateStr     string
 	hideStr        string
 	isolateIDs     []string
@@ -74,6 +76,25 @@ type outputFlags struct {
 	ipd            float64
 	convergence    float64
 	studio         bool
+	orbitStr       string
+	orbitSet       bool
+	orbitAz        float32
+	orbitEl        float32
+	orbitDist      float32
+	camPosStr      string
+	camPosSet      bool
+	camPos         math3d.Vec3
+	lookAtStr      string
+	lookAtSet      bool
+	lookAt         math3d.Vec3
+	focalLength    float64
+	matcap         string
+	denoise        bool
+	bgColorStr     string
+	bgColorSet     bool
+	bgColor        color.RGBA
+	bgImagePath    string
+	bgImg          image.Image
 }
 
 func addOutputFlags(fs *flag.FlagSet) *outputFlags {
@@ -91,12 +112,16 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		ipd:        render.DefaultIPD,
 	}
 	fs.BoolVar(&o.transparent, "transparent", false, "write the background (sky and clear color) as alpha 0 in RGBA PNG; the sky still lights the scene through IBL")
+	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
+	fs.StringVar(&o.bgImagePath, "bg-image", "", "composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate `file`; excludes -transparent and -bg-color")
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
-	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay (neutral matte override), unlit, depth, normal, id or face-orientation (blue front / red back)")
+	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao")
+	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline CPU path tracer)")
 	fs.IntVar(&o.spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
+	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace)")
 	fs.StringVar(&o.probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto (bake at authored pose, cached by scene hash) or off")
 	fs.IntVar(&o.motionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). Cost grows linearly with N", render.MaxMotionBlurSamples))
 	fs.Float64Var(&o.shutter, "shutter", render.DefaultShutter, "shutter open fraction `F` of one frame interval (0 < F <= 1; needs -anim)")
@@ -104,13 +129,15 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.motionPath, "motion-path", "", "comma-separated object `ids` whose animated world-space path is drawn over the rendered image (needs -anim)")
 	fs.StringVar(&o.regionStr, "region", "", "crop render to sub-rectangle `X,Y,W,H` in output pixels (0 <= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows")
 	fs.StringVar(&o.depthRangeStr, "depth-range", "", "linear view-depth range `near,far` (0 < near < far) for -shading depth")
-	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included")
+	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included")
 	fs.BoolVar(&o.wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss)")
 	fs.StringVar(&o.wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
 	fs.BoolVar(&o.grid, "grid", false, "overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue)")
 	fs.BoolVar(&o.bounds, "bounds", false, "overlay world-space AABB wireframes around every visible drawable object")
 	fs.BoolVar(&o.guides, "guides", false, "overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames")
 	fs.BoolVar(&o.stamp, "stamp", false, "burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame")
+	fs.BoolVar(&o.skeleton, "skeleton", false, "overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links)")
+	fs.BoolVar(&o.gizmos, "gizmos", false, "overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras")
 	fs.StringVar(&o.view, "view", "", "standard Blender-style viewpoint `preset` auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera")
 	fs.StringVar(&o.frameObject, "frame-object", "", "auto-frame the camera tightly around object `id` and its descendants (like Blender Numpad .)")
 	fs.Float64Var(&o.exposureEV, "exposure", 0, "color management exposure compensation in stops `EV` (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x)")
@@ -122,6 +149,10 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.Float64Var(&o.ipd, "ipd", render.DefaultIPD, "interocular distance in `metres` between left and right stereo cameras (default 0.065; needs -stereo)")
 	fs.Float64Var(&o.convergence, "convergence", 0, "stereo convergence distance in `metres` (0 keeps parallel eyes; needs -stereo)")
 	fs.BoolVar(&o.studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop")
+	fs.StringVar(&o.orbitStr, "orbit", "", "free orbit camera `az,el[,dist]` in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) around the scene or -frame-object; excludes -camera and -view")
+	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center; excludes -camera, -view and -orbit")
+	fs.StringVar(&o.lookAtStr, "look-at", "", "re-aim the camera at world point `x,y,z` in metres")
+	fs.Float64Var(&o.focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait)")
 	return o
 }
 
@@ -138,18 +169,27 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	}
 	o.shading = strings.ToLower(strings.TrimSpace(o.shading))
 	if _, err := render.ParseShading(o.shading); err != nil {
-		return usagef("-shading must be lit, clay, unlit, depth, normal, id or face-orientation, got %q", o.shading)
+		return usagef("-shading must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao, got %q", o.shading)
+	}
+	o.matcap = strings.ToLower(strings.TrimSpace(o.matcap))
+	if o.matcap != "" {
+		if o.shading != render.ShadingMatcap {
+			return usagef("-matcap needs -shading matcap")
+		}
+		if err := render.ValidateMatcap(o.matcap); err != nil {
+			return usagef("-%v", err)
+		}
 	}
 	o.renderer = strings.ToLower(strings.TrimSpace(o.renderer))
 	switch o.renderer {
 	case rendererRaster:
-		for _, name := range []string{"spp", "bounces", "seed"} {
+		for _, name := range []string{"spp", "bounces", "seed", "denoise"} {
 			if set[name] {
 				return usagef("-%s needs -renderer pathtrace", name)
 			}
 		}
 	case rendererPathtrace:
-		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "transparent", "panorama", "probes", "region", "depth-range", "passes"} {
+		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "transparent", "bg-color", "bg-image", "panorama", "probes", "depth-range", "passes"} {
 			if set[name] {
 				return usagef("-%s does not apply to -renderer pathtrace", name)
 			}
@@ -279,6 +319,45 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 			return usagef("-view and -camera cannot be used together")
 		}
 	}
+	if strings.TrimSpace(o.orbitStr) != "" {
+		if c.camera != "" {
+			return usagef("-orbit and -camera cannot be used together")
+		}
+		if o.view != "" {
+			return usagef("-orbit and -view cannot be used together")
+		}
+		az, el, dist, err := parseOrbit(o.orbitStr)
+		if err != nil {
+			return err
+		}
+		o.orbitSet, o.orbitAz, o.orbitEl, o.orbitDist = true, az, el, dist
+	}
+	if strings.TrimSpace(o.camPosStr) != "" {
+		if c.camera != "" {
+			return usagef("-cam-pos and -camera cannot be used together")
+		}
+		if o.view != "" {
+			return usagef("-cam-pos and -view cannot be used together")
+		}
+		if o.orbitSet {
+			return usagef("-cam-pos and -orbit cannot be used together")
+		}
+		v, err := parseVec3Flag("-cam-pos", o.camPosStr)
+		if err != nil {
+			return err
+		}
+		o.camPosSet, o.camPos = true, v
+	}
+	if strings.TrimSpace(o.lookAtStr) != "" {
+		v, err := parseVec3Flag("-look-at", o.lookAtStr)
+		if err != nil {
+			return err
+		}
+		o.lookAtSet, o.lookAt = true, v
+	}
+	if set["focal-length"] && (math.IsNaN(o.focalLength) || math.IsInf(o.focalLength, 0) || o.focalLength < 4 || o.focalLength > 1000) {
+		return usagef("-focal-length must be between 4 and 1000 mm, got %v", o.focalLength)
+	}
 	o.frameObject = strings.TrimSpace(o.frameObject)
 	o.exposureSet = set["exposure"]
 	if o.exposureSet && (math.IsNaN(o.exposureEV) || math.IsInf(o.exposureEV, 0)) {
@@ -293,11 +372,11 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	if set["gamma"] && (math.IsNaN(o.gamma) || math.IsInf(o.gamma, 0) || o.gamma <= 0) {
 		return usagef("-gamma must be positive, got %v", o.gamma)
 	}
-	if (o.grid || o.bounds) && o.panorama != "" {
-		return usagef("-grid and -bounds cannot be used with -panorama")
+	if (o.grid || o.bounds || o.skeleton || o.gizmos) && o.panorama != "" {
+		return usagef("-grid, -bounds, -skeleton and -gizmos cannot be used with -panorama")
 	}
-	if (o.grid || o.bounds || o.guides || o.stamp) && render.IsLinearFormat(o.format) {
-		return usagef("viewport overlays (-grid, -bounds, -guides, -stamp) cannot be used with linear HDR -format %s", o.format)
+	if (o.grid || o.bounds || o.guides || o.stamp || o.skeleton || o.gizmos) && render.IsLinearFormat(o.format) {
+		return usagef("viewport overlays (-grid, -bounds, -guides, -stamp, -skeleton, -gizmos) cannot be used with linear HDR -format %s", o.format)
 	}
 	var verr error
 	if o.isolateIDs, verr = parseListFlag("-isolate", o.isolateStr); verr != nil {
@@ -333,6 +412,40 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		if math.IsNaN(o.convergence) || math.IsInf(o.convergence, 0) || o.convergence < 0 {
 			return usagef("-convergence must be non-negative, got %v", o.convergence)
 		}
+	}
+	if strings.TrimSpace(o.bgColorStr) != "" {
+		if o.transparent {
+			return usagef("-bg-color and -transparent cannot be used together")
+		}
+		if strings.TrimSpace(o.bgImagePath) != "" {
+			return usagef("-bg-color and -bg-image cannot be used together")
+		}
+		if render.IsLinearFormat(o.format) {
+			return usagef("-bg-color cannot be used with linear HDR -format %s", o.format)
+		}
+		col, err := parseNamedHexColor("-bg-color", o.bgColorStr)
+		if err != nil {
+			return err
+		}
+		o.bgColorSet, o.bgColor = true, col
+	}
+	if strings.TrimSpace(o.bgImagePath) != "" {
+		if o.transparent {
+			return usagef("-bg-image and -transparent cannot be used together")
+		}
+		if render.IsLinearFormat(o.format) {
+			return usagef("-bg-image cannot be used with linear HDR -format %s", o.format)
+		}
+		bf, err := os.Open(o.bgImagePath)
+		if err != nil {
+			return usagef("-bg-image: %v", err)
+		}
+		bgIm, _, derr := image.Decode(bf)
+		_ = bf.Close()
+		if derr != nil {
+			return usagef("-bg-image %q: %v", o.bgImagePath, derr)
+		}
+		o.bgImg = bgIm
 	}
 	return nil
 }
@@ -382,7 +495,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	if sf == nil || sf.img == nil {
 		return
 	}
-	needCopy := o.grid || o.bounds || o.wireframe || len(o.motionPathIDs) > 0 || o.guides || o.stamp
+	needCopy := o.bgColorSet || o.bgImg != nil || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || len(o.motionPathIDs) > 0 || o.guides || o.stamp
 	if !needCopy {
 		return
 	}
@@ -408,6 +521,15 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 			fn(sf.preview)
 		}
 	}
+	if o.bgColorSet {
+		drawBoth(func(dst image.Image) {
+			media.CompositeOverColor(dst, o.bgColor)
+		})
+	} else if o.bgImg != nil {
+		drawBoth(func(dst image.Image) {
+			media.CompositeOverImage(dst, o.bgImg)
+		})
+	}
 	if o.grid || o.bounds {
 		drawBoth(func(dst image.Image) {
 			render.DrawDebugOverlays(dst, sc.Built, sf.cam, c.size.W, c.size.H, o.region, o.grid, o.bounds)
@@ -416,6 +538,11 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	if o.wireframe {
 		drawBoth(func(dst image.Image) {
 			render.DrawWireframe(dst, sc.Built, sf.cam, render.WireframeOptions{Color: o.wireColor, FullW: c.size.W, FullH: c.size.H, Region: o.region})
+		})
+	}
+	if o.skeleton || o.gizmos {
+		drawBoth(func(dst image.Image) {
+			render.DrawRigAndSceneGizmos(dst, sc.Built, sf.cam, c.size.W, c.size.H, o.region, o.skeleton, o.gizmos)
 		})
 	}
 	if len(o.motionPathIDs) > 0 && sf.cam != nil {
@@ -454,13 +581,17 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 }
 
 func parseHexColor(s string) (color.RGBA, error) {
+	return parseNamedHexColor("-wireframe-color", s)
+}
+
+func parseNamedHexColor(flagName, s string) (color.RGBA, error) {
 	raw := strings.TrimPrefix(strings.TrimSpace(s), "#")
 	if len(raw) != 6 {
-		return color.RGBA{}, usagef("-wireframe-color must be #rrggbb, got %q", s)
+		return color.RGBA{}, usagef("%s must be #rrggbb, got %q", flagName, s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return color.RGBA{}, usagef("-wireframe-color must be #rrggbb, got %q", s)
+		return color.RGBA{}, usagef("%s must be #rrggbb, got %q", flagName, s)
 	}
 	return color.RGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 255}, nil
 }
@@ -511,7 +642,7 @@ func parsePasses(s string) ([]string, error) {
 			continue
 		}
 		if !slices.Contains(render.AllPasses, p) {
-			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id or all)", p)
+			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao or all)", p)
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -707,9 +838,10 @@ func applyMotionPathOverlay(img image.Image, preview *image.RGBA, cam *scene3d.C
 
 func (o *outputFlags) sessionOptions(c *common) render.Options {
 	opts := c.renderOptions()
-	opts.Transparent = o.transparent
+	opts.Transparent = o.transparent || o.bgColorSet || o.bgImg != nil
 	opts.Format = o.format
 	opts.Shading = o.shading
+	opts.Matcap = o.matcap
 	opts.Region = o.region
 	opts.DepthNear, opts.DepthFar = o.depthNear, o.depthFar
 	opts.ExposureSet, opts.ExposureEV = o.exposureSet, float32(o.exposureEV)
@@ -899,6 +1031,12 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				media.EXRChannel{Name: "id.G", Data: gCh},
 				media.EXRChannel{Name: "id.B", Data: bCh},
 			)
+		case render.PassAO:
+			yCh := make([]float32, n)
+			for i := range n {
+				yCh[i] = float32(img.Pix[i*4]) / 255.0
+			}
+			channels = append(channels, media.EXRChannel{Name: "ao.Y", Data: yCh})
 		}
 	}
 	if err := media.WriteMultiLayerEXR(path, w, h, channels); err != nil {
@@ -923,39 +1061,53 @@ func renderSampledFrame(
 			t0 := time.Now()
 			restoreColor := render.ApplyColorManagementOverride(sc.Built, o.sessionOptions(c))
 			defer restoreColor()
+			ptW, ptH := c.size.W, c.size.H
+			ptCam := cam
+			if !o.region.Empty() {
+				ptW, ptH = o.region.Dx(), o.region.Dy()
+				rcam := *cam
+				fw, fh := float32(c.size.W), float32(c.size.H)
+				rcam.Projection.Region = scene3d.ProjectionRegion{
+					MinX: float32(o.region.Min.X) / fw,
+					MinY: float32(o.region.Min.Y) / fh,
+					MaxX: float32(o.region.Max.X) / fw,
+					MaxY: float32(o.region.Max.Y) / fh,
+				}
+				ptCam = &rcam
+			}
 			ptOpts := lightbake.CameraRenderOptions{
-				Width:      c.size.W,
-				Height:     c.size.H,
+				Width:      ptW,
+				Height:     ptH,
 				Samples:    o.spp,
 				Bounces:    o.bounces,
 				DirectOnly: o.bounces == 0,
 				Seed:       o.seed,
 			}
+			ci, err := lightbake.RenderCamera(sc.Built, ptCam, ptOpts)
+			if err != nil {
+				return nil, nil, nil, render.Stats{}, err
+			}
+			if o.denoise {
+				ci = render.DenoiseCameraImage(sc.Built, cam, c.size.W, c.size.H, o.region, ci)
+			}
 			if isLinear || o.tonemap == render.ToneMapFalseColor {
-				ci, err := lightbake.RenderCamera(sc.Built, cam, ptOpts)
-				if err != nil {
-					return nil, nil, nil, render.Stats{}, err
-				}
 				lin := render.LinearFromCameraImage(ci)
 				if o.tonemap == render.ToneMapFalseColor {
 					fc := render.FalseColorImage(lin, sc.Built.Environment.ToneMap.Exposure)
 					return fc, nil, fc, render.Stats{
-						Width: c.size.W, Height: c.size.H, SS: 1, MSAA: 1,
+						Width: ptW, Height: ptH, SS: 1, MSAA: 1,
 						Elapsed: time.Since(t0),
 					}, nil
 				}
 				prev := ci.ToneMap(sc.Built.Environment.ToneMap)
 				return nil, lin, prev, render.Stats{
-					Width: c.size.W, Height: c.size.H, SS: 1, MSAA: 1,
+					Width: ptW, Height: ptH, SS: 1, MSAA: 1,
 					Elapsed: time.Since(t0),
 				}, nil
 			}
-			ptImg, err := lightbake.RenderCameraImage(sc.Built, cam, ptOpts)
-			if err != nil {
-				return nil, nil, nil, render.Stats{}, err
-			}
+			ptImg := ci.ToneMap(sc.Built.Environment.ToneMap)
 			return ptImg, nil, ptImg, render.Stats{
-				Width: c.size.W, Height: c.size.H, SS: 1, MSAA: 1,
+				Width: ptW, Height: ptH, SS: 1, MSAA: 1,
 				Elapsed: time.Since(t0),
 			}, nil
 		}
@@ -1014,41 +1166,7 @@ func renderSampledFrame(
 		return outImg, nil, prev, st, nil
 	}
 	pickCam := func(at time.Duration) (*scene3d.Camera, string, bool) {
-		aspect := float32(c.size.W) / float32(c.size.H)
-		if o.view != "" {
-			bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject)
-			if err != nil || !ok {
-				return nil, "", false
-			}
-			cam, err := scene.ViewCamera(bounds, o.view, aspect)
-			if err != nil {
-				return nil, "", false
-			}
-			return cam, "", true
-		}
-		var cam *scene3d.Camera
-		var trk string
-		var ok bool
-		if sess != nil {
-			cam, trk, ok = frameCamera(clip, at, sess)
-		} else {
-			if clip != nil {
-				if c3d, cok := clip.Camera(at); cok {
-					cam, trk, ok = c3d, clip.CameraTrack(at), true
-				}
-			}
-			if !ok {
-				cam, ok = sc.Built.ActiveCamera(aspect)
-			}
-		}
-		if o.frameObject != "" {
-			bounds, bok, err := scene.TargetBounds(sc.Built, o.frameObject)
-			if err != nil || !bok {
-				return nil, "", false
-			}
-			return scene.FrameCameraOn(cam, bounds, aspect), trk, true
-		}
-		return cam, trk, ok
+		return resolveCamera(sc, clip, sess, at, float32(c.size.W)/float32(c.size.H), o)
 	}
 
 	sf := &sampledFrame{}
@@ -1135,4 +1253,124 @@ func renderSampledFrame(
 		return sf, render.ErrEmptyRender
 	}
 	return sf, nil
+}
+
+func parseOrbit(s string) (az, el, dist float32, err error) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 2 && len(parts) != 3 {
+		return 0, 0, 0, usagef("-orbit expects az,el[,dist] in degrees (optional metres), got %q", s)
+	}
+	azF, e1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	elF, e2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if e1 != nil || e2 != nil || math.IsNaN(azF) || math.IsInf(azF, 0) || math.IsNaN(elF) || math.IsInf(elF, 0) {
+		return 0, 0, 0, usagef("-orbit angles must be finite numbers, got %q", s)
+	}
+	if elF < -89 || elF > 89 {
+		return 0, 0, 0, usagef("-orbit elevation must be between -89 and 89 degrees, got %v", elF)
+	}
+	var distF float64
+	if len(parts) == 3 {
+		var e3 error
+		distF, e3 = strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+		if e3 != nil || math.IsNaN(distF) || math.IsInf(distF, 0) || distF <= 0 {
+			return 0, 0, 0, usagef("-orbit distance must be positive metres, got %q", parts[2])
+		}
+	}
+	return float32(azF), float32(elF), float32(distF), nil
+}
+
+func parseVec3Flag(flagName, s string) (math3d.Vec3, error) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 3 {
+		return math3d.Vec3{}, usagef("%s expects x,y,z in metres, got %q", flagName, s)
+	}
+	var vals [3]float32
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return math3d.Vec3{}, usagef("%s expects three finite numbers x,y,z, got %q", flagName, s)
+		}
+		vals[i] = float32(v)
+	}
+	return math3d.Vec3{X: vals[0], Y: vals[1], Z: vals[2]}, nil
+}
+
+// resolveCamera chooses the effective camera for a frame according to -orbit, -cam-pos, -view, -frame-object, -look-at, and -focal-length.
+func resolveCamera(sc *scene.Scene, clip *anim.Clip, sess *render.Session, at time.Duration, aspect float32, o *outputFlags) (*scene3d.Camera, string, bool) {
+	fovDeg := float32(40)
+	if o.focalLength > 0 {
+		fovDeg = scene.FocalLengthToFOVDeg(o.focalLength)
+	}
+	if o.orbitSet {
+		bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject)
+		if err != nil || !ok {
+			return nil, "", false
+		}
+		cam := scene.OrbitCamera(bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect)
+		if o.lookAtSet {
+			cam = scene.AimCameraAt(cam, o.lookAt)
+		}
+		return cam, "", true
+	}
+	if o.camPosSet {
+		target := math3d.Vec3{}
+		if o.lookAtSet {
+			target = o.lookAt
+		} else if bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject); err == nil && ok {
+			target = bounds.Center()
+		}
+		return scene.FreeCamera(o.camPos, target, fovDeg, aspect), "", true
+	}
+	if o.view != "" {
+		bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject)
+		if err != nil || !ok {
+			return nil, "", false
+		}
+		cam, err := scene.ViewCamera(bounds, o.view, aspect)
+		if err != nil {
+			return nil, "", false
+		}
+		if o.focalLength > 0 {
+			cam = scene.ApplyFocalLength(cam, o.focalLength)
+			if cam.Projection.Kind == scene3d.ProjectionPerspective {
+				cam = scene.FrameCameraOn(cam, bounds, aspect)
+			}
+		}
+		if o.lookAtSet {
+			cam = scene.AimCameraAt(cam, o.lookAt)
+		}
+		return cam, "", true
+	}
+	var cam *scene3d.Camera
+	var trk string
+	var ok bool
+	if sess != nil {
+		cam, trk, ok = frameCamera(clip, at, sess)
+	} else {
+		if clip != nil {
+			if c3d, cok := clip.Camera(at); cok {
+				cam, trk, ok = c3d, clip.CameraTrack(at), true
+			}
+		}
+		if !ok {
+			cam, ok = sc.Built.ActiveCamera(aspect)
+		}
+	}
+	if !ok {
+		return nil, "", false
+	}
+	if o.focalLength > 0 {
+		cam = scene.ApplyFocalLength(cam, o.focalLength)
+	}
+	if o.frameObject != "" {
+		bounds, bok, err := scene.TargetBounds(sc.Built, o.frameObject)
+		if err != nil || !bok {
+			return nil, "", false
+		}
+		cam = scene.FrameCameraOn(cam, bounds, aspect)
+	}
+	if o.lookAtSet {
+		cam = scene.AimCameraAt(cam, o.lookAt)
+	}
+	return cam, trk, true
 }

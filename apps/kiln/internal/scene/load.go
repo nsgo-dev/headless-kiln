@@ -78,6 +78,11 @@ func Load(path string, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return LoadBytes(path, data, o)
+}
+
+// LoadBytes parses, lints and builds an in-memory scene YAML document whose logical file path is path.
+func LoadBytes(path string, data []byte, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
 	dir := filepath.Dir(path)
 	fsys := o.FS
 	if fsys == nil {

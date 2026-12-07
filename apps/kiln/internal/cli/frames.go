@@ -259,7 +259,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			} else {
 				if o.wantsBeauty() {
-					if o.grid || o.bounds || o.wireframe {
+					if o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos {
 						clip.Pose(t)
 					}
 					applyPostOverlays(sf, in.sc, c, o, tracks, clip.FPS, clip.Loop, n, scenePath, t.Seconds())

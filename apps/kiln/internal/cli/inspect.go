@@ -104,6 +104,10 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		pickStr                   string
 		measureStr                string
 		view                      string
+		orbitStr                  string
+		camPosStr                 string
+		lookAtStr                 string
+		focalLength               float64
 		isolateStr                string
 		hideStr                   string
 	)
@@ -114,6 +118,10 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&pickStr, "pick", "", "semicolon-separated screen pixel coordinates `x,y[;x2,y2...]` in -size to raycast against exact mesh triangles")
 	fs.StringVar(&measureStr, "measure", "", "two comma-separated object `idA,idB` whose closest world-space surface distance is measured")
 	fs.StringVar(&view, "view", "", "standard viewpoint `preset` (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera")
+	fs.StringVar(&orbitStr, "orbit", "", "free orbit camera `az,el[,dist]` in degrees around the scene; excludes -camera and -view")
+	fs.StringVar(&camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres; excludes -camera, -view and -orbit")
+	fs.StringVar(&lookAtStr, "look-at", "", "re-aim the camera at world point `x,y,z` in metres")
+	fs.Float64Var(&focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate during inspection")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide during inspection")
 	return func(args []string) error {
@@ -141,6 +149,46 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			if c.camera != "" {
 				return usagef("-view and -camera cannot be used together")
 			}
+		}
+		camOpts := &outputFlags{view: view, focalLength: focalLength}
+		if strings.TrimSpace(orbitStr) != "" {
+			if c.camera != "" {
+				return usagef("-orbit and -camera cannot be used together")
+			}
+			if view != "" {
+				return usagef("-orbit and -view cannot be used together")
+			}
+			az, el, dist, oerr := parseOrbit(orbitStr)
+			if oerr != nil {
+				return oerr
+			}
+			camOpts.orbitSet, camOpts.orbitAz, camOpts.orbitEl, camOpts.orbitDist = true, az, el, dist
+		}
+		if strings.TrimSpace(camPosStr) != "" {
+			if c.camera != "" {
+				return usagef("-cam-pos and -camera cannot be used together")
+			}
+			if view != "" {
+				return usagef("-cam-pos and -view cannot be used together")
+			}
+			if camOpts.orbitSet {
+				return usagef("-cam-pos and -orbit cannot be used together")
+			}
+			v, verr := parseVec3Flag("-cam-pos", camPosStr)
+			if verr != nil {
+				return verr
+			}
+			camOpts.camPosSet, camOpts.camPos = true, v
+		}
+		if strings.TrimSpace(lookAtStr) != "" {
+			v, verr := parseVec3Flag("-look-at", lookAtStr)
+			if verr != nil {
+				return verr
+			}
+			camOpts.lookAtSet, camOpts.lookAt = true, v
+		}
+		if focalLength != 0 && (math.IsNaN(focalLength) || math.IsInf(focalLength, 0) || focalLength < 4 || focalLength > 1000) {
+			return usagef("-focal-length must be between 4 and 1000 mm, got %v", focalLength)
 		}
 		pickPts, err := parsePickPoints(pickStr, c.size.W, c.size.H)
 		if err != nil {
@@ -193,11 +241,13 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.AnimatedBy = in.clip.AnimatedBy
 			opts.Camera, opts.CameraTrack = cutsceneCamera(in.clip, t)
 		}
-		if view != "" {
-			bounds, ok, err := scene.TargetBounds(in.sc.Built, "")
-			if err == nil && ok {
-				if vcam, verr := scene.ViewCamera(bounds, view, float32(c.size.W)/float32(c.size.H)); verr == nil {
-					opts.Camera, opts.CameraTrack = vcam, view
+		if camOpts.view != "" || camOpts.orbitSet || camOpts.camPosSet || camOpts.lookAtSet || camOpts.focalLength > 0 {
+			if vcam, trk, ok := resolveCamera(in.sc, in.clip, nil, t, float32(c.size.W)/float32(c.size.H), camOpts); ok {
+				opts.Camera = vcam
+				if trk != "" {
+					opts.CameraTrack = trk
+				} else if camOpts.view != "" {
+					opts.CameraTrack = camOpts.view
 				}
 			}
 		}

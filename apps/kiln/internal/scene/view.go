@@ -249,3 +249,98 @@ func framedOrthoHeight(bounds math3d.AABB, right, up math3d.Vec3, aspect, margin
 	projH := max(maxU-minU, 0.1)
 	return max(projH, projW/aspect) * margin
 }
+
+// FocalLengthToFOVDeg converts a 35mm full-frame camera focal length in millimetres (24 mm vertical sensor height, matching Blender's default full-frame sensor) to vertical field of view in degrees.
+func FocalLengthToFOVDeg(mm float64) float32 {
+	if mm <= 0 {
+		return 40
+	}
+	return float32(2.0 * math.Atan(12.0/mm) * 180.0 / math.Pi)
+}
+
+func safeUp(dir math3d.Vec3) math3d.Vec3 {
+	if math.Abs(float64(dir.Y)) > 0.995 {
+		if dir.Y > 0 {
+			return math3d.Vec3{Z: -1}
+		}
+		return math3d.Vec3{Z: 1}
+	}
+	return math3d.Vec3{Y: 1}
+}
+
+// OrbitCamera builds a perspective camera orbiting bounds at spherical azimuth azDeg (0 = +Z front, 90 = +X right) and elevation elDeg (-89..89).
+// When dist > 0, that exact orbit radius in metres is used; otherwise the camera auto-frames bounds.
+func OrbitCamera(bounds math3d.AABB, azDeg, elDeg, dist, fovDeg, aspect float32) *scene3d.Camera {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	if fovDeg <= 0 {
+		fovDeg = 40
+	}
+	azRad := math3d.DegToRad(azDeg)
+	elRad := math3d.DegToRad(elDeg)
+	cosE := float32(math.Cos(float64(elRad)))
+	sinE := float32(math.Sin(float64(elRad)))
+	sinA := float32(math.Sin(float64(azRad)))
+	cosA := float32(math.Cos(float64(azRad)))
+	dir := math3d.Vec3{X: cosE * sinA, Y: sinE, Z: cosE * cosA}.Norm()
+	up := safeUp(dir)
+	if dist <= 0 {
+		return perspectiveFramingCamera(bounds, dir, up, fovDeg, aspect, 1.15)
+	}
+	center := bounds.Center()
+	radius := max(bounds.Size().Len()*0.5, 0.25)
+	pos := center.Add(dir.Scale(dist))
+	near := max(float32(0.05), dist*0.01)
+	far := max(dist+radius*4+20, dist*4+50)
+	cam := scene3d.NewPerspectiveCamera(pos, math3d.DegToRad(fovDeg), aspect, near, far)
+	cam.LookAt(center, up)
+	return cam
+}
+
+// FreeCamera builds a perspective camera at pos aimed at target.
+func FreeCamera(pos, target math3d.Vec3, fovDeg, aspect float32) *scene3d.Camera {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	if fovDeg <= 0 {
+		fovDeg = 40
+	}
+	delta := pos.Sub(target)
+	dist := delta.Len()
+	if dist < 1e-4 {
+		delta = math3d.Vec3{Z: 1}
+		dist = 1
+	}
+	dir := delta.Scale(1 / dist)
+	near := max(float32(0.05), dist*0.01)
+	far := max(dist*10+100, 500)
+	cam := scene3d.NewPerspectiveCamera(pos, math3d.DegToRad(fovDeg), aspect, near, far)
+	cam.LookAt(target, safeUp(dir))
+	return cam
+}
+
+// AimCameraAt returns a copy of cam re-aimed at target while keeping its position and projection.
+func AimCameraAt(cam *scene3d.Camera, target math3d.Vec3) *scene3d.Camera {
+	if cam == nil {
+		return nil
+	}
+	cp := *cam
+	delta := cp.Pos.Sub(target)
+	if delta.LenSq() > 1e-8 {
+		cp.LookAt(target, safeUp(delta.Norm()))
+	}
+	return &cp
+}
+
+// ApplyFocalLength returns a copy of cam whose vertical FOV matches a 35mm full-frame focal length in millimetres (no-op for orthographic cameras or non-positive mm).
+func ApplyFocalLength(cam *scene3d.Camera, mm float64) *scene3d.Camera {
+	if cam == nil || mm <= 0 {
+		return cam
+	}
+	cp := *cam
+	if cp.Projection.Kind == scene3d.ProjectionPerspective {
+		cp.Projection.FOVY = math3d.DegToRad(FocalLengthToFOVDeg(mm))
+	}
+	return &cp
+}
