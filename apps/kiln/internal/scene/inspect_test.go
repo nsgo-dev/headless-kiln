@@ -106,7 +106,7 @@ func TestInspectTwoBox(t *testing.T) {
 	if len(ds) != 0 {
 		t.Errorf("diagnostics on a clean scene:\n%s", dump(ds))
 	}
-	want := Counts{Objects: 6, Drawables: 3, Lights: 1, Cameras: 1, Triangles: 2 + 12 + 12, Meshes: 2, Materials: 1}
+	want := Counts{Objects: 6, Drawables: 3, Lights: 1, Cameras: 1, Vertices: 4 + 24 + 24, Triangles: 2 + 12 + 12, Meshes: 2, Materials: 1}
 	if rep.Counts != want {
 		t.Errorf("counts = %+v, want %+v", rep.Counts, want)
 	}

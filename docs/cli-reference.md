@@ -14,32 +14,53 @@ kiln render [flags] <scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-all-cameras` |  | render every camera in the scene in one pass into directory -o (default out/\<scene name>-cameras); excludes -camera and -view |
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-camera id` |  | render through the camera object with this id instead of the scene's current camera; a camera track of -anim takes over once its first clip starts |
+| `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
+| `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
+| `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
-| `-format format` | `png` | output PNG bit depth format: png (8-bit sRGB) or png16 (16-bit tone-mapped from linear RGBA16Float) |
+| `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
+| `-frame-object id` |  | auto-frame the camera tightly around object id and its descendants (like Blender Numpad .) |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
+| `-grid` |  | overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue) |
+| `-guides` |  | overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames |
+| `-hide ids` |  | comma-separated object ids (and descendants) to hide from rendering |
+| `-ipd metres` | `0.065` | interocular distance in metres between left and right stereo cameras (default 0.065; needs -stereo) |
+| `-isolate ids` |  | comma-separated object ids to isolate (render only these objects and descendants, keeping lights and cameras) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-motion-blur N` | `1` | sub-frame motion-blur samples N per frame (1-64, 1 disables motion blur; needs -anim). Cost grows linearly with N |
 | `-motion-path ids` |  | comma-separated object ids whose animated world-space path is drawn over the rendered image (needs -anim) |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
-| `-o file` |  | output PNG file (default out/\<scene name>.png) |
+| `-o file` |  | output PNG file (default out/\<scene name>.png), or output directory when -all-cameras is set |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
+| `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
+| `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
-| `-shading mode` | `lit` | shading mode: lit, unlit, depth, normal or id |
+| `-shading mode` | `lit` | shading mode: lit, clay (neutral matte override), unlit, depth, normal, id or face-orientation (blue front / red back) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
+| `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
+| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
+| `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background (sky and clear color) as alpha 0 in RGBA PNG; the sky still lights the scene through IBL |
+| `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
+| `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
+| `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
 ## kiln frames
 
@@ -53,12 +74,23 @@ kiln frames [flags] <scene.yaml>
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-camera id` |  | render through the camera object with this id instead of the scene's current camera; a camera track of -anim takes over once its first clip starts |
+| `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
+| `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
+| `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
-| `-format format` | `png` | output PNG bit depth format: png (8-bit sRGB) or png16 (16-bit tone-mapped from linear RGBA16Float) |
+| `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
+| `-frame-object id` |  | auto-frame the camera tightly around object id and its descendants (like Blender Numpad .) |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
 | `-gif` |  | also write anim.gif from the rendered frames |
+| `-grid` |  | overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue) |
+| `-guides` |  | overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames |
+| `-hide ids` |  | comma-separated object ids (and descendants) to hide from rendering |
+| `-ipd metres` | `0.065` | interocular distance in metres between left and right stereo cameras (default 0.065; needs -stereo) |
+| `-isolate ids` |  | comma-separated object ids to isolate (render only these objects and descendants, keeping lights and cameras) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-motion-blur N` | `1` | sub-frame motion-blur samples N per frame (1-64, 1 disables motion blur; needs -anim). Cost grows linearly with N |
@@ -68,18 +100,112 @@ kiln frames [flags] <scene.yaml>
 | `-o dir` |  | output dir (default out/\<scene name>) |
 | `-only list` |  | render only the frames in this comma-separated list, such as 1,7,13, under their own numbers |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
+| `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-range A:B` |  | render frames A:B only, 1-based and inclusive |
+| `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
-| `-shading mode` | `lit` | shading mode: lit, unlit, depth, normal or id |
+| `-shading mode` | `lit` | shading mode: lit, clay (neutral matte override), unlit, depth, normal, id or face-orientation (blue front / red back) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
+| `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
+| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
+| `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background (sky and clear color) as alpha 0 in RGBA PNG; the sky still lights the scene through IBL |
+| `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
+| `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
+| `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+
+## kiln views
+
+Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
+
+```sh
+kiln views [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-camera id` |  | render through the camera object with this id instead of the scene's current camera; a camera track of -anim takes over once its first clip starts |
+| `-cols N` | `3` | number of grid columns N in the sheet |
+| `-dir directory` |  | optional directory to also save each individual \<view>.png tile |
+| `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
+| `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
+| `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
+| `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
+| `-o file` |  | output labelled sheet PNG file (default out/\<scene name>-views.png) |
+| `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id or face-orientation |
+| `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
+| `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
+| `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
+| `-views string` | `front,right,back,left,top,iso` | comma-separated viewpoints to render (front, back, right, left, top, bottom, iso) |
+| `-wireframe` |  | overlay depth-tested 1 px triangle edges on each view |
+| `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+
+## kiln turntable
+
+Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4.
+
+```sh
+kiln turntable [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-elevation degrees` | `20` | camera elevation angle in degrees (-85 to 85) |
+| `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8) |
+| `-format format` | `png` | output image format: png, png16, hdr or exr |
+| `-fov degrees` | `40` | camera vertical field of view in degrees (10 to 120) |
+| `-fps N` | `12` | playback frames per second N for GIF/MP4 (1-240) |
+| `-frames N` | `24` | number of evenly spaced 360-degree orbit frames N (2-360) |
+| `-fxaa mode` | `auto` | FXAA post-process mode: auto, on or off |
+| `-gif` |  | also write a seamlessly looping anim.gif |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH |
+| `-msaa N` |  | multisample count N, 1 or 4 (0 follows the scene) |
+| `-o dir` |  | output dir (default out/\<scene name>-turntable) |
+| `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id or face-orientation |
+| `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |
+| `-sheet` | `true` | write contact.png with every turntable frame labelled by number |
+| `-size WxH` | `480x270` | output size WxH |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
+| `-target id` |  | optional object id (and descendants) to orbit instead of the whole scene |
+| `-transparent` |  | write background as alpha 0 in RGBA PNG (excludes -gif and -mp4) |
+| `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
+| `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+
+## kiln batch
+
+Run a YAML render queue (multiple cameras, viewpoints, shading modes, lighting overrides or poses), reusing loaded scenes across jobs.
+
+```sh
+kiln batch [flags] <jobs.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-continue` |  | continue running remaining jobs after a job fails |
+| `-json` |  | write one JSON document to stdout, also on failure |
 
 ## kiln bake
 
@@ -106,7 +232,7 @@ kiln bake [flags] <scene.yaml>
 
 ## kiln export
 
-Export a 3D scene and optional timeline cutscene to a binary glTF (.glb) file.
+Export a 3D scene (and optional timeline cutscene or posed frame) to .glb, .obj or .stl.
 
 ```sh
 kiln export [flags] <scene.yaml>
@@ -114,10 +240,28 @@ kiln export [flags] <scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml) to sample into glTF animation channels |
+| `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml): embedded as glTF animation for .glb, or posed via -t/-frame |
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
+| `-frame frame` |  | 1-based pose frame before exporting static geometry (needs -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output .glb file (default out/\<scene name>.glb) |
+| `-o file` |  | output file ending in .glb, .obj or .stl (default out/\<scene name>.glb) |
+| `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
+| `-t seconds` |  | pose time in seconds before exporting static geometry (needs -anim; excludes -frame) |
+
+## kiln diff
+
+Compare two PNG renders pixel-by-pixel (metrics, diff bounding box and optional visual diff).
+
+```sh
+kiln diff [flags] <a.png> <b.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fail-on-diff` |  | exit 1 when any pixel differs beyond -threshold |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | optional output PNG file for a labelled A \| B \| DIFF visual comparison image |
+| `-threshold N` |  | per-channel tolerance N (0-255): pixels within N on every channel count as identical |
 
 ## kiln inspect
 
@@ -135,16 +279,22 @@ kiln inspect [flags] <scene.yaml>
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
 | `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-hide ids` |  | comma-separated object ids to hide during inspection |
+| `-isolate ids` |  | comma-separated object ids to isolate during inspection |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-measure idA,idB` |  | two comma-separated object idA,idB whose closest world-space surface distance is measured |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-nodes` |  | add one record per object: world transform, bounds, triangles and where it lands on screen |
+| `-pick x,y[;x2,y2...]` |  | semicolon-separated screen pixel coordinates x,y\[;x2,y2...\] in -size to raycast against exact mesh triangles |
 | `-render` |  | also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
+| `-topology` |  | audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding) |
 | `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
+| `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera |
 
 ## kiln check
 

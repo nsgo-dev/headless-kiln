@@ -51,7 +51,7 @@ type command struct {
 }
 
 // commands are kiln's subcommands in the order kiln help lists them, help itself last. A command joins the table only once it is implemented.
-var commands = []*command{renderCommand, framesCommand, bakeCommand, exportCommand, inspectCommand, checkCommand, schemaCommand}
+var commands = []*command{renderCommand, framesCommand, viewsCommand, turntableCommand, batchCommand, bakeCommand, exportCommand, diffCommand, inspectCommand, checkCommand, schemaCommand}
 
 // helpSummary is the help subcommand's line in the listing.
 const helpSummary = "Show the commands, or one command's flags"

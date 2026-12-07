@@ -76,13 +76,16 @@ type LightmapInfo struct {
 
 // Counts are the sizes of the built scene.
 type Counts struct {
-	Objects   int `json:"objects"`
-	Drawables int `json:"drawables"`
-	Lights    int `json:"lights"`
-	Cameras   int `json:"cameras"`
-	Triangles int `json:"triangles"`
-	Meshes    int `json:"meshes"`
-	Materials int `json:"materials"`
+	Objects             int `json:"objects"`
+	Drawables           int `json:"drawables"`
+	Lights              int `json:"lights"`
+	Cameras             int `json:"cameras"`
+	Vertices            int `json:"vertices"`
+	Triangles           int `json:"triangles"`
+	DegenerateTriangles int `json:"degenerateTriangles,omitempty"`
+	SkinnedObjects      int `json:"skinnedObjects,omitempty"`
+	Meshes              int `json:"meshes"`
+	Materials           int `json:"materials"`
 }
 
 // Vec is a 3D vector rounded to 4 decimals.
@@ -120,8 +123,11 @@ type NodeInfo struct {
 	// AABB bounds the geometry the object itself draws, SubtreeAABB that of the object and its descendants; each is absent when there is none.
 	AABB                *Box        `json:"aabb,omitempty"`
 	SubtreeAABB         *Box        `json:"subtreeAabb,omitempty"`
+	Vertices            int         `json:"vertices,omitempty"`
 	Triangles           int         `json:"triangles"`
 	DegenerateTriangles int         `json:"degenerateTriangles"`
+	HasUV               *bool       `json:"hasUV,omitempty"`
+	SkinJoints          int         `json:"skinJoints,omitempty"`
 	CastsShadow         bool        `json:"castsShadow"`
 	Screen              *ScreenInfo `json:"screen,omitempty"`
 	// VisibleAfterRender is whether any part of the object survived the renderer's culling; set by kiln inspect -render.
@@ -216,9 +222,13 @@ type objInfo struct {
 	own, sub math3d.AABB // bounds of the drawables of the object, and of its subtree
 	draws    []int       // indices into inspector.draws of the object's own drawables
 	subDraws []int       // and of its subtree's, own first, then each child's in order
-	tris     int
-	degen    int
-	casts    bool
+	verts      int
+	tris       int
+	degen      int
+	hasUV      bool
+	hasParts   bool
+	skinJoints int
+	casts      bool
 	screen   screenInfo
 	isLight  bool
 	isCamera bool
@@ -269,10 +279,19 @@ func newInspector(s *Scene, o InspectOptions) *inspector {
 		if owner == nil {
 			continue
 		}
+		if j := drawableSkinJoints(d); j > owner.skinJoints {
+			owner.skinJoints = j
+		}
 		for pi := range d.Parts {
-			t, dg := countTriangles(d.Parts[pi].Mesh)
+			m := d.Parts[pi].Mesh
+			t, dg := countTriangles(m)
+			owner.verts += len(m.Positions)
 			owner.tris += t
 			owner.degen += dg
+			owner.hasParts = true
+			if len(m.UVs) > 0 {
+				owner.hasUV = true
+			}
 		}
 		if !shown(d.Node) {
 			continue
@@ -451,7 +470,12 @@ func (in *inspector) counts() Counts {
 		Materials: in.s.Built.Materials,
 	}
 	for _, oi := range in.objs {
+		c.Vertices += oi.verts
 		c.Triangles += oi.tris
+		c.DegenerateTriangles += oi.degen
+		if oi.skinJoints > 0 {
+			c.SkinnedObjects++
+		}
 	}
 	return c
 }
@@ -913,7 +937,11 @@ func toParentSpace(p math3d.Transform, d math3d.Vec3) math3d.Vec3 {
 func (in *inspector) nodes() []NodeInfo {
 	out := make([]NodeInfo, 0, len(in.objs))
 	for _, oi := range in.objs {
-		ni := NodeInfo{ID: oi.id, Kind: oi.kind(), Triangles: oi.tris, DegenerateTriangles: oi.degen, CastsShadow: oi.casts}
+		ni := NodeInfo{ID: oi.id, Kind: oi.kind(), Vertices: oi.verts, Triangles: oi.tris, DegenerateTriangles: oi.degen, SkinJoints: oi.skinJoints, CastsShadow: oi.casts}
+		if oi.hasParts {
+			u := oi.hasUV
+			ni.HasUV = &u
+		}
 		if oi.parent != nil {
 			ni.Parent = oi.parent.id
 		}

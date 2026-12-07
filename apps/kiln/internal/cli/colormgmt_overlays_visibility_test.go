@@ -1,0 +1,122 @@
+package cli
+
+import (
+	"image/color"
+	"path/filepath"
+	"testing"
+)
+
+func TestColorOverlaysVisibilityCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+
+	// Step 1: Color management overrides (-exposure, -tonemap agx, -tonemap falsecolor, -gamma).
+	outBase := filepath.Join(t.TempDir(), "base.png")
+	outBright := filepath.Join(t.TempDir(), "bright.png")
+	outAgX := filepath.Join(t.TempDir(), "agx.png")
+	outFC := filepath.Join(t.TempDir(), "fc.png")
+
+	code, stBase, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-o", outBase, "-json")
+	if code != ExitOK {
+		t.Fatalf("base: exit %d, stderr=%s", code, stderr)
+	}
+	code, stBright, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-exposure", "2.0", "-o", outBright, "-json")
+	if code != ExitOK {
+		t.Fatalf("exposure +2: exit %d, stderr=%s", code, stderr)
+	}
+	code, stAgX, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-tonemap", "agx", "-gamma", "2.2", "-o", outAgX, "-json")
+	if code != ExitOK {
+		t.Fatalf("tonemap agx: exit %d, stderr=%s", code, stderr)
+	}
+	code, stFC, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-tonemap", "falsecolor", "-o", outFC, "-json")
+	if code != ExitOK {
+		t.Fatalf("tonemap falsecolor: exit %d, stderr=%s", code, stderr)
+	}
+	var dBase, dBright, dAgX, dFC renderResult
+	decodeOne(t, stBase, &dBase)
+	decodeOne(t, stBright, &dBright)
+	decodeOne(t, stAgX, &dAgX)
+	decodeOne(t, stFC, &dFC)
+	if dBright.ExposureEV == nil || *dBright.ExposureEV != 2.0 || dBright.PixelSHA256 == dBase.PixelSHA256 {
+		t.Errorf("exposure override ineffective: %+v", dBright)
+	}
+	if dAgX.ToneMap != "agx" || dAgX.Gamma != 2.2 || dAgX.PixelSHA256 == dBase.PixelSHA256 {
+		t.Errorf("agx+gamma override ineffective: %+v", dAgX)
+	}
+	if dFC.ToneMap != "falsecolor" || dFC.PixelSHA256 == dBase.PixelSHA256 {
+		t.Errorf("falsecolor ineffective: %+v", dFC)
+	}
+	// Verify +2 EV actually made the image brighter on average.
+	avgLuma := func(path string) int64 {
+		im := decodePNGFile(t, path)
+		var sum int64
+		for y := range im.Bounds().Dy() {
+			for x := range im.Bounds().Dx() {
+				c := im.RGBAAt(x, y)
+				sum += int64(c.R) + int64(c.G) + int64(c.B)
+			}
+		}
+		return sum
+	}
+	if avgLuma(outBright) <= avgLuma(outBase) {
+		t.Errorf("+2 EV image was not brighter than base: %d <= %d", avgLuma(outBright), avgLuma(outBase))
+	}
+
+	// Step 2: Face orientation, grid, bounds, guides, stamp.
+	outFO := filepath.Join(t.TempDir(), "fo.png")
+	if code, _, stderr := runCapture(t, "render", spinScene, "-size", "48x27", "-shading", "face-orientation", "-o", outFO); code != ExitOK {
+		t.Fatalf("face-orientation: exit %d, stderr=%s", code, stderr)
+	}
+	foImg := decodePNGFile(t, outFO)
+	bluePx := 0
+	for y := range 27 {
+		for x := range 48 {
+			c := foImg.RGBAAt(x, y)
+			if c.B > c.R+40 && c.B > 80 {
+				bluePx++
+			}
+		}
+	}
+	if bluePx < 30 {
+		t.Errorf("face-orientation painted only %d blue front-face pixels, want >= 30", bluePx)
+	}
+
+	outOv := filepath.Join(t.TempDir(), "overlays.png")
+	if code, _, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-grid", "-bounds", "-guides", "-stamp", "-o", outOv); code != ExitOK {
+		t.Fatalf("overlays: exit %d, stderr=%s", code, stderr)
+	}
+	ovImg := decodePNGFile(t, outOv)
+	// Bottom row should be darkened by the -stamp burn-in strip (#0c0e12).
+	bot := ovImg.RGBAAt(0, 35)
+	if bot != (color.RGBA{R: 12, G: 14, B: 18, A: 255}) {
+		t.Errorf("bottom-left pixel = %v, want stamp bar background #0c0e12", bot)
+	}
+
+	// Step 3: -isolate and -hide visibility overrides.
+	if code, _, _ := runCapture(t, "render", spinScene, "-isolate", "no_such", "-o", filepath.Join(t.TempDir(), "x.png")); code != ExitUsage {
+		t.Errorf("-isolate unknown: exit %d, want ExitUsage", code)
+	}
+	if code, _, _ := runCapture(t, "render", spinScene, "-hide", "no_such", "-o", filepath.Join(t.TempDir(), "x.png")); code != ExitUsage {
+		t.Errorf("-hide unknown: exit %d, want ExitUsage", code)
+	}
+	outIso := filepath.Join(t.TempDir(), "iso_crate.png")
+	code, stIso, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-isolate", "crate", "-o", outIso, "-json")
+	if code != ExitOK {
+		t.Fatalf("-isolate crate: exit %d, stderr=%s", code, stderr)
+	}
+	var dIso renderResult
+	decodeOne(t, stIso, &dIso)
+	if dIso.PixelSHA256 == dBase.PixelSHA256 {
+		t.Error("-isolate crate produced identical pixels to full scene (ground should be hidden)")
+	}
+	outHide := filepath.Join(t.TempDir(), "hide_ground.png")
+	code, stHide, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-hide", "ground", "-o", outHide, "-json")
+	if code != ExitOK {
+		t.Fatalf("-hide ground: exit %d, stderr=%s", code, stderr)
+	}
+	var dHide renderResult
+	decodeOne(t, stHide, &dHide)
+	// In spin.scene.yaml, hiding ground leaves only crate, so pixels must match -isolate crate!
+	if dHide.PixelSHA256 != dIso.PixelSHA256 {
+		t.Errorf("-hide ground (%s) != -isolate crate (%s)", dHide.PixelSHA256, dIso.PixelSHA256)
+	}
+}

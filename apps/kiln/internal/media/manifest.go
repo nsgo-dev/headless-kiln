@@ -49,8 +49,17 @@ type Manifest struct {
 	Panorama         string   `json:"panorama,omitempty"`
 	MotionBlur       int      `json:"motionBlur,omitempty"`
 	Shutter          float64  `json:"shutter,omitempty"`
-	MotionPath       []string `json:"motionPath,omitempty"`
-	SPP              int      `json:"spp,omitempty"`
+	MotionPath       []string  `json:"motionPath,omitempty"`
+	Region           []int             `json:"region,omitempty"`
+	DepthRange       []float32         `json:"depthRange,omitempty"`
+	Passes           []string          `json:"passes,omitempty"`
+	IDMap            map[string]string `json:"idMap,omitempty"`
+	Wireframe        bool              `json:"wireframe,omitempty"`
+	ToneMap          string            `json:"tonemap,omitempty"`
+	ExposureEV       *float64          `json:"exposureEv,omitempty"`
+	Gamma            float64           `json:"gamma,omitempty"`
+	Stereo           string            `json:"stereo,omitempty"`
+	SPP              int               `json:"spp,omitempty"`
 	Bounces          int      `json:"bounces,omitempty"`
 	Seed             uint64   `json:"seed,omitempty"`
 	// Renderer, GOARCH and GoVersion identify what produced the pixels.
@@ -79,7 +88,9 @@ type ManifestFrame struct {
 	Frame int     `json:"frame"`
 	T     float64 `json:"t"`
 	// File is the PNG's name in the frames directory.
-	File string `json:"file"`
+	File string `json:"file,omitempty"`
+	// Passes maps each auxiliary AOV pass name (unlit, depth, normal, id) to its filename in the frames directory.
+	Passes map[string]string `json:"passes,omitempty"`
 	// CameraTrack names the cutscene camera track the frame was rendered through; empty when it was the scene's camera.
 	CameraTrack string `json:"cameraTrack,omitempty"`
 	// PixelSHA256 hashes the RGBA pixel buffer, not the PNG bytes, so it does not depend on the PNG encoder.

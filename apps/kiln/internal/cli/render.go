@@ -65,16 +65,41 @@ type renderResult struct {
 	Shutter    float64 `json:"shutter,omitempty"`
 	// MotionPath lists the object ids drawn by -motion-path.
 	MotionPath []string `json:"motionPath,omitempty"`
+	// Region records [x, y, w, h] when -region crops the render.
+	Region []int `json:"region,omitempty"`
+	// DepthRange records [near, far] when -depth-range is set.
+	DepthRange []float32 `json:"depthRange,omitempty"`
+	// Passes maps each written pass name (beauty, unlit, depth, normal, id) to its output file when -passes is set.
+	Passes map[string]string `json:"passes,omitempty"`
+	// IDMap maps "#rrggbb" hex colours to scene object IDs when the id pass is rendered.
+	IDMap map[string]string `json:"idMap,omitempty"`
+	// Wireframe is true when -wireframe edges were drawn over the frame.
+	Wireframe bool `json:"wireframe,omitempty"`
+	// Color management overrides when explicitly set.
+	ToneMap    string   `json:"tonemap,omitempty"`
+	ExposureEV *float64 `json:"exposureEv,omitempty"`
+	Gamma      float64  `json:"gamma,omitempty"`
+	Stereo     string   `json:"stereo,omitempty"`
 	// Renderer, SPP, Bounces and Seed are set when -renderer pathtrace is used.
 	Renderer string `json:"renderer,omitempty"`
 	SPP      int    `json:"spp,omitempty"`
 	Bounces  int    `json:"bounces,omitempty"`
 	Seed     uint64 `json:"seed,omitempty"`
 	// GOARCH is recorded because pixels are exact only within one architecture.
-	GOARCH      string       `json:"goarch"`
-	PixelSHA256 string       `json:"pixelSha256,omitempty"`
-	MS          int64        `json:"ms"`
-	Render      *renderStats `json:"render,omitempty"`
+	GOARCH      string               `json:"goarch"`
+	PixelSHA256 string               `json:"pixelSha256,omitempty"`
+	MS          int64                `json:"ms"`
+	Render      *renderStats         `json:"render,omitempty"`
+	Cameras     []cameraRenderResult `json:"cameras,omitempty"`
+}
+
+// cameraRenderResult records one camera's output when -all-cameras is set.
+type cameraRenderResult struct {
+	Camera      string            `json:"camera"`
+	File        string            `json:"file"`
+	PixelSHA256 string            `json:"pixelSha256,omitempty"`
+	Passes      map[string]string `json:"passes,omitempty"`
+	MS          int64             `json:"ms"`
 }
 
 // renderStats is what the renderer reports about one frame.
@@ -93,14 +118,24 @@ func statsOf(st render.Stats) *renderStats {
 func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	o := addOutputFlags(fs)
-	var out string
-	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<scene name>.png)")
+	var (
+		out        string
+		allCameras bool
+	)
+	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<scene name>.png), or output directory when -all-cameras is set")
+	fs.BoolVar(&allCameras, "all-cameras", false, "render every camera in the scene in one pass into directory -o (default out/<scene name>-cameras); excludes -camera and -view")
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
 		}
 		if err := o.validate(fs, c); err != nil {
 			return err
+		}
+		if allCameras && c.camera != "" {
+			return usagef("-all-cameras and -camera cannot be used together")
+		}
+		if allCameras && o.view != "" {
+			return usagef("-all-cameras and -view cannot be used together")
 		}
 		if len(args) != 1 {
 			return usagef("render takes one scene file, got %d arguments", len(args))
@@ -110,19 +145,34 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		scenePath := args[0]
 		if out == "" {
-			out = filepath.Join("out", sceneBase(scenePath)+".png")
+			if allCameras {
+				out = filepath.Join("out", sceneBase(scenePath)+"-cameras")
+			} else {
+				out = filepath.Join("out", sceneBase(scenePath)+render.FormatExt(o.format))
+			}
 		}
 		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
 			return err
 		}
+		outW, outH := o.outputSize(c)
 		doc := renderResult{
 			result: result{Version: jsonVersion, Command: "render", Diagnostics: in.ds},
 			Scene:  scenePath, Anim: c.anim, T: c.t,
-			Width: c.size.W, Height: c.size.H, SS: c.ss,
+			Width: outW, Height: outH, SS: c.ss,
 			Format: o.format, Transparent: o.transparent, Panorama: o.panorama,
 			MotionPath: o.motionPathIDs,
+			Region:     o.regionSlice(),
+			DepthRange: o.depthRangeSlice(),
+			Wireframe:  o.wireframe,
+			ToneMap:    o.tonemap,
+			Gamma:      o.gamma,
+			Stereo:     o.stereo,
 			GOARCH:     runtime.GOARCH,
+		}
+		if o.exposureSet {
+			ev := o.exposureEV
+			doc.ExposureEV = &ev
 		}
 		if o.shading != render.ShadingLit {
 			doc.Shading = o.shading
@@ -138,6 +188,17 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if o.transparent && (len(in.sc.Built.FogVolumes) > 0 || len(in.sc.Built.SmokeDomains) > 0) {
 			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
+		}
+		if o.frameObject != "" && in.sc.Built.Objects[o.frameObject] == nil {
+			return usagef("-frame-object: unknown object id %q", o.frameObject)
+		}
+		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restoreVis()
+		if o.studio {
+			defer scene.ApplyStudioLighting(in.sc.Built)()
 		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
@@ -168,13 +229,179 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.FogShadowSamples = sess.Options().FogShadowSamples
 		}
 		warnedFOV := false
-		img, preview, frameCam, track, st, extra, noCam, ferr := renderSampledFrame(in.sc, in.clip, sess, c, o, t, &warnedFOV)
-		doc.CameraTrack = track
-		if len(extra) > 0 {
-			doc.Diagnostics = append(doc.Diagnostics, extra...)
+		var (
+			sf   *sampledFrame
+			ferr error
+		)
+		if allCameras {
+			if len(in.sc.Built.Cameras) == 0 {
+				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
+				if sess != nil {
+					if err := sess.Close(); err != nil {
+						return err
+					}
+				}
+				return a.finish(c.json, &doc, &doc.result)
+			}
+			if err := os.MkdirAll(out, 0o755); err != nil {
+				if sess != nil {
+					_ = sess.Close()
+				}
+				return err
+			}
+			if o.wantsIDMap() {
+				doc.IDMap = render.ObjectIDMap(in.sc.Built)
+			}
+			auxList := o.auxPasses()
+			var fps int
+			var loop bool
+			if in.clip != nil {
+				fps, loop = in.clip.FPS, in.clip.Loop
+			}
+			for idx, scCam := range in.sc.Built.Cameras {
+				if scCam == nil || scCam.Node == nil || !scCam.Node.EffectiveVisible() || !scCam.Node.EffectiveEnabled() {
+					continue
+				}
+				camName := scCam.Object
+				if scCam.ModelNode != "" {
+					if camName != "" {
+						camName += "-" + scCam.ModelNode
+					} else {
+						camName = scCam.ModelNode
+					}
+				}
+				if camName == "" {
+					camName = fmt.Sprintf("camera-%d", idx+1)
+				}
+				restoreCam := scene.SetActiveCameraPtr(in.sc.Built, scCam)
+				var sf *sampledFrame
+				var ferr error
+				if o.wantsBeauty() {
+					sf, ferr = renderSampledFrame(in.sc, in.clip, sess, c, o, t, &warnedFOV)
+				} else {
+					sf = &sampledFrame{}
+					if in.clip != nil {
+						in.clip.Pose(t)
+					}
+					var ok bool
+					sf.cam, sf.track, ok = frameCamera(in.clip, t, sess)
+					sf.noCam = !ok
+				}
+				if len(sf.extra) > 0 {
+					doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
+				}
+				if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+					restoreCam()
+					if sess != nil {
+						_ = sess.Close()
+					}
+					return ferr
+				}
+				if errors.Is(ferr, render.ErrEmptyRender) {
+					doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, sf.stats))
+				}
+				var auxImgs map[string]*image.RGBA
+				if len(auxList) > 0 {
+					if in.clip != nil {
+						in.clip.Pose(t)
+					}
+					auxImgs = make(map[string]*image.RGBA, len(auxList))
+					for _, p := range auxList {
+						pImg, perr := sess.FramePass(sf.cam, p)
+						if perr != nil {
+							restoreCam()
+							_ = sess.Close()
+							return perr
+						}
+						auxImgs[p] = pImg
+					}
+				}
+				restoreCam()
+
+				camOut := filepath.Join(out, sanitizeFilePart(camName)+render.FormatExt(o.format))
+				cr := cameraRenderResult{Camera: camName, File: camOut, MS: sf.stats.Elapsed.Milliseconds()}
+				if len(o.passes) > 0 {
+					cr.Passes = make(map[string]string, len(o.passes))
+				}
+				if o.format == render.FormatEXR && len(o.passes) > 0 {
+					pixHash, werr := writeMultiLayerEXR(camOut, o, sf, auxImgs)
+					if werr != nil {
+						if sess != nil {
+							_ = sess.Close()
+						}
+						return werr
+					}
+					cr.PixelSHA256 = pixHash
+					for _, p := range o.passes {
+						cr.Passes[p] = camOut
+					}
+					if !c.json {
+						fmt.Fprintln(a.stdout, camOut)
+					}
+				} else {
+					if o.wantsBeauty() {
+						if in.clip != nil && (o.grid || o.bounds || o.wireframe) {
+							in.clip.Pose(t)
+						}
+						applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
+						pixHash, werr := writeSampledOutput(camOut, o.format, sf)
+						if werr != nil {
+							if sess != nil {
+								_ = sess.Close()
+							}
+							return werr
+						}
+						cr.PixelSHA256 = pixHash
+						if len(o.passes) > 0 {
+							cr.Passes[render.PassBeauty] = camOut
+						}
+						if !c.json {
+							fmt.Fprintln(a.stdout, camOut)
+						}
+					}
+					for _, p := range auxList {
+						pPath := passOutputPath(camOut, p)
+						if werr := writePNGFile(pPath, auxImgs[p]); werr != nil {
+							if sess != nil {
+								_ = sess.Close()
+							}
+							return werr
+						}
+						cr.Passes[p] = pPath
+						if !c.json {
+							fmt.Fprintln(a.stdout, pPath)
+						}
+					}
+				}
+				doc.Cameras = append(doc.Cameras, cr)
+				doc.MS += cr.MS
+			}
+			if sess != nil {
+				if err := sess.Close(); err != nil {
+					return err
+				}
+			}
+			diag.Sort(doc.Diagnostics)
+			return a.finish(c.json, &doc, &doc.result)
+		}
+
+		if o.wantsBeauty() {
+			sf, ferr = renderSampledFrame(in.sc, in.clip, sess, c, o, t, &warnedFOV)
+		} else {
+			sf = &sampledFrame{}
+			if in.clip != nil {
+				in.clip.Pose(t)
+			}
+			var ok bool
+			sf.cam, sf.track, ok = frameCamera(in.clip, t, sess)
+			sf.noCam = !ok
+		}
+		doc.CameraTrack = sf.track
+		if len(sf.extra) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
 			diag.Sort(doc.Diagnostics)
 		}
-		if noCam {
+		if sf.noCam {
 			doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
 			if sess != nil {
 				if err := sess.Close(); err != nil {
@@ -183,29 +410,94 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		if sess != nil {
-			if err := sess.Close(); err != nil && ferr == nil {
-				ferr = err
+		if diag.HasErrors(sf.extra) {
+			if sess != nil {
+				_ = sess.Close()
 			}
-		}
-		if diag.HasErrors(extra) {
 			return a.finish(c.json, &doc, &doc.result)
 		}
 		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+			if sess != nil {
+				_ = sess.Close()
+			}
 			return ferr
 		}
 		if errors.Is(ferr, render.ErrEmptyRender) {
-			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, st))
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, sf.stats))
 		}
-		if len(o.motionPathIDs) > 0 {
-			img, _ = applyMotionPathOverlay(img, preview, frameCam, o.motionPathIDs, tracks, in.clip.FPS, in.clip.Loop, poseFrameIndex(c, in.clip, t))
+		// Render any auxiliary AOV passes on the same session before closing it.
+		auxList := o.auxPasses()
+		var auxImgs map[string]*image.RGBA
+		if len(auxList) > 0 {
+			if in.clip != nil {
+				in.clip.Pose(t)
+			}
+			auxImgs = make(map[string]*image.RGBA, len(auxList))
+			for _, p := range auxList {
+				pImg, perr := sess.FramePass(sf.cam, p)
+				if perr != nil {
+					_ = sess.Close()
+					return perr
+				}
+				auxImgs[p] = pImg
+			}
 		}
-		if err := writePNGFile(out, img); err != nil {
-			return err
+		if sess != nil {
+			if err := sess.Close(); err != nil {
+				return err
+			}
 		}
-		doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, render.PixelHashImage(img), st.Elapsed.Milliseconds(), statsOf(st)
-		if !c.json {
-			fmt.Fprintln(a.stdout, out)
+		if o.wantsIDMap() {
+			doc.IDMap = render.ObjectIDMap(in.sc.Built)
+		}
+		if len(o.passes) > 0 {
+			doc.Passes = make(map[string]string, len(o.passes))
+		}
+		if o.format == render.FormatEXR && len(o.passes) > 0 {
+			pixHash, err := writeMultiLayerEXR(out, o, sf, auxImgs)
+			if err != nil {
+				return err
+			}
+			doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, pixHash, sf.stats.Elapsed.Milliseconds(), statsOf(sf.stats)
+			for _, p := range o.passes {
+				doc.Passes[p] = out
+			}
+			if !c.json {
+				fmt.Fprintln(a.stdout, out)
+			}
+		} else {
+			if o.wantsBeauty() {
+				if in.clip != nil && (o.grid || o.bounds || o.wireframe) {
+					in.clip.Pose(t)
+				}
+				var fps int
+				var loop bool
+				if in.clip != nil {
+					fps, loop = in.clip.FPS, in.clip.Loop
+				}
+				applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
+				pixHash, err := writeSampledOutput(out, o.format, sf)
+				if err != nil {
+					return err
+				}
+				doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, pixHash, sf.stats.Elapsed.Milliseconds(), statsOf(sf.stats)
+				if len(o.passes) > 0 {
+					doc.Passes[render.PassBeauty] = out
+				}
+				if !c.json {
+					fmt.Fprintln(a.stdout, out)
+				}
+			}
+			for _, p := range auxList {
+				pPath := passOutputPath(out, p)
+				if err := writePNGFile(pPath, auxImgs[p]); err != nil {
+					return err
+				}
+				doc.Passes[p] = pPath
+				if !c.json {
+					fmt.Fprintln(a.stdout, pPath)
+				}
+			}
 		}
 		return a.finish(c.json, &doc, &doc.result)
 	}
@@ -381,4 +673,19 @@ func clearRGBA() color.RGBA {
 // renderOptions returns the render.Options the shared flags ask for.
 func (c *common) renderOptions() render.Options {
 	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, FXAA: c.fxaaMode, ShadowRes: c.shadow, FogShadowSamples: c.fogShadowSamples}
+}
+
+func sanitizeFilePart(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "camera"
+	}
+	return b.String()
 }

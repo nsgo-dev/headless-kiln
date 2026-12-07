@@ -1,0 +1,243 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// viewsCommand renders a Blender-style multi-angle orthographic + isometric turnaround sheet of a scene or target object.
+var viewsCommand = &command{
+	name:    "views",
+	args:    "<scene.yaml>",
+	summary: "Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso)",
+	define:  defineViews,
+}
+
+type viewTileResult struct {
+	View        string `json:"view"`
+	File        string `json:"file,omitempty"`
+	PixelSHA256 string `json:"pixelSha256"`
+	MS          int64  `json:"ms"`
+}
+
+type viewsResult struct {
+	result
+	Scene       string           `json:"scene"`
+	Target      string           `json:"target,omitempty"`
+	File        string           `json:"file,omitempty"`
+	TileWidth   int              `json:"tileWidth"`
+	TileHeight  int              `json:"tileHeight"`
+	Cols        int              `json:"cols"`
+	Shading     string           `json:"shading,omitempty"`
+	Wireframe   bool             `json:"wireframe,omitempty"`
+	GOARCH      string           `json:"goarch"`
+	PixelSHA256 string           `json:"pixelSha256,omitempty"`
+	Views       []viewTileResult `json:"views,omitempty"`
+}
+
+func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
+	c := addCommon(fs, true, true)
+	c.size = size{W: 320, H: 240}
+	var (
+		out            string
+		dir            string
+		viewsStr       string
+		target         string
+		cols           int
+		shading        string
+		wireframe      bool
+		wireframeColor string
+		probes         string
+		isolateStr     string
+		hideStr        string
+		studio         bool
+	)
+	fs.StringVar(&out, "o", "", "output labelled sheet PNG `file` (default out/<scene name>-views.png)")
+	fs.StringVar(&dir, "dir", "", "optional `directory` to also save each individual <view>.png tile")
+	fs.StringVar(&viewsStr, "views", strings.Join(scene.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
+	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
+	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
+	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id or face-orientation")
+	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
+	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
+	fs.StringVar(&probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto or off")
+	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
+	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
+	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
+	return func(args []string) error {
+		if err := c.validate(fs); err != nil {
+			return err
+		}
+		if len(args) != 1 {
+			return usagef("views takes one scene file, got %d arguments", len(args))
+		}
+		if c.tSet && c.anim == "" {
+			return usagef("-t needs -anim: without an animation nothing moves")
+		}
+		if cols < 1 {
+			return usagef("-cols must be positive, got %d", cols)
+		}
+		shading = strings.ToLower(strings.TrimSpace(shading))
+		if _, err := render.ParseShading(shading); err != nil {
+			return usagef("-shading must be lit, clay, unlit, depth, normal or id, got %q", shading)
+		}
+		probes = strings.ToLower(strings.TrimSpace(probes))
+		if probes != "auto" && probes != "off" {
+			return usagef("-probes must be auto or off, got %q", probes)
+		}
+		wireCol := render.DefaultWireframeColor
+		if !wireframe && strings.TrimSpace(wireframeColor) != "" {
+			return usagef("-wireframe-color needs -wireframe")
+		}
+		if strings.TrimSpace(wireframeColor) != "" {
+			var err error
+			if wireCol, err = parseHexColor(wireframeColor); err != nil {
+				return err
+			}
+		}
+		var viewList []string
+		for _, raw := range strings.Split(viewsStr, ",") {
+			v := strings.ToLower(strings.TrimSpace(raw))
+			if !scene.ValidView(v) {
+				return usagef("-views: unknown view %q (want front, back, right, left, top, bottom or iso)", v)
+			}
+			viewList = append(viewList, v)
+		}
+		if len(viewList) == 0 {
+			return usagef("-views must list at least one viewpoint")
+		}
+
+		scenePath := args[0]
+		if out == "" {
+			out = filepath.Join("out", sceneBase(scenePath)+"-views.png")
+		}
+		in, err := loadRenderInputs(scenePath, c)
+		if err != nil {
+			return err
+		}
+		doc := viewsResult{
+			result:     result{Version: jsonVersion, Command: "views", Diagnostics: in.ds},
+			Scene:      scenePath,
+			Target:     target,
+			TileWidth:  c.size.W,
+			TileHeight: c.size.H,
+			Cols:       cols,
+			Wireframe:  wireframe,
+			GOARCH:     runtime.GOARCH,
+		}
+		if shading != render.ShadingLit {
+			doc.Shading = shading
+		}
+		if diag.HasErrors(in.ds) {
+			return a.finish(c.json, &doc, &doc.result)
+		}
+		isoIDs, err := parseListFlag("-isolate", isolateStr)
+		if err != nil {
+			return err
+		}
+		hideIDs, err := parseListFlag("-hide", hideStr)
+		if err != nil {
+			return err
+		}
+		restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restoreVis()
+		if studio {
+			defer scene.ApplyStudioLighting(in.sc.Built)()
+		}
+		if in.clip != nil {
+			t, err := c.poseTime(in.clip)
+			if err != nil {
+				return err
+			}
+			in.clip.Pose(t)
+		}
+		bounds, ok, err := scene.TargetBounds(in.sc.Built, target)
+		if err != nil {
+			return usagef("-target: %v", err)
+		}
+		if !ok {
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
+			return a.finish(c.json, &doc, &doc.result)
+		}
+		if probes == "auto" {
+			var pOpts scene.ProbeBakeOptions
+			if a.probeBakeOpts != nil {
+				pOpts = *a.probeBakeOpts
+			}
+			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+			diag.Sort(doc.Diagnostics)
+		}
+		opts := c.renderOptions()
+		opts.Shading = shading
+		sess, err := render.NewSession(in.sc.Built, opts)
+		if err != nil {
+			return err
+		}
+		defer sess.Close()
+
+		aspect := float32(c.size.W) / float32(c.size.H)
+		tiles := make([]*image.RGBA, 0, len(viewList))
+		labels := make([]string, 0, len(viewList))
+		for _, v := range viewList {
+			cam, err := scene.ViewCamera(bounds, v, aspect)
+			if err != nil {
+				return err
+			}
+			img, st, ferr := sess.Frame(cam)
+			if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+				return fmt.Errorf("view %s: %w", v, ferr)
+			}
+			cp := image.NewRGBA(img.Bounds())
+			copy(cp.Pix, img.Pix)
+			if wireframe {
+				render.DrawWireframe(cp, in.sc.Built, cam, render.WireframeOptions{Color: wireCol})
+			}
+			tiles = append(tiles, cp)
+			labels = append(labels, strings.ToUpper(v))
+			tr := viewTileResult{
+				View:        v,
+				PixelSHA256: render.PixelHash(cp),
+				MS:          st.Elapsed.Milliseconds(),
+			}
+			if dir != "" {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					return err
+				}
+				tilePath := filepath.Join(dir, v+".png")
+				if err := media.WritePNG(tilePath, cp); err != nil {
+					return err
+				}
+				tr.File = tilePath
+			}
+			doc.Views = append(doc.Views, tr)
+		}
+		if err := sess.Close(); err != nil {
+			return err
+		}
+
+		sheet := media.LabeledSheet(tiles, labels, cols)
+		if err := writePNGFile(out, sheet); err != nil {
+			return err
+		}
+		doc.File = out
+		doc.PixelSHA256 = render.PixelHash(sheet)
+		if !c.json {
+			fmt.Fprintln(a.stdout, out)
+		}
+		return a.finish(c.json, &doc, &doc.result)
+	}
+}

@@ -1,0 +1,353 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"image"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// turntableCommand orbits a perspective camera 360 degrees around a scene or target object, writing numbered frames, a contact sheet, manifest.json and optional GIF/MP4 without requiring a cutscene.
+var turntableCommand = &command{
+	name:    "turntable",
+	args:    "<scene.yaml>",
+	summary: "Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4",
+	define:  defineTurntable,
+}
+
+type turntableResult struct {
+	result
+	Dir      string          `json:"dir"`
+	Target   string          `json:"target,omitempty"`
+	Manifest *media.Manifest `json:"manifest,omitempty"`
+}
+
+func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
+	sz := size{W: 480, H: 270}
+	var (
+		out              string
+		frameCount       int
+		fps              int
+		elevation        float64
+		fov              float64
+		target           string
+		sheet            bool
+		gif              bool
+		mp4              bool
+		ss               int
+		msaa             int
+		fxaa             string
+		fogShadowSamples int
+		shadow           int
+		shading          string
+		wireframe        bool
+		wireframeColor   string
+		transparent      bool
+		format         string
+		probes         string
+		isolateStr     string
+		hideStr        string
+		studio         bool
+		asJSON         bool
+	)
+	fs.Var(&sz, "size", "output size `WxH`")
+	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
+	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 1 or 4 (0 follows the scene)")
+	fs.StringVar(&fxaa, "fxaa", "auto", "FXAA post-process `mode`: auto, on or off")
+	fs.IntVar(&fogShadowSamples, "fog-shadow-samples", 4, fmt.Sprintf("directional shadow samples `N` per local fog volume ray (0-%d)", render3d.MaxFogVolumeShadowSamples))
+	fs.IntVar(&shadow, "shadow-res", 0, "directional and spot shadow-map resolution in `texels` (0 is 512)")
+	fs.StringVar(&out, "o", "", "output `dir` (default out/<scene name>-turntable)")
+	fs.IntVar(&frameCount, "frames", 24, "number of evenly spaced 360-degree orbit frames `N` (2-360)")
+	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("playback frames per second `N` for GIF/MP4 (1-%d)", anim.MaxFPS))
+	fs.Float64Var(&elevation, "elevation", 20, "camera elevation angle in `degrees` (-85 to 85)")
+	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120)")
+	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the whole scene")
+	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
+	fs.BoolVar(&gif, "gif", false, "also write a seamlessly looping anim.gif")
+	fs.BoolVar(&mp4, "mp4", false, "also write anim.mp4 with ffmpeg, which must be on PATH")
+	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id or face-orientation")
+	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each frame")
+	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
+	fs.BoolVar(&transparent, "transparent", false, "write background as alpha 0 in RGBA PNG (excludes -gif and -mp4)")
+	fs.StringVar(&format, "format", render.FormatPNG, "output image `format`: png, png16, hdr or exr")
+	fs.StringVar(&probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto or off")
+	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
+	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
+	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("turntable takes one scene file, got %d arguments", len(args))
+		}
+		if ss < 1 || ss > maxSS {
+			return usagef("-ss must be between 1 and %d, got %d", maxSS, ss)
+		}
+		if msaa != 0 && msaa != 1 && msaa != 4 {
+			return usagef("-msaa must be 0, 1 or 4, got %d", msaa)
+		}
+		if sz.W*ss > maxEdge || sz.H*ss > maxEdge {
+			return usagef("-size %s with -ss %d renders at %dx%d, larger than %dx%d", sz.String(), ss, sz.W*ss, sz.H*ss, maxEdge, maxEdge)
+		}
+		var fxaaMode render.FXAAMode
+		switch strings.ToLower(strings.TrimSpace(fxaa)) {
+		case "auto":
+			fxaaMode = render.FXAAAuto
+		case "on":
+			fxaaMode = render.FXAAOn
+		case "off":
+			fxaaMode = render.FXAAOff
+		default:
+			return usagef("-fxaa must be auto, on or off, got %q", fxaa)
+		}
+		if fogShadowSamples < 0 || fogShadowSamples > render3d.MaxFogVolumeShadowSamples {
+			return usagef("-fog-shadow-samples must be between 0 and %d, got %d", render3d.MaxFogVolumeShadowSamples, fogShadowSamples)
+		}
+		if !render.ValidShadowRes(shadow) {
+			return usagef("-shadow-res must be a power of two from %d to %d, got %d", render3d.MinShadowResolution, render3d.MaxShadowResolution, shadow)
+		}
+		if frameCount < 2 || frameCount > 360 {
+			return usagef("-frames must be between 2 and 360, got %d", frameCount)
+		}
+		if fps < 1 || fps > anim.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		}
+		if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < -85 || elevation > 85 {
+			return usagef("-elevation must be between -85 and 85 degrees, got %v", elevation)
+		}
+		if math.IsNaN(fov) || math.IsInf(fov, 0) || fov < 10 || fov > 120 {
+			return usagef("-fov must be between 10 and 120 degrees, got %v", fov)
+		}
+		format = strings.ToLower(strings.TrimSpace(format))
+		if err := render.ValidateFormat(format); err != nil {
+			return usagef("-%s", err.Error())
+		}
+		if transparent && format == render.FormatHDR {
+			return usagef("-transparent cannot be used with -format hdr")
+		}
+		if transparent && (gif || mp4) {
+			return usagef("-transparent cannot be used with -gif or -mp4")
+		}
+		if mp4 && render.IsLinearFormat(format) {
+			return usagef("-mp4 requires PNG frames (-format png or png16), got -format %s", format)
+		}
+		shading = strings.ToLower(strings.TrimSpace(shading))
+		if _, err := render.ParseShading(shading); err != nil {
+			return usagef("-shading must be lit, clay, unlit, depth, normal or id, got %q", shading)
+		}
+		probes = strings.ToLower(strings.TrimSpace(probes))
+		if probes != "auto" && probes != "off" {
+			return usagef("-probes must be auto or off, got %q", probes)
+		}
+		wireCol := render.DefaultWireframeColor
+		if !wireframe && strings.TrimSpace(wireframeColor) != "" {
+			return usagef("-wireframe-color needs -wireframe")
+		}
+		if wireframe && render.IsLinearFormat(format) {
+			return usagef("-wireframe cannot be used with linear HDR -format %s", format)
+		}
+		if strings.TrimSpace(wireframeColor) != "" {
+			var err error
+			if wireCol, err = parseHexColor(wireframeColor); err != nil {
+				return err
+			}
+		}
+
+		scenePath := args[0]
+		if out == "" {
+			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
+		}
+		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+			return err
+		}
+		if err != nil && !diag.HasErrors(ds) {
+			return err
+		}
+		doc := turntableResult{
+			result: result{Version: jsonVersion, Command: "turntable", Diagnostics: ds},
+			Dir:    out,
+			Target: target,
+		}
+		if diag.HasErrors(ds) || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		isoIDs, err := parseListFlag("-isolate", isolateStr)
+		if err != nil {
+			return err
+		}
+		hideIDs, err := parseListFlag("-hide", hideStr)
+		if err != nil {
+			return err
+		}
+		restoreVis, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restoreVis()
+		if studio {
+			defer scene.ApplyStudioLighting(sc.Built)()
+		}
+		if transparent && (len(sc.Built.FogVolumes) > 0 || len(sc.Built.SmokeDomains) > 0) {
+			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
+		}
+		bounds, ok, err := scene.TargetBounds(sc.Built, target)
+		if err != nil {
+			return usagef("-target: %v", err)
+		}
+		if !ok {
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		if probes == "auto" {
+			var pOpts scene.ProbeBakeOptions
+			if a.probeBakeOpts != nil {
+				pOpts = *a.probeBakeOpts
+			}
+			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(sc, pOpts)...)
+			diag.Sort(doc.Diagnostics)
+		}
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			return err
+		}
+
+		opts := render.Options{
+			W:                sz.W,
+			H:                sz.H,
+			SS:               ss,
+			MSAA:             msaa,
+			FXAA:             fxaaMode,
+			ShadowRes:        shadow,
+			FogShadowSamples: fogShadowSamples,
+			Shading:          shading,
+			Transparent:      transparent,
+			Format:           format,
+		}
+		sess, err := render.NewSession(sc.Built, opts)
+		if err != nil {
+			return err
+		}
+		defer sess.Close()
+
+		m := media.NewManifest()
+		m.Scene, m.SceneSHA256 = scenePath, media.SHA256(sc.Data)
+		m.FPS, m.Frames, m.Loop, m.Length = fps, frameCount, true, float64(frameCount)/float64(fps)
+		m.Width, m.Height, m.SS = sz.W, sz.H, ss
+		m.MSAA = sess.Options().MSAA
+		m.FXAA = sess.Options().FXAA == render.FXAAOn
+		m.FogShadowSamples = sess.Options().FogShadowSamples
+		m.Format, m.Transparent, m.Wireframe = format, transparent, wireframe
+		if shading != render.ShadingLit {
+			m.Shading = shading
+		}
+
+		aspect := float32(sz.W) / float32(sz.H)
+		elevRad := math3d.DegToRad(float32(elevation))
+		ext := render.FormatExt(format)
+		isLinear := render.IsLinearFormat(format)
+		keep := gif || sheet
+		var imgs []*image.RGBA
+		var frameNums []int
+		var empty []int
+		var emptyStats render.Stats
+
+		for i := range frameCount {
+			n := i + 1
+			frameNums = append(frameNums, n)
+			angle := float32(2*math.Pi*float64(i)) / float32(frameCount)
+			cam := scene.TurntableCamera(bounds, angle, elevRad, float32(fov), aspect)
+			sf := &sampledFrame{cam: cam}
+			var ferr error
+			if isLinear {
+				sf.linear, sf.preview, sf.stats, ferr = sess.FrameLinear(cam)
+			} else {
+				sf.img, sf.preview, sf.stats, ferr = sess.FrameImage(cam)
+			}
+			switch {
+			case errors.Is(ferr, render.ErrEmptyRender):
+				empty, emptyStats = append(empty, n), sf.stats
+			case ferr != nil:
+				return fmt.Errorf("frame %d: %w", n, ferr)
+			}
+			if wireframe && !isLinear {
+				sf.img, sf.preview = applyWireframeOverlay(sf.img, sf.preview, sc, cam, sz.W, sz.H, image.Rectangle{}, wireCol)
+			}
+			name := strings.TrimSuffix(media.FrameName(n), ".png") + ext
+			pixHash, werr := writeSampledOutput(filepath.Join(out, name), format, sf)
+			if werr != nil {
+				return werr
+			}
+			ms := sf.stats.Elapsed.Milliseconds()
+			m.Rendered = append(m.Rendered, media.ManifestFrame{
+				Frame:       n,
+				T:           float64(i) / float64(fps),
+				File:        name,
+				PixelSHA256: pixHash,
+				MS:          ms,
+			})
+			if keep && sf.preview != nil {
+				cp := image.NewRGBA(sf.preview.Bounds())
+				copy(cp.Pix, sf.preview.Pix)
+				imgs = append(imgs, cp)
+			}
+			fmt.Fprintf(a.stderr, "kiln turntable: %s (%d/%d) %d ms\n", name, n, frameCount, ms)
+		}
+		if err := sess.Close(); err != nil {
+			return err
+		}
+		if len(empty) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, empty, emptyStats))
+		}
+		if sheet {
+			cs, err := media.ContactSheet(imgs, frameNums, sheetMaxEdge)
+			if err != nil {
+				return err
+			}
+			if err := media.WritePNG(filepath.Join(out, contactName), cs); err != nil {
+				return err
+			}
+			m.ContactSheet = contactName
+		}
+		if gif {
+			if err := media.WriteGIF(filepath.Join(out, gifName), imgs, fps, true, clearRGBA()); err != nil {
+				return err
+			}
+			m.GIF = gifName
+		}
+		if mp4 {
+			lookPath := a.lookPath
+			if lookPath == nil {
+				lookPath = exec.LookPath
+			}
+			cmdline, err := media.EncodeMP4(context.Background(), lookPath, out, 1, fps, filepath.Join(out, mp4Name))
+			m.FFmpeg = cmdline
+			if err != nil {
+				doc.Error = err.Error()
+			} else {
+				m.MP4 = mp4Name
+			}
+		}
+		if err := m.Write(filepath.Join(out, media.ManifestName)); err != nil {
+			return err
+		}
+		doc.Manifest = &m
+		if !asJSON {
+			fmt.Fprintln(a.stdout, out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

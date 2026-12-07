@@ -22,3 +22,19 @@
 - Added sub-frame motion blur (`-motion-blur 1..64`, `-shutter (0, 1]`) and 360° equirectangular panorama rendering (`-panorama equirect`, 2:1 `-size`, `panorama-ortho` / `panorama-fov-ignored` diagnostics) on `render` and `frames`.
 - Added `-motion-path <ids>` on `render` and `frames` to overlay projected world-space trajectories, per-frame ticks, per-second frame-number labels, and a current-frame ring at output resolution.
 - Added `-shading lit|unlit|depth|normal|id`, `-renderer pathtrace` (`-spp`, `-bounces`, `-seed`), and `kiln export <scene.yaml>` (binary glTF `.glb` export with optional `-anim` and `-fps`).
+- Added `-region X,Y,W,H` border/region rendering (matching full-frame projection, LOD and shadows) and `-depth-range near,far` linear depth control on `render` and `frames`.
+- Added `-passes beauty,unlit,depth,normal,id|all` multi-pass AOV rendering on a shared session (`<out>.<pass>.png`), with an automatic `idMap` (`#rrggbb` to object id) whenever `id` is rendered.
+- Added unclamped scene-referred linear HDR output (`-format hdr` Radiance RGBE and `-format exr` half-float RGBA OpenEXR 2.0) across raster, 360° panorama, and path-traced renders.
+- Added `-shading clay` (neutral matte grey material override keeping lights and shadows) and `-wireframe` / `-wireframe-color` depth-tested 1 px triangle-edge overlay.
+- Added Blender-style standard viewpoints (`-view front|back|right|left|top|bottom|iso`), object auto-framing (`-frame-object <id>`), `kiln views` (labelled multi-angle turnaround sheet), and `kiln turntable` (360° orbiting frames, sheet, GIF and MP4 without a cutscene).
+- Added pixel raycast picking (`inspect -pick`), convex-hull surface distance measurement (`inspect -measure`), mesh/rig health counts (`vertices`, `degenerateTriangles`, `hasUV`, `skinJoints`), and `-track` velocity/peak-speed stats (`trackStats`).
+- Added `kiln diff <a.png> <b.png>` for pixel-by-pixel render comparison (`MAE`, `PSNR`, `diffBBox`, `-threshold`, `-fail-on-diff`, and labelled `A | B | DIFF` visual heatmap).
+- Added CLI color management overrides (`-exposure <EV>`, `-tonemap none|reinhard|aces|neutral|agx|falsecolor`, `-gamma <G>`) across raster and path-traced renders.
+- Added viewport debug overlays: `-shading face-orientation` (blue front / red back winding inspection), `-grid` (depth-tested 1 m floor grid and RGB axes), `-bounds` (world-space AABB wireframes), `-guides` (rule-of-thirds and safe frames), and `-stamp` (bottom metadata strip).
+- Added non-destructive outliner visibility overrides (`-isolate <ids>` and `-hide <ids>`) across `render`, `frames`, `views`, `turntable` and `inspect`.
+- Added stereoscopic 3D rendering (`-stereo sbs|tb|anaglyph`, `-ipd`, `-convergence`) on `render` and `frames`.
+- Extended `kiln export` to write Wavefront `.obj` and binary `.stl` in addition to `.glb`, with `-only <ids>` selection filtering and `-t`/`-frame` posed static export.
+- Added `-studio` 3-point lookdev lighting override (warm key with shadows, cool fill, back rim, neutral backdrop) on `render`, `frames`, `views` and `turntable`.
+- Added single-file multi-layer OpenEXR output when `-format exr` is combined with `-passes` (packing `R/G/B/A`, `depth.Z`, `normal.X/Y/Z`, `unlit.R/G/B` and `id.R/G/B` into one `.exr` file).
+- Added `inspect -topology` for per-object mesh topology and 3D-printability auditing (`surfaceArea`, `volume`, `uniqueVertices`, `edges`, `boundaryEdges`, `nonManifoldEdges`, `watertight`, `invertedWinding`).
+- Added `render -all-cameras` to render every scene camera in one session, and `kiln batch <jobs.yaml>` to execute multi-job YAML render queues reusing loaded scenes.

@@ -11,11 +11,15 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 ## 命令
 
 - `kiln check` 加载场景和过场动画，在 CPU 上摆出每一帧的姿态，并列出所有发现：单位写错、零件悬空或落在视野外、IK 目标够不着、循环首尾接不上。有任何错误时退出码为 1。
-- `kiln inspect` 以 JSON 报告构建结果：数量、包围盒、相机、灯光、烘焙光照贴图、相互接触的零件分组、整段动画中的 IK 伸展范围，以及所跟踪对象的世界坐标轨迹。
-- `kiln render` 渲染一张静帧，可以摆到动画的任意时间或帧，并支持 FXAA、透明背景或 16 位 PNG 输出、运动模糊、360° 全景、运动路径叠加、诊断着色模式（`lit`、`unlit`、`depth`、`normal`、`id`）以及离线 CPU 路径追踪。
+- `kiln inspect` 以 JSON 报告构建结果：数量（顶点、三角形、骨骼）、包围盒、相机、灯光、烘焙光照贴图、相互接触的零件分组、像素拾取（`-pick`）、物体距离测量（`-measure`）、网格拓扑与 3D 打印检查（`-topology`）、可见性过滤（`-isolate`/`-hide`）、IK 伸展范围及轨迹峰值速度。
+- `kiln render` 渲染一张静帧（或通过 `-all-cameras` 一次渲染全部相机），可以摆到动画的任意时间或帧，并支持 FXAA、色彩管理覆盖（`-exposure`、`-tonemap`、`-gamma`、`falsecolor`）、局部区域渲染（`-region`）、多通道 AOV（`-passes`，`-format exr` 下自动打包为单文件多层 OpenEXR）、透明/16 位 PNG 或线性 HDR/OpenEXR 输出、白模/面朝向着色、视口叠加（`-wireframe`、`-grid`、`-bounds`、`-guides`、`-stamp`）、可见性覆盖（`-isolate`、`-hide`）、三点棚拍布光（`-studio`）、立体 3D（`-stereo`）、运动模糊、360° 全景、运动路径叠加、标准视角（`-view`、`-frame-object`）及离线 CPU 路径追踪。
 - `kiln frames` 渲染动画的各帧，附带联系表和记录像素哈希的清单，并可选输出 GIF，以及借助 ffmpeg 输出 MP4。
+- `kiln views` 渲染带标注的多视角拼图（`front`、`right`、`back`、`left`、`top`、`iso`），支持指定目标对象。
+- `kiln turntable` 围绕场景或目标对象 360° 环绕渲染，无需编写过场动画即可生成帧序列、联系表、`manifest.json` 及可选无缝循环 GIF/MP4。
+- `kiln batch` 运行 YAML 渲染队列，在同一已加载场景上批量渲染多相机、视角、着色模式、布光或姿态。
 - `kiln bake` 将静态光照贴图和光照探针烘焙到场景旁的 `<scene>.lightmaps.yaml`，`render`、`frames`、`inspect` 和 `check` 会自动加载。
-- `kiln export` 将构建好的 3D 场景（及可选时间线过场动画）导出为二进制 glTF 2.0（`.glb`）文件。
+- `kiln export` 将构建好的 3D 场景（全部或 `-only` 选定对象、静止或 `-t`/`-frame` 姿态，以及内嵌过场动画）导出为 `.glb`、`.obj` 或二进制 `.stl` 文件。
+- `kiln diff` 逐像素对比两张 PNG 渲染图，输出差异指标（`MAE`、`PSNR`、差异包围盒）及可选的 `A | B | DIFF` 可视化热力图。
 - `kiln schema` 输出场景格式的 JSON Schema。
 
 每个命令都支持 `-json`，此时 stdout 上恰好输出一个 JSON 文档，失败时也是如此。
