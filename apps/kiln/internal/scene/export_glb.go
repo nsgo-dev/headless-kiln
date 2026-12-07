@@ -12,10 +12,13 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // NeedsFullGLBExport reports whether b contains glTF skins or non-baseColor PBR maps that upstream scenemodel.EncodeGLB currently omits.
@@ -49,7 +52,7 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	return false
 }
 
-// EncodeGLBFull serializes b (including rigid and skinned meshes, glTF skins with JOINTS_0/WEIGHTS_0/inverseBindMatrices, full PBR texture maps, and multi-clip TRS animations) to a deterministic binary glTF 2.0 (.glb) buffer.
+// EncodeGLBFull serializes b (including rigid and skinned meshes with COLOR_0 vertex colors, glTF skins with JOINTS_0/WEIGHTS_0/inverseBindMatrices, full PBR texture maps with their samplers and KHR_texture_transform, scene cameras, the cutscene camera node, and multi-clip TRS animations) to a deterministic binary glTF 2.0 (.glb) buffer. A material map that carries only KTX2 data is an error, since this exporter embeds PNG images only.
 // Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	if b == nil {
@@ -61,6 +64,10 @@ func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte
 		nameToIdx:   make(map[string]int),
 		skinToIdx:   make(map[*scenemodel.Skin]int),
 		texToIdx:    make(map[*scenemodel.Texture]int),
+		samplerIdx:  make(map[glbSampler]int),
+		nodeCam:     make(map[*scene3d.Node]*scenemodel.Camera),
+		seenTop:     make(map[*scene3d.Node]bool),
+		extraNodes:  make(map[string]int),
 		extUsed:     make(map[string]bool),
 		keepNodeSet: make(map[*scene3d.Node]bool),
 		nodeDraw:    make(map[*scene3d.Node][]*scenemodel.Drawable),
@@ -83,6 +90,7 @@ type glbNode struct {
 	Children    []int       `json:"children,omitempty"`
 	Mesh        *int        `json:"mesh,omitempty"`
 	Skin        *int        `json:"skin,omitempty"`
+	Camera      *int        `json:"camera,omitempty"`
 	Translation *[3]float32 `json:"translation,omitempty"`
 	Rotation    *[4]float32 `json:"rotation,omitempty"`
 	Scale       *[3]float32 `json:"scale,omitempty"`
@@ -107,17 +115,46 @@ type glbMesh struct {
 }
 
 type glbTexInfo struct {
-	Index int `json:"index"`
+	Index      int            `json:"index"`
+	Extensions map[string]any `json:"extensions,omitempty"`
 }
 
 type glbNormalTexInfo struct {
-	Index int      `json:"index"`
-	Scale *float32 `json:"scale,omitempty"`
+	Index      int            `json:"index"`
+	Scale      *float32       `json:"scale,omitempty"`
+	Extensions map[string]any `json:"extensions,omitempty"`
 }
 
 type glbOcclusionTexInfo struct {
-	Index    int      `json:"index"`
-	Strength *float32 `json:"strength,omitempty"`
+	Index      int            `json:"index"`
+	Strength   *float32       `json:"strength,omitempty"`
+	Extensions map[string]any `json:"extensions,omitempty"`
+}
+
+type glbTextureTransform struct {
+	Offset *[2]float32 `json:"offset,omitempty"`
+	Scale  *[2]float32 `json:"scale,omitempty"`
+}
+
+type glbPerspective struct {
+	AspectRatio float32 `json:"aspectRatio,omitempty"`
+	YFOV        float32 `json:"yfov"`
+	ZFar        float32 `json:"zfar,omitempty"`
+	ZNear       float32 `json:"znear"`
+}
+
+type glbOrthographic struct {
+	XMag  float32 `json:"xmag"`
+	YMag  float32 `json:"ymag"`
+	ZFar  float32 `json:"zfar"`
+	ZNear float32 `json:"znear"`
+}
+
+type glbCamera struct {
+	Name         string           `json:"name,omitempty"`
+	Type         string           `json:"type"`
+	Perspective  *glbPerspective  `json:"perspective,omitempty"`
+	Orthographic *glbOrthographic `json:"orthographic,omitempty"`
 }
 
 type glbPBR struct {
@@ -208,6 +245,7 @@ type glbRoot struct {
 	Scene          int             `json:"scene"`
 	Scenes         []glbScene      `json:"scenes"`
 	Nodes          []glbNode       `json:"nodes,omitempty"`
+	Cameras        []glbCamera     `json:"cameras,omitempty"`
 	Skins          []glbSkin       `json:"skins,omitempty"`
 	Meshes         []glbMesh       `json:"meshes,omitempty"`
 	Materials      []glbMaterial   `json:"materials,omitempty"`
@@ -224,6 +262,7 @@ type fullGLBExporter struct {
 	built       *scenemodel.Built
 	bin         bytes.Buffer
 	nodes       []glbNode
+	cameras     []glbCamera
 	rootNodes   []int
 	skins       []glbSkin
 	meshes      []glbMesh
@@ -239,16 +278,64 @@ type fullGLBExporter struct {
 	nameToIdx   map[string]int
 	skinToIdx   map[*scenemodel.Skin]int
 	texToIdx    map[*scenemodel.Texture]int
+	samplerIdx  map[glbSampler]int
+	nodeCam     map[*scene3d.Node]*scenemodel.Camera
+	extraNodes  map[string]int
 	extUsed     map[string]bool
 	keepNodeSet map[*scene3d.Node]bool
 	nodeDraw    map[*scene3d.Node][]*scenemodel.Drawable
 	worldSkins  []*scenemodel.Drawable
+	// topOrder lists the parentless ancestors of every kept node in first-seen order, the deterministic root order when Built has no layers.
+	topOrder []*scene3d.Node
+	seenTop  map[*scene3d.Node]bool
 }
 
 func (e *fullGLBExporter) markAncestors(n *scene3d.Node) {
+	var top *scene3d.Node
 	for cur := n; cur != nil; cur = cur.Parent() {
 		e.keepNodeSet[cur] = true
+		top = cur
 	}
+	if top != nil && !e.seenTop[top] {
+		e.seenTop[top] = true
+		e.topOrder = append(e.topOrder, top)
+	}
+}
+
+// orderedLayerNodes returns the layer nodes of layers in document order, recovered from their shared parent's Children(), followed by any detached layer nodes in sorted name order, mirroring upstream scenemodel's orderedMapNodes.
+func orderedLayerNodes(layers map[string]*scene3d.Node) []*scene3d.Node {
+	names := make([]string, 0, len(layers))
+	for name := range layers {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	inMap := make(map[*scene3d.Node]bool, len(layers))
+	for _, name := range names {
+		if n := layers[name]; n != nil {
+			inMap[n] = true
+		}
+	}
+	seen := make(map[*scene3d.Node]bool, len(layers))
+	out := make([]*scene3d.Node, 0, len(layers))
+	for _, name := range names {
+		n := layers[name]
+		if n == nil || seen[n] || n.Parent() == nil {
+			continue
+		}
+		for _, c := range n.Parent().Children() {
+			if inMap[c] && !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	for _, name := range names {
+		if n := layers[name]; n != nil && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func (e *fullGLBExporter) build(anims []scenemodel.GLBAnimation) ([]byte, error) {
@@ -283,31 +370,26 @@ func (e *fullGLBExporter) build(anims []scenemodel.GLBAnimation) ([]byte, error)
 			}
 		}
 	}
+	for _, cam := range e.built.Cameras {
+		if cam == nil || cam.Node == nil {
+			continue
+		}
+		if _, exists := e.nodeCam[cam.Node]; !exists {
+			e.nodeCam[cam.Node] = cam
+			e.markAncestors(cam.Node)
+		}
+	}
 
-	// 2. Find top-level roots in deterministic order from b.Layers (or reachable roots).
+	// 2. Choose top-level roots in document order: the kept layer nodes, never their shared staging parent (which would emit every layer subtree a second time). Without layers, use the parentless ancestors in the order step 1 met them.
 	var topRoots []*scene3d.Node
-	seenRoot := map[*scene3d.Node]bool{}
-	addRoot := func(n *scene3d.Node) {
-		if n == nil || seenRoot[n] || !e.keepNodeSet[n] {
-			return
-		}
-		seenRoot[n] = true
-		topRoots = append(topRoots, n)
-	}
 	if len(e.built.Layers) > 0 {
-		layerNames := make([]string, 0, len(e.built.Layers))
-		for name := range e.built.Layers {
-			layerNames = append(layerNames, name)
+		for _, ln := range orderedLayerNodes(e.built.Layers) {
+			if e.keepNodeSet[ln] {
+				topRoots = append(topRoots, ln)
+			}
 		}
-		slices.Sort(layerNames)
-		for _, name := range layerNames {
-			addRoot(e.built.Layers[name])
-		}
-	}
-	for n := range e.keepNodeSet {
-		if n.Parent() == nil {
-			addRoot(n)
-		}
+	} else {
+		topRoots = e.topOrder
 	}
 
 	// 3. Emit the scene3d node hierarchy (preserving joints and parent-child transforms).
@@ -365,7 +447,24 @@ func (e *fullGLBExporter) build(anims []scenemodel.GLBAnimation) ([]byte, error)
 		e.rootNodes = append(e.rootNodes, nIdx)
 	}
 
-	// 6. Emit sampled animations targeting exact scene3d joint/object nodes.
+	// 6. Register object ids as channel target names, emit each clip's synthetic camera node (such as cutscene.SampleGLTFAnimation's "cutscene_camera") as an extra root, then emit sampled animations targeting exact scene3d joint/object nodes.
+	objIDs := make([]string, 0, len(e.built.Objects))
+	for id := range e.built.Objects {
+		objIDs = append(objIDs, id)
+	}
+	slices.Sort(objIDs)
+	for _, id := range objIDs {
+		if idx, ok := e.nodeToIdx[e.built.Objects[id]]; ok {
+			if _, exists := e.nameToIdx[id]; !exists {
+				e.nameToIdx[id] = idx
+			}
+		}
+	}
+	for ai, an := range anims {
+		if err := e.addCameraNode(an.CameraNode); err != nil {
+			return nil, fmt.Errorf("animation %d (%q): %w", ai, an.Name, err)
+		}
+	}
 	for _, an := range anims {
 		if err := e.addAnimation(an); err != nil {
 			return nil, err
@@ -385,6 +484,7 @@ func (e *fullGLBExporter) build(anims []scenemodel.GLBAnimation) ([]byte, error)
 		Scene:          0,
 		Scenes:         []glbScene{{Name: "Scene", Nodes: e.rootNodes}},
 		Nodes:          e.nodes,
+		Cameras:        e.cameras,
 		Skins:          e.skins,
 		Meshes:         e.meshes,
 		Materials:      e.materials,
@@ -409,6 +509,10 @@ func (e *fullGLBExporter) visitNode(n *scene3d.Node) (int, bool, error) {
 	if n == nil || !e.keepNodeSet[n] {
 		return -1, false, nil
 	}
+	if _, done := e.nodeToIdx[n]; done {
+		// A node reached twice would duplicate its whole subtree and rebind skins and channels to the copy.
+		return -1, false, nil
+	}
 	gn := glbNode{Name: n.Name}
 	loc := n.Local
 	if loc.Pos != (math3d.Vec3{}) {
@@ -420,9 +524,17 @@ func (e *fullGLBExporter) visitNode(n *scene3d.Node) (int, bool, error) {
 		r := [4]float32{q.X, q.Y, q.Z, q.W}
 		gn.Rotation = &r
 	}
-	if loc.Scale != (math3d.Vec3{}) && loc.Scale != (math3d.Vec3{X: 1, Y: 1, Z: 1}) {
+	if loc.Scale != (math3d.Vec3{X: 1, Y: 1, Z: 1}) {
 		s := [3]float32{loc.Scale.X, loc.Scale.Y, loc.Scale.Z}
 		gn.Scale = &s
+	}
+
+	if cam := e.nodeCam[n]; cam != nil {
+		ci, err := e.addSceneCamera(cam, n.Name)
+		if err != nil {
+			return -1, false, fmt.Errorf("node %q: %w", n.Name, err)
+		}
+		gn.Camera = &ci
 	}
 
 	// Reserve node index before recursing children so parent precedes children.
@@ -504,6 +616,13 @@ func (e *fullGLBExporter) buildPrimitives(d *scenemodel.Drawable) ([]glbPrimitiv
 		if len(m.Tangents) == len(m.Positions) {
 			attrs["TANGENT"] = e.addVec4Accessor(m.Tangents, 34962)
 		}
+		colors, err := partColor0(p)
+		if err != nil {
+			return nil, fmt.Errorf("%s part %d: %w", d.Object, pi, err)
+		}
+		if colors != nil {
+			attrs["COLOR_0"] = e.addVec4Accessor(colors, 34962)
+		}
 		if p.Skin != nil && len(p.Skin.Joints) == len(m.Positions) && len(p.Skin.Weights) == len(m.Positions) {
 			attrs["JOINTS_0"] = e.addJointsAccessor(p.Skin.Joints)
 			attrs["WEIGHTS_0"] = e.addWeightsAccessor(p.Skin.Weights)
@@ -566,59 +685,88 @@ func (e *fullGLBExporter) addMaterial(m scenemodel.Material, name string) (int, 
 		},
 		DoubleSided: m.DoubleSided,
 	}
-	if m.BaseColorTexture != nil && m.BaseColorTexture.Image != nil {
+	// Every map is sampled through Material.UVTransform (scenemodel samples all maps at the same transformed UV), so each textureInfo carries the same KHR_texture_transform.
+	uvExt := e.textureTransformExt(m.UVTransform)
+
+	baseImg, err := mapImage(m.BaseColorTexture, "baseColorTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	if baseImg != nil {
 		ti, err := e.addTexture(m.BaseColorTexture)
 		if err != nil {
 			return -1, err
 		}
-		gm.PBRMetallicRoughness.BaseColorTexture = &glbTexInfo{Index: ti}
+		gm.PBRMetallicRoughness.BaseColorTexture = &glbTexInfo{Index: ti, Extensions: uvExt}
 	}
-	if m.MetallicRoughnessTexture != nil && m.MetallicRoughnessTexture.Image != nil {
+	mrImg, err := mapImage(m.MetallicRoughnessTexture, "metallicRoughnessTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	roughImg, err := mapImage(m.RoughnessTexture, "roughnessTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	if mrImg != nil {
 		ti, err := e.addTexture(m.MetallicRoughnessTexture)
 		if err != nil {
 			return -1, err
 		}
-		gm.PBRMetallicRoughness.MetallicRoughnessTexture = &glbTexInfo{Index: ti}
-	} else if m.RoughnessTexture != nil && m.RoughnessTexture.Image != nil {
+		gm.PBRMetallicRoughness.MetallicRoughnessTexture = &glbTexInfo{Index: ti, Extensions: uvExt}
+	} else if roughImg != nil {
 		// Pack standalone roughness map into glTF's green channel (blue=255 so metallicFactor stays intact).
-		packed := packRoughnessAsMR(m.RoughnessTexture.Image)
-		ti, err := e.addImageTexture(m.RoughnessTexture.Name+"_mr", packed)
+		packed := packRoughnessAsMR(roughImg)
+		ti, err := e.addImageTexture(m.RoughnessTexture.Name+"_mr", packed, m.RoughnessTexture.Sampler, m.RoughnessTexture.Mipmaps)
 		if err != nil {
 			return -1, err
 		}
-		gm.PBRMetallicRoughness.MetallicRoughnessTexture = &glbTexInfo{Index: ti}
+		gm.PBRMetallicRoughness.MetallicRoughnessTexture = &glbTexInfo{Index: ti, Extensions: uvExt}
 	}
-	if m.NormalTexture != nil && m.NormalTexture.Image != nil {
+	normImg, err := mapImage(m.NormalTexture, "normalTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	if normImg != nil {
 		ti, err := e.addTexture(m.NormalTexture)
 		if err != nil {
 			return -1, err
 		}
-		nt := &glbNormalTexInfo{Index: ti}
-		if m.NormalScale > 0 && m.NormalScale != 1 {
+		nt := &glbNormalTexInfo{Index: ti, Extensions: uvExt}
+		// glTF's default scale is 1; 0 disables the map and a negative scale flips it, so every other value is written as-is.
+		if m.NormalScale != 1 {
 			sc := m.NormalScale
 			nt.Scale = &sc
 		}
 		gm.NormalTexture = nt
 	}
-	if m.OcclusionTexture != nil && m.OcclusionTexture.Image != nil {
+	occImg, err := mapImage(m.OcclusionTexture, "occlusionTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	if occImg != nil {
 		ti, err := e.addTexture(m.OcclusionTexture)
 		if err != nil {
 			return -1, err
 		}
-		ot := &glbOcclusionTexInfo{Index: ti}
-		if m.OcclusionStrength > 0 && m.OcclusionStrength != 1 {
-			st := m.OcclusionStrength
+		ot := &glbOcclusionTexInfo{Index: ti, Extensions: uvExt}
+		if m.OcclusionStrength != 1 {
+			st := min(max(m.OcclusionStrength, 0), 1)
 			ot.Strength = &st
 		}
 		gm.OcclusionTexture = ot
 	}
-	if m.EmissiveTexture != nil && m.EmissiveTexture.Image != nil {
+	emImg, err := mapImage(m.EmissiveTexture, "emissiveTexture", name)
+	if err != nil {
+		return -1, err
+	}
+	if emImg != nil {
 		ti, err := e.addTexture(m.EmissiveTexture)
 		if err != nil {
 			return -1, err
 		}
-		gm.EmissiveTexture = &glbTexInfo{Index: ti}
+		gm.EmissiveTexture = &glbTexInfo{Index: ti, Extensions: uvExt}
 	}
+	// The emissive texture is multiplied by Emissive, so a zero Emissive stays unlit even with a texture (glTF's default emissiveFactor is [0,0,0]).
 	if m.Emissive != (math3d.Vec3{}) {
 		maxE := max(m.Emissive.X, max(m.Emissive.Y, m.Emissive.Z))
 		if maxE > 1 {
@@ -633,9 +781,6 @@ func (e *fullGLBExporter) addMaterial(m scenemodel.Material, name string) (int, 
 			ef := [3]float32{m.Emissive.X, m.Emissive.Y, m.Emissive.Z}
 			gm.EmissiveFactor = &ef
 		}
-	} else if gm.EmissiveTexture != nil {
-		ef := [3]float32{1, 1, 1}
-		gm.EmissiveFactor = &ef
 	}
 	switch m.AlphaMode {
 	case render3d.AlphaMask:
@@ -658,11 +803,44 @@ func (e *fullGLBExporter) addMaterial(m scenemodel.Material, name string) (int, 
 	return idx, nil
 }
 
+// mapImage returns t's decoded image, or nil when the material has no such map. A map that carries only KTX2 data is an error: this exporter embeds PNG images only, and dropping the map silently would make the asset draw differently from the kiln render.
+func mapImage(t *scenemodel.Texture, slot, material string) (image.Image, error) {
+	if t == nil {
+		return nil, nil
+	}
+	if t.Image == nil {
+		if t.KTX2 != nil {
+			return nil, fmt.Errorf("material %q %s %q has only KTX2 data, which the skinned/PBR GLB export cannot embed; use a PNG or JPEG texture", material, slot, t.Name)
+		}
+		return nil, nil
+	}
+	return t.Image, nil
+}
+
+// textureTransformExt returns the KHR_texture_transform extension object for uv, or nil when uv is the identity.
+func (e *fullGLBExporter) textureTransformExt(uv render3d.UVTransform) map[string]any {
+	n := uv.Normalized()
+	if n == render3d.IdentityUVTransform() {
+		return nil
+	}
+	tr := glbTextureTransform{}
+	if n.Offset != [2]float32{0, 0} {
+		off := n.Offset
+		tr.Offset = &off
+	}
+	if n.Scale != [2]float32{1, 1} {
+		sc := n.Scale
+		tr.Scale = &sc
+	}
+	e.extUsed["KHR_texture_transform"] = true
+	return map[string]any{"KHR_texture_transform": tr}
+}
+
 func (e *fullGLBExporter) addTexture(t *scenemodel.Texture) (int, error) {
 	if idx, ok := e.texToIdx[t]; ok {
 		return idx, nil
 	}
-	idx, err := e.addImageTexture(t.Name, t.Image)
+	idx, err := e.addImageTexture(t.Name, t.Image, t.Sampler, t.Mipmaps)
 	if err != nil {
 		return -1, err
 	}
@@ -670,7 +848,7 @@ func (e *fullGLBExporter) addTexture(t *scenemodel.Texture) (int, error) {
 	return idx, nil
 }
 
-func (e *fullGLBExporter) addImageTexture(name string, img image.Image) (int, error) {
+func (e *fullGLBExporter) addImageTexture(name string, img image.Image, so render3d.SamplerOptions, mipmaps bool) (int, error) {
 	var pngBuf bytes.Buffer
 	if err := png.Encode(&pngBuf, img); err != nil {
 		return -1, fmt.Errorf("encode texture %q: %w", name, err)
@@ -678,18 +856,210 @@ func (e *fullGLBExporter) addImageTexture(name string, img image.Image) (int, er
 	bv := e.addBufferView(pngBuf.Bytes(), 0)
 	imgIdx := len(e.images)
 	e.images = append(e.images, glbImage{Name: name, BufferView: bv, MimeType: "image/png"})
-	if len(e.samplers) == 0 {
-		e.samplers = append(e.samplers, glbSampler{
-			MagFilter: 9729, // LINEAR
-			MinFilter: 9987, // LINEAR_MIPMAP_LINEAR
-			WrapS:     10497,
-			WrapT:     10497,
-		})
-	}
-	sIdx := 0
+	sIdx := e.addSampler(so, mipmaps)
 	tIdx := len(e.textures)
 	e.textures = append(e.textures, glbTexture{Sampler: &sIdx, Source: imgIdx})
 	return tIdx, nil
+}
+
+// addSampler maps so to a glTF sampler, deduplicated by its filter and wrap modes, the same mapping as upstream scenemodel.ExportGLB's exportSampler.
+func (e *fullGLBExporter) addSampler(so render3d.SamplerOptions, mipmaps bool) int {
+	key := glbSampler{
+		MagFilter: int(gltf.FilterLinear),
+		WrapS:     glbWrap(so.AddressU),
+		WrapT:     glbWrap(so.AddressV),
+	}
+	if so.MagFilter == gpu.FilterNearest {
+		key.MagFilter = int(gltf.FilterNearest)
+	}
+	noMips := !mipmaps || (so.MaxLOD > 0 && so.MaxLOD <= 0.5)
+	switch {
+	case noMips && so.MinFilter == gpu.FilterNearest:
+		key.MinFilter = int(gltf.FilterNearest)
+	case noMips:
+		key.MinFilter = int(gltf.FilterLinear)
+	case so.MinFilter == gpu.FilterNearest && so.MipmapFilter == gpu.FilterNearest:
+		key.MinFilter = int(gltf.FilterNearestMipmapNearest)
+	case so.MinFilter == gpu.FilterNearest:
+		key.MinFilter = int(gltf.FilterNearestMipmapLinear)
+	case so.MipmapFilter == gpu.FilterNearest:
+		key.MinFilter = int(gltf.FilterLinearMipmapNearest)
+	default:
+		key.MinFilter = int(gltf.FilterLinearMipmapLinear)
+	}
+	if idx, ok := e.samplerIdx[key]; ok {
+		return idx
+	}
+	idx := len(e.samplers)
+	e.samplers = append(e.samplers, key)
+	e.samplerIdx[key] = idx
+	return idx
+}
+
+func glbWrap(mode gpu.AddressMode) int {
+	switch mode {
+	case gpu.AddressClampToEdge:
+		return int(gltf.WrapClampToEdge)
+	case gpu.AddressMirrorRepeat:
+		return int(gltf.WrapMirroredRepeat)
+	default:
+		return int(gltf.WrapRepeat)
+	}
+}
+
+// partColor0 returns p's vertex colors as linear RGBA for COLOR_0: Part.VertexColors as-is, or the mesh's sRGB colors converted to linear, as upstream scenemodel.ExportGLB does.
+func partColor0(p *scenemodel.Part) ([]math3d.Vec4, error) {
+	n := len(p.Mesh.Positions)
+	if len(p.VertexColors) > 0 {
+		if len(p.VertexColors) != n {
+			return nil, fmt.Errorf("vertex colors length %d does not match %d positions", len(p.VertexColors), n)
+		}
+		return p.VertexColors, nil
+	}
+	if len(p.Mesh.Colors) == n && n > 0 {
+		out := make([]math3d.Vec4, n)
+		for i, c := range p.Mesh.Colors {
+			r, g, b, a := c.Components()
+			out[i] = math3d.Vec4{
+				X: render3d.SRGBToLinearChannel(float32(r)),
+				Y: render3d.SRGBToLinearChannel(float32(g)),
+				Z: render3d.SRGBToLinearChannel(float32(b)),
+				W: float32(a),
+			}
+		}
+		return out, nil
+	}
+	return nil, nil
+}
+
+// addSceneCamera emits a glTF camera for a scene camera object, with the same projection mapping as upstream scenemodel.EncodeGLB.
+func (e *fullGLBExporter) addSceneCamera(cam *scenemodel.Camera, fallbackName string) (int, error) {
+	name := cam.Object
+	if name == "" {
+		name = fallbackName
+	}
+	near, far := cam.Doc.EffectiveNear(), cam.Doc.EffectiveFar()
+	if !finite32(near) || !finite32(far) {
+		return -1, fmt.Errorf("camera %q near/far is not finite", name)
+	}
+	gc := glbCamera{Name: name}
+	if cam.Doc.EffectiveProjection() == sceneformat.ProjectionOrthographic {
+		orthoH := cam.Doc.EffectiveOrthoHeight()
+		if !finite32(orthoH) {
+			return -1, fmt.Errorf("camera %q orthoHeight is not finite", name)
+		}
+		halfH := orthoH * 0.5
+		if halfH <= 0 {
+			halfH = 1
+		}
+		near = max(near, 0)
+		if far <= near {
+			far = near + 1000
+		}
+		gc.Type = "orthographic"
+		gc.Orthographic = &glbOrthographic{XMag: halfH, YMag: halfH, ZNear: near, ZFar: far}
+	} else {
+		fov := math3d.DegToRad(cam.Doc.EffectiveFOV())
+		if !finite32(fov) {
+			return -1, fmt.Errorf("camera %q fov is not finite", name)
+		}
+		if fov <= 0 {
+			fov = math3d.DegToRad(60)
+		}
+		if near <= 0 {
+			near = 0.1
+		}
+		if far <= near {
+			far = near + 1000
+		}
+		gc.Type = "perspective"
+		gc.Perspective = &glbPerspective{YFOV: fov, ZNear: near, ZFar: far}
+	}
+	idx := len(e.cameras)
+	e.cameras = append(e.cameras, gc)
+	return idx, nil
+}
+
+// addCameraNode emits cn (a clip's synthetic camera, "cutscene_camera" by default) once per name as an extra root node carrying its projection, so camera channels that target it by name resolve.
+func (e *fullGLBExporter) addCameraNode(cn *scenemodel.GLBCameraNode) error {
+	if cn == nil {
+		return nil
+	}
+	name := cn.Name
+	if name == "" {
+		name = "cutscene_camera"
+	}
+	if _, exists := e.extraNodes[name]; exists {
+		return nil
+	}
+	tr, q := cn.Translation, cn.Rotation
+	if !finite32(tr.X) || !finite32(tr.Y) || !finite32(tr.Z) || !finite32(q.X) || !finite32(q.Y) || !finite32(q.Z) || !finite32(q.W) {
+		return fmt.Errorf("camera %q transform is not finite", name)
+	}
+	proj := cn.Projection
+	aspect, near, far := proj.Aspect, proj.Near, proj.Far
+	if !finite32(aspect) || !finite32(near) || !finite32(far) || !finite32(proj.OrthoHeight) || !finite32(proj.FOVY) {
+		return fmt.Errorf("camera %q projection is not finite", name)
+	}
+	gc := glbCamera{Name: name}
+	if proj.Kind == scene3d.ProjectionOrthographic {
+		orthoH := proj.OrthoHeight
+		if orthoH <= 0 {
+			orthoH = 2
+		}
+		if aspect <= 0 {
+			aspect = 1
+		}
+		if near == 0 && far == 0 {
+			near, far = 0.1, 1000
+		} else {
+			near = max(near, 0)
+			if far <= near {
+				far = near + 1000
+			}
+		}
+		halfH := orthoH * 0.5
+		gc.Type = "orthographic"
+		gc.Orthographic = &glbOrthographic{XMag: halfH * aspect, YMag: halfH, ZNear: near, ZFar: far}
+	} else {
+		fovY := proj.FOVY
+		if fovY <= 0 {
+			fovY = math3d.DegToRad(60)
+		}
+		if near <= 0 {
+			near = 0.1
+		}
+		if far <= near {
+			far = near + 1000
+		}
+		gc.Type = "perspective"
+		p := &glbPerspective{YFOV: fovY, ZNear: near, ZFar: far}
+		if aspect > 0 {
+			p.AspectRatio = aspect
+		}
+		gc.Perspective = p
+	}
+	ci := len(e.cameras)
+	e.cameras = append(e.cameras, gc)
+	gn := glbNode{Name: name, Camera: &ci}
+	if tr != (math3d.Vec3{}) {
+		t := [3]float32{tr.X, tr.Y, tr.Z}
+		gn.Translation = &t
+	}
+	if q != (math3d.Quat{}) && q != math3d.QuatIdentity() {
+		qn := q.Norm()
+		r := [4]float32{qn.X, qn.Y, qn.Z, qn.W}
+		gn.Rotation = &r
+	}
+	idx := len(e.nodes)
+	e.nodes = append(e.nodes, gn)
+	e.rootNodes = append(e.rootNodes, idx)
+	e.extraNodes[name] = idx
+	return nil
+}
+
+func finite32(v float32) bool {
+	return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0)
 }
 
 func packRoughnessAsMR(src image.Image) *image.NRGBA {
@@ -722,13 +1092,20 @@ func (e *fullGLBExporter) addAnimation(an scenemodel.GLBAnimation) error {
 				nIdx = idx
 			}
 		}
-		if nIdx < 0 && ch.NodeName != "" {
-			if idx, ok := e.nameToIdx[ch.NodeName]; ok {
+		if nIdx < 0 && ch.Node == nil && ch.NodeName != "" {
+			if idx, ok := e.extraNodes[ch.NodeName]; ok {
+				nIdx = idx
+			} else if idx, ok := e.nameToIdx[ch.NodeName]; ok {
 				nIdx = idx
 			}
 		}
 		if nIdx < 0 {
-			continue
+			// Dropping the channel would silently strip motion from the asset.
+			target := ch.NodeName
+			if ch.Node != nil {
+				target = ch.Node.Name
+			}
+			return fmt.Errorf("animation %q channel %s targets node %q, which is not in the exported scene", an.Name, ch.Path, target)
 		}
 		var outAcc int
 		switch ch.Path {
