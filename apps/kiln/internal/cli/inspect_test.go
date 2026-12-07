@@ -330,3 +330,16 @@ func TestInspectCameraTrack(t *testing.T) {
 		t.Errorf("camera = %+v", doc.Camera)
 	}
 }
+
+// TestInspectRefusesModelFile checks that passing a model file where a scene is expected is a usage error that names kiln import, not a YAML parse error.
+func TestInspectRefusesModelFile(t *testing.T) {
+	for _, cmd := range []string{"inspect", "check", "render"} {
+		code, _, stderr := runCapture(t, cmd, "rig.glb", "-o", filepath.Join(t.TempDir(), "a.png"))
+		if cmd != "render" {
+			code, _, stderr = runCapture(t, cmd, "rig.glb")
+		}
+		if code != ExitUsage || !strings.Contains(stderr, "kiln import") {
+			t.Errorf("kiln %s rig.glb: exit %d, stderr %q; want a usage error naming kiln import", cmd, code, stderr)
+		}
+	}
+}
