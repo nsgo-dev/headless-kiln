@@ -4,6 +4,20 @@
 
 Every command of `kiln`, with its usage line and flags, generated from the command table so it always matches `kiln help`. Flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes for kiln](authoring.md) explains the files these commands read and every diagnostic code they report.
 
+## kiln init
+
+Scaffold a ready-to-render game asset project (character, prop or scene template) with materials and looping animations.
+
+```sh
+kiln init [flags] [dir]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-force` |  | overwrite existing files in the target directory |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop) or scene (multi-camera game diorama) |
+
 ## kiln render
 
 Render the scene, posed at -t or -frame when -anim is given, to one PNG.
@@ -214,6 +228,36 @@ kiln turntable [flags] <scene.yaml>
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
+## kiln sprite
+
+Bake a 3D scene (static or animated) into a multi-direction transparent spritesheet PNG and engine-ready JSON atlas for 2D/2.5D games.
+
+```sh
+kiln sprite [flags] <scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml) to bake every frame per direction |
+| `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
+| `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
+| `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
+| `-fps N` | `12` | frames per second N of -anim (1-240) |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | mark the sprite animation as looping in the atlas JSON |
+| `-msaa N` | `4` | multisample count N, 1 or 4 |
+| `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png); writes sibling .json atlas |
+| `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
+| `-size WxH` | `64x64` | per-frame sprite cell size WxH |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-start-angle degrees` |  | azimuth angle in degrees of direction 0 (0 = +Z front) |
+| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
+| `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
+| `-transparent` | `true` | write background as alpha 0 in the spritesheet PNG |
+
 ## kiln material
 
 Render a standalone Blender-style shader ball preview of a \*.material.yaml file under calibrated 3-point studio lighting.
@@ -295,7 +339,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln mesh
 
-Run geometry modifiers (Loop subdivision, QEM decimation, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl.
+Run geometry modifiers (Loop subdivision, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl.
 
 ```sh
 kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -304,20 +348,21 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center` |  | center world-space geometry at X=0, Z=0 (and Y=0 unless -ground) |
-| `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) (excludes -target-tris) |
+| `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) (excludes -target-tris and -lods) |
 | `-ground` |  | shift world-space geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lods ratios` |  | comma-separated triangle ratios in (0, 1\] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>-processed.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
 | `-subdivide N` |  | Loop subdivision levels N (1-3) |
-| `-target-tris N` |  | QEM decimation target triangle count N per mesh part (excludes -decimate) |
+| `-target-tris N` |  | QEM decimation target triangle count N per mesh part (excludes -decimate and -lods) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts and replace UVs/UV2s |
 
 ## kiln export
 
-Export a 3D scene (and optional timeline cutscene or posed frame) to .glb, .obj or .stl.
+Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj or .stl.
 
 ```sh
 kiln export [flags] <scene.yaml>
@@ -325,13 +370,13 @@ kiln export [flags] <scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml): embedded as glTF animation for .glb, or posed via -t/-frame |
+| `-anim spec` |  | timeline cutscene spec (\[name=\]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, or single clip posed via -t/-frame |
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
-| `-frame frame` |  | 1-based pose frame before exporting static geometry (needs -anim; excludes -t) |
+| `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file ending in .glb, .obj or .stl (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
-| `-t seconds` |  | pose time in seconds before exporting static geometry (needs -anim; excludes -frame) |
+| `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 
 ## kiln uv
 
@@ -426,10 +471,17 @@ kiln check [flags] <scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-budget preset` |  | game-asset budget preset: mobile (5k tris, 2 mats, 64 bones, UV), desktop (30k, 8, 128, UV) or hero (100k, 16, 256, UV) |
 | `-camera id` |  | render through the camera object with this id instead of the scene's current camera; a camera track of -anim takes over once its first clip starts |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-max-bones N` |  | fail if total skin bone count exceeds N (overrides -budget) |
+| `-max-materials N` |  | fail if distinct material count exceeds N (overrides -budget) |
+| `-max-tris N` |  | fail if visible triangle count exceeds N (overrides -budget) |
+| `-require-grounded` |  | fail if asset bottom minY deviates from y=0 by more than 0.01 m |
+| `-require-uv` |  | fail if any visible mesh part lacks UV coordinates |
+| `-require-watertight` |  | fail if any visible mesh is non-watertight or has inverted winding |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | viewport WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
 

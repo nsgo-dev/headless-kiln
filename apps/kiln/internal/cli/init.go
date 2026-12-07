@@ -1,0 +1,435 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+var initCommand = &command{
+	name:    "init",
+	args:    "[dir]",
+	summary: "Scaffold a ready-to-render game asset project (character, prop or scene template) with materials and looping animations",
+	define:  defineInit,
+}
+
+type initResult struct {
+	result
+	Dir      string   `json:"dir"`
+	Template string   `json:"template"`
+	Scene    string   `json:"scene"`
+	Anims    []string `json:"anims,omitempty"`
+	Files    []string `json:"files"`
+}
+
+func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		tmpl   string
+		force  bool
+		asJSON bool
+	)
+	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop) or scene (multi-camera game diorama)")
+	fs.BoolVar(&force, "force", false, "overwrite existing files in the target directory")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	return func(args []string) error {
+		if len(args) > 1 {
+			return usagef("init takes at most one target directory, got %d arguments", len(args))
+		}
+		dir := "."
+		if len(args) == 1 {
+			dir = args[0]
+		}
+		tmpl = strings.ToLower(strings.TrimSpace(tmpl))
+		files, mainScene, anims, err := templateFiles(tmpl)
+		if err != nil {
+			return usagef("-template: %v", err)
+		}
+
+		// Refuse to clobber existing files unless -force is set.
+		keys := make([]string, 0, len(files))
+		for k := range files {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		if !force {
+			for _, rel := range keys {
+				p := filepath.Join(dir, rel)
+				if _, serr := os.Stat(p); serr == nil {
+					return fmt.Errorf("%s already exists (pass -force to overwrite)", p)
+				}
+			}
+		}
+
+		written := make([]string, 0, len(keys))
+		for _, rel := range keys {
+			p := filepath.Join(dir, rel)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(p, []byte(files[rel]), 0o644); err != nil {
+				return err
+			}
+			written = append(written, p)
+		}
+		var fullAnims []string
+		for _, an := range anims {
+			fullAnims = append(fullAnims, filepath.Join(dir, an))
+		}
+		doc := initResult{
+			result:   result{Version: jsonVersion, Command: "init"},
+			Dir:      dir,
+			Template: tmpl,
+			Scene:    filepath.Join(dir, mainScene),
+			Anims:    fullAnims,
+			Files:    written,
+		}
+		if !asJSON {
+			for _, p := range written {
+				fmt.Fprintln(a.stdout, p)
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func templateFiles(tmpl string) (files map[string]string, mainScene string, anims []string, err error) {
+	switch tmpl {
+	case "character":
+		return map[string]string{
+			"materials/body.material.yaml": `type: material
+version: 1
+name: Body
+baseColor: '#3b6ea5'
+roughness: 0.55
+metallic: 0.05
+`,
+			"materials/accent.material.yaml": `type: material
+version: 1
+name: Accent
+baseColor: '#e07a38'
+roughness: 0.4
+metallic: 0.15
+`,
+			"character.scene.yaml": `version: 4
+name: Character
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.35
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.1
+        posZ: 3.6
+        rotX: -0.07
+        camera:
+          fov: 40
+          current: true
+      - id: key_light
+        "y": 5
+        rotX: -0.75
+        rotY: 0.55
+        light:
+          kind: directional
+          color: '#fff4e6'
+          intensity: 2.2
+          shadows: true
+      - id: fill_light
+        "y": 3
+        rotX: -0.35
+        rotY: -0.85
+        light:
+          kind: directional
+          color: '#c8dcff'
+          intensity: 0.8
+      - id: root
+        children:
+          - id: hips
+            "y": 0.8
+            children:
+              - id: pelvis
+                material: materials/accent.material.yaml
+                csg:
+                  shape: box
+                  size: [0.38, 0.16, 0.24]
+              - id: hip_l
+                x: -0.11
+                "y": -0.04
+                children:
+                  - id: leg_l
+                    "y": -0.38
+                    material: materials/body.material.yaml
+                    csg:
+                      shape: box
+                      size: [0.14, 0.76, 0.16]
+              - id: hip_r
+                x: 0.11
+                "y": -0.04
+                children:
+                  - id: leg_r
+                    "y": -0.38
+                    material: materials/body.material.yaml
+                    csg:
+                      shape: box
+                      size: [0.14, 0.76, 0.16]
+              - id: torso
+                "y": 0.08
+                children:
+                  - id: chest
+                    "y": 0.24
+                    material: materials/body.material.yaml
+                    csg:
+                      shape: box
+                      size: [0.44, 0.52, 0.26]
+                  - id: head
+                    "y": 0.64
+                    material: materials/accent.material.yaml
+                    csg:
+                      shape: sphere
+                      radius: 0.17
+                      segments: 20
+                      rings: 14
+                  - id: shoulder_l
+                    x: -0.28
+                    "y": 0.44
+                    children:
+                      - id: arm_l
+                        "y": -0.26
+                        material: materials/accent.material.yaml
+                        csg:
+                          shape: box
+                          size: [0.12, 0.56, 0.14]
+                  - id: shoulder_r
+                    x: 0.28
+                    "y": 0.44
+                    children:
+                      - id: arm_r
+                        "y": -0.26
+                        material: materials/accent.material.yaml
+                        csg:
+                          shape: box
+                          size: [0.12, 0.56, 0.14]
+`,
+			"idle.cutscene.yaml": `version: 2
+kind: timeline
+scene: character.scene.yaml
+length: 1s
+tracks:
+  - id: torso_breath
+    kind: animation
+    target: torso
+    clips:
+      - start: 0s
+        duration: 1s
+        animation: idle_torso.animation.yaml
+`,
+			"idle_torso.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: rotX
+    keys:
+      - {time: 0, value: 0}
+      - {time: 0.5, value: 0.06}
+      - {time: 1, value: 0}
+`,
+			"walk.cutscene.yaml": `version: 2
+kind: timeline
+scene: character.scene.yaml
+length: 1s
+tracks:
+  - id: leg_l_swing
+    kind: animation
+    target: hip_l
+    clips:
+      - start: 0s
+        duration: 1s
+        animation: walk_swing_a.animation.yaml
+  - id: leg_r_swing
+    kind: animation
+    target: hip_r
+    clips:
+      - start: 0s
+        duration: 1s
+        animation: walk_swing_b.animation.yaml
+  - id: arm_l_swing
+    kind: animation
+    target: shoulder_l
+    clips:
+      - start: 0s
+        duration: 1s
+        animation: walk_swing_b.animation.yaml
+  - id: arm_r_swing
+    kind: animation
+    target: shoulder_r
+    clips:
+      - start: 0s
+        duration: 1s
+        animation: walk_swing_a.animation.yaml
+`,
+			"walk_swing_a.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: rotX
+    keys:
+      - {time: 0, value: 0}
+      - {time: 0.25, value: 0.52}
+      - {time: 0.75, value: -0.52}
+      - {time: 1, value: 0}
+`,
+			"walk_swing_b.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: rotX
+    keys:
+      - {time: 0, value: 0}
+      - {time: 0.25, value: -0.52}
+      - {time: 0.75, value: 0.52}
+      - {time: 1, value: 0}
+`,
+		}, "character.scene.yaml", []string{"idle.cutscene.yaml", "walk.cutscene.yaml"}, nil
+
+	case "prop":
+		return map[string]string{
+			"materials/metal.material.yaml": `type: material
+version: 1
+name: BrushedMetal
+baseColor: '#7a8a99'
+roughness: 0.35
+metallic: 0.75
+`,
+			"prop.scene.yaml": `version: 4
+name: Prop
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.35
+layers:
+  - name: main
+    objects:
+      - id: cam
+        x: 1.4
+        "y": 1.15
+        posZ: 1.9
+        rotX: -0.35
+        rotY: 0.62
+        camera:
+          fov: 40
+          current: true
+      - id: key_light
+        "y": 5
+        rotX: -0.75
+        rotY: 0.55
+        light:
+          kind: directional
+          color: '#fff4e6'
+          intensity: 2.4
+          shadows: true
+      - id: fill_light
+        "y": 3
+        rotX: -0.35
+        rotY: -0.85
+        light:
+          kind: directional
+          color: '#c8dcff'
+          intensity: 0.9
+      - id: crate
+        "y": 0.4
+        material: materials/metal.material.yaml
+        csg:
+          op: union
+        children:
+          - id: body
+            csg:
+              shape: box
+              size: [0.8, 0.8, 0.8]
+          - id: lid
+            "y": 0.42
+            csg:
+              shape: box
+              size: [0.86, 0.1, 0.86]
+`,
+		}, "prop.scene.yaml", nil, nil
+
+	case "scene":
+		return map[string]string{
+			"materials/ground.material.yaml": `type: material
+version: 1
+name: Ground
+baseColor: '#5c6670'
+roughness: 0.85
+`,
+			"materials/accent.material.yaml": `type: material
+version: 1
+name: Accent
+baseColor: '#d96b38'
+roughness: 0.45
+metallic: 0.2
+`,
+			"scene.scene.yaml": `version: 4
+name: Diorama
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.35
+layers:
+  - name: main
+    objects:
+      - id: cam_hero
+        x: 2.4
+        "y": 1.7
+        posZ: 3.4
+        rotX: -0.32
+        rotY: 0.62
+        camera:
+          fov: 42
+          current: true
+      - id: cam_overview
+        x: -3.2
+        "y": 2.8
+        posZ: 3.2
+        rotX: -0.55
+        rotY: -0.78
+        camera:
+          fov: 45
+      - id: sun
+        "y": 6
+        rotX: -0.8
+        rotY: 0.55
+        light:
+          kind: directional
+          color: '#fff4e6'
+          intensity: 2.4
+          shadows: true
+      - id: ground
+        scaleX: 6
+        scaleZ: 6
+        mesh: plane
+        material: materials/ground.material.yaml
+      - id: plinth
+        "y": 0.15
+        material: materials/ground.material.yaml
+        csg:
+          shape: cylinder
+          radius: 0.75
+          height: 0.3
+          segments: 24
+      - id: totem
+        "y": 0.75
+        material: materials/accent.material.yaml
+        csg:
+          shape: box
+          size: [0.5, 0.9, 0.5]
+`,
+		}, "scene.scene.yaml", nil, nil
+
+	default:
+		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop or scene)", tmpl)
+	}
+}

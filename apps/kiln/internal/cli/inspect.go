@@ -56,12 +56,17 @@ type inspectResult struct {
 	Render     *inspectRender                `json:"render,omitempty"`
 }
 
-// trackStatsInfo summarises displacement and peak velocity over a -track object's path.
+// trackStatsInfo summarises displacement, root motion and peak velocity over a -track object's path.
 type trackStatsInfo struct {
-	TotalDistance float64 `json:"totalDistance"`
-	MaxStep       float64 `json:"maxStep"`
-	MaxSpeed      float64 `json:"maxSpeed"`
-	PeakFrame     int     `json:"peakFrame,omitempty"`
+	StartPos       scene.Vec `json:"startPos"`
+	EndPos         scene.Vec `json:"endPos"`
+	NetDelta       scene.Vec `json:"netDelta"`
+	PlanarDistance float64   `json:"planarDistance"`
+	LoopGap        float64   `json:"loopGap"`
+	TotalDistance  float64   `json:"totalDistance"`
+	MaxStep        float64   `json:"maxStep"`
+	MaxSpeed       float64   `json:"maxSpeed"`
+	PeakFrame      int       `json:"peakFrame,omitempty"`
 }
 
 // inspectScene says what was inspected and at which pose, with the scene's size.
@@ -324,12 +329,57 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *sc
 
 func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, false, false)
+	var (
+		budgetPreset      string
+		maxTris           int
+		maxMaterials      int
+		maxBones          int
+		requireUV         bool
+		requireWatertight bool
+		requireGrounded   bool
+	)
+	fs.StringVar(&budgetPreset, "budget", "", "game-asset budget `preset`: mobile (5k tris, 2 mats, 64 bones, UV), desktop (30k, 8, 128, UV) or hero (100k, 16, 256, UV)")
+	fs.IntVar(&maxTris, "max-tris", 0, "fail if visible triangle count exceeds `N` (overrides -budget)")
+	fs.IntVar(&maxMaterials, "max-materials", 0, "fail if distinct material count exceeds `N` (overrides -budget)")
+	fs.IntVar(&maxBones, "max-bones", 0, "fail if total skin bone count exceeds `N` (overrides -budget)")
+	fs.BoolVar(&requireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
+	fs.BoolVar(&requireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
+	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
 		}
 		if len(args) != 1 {
 			return usagef("check takes one scene file, got %d arguments", len(args))
+		}
+		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
+			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")
+		}
+		var bOpts scene.BudgetOptions
+		if strings.TrimSpace(budgetPreset) != "" {
+			var berr error
+			bOpts, berr = scene.BudgetPreset(strings.ToLower(strings.TrimSpace(budgetPreset)))
+			if berr != nil {
+				return usagef("-budget: %v", berr)
+			}
+		}
+		if maxTris > 0 {
+			bOpts.MaxTriangles = maxTris
+		}
+		if maxMaterials > 0 {
+			bOpts.MaxMaterials = maxMaterials
+		}
+		if maxBones > 0 {
+			bOpts.MaxBones = maxBones
+		}
+		if requireUV {
+			bOpts.RequireUV = true
+		}
+		if requireWatertight {
+			bOpts.RequireWatertight = true
+		}
+		if requireGrounded {
+			bOpts.RequireGrounded = true
 		}
 		scenePath := args[0]
 		in, err := loadRenderInputs(scenePath, c)
@@ -348,6 +398,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			_, ids := scene.Inspect(in.sc, opts)
 			doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
+			if bOpts.Active() {
+				doc.Diagnostics = append(doc.Diagnostics, scene.CheckBudget(in.sc, bOpts)...)
+			}
 			diag.Sort(doc.Diagnostics)
 		}
 		return a.finishReport(c.json, &doc, &doc.result, nil)
@@ -578,11 +631,27 @@ func computeTrackStats(tracks map[string][][3]float32, fps int, loop bool) map[s
 				peakFrame = 1
 			}
 		}
+		var startV, endV, netV scene.Vec
+		var planar, loopGap float64
+		if len(pts) > 0 {
+			p0, pN := pts[0], pts[len(pts)-1]
+			startV = scene.Vec{round4(p0[0]), round4(p0[1]), round4(p0[2])}
+			endV = scene.Vec{round4(pN[0]), round4(pN[1]), round4(pN[2])}
+			dx, dy, dz := float64(pN[0]-p0[0]), float64(pN[1]-p0[1]), float64(pN[2]-p0[2])
+			netV = scene.Vec{round4(float32(dx)), round4(float32(dy)), round4(float32(dz))}
+			planar = math.Hypot(dx, dz)
+			loopGap = math.Sqrt(dx*dx + dy*dy + dz*dz)
+		}
 		out[id] = trackStatsInfo{
-			TotalDistance: round4(float32(total)),
-			MaxStep:       round4(float32(maxStep)),
-			MaxSpeed:      round4(float32(maxStep * float64(fps))),
-			PeakFrame:     peakFrame,
+			StartPos:       startV,
+			EndPos:         endV,
+			NetDelta:       netV,
+			PlanarDistance: round4(float32(planar)),
+			LoopGap:        round4(float32(loopGap)),
+			TotalDistance:  round4(float32(total)),
+			MaxStep:        round4(float32(maxStep)),
+			MaxSpeed:       round4(float32(maxStep * float64(fps))),
+			PeakFrame:      peakFrame,
 		}
 	}
 	return out

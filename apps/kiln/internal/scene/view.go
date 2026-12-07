@@ -344,3 +344,31 @@ func ApplyFocalLength(cam *scene3d.Camera, mm float64) *scene3d.Camera {
 	}
 	return &cp
 }
+
+// OrbitOrthoCamera builds an orthographic camera orbiting bounds at spherical azimuth azDeg and elevation elDeg using a constant bounding-sphere ortho height so sprite scale stays identical across all directions.
+func OrbitOrthoCamera(bounds math3d.AABB, azDeg, elDeg, aspect float32) *scene3d.Camera {
+	if aspect <= 0 {
+		aspect = 1
+	}
+	azRad := math3d.DegToRad(azDeg)
+	elRad := math3d.DegToRad(elDeg)
+	cosE := float32(math.Cos(float64(elRad)))
+	sinE := float32(math.Sin(float64(elRad)))
+	sinA := float32(math.Sin(float64(azRad)))
+	cosA := float32(math.Cos(float64(azRad)))
+	dir := math3d.Vec3{X: cosE * sinA, Y: sinE, Z: cosE * cosA}.Norm()
+	up := safeUp(dir)
+
+	center := bounds.Center()
+	radius := max(bounds.Size().Len()*0.5, 0.25)
+	dist := radius*2.5 + 1.0
+	pos := center.Add(dir.Scale(dist))
+	// Constant sphere-based ortho height so rotating azimuth never changes sprite pixel scale.
+	orthoH := radius * 2.15
+	if aspect < 1 {
+		orthoH /= aspect
+	}
+	cam := scene3d.NewOrthographicCamera(pos, orthoH, aspect, 0.05, radius*6+20)
+	cam.LookAt(center, up)
+	return cam
+}

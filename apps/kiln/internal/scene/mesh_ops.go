@@ -24,13 +24,61 @@ type MeshProcessOptions struct {
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
 type MeshProcessReport struct {
-	BeforeTriangles int      `json:"beforeTriangles"`
-	AfterTriangles  int      `json:"afterTriangles"`
-	BeforeVertices  int      `json:"beforeVertices"`
-	AfterVertices   int      `json:"afterVertices"`
-	UVCharts        int      `json:"uvCharts,omitempty"`
-	ScaleApplied    float64  `json:"scaleApplied,omitempty"`
-	OffsetApplied   *Vec     `json:"offsetApplied,omitempty"`
+	BeforeTriangles int     `json:"beforeTriangles"`
+	AfterTriangles  int     `json:"afterTriangles"`
+	BeforeVertices  int     `json:"beforeVertices"`
+	AfterVertices   int     `json:"afterVertices"`
+	UVCharts        int     `json:"uvCharts,omitempty"`
+	ScaleApplied    float64 `json:"scaleApplied,omitempty"`
+	OffsetApplied   *Vec    `json:"offsetApplied,omitempty"`
+}
+
+// SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
+func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
+	if b == nil {
+		return func() {}
+	}
+	type partSnap struct {
+		mesh         render3d.Mesh
+		meshID       uint32
+		vertexColors []math3d.Vec4
+		lods         []scenemodel.PartLOD
+	}
+	snaps := make([][]partSnap, len(b.Drawables))
+	for di, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		ps := make([]partSnap, len(d.Parts))
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			ps[pi] = partSnap{
+				mesh:         cloneMesh(p.Mesh),
+				meshID:       p.MeshID,
+				vertexColors: append([]math3d.Vec4(nil), p.VertexColors...),
+				lods:         append([]scenemodel.PartLOD(nil), p.LODs...),
+			}
+		}
+		snaps[di] = ps
+	}
+	return func() {
+		for di, d := range b.Drawables {
+			if d == nil || di >= len(snaps) {
+				continue
+			}
+			for pi := range d.Parts {
+				if pi >= len(snaps[di]) {
+					continue
+				}
+				p := &d.Parts[pi]
+				s := snaps[di][pi]
+				p.Mesh = cloneMesh(s.mesh)
+				p.MeshID = s.meshID
+				p.VertexColors = append([]math3d.Vec4(nil), s.vertexColors...)
+				p.LODs = append([]scenemodel.PartLOD(nil), s.lods...)
+			}
+		}
+	}
 }
 
 // ApplyMeshModifiers applies subdivision, QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.

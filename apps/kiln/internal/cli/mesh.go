@@ -2,11 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -20,8 +22,17 @@ import (
 var meshCommand = &command{
 	name:    "mesh",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Run geometry modifiers (Loop subdivision, QEM decimation, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl",
+	summary: "Run geometry modifiers (Loop subdivision, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl",
 	define:  defineMesh,
+}
+
+type lodLevelResult struct {
+	Level     int     `json:"level"`
+	Ratio     float64 `json:"ratio"`
+	File      string  `json:"file"`
+	Triangles int     `json:"triangles"`
+	Vertices  int     `json:"vertices"`
+	Bytes     int     `json:"bytes"`
 }
 
 type meshResult struct {
@@ -31,8 +42,10 @@ type meshResult struct {
 	Format string `json:"format,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
 	scene.MeshProcessReport
-	Bounds   *scene.Box                    `json:"bounds,omitempty"`
-	Topology map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	LODManifest string                        `json:"lodManifest,omitempty"`
+	LODs        []lodLevelResult              `json:"lods,omitempty"`
+	Bounds      *scene.Box                    `json:"bounds,omitempty"`
+	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
 }
 
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -42,6 +55,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		subdivide     int
 		decimate      float64
 		targetTris    int
+		lodsStr       string
 		maxError      float64
 		unwrapUV      bool
 		center        bool
@@ -49,11 +63,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalizeSize float64
 		asJSON        bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>-processed.glb)")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to process from a scene file")
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
-	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris)")
-	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate)")
+	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
+	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated triangle `ratios` in (0, 1] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts and replace UVs/UV2s")
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
@@ -70,6 +85,26 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if decimate != 0 && targetTris != 0 {
 			return usagef("-decimate and -target-tris cannot be used together")
 		}
+		var lodRatios []float64
+		if strings.TrimSpace(lodsStr) != "" {
+			if decimate != 0 || targetTris != 0 {
+				return usagef("-lods cannot be used with -decimate or -target-tris")
+			}
+			for _, raw := range strings.Split(lodsStr, ",") {
+				tok := strings.TrimSpace(raw)
+				if tok == "" {
+					continue
+				}
+				v, err := strconv.ParseFloat(tok, 64)
+				if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 1 {
+					return usagef("-lods ratio %q must be in (0, 1]", tok)
+				}
+				lodRatios = append(lodRatios, v)
+			}
+			if len(lodRatios) == 0 {
+				return usagef("-lods must list at least one ratio in (0, 1]")
+			}
+		}
 		if decimate != 0 && (math.IsNaN(decimate) || math.IsInf(decimate, 0) || decimate <= 0 || decimate >= 1) {
 			return usagef("-decimate must be in (0, 1), got %v", decimate)
 		}
@@ -85,24 +120,51 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		inPath := args[0]
 		inExt := strings.ToLower(filepath.Ext(inPath))
-		if out == "" {
-			stem := sceneBase(inPath)
-			if inExt == ".glb" || inExt == ".gltf" || inExt == ".obj" || inExt == ".stl" {
-				stem = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
-			}
-			out = filepath.Join("out", stem+"-processed.glb")
+		stem := sceneBase(inPath)
+		if inExt == ".glb" || inExt == ".gltf" || inExt == ".obj" || inExt == ".stl" {
+			stem = strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		}
-		outExt := strings.ToLower(filepath.Ext(out))
+
 		var format string
-		switch outExt {
-		case ".glb":
-			format = "glb"
-		case ".obj":
-			format = "obj"
-		case ".stl":
-			format = "stl"
-		default:
-			return usagef("-o %q must end with .glb, .obj or .stl", out)
+		var lodDir, lodStem, lodExt string
+		if len(lodRatios) > 0 {
+			if out == "" {
+				lodDir = filepath.Join("out", stem+"-lods")
+				lodStem = stem
+				lodExt = ".glb"
+				format = "glb"
+			} else {
+				ext := strings.ToLower(filepath.Ext(out))
+				switch ext {
+				case ".glb", ".obj", ".stl":
+					lodDir = filepath.Dir(out)
+					lodStem = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+					lodExt = ext
+					format = strings.TrimPrefix(ext, ".")
+				case "":
+					lodDir = out
+					lodStem = stem
+					lodExt = ".glb"
+					format = "glb"
+				default:
+					return usagef("-o %q with -lods must be a directory or end with .glb, .obj or .stl", out)
+				}
+			}
+		} else {
+			if out == "" {
+				out = filepath.Join("out", stem+"-processed.glb")
+			}
+			outExt := strings.ToLower(filepath.Ext(out))
+			switch outExt {
+			case ".glb":
+				format = "glb"
+			case ".obj":
+				format = "obj"
+			case ".stl":
+				format = "stl"
+			default:
+				return usagef("-o %q must end with .glb, .obj or .stl", out)
+			}
 		}
 
 		var (
@@ -123,8 +185,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return serr
 			}
 			mDir := filepath.Dir(absModel)
-			stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
-			wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", stem, stem, filepath.Base(absModel))
+			mStem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
+			wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", mStem, mStem, filepath.Base(absModel))
 			sc, ds, err = scene.LoadBytes(filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml"), []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
 		default:
 			sc, ds, err = scene.Load(inPath, scene.LoadOptions{})
@@ -152,6 +214,100 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer restoreVis()
 
+		encodeCurrent := func() ([]byte, error) {
+			switch format {
+			case "glb":
+				var buf bytes.Buffer
+				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
+					return nil, err
+				}
+				return buf.Bytes(), nil
+			case "obj":
+				b, _, err := scene.EncodeOBJ(sc.Built)
+				return b, err
+			case "stl":
+				b, _, err := scene.EncodeSTL(sc.Built)
+				return b, err
+			default:
+				return nil, fmt.Errorf("unsupported format %q", format)
+			}
+		}
+
+		if len(lodRatios) > 0 {
+			baseRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+				SubdivideLevels: subdivide,
+				UnwrapUV:        unwrapUV,
+				Center:          center,
+				Ground:          ground,
+				NormalizeSize:   float32(normalizeSize),
+			})
+			if err != nil {
+				return err
+			}
+			doc.MeshProcessReport = baseRep
+			if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
+				bMin := scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}
+				bMax := scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}
+				doc.Bounds = &scene.Box{Min: bMin, Max: bMax}
+			}
+			doc.Topology = scene.AnalyzeTopology(sc)
+
+			if err := os.MkdirAll(lodDir, 0o755); err != nil {
+				return err
+			}
+			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
+			for i, ratio := range lodRatios {
+				restoreBase()
+				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
+				if ratio < 1.0 {
+					lrep, lerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+						DecimateRatio: float32(ratio),
+						MaxError:      float32(maxError),
+					})
+					if lerr != nil {
+						return fmt.Errorf("lod %d (ratio %g): %w", i, ratio, lerr)
+					}
+					tris, verts = lrep.AfterTriangles, lrep.AfterVertices
+				}
+				outBytes, eerr := encodeCurrent()
+				if eerr != nil {
+					return fmt.Errorf("lod %d: %w", i, eerr)
+				}
+				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d%s", lodStem, i, lodExt))
+				if err := media.WriteFile(lodPath, outBytes); err != nil {
+					return err
+				}
+				doc.LODs = append(doc.LODs, lodLevelResult{
+					Level:     i,
+					Ratio:     ratio,
+					File:      lodPath,
+					Triangles: tris,
+					Vertices:  verts,
+					Bytes:     len(outBytes),
+				})
+				if !asJSON {
+					fmt.Fprintf(a.stdout, "lod%d (%.0f%%): %s (%d triangles, %d bytes)\n", i, ratio*100, lodPath, tris, len(outBytes))
+				}
+			}
+			restoreBase()
+
+			manPath := filepath.Join(lodDir, "lods.json")
+			manBytes, err := json.MarshalIndent(map[string]any{
+				"version": jsonVersion,
+				"input":   inPath,
+				"format":  format,
+				"lods":    doc.LODs,
+			}, "", "  ")
+			if err != nil {
+				return err
+			}
+			if err := media.WriteFile(manPath, append(manBytes, '\n')); err != nil {
+				return err
+			}
+			doc.LODManifest = manPath
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
 		procRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 			SubdivideLevels: subdivide,
 			DecimateRatio:   float32(decimate),
@@ -167,24 +323,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.MeshProcessReport = procRep
 
-		var outBytes []byte
-		switch format {
-		case "glb":
-			var buf bytes.Buffer
-			if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
-				return err
-			}
-			outBytes = buf.Bytes()
-		case "obj":
-			outBytes, _, err = scene.EncodeOBJ(sc.Built)
-			if err != nil {
-				return err
-			}
-		case "stl":
-			outBytes, _, err = scene.EncodeSTL(sc.Built)
-			if err != nil {
-				return err
-			}
+		outBytes, err := encodeCurrent()
+		if err != nil {
+			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
