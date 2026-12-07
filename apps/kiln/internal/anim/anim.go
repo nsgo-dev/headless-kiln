@@ -162,14 +162,12 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 		clip.Anims = append(clip.Anims, l.anims[p])
 	}
 	target := &cutscene.Scene3DTarget{Built: sc.Built, Doc: sc.Doc, Aspect: o.Aspect}
-	if len(l.modelNodes) > 0 {
-		// The player registers only Built.Objects, so kiln hands it the glTF model nodes the cutscene names by node-path id; see scene.ResolveNode for the NSGo Game gap.
-		target.Node = func(id string) *scene3d.Node {
-			if n, model, ok := sc.ResolveNode(id); ok && model {
-				return n
-			}
-			return nil
+	// The player registers only Built.Objects, so kiln hands it the glTF model nodes the cutscene names by node-path id; see scene.ResolveNode for the NSGo Game gap. The lookup is installed whatever check found, so every id field the player resolves through it (track and clip targets, clip parents and paths, spring colliders) reaches model nodes, and it answers only for model nodes, leaving scene objects to Built.Objects.
+	target.Node = func(id string) *scene3d.Node {
+		if n, model, ok := sc.ResolveNode(id); ok && model {
+			return n
 		}
+		return nil
 	}
 	if _, ok := sc.Built.ActiveCamera(o.Aspect); ok {
 		// blendOut blends into the camera kiln renders through without a cutscene camera: the scene's current one, as the cutscene poses it.
@@ -392,7 +390,9 @@ func (l *loader) object(id, field string, af *AnimFile) (*scene3d.Node, bool) {
 		msg = fmt.Sprintf("object %q was left out of the build because it failed", id)
 	}
 	if r.Model == "" {
-		if near := nearest(id, l.sc.Order); near != "" {
+		if r.Fix != "" {
+			fix = r.Fix
+		} else if near := nearest(id, l.sc.Order); near != "" {
 			fix = fmt.Sprintf("the nearest id is %q", near)
 		}
 	}
@@ -437,6 +437,13 @@ func (l *loader) check() {
 			if cl.Path != "" {
 				l.object(cl.Path, loaderr.Join(tp, "clips", ci, "path"), nil)
 			}
+			if cl.Parent != "" {
+				l.object(cl.Parent, loaderr.Join(tp, "clips", ci, "parent"), nil)
+			}
+			// cutscene.Parse allows a clip target only on the kinds that name an object there (the goal of an aim or stretch clip, the source of a copy clip, a particle control clip's object); camera and ik clips are checked with their track.
+			if cl.Target != "" && tr.Kind != cutscene.TrackCamera && tr.Kind != cutscene.TrackIK {
+				l.object(cl.Target, loaderr.Join(tp, "clips", ci, "target"), nil)
+			}
 		}
 		switch tr.Kind {
 		case cutscene.TrackActor, cutscene.TrackActivation,
@@ -474,6 +481,13 @@ func (l *loader) check() {
 				// The player walks from tip to root by id, taking each parent's scene object id or node name (springParentID3D), so it cannot step through glTF nodes between them, which have node-path ids.
 				l.errorf(diag.CodeAnimModelJoint, loaderr.Join(tp, "tip"), tr.Tip, "name a tip whose parent is the root, or rebuild the chain from scene objects",
 					"spring %q: NSGo Game's timeline player cannot walk from tip %q up to root %q through glTF model nodes, so it would refuse the track; kiln can pose a spring on model nodes only when the tip's parent is the root", trackLabel(*tr, ti), tr.Tip, tr.Root)
+			}
+			if tr.Spring != nil {
+				for ci, col := range tr.Spring.Colliders {
+					if col.Object != "" {
+						l.object(col.Object, loaderr.Join(tp, "spring", "colliders", ci, "object"), nil)
+					}
+				}
 			}
 		case cutscene.TrackSimulation:
 			// Simulation tracks drive every dynamic rigid body in the scene; TimelinePlayer validates them.

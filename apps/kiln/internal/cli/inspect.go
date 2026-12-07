@@ -470,7 +470,7 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 		fmt.Fprintf(w, "lightmaps: %d atlas(es), %d object(s), probe grid %v\n", lm.Atlases, len(lm.LightmappedObjects), lm.ProbeGrid)
 	}
 	for _, sk := range doc.Skins {
-		fmt.Fprintf(w, "skin %s %q: %d joints, %d parts, %d vertices, up to %d influences per vertex, %d invalid weights\n", sk.Object, sk.Name, len(sk.Joints), sk.Parts, sk.Vertices, sk.MaxInfluences, sk.Weights.Invalid+sk.Weights.LengthMismatch)
+		fmt.Fprintf(w, "skin %s %q: %d joints, %d parts, %d vertices, up to %d influences per vertex, %d invalid weights, %d with influences past the fourth dropped\n", sk.Object, sk.Name, len(sk.Joints), sk.Parts, sk.Vertices, sk.MaxInfluences, sk.Weights.Invalid+sk.Weights.LengthMismatch, sk.Weights.Dropped)
 		for _, j := range sk.Joints {
 			fmt.Fprintf(w, "  joint %d %s: parent %d, rest %s, %d vertices, weight share %g\n", j.Index, j.ID, j.Parent, fmtVec(j.RestPos), j.Vertices, j.WeightShare)
 		}

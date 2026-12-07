@@ -264,7 +264,7 @@ tracks:
 
 ### Posing a glTF model's joints
 
-The joints of a skinned `.glb` are nodes of the model, not scene objects (`skin:` cannot be combined with `model:`), so a track names them by node path: `<object>/<node name>`, where `<object>` is the object with `model:`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/`, or is shared by several nodes. Every track kind that names objects takes them, as does an animation file's `target` and `inspect -track`. `kiln inspect -skins` lists each skin's joints with the id to use, its parent joint, its rest position and the share of the skin's weight it carries.
+The joints of a skinned `.glb` are nodes of the model, not scene objects (`skin:` cannot be combined with `model:`), so a track names them by node path: `<object>/<node name>`, where `<object>` is the object with `model:`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/`, or is shared by several nodes. Every field of a track or clip that names an object takes them, such as a `parent` clip's `parent` (to hold a prop in a hand), an `aim` or `copy` clip's `target` and a spring's `colliders`, as does an animation file's `target` and `inspect -track`. `kiln inspect -skins` lists each skin's joints with the id to use, its parent joint, its rest position and the share of the skin's weight it carries.
 
 This arm is skinned by envelope to three joint objects, and `kiln export arm.scene.yaml -o arm.glb` writes it as a glTF skin whose joints are the nodes `shoulder`, `elbow` and `wrist`:
 
@@ -375,7 +375,7 @@ bounds: [-0.5, -0.4, -0.5] to [0.5, 1.6, 0.5]
 camera: view at [0, 0.8, 4] looking [0, 0, -1]
 light: key directional
 islands: 1, 0 not grounded
-skin puppet "sleeve": 3 joints, 1 parts, 1122 vertices, up to 3 influences per vertex, 0 invalid weights
+skin puppet "sleeve": 3 joints, 1 parts, 1122 vertices, up to 3 influences per vertex, 0 invalid weights, 0 with influences past the fourth dropped
   joint 0 puppet/shoulder: parent -1, rest [0, 0.1, 0], 759 vertices, weight share 0.4992
   joint 1 puppet/elbow: parent 0, rest [0, 0.6, 0], 759 vertices, weight share 0.3257
   joint 2 puppet/wrist: parent 1, rest [0, 1.1, 0], 462 vertices, weight share 0.1752
@@ -683,11 +683,12 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-inside` | scene | warning | The camera is inside an object. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
-| `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them. |
-| `skin-joint-unweighted` | scene | info | Joints of a skin carry no vertex weight, listed by the id a cutscene names them by; end effectors and helper joints are fine. |
+| `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them, and summed over every `JOINTS_n`/`WEIGHTS_n` set. |
+| `skin-influences-dropped` | scene | warning | A glTF skin gives vertices more than four influences (`JOINTS_1`/`WEIGHTS_1` or a later set). NSGo Game reads only `JOINTS_0`/`WEIGHTS_0` and renormalises them, so kiln and the game draw those vertices without the rest; the message names the joints weighted only there. |
+| `skin-joint-unweighted` | scene | info | Joints of a skin carry no vertex weight in any set, listed by the id a cutscene names them by; end effectors and helper joints are fine. |
 | `anim-parse` | anim | error | NSGo Game does not accept the cutscene or an animation file: an unknown key, a wrong type, a missing or out-of-range value; or the cutscene plays a video, or names an animation outside its directory. |
 | `anim-scene-mismatch` | anim | warning | The cutscene's `scene` does not name the scene being rendered; the fix gives the path that does. |
-| `anim-node-missing` | anim or sweep | error | No object has this id, or a node-path id names no built node of the model (a missing or shared name, an index out of range, a node outside `modelNode`); the fix names the nearest id and, for a model, its joints. In the sweep stage the id came from `-track`. |
+| `anim-node-missing` | anim or sweep | error | No object has this id, or a node-path id names no built node of the model (a missing or shared name, an index out of range, a node outside `modelNode`); the fix names the nearest id and, for a model, its joints, and for a misspelt model object in a node path, the nearest node path. In the sweep stage the id came from `-track`. |
 | `anim-model-joint` | anim | warning or error | A track names a glTF model node by node path (`<object>/<name>` or `<object>/#<index>`): kiln poses it, but NSGo Game's timeline player and `game check` resolve only scene object ids, so the cutscene does not play outside kiln yet (warning, once per id). An error for a `spring` track on model nodes whose tip's parent is not its root, which the player cannot walk. |
 | `anim-bad-prop` | anim | error | An animation file keys a property the 3D timeline player does not animate (not one of the nine transform fields or `light.*`, `camera.*`, `material.*`, `morph.*`), or keys one with frames or unsupported colour keys. |
 | `keys-invalid` | anim | error | An animation file's keys are invalid, such as times out of order. |

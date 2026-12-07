@@ -170,7 +170,9 @@ func (w *sweeper) trackNodes(ids []string) []trackedNode {
 			msg = fmt.Sprintf("cannot track %q: it was left out of the build because it failed", id)
 		}
 		if r.Model == "" {
-			if near := nearest(id, sc.Order); near != "" {
+			if r.Fix != "" {
+				fix = r.Fix
+			} else if near := nearest(id, sc.Order); near != "" {
 				fix = fmt.Sprintf("the nearest id is %q", near)
 			}
 		}

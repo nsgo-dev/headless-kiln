@@ -68,8 +68,9 @@ const (
 	CodeFloatingPart = "floating-part"
 	CodeCoarseShadow = "coarse-shadow"
 	// skins, checked on the built scene
-	CodeSkinWeightsInvalid  = "skin-weights-invalid"
-	CodeSkinJointUnweighted = "skin-joint-unweighted"
+	CodeSkinWeightsInvalid    = "skin-weights-invalid"
+	CodeSkinJointUnweighted   = "skin-joint-unweighted"
+	CodeSkinInfluencesDropped = "skin-influences-dropped"
 
 	// animation: the cutscene and its animation files against the scene
 	CodeAnimParse         = "anim-parse"

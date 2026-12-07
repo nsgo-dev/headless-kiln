@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"math"
@@ -420,5 +421,236 @@ func TestModelJointRender(t *testing.T) {
 	}
 	if string(imgs[0]) == string(imgs[1]) {
 		t.Error("frames 1 and 12 render the same pixels; the posed joints do not move the skinned body")
+	}
+}
+
+// TestModelJointClipFields holds model joints named only in a clip's or a spring's own fields, which NSGo Game's player resolves through the same node lookup as track targets: a parent clip's parent, aim and copy clip targets and spring colliders play, each with its anim-model-joint warning on that field, and a prop parented or copied to a joint lands on it.
+func TestModelJointClipFields(t *testing.T) {
+	dir := writeHero(t)
+	propScene := strings.Replace(heroScene, "name: Hero\n", "name: Prop\n", 1) + "      - id: sword\n        x: -1\n        mesh: box\n        scaleX: 0.1\n        scaleY: 0.1\n        scaleZ: 0.1\n      - id: t_root\n        x: -1\n        \"y\": 0.1\n        children:\n          - id: t_tip\n            \"y\": 0.5\n"
+	if err := os.WriteFile(filepath.Join(dir, "prop.scene.yaml"), []byte(propScene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	head := "version: 2\nkind: timeline\nscene: prop.scene.yaml\nlength: 1s\ntracks:\n"
+	tip := scene.Vec{1, 1.1, 0} // j_tip's rest place with hero at x 1
+	for _, tc := range []struct {
+		name, tracks, field string
+		onTip           bool // sword's world position is the joint's
+	}{
+		{"parent", "  - {id: grab, kind: parent, target: sword, clips: [{start: 0s, duration: 1s, parent: hero/j_tip, keepWorld: false}]}\n", "tracks[0].clips[0].parent", true},
+		{"aim", "  - {id: look, kind: aim, target: sword, clips: [{start: 0s, duration: 1s, target: hero/j_tip}]}\n", "tracks[0].clips[0].target", false},
+		{"copy", "  - {id: follow, kind: copy, target: sword, clips: [{start: 0s, duration: 1s, target: hero/j_tip, location: xyz}]}\n", "tracks[0].clips[0].target", true},
+		{"collider", "  - {id: tail, kind: spring, root: t_root, tip: t_tip, spring: {stiffness: 0.5, colliders: [{object: hero/j_tip, radius: 0.2}]}, clips: [{start: 0s, duration: 1s}]}\n", "tracks[0].spring.colliders[0].object", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cut := filepath.Join(dir, tc.name+".cutscene.yaml")
+			if err := os.WriteFile(cut, []byte(head+tc.tracks), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, stdout, stderr := runCapture(t, "check", filepath.Join(dir, "prop.scene.yaml"), "-anim", cut, "-json")
+			var doc checkResult
+			decodeOne(t, stdout, &doc)
+			if code != ExitOK {
+				t.Fatalf("check: exit %d, stderr %s, diagnostics %+v", code, stderr, doc.Diagnostics)
+			}
+			var warned []diag.Diagnostic
+			for _, d := range doc.Diagnostics {
+				if d.Code == diag.CodeAnimModelJoint {
+					warned = append(warned, d)
+				}
+			}
+			if len(warned) != 1 || warned[0].Object != "hero/j_tip" || warned[0].Field != tc.field || warned[0].Severity != diag.Warning {
+				t.Errorf("anim-model-joint = %+v, want one warning for hero/j_tip on %s", warned, tc.field)
+			}
+			if !tc.onTip {
+				return
+			}
+			code, stdout, stderr = runCapture(t, "inspect", filepath.Join(dir, "prop.scene.yaml"), "-anim", cut, "-frame", "1", "-track", "sword", "-json")
+			if code != ExitOK {
+				t.Fatalf("inspect: exit %d\n%s\n%s", code, stdout, stderr)
+			}
+			var ins inspectResult
+			decodeOne(t, stdout, &ins)
+			pts := ins.Tracks["sword"]
+			if len(pts) == 0 {
+				t.Fatalf("no track for sword in %+v", ins.Tracks)
+			}
+			for i, p := range pts {
+				if math.Abs(p[0]-tip[0]) > 1e-3 || math.Abs(p[1]-tip[1]) > 1e-3 || math.Abs(p[2]-tip[2]) > 1e-3 {
+					t.Errorf("frame %d sword at %v, want on the joint at %v", i+1, p, tip)
+					break
+				}
+			}
+		})
+	}
+
+	// A misspelt joint in a collider is anim-node-missing on that field, with the model's joints in the fix.
+	cut := filepath.Join(dir, "typo.cutscene.yaml")
+	if err := os.WriteFile(cut, []byte(head+"  - {id: tail, kind: spring, root: t_root, tip: t_tip, spring: {colliders: [{object: hero/j_typo, radius: 0.2}]}, clips: [{start: 0s, duration: 1s}]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ := runCapture(t, "check", filepath.Join(dir, "prop.scene.yaml"), "-anim", cut, "-json")
+	var doc checkResult
+	decodeOne(t, stdout, &doc)
+	if code != ExitFailed {
+		t.Fatalf("check of a collider typo: exit %d, want %d: %+v", code, ExitFailed, doc.Diagnostics)
+	}
+	var errs []diag.Diagnostic
+	for _, d := range doc.Diagnostics {
+		if d.Severity == diag.Error {
+			errs = append(errs, d)
+		}
+	}
+	if len(errs) != 1 || errs[0].Code != diag.CodeAnimNodeMissing || errs[0].Field != "tracks[0].spring.colliders[0].object" || !strings.Contains(errs[0].Fix, "hero/j_root, hero/j_mid, hero/j_tip") {
+		t.Errorf("errors = %+v, want one anim-node-missing on the collider listing the joints", errs)
+	}
+}
+
+// TestModelJointMisspeltModel holds the fix for a node path whose model object is misspelt to the node path meant, in the cutscene and in -track, not the model object's own id, which would retarget the track from the joint to the whole model.
+func TestModelJointMisspeltModel(t *testing.T) {
+	dir := writeHero(t)
+	for _, id := range []string{"hreo/j_tip", "Hero/j_tip"} {
+		typo := strings.Replace(heroCutscene, "end: hero/j_tip", "end: "+id, 1)
+		cut := filepath.Join(dir, "typo.cutscene.yaml")
+		if err := os.WriteFile(cut, []byte(typo), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		code, stdout, _ := runCapture(t, "check", filepath.Join(dir, "hero.scene.yaml"), "-anim", cut, "-json")
+		var doc checkResult
+		decodeOne(t, stdout, &doc)
+		if code != ExitFailed {
+			t.Fatalf("check of %s: exit %d, want %d", id, code, ExitFailed)
+		}
+		found := false
+		for _, d := range doc.Diagnostics {
+			if d.Code == diag.CodeAnimNodeMissing && d.Object == id {
+				found = true
+				if !strings.Contains(d.Fix, `the nearest node path is "hero/j_tip"`) {
+					t.Errorf("%s: fix %q does not name hero/j_tip", id, d.Fix)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no anim-node-missing in %+v", id, doc.Diagnostics)
+		}
+	}
+	_, stdout, _ := runCapture(t, "inspect", filepath.Join(dir, "hero.scene.yaml"), "-anim", filepath.Join(dir, "pose.cutscene.yaml"), "-track", "hreo/j_mid", "-json")
+	var ins inspectResult
+	decodeOne(t, stdout, &ins)
+	found := false
+	for _, d := range ins.Diagnostics {
+		if d.Code == diag.CodeAnimNodeMissing {
+			found = true
+			if !strings.Contains(d.Fix, `the nearest node path is "hero/j_mid"`) {
+				t.Errorf("-track fix %q does not name hero/j_mid", d.Fix)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no anim-node-missing for -track hreo/j_mid in %+v", ins.Diagnostics)
+	}
+}
+
+// writeEightInfluenceGLTF writes dir/eight.gltf: one triangle skinned to the joints a and its child b, each vertex weighted 0.5 to a in JOINTS_0/WEIGHTS_0 and 0.5 to b in JOINTS_1/WEIGHTS_1, a valid glTF skin whose weights sum to 1 over both sets.
+func writeEightInfluenceGLTF(t *testing.T, dir string) {
+	t.Helper()
+	var bin []byte
+	f32 := func(fs ...float32) {
+		for _, f := range fs {
+			bin = binary.LittleEndian.AppendUint32(bin, math.Float32bits(f))
+		}
+	}
+	u16 := func(us ...uint16) {
+		for _, u := range us {
+			bin = binary.LittleEndian.AppendUint16(bin, u)
+		}
+	}
+	f32(0, 0, 0, 1, 0, 0, 0, 1, 0) // positions, 36 bytes
+	for range 3 {
+		u16(0, 0, 0, 0) // JOINTS_0, 24 bytes
+	}
+	for range 3 {
+		f32(0.5, 0, 0, 0) // WEIGHTS_0, 48 bytes
+	}
+	for range 3 {
+		u16(1, 0, 0, 0) // JOINTS_1, 24 bytes
+	}
+	for range 3 {
+		f32(0.5, 0, 0, 0) // WEIGHTS_1, 48 bytes
+	}
+	for range 2 {
+		f32(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) // inverse bind matrices, 128 bytes
+	}
+	views, accessors := []map[string]any{}, []map[string]any{}
+	add := func(offset, length, count int, ctype int, typ string) {
+		views = append(views, map[string]any{"buffer": 0, "byteOffset": offset, "byteLength": length})
+		acc := map[string]any{"bufferView": len(views) - 1, "componentType": ctype, "count": count, "type": typ}
+		if len(accessors) == 0 {
+			acc["min"], acc["max"] = []float32{0, 0, 0}, []float32{1, 1, 0}
+		}
+		accessors = append(accessors, acc)
+	}
+	add(0, 36, 3, 5126, "VEC3")
+	add(36, 24, 3, 5123, "VEC4")
+	add(60, 48, 3, 5126, "VEC4")
+	add(108, 24, 3, 5123, "VEC4")
+	add(132, 48, 3, 5126, "VEC4")
+	add(180, 128, 2, 5126, "MAT4")
+	doc := map[string]any{
+		"asset":  map[string]any{"version": "2.0"},
+		"scene":  0,
+		"scenes": []any{map[string]any{"nodes": []int{0, 1}}},
+		"nodes": []any{
+			map[string]any{"name": "skinned", "mesh": 0, "skin": 0},
+			map[string]any{"name": "a", "children": []int{2}},
+			map[string]any{"name": "b", "translation": []float32{0, 1, 0}},
+		},
+		"skins":       []any{map[string]any{"joints": []int{1, 2}, "inverseBindMatrices": 5}},
+		"meshes":      []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2, "JOINTS_1": 3, "WEIGHTS_1": 4}}}}},
+		"accessors":   accessors,
+		"bufferViews": views,
+		"buffers":     []any{map[string]any{"byteLength": len(bin), "uri": "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(bin)}},
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "eight.gltf"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSkinMoreThanFourInfluences holds a valid glTF skin with a second influence set to what it is: not invalid weights, since glTF sums them over every set, but influences NSGo Game drops, reported as skin-influences-dropped naming the joint weighted only there, which skin-joint-unweighted no longer lists.
+func TestSkinMoreThanFourInfluences(t *testing.T) {
+	dir := t.TempDir()
+	writeEightInfluenceGLTF(t, dir)
+	sc := "version: 4\nname: Eight\nlayers:\n  - name: l\n    objects:\n      - id: cam\n        posZ: 4\n        camera:\n          fov: 45\n          current: true\n      - id: sun\n        \"y\": 5\n        rotX: -0.7\n        light:\n          kind: directional\n      - id: m\n        model: eight.gltf\n"
+	scenePath := filepath.Join(dir, "s.scene.yaml")
+	if err := os.WriteFile(scenePath, []byte(sc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ := runCapture(t, "check", scenePath, "-json")
+	var doc checkResult
+	decodeOne(t, stdout, &doc)
+	if code != ExitOK {
+		t.Fatalf("check: exit %d, diagnostics %+v", code, doc.Diagnostics)
+	}
+	codes := codesOf(doc.Diagnostics)
+	if codes[diag.CodeSkinWeightsInvalid] != 0 || codes[diag.CodeSkinJointUnweighted] != 0 || codes[diag.CodeSkinInfluencesDropped] != 1 {
+		t.Errorf("codes = %v, want one skin-influences-dropped and no skin-weights-invalid or skin-joint-unweighted", codes)
+	}
+	for _, d := range doc.Diagnostics {
+		if d.Code == diag.CodeSkinInfluencesDropped && (d.Severity != diag.Warning || d.Object != "m" || !strings.Contains(d.Message, "3 vertices") || !strings.Contains(d.Message, "m/b carries weight only there")) {
+			t.Errorf("skin-influences-dropped = %+v", d)
+		}
+	}
+	code, stdout, stderr := runCapture(t, "inspect", scenePath, "-skins", "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect -skins: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var ins inspectResult
+	decodeOne(t, stdout, &ins)
+	if len(ins.Skins) != 1 || ins.Skins[0].Weights != (scene.SkinWeightLog{Dropped: 3}) || len(ins.Skins[0].Joints) != 2 || ins.Skins[0].Joints[1].DroppedVertices != 3 || ins.Skins[0].Joints[0].DroppedVertices != 0 {
+		t.Errorf("skins = %+v, want 3 dropped vertices, all on joint b", ins.Skins)
 	}
 }
