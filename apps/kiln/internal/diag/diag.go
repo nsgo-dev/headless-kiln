@@ -29,6 +29,8 @@ const (
 	StageInspect = "inspect"
 	StageRender  = "render"
 	StageBake    = "bake"
+	StageMesh    = "mesh"
+	StageExport  = "export"
 )
 
 // Codes. A code is a stable kebab-case id that agents and tests match on; its meaning never changes once released.
@@ -102,6 +104,10 @@ const (
 	CodeAssetMissingUV     = "asset-missing-uv"
 	CodeAssetNotWatertight = "asset-not-watertight"
 	CodeAssetNotGrounded   = "asset-not-grounded"
+
+	// mesh modifiers and mesh export
+	CodeMeshModifierUnsupported = "mesh-modifier-unsupported"
+	CodeExportAttributeDropped  = "export-attribute-dropped"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

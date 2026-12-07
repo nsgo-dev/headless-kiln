@@ -229,13 +229,25 @@ func simplifyWithExtras(m render3d.Mesh, opts render3d.SimplifyOptions, ex verte
 	return sm, res, nil
 }
 
-// transferExtrasNearest carries ex from the vertices of src onto the vertices of dst by copying each from the nearest source vertex. Where several source vertices share that position (the wedges of a hard edge, UV seam or colour seam), it takes the one whose normal, UVs, UV2s and Mesh.Colors are closest to the destination vertex's, then the lowest index, so a vertex a simplifier kept in place gets back exactly its own values.
+// transferExtrasNearest carries ex from the vertices of src onto the vertices of dst by copying each from its nearestWedges source vertex.
 func transferExtrasNearest(src, dst render3d.Mesh, ex vertexExtras) vertexExtras {
 	var res vertexExtras
 	if len(ex.Colors) != len(src.Positions) || len(ex.Colors) == 0 {
 		return res
 	}
+	res.Colors = make([]math3d.Vec4, len(dst.Positions))
+	for di, s := range nearestWedges(src, dst) {
+		res.Colors[di] = ex.Colors[s]
+	}
+	return res
+}
+
+// nearestWedges returns, for every vertex of dst, the source vertex of src to copy per-vertex data from: the nearest one by position and, where several source vertices share that position (the wedges of a hard edge, UV seam or colour seam), the one whose normal, UVs, UV2s and Mesh.Colors are closest to the destination vertex's, then the lowest index, so a vertex a simplifier kept in place gets back exactly its own values. It returns nil when src has no vertices.
+func nearestWedges(src, dst render3d.Mesh) []int {
 	near := nearestSourceVertices(src.Positions, dst.Positions)
+	if near == nil {
+		return nil
+	}
 	type posKey [3]uint32
 	keyOf := func(p math3d.Vec3) posKey {
 		// Adding 0 turns -0 into +0, so both zeros share a key.
@@ -246,7 +258,7 @@ func transferExtrasNearest(src, dst render3d.Mesh, ex vertexExtras) vertexExtras
 		k := keyOf(p)
 		wedges[k] = append(wedges[k], i)
 	}
-	res.Colors = make([]math3d.Vec4, len(dst.Positions))
+	out := make([]int, len(near))
 	for di, s := range near {
 		best := s
 		if group := wedges[keyOf(src.Positions[s])]; len(group) > 1 {
@@ -257,9 +269,9 @@ func transferExtrasNearest(src, dst render3d.Mesh, ex vertexExtras) vertexExtras
 				}
 			}
 		}
-		res.Colors[di] = ex.Colors[best]
+		out[di] = best
 	}
-	return res
+	return out
 }
 
 // wedgeDistance sums the squared differences between vertex i of a and vertex j of b over the attributes both meshes carry: normals, UVs, UV2s and Mesh.Colors (each channel scaled to [0, 1]).

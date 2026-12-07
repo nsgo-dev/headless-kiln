@@ -623,7 +623,11 @@ func (e *fullGLBExporter) buildPrimitives(d *scenemodel.Drawable) ([]glbPrimitiv
 		if colors != nil {
 			attrs["COLOR_0"] = e.addVec4Accessor(colors, 34962)
 		}
-		if p.Skin != nil && len(p.Skin.Joints) == len(m.Positions) && len(p.Skin.Weights) == len(m.Positions) {
+		if p.Skin != nil {
+			// A skinned node references its skin, so a primitive without JOINTS_0/WEIGHTS_0 would make the document invalid.
+			if len(p.Skin.Joints) != len(m.Positions) || len(p.Skin.Weights) != len(m.Positions) {
+				return nil, fmt.Errorf("%s part %d: skin has %d joint and %d weight entries for %d vertices", d.Object, pi, len(p.Skin.Joints), len(p.Skin.Weights), len(m.Positions))
+			}
 			attrs["JOINTS_0"] = e.addJointsAccessor(p.Skin.Joints)
 			attrs["WEIGHTS_0"] = e.addWeightsAccessor(p.Skin.Weights)
 		}

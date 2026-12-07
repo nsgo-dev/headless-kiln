@@ -118,3 +118,20 @@ func TestNeedsFullGLBExportUnlit(t *testing.T) {
 		t.Error("an unlit material does not select the full exporter, so KHR_materials_unlit would be dropped")
 	}
 }
+
+// TestEncodeGLBFullRefusesMismatchedPartSkin checks that a part skin without one influence per vertex is an error rather than a skinned node whose primitive lacks JOINTS_0/WEIGHTS_0, which glTF forbids.
+func TestEncodeGLBFullRefusesMismatchedPartSkin(t *testing.T) {
+	b := fullGLBTestScene(scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}, nil)
+	d := b.Drawables[0]
+	joint := scene3d.NewNode("j")
+	_ = b.Layers["main"].AddChild(joint)
+	d.Skin = &scenemodel.Skin{Name: "s", Joints: []*scene3d.Node{joint}, InverseBind: []math3d.Mat4{math3d.Mat4Identity()}}
+	d.Parts[0].Skin = &scenemodel.PartSkin{Joints: [][4]uint16{{}, {}}, Weights: []math3d.Vec4{{X: 1}, {X: 1}}}
+	if _, err := EncodeGLBFull(b, nil); err == nil || !strings.Contains(err.Error(), "2 joint and 2 weight entries for 3 vertices") {
+		t.Fatalf("EncodeGLBFull with a 2-entry skin on 3 vertices: err = %v, want a length mismatch error", err)
+	}
+	d.Parts[0].Skin = &scenemodel.PartSkin{Joints: [][4]uint16{{}, {}, {}}, Weights: []math3d.Vec4{{X: 1}, {X: 1}, {X: 1}}}
+	if _, err := EncodeGLBFull(b, nil); err != nil {
+		t.Fatalf("EncodeGLBFull with a matching skin: %v", err)
+	}
+}

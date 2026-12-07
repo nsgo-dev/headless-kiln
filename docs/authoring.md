@@ -498,7 +498,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, and `render` draws.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, and `render` draws.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -554,3 +554,5 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
 | `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
+| `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-mirror` on a skinned part (its joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular. Nothing is written; the fix names the flag to drop. |
+| `export-attribute-dropped` | export | warning | The output file cannot carry something the scene has: an `.obj` or `.stl` drops skins (the rest pose is written), vertex colours and every material map but the base colour, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped, such as cameras and lights. |

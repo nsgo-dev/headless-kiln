@@ -22,7 +22,7 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 - `kiln batch` 运行 YAML 渲染队列，在同一已加载场景上批量渲染多相机、视角、着色模式、布光或姿态。
 - `kiln bake` 将静态光照贴图和光照探针烘焙到场景旁的 `<scene>.lightmaps.yaml`，`render`、`frames`、`inspect` 和 `check` 会自动加载。
 - `kiln import` 将外部 `.glb`、`.gltf`、`.obj` 或 `.stl` 模型导入为可直接渲染的 `*.scene.yaml`，支持自动构图、落地、尺寸归一化及可选预览渲染。
-- `kiln mesh` 运行几何修改器（Loop 细分、QEM 减面、一键 `-lods` 链与 `lods.json`、`-mirror` 镜像、Taubin `-smooth` 保体积平滑、`-taper`/`-twist`/`-bend` 变形、自动 UV 展开、居中、落地、尺寸归一化）并导出为 `.glb`、`.obj` 或 `.stl`。
+- `kiln mesh` 运行几何修改器（Loop 细分、QEM 减面、一键 `-lods` 链与 `lods.json`、`-mirror` 镜像、Taubin `-smooth` 保体积平滑、`-taper`/`-twist`/`-bend` 变形、自动 UV 展开、居中、落地、尺寸归一化）并导出为 `.glb`（保留蒙皮、顶点色和 PBR 贴图），或导出为 `.obj`、`.stl` 并警告它们丢弃的内容。
 - `kiln sculpt` 从声明式 SDF/Metaball 平滑融合 `*.sculpt.yaml` 文件（[格式说明](docs/authoring.md)）提取水密有机 3D 网格（支持平滑、减面、自动 UV 展开、落地与 MatCap 预览）并导出为 `.glb`、`.obj` 或 `.stl`。
 - `kiln export` 将构建好的 3D 场景（全部或 `-only` 选定对象、静止或 `-t`/`-frame` 姿态、glTF 蒙皮骨骼与完整 PBR 贴图，以及多条命名 `-anim name=file.cutscene.yaml` 动画片段）导出为 `.glb`、`.obj` 或二进制 `.stl` 文件。
 - `kiln uv` 导出 2D `[0,1]` UV 线框布局图并审计 UV 覆盖率、重叠率、越界及零面积 UV 三角形。

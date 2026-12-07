@@ -29,12 +29,32 @@ func (o OrganicDeformOptions) active() bool {
 		(o.BendAxis != "" && o.BendDeg != 0)
 }
 
-func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, nextMeshID *uint32) {
-	if b == nil || !opts.active() {
-		return
+// label names the first organic modifier o runs, for errors.
+func (o OrganicDeformOptions) label() string {
+	switch {
+	case o.MirrorAxis != "":
+		return "-mirror"
+	case o.SmoothIterations > 0:
+		return "-smooth"
+	case o.TaperAxis != "" && o.TaperFactor != 0:
+		return "-taper"
+	case o.TwistAxis != "" && o.TwistDeg != 0:
+		return "-twist"
 	}
-	// Bake world transforms into vertices first so mirror planes and deform axes operate cleanly in world space.
-	bakeWorldTransforms(b, nextMeshID)
+	return "-bend"
+}
+
+// applyOrganicModifiers runs the organic modifiers in world space: rigid parts are baked through their node's world matrix and skinned parts are mapped to their rest pose through their joints, and afterwards skinned parts go back into their skin's bind space and the joints get their rest transforms back.
+func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, mm *meshMutator) error {
+	if b == nil || !opts.active() {
+		return nil
+	}
+	label := opts.label()
+	// Move every part into world space first so mirror planes and deform axes operate cleanly there.
+	ws, err := enterWorldSpace(b, mm, label)
+	if err != nil {
+		return err
+	}
 
 	if opts.MirrorAxis != "" {
 		for _, d := range b.Drawables {
@@ -43,12 +63,10 @@ func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, nextM
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				var ex vertexExtras
-				p.Mesh, ex = mirrorMesh(p.Mesh, opts.MirrorAxis, vertexExtras{Colors: p.VertexColors})
-				p.MeshID = *nextMeshID
-				*nextMeshID++
-				p.LODs = nil
-				p.VertexColors = ex.Colors
+				m, ex := mirrorMesh(p.Mesh, opts.MirrorAxis, vertexExtras{Colors: p.VertexColors})
+				if err := mm.set(d, pi, m, ex.Colors, p.Skin, "-mirror"); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -60,86 +78,43 @@ func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, nextM
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				p.Mesh = taubinSmoothMesh(p.Mesh, opts.SmoothIterations)
-				p.MeshID = *nextMeshID
-				*nextMeshID++
-				p.LODs = nil
+				if err := mm.set(d, pi, taubinSmoothMesh(p.Mesh, opts.SmoothIterations), p.VertexColors, p.Skin, "-smooth"); err != nil {
+					return err
+				}
 			}
 		}
 	}
 
 	if opts.TaperAxis != "" && opts.TaperFactor != 0 {
-		if bounds, ok, _ := TargetBounds(b, ""); ok {
-			deformScenePositions(b, nextMeshID, func(p math3d.Vec3) math3d.Vec3 {
+		if bounds, ok := workingBounds(b); ok {
+			if err := deformScenePositions(b, mm, "-taper", func(p math3d.Vec3) math3d.Vec3 {
 				return applyTaper(p, bounds, opts.TaperAxis, opts.TaperFactor)
-			})
+			}); err != nil {
+				return err
+			}
 		}
 	}
 
 	if opts.TwistAxis != "" && opts.TwistDeg != 0 {
-		if bounds, ok, _ := TargetBounds(b, ""); ok {
-			deformScenePositions(b, nextMeshID, func(p math3d.Vec3) math3d.Vec3 {
+		if bounds, ok := workingBounds(b); ok {
+			if err := deformScenePositions(b, mm, "-twist", func(p math3d.Vec3) math3d.Vec3 {
 				return applyTwist(p, bounds, opts.TwistAxis, opts.TwistDeg)
-			})
+			}); err != nil {
+				return err
+			}
 		}
 	}
 
 	if opts.BendAxis != "" && opts.BendDeg != 0 {
-		if bounds, ok, _ := TargetBounds(b, ""); ok {
-			deformScenePositions(b, nextMeshID, func(p math3d.Vec3) math3d.Vec3 {
+		if bounds, ok := workingBounds(b); ok {
+			if err := deformScenePositions(b, mm, "-bend", func(p math3d.Vec3) math3d.Vec3 {
 				return applyBend(p, bounds, opts.BendAxis, opts.BendDeg)
-			})
-		}
-	}
-}
-
-func bakeWorldTransforms(b *scenemodel.Built, nextMeshID *uint32) {
-	origWMs := make([]math3d.Mat4, len(b.Drawables))
-	for i, d := range b.Drawables {
-		if d != nil && d.Node != nil && nodeChainVisible(d.Node) {
-			origWMs[i] = d.Node.WorldMatrix()
-		}
-	}
-	for i, d := range b.Drawables {
-		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
-			continue
-		}
-		wm := origWMs[i]
-		if wm == math3d.Mat4Identity() {
-			continue
-		}
-		nMat := normalMatrix3(wm)
-		flip := mat3Det(wm) < 0
-		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			m := cloneMesh(p.Mesh)
-			for vi, pos := range m.Positions {
-				m.Positions[vi] = wm.TransformPoint(pos)
+			}); err != nil {
+				return err
 			}
-			for vi, n := range m.Normals {
-				wn := mulMat3Vec3(nMat, n)
-				if wn.LenSq() > 1e-12 {
-					wn = wn.Norm()
-				}
-				m.Normals[vi] = wn
-			}
-			if flip {
-				p.VertexColors = flipMeshWinding(&m, p.VertexColors)
-			}
-			p.Mesh = m
-			p.MeshID = *nextMeshID
-			*nextMeshID++
-			p.LODs = nil
 		}
 	}
-	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
-			continue
-		}
-		for cur := d.Node; cur != nil; cur = cur.Parent() {
-			cur.SetLocal(math3d.TransformIdentity())
-		}
-	}
+	return ws.leave(b, mm, label)
 }
 
 // mirrorPlaneEps is how close to the mirror plane (metres) a vertex must be to count as on it: it is snapped to the plane and shared by both halves.
@@ -543,7 +518,7 @@ func recomputeSmoothNormals(m *render3d.Mesh, vertToWeld []int, nW int) {
 	}
 }
 
-func deformScenePositions(b *scenemodel.Built, nextMeshID *uint32, fn func(math3d.Vec3) math3d.Vec3) {
+func deformScenePositions(b *scenemodel.Built, mm *meshMutator, modifier string, fn func(math3d.Vec3) math3d.Vec3) error {
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
@@ -574,12 +549,12 @@ func deformScenePositions(b *scenemodel.Built, nextMeshID *uint32, fn func(math3
 				m.Positions[i] = fn(pos)
 			}
 			recomputeSmoothNormals(&m, vertToWeld, nW)
-			p.Mesh = m
-			p.MeshID = *nextMeshID
-			*nextMeshID++
-			p.LODs = nil
+			if err := mm.set(d, pi, m, p.VertexColors, p.Skin, modifier); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 func applyTaper(p math3d.Vec3, b math3d.AABB, axis string, factor float32) math3d.Vec3 {

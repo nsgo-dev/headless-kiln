@@ -328,8 +328,9 @@ func TestNearestSourceVerticesMatchesBruteForce(t *testing.T) {
 func TestOrganicDeformersKeepVertexColors(t *testing.T) {
 	m, vc := coloredSphere(math3d.Vec3{X: 0.3}, 0.5, 12, 8)
 	b := colorBuilt(m, vc)
-	var next uint32 = 2
-	applyOrganicModifiers(b, OrganicDeformOptions{SmoothIterations: 3, TaperAxis: "y", TaperFactor: -0.4, TwistAxis: "y", TwistDeg: 60, BendAxis: "y", BendDeg: 30}, &next)
+	if err := applyOrganicModifiers(b, OrganicDeformOptions{SmoothIterations: 3, TaperAxis: "y", TaperFactor: -0.4, TwistAxis: "y", TwistDeg: 60, BendAxis: "y", BendDeg: 30}, &meshMutator{next: 2}); err != nil {
+		t.Fatal(err)
+	}
 	p := b.Drawables[0].Parts[0]
 	if len(p.VertexColors) != len(vc) || len(p.Mesh.Colors) != len(m.Colors) {
 		t.Fatalf("deformers left %d vertex colors and %d mesh colors, want %d", len(p.VertexColors), len(p.Mesh.Colors), len(vc))
