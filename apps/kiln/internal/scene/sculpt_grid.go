@@ -474,3 +474,34 @@ func (g *sculptGrid) nextLive(row, bx int) int {
 	}
 	return -1
 }
+
+// sampledTriangles estimates the triangles Polygonize extracts from the grid: two per sign-changing edge of the live bricks' cells, as the checkerboard fixes still to come change only a few corners.
+func (g *sculptGrid) sampledTriangles() int {
+	counts := make([]int, len(g.actives))
+	parallel(len(g.actives), func(s int) {
+		b := int(g.actives[s])
+		if !g.isLive(b) {
+			return
+		}
+		x0, y0, z0 := b%g.pbx*sculptBrick, b/g.pbx%g.pby*sculptBrick, b/(g.pbx*g.pby)*sculptBrick
+		n := 0
+		for z := z0; z < min(z0+sculptBrick, g.nz); z++ {
+			for y := y0; y < min(y0+sculptBrick, g.ny); y++ {
+				for x := x0; x < min(x0+sculptBrick, g.nx); x++ {
+					neg := *g.at(x, y, z) < 0
+					for _, v := range [3]float64{*g.at(x+1, y, z), *g.at(x, y+1, z), *g.at(x, y, z+1)} {
+						if (v < 0) != neg {
+							n++
+						}
+					}
+				}
+			}
+		}
+		counts[s] = n
+	})
+	total := 0
+	for _, n := range counts {
+		total += n
+	}
+	return 2 * total
+}

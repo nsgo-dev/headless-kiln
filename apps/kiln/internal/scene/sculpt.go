@@ -30,6 +30,9 @@ const (
 	SculptMaxResolution = 1024
 )
 
+// SculptMaxSampledTriangles is the most triangles Polygonize extracts. The triangles budget decimates only after extraction, so the peak memory of kiln sculpt follows the sampled triangles, about 1 GB per million: 6.2 million sampled triangles at resolution 512 peaked at 5.6 GB. A sphere filling its box samples about 7.3 million at resolution 1024.
+const SculptMaxSampledTriangles = 8_000_000
+
 // SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/authoring.md.
 type SculptDoc struct {
 	Version    int               `yaml:"version"`
@@ -740,11 +743,23 @@ func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool,
 // Polygonize samples the field on its padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets; a surface that does not come out closed is an error rather than a mesh with holes.
 //
 // It samples only the 8x8x8-cell bricks whose interval bound (sculptGrid) does not exclude the surface, evaluating each with the primitives that can change the field there, and walks the cells, faces and edges of those bricks in the order a sweep of the whole grid would. Every other cell has corners of one sign and adds nothing, so the mesh is the one the whole grid gives, while the time and memory follow the surface's area.
+//
+// A surface that would sample more than SculptMaxSampledTriangles is a *SculptFieldError on resolution, found from the sampled corners before any vertex is placed.
 func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
+	return f.polygonize(SculptMaxSampledTriangles)
+}
+
+// polygonize is Polygonize refusing a surface of more than maxTris sampled triangles.
+func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error) {
 	nx, ny, nz := f.nx, f.ny, f.nz
 	minB, voxel := f.minB, f.voxel
 	gridCoord := f.gridCoord
 	g := newSculptGrid(f)
+	if tris := g.sampledTriangles(); tris > maxTris {
+		// The surface's triangles grow with the square of the resolution; the margin covers the rounding of the grid.
+		fit := max(SculptMinResolution, int(float64(f.res)*math.Sqrt(float64(maxTris)/float64(tris))*0.97))
+		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("resolution", "resolution %d samples about %d triangles, more than the %d kiln sculpt extracts: the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less", f.res, tris, maxTris, fit)
+	}
 
 	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness). A face is resolved by moving its inside corner closest to the surface just outside. The move only ever turns inside corners outside, never back, so the passes converge: each one that changes anything removes at least one inside corner. A face with corners of both signs lies in a cell with corners of both signs, so only the live bricks hold one; the cells around a moved corner may gain corners of both signs, so their bricks become live, and the sweep reaches them as it would on the whole grid.
 	resolveCheckerboard := func(c [4][3]int) bool {

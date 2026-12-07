@@ -344,3 +344,41 @@ func TestSculptShortTaperedCapsuleStaysSparse(t *testing.T) {
 		}
 	}
 }
+
+// TestSculptSampledTrianglesLimited checks that the grid's estimate is the extracted triangle count, that a surface sampling more than the limit is an error on resolution before extraction, and that the resolution its message names fits the limit.
+func TestSculptSampledTrianglesLimited(t *testing.T) {
+	doc := fineDetailSculpt(96)
+	f, err := CompileSculpt(&doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _, err := f.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tris := len(m.Indices) / 3
+	if est := newSculptGrid(f).sampledTriangles(); math.Abs(float64(est-tris)) > 0.01*float64(tris) {
+		t.Errorf("estimated %d sampled triangles, extracted %d", est, tris)
+	}
+	limit := tris / 2
+	_, _, err = f.polygonize(limit)
+	fe, ok := err.(*SculptFieldError)
+	if !ok || fe.Field != "resolution" {
+		t.Fatalf("error %v, want one on resolution", err)
+	}
+	var fit int
+	i := strings.Index(fe.Msg, "set resolution to about ")
+	if i < 0 {
+		t.Fatalf("message %q names no resolution", fe.Msg)
+	}
+	if _, err := fmt.Sscanf(fe.Msg[i+len("set resolution to about "):], "%d", &fit); err != nil {
+		t.Fatalf("message %q: %v", fe.Msg, err)
+	}
+	f2, err := CompileSculpt(&doc, fit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f2.polygonize(limit); err != nil {
+		t.Errorf("at resolution %d, which the message names: %v", fit, err)
+	}
+}
