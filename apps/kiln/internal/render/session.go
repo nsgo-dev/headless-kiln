@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -25,8 +26,13 @@ const (
 	FormatPNG = "png"
 	// FormatPNG16 writes 16-bit tone-mapped PNG frames from a linear RGBA16Float render.
 	FormatPNG16 = "png16"
-	// Shading modes matching scenemodel.Shading.
+	// FormatHDR writes unclamped scene-referred Radiance RGBE (.hdr) files from linear HDR radiance.
+	FormatHDR = "hdr"
+	// FormatEXR writes unclamped scene-referred half-float RGBA OpenEXR (.exr) files from linear HDR radiance.
+	FormatEXR = "exr"
+	// Shading modes matching scenemodel.Shading plus clay override.
 	ShadingLit    = "lit"
+	ShadingClay   = "clay"
 	ShadingUnlit  = "unlit"
 	ShadingDepth  = "depth"
 	ShadingNormal = "normal"
@@ -36,7 +42,7 @@ const (
 // ParseShading converts a -shading flag value into a scenemodel.Shading.
 func ParseShading(s string) (scenemodel.Shading, error) {
 	switch s {
-	case "", ShadingLit:
+	case "", ShadingLit, ShadingClay, ShadingFaceOrientation:
 		return scenemodel.ShadingLit, nil
 	case ShadingUnlit:
 		return scenemodel.ShadingUnlit, nil
@@ -47,7 +53,7 @@ func ParseShading(s string) (scenemodel.Shading, error) {
 	case ShadingID:
 		return scenemodel.ShadingObjectID, nil
 	default:
-		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, unlit, depth, normal or id", s)
+		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, clay, unlit, depth, normal, id or face-orientation", s)
 	}
 }
 
@@ -89,11 +95,25 @@ type Options struct {
 	Format string
 	// Shading selects "lit" (default), "unlit", "depth", "normal" or "id".
 	Shading string
+	// Region optionally crops rendering to a sub-rectangle of the W x H frame (in output pixels), preserving full-frame projection, LOD and shadows. The zero rectangle renders the whole frame.
+	Region image.Rectangle
+	// DepthNear and DepthFar optionally override the linear depth range of ShadingDepth (both zero means use the camera's near and far planes).
+	DepthNear, DepthFar float32
+	// ExposureSet / ExposureEV, ToneMap ("none", "reinhard", "aces", "neutral", "agx", "falsecolor") and Gamma optionally override scene Color Management without editing the scene file.
+	ExposureSet bool
+	ExposureEV  float32
+	ToneMap     string
+	Gamma       float32
 }
 
 // ValidShadowRes reports whether res is 0 or a shadow-map resolution scenemodel.Renderer accepts: a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution].
 func ValidShadowRes(res int) bool {
 	return res == 0 || (res >= int(render3d.MinShadowResolution) && res <= int(render3d.MaxShadowResolution) && res&(res-1) == 0)
+}
+
+// IsLinearFormat reports whether f is a floating-point linear HDR format ("hdr" or "exr").
+func IsLinearFormat(f string) bool {
+	return f == FormatHDR || f == FormatEXR
 }
 
 func (o Options) normalized() (Options, error) {
@@ -115,8 +135,11 @@ func (o Options) normalized() (Options, error) {
 	if o.Format == "" {
 		o.Format = FormatPNG
 	}
-	if o.Format != FormatPNG && o.Format != FormatPNG16 {
-		return o, fmt.Errorf("render: format %q must be %q or %q", o.Format, FormatPNG, FormatPNG16)
+	if o.Format != FormatPNG && o.Format != FormatPNG16 && o.Format != FormatHDR && o.Format != FormatEXR {
+		return o, fmt.Errorf("render: format %q must be %q, %q, %q or %q", o.Format, FormatPNG, FormatPNG16, FormatHDR, FormatEXR)
+	}
+	if o.Transparent && o.Format == FormatHDR {
+		return o, errors.New("render: -transparent cannot be used with -format hdr (Radiance HDR has no alpha channel; use -format png, png16 or exr)")
 	}
 	if o.Shading == "" {
 		o.Shading = ShadingLit
@@ -127,11 +150,30 @@ func (o Options) normalized() (Options, error) {
 	if o.W <= 0 || o.H <= 0 {
 		return o, fmt.Errorf("render: size %dx%d must be positive", o.W, o.H)
 	}
+	frame := image.Rect(0, 0, o.W, o.H)
+	if o.Region == (image.Rectangle{}) {
+		o.Region = frame
+	} else if o.Region.Empty() || !o.Region.In(frame) {
+		return o, fmt.Errorf("render: region %v must be non-empty and inside %dx%d", o.Region, o.W, o.H)
+	}
+	if o.DepthNear != 0 || o.DepthFar != 0 {
+		if o.DepthNear <= 0 || o.DepthFar <= o.DepthNear {
+			return o, fmt.Errorf("render: depth range [%g, %g] must satisfy 0 < near < far", o.DepthNear, o.DepthFar)
+		}
+	}
+	if o.ToneMap != "" {
+		if _, _, err := ParseToneMap(o.ToneMap); err != nil {
+			return o, fmt.Errorf("render: %w", err)
+		}
+	}
+	if o.Gamma < 0 || math.IsNaN(float64(o.Gamma)) || math.IsInf(float64(o.Gamma), 0) {
+		return o, fmt.Errorf("render: gamma %g must be positive", o.Gamma)
+	}
 	if o.SS < 1 || o.SS > MaxSS {
 		return o, fmt.Errorf("render: supersampling %d is outside 1..%d", o.SS, MaxSS)
 	}
-	if o.W*o.SS > MaxInternalEdge || o.H*o.SS > MaxInternalEdge {
-		return o, fmt.Errorf("render: internal size %dx%d exceeds %d pixels per edge", o.W*o.SS, o.H*o.SS, MaxInternalEdge)
+	if o.Region.Dx()*o.SS > MaxInternalEdge || o.Region.Dy()*o.SS > MaxInternalEdge {
+		return o, fmt.Errorf("render: internal size %dx%d exceeds %d pixels per edge", o.Region.Dx()*o.SS, o.Region.Dy()*o.SS, MaxInternalEdge)
 	}
 	return o, nil
 }
@@ -158,11 +200,15 @@ type Session struct {
 	opts        Options
 	sr          *gpu.SoftwareRenderer
 	post        *scenemodel.PostTarget
-	hdrRT       *gpu.RenderTarget // offscreen RGBA16Float target for FormatPNG16
+	hdrRT       *gpu.RenderTarget // offscreen RGBA16Float target for FormatPNG16 / HDR / EXR
 	readScratch []byte
 	r           *scenemodel.Renderer
-	depthFormat gpu.TextureFormat
-	closed      bool
+	auxSR        *gpu.SoftwareRenderer // lazy single-sampled RGBA8 renderer for AOV passes
+	auxR         *scenemodel.Renderer
+	restoreClay  func()
+	restoreColor func()
+	depthFormat  gpu.TextureFormat
+	closed       bool
 }
 
 // NewSession validates o and creates the software device and scene renderer for b. The returned Session's Options carry the resolved MSAA.
@@ -175,6 +221,10 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		return nil, err
 	}
 	s := &Session{built: b, opts: o}
+	s.restoreColor = ApplyColorManagementOverride(b, o)
+	if o.Shading == ShadingClay {
+		s.restoreClay = ApplyClayOverride(b)
+	}
 	msaa, fromScene := o.MSAA, o.MSAA == 0
 	if fromScene {
 		msaa = 1
@@ -189,11 +239,19 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		err = s.open(msaa)
 	}
 	if err != nil {
+		if s.restoreClay != nil {
+			s.restoreClay()
+			s.restoreClay = nil
+		}
+		if s.restoreColor != nil {
+			s.restoreColor()
+			s.restoreColor = nil
+		}
 		return nil, err
 	}
 	s.opts.MSAA = msaa
 	if s.opts.FXAA == FXAAAuto {
-		if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingUnlit) && b.Environment.Antialiasing.UsesFXAA() {
+		if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay || s.opts.Shading == ShadingUnlit) && b.Environment.Antialiasing.UsesFXAA() {
 			s.opts.FXAA = FXAAOn
 		} else {
 			s.opts.FXAA = FXAAOff
@@ -214,8 +272,26 @@ func anyCameraHasDOF(b *scenemodel.Built) bool {
 	return false
 }
 
+func (s *Session) outW() int { return s.opts.Region.Dx() }
+func (s *Session) outH() int { return s.opts.Region.Dy() }
+
+func (s *Session) regionCamera(cam *scene3d.Camera) *scene3d.Camera {
+	if s.opts.Region == image.Rect(0, 0, s.opts.W, s.opts.H) {
+		return cam
+	}
+	regional := *cam
+	fw, fh := float32(s.opts.W), float32(s.opts.H)
+	regional.Projection.Region = scene3d.ProjectionRegion{
+		MinX: float32(s.opts.Region.Min.X) / fw,
+		MinY: float32(s.opts.Region.Min.Y) / fh,
+		MaxX: float32(s.opts.Region.Max.X) / fw,
+		MaxY: float32(s.opts.Region.Max.Y) / fh,
+	}
+	return &regional
+}
+
 func (s *Session) open(msaa int) error {
-	w, h := s.opts.W*s.opts.SS, s.opts.H*s.opts.SS
+	w, h := s.outW()*s.opts.SS, s.outH()*s.opts.SS
 	hasVolumes := len(s.built.FogVolumes) > 0 || len(s.built.SmokeDomains) > 0
 	if s.opts.Transparent && hasVolumes {
 		return errors.New("render: -transparent cannot be used with local fog volumes or smoke domains")
@@ -236,7 +312,7 @@ func (s *Session) open(msaa int) error {
 	}
 	s.depthFormat = depthFmt
 
-	if s.opts.Format == FormatPNG16 {
+	if s.opts.Format == FormatPNG16 || IsLinearFormat(s.opts.Format) || s.opts.ToneMap == ToneMapFalseColor {
 		return s.openPNG16(w, h, msaa, depthFmt)
 	}
 
@@ -304,6 +380,9 @@ func (s *Session) open(msaa int) error {
 		return fmt.Errorf("render: the scene renderer resolved msaa %d to %d", msaa, got)
 	}
 	r.SetShading(shading)
+	if s.opts.DepthFar > 0 {
+		r.SetDepthRange(s.opts.DepthNear, s.opts.DepthFar)
+	}
 	s.sr, s.post, s.r = sr, nil, r
 	return nil
 }
@@ -337,12 +416,22 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	if cam == nil {
 		return nil, Stats{}, errors.New("render: nil camera")
 	}
-	if s.opts.Format == FormatPNG16 {
+	if s.opts.Shading == ShadingFaceOrientation {
+		start := time.Now()
+		img, empty := RenderFaceOrientation(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start)}
+		if empty {
+			return img, st, ErrEmptyRender
+		}
+		return img, st, nil
+	}
+	if s.opts.Format == FormatPNG16 || IsLinearFormat(s.opts.Format) || s.opts.ToneMap == ToneMapFalseColor {
 		_, img8, st, err := s.Frame16(cam)
 		return img8, st, err
 	}
 	start := time.Now()
-	ps, err := s.r.PrepareScene(cam)
+	rcam := s.regionCamera(cam)
+	ps, err := s.r.PrepareScene(rcam)
 	if err != nil {
 		return nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
@@ -362,8 +451,8 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 
 	var dof render3d.DepthOfFieldConfig
 	var hasDOF bool
-	if s.opts.Shading == ShadingLit {
-		dof, hasDOF = s.dofFor(cam)
+	if s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay {
+		dof, hasDOF = s.dofFor(rcam)
 	}
 	switch {
 	case s.opts.Transparent:
@@ -388,7 +477,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	}
 	empty := ps.VisibleItems == 0 || uniform(raw, rgba8(checkBg))
 	img := downsample(raw, s.opts.SS)
-	if s.opts.Shading == ShadingLit && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
+	if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
 		if img == raw {
 			cp := image.NewRGBA(raw.Bounds())
 			copy(cp.Pix, raw.Pix)
@@ -402,7 +491,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		img = render3d.ApplyFXAA(img, render3d.DefaultFXAAOptions())
 	}
 	st := Stats{
-		Width: s.opts.W, Height: s.opts.H, SS: s.opts.SS, MSAA: s.opts.MSAA,
+		Width: s.outW(), Height: s.outH(), SS: s.opts.SS, MSAA: s.opts.MSAA,
 		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
 		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
@@ -416,7 +505,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 
 func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.DepthOfFieldConfig, hasDOF bool) (closers []func() error, err error) {
 	dev := s.sr.Device()
-	w, h := uint32(s.opts.W*s.opts.SS), uint32(s.opts.H*s.opts.SS)
+	w, h := uint32(s.outW()*s.opts.SS), uint32(s.outH()*s.opts.SS)
 	if err := s.r.RecordDepthPrepass(enc); err != nil {
 		return nil, err
 	}
@@ -592,6 +681,9 @@ func (s *Session) Close() error {
 	if s.r != nil {
 		err = errors.Join(err, s.r.Close())
 	}
+	if s.auxR != nil {
+		err = errors.Join(err, s.auxR.Close())
+	}
 	if s.post != nil {
 		err = errors.Join(err, s.post.Close())
 	}
@@ -601,7 +693,18 @@ func (s *Session) Close() error {
 	if s.sr != nil {
 		s.sr.Close()
 	}
-	s.r, s.post, s.hdrRT, s.sr = nil, nil, nil, nil
+	if s.auxSR != nil {
+		s.auxSR.Close()
+	}
+	if s.restoreClay != nil {
+		s.restoreClay()
+		s.restoreClay = nil
+	}
+	if s.restoreColor != nil {
+		s.restoreColor()
+		s.restoreColor = nil
+	}
+	s.r, s.auxR, s.post, s.hdrRT, s.sr, s.auxSR = nil, nil, nil, nil, nil, nil
 	return err
 }
 

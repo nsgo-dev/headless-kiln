@@ -1,0 +1,159 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/render3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+func TestHDREXRFormatsCLI(t *testing.T) {
+	dir := t.TempDir()
+	// Bright scene producing radiance > 1.0 in linear HDR.
+	writeFile(t, filepath.Join(dir, "glow.material.yaml"), `type: material
+version: 1
+baseColor: '#ffffff'
+emissive: '#ffffff'
+roughness: 0.9
+`)
+	hdrScene := filepath.Join(dir, "bright.scene.yaml")
+	writeFile(t, hdrScene, `version: 4
+name: Bright
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 0.5
+        posZ: 3
+        camera:
+          fov: 50
+          current: true
+      - id: sun
+        "y": 4
+        rotX: -0.3
+        light:
+          kind: directional
+          intensity: 10
+      - id: lamp
+        "y": 0.5
+        mesh: box
+        material: glow.material.yaml
+`)
+
+	// -transparent with -format hdr is refused.
+	if code, _, _ := runCapture(t, "render", hdrScene, "-format", "hdr", "-transparent", "-size", "16x9", "-o", filepath.Join(t.TempDir(), "a.hdr")); code != ExitUsage {
+		t.Errorf("-format hdr -transparent: exit %d, want ExitUsage", code)
+	}
+
+	// Render -format hdr and decode with render3d.DecodeHDR, confirming radiance > 1.0 is preserved.
+	hdrOut := filepath.Join(t.TempDir(), "bright.hdr")
+	code, stHDR, stderr := runCapture(t, "render", hdrScene, "-format", "hdr", "-size", "32x18", "-o", hdrOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("render -format hdr: exit %d, stderr=%s", code, stderr)
+	}
+	var docHDR renderResult
+	decodeOne(t, stHDR, &docHDR)
+	if docHDR.Format != "hdr" || docHDR.PixelSHA256 == "" {
+		t.Errorf("docHDR = %+v", docHDR)
+	}
+	hdrBytes, err := os.ReadFile(hdrOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hdrImg, err := render3d.DecodeHDR(bytes.NewReader(hdrBytes))
+	if err != nil {
+		t.Fatalf("DecodeHDR: %v", err)
+	}
+	maxHDR := float32(0)
+	for _, px := range hdrImg.RGB {
+		if px[0] > maxHDR {
+			maxHDR = px[0]
+		}
+	}
+	if maxHDR <= 1.5 {
+		t.Errorf("HDR max R = %g, want > 1.5 (unclamped HDR radiance)", maxHDR)
+	}
+
+	// Render -format exr -transparent and decode with media.DecodeEXR, confirming both radiance > 1.0 and alpha 0 background.
+	exrOut := filepath.Join(t.TempDir(), "bright.exr")
+	code, stEXR, stderr := runCapture(t, "render", hdrScene, "-format", "exr", "-transparent", "-size", "32x18", "-o", exrOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("render -format exr -transparent: exit %d, stderr=%s", code, stderr)
+	}
+	var docEXR renderResult
+	decodeOne(t, stEXR, &docEXR)
+	if docEXR.Format != "exr" || !docEXR.Transparent {
+		t.Errorf("docEXR = %+v", docEXR)
+	}
+	exrBytes, err := os.ReadFile(exrOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exrImg, err := media.DecodeEXR(bytes.NewReader(exrBytes))
+	if err != nil {
+		t.Fatalf("DecodeEXR: %v", err)
+	}
+	if cornerA := exrImg.At(0, 0)[3]; cornerA != 0 {
+		t.Errorf("transparent EXR corner alpha = %g, want 0", cornerA)
+	}
+	maxEXR := float32(0)
+	for y := range exrImg.Height {
+		for x := range exrImg.Width {
+			if r := exrImg.At(x, y)[0]; r > maxEXR {
+				maxEXR = r
+			}
+		}
+	}
+	if maxEXR <= 1.5 {
+		t.Errorf("EXR max R = %g, want > 1.5", maxEXR)
+	}
+
+	// Panorama 360 HDR output.
+	panoOut := filepath.Join(t.TempDir(), "pano.hdr")
+	if code, _, stderr := runCapture(t, "render", hdrScene, "-panorama", "equirect", "-format", "hdr", "-size", "32x16", "-o", panoOut); code != ExitOK {
+		t.Fatalf("panorama hdr: exit %d, stderr=%s", code, stderr)
+	}
+	if pBytes, err := os.ReadFile(panoOut); err != nil {
+		t.Fatal(err)
+	} else if _, err := render3d.DecodeHDR(bytes.NewReader(pBytes)); err != nil {
+		t.Fatalf("DecodeHDR(pano): %v", err)
+	}
+
+	// Pathtrace EXR output.
+	ptOut := filepath.Join(t.TempDir(), "pt.exr")
+	if code, _, stderr := runCapture(t, "render", hdrScene, "-renderer", "pathtrace", "-spp", "2", "-bounces", "0", "-format", "exr", "-size", "24x16", "-o", ptOut); code != ExitOK {
+		t.Fatalf("pathtrace exr: exit %d, stderr=%s", code, stderr)
+	}
+	if ptBytes, err := os.ReadFile(ptOut); err != nil {
+		t.Fatal(err)
+	} else if _, err := media.DecodeEXR(bytes.NewReader(ptBytes)); err != nil {
+		t.Fatalf("DecodeEXR(pt): %v", err)
+	}
+
+	// frames -format exr -gif succeeds; -format exr -mp4 is refused.
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+	spinCut := filepath.Join("testdata", "spin.cutscene.yaml")
+	if code, _, _ := runCapture(t, "frames", spinScene, "-anim", spinCut, "-format", "exr", "-mp4", "-o", t.TempDir()); code != ExitUsage {
+		t.Errorf("frames -format exr -mp4: exit %d, want ExitUsage", code)
+	}
+	fdir := t.TempDir()
+	if code, _, stderr := runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "4", "-format", "exr", "-gif", "-size", "32x18", "-o", fdir); code != ExitOK {
+		t.Fatalf("frames -format exr -gif: exit %d, stderr=%s", code, stderr)
+	}
+	mdata, err := os.ReadFile(filepath.Join(fdir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man media.Manifest
+	if err := json.Unmarshal(mdata, &man); err != nil {
+		t.Fatal(err)
+	}
+	if man.Format != "exr" || man.GIF == "" || len(man.Rendered) == 0 || filepath.Ext(man.Rendered[0].File) != ".exr" {
+		t.Errorf("frames exr manifest = %+v", man)
+	}
+}

@@ -5,6 +5,7 @@
       "drawables": 3,
       "lights": 1,
       "cameras": 1,
+      "vertices": 52,
       "triangles": 26,
       "meshes": 2,
       "materials": 1
@@ -135,8 +136,10 @@
             2
           ]
         },
+        "vertices": 4,
         "triangles": 2,
         "degenerateTriangles": 0,
+        "hasUV": true,
         "castsShadow": true,
         "screen": {
           "inFrustum": true,
@@ -244,8 +247,10 @@
             0.5
           ]
         },
+        "vertices": 24,
         "triangles": 12,
         "degenerateTriangles": 0,
+        "hasUV": true,
         "castsShadow": true,
         "screen": {
           "inFrustum": true,
@@ -305,8 +310,10 @@
             0.3393
           ]
         },
+        "vertices": 24,
         "triangles": 12,
         "degenerateTriangles": 0,
+        "hasUV": true,
         "castsShadow": true,
         "screen": {
           "inFrustum": true,

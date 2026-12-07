@@ -59,6 +59,9 @@ func (s *Session) openPNG16(w, h, msaa int, depthFmt gpu.TextureFormat) error {
 	}
 	shading, _ := ParseShading(s.opts.Shading)
 	r.SetShading(shading)
+	if s.opts.DepthFar > 0 {
+		r.SetDepthRange(s.opts.DepthNear, s.opts.DepthFar)
+	}
 	r.SetViewport(float32(w), float32(h))
 	s.sr, s.hdrRT, s.r = sr, rt, r
 	return nil
@@ -86,12 +89,13 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 		return nil, nil, Stats{}, errors.New("render: Frame16 requires FormatPNG16")
 	}
 	start := time.Now()
-	ps, err := s.r.PrepareScene(cam)
+	rcam := s.regionCamera(cam)
+	ps, err := s.r.PrepareScene(rcam)
 	if err != nil {
 		return nil, nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
 
-	rw, rh := s.opts.W*s.opts.SS, s.opts.H*s.opts.SS
+	rw, rh := s.outW()*s.opts.SS, s.outH()*s.opts.SS
 	dev := s.sr.Device()
 	enc := dev.BeginEncoder()
 
@@ -162,7 +166,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 			}
 			readTex = ssrOut.Color
 		}
-		if dof, hasDOF := s.dofFor(cam); hasDOF {
+		if dof, hasDOF := s.dofFor(rcam); hasDOF && (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) {
 			dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
 				Label: "kiln.png16.dof", Width: uint32(rw), Height: uint32(rh),
 				ColorFormat: gpu.FormatRGBA16Float, OutputFormat: gpu.FormatRGBA16Float, Config: dof,
@@ -232,7 +236,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 		img8 = render3d.ApplyFXAA(img8, render3d.DefaultFXAAOptions())
 	}
 	st := Stats{
-		Width: s.opts.W, Height: s.opts.H, SS: s.opts.SS, MSAA: s.opts.MSAA,
+		Width: s.outW(), Height: s.outH(), SS: s.opts.SS, MSAA: s.opts.MSAA,
 		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
 		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
@@ -249,6 +253,13 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 	tm := s.built.Environment.ToneMap
 	if !s.built.Environment.ColorAdjust.Enabled {
 		tm.Adjust = render3d.ColorAdjust{}
+	}
+	isFalseColor := s.opts.ToneMap == ToneMapFalseColor
+	mapColor := func(lin math3d.Vec3) math3d.Vec3 {
+		if isFalseColor {
+			return ApplyFalseColor(lin, tm.Exposure)
+		}
+		return render3d.ApplyToneMap(lin, tm)
 	}
 	skyColor := s.built.Environment.SkyColor
 	isColorSky := s.built.Environment.SkyKind == sceneformat.SkyColor
@@ -273,25 +284,25 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		case s.opts.Transparent:
 			if ha > 0 {
 				lin := math3d.Vec3{X: hr / ha, Y: hg / ha, Z: hb / ha}
-				m := render3d.ApplyToneMap(lin, tm)
+				m := mapColor(lin)
 				a := float64(ha)
 				dr, dg, db, da = float64(m.X)*a, float64(m.Y)*a, float64(m.Z)*a, a
 			}
 		case isColorSky:
 			inv := 1 - ha
 			lin := math3d.Vec3{X: hr + inv*skyColor.X, Y: hg + inv*skyColor.Y, Z: hb + inv*skyColor.Z}
-			m := render3d.ApplyToneMap(lin, tm)
+			m := mapColor(lin)
 			dr, dg, db, da = float64(m.X), float64(m.Y), float64(m.Z), 1
 		default:
 			switch {
 			case ha >= 1:
-				m := render3d.ApplyToneMap(math3d.Vec3{X: hr, Y: hg, Z: hb}, tm)
+				m := mapColor(math3d.Vec3{X: hr, Y: hg, Z: hb})
 				dr, dg, db, da = float64(m.X), float64(m.Y), float64(m.Z), 1
 			case ha <= 0:
 				dr, dg, db, da = clearR, clearG, clearB, 1
 			default:
 				lin := math3d.Vec3{X: hr / ha, Y: hg / ha, Z: hb / ha}
-				m := render3d.ApplyToneMap(lin, tm)
+				m := mapColor(lin)
 				a := float64(ha)
 				inv := 1 - a
 				dr = float64(m.X)*a + inv*clearR
@@ -327,7 +338,7 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		}
 	}
 
-	w, h, ss := s.opts.W, s.opts.H, s.opts.SS
+	w, h, ss := s.outW(), s.outH(), s.opts.SS
 	img16 := image.NewRGBA64(image.Rect(0, 0, w, h))
 	img8 := image.NewRGBA(image.Rect(0, 0, w, h))
 	invArea := 1.0 / float64(ss*ss)

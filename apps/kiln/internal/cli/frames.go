@@ -98,6 +98,17 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.transparent && (len(in.sc.Built.FogVolumes) > 0 || len(in.sc.Built.SmokeDomains) > 0) {
 			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
 		}
+		if o.frameObject != "" && in.sc.Built.Objects[o.frameObject] == nil {
+			return usagef("-frame-object: unknown object id %q", o.frameObject)
+		}
+		restoreVis, err := scene.ApplyVisibility(in.sc.Built, o.isolateIDs, o.hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restoreVis()
+		if o.studio {
+			defer scene.ApplyStudioLighting(in.sc.Built)()
+		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
 			return err
@@ -114,6 +125,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		frames, err := sel.frames(clip.Frames)
 		if err != nil {
 			return err
+		}
+		if f.mp4 && render.IsLinearFormat(o.format) {
+			return usagef("-mp4 requires PNG frames (-format png or png16), got -format %s", o.format)
 		}
 		if f.mp4 && frames[len(frames)-1]-frames[0]+1 != len(frames) {
 			return usagef("-mp4 needs consecutive frames, got %s", diag.FormatRanges(diag.Ranges(frames)))
@@ -135,13 +149,28 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, af := range clip.Anims {
 			m.AnimFiles = append(m.AnimFiles, media.InputFile{File: af.File, SHA256: media.SHA256(af.Data)})
 		}
+		outW, outH := o.outputSize(c)
 		m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
-		m.Width, m.Height, m.SS = c.size.W, c.size.H, c.ss
+		m.Width, m.Height, m.SS = outW, outH, c.ss
 		m.Format, m.Transparent, m.Panorama = o.format, o.transparent, o.panorama
 		if o.shading != render.ShadingLit {
 			m.Shading = o.shading
 		}
 		m.MotionPath = o.motionPathIDs
+		m.Region = o.regionSlice()
+		m.DepthRange = o.depthRangeSlice()
+		m.Passes = o.passes
+		m.Wireframe = o.wireframe
+		m.ToneMap = o.tonemap
+		m.Gamma = o.gamma
+		m.Stereo = o.stereo
+		if o.exposureSet {
+			ev := o.exposureEV
+			m.ExposureEV = &ev
+		}
+		if o.wantsIDMap() {
+			m.IDMap = render.ObjectIDMap(in.sc.Built)
+		}
 		if o.motionBlur > 1 {
 			m.MotionBlur, m.Shutter = o.motionBlur, o.shutter
 		}
@@ -165,42 +194,109 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		var empty []int
 		var emptyStats render.Stats
 		warnedFOV := false
+		auxList := o.auxPasses()
+		ext := render.FormatExt(o.format)
 		for i, n := range frames {
 			t := clip.Time(n)
-			img, preview, frameCam, track, st, extra, noCam, err := renderSampledFrame(in.sc, clip, sess, c, o, t, &warnedFOV)
-			if len(extra) > 0 {
-				doc.Diagnostics = append(doc.Diagnostics, extra...)
+			var (
+				sf  *sampledFrame
+				err error
+			)
+			if o.wantsBeauty() {
+				sf, err = renderSampledFrame(in.sc, clip, sess, c, o, t, &warnedFOV)
+			} else {
+				sf = &sampledFrame{}
+				clip.Pose(t)
+				var ok bool
+				sf.cam, sf.track, ok = frameCamera(clip, t, sess)
+				sf.noCam = !ok
+			}
+			if len(sf.extra) > 0 {
+				doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
 				diag.Sort(doc.Diagnostics)
 			}
-			if noCam {
+			if sf.noCam {
 				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
 				return a.finish(c.json, &doc, &doc.result)
 			}
-			if diag.HasErrors(extra) {
+			if diag.HasErrors(sf.extra) {
 				return a.finish(c.json, &doc, &doc.result)
 			}
 			switch {
 			case errors.Is(err, render.ErrEmptyRender):
-				empty, emptyStats = append(empty, n), st
+				empty, emptyStats = append(empty, n), sf.stats
 			case err != nil:
 				return fmt.Errorf("frame %d: %w", n, err)
 			}
-			if len(o.motionPathIDs) > 0 {
-				img, preview = applyMotionPathOverlay(img, preview, frameCam, o.motionPathIDs, tracks, clip.FPS, clip.Loop, n)
+			baseName := media.FrameName(n)
+			name := strings.TrimSuffix(baseName, ".png") + ext
+			mf := media.ManifestFrame{Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
+			if o.format == render.FormatEXR && len(o.passes) > 0 {
+				var auxImgs map[string]*image.RGBA
+				if len(auxList) > 0 {
+					clip.Pose(t)
+					auxImgs = make(map[string]*image.RGBA, len(auxList))
+					for _, p := range auxList {
+						pImg, perr := sess.FramePass(sf.cam, p)
+						if perr != nil {
+							return fmt.Errorf("frame %d pass %s: %w", n, p, perr)
+						}
+						auxImgs[p] = pImg
+						if sf.preview == nil {
+							sf.preview = pImg
+						}
+					}
+				}
+				pixHash, werr := writeMultiLayerEXR(filepath.Join(f.out, name), o, sf, auxImgs)
+				if werr != nil {
+					return werr
+				}
+				mf.File = name
+				mf.PixelSHA256 = pixHash
+				mf.Passes = make(map[string]string, len(o.passes))
+				for _, p := range o.passes {
+					mf.Passes[p] = name
+				}
+			} else {
+				if o.wantsBeauty() {
+					if o.grid || o.bounds || o.wireframe {
+						clip.Pose(t)
+					}
+					applyPostOverlays(sf, in.sc, c, o, tracks, clip.FPS, clip.Loop, n, scenePath, t.Seconds())
+					pixHash, werr := writeSampledOutput(filepath.Join(f.out, name), o.format, sf)
+					if werr != nil {
+						return werr
+					}
+					mf.File = name
+					mf.PixelSHA256 = pixHash
+				}
+				if len(auxList) > 0 {
+					clip.Pose(t)
+					mf.Passes = make(map[string]string, len(auxList))
+					for _, p := range auxList {
+						pImg, perr := sess.FramePass(sf.cam, p)
+						if perr != nil {
+							return fmt.Errorf("frame %d pass %s: %w", n, p, perr)
+						}
+						pName := passOutputPath(baseName, p)
+						if err := media.WritePNG(filepath.Join(f.out, pName), pImg); err != nil {
+							return err
+						}
+						mf.Passes[p] = pName
+						if sf.preview == nil {
+							sf.preview = pImg
+						}
+					}
+				}
 			}
-			name := media.FrameName(n)
-			if err := media.WritePNG(filepath.Join(f.out, name), img); err != nil {
-				return err
-			}
-			ms := st.Elapsed.Milliseconds()
-			m.Rendered = append(m.Rendered, media.ManifestFrame{Frame: n, T: t.Seconds(), File: name, CameraTrack: track, PixelSHA256: render.PixelHashImage(img), MS: ms})
-			if keep {
+			m.Rendered = append(m.Rendered, mf)
+			if keep && sf.preview != nil {
 				// Copy when SS == 1 on 8-bit so the next Frame does not overwrite the surface buffer.
-				cp := image.NewRGBA(preview.Bounds())
-				copy(cp.Pix, preview.Pix)
+				cp := image.NewRGBA(sf.preview.Bounds())
+				copy(cp.Pix, sf.preview.Pix)
 				imgs = append(imgs, cp)
 			}
-			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), ms)
+			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
 		}
 		if sess != nil {
 			if err := sess.Close(); err != nil {

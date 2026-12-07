@@ -1,0 +1,251 @@
+package scene
+
+import (
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// Standard Blender-style viewpoint presets accepted by -view and kiln views.
+const (
+	ViewFront  = "front"
+	ViewBack   = "back"
+	ViewRight  = "right"
+	ViewLeft   = "left"
+	ViewTop    = "top"
+	ViewBottom = "bottom"
+	ViewIso    = "iso"
+)
+
+// AllViews lists every valid viewpoint preset name.
+var AllViews = []string{ViewFront, ViewBack, ViewRight, ViewLeft, ViewTop, ViewBottom, ViewIso}
+
+// DefaultViews is the 6-angle turnaround sheet order used by kiln views.
+var DefaultViews = []string{ViewFront, ViewRight, ViewBack, ViewLeft, ViewTop, ViewIso}
+
+// ValidView reports whether name is a supported viewpoint preset.
+func ValidView(name string) bool {
+	return slices.Contains(AllViews, name)
+}
+
+// TargetBounds computes the world-space AABB of objectID (including all descendant drawables), or of all visible drawables in b when objectID is empty.
+// Returns (bounds, found, err) where err is non-nil only when objectID does not exist in b.
+func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, error) {
+	if b == nil {
+		return math3d.AABB{}, false, nil
+	}
+	var root *scene3d.Node
+	if objectID != "" {
+		root = b.Objects[objectID]
+		if root == nil {
+			return math3d.AABB{}, false, fmt.Errorf("unknown object id %q", objectID)
+		}
+	}
+
+	var box math3d.AABB
+	have := false
+	include := func(nb math3d.AABB) {
+		if !have {
+			box = nb
+			have = true
+		} else {
+			box = box.Union(nb)
+		}
+	}
+
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		if root != nil && !isDescendantOrSelf(d.Node, root) {
+			continue
+		}
+		if lb, ok := drawableWorldBounds(d); ok {
+			include(lb)
+		}
+	}
+	if !have && root != nil {
+		// Empty pivot with no drawables: frame a 1 m cube around its world position.
+		p := root.WorldTransform().Pos
+		half := math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}
+		return math3d.AABB{Min: p.Sub(half), Max: p.Add(half)}, true, nil
+	}
+	return box, have, nil
+}
+
+func nodeChainVisible(n *scene3d.Node) bool {
+	for cur := n; cur != nil; cur = cur.Parent() {
+		if !cur.Visible {
+			return false
+		}
+	}
+	return true
+}
+
+func isDescendantOrSelf(node, ancestor *scene3d.Node) bool {
+	for cur := node; cur != nil; cur = cur.Parent() {
+		if cur == ancestor {
+			return true
+		}
+	}
+	return false
+}
+
+func drawableWorldBounds(d *scenemodel.Drawable) (math3d.AABB, bool) {
+	wm := d.Node.WorldMatrix()
+	var box math3d.AABB
+	have := false
+	for pi := range d.Parts {
+		for _, pos := range d.Parts[pi].Mesh.Positions {
+			wp := wm.TransformPoint(pos)
+			if !have {
+				box = math3d.AABB{Min: wp, Max: wp}
+				have = true
+			} else {
+				box = box.ExpandPoint(wp)
+			}
+		}
+	}
+	return box, have
+}
+
+// ViewCamera builds a camera framing bounds from the named viewpoint preset ("front", "back", "right", "left", "top", "bottom", or "iso") at the given aspect ratio.
+func ViewCamera(bounds math3d.AABB, view string, aspect float32) (*scene3d.Camera, error) {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	center := bounds.Center()
+	size := bounds.Size()
+	radius := max(size.Len()*0.5, 0.25)
+
+	var dir, up math3d.Vec3
+	ortho := true
+	switch view {
+	case ViewFront:
+		dir, up = math3d.Vec3{Z: 1}, math3d.Vec3{Y: 1}
+	case ViewBack:
+		dir, up = math3d.Vec3{Z: -1}, math3d.Vec3{Y: 1}
+	case ViewRight:
+		dir, up = math3d.Vec3{X: 1}, math3d.Vec3{Y: 1}
+	case ViewLeft:
+		dir, up = math3d.Vec3{X: -1}, math3d.Vec3{Y: 1}
+	case ViewTop:
+		dir, up = math3d.Vec3{Y: 1}, math3d.Vec3{Z: -1}
+	case ViewBottom:
+		dir, up = math3d.Vec3{Y: -1}, math3d.Vec3{Z: 1}
+	case ViewIso:
+		dir = math3d.Vec3{X: 1, Y: 0.75, Z: 1}.Norm()
+		up = math3d.Vec3{Y: 1}
+		ortho = false
+	default:
+		return nil, fmt.Errorf("unknown view %q (want front, back, right, left, top, bottom or iso)", view)
+	}
+
+	if ortho {
+		dist := radius*2.5 + 1.0
+		pos := center.Add(dir.Scale(dist))
+		cam := scene3d.NewOrthographicCamera(pos, 2, aspect, 0.05, radius*6+20)
+		cam.LookAt(center, up)
+		cam.Projection.OrthoHeight = framedOrthoHeight(bounds, cam.Right(), cam.Up(), aspect, 1.15)
+		return cam, nil
+	}
+	return perspectiveFramingCamera(bounds, dir, up, 40, aspect, 1.15), nil
+}
+
+// FrameCameraOn repositions (and resizes orthoHeight if orthographic) a copy of cam to tightly frame bounds while keeping cam's viewing direction and projection kind.
+func FrameCameraOn(cam *scene3d.Camera, bounds math3d.AABB, aspect float32) *scene3d.Camera {
+	if cam == nil {
+		c, _ := ViewCamera(bounds, ViewIso, aspect)
+		return c
+	}
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	cp := *cam
+	cp.Projection.Aspect = aspect
+	center := bounds.Center()
+	size := bounds.Size()
+	radius := max(size.Len()*0.5, 0.25)
+	fwd := cp.Forward()
+	if cp.Projection.Kind == scene3d.ProjectionOrthographic {
+		dist := radius*2.5 + 1.0
+		cp.Pos = center.Sub(fwd.Scale(dist))
+		cp.Projection.OrthoHeight = framedOrthoHeight(bounds, cp.Right(), cp.Up(), aspect, 1.15)
+		cp.Projection.Near = 0.05
+		cp.Projection.Far = max(cp.Projection.Far, radius*6+20)
+		return &cp
+	}
+	fovY := cp.Projection.FOVY
+	if fovY <= 0 {
+		fovY = math3d.DegToRad(40)
+	}
+	halfV := float64(fovY) * 0.5
+	halfH := math.Atan(math.Tan(halfV) * float64(aspect))
+	halfMin := math.Min(halfV, halfH)
+	dist := float32((float64(radius) / math.Sin(halfMin)) * 1.15)
+	cp.Pos = center.Sub(fwd.Scale(dist))
+	cp.Projection.Near = max(float32(0.05), dist*0.01)
+	cp.Projection.Far = max(cp.Projection.Far, dist+radius*4+20)
+	return &cp
+}
+
+// TurntableCamera builds a perspective camera orbiting bounds at azimuth angleRad (0 = +Z front) and elevation elevRad.
+func TurntableCamera(bounds math3d.AABB, angleRad, elevRad, fovDeg, aspect float32) *scene3d.Camera {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	if fovDeg <= 0 {
+		fovDeg = 40
+	}
+	cosE := float32(math.Cos(float64(elevRad)))
+	sinE := float32(math.Sin(float64(elevRad)))
+	sinA := float32(math.Sin(float64(angleRad)))
+	cosA := float32(math.Cos(float64(angleRad)))
+	dir := math3d.Vec3{X: cosE * sinA, Y: sinE, Z: cosE * cosA}.Norm()
+	return perspectiveFramingCamera(bounds, dir, math3d.Vec3{Y: 1}, fovDeg, aspect, 1.15)
+}
+
+func perspectiveFramingCamera(bounds math3d.AABB, dir, up math3d.Vec3, fovDeg, aspect, margin float32) *scene3d.Camera {
+	center := bounds.Center()
+	size := bounds.Size()
+	radius := max(size.Len()*0.5, 0.25)
+	fovY := math3d.DegToRad(fovDeg)
+	halfV := float64(fovY) * 0.5
+	halfH := math.Atan(math.Tan(halfV) * float64(aspect))
+	halfMin := math.Min(halfV, halfH)
+	dist := float32((float64(radius) / math.Sin(halfMin)) * float64(margin))
+	pos := center.Add(dir.Scale(dist))
+	near := max(float32(0.05), dist*0.01)
+	far := dist + radius*4 + 20
+	cam := scene3d.NewPerspectiveCamera(pos, fovY, aspect, near, far)
+	cam.LookAt(center, up)
+	return cam
+}
+
+func framedOrthoHeight(bounds math3d.AABB, right, up math3d.Vec3, aspect, margin float32) float32 {
+	corners := [8]math3d.Vec3{
+		{X: bounds.Min.X, Y: bounds.Min.Y, Z: bounds.Min.Z},
+		{X: bounds.Max.X, Y: bounds.Min.Y, Z: bounds.Min.Z},
+		{X: bounds.Min.X, Y: bounds.Max.Y, Z: bounds.Min.Z},
+		{X: bounds.Max.X, Y: bounds.Max.Y, Z: bounds.Min.Z},
+		{X: bounds.Min.X, Y: bounds.Min.Y, Z: bounds.Max.Z},
+		{X: bounds.Max.X, Y: bounds.Min.Y, Z: bounds.Max.Z},
+		{X: bounds.Min.X, Y: bounds.Max.Y, Z: bounds.Max.Z},
+		{X: bounds.Max.X, Y: bounds.Max.Y, Z: bounds.Max.Z},
+	}
+	minR, maxR := float32(math.Inf(1)), float32(math.Inf(-1))
+	minU, maxU := float32(math.Inf(1)), float32(math.Inf(-1))
+	for _, c := range corners {
+		pr := c.Dot(right)
+		pu := c.Dot(up)
+		minR, maxR = min(minR, pr), max(maxR, pr)
+		minU, maxU = min(minU, pu), max(maxU, pu)
+	}
+	projW := max(maxR-minR, 0.1)
+	projH := max(maxU-minU, 0.1)
+	return max(projH, projW/aspect) * margin
+}

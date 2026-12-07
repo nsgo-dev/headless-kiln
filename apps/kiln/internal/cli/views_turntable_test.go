@@ -1,0 +1,122 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+func TestViewFramingViewsAndTurntableCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+
+	// Validation errors for -view and -frame-object.
+	if code, _, _ := runCapture(t, "render", spinScene, "-view", "diagonal", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
+		t.Errorf("-view diagonal: exit %d, want ExitUsage", code)
+	}
+	if code, _, _ := runCapture(t, "render", spinScene, "-view", "front", "-camera", "cam", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
+		t.Errorf("-view + -camera: exit %d, want ExitUsage", code)
+	}
+	if code, _, _ := runCapture(t, "render", spinScene, "-frame-object", "no_such_obj", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
+		t.Errorf("-frame-object unknown: exit %d, want ExitUsage", code)
+	}
+
+	// Render a scene with NO camera using -view iso and -frame-object!
+	dir := t.TempDir()
+	noCamScene := filepath.Join(dir, "nocam.scene.yaml")
+	writeFile(t, noCamScene, `version: 4
+name: NoCam
+layers:
+  - name: main
+    objects:
+      - id: sun
+        "y": 4
+        rotX: -0.9
+        rotY: 0.4
+        light:
+          kind: directional
+      - id: hero
+        "y": 0.5
+        mesh: box
+`)
+	outIso := filepath.Join(t.TempDir(), "iso.png")
+	if code, _, stderr := runCapture(t, "render", noCamScene, "-view", "iso", "-frame-object", "hero", "-size", "48x36", "-o", outIso); code != ExitOK {
+		t.Fatalf("render no-cam -view iso: exit %d, stderr=%s", code, stderr)
+	}
+	if _, err := os.Stat(outIso); err != nil {
+		t.Fatalf("iso output missing: %v", err)
+	}
+
+	// -frame-object with scene camera changes framing vs default render.
+	outDefault := filepath.Join(t.TempDir(), "def.png")
+	outFramed := filepath.Join(t.TempDir(), "framed.png")
+	code, stDef, stderr := runCapture(t, "render", spinScene, "-size", "48x27", "-o", outDefault, "-json")
+	if code != ExitOK {
+		t.Fatalf("default: exit %d, stderr=%s", code, stderr)
+	}
+	code, stFr, stderr := runCapture(t, "render", spinScene, "-frame-object", "crate", "-size", "48x27", "-o", outFramed, "-json")
+	if code != ExitOK {
+		t.Fatalf("framed: exit %d, stderr=%s", code, stderr)
+	}
+	var dDef, dFr renderResult
+	decodeOne(t, stDef, &dDef)
+	decodeOne(t, stFr, &dFr)
+	if dDef.PixelSHA256 == dFr.PixelSHA256 {
+		t.Error("-frame-object crate produced identical pixels to unframed render")
+	}
+
+	// kiln views: 6-angle turnaround sheet + individual tile directory + clay + wireframe.
+	vSheet := filepath.Join(t.TempDir(), "views.png")
+	vTileDir := filepath.Join(t.TempDir(), "tiles")
+	code, stV, stderr := runCapture(t, "views", spinScene, "-target", "crate", "-size", "48x36", "-shading", "clay", "-wireframe", "-o", vSheet, "-dir", vTileDir, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln views: exit %d, stderr=%s", code, stderr)
+	}
+	var dV viewsResult
+	decodeOne(t, stV, &dV)
+	if !dV.OK || dV.Command != "views" || len(dV.Views) != 6 || dV.PixelSHA256 == "" {
+		t.Fatalf("views result = %+v", dV)
+	}
+	sheetImg := decodePNGFile(t, vSheet)
+	// 3 cols x 2 rows of 48x36 with 2px gaps -> (3*48+4) x (2*36+2) = 148 x 74.
+	if sheetImg.Bounds().Dx() != 148 || sheetImg.Bounds().Dy() != 74 {
+		t.Errorf("views sheet size = %dx%d, want 148x74", sheetImg.Bounds().Dx(), sheetImg.Bounds().Dy())
+	}
+	for _, vt := range dV.Views {
+		if _, err := os.Stat(vt.File); err != nil {
+			t.Errorf("tile %s file %q missing: %v", vt.View, vt.File, err)
+		}
+	}
+
+	// kiln turntable: 6 frames + contact sheet + looping GIF + manifest.
+	if code, _, _ := runCapture(t, "turntable", spinScene, "-frames", "1", "-o", t.TempDir()); code != ExitUsage {
+		t.Errorf("turntable -frames 1: exit %d, want ExitUsage", code)
+	}
+	ttDir := t.TempDir()
+	code, stTT, stderr := runCapture(t, "turntable", spinScene, "-target", "crate", "-frames", "6", "-fps", "12", "-elevation", "25", "-size", "32x18", "-gif", "-o", ttDir, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln turntable: exit %d, stderr=%s", code, stderr)
+	}
+	var dTT turntableResult
+	decodeOne(t, stTT, &dTT)
+	if !dTT.OK || dTT.Command != "turntable" || dTT.Manifest == nil || !dTT.Manifest.Loop || len(dTT.Manifest.Rendered) != 6 {
+		t.Fatalf("turntable result = %+v", dTT)
+	}
+	mdata, err := os.ReadFile(filepath.Join(ttDir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man media.Manifest
+	if err := json.Unmarshal(mdata, &man); err != nil {
+		t.Fatal(err)
+	}
+	if man.GIF == "" || man.ContactSheet == "" || len(man.Rendered) != 6 {
+		t.Errorf("turntable manifest = %+v", man)
+	}
+	// Orbit frames 1 and 4 (180 degrees apart) must differ.
+	if man.Rendered[0].PixelSHA256 == man.Rendered[3].PixelSHA256 {
+		t.Error("turntable frame 1 and frame 4 (180 deg apart) had identical pixel hashes")
+	}
+}

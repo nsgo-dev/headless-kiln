@@ -8,6 +8,7 @@ import (
 	"math"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,8 +48,20 @@ type inspectResult struct {
 	// Animation is what the sweep over every frame measured; present with -anim.
 	Animation *anim.Analysis `json:"animation,omitempty"`
 	// Tracks holds, for each -track id, its world position at every frame: tracks[id][n-1] is frame n.
-	Tracks map[string][]scene.Vec `json:"tracks,omitempty"`
-	Render *inspectRender         `json:"render,omitempty"`
+	Tracks     map[string][]scene.Vec    `json:"tracks,omitempty"`
+	TrackStats map[string]trackStatsInfo `json:"trackStats,omitempty"`
+	Picks      []scene.PickResult            `json:"picks,omitempty"`
+	Measure    *scene.MeasureResult          `json:"measure,omitempty"`
+	Topology   map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	Render     *inspectRender                `json:"render,omitempty"`
+}
+
+// trackStatsInfo summarises displacement and peak velocity over a -track object's path.
+type trackStatsInfo struct {
+	TotalDistance float64 `json:"totalDistance"`
+	MaxStep       float64 `json:"maxStep"`
+	MaxSpeed      float64 `json:"maxSpeed"`
+	PeakFrame     int     `json:"peakFrame,omitempty"`
 }
 
 // inspectScene says what was inspected and at which pose, with the scene's size.
@@ -86,12 +99,23 @@ type checkResult struct {
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	var (
-		doRender, nodes bool
-		track           string
+		doRender, nodes, topology bool
+		track                     string
+		pickStr                   string
+		measureStr                string
+		view                      string
+		isolateStr                string
+		hideStr                   string
 	)
 	fs.BoolVar(&doRender, "render", false, "also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render")
 	fs.StringVar(&track, "track", "", "comma-separated object `ids` whose world position is reported at every frame of -anim")
 	fs.BoolVar(&nodes, "nodes", false, "add one record per object: world transform, bounds, triangles and where it lands on screen")
+	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding)")
+	fs.StringVar(&pickStr, "pick", "", "semicolon-separated screen pixel coordinates `x,y[;x2,y2...]` in -size to raycast against exact mesh triangles")
+	fs.StringVar(&measureStr, "measure", "", "two comma-separated object `idA,idB` whose closest world-space surface distance is measured")
+	fs.StringVar(&view, "view", "", "standard viewpoint `preset` (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera")
+	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate during inspection")
+	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide during inspection")
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
@@ -109,6 +133,23 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(tracked) > 0 && c.anim == "" {
 			return usagef("-track needs -anim, whose frames it samples")
 		}
+		view = strings.ToLower(strings.TrimSpace(view))
+		if view != "" {
+			if !scene.ValidView(view) {
+				return usagef("-view must be front, back, right, left, top, bottom or iso, got %q", view)
+			}
+			if c.camera != "" {
+				return usagef("-view and -camera cannot be used together")
+			}
+		}
+		pickPts, err := parsePickPoints(pickStr, c.size.W, c.size.H)
+		if err != nil {
+			return err
+		}
+		measureA, measureB, err := parseMeasurePair(measureStr)
+		if err != nil {
+			return err
+		}
 		scenePath := args[0]
 		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
@@ -122,6 +163,19 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if in.sc.Built == nil {
 			return a.finishReport(c.json, &doc, &doc.result, nil)
 		}
+		isoIDs, err := parseListFlag("-isolate", isolateStr)
+		if err != nil {
+			return err
+		}
+		hideIDs, err := parseListFlag("-hide", hideStr)
+		if err != nil {
+			return err
+		}
+		restoreVis, err := scene.ApplyVisibility(in.sc.Built, isoIDs, hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restoreVis()
 		opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow, Nodes: nodes}
 		var t time.Duration
 		if in.clip != nil {
@@ -134,16 +188,46 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, sds...)
 			doc.Animation = analysis
 			doc.Tracks = roundTracks(analysis.Tracks)
+			doc.TrackStats = computeTrackStats(analysis.Tracks, analysis.FPS, analysis.Loop)
 			in.clip.Pose(t)
 			opts.AnimatedBy = in.clip.AnimatedBy
 			opts.Camera, opts.CameraTrack = cutsceneCamera(in.clip, t)
+		}
+		if view != "" {
+			bounds, ok, err := scene.TargetBounds(in.sc.Built, "")
+			if err == nil && ok {
+				if vcam, verr := scene.ViewCamera(bounds, view, float32(c.size.W)/float32(c.size.H)); verr == nil {
+					opts.Camera, opts.CameraTrack = vcam, view
+				}
+			}
 		}
 		rep, ids := scene.Inspect(in.sc, opts)
 		doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 		doc.Scene.Counts, doc.Scene.WorldBounds = &rep.Counts, rep.WorldBounds
 		doc.Camera, doc.Nodes, doc.Lights, doc.Islands, doc.Lightmaps = rep.Camera, rep.Nodes, rep.Lights, rep.Islands, rep.Lightmaps
+		if len(pickPts) > 0 {
+			cam := opts.Camera
+			if cam == nil {
+				cam, _ = in.sc.Built.ActiveCamera(float32(c.size.W) / float32(c.size.H))
+			}
+			if cam == nil {
+				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
+			} else {
+				doc.Picks = scene.PickPixels(in.sc, cam, c.size.W, c.size.H, pickPts)
+			}
+		}
+		if measureA != "" {
+			mr, merr := scene.MeasureObjects(in.sc, measureA, measureB)
+			if merr != nil {
+				return usagef("-measure: %v", merr)
+			}
+			doc.Measure = mr
+		}
+		if topology {
+			doc.Topology = scene.AnalyzeTopology(in.sc)
+		}
 		if doRender && rep.Camera != nil {
-			if err := renderOnce(&doc, in, c, scenePath, t); err != nil {
+			if err := renderOnce(&doc, in, c, opts.Camera, scenePath, t); err != nil {
 				return err
 			}
 		}
@@ -153,14 +237,18 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // renderOnce renders the scene's current pose, at t of the cutscene when there is one, for kiln inspect -render and records the stats and which nodes survived culling.
-func renderOnce(doc *inspectResult, in *renderInputs, c *common, scenePath string, t time.Duration) error {
+func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *scene3d.Camera, scenePath string, t time.Duration) error {
 	sess, err := render.NewSession(in.sc.Built, c.renderOptions())
 	if err != nil {
 		return err
 	}
-	cam, _, ok := frameCamera(in.clip, t, sess)
-	if !ok {
-		return errors.Join(errors.New("the scene has no camera"), sess.Close())
+	cam := overrideCam
+	if cam == nil {
+		var ok bool
+		cam, _, ok = frameCamera(in.clip, t, sess)
+		if !ok {
+			return errors.Join(errors.New("the scene has no camera"), sess.Close())
+		}
 	}
 	img, st, ferr := sess.Frame(cam)
 	if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
@@ -272,6 +360,21 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	if lm := doc.Lightmaps; lm != nil {
 		fmt.Fprintf(w, "lightmaps: %d atlas(es), %d object(s), probe grid %v\n", lm.Atlases, len(lm.LightmappedObjects), lm.ProbeGrid)
 	}
+	for _, p := range doc.Picks {
+		if p.Hit {
+			fmt.Fprintf(w, "pick (%d,%d): %s at %s normal %s (dist %g m)\n", p.X, p.Y, p.Object, fmtVec(*p.Pos), fmtVec(*p.Normal), p.Distance)
+		} else {
+			fmt.Fprintf(w, "pick (%d,%d): miss\n", p.X, p.Y)
+		}
+	}
+	if m := doc.Measure; m != nil {
+		fmt.Fprintf(w, "measure %s -> %s: %g m (touching %v, delta %s)\n", m.A, m.B, m.Distance, m.Touching, fmtVec(m.Delta))
+	}
+	for _, id := range sortedKeys(doc.Topology) {
+		tp := doc.Topology[id]
+		fmt.Fprintf(w, "topology %s: area %g m2, vol %g m3, boundary %d, non-manifold %d, watertight %v, inverted %v\n",
+			id, tp.SurfaceArea, tp.Volume, tp.BoundaryEdges, tp.NonManifoldEdges, tp.Watertight, tp.InvertedWinding)
+	}
 	if an := doc.Animation; an != nil {
 		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)
 	}
@@ -349,4 +452,88 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+func parsePickPoints(s string, w, h int) ([][2]int, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, nil
+	}
+	var pts [][2]int
+	for _, tok := range strings.Split(s, ";") {
+		tok = strings.TrimSpace(tok)
+		if tok == "" {
+			continue
+		}
+		xy := strings.Split(tok, ",")
+		if len(xy) != 2 {
+			return nil, usagef("-pick expects x,y[;x2,y2...], got %q", s)
+		}
+		x, err1 := strconv.Atoi(strings.TrimSpace(xy[0]))
+		y, err2 := strconv.Atoi(strings.TrimSpace(xy[1]))
+		if err1 != nil || err2 != nil || x < 0 || x >= w || y < 0 || y >= h {
+			return nil, usagef("-pick pixel %q must be integers inside %dx%d", tok, w, h)
+		}
+		pts = append(pts, [2]int{x, y})
+	}
+	if len(pts) == 0 {
+		return nil, usagef("-pick %q names no pixel", s)
+	}
+	return pts, nil
+}
+
+func parseMeasurePair(s string) (string, string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", "", nil
+	}
+	parts := strings.Split(s, ",")
+	if len(parts) != 2 {
+		return "", "", usagef("-measure expects two object ids idA,idB, got %q", s)
+	}
+	a, b := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+	if a == "" || b == "" {
+		return "", "", usagef("-measure expects two non-empty object ids idA,idB, got %q", s)
+	}
+	return a, b, nil
+}
+
+func computeTrackStats(tracks map[string][][3]float32, fps int, loop bool) map[string]trackStatsInfo {
+	if len(tracks) == 0 || fps <= 0 {
+		return nil
+	}
+	out := make(map[string]trackStatsInfo, len(tracks))
+	for id, pts := range tracks {
+		var total, maxStep float64
+		peakFrame := 0
+		stepDist := func(a, b [3]float32) float64 {
+			dx := float64(b[0] - a[0])
+			dy := float64(b[1] - a[1])
+			dz := float64(b[2] - a[2])
+			return math.Sqrt(dx*dx + dy*dy + dz*dz)
+		}
+		for i := 1; i < len(pts); i++ {
+			d := stepDist(pts[i-1], pts[i])
+			total += d
+			if d > maxStep {
+				maxStep = d
+				peakFrame = i + 1
+			}
+		}
+		if loop && len(pts) >= 2 {
+			d := stepDist(pts[len(pts)-1], pts[0])
+			total += d
+			if d > maxStep {
+				maxStep = d
+				peakFrame = 1
+			}
+		}
+		out[id] = trackStatsInfo{
+			TotalDistance: round4(float32(total)),
+			MaxStep:       round4(float32(maxStep)),
+			MaxSpeed:      round4(float32(maxStep * float64(fps))),
+			PeakFrame:     peakFrame,
+		}
+	}
+	return out
 }
