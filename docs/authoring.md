@@ -262,6 +262,125 @@ tracks:
 - `actor` (`move3d`, `state`), `activation`, `aim`, `splineik`, `copy`, `driver`, `parent`, `spring`, `stretch`, `ragdoll` and `simulation` tracks play as in NSGo Game. 2D actions are refused (`anim-rejected`).
 - A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view once its first clip starts, as NSGo Game's timeline player places it: the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, a later camera track wins over an earlier one, and `blendOut` blends from that shot into the scene's current camera over the end of the cutscene. Before the first camera clip starts, kiln renders through the scene's current camera, or the one `-camera` picks. `render -json`, `inspect -json` (in `camera`) and each frame of `manifest.json` name the camera track a frame was framed through as `cameraTrack`; while a camera track holds the view, `inspect`'s `camera` has no `object`.
 
+### Posing a glTF model's joints
+
+The joints of a skinned `.glb` are nodes of the model, not scene objects (`skin:` cannot be combined with `model:`), so a track names them by node path: `<object>/<node name>`, where `<object>` is the object with `model:`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/`, or is shared by several nodes. Every track kind that names objects takes them, as does an animation file's `target` and `inspect -track`. `kiln inspect -skins` lists each skin's joints with the id to use, its parent joint, its rest position and the share of the skin's weight it carries.
+
+This arm is skinned by envelope to three joint objects, and `kiln export arm.scene.yaml -o arm.glb` writes it as a glTF skin whose joints are the nodes `shoulder`, `elbow` and `wrist`:
+
+<!-- kiln: arm.scene.yaml export=arm.glb -->
+```yaml
+version: 4
+name: Arm
+layers:
+  - name: arm
+    objects:
+      - id: cam
+        "y": 0.8
+        posZ: 4
+        camera:
+          fov: 40
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: shoulder
+        "y": 0.1
+        children:
+          - id: elbow
+            "y": 0.5
+            children:
+              - id: wrist
+                "y": 0.5
+      - id: sleeve
+        "y": 0.6
+        mesh: capsule
+        skin:
+          joints: [shoulder, elbow, wrist]
+```
+
+A scene places the model as `puppet`, and a cutscene bends its joints toward a goal with an `ik` track and turns the wrist with an animation clip:
+
+<!-- kiln: puppet.scene.yaml -->
+```yaml
+version: 4
+name: Puppet
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.8
+        posZ: 4
+        camera:
+          fov: 45
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: puppet
+        model: arm.glb
+      - id: goal
+        x: 0.6
+        "y": 0.7
+```
+
+<!-- kiln: reach.cutscene.yaml scene=puppet.scene.yaml expect=anim-model-joint -->
+```yaml
+version: 2
+kind: timeline
+scene: puppet.scene.yaml
+length: 1s
+tracks:
+  - id: reach
+    kind: ik
+    upper: puppet/shoulder
+    lower: puppet/elbow
+    end: puppet/wrist
+    clips:
+      - {start: 0s, duration: 1s, easeIn: 500ms, target: goal, pole: [0, 0.6, 1]}
+  - id: twist
+    kind: animation
+    target: puppet/wrist
+    clips:
+      - {start: 0s, duration: 1s, animation: twist.animation.yaml}
+```
+
+<!-- kiln: twist.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 1
+tracks:
+  - property: rotY
+    keys: [{time: 0, value: 0}, {time: 1, value: 0.5}]
+```
+
+kiln renders, checks, inspects and exports the pose, and the skinned sleeve's bounds follow the joints. NSGo Game's timeline player and `game check` resolve only scene object ids, so each model node a cutscene names carries a warning that the cutscene does not play outside kiln yet; keep the ids, they are a known NSGo Game gap. A `spring` track on model nodes plays only when its tip's parent is its root, since the player walks from tip to root by id (an `anim-model-joint` error otherwise).
+
+<!-- kiln: output check puppet.scene.yaml -anim reach.cutscene.yaml -->
+```text
+reach.cutscene.yaml:8:5: warning anim-model-joint: "puppet/shoulder" names glTF node 2 of "puppet"'s model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet; fix: keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects
+reach.cutscene.yaml:9:5: warning anim-model-joint: "puppet/elbow" names glTF node 3 of "puppet"'s model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet; fix: keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects
+reach.cutscene.yaml:10:5: warning anim-model-joint: "puppet/wrist" names glTF node 4 of "puppet"'s model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet; fix: keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects
+```
+
+<!-- kiln: output inspect puppet.scene.yaml -skins -->
+```text
+scene: 4 objects, 1 drawables, 2048 triangles, 1 lights, 2 cameras
+bounds: [-0.5, -0.4, -0.5] to [0.5, 1.6, 0.5]
+camera: view at [0, 0.8, 4] looking [0, 0, -1]
+light: key directional
+islands: 1, 0 not grounded
+skin puppet "sleeve": 3 joints, 1 parts, 1122 vertices, up to 3 influences per vertex, 0 invalid weights
+  joint 0 puppet/shoulder: parent -1, rest [0, 0.1, 0], 759 vertices, weight share 0.4992
+  joint 1 puppet/elbow: parent 0, rest [0, 0.6, 0], 759 vertices, weight share 0.3257
+  joint 2 puppet/wrist: parent 1, rest [0, 1.1, 0], 462 vertices, weight share 0.1752
+```
+
 ### Composition order
 
 Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. At each t the timeline player sets the actor tracks, then the animation tracks, then the activation tracks; it then solves the ik tracks in file order, turning the upper and lower joints from wherever the other tracks left them, and last places the cutscene camera. A rotation is Rz·Ry·Rx of `rotX`, `rotY` and `rotZ`, as in the scene file; a property no track keys keeps its rest value. To orbit a camera, turn an empty parent of it, or use a camera track's `orbit`.
@@ -564,9 +683,12 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-inside` | scene | warning | The camera is inside an object. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
+| `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them. |
+| `skin-joint-unweighted` | scene | info | Joints of a skin carry no vertex weight, listed by the id a cutscene names them by; end effectors and helper joints are fine. |
 | `anim-parse` | anim | error | NSGo Game does not accept the cutscene or an animation file: an unknown key, a wrong type, a missing or out-of-range value; or the cutscene plays a video, or names an animation outside its directory. |
 | `anim-scene-mismatch` | anim | warning | The cutscene's `scene` does not name the scene being rendered; the fix gives the path that does. |
-| `anim-node-missing` | anim or sweep | error | No object has this id; the fix names the nearest one. In the sweep stage the id came from `-track`. |
+| `anim-node-missing` | anim or sweep | error | No object has this id, or a node-path id names no built node of the model (a missing or shared name, an index out of range, a node outside `modelNode`); the fix names the nearest id and, for a model, its joints. In the sweep stage the id came from `-track`. |
+| `anim-model-joint` | anim | warning or error | A track names a glTF model node by node path (`<object>/<name>` or `<object>/#<index>`): kiln poses it, but NSGo Game's timeline player and `game check` resolve only scene object ids, so the cutscene does not play outside kiln yet (warning, once per id). An error for a `spring` track on model nodes whose tip's parent is not its root, which the player cannot walk. |
 | `anim-bad-prop` | anim | error | An animation file keys a property the 3D timeline player does not animate (not one of the nine transform fields or `light.*`, `camera.*`, `material.*`, `morph.*`), or keys one with frames or unsupported colour keys. |
 | `keys-invalid` | anim | error | An animation file's keys are invalid, such as times out of order. |
 | `ik-chain-broken` | anim | error | `lower` is not a child of `upper`, `end` is not a child of `lower`, or a bone has no length. |

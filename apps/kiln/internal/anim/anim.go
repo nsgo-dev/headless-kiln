@@ -105,6 +105,8 @@ type Clip struct {
 	player *cutscene.TimelinePlayer
 	anims  map[string]*AnimFile // by the clean path the cutscene names
 	by     map[string][]string  // object id -> what moves it
+	// modelNodes holds the node-path ids of glTF model nodes the cutscene names, in the order it first names them.
+	modelNodes []string
 }
 
 // AnimFile is one *.animation.yaml file a cutscene plays.
@@ -154,12 +156,21 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 	clip := &Clip{
 		File: file, Data: data, Cutscene: c, Root: l.root,
 		FPS: o.FPS, Loop: o.Loop, Frames: int(math.Round(time.Duration(c.Length).Seconds() * float64(o.FPS))),
-		sc: sc, aspect: o.Aspect, anims: l.anims, by: l.by,
+		sc: sc, aspect: o.Aspect, anims: l.anims, by: l.by, modelNodes: l.modelNodes,
 	}
 	for _, p := range l.order {
 		clip.Anims = append(clip.Anims, l.anims[p])
 	}
 	target := &cutscene.Scene3DTarget{Built: sc.Built, Doc: sc.Doc, Aspect: o.Aspect}
+	if len(l.modelNodes) > 0 {
+		// The player registers only Built.Objects, so kiln hands it the glTF model nodes the cutscene names by node-path id; see scene.ResolveNode for the NSGo Game gap.
+		target.Node = func(id string) *scene3d.Node {
+			if n, model, ok := sc.ResolveNode(id); ok && model {
+				return n
+			}
+			return nil
+		}
+	}
 	if _, ok := sc.Built.ActiveCamera(o.Aspect); ok {
 		// blendOut blends into the camera kiln renders through without a cutscene camera: the scene's current one, as the cutscene poses it.
 		target.GameplayCamera = func() scene3d.Camera {
@@ -291,6 +302,8 @@ type loader struct {
 	order []string             // anims keys in the order the cutscene names them
 	by    map[string][]string
 	ds    []diag.Diagnostic
+	// modelNodes holds the node-path ids of glTF model nodes resolved so far, in order; anim-model-joint is reported once for each.
+	modelNodes []string
 }
 
 func (l *loader) sorted() []diag.Diagnostic {
@@ -358,25 +371,47 @@ func (l *loader) matchScene() {
 	l.add(diag.Warning, diag.CodeAnimSceneMismatch, "scene", "", fix+", or render the scene the cutscene was written for", "scene %q does not name %s, the scene being rendered, from the cutscene's directory or any directory above it", ref, l.sc.Path)
 }
 
-// object returns the built node of id, reporting anim-node-missing on field (of the animation file af, or of the cutscene when af is nil) when the scene has none.
+// object returns the built node of id, a scene object or a glTF model node named by node-path id ("<object>/<node name>" or "<object>/#<index>", see scene.ResolveNode), reporting anim-node-missing on field (of the animation file af, or of the cutscene when af is nil) when the scene has none, and anim-model-joint the first time the cutscene names a model node.
 func (l *loader) object(id, field string, af *AnimFile) (*scene3d.Node, bool) {
-	if n := l.sc.Built.Objects[id]; n != nil {
-		return n, true
+	r := l.sc.LookupNode(id)
+	if r.Node != nil {
+		if r.Model != "" && !slices.Contains(l.modelNodes, id) {
+			l.modelNodes = append(l.modelNodes, id)
+			l.report(diag.Warning, diag.CodeAnimModelJoint, field, id, af,
+				fmt.Sprintf("%q names glTF node %d of %q's model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet", id, r.Index, r.Model),
+				"keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects")
+		}
+		return r.Node, true
 	}
 	msg := fmt.Sprintf("no object %q in the scene", id)
-	if slices.Contains(l.sc.Skipped, id) {
+	fix := "name an object id from the scene file"
+	switch {
+	case r.Model != "":
+		msg, fix = r.Problem, r.Fix
+	case slices.Contains(l.sc.Skipped, id):
 		msg = fmt.Sprintf("object %q was left out of the build because it failed", id)
 	}
-	fix := "name an object id from the scene file"
-	if near := nearest(id, l.sc.Order); near != "" {
-		fix = fmt.Sprintf("the nearest id is %q", near)
+	if r.Model == "" {
+		if near := nearest(id, l.sc.Order); near != "" {
+			fix = fmt.Sprintf("the nearest id is %q", near)
+		}
 	}
-	if af != nil {
-		l.ds = append(l.ds, newDiag(diag.Error, diag.CodeAnimNodeMissing, diag.StageAnim, af.File, af.Data, field, id, msg, fix, nil))
-	} else {
-		l.errorf(diag.CodeAnimNodeMissing, field, id, fix, "%s", msg)
-	}
+	l.report(diag.Error, diag.CodeAnimNodeMissing, field, id, af, msg, fix)
 	return nil, false
+}
+
+// report adds a finding on field of the animation file af, or of the cutscene when af is nil.
+func (l *loader) report(sev, code, field, object string, af *AnimFile, msg, fix string) {
+	if af != nil {
+		l.ds = append(l.ds, newDiag(sev, code, diag.StageAnim, af.File, af.Data, field, object, msg, fix, nil))
+		return
+	}
+	l.add(sev, code, field, object, fix, "%s", msg)
+}
+
+// isModelNode reports whether id was resolved as a glTF model node.
+func (l *loader) isModelNode(id string) bool {
+	return slices.Contains(l.modelNodes, id)
 }
 
 // moves records that a track of kind moves the object id.
@@ -425,13 +460,20 @@ func (l *loader) check() {
 				}
 			}
 		case cutscene.TrackSpring:
+			var root, tip *scene3d.Node
+			okR, okT := false, false
 			if tr.Root != "" {
-				if _, ok := l.object(tr.Root, loaderr.Join(tp, "root"), nil); ok {
+				if root, okR = l.object(tr.Root, loaderr.Join(tp, "root"), nil); okR {
 					l.moves(tr.Root, BySpring)
 				}
 			}
 			if tr.Tip != "" {
-				l.object(tr.Tip, loaderr.Join(tp, "tip"), nil)
+				tip, okT = l.object(tr.Tip, loaderr.Join(tp, "tip"), nil)
+			}
+			if okR && okT && (l.isModelNode(tr.Root) || l.isModelNode(tr.Tip)) && tip.Parent() != root {
+				// The player walks from tip to root by id, taking each parent's scene object id or node name (springParentID3D), so it cannot step through glTF nodes between them, which have node-path ids.
+				l.errorf(diag.CodeAnimModelJoint, loaderr.Join(tp, "tip"), tr.Tip, "name a tip whose parent is the root, or rebuild the chain from scene objects",
+					"spring %q: NSGo Game's timeline player cannot walk from tip %q up to root %q through glTF model nodes, so it would refuse the track; kiln can pose a spring on model nodes only when the tip's parent is the root", trackLabel(*tr, ti), tr.Tip, tr.Root)
 			}
 		case cutscene.TrackSimulation:
 			// Simulation tracks drive every dynamic rigid body in the scene; TimelinePlayer validates them.

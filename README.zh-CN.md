@@ -12,7 +12,7 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 
 - `kiln init` 生成游戏资产起手项目：可直接渲染的 `character`、`prop` 或 `scene` 模板（包含材质，`character` 另含循环动画），或供 `kiln sculpt` 使用、只含一个 `*.sculpt.yaml` 的 `sculpt` 模板。
 - `kiln check` 加载场景和过场动画，在 CPU 上摆出每一帧的姿态，并列出所有发现：单位写错、零件悬空或落在视野外、IK 目标够不着、循环首尾接不上，并支持游戏资产预算门禁（`-budget mobile|desktop|hero`、`-max-tris`、`-max-materials`、`-max-bones`、`-require-uv`、`-require-watertight`、`-require-grounded`）。有任何错误时退出码为 1。
-- `kiln inspect` 以 JSON 报告构建结果：数量（顶点、三角形、骨骼）、包围盒、相机、灯光、烘焙光照贴图、相互接触的零件分组、像素拾取（`-pick`）、物体距离测量（`-measure`）、网格拓扑与 3D 打印检查（`-topology`）、可见性过滤（`-isolate`/`-hide`）、IK 伸展范围、根运动位移及轨迹峰值速度。
+- `kiln inspect` 以 JSON 报告构建结果：数量（顶点、三角形、骨骼）、包围盒、相机、灯光、烘焙光照贴图、相互接触的零件分组、像素拾取（`-pick`）、物体距离测量（`-measure`）、蒙皮及其关节与权重检查（`-skins`）、网格拓扑与 3D 打印检查（`-topology`）、可见性过滤（`-isolate`/`-hide`）、IK 伸展范围、根运动位移及轨迹峰值速度。
 - `kiln render` 渲染一张静帧（或通过 `-all-cameras` 一次渲染全部相机），可以摆到动画的任意时间或帧，并支持 FXAA、色彩管理覆盖（`-exposure`、`-tonemap`、`-gamma`、`falsecolor`）、局部区域渲染（`-region`）、多通道 AOV（`-passes` 含 `ao`，`-format exr` 下自动打包为单文件多层 OpenEXR）、透明/16 位 PNG、背景合成（`-bg-color`、`-bg-image`）、线性 HDR/OpenEXR 输出、白模/面朝向/UV 棋盘/MatCap/AO 着色、视口叠加（`-wireframe`、`-grid`、`-bounds`、`-skeleton`、`-gizmos`、`-guides`、`-stamp`）、可见性覆盖（`-isolate`、`-hide`）、三点棚拍布光（`-studio`）、立体 3D（`-stereo`）、自由环绕/定点/焦距相机（`-orbit`、`-cam-pos`、`-look-at`、`-focal-length`）、运动模糊、360° 全景、运动路径叠加、标准视角（`-view`、`-frame-object`）及带保边降噪（`-denoise`）的离线 CPU 路径追踪。
 - `kiln frames` 渲染动画的各帧，附带联系表和记录像素哈希的清单，并可选输出 GIF，以及借助 ffmpeg 输出 MP4。
 - `kiln views` 渲染带标注的多视角拼图（`front`、`right`、`back`、`left`、`top`、`iso`），支持指定目标对象。

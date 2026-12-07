@@ -156,17 +156,23 @@ func (w *sweeper) trackNodes(ids []string) []trackedNode {
 			continue
 		}
 		seen[id] = true
-		if n := sc.Built.Objects[id]; n != nil {
-			out = append(out, trackedNode{id, n})
+		r := sc.LookupNode(id)
+		if r.Node != nil {
+			out = append(out, trackedNode{id, r.Node})
 			continue
 		}
 		msg := fmt.Sprintf("cannot track %q: no object with that id in the scene", id)
-		if slices.Contains(sc.Skipped, id) {
+		fix := "track an object id from the scene file, or a glTF model node as <object>/<node name>"
+		switch {
+		case r.Model != "":
+			msg, fix = fmt.Sprintf("cannot track %q: %s", id, r.Problem), r.Fix
+		case slices.Contains(sc.Skipped, id):
 			msg = fmt.Sprintf("cannot track %q: it was left out of the build because it failed", id)
 		}
-		fix := "track an object id from the scene file"
-		if near := nearest(id, sc.Order); near != "" {
-			fix = fmt.Sprintf("the nearest id is %q", near)
+		if r.Model == "" {
+			if near := nearest(id, sc.Order); near != "" {
+				fix = fmt.Sprintf("the nearest id is %q", near)
+			}
 		}
 		w.ds = append(w.ds, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeAnimNodeMissing, Stage: diag.StageSweep, Object: id, Message: msg, Fix: fix})
 	}
@@ -238,7 +244,7 @@ func (w *sweeper) pivots() {
 		if len(s.props) != 1 || s.max-s.min < 2*math.Pi-1e-3 {
 			continue
 		}
-		n := w.c.sc.Built.Objects[id]
+		n := w.c.node(id)
 		if n == nil {
 			continue
 		}
@@ -280,6 +286,10 @@ func spinAxis(n *scene3d.Node, prop string) math3d.Vec3 {
 	var rx, ry float32
 	if o, ok := n.UserData.(*sceneformat.ObjectDoc); ok && o != nil {
 		rx, ry = o.RotX, o.RotY
+	} else {
+		// A glTF model node has no ObjectDoc; the player keys it through one built from its local rotation (the negated XYZ angles of the conjugate), so take the same angles.
+		x, y, _ := n.Local.Rot.Conj().ToEulerXYZ()
+		rx, ry = -x, -y
 	}
 	qx := math3d.QuatFromAxisAngle(math3d.Vec3{X: 1}, rx)
 	qy := math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, ry)
@@ -318,7 +328,6 @@ type chain struct {
 // chains returns one chain per clip of every ik track, in file order, with its hinge taken from the rest pose the scene is in.
 func (w *sweeper) chains() []chain {
 	var out []chain
-	objs := w.c.sc.Built.Objects
 	length := w.c.Length()
 	for ti, tr := range w.c.Cutscene.Tracks {
 		if tr.Kind != cutscene.TrackIK || len(tr.Chain) > 0 {
@@ -331,7 +340,7 @@ func (w *sweeper) chains() []chain {
 				label: trackLabel(tr, ti), field: loaderr.Path("tracks", ti, "clips", ci),
 				clip:      cl,
 				wholeClip: start == 0 && start+dur == length,
-				upper:     objs[tr.Upper], lower: objs[tr.Lower], ee: objs[tr.End],
+				upper:     w.c.node(tr.Upper), lower: w.c.node(tr.Lower), ee: w.c.node(tr.End),
 				pole:    vecOf(math3d.Vec3{X: cl.Pole[0], Y: cl.Pole[1], Z: cl.Pole[2]}),
 				endID:   tr.End,
 				upperID: tr.Upper,
@@ -341,7 +350,7 @@ func (w *sweeper) chains() []chain {
 				k.point = vec{float64(cl.TargetPos[0]), float64(cl.TargetPos[1]), float64(cl.TargetPos[2])}
 				k.targetField = loaderr.Join(k.field, "targetPos")
 			} else {
-				k.target = objs[cl.Target]
+				k.target = w.c.node(cl.Target)
 			}
 			k.bindRest()
 			out = append(out, k)
@@ -560,10 +569,11 @@ func (w *sweeper) seam() *SeamStats {
 	sc := c.sc
 	length := c.Length()
 	type pose struct{ local, world math3d.Transform }
+	ids := append(slices.Clone(sc.Order), c.modelNodes...)
 	capture := func() map[string]pose {
 		out := map[string]pose{}
-		for _, id := range sc.Order {
-			if n := sc.Built.Objects[id]; n != nil {
+		for _, id := range ids {
+			if n := c.node(id); n != nil {
 				out[id] = pose{n.Local, n.WorldTransform()}
 			}
 		}
@@ -577,7 +587,7 @@ func (w *sweeper) seam() *SeamStats {
 	cam1, track1, ok1 := w.renderedCamera(length)
 
 	st := &SeamStats{}
-	for _, id := range sc.Order {
+	for _, id := range ids {
 		s, ok1 := start[id]
 		e, ok2 := end[id]
 		if !ok1 || !ok2 {
@@ -691,4 +701,10 @@ func snap(v math3d.Vec3) math3d.Vec3 {
 
 func fmtVec(v math3d.Vec3) string {
 	return fmt.Sprintf("[%.4g, %.4g, %.4g]", v.X, v.Y, v.Z)
+}
+
+// node returns the built node of id, a scene object or a glTF model node named by node-path id (see scene.ResolveNode), or nil.
+func (c *Clip) node(id string) *scene3d.Node {
+	n, _, _ := c.sc.ResolveNode(id)
+	return n
 }

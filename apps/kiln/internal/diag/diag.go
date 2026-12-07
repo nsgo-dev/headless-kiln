@@ -67,6 +67,9 @@ const (
 	CodeCameraInside = "camera-inside"
 	CodeFloatingPart = "floating-part"
 	CodeCoarseShadow = "coarse-shadow"
+	// skins, checked on the built scene
+	CodeSkinWeightsInvalid  = "skin-weights-invalid"
+	CodeSkinJointUnweighted = "skin-joint-unweighted"
 
 	// animation: the cutscene and its animation files against the scene
 	CodeAnimParse         = "anim-parse"
@@ -79,6 +82,7 @@ const (
 	CodeIKTargetInChain   = "ik-target-in-chain"
 	CodeScaledJoint       = "scaled-joint"
 	CodePivotOffAxis      = "pivot-off-axis"
+	CodeAnimModelJoint    = "anim-model-joint"
 
 	// sweep over every frame
 	CodeIKUnreachable = "ik-unreachable"
