@@ -441,7 +441,7 @@ func runBatchJob(
 	var sf *sampledFrame
 	var ferr error
 	if o.wantsBeauty() {
-		sf, ferr = renderSampledFrame(in.sc, in.clip, sess, c, o, poseT, &warnedFOV)
+		sf, ferr = renderSampledFrame(in.sc, in.clip, sess, nil, c, o, poseT, &warnedFOV)
 	} else {
 		sf = &sampledFrame{}
 		if in.clip != nil {

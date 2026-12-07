@@ -1,0 +1,47 @@
+version: 2
+kind: timeline
+scene: rig.scene.yaml
+length: 500ms
+tracks:
+  - id: slide
+    kind: animation
+    target: body
+    clips:
+      - start: 0s
+        duration: 500ms
+        animation: slide.animation.yaml
+  - id: bob
+    kind: animation
+    target: ball
+    clips:
+      - start: 0s
+        duration: 500ms
+        animation: bob.animation.yaml
+  - id: leg
+    kind: ik
+    upper: hip
+    lower: knee
+    end: ankle
+    clips:
+      - start: 0s
+        duration: 500ms
+        target: goal
+        pole: [0.6, 0.8, 0.1]
+  - id: look
+    kind: aim
+    target: head
+    clips:
+      - start: 0s
+        duration: 500ms
+        target: ball
+  - id: tail
+    kind: spring
+    root: tail0
+    tip: tail2
+    spring:
+      stiffness: 1.5
+      drag: 0.4
+      gravity: [0, -1, 0]
+    clips:
+      - start: 0s
+        duration: 500ms

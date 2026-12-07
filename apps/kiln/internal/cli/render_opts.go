@@ -33,24 +33,24 @@ const (
 
 // outputFlags holds the render-output flags shared by kiln render and kiln frames (but not check or inspect).
 type outputFlags struct {
-	transparent   bool
-	format        string
-	shading       string
-	renderer      string
-	spp           int
-	bounces       int
-	seed          uint64
-	probes        string
-	motionBlur    int
-	shutter       float64
-	panorama      string
-	motionPath    string
-	motionPathIDs []string
-	regionStr     string
-	region        image.Rectangle
-	depthRangeStr string
-	depthNear     float32
-	depthFar      float32
+	transparent    bool
+	format         string
+	shading        string
+	renderer       string
+	spp            int
+	bounces        int
+	seed           uint64
+	probes         string
+	motionBlur     int
+	shutter        float64
+	panorama       string
+	motionPath     string
+	motionPathIDs  []string
+	regionStr      string
+	region         image.Rectangle
+	depthRangeStr  string
+	depthNear      float32
+	depthFar       float32
 	passesStr      string
 	passes         []string
 	wireframe      bool
@@ -123,7 +123,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.Uint64Var(&o.seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
 	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace)")
 	fs.StringVar(&o.probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto (bake at authored pose, cached by scene hash) or off")
-	fs.IntVar(&o.motionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). Cost grows linearly with N", render.MaxMotionBlurSamples))
+	fs.IntVar(&o.motionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly", render.MaxMotionBlurSamples))
 	fs.Float64Var(&o.shutter, "shutter", render.DefaultShutter, "shutter open fraction `F` of one frame interval (0 < F <= 1; needs -anim)")
 	fs.StringVar(&o.panorama, "panorama", "", "panoramic projection `mode`: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size)")
 	fs.StringVar(&o.motionPath, "motion-path", "", "comma-separated object `ids` whose animated world-space path is drawn over the rendered image (needs -anim)")
@@ -1045,16 +1045,115 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 	return hash, nil
 }
 
-// renderSampledFrame renders one output frame at time t, handling -renderer pathtrace, -format hdr|exr|png16|png, -panorama equirect, and -motion-blur N.
+// sampleFunc renders one sample of the scene's current pose through cam: the image (nil for linear formats), the linear image (linear formats only), the 8-bit preview and the stats. The images may live in the session's buffers until its next frame.
+type sampleFunc func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error)
+
+// cameraFunc returns the camera a sample posed at at renders through, the cutscene camera track holding the view, and false when there is none.
+type cameraFunc func(at time.Duration) (*scene3d.Camera, string, bool)
+
+// renderSampledFrame renders one output frame at time t, handling -renderer pathtrace, -format hdr|exr|png16|png, -panorama equirect, and -motion-blur N. pool, when non-nil, holds replicas of sc that -motion-blur may render sub-frames on in parallel (see parallelSubframes); nil keeps every sub-frame on sc.
 func renderSampledFrame(
 	sc *scene.Scene,
 	clip *anim.Clip,
 	sess *render.Session,
+	pool *subframePool,
 	c *common,
 	o *outputFlags,
 	t time.Duration,
 	warnedFOV *bool,
 ) (*sampledFrame, error) {
+	isLinear := render.IsLinearFormat(o.format)
+	renderEyeOrStereo, pickCam := sampleRenderer(sc, clip, sess, c, o)
+
+	sf := &sampledFrame{}
+	if o.motionBlur <= 1 || clip == nil {
+		if clip != nil {
+			clip.Pose(t)
+		}
+		cam, trk, ok := pickCam(t)
+		if !ok {
+			sf.noCam = true
+			return sf, nil
+		}
+		sf.cam, sf.track = cam, trk
+		if o.panorama == render.PanoramaEquirect {
+			if d, has, isErr := panoramaCameraCheck(sc, cam, trk, warnedFOV); has {
+				sf.extra = append(sf.extra, d)
+				if isErr {
+					return sf, nil
+				}
+			}
+		}
+		var err error
+		sf.img, sf.linear, sf.preview, sf.stats, err = renderEyeOrStereo(cam)
+		return sf, err
+	}
+
+	// Motion blur: evaluate frame-time cameraTrack and frameCam first (for manifest & motion-path overlay), then accumulate N sub-frame samples.
+	clip.Pose(t)
+	fc, trk, ok := pickCam(t)
+	if !ok {
+		sf.noCam = true
+		return sf, nil
+	}
+	fcCopy := *fc
+	sf.cam, sf.track = &fcCopy, trk
+	times := render.SubFrameTimes(t, clip.Length(), clip.FPS, o.motionBlur, o.shutter, clip.Loop)
+	outW, outH := o.outputSize(c)
+	acc := newSampleAccumulator(outW, outH, o.format)
+	start := time.Now()
+	if w := parallelSubframes(pool, c, o); w >= 2 {
+		reps, err := pool.replicas(w)
+		if err != nil {
+			return sf, err
+		}
+		failed, err := acc.addParallel(reps, times, c, o)
+		// Leave the main scene posed where the serial loop leaves it, so callers see the same state either way.
+		clip.Pose(times[len(times)-1])
+		if failed {
+			if err == nil {
+				sf.noCam = true
+			}
+			return sf, err
+		}
+	} else {
+		for _, tk := range times {
+			clip.Pose(tk)
+			cam, sampleTrk, ok := pickCam(tk)
+			if !ok {
+				sf.noCam = true
+				return sf, nil
+			}
+			if o.panorama == render.PanoramaEquirect {
+				if d, has, isErr := panoramaCameraCheck(sc, cam, sampleTrk, warnedFOV); has {
+					sf.extra = append(sf.extra, d)
+					if isErr {
+						return sf, nil
+					}
+				}
+			}
+			sImg, sLin, sPrev, sst, serr := renderEyeOrStereo(cam)
+			if serr != nil && !errors.Is(serr, render.ErrEmptyRender) {
+				return sf, serr
+			}
+			acc.add(sImg, sLin, sPrev, sst, serr)
+		}
+	}
+	if isLinear {
+		sf.linear, sf.preview = acc.lin.Resolve()
+	} else {
+		sf.img, sf.preview = acc.acc.Resolve()
+	}
+	acc.last.Elapsed = time.Since(start)
+	sf.stats = acc.last
+	if acc.empty == len(times) {
+		return sf, render.ErrEmptyRender
+	}
+	return sf, nil
+}
+
+// sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
+func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
 	isLinear := render.IsLinearFormat(o.format)
 	renderOne := func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
 		if o.renderer == rendererPathtrace {
@@ -1168,91 +1267,7 @@ func renderSampledFrame(
 	pickCam := func(at time.Duration) (*scene3d.Camera, string, bool) {
 		return resolveCamera(sc, clip, sess, at, float32(c.size.W)/float32(c.size.H), o)
 	}
-
-	sf := &sampledFrame{}
-	if o.motionBlur <= 1 || clip == nil {
-		if clip != nil {
-			clip.Pose(t)
-		}
-		cam, trk, ok := pickCam(t)
-		if !ok {
-			sf.noCam = true
-			return sf, nil
-		}
-		sf.cam, sf.track = cam, trk
-		if o.panorama == render.PanoramaEquirect {
-			if d, has, isErr := panoramaCameraCheck(sc, cam, trk, warnedFOV); has {
-				sf.extra = append(sf.extra, d)
-				if isErr {
-					return sf, nil
-				}
-			}
-		}
-		var err error
-		sf.img, sf.linear, sf.preview, sf.stats, err = renderEyeOrStereo(cam)
-		return sf, err
-	}
-
-	// Motion blur: evaluate frame-time cameraTrack and frameCam first (for manifest & motion-path overlay), then accumulate N sub-frame samples.
-	clip.Pose(t)
-	fc, trk, ok := pickCam(t)
-	if !ok {
-		sf.noCam = true
-		return sf, nil
-	}
-	fcCopy := *fc
-	sf.cam, sf.track = &fcCopy, trk
-	times := render.SubFrameTimes(t, clip.Length(), clip.FPS, o.motionBlur, o.shutter, clip.Loop)
-	outW, outH := o.outputSize(c)
-	var acc *render.Accumulator
-	var linAcc *render.LinearAccumulator
-	if isLinear {
-		linAcc = render.NewLinearAccumulator(outW, outH)
-	} else {
-		acc = render.NewAccumulator(outW, outH, o.format == render.FormatPNG16)
-	}
-	start := time.Now()
-	emptySamples := 0
-	var lastSt render.Stats
-	for _, tk := range times {
-		clip.Pose(tk)
-		cam, sampleTrk, ok := pickCam(tk)
-		if !ok {
-			sf.noCam = true
-			return sf, nil
-		}
-		if o.panorama == render.PanoramaEquirect {
-			if d, has, isErr := panoramaCameraCheck(sc, cam, sampleTrk, warnedFOV); has {
-				sf.extra = append(sf.extra, d)
-				if isErr {
-					return sf, nil
-				}
-			}
-		}
-		sImg, sLin, sPrev, sst, serr := renderEyeOrStereo(cam)
-		if errors.Is(serr, render.ErrEmptyRender) {
-			emptySamples++
-		} else if serr != nil {
-			return sf, serr
-		}
-		lastSt = sst
-		if isLinear {
-			linAcc.Add(sLin, sPrev)
-		} else {
-			acc.Add(sImg, sPrev)
-		}
-	}
-	if isLinear {
-		sf.linear, sf.preview = linAcc.Resolve()
-	} else {
-		sf.img, sf.preview = acc.Resolve()
-	}
-	lastSt.Elapsed = time.Since(start)
-	sf.stats = lastSt
-	if emptySamples == len(times) {
-		return sf, render.ErrEmptyRender
-	}
-	return sf, nil
+	return renderEyeOrStereo, pickCam
 }
 
 func parseOrbit(s string) (az, el, dist float32, err error) {

@@ -1,0 +1,6 @@
+type: animation
+version: 1
+length: 1
+tracks:
+  - property: x
+    keys: [{time: 0, value: -0.6, interp: sine_in_out}, {time: 1, value: 0.6}]

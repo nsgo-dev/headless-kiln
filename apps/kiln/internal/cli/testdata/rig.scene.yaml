@@ -1,0 +1,101 @@
+version: 4
+name: Rig
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.3
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.2
+        posZ: 3.4
+        rotX: -0.2
+        camera:
+          fov: 45
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        rotY: 0.6
+        light:
+          kind: directional
+          shadows: true
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+        material: materials/ground.material.yaml
+      # The body slides along X; the leg reaches for a fixed goal with an ik track, the head aims at the bobbing ball and the tail swings behind on a spring track.
+      - id: body
+        x: -0.6
+        "y": 1
+        children:
+          - id: torso
+            scaleX: 0.4
+            scaleY: 0.25
+            scaleZ: 0.25
+            mesh: box
+            material: materials/red.material.yaml
+          - id: head
+            x: 0.3
+            "y": 0.2
+            children:
+              - id: beak
+                x: 0.12
+                scaleX: 0.24
+                scaleY: 0.06
+                scaleZ: 0.06
+                mesh: box
+                material: materials/red.material.yaml
+          - id: hip
+            "y": -0.1
+            children:
+              - id: thigh
+                "y": -0.2
+                scaleX: 0.05
+                scaleY: 0.4
+                scaleZ: 0.05
+                mesh: box
+              - id: knee
+                x: 0.05
+                "y": -0.4
+                children:
+                  - id: shin
+                    "y": -0.2
+                    scaleX: 0.05
+                    scaleY: 0.4
+                    scaleZ: 0.05
+                    mesh: box
+                  - id: ankle
+                    "y": -0.4
+          - id: tail0
+            x: -0.2
+            children:
+              - id: tail_seg0
+                x: -0.1
+                scaleX: 0.2
+                scaleY: 0.04
+                scaleZ: 0.04
+                mesh: box
+              - id: tail1
+                x: -0.2
+                children:
+                  - id: tail_seg1
+                    x: -0.1
+                    scaleX: 0.2
+                    scaleY: 0.04
+                    scaleZ: 0.04
+                    mesh: box
+                  - id: tail2
+                    x: -0.2
+      - id: goal
+        x: 0.2
+        "y": 0.05
+      - id: ball
+        x: 1
+        "y": 1.4
+        scaleX: 0.1
+        scaleY: 0.1
+        scaleZ: 0.1
+        mesh: sphere

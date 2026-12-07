@@ -189,6 +189,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
 			defer sess.Close()
 		}
+		pool := newSubframePool(replicaBuilder(scenePath, c, o, in.sc, sceneOverrides(o)))
+		// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
+		defer pool.Close()
 		keep := f.gif || f.sheet
 		var imgs []*image.RGBA
 		var empty []int
@@ -203,7 +206,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				err error
 			)
 			if o.wantsBeauty() {
-				sf, err = renderSampledFrame(in.sc, clip, sess, c, o, t, &warnedFOV)
+				sf, err = renderSampledFrame(in.sc, clip, sess, pool, c, o, t, &warnedFOV)
 			} else {
 				sf = &sampledFrame{}
 				clip.Pose(t)
@@ -297,6 +300,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				imgs = append(imgs, cp)
 			}
 			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
+		}
+		if err := pool.Close(); err != nil {
+			return err
 		}
 		if sess != nil {
 			if err := sess.Close(); err != nil {
