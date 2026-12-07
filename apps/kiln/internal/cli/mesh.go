@@ -57,6 +57,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		targetTris    int
 		lodsStr       string
 		maxError      float64
+		mirrorAxis    string
+		smoothIters   int
+		taperStr      string
+		twistStr      string
+		bendStr       string
 		unwrapUV      bool
 		center        bool
 		ground        bool
@@ -70,6 +75,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated triangle `ratios` in (0, 1] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
+	fs.StringVar(&mirrorAxis, "mirror", "", "mirror symmetry across origin `axis`: x, y or z (duplicates and flips winding cleanly)")
+	fs.IntVar(&smoothIters, "smooth", 0, "Taubin volume-preserving smoothing iterations `N` (0-50) for organic rounding")
+	fs.StringVar(&taperStr, "taper", "", "linearly taper cross-section along `axis:factor` (e.g. y:-0.4 narrows top to 60%, y:0.5 flares top to 150%)")
+	fs.StringVar(&twistStr, "twist", "", "twist geometry smoothly around `axis:degrees` (e.g. y:90)")
+	fs.StringVar(&bendStr, "bend", "", "bend geometry into an arc along `axis:degrees` (e.g. y:45)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts and replace UVs/UV2s")
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift world-space geometry vertically so minY == 0")
@@ -116,6 +126,39 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative, got %v", normalizeSize)
+		}
+		var orgOpts scene.OrganicDeformOptions
+		mirrorAxis = strings.ToLower(strings.TrimSpace(mirrorAxis))
+		if mirrorAxis != "" {
+			if mirrorAxis != "x" && mirrorAxis != "y" && mirrorAxis != "z" {
+				return usagef("-mirror must be x, y or z, got %q", mirrorAxis)
+			}
+			orgOpts.MirrorAxis = mirrorAxis
+		}
+		if smoothIters < 0 || smoothIters > 50 {
+			return usagef("-smooth must be between 0 and 50, got %d", smoothIters)
+		}
+		orgOpts.SmoothIterations = smoothIters
+		if strings.TrimSpace(taperStr) != "" {
+			ax, val, perr := parseAxisValue("-taper", taperStr)
+			if perr != nil {
+				return perr
+			}
+			orgOpts.TaperAxis, orgOpts.TaperFactor = ax, float32(val)
+		}
+		if strings.TrimSpace(twistStr) != "" {
+			ax, val, perr := parseAxisValue("-twist", twistStr)
+			if perr != nil {
+				return perr
+			}
+			orgOpts.TwistAxis, orgOpts.TwistDeg = ax, float32(val)
+		}
+		if strings.TrimSpace(bendStr) != "" {
+			ax, val, perr := parseAxisValue("-bend", bendStr)
+			if perr != nil {
+				return perr
+			}
+			orgOpts.BendAxis, orgOpts.BendDeg = ax, float32(val)
 		}
 
 		inPath := args[0]
@@ -236,6 +279,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(lodRatios) > 0 {
 			baseRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 				SubdivideLevels: subdivide,
+				Organic:         orgOpts,
 				UnwrapUV:        unwrapUV,
 				Center:          center,
 				Ground:          ground,
@@ -313,6 +357,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
 			MaxError:        float32(maxError),
+			Organic:         orgOpts,
 			UnwrapUV:        unwrapUV,
 			Center:          center,
 			Ground:          ground,
@@ -347,4 +392,20 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+func parseAxisValue(flagName, s string) (string, float64, error) {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) != 2 {
+		return "", 0, usagef("%s expects axis:value (e.g. y:45), got %q", flagName, s)
+	}
+	ax := strings.ToLower(strings.TrimSpace(parts[0]))
+	if ax != "x" && ax != "y" && ax != "z" {
+		return "", 0, usagef("%s axis must be x, y or z, got %q", flagName, parts[0])
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return "", 0, usagef("%s value must be finite, got %q", flagName, parts[1])
+	}
+	return ax, v, nil
 }

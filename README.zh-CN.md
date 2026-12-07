@@ -10,7 +10,7 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 
 ## 命令
 
-- `kiln init` 生成可直接渲染的游戏资产起手项目（`character`、`prop` 或 `scene` 模板），包含材质和循环动画。
+- `kiln init` 生成可直接渲染的游戏资产起手项目（`character`、`prop`、`scene` 或 `sculpt` 模板），包含材质和循环动画。
 - `kiln check` 加载场景和过场动画，在 CPU 上摆出每一帧的姿态，并列出所有发现：单位写错、零件悬空或落在视野外、IK 目标够不着、循环首尾接不上，并支持游戏资产预算门禁（`-budget mobile|desktop|hero`、`-max-tris`、`-max-materials`、`-max-bones`、`-require-uv`、`-require-watertight`、`-require-grounded`）。有任何错误时退出码为 1。
 - `kiln inspect` 以 JSON 报告构建结果：数量（顶点、三角形、骨骼）、包围盒、相机、灯光、烘焙光照贴图、相互接触的零件分组、像素拾取（`-pick`）、物体距离测量（`-measure`）、网格拓扑与 3D 打印检查（`-topology`）、可见性过滤（`-isolate`/`-hide`）、IK 伸展范围、根运动位移及轨迹峰值速度。
 - `kiln render` 渲染一张静帧（或通过 `-all-cameras` 一次渲染全部相机），可以摆到动画的任意时间或帧，并支持 FXAA、色彩管理覆盖（`-exposure`、`-tonemap`、`-gamma`、`falsecolor`）、局部区域渲染（`-region`）、多通道 AOV（`-passes` 含 `ao`，`-format exr` 下自动打包为单文件多层 OpenEXR）、透明/16 位 PNG、背景合成（`-bg-color`、`-bg-image`）、线性 HDR/OpenEXR 输出、白模/面朝向/UV 棋盘/MatCap/AO 着色、视口叠加（`-wireframe`、`-grid`、`-bounds`、`-skeleton`、`-gizmos`、`-guides`、`-stamp`）、可见性覆盖（`-isolate`、`-hide`）、三点棚拍布光（`-studio`）、立体 3D（`-stereo`）、自由环绕/定点/焦距相机（`-orbit`、`-cam-pos`、`-look-at`、`-focal-length`）、运动模糊、360° 全景、运动路径叠加、标准视角（`-view`、`-frame-object`）及带保边降噪（`-denoise`）的离线 CPU 路径追踪。
@@ -22,8 +22,9 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 - `kiln batch` 运行 YAML 渲染队列，在同一已加载场景上批量渲染多相机、视角、着色模式、布光或姿态。
 - `kiln bake` 将静态光照贴图和光照探针烘焙到场景旁的 `<scene>.lightmaps.yaml`，`render`、`frames`、`inspect` 和 `check` 会自动加载。
 - `kiln import` 将外部 `.glb`、`.gltf`、`.obj` 或 `.stl` 模型导入为可直接渲染的 `*.scene.yaml`，支持自动构图、落地、尺寸归一化及可选预览渲染。
-- `kiln mesh` 运行几何修改器（Loop 细分、QEM 减面、一键 `-lods` 链与 `lods.json`、自动 UV 展开、居中、落地、尺寸归一化）并导出为 `.glb`、`.obj` 或 `.stl`。
-- `kiln export` 将构建好的 3D 场景（全部或 `-only` 选定对象、静止或 `-t`/`-frame` 姿态，以及多条命名 `-anim name=file.cutscene.yaml` 动画片段）导出为 `.glb`、`.obj` 或二进制 `.stl` 文件。
+- `kiln mesh` 运行几何修改器（Loop 细分、QEM 减面、一键 `-lods` 链与 `lods.json`、`-mirror` 镜像、Taubin `-smooth` 保体积平滑、`-taper`/`-twist`/`-bend` 变形、自动 UV 展开、居中、落地、尺寸归一化）并导出为 `.glb`、`.obj` 或 `.stl`。
+- `kiln sculpt` 从声明式 SDF/Metaball 平滑融合 `*.sculpt.yaml` 文件提取水密有机 3D 网格（支持平滑、减面、自动 UV 展开、落地与 MatCap 预览）并导出为 `.glb`、`.obj` 或 `.stl`。
+- `kiln export` 将构建好的 3D 场景（全部或 `-only` 选定对象、静止或 `-t`/`-frame` 姿态、glTF 蒙皮骨骼与完整 PBR 贴图，以及多条命名 `-anim name=file.cutscene.yaml` 动画片段）导出为 `.glb`、`.obj` 或二进制 `.stl` 文件。
 - `kiln uv` 导出 2D `[0,1]` UV 线框布局图并审计 UV 覆盖率、重叠率、越界及零面积 UV 三角形。
 - `kiln scopes` 分析 PNG、EXR 与 HDR 图像的曝光、亮度分位、高光/暗部裁切、饱和度及动态范围，并可选生成 RGB/亮度直方图。
 - `kiln diff` 逐像素对比两张 PNG 渲染图，输出差异指标（`MAE`、`PSNR`、差异包围盒）及可选的 `A | B | DIFF` 可视化热力图。

@@ -256,7 +256,6 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		var outBytes []byte
 		switch format {
 		case "glb":
-			// Upstream scenemodel.EncodeGLB currently omits glTF skins and non-baseColor PBR maps; tracked at https://github.com/nsgo-dev/nsgo-game/issues/3594.
 			var exportOpts scenemodel.GLBExportOptions
 			if len(clips) > 0 {
 				if set["t"] || set["frame"] {
@@ -280,7 +279,12 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					doc.FPS = fps
 				}
 			}
-			outBytes, err = scenemodel.EncodeGLB(sc.Built, exportOpts)
+			if scene.NeedsFullGLBExport(sc.Built) {
+				// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: export glTF skins and full PBR maps.
+				outBytes, err = scene.EncodeGLBFull(sc.Built, exportOpts.Animations)
+			} else {
+				outBytes, err = scenemodel.EncodeGLB(sc.Built, exportOpts)
+			}
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
