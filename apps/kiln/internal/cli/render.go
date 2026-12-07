@@ -533,6 +533,10 @@ func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
 
 // loadRenderInputs loads the scene at scenePath through -camera and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
 func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
+	switch strings.ToLower(filepath.Ext(scenePath)) {
+	case ".glb", ".gltf", ".obj", ".stl":
+		return nil, usagef("%q is a model, not a scene: run kiln import on it and pass the *.scene.yaml it writes", scenePath)
+	}
 	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
 	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
 		return nil, err

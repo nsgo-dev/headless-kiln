@@ -393,7 +393,7 @@ A sculpt file (`*.sculpt.yaml`) is kiln's own format, not an NSGo Game file: `ki
 ```yaml
 version: 1
 name: blob
-resolution: 32
+resolution: 48
 smoothness: 0.08
 mirror: x
 color: '#6e8c78'
@@ -410,6 +410,7 @@ primitives:
     pos: [0, 0.95, 0]
     radius: 0.12
     tubeRadius: 0.03
+    rot: [0.3, 0, 0]
     k: 0.04
   - shape: sphere
     op: subtract
@@ -424,7 +425,8 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | --- | --- |
 | `version` | Required; `1`. |
 | `name` | The mesh and object name; the file name without `.sculpt.yaml` when absent. |
-| `resolution` | Voxels along the longest side of the sampled box, 12 to 160, 48 when absent; `-resolution` overrides it. Detail smaller than about two voxels is lost. |
+| `resolution` | Voxels along the longest side of the sampled box, 12 to 1024, 48 when absent; `-resolution` overrides it. Detail smaller than about two voxels is lost, and `kiln sculpt` warns `sculpt-thin-feature` about every primitive that thin. Only the parts of the box the surface can pass through are sampled, so time and memory grow with the surface's area rather than the box's volume: the surface has about four times as many triangles each time the resolution doubles. `triangles` decimates only after the whole surface is extracted, so it bounds the file written, not the time or memory: `kiln sculpt` peaks at about 1 GB per million sampled triangles (`-json` reports them as `sampledTriangles`), and a resolution whose surface would sample more than 8 million is an error on this line naming a resolution that fits. A sphere filling its box samples about 7 million at 1024; a busier surface reaches the limit at a lower resolution. |
+| `triangles` | Optional triangle budget: `kiln sculpt` decimates the extracted surface to this many triangles with QEM, which keeps the most triangles where the surface curves most, before the colours, materials and bone weights are evaluated on the final vertices. `-target-tris` overrides it and `-decimate` replaces it. |
 | `smoothness` | The blend radius k in metres every primitive uses unless it sets its own `k`; 0 (the default) joins shapes with hard edges. |
 | `mirror` | `x`, `y` or `z`: every primitive also exists reflected across the plane through the origin normal to that axis, and the mesh comes out exactly symmetric. |
 | `color`, `roughness`, `metallic` | The document's material, which primitives without a `material` use: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
@@ -441,11 +443,12 @@ Each primitive has a `shape` and the keys that shape reads:
 | `ellipsoid` | `pos`, `radii` (half-axes along x, y and z) |
 | `capsule` | `a` and `b` (the segment's ends), `radius` at `a`, and `radiusB` at `b` for a tapered capsule (`radius` when absent) |
 | `box` | `pos`, `size` (full dimensions), `round` (the bevel radius added around it, 0 when absent) |
-| `torus` | `pos`, `radius` (centre of the tube, in the XZ plane), `tubeRadius` |
+| `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
 
 - `op` is `union` (the default), `subtract` or `intersect`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract` or `intersect`.
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
-- `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size.
+- `rot: [x, y, z]` turns the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz·Ry·Rx), the way a scene object's `rotX`, `rotY` and `rotZ` turn it. An ellipsoid, box or torus turns about its `pos` and a capsule about the midpoint of `a` and `b`; a sphere is the same whatever its `rot`, and accepts the key so a shape can change without dropping it. A rotation keeps every distance, so a rotated primitive blends, cuts, paints and weighs bones exactly as an unrotated one does, and the sampled box grows to hold its rotated extents.
+- `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size. The reflection is reflected with its rotation, so across `mirror: x` its angles about Y and Z change sign: an arm tilted up and forward on one side is tilted up and forward on the other. So a primitive centred on the plane and turned about either other axis (Y or Z for `mirror: x`) joins its reflection as a cross of two copies tilted opposite ways; give a centred head, beak or tail that tilts sideways or turns `mirror: false`. A turn about the mirror axis alone, such as a nod about X for `mirror: x`, keeps a centred primitive whole.
 - `material` names one of `materials` for this primitive (or `default`, the document's material, the same as leaving it out), and `color` overrides the colour of its material for this primitive alone. A subtract or intersect paints the surface it cuts only when it sets one of them; without, the cut keeps the colour of what it cuts into.
 - `bone` names the bone the primitive's surface follows, and `mirrorBone`, on a mirrored primitive only, the bone its reflection follows (`bone` when absent), such as `arm.L` and `arm.R`.
 
@@ -574,7 +577,7 @@ tracks:
 
 The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutscene.yaml -track hero/ankle` shows, with the `anim-model-joint` warnings every model node path carries. NSGo Game draws skinned parts without vertex colours, so for a boned sculpt whose primitives' colours differ `kiln sculpt` bakes the colours into a 512-texel base-colour texture by default (`-color-texture auto`), and a rigged sculpt keeps its colour changes in kiln and in the game while a cutscene bends it. With `-color-texture off` the file keeps `COLOR_0`, is drawn in its white base colour (a `model-dropped-content` warning where a scene loads it), and `kiln sculpt` warns `sculpt-skin-colors`.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
 
 ## Common mistakes
 
@@ -810,5 +813,6 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-mirror` on a skinned part (its joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular. Nothing is written; the fix names the flag to drop. |
 | `sculpt-skin-colors` | export | warning | `kiln sculpt -color-texture off` wrote a boned sculpt whose primitives' colours differ: NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour. The fix is `-color-texture auto` or a size, which bakes the colours into a base-colour texture. |
 | `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours; nothing is written. The fix is a larger `-color-texture`, or `-decimate` or `-target-tris` to cut the number of charts. |
+| `sculpt-thin-feature` | build | warning | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, or a torus's tube), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. |
 | `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |
 | `export-attribute-dropped` | export | warning | The output file cannot carry something the meshes have: an `.obj` or `.stl` writes no materials, so it drops every material map, the base colour map included, as well as skins (the rest pose is written) and vertex colours, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped of the meshes and their materials, such as a KTX2-only texture or a custom shader. `kiln mesh` writes the visible meshes only, so the cameras, lights and other scene objects it leaves out are not reported. |

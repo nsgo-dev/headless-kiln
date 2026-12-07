@@ -29,16 +29,20 @@ var sculptCommand = &command{
 
 type sculptResult struct {
 	result
-	Input     string                        `json:"input"`
-	File      string                        `json:"file,omitempty"`
-	Format    string                        `json:"format,omitempty"`
-	Preview   string                        `json:"preview,omitempty"`
-	Bytes     int                           `json:"bytes,omitempty"`
-	Triangles int                           `json:"triangles"`
-	Vertices  int                           `json:"vertices"`
-	UVCharts  int                           `json:"uvCharts,omitempty"`
-	Bounds    *scene.Box                    `json:"bounds,omitempty"`
-	Topology  map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	Input     string `json:"input"`
+	File      string `json:"file,omitempty"`
+	Format    string `json:"format,omitempty"`
+	Preview   string `json:"preview,omitempty"`
+	Bytes     int    `json:"bytes,omitempty"`
+	Triangles int    `json:"triangles"`
+	Vertices  int    `json:"vertices"`
+	// Resolution and Voxel are the grid the surface was sampled on: voxels along the longest side of the sampled box, and one voxel's edge in metres. SampledTriangles is the triangle count of the extracted surface, before -decimate, -target-tris or the file's triangles reduced it.
+	Resolution       int                           `json:"resolution"`
+	Voxel            float64                       `json:"voxel"`
+	SampledTriangles int                           `json:"sampledTriangles"`
+	UVCharts         int                           `json:"uvCharts,omitempty"`
+	Bounds           *scene.Box                    `json:"bounds,omitempty"`
+	Topology         map[string]scene.TopologyInfo `json:"topology,omitempty"`
 	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
@@ -69,10 +73,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
-	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-160; 0 uses file value or 48)")
+	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
 	fs.IntVar(&smoothIters, "smooth", 2, "post-extraction Taubin smoothing iterations `N` (0-50)")
-	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris)")
-	fs.IntVar(&targetTris, "target-tris", 0, "optional QEM decimation target triangle count `N` (excludes -decimate)")
+	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1), instead of the file's triangles (excludes -target-tris)")
+	fs.IntVar(&targetTris, "target-tris", 0, "optional QEM decimation target triangle count `N`, overriding the file's triangles (excludes -decimate)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the sculpted mesh")
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
@@ -83,8 +87,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("sculpt takes one *.sculpt.yaml file, got %d arguments", len(args))
 		}
-		if resolution != 0 && (resolution < 12 || resolution > 160) {
-			return usagef("-resolution must be between 12 and 160, got %d", resolution)
+		if resolution != 0 && (resolution < scene.SculptMinResolution || resolution > scene.SculptMaxResolution) {
+			return usagef("-resolution must be between %d and %d, got %d", scene.SculptMinResolution, scene.SculptMaxResolution, resolution)
 		}
 		if smoothIters < 0 || smoothIters > 50 {
 			return usagef("-smooth must be between 0 and 50, got %d", smoothIters)
@@ -150,10 +154,18 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
+		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
 		mesh, _, err := field.Polygonize()
 		if err != nil {
-			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+			doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
 			return a.finish(asJSON, &doc, &doc.result)
+		}
+		doc.Resolution = field.Resolution()
+		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
+		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
+		// The file's triangles budget applies unless a flag sets the decimation.
+		if targetTris == 0 && decimate == 0 {
+			targetTris = sdoc.Triangles
 		}
 
 		// The colours are baked only when they differ; auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
@@ -183,7 +195,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
 			},
-			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels.
+			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
 			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,
 			UnwrapAtlasSize: bakeSize,
 			UnwrapAtlasMax:  bakeMax,
@@ -288,6 +300,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Format = format
 		doc.Bytes = len(outBytes)
+		doc.SampledTriangles = rep.BeforeTriangles
 		doc.Triangles = rep.AfterTriangles
 		doc.Vertices = rep.AfterVertices
 		doc.UVCharts = rep.UVCharts

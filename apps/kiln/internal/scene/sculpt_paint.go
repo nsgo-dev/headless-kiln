@@ -105,27 +105,29 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	if !ok {
 		return out, errors.New("sculpt paint: the mesh transform is not invertible")
 	}
-	w := make([]float64, len(f.prims))
-	blendAt := func(v math3d.Vec3) {
+	blendAt := func(v math3d.Vec3, w []float64) {
 		q := inv.TransformPoint(v)
 		f.Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
 	}
 	if !uniform {
 		vc := make([]math3d.Vec4, len(p.Mesh.Positions))
-		for vi, pos := range p.Mesh.Positions {
-			blendAt(pos)
-			var r, g, bl float64
-			for i, wi := range w {
-				if wi == 0 {
-					continue
+		parallelChunks(len(vc), func(lo, hi int) {
+			w := make([]float64, len(f.prims))
+			for vi := lo; vi < hi; vi++ {
+				blendAt(p.Mesh.Positions[vi], w)
+				var r, g, bl float64
+				for i, wi := range w {
+					if wi == 0 {
+						continue
+					}
+					c := f.prims[i].color
+					r += wi * float64(c.X)
+					g += wi * float64(c.Y)
+					bl += wi * float64(c.Z)
 				}
-				c := f.prims[i].color
-				r += wi * float64(c.X)
-				g += wi * float64(c.Y)
-				bl += wi * float64(c.Z)
+				vc[vi] = math3d.Vec4{X: float32(r), Y: float32(g), Z: float32(bl), W: 1}
 			}
-			vc[vi] = math3d.Vec4{X: float32(r), Y: float32(g), Z: float32(bl), W: 1}
-		}
+		})
 		p.VertexColors = vc
 		p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 		out.VertexColors = true
@@ -135,26 +137,31 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	}
 
 	// Assign each triangle the material with the most summed primitive weight at its centroid; the strict comparison in list order sends ties to the earlier material.
-	matW := make([]float64, len(f.materials))
 	triMat := make([]int, tris)
-	counts := make([]int, len(f.materials))
 	idx := p.Mesh.Indices
 	pos := p.Mesh.Positions
-	for t := range tris {
-		c := pos[idx[3*t]].Add(pos[idx[3*t+1]]).Add(pos[idx[3*t+2]]).Scale(1.0 / 3)
-		blendAt(c)
-		clear(matW)
-		for i, wi := range w {
-			matW[f.prims[i].mat] += wi
-		}
-		best := used[0]
-		for _, m := range used[1:] {
-			if matW[m] > matW[best] {
-				best = m
+	parallelChunks(tris, func(lo, hi int) {
+		w := make([]float64, len(f.prims))
+		matW := make([]float64, len(f.materials))
+		for t := lo; t < hi; t++ {
+			c := pos[idx[3*t]].Add(pos[idx[3*t+1]]).Add(pos[idx[3*t+2]]).Scale(1.0 / 3)
+			blendAt(c, w)
+			clear(matW)
+			for i, wi := range w {
+				matW[f.prims[i].mat] += wi
 			}
+			best := used[0]
+			for _, m := range used[1:] {
+				if matW[m] > matW[best] {
+					best = m
+				}
+			}
+			triMat[t] = best
 		}
-		triMat[t] = best
-		counts[best]++
+	})
+	counts := make([]int, len(f.materials))
+	for _, m := range triMat {
+		counts[m]++
 	}
 	if !split {
 		var mats, partCounts []int
