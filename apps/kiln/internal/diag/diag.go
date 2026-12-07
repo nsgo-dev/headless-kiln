@@ -96,6 +96,12 @@ const (
 	// bake
 	CodeBakeNoStatic = "bake-no-static"
 	CodeBakeFailed   = "bake-failed"
+
+	// game asset budget / readiness checks
+	CodeBudgetExceeded     = "budget-exceeded"
+	CodeAssetMissingUV     = "asset-missing-uv"
+	CodeAssetNotWatertight = "asset-not-watertight"
+	CodeAssetNotGrounded   = "asset-not-grounded"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

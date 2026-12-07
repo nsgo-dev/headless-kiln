@@ -489,3 +489,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `panorama-fov-ignored` | scene | warning | The camera sets `fov`, which `-panorama equirect` ignores. |
 | `bake-no-static` | bake | error | `kiln bake` found no visible object with `lightmap: {static: true}`. |
 | `bake-failed` | bake | error | `kiln bake` failed to bake the scene's lightmaps or light probes. |
+| `budget-exceeded` | scene | error | Visible triangles, distinct materials or skin bone count exceeded the game asset budget (`-budget`, `-max-tris`, `-max-materials`, `-max-bones`). |
+| `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
+| `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
+| `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
