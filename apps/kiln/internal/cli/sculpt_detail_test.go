@@ -2,12 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // budgetSculpt is a two-bone arm with a nail in its own material, sampled at resolution 256 (3 mm voxels) and decimated to 4000 triangles by its triangles key.
@@ -137,5 +139,35 @@ primitives:
 	}
 	if code, _, _ := runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "x.glb"), "-resolution", "1025"); code != ExitUsage {
 		t.Errorf("-resolution 1025: exit %d, want a usage error", code)
+	}
+}
+
+// TestSculptVoxelReportedPrecisely checks that -json reports a sub-micrometre voxel to six significant digits instead of rounding it to 0.
+func TestSculptVoxelReportedPrecisely(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "speck.sculpt.yaml")
+	src := `version: 1
+name: speck
+primitives:
+  - shape: sphere
+    radius: 0.000005
+`
+	writeFile(t, in, src)
+	code, st, stderr := runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "speck.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
+	}
+	var sr sculptResult
+	decodeOne(t, st, &sr)
+	doc, ds := scene.ParseSculpt(in, []byte(src))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := scene.CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := f.Voxel(); want >= 5e-7 || math.Abs(sr.Voxel-want) > 1e-5*want {
+		t.Errorf("voxel %v m, want %v to six significant digits (and below 0.5 µm, which rounding to 1e-6 reported as 0)", sr.Voxel, want)
 	}
 }

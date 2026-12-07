@@ -161,7 +161,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		doc.Resolution = field.Resolution()
-		doc.Voxel = math.Round(field.Voxel()*1e6) / 1e6
+		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
+		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
 		// The file's triangles budget applies unless a flag sets the decimation.
 		if targetTris == 0 && decimate == 0 {
 			targetTris = sdoc.Triangles

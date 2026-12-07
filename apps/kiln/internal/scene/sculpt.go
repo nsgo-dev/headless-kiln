@@ -203,7 +203,7 @@ type SculptField struct {
 	nz        int
 	mirAx     int
 	half      int
-	// res is the resolution the grid was sized for, and span and inflation the unpadded longest side of the sampled box and the most the smooth unions can swell the surface, from which voxelFor sizes the grid for any resolution.
+	// res is the resolution the grid was sized for, and span and inflation the unpadded longest side of the sampled box and the most the smooth unions can swell the surface, from which sculptPadVoxel sizes the grid for any resolution.
 	res       int
 	span      float64
 	inflation float64
