@@ -701,6 +701,24 @@ func TestSculptOrganicCLI(t *testing.T) {
 	if prevImg.Bounds().Dx() != 48 || prevImg.Bounds().Dy() != 48 {
 		t.Errorf("sculpt preview dims=%v, want 48x48", prevImg.Bounds())
 	}
+
+	// The sculpted mesh is meant to be loaded by a scene file with model:, so it must pass kiln check and draw in kiln render.
+	scenePath := filepath.Join(dir, "uses-sculpt.scene.yaml")
+	sceneBody := "version: 4\nname: UsesSculpt\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.8\n        posZ: 3.5\n        camera:\n          fov: 40\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: creature\n        model: creature.glb\n"
+	if err := os.WriteFile(scenePath, []byte(sceneBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, st, stderr := runCapture(t, "check", scenePath); code != ExitOK {
+		t.Fatalf("kiln check on a scene loading the sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
+	}
+	// kiln render fails with empty-render when nothing survives culling, so a successful render means the loaded sculpt was drawn.
+	withOut := filepath.Join(dir, "uses-sculpt.png")
+	if code, _, stderr := runCapture(t, "render", scenePath, "-size", "48x48", "-o", withOut); code != ExitOK {
+		t.Fatalf("kiln render on a scene loading the sculpt: exit %d, stderr=%s", code, stderr)
+	}
+	if img := decodePNGFile(t, withOut); img.Bounds().Dx() != 48 {
+		t.Errorf("render of the scene loading the sculpt is %v, want 48x48", img.Bounds())
+	}
 }
 
 // TestSculptShapesCLI runs the shapes and ops the template does not use, through the OBJ and STL encoders and the remaining mesh flags.
@@ -801,6 +819,9 @@ func TestSculptFileErrorsCLI(t *testing.T) {
 		{"nan", "version: 1\nsmoothness: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "smoothness", 2},
 		{"inf radius", "version: 1\nprimitives:\n  - shape: sphere\n    radius: .inf\n", diag.CodeBuildFailed, "primitives[0].radius", 4},
 		{"nan pos", "version: 1\nprimitives:\n  - shape: sphere\n    pos: [.nan, 0, 0]\n    radius: 0.5\n", diag.CodeBuildFailed, "primitives[0].pos", 4},
+		{"bad color", "version: 1\ncolor: 'zz'\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "color", 2},
+		{"roughness range", "version: 1\nroughness: 1.5\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "roughness", 2},
+		{"metallic nan", "version: 1\nmetallic: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "metallic", 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
