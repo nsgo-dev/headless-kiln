@@ -2,11 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"image"
 	"image/color"
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +18,9 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -22,81 +29,7 @@ import (
 
 func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 	dir := t.TempDir()
-	texDir := filepath.Join(dir, "textures")
-	matDir := filepath.Join(dir, "materials")
-	if err := os.MkdirAll(texDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(matDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	writeSolidPNG(t, filepath.Join(texDir, "albedo.png"), color.RGBA{R: 180, G: 110, B: 85, A: 255})
-	writeSolidPNG(t, filepath.Join(texDir, "normal.png"), color.RGBA{R: 128, G: 128, B: 255, A: 255})
-	writeSolidPNG(t, filepath.Join(texDir, "orm.png"), color.RGBA{R: 220, G: 140, B: 60, A: 255})
-	writeSolidPNG(t, filepath.Join(texDir, "emissive.png"), color.RGBA{R: 40, G: 90, B: 180, A: 255})
-
-	// The normal map's scale 0 must survive export (glTF's default is 1), and the UV tiling, nearest filter and clamp wrap must reach every map.
-	matYAML := `type: material
-version: 1
-name: SkinnedPBR
-texture: textures/albedo.png
-normalMap:
-  texture: textures/normal.png
-  scale: 0
-ormMap: textures/orm.png
-emissiveMap:
-  texture: textures/emissive.png
-  strength: 3
-roughness: 0.7
-metallic: 0.3
-uv:
-  scale: [4, 4]
-filter: nearest
-repeat: false
-`
-	if err := os.WriteFile(filepath.Join(matDir, "skinned.material.yaml"), []byte(matYAML), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	scenePath := filepath.Join(dir, "skinned.scene.yaml")
-	sceneYAML := `version: 4
-name: SkinnedChar
-environment:
-  ambientIntensity: 0.4
-layers:
-  - name: main
-    objects:
-      - id: cam
-        "y": 1.0
-        posZ: 3.5
-        rotX: -0.1
-        camera:
-          fov: 40
-          current: true
-      - id: sun
-        "y": 5
-        rotX: -0.7
-        light:
-          kind: directional
-      - id: j_root
-        "y": 0.1
-        children:
-          - id: j_mid
-            "y": 0.5
-            children:
-              - id: j_tip
-                "y": 0.5
-      - id: body
-        "y": 0.6
-        mesh: capsule
-        material: materials/skinned.material.yaml
-        skin:
-          joints: [j_root, j_mid, j_tip]
-`
-	if err := os.WriteFile(scenePath, []byte(sceneYAML), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	scenePath := writeSkinnedPBRScene(t, dir)
 
 	idleAnim := filepath.Join(dir, "idle.animation.yaml")
 	waveAnim := filepath.Join(dir, "wave.animation.yaml")
@@ -308,6 +241,87 @@ layers:
 	if reimp.Scene.Counts.Triangles != orig.Scene.Counts.Triangles {
 		t.Errorf("reimported triangles = %d, want %d as exported", reimp.Scene.Counts.Triangles, orig.Scene.Counts.Triangles)
 	}
+}
+
+// writeSkinnedPBRScene writes into dir a scene whose capsule body is envelope-skinned to a three-joint chain and wears a material with base colour, normal, ORM and emissive maps, and returns the scene path.
+func writeSkinnedPBRScene(t *testing.T, dir string) string {
+	t.Helper()
+	texDir := filepath.Join(dir, "textures")
+	matDir := filepath.Join(dir, "materials")
+	if err := os.MkdirAll(texDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(matDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	writeSolidPNG(t, filepath.Join(texDir, "albedo.png"), color.RGBA{R: 180, G: 110, B: 85, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "normal.png"), color.RGBA{R: 128, G: 128, B: 255, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "orm.png"), color.RGBA{R: 220, G: 140, B: 60, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "emissive.png"), color.RGBA{R: 40, G: 90, B: 180, A: 255})
+
+	// The normal map's scale 0 must survive export (glTF's default is 1), and the UV tiling, nearest filter and clamp wrap must reach every map.
+	matYAML := `type: material
+version: 1
+name: SkinnedPBR
+texture: textures/albedo.png
+normalMap:
+  texture: textures/normal.png
+  scale: 0
+ormMap: textures/orm.png
+emissiveMap:
+  texture: textures/emissive.png
+  strength: 3
+roughness: 0.7
+metallic: 0.3
+uv:
+  scale: [4, 4]
+filter: nearest
+repeat: false
+`
+	if err := os.WriteFile(filepath.Join(matDir, "skinned.material.yaml"), []byte(matYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	scenePath := filepath.Join(dir, "skinned.scene.yaml")
+	sceneYAML := `version: 4
+name: SkinnedChar
+environment:
+  ambientIntensity: 0.4
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.0
+        posZ: 3.5
+        rotX: -0.1
+        camera:
+          fov: 40
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: j_root
+        "y": 0.1
+        children:
+          - id: j_mid
+            "y": 0.5
+            children:
+              - id: j_tip
+                "y": 0.5
+      - id: body
+        "y": 0.6
+        mesh: capsule
+        material: materials/skinned.material.yaml
+        skin:
+          joints: [j_root, j_mid, j_tip]
+`
+	if err := os.WriteFile(scenePath, []byte(sceneYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return scenePath
 }
 
 // TestRigidPBRGLBExportCLI exports a scene without skins whose maps force the full exporter, and checks that every object is emitted once and each material branch reaches glTF.
@@ -618,6 +632,111 @@ func readOBJ(t *testing.T, path string) (pos, nrm [][3]float64) {
 	return pos, nrm
 }
 
+// writeColoredSphereGLB writes a GLB holding one indexed UV sphere of radius 0.5 whose COLOR_0 is derived from the unit normal, so every channel lies in [0, 1] and alpha is 1.
+func writeColoredSphereGLB(t *testing.T, path string) {
+	t.Helper()
+	const seg, rings = 16, 10
+	var m render3d.Mesh
+	var vc []math3d.Vec4
+	for i := 0; i <= rings; i++ {
+		th := math.Pi * float64(i) / rings
+		for j := 0; j <= seg; j++ {
+			ph := 2 * math.Pi * float64(j) / seg
+			n := math3d.Vec3{X: float32(math.Sin(th) * math.Cos(ph)), Y: float32(math.Cos(th)), Z: float32(math.Sin(th) * math.Sin(ph))}
+			m.Positions = append(m.Positions, n.Scale(0.5))
+			m.Normals = append(m.Normals, n)
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(j) / seg, Y: float32(i) / rings})
+			vc = append(vc, math3d.Vec4{X: (n.X + 1) / 2, Y: (n.Y + 1) / 2, Z: (n.Z + 1) / 2, W: 1})
+		}
+	}
+	for i := range uint32(rings) {
+		for j := range uint32(seg) {
+			a, b := i*(seg+1)+j, i*(seg+1)+j+1
+			m.Indices = append(m.Indices, a, b, a+seg+1, b, b+seg+1, a+seg+1)
+		}
+	}
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	node := scene3d.NewNode("ball")
+	_ = layer.AddChild(node)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.5}
+	built := &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{{Node: node, Object: "ball", Parts: []scenemodel.Part{{Mesh: m, MeshID: 1, Material: mat, MaterialID: 1, VertexColors: vc}}}},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"ball": node},
+	}
+	data, err := scene.EncodeGLBFull(built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMeshModifiersKeepGLBVertexColorsCLI(t *testing.T) {
+	dir := t.TempDir()
+	writeColoredSphereGLB(t, filepath.Join(dir, "ball.glb"))
+	// The ball straddles x = 0, so -mirror cuts it.
+	scenePath := filepath.Join(dir, "ball.scene.yaml")
+	if err := os.WriteFile(scenePath, []byte("version: 4\nname: ball\nlayers:\n  - name: main\n    objects:\n      - id: ball\n        x: 0.2\n        model: ball.glb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(out string, args ...string) []byte {
+		t.Helper()
+		full := append([]string{"mesh", scenePath}, args...)
+		full = append(full, "-o", filepath.Join(dir, out), "-json")
+		if code, _, stderr := runCapture(t, full...); code != ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", full, code, stderr)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), out)
+		if err != nil {
+			t.Fatalf("%v: gltf.LoadFS: %v", args, err)
+		}
+		prims := 0
+		for _, gm := range gdoc.Meshes {
+			for _, prim := range gm.Primitives {
+				prims++
+				if len(prim.Colors0) == 0 || len(prim.Colors0) != len(prim.Positions) {
+					t.Fatalf("%v: COLOR_0 has %d entries for %d positions", args, len(prim.Colors0), len(prim.Positions))
+				}
+				for i, c := range prim.Colors0 {
+					for _, v := range [4]float32{c.X, c.Y, c.Z, c.W} {
+						if v < -1e-5 || v > 1+1e-5 {
+							t.Fatalf("%v: COLOR_0[%d] = %v, outside the input range [0, 1]", args, i, c)
+						}
+					}
+				}
+			}
+		}
+		if prims == 0 {
+			t.Fatalf("%v: no primitives in the output", args)
+		}
+		return data
+	}
+	for i, args := range [][]string{
+		{"-mirror", "x"},
+		{"-subdivide", "1"},
+		{"-decimate", "0.5"},
+		{"-unwrap-uv"},
+		{"-smooth", "3"},
+		{"-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground"},
+	} {
+		// Named by index: joined flags contain ':', which Windows forbids in file names.
+		run("case"+strconv.Itoa(i)+".glb", args...)
+	}
+	all := []string{"-mirror", "x", "-subdivide", "1", "-decimate", "0.5", "-unwrap-uv", "-smooth", "3"}
+	first, second := run("all1.glb", all...), run("all2.glb", all...)
+	if !bytes.Equal(first, second) {
+		t.Error("the same modifiers wrote different GLB bytes on two runs")
+	}
+}
+
 func TestSculptOrganicCLI(t *testing.T) {
 	dir := t.TempDir()
 	scDir := filepath.Join(dir, "creature-proj")
@@ -822,6 +941,9 @@ func TestSculptFileErrorsCLI(t *testing.T) {
 		{"bad color", "version: 1\ncolor: 'zz'\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "color", 2},
 		{"roughness range", "version: 1\nroughness: 1.5\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "roughness", 2},
 		{"metallic nan", "version: 1\nmetallic: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "metallic", 2},
+		{"unknown material", "version: 1\nmaterials:\n  - name: skin\nprimitives:\n  - shape: sphere\n    radius: 0.5\n    material: shell\n", diag.CodeBuildFailed, "primitives[0].material", 7},
+		{"duplicate material", "version: 1\nmaterials:\n  - name: skin\n  - name: skin\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "materials[1].name", 4},
+		{"bad primitive color", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    radius: 0.3\n    color: '#12g456'\n", diag.CodeBuildFailed, "primitives[1].color", 7},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
@@ -842,5 +964,500 @@ func TestSculptFileErrorsCLI(t *testing.T) {
 				t.Errorf("diagnostic = %+v, want %s on field %q line %d", d, c.code, c.field, c.line)
 			}
 		})
+	}
+}
+
+// paintedSculptYAML is a sculpt with two declared materials and three colours: a skin head, a dark metallic shell and a red leg that keeps the document's material.
+const paintedSculptYAML = `version: 1
+name: beetle
+resolution: 28
+smoothness: 0.12
+mirror: x
+color: '#e0b090'
+roughness: 0.7
+materials:
+  - name: shell
+    color: '#2b2b30'
+    roughness: 0.25
+    metallic: 0.6
+  - name: skin
+    roughness: 0.9
+primitives:
+  - shape: sphere
+    pos: [0, 0.35, 0.45]
+    radius: 0.3
+    material: skin
+  - shape: ellipsoid
+    pos: [0, 0.35, -0.1]
+    radii: [0.35, 0.28, 0.45]
+    material: shell
+  - shape: capsule
+    a: [0.3, 0.25, 0]
+    b: [0.6, 0, 0]
+    radius: 0.07
+    color: '#c03020'
+`
+
+// TestSculptMaterialsCLI checks that a painted sculpt exports one glTF primitive per material with that material's roughness and metallic, a white base colour and COLOR_0, renders when a scene loads it, writes the same bytes on every run, and warns that .obj drops its colours and materials.
+func TestSculptMaterialsCLI(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "beetle.sculpt.yaml")
+	if err := os.WriteFile(in, []byte(paintedSculptYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, st, stderr := runCapture(t, "sculpt", in, "-center", "-ground", "-o", filepath.Join(dir, "beetle.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
+	}
+	var sr sculptResult
+	decodeOne(t, st, &sr)
+	var names []string
+	total := 0
+	for _, m := range sr.Materials {
+		names = append(names, m.Name)
+		total += m.Triangles
+		if m.Triangles == 0 {
+			t.Errorf("material %s has no triangles", m.Name)
+		}
+	}
+	if !slices.Equal(names, []string{"default", "shell", "skin"}) || total != sr.Triangles || !sr.VertexColors {
+		t.Fatalf("materials = %+v (vertexColors %v, %d triangles), want default, shell and skin covering every triangle, with vertex colours", sr.Materials, sr.VertexColors, sr.Triangles)
+	}
+	if tp := sr.Topology["beetle"]; tp.BoundaryEdges != 0 || tp.NonManifoldEdges != 0 {
+		t.Errorf("split mesh topology = %+v, want the parts to close up together", tp)
+	}
+
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "beetle.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gdoc.Meshes) != 1 || len(gdoc.Meshes[0].Primitives) != 3 {
+		t.Fatalf("beetle.glb meshes = %d, want one mesh with three primitives", len(gdoc.Meshes))
+	}
+	want := []struct {
+		name            string
+		rough, metallic float32
+	}{{"beetle_default", 0.7, 0}, {"beetle_shell", 0.25, 0.6}, {"beetle_skin", 0.9, 0}}
+	for i, pr := range gdoc.Meshes[0].Primitives {
+		if pr.Material < 0 || pr.Material >= len(gdoc.Materials) {
+			t.Fatalf("primitive %d material %d", i, pr.Material)
+		}
+		m := gdoc.Materials[pr.Material]
+		if m.Name != want[i].name || math.Abs(float64(m.RoughnessFactor-want[i].rough)) > 1e-6 || math.Abs(float64(m.MetallicFactor-want[i].metallic)) > 1e-6 {
+			t.Errorf("primitive %d material = %s roughness %v metallic %v, want %+v", i, m.Name, m.RoughnessFactor, m.MetallicFactor, want[i])
+		}
+		if m.BaseColorFactor != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) {
+			t.Errorf("primitive %d baseColorFactor = %v, want white so COLOR_0 gives the colour", i, m.BaseColorFactor)
+		}
+		if len(pr.Colors0) != len(pr.Positions) || len(pr.Positions) == 0 {
+			t.Errorf("primitive %d has %d COLOR_0 values for %d positions", i, len(pr.Colors0), len(pr.Positions))
+		}
+	}
+
+	if code, _, stderr := runCapture(t, "sculpt", in, "-center", "-ground", "-o", filepath.Join(dir, "beetle2.glb")); code != ExitOK {
+		t.Fatalf("second sculpt: exit %d, stderr=%s", code, stderr)
+	}
+	b1, err1 := os.ReadFile(filepath.Join(dir, "beetle.glb"))
+	b2, err2 := os.ReadFile(filepath.Join(dir, "beetle2.glb"))
+	if err1 != nil || err2 != nil || !bytes.Equal(b1, b2) {
+		t.Errorf("painted sculpt output differs between runs (errors %v, %v)", err1, err2)
+	}
+
+	scenePath := filepath.Join(dir, "uses-beetle.scene.yaml")
+	sceneBody := "version: 4\nname: UsesBeetle\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.6\n        posZ: 2.6\n        camera:\n          fov: 40\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: beetle\n        model: beetle.glb\n"
+	if err := os.WriteFile(scenePath, []byte(sceneBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runCapture(t, "render", scenePath, "-size", "48x32", "-o", filepath.Join(dir, "uses-beetle.png")); code != ExitOK {
+		t.Fatalf("kiln render on a scene loading the painted sculpt: exit %d, stderr=%s", code, stderr)
+	}
+
+	code, st, stderr = runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "beetle.obj"), "-json")
+	if code != ExitOK {
+		t.Fatalf("sculpt .obj: exit %d, stderr=%s", code, stderr)
+	}
+	var or sculptResult
+	decodeOne(t, st, &or)
+	var drops []string
+	for _, d := range or.Diagnostics {
+		if d.Code == diag.CodeExportAttributeDropped && d.Severity == diag.Warning && d.Object == "beetle" {
+			drops = append(drops, d.Message)
+		}
+	}
+	if len(drops) != 2 || !strings.Contains(drops[0], "vertex colours") || !strings.Contains(drops[1], "default, shell, skin") {
+		t.Errorf(".obj warnings = %q, want export-attribute-dropped for the vertex colours and the three materials", drops)
+	}
+}
+
+// TestSculptLegacyOutputUnchanged pins the bytes kiln sculpt writes for a sculpt without materials or primitive colours to what it wrote before they existed: one primitive and no COLOR_0. The software float paths differ across architectures (arm64 fuses multiply-adds), so the hashes are per GOARCH.
+func TestSculptLegacyOutputUnchanged(t *testing.T) {
+	const legacy = `version: 1
+resolution: 20
+smoothness: 0.12
+mirror: x
+color: "#c08060"
+roughness: 0.4
+metallic: 0.1
+primitives:
+  - shape: ellipsoid
+    radii: [0.5, 0.4, 0.6]
+  - shape: capsule
+    a: [0.3, 0, 0]
+    b: [0.7, -0.3, 0]
+    radius: 0.12
+  - shape: sphere
+    op: subtract
+    pos: [0, 0.1, 0.6]
+    radius: 0.15
+    k: 0.05
+`
+	want := map[string][2]string{
+		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "71e931df97e95d1eb70f736dc86b81c954de8ce1a95d3f96a5abd81998388a37"},
+		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "7aaebf082a2953432b27f4845d73a171999cbc8f7891d47c5d150e76ab49832b"},
+	}
+	dir := t.TempDir()
+	in := filepath.Join(dir, "legacy.sculpt.yaml")
+	if err := os.WriteFile(in, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for i, args := range [][]string{nil, {"-smooth", "1", "-decimate", "0.7", "-unwrap-uv", "-center", "-ground"}} {
+		out := filepath.Join(dir, "legacy"+strconv.Itoa(i)+".glb")
+		code, st, stderr := runCapture(t, append([]string{"sculpt", in, "-o", out, "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("sculpt %v: exit %d, stderr=%s", args, code, stderr)
+		}
+		var sr sculptResult
+		decodeOne(t, st, &sr)
+		if sr.VertexColors || len(sr.Materials) != 1 || sr.Materials[0].Name != "default" || sr.Materials[0].Triangles != sr.Triangles {
+			t.Errorf("sculpt %v: materials %+v vertexColors %v, want only the default material and no vertex colours", args, sr.Materials, sr.VertexColors)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), filepath.Base(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(gdoc.Meshes) != 1 || len(gdoc.Meshes[0].Primitives) != 1 || gdoc.Meshes[0].Primitives[0].Colors0 != nil {
+			t.Errorf("sculpt %v: want one primitive without COLOR_0", args)
+		}
+		sum := sha256.Sum256(data)
+		if h, ok := want[runtime.GOARCH]; ok && hex.EncodeToString(sum[:]) != h[i] {
+			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed)", args, sum, h[i])
+		}
+	}
+}
+
+// legSculptYAML is a two-segment leg with a foot, each primitive bound to its bone, the foot in its own material. Every primitive shares one colour, so the mesh carries no COLOR_0, which NSGo Game does not draw on skinned parts.
+const legSculptYAML = `version: 1
+name: leg
+resolution: 32
+smoothness: 0.04
+skinBlend: 0.08
+color: '#c8a080'
+materials:
+  - name: boot
+    roughness: 0.4
+bones:
+  - name: hip
+    head: [0, 1.0, 0]
+    tail: [0, 0.55, 0]
+  - name: knee
+    parent: hip
+    head: [0, 0.55, 0]
+    tail: [0, 0.1, 0]
+  - name: ankle
+    parent: knee
+    head: [0, 0.1, 0]
+    tail: [0, 0.0, 0.15]
+primitives:
+  - shape: capsule
+    a: [0, 1.0, 0]
+    b: [0, 0.55, 0]
+    radius: 0.09
+    radiusB: 0.07
+    bone: hip
+  - shape: capsule
+    a: [0, 0.55, 0]
+    b: [0, 0.1, 0]
+    radius: 0.07
+    radiusB: 0.05
+    bone: knee
+  - shape: ellipsoid
+    pos: [0, 0.05, 0.06]
+    radii: [0.06, 0.05, 0.12]
+    material: boot
+    bone: ankle
+`
+
+// sculptLeg runs kiln sculpt on legSculptYAML in dir with extra flags, writing out, and returns the result.
+func sculptLeg(t *testing.T, dir, out string, flags ...string) sculptResult {
+	t.Helper()
+	in := filepath.Join(dir, "leg.sculpt.yaml")
+	writeFile(t, in, legSculptYAML)
+	code, st, stderr := runCapture(t, append([]string{"sculpt", in, "-o", out, "-json"}, flags...)...)
+	if code != ExitOK {
+		t.Fatalf("kiln sculpt %v: exit %d, stdout=%s stderr=%s", flags, code, st, stderr)
+	}
+	var sr sculptResult
+	decodeOne(t, st, &sr)
+	return sr
+}
+
+// TestSculptBonesGLBCLI checks that a boned sculpt exports a valid skinned GLB: one skin whose joints are the bones, named and ordered as in the file, inverse bind matrices that undo the joints' rest world matrices, and JOINTS_0/WEIGHTS_0 on every primitive; that -json reports the bones and passes the skin checks; and that two runs write the same bytes.
+func TestSculptBonesGLBCLI(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "leg.glb")
+	sr := sculptLeg(t, dir, out)
+	if len(sr.Diagnostics) != 0 {
+		t.Errorf("diagnostics = %+v, want none on a clean rig", sr.Diagnostics)
+	}
+	if len(sr.Bones) != 3 || sr.Bones[0].Name != "hip" || sr.Bones[0].Parent != "" || sr.Bones[1].Parent != "hip" || sr.Bones[2].Name != "ankle" || sr.Bones[2].Parent != "knee" {
+		t.Fatalf("bones = %+v", sr.Bones)
+	}
+	for _, b := range sr.Bones {
+		if b.InfluencedVertices == 0 {
+			t.Errorf("bone %s influences no vertex", b.Name)
+		}
+	}
+	if sr.MaxInfluences < 2 || sr.MaxInfluences > 4 || len(sr.Materials) != 2 {
+		t.Errorf("maxInfluences %d, materials %+v; want 2 to 4 and two materials", sr.MaxInfluences, sr.Materials)
+	}
+
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "leg.glb")
+	if err != nil {
+		t.Fatalf("load leg.glb: %v", err)
+	}
+	assertUniqueNodeNames(t, gdoc)
+	if len(gdoc.Skins) != 1 || len(gdoc.Skins[0].Joints) != 3 || len(gdoc.Skins[0].InverseBindMatrices) != 3 {
+		t.Fatalf("skins = %+v, want one with 3 joints and 3 inverse bind matrices", gdoc.Skins)
+	}
+	sk := gdoc.Skins[0]
+	for i, want := range []string{"hip", "knee", "ankle"} {
+		n := gdoc.Nodes[sk.Joints[i]]
+		if n.Name != want {
+			t.Errorf("joint %d is node %q, want %q", i, n.Name, want)
+		}
+		m := sk.InverseBindMatrices[i].Mul(n.WorldMatrix)
+		id := math3d.Mat4Identity()
+		for k := range m {
+			if math.Abs(float64(m[k]-id[k])) > 1e-5 {
+				t.Fatalf("joint %s: IBM x rest world = %v, want the identity", want, m)
+			}
+		}
+	}
+	prims := 0
+	for _, m := range gdoc.Meshes {
+		for _, p := range m.Primitives {
+			prims++
+			if len(p.Joints0) != len(p.Positions) || len(p.Weights0) != len(p.Positions) || len(p.Positions) == 0 {
+				t.Errorf("primitive has %d JOINTS_0 and %d WEIGHTS_0 for %d vertices", len(p.Joints0), len(p.Weights0), len(p.Positions))
+			}
+		}
+	}
+	if prims != 2 {
+		t.Errorf("GLB has %d primitives, want one per material", prims)
+	}
+
+	out2 := filepath.Join(dir, "leg2.glb")
+	sculptLeg(t, dir, out2)
+	b1, err1 := os.ReadFile(out)
+	b2, err2 := os.ReadFile(out2)
+	if err1 != nil || err2 != nil || !bytes.Equal(b1, b2) {
+		t.Errorf("skinned sculpt differs between runs (errors %v, %v)", err1, err2)
+	}
+
+	// An .obj keeps the rest pose and warns that the skin is dropped.
+	obj := sculptLeg(t, dir, filepath.Join(dir, "leg.obj"))
+	dropped := false
+	for _, d := range obj.Diagnostics {
+		dropped = dropped || (d.Code == diag.CodeExportAttributeDropped && strings.Contains(d.Message, "the skin"))
+	}
+	if !dropped || len(obj.Bones) != 3 {
+		t.Errorf("obj diagnostics = %+v, bones %+v; want an export-attribute-dropped warning for the skin and the bones reported", obj.Diagnostics, obj.Bones)
+	}
+}
+
+// TestSculptBonesFollowModifiersCLI checks that -center and -normalize-size move the joints with the vertices: each joint keeps its place relative to the mesh bounds, scaled with them.
+func TestSculptBonesFollowModifiersCLI(t *testing.T) {
+	dir := t.TempDir()
+	joints := func(name string) []math3d.Vec3 {
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []math3d.Vec3
+		for _, ji := range gdoc.Skins[0].Joints {
+			w := gdoc.Nodes[ji].WorldMatrix
+			out = append(out, w.TransformPoint(math3d.Vec3{}))
+		}
+		return out
+	}
+	plain := sculptLeg(t, dir, filepath.Join(dir, "plain.glb"))
+	moved := sculptLeg(t, dir, filepath.Join(dir, "moved.glb"), "-center", "-normalize-size", "2")
+	j0, j1 := joints("plain.glb"), joints("moved.glb")
+	b0, b1 := plain.Bounds, moved.Bounds
+	s := (b1.Max[1] - b1.Min[1]) / (b0.Max[1] - b0.Min[1])
+	if math.Abs(s-2/(b0.Max[1]-b0.Min[1])) > 1e-3 {
+		t.Fatalf("scale %v does not match -normalize-size 2 on bounds %+v", s, b0)
+	}
+	for i := range j0 {
+		for c, v0 := range [3]float32{j0[i].X, j0[i].Y, j0[i].Z} {
+			want := b1.Min[c] + (float64(v0)-b0.Min[c])*s
+			got := float64([3]float32{j1[i].X, j1[i].Y, j1[i].Z}[c])
+			if math.Abs(got-want) > 2e-3 {
+				t.Errorf("joint %d axis %d at %.4f after -center -normalize-size, want %.4f", i, c, got, want)
+			}
+		}
+	}
+}
+
+// TestSculptBoneErrorsCLI checks that each skeleton mistake is an error diagnostic on its line and column, and nothing is written.
+func TestSculptBoneErrorsCLI(t *testing.T) {
+	dir := t.TempDir()
+	var many strings.Builder
+	many.WriteString("version: 1\nbones:\n")
+	for i := range 129 {
+		fmt.Fprintf(&many, "  - {name: b%d, head: [0, 0, 0], tail: [0, 1, 0]}\n", i)
+	}
+	many.WriteString("primitives:\n  - shape: sphere\n    radius: 0.5\n")
+	bones := "bones:\n  - name: hip\n    head: [0, 1, 0]\n    tail: [0, 0.5, 0]\n  - name: knee\n    parent: hip\n    head: [0, 0.5, 0]\n    tail: [0, 0, 0]\n"
+	for _, c := range []struct {
+		name, body, field string
+		line, col         int
+	}{
+		{"unknown bone", "version: 1\n" + bones + "primitives:\n  - shape: sphere\n    radius: 0.5\n    bone: shin\n", "primitives[0].bone", 13, 5},
+		{"parent after child", "version: 1\nbones:\n  - name: hip\n    parent: knee\n    head: [0, 1, 0]\n    tail: [0, 0.5, 0]\n  - name: knee\n    head: [0, 0.5, 0]\n    tail: [0, 0, 0]\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", "bones[0].parent", 4, 5},
+		{"duplicate bone", "version: 1\nbones:\n  - name: hip\n    head: [0, 1, 0]\n    tail: [0, 0.5, 0]\n  - name: hip\n    head: [0, 0.5, 0]\n    tail: [0, 0, 0]\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", "bones[1].name", 6, 5},
+		{"too many bones", many.String(), "bones", 2, 1},
+		{"mirrorBone without mirror", "version: 1\n" + bones + "primitives:\n  - shape: sphere\n    radius: 0.5\n    bone: hip\n    mirrorBone: knee\n", "primitives[0].mirrorBone", 14, 5},
+		{"bone without bones", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n    bone: hip\n", "primitives[0].bone", 5, 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
+			writeFile(t, path, c.body)
+			out := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".glb")
+			code, st, _ := runCapture(t, "sculpt", path, "-o", out, "-json")
+			if code != ExitFailed {
+				t.Fatalf("exit %d, want %d; stdout=%s", code, ExitFailed, st)
+			}
+			var sr sculptResult
+			decodeOne(t, st, &sr)
+			if len(sr.Diagnostics) != 1 {
+				t.Fatalf("diagnostics = %+v, want one", sr.Diagnostics)
+			}
+			d := sr.Diagnostics[0]
+			if d.Severity != diag.Error || d.Code != diag.CodeBuildFailed || d.Field != c.field || d.Line != c.line || d.Column != c.col || d.File != path {
+				t.Errorf("diagnostic = %+v, want build-failed on %s at %d:%d", d, c.field, c.line, c.col)
+			}
+			if _, err := os.Stat(out); err == nil {
+				t.Errorf("%s was written despite the error", out)
+			}
+		})
+	}
+}
+
+// legScene places leg.glb as the object hero, with a goal in front of and above its foot.
+const legScene = `version: 4
+name: Leg
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.6
+        posZ: 3
+        camera:
+          fov: 45
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: hero
+        model: leg.glb
+      - id: goal
+        "y": 0.35
+        posZ: 0.45
+`
+
+// legCutscene kicks hero's foot to the goal with an ik track on the sculpt's bones.
+const legCutscene = `version: 2
+kind: timeline
+scene: leg.scene.yaml
+length: 1s
+tracks:
+  - id: kick
+    kind: ik
+    upper: hero/hip
+    lower: hero/knee
+    end: hero/ankle
+    clips:
+      - {start: 0s, duration: 1s, easeIn: 500ms, target: goal, pole: [0, 0.6, -1]}
+`
+
+// TestSculptBonesPoseCLI checks the whole path from a boned sculpt to a posed scene: a scene loads the skinned GLB with model:, a cutscene ik track bends the sculpt's bones by their node paths, kiln check passes with only the anim-model-joint warnings, inspect -track shows the ankle reaching the goal, and inspect -skins lists the three joints, each weighting vertices.
+func TestSculptBonesPoseCLI(t *testing.T) {
+	dir := t.TempDir()
+	sculptLeg(t, dir, filepath.Join(dir, "leg.glb"))
+	scenePath, cut := filepath.Join(dir, "leg.scene.yaml"), filepath.Join(dir, "kick.cutscene.yaml")
+	writeFile(t, scenePath, legScene)
+	writeFile(t, cut, legCutscene)
+
+	code, stdout, stderr := runCapture(t, "check", scenePath, "-anim", cut, "-json")
+	var cr checkResult
+	decodeOne(t, stdout, &cr)
+	if code != ExitOK {
+		t.Fatalf("check: exit %d, stderr %s, diagnostics %+v", code, stderr, cr.Diagnostics)
+	}
+	var warned []string
+	for _, d := range cr.Diagnostics {
+		switch {
+		case d.Code == diag.CodeAnimModelJoint && d.Severity == diag.Warning:
+			warned = append(warned, d.Object)
+		case d.Severity != diag.Info:
+			t.Errorf("unexpected %s", d.String())
+		}
+	}
+	slices.Sort(warned)
+	if want := []string{"hero/ankle", "hero/hip", "hero/knee"}; !slices.Equal(warned, want) {
+		t.Errorf("anim-model-joint objects = %v, want %v", warned, want)
+	}
+
+	code, stdout, stderr = runCapture(t, "inspect", scenePath, "-anim", cut, "-frame", "12", "-track", "hero/ankle", "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect -track: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var ir inspectResult
+	decodeOne(t, stdout, &ir)
+	pts := ir.Tracks["hero/ankle"]
+	if len(pts) != 12 {
+		t.Fatalf("track hero/ankle has %d frames: %+v", len(pts), ir.Tracks)
+	}
+	dist := func(a, b scene.Vec) float64 {
+		return math.Sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]))
+	}
+	if d := dist(pts[0], scene.Vec{0, 0.1, 0}); d > 1e-3 {
+		t.Errorf("frame 1 ankle at %v, want its rest head [0 0.1 0]", pts[0])
+	}
+	if d := dist(pts[11], scene.Vec{0, 0.35, 0.45}); d > 1e-3 {
+		t.Errorf("frame 12 ankle at %v, %.4g m from the goal", pts[11], d)
+	}
+
+	code, stdout, stderr = runCapture(t, "inspect", scenePath, "-skins", "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect -skins: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var sk inspectResult
+	decodeOne(t, stdout, &sk)
+	if len(sk.Skins) != 1 || len(sk.Skins[0].Joints) != 3 || sk.Skins[0].Weights != (scene.SkinWeightLog{}) {
+		t.Fatalf("skins = %+v, want hero's one with 3 joints and clean weights", sk.Skins)
+	}
+	for i, want := range []string{"hero/hip", "hero/knee", "hero/ankle"} {
+		j := sk.Skins[0].Joints[i]
+		if j.ID != want || j.Vertices == 0 || j.WeightShare <= 0 || j.Parent != i-1 {
+			t.Errorf("joint %d = %+v, want %s weighting vertices under joint %d", i, j, want, i-1)
+		}
 	}
 }

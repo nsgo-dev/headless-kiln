@@ -180,7 +180,7 @@ func Inspect(s *Scene, o InspectOptions) (*Report, []diag.Diagnostic) {
 	}
 	in := newInspector(s, o)
 	rep := &Report{Counts: in.counts(), Lights: in.lights(), Islands: in.islands(), Lightmaps: in.lightmaps()}
-	if b, ok := s.Built.WorldBounds(); ok {
+	if b, ok := sceneWorldBounds(s.Built); ok {
 		rep.WorldBounds = box(b)
 	}
 	rep.Camera = in.camera()
@@ -192,6 +192,7 @@ func Inspect(s *Scene, o InspectOptions) (*Report, []diag.Diagnostic) {
 	in.framing()
 	in.floating()
 	in.coarseShadow(rep.Lights)
+	in.skinChecks()
 	if o.Nodes {
 		rep.Nodes = in.nodes()
 	}
@@ -215,13 +216,13 @@ type inspector struct {
 }
 
 type objInfo struct {
-	id       string
-	doc      *sceneformat.ObjectDoc
-	parent   *objInfo
-	node     *scene3d.Node
-	own, sub math3d.AABB // bounds of the drawables of the object, and of its subtree
-	draws    []int       // indices into inspector.draws of the object's own drawables
-	subDraws []int       // and of its subtree's, own first, then each child's in order
+	id         string
+	doc        *sceneformat.ObjectDoc
+	parent     *objInfo
+	node       *scene3d.Node
+	own, sub   math3d.AABB // bounds of the drawables of the object, and of its subtree
+	draws      []int       // indices into inspector.draws of the object's own drawables
+	subDraws   []int       // and of its subtree's, own first, then each child's in order
 	verts      int
 	tris       int
 	degen      int
@@ -229,9 +230,9 @@ type objInfo struct {
 	hasParts   bool
 	skinJoints int
 	casts      bool
-	screen   screenInfo
-	isLight  bool
-	isCamera bool
+	screen     screenInfo
+	isLight    bool
+	isCamera   bool
 }
 
 // screenInfo is the projection of an object's subtree bounds.
@@ -342,11 +343,18 @@ func shown(n *scene3d.Node) bool {
 	return n != nil && n.EffectiveVisible() && n.EffectiveEnabled()
 }
 
-// drawableBounds is the world bounds of every part d draws, as scenemodel.Built.WorldBounds measures them.
+// drawableBounds is the world bounds of every part d draws at the current pose: a rigid part's mesh bounds through its node's world matrix, as scenemodel.Built.WorldBounds measures them, and a skinned part's vertices through its joints (see partWorldPositions).
 func drawableBounds(d *scenemodel.Drawable) math3d.AABB {
 	b := math3d.AABBEmpty()
 	world := d.Node.WorldMatrix()
+	var jm []math3d.Mat4
 	for pi := range d.Parts {
+		if skinnedPart(d, pi) {
+			for _, w := range partWorldPositions(d, pi, &jm) {
+				b = b.ExpandPoint(w)
+			}
+			continue
+		}
 		if pb := d.Parts[pi].Mesh.Bounds(); !pb.Empty() {
 			b = b.Union(pb.Transform(world))
 		}
@@ -354,13 +362,12 @@ func drawableBounds(d *scenemodel.Drawable) math3d.AABB {
 	return b
 }
 
-// drawableHull returns the convex hull of every vertex d draws, in world space. It reports false when the vertices span no volume (a plane), or when the hull would need more than physics3d.MaxHullVertices vertices, since a hull cut short lies inside the drawable and would measure it as smaller than it is.
+// drawableHull returns the convex hull of every vertex d draws, in world space at the current pose (see partWorldPositions). It reports false when the vertices span no volume (a plane), or when the hull would need more than physics3d.MaxHullVertices vertices, since a hull cut short lies inside the drawable and would measure it as smaller than it is.
 func drawableHull(d *scenemodel.Drawable) (physics3d.Shape, bool) {
-	world := d.Node.WorldMatrix()
 	var pts []physics3d.Vec3
+	var jm []math3d.Mat4
 	for pi := range d.Parts {
-		for _, p := range d.Parts[pi].Mesh.Positions {
-			w := world.TransformPoint(p)
+		for _, w := range partWorldPositions(d, pi, &jm) {
 			pts = append(pts, physics3d.Vec3{X: w.X, Y: w.Y, Z: w.Z})
 		}
 	}

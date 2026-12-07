@@ -1,0 +1,275 @@
+package cli
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// skinnedRestBounds loads the model at path into a one-object scene and returns the world bounds of its skinned parts at rest, each vertex skinned by its joints' world matrices times their inverse bind matrices (Skin.JointMatrices), together with the number of skinned parts.
+func skinnedRestBounds(t *testing.T, path string) (math3d.AABB, int) {
+	t.Helper()
+	dir := filepath.Dir(path)
+	yaml := fmt.Sprintf("version: 4\nname: check\nlayers:\n  - name: main\n    objects:\n      - id: m\n        model: %q\n", filepath.Base(path))
+	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_check.scene.yaml"), []byte(yaml), scene.LoadOptions{FS: os.DirFS(dir)})
+	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		t.Fatalf("load %s: %v %+v", path, err, ds)
+	}
+	box := math3d.AABBEmpty()
+	parts := 0
+	for _, d := range sc.Built.Drawables {
+		if d == nil || d.Skin == nil {
+			continue
+		}
+		jm := d.Skin.JointMatrices(nil, nil)
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if p.Skin == nil {
+				continue
+			}
+			parts++
+			for v, pos := range p.Mesh.Positions {
+				sp, _ := render3d.SkinVertex(pos, math3d.Vec3{}, p.Skin.Joints[v], p.Skin.Weights[v], jm)
+				box = box.ExpandPoint(sp)
+			}
+		}
+	}
+	return box, parts
+}
+
+// assertSkinnedPBRGLB checks that the GLB at path still holds the three-joint skin on every primitive, with normalised weights, and the normal and ORM maps.
+func assertSkinnedPBRGLB(t *testing.T, path string) {
+	t.Helper()
+	gdoc, err := gltf.LoadFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+	if err != nil {
+		t.Fatalf("gltf.LoadFS(%s): %v", path, err)
+	}
+	if len(gdoc.Skins) != 1 || len(gdoc.Skins[0].Joints) != 3 {
+		t.Fatalf("%s: skins = %d, want one skin with 3 joints", path, len(gdoc.Skins))
+	}
+	prims := 0
+	for _, m := range gdoc.Meshes {
+		for _, prim := range m.Primitives {
+			prims++
+			n := len(prim.Positions)
+			if n == 0 || len(prim.Joints0) != n || len(prim.Weights0) != n {
+				t.Fatalf("%s: primitive JOINTS_0/WEIGHTS_0 = %d/%d for %d vertices", path, len(prim.Joints0), len(prim.Weights0), n)
+			}
+			for v := range n {
+				for _, j := range prim.Joints0[v] {
+					if j >= 3 {
+						t.Fatalf("%s: vertex %d joint %d out of range", path, v, j)
+					}
+				}
+				w := prim.Weights0[v]
+				if s := float64(w.X) + float64(w.Y) + float64(w.Z) + float64(w.W); math.Abs(s-1) > 1e-4 {
+					t.Fatalf("%s: vertex %d weights sum %v, want 1", path, v, s)
+				}
+			}
+		}
+	}
+	if prims == 0 {
+		t.Fatalf("%s: no primitives", path)
+	}
+	if len(gdoc.Materials) != 1 {
+		t.Fatalf("%s: materials = %d, want 1", path, len(gdoc.Materials))
+	}
+	if mat := gdoc.Materials[0]; mat.NormalTexture == nil || mat.MetallicRoughnessTexture == nil || mat.OcclusionTexture == nil {
+		t.Errorf("%s: material lost its normal or ORM map: %+v", path, mat)
+	}
+}
+
+// gltfJointPositions returns the rest world position of each joint of the first skin of the GLB at path.
+func gltfJointPositions(t *testing.T, path string) []math3d.Vec3 {
+	t.Helper()
+	gdoc, err := gltf.LoadFS(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gdoc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	var out []math3d.Vec3
+	for _, j := range gdoc.Skins[0].Joints {
+		w := gdoc.Nodes[j].WorldMatrix
+		out = append(out, math3d.Vec3{X: w[12], Y: w[13], Z: w[14]})
+	}
+	return out
+}
+
+func assertBoundsNear(t *testing.T, label string, got, want math3d.AABB, tol float64) {
+	t.Helper()
+	g := [6]float32{got.Min.X, got.Min.Y, got.Min.Z, got.Max.X, got.Max.Y, got.Max.Z}
+	w := [6]float32{want.Min.X, want.Min.Y, want.Min.Z, want.Max.X, want.Max.Y, want.Max.Z}
+	for k := range 6 {
+		if math.Abs(float64(g[k]-w[k])) > tol {
+			t.Errorf("%s: bounds %v, want %v within %g", label, got, want, tol)
+			return
+		}
+	}
+}
+
+func boxAABB(b *scene.Box) math3d.AABB {
+	return math3d.AABB{
+		Min: math3d.Vec3{X: float32(b.Min[0]), Y: float32(b.Min[1]), Z: float32(b.Min[2])},
+		Max: math3d.Vec3{X: float32(b.Max[0]), Y: float32(b.Max[1]), Z: float32(b.Max[2])},
+	}
+}
+
+// TestMeshKeepsSkinsAndPBRMapsCLI runs kiln mesh over an envelope-skinned scene and over the glTF-skinned GLB kiln export makes of it, and checks that every output keeps the skin, its normalised weights and the PBR maps, and that the inverse bind matrices and the rest joints still put the vertices where kiln mesh reports them.
+func TestMeshKeepsSkinsAndPBRMapsCLI(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := writeSkinnedPBRScene(t, dir)
+	glbPath := filepath.Join(dir, "skinned.glb")
+	if code, _, stderr := runCapture(t, "export", scenePath, "-o", glbPath); code != ExitOK {
+		t.Fatalf("export: exit %d, stderr=%s", code, stderr)
+	}
+	inB, parts := skinnedRestBounds(t, glbPath)
+	if parts == 0 {
+		t.Fatal("exported GLB has no skinned parts")
+	}
+	inJoints := gltfJointPositions(t, glbPath)
+
+	runMesh := func(in, out string, args ...string) meshResult {
+		t.Helper()
+		full := append([]string{"mesh", in}, args...)
+		full = append(full, "-o", out, "-json")
+		code, st, stderr := runCapture(t, full...)
+		if code != ExitOK {
+			t.Fatalf("%v: exit %d, stdout=%s stderr=%s", full, code, st, stderr)
+		}
+		var mr meshResult
+		decodeOne(t, st, &mr)
+		return mr
+	}
+
+	for _, in := range []struct{ name, path string }{{"envelope", scenePath}, {"gltf", glbPath}} {
+		for _, c := range []struct {
+			name string
+			args []string
+			// loose is how far the result's rest bounds may move from the input's; 0 means the normalised box below.
+			loose float64
+		}{
+			{"smooth", []string{"-smooth", "3"}, 0.1},
+			{"subdivide", []string{"-subdivide", "1"}, 0.1},
+			{"decimate", []string{"-decimate", "0.5"}, 0.1},
+			{"taper", []string{"-taper", "y:-0.3"}, 0.1},
+			{"normalize", []string{"-center", "-ground", "-normalize-size", "3"}, 0},
+		} {
+			label := in.name + "/" + c.name
+			out := filepath.Join(dir, in.name+"-"+c.name+".glb")
+			mr := runMesh(in.path, out, c.args...)
+			assertSkinnedPBRGLB(t, out)
+			got, _ := skinnedRestBounds(t, out)
+			if mr.Bounds == nil {
+				t.Fatalf("%s: no bounds reported", label)
+			}
+			// The exported skin reproduces the rest pose kiln mesh computed.
+			assertBoundsNear(t, label+" reported", got, boxAABB(mr.Bounds), 1e-3)
+			if c.loose > 0 {
+				assertBoundsNear(t, label+" vs input", got, inB, c.loose)
+				continue
+			}
+			sz := inB.Size()
+			s := 3 / max(sz.X, sz.Y, sz.Z)
+			half := sz.Scale(s * 0.5)
+			want := math3d.AABB{Min: math3d.Vec3{X: -half.X, Y: 0, Z: -half.Z}, Max: math3d.Vec3{X: half.X, Y: 2 * half.Y, Z: half.Z}}
+			assertBoundsNear(t, label, got, want, 1e-3)
+			// The joints moved with the vertices, so a pose bends the normalised body about the scaled skeleton.
+			offset := math3d.Vec3{X: -inB.Center().X * s, Y: -inB.Min.Y * s, Z: -inB.Center().Z * s}
+			outJoints := gltfJointPositions(t, out)
+			for i, p := range inJoints {
+				w := p.Scale(s).Add(offset)
+				if d := outJoints[i].Sub(w); d.Len() > 1e-3 {
+					t.Errorf("%s: joint %d at %v, want %v", label, i, outJoints[i], w)
+				}
+			}
+		}
+
+		lodDir := filepath.Join(dir, in.name+"-lods")
+		mr := runMesh(in.path, lodDir, "-lods", "1,0.5")
+		if len(mr.LODs) != 2 {
+			t.Fatalf("%s lods = %+v, want 2", in.name, mr.LODs)
+		}
+		for i, l := range mr.LODs {
+			assertSkinnedPBRGLB(t, l.File)
+			got, _ := skinnedRestBounds(t, l.File)
+			tol := 1e-3
+			if i > 0 {
+				tol = 0.1
+			}
+			assertBoundsNear(t, fmt.Sprintf("%s lod%d", in.name, i), got, inB, tol)
+		}
+	}
+
+	// A mirror of a skinned part and an unwrap of a textured part are refused, as one JSON document with the code.
+	for _, c := range []struct {
+		in   string
+		args []string
+		flag string
+	}{
+		{scenePath, []string{"-mirror", "x"}, "-mirror"},
+		{glbPath, []string{"-mirror", "x"}, "-mirror"},
+		{scenePath, []string{"-unwrap-uv"}, "-unwrap-uv"},
+		{glbPath, []string{"-smooth", "1", "-unwrap-uv"}, "-unwrap-uv"},
+	} {
+		full := append([]string{"mesh", c.in}, c.args...)
+		full = append(full, "-o", filepath.Join(dir, "refused.glb"), "-json")
+		code, st, _ := runCapture(t, full...)
+		if code != ExitFailed {
+			t.Fatalf("%v: exit %d, want %d", full, code, ExitFailed)
+		}
+		var mr meshResult
+		decodeOne(t, st, &mr)
+		found := false
+		for _, d := range mr.Diagnostics {
+			if d.Code == diag.CodeMeshModifierUnsupported && d.Severity == diag.Error && strings.Contains(d.Fix, c.flag) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%v: diagnostics %+v, want %s naming %s", full, mr.Diagnostics, diag.CodeMeshModifierUnsupported, c.flag)
+		}
+		// -only is a usage error on model inputs, so only a scene input's fix may suggest it.
+		for _, d := range mr.Diagnostics {
+			if d.Code == diag.CodeMeshModifierUnsupported && strings.Contains(d.Fix, "-only") != (c.in == scenePath) {
+				t.Errorf("%v: fix %q, want -only suggested for scene inputs only", full, d.Fix)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "refused.glb")); !os.IsNotExist(err) {
+		t.Errorf("a refused run wrote its output: %v", err)
+	}
+
+	// OBJ keeps the rest pose but warns that it drops the skin and the maps.
+	objPath := filepath.Join(dir, "skinned.obj")
+	mr := runMesh(scenePath, objPath, "-smooth", "1")
+	var skinWarn, mapWarn bool
+	for _, d := range mr.Diagnostics {
+		if d.Code != diag.CodeExportAttributeDropped || d.Severity != diag.Warning || d.Object != "body" {
+			continue
+		}
+		skinWarn = skinWarn || strings.Contains(d.Message, "skin")
+		mapWarn = mapWarn || strings.Contains(d.Message, "normal")
+	}
+	if !skinWarn || !mapWarn {
+		t.Errorf("obj diagnostics = %+v, want export-attribute-dropped warnings for body's skin and normal map", mr.Diagnostics)
+	}
+	pos, _ := readOBJ(t, objPath)
+	objB := math3d.AABBEmpty()
+	for _, p := range pos {
+		objB = objB.ExpandPoint(math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])})
+	}
+	assertBoundsNear(t, "obj", objB, boxAABB(mr.Bounds), 1e-3)
+	assertBoundsNear(t, "obj vs input", objB, inB, 0.1)
+}

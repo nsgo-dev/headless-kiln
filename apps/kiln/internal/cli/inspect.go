@@ -39,17 +39,19 @@ var checkCommand = &command{
 // inspectResult is the JSON document kiln inspect -json writes.
 type inspectResult struct {
 	result
-	Scene   inspectScene      `json:"scene"`
-	Camera  *scene.CameraInfo `json:"camera,omitempty"`
-	Nodes   []scene.NodeInfo  `json:"nodes,omitempty"`
+	Scene     inspectScene        `json:"scene"`
+	Camera    *scene.CameraInfo   `json:"camera,omitempty"`
+	Nodes     []scene.NodeInfo    `json:"nodes,omitempty"`
 	Lights    []scene.LightInfo   `json:"lights"`
 	Islands   []scene.Island      `json:"islands"`
 	Lightmaps *scene.LightmapInfo `json:"lightmaps,omitempty"`
+	// Skins has one record per skin of the scene, glTF and envelope alike; present with -skins.
+	Skins []scene.SkinInfo `json:"skins,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
 	Animation *anim.Analysis `json:"animation,omitempty"`
 	// Tracks holds, for each -track id, its world position at every frame: tracks[id][n-1] is frame n.
-	Tracks     map[string][]scene.Vec    `json:"tracks,omitempty"`
-	TrackStats map[string]trackStatsInfo `json:"trackStats,omitempty"`
+	Tracks     map[string][]scene.Vec        `json:"tracks,omitempty"`
+	TrackStats map[string]trackStatsInfo     `json:"trackStats,omitempty"`
 	Picks      []scene.PickResult            `json:"picks,omitempty"`
 	Measure    *scene.MeasureResult          `json:"measure,omitempty"`
 	Topology   map[string]scene.TopologyInfo `json:"topology,omitempty"`
@@ -104,21 +106,22 @@ type checkResult struct {
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	var (
-		doRender, nodes, topology bool
-		track                     string
-		pickStr                   string
-		measureStr                string
-		view                      string
-		orbitStr                  string
-		camPosStr                 string
-		lookAtStr                 string
-		focalLength               float64
-		isolateStr                string
-		hideStr                   string
+		doRender, nodes, topology, skins bool
+		track                            string
+		pickStr                          string
+		measureStr                       string
+		view                             string
+		orbitStr                         string
+		camPosStr                        string
+		lookAtStr                        string
+		focalLength                      float64
+		isolateStr                       string
+		hideStr                          string
 	)
 	fs.BoolVar(&doRender, "render", false, "also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render")
 	fs.StringVar(&track, "track", "", "comma-separated object `ids` whose world position is reported at every frame of -anim")
 	fs.BoolVar(&nodes, "nodes", false, "add one record per object: world transform, bounds, triangles and where it lands on screen")
+	fs.BoolVar(&skins, "skins", false, "add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems")
 	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding)")
 	fs.StringVar(&pickStr, "pick", "", "semicolon-separated screen pixel coordinates `x,y[;x2,y2...]` in -size to raycast against exact mesh triangles")
 	fs.StringVar(&measureStr, "measure", "", "two comma-separated object `idA,idB` whose closest world-space surface distance is measured")
@@ -280,6 +283,9 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if topology {
 			doc.Topology = scene.AnalyzeTopology(in.sc)
+		}
+		if skins {
+			doc.Skins = scene.Skins(in.sc)
 		}
 		if doRender && rep.Camera != nil {
 			if err := renderOnce(&doc, in, c, opts.Camera, scenePath, t); err != nil {
@@ -462,6 +468,12 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	fmt.Fprintf(w, "islands: %d, %d not grounded\n", len(doc.Islands), floating)
 	if lm := doc.Lightmaps; lm != nil {
 		fmt.Fprintf(w, "lightmaps: %d atlas(es), %d object(s), probe grid %v\n", lm.Atlases, len(lm.LightmappedObjects), lm.ProbeGrid)
+	}
+	for _, sk := range doc.Skins {
+		fmt.Fprintf(w, "skin %s %q: %d joints, %d parts, %d vertices, up to %d influences per vertex, %d invalid weights, %d with influences past the fourth dropped\n", sk.Object, sk.Name, len(sk.Joints), sk.Parts, sk.Vertices, sk.MaxInfluences, sk.Weights.Invalid+sk.Weights.LengthMismatch, sk.Weights.Dropped)
+		for _, j := range sk.Joints {
+			fmt.Fprintf(w, "  joint %d %s: parent %d, rest %s, %d vertices, weight share %g\n", j.Index, j.ID, j.Parent, fmtVec(j.RestPos), j.Vertices, j.WeightShare)
+		}
 	}
 	for _, p := range doc.Picks {
 		if p.Hit {

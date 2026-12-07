@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"errors"
 	"fmt"
 	"math"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
 )
 
 // MeshProcessOptions configures ApplyMeshModifiers.
@@ -21,6 +23,9 @@ type MeshProcessOptions struct {
 	Center          bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
 	Ground          bool    // shift Y so bounds minY == 0
 	NormalizeSize   float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
+	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
+	UnwrapAtlasSize int
+	UnwrapAtlasMax  int
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -32,9 +37,13 @@ type MeshProcessReport struct {
 	UVCharts        int     `json:"uvCharts,omitempty"`
 	ScaleApplied    float64 `json:"scaleApplied,omitempty"`
 	OffsetApplied   *Vec    `json:"offsetApplied,omitempty"`
+	// UVAtlasSize is, with MeshProcessOptions.UnwrapAtlasSize, the largest texture size in texels any part's charts were packed for.
+	UVAtlasSize int `json:"-"`
+	// Transform is the unrounded world-space similarity normalize-size, center and ground applied (the offset times the uniform scale), the identity when none ran, so a caller can map a modified vertex back to where it came from.
+	Transform math3d.Mat4 `json:"-"`
 }
 
-// SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
+// SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
 func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 	if b == nil {
 		return func() {}
@@ -44,11 +53,18 @@ func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 		meshID       uint32
 		vertexColors []math3d.Vec4
 		lods         []scenemodel.PartLOD
+		skin         *scenemodel.PartSkin
 	}
 	snaps := make([][]partSnap, len(b.Drawables))
+	ibms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for di, d := range b.Drawables {
 		if d == nil {
 			continue
+		}
+		if d.Skin != nil {
+			if _, ok := ibms[d.Skin]; !ok {
+				ibms[d.Skin] = append([]math3d.Mat4(nil), d.Skin.InverseBind...)
+			}
 		}
 		ps := make([]partSnap, len(d.Parts))
 		for pi := range d.Parts {
@@ -58,11 +74,15 @@ func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 				meshID:       p.MeshID,
 				vertexColors: append([]math3d.Vec4(nil), p.VertexColors...),
 				lods:         append([]scenemodel.PartLOD(nil), p.LODs...),
+				skin:         clonePartSkin(p.Skin),
 			}
 		}
 		snaps[di] = ps
 	}
 	return func() {
+		for sk, ibm := range ibms {
+			sk.InverseBind = append([]math3d.Mat4(nil), ibm...)
+		}
 		for di, d := range b.Drawables {
 			if d == nil || di >= len(snaps) {
 				continue
@@ -77,17 +97,100 @@ func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 				p.MeshID = s.meshID
 				p.VertexColors = append([]math3d.Vec4(nil), s.vertexColors...)
 				p.LODs = append([]scenemodel.PartLOD(nil), s.lods...)
+				p.Skin = clonePartSkin(s.skin)
 			}
 		}
 	}
 }
 
+// meshMutator stores new geometry on parts under fresh MeshIDs, so ExportGLB never shares accessors between a mutated part and another.
+type meshMutator struct {
+	next uint32
+}
+
+// set stores m, its vertex colours vc (nil when the part has none) and its joint influences skin (nil when it has none) as part pi of d's new geometry. It refuses, naming modifier, a skin that does not give every vertex its influences.
+func (mm *meshMutator) set(d *scenemodel.Drawable, pi int, m render3d.Mesh, vc []math3d.Vec4, skin *scenemodel.PartSkin, modifier string) error {
+	if n := len(m.Positions); skin != nil && (len(skin.Joints) != n || len(skin.Weights) != n) {
+		return &MeshModifierError{Object: d.Object, Part: pi, Modifier: modifier, Msg: fmt.Sprintf("the result has %d vertices but %d joint and %d weight entries", n, len(skin.Joints), len(skin.Weights))}
+	}
+	p := &d.Parts[pi]
+	p.Mesh = m
+	p.MeshID = mm.next
+	mm.next++
+	p.LODs = nil
+	p.VertexColors = vc
+	p.Skin = skin
+	return nil
+}
+
+// firstModifier names the first modifier opts runs, for refusals that apply to any of them.
+func (opts MeshProcessOptions) firstModifier() string {
+	switch {
+	case opts.SubdivideLevels > 0:
+		return "-subdivide"
+	case opts.Organic.MirrorAxis != "":
+		return "-mirror"
+	case opts.Organic.SmoothIterations > 0:
+		return "-smooth"
+	case opts.Organic.TaperAxis != "" && opts.Organic.TaperFactor != 0:
+		return "-taper"
+	case opts.Organic.TwistAxis != "" && opts.Organic.TwistDeg != 0:
+		return "-twist"
+	case opts.Organic.BendAxis != "" && opts.Organic.BendDeg != 0:
+		return "-bend"
+	case opts.TargetTriangles > 0:
+		return "-target-tris"
+	case opts.DecimateRatio > 0 && opts.DecimateRatio < 1:
+		return "-decimate"
+	case opts.NormalizeSize > 0:
+		return "-normalize-size"
+	case opts.Center:
+		return "-center"
+	case opts.Ground:
+		return "-ground"
+	case opts.UnwrapUV:
+		return "-unwrap-uv"
+	}
+	return ""
+}
+
+// checkMeshModifiers refuses, before anything changes, a modifier that would lose data a visible part carries: -mirror on a skinned part (its joints cannot be mirrored without a left/right joint map), -unwrap-uv on a part whose material samples a texture map through its UVs, and any modifier on a part whose skin does not give every vertex its influences.
+func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
+	first := opts.firstModifier()
+	if first == "" {
+		return nil
+	}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if p.Skin != nil && !skinLengthsMatch(p) {
+				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: first, Msg: fmt.Sprintf("its skin has %d joint and %d weight entries for %d vertices", len(p.Skin.Joints), len(p.Skin.Weights), len(p.Mesh.Positions))}
+			}
+			if p.Skin != nil && opts.Organic.MirrorAxis != "" {
+				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-mirror", Msg: "the part is skinned, and its joint influences cannot be mirrored without a map from left to right joints"}
+			}
+			if opts.UnwrapUV && materialHasTextureMap(p.Material) {
+				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-unwrap-uv", Msg: "the part's material samples texture maps through its UVs, which an unwrap would replace"}
+			}
+		}
+	}
+	return nil
+}
+
 // ApplyMeshModifiers applies, in this order, subdivision, the organic modifiers (mirror, smooth, taper, twist, bend), QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
+//
+// Skinned parts keep their skins: subdivision blends the parent triangle's joint influences, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
 func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
 	if b == nil {
 		return MeshProcessReport{}, fmt.Errorf("scene is not built")
 	}
-	var rep MeshProcessReport
+	rep := MeshProcessReport{Transform: math3d.Mat4Identity()}
+	if err := checkMeshModifiers(b, opts); err != nil {
+		return rep, err
+	}
 	countGeo := func() (tris, verts int) {
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -108,26 +211,22 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 	rep.BeforeTriangles, rep.BeforeVertices = countGeo()
 
 	// Find highest existing MeshID so mutated parts get distinct IDs for ExportGLB accessor deduplication.
-	var nextMeshID uint32 = 1
+	mm := &meshMutator{next: 1}
+	type tangentNeed struct {
+		meshID uint32
+		need   bool
+	}
+	tangents := map[*scenemodel.Part]tangentNeed{}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		for pi := range d.Parts {
-			if d.Parts[pi].MeshID >= nextMeshID {
-				nextMeshID = d.Parts[pi].MeshID + 1
+			p := &d.Parts[pi]
+			if p.MeshID >= mm.next {
+				mm.next = p.MeshID + 1
 			}
-		}
-	}
-
-	// mutatePart stores m as part p's new geometry under a fresh MeshID.
-	mutatePart := func(p *scenemodel.Part, m render3d.Mesh) {
-		p.Mesh = m
-		p.MeshID = nextMeshID
-		nextMeshID++
-		p.LODs = nil
-		if len(p.VertexColors) != len(m.Positions) {
-			p.VertexColors = nil
+			tangents[p] = tangentNeed{meshID: p.MeshID, need: len(p.Mesh.Tangents) > 0 || p.Material.NormalTexture != nil}
 		}
 	}
 
@@ -139,45 +238,78 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, err := p.Mesh.Subdivide(opts.SubdivideLevels)
+				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors}, p.Skin != nil)
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
-				mutatePart(p, sm)
+				skin := p.Skin
+				if skin != nil {
+					if skin, err = subdivideSkin(p.Mesh, opts.SubdivideLevels, sm, p.Skin); err != nil {
+						return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
+					}
+				}
+				if err := mm.set(d, pi, sm, ex.Colors, skin, "-subdivide"); err != nil {
+					return rep, err
+				}
 			}
 		}
 	}
 
 	// 1b. Apply organic symmetry, Taubin smoothing, and taper/twist/bend deformations before decimating, so -mirror cannot double a -target-tris or -decimate budget and smoothing works on the full-resolution surface (the order the -lods path already uses).
 	if opts.Organic.active() {
-		applyOrganicModifiers(b, opts.Organic, &nextMeshID)
+		if err := applyOrganicModifiers(b, opts.Organic, mm); err != nil {
+			return rep, err
+		}
 	}
 
 	// 1c. QEM-decimate each visible part to the requested budget.
 	if opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
+		label := "-decimate"
+		if opts.TargetTriangles > 0 {
+			label = "-target-tris"
+		}
+		sopts := render3d.SimplifyOptions{
+			Ratio:           opts.DecimateRatio,
+			TargetTriangles: opts.TargetTriangles,
+			MaxError:        opts.MaxError,
+		}
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 				continue
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, err := render3d.SimplifyMesh(p.Mesh, render3d.SimplifyOptions{
-					Ratio:           opts.DecimateRatio,
-					TargetTriangles: opts.TargetTriangles,
-					MaxError:        opts.MaxError,
-				})
+				if partSkinned(d, p) {
+					sm, vc, skin, err := simplifySkinnedPart(p.Mesh, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
+					if err != nil {
+						return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
+					}
+					if err := mm.set(d, pi, sm, vc, skin, label); err != nil {
+						return rep, err
+					}
+					continue
+				}
+				sm, ex, err := simplifyWithExtras(p.Mesh, sopts, vertexExtras{Colors: p.VertexColors})
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
 				}
-				mutatePart(p, sm)
+				if err := mm.set(d, pi, sm, ex.Colors, p.Skin, label); err != nil {
+					return rep, err
+				}
 			}
 		}
 	}
 
 	// 2. Apply world-space normalize-size / center / ground by baking into vertices on identity nodes when requested.
 	if opts.NormalizeSize > 0 || opts.Center || opts.Ground {
-		bounds, ok, _ := TargetBounds(b, "")
-		if ok {
+		label := "-center"
+		switch {
+		case opts.NormalizeSize > 0:
+			label = "-normalize-size"
+		case !opts.Center:
+			label = "-ground"
+		}
+		if bounds, ok := RestWorldBounds(b); ok {
 			scale := float32(1)
 			if opts.NormalizeSize > 0 {
 				sz := bounds.Size()
@@ -205,60 +337,16 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				v := Vec{round4Topo(float64(offset.X)), round4Topo(float64(offset.Y)), round4Topo(float64(offset.Z))}
 				rep.OffsetApplied = &v
 			}
-
-			// Capture original world matrices first before resetting node transforms.
-			origWMs := make([]math3d.Mat4, len(b.Drawables))
-			for i, d := range b.Drawables {
-				if d != nil && d.Node != nil && nodeChainVisible(d.Node) {
-					origWMs[i] = d.Node.WorldMatrix()
-				}
+			if err := applySimilarity(b, mm, scale, offset, label); err != nil {
+				return rep, err
 			}
-
-			// Bake world transform + scale + offset into each visible drawable's mesh while keeping nodes in b.Layers.
-			for i, d := range b.Drawables {
-				if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
-					continue
-				}
-				wm := origWMs[i]
-				nMat := normalMatrix3(wm)
-				flip := mat3Det(wm) < 0
-				for pi := range d.Parts {
-					p := &d.Parts[pi]
-					m := cloneMesh(p.Mesh)
-					for vi, pos := range m.Positions {
-						wp := wm.TransformPoint(pos)
-						m.Positions[vi] = wp.Scale(scale).Add(offset)
-					}
-					for vi, n := range m.Normals {
-						wn := mulMat3Vec3(nMat, n)
-						if wn.LenSq() > 1e-12 {
-							wn = wn.Norm()
-						}
-						m.Normals[vi] = wn
-					}
-					if flip {
-						flipMeshWinding(&m)
-					}
-					p.Mesh = m
-					p.MeshID = nextMeshID
-					nextMeshID++
-					p.LODs = nil
-				}
-			}
-			// Reset local transforms along every visible drawable's ancestor chain to identity so world == baked mesh space.
-			for _, d := range b.Drawables {
-				if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
-					continue
-				}
-				for cur := d.Node; cur != nil; cur = cur.Parent() {
-					cur.SetLocal(math3d.TransformIdentity())
-				}
-			}
+			rep.Transform = math3d.Translate(offset).Mul(math3d.Scale(math3d.Vec3{X: scale, Y: scale, Z: scale}))
 		}
 	}
 
 	// 3. Auto-UV unwrap in world scale if requested.
 	if opts.UnwrapUV {
+		jms := map[*scenemodel.Skin][]math3d.Mat4{}
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 				continue
@@ -266,25 +354,154 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			wm := d.Node.WorldMatrix()
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				res, err := lightbake.UnwrapMesh(p.Mesh, wm, 16, 2, 1024)
+				src, srcWM := p.Mesh, wm
+				if partSkinned(d, p) {
+					// Chart a skinned part at its rest world positions, which glTF reaches through the joints rather than the node.
+					srcWM = math3d.Mat4Identity()
+					if !d.Skin.WorldSpace {
+						jm, ok := jms[d.Skin]
+						if !ok {
+							jm = skinRestJointMatrices(d.Skin)
+							jms[d.Skin] = jm
+						}
+						src = cloneMesh(p.Mesh)
+						for v, pos := range src.Positions {
+							src.Positions[v] = blendRestMatrix(p.Skin.Joints[v], p.Skin.Weights[v], jm).TransformPoint(pos)
+						}
+					}
+				}
+				var res lightbake.UnwrapResult
+				var err error
+				if opts.UnwrapAtlasSize > 0 {
+					var size int
+					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize))
+					if err != nil {
+						if ae, ok := errors.AsType[*AtlasTooSmallError](err); ok {
+							ae.Object, ae.Part = d.Object, pi
+						}
+						return rep, err
+					}
+					rep.UVAtlasSize = max(rep.UVAtlasSize, size)
+				} else {
+					res, err = lightbake.UnwrapMesh(src, srcWM, 16, 2, 1024)
+				}
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
-				m := applyUnwrappedUV(p.Mesh, res)
-				p.Mesh = m
-				p.MeshID = nextMeshID
-				nextMeshID++
-				p.LODs = nil
-				if len(p.VertexColors) != len(m.Positions) {
-					p.VertexColors = nil
+				m, srcIdx, err := applyUnwrappedUV(p.Mesh, res)
+				if err != nil {
+					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
+				}
+				vc, skin := p.VertexColors, p.Skin
+				if srcIdx != nil {
+					vc = expandVec4(vc, srcIdx, len(p.Mesh.Positions))
+					if skin != nil {
+						skin = expandSkin(skin, srcIdx)
+					}
+				}
+				if err := mm.set(d, pi, m, vc, skin, "-unwrap-uv"); err != nil {
+					return rep, err
 				}
 				rep.UVCharts += len(res.Charts)
 			}
 		}
 	}
 
+	// 4. Regenerate tangents, which follow positions, normals and UVs, on every changed part that had them or whose normal map needs them.
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			tn, ok := tangents[p]
+			n := len(p.Mesh.Positions)
+			if !ok || !tn.need || tn.meshID == p.MeshID || n == 0 || len(p.Mesh.UVs) != n {
+				continue
+			}
+			m := p.Mesh
+			hadNormals := len(m.Normals) == n
+			m.Tangents = nil
+			if err := m.GenerateTangents(); err != nil {
+				return rep, fmt.Errorf("%s part %d tangents: %w", d.Object, pi, err)
+			}
+			if !hadNormals {
+				m.Normals = nil
+			}
+			p.Mesh = m
+		}
+	}
+
 	rep.AfterTriangles, rep.AfterVertices = countGeo()
 	return rep, nil
+}
+
+// applySimilarity applies the world-space similarity S (uniform scale, then offset) to every visible drawable: rigid parts get their node's world matrix and S baked into their vertices, skinned parts get S applied in their bind space with every joint moved to S times its world matrix and every inverse bind matrix multiplied by S^-1 on the right (so J' * IBM' * S*v = S * J * IBM * v), and the drawables' node chains are reset to the identity.
+func applySimilarity(b *scenemodel.Built, mm *meshMutator, scale float32, offset math3d.Vec3, modifier string) error {
+	rec := recordJoints(b)
+	origWMs := make([]math3d.Mat4, len(b.Drawables))
+	for i, d := range b.Drawables {
+		if d != nil && d.Node != nil && nodeChainVisible(d.Node) {
+			origWMs[i] = d.Node.WorldMatrix()
+		}
+	}
+	for i, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		wm := origWMs[i]
+		nMat := normalMatrix3(wm)
+		flip := mat3Det(wm) < 0
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			m := cloneMesh(p.Mesh)
+			vc := p.VertexColors
+			if partSkinned(d, p) {
+				for vi, pos := range m.Positions {
+					m.Positions[vi] = pos.Scale(scale).Add(offset)
+				}
+			} else {
+				for vi, pos := range m.Positions {
+					wp := wm.TransformPoint(pos)
+					m.Positions[vi] = wp.Scale(scale).Add(offset)
+				}
+				for vi, n := range m.Normals {
+					wn := mulMat3Vec3(nMat, n)
+					if wn.LenSq() > 1e-12 {
+						wn = wn.Norm()
+					}
+					m.Normals[vi] = wn
+				}
+				if flip {
+					vc = flipMeshWinding(&m, vc)
+				}
+			}
+			if err := mm.set(d, pi, m, vc, p.Skin, modifier); err != nil {
+				return err
+			}
+		}
+	}
+	s := math3d.Translate(offset).Mul(math3d.Scale(math3d.Vec3{X: scale, Y: scale, Z: scale}))
+	identity := scale == 1 && offset == (math3d.Vec3{})
+	if !identity && len(rec.skins) > 0 {
+		sInv := math3d.Scale(math3d.Vec3{X: 1 / scale, Y: 1 / scale, Z: 1 / scale}).Mul(math3d.Translate(offset.Scale(-1)))
+		for _, sk := range rec.skins {
+			ibm := make([]math3d.Mat4, len(sk.Joints))
+			for j := range ibm {
+				ibm[j] = math3d.Mat4Identity()
+				if j < len(sk.InverseBind) {
+					ibm[j] = sk.InverseBind[j]
+				}
+				ibm[j] = ibm[j].Mul(sInv)
+			}
+			sk.InverseBind = ibm
+		}
+	}
+	resetAncestors(b)
+	if err := rec.restore(s, identity); err != nil {
+		return err
+	}
+	return rebaseRigid(b, mm, modifier)
 }
 
 func cloneMesh(m render3d.Mesh) render3d.Mesh {
@@ -304,38 +521,87 @@ func cloneMesh(m render3d.Mesh) render3d.Mesh {
 	if len(m.Tangents) > 0 {
 		out.Tangents = append([]math3d.Vec4(nil), m.Tangents...)
 	}
+	if len(m.Colors) > 0 {
+		out.Colors = append([]core.Color(nil), m.Colors...)
+	}
 	if len(m.Indices) > 0 {
 		out.Indices = append([]uint32(nil), m.Indices...)
 	}
 	return out
 }
 
-func flipMeshWinding(m *render3d.Mesh) {
+// flipMeshWinding reverses the winding of every triangle of m, which the caller owns, and returns vc, the part's vertex colours, reordered to match: a copy when m is unindexed and its vertices move, vc itself otherwise.
+func flipMeshWinding(m *render3d.Mesh, vc []math3d.Vec4) []math3d.Vec4 {
 	if len(m.Indices) >= 3 {
 		for i := 0; i+2 < len(m.Indices); i += 3 {
 			m.Indices[i+1], m.Indices[i+2] = m.Indices[i+2], m.Indices[i+1]
 		}
-		return
+		return vc
 	}
-	for i := 0; i+2 < len(m.Positions); i += 3 {
+	n := len(m.Positions)
+	if len(vc) == n {
+		vc = append([]math3d.Vec4(nil), vc...)
+	}
+	swap := func(i int) {
 		m.Positions[i+1], m.Positions[i+2] = m.Positions[i+2], m.Positions[i+1]
-		if len(m.Normals) == len(m.Positions) {
+		if len(m.Normals) == n {
 			m.Normals[i+1], m.Normals[i+2] = m.Normals[i+2], m.Normals[i+1]
 		}
-		if len(m.UVs) == len(m.Positions) {
+		if len(m.UVs) == n {
 			m.UVs[i+1], m.UVs[i+2] = m.UVs[i+2], m.UVs[i+1]
 		}
+		if len(m.UV2s) == n {
+			m.UV2s[i+1], m.UV2s[i+2] = m.UV2s[i+2], m.UV2s[i+1]
+		}
+		if len(m.Tangents) == n {
+			m.Tangents[i+1], m.Tangents[i+2] = m.Tangents[i+2], m.Tangents[i+1]
+		}
+		if len(m.Colors) == n {
+			m.Colors[i+1], m.Colors[i+2] = m.Colors[i+2], m.Colors[i+1]
+		}
+		if len(vc) == n {
+			vc[i+1], vc[i+2] = vc[i+2], vc[i+1]
+		}
 	}
+	for i := 0; i+2 < n; i += 3 {
+		swap(i)
+	}
+	return vc
 }
 
-func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) render3d.Mesh {
+// expandVec4 returns vs re-indexed by srcIdx (one entry per new vertex naming its source vertex), or nil when vs does not hold one value per each of the n source vertices.
+func expandVec4(vs []math3d.Vec4, srcIdx []int, n int) []math3d.Vec4 {
+	if len(vs) != n || n == 0 {
+		return nil
+	}
+	out := make([]math3d.Vec4, len(srcIdx))
+	for i, s := range srcIdx {
+		out[i] = vs[s]
+	}
+	return out
+}
+
+// applyUnwrappedUV stores res's UVs on a copy of m as both UV sets. When res is per corner it rebuilds m with one vertex per triangle corner, copying normals and colours, and also returns each new vertex's source vertex in m so the caller can expand per-vertex data kept outside the mesh; otherwise the vertex order is unchanged and srcIdx is nil. Tangents, which follow the UVs, are regenerated when m had them.
+func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) (out render3d.Mesh, srcIdx []int, err error) {
+	hadTangents := len(m.Tangents) == len(m.Positions) && len(m.Tangents) > 0
 	if !res.PerCorner && len(res.UV2) == len(m.Positions) {
-		out := cloneMesh(m)
+		out = cloneMesh(m)
 		out.UVs = append([]math3d.Vec2(nil), res.UV2...)
 		out.UV2s = append([]math3d.Vec2(nil), res.UV2...)
-		return out
+	} else {
+		out, srcIdx = expandUnwrappedCorners(m, res)
 	}
-	// Expand per-corner vertices cleanly so chart seams never smear across shared indices.
+	if hadTangents {
+		out.Tangents = nil
+		if err := out.GenerateTangents(); err != nil {
+			return render3d.Mesh{}, nil, err
+		}
+	}
+	return out, srcIdx, nil
+}
+
+// expandUnwrappedCorners rebuilds m with one vertex per triangle corner carrying res's per-corner UV, so chart seams never smear across shared indices, and returns each new vertex's source vertex.
+func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render3d.Mesh, []int) {
 	indexed := len(m.Indices) >= 3
 	triCount := len(m.Positions) / 3
 	if indexed {
@@ -348,25 +614,32 @@ func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) render3d.Mesh
 		UV2s:      make([]math3d.Vec2, 0, nVerts),
 		Indices:   make([]uint32, 0, nVerts),
 	}
+	srcIdx := make([]int, 0, nVerts)
 	hasNorm := len(m.Normals) == len(m.Positions)
 	if hasNorm {
 		out.Normals = make([]math3d.Vec3, 0, nVerts)
 	}
+	hasColor := len(m.Colors) == len(m.Positions) && len(m.Colors) > 0
+	if hasColor {
+		out.Colors = make([]core.Color, 0, nVerts)
+	}
 	for ti := range triCount {
 		for k := range 3 {
 			corner := ti*3 + k
-			var srcIdx int
+			src := corner
 			if indexed {
-				srcIdx = int(m.Indices[corner])
-			} else {
-				srcIdx = corner
+				src = int(m.Indices[corner])
 			}
-			if srcIdx >= len(m.Positions) {
+			if src >= len(m.Positions) {
 				continue
 			}
-			out.Positions = append(out.Positions, m.Positions[srcIdx])
+			srcIdx = append(srcIdx, src)
+			out.Positions = append(out.Positions, m.Positions[src])
 			if hasNorm {
-				out.Normals = append(out.Normals, m.Normals[srcIdx])
+				out.Normals = append(out.Normals, m.Normals[src])
+			}
+			if hasColor {
+				out.Colors = append(out.Colors, m.Colors[src])
 			}
 			var uv math3d.Vec2
 			if corner < len(res.UV2) {
@@ -390,6 +663,61 @@ func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) render3d.Mesh
 			out.Normals[i], out.Normals[i+1], out.Normals[i+2] = n, n, n
 		}
 	}
-	_ = math.Pi
-	return out
+	return out, srcIdx
+}
+
+// AtlasTooSmallError reports that a part's UV charts, each at least two texels wide with atlasPadding texels between them, do not fit a texture of Size texels per side.
+type AtlasTooSmallError struct {
+	Object string
+	Part   int
+	Size   int
+	Charts int
+}
+
+func (e *AtlasTooSmallError) Error() string {
+	return fmt.Sprintf("%s part %d: -unwrap-uv: its %d UV charts do not fit a %d-texel texture with %d texels between them", e.Object, e.Part, e.Charts, e.Size, atlasPadding)
+}
+
+// atlasPadding is the number of empty texels unwrapForAtlas keeps between charts and around the texture's border: twice colorTextureDilation, so two neighbouring charts grown by the bake never reach each other.
+const atlasPadding = 2 * colorTextureDilation
+
+// unwrapForAtlas unwraps m, positioned by world, so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, and returns the result and the size it fits. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
+func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int) (lightbake.UnwrapResult, int, error) {
+	area := meshSurfaceArea(m, world)
+	charts := 0
+	for ; size <= maxSize; size *= 2 {
+		tpu := float32(1)
+		if area > 0 {
+			tpu = float32(2 * float64(size) / math.Sqrt(area))
+		}
+		res, err := lightbake.UnwrapMesh(m, world, tpu, atlasPadding, size)
+		if err != nil {
+			return lightbake.UnwrapResult{}, 0, err
+		}
+		if res.Width <= size && res.Height <= size {
+			return res, size, nil
+		}
+		charts = len(res.Charts)
+	}
+	return lightbake.UnwrapResult{}, 0, &AtlasTooSmallError{Size: maxSize, Charts: charts}
+}
+
+// meshSurfaceArea returns the total area of m's triangles positioned by world.
+func meshSurfaceArea(m render3d.Mesh, world math3d.Mat4) float64 {
+	n := len(m.Positions) / 3 * 3
+	if len(m.Indices) > 0 {
+		n = len(m.Indices) / 3 * 3
+	}
+	at := func(i int) math3d.Vec3 {
+		if len(m.Indices) > 0 {
+			return world.TransformPoint(m.Positions[m.Indices[i]])
+		}
+		return world.TransformPoint(m.Positions[i])
+	}
+	area := 0.0
+	for i := 0; i < n; i += 3 {
+		p0 := at(i)
+		area += 0.5 * float64(at(i+1).Sub(p0).Cross(at(i+2).Sub(p0)).Len())
+	}
+	return area
 }

@@ -79,10 +79,11 @@ type snippet struct {
 	scene  string   // for a cutscene, the scene it is checked against
 	flags  []string // for a cutscene, extra flags of kiln check, such as -loop
 	expect []string // codes check must report; any other warning or error fails the test
+	export string   // for a scene, the .glb kiln export writes from it once it is checked, so a later snippet can load it as a model
 	line   int
 }
 
-// parseMarker reads a YAML block's marker: the file name, then optional scene=<file>, flags=<flag,...> and expect=<code,...>.
+// parseMarker reads a YAML block's marker: the file name, then optional scene=<file>, flags=<flag,...>, expect=<code,...> and export=<file.glb>.
 func parseMarker(t *testing.T, b mdBlock) snippet {
 	t.Helper()
 	fields := strings.Fields(b.marker)
@@ -99,6 +100,8 @@ func parseMarker(t *testing.T, b mdBlock) snippet {
 			s.flags = strings.Split(value, ",")
 		case ok && key == "expect":
 			s.expect = strings.Split(value, ",")
+		case ok && key == "export" && strings.HasSuffix(fields[0], ".scene.yaml"):
+			s.export = value
 		default:
 			t.Fatalf("authoring.md:%d: unknown marker field %q", b.line, f)
 		}
@@ -106,7 +109,7 @@ func parseMarker(t *testing.T, b mdBlock) snippet {
 	return s
 }
 
-// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each cutscene and kiln sculpt on each sculpt file, and requires exactly the findings the marker expects; every text block marked as output must be what kiln prints for its command.
+// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each cutscene and kiln sculpt on each sculpt file, in the guide's order, and requires exactly the findings the marker expects; a scene marked export=<file.glb> is then exported there for the snippets after it. Every text block marked as output must be what kiln prints for its command.
 func TestAuthoringSnippets(t *testing.T) {
 	blocks := parseBlocks(t, authoringDoc)
 	dir := t.TempDir()
@@ -190,6 +193,11 @@ func TestAuthoringSnippets(t *testing.T) {
 		}
 		if want := map[bool]int{false: ExitOK, true: ExitFailed}[hasError]; code != want {
 			t.Errorf("authoring.md:%d: %s: exit %d, want %d; stderr %q", s.line, s.file, code, want, stderr)
+		}
+		if s.export != "" {
+			if code, stdout, stderr := runApp(t, nil, "export", s.file, "-o", s.export, "-json"); code != ExitOK {
+				t.Errorf("authoring.md:%d: kiln export %s -o %s: exit %d\n%s\n%s", s.line, s.file, s.export, code, stdout, stderr)
+			}
 		}
 	}
 	if checked < 4 {

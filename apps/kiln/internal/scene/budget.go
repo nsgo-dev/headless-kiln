@@ -93,12 +93,7 @@ func CheckBudget(s *Scene, opts BudgetOptions) []diag.Diagnostic {
 	}
 
 	if opts.MaxBones > 0 {
-		bones := 0
-		for _, sk := range s.Built.Skins {
-			if sk != nil {
-				bones += len(sk.Joints)
-			}
-		}
+		bones := SkinJointCount(s.Built)
 		if bones > opts.MaxBones {
 			ds = append(ds, diag.Diagnostic{
 				Severity: diag.Error,

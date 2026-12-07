@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -22,7 +23,7 @@ import (
 var meshCommand = &command{
 	name:    "mesh",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl",
+	summary: "Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj or .stl, which warn about what they drop",
 	define:  defineMesh,
 }
 
@@ -46,6 +47,24 @@ type meshResult struct {
 	LODs        []lodLevelResult              `json:"lods,omitempty"`
 	Bounds      *scene.Box                    `json:"bounds,omitempty"`
 	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
+}
+
+// meshSceneObjectKinds are the scenemodel.ExportReport.Skipped kinds that name scene objects rather than data of a mesh. kiln mesh writes the visible meshes only, in every output format, so leaving these out is not reported.
+var meshSceneObjectKinds = map[string]bool{
+	"camera":           true,
+	"light":            true,
+	"terrain":          true,
+	"decal":            true,
+	"fog_volume":       true,
+	"particles3d":      true,
+	"reflection_probe": true,
+	"light_probe_grid": true,
+}
+
+// meshSkipFix is the fix for each remaining Skipped kind that has one; kinds without a remedy in kiln, such as a custom shader or a lightmap, get none.
+var meshSkipFix = map[string]string{
+	"ktx2_texture": "convert the texture to PNG or JPEG, which the .glb output embeds",
+	"lod":          "the output keeps LOD 0 only; write a LOD chain with -lods",
 }
 
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -75,12 +94,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated triangle `ratios` in (0, 1] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
-	fs.StringVar(&mirrorAxis, "mirror", "", "mirror across the plane through the origin normal to `axis` (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam")
+	fs.StringVar(&mirrorAxis, "mirror", "", "mirror across the plane through the origin normal to `axis` (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map")
 	fs.IntVar(&smoothIters, "smooth", 0, "Taubin volume-preserving smoothing iterations `N` (0-50) for organic rounding")
 	fs.StringVar(&taperStr, "taper", "", "linearly taper cross-section along `axis:factor` (e.g. y:-0.4 narrows top to 60%, y:0.5 flares top to 150%)")
 	fs.StringVar(&twistStr, "twist", "", "twist geometry smoothly around `axis:degrees` (e.g. y:90)")
 	fs.StringVar(&bendStr, "bend", "", "bend geometry into an arc along `axis:degrees` (e.g. y:45)")
-	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts and replace UVs/UV2s")
+	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts and replace UVs/UV2s; refused on parts whose material samples texture maps through UVs")
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift world-space geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
@@ -215,8 +234,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			ds  []diag.Diagnostic
 			err error
 		)
+		modelInput := false
 		switch inExt {
 		case ".glb", ".gltf", ".obj", ".stl":
+			modelInput = true
 			if strings.TrimSpace(onlyStr) != "" {
 				return usagef("-only applies only to *.scene.yaml inputs")
 			}
@@ -257,23 +278,91 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer restoreVis()
 
+		// dropped records each export-attribute-dropped warning once, however many LOD files repeat it.
+		dropped := map[string]bool{}
+		warnDropped := func(object, what, fix string) {
+			msg := fmt.Sprintf("the %s output drops %s", format, what)
+			if object != "" {
+				msg = fmt.Sprintf("%s: %s", object, msg)
+			}
+			if dropped[msg] {
+				return
+			}
+			dropped[msg] = true
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeExportAttributeDropped,
+				Stage:    diag.StageExport,
+				Object:   object,
+				Message:  msg,
+				Fix:      fix,
+			})
+		}
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
+				if scene.NeedsFullGLBExport(sc.Built) {
+					// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: export glTF skins and full PBR maps.
+					return scene.EncodeGLBFull(sc.Built, nil)
+				}
 				var buf bytes.Buffer
-				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
+				var report scenemodel.ExportReport
+				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true, Report: &report}); err != nil {
 					return nil, err
+				}
+				for _, sk := range report.Skipped {
+					if meshSceneObjectKinds[sk.Kind] {
+						continue
+					}
+					what := strings.ReplaceAll(sk.Kind, "_", " ")
+					if sk.Detail != "" {
+						what += " (" + sk.Detail + ")"
+					}
+					warnDropped(sk.Target, what, meshSkipFix[sk.Kind])
 				}
 				return buf.Bytes(), nil
 			case "obj":
+				for _, dr := range scene.MeshFormatDrops(sc.Built) {
+					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
+				}
 				b, _, err := scene.EncodeOBJ(sc.Built)
 				return b, err
 			case "stl":
+				for _, dr := range scene.MeshFormatDrops(sc.Built) {
+					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
+				}
 				b, _, err := scene.EncodeSTL(sc.Built)
 				return b, err
 			default:
 				return nil, fmt.Errorf("unsupported format %q", format)
 			}
+		}
+		// refuse turns a modifier ApplyMeshModifiers will not run into a mesh-modifier-unsupported error, which exits 1 with the JSON document.
+		refuse := func(err error) (bool, error) {
+			me, ok := errors.AsType[*scene.MeshModifierError](err)
+			if !ok {
+				return false, err
+			}
+			fix := fmt.Sprintf("drop %s for this input", me.Modifier)
+			if !modelInput {
+				fix += ", or process the other objects alone with -only"
+			}
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Error,
+				Code:     diag.CodeMeshModifierUnsupported,
+				Stage:    diag.StageMesh,
+				Object:   me.Object,
+				Message:  me.Error(),
+				Fix:      fix,
+			})
+			return true, a.finish(asJSON, &doc, &doc.result)
+		}
+		restBounds := func() *scene.Box {
+			wb, ok := scene.RestWorldBounds(sc.Built)
+			if !ok {
+				return nil
+			}
+			return &scene.Box{Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}, Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}}
 		}
 
 		if len(lodRatios) > 0 {
@@ -286,14 +375,13 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				NormalizeSize:   float32(normalizeSize),
 			})
 			if err != nil {
+				if done, ferr := refuse(err); done {
+					return ferr
+				}
 				return err
 			}
 			doc.MeshProcessReport = baseRep
-			if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
-				bMin := scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}
-				bMax := scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}
-				doc.Bounds = &scene.Box{Min: bMin, Max: bMax}
-			}
+			doc.Bounds = restBounds()
 			doc.Topology = scene.AnalyzeTopology(sc)
 
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
@@ -309,6 +397,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 						MaxError:      float32(maxError),
 					})
 					if lerr != nil {
+						if done, ferr := refuse(lerr); done {
+							return ferr
+						}
 						return fmt.Errorf("lod %d (ratio %g): %w", i, ratio, lerr)
 					}
 					tris, verts = lrep.AfterTriangles, lrep.AfterVertices
@@ -364,6 +455,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			NormalizeSize:   float32(normalizeSize),
 		})
 		if err != nil {
+			if done, ferr := refuse(err); done {
+				return ferr
+			}
 			return err
 		}
 		doc.MeshProcessReport = procRep
@@ -380,11 +474,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.File = out
 		doc.Bytes = len(outBytes)
-		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
-			bMin := scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}
-			bMax := scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}
-			doc.Bounds = &scene.Box{Min: bMin, Max: bMax}
-		}
+		doc.Bounds = restBounds()
 		doc.Topology = scene.AnalyzeTopology(sc)
 
 		if !asJSON {

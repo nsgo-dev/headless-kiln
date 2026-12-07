@@ -6,12 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// EncodeOBJ serializes every visible drawable in b to Wavefront OBJ format in world space, grouped by object ID with positions, normals and UVs.
+// EncodeOBJ serializes every visible drawable in b to Wavefront OBJ format in world space, grouped by object ID with positions, normals and UVs; skinned parts are written at their rest pose.
 // Returns the OBJ bytes and total exported triangle count.
 func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 	if b == nil {
@@ -22,6 +25,7 @@ func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 
 	vBase, vtBase, vnBase := 1, 1, 1
 	totalTris := 0
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
@@ -36,6 +40,10 @@ func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 			m := d.Parts[pi].Mesh
 			if len(m.Positions) < 3 {
 				continue
+			}
+			wm, nMat, flip := wm, nMat, flip
+			if rm, ok := skinnedRestMesh(d, &d.Parts[pi], jms); ok {
+				m, wm, nMat, flip = rm, math3d.Mat4Identity(), normalMatrix3(math3d.Mat4Identity()), false
 			}
 			for _, p := range m.Positions {
 				wp := wm.TransformPoint(p)
@@ -111,7 +119,7 @@ func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 	return buf.Bytes(), totalTris, nil
 }
 
-// EncodeSTL serializes every visible drawable in b to Binary STL format in world space (metres).
+// EncodeSTL serializes every visible drawable in b to Binary STL format in world space (metres); skinned parts are written at their rest pose.
 // Returns the STL bytes and total exported triangle count.
 func EncodeSTL(b *scenemodel.Built) ([]byte, int, error) {
 	if b == nil {
@@ -121,6 +129,7 @@ func EncodeSTL(b *scenemodel.Built) ([]byte, int, error) {
 		n, a, b, c math3d.Vec3
 	}
 	var tris []worldTri
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
@@ -131,6 +140,10 @@ func EncodeSTL(b *scenemodel.Built) ([]byte, int, error) {
 			m := d.Parts[pi].Mesh
 			if len(m.Positions) < 3 {
 				continue
+			}
+			wm, flip := wm, flip
+			if rm, ok := skinnedRestMesh(d, &d.Parts[pi], jms); ok {
+				m, wm, flip = rm, math3d.Mat4Identity(), false
 			}
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
@@ -231,4 +244,92 @@ func mulMat3Vec3(m [9]float32, v math3d.Vec3) math3d.Vec3 {
 		Y: m[3]*v.X + m[4]*v.Y + m[5]*v.Z,
 		Z: m[6]*v.X + m[7]*v.Y + m[8]*v.Z,
 	}
+}
+
+// skinnedRestMesh returns a copy of the skinned part p of d with its positions and normals at their rest world pose, the way the renderer places them, and the winding of the triangles a mirroring rest matrix reverses put back, caching each skin's rest joint matrices in jms; it reports false for a rigid part, which the caller places with its node's world matrix.
+func skinnedRestMesh(d *scenemodel.Drawable, p *scenemodel.Part, jms map[*scenemodel.Skin][]math3d.Mat4) (render3d.Mesh, bool) {
+	if !partSkinned(d, p) || !skinLengthsMatch(p) {
+		return render3d.Mesh{}, false
+	}
+	if d.Skin.WorldSpace {
+		return p.Mesh, true
+	}
+	jm, ok := jms[d.Skin]
+	if !ok {
+		jm = skinRestJointMatrices(d.Skin)
+		jms[d.Skin] = jm
+	}
+	m := cloneMesh(p.Mesh)
+	hasN := len(m.Normals) == len(m.Positions)
+	mats := make([]math3d.Mat4, len(m.Positions))
+	for v, pos := range m.Positions {
+		var n math3d.Vec3
+		if hasN {
+			n = m.Normals[v]
+		}
+		sp, sn := render3d.SkinVertex(pos, n, p.Skin.Joints[v], p.Skin.Weights[v], jm)
+		m.Positions[v] = sp
+		if hasN {
+			m.Normals[v] = sn
+		}
+		mats[v] = blendRestMatrix(p.Skin.Joints[v], p.Skin.Weights[v], jm)
+	}
+	// A mirroring rest matrix reverses the triangles it maps, as a mirroring node does, so their winding is put back to agree with the normals.
+	if flip := mirroredTriangles(m, mats); flip != nil {
+		flipTriangles(&m, flip)
+	}
+	return m, true
+}
+
+// MeshDrop names data of one object that the OBJ and STL encoders cannot write.
+type MeshDrop struct {
+	Object string
+	What   string
+}
+
+// MeshFormatDrops lists, per visible object in document order, what EncodeOBJ and EncodeSTL leave out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map, the base colour map included, since neither writes materials.
+func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
+	if b == nil {
+		return nil
+	}
+	var out []MeshDrop
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		var skin, colours bool
+		var maps []string
+		addMap := func(name string, t *scenemodel.Texture) {
+			if t != nil && !slices.Contains(maps, name) {
+				maps = append(maps, name)
+			}
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			skin = skin || partSkinned(d, p)
+			colours = colours || len(p.VertexColors) > 0 || len(p.Mesh.Colors) > 0
+			m := p.Material
+			addMap("base colour", m.BaseColorTexture)
+			addMap("normal", m.NormalTexture)
+			addMap("metallic-roughness", m.MetallicRoughnessTexture)
+			addMap("roughness", m.RoughnessTexture)
+			addMap("occlusion", m.OcclusionTexture)
+			addMap("emissive", m.EmissiveTexture)
+			addMap("transmission", m.TransmissionTexture)
+		}
+		if skin {
+			out = append(out, MeshDrop{Object: d.Object, What: "the skin (joints, weights and inverse bind matrices); the rest pose is written"})
+		}
+		if colours {
+			out = append(out, MeshDrop{Object: d.Object, What: "vertex colours"})
+		}
+		if len(maps) > 0 {
+			what := "the " + maps[0] + " map"
+			if len(maps) > 1 {
+				what = "the " + strings.Join(maps, ", ") + " maps"
+			}
+			out = append(out, MeshDrop{Object: d.Object, What: what})
+		}
+	}
+	return out
 }

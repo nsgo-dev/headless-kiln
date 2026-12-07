@@ -262,6 +262,125 @@ tracks:
 - `actor` (`move3d`, `state`), `activation`, `aim`, `splineik`, `copy`, `driver`, `parent`, `spring`, `stretch`, `ragdoll` and `simulation` tracks play as in NSGo Game. 2D actions are refused (`anim-rejected`).
 - A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view once its first clip starts, as NSGo Game's timeline player places it: the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, a later camera track wins over an earlier one, and `blendOut` blends from that shot into the scene's current camera over the end of the cutscene. Before the first camera clip starts, kiln renders through the scene's current camera, or the one `-camera` picks. `render -json`, `inspect -json` (in `camera`) and each frame of `manifest.json` name the camera track a frame was framed through as `cameraTrack`; while a camera track holds the view, `inspect`'s `camera` has no `object`.
 
+### Posing a glTF model's joints
+
+The joints of a skinned `.glb` are nodes of the model, not scene objects (`skin:` cannot be combined with `model:`), so a track names them by node path: `<object>/<node name>`, where `<object>` is the object with `model:`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/`, or is shared by several nodes. Every field of a track or clip that names an object takes them, such as a `parent` clip's `parent` (to hold a prop in a hand), an `aim` or `copy` clip's `target` and a spring's `colliders`, as does an animation file's `target` and `inspect -track`. `kiln inspect -skins` lists each skin's joints with the id to use, its parent joint, its rest position and the share of the skin's weight it carries.
+
+This arm is skinned by envelope to three joint objects, and `kiln export arm.scene.yaml -o arm.glb` writes it as a glTF skin whose joints are the nodes `shoulder`, `elbow` and `wrist`:
+
+<!-- kiln: arm.scene.yaml export=arm.glb -->
+```yaml
+version: 4
+name: Arm
+layers:
+  - name: arm
+    objects:
+      - id: cam
+        "y": 0.8
+        posZ: 4
+        camera:
+          fov: 40
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: shoulder
+        "y": 0.1
+        children:
+          - id: elbow
+            "y": 0.5
+            children:
+              - id: wrist
+                "y": 0.5
+      - id: sleeve
+        "y": 0.6
+        mesh: capsule
+        skin:
+          joints: [shoulder, elbow, wrist]
+```
+
+A scene places the model as `puppet`, and a cutscene bends its joints toward a goal with an `ik` track and turns the wrist with an animation clip:
+
+<!-- kiln: puppet.scene.yaml -->
+```yaml
+version: 4
+name: Puppet
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.8
+        posZ: 4
+        camera:
+          fov: 45
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: puppet
+        model: arm.glb
+      - id: goal
+        x: 0.6
+        "y": 0.7
+```
+
+<!-- kiln: reach.cutscene.yaml scene=puppet.scene.yaml expect=anim-model-joint -->
+```yaml
+version: 2
+kind: timeline
+scene: puppet.scene.yaml
+length: 1s
+tracks:
+  - id: reach
+    kind: ik
+    upper: puppet/shoulder
+    lower: puppet/elbow
+    end: puppet/wrist
+    clips:
+      - {start: 0s, duration: 1s, easeIn: 500ms, target: goal, pole: [0, 0.6, 1]}
+  - id: twist
+    kind: animation
+    target: puppet/wrist
+    clips:
+      - {start: 0s, duration: 1s, animation: twist.animation.yaml}
+```
+
+<!-- kiln: twist.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 1
+tracks:
+  - property: rotY
+    keys: [{time: 0, value: 0}, {time: 1, value: 0.5}]
+```
+
+kiln renders, checks, inspects and exports the pose, and the skinned sleeve's bounds follow the joints. NSGo Game's timeline player and `game check` resolve only scene object ids, so each model node a cutscene names carries a warning that the cutscene does not play outside kiln yet; keep the ids, they are a known NSGo Game gap. A `spring` track on model nodes plays only when its tip's parent is its root, since the player walks from tip to root by id (an `anim-model-joint` error otherwise).
+
+<!-- kiln: output check puppet.scene.yaml -anim reach.cutscene.yaml -->
+```text
+reach.cutscene.yaml:8:5: warning anim-model-joint: "puppet/shoulder" names glTF node 2 of "puppet"'s model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet; fix: keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects
+reach.cutscene.yaml:9:5: warning anim-model-joint: "puppet/elbow" names glTF node 3 of "puppet"'s model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet; fix: keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects
+reach.cutscene.yaml:10:5: warning anim-model-joint: "puppet/wrist" names glTF node 4 of "puppet"'s model; kiln poses it, but NSGo Game's timeline player and game check resolve only scene object ids, so this cutscene does not play outside kiln yet; fix: keep the id: kiln plays it, and its support in NSGo Game is a known gap; for a cutscene NSGo Game plays today, build the rig from scene objects
+```
+
+<!-- kiln: output inspect puppet.scene.yaml -skins -->
+```text
+scene: 4 objects, 1 drawables, 2048 triangles, 1 lights, 2 cameras
+bounds: [-0.5, -0.4, -0.5] to [0.5, 1.6, 0.5]
+camera: view at [0, 0.8, 4] looking [0, 0, -1]
+light: key directional
+islands: 1, 0 not grounded
+skin puppet "sleeve": 3 joints, 1 parts, 1122 vertices, up to 3 influences per vertex, 0 invalid weights, 0 with influences past the fourth dropped
+  joint 0 puppet/shoulder: parent -1, rest [0, 0.1, 0], 759 vertices, weight share 0.4992
+  joint 1 puppet/elbow: parent 0, rest [0, 0.6, 0], 759 vertices, weight share 0.3257
+  joint 2 puppet/wrist: parent 1, rest [0, 1.1, 0], 462 vertices, weight share 0.1752
+```
+
 ### Composition order
 
 Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. At each t the timeline player sets the actor tracks, then the animation tracks, then the activation tracks; it then solves the ik tracks in file order, turning the upper and lower joints from wherever the other tracks left them, and last places the cutscene camera. A rotation is Rz·Ry·Rx of `rotX`, `rotY` and `rotZ`, as in the scene file; a property no track keys keeps its rest value. To orbit a camera, turn an empty parent of it, or use a camera track's `orbit`.
@@ -308,7 +427,10 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `resolution` | Voxels along the longest side of the sampled box, 12 to 160, 48 when absent; `-resolution` overrides it. Detail smaller than about two voxels is lost. |
 | `smoothness` | The blend radius k in metres every primitive uses unless it sets its own `k`; 0 (the default) joins shapes with hard edges. |
 | `mirror` | `x`, `y` or `z`: every primitive also exists reflected across the plane through the origin normal to that axis, and the mesh comes out exactly symmetric. |
-| `color`, `roughness`, `metallic` | The material: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
+| `color`, `roughness`, `metallic` | The document's material, which primitives without a `material` use: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
+| `materials` | Optional named materials, each a `name` and its own `color`, `roughness` and `metallic`; a key it leaves out falls back to the document's. The name `default` is reserved for the document's material. |
+| `bones` | Optional skeleton, each bone a `name`, a `head` and a `tail` (where the joint sits and where the bone points), and a `parent` naming a bone listed before it (a root without). At most 128 bones; see [Rigging a sculpt](#rigging-a-sculpt). |
+| `skinBlend` | The radius in metres over which bone weights blend between primitives, independent of their `k`; the larger of `smoothness` and two voxels when absent. |
 | `primitives` | The shapes, combined in order into one solid. |
 
 Each primitive has a `shape` and the keys that shape reads:
@@ -324,8 +446,135 @@ Each primitive has a `shape` and the keys that shape reads:
 - `op` is `union` (the default), `subtract` or `intersect`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract` or `intersect`.
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
 - `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size.
+- `material` names one of `materials` for this primitive (or `default`, the document's material, the same as leaving it out), and `color` overrides the colour of its material for this primitive alone. A subtract or intersect paints the surface it cuts only when it sets one of them; without, the cut keeps the colour of what it cuts into.
+- `bone` names the bone the primitive's surface follows, and `mirrorBone`, on a mirrored primitive only, the bone its reflection follows (`bone` when absent), such as `arm.L` and `arm.R`.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology.
+Colours blend across the same band as the surface: where two primitives meet over k metres their colours mix smoothly, and away from any blend each primitive keeps its own. When the primitives' colours differ, the mesh carries them as per-vertex colours (glTF `COLOR_0`) and every material's base colour is white, since glTF multiplies the two. When the primitives use more than one material, each triangle goes to the material that owns most of the surface at its centre, so the colour changes smoothly but the roughness and metallic change along triangle edges in the middle of the band, and the `.glb` holds one primitive per material, in the order of `materials` after the document's own, named `<name>_<material>`. Colours and materials are evaluated after `-smooth`, `-decimate` and the other modifiers, on the final vertices, and `-json` reports `materials` (each with its triangle count) and `vertexColors`. With `-color-texture` and a size, a power of two from 64 to 2048, the blended colours are baked instead into one base-colour texture every material samples, over UVs unwrapped before the mesh is split by material, and the `.glb` carries no `COLOR_0`; `-json` then reports `colorTexture`, with its `size` and the `coverage` of its texels by triangles. The UV charts are packed to fill that texture with 8 texels between them, so every chart keeps texels of its own; when the charts do not fit the size, `kiln sculpt` reports a `sculpt-color-texture-size` error and writes nothing, and `auto` tries 1024 and 2048 before it gives up. When every primitive has the same colour there is nothing to bake: a size still unwraps the UVs, and `kiln sculpt` reports a `sculpt-color-texture-skipped` info. An `.obj` or `.stl` keeps neither and is written as one watertight mesh, which `kiln sculpt` reports as an `export-attribute-dropped` warning.
+
+<!-- kiln: beetle.sculpt.yaml -->
+```yaml
+version: 1
+name: beetle
+resolution: 32
+smoothness: 0.1
+mirror: x
+color: '#e0b090'
+roughness: 0.6
+materials:
+  - name: shell
+    color: '#2b2b30'
+    roughness: 0.25
+    metallic: 0.6
+  - name: skin
+primitives:
+  - shape: sphere
+    pos: [0, 0.35, 0.45]
+    radius: 0.25
+    material: skin
+  - shape: ellipsoid
+    pos: [0, 0.35, -0.1]
+    radii: [0.35, 0.28, 0.45]
+    material: shell
+  - shape: capsule
+    a: [0.3, 0.25, 0]
+    b: [0.6, 0, 0]
+    radius: 0.06
+    color: '#c03020'
+```
+
+The head and shell blend from skin to dark shell across the 0.1 m band, and the legs are red in the document's material, so the `.glb` has three primitives: `beetle_default` (the legs), `beetle_shell` and `beetle_skin`.
+
+### Rigging a sculpt
+
+With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
+
+<!-- kiln: leg.sculpt.yaml -->
+```yaml
+version: 1
+name: leg
+resolution: 32
+smoothness: 0.04
+skinBlend: 0.08
+color: '#c8a080'
+bones:
+  - name: hip
+    head: [0, 1.0, 0]
+    tail: [0, 0.55, 0]
+  - name: knee
+    parent: hip
+    head: [0, 0.55, 0]
+    tail: [0, 0.1, 0]
+  - name: ankle
+    parent: knee
+    head: [0, 0.1, 0]
+    tail: [0, 0.0, 0.15]
+primitives:
+  - shape: capsule
+    a: [0, 1.0, 0]
+    b: [0, 0.55, 0]
+    radius: 0.09
+    radiusB: 0.07
+    bone: hip
+  - shape: capsule
+    a: [0, 0.55, 0]
+    b: [0, 0.1, 0]
+    radius: 0.07
+    radiusB: 0.05
+    bone: knee
+  - shape: ellipsoid
+    pos: [0, 0.05, 0.06]
+    radii: [0.06, 0.05, 0.12]
+    bone: ankle
+```
+
+A vertex's weights follow the same blend as its colour: each primitive's share of the surface goes to its bone, a `subtract` or `intersect` with a `bone` owning the surface it cuts (a mouth bound to a jaw) whether or not it sets `color` or `material`, and a cut without one leaving the weights of what it cuts, so the thigh follows `hip` alone and the knee blends `hip` into `knee` across the band. The band is `skinBlend` wide wherever that is wider than the primitives' `k`, so a hard joint still bends smoothly without changing the surface. The share of a primitive without a `bone` is spread over the bones nearest it, by distance to each bone's segment from `head` to `tail`, mostly to bones within four `skinBlend` of the vertex and smoothly to the rest by inverse-square distance, and a sculpt whose primitives bind no bone is weighted that way throughout. Each vertex keeps its four strongest bones. Weights and joints are evaluated after the modifiers, so `-center`, `-ground` and `-normalize-size` move the joints with the vertices, and `-json` reports `bones`, each with the vertices it influences, and `maxInfluences`; the skin checks of `kiln inspect -skins` run on the result, and an `.obj` or `.stl` keeps only the rest pose.
+
+A scene loads the file with `model:`, and a cutscene poses the bones by their node paths, `<object>/<bone>`, as it poses any glTF model's joints:
+
+<!-- kiln: runner.scene.yaml -->
+```yaml
+version: 4
+name: Runner
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.6
+        posZ: 3
+        camera:
+          fov: 45
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: hero
+        model: leg.glb
+      - id: ball
+        "y": 0.35
+        posZ: 0.45
+```
+
+<!-- kiln: kick.cutscene.yaml scene=runner.scene.yaml expect=anim-model-joint -->
+```yaml
+version: 2
+kind: timeline
+scene: runner.scene.yaml
+length: 1s
+tracks:
+  - id: kick
+    kind: ik
+    upper: hero/hip
+    lower: hero/knee
+    end: hero/ankle
+    clips:
+      - {start: 0s, duration: 1s, easeIn: 500ms, target: ball, pole: [0, 0.6, -1]}
+```
+
+The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutscene.yaml -track hero/ankle` shows, with the `anim-model-joint` warnings every model node path carries. NSGo Game draws skinned parts without vertex colours, so for a boned sculpt whose primitives' colours differ `kiln sculpt` bakes the colours into a 512-texel base-colour texture by default (`-color-texture auto`), and a rigged sculpt keeps its colour changes in kiln and in the game while a cutscene bends it. With `-color-texture off` the file keeps `COLOR_0`, is drawn in its white base colour (a `model-dropped-content` warning where a scene loads it), and `kiln sculpt` warns `sculpt-skin-colors`.
+
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
 
 ## Common mistakes
 
@@ -486,7 +735,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 - `-passes beauty,unlit,depth,normal,id|all` renders multiple AOV passes in one run on a shared session (`<out>.<pass>.png`), writing an `idMap` (`#rrggbb` to object id) whenever `id` is included; `-depth-range near,far` controls linear depth contrast.
 - `-shading lit|clay|unlit|depth|normal|id` selects shading (`clay` applies a neutral matte grey override material while keeping lights and shadows); `-wireframe` (with optional `-wireframe-color #rrggbb`) overlays depth-tested 1 px triangle edges independent of `-ss`; `-renderer pathtrace` renders through NSGo Game's offline CPU path tracer with `-spp`, `-bounces` and `-seed`.
 - `-view front|back|right|left|top|bottom|iso` and `-frame-object <id>` auto-frame Blender-style orthographic or isometric viewpoints without editing the scene camera; `kiln views` writes a labelled multi-angle turnaround sheet, `kiln turntable` orbits 360° into frames/sheet/GIF/MP4 without a cutscene, `kiln inspect -pick` / `-measure` raycast screen pixels and measure closest surface distances, and `kiln diff` compares two PNGs with metrics and a visual diff.
-- `-motion-blur N` (1–64) and `-shutter F` (`(0, 1]`, default 0.5) average N sub-frame poses per frame around the frame time; `-panorama equirect` renders 6 90° cube faces of `ceil(W/pi)` px into a 2:1 equirectangular image (perspective cameras only).
+- `-motion-blur N` (1–64) and `-shutter F` (`(0, 1]`, default 0.5) average N sub-frame poses per frame around the frame time; each sub-frame is a full render, so CPU time grows with N, but frames up to 0.5 megapixels (output size times `-ss` squared) render up to four sub-frames at once on copies of the scene, with the same pixels; `-panorama equirect` renders 6 90° cube faces of `ceil(W/pi)` px into a 2:1 equirectangular image (perspective cameras only).
 - Unbaked `reflectionProbe` and `lightProbeGrid` objects are baked automatically at the authored pose when `-probes auto` (default) is active and cached under `<user cache dir>/kiln/probes` by content hash (`-probes off` skips baking). Static lightmaps are baked offline with `kiln bake <scene.yaml>`, writing `<scene>.lightmaps.yaml` beside the scene, which `render`, `frames`, `inspect` and `check` load automatically. `kiln export <scene.yaml> -o <out.glb>` exports a built scene (and optional `-anim` cutscene sampled at `-fps`) to a binary glTF 2.0 file.
 - A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
 
@@ -498,7 +747,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, and `render` draws.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, and `render` draws.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -527,9 +776,13 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-inside` | scene | warning | The camera is inside an object. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
+| `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them, and summed over every `JOINTS_n`/`WEIGHTS_n` set. |
+| `skin-influences-dropped` | scene | warning | A glTF skin gives vertices more than four influences (`JOINTS_1`/`WEIGHTS_1` or a later set). NSGo Game reads only `JOINTS_0`/`WEIGHTS_0` and renormalises them, so kiln and the game draw those vertices without the rest; the message names the joints weighted only there. |
+| `skin-joint-unweighted` | scene | info | Joints of a skin carry no vertex weight in any set, listed by the id a cutscene names them by; end effectors and helper joints are fine. |
 | `anim-parse` | anim | error | NSGo Game does not accept the cutscene or an animation file: an unknown key, a wrong type, a missing or out-of-range value; or the cutscene plays a video, or names an animation outside its directory. |
 | `anim-scene-mismatch` | anim | warning | The cutscene's `scene` does not name the scene being rendered; the fix gives the path that does. |
-| `anim-node-missing` | anim or sweep | error | No object has this id; the fix names the nearest one. In the sweep stage the id came from `-track`. |
+| `anim-node-missing` | anim or sweep | error | No object has this id, or a node-path id names no built node of the model (a missing or shared name, an index out of range, a node outside `modelNode`); the fix names the nearest id and, for a model, its joints, and for a misspelt model object in a node path, the nearest node path. In the sweep stage the id came from `-track`. |
+| `anim-model-joint` | anim | warning or error | A track names a glTF model node by node path (`<object>/<name>` or `<object>/#<index>`): kiln poses it, but NSGo Game's timeline player and `game check` resolve only scene object ids, so the cutscene does not play outside kiln yet (warning, once per id). An error for a `spring` track on model nodes whose tip's parent is not its root, which the player cannot walk. |
 | `anim-bad-prop` | anim | error | An animation file keys a property the 3D timeline player does not animate (not one of the nine transform fields or `light.*`, `camera.*`, `material.*`, `morph.*`), or keys one with frames or unsupported colour keys. |
 | `keys-invalid` | anim | error | An animation file's keys are invalid, such as times out of order. |
 | `ik-chain-broken` | anim | error | `lower` is not a child of `upper`, `end` is not a child of `lower`, or a bone has no length. |
@@ -554,3 +807,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
 | `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
+| `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-mirror` on a skinned part (its joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular. Nothing is written; the fix names the flag to drop. |
+| `sculpt-skin-colors` | export | warning | `kiln sculpt -color-texture off` wrote a boned sculpt whose primitives' colours differ: NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour. The fix is `-color-texture auto` or a size, which bakes the colours into a base-colour texture. |
+| `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours; nothing is written. The fix is a larger `-color-texture`, or `-decimate` or `-target-tris` to cut the number of charts. |
+| `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |
+| `export-attribute-dropped` | export | warning | The output file cannot carry something the meshes have: an `.obj` or `.stl` writes no materials, so it drops every material map, the base colour map included, as well as skins (the rest pose is written) and vertex colours, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped of the meshes and their materials, such as a KTX2-only texture or a custom shader. `kiln mesh` writes the visible meshes only, so the cameras, lights and other scene objects it leaves out are not reported. |

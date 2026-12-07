@@ -277,7 +277,8 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				var sf *sampledFrame
 				var ferr error
 				if o.wantsBeauty() {
-					sf, ferr = renderSampledFrame(in.sc, in.clip, sess, c, o, t, &warnedFOV)
+					// Every camera renders its sub-frames on the main scene: replicas would need the same active camera.
+					sf, ferr = renderSampledFrame(in.sc, in.clip, sess, nil, c, o, t, &warnedFOV)
 				} else {
 					sf = &sampledFrame{}
 					if in.clip != nil {
@@ -386,7 +387,11 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if o.wantsBeauty() {
-			sf, ferr = renderSampledFrame(in.sc, in.clip, sess, c, o, t, &warnedFOV)
+			pool := newSubframePool(replicaBuilder(scenePath, c, o, in.sc, sceneOverrides(o)))
+			sf, ferr = renderSampledFrame(in.sc, in.clip, sess, pool, c, o, t, &warnedFOV)
+			if err := pool.Close(); err != nil && ferr == nil {
+				ferr = err
+			}
 		} else {
 			sf = &sampledFrame{}
 			if in.clip != nil {

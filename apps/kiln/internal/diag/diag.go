@@ -29,6 +29,8 @@ const (
 	StageInspect = "inspect"
 	StageRender  = "render"
 	StageBake    = "bake"
+	StageMesh    = "mesh"
+	StageExport  = "export"
 )
 
 // Codes. A code is a stable kebab-case id that agents and tests match on; its meaning never changes once released.
@@ -65,6 +67,10 @@ const (
 	CodeCameraInside = "camera-inside"
 	CodeFloatingPart = "floating-part"
 	CodeCoarseShadow = "coarse-shadow"
+	// skins, checked on the built scene
+	CodeSkinWeightsInvalid    = "skin-weights-invalid"
+	CodeSkinJointUnweighted   = "skin-joint-unweighted"
+	CodeSkinInfluencesDropped = "skin-influences-dropped"
 
 	// animation: the cutscene and its animation files against the scene
 	CodeAnimParse         = "anim-parse"
@@ -77,6 +83,7 @@ const (
 	CodeIKTargetInChain   = "ik-target-in-chain"
 	CodeScaledJoint       = "scaled-joint"
 	CodePivotOffAxis      = "pivot-off-axis"
+	CodeAnimModelJoint    = "anim-model-joint"
 
 	// sweep over every frame
 	CodeIKUnreachable = "ik-unreachable"
@@ -102,6 +109,15 @@ const (
 	CodeAssetMissingUV     = "asset-missing-uv"
 	CodeAssetNotWatertight = "asset-not-watertight"
 	CodeAssetNotGrounded   = "asset-not-grounded"
+
+	// mesh modifiers and mesh export
+	CodeMeshModifierUnsupported = "mesh-modifier-unsupported"
+	CodeExportAttributeDropped  = "export-attribute-dropped"
+
+	// sculpt
+	CodeSculptSkinColors          = "sculpt-skin-colors"
+	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"
+	CodeSculptColorTextureSize    = "sculpt-color-texture-size"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

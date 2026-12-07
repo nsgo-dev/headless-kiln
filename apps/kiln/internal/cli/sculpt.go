@@ -2,15 +2,16 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -22,7 +23,7 @@ import (
 var sculptCommand = &command{
 	name:    "sculpt",
 	args:    "<file.sculpt.yaml>",
-	summary: "Generate a watertight organic 3D mesh from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl",
+	summary: "Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl",
 	define:  defineSculpt,
 }
 
@@ -38,6 +39,15 @@ type sculptResult struct {
 	UVCharts  int                           `json:"uvCharts,omitempty"`
 	Bounds    *scene.Box                    `json:"bounds,omitempty"`
 	Topology  map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
+	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
+	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
+	VertexColors bool `json:"vertexColors"`
+	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
+	ColorTexture *scene.SculptColorTexture `json:"colorTexture,omitempty"`
+	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
+	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
+	MaxInfluences int                    `json:"maxInfluences,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -53,6 +63,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		center        bool
 		ground        bool
 		normalizeSize float64
+		colorTexture  string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
@@ -66,6 +77,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
+	fs.StringVar(&colorTexture, "color-texture", "auto", "bake blended vertex colours into a base-colour texture of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -88,6 +100,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative, got %v", normalizeSize)
+		}
+		colorTexSize, err := parseColorTextureSize(colorTexture)
+		if err != nil {
+			return err
 		}
 
 		inPath := args[0]
@@ -125,48 +141,138 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			return usagef("-o %q must end with .glb, .obj or .stl", out)
 		}
+		if colorTexSize > 0 && format != "glb" {
+			return usagef("-color-texture %s needs a .glb output; an .%s carries no materials", colorTexture, format)
+		}
 
-		mat, err := sculptMaterial(&sdoc)
+		field, err := scene.CompileSculpt(&sdoc, resolution)
 		if err != nil {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		mesh, _, err := scene.BuildSculptMesh(&sdoc, resolution)
+		mesh, _, err := field.Polygonize()
 		if err != nil {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		sc := scene.WrapSculptAsScene(sdoc.Name, mesh, mat)
+		// The colours are baked only when they differ; auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
+		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
+		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows from 512 until the charts fit, an explicit size is kept or refused.
+		bakeSize, bakeMax := 0, 0
+		switch {
+		case colorTexture == "auto" && skinColors:
+			bakeSize, bakeMax = 512, 2048
+		case colorTexSize > 0 && field.ColorsVary():
+			bakeSize, bakeMax = colorTexSize, colorTexSize
+		case colorTexSize > 0:
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Info,
+				Code:     diag.CodeSculptColorTextureSkipped,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: every primitive has the same colour, so -color-texture %d baked no texture; the material's base colour carries it, and the UVs were still unwrapped", sdoc.Name, colorTexSize),
+			})
+		}
+
+		sc := scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
 			},
-			UnwrapUV:      unwrapUV,
-			Center:        center,
-			Ground:        ground,
-			NormalizeSize: float32(normalizeSize),
+			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels.
+			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,
+			UnwrapAtlasSize: bakeSize,
+			UnwrapAtlasMax:  bakeMax,
+			Center:          center,
+			Ground:          ground,
+			NormalizeSize:   float32(normalizeSize),
 		})
+		if ae, ok := errors.AsType[*scene.AtlasTooSmallError](err); ok {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Error,
+				Code:     diag.CodeSculptColorTextureSize,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel colour texture with room between them, so their colours would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
+				Fix:      "use a larger -color-texture, or -decimate or -target-tris to cut the number of charts",
+			})
+			return a.finish(asJSON, &doc, &doc.result)
+		}
 		if err != nil {
 			return err
+		}
+		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Only .glb carries materials; .obj and .stl stay one welded mesh so the file is watertight by index.
+		paint, err := scene.PaintSculpt(sc, field, rep.Transform, format == "glb")
+		if err != nil {
+			return err
+		}
+		doc.Materials = paint.Materials
+		doc.VertexColors = paint.VertexColors
+		if bakeSize > 0 {
+			ct, err := scene.BakeSculptColors(sc, rep.UVAtlasSize)
+			if err != nil {
+				return err
+			}
+			doc.ColorTexture = &ct
+			doc.VertexColors = false
+		} else if skinColors {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeSculptSkinColors,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: the mesh is skinned and its colours differ, but NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour", sdoc.Name),
+				Fix:      "use -color-texture auto or a size to bake the colours into a base-colour texture",
+			})
+		}
+		// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
+		if field.HasBones() {
+			skin, err := scene.SkinSculpt(sc, field, rep.Transform)
+			if err != nil {
+				return err
+			}
+			doc.Bones = skin.Bones
+			doc.MaxInfluences = skin.MaxInfluences
+			for _, d := range scene.SkinCheckDiagnostics(sc) {
+				d.File = inPath
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
 		}
 
 		var outBytes []byte
 		switch format {
 		case "glb":
-			var buf bytes.Buffer
-			if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
-				return err
+			if scene.NeedsFullGLBExport(sc.Built) {
+				// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: upstream's exporter writes no glTF skins.
+				if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
+					return err
+				}
+			} else {
+				var buf bytes.Buffer
+				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
+					return err
+				}
+				outBytes = buf.Bytes()
 			}
-			outBytes = buf.Bytes()
+			if paint.GLBMaterialNames != nil {
+				if outBytes, err = scene.RenameGLBMaterials(outBytes, paint.GLBMaterialNames); err != nil {
+					return err
+				}
+			}
 		case "obj":
+			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, format, paint)...)
 			outBytes, _, err = scene.EncodeOBJ(sc.Built)
 			if err != nil {
 				return err
 			}
 		case "stl":
+			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, format, paint)...)
 			outBytes, _, err = scene.EncodeSTL(sc.Built)
 			if err != nil {
 				return err
@@ -211,37 +317,41 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// sculptMaterial builds the sculpt's material from its color, roughness and metallic keys. A bad value is a *scene.SculptFieldError, so it is reported on its line like any other sculpt file problem rather than as a command-line usage error.
-func sculptMaterial(sdoc *scene.SculptDoc) (scenemodel.Material, error) {
-	mat := scenemodel.Material{
-		BaseColor: math3d.Vec4{X: 0.72, Y: 0.70, Z: 0.68, W: 1},
-		Roughness: 0.55,
-		Metallic:  0.0,
+// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials and the skin a sculpt has that an .obj or .stl output cannot carry.
+func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	add := func(object, what string) {
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageExport,
+			Object:   object,
+			Message:  fmt.Sprintf("%s: the %s output drops %s", object, format, what),
+			Fix:      "write .glb to keep the sculpt's colours, materials and bones",
+		})
 	}
-	if strings.TrimSpace(sdoc.Color) != "" {
-		col, err := parseNamedHexColor("color", sdoc.Color)
-		if err != nil {
-			return mat, &scene.SculptFieldError{Field: "color", Msg: fmt.Sprintf("must be an sRGB '#rrggbb', got %q", sdoc.Color)}
-		}
-		mat.BaseColor = math3d.Vec4{
-			X: srgbByteToLinear(col.R),
-			Y: srgbByteToLinear(col.G),
-			Z: srgbByteToLinear(col.B),
-			W: 1,
-		}
+	for _, dr := range scene.MeshFormatDrops(sc.Built) {
+		add(dr.Object, dr.What)
 	}
-	for _, f := range []struct {
-		key string
-		v   *float64
-		dst *float32
-	}{{"roughness", sdoc.Roughness, &mat.Roughness}, {"metallic", sdoc.Metallic, &mat.Metallic}} {
-		if f.v == nil {
-			continue
+	if len(paint.Materials) > 1 {
+		names := make([]string, len(paint.Materials))
+		for i, m := range paint.Materials {
+			names[i] = m.Name
 		}
-		if !(*f.v >= 0 && *f.v <= 1) {
-			return mat, &scene.SculptFieldError{Field: f.key, Msg: fmt.Sprintf("must be between 0 and 1, got %v", *f.v)}
-		}
-		*f.dst = float32(*f.v)
+		add(sc.Built.Drawables[0].Object, "the materials "+strings.Join(names, ", ")+"; the surface is written as one mesh")
 	}
-	return mat, nil
+	return out
+}
+
+// parseColorTextureSize validates the -color-texture value v and returns its size in texels, or 0 for auto and off.
+func parseColorTextureSize(v string) (int, error) {
+	switch v {
+	case "auto", "off":
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 64 || n > 2048 || n&(n-1) != 0 {
+		return 0, usagef("-color-texture must be auto, off or a power of two from 64 to 2048, got %q", v)
+	}
+	return n, nil
 }

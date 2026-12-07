@@ -95,13 +95,13 @@ func isDescendantOrSelf(node, ancestor *scene3d.Node) bool {
 	return false
 }
 
+// drawableWorldBounds returns the world bounds of d's vertices at the current pose, skinned parts through their joints (see partWorldPositions).
 func drawableWorldBounds(d *scenemodel.Drawable) (math3d.AABB, bool) {
-	wm := d.Node.WorldMatrix()
 	var box math3d.AABB
 	have := false
+	var jm []math3d.Mat4
 	for pi := range d.Parts {
-		for _, pos := range d.Parts[pi].Mesh.Positions {
-			wp := wm.TransformPoint(pos)
+		for _, wp := range partWorldPositions(d, pi, &jm) {
 			if !have {
 				box = math3d.AABB{Min: wp, Max: wp}
 				have = true
