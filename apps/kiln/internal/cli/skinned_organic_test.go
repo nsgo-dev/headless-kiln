@@ -708,7 +708,7 @@ func TestMeshModifiersKeepGLBVertexColorsCLI(t *testing.T) {
 		}
 		return data
 	}
-	for _, args := range [][]string{
+	for i, args := range [][]string{
 		{"-mirror", "x"},
 		{"-subdivide", "1"},
 		{"-decimate", "0.5"},
@@ -716,7 +716,8 @@ func TestMeshModifiersKeepGLBVertexColorsCLI(t *testing.T) {
 		{"-smooth", "3"},
 		{"-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground"},
 	} {
-		run(strings.Join(args, "")+".glb", args...)
+		// Named by index: joined flags contain ':', which Windows forbids in file names.
+		run("case"+strconv.Itoa(i)+".glb", args...)
 	}
 	all := []string{"-mirror", "x", "-subdivide", "1", "-decimate", "0.5", "-unwrap-uv", "-smooth", "3"}
 	first, second := run("all1.glb", all...), run("all2.glb", all...)

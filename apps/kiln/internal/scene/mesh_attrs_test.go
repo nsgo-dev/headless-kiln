@@ -115,11 +115,10 @@ func TestSubdivideExtrasBlendsParentCorners(t *testing.T) {
 		Indices:   []uint32{0, 1, 2, 0, 2, 3},
 	}
 	vc := []math3d.Vec4{{X: 1, W: 1}, {Y: 1, W: 1}, {Z: 1, W: 1}, {X: 1, Y: 1, W: 0}}
-	sm, err := m.Subdivide(1)
+	sm, ex, err := subdivideWithExtras(m, 1, vertexExtras{Colors: vc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ex := subdivideExtras(m, sm, 1, vertexExtras{Colors: vc})
 	if len(ex.Colors) != len(sm.Positions) {
 		t.Fatalf("%d vertex colors for %d positions", len(ex.Colors), len(sm.Positions))
 	}
@@ -145,6 +144,156 @@ func TestSubdivideExtrasBlendsParentCorners(t *testing.T) {
 		}
 		if !near(ex.Colors[i], w) {
 			t.Errorf("vertex %v color = %v, want %v", p, ex.Colors[i], w)
+		}
+	}
+}
+
+// faceColoredCube returns a unit cube whose six faces each have their own (div+1)^2 grid of vertices and one distinct vertex colour, with flat per-face normals or, when smooth, the same normal for every vertex at a position, and no UVs or Mesh.Colors: the low-poly glTF case whose colour seams live only in Part.VertexColors.
+func faceColoredCube(div int, smooth bool) (render3d.Mesh, []math3d.Vec4) {
+	faces := []struct{ n, u, v math3d.Vec3 }{
+		{math3d.Vec3{X: 1}, math3d.Vec3{Z: -1}, math3d.Vec3{Y: 1}},
+		{math3d.Vec3{X: -1}, math3d.Vec3{Z: 1}, math3d.Vec3{Y: 1}},
+		{math3d.Vec3{Y: 1}, math3d.Vec3{X: 1}, math3d.Vec3{Z: -1}},
+		{math3d.Vec3{Y: -1}, math3d.Vec3{X: 1}, math3d.Vec3{Z: 1}},
+		{math3d.Vec3{Z: 1}, math3d.Vec3{X: 1}, math3d.Vec3{Y: 1}},
+		{math3d.Vec3{Z: -1}, math3d.Vec3{X: -1}, math3d.Vec3{Y: 1}},
+	}
+	palette := []math3d.Vec4{{X: 1, W: 1}, {Y: 1, W: 1}, {Z: 1, W: 1}, {X: 1, Y: 1, W: 1}, {Y: 1, Z: 1, W: 1}, {X: 1, Z: 1, W: 1}}
+	var m render3d.Mesh
+	var vc []math3d.Vec4
+	for fi, f := range faces {
+		base := uint32(len(m.Positions))
+		for i := 0; i <= div; i++ {
+			for j := 0; j <= div; j++ {
+				s, t := float32(j)/float32(div)-0.5, float32(i)/float32(div)-0.5
+				p := f.n.Scale(0.5).Add(f.u.Scale(s)).Add(f.v.Scale(t))
+				n := f.n
+				if smooth {
+					n = p.Norm()
+				}
+				m.Positions = append(m.Positions, p)
+				m.Normals = append(m.Normals, n)
+				vc = append(vc, palette[fi])
+			}
+		}
+		row := uint32(div + 1)
+		for i := range uint32(div) {
+			for j := range uint32(div) {
+				a := base + i*row + j
+				m.Indices = append(m.Indices, a, a+1, a+row+1, a, a+row+1, a+row)
+			}
+		}
+	}
+	return m, vc
+}
+
+// mixedTriangles counts the triangles of m whose corners do not all have the same vertex colour.
+func mixedTriangles(m render3d.Mesh, vc []math3d.Vec4) int {
+	mixed := 0
+	for i := 0; i+2 < len(m.Indices); i += 3 {
+		a, b, c := vc[m.Indices[i]], vc[m.Indices[i+1]], vc[m.Indices[i+2]]
+		if a != b || b != c {
+			mixed++
+		}
+	}
+	return mixed
+}
+
+func TestSubdivideKeepsVertexColorSeams(t *testing.T) {
+	for _, smooth := range []bool{false, true} {
+		m, vc := faceColoredCube(1, smooth)
+		for levels := 1; levels <= 2; levels++ {
+			b := colorBuilt(m, vc)
+			if _, err := ApplyMeshModifiers(b, MeshProcessOptions{SubdivideLevels: levels}); err != nil {
+				t.Fatal(err)
+			}
+			p := b.Drawables[0].Parts[0]
+			if len(p.VertexColors) != len(p.Mesh.Positions) {
+				t.Fatalf("%d vertex colors for %d positions", len(p.VertexColors), len(p.Mesh.Positions))
+			}
+			if len(p.Mesh.UVs) != 0 || len(p.Mesh.UV2s) != 0 || len(p.Mesh.Colors) != 0 {
+				t.Errorf("subdivide left carrier attributes on the mesh: %d UVs, %d UV2s, %d colors", len(p.Mesh.UVs), len(p.Mesh.UV2s), len(p.Mesh.Colors))
+			}
+			// Upstream splits the same seams when it sees them in Mesh.Colors, so the vertex counts agree.
+			withColors := cloneMesh(m)
+			for _, c := range vc {
+				withColors.Colors = append(withColors.Colors, quantizeColor(c))
+			}
+			ref, err := withColors.Subdivide(levels)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(ref.Positions) != len(p.Mesh.Positions) {
+				t.Errorf("smooth=%v levels=%d: %d vertices, upstream with Mesh.Colors has %d", smooth, levels, len(p.Mesh.Positions), len(ref.Positions))
+			}
+			if n := mixedTriangles(p.Mesh, p.VertexColors); n != 0 {
+				t.Errorf("smooth=%v levels=%d: %d of %d triangles mix face colours", smooth, levels, n, len(p.Mesh.Indices)/3)
+			}
+		}
+	}
+}
+
+func TestSubdivideVertexColorsMatchUpstreamColors(t *testing.T) {
+	// Both colour kinds start equal, so upstream's interpolation of Mesh.Colors is the reference for VertexColors, up to its 8-bit rounding at each level.
+	for levels := 1; levels <= 2; levels++ {
+		m, vc := coloredSphere(math3d.Vec3{}, 0.5, 12, 8)
+		for i := range vc {
+			vc[i] = math3d.Vec4{X: float32((i/3)%2) * 1, Y: float32(i % 2), Z: 0.25, W: 1}
+			m.Colors[i] = quantizeColor(vc[i])
+		}
+		sm, ex, err := subdivideWithExtras(m, levels, vertexExtras{Colors: vc})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ex.Colors) != len(sm.Positions) || len(sm.Colors) != len(sm.Positions) {
+			t.Fatalf("%d vertex colors and %d mesh colors for %d positions", len(ex.Colors), len(sm.Colors), len(sm.Positions))
+		}
+		worst := 0
+		for i, c := range ex.Colors {
+			got, want := quantizeColor(c), sm.Colors[i]
+			for shift := 0; shift < 32; shift += 8 {
+				d := int((got>>shift)&0xFF) - int((want>>shift)&0xFF)
+				worst = max(worst, d, -d)
+			}
+		}
+		if worst > levels {
+			t.Errorf("levels=%d: vertex colours differ from upstream's Mesh.Colors by up to %d/255", levels, worst)
+		}
+	}
+}
+
+func TestDecimateKeepsVertexColorWedges(t *testing.T) {
+	for _, smooth := range []bool{false, true} {
+		for _, ratio := range []float32{0.99, 0.9, 0.5} {
+			m, vc := faceColoredCube(3, smooth)
+			b := colorBuilt(m, vc)
+			if _, err := ApplyMeshModifiers(b, MeshProcessOptions{DecimateRatio: ratio}); err != nil {
+				t.Fatal(err)
+			}
+			p := b.Drawables[0].Parts[0]
+			if len(p.VertexColors) != len(p.Mesh.Positions) {
+				t.Fatalf("%d vertex colors for %d positions", len(p.VertexColors), len(p.Mesh.Positions))
+			}
+			if len(p.Mesh.Colors) != 0 {
+				t.Errorf("decimate left %d stand-in mesh colors", len(p.Mesh.Colors))
+			}
+			if n := mixedTriangles(p.Mesh, p.VertexColors); n != 0 {
+				t.Errorf("smooth=%v ratio=%v: %d of %d triangles mix face colours", smooth, ratio, n, len(p.Mesh.Indices)/3)
+			}
+		}
+	}
+}
+
+func TestGridCellSizeFollowsThinParts(t *testing.T) {
+	const n = 1 << 18
+	for _, ext := range [][3]float64{{1, 1, 1}, {20, 0.1, 0.1}, {5, 5, 0}, {3, 0, 0}, {0, 0, 0}} {
+		cell := gridCellSize(ext, n)
+		cells := 1.0
+		for _, e := range ext {
+			cells *= math.Floor(e/cell) + 1
+		}
+		if cells < n/8 && ext != ([3]float64{}) || cells > 8*n {
+			t.Errorf("extent %v: cell %g gives %g cells for %d points", ext, cell, cells, n)
 		}
 	}
 }

@@ -137,11 +137,10 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, err := p.Mesh.Subdivide(opts.SubdivideLevels)
+				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
-				ex := subdivideExtras(p.Mesh, sm, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
 				mutatePart(p, sm, ex.Colors)
 			}
 		}
@@ -160,15 +159,14 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, err := render3d.SimplifyMesh(p.Mesh, render3d.SimplifyOptions{
+				sm, ex, err := simplifyWithExtras(p.Mesh, render3d.SimplifyOptions{
 					Ratio:           opts.DecimateRatio,
 					TargetTriangles: opts.TargetTriangles,
 					MaxError:        opts.MaxError,
-				})
+				}, vertexExtras{Colors: p.VertexColors})
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
 				}
-				ex := transferExtrasNearest(p.Mesh.Positions, sm.Positions, vertexExtras{Colors: p.VertexColors})
 				mutatePart(p, sm, ex.Colors)
 			}
 		}
