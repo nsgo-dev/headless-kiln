@@ -1102,7 +1102,7 @@ func renderSampledFrame(
 	outW, outH := o.outputSize(c)
 	acc := newSampleAccumulator(outW, outH, o.format)
 	start := time.Now()
-	if w := parallelSubframes(pool, c, o); w >= 2 {
+	if w := parallelSubframes(pool, sc, c, o); w >= 2 {
 		reps, err := pool.replicas(w)
 		if err != nil {
 			return sf, err

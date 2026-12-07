@@ -1,0 +1,37 @@
+version: 4
+name: Smoke
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        posZ: 3.5
+        camera:
+          fov: 50
+          current: true
+      - id: sun
+        rotX: -0.7
+        rotY: -0.5
+        light:
+          kind: directional
+      # The emitter slides through the plume, so a smoke grid stepped through earlier sub-frames differs from one stepped straight to a later one.
+      - id: emitter
+        x: -0.6
+        "y": 0.4
+        scaleX: 0.3
+        scaleY: 0.3
+        scaleZ: 0.3
+      - id: plume
+        "y": 1
+        scaleX: 2.4
+        scaleY: 2
+        scaleZ: 1
+        smokeDomain:
+          resolution: 16
+          stepRate: 48
+          buoyancy: 2
+          density: 4
+          sources:
+            - object: emitter
+              rate: 4
+              velocity: [0, 2, 0]

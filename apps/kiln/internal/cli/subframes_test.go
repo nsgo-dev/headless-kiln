@@ -11,12 +11,19 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // rig.cutscene.yaml moves a body with an animation track, bends its leg with an ik track, turns its head with an aim track and swings its tail with a spring track, the track kinds whose pose could depend on what was posed before.
 var (
 	rigScene = filepath.Join("testdata", "rig.scene.yaml")
 	rigCut   = filepath.Join("testdata", "rig.cutscene.yaml")
+)
+
+// smoke.cutscene.yaml slides the source of a smoke domain, whose grids depend on every pose the scene was stepped through, so its sub-frames must stay serial.
+var (
+	smokeScene = filepath.Join("testdata", "smoke.scene.yaml")
+	smokeCut   = filepath.Join("testdata", "smoke.cutscene.yaml")
 )
 
 // withSubframeMode sets subframeMode for the rest of the test.
@@ -63,20 +70,22 @@ func TestSubframePosesIndependentOfHistory(t *testing.T) {
 // TestParallelSubframesMatchSerial renders -motion-blur 4 with every sub-frame on the main scene and with sub-frames spread over replicas, and requires byte-identical files for each output format, including the linear EXR whose accumulator depends on sample order.
 func TestParallelSubframesMatchSerial(t *testing.T) {
 	cases := []struct {
-		name  string
-		extra []string
+		name       string
+		scene, cut string
+		extra      []string
 	}{
-		{"png", []string{"-format", "png"}},
-		{"png16", []string{"-format", "png16"}},
-		{"exr", []string{"-format", "exr"}},
-		{"stereo", []string{"-format", "png", "-stereo", "sbs"}},
+		{"png", rigScene, rigCut, []string{"-format", "png"}},
+		{"png16", rigScene, rigCut, []string{"-format", "png16"}},
+		{"exr", rigScene, rigCut, []string{"-format", "exr"}},
+		{"stereo", rigScene, rigCut, []string{"-format", "png", "-stereo", "sbs"}},
+		{"smoke", smokeScene, smokeCut, []string{"-format", "png"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			renderWith := func(mode int) []byte {
 				withSubframeMode(t, mode)
 				out := filepath.Join(t.TempDir(), "mb"+render.FormatExt(tc.extra[1]))
-				args := append([]string{"render", rigScene, "-anim", rigCut, "-t", "0.25", "-fps", "12", "-size", "64x36", "-motion-blur", "4", "-shutter", "1", "-o", out}, tc.extra...)
+				args := append([]string{"render", tc.scene, "-anim", tc.cut, "-t", "0.25", "-fps", "12", "-size", "64x36", "-motion-blur", "4", "-shutter", "1", "-o", out}, tc.extra...)
 				if code, _, stderr := runCapture(t, args...); code != ExitOK {
 					t.Fatalf("mode %d: exit %d, stderr=%s", mode, code, stderr)
 				}
@@ -97,12 +106,20 @@ func TestParallelSubframesMatchSerial(t *testing.T) {
 
 // TestParallelSubframesMatchSerialFrames does the same for kiln frames, whose replicas are kept and reused across frames.
 func TestParallelSubframesMatchSerialFrames(t *testing.T) {
-	for _, format := range []string{"png", "exr"} {
-		t.Run(format, func(t *testing.T) {
+	cases := []struct {
+		name, scene, cut, format string
+	}{
+		{"png", rigScene, rigCut, "png"},
+		{"exr", rigScene, rigCut, "exr"},
+		{"smoke", smokeScene, smokeCut, "png"},
+	}
+	for _, tc := range cases {
+		format := tc.format
+		t.Run(tc.name, func(t *testing.T) {
 			framesWith := func(mode int) string {
 				withSubframeMode(t, mode)
 				dir := t.TempDir()
-				if code, _, stderr := runCapture(t, "frames", rigScene, "-anim", rigCut, "-fps", "12", "-size", "64x36", "-motion-blur", "5", "-only", "1,3,6", "-format", format, "-o", dir); code != ExitOK {
+				if code, _, stderr := runCapture(t, "frames", tc.scene, "-anim", tc.cut, "-fps", "12", "-size", "64x36", "-motion-blur", "5", "-only", "1,3,6", "-format", format, "-o", dir); code != ExitOK {
 					t.Fatalf("mode %d: exit %d, stderr=%s", mode, code, stderr)
 				}
 				return dir
@@ -132,35 +149,46 @@ func TestParallelSubframesMatchSerialFrames(t *testing.T) {
 func TestParallelSubframesGate(t *testing.T) {
 	withSubframeMode(t, subframeAuto)
 	pool := newSubframePool(nil)
+	load := func(path string) *scene.Scene {
+		in, err := loadRenderInputs(path, &common{size: size{W: 64, H: 36}, ss: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return in.sc
+	}
+	rig, smoke := load(rigScene), load(smokeScene)
 	small := &common{size: size{W: 240, H: 135}, ss: 1}
-	if got := parallelSubframes(nil, small, &outputFlags{motionBlur: 4}); got != 0 {
+	if got := parallelSubframes(nil, rig, small, &outputFlags{motionBlur: 4}); got != 0 {
 		t.Errorf("no pool: %d replicas, want 0", got)
 	}
-	if got := parallelSubframes(pool, small, &outputFlags{motionBlur: 1}); got != 0 {
+	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 1}); got != 0 {
 		t.Errorf("-motion-blur 1: %d replicas, want 0", got)
 	}
-	if got := parallelSubframes(pool, small, &outputFlags{motionBlur: 4, renderer: rendererPathtrace}); got != 0 {
+	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 4, renderer: rendererPathtrace}); got != 0 {
 		t.Errorf("path tracer: %d replicas, want 0", got)
 	}
-	if got := parallelSubframes(pool, small, &outputFlags{motionBlur: 4, panorama: render.PanoramaEquirect}); got != 0 {
+	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 4, panorama: render.PanoramaEquirect}); got != 0 {
 		t.Errorf("panorama: %d replicas, want 0", got)
 	}
-	if got := parallelSubframes(pool, &common{size: size{W: 960, H: 540}, ss: 1}, &outputFlags{motionBlur: 4}); got != 0 {
+	if got := parallelSubframes(pool, rig, &common{size: size{W: 960, H: 540}, ss: 1}, &outputFlags{motionBlur: 4}); got != 0 {
 		t.Errorf("960x540: %d replicas, want 0", got)
 	}
-	if got := parallelSubframes(pool, &common{size: size{W: 480, H: 270}, ss: 2}, &outputFlags{motionBlur: 4}); got != 0 {
+	if got := parallelSubframes(pool, rig, &common{size: size{W: 480, H: 270}, ss: 2}, &outputFlags{motionBlur: 4}); got != 0 {
 		t.Errorf("480x270 at -ss 2: %d replicas, want 0", got)
 	}
-	got := parallelSubframes(pool, small, &outputFlags{motionBlur: 8})
+	got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 8})
 	if got > maxSubframeReplicas || got == 1 {
 		t.Errorf("240x135 with -motion-blur 8: %d replicas, want 0 or 2-%d", got, maxSubframeReplicas)
 	}
 	withSubframeMode(t, subframeParallel)
-	if got := parallelSubframes(pool, &common{size: size{W: 960, H: 540}, ss: 2}, &outputFlags{motionBlur: 3}); got != 3 {
+	if got := parallelSubframes(pool, rig, &common{size: size{W: 960, H: 540}, ss: 2}, &outputFlags{motionBlur: 3}); got != 3 {
 		t.Errorf("forced parallel, -motion-blur 3: %d replicas, want 3", got)
 	}
+	if got := parallelSubframes(pool, smoke, small, &outputFlags{motionBlur: 3}); got != 0 {
+		t.Errorf("forced parallel with a smoke domain: %d replicas, want 0", got)
+	}
 	withSubframeMode(t, subframeSerial)
-	if got := parallelSubframes(pool, small, &outputFlags{motionBlur: 8}); got != 0 {
+	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 8}); got != 0 {
 		t.Errorf("forced serial: %d replicas, want 0", got)
 	}
 }

@@ -1,0 +1,12 @@
+version: 2
+kind: timeline
+scene: smoke.scene.yaml
+length: 1s
+tracks:
+  - id: slide
+    kind: animation
+    target: emitter
+    clips:
+      - start: 0s
+        duration: 1s
+        animation: slide.animation.yaml
