@@ -198,7 +198,7 @@ func compileTube(i int, p *SculptPrimitive, used int) (*compiledTube, error) {
 		{"pos", p.Pos != [3]float64{}}, {"radius", p.Radius != 0}, {"radiusB", p.RadiusB != 0}, {"tubeRadius", p.TubeRadius != 0},
 		{"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"round", p.Round != 0}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}},
 	} {
-		if fv.set {
+		if p.sets(fv.key, fv.set) {
 			return nil, sculptFieldErr(field(fv.key), "a tube reads its shape from points (each a pos, radius, width and twist), not %s; move it into the points", fv.key)
 		}
 	}
@@ -364,7 +364,12 @@ func compileTube(i int, p *SculptPrimitive, used int) (*compiledTube, error) {
 	upN := unit3(up)
 	side0 := cross3(t0, upN)
 	if norm3(side0) < 1e-6 {
-		return nil, sculptFieldErr(field("up"), "is parallel to the tube's direction at its first point, so it cannot orient the cross-section; give an up perpendicular to it, such as %v", fmtVec3(unit3(cross3(cross3(t0, defaultTubeUp(t0)), t0))))
+		// The author writes up in the file's frame, before rot turns it, so the suggestion is a perpendicular to the first tangent as written: the transpose of the rotation takes t0 back to it.
+		tw := t0
+		if p.Rot != [3]float64{} {
+			tw = unit3(rotateAbout(transpose3(sculptRotation(p.Rot)), [3]float64{}, t0))
+		}
+		return nil, sculptFieldErr(field("up"), "is parallel to the tube's direction at its first point, so it cannot orient the cross-section; give an up perpendicular to it, such as %v", fmtVec3(unit3(cross3(cross3(tw, defaultTubeUp(tw)), tw))))
 	}
 	sides := make([][3]float64, len(samples))
 	sides[0] = unit3(side0)
@@ -588,4 +593,9 @@ func unit3(a [3]float64) [3]float64 {
 func fmtVec3(v [3]float64) string {
 	r := func(x float64) float64 { return math.Round(x*1000)/1000 + 0 }
 	return fmt.Sprintf("[%g, %g, %g]", r(v[0]), r(v[1]), r(v[2]))
+}
+
+// transpose3 is the transpose of m, the inverse of a rotation.
+func transpose3(m [3][3]float64) [3][3]float64 {
+	return [3][3]float64{{m[0][0], m[1][0], m[2][0]}, {m[0][1], m[1][1], m[2][1]}, {m[0][2], m[1][2], m[2][2]}}
 }

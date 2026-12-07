@@ -91,7 +91,12 @@ type SculptPrimitive struct {
 	Points []SculptTubePoint `yaml:"points"`
 	Up     *[3]float64       `yaml:"up"`
 	Closed bool              `yaml:"closed"`
+	// keys is the set of keys the primitive's mapping in the file sets, which ParseSculpt records so a key set to its zero value (`pos: [0, 0, 0]` on a tube, `closed: false` on a sphere) is refused like any other value; nil for a primitive built in code, which then counts a key as set when its value is not zero.
+	keys map[string]bool
 }
+
+// sets reports whether the primitive sets key: the file names it, or its value is not zero (nonZero).
+func (p *SculptPrimitive) sets(key string, nonZero bool) bool { return nonZero || p.keys[key] }
 
 type compiledPrim struct {
 	shape      string
@@ -170,12 +175,52 @@ func ParseSculpt(file string, data []byte) (*SculptDoc, []diag.Diagnostic) {
 		}
 		return nil, ds
 	}
+	recordSculptKeys(data, &doc)
 	if doc.Version != SculptVersion {
 		line, col := loaderr.FindField(data, "version")
 		return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Line: line, Column: col, Field: "version",
 			Message: fmt.Sprintf("version is %d; kiln reads sculpt files of version %d", doc.Version, SculptVersion), Fix: fmt.Sprintf("set version: %d", SculptVersion)}}
 	}
 	return &doc, nil
+}
+
+// recordSculptKeys records on each of doc's primitives the keys its mapping in data sets. data has already decoded into doc, so it parses; a primitive whose mapping cannot be found keeps no keys.
+func recordSculptKeys(data []byte, doc *SculptDoc) {
+	var root yaml.Node
+	if yaml.Unmarshal(data, &root) != nil || len(root.Content) == 0 {
+		return
+	}
+	deref := func(n *yaml.Node) *yaml.Node {
+		for n != nil && n.Kind == yaml.AliasNode {
+			n = n.Alias
+		}
+		return n
+	}
+	top := deref(root.Content[0])
+	if top == nil || top.Kind != yaml.MappingNode {
+		return
+	}
+	for k := 0; k+1 < len(top.Content); k += 2 {
+		if top.Content[k].Value != "primitives" {
+			continue
+		}
+		seq := deref(top.Content[k+1])
+		if seq == nil || seq.Kind != yaml.SequenceNode || len(seq.Content) != len(doc.Primitives) {
+			return
+		}
+		for i, item := range seq.Content {
+			item = deref(item)
+			if item == nil || item.Kind != yaml.MappingNode {
+				continue
+			}
+			keys := make(map[string]bool, len(item.Content)/2)
+			for j := 0; j+1 < len(item.Content); j += 2 {
+				keys[item.Content[j].Value] = true
+			}
+			doc.Primitives[i].keys = keys
+		}
+		return
+	}
 }
 
 // yamlErrLine returns the line number a yaml.v3 syntax error names ("yaml: line 3: ..."), or 0.
@@ -404,11 +449,11 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		sh := strings.ToLower(strings.TrimSpace(p.Shape))
 		if sh != "tube" {
 			switch {
-			case len(p.Points) > 0:
+			case p.sets("points", len(p.Points) > 0):
 				return nil, sculptFieldErr(field("points"), "only a tube has points, not a %s", p.Shape)
-			case p.Up != nil:
+			case p.sets("up", p.Up != nil):
 				return nil, sculptFieldErr(field("up"), "only a tube has up, not a %s", p.Shape)
-			case p.Closed:
+			case p.sets("closed", p.Closed):
 				return nil, sculptFieldErr(field("closed"), "only a tube can be closed, not a %s", p.Shape)
 			}
 		}

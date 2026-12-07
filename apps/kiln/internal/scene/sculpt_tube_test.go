@@ -3,8 +3,10 @@ package scene
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -64,7 +66,7 @@ func TestSculptTubeTwoPointsIsCapsule(t *testing.T) {
 	}
 }
 
-// TestSculptTubeClosedTorus checks a closed tube of constant radius through twelve points on a circle against a torus: every vertex lies within 0.3 voxel of the analytic torus, the mesh is closed and has genus 1, while an open S-curve has genus 0. A Catmull-Rom spline through points on a circle is not the circle: through four it bulges 12% beyond it midway between them, through twelve 0.17%, under 0.1 voxel here.
+// TestSculptTubeClosedTorus checks a closed tube of constant radius through twelve points on a circle against a torus: every vertex lies within 0.3 voxel of the analytic torus, the mesh is closed and has genus 1, while an open S-curve has genus 0. A Catmull-Rom spline through points on a circle is not the circle: midway between four of them it cuts about 12% inside the circle, between twelve about 0.17%, under 0.1 voxel here.
 func TestSculptTubeClosedTorus(t *testing.T) {
 	const bigR, r = 0.5, 0.1
 	var pts []SculptTubePoint
@@ -358,6 +360,11 @@ func TestSculptTubeErrors(t *testing.T) {
 		{"points on a sphere", "  - shape: sphere\n    radius: 0.1\n    points:\n      - {pos: [0, 0, 0], radius: 0.1}\n", "primitives[0].points", 5},
 		{"up on a capsule", "  - shape: capsule\n    a: [0, 0, 0]\n    b: [1, 0, 0]\n    radius: 0.1\n    up: [0, 1, 0]\n", "primitives[0].up", 7},
 		{"closed on a box", "  - shape: box\n    size: [1, 1, 1]\n    closed: true\n", "primitives[0].closed", 5},
+		// A key is refused when the file sets it, even to its zero value.
+		{"zero pos on a tube", "  - shape: tube\n    pos: [0, 0, 0]\n    points:\n      - {pos: [0, 0, 0], radius: 0.1}\n      - {pos: [1, 0, 0], radius: 0.1}\n", "primitives[0].pos", 4},
+		{"zero radius on a tube", "  - shape: tube\n    radius: 0\n    points:\n      - {pos: [0, 0, 0], radius: 0.1}\n      - {pos: [1, 0, 0], radius: 0.1}\n", "primitives[0].radius", 4},
+		{"empty points on a sphere", "  - shape: sphere\n    radius: 0.2\n    points: []\n", "primitives[0].points", 5},
+		{"closed false on a sphere", "  - shape: sphere\n    radius: 0.2\n    closed: false\n", "primitives[0].closed", 5},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			data := []byte(head + c.body)
@@ -374,6 +381,31 @@ func TestSculptTubeErrors(t *testing.T) {
 				t.Errorf("%s is placed on line %d, want %d", c.field, d.Line, c.line)
 			}
 		})
+	}
+
+	// With rot set, the up a parallel-up error suggests is perpendicular to the tube as the file writes it, so feeding it back compiles.
+	rotUp := head + "  - shape: tube\n    rot: [-1.5707963267948966, -1.5707963267948966, 1.5707963267948966]\n    up: %s\n    points:\n      - {pos: [0, 0, 0], radius: 0.1}\n      - {pos: [1, 0, 0], radius: 0.1}\n"
+	rdoc, ds := ParseSculpt("t.sculpt.yaml", []byte(fmt.Sprintf(rotUp, "[1, 0, 0]")))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	_, err := CompileSculpt(rdoc, 0)
+	var ufe *SculptFieldError
+	if !errors.As(err, &ufe) || ufe.Field != "primitives[0].up" {
+		t.Fatalf("rotated parallel up: error %v, want a field error on primitives[0].up", err)
+	}
+	m := regexp.MustCompile(`such as (\[[^\]]*\])`).FindStringSubmatch(ufe.Msg)
+	if m == nil {
+		t.Fatalf("rotated parallel up: %q names no perpendicular", ufe.Msg)
+	}
+	if m[1] == "[1, 0, 0]" {
+		t.Fatalf("rotated parallel up suggests the up already written: %q", ufe.Msg)
+	}
+	if rdoc, ds = ParseSculpt("t.sculpt.yaml", []byte(fmt.Sprintf(rotUp, m[1]))); len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	if _, err := CompileSculpt(rdoc, 0); err != nil {
+		t.Errorf("the suggested up %s does not compile: %v", m[1], err)
 	}
 
 	// More than 256 points, and more sub-segments than the sculpt may have.
