@@ -1,0 +1,192 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+func TestShadingModesCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+	spinCut := filepath.Join("testdata", "spin.cutscene.yaml")
+
+	if code, _, _ := runCapture(t, "render", spinScene, "-shading", "wireframe", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
+		t.Errorf("-shading wireframe: exit %d, want ExitUsage", code)
+	}
+
+	hashes := map[string]string{}
+	for _, mode := range []string{"lit", "unlit", "depth", "normal", "id"} {
+		out := filepath.Join(t.TempDir(), mode+".png")
+		code, stdout, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-shading", mode, "-o", out, "-json")
+		if code != ExitOK {
+			t.Fatalf("-shading %s: exit %d, stderr=%s", mode, code, stderr)
+		}
+		var doc renderResult
+		decodeOne(t, stdout, &doc)
+		wantField := mode
+		if mode == "lit" {
+			wantField = ""
+		}
+		if doc.Shading != wantField {
+			t.Errorf("-shading %s: doc.Shading = %q, want %q", mode, doc.Shading, wantField)
+		}
+		hashes[mode] = doc.PixelSHA256
+	}
+	for _, mode := range []string{"unlit", "depth", "normal", "id"} {
+		if hashes[mode] == hashes["lit"] {
+			t.Errorf("-shading %s matched lit pixel hash", mode)
+		}
+	}
+
+	// frames records shading in manifest.json.
+	fdir := t.TempDir()
+	if code, _, stderr := runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "4", "-size", "32x18", "-shading", "normal", "-o", fdir); code != ExitOK {
+		t.Fatalf("frames -shading normal: exit %d, stderr=%s", code, stderr)
+	}
+	mdata, err := os.ReadFile(filepath.Join(fdir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man media.Manifest
+	if err := json.Unmarshal(mdata, &man); err != nil {
+		t.Fatal(err)
+	}
+	if man.Shading != "normal" {
+		t.Errorf("manifest.Shading = %q, want normal", man.Shading)
+	}
+}
+
+func TestPathtraceCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+	spinCut := filepath.Join("testdata", "spin.cutscene.yaml")
+
+	badCases := [][]string{
+		{"render", spinScene, "-renderer", "ray", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-spp", "8", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-bounces", "2", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-seed", "3", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-msaa", "4", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-shading", "unlit", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-transparent", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-format", "png16", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-spp", "0", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-bounces", "-1", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-seed", "0", "-o", filepath.Join(t.TempDir(), "a.png")},
+	}
+	for _, args := range badCases {
+		if code, _, stderr := runCapture(t, args...); code != ExitUsage {
+			t.Errorf("args %v: exit %d, want ExitUsage (stderr=%s)", args, code, stderr)
+		}
+	}
+
+	out1 := filepath.Join(t.TempDir(), "pt1.png")
+	out2 := filepath.Join(t.TempDir(), "pt2.png")
+	code, st1, stderr := runCapture(t, "render", spinScene, "-renderer", "pathtrace", "-spp", "4", "-bounces", "1", "-seed", "7", "-size", "32x18", "-o", out1, "-json")
+	if code != ExitOK {
+		t.Fatalf("pathtrace 1: exit %d, stderr=%s", code, stderr)
+	}
+	code, st2, stderr := runCapture(t, "render", spinScene, "-renderer", "pathtrace", "-spp", "4", "-bounces", "1", "-seed", "7", "-size", "32x18", "-o", out2, "-json")
+	if code != ExitOK {
+		t.Fatalf("pathtrace 2: exit %d, stderr=%s", code, stderr)
+	}
+	var d1, d2 renderResult
+	decodeOne(t, st1, &d1)
+	decodeOne(t, st2, &d2)
+	if d1.Renderer != "pathtrace" || d1.SPP != 4 || d1.Bounces != 1 || d1.Seed != 7 {
+		t.Errorf("pathtrace result = %+v", d1)
+	}
+	if d1.PixelSHA256 == "" || d1.PixelSHA256 != d2.PixelSHA256 {
+		t.Errorf("pathtrace not deterministic: %s != %s", d1.PixelSHA256, d2.PixelSHA256)
+	}
+
+	// frames with pathtrace.
+	fdir := t.TempDir()
+	if code, _, stderr := runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "4", "-renderer", "pathtrace", "-spp", "2", "-bounces", "0", "-seed", "3", "-size", "32x18", "-o", fdir); code != ExitOK {
+		t.Fatalf("frames pathtrace: exit %d, stderr=%s", code, stderr)
+	}
+	mdata, err := os.ReadFile(filepath.Join(fdir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man media.Manifest
+	if err := json.Unmarshal(mdata, &man); err != nil {
+		t.Fatal(err)
+	}
+	if man.Renderer != "pathtrace" || man.SPP != 2 || man.Seed != 3 {
+		t.Errorf("manifest pathtrace = %+v", man)
+	}
+}
+
+func TestExportGLBCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+	spinCut := filepath.Join("testdata", "spin.cutscene.yaml")
+
+	// Usage validation.
+	if code, _, _ := runCapture(t, "export"); code != ExitUsage {
+		t.Errorf("export no args: exit %d, want ExitUsage", code)
+	}
+	if code, _, stderr := runCapture(t, "export", spinScene, "-fps", "24", "-o", filepath.Join(t.TempDir(), "a.glb")); code != ExitUsage || !strings.Contains(stderr, "-anim") {
+		t.Errorf("export -fps without -anim: exit %d, stderr=%s", code, stderr)
+	}
+	if code, _, stderr := runCapture(t, "export", spinScene, "-o", filepath.Join(t.TempDir(), "a.gltf")); code != ExitUsage || !strings.Contains(stderr, ".glb") {
+		t.Errorf("export non-.glb: exit %d, stderr=%s", code, stderr)
+	}
+
+	// Static GLB export + determinism.
+	dir := t.TempDir()
+	out1 := filepath.Join(dir, "static1.glb")
+	out2 := filepath.Join(dir, "static2.glb")
+	code, st1, stderr := runCapture(t, "export", spinScene, "-o", out1, "-json")
+	if code != ExitOK {
+		t.Fatalf("export static 1: exit %d, stderr=%s", code, stderr)
+	}
+	code, _, stderr = runCapture(t, "export", spinScene, "-o", out2)
+	if code != ExitOK {
+		t.Fatalf("export static 2: exit %d, stderr=%s", code, stderr)
+	}
+	var ed1 exportResult
+	decodeOne(t, st1, &ed1)
+	if !ed1.OK || ed1.Command != "export" || ed1.Bytes == 0 || ed1.Animations != 0 {
+		t.Fatalf("static export result = %+v", ed1)
+	}
+	b1, err := os.ReadFile(out1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := os.ReadFile(out2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(b1, []byte("glTF")) {
+		t.Fatalf("static GLB missing glTF magic")
+	}
+	if !bytes.Equal(b1, b2) {
+		t.Error("static GLB export is not deterministic")
+	}
+
+	// Animated GLB export + round-trip parse with pkg/gltf.
+	outAnim := filepath.Join(dir, "anim.glb")
+	code, stAnim, stderr := runCapture(t, "export", spinScene, "-anim", spinCut, "-fps", "12", "-o", outAnim, "-json")
+	if code != ExitOK {
+		t.Fatalf("export anim: exit %d, stderr=%s", code, stderr)
+	}
+	var edA exportResult
+	decodeOne(t, stAnim, &edA)
+	if !edA.OK || edA.Animations != 1 || edA.FPS != 12 || edA.Bytes <= ed1.Bytes {
+		t.Errorf("anim export result = %+v (static bytes=%d)", edA, ed1.Bytes)
+	}
+	doc, err := gltf.LoadModelFS(os.DirFS(dir), "anim.glb")
+	if err != nil {
+		t.Fatalf("gltf.LoadModelFS(anim.glb): %v", err)
+	}
+	if len(doc.Animations) != 1 {
+		t.Errorf("parsed GLB animations = %d, want 1", len(doc.Animations))
+	}
+}

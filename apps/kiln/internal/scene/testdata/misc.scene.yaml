@@ -1,11 +1,10 @@
 version: 4
 name: Test
 environment:
-  sky:
-    kind: procedural
+  autoExposure:
+    minEV: -2
+    maxEV: 2
   antialiasing: fxaa
-  glow:
-    intensity: 0.5
 layers:
   - name: main
     objects:

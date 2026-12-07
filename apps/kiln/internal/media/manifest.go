@@ -36,11 +36,23 @@ type Manifest struct {
 	Frames int     `json:"frames"`
 	Length float64 `json:"length"`
 	Loop   bool    `json:"loop"`
-	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample, and MSAA the multisample count.
-	Width  int `json:"width"`
-	Height int `json:"height"`
-	SS     int `json:"ss"`
-	MSAA   int `json:"msaa"`
+	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample, MSAA the multisample count, FXAA whether the FXAA pass ran, FogShadowSamples the directional shadow samples per fog-volume ray, Format the PNG format ("png" or "png16"), and Transparent whether the background was left at alpha 0.
+	Width            int    `json:"width"`
+	Height           int    `json:"height"`
+	SS               int    `json:"ss"`
+	MSAA             int    `json:"msaa"`
+	FXAA             bool   `json:"fxaa"`
+	FogShadowSamples int    `json:"fogShadowSamples"`
+	Format           string   `json:"format,omitempty"`
+	Transparent      bool     `json:"transparent,omitempty"`
+	Shading          string   `json:"shading,omitempty"`
+	Panorama         string   `json:"panorama,omitempty"`
+	MotionBlur       int      `json:"motionBlur,omitempty"`
+	Shutter          float64  `json:"shutter,omitempty"`
+	MotionPath       []string `json:"motionPath,omitempty"`
+	SPP              int      `json:"spp,omitempty"`
+	Bounces          int      `json:"bounces,omitempty"`
+	Seed             uint64   `json:"seed,omitempty"`
 	// Renderer, GOARCH and GoVersion identify what produced the pixels.
 	Renderer  string `json:"renderer"`
 	GOARCH    string `json:"goarch"`

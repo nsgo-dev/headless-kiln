@@ -11,14 +11,16 @@ Work from cheap to expensive. `check` and `inspect` run on the CPU without rende
 ```sh
 kiln check   pedal.scene.yaml -anim pedal.cutscene.yaml -loop
 kiln inspect pedal.scene.yaml -anim pedal.cutscene.yaml -loop -track ankle,pedal_r_foot -json
+kiln render  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -frame 7 -motion-path ankle,pedal_r_foot -size 480x270
 kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -only 1,7,13,19 -size 480x270
 kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
 1. `check` loads the scene (schema, parse, lint, build), loads the cutscene and its animation files against the built scene, poses every frame, and prints one line per finding: `file:line:col: severity code: message; fix: ...`. It exits 1 on any error. When the cutscene or an animation file has errors, the framing findings (`floating-part`, `outside-view` and the like) are left out, since the parts are not where the animation puts them; fix the animation and run it again.
-2. `inspect -json` reports what was built: counts, bounds, the camera, lights, islands of touching parts, and with `-anim` the IK reach and seam of the animation; `-track` adds the world position of the listed objects at every frame, `-nodes` a record per object.
-3. `frames -only` renders a few key frames and a contact sheet (`contact.png`) to look at before paying for the whole clip.
-4. `frames -gif` renders every frame, the GIF and `manifest.json`.
+2. `inspect -json` reports what was built: counts, bounds, the camera, lights, baked lightmaps, islands of touching parts, and with `-anim` the IK reach and seam of the animation; `-track` adds the world position of the listed objects at every frame, `-nodes` a record per object.
+3. `render -motion-path` draws the world-space trajectory of the listed objects over one frame (per-frame ticks, per-second labels, current-frame ring) to check arcs, spacing and easing in a single render.
+4. `frames -only` renders a few key frames and a contact sheet (`contact.png`) to look at before paying for the whole clip.
+5. `frames -gif` renders every frame, the GIF and `manifest.json`.
 
 ## Scene files
 
@@ -255,9 +257,9 @@ tracks:
 - `length` is the clip. `-fps` (12 unless given) sets the frame rate: the clip has round(length × fps) frames, and frame n (1 to frames, as in `frame-000001.png`) is posed at t = (n-1)/fps, computed from the whole number n.
 - `-loop` says the clip repeats, so the pose at t = length must equal the pose at t = 0; the last frame is not a copy of the first, and the length must be a whole number of frames. kiln then checks the seam (`loop-seam`) and the GIF repeats.
 - `scene` names the scene file from the cutscene's directory, or from a directory above it, as in an NSGo Game project whose paths start at its root; the `animation` paths start from the same directory. A cutscene whose `scene` does not name the scene being rendered still plays, with a warning (`anim-scene-mismatch`).
-- An `animation` track plays its clips' animation files on `target`, and an animation track that names its own `target` moves that object instead. Keys are the values of the scene file's transform fields, not offsets from them: `x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ` and `scaleX`, `scaleY`, `scaleZ`, with `time`, `value` and `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings). A spin is a linear rotation over whole turns. An animation with `loop: true` repeats inside a longer clip, so it must end where it starts (`cycle-seam`).
-- An `ik` track solves a two-bone chain: `upper`, `lower` and `end` are joints, each a direct child of the one before, and each clip aims `end` at its `target` object or its `targetPos` world point. The knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip. `easeIn` and `easeOut` blend the solve in and out; kiln measures a chain only where its clip holds at full weight.
-- `actor` tracks (`move3d` and `state`) and `activation` tracks play as in NSGo Game. The 2D actions are refused (`anim-rejected`).
+- An `animation` track plays its clips' animation files (or `gltfClip` names on a glTF model) on `target`, and an animation track that names its own `target` moves that object instead. Keys are the values of the scene file's transform fields (`x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ`, `scaleX`, `scaleY`, `scaleZ`) or 3D property paths (`light.*`, `camera.*`, `material.*`, `morph.*`), not offsets from them, with `time`, `value` and `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings). A spin is a linear rotation over whole turns. An animation with `loop: true` repeats inside a longer clip, so it must end where it starts (`cycle-seam`).
+- An `ik` track solves a two-bone chain (`upper`, `lower`, `end`) or a multi-joint `chain`: each clip aims the end joint at its `target` object or `targetPos` world point. For two-bone IK, the knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip. `easeIn` and `easeOut` blend the solve in and out; kiln measures a two-bone chain only where its clip holds at full weight.
+- `actor` (`move3d`, `state`), `activation`, `aim`, `splineik`, `copy`, `driver`, `parent`, `spring`, `stretch`, `ragdoll` and `simulation` tracks play as in NSGo Game. 2D actions are refused (`anim-rejected`).
 - A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view once its first clip starts, as NSGo Game's timeline player places it: the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, a later camera track wins over an earlier one, and `blendOut` blends from that shot into the scene's current camera over the end of the cutscene. Before the first camera clip starts, kiln renders through the scene's current camera, or the one `-camera` picks. `render -json`, `inspect -json` (in `camera`) and each frame of `manifest.json` name the camera track a frame was framed through as `cameraTrack`; while a camera track holds the view, `inspect`'s `camera` has no `object`.
 
 ### Composition order
@@ -409,23 +411,30 @@ The `[frames 5,11,17,23]` part lists the frames a finding holds for, merged into
 
 ## Rendering limits
 
-kiln renders on NSGo's software GPU, on the CPU, with no window. A few things follow from the renderer it draws through:
+kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo Game's offline CPU path tracer with `-renderer pathtrace`). A few things follow from the raster renderer it draws through:
 
 - The directional shadow map is 512 px unless you pass `-shadow-res`, and spans the bounds of everything drawn, so a large ground makes every shadow coarse (`coarse-shadow`, whose fix names the resolution that would be fine). Keep the ground just large enough for the shot, or set the light's `shadow.maxDistance` so the map covers only what is within that distance of the camera.
-- Only the first light of each kind with `shadows: true` casts shadows (`extra-shadow-light`).
-- Some fields are valid but not drawn, such as a light's `shadow.softness` and `shadow.cascades`, decals, particles and a procedural sky (`unrendered-field`); `shadow.bias`, `normalBias`, `opacity` and `maxDistance` are drawn.
-- For smoother edges render with `-msaa 4`, which costs about 15% more than one sample, or follow the scene's `environment.antialiasing` (`msaa2x` and `msaa4x` give 4 samples, as the software GPU has no 2x; `fxaa` is not applied). `-ss 2` or `-ss 3` renders N times larger in each direction and averages each N×N block, which also smooths shading detail inside triangles, at N² the cost. A scene with local fog volumes renders with one sample, because the fog pass reads the scene depth: `-msaa 4` is then an error, and `msaa4x` in the scene falls back to one sample.
+- Up to 1 directional light, 1 point light and 4 spot lights with `shadows: true` cast shadows (`extra-shadow-light`).
+- Some fields are valid in the schema but not yet drawn (`unrendered-field`): a light's `shadow.softness` and `shadow.cascades`, `decal.normal`, `label3d`, `sprite3d`, `environment.autoExposure`, and material `blend` / `vertexColors`. Decals (albedo), 3D particles, procedural and physical skies, bloom (`environment.glow`), SSAO, SSR, depth of field (`camera.dof`), lens/screen effects, light fade, spot projectors, and `shadow.bias` / `normalBias` / `opacity` / `maxDistance` are all rendered.
+- glTF models containing content the renderer skips (point/line primitives, skins whose joints fall outside `modelNode`, vertex colours on skinned meshes, or `KHR_lights_punctual` lights when `modelLights` is not true) are reported as `model-dropped-content`.
+- For smoother edges render with `-msaa 4`, which costs about 15% more than one sample, or follow the scene's `environment.antialiasing` (`msaa2x` and `msaa4x` give 4 samples, as the software GPU has no 2x). `-fxaa auto|on|off` (default `auto`, following `environment.antialiasing: fxaa`) runs a fast CPU FXAA pass on the final output image and stacks with `-msaa` and `-ss`. `-ss 2` or `-ss 3` renders N times larger in each direction and averages each N×N block, which also smooths shading detail inside triangles, at N² the cost. Scenes with local fog volumes, smoke domains, SSR or depth of field render with one sample: `-msaa 4` is then an error, and `msaa4x` in the scene falls back to one sample.
+- Local fog volumes sample the directional shadow map along each ray for light shafts; `-fog-shadow-samples` (0–8, default 4; 0 disables shadow sampling) controls quality.
+- `-transparent` writes RGBA PNGs with the background (sky and clear color) at alpha 0 while keeping sky IBL lighting on surfaces; it is refused with `-gif`, `-mp4`, and scenes with fog volumes or smoke domains.
+- `-format png16` renders into a linear `RGBA16Float` offscreen target and writes 16-bit PNGs with CPU tone mapping to avoid 8-bit banding on smooth gradients (blending and resolve happen in linear space, and OpenEXR output is not yet supported).
+- `-motion-blur N` (1–64) and `-shutter F` (`(0, 1]`, default 0.5) average N sub-frame poses per frame around the frame time; `-panorama equirect` renders 6 90° cube faces of `ceil(W/pi)` px into a 2:1 equirectangular image (perspective cameras only).
+- `-shading lit|unlit|depth|normal|id` selects diagnostic shading passes; `-renderer pathtrace` renders through NSGo Game's offline CPU path tracer with `-spp`, `-bounces` and `-seed`.
+- Unbaked `reflectionProbe` and `lightProbeGrid` objects are baked automatically at the authored pose when `-probes auto` (default) is active and cached under `<user cache dir>/kiln/probes` by content hash (`-probes off` skips baking). Static lightmaps are baked offline with `kiln bake <scene.yaml>`, writing `<scene>.lightmaps.yaml` beside the scene, which `render`, `frames`, `inspect` and `check` load automatically. `kiln export <scene.yaml> -o <out.glb>` exports a built scene (and optional `-anim` cutscene sampled at `-fps`) to a binary glTF 2.0 file.
 - A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
 
 ## Determinism
 
-- The same scene, cutscene and animation files, time, `-fps`, `-size`, `-ss` and `-msaa` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch` and each frame's `pixelSha256`, a hash of the RGBA pixels rather than of the PNG bytes, along with the inputs: the scene and the cutscene (`anim`) with their SHA-256 sums, every animation file the cutscene plays (`animFiles`, each a `file` and its `sha256`), and `fps`, `length` (seconds) and `loop`.
+- The same scene, cutscene and animation files, time, `-fps`, `-size`, `-ss`, `-msaa`, `-fxaa`, `-fog-shadow-samples`, `-format`, `-transparent`, `-shading`, `-panorama`, `-motion-blur`/`-shutter`, `-motion-path`, `-probes` and `-renderer`/`-seed` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch`, the render settings and each frame's `pixelSha256`, a hash of the RGBA pixels (or big-endian RGBA64 pixels for `-format png16`) rather than of the PNG bytes, along with the inputs: the scene and the cutscene (`anim`) with their SHA-256 sums, every animation file the cutscene plays (`animFiles`, each a `file` and its `sha256`), and `fps`, `length` (seconds) and `loop`.
 - Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln and NSGo Game compute in software and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
 - A GIF made from the same frames is the same bytes: one palette for the whole clip, chosen deterministically, with no dithering.
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, and `render` draws.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, and `render` draws.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -439,12 +448,13 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `polygon-winding` | lint | info | A polygon is clockwise; it is reversed when built. |
 | `scaled-parent` | lint | warning | A non-uniform scale on an object with children. |
 | `unrendered-field` | lint | info | A valid field the renderer does not draw. |
-| `extra-shadow-light` | lint | warning | A second shadowed light of the same kind; only the first casts. |
+| `extra-shadow-light` | lint | warning | More shadowed lights of a kind than the renderer supports (1 directional, 1 point, 4 spot). |
 | `camera-unknown` | scene | error | `-camera` names no camera object. |
 | `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
 | `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
 | `missing-asset` | build or anim | error | A material, model or animation file does not exist. |
 | `object-skipped` | build | info | An object left out of the build because of the error before it. |
+| `model-dropped-content` | build | info or warning | A glTF model contains content the renderer ignores (such as point/line primitives, a skin with joints outside `modelNode`, vertex colours on a skinned mesh, or `KHR_lights_punctual` lights without `modelLights: true`). |
 | `no-camera` | scene | error | The scene has no camera. |
 | `no-lights` | scene | warning | The scene declares no light, no `environment` section and no baked lighting. |
 | `outside-view` | scene | error | Nothing of an object is in the camera's view. |
@@ -456,7 +466,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `anim-parse` | anim | error | NSGo Game does not accept the cutscene or an animation file: an unknown key, a wrong type, a missing or out-of-range value; or the cutscene plays a video, or names an animation outside its directory. |
 | `anim-scene-mismatch` | anim | warning | The cutscene's `scene` does not name the scene being rendered; the fix gives the path that does. |
 | `anim-node-missing` | anim or sweep | error | No object has this id; the fix names the nearest one. In the sweep stage the id came from `-track`. |
-| `anim-bad-prop` | anim | error | An animation file keys a property other than the nine transform fields `x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ`, `scaleX`, `scaleY` and `scaleZ`, or keys one with frames or colours. |
+| `anim-bad-prop` | anim | error | An animation file keys a property the 3D timeline player does not animate (not one of the nine transform fields or `light.*`, `camera.*`, `material.*`, `morph.*`), or keys one with frames or unsupported colour keys. |
 | `keys-invalid` | anim | error | An animation file's keys are invalid, such as times out of order. |
 | `ik-chain-broken` | anim | error | `lower` is not a child of `upper`, `end` is not a child of `lower`, or a bone has no length. |
 | `ik-target-in-chain` | anim | error | The IK target moves with the chain it is the target of. |
@@ -470,3 +480,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `loop-seam` | sweep | warning | With `-loop`, an object's pose at t = length differs from t = 0, or the camera the view is rendered through at t = length (the cutscene's or the scene's) is not where frame 1's is. |
 | `cycle-seam` | sweep | warning | A track of a looping animation does not end where it starts, so its value jumps each time the animation repeats inside its clip. |
 | `empty-render` | render | error | Nothing was drawn. |
+| `probes-baked` | render | info | Unbaked reflection probes or light probe grids were baked (or loaded from cache) before rendering. |
+| `probe-bake-failed` | render | warning | Baking an unbaked reflection probe or light probe grid failed; that probe renders unbaked. |
+| `panorama-ortho` | scene | error | `-panorama equirect` cannot render through an orthographic camera. |
+| `panorama-fov-ignored` | scene | warning | The camera sets `fov`, which `-panorama equirect` ignores. |
+| `bake-no-static` | bake | error | `kiln bake` found no visible object with `lightmap: {static: true}`. |
+| `bake-failed` | bake | error | `kiln bake` failed to bake the scene's lightmaps or light probes. |

@@ -28,6 +28,7 @@ const (
 	StageSweep   = "sweep"
 	StageInspect = "inspect"
 	StageRender  = "render"
+	StageBake    = "bake"
 )
 
 // Codes. A code is a stable kebab-case id that agents and tests match on; its meaning never changes once released.
@@ -49,10 +50,11 @@ const (
 	CodeCameraUnknown     = "camera-unknown" // -camera names no camera object
 
 	// build
-	CodeBuildFailed   = "build-failed"
-	CodeCSGFailed     = "csg-failed"
-	CodeMissingAsset  = "missing-asset"
-	CodeObjectSkipped = "object-skipped"
+	CodeBuildFailed         = "build-failed"
+	CodeCSGFailed           = "csg-failed"
+	CodeMissingAsset        = "missing-asset"
+	CodeObjectSkipped       = "object-skipped"
+	CodeModelDroppedContent = "model-dropped-content"
 
 	// scene, checked on the built scene
 	CodeNoCamera     = "no-camera"
@@ -85,7 +87,15 @@ const (
 	CodeCycleSeam     = "cycle-seam"
 
 	// render
-	CodeEmptyRender = "empty-render"
+	CodeEmptyRender        = "empty-render"
+	CodeProbesBaked        = "probes-baked"
+	CodeProbeBakeFailed    = "probe-bake-failed"
+	CodePanoramaOrtho      = "panorama-ortho"
+	CodePanoramaFOVIgnored = "panorama-fov-ignored"
+
+	// bake
+	CodeBakeNoStatic = "bake-no-static"
+	CodeBakeFailed   = "bake-failed"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

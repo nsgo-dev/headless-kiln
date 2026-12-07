@@ -48,6 +48,28 @@ type renderResult struct {
 	SS     int    `json:"ss"`
 	// MSAA is the multisample count the frame was rendered with, after -msaa 0 resolved it from the scene; 0 when nothing was rendered.
 	MSAA int `json:"msaa"`
+	// FXAA reports whether the CPU FXAA pass ran on the rendered frame.
+	FXAA bool `json:"fxaa"`
+	// FogShadowSamples is the directional shadow sample count per local fog volume ray.
+	FogShadowSamples int `json:"fogShadowSamples"`
+	// Format is "png" (8-bit) or "png16" (16-bit).
+	Format string `json:"format,omitempty"`
+	// Transparent is true when the background was left at alpha 0.
+	Transparent bool `json:"transparent,omitempty"`
+	// Shading is "unlit", "depth", "normal" or "id" when not the default "lit".
+	Shading string `json:"shading,omitempty"`
+	// Panorama is "equirect" for a 360x180 equirectangular render.
+	Panorama string `json:"panorama,omitempty"`
+	// MotionBlur and Shutter record motion-blur settings when -motion-blur > 1.
+	MotionBlur int     `json:"motionBlur,omitempty"`
+	Shutter    float64 `json:"shutter,omitempty"`
+	// MotionPath lists the object ids drawn by -motion-path.
+	MotionPath []string `json:"motionPath,omitempty"`
+	// Renderer, SPP, Bounces and Seed are set when -renderer pathtrace is used.
+	Renderer string `json:"renderer,omitempty"`
+	SPP      int    `json:"spp,omitempty"`
+	Bounces  int    `json:"bounces,omitempty"`
+	Seed     uint64 `json:"seed,omitempty"`
 	// GOARCH is recorded because pixels are exact only within one architecture.
 	GOARCH      string       `json:"goarch"`
 	PixelSHA256 string       `json:"pixelSha256,omitempty"`
@@ -70,10 +92,14 @@ func statsOf(st render.Stats) *renderStats {
 
 func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
+	o := addOutputFlags(fs)
 	var out string
 	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<scene name>.png)")
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
+			return err
+		}
+		if err := o.validate(fs, c); err != nil {
 			return err
 		}
 		if len(args) != 1 {
@@ -93,36 +119,77 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc := renderResult{
 			result: result{Version: jsonVersion, Command: "render", Diagnostics: in.ds},
 			Scene:  scenePath, Anim: c.anim, T: c.t,
-			Width: c.size.W, Height: c.size.H, SS: c.ss, GOARCH: runtime.GOARCH,
+			Width: c.size.W, Height: c.size.H, SS: c.ss,
+			Format: o.format, Transparent: o.transparent, Panorama: o.panorama,
+			MotionPath: o.motionPathIDs,
+			GOARCH:     runtime.GOARCH,
+		}
+		if o.shading != render.ShadingLit {
+			doc.Shading = o.shading
+		}
+		if o.renderer == rendererPathtrace {
+			doc.Renderer, doc.SPP, doc.Bounces, doc.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
+		}
+		if o.motionBlur > 1 {
+			doc.MotionBlur, doc.Shutter = o.motionBlur, o.shutter
 		}
 		if diag.HasErrors(in.ds) {
 			return a.finish(c.json, &doc, &doc.result)
+		}
+		if o.transparent && (len(in.sc.Built.FogVolumes) > 0 || len(in.sc.Built.SmokeDomains) > 0) {
+			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
+		}
+		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
+		if err != nil {
+			return err
 		}
 		t, err := c.poseTime(in.clip)
 		if err != nil {
 			return err
 		}
 		doc.Frame, doc.T = c.frame, t.Seconds()
-		if in.clip != nil {
-			in.clip.Pose(t)
-		}
-		sess, err := render.NewSession(in.sc.Built, c.renderOptions())
-		if err != nil {
-			return err
-		}
-		doc.MSAA = sess.Options().MSAA
-		cam, track, ok := frameCamera(in.clip, t, sess)
-		doc.CameraTrack = track
-		if !ok {
-			doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
-			if err := sess.Close(); err != nil {
+		var sess *render.Session
+		if o.renderer != rendererPathtrace {
+			if o.probes == "auto" {
+				// Bake unbaked probes at the authored pose, before posing the timeline.
+				var pOpts scene.ProbeBakeOptions
+				if a.probeBakeOpts != nil {
+					pOpts = *a.probeBakeOpts
+				}
+				doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+				diag.Sort(doc.Diagnostics)
+			}
+			sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
+			if err != nil {
 				return err
+			}
+			doc.MSAA = sess.Options().MSAA
+			doc.FXAA = sess.Options().FXAA == render.FXAAOn
+			doc.FogShadowSamples = sess.Options().FogShadowSamples
+		}
+		warnedFOV := false
+		img, preview, frameCam, track, st, extra, noCam, ferr := renderSampledFrame(in.sc, in.clip, sess, c, o, t, &warnedFOV)
+		doc.CameraTrack = track
+		if len(extra) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, extra...)
+			diag.Sort(doc.Diagnostics)
+		}
+		if noCam {
+			doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
+			if sess != nil {
+				if err := sess.Close(); err != nil {
+					return err
+				}
 			}
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		img, st, ferr := sess.Frame(cam)
-		if err := sess.Close(); err != nil && ferr == nil {
-			ferr = err
+		if sess != nil {
+			if err := sess.Close(); err != nil && ferr == nil {
+				ferr = err
+			}
+		}
+		if diag.HasErrors(extra) {
+			return a.finish(c.json, &doc, &doc.result)
 		}
 		if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
 			return ferr
@@ -130,10 +197,13 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if errors.Is(ferr, render.ErrEmptyRender) {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, st))
 		}
+		if len(o.motionPathIDs) > 0 {
+			img, _ = applyMotionPathOverlay(img, preview, frameCam, o.motionPathIDs, tracks, in.clip.FPS, in.clip.Loop, poseFrameIndex(c, in.clip, t))
+		}
 		if err := writePNGFile(out, img); err != nil {
 			return err
 		}
-		doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, render.PixelHash(img), st.Elapsed.Milliseconds(), statsOf(st)
+		doc.File, doc.PixelSHA256, doc.MS, doc.Render = out, render.PixelHashImage(img), st.Elapsed.Milliseconds(), statsOf(st)
 		if !c.json {
 			fmt.Fprintln(a.stdout, out)
 		}
@@ -280,7 +350,7 @@ func emptyRenderDiag(file string, frames []int, st render.Stats) diag.Diagnostic
 }
 
 // writePNGFile writes img to path as a PNG, creating the directories it needs.
-func writePNGFile(path string, img *image.RGBA) error {
+func writePNGFile(path string, img image.Image) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -310,5 +380,5 @@ func clearRGBA() color.RGBA {
 
 // renderOptions returns the render.Options the shared flags ask for.
 func (c *common) renderOptions() render.Options {
-	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, ShadowRes: c.shadow}
+	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, FXAA: c.fxaaMode, ShadowRes: c.shadow, FogShadowSamples: c.fogShadowSamples}
 }
