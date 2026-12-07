@@ -33,7 +33,16 @@ type SculptDoc struct {
 	Color      string            `yaml:"color"`      // optional hex #rrggbb base color
 	Roughness  *float64          `yaml:"roughness"`  // optional 0..1
 	Metallic   *float64          `yaml:"metallic"`   // optional 0..1
+	Materials  []SculptMaterial  `yaml:"materials"`  // optional named materials primitives refer to, in list order
 	Primitives []SculptPrimitive `yaml:"primitives"`
+}
+
+// SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness or metallic.
+type SculptMaterial struct {
+	Name      string   `yaml:"name"`
+	Color     string   `yaml:"color"`     // optional hex #rrggbb
+	Roughness *float64 `yaml:"roughness"` // optional 0..1
+	Metallic  *float64 `yaml:"metallic"`  // optional 0..1
 }
 
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.
@@ -51,6 +60,8 @@ type SculptPrimitive struct {
 	A          [3]float64 `yaml:"a"`          // capsule start point
 	B          [3]float64 `yaml:"b"`          // capsule end point
 	Mirror     *bool      `yaml:"mirror"`     // override doc mirror for this primitive
+	Material   string     `yaml:"material"`   // optional name from SculptDoc.Materials; "" uses the document's material
+	Color      string     `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
 }
 
 type compiledPrim struct {
@@ -64,6 +75,10 @@ type compiledPrim struct {
 	halfSize   [3]float64
 	round      float64
 	mirrorAxis string
+	// mat is the primitive's index into SculptField.materials (0 is the document's own material), color its linear surface colour, and paints whether it adds colour and material weight: every union does, and a subtract or intersect only when it sets material or color, painting the surface it cuts.
+	mat    int
+	color  math3d.Vec4
+	paints bool
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -145,10 +160,119 @@ func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
 	return d
 }
 
+// SculptField is a compiled sculpt document: its primitives, materials and sampling grid, ready to polygonise and to answer distance and blend-weight queries in the sculpt's own space.
+type SculptField struct {
+	prims     []compiledPrim
+	materials []sculptSurface
+	minB      [3]float64
+	voxel     float64
+	nx        int
+	ny        int
+	nz        int
+	mirAx     int
+	half      int
+}
+
+// sculptSurface is one material a sculpt can assign: index 0 is the document's own material (color, roughness and metallic at the top level), followed by SculptDoc.Materials in list order.
+type sculptSurface struct {
+	name string
+	mat  scenemodel.Material
+}
+
+// sculptDefaultColor is the linear base colour of a sculpt that sets no colour anywhere.
+var sculptDefaultColor = math3d.Vec4{X: 0.72, Y: 0.70, Z: 0.68, W: 1}
+
+// SculptDefaultMaterialName is the name kiln reports for a sculpt's document-level material, which primitives without a material key use.
+const SculptDefaultMaterialName = "default"
+
 // BuildSculptMesh evaluates doc's smooth-blended signed distance field on a padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets. A value problem is a *SculptFieldError naming its field, and a surface that does not come out closed is an error rather than a mesh with holes.
 func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AABB, error) {
+	f, err := CompileSculpt(doc, resOverride)
+	if err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, err
+	}
+	return f.Polygonize()
+}
+
+// parseSculptColor parses an sRGB '#rrggbb' (the '#' optional) into a linear RGBA colour with alpha 1.
+func parseSculptColor(field, s string) (math3d.Vec4, error) {
+	raw := strings.TrimPrefix(strings.TrimSpace(s), "#")
+	v, err := strconv.ParseUint(raw, 16, 32)
+	if len(raw) != 6 || err != nil {
+		return math3d.Vec4{}, sculptFieldErr(field, "must be an sRGB '#rrggbb', got %q", s)
+	}
+	return math3d.Vec4{X: srgbByteToLinear(uint8(v >> 16)), Y: srgbByteToLinear(uint8(v >> 8)), Z: srgbByteToLinear(uint8(v)), W: 1}, nil
+}
+
+func srgbByteToLinear(v uint8) float32 {
+	x := float64(v) / 255.0
+	if x <= 0.04045 {
+		return float32(x / 12.92)
+	}
+	return float32(math.Pow((x+0.055)/1.055, 2.4))
+}
+
+// sculptUnit checks an optional roughness or metallic value and returns it, or def when v is nil.
+func sculptUnit(field string, v *float64, def float32) (float32, error) {
+	if v == nil {
+		return def, nil
+	}
+	if !(*v >= 0 && *v <= 1) {
+		return 0, sculptFieldErr(field, "must be between 0 and 1, got %v", *v)
+	}
+	return float32(*v), nil
+}
+
+// compileSculptMaterials validates the document-level material and doc.Materials and returns them as sculptSurfaces (the document's first) with a name-to-index map.
+func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, error) {
+	base := scenemodel.Material{BaseColor: sculptDefaultColor, Roughness: 0.55}
+	if strings.TrimSpace(doc.Color) != "" {
+		c, err := parseSculptColor("color", doc.Color)
+		if err != nil {
+			return nil, nil, err
+		}
+		base.BaseColor = c
+	}
+	var err error
+	if base.Roughness, err = sculptUnit("roughness", doc.Roughness, base.Roughness); err != nil {
+		return nil, nil, err
+	}
+	if base.Metallic, err = sculptUnit("metallic", doc.Metallic, base.Metallic); err != nil {
+		return nil, nil, err
+	}
+	surfaces := []sculptSurface{{name: SculptDefaultMaterialName, mat: base}}
+	byName := make(map[string]int, len(doc.Materials))
+	for i, m := range doc.Materials {
+		field := func(key string) string { return loaderr.Path("materials", i, key) }
+		name := strings.TrimSpace(m.Name)
+		if name == "" {
+			return nil, nil, sculptFieldErr(field("name"), "every material needs a name")
+		}
+		if _, dup := byName[name]; dup {
+			return nil, nil, sculptFieldErr(field("name"), "material %q is declared twice", name)
+		}
+		mat := base
+		if strings.TrimSpace(m.Color) != "" {
+			if mat.BaseColor, err = parseSculptColor(field("color"), m.Color); err != nil {
+				return nil, nil, err
+			}
+		}
+		if mat.Roughness, err = sculptUnit(field("roughness"), m.Roughness, base.Roughness); err != nil {
+			return nil, nil, err
+		}
+		if mat.Metallic, err = sculptUnit(field("metallic"), m.Metallic, base.Metallic); err != nil {
+			return nil, nil, err
+		}
+		byName[name] = len(surfaces)
+		surfaces = append(surfaces, sculptSurface{name: name, mat: mat})
+	}
+	return surfaces, byName, nil
+}
+
+// CompileSculpt validates doc and compiles it into a SculptField, sizing the sampling grid for resOverride (or the document's resolution when 0). A value problem is a *SculptFieldError naming its field.
+func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc == nil || len(doc.Primitives) == 0 {
-		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("primitives", "the sculpt has no primitives")
+		return nil, sculptFieldErr("primitives", "the sculpt has no primitives")
 	}
 	res := doc.Resolution
 	if resOverride > 0 {
@@ -158,28 +282,22 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 		res = 48
 	}
 	if res < 12 || res > 160 {
-		return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("resolution must be between 12 and 160, got %d", res)
+		return nil, fmt.Errorf("resolution must be between 12 and 160, got %d", res)
 	}
 	docMirror := strings.ToLower(strings.TrimSpace(doc.Mirror))
 	if docMirror != "" && docMirror != "x" && docMirror != "y" && docMirror != "z" {
-		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("mirror", "must be x, y or z, got %q", doc.Mirror)
+		return nil, sculptFieldErr("mirror", "must be x, y or z, got %q", doc.Mirror)
 	}
 	if err := checkFinite("smoothness", doc.Smoothness); err != nil {
-		return render3d.Mesh{}, math3d.AABB{}, err
-	}
-	if doc.Roughness != nil {
-		if err := checkFinite("roughness", *doc.Roughness); err != nil {
-			return render3d.Mesh{}, math3d.AABB{}, err
-		}
-	}
-	if doc.Metallic != nil {
-		if err := checkFinite("metallic", *doc.Metallic); err != nil {
-			return render3d.Mesh{}, math3d.AABB{}, err
-		}
+		return nil, err
 	}
 	defaultK := doc.Smoothness
 	if defaultK < 0 {
-		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("smoothness", "must be non-negative, got %v", defaultK)
+		return nil, sculptFieldErr("smoothness", "must be non-negative, got %v", defaultK)
+	}
+	surfaces, matByName, err := compileSculptMaterials(doc)
+	if err != nil {
+		return nil, err
 	}
 
 	prims := make([]compiledPrim, 0, len(doc.Primitives))
@@ -208,7 +326,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			{"radii", p.Radii[:]}, {"size", p.Size[:]}, {"round", []float64{p.Round}}, {"a", p.A[:]}, {"b", p.B[:]},
 		} {
 			if err := checkFinite(field(fv.key), fv.vs...); err != nil {
-				return render3d.Mesh{}, math3d.AABB{}, err
+				return nil, err
 			}
 		}
 		sh := strings.ToLower(strings.TrimSpace(p.Shape))
@@ -217,19 +335,19 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			op = "union"
 		}
 		if op != "union" && op != "subtract" && op != "intersect" {
-			return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", p.Op)
+			return nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", p.Op)
 		}
 		if i == 0 && op != "union" {
 			// The first primitive starts the solid, so a subtract or intersect there has nothing to act on.
-			return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("op"), "the first primitive must be a union (it starts the solid), got %q", op)
+			return nil, sculptFieldErr(field("op"), "the first primitive must be a union (it starts the solid), got %q", op)
 		}
 		kVal := defaultK
 		if p.K != nil {
 			if err := checkFinite(field("k"), *p.K); err != nil {
-				return render3d.Mesh{}, math3d.AABB{}, err
+				return nil, err
 			}
 			if *p.K < 0 {
-				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("k"), "must be non-negative, got %v", *p.K)
+				return nil, sculptFieldErr(field("k"), "must be non-negative, got %v", *p.K)
 			}
 			kVal = *p.K
 		}
@@ -242,11 +360,25 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 		}
 
 		cp := compiledPrim{shape: sh, op: op, k: kVal, pos: p.Pos, mirrorAxis: mAxis}
+		if name := strings.TrimSpace(p.Material); name != "" {
+			idx, ok := matByName[name]
+			if !ok {
+				return nil, sculptFieldErr(field("material"), "unknown material %q (declare it under materials)", p.Material)
+			}
+			cp.mat = idx
+		}
+		cp.color = surfaces[cp.mat].mat.BaseColor
+		if strings.TrimSpace(p.Color) != "" {
+			if cp.color, err = parseSculptColor(field("color"), p.Color); err != nil {
+				return nil, err
+			}
+		}
+		cp.paints = op == "union" || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != ""
 		var lo, hi [3]float64
 		switch sh {
 		case "sphere":
 			if p.Radius <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radius"), "sphere radius must be positive")
+				return nil, sculptFieldErr(field("radius"), "sphere radius must be positive")
 			}
 			cp.r1 = p.Radius
 			for c := range 3 {
@@ -254,7 +386,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "ellipsoid":
 			if p.Radii[0] <= 0 || p.Radii[1] <= 0 || p.Radii[2] <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radii"), "ellipsoid radii must be positive")
+				return nil, sculptFieldErr(field("radii"), "ellipsoid radii must be positive")
 			}
 			cp.radii = p.Radii
 			for c := range 3 {
@@ -262,7 +394,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "capsule":
 			if p.Radius <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radius"), "capsule radius must be positive")
+				return nil, sculptFieldErr(field("radius"), "capsule radius must be positive")
 			}
 			r2 := p.RadiusB
 			if r2 <= 0 {
@@ -276,7 +408,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "box":
 			if p.Size[0] <= 0 || p.Size[1] <= 0 || p.Size[2] <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("size"), "box size must be positive")
+				return nil, sculptFieldErr(field("size"), "box size must be positive")
 			}
 			cp.halfSize = [3]float64{p.Size[0] * 0.5, p.Size[1] * 0.5, p.Size[2] * 0.5}
 			cp.round = math.Max(0, p.Round)
@@ -286,14 +418,14 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "torus":
 			if p.Radius <= 0 || p.TubeRadius <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radius"), "torus radius and tubeRadius must be positive")
+				return nil, sculptFieldErr(field("radius"), "torus radius and tubeRadius must be positive")
 			}
 			cp.r1, cp.r2 = p.Radius, p.TubeRadius
 			extXZ := p.Radius + p.TubeRadius
 			lo = [3]float64{p.Pos[0] - extXZ, p.Pos[1] - p.TubeRadius, p.Pos[2] - extXZ}
 			hi = [3]float64{p.Pos[0] + extXZ, p.Pos[1] + p.TubeRadius, p.Pos[2] + extXZ}
 		default:
-			return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box or torus)", p.Shape)
+			return nil, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box or torus)", p.Shape)
 		}
 
 		if op == "union" {
@@ -341,47 +473,127 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 		minB[mirAx] = -float64(half) * voxel
 		maxB[mirAx] = float64(half) * voxel
 	}
-	// gridCoord is the world coordinate of grid node i on axis c; on the mirror axis it is an exact integer multiple of the voxel, so mirrored nodes sample exactly mirrored points.
-	gridCoord := func(c, i int) float64 {
-		if c == mirAx {
-			return float64(i-half) * voxel
-		}
-		return minB[c] + float64(i)*voxel
-	}
+	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half}, nil
+}
 
-	evalSDF := func(x, y, z float64) float64 {
-		d := 1e9
-		for i := range prims {
-			cp := &prims[i]
-			dp := evalPrim(cp, x, y, z)
-			if cp.mirrorAxis != "" {
-				mx, my, mz := x, y, z
-				switch cp.mirrorAxis {
-				case "x":
-					mx = -x
-				case "y":
-					my = -y
-				case "z":
-					mz = -z
+// gridCoord is the world coordinate of grid node i on axis c; on the mirror axis it is an exact integer multiple of the voxel, so mirrored nodes sample exactly mirrored points.
+func (f *SculptField) gridCoord(c, i int) float64 {
+	if c == f.mirAx {
+		return float64(i-f.half) * f.voxel
+	}
+	return f.minB[c] + float64(i)*f.voxel
+}
+
+// primDistance is primitive i's signed distance at (x, y, z), joined with its reflection by a hard union when it mirrors, and whether the reflection was the nearer of the two.
+func (f *SculptField) primDistance(i int, x, y, z float64) (float64, bool) {
+	cp := &f.prims[i]
+	dp := evalPrim(cp, x, y, z)
+	if cp.mirrorAxis == "" {
+		return dp, false
+	}
+	mx, my, mz := x, y, z
+	switch cp.mirrorAxis {
+	case "x":
+		mx = -x
+	case "y":
+		my = -y
+	case "z":
+		mz = -z
+	}
+	// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
+	dm := evalPrim(cp, mx, my, mz)
+	return math.Min(dp, dm), dm < dp
+}
+
+// SDF is the sculpt's signed distance at (x, y, z) in sculpt space: the primitives folded in file order, the first starting the solid, a union as a smooth minimum, a subtract as smax(d, -dp) and an intersect as smax(d, dp).
+func (f *SculptField) SDF(x, y, z float64) float64 {
+	d := 1e9
+	for i := range f.prims {
+		cp := &f.prims[i]
+		dp, _ := f.primDistance(i, x, y, z)
+		if i == 0 {
+			d = dp
+			continue
+		}
+		switch cp.op {
+		case "subtract":
+			d = smax(d, -dp, cp.k)
+		case "intersect":
+			d = smax(d, dp, cp.k)
+		default:
+			d = smin(d, dp, cp.k)
+		}
+	}
+	return d
+}
+
+// Primitives is the number of primitives, the length Blend's weight vector needs.
+func (f *SculptField) Primitives() int { return len(f.prims) }
+
+// Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(k-|a-b|, 0)/k, so the weights change smoothly across the k-wide blend band and always sum to 1. A k of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. The distance follows each primitive's own k, while the weights blend over max(k, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
+func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool) {
+	for i := range w {
+		w[i] = 0
+	}
+	d := 1e9
+	for i := range f.prims {
+		cp := &f.prims[i]
+		dp, mir := f.primDistance(i, x, y, z)
+		if mirrored != nil {
+			mirrored[i] = mir
+		}
+		if i == 0 {
+			d = dp
+			w[0] = 1
+			continue
+		}
+		// a is the existing solid's operand and b the primitive's, as the smooth min or max sees them.
+		a, b := d, dp
+		isMax := cp.op != "union"
+		if cp.op == "subtract" {
+			b = -dp
+		}
+		if cp.paints {
+			k := math.Max(cp.k, minK)
+			// own is the weight the primitive's operand takes: it wins the min (or max) outright, loses it, or shares it inside the band.
+			var own float64
+			solidWins := a <= b
+			if isMax {
+				solidWins = a >= b
+			}
+			if k <= 1e-6 {
+				if (isMax && b > a) || (!isMax && b < a) {
+					own = 1
 				}
-				// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
-				dp = math.Min(dp, evalPrim(cp, mx, my, mz))
+			} else {
+				h := math.Max(k-math.Abs(a-b), 0) / k
+				m := h * h * 0.5
+				own = m
+				if !solidWins {
+					own = 1 - m
+				}
 			}
-			if i == 0 {
-				d = dp
-				continue
-			}
-			switch cp.op {
-			case "subtract":
-				d = smax(d, -dp, cp.k)
-			case "intersect":
-				d = smax(d, dp, cp.k)
-			default:
-				d = smin(d, dp, cp.k)
+			if own != 0 {
+				for j := range i {
+					w[j] *= 1 - own
+				}
+				w[i] = own
 			}
 		}
-		return d
+		if isMax {
+			d = smax(a, b, cp.k)
+		} else {
+			d = smin(a, b, cp.k)
+		}
 	}
+}
+
+// Polygonize samples the field on its padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets; a surface that does not come out closed is an error rather than a mesh with holes.
+func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
+	nx, ny, nz := f.nx, f.ny, f.nz
+	minB, voxel := f.minB, f.voxel
+	gridCoord := f.gridCoord
+	evalSDF := f.SDF
 
 	// Sample scalar field on (nx+1)*(ny+1)*(nz+1) corners.
 	sx, sy, sz := nx+1, ny+1, nz+1
@@ -641,32 +853,31 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 	return mesh, mesh.Bounds(), nil
 }
 
-// WrapSculptAsScene wraps a generated sculpt mesh as a minimal built *Scene so kiln's mesh modifiers (smooth, decimate, unwrap-uv, ground, center), topology analyzer, and GLB/OBJ/STL exporters work seamlessly on it.
-func WrapSculptAsScene(name string, mesh render3d.Mesh, mat scenemodel.Material) *Scene {
+// WrapSculptAsScene wraps generated sculpt parts as a minimal built *Scene, one drawable whose parts get MeshID and MaterialID 1, 2, ... in order, so kiln's mesh modifiers (smooth, decimate, unwrap-uv, ground, center), topology analyzer, and GLB/OBJ/STL exporters work seamlessly on it.
+func WrapSculptAsScene(name string, parts []scenemodel.Part) *Scene {
 	if name == "" {
 		name = "sculpt"
 	}
 	root := scene3d.NewNode("main")
 	n := scene3d.NewNode(name)
 	_ = root.AddChild(n)
-	d := &scenemodel.Drawable{
-		Node:   n,
-		Object: name,
-		Parts: []scenemodel.Part{{
-			Mesh:       mesh,
-			MeshID:     1,
-			Material:   mat,
-			MaterialID: 1,
-		}},
-	}
-	b := &scenemodel.Built{
-		Drawables: []*scenemodel.Drawable{d},
-		Meshes:    1,
-		Materials: 1,
-	}
+	d := &scenemodel.Drawable{Node: n, Object: name}
+	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{d}}
+	setSculptParts(b, d, parts)
 	b.Layers = map[string]*scene3d.Node{"main": root}
 	b.Objects = map[string]*scene3d.Node{name: n}
 	return &Scene{Path: name + ".sculpt.yaml", Built: b}
+}
+
+// setSculptParts makes parts d's only parts, numbering their meshes and materials 1, 2, ... so ExportGLB writes each as its own mesh primitive and material.
+func setSculptParts(b *scenemodel.Built, d *scenemodel.Drawable, parts []scenemodel.Part) {
+	d.Parts = parts
+	for i := range d.Parts {
+		d.Parts[i].MeshID = uint32(i + 1)
+		d.Parts[i].MaterialID = uint32(i + 1)
+	}
+	b.Meshes = len(parts)
+	b.Materials = len(parts)
 }
 
 // countOpenEdges counts the undirected edges of the triangle list indices used by one triangle (boundary) and by more than two (non-manifold); a closed manifold surface has neither.

@@ -2,11 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"image"
 	"image/color"
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -937,6 +940,9 @@ func TestSculptFileErrorsCLI(t *testing.T) {
 		{"bad color", "version: 1\ncolor: 'zz'\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "color", 2},
 		{"roughness range", "version: 1\nroughness: 1.5\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "roughness", 2},
 		{"metallic nan", "version: 1\nmetallic: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "metallic", 2},
+		{"unknown material", "version: 1\nmaterials:\n  - name: skin\nprimitives:\n  - shape: sphere\n    radius: 0.5\n    material: shell\n", diag.CodeBuildFailed, "primitives[0].material", 7},
+		{"duplicate material", "version: 1\nmaterials:\n  - name: skin\n  - name: skin\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "materials[1].name", 4},
+		{"bad primitive color", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    radius: 0.3\n    color: '#12g456'\n", diag.CodeBuildFailed, "primitives[1].color", 7},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
@@ -957,5 +963,187 @@ func TestSculptFileErrorsCLI(t *testing.T) {
 				t.Errorf("diagnostic = %+v, want %s on field %q line %d", d, c.code, c.field, c.line)
 			}
 		})
+	}
+}
+
+// paintedSculptYAML is a sculpt with two declared materials and three colours: a skin head, a dark metallic shell and a red leg that keeps the document's material.
+const paintedSculptYAML = `version: 1
+name: beetle
+resolution: 28
+smoothness: 0.12
+mirror: x
+color: '#e0b090'
+roughness: 0.7
+materials:
+  - name: shell
+    color: '#2b2b30'
+    roughness: 0.25
+    metallic: 0.6
+  - name: skin
+    roughness: 0.9
+primitives:
+  - shape: sphere
+    pos: [0, 0.35, 0.45]
+    radius: 0.3
+    material: skin
+  - shape: ellipsoid
+    pos: [0, 0.35, -0.1]
+    radii: [0.35, 0.28, 0.45]
+    material: shell
+  - shape: capsule
+    a: [0.3, 0.25, 0]
+    b: [0.6, 0, 0]
+    radius: 0.07
+    color: '#c03020'
+`
+
+// TestSculptMaterialsCLI checks that a painted sculpt exports one glTF primitive per material with that material's roughness and metallic, a white base colour and COLOR_0, renders when a scene loads it, writes the same bytes on every run, and warns that .obj drops its colours and materials.
+func TestSculptMaterialsCLI(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "beetle.sculpt.yaml")
+	if err := os.WriteFile(in, []byte(paintedSculptYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, st, stderr := runCapture(t, "sculpt", in, "-center", "-ground", "-o", filepath.Join(dir, "beetle.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
+	}
+	var sr sculptResult
+	decodeOne(t, st, &sr)
+	var names []string
+	total := 0
+	for _, m := range sr.Materials {
+		names = append(names, m.Name)
+		total += m.Triangles
+		if m.Triangles == 0 {
+			t.Errorf("material %s has no triangles", m.Name)
+		}
+	}
+	if !slices.Equal(names, []string{"default", "shell", "skin"}) || total != sr.Triangles || !sr.VertexColors {
+		t.Fatalf("materials = %+v (vertexColors %v, %d triangles), want default, shell and skin covering every triangle, with vertex colours", sr.Materials, sr.VertexColors, sr.Triangles)
+	}
+	if tp := sr.Topology["beetle"]; tp.BoundaryEdges != 0 || tp.NonManifoldEdges != 0 {
+		t.Errorf("split mesh topology = %+v, want the parts to close up together", tp)
+	}
+
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "beetle.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gdoc.Meshes) != 1 || len(gdoc.Meshes[0].Primitives) != 3 {
+		t.Fatalf("beetle.glb meshes = %d, want one mesh with three primitives", len(gdoc.Meshes))
+	}
+	want := []struct {
+		name            string
+		rough, metallic float32
+	}{{"beetle_default", 0.7, 0}, {"beetle_shell", 0.25, 0.6}, {"beetle_skin", 0.9, 0}}
+	for i, pr := range gdoc.Meshes[0].Primitives {
+		if pr.Material < 0 || pr.Material >= len(gdoc.Materials) {
+			t.Fatalf("primitive %d material %d", i, pr.Material)
+		}
+		m := gdoc.Materials[pr.Material]
+		if m.Name != want[i].name || math.Abs(float64(m.RoughnessFactor-want[i].rough)) > 1e-6 || math.Abs(float64(m.MetallicFactor-want[i].metallic)) > 1e-6 {
+			t.Errorf("primitive %d material = %s roughness %v metallic %v, want %+v", i, m.Name, m.RoughnessFactor, m.MetallicFactor, want[i])
+		}
+		if m.BaseColorFactor != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) {
+			t.Errorf("primitive %d baseColorFactor = %v, want white so COLOR_0 gives the colour", i, m.BaseColorFactor)
+		}
+		if len(pr.Colors0) != len(pr.Positions) || len(pr.Positions) == 0 {
+			t.Errorf("primitive %d has %d COLOR_0 values for %d positions", i, len(pr.Colors0), len(pr.Positions))
+		}
+	}
+
+	if code, _, stderr := runCapture(t, "sculpt", in, "-center", "-ground", "-o", filepath.Join(dir, "beetle2.glb")); code != ExitOK {
+		t.Fatalf("second sculpt: exit %d, stderr=%s", code, stderr)
+	}
+	b1, err1 := os.ReadFile(filepath.Join(dir, "beetle.glb"))
+	b2, err2 := os.ReadFile(filepath.Join(dir, "beetle2.glb"))
+	if err1 != nil || err2 != nil || !bytes.Equal(b1, b2) {
+		t.Errorf("painted sculpt output differs between runs (errors %v, %v)", err1, err2)
+	}
+
+	scenePath := filepath.Join(dir, "uses-beetle.scene.yaml")
+	sceneBody := "version: 4\nname: UsesBeetle\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.6\n        posZ: 2.6\n        camera:\n          fov: 40\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: beetle\n        model: beetle.glb\n"
+	if err := os.WriteFile(scenePath, []byte(sceneBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := runCapture(t, "render", scenePath, "-size", "48x32", "-o", filepath.Join(dir, "uses-beetle.png")); code != ExitOK {
+		t.Fatalf("kiln render on a scene loading the painted sculpt: exit %d, stderr=%s", code, stderr)
+	}
+
+	code, st, stderr = runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "beetle.obj"), "-json")
+	if code != ExitOK {
+		t.Fatalf("sculpt .obj: exit %d, stderr=%s", code, stderr)
+	}
+	var or sculptResult
+	decodeOne(t, st, &or)
+	var drops []string
+	for _, d := range or.Diagnostics {
+		if d.Code == diag.CodeExportAttributeDropped && d.Severity == diag.Warning && d.Object == "beetle" {
+			drops = append(drops, d.Message)
+		}
+	}
+	if len(drops) != 2 || !strings.Contains(drops[0], "vertex colours") || !strings.Contains(drops[1], "default, shell, skin") {
+		t.Errorf(".obj warnings = %q, want export-attribute-dropped for the vertex colours and the three materials", drops)
+	}
+}
+
+// TestSculptLegacyOutputUnchanged pins the bytes kiln sculpt writes for a sculpt without materials or primitive colours to what it wrote before they existed: one primitive and no COLOR_0. The software float paths differ across architectures (arm64 fuses multiply-adds), so the hashes are per GOARCH.
+func TestSculptLegacyOutputUnchanged(t *testing.T) {
+	const legacy = `version: 1
+resolution: 20
+smoothness: 0.12
+mirror: x
+color: "#c08060"
+roughness: 0.4
+metallic: 0.1
+primitives:
+  - shape: ellipsoid
+    radii: [0.5, 0.4, 0.6]
+  - shape: capsule
+    a: [0.3, 0, 0]
+    b: [0.7, -0.3, 0]
+    radius: 0.12
+  - shape: sphere
+    op: subtract
+    pos: [0, 0.1, 0.6]
+    radius: 0.15
+    k: 0.05
+`
+	want := map[string][2]string{
+		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "71e931df97e95d1eb70f736dc86b81c954de8ce1a95d3f96a5abd81998388a37"},
+		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "7aaebf082a2953432b27f4845d73a171999cbc8f7891d47c5d150e76ab49832b"},
+	}
+	dir := t.TempDir()
+	in := filepath.Join(dir, "legacy.sculpt.yaml")
+	if err := os.WriteFile(in, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for i, args := range [][]string{nil, {"-smooth", "1", "-decimate", "0.7", "-unwrap-uv", "-center", "-ground"}} {
+		out := filepath.Join(dir, "legacy"+strconv.Itoa(i)+".glb")
+		code, st, stderr := runCapture(t, append([]string{"sculpt", in, "-o", out, "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("sculpt %v: exit %d, stderr=%s", args, code, stderr)
+		}
+		var sr sculptResult
+		decodeOne(t, st, &sr)
+		if sr.VertexColors || len(sr.Materials) != 1 || sr.Materials[0].Name != "default" || sr.Materials[0].Triangles != sr.Triangles {
+			t.Errorf("sculpt %v: materials %+v vertexColors %v, want only the default material and no vertex colours", args, sr.Materials, sr.VertexColors)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), filepath.Base(out))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(gdoc.Meshes) != 1 || len(gdoc.Meshes[0].Primitives) != 1 || gdoc.Meshes[0].Primitives[0].Colors0 != nil {
+			t.Errorf("sculpt %v: want one primitive without COLOR_0", args)
+		}
+		sum := sha256.Sum256(data)
+		if h, ok := want[runtime.GOARCH]; ok && hex.EncodeToString(sum[:]) != h[i] {
+			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed)", args, sum, h[i])
+		}
 	}
 }

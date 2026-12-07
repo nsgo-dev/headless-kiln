@@ -308,7 +308,8 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `resolution` | Voxels along the longest side of the sampled box, 12 to 160, 48 when absent; `-resolution` overrides it. Detail smaller than about two voxels is lost. |
 | `smoothness` | The blend radius k in metres every primitive uses unless it sets its own `k`; 0 (the default) joins shapes with hard edges. |
 | `mirror` | `x`, `y` or `z`: every primitive also exists reflected across the plane through the origin normal to that axis, and the mesh comes out exactly symmetric. |
-| `color`, `roughness`, `metallic` | The material: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
+| `color`, `roughness`, `metallic` | The document's material, which primitives without a `material` use: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
+| `materials` | Optional named materials, each a `name` and its own `color`, `roughness` and `metallic`; a key it leaves out falls back to the document's. |
 | `primitives` | The shapes, combined in order into one solid. |
 
 Each primitive has a `shape` and the keys that shape reads:
@@ -324,8 +325,44 @@ Each primitive has a `shape` and the keys that shape reads:
 - `op` is `union` (the default), `subtract` or `intersect`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract` or `intersect`.
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
 - `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size.
+- `material` names one of `materials` for this primitive, and `color` overrides the colour of its material for this primitive alone. A subtract or intersect paints the surface it cuts only when it sets one of them; without, the cut keeps the colour of what it cuts into.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology.
+Colours blend across the same band as the surface: where two primitives meet over k metres their colours mix smoothly, and away from any blend each primitive keeps its own. When the primitives' colours differ, the mesh carries them as per-vertex colours (glTF `COLOR_0`) and every material's base colour is white, since glTF multiplies the two. When the primitives use more than one material, each triangle goes to the material that owns most of the surface at its centre, so the colour changes smoothly but the roughness and metallic change along triangle edges in the middle of the band, and the `.glb` holds one primitive per material, in the order of `materials` after the document's own, named `<name>_<material>`. Colours and materials are evaluated after `-smooth`, `-decimate` and the other modifiers, on the final vertices, and `-json` reports `materials` (each with its triangle count) and `vertexColors`. An `.obj` or `.stl` keeps neither, which `kiln sculpt` reports as an `export-attribute-dropped` warning.
+
+<!-- kiln: beetle.sculpt.yaml -->
+```yaml
+version: 1
+name: beetle
+resolution: 32
+smoothness: 0.1
+mirror: x
+color: '#e0b090'
+roughness: 0.6
+materials:
+  - name: shell
+    color: '#2b2b30'
+    roughness: 0.25
+    metallic: 0.6
+  - name: skin
+primitives:
+  - shape: sphere
+    pos: [0, 0.35, 0.45]
+    radius: 0.25
+    material: skin
+  - shape: ellipsoid
+    pos: [0, 0.35, -0.1]
+    radii: [0.35, 0.28, 0.45]
+    material: shell
+  - shape: capsule
+    a: [0.3, 0.25, 0]
+    b: [0.6, 0, 0]
+    radius: 0.06
+    color: '#c03020'
+```
+
+The head and shell blend from skin to dark shell across the 0.1 m band, and the legs are red in the document's material, so the `.glb` has three primitives: `beetle_default` (the legs), `beetle_shell` and `beetle_skin`.
+
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name or declared twice, a `material` no entry of `materials` names, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology.
 
 ## Common mistakes
 

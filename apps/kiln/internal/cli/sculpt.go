@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -38,6 +37,10 @@ type sculptResult struct {
 	UVCharts  int                           `json:"uvCharts,omitempty"`
 	Bounds    *scene.Box                    `json:"bounds,omitempty"`
 	Topology  map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	// Materials lists the materials the mesh uses, one per part, with the triangles each covers.
+	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
+	// VertexColors reports whether the mesh carries blended per-vertex colours.
+	VertexColors bool `json:"vertexColors"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -126,18 +129,18 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb, .obj or .stl", out)
 		}
 
-		mat, err := sculptMaterial(&sdoc)
+		field, err := scene.CompileSculpt(&sdoc, resolution)
 		if err != nil {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		mesh, _, err := scene.BuildSculptMesh(&sdoc, resolution)
+		mesh, _, err := field.Polygonize()
 		if err != nil {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		sc := scene.WrapSculptAsScene(sdoc.Name, mesh, mat)
+		sc := scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
@@ -152,6 +155,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them.
+		paint, err := scene.PaintSculpt(sc, field, rep.Transform)
+		if err != nil {
+			return err
+		}
+		doc.Materials = paint.Materials
+		doc.VertexColors = paint.VertexColors
 
 		var outBytes []byte
 		switch format {
@@ -161,12 +171,19 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			outBytes = buf.Bytes()
+			if paint.GLBMaterialNames != nil {
+				if outBytes, err = scene.RenameGLBMaterials(outBytes, paint.GLBMaterialNames); err != nil {
+					return err
+				}
+			}
 		case "obj":
+			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, format, paint)...)
 			outBytes, _, err = scene.EncodeOBJ(sc.Built)
 			if err != nil {
 				return err
 			}
 		case "stl":
+			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, format, paint)...)
 			outBytes, _, err = scene.EncodeSTL(sc.Built)
 			if err != nil {
 				return err
@@ -211,37 +228,28 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// sculptMaterial builds the sculpt's material from its color, roughness and metallic keys. A bad value is a *scene.SculptFieldError, so it is reported on its line like any other sculpt file problem rather than as a command-line usage error.
-func sculptMaterial(sdoc *scene.SculptDoc) (scenemodel.Material, error) {
-	mat := scenemodel.Material{
-		BaseColor: math3d.Vec4{X: 0.72, Y: 0.70, Z: 0.68, W: 1},
-		Roughness: 0.55,
-		Metallic:  0.0,
+// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours and the several materials a painted sculpt has that an .obj or .stl output cannot carry.
+func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	add := func(object, what string) {
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageExport,
+			Object:   object,
+			Message:  fmt.Sprintf("%s: the %s output drops %s", object, format, what),
+			Fix:      "write .glb to keep the sculpt's colours and materials",
+		})
 	}
-	if strings.TrimSpace(sdoc.Color) != "" {
-		col, err := parseNamedHexColor("color", sdoc.Color)
-		if err != nil {
-			return mat, &scene.SculptFieldError{Field: "color", Msg: fmt.Sprintf("must be an sRGB '#rrggbb', got %q", sdoc.Color)}
-		}
-		mat.BaseColor = math3d.Vec4{
-			X: srgbByteToLinear(col.R),
-			Y: srgbByteToLinear(col.G),
-			Z: srgbByteToLinear(col.B),
-			W: 1,
-		}
+	for _, dr := range scene.MeshFormatDrops(sc.Built) {
+		add(dr.Object, dr.What)
 	}
-	for _, f := range []struct {
-		key string
-		v   *float64
-		dst *float32
-	}{{"roughness", sdoc.Roughness, &mat.Roughness}, {"metallic", sdoc.Metallic, &mat.Metallic}} {
-		if f.v == nil {
-			continue
+	if len(paint.Materials) > 1 {
+		names := make([]string, len(paint.Materials))
+		for i, m := range paint.Materials {
+			names[i] = m.Name
 		}
-		if !(*f.v >= 0 && *f.v <= 1) {
-			return mat, &scene.SculptFieldError{Field: f.key, Msg: fmt.Sprintf("must be between 0 and 1, got %v", *f.v)}
-		}
-		*f.dst = float32(*f.v)
+		add(sc.Built.Drawables[0].Object, "the materials "+strings.Join(names, ", ")+"; the surface is written as one mesh")
 	}
-	return mat, nil
+	return out
 }

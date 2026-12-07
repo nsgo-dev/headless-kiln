@@ -32,6 +32,8 @@ type MeshProcessReport struct {
 	UVCharts        int     `json:"uvCharts,omitempty"`
 	ScaleApplied    float64 `json:"scaleApplied,omitempty"`
 	OffsetApplied   *Vec    `json:"offsetApplied,omitempty"`
+	// Transform is the unrounded world-space similarity normalize-size, center and ground applied (the offset times the uniform scale), the identity when none ran, so a caller can map a modified vertex back to where it came from.
+	Transform math3d.Mat4 `json:"-"`
 }
 
 // SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
@@ -178,7 +180,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 	if b == nil {
 		return MeshProcessReport{}, fmt.Errorf("scene is not built")
 	}
-	var rep MeshProcessReport
+	rep := MeshProcessReport{Transform: math3d.Mat4Identity()}
 	if err := checkMeshModifiers(b, opts); err != nil {
 		return rep, err
 	}
@@ -331,6 +333,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			if err := applySimilarity(b, mm, scale, offset, label); err != nil {
 				return rep, err
 			}
+			rep.Transform = math3d.Translate(offset).Mul(math3d.Scale(math3d.Vec3{X: scale, Y: scale, Z: scale}))
 		}
 	}
 
