@@ -195,7 +195,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
 			},
-			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels.
+			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
 			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,
 			UnwrapAtlasSize: bakeSize,
 			UnwrapAtlasMax:  bakeMax,
