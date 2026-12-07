@@ -510,6 +510,8 @@ func bakeRigidWorldTransforms(b *scenemodel.Built, mm *meshMutator, modifier str
 // subdivideSkin returns the joint influences of res, the result of m.Subdivide(levels) (or of a carrier of m with the same triangles), from ps, m's influences. Each result vertex blends its parent triangle's three corners by its barycentric coordinates in that triangle: the weights of each joint index are summed over the corners, the four heaviest joints are kept (ties go to the lower joint index) and their weights are normalised.
 //
 // The barycentric coordinates come from subdividing a carrier with one vertex per corner of m whose UVs are (1, 0), (0, 1) and (0, 0): upstream interpolates UVs linearly within each input triangle, takes topology from welded positions only, and puts triangle i of the result in triangle i / 4^levels of the input, so corner k of result triangle i matches corner k of carrier triangle i.
+//
+// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3602: render3d has no skinned Subdivide.
 func subdivideSkin(m render3d.Mesh, levels int, res render3d.Mesh, ps *scenemodel.PartSkin) (*scenemodel.PartSkin, error) {
 	indexed := len(m.Indices) >= 3
 	tris := len(m.Positions) / 3
@@ -601,7 +603,7 @@ func blendInfluences(ps *scenemodel.PartSkin, corners [3]int, bary [3]float64) (
 	return joints, render3d.NormalizeSkinWeights(math3d.Vec4{X: ws[0], Y: ws[1], Z: ws[2], W: ws[3]})
 }
 
-// simplifySkinnedPart QEM-simplifies the skinned mesh m with render3d.SimplifySkinnedMesh, which keeps each surviving vertex's joints and weights, and carries the attributes it does not keep (Mesh.Colors, UV2s and the part's vertex colours vc) from the nearest source wedge as transferExtrasNearest does. Tangents are left for the caller to regenerate.
+// simplifySkinnedPart QEM-simplifies the skinned mesh m with render3d.SimplifySkinnedMesh, which keeps each surviving vertex's joints and weights, and carries the attributes it does not keep (Mesh.Colors, UV2s and the part's vertex colours vc) from the nearest source wedge as transferExtrasNearest does. Tangents are left for the caller to regenerate. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3601.
 func simplifySkinnedPart(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount int, opts render3d.SimplifyOptions, vc []math3d.Vec4) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin, error) {
 	sm, err := render3d.SimplifySkinnedMesh(render3d.SkinnedMesh{
 		Positions:  m.Positions,

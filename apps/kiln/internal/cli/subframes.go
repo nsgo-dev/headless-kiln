@@ -81,6 +81,8 @@ func (p *subframePool) Close() error {
 
 // parallelSubframes returns how many replicas renderSampledFrame renders -motion-blur sub-frames of sc on, or 0 to render them serially on the main scene. They stay serial without a pool, with fewer than two samples, with the path tracer (which already spreads one frame over every core), with -panorama (whose per-sample camera diagnostics are reported in sample order), when sc has a smoke domain, and, unless subframeMode forces parallel, for frames larger than maxParallelSubframePixels or when half the cores are fewer than two.
 //
+// Rendering sub-frames on replicas works around the software GPU's per-draw overhead and serial vertex shading on small frames: https://github.com/nsgo-dev/nsgo/issues/3385, https://github.com/nsgo-dev/nsgo/issues/3387.
+//
 // Smoke domains keep sub-frames serial because their grids depend on history: SmokeDomain.SeekTime in NSGo Game steps the simulation forward from wherever it last stood and reads the source and domain transforms at the current pose for every catch-up step, so a replica that jumps from sub-frame k-W to k steps different grids than the main scene stepping through every sub-frame when a cutscene moves a source or the domain.
 func parallelSubframes(pool *subframePool, sc *scene.Scene, c *common, o *outputFlags) int {
 	if pool == nil || subframeMode == subframeSerial || o.motionBlur < 2 || o.renderer == rendererPathtrace || o.panorama == render.PanoramaEquirect || len(sc.Built.SmokeDomains) > 0 {

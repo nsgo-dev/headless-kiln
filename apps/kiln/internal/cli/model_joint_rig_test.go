@@ -435,7 +435,7 @@ func TestModelJointClipFields(t *testing.T) {
 	tip := scene.Vec{1, 1.1, 0} // j_tip's rest place with hero at x 1
 	for _, tc := range []struct {
 		name, tracks, field string
-		onTip           bool // sword's world position is the joint's
+		onTip               bool // sword's world position is the joint's
 	}{
 		{"parent", "  - {id: grab, kind: parent, target: sword, clips: [{start: 0s, duration: 1s, parent: hero/j_tip, keepWorld: false}]}\n", "tracks[0].clips[0].parent", true},
 		{"aim", "  - {id: look, kind: aim, target: sword, clips: [{start: 0s, duration: 1s, target: hero/j_tip}]}\n", "tracks[0].clips[0].target", false},

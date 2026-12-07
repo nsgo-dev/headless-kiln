@@ -32,7 +32,7 @@ type NodeLookup struct {
 
 // ResolveNode returns the built node a cutscene id names: the scene object with that id, else, for "<object>/<name>" or "<object>/#<index>" where <object> is an object with model:, the glTF node of that model with that unique name or index. modelNode reports the second case. A node the build did not create (outside a modelNode selection, a consumed LOD level) is not found.
 //
-// NSGo Game's timeline player and game check resolve only scene object ids (cutscene.Scene3DTarget registers Built.Objects plus an optional Node lookup), so kiln resolves node-path ids itself through Scene3DTarget.Node and warns that such a cutscene does not play outside kiln yet.
+// NSGo Game's timeline player and game check resolve only scene object ids (cutscene.Scene3DTarget registers Built.Objects plus an optional Node lookup), so kiln resolves node-path ids itself through Scene3DTarget.Node and warns that such a cutscene does not play outside kiln yet. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3598.
 func (s *Scene) ResolveNode(id string) (n *scene3d.Node, modelNode, ok bool) {
 	r := s.LookupNode(id)
 	return r.Node, r.Node != nil && r.Model != "", r.Node != nil

@@ -28,7 +28,7 @@ func (f *SculptField) ColorsVary() bool {
 	return !uniform
 }
 
-// BakeSculptColors bakes the per-vertex colours PaintSculpt gave the parts of sc, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before it was painted and split (so every part's UVs index one shared atlas), into one size x size sRGB base-colour texture. Every part's material then samples that texture with a white base colour, and the parts lose their vertex colours, which glTF would multiply in a second time. It works around NSGo Game drawing skinned parts without vertex colours (drawsVertexColors in pkg/scenemodel/normalmap.go), so a boned sculpt keeps its blended colours in kiln and in the game.
+// BakeSculptColors bakes the per-vertex colours PaintSculpt gave the parts of sc, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before it was painted and split (so every part's UVs index one shared atlas), into one size x size sRGB base-colour texture. Every part's material then samples that texture with a white base colour, and the parts lose their vertex colours, which glTF would multiply in a second time. It works around NSGo Game drawing skinned parts without vertex colours (drawsVertexColors in pkg/scenemodel/normalmap.go), so a boned sculpt keeps its blended colours in kiln and in the game. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3600.
 func BakeSculptColors(sc *Scene, size int) (SculptColorTexture, error) {
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) == 0 {
 		return SculptColorTexture{}, errors.New("sculpt colour texture: expected one drawable with parts")

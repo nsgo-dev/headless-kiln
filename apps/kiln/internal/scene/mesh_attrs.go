@@ -31,7 +31,7 @@ func lerpVec4(a, b math3d.Vec4, f float32) math3d.Vec4 {
 	return math3d.Vec4{X: a.X + (b.X-a.X)*f, Y: a.Y + (b.Y-a.Y)*f, Z: a.Z + (b.Z-a.Z)*f, W: a.W + (b.W-a.W)*f}
 }
 
-// subdivideWithExtras returns m.Subdivide(levels) and ex carried onto it with the interpolation upstream gives Mesh.Colors: an original vertex keeps its value and every new one is the linear blend, within its parent triangle, of the parent corners'.
+// subdivideWithExtras returns m.Subdivide(levels) and ex carried onto it with the interpolation upstream gives Mesh.Colors: an original vertex keeps its value and every new one is the linear blend, within its parent triangle, of the parent corners'. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3604.
 //
 // It subdivides a carrier copy of m, the positions and indices with ex packed into UVs and UV2s (float32, so there is no 8-bit rounding), and reads each result vertex's values from the carrier vertex at the same triangle corner, which render3d.Mesh.Subdivide documents: triangle i of the result lies in triangle i/4^levels of the input, and topology comes from welded positions only. When m has no UVs, UV2s or Mesh.Colors, upstream would weld every vertex that shares a position and so merge the faces of a vertex-colour seam into one vertex; the carrier result, which keeps one wedge per input vertex like a mesh with attributes does, is then returned with its carrier UVs removed. keepWedges asks for that carrier result even without ex, for data carried per vertex outside m and ex, such as a skin whose co-located vertices are bound to different joints.
 func subdivideWithExtras(m render3d.Mesh, levels int, ex vertexExtras, keepWedges bool) (render3d.Mesh, vertexExtras, error) {
@@ -208,7 +208,7 @@ func quantizeColor(c math3d.Vec4) core.Color {
 	return q(c.X)<<24 | q(c.Y)<<16 | q(c.Z)<<8 | q(c.W)
 }
 
-// simplifyWithExtras returns render3d.SimplifyMesh(m, opts) and ex carried onto it by transferExtrasNearest.
+// simplifyWithExtras returns render3d.SimplifyMesh(m, opts) and ex carried onto it by transferExtrasNearest. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3604.
 //
 // SimplifyMesh keeps vertices that share a position as separate wedges only where the Mesh attributes it sees (normals, UVs, UV2s, Mesh.Colors, tangents) differ, so when m has no Mesh.Colors the simplifier runs on a copy holding ex's colours quantised to 8 bits there: a seam only Part.VertexColors draws then survives as a wedge seam, like a Mesh.Colors seam, and the stand-in colours are removed from the result.
 func simplifyWithExtras(m render3d.Mesh, opts render3d.SimplifyOptions, ex vertexExtras) (render3d.Mesh, vertexExtras, error) {

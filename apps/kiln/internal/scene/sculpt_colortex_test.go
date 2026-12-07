@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/png"
 	"math"
 	"slices"
 	"strings"
-	"image/png"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
