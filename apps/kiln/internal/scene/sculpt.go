@@ -1,22 +1,33 @@
 package scene
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
+	"strconv"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt.
+// SculptVersion is the only *.sculpt.yaml format version kiln reads.
+const SculptVersion = 1
+
+// SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/authoring.md.
 type SculptDoc struct {
 	Version    int               `yaml:"version"`
 	Name       string            `yaml:"name"`
-	Resolution int               `yaml:"resolution"` // voxel resolution along longest axis (default 48, 16..160)
+	Resolution int               `yaml:"resolution"` // voxel resolution along longest axis (default 48, 12..160)
 	Smoothness float64           `yaml:"smoothness"` // default polynomial smooth-blend radius k (metres)
 	Mirror     string            `yaml:"mirror"`     // optional "", "x", "y", or "z"
 	Color      string            `yaml:"color"`      // optional hex #rrggbb base color
@@ -55,10 +66,89 @@ type compiledPrim struct {
 	mirrorAxis string
 }
 
-// BuildSculptMesh evaluates doc's smooth-blended signed distance field on a padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets.
+// SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
+type SculptFieldError struct {
+	Field string
+	Msg   string
+}
+
+func (e *SculptFieldError) Error() string {
+	if e.Field == "" {
+		return e.Msg
+	}
+	return e.Field + ": " + e.Msg
+}
+
+func sculptFieldErr(field, format string, args ...any) error {
+	return &SculptFieldError{Field: field, Msg: fmt.Sprintf(format, args...)}
+}
+
+// checkFinite reports the first NaN or infinite value of field, so a bad number names its key instead of surfacing later as an empty surface or a missing union.
+func checkFinite(field string, vs ...float64) error {
+	for _, v := range vs {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return sculptFieldErr(field, "must be a finite number, got %v", v)
+		}
+	}
+	return nil
+}
+
+var yamlLineRE = regexp.MustCompile(`^line (\d+): (.*)$`)
+
+// ParseSculpt decodes a *.sculpt.yaml document strictly: an unknown or misspelt key, a value of the wrong type and a version other than SculptVersion are each an error diagnostic on its line.
+func ParseSculpt(file string, data []byte) (*SculptDoc, []diag.Diagnostic) {
+	var doc SculptDoc
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&doc); err != nil {
+		var te *yaml.TypeError
+		if !errors.As(err, &te) {
+			return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeParse, Stage: diag.StageParse, File: file, Line: yamlErrLine(err.Error()), Message: err.Error()}}
+		}
+		var ds []diag.Diagnostic
+		for _, msg := range te.Errors {
+			d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Message: msg,
+				Fix: "use only the keys docs/authoring.md lists for sculpt files, with the types it gives"}
+			if m := yamlLineRE.FindStringSubmatch(msg); m != nil {
+				d.Line, _ = strconv.Atoi(m[1])
+				d.Message = m[2]
+			}
+			ds = append(ds, d)
+		}
+		return nil, ds
+	}
+	if doc.Version != SculptVersion {
+		line, col := loaderr.FindField(data, "version")
+		return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Line: line, Column: col, Field: "version",
+			Message: fmt.Sprintf("version is %d; kiln reads sculpt files of version %d", doc.Version, SculptVersion), Fix: fmt.Sprintf("set version: %d", SculptVersion)}}
+	}
+	return &doc, nil
+}
+
+// yamlErrLine returns the line number a yaml.v3 syntax error names ("yaml: line 3: ..."), or 0.
+func yamlErrLine(msg string) int {
+	if m := yamlLineRE.FindStringSubmatch(strings.TrimPrefix(msg, "yaml: ")); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return n
+	}
+	return 0
+}
+
+// SculptDiagnostic turns a BuildSculptMesh error into an error diagnostic, placed on the line of the field a SculptFieldError names.
+func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
+	d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeBuildFailed, Stage: diag.StageBuild, File: file, Message: err.Error()}
+	var fe *SculptFieldError
+	if errors.As(err, &fe) && fe.Field != "" {
+		d.Field = fe.Field
+		d.Line, d.Column = loaderr.FindField(data, fe.Field)
+	}
+	return d
+}
+
+// BuildSculptMesh evaluates doc's smooth-blended signed distance field on a padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets. A value problem is a *SculptFieldError naming its field, and a surface that does not come out closed is an error rather than a mesh with holes.
 func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AABB, error) {
 	if doc == nil || len(doc.Primitives) == 0 {
-		return render3d.Mesh{}, math3d.AABB{}, errors.New("sculpt document has no primitives")
+		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("primitives", "the sculpt has no primitives")
 	}
 	res := doc.Resolution
 	if resOverride > 0 {
@@ -72,11 +162,24 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 	}
 	docMirror := strings.ToLower(strings.TrimSpace(doc.Mirror))
 	if docMirror != "" && docMirror != "x" && docMirror != "y" && docMirror != "z" {
-		return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("mirror must be x, y or z, got %q", doc.Mirror)
+		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("mirror", "must be x, y or z, got %q", doc.Mirror)
+	}
+	if err := checkFinite("smoothness", doc.Smoothness); err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, err
+	}
+	if doc.Roughness != nil {
+		if err := checkFinite("roughness", *doc.Roughness); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, err
+		}
+	}
+	if doc.Metallic != nil {
+		if err := checkFinite("metallic", *doc.Metallic); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, err
+		}
 	}
 	defaultK := doc.Smoothness
 	if defaultK < 0 {
-		return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("smoothness must be non-negative, got %v", defaultK)
+		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr("smoothness", "must be non-negative, got %v", defaultK)
 	}
 
 	prims := make([]compiledPrim, 0, len(doc.Primitives))
@@ -96,18 +199,37 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 	}
 
 	for i, p := range doc.Primitives {
+		field := func(key string) string { return loaderr.Path("primitives", i, key) }
+		for _, fv := range []struct {
+			key string
+			vs  []float64
+		}{
+			{"pos", p.Pos[:]}, {"radius", []float64{p.Radius}}, {"radiusB", []float64{p.RadiusB}}, {"tubeRadius", []float64{p.TubeRadius}},
+			{"radii", p.Radii[:]}, {"size", p.Size[:]}, {"round", []float64{p.Round}}, {"a", p.A[:]}, {"b", p.B[:]},
+		} {
+			if err := checkFinite(field(fv.key), fv.vs...); err != nil {
+				return render3d.Mesh{}, math3d.AABB{}, err
+			}
+		}
 		sh := strings.ToLower(strings.TrimSpace(p.Shape))
 		op := strings.ToLower(strings.TrimSpace(p.Op))
 		if op == "" {
 			op = "union"
 		}
 		if op != "union" && op != "subtract" && op != "intersect" {
-			return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: unknown op %q (want union, subtract or intersect)", i, p.Op)
+			return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", p.Op)
+		}
+		if i == 0 && op != "union" {
+			// The first primitive starts the solid, so a subtract or intersect there has nothing to act on.
+			return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("op"), "the first primitive must be a union (it starts the solid), got %q", op)
 		}
 		kVal := defaultK
 		if p.K != nil {
+			if err := checkFinite(field("k"), *p.K); err != nil {
+				return render3d.Mesh{}, math3d.AABB{}, err
+			}
 			if *p.K < 0 {
-				return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: k must be non-negative", i)
+				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("k"), "must be non-negative, got %v", *p.K)
 			}
 			kVal = *p.K
 		}
@@ -124,7 +246,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 		switch sh {
 		case "sphere":
 			if p.Radius <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: sphere radius must be positive", i)
+				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radius"), "sphere radius must be positive")
 			}
 			cp.r1 = p.Radius
 			for c := range 3 {
@@ -132,7 +254,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "ellipsoid":
 			if p.Radii[0] <= 0 || p.Radii[1] <= 0 || p.Radii[2] <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: ellipsoid radii must be positive", i)
+				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radii"), "ellipsoid radii must be positive")
 			}
 			cp.radii = p.Radii
 			for c := range 3 {
@@ -140,7 +262,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "capsule":
 			if p.Radius <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: capsule radius must be positive", i)
+				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radius"), "capsule radius must be positive")
 			}
 			r2 := p.RadiusB
 			if r2 <= 0 {
@@ -154,7 +276,7 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "box":
 			if p.Size[0] <= 0 || p.Size[1] <= 0 || p.Size[2] <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: box size must be positive", i)
+				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("size"), "box size must be positive")
 			}
 			cp.halfSize = [3]float64{p.Size[0] * 0.5, p.Size[1] * 0.5, p.Size[2] * 0.5}
 			cp.round = math.Max(0, p.Round)
@@ -164,14 +286,14 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 			}
 		case "torus":
 			if p.Radius <= 0 || p.TubeRadius <= 0 {
-				return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: torus radius and tubeRadius must be positive", i)
+				return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("radius"), "torus radius and tubeRadius must be positive")
 			}
 			cp.r1, cp.r2 = p.Radius, p.TubeRadius
 			extXZ := p.Radius + p.TubeRadius
 			lo = [3]float64{p.Pos[0] - extXZ, p.Pos[1] - p.TubeRadius, p.Pos[2] - extXZ}
 			hi = [3]float64{p.Pos[0] + extXZ, p.Pos[1] + p.TubeRadius, p.Pos[2] + extXZ}
 		default:
-			return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("primitives[%d]: unknown shape %q (want sphere, ellipsoid, capsule, box or torus)", i, p.Shape)
+			return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box or torus)", p.Shape)
 		}
 
 		if op == "union" {
@@ -185,14 +307,20 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 		}
 		prims = append(prims, cp)
 	}
-	if math.IsInf(minB[0], 1) {
-		return render3d.Mesh{}, math3d.AABB{}, errors.New("sculpt must have at least one union primitive")
+
+	// A mirrored sculpt is symmetric about its plane, so the grid must be too: extend the bounds to mirror each other on that axis.
+	mirAx := -1
+	if docMirror != "" {
+		mirAx = axisIdx(docMirror)
+		h := math.Max(math.Abs(minB[mirAx]), math.Abs(maxB[mirAx]))
+		minB[mirAx], maxB[mirAx] = -h, h
 	}
 
-	// Pad bounds generously for smooth blends and 2 exterior voxel shells so the mesh is strictly closed.
+	// Pad the bounds by the most a chain of smooth unions can grow the surface (each polynomial smin adds at most k/4, and a chain of them stays below the largest k), plus 2.5 exterior voxels so the outer grid layer is always outside and the mesh is closed. The voxel size depends on the padded span, so solve pad >= inflation + 2.5 * (span + 2*pad) / res for pad.
 	span := [3]float64{maxB[0] - minB[0], maxB[1] - minB[1], maxB[2] - minB[2]}
 	maxSpan := math.Max(span[0], math.Max(span[1], span[2]))
-	pad := math.Max(maxK*0.75, maxSpan*0.08) + maxSpan/float64(res)*2.5
+	inflation := math.Max(maxK, maxSpan*0.08)
+	pad := (inflation + 2.5*maxSpan/float64(res)) / (1 - 5/float64(res))
 	for c := range 3 {
 		minB[c] -= pad
 		maxB[c] += pad
@@ -204,6 +332,22 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 	nx := max(4, int(math.Ceil(span[0]/voxel)))
 	ny := max(4, int(math.Ceil(span[1]/voxel)))
 	nz := max(4, int(math.Ceil(span[2]/voxel)))
+	// Put a grid node exactly on the mirror plane: an even voxel count centred on 0 along the mirror axis, so node i and node n-i mirror each other.
+	half := 0
+	if mirAx >= 0 {
+		n := []*int{&nx, &ny, &nz}[mirAx]
+		*n += *n % 2
+		half = *n / 2
+		minB[mirAx] = -float64(half) * voxel
+		maxB[mirAx] = float64(half) * voxel
+	}
+	// gridCoord is the world coordinate of grid node i on axis c; on the mirror axis it is an exact integer multiple of the voxel, so mirrored nodes sample exactly mirrored points.
+	gridCoord := func(c, i int) float64 {
+		if c == mirAx {
+			return float64(i-half) * voxel
+		}
+		return minB[c] + float64(i)*voxel
+	}
 
 	evalSDF := func(x, y, z float64) float64 {
 		d := 1e9
@@ -220,8 +364,8 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 				case "z":
 					mz = -z
 				}
-				dm := evalPrim(cp, mx, my, mz)
-				dp = smin(dp, dm, cp.k)
+				// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
+				dp = math.Min(dp, evalPrim(cp, mx, my, mz))
 			}
 			if i == 0 {
 				d = dp
@@ -244,39 +388,33 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 	field := make([]float64, sx*sy*sz)
 	fIdx := func(x, y, z int) int { return (z*sy+y)*sx + x }
 	for z := range sz {
-		wz := minB[2] + float64(z)*voxel
+		wz := gridCoord(2, z)
 		for y := range sy {
-			wy := minB[1] + float64(y)*voxel
+			wy := gridCoord(1, y)
 			base := (z*sy + y) * sx
 			for x := range sx {
-				wx := minB[0] + float64(x)*voxel
+				wx := gridCoord(0, x)
 				field[base+x] = evalSDF(wx, wy, wz)
 			}
 		}
 	}
 
-	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness).
+	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness). A face is resolved by moving its inside corner closest to the surface just outside. The move only ever turns inside corners outside, never back, so the passes converge: each one that changes anything removes at least one inside corner.
 	resolveCheckerboard := func(i0, i1, i2, i3 int) bool {
 		s0, s1, s2, s3 := field[i0] < 0, field[i1] < 0, field[i2] < 0, field[i3] < 0
 		if s0 != s3 || s1 != s2 || s0 == s1 {
 			return false
 		}
-		idxs := [4]int{i0, i1, i2, i3}
-		best := idxs[0]
-		bestAbs := math.Abs(field[best])
-		for _, id := range idxs[1:] {
-			if a := math.Abs(field[id]); a < bestAbs {
-				best, bestAbs = id, a
+		best := -1
+		for _, id := range [4]int{i0, i1, i2, i3} {
+			if field[id] < 0 && (best < 0 || field[id] > field[best]) {
+				best = id
 			}
 		}
-		if field[best] < 0 {
-			field[best] = 1e-6
-		} else {
-			field[best] = -1e-6
-		}
+		field[best] = 1e-6
 		return true
 	}
-	for range 4 {
+	for {
 		changed := false
 		for z := range nz {
 			for y := range ny {
@@ -373,9 +511,9 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 
 				// Project onto exact zero-isosurface with 2 Newton steps, staying strictly inside the cell so adjacent cell vertices never weld and pinch.
 				inset := voxel * 0.05
-				loX, hiX := minB[0]+float64(x)*voxel+inset, minB[0]+float64(x+1)*voxel-inset
-				loY, hiY := minB[1]+float64(y)*voxel+inset, minB[1]+float64(y+1)*voxel-inset
-				loZ, hiZ := minB[2]+float64(z)*voxel+inset, minB[2]+float64(z+1)*voxel-inset
+				loX, hiX := gridCoord(0, x)+inset, gridCoord(0, x+1)-inset
+				loY, hiY := gridCoord(1, y)+inset, gridCoord(1, y+1)-inset
+				loZ, hiZ := gridCoord(2, z)+inset, gridCoord(2, z+1)-inset
 				var gx, gy, gz float64
 				for range 2 {
 					fv := evalSDF(px, py, pz)
@@ -491,6 +629,9 @@ func BuildSculptMesh(doc *SculptDoc, resOverride int) (render3d.Mesh, math3d.AAB
 	if len(indices) < 3 {
 		return render3d.Mesh{}, math3d.AABB{}, errors.New("sculpt produced zero triangles")
 	}
+	if boundary, nonManifold := countOpenEdges(indices); boundary > 0 || nonManifold > 0 {
+		return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("sculpt surface is not closed (%d boundary edges, %d non-manifold edges); raise resolution or simplify the primitives", boundary, nonManifold)
+	}
 
 	mesh := render3d.Mesh{
 		Positions: positions,
@@ -526,6 +667,29 @@ func WrapSculptAsScene(name string, mesh render3d.Mesh, mat scenemodel.Material)
 	b.Layers = map[string]*scene3d.Node{"main": root}
 	b.Objects = map[string]*scene3d.Node{name: n}
 	return &Scene{Path: name + ".sculpt.yaml", Built: b}
+}
+
+// countOpenEdges counts the undirected edges of the triangle list indices used by one triangle (boundary) and by more than two (non-manifold); a closed manifold surface has neither.
+func countOpenEdges(indices []uint32) (boundary, nonManifold int) {
+	uses := make(map[[2]uint32]int, len(indices))
+	for t := 0; t+2 < len(indices); t += 3 {
+		for k := range 3 {
+			a, b := indices[t+k], indices[t+(k+1)%3]
+			if a > b {
+				a, b = b, a
+			}
+			uses[[2]uint32{a, b}]++
+		}
+	}
+	for _, n := range uses {
+		switch {
+		case n == 1:
+			boundary++
+		case n > 2:
+			nonManifold++
+		}
+	}
+	return boundary, nonManifold
 }
 
 func axisIdx(ax string) int {

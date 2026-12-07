@@ -6,7 +6,7 @@ Every command of `kiln`, with its usage line and flags, generated from the comma
 
 ## kiln init
 
-Scaffold a ready-to-render game asset project (character, prop or scene template) with materials and looping animations.
+Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), or a sculpt template holding a \*.sculpt.yaml for kiln sculpt.
 
 ```sh
 kiln init [flags] [dir]
@@ -339,7 +339,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln mesh
 
-Run geometry modifiers (Loop subdivision, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl.
+Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, .obj or .stl.
 
 ```sh
 kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -354,7 +354,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods ratios` |  | comma-separated triangle ratios in (0, 1\] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
-| `-mirror axis` |  | mirror symmetry across origin axis: x, y or z (duplicates and flips winding cleanly) |
+| `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |

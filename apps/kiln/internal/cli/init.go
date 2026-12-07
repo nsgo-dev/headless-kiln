@@ -12,15 +12,17 @@ import (
 var initCommand = &command{
 	name:    "init",
 	args:    "[dir]",
-	summary: "Scaffold a ready-to-render game asset project (character, prop or scene template) with materials and looping animations",
+	summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), or a sculpt template holding a *.sculpt.yaml for kiln sculpt",
 	define:  defineInit,
 }
 
+// initResult is the JSON document of kiln init. Scene is the main scene file; Sculpt is the *.sculpt.yaml the sculpt template writes instead, which is not a scene file (it feeds kiln sculpt, not render, check or export).
 type initResult struct {
 	result
 	Dir      string   `json:"dir"`
 	Template string   `json:"template"`
-	Scene    string   `json:"scene"`
+	Scene    string   `json:"scene,omitempty"`
+	Sculpt   string   `json:"sculpt,omitempty"`
 	Anims    []string `json:"anims,omitempty"`
 	Files    []string `json:"files"`
 }
@@ -82,9 +84,13 @@ func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
 			result:   result{Version: jsonVersion, Command: "init"},
 			Dir:      dir,
 			Template: tmpl,
-			Scene:    filepath.Join(dir, mainScene),
 			Anims:    fullAnims,
 			Files:    written,
+		}
+		if strings.HasSuffix(mainScene, ".sculpt.yaml") {
+			doc.Sculpt = filepath.Join(dir, mainScene)
+		} else {
+			doc.Scene = filepath.Join(dir, mainScene)
 		}
 		if !asJSON {
 			for _, p := range written {

@@ -1,17 +1,21 @@
 package cli
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -451,48 +455,134 @@ func writeSolidPNG(t *testing.T, path string, c color.RGBA) {
 
 func TestOrganicMeshModifiersCLI(t *testing.T) {
 	dir := t.TempDir()
-	halfScene := filepath.Join(dir, "half.scene.yaml")
-	if err := os.WriteFile(halfScene, []byte(`version: 4
-name: Half
-layers:
-  - name: main
-    objects:
-      - id: part
-        x: 0.6
-        "y": 0.5
-        csg:
-          shape: box
-          size: [0.4, 1.0, 0.4]
-`), 0o644); err != nil {
-		t.Fatal(err)
+	writeScene := func(name, objects string) string {
+		t.Helper()
+		p := filepath.Join(dir, name+".scene.yaml")
+		if err := os.WriteFile(p, []byte("version: 4\nname: "+name+"\nlayers:\n  - name: main\n    objects:\n"+objects), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	runMesh := func(scenePath, out string, args ...string) meshResult {
+		t.Helper()
+		full := append([]string{"mesh", scenePath}, args...)
+		full = append(full, "-o", filepath.Join(dir, out), "-json")
+		code, st, stderr := runCapture(t, full...)
+		if code != ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", full, code, stderr)
+		}
+		var mr meshResult
+		decodeOne(t, st, &mr)
+		return mr
+	}
+	assertClosed := func(label string, mr meshResult, wantVolume float64) {
+		t.Helper()
+		tp := mr.Topology["part"]
+		if !tp.Watertight || tp.NonManifoldEdges != 0 || tp.BoundaryEdges != 0 || tp.InvertedWinding {
+			t.Errorf("%s topology = %+v, want a closed manifold", label, tp)
+		}
+		if wantVolume > 0 && math.Abs(tp.Volume-wantVolume) > 1e-3 {
+			t.Errorf("%s volume = %v, want %v", label, tp.Volume, wantVolume)
+		}
+		if mr.Bounds == nil || math.Abs(mr.Bounds.Min[0]+mr.Bounds.Max[0]) > 1e-4 {
+			t.Errorf("%s bounds = %+v, want symmetric about x = 0", label, mr.Bounds)
+		}
 	}
 
-	// Mirror X: doubles triangles and produces symmetric X bounds [-0.8, 0.8].
-	mirOut := filepath.Join(dir, "mirrored.glb")
-	code, stMir, stderr := runCapture(t, "mesh", halfScene, "-mirror", "x", "-o", mirOut, "-json")
-	if code != ExitOK {
-		t.Fatalf("mesh -mirror x: exit %d, stderr=%s", code, stderr)
-	}
-	var mrMir meshResult
-	decodeOne(t, stMir, &mrMir)
+	// A part clear of the plane is duplicated: twice the triangles and symmetric X bounds [-0.8, 0.8].
+	away := writeScene("away", "      - id: part\n        x: 0.6\n        \"y\": 0.5\n        csg:\n          shape: box\n          size: [0.4, 1.0, 0.4]\n")
+	mrMir := runMesh(away, "mirrored.glb", "-mirror", "x")
 	if mrMir.AfterTriangles != mrMir.BeforeTriangles*2 {
 		t.Errorf("mirror tris: before=%d after=%d, want 2x", mrMir.BeforeTriangles, mrMir.AfterTriangles)
 	}
-	if mrMir.Bounds == nil || math.Abs(mrMir.Bounds.Min[0]+mrMir.Bounds.Max[0]) > 1e-2 {
-		t.Errorf("expected symmetric X bounds after -mirror x, got %+v", mrMir.Bounds)
+	if mrMir.Bounds == nil || math.Abs(float64(mrMir.Bounds.Max[0])-0.8) > 1e-4 {
+		t.Errorf("mirrored bounds = %+v, want x up to 0.8", mrMir.Bounds)
 	}
 	if tp := mrMir.Topology["part"]; !tp.Watertight || tp.InvertedWinding {
 		t.Errorf("mirrored mesh topology wrong: %+v", tp)
 	}
 
-	// Subdivide + Taubin smooth + taper + twist + bend.
-	orgOut := filepath.Join(dir, "organic.obj")
-	code, stOrg, stderr := runCapture(t, "mesh", halfScene, "-subdivide", "1", "-smooth", "4", "-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground", "-o", orgOut, "-json")
-	if code != ExitOK {
-		t.Fatalf("mesh organic deform: exit %d, stderr=%s", code, stderr)
+	// A half model whose seam face lies on the plane drops that face and welds into one closed box.
+	half := writeScene("half", "      - id: part\n        x: 0.2\n        csg:\n          shape: box\n          size: [0.4, 1.0, 0.4]\n")
+	assertClosed("seam on plane", runMesh(half, "half.glb", "-mirror", "x"), 0.32)
+	// A unit box straddling the plane (x from -0.4 to 0.6) keeps its larger +X side, cut at the plane and mirrored to x from -0.6 to 0.6, rather than a doubled, self-intersecting copy.
+	straddle := writeScene("straddle", "      - id: part\n        x: 0.1\n        mesh: box\n")
+	assertClosed("straddling", runMesh(straddle, "straddle.glb", "-mirror", "x"), 1.2)
+
+	// Decimation runs after mirroring, so -target-tris still bounds the result, and -lods decimates the mirrored base.
+	sphere := writeScene("sphere", "      - id: part\n        x: 0.3\n        mesh: sphere\n")
+	if mr := runMesh(sphere, "budget.glb", "-target-tris", "300", "-mirror", "x"); mr.AfterTriangles > 300 {
+		t.Errorf("-target-tris 300 -mirror x gave %d triangles", mr.AfterTriangles)
 	}
-	var mrOrg meshResult
-	decodeOne(t, stOrg, &mrOrg)
+	lodRes := runMesh(sphere, "lods", "-mirror", "x", "-lods", "1,0.5")
+	if len(lodRes.LODs) != 2 || lodRes.LODs[1].Triangles >= lodRes.LODs[0].Triangles {
+		t.Errorf("mirror + lods = %+v, want lod1 coarser than lod0", lodRes.LODs)
+	}
+	assertClosed("mirrored lod base", lodRes, 0)
+
+	// Taubin smoothing is deterministic: two runs write the same bytes.
+	runMesh(sphere, "smooth1.obj", "-subdivide", "1", "-smooth", "10")
+	runMesh(sphere, "smooth2.obj", "-subdivide", "1", "-smooth", "10")
+	s1, err1 := os.ReadFile(filepath.Join(dir, "smooth1.obj"))
+	s2, err2 := os.ReadFile(filepath.Join(dir, "smooth2.obj"))
+	if err1 != nil || err2 != nil || !bytes.Equal(s1, s2) {
+		t.Errorf("-smooth output differs between runs (errors %v, %v)", err1, err2)
+	}
+
+	// Each deformer alone on the 0.4 x 1 x 0.4 box centred at (0.6, 0.5, 0), measured on the vertices of its top face (y = 1 before deforming; the deformers keep vertex order).
+	runMesh(away, "base.obj")
+	basePos, _ := readOBJ(t, filepath.Join(dir, "base.obj"))
+	topFace := func(out string) (xs, zs []float64, normals map[[3]float64]bool) {
+		t.Helper()
+		pos, nrm := readOBJ(t, filepath.Join(dir, out))
+		if len(pos) != len(basePos) {
+			t.Fatalf("%s has %d vertices, want %d", out, len(pos), len(basePos))
+		}
+		normals = make(map[[3]float64]bool)
+		for _, n := range nrm {
+			normals[[3]float64{math.Round(n[0]*1e4) / 1e4, math.Round(n[1]*1e4) / 1e4, math.Round(n[2]*1e4) / 1e4}] = true
+		}
+		for i, p := range pos {
+			if basePos[i][1] > 1-1e-4 {
+				xs = append(xs, p[0])
+				zs = append(zs, p[2])
+			}
+		}
+		return xs, zs, normals
+	}
+	extent := func(vs []float64) float64 { return slices.Max(vs) - slices.Min(vs) }
+	mean := func(vs []float64) float64 {
+		var s float64
+		for _, v := range vs {
+			s += v
+		}
+		return s / float64(len(vs))
+	}
+	// Taper y:-0.4 scales the top cross-section to 60%, and the faces keep their hard edges: a box still has 6 face normals.
+	runMesh(away, "taper.obj", "-taper", "y:-0.4")
+	xs, zs, normals := topFace("taper.obj")
+	if math.Abs(extent(xs)-0.24) > 1e-3 || math.Abs(extent(zs)-0.24) > 1e-3 {
+		t.Errorf("taper top extent = %v x %v, want 0.24 x 0.24", extent(xs), extent(zs))
+	}
+	if len(normals) != 6 {
+		t.Errorf("tapered box has %d distinct normals, want 6 flat faces", len(normals))
+	}
+	// Twist y:90 turns the top face +45 degrees, so its corners reach 0.2*sqrt(2) along X.
+	runMesh(away, "twist.obj", "-twist", "y:90")
+	xs, _, _ = topFace("twist.obj")
+	if want := 0.4 * math.Sqrt2; math.Abs(extent(xs)-want) > 1e-3 {
+		t.Errorf("twist top X extent = %v, want %v", extent(xs), want)
+	}
+	// Bend y:30 bends the 1 m column into a 30 degree arc of radius 1/(pi/6), moving the top centre by R(1 - cos 15deg) along X.
+	runMesh(away, "bend.obj", "-bend", "y:30")
+	xs, _, _ = topFace("bend.obj")
+	r := 1 / (math.Pi / 6)
+	if want := 0.6 + r*(1-math.Cos(math.Pi/12)); math.Abs(mean(xs)-want) > 1e-3 {
+		t.Errorf("bend top centre X = %v, want %v", mean(xs), want)
+	}
+
+	// Everything together still subdivides 4x, grounds and stays closed.
+	mrOrg := runMesh(away, "organic.obj", "-subdivide", "1", "-smooth", "4", "-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground")
 	if mrOrg.AfterTriangles != mrOrg.BeforeTriangles*4 || mrOrg.Bounds == nil || math.Abs(mrOrg.Bounds.Min[1]) > 1e-2 {
 		t.Errorf("organic deform result unexpected: %+v", mrOrg)
 	}
@@ -501,13 +591,47 @@ layers:
 	}
 }
 
+// readOBJ returns the vertex positions and normals of an OBJ file.
+func readOBJ(t *testing.T, path string) (pos, nrm [][3]float64) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 4 || (f[0] != "v" && f[0] != "vn") {
+			continue
+		}
+		var v [3]float64
+		for i := range 3 {
+			if v[i], err = strconv.ParseFloat(f[i+1], 64); err != nil {
+				t.Fatalf("%s: %q: %v", path, line, err)
+			}
+		}
+		if f[0] == "v" {
+			pos = append(pos, v)
+		} else {
+			nrm = append(nrm, v)
+		}
+	}
+	return pos, nrm
+}
+
 func TestSculptOrganicCLI(t *testing.T) {
 	dir := t.TempDir()
 	scDir := filepath.Join(dir, "creature-proj")
-	if code, _, stderr := runCapture(t, "init", "-template", "sculpt", scDir); code != ExitOK {
+	code, stInit, stderr := runCapture(t, "init", "-template", "sculpt", scDir, "-json")
+	if code != ExitOK {
 		t.Fatalf("init -template sculpt: exit %d, stderr=%s", code, stderr)
 	}
 	sculptFile := filepath.Join(scDir, "creature.sculpt.yaml")
+	// A sculpt file is not a scene, so init reports it under sculpt and leaves scene empty.
+	var ir initResult
+	decodeOne(t, stInit, &ir)
+	if ir.Sculpt != sculptFile || ir.Scene != "" {
+		t.Errorf("init -template sculpt -json: scene=%q sculpt=%q, want sculpt=%q and no scene", ir.Scene, ir.Sculpt, sculptFile)
+	}
 	glbOut := filepath.Join(dir, "creature.glb")
 	prevOut := filepath.Join(dir, "creature.png")
 
@@ -523,6 +647,27 @@ func TestSculptOrganicCLI(t *testing.T) {
 	decodeOne(t, stRaw, &srRaw)
 	if tp, ok := srRaw.Topology["creature"]; !ok || !tp.Watertight || tp.BoundaryEdges != 0 || tp.NonManifoldEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
 		t.Errorf("expected watertight manifold raw sculpt mesh, got %+v", srRaw.Topology)
+	}
+
+	// The template mirrors on X, so without -center the extracted mesh is already symmetric about x = 0, and the same run twice writes the same bytes.
+	symOut := filepath.Join(dir, "creature-sym.glb")
+	code, stSym, stderr := runCapture(t, "sculpt", sculptFile, "-resolution", "24", "-o", symOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln sculpt sym: exit %d, stderr=%s", code, stderr)
+	}
+	var srSym sculptResult
+	decodeOne(t, stSym, &srSym)
+	if srSym.Bounds == nil || math.Abs(srSym.Bounds.Min[0]+srSym.Bounds.Max[0]) > 1e-4 {
+		t.Errorf("mirrored sculpt bounds = %+v, want symmetric about x = 0", srSym.Bounds)
+	}
+	symOut2 := filepath.Join(dir, "creature-sym2.glb")
+	if code, _, stderr := runCapture(t, "sculpt", sculptFile, "-resolution", "24", "-o", symOut2); code != ExitOK {
+		t.Fatalf("kiln sculpt sym2: exit %d, stderr=%s", code, stderr)
+	}
+	b1, err1 := os.ReadFile(symOut)
+	b2, err2 := os.ReadFile(symOut2)
+	if err1 != nil || err2 != nil || !bytes.Equal(b1, b2) {
+		t.Errorf("sculpt output differs between runs (errors %v, %v)", err1, err2)
 	}
 
 	// Next verify sculpt with QEM decimation + auto-UV unwrap + preview render.
@@ -541,8 +686,8 @@ func TestSculptOrganicCLI(t *testing.T) {
 	if sr.Bounds == nil || math.Abs(sr.Bounds.Min[1]) > 1e-2 {
 		t.Errorf("expected grounded sculpt bounds, got %+v", sr.Bounds)
 	}
-	if tp, ok := sr.Topology["creature"]; !ok || tp.BoundaryEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
-		t.Errorf("expected closed positive-volume decimated sculpt mesh, got %+v", sr.Topology)
+	if tp, ok := sr.Topology["creature"]; !ok || !tp.Watertight || tp.BoundaryEdges != 0 || tp.NonManifoldEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
+		t.Errorf("expected closed manifold positive-volume decimated sculpt mesh, got %+v", sr.Topology)
 	}
 	// Verify exported GLB is valid glTF 2.0 and preview PNG has expected dimensions.
 	gdoc, err := gltf.LoadFS(os.DirFS(dir), "creature.glb")
@@ -555,5 +700,126 @@ func TestSculptOrganicCLI(t *testing.T) {
 	prevImg := decodePNGFile(t, prevOut)
 	if prevImg.Bounds().Dx() != 48 || prevImg.Bounds().Dy() != 48 {
 		t.Errorf("sculpt preview dims=%v, want 48x48", prevImg.Bounds())
+	}
+}
+
+// TestSculptShapesCLI runs the shapes and ops the template does not use, through the OBJ and STL encoders and the remaining mesh flags.
+func TestSculptShapesCLI(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		t.Helper()
+		p := filepath.Join(dir, name+".sculpt.yaml")
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	run := func(path string, args ...string) sculptResult {
+		t.Helper()
+		code, st, stderr := runCapture(t, append([]string{"sculpt", path, "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("sculpt %s %v: exit %d, stdout=%s stderr=%s", path, args, code, st, stderr)
+		}
+		var sr sculptResult
+		decodeOne(t, st, &sr)
+		return sr
+	}
+	closed := func(label string, sr sculptResult) scene.TopologyInfo {
+		t.Helper()
+		for _, tp := range sr.Topology {
+			if !tp.Watertight || tp.NonManifoldEdges != 0 || tp.BoundaryEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
+				t.Errorf("%s topology = %+v, want closed and manifold", label, tp)
+			}
+			return tp
+		}
+		t.Fatalf("%s has no topology", label)
+		return scene.TopologyInfo{}
+	}
+
+	// A rounded box with a torus unioned on top, intersected with a big sphere that trims the box corners.
+	shapes := write("shapes", `version: 1
+resolution: 16
+smoothness: 0.05
+primitives:
+  - shape: box
+    size: [1, 0.5, 1]
+    round: 0.05
+  - shape: torus
+    pos: [0, 0.3, 0]
+    radius: 0.35
+    tubeRadius: 0.08
+  - shape: sphere
+    op: intersect
+    k: 0
+    radius: 0.68
+`)
+	objRes := run(shapes, "-smooth", "0", "-o", filepath.Join(dir, "shapes.obj"))
+	closed("shapes.obj", objRes)
+	if b := objRes.Bounds; b == nil || b.Max[1] < 0.35 || b.Max[1] > 0.45 || b.Max[0] > 0.62 {
+		t.Errorf("shapes bounds = %+v, want the torus on top (y up to ~0.38) and corners trimmed by the sphere", b)
+	}
+	if pos, _ := readOBJ(t, filepath.Join(dir, "shapes.obj")); len(pos) != objRes.Vertices {
+		t.Errorf("shapes.obj has %d vertices, JSON reports %d", len(pos), objRes.Vertices)
+	}
+	stlRes := run(shapes, "-target-tris", "400", "-normalize-size", "2", "-center", "-o", filepath.Join(dir, "shapes.stl"))
+	closed("shapes.stl", stlRes)
+	if stlRes.Triangles > 400 {
+		t.Errorf("-target-tris 400 gave %d triangles", stlRes.Triangles)
+	}
+	if b := stlRes.Bounds; b == nil || math.Abs(float64(max(b.Max[0]-b.Min[0], b.Max[1]-b.Min[1], b.Max[2]-b.Min[2]))-2) > 1e-3 || math.Abs(float64(b.Min[1]+b.Max[1])) > 1e-3 {
+		t.Errorf("-normalize-size 2 -center bounds = %+v, want largest extent 2 centred on y = 0", b)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "shapes.stl")); err != nil || fi.Size() != int64(84+50*stlRes.Triangles) {
+		t.Errorf("shapes.stl size = %v (%v), want a binary STL of %d triangles", fi, err, stlRes.Triangles)
+	}
+
+	// Mirroring joins a primitive and its reflection with a hard union, so a sphere on the plane keeps its radius.
+	onPlane := run(write("onplane", "version: 1\nresolution: 32\nsmoothness: 0.2\nmirror: x\nprimitives:\n  - shape: sphere\n    radius: 0.5\n"), "-smooth", "0", "-o", filepath.Join(dir, "onplane.glb"))
+	if b := onPlane.Bounds; b == nil || b.Max[0] > 0.505 || b.Max[1] > 0.505 {
+		t.Errorf("mirrored on-plane sphere bounds = %+v, want radius 0.5", b)
+	}
+
+	// Thirty coincident smooth-unioned spheres inflate the surface by almost k; the grid must still contain it.
+	stack := "version: 1\nresolution: 24\nsmoothness: 2\nprimitives:\n"
+	for range 30 {
+		stack += "  - shape: sphere\n    radius: 0.5\n"
+	}
+	closed("stacked smooth unions", run(write("stack", stack), "-smooth", "0", "-o", filepath.Join(dir, "stack.glb")))
+}
+
+// TestSculptFileErrorsCLI checks that a bad sculpt file fails with an error diagnostic on the line at fault instead of building something else.
+func TestSculptFileErrorsCLI(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		name, body, code, field string
+		line                    int
+	}{
+		{"unknown key", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    radius: 0.3\n    opp: subtract\n", diag.CodeSchema, "", 7},
+		{"version", "version: 7\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeSchema, "version", 1},
+		{"missing version", "primitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeSchema, "version", 0},
+		{"leading subtract", "version: 1\nprimitives:\n  - shape: sphere\n    op: subtract\n    radius: 2\n  - shape: sphere\n    radius: 0.3\n", diag.CodeBuildFailed, "primitives[0].op", 4},
+		{"nan", "version: 1\nsmoothness: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "smoothness", 2},
+		{"inf radius", "version: 1\nprimitives:\n  - shape: sphere\n    radius: .inf\n", diag.CodeBuildFailed, "primitives[0].radius", 4},
+		{"nan pos", "version: 1\nprimitives:\n  - shape: sphere\n    pos: [.nan, 0, 0]\n    radius: 0.5\n", diag.CodeBuildFailed, "primitives[0].pos", 4},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
+			if err := os.WriteFile(path, []byte(c.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, st, _ := runCapture(t, "sculpt", path, "-o", filepath.Join(dir, "out.glb"), "-json")
+			if code != ExitFailed {
+				t.Fatalf("exit %d, want %d; stdout=%s", code, ExitFailed, st)
+			}
+			var sr sculptResult
+			decodeOne(t, st, &sr)
+			if sr.OK || len(sr.Diagnostics) == 0 {
+				t.Fatalf("result = %+v, want a failed result with diagnostics", sr.result)
+			}
+			d := sr.Diagnostics[0]
+			if d.Severity != diag.Error || d.Code != c.code || d.Field != c.field || (c.line > 0 && d.Line != c.line) || d.File != path {
+				t.Errorf("diagnostic = %+v, want %s on field %q line %d", d, c.code, c.field, c.line)
+			}
+		})
 	}
 }

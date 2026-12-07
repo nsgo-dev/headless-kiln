@@ -2,6 +2,7 @@ package scene
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -139,69 +140,235 @@ func bakeWorldTransforms(b *scenemodel.Built, nextMeshID *uint32) {
 	}
 }
 
+// mirrorPlaneEps is how close to the mirror plane (metres) a vertex must be to count as on it: it is snapped to the plane and shared by both halves.
+const mirrorPlaneEps = 1e-5
+
+func vecAxis(v math3d.Vec3, ax int) float32 {
+	switch ax {
+	case 0:
+		return v.X
+	case 1:
+		return v.Y
+	}
+	return v.Z
+}
+
+func setVecAxis(v math3d.Vec3, ax int, c float32) math3d.Vec3 {
+	switch ax {
+	case 0:
+		v.X = c
+	case 1:
+		v.Y = c
+	default:
+		v.Z = c
+	}
+	return v
+}
+
+// mirrorMesh makes m symmetric about the plane through the origin normal to axis, as Blender's mirror modifier with bisect and merge does: it keeps the side holding most of the geometry, cuts every triangle that crosses the plane, drops triangles lying in the plane (an authored seam face would become an internal wall), snaps vertices on the plane onto it and shares them between the halves so the seam closes with continuous normals, and then adds the reflected half with flipped winding.
 func mirrorMesh(m render3d.Mesh, axis string) render3d.Mesh {
-	origV := len(m.Positions)
-	if origV < 3 {
+	nV := len(m.Positions)
+	if nV < 3 {
 		return m
 	}
-	// Ensure indexed representation so mirroring shares cleanly and flips winding per triangle.
-	var srcIdx []uint32
-	if len(m.Indices) >= 3 {
-		srcIdx = m.Indices
-	} else {
-		srcIdx = make([]uint32, origV)
-		for i := range origV {
+	ax := axisIdx(axis)
+	srcIdx := m.Indices
+	if len(srcIdx) < 3 {
+		srcIdx = make([]uint32, nV)
+		for i := range nV {
 			srcIdx[i] = uint32(i)
 		}
 	}
+	hasN, hasUV, hasUV2 := len(m.Normals) == nV, len(m.UVs) == nV, len(m.UV2s) == nV
+	hasT, hasC := len(m.Tangents) == nV, len(m.Colors) == nV
 
-	out := render3d.Mesh{
-		Positions: make([]math3d.Vec3, origV*2),
-		Indices:   make([]uint32, 0, len(srcIdx)*2),
+	// Keep the side the bulk of the vertices is on; a mesh centred on the plane keeps the positive side.
+	var sum float64
+	for _, p := range m.Positions {
+		sum += float64(vecAxis(p, ax))
 	}
-	copy(out.Positions, m.Positions)
-	for i, p := range m.Positions {
-		mp := p
-		switch axis {
-		case "x":
-			mp.X = -mp.X
-		case "y":
-			mp.Y = -mp.Y
-		case "z":
-			mp.Z = -mp.Z
+	side := float32(1)
+	if sum < 0 {
+		side = -1
+	}
+	dist := func(p math3d.Vec3) float32 { return side * vecAxis(p, ax) }
+
+	var out render3d.Mesh
+	remap := make([]int32, nV)
+	for i := range remap {
+		remap[i] = -1
+	}
+	addVertex := func(p, n math3d.Vec3, uv, uv2 math3d.Vec2, t math3d.Vec4, src int) uint32 {
+		if d := dist(p); d <= mirrorPlaneEps && d >= -mirrorPlaneEps {
+			p = setVecAxis(p, ax, 0)
 		}
-		out.Positions[origV+i] = mp
+		out.Positions = append(out.Positions, p)
+		if hasN {
+			out.Normals = append(out.Normals, n)
+		}
+		if hasUV {
+			out.UVs = append(out.UVs, uv)
+		}
+		if hasUV2 {
+			out.UV2s = append(out.UV2s, uv2)
+		}
+		if hasT {
+			out.Tangents = append(out.Tangents, t)
+		}
+		if hasC {
+			out.Colors = append(out.Colors, m.Colors[src])
+		}
+		return uint32(len(out.Positions) - 1)
 	}
-	if len(m.Normals) == origV {
-		out.Normals = make([]math3d.Vec3, origV*2)
-		copy(out.Normals, m.Normals)
-		for i, n := range m.Normals {
-			mn := n
-			switch axis {
-			case "x":
-				mn.X = -mn.X
-			case "y":
-				mn.Y = -mn.Y
-			case "z":
-				mn.Z = -mn.Z
+	attr := func(i int) (math3d.Vec3, math3d.Vec2, math3d.Vec2, math3d.Vec4) {
+		var n math3d.Vec3
+		var uv, uv2 math3d.Vec2
+		var t math3d.Vec4
+		if hasN {
+			n = m.Normals[i]
+		}
+		if hasUV {
+			uv = m.UVs[i]
+		}
+		if hasUV2 {
+			uv2 = m.UV2s[i]
+		}
+		if hasT {
+			t = m.Tangents[i]
+		}
+		return n, uv, uv2, t
+	}
+	keepVertex := func(i int) uint32 {
+		if remap[i] < 0 {
+			n, uv, uv2, t := attr(i)
+			remap[i] = int32(addVertex(m.Positions[i], n, uv, uv2, t, i))
+		}
+		return uint32(remap[i])
+	}
+	// cut returns the vertex where edge a-b (a kept, b dropped) crosses the plane, shared by both triangles of the edge.
+	cuts := make(map[[2]int]uint32)
+	cut := func(a, b int) uint32 {
+		key := [2]int{min(a, b), max(a, b)}
+		if idx, ok := cuts[key]; ok {
+			return idx
+		}
+		da, db := dist(m.Positions[a]), dist(m.Positions[b])
+		f := da / (da - db)
+		lerp3 := func(x, y math3d.Vec3) math3d.Vec3 { return x.Add(y.Sub(x).Scale(f)) }
+		lerp2 := func(x, y math3d.Vec2) math3d.Vec2 {
+			return math3d.Vec2{X: x.X + (y.X-x.X)*f, Y: x.Y + (y.Y-x.Y)*f}
+		}
+		na, uva, uv2a, ta := attr(a)
+		nb, uvb, uv2b, tb := attr(b)
+		n := lerp3(na, nb)
+		if n.LenSq() > 1e-12 {
+			n = n.Norm()
+		}
+		t3 := lerp3(math3d.Vec3{X: ta.X, Y: ta.Y, Z: ta.Z}, math3d.Vec3{X: tb.X, Y: tb.Y, Z: tb.Z})
+		if t3.LenSq() > 1e-12 {
+			t3 = t3.Norm()
+		}
+		p := setVecAxis(lerp3(m.Positions[a], m.Positions[b]), ax, 0)
+		idx := addVertex(p, n, lerp2(uva, uvb), lerp2(uv2a, uv2b), math3d.Vec4{X: t3.X, Y: t3.Y, Z: t3.Z, W: ta.W}, a)
+		cuts[key] = idx
+		return idx
+	}
+
+	var kept []uint32
+	for ti := 0; ti+2 < len(srcIdx); ti += 3 {
+		tri := [3]int{int(srcIdx[ti]), int(srcIdx[ti+1]), int(srcIdx[ti+2])}
+		if tri[0] >= nV || tri[1] >= nV || tri[2] >= nV {
+			continue
+		}
+		var d [3]float32
+		in, on := 0, 0
+		for k, vi := range tri {
+			d[k] = dist(m.Positions[vi])
+			switch {
+			case d[k] > mirrorPlaneEps:
+				in++
+			case d[k] >= -mirrorPlaneEps:
+				on++
 			}
-			out.Normals[origV+i] = mn
+		}
+		if in == 0 {
+			// Entirely on the dropped side, or lying in the plane.
+			continue
+		}
+		// Clip the triangle to the kept side (Sutherland-Hodgman), which preserves its winding.
+		var poly []uint32
+		for k := range 3 {
+			a, b := tri[k], tri[(k+1)%3]
+			da, db := d[k], d[(k+1)%3]
+			if da >= -mirrorPlaneEps {
+				poly = append(poly, keepVertex(a))
+			}
+			switch {
+			case da > mirrorPlaneEps && db < -mirrorPlaneEps:
+				poly = append(poly, cut(a, b))
+			case da < -mirrorPlaneEps && db > mirrorPlaneEps:
+				poly = append(poly, cut(b, a))
+			}
+		}
+		for k := 1; k+1 < len(poly); k++ {
+			kept = append(kept, poly[0], poly[k], poly[k+1])
 		}
 	}
-	if len(m.UVs) == origV {
-		out.UVs = make([]math3d.Vec2, origV*2)
-		copy(out.UVs, m.UVs)
-		copy(out.UVs[origV:], m.UVs)
+
+	// Reflect the kept half: vertices on the plane are shared, so their normals lose the axis component and match across the seam.
+	half := len(out.Positions)
+	mirrorIdx := make([]uint32, half)
+	for i := range half {
+		p := out.Positions[i]
+		if vecAxis(p, ax) == 0 {
+			if hasN {
+				if n := setVecAxis(out.Normals[i], ax, 0); n.LenSq() > 1e-6 {
+					out.Normals[i] = n.Norm()
+				}
+			}
+			mirrorIdx[i] = uint32(i)
+			continue
+		}
+		var n math3d.Vec3
+		var uv, uv2 math3d.Vec2
+		var t math3d.Vec4
+		if hasN {
+			n = setVecAxis(out.Normals[i], ax, -vecAxis(out.Normals[i], ax))
+		}
+		if hasUV {
+			uv = out.UVs[i]
+		}
+		if hasUV2 {
+			uv2 = out.UV2s[i]
+		}
+		if hasT {
+			// A reflection negates the tangent's axis component and the bitangent's handedness.
+			t3 := math3d.Vec3{X: out.Tangents[i].X, Y: out.Tangents[i].Y, Z: out.Tangents[i].Z}
+			t3 = setVecAxis(t3, ax, -vecAxis(t3, ax))
+			t = math3d.Vec4{X: t3.X, Y: t3.Y, Z: t3.Z, W: -out.Tangents[i].W}
+		}
+		out.Positions = append(out.Positions, setVecAxis(p, ax, -vecAxis(p, ax)))
+		if hasN {
+			out.Normals = append(out.Normals, n)
+		}
+		if hasUV {
+			out.UVs = append(out.UVs, uv)
+		}
+		if hasUV2 {
+			out.UV2s = append(out.UV2s, uv2)
+		}
+		if hasT {
+			out.Tangents = append(out.Tangents, t)
+		}
+		if hasC {
+			out.Colors = append(out.Colors, out.Colors[i])
+		}
+		mirrorIdx[i] = uint32(len(out.Positions) - 1)
 	}
-	if len(m.UV2s) == origV {
-		out.UV2s = make([]math3d.Vec2, origV*2)
-		copy(out.UV2s, m.UV2s)
-		copy(out.UV2s[origV:], m.UV2s)
-	}
-	out.Indices = append(out.Indices, srcIdx...)
-	// Flip winding on mirrored half so face normals stay outward.
-	for i := 0; i+2 < len(srcIdx); i += 3 {
-		out.Indices = append(out.Indices, srcIdx[i]+uint32(origV), srcIdx[i+2]+uint32(origV), srcIdx[i+1]+uint32(origV))
+	out.Indices = make([]uint32, 0, len(kept)*2)
+	out.Indices = append(out.Indices, kept...)
+	for k := 0; k+2 < len(kept); k += 3 {
+		out.Indices = append(out.Indices, mirrorIdx[kept[k]], mirrorIdx[kept[k+2]], mirrorIdx[kept[k+1]])
 	}
 	return out
 }
@@ -274,6 +441,8 @@ func taubinSmoothMesh(m render3d.Mesh, iters int) render3d.Mesh {
 		for nb := range adjSet[i] {
 			adj[i] = append(adj[i], nb)
 		}
+		// Map iteration order is random; sort so the float sums in step add neighbours in an order fixed by the topology, keeping the output byte-identical run to run.
+		slices.Sort(adj[i])
 	}
 
 	step := func(src, dst []math3d.Vec3, factor float32) {
@@ -366,12 +535,18 @@ func deformScenePositions(b *scenemodel.Built, nextMeshID *uint32, fn func(math3
 			p := &d.Parts[pi]
 			m := cloneMesh(p.Mesh)
 			nV := len(m.Positions)
-			// Capture welded connectivity before deformation for smooth normal regeneration.
-			keyToWeld := make(map[quantVert]int, nV)
+			hasN := len(m.Normals) == nV
+			// Group vertices that share a position and an original normal, before deforming, so normals are recomputed per smoothing group: split vertices along hard edges stay split (a deformed box keeps flat faces) while shared smooth normals stay smooth.
+			type weldKey struct{ p, n quantVert }
+			keyToWeld := make(map[weldKey]int, nV)
 			vertToWeld := make([]int, nV)
 			nW := 0
 			for i, pos := range m.Positions {
-				k := quantizeWorld(pos)
+				k := weldKey{p: quantizeWorld(pos)}
+				if hasN {
+					n := m.Normals[i]
+					k.n = quantVert{x: int64(math.Round(float64(n.X) * 1e3)), y: int64(math.Round(float64(n.Y) * 1e3)), z: int64(math.Round(float64(n.Z) * 1e3))}
+				}
 				wi, ok := keyToWeld[k]
 				if !ok {
 					wi = nW

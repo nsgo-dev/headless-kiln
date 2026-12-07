@@ -106,7 +106,7 @@ func parseMarker(t *testing.T, b mdBlock) snippet {
 	return s
 }
 
-// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each cutscene, and requires exactly the findings the marker expects; every text block marked as output must be what kiln prints for its command.
+// TestAuthoringSnippets writes every YAML block of the authoring guide to a directory under the names their markers give, runs kiln check on each scene and each cutscene and kiln sculpt on each sculpt file, and requires exactly the findings the marker expects; every text block marked as output must be what kiln prints for its command.
 func TestAuthoringSnippets(t *testing.T) {
 	blocks := parseBlocks(t, authoringDoc)
 	dir := t.TempDir()
@@ -159,6 +159,11 @@ func TestAuthoringSnippets(t *testing.T) {
 				t.Fatalf("authoring.md:%d: cutscene %s needs scene=<file> in its marker", s.line, s.file)
 			}
 			args = append([]string{"check", s.scene, "-anim", s.file, "-json"}, s.flags...)
+		case strings.HasSuffix(s.file, ".sculpt.yaml"):
+			if s.scene != "" {
+				t.Fatalf("authoring.md:%d: sculpt file %s takes no scene=<file>", s.line, s.file)
+			}
+			args = append([]string{"sculpt", s.file, "-o", strings.TrimSuffix(s.file, ".sculpt.yaml") + ".glb", "-json"}, s.flags...)
 		default:
 			if s.scene != "" || s.flags != nil || s.expect != nil {
 				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene, flags or expect", s.line, s.file)

@@ -10,11 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -96,10 +95,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		var sdoc scene.SculptDoc
-		if err := yaml.Unmarshal(raw, &sdoc); err != nil {
-			return fmt.Errorf("parse %s: %w", inPath, err)
+		doc := sculptResult{
+			result: result{Version: jsonVersion, Command: "sculpt"},
+			Input:  inPath,
 		}
+		parsed, diags := scene.ParseSculpt(inPath, raw)
+		if len(diags) > 0 {
+			doc.Diagnostics = diags
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		sdoc := *parsed
 		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
 		stem = strings.TrimSuffix(stem, ".sculpt")
 		if sdoc.Name == "" {
@@ -123,7 +128,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		mesh, _, err := scene.BuildSculptMesh(&sdoc, resolution)
 		if err != nil {
-			return err
+			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+			return a.finish(asJSON, &doc, &doc.result)
 		}
 
 		mat := scenemodel.Material{
@@ -152,7 +158,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		sc := scene.WrapSculptAsScene(sdoc.Name, mesh, mat)
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-			DecimateRatio: float32(decimate),
+			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
@@ -192,17 +198,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		doc := sculptResult{
-			result:    result{Version: jsonVersion, Command: "sculpt"},
-			Input:     inPath,
-			File:      out,
-			Format:    format,
-			Bytes:     len(outBytes),
-			Triangles: rep.AfterTriangles,
-			Vertices:  rep.AfterVertices,
-			UVCharts:  rep.UVCharts,
-			Topology:  scene.AnalyzeTopology(sc),
-		}
+		doc.File = out
+		doc.Format = format
+		doc.Bytes = len(outBytes)
+		doc.Triangles = rep.AfterTriangles
+		doc.Vertices = rep.AfterVertices
+		doc.UVCharts = rep.UVCharts
+		doc.Topology = scene.AnalyzeTopology(sc)
 		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
 			doc.Bounds = &scene.Box{
 				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},

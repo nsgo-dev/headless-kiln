@@ -107,3 +107,14 @@ func TestEncodeGLBFullUnknownChannelTargetFails(t *testing.T) {
 		t.Fatalf("EncodeGLBFull error = %v, want an unknown-target error", err)
 	}
 }
+
+func TestNeedsFullGLBExportUnlit(t *testing.T) {
+	plain := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}
+	if NeedsFullGLBExport(fullGLBTestScene(plain, nil)) {
+		t.Error("a plain material needs the full exporter")
+	}
+	plain.Unlit = true
+	if !NeedsFullGLBExport(fullGLBTestScene(plain, nil)) {
+		t.Error("an unlit material does not select the full exporter, so KHR_materials_unlit would be dropped")
+	}
+}
