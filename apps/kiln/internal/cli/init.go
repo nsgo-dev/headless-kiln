@@ -31,7 +31,7 @@ func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
 		force  bool
 		asJSON bool
 	)
-	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop) or scene (multi-camera game diorama)")
+	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama) or sculpt (SDF organic creature template)")
 	fs.BoolVar(&force, "force", false, "overwrite existing files in the target directory")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -429,7 +429,44 @@ layers:
 `,
 		}, "scene.scene.yaml", nil, nil
 
+	case "sculpt":
+		return map[string]string{
+			"creature.sculpt.yaml": `version: 1
+name: creature
+resolution: 48
+smoothness: 0.1
+mirror: x
+color: '#6e8c78'
+roughness: 0.55
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.85, 0]
+    radii: [0.3, 0.42, 0.24]
+  - shape: ellipsoid
+    pos: [0, 1.38, 0.04]
+    radii: [0.22, 0.24, 0.23]
+    k: 0.09
+  - shape: capsule
+    a: [0.24, 1.05, 0]
+    b: [0.56, 0.72, 0.08]
+    radius: 0.1
+    radiusB: 0.075
+    k: 0.08
+  - shape: capsule
+    a: [0.14, 0.52, 0]
+    b: [0.18, 0.1, 0]
+    radius: 0.11
+    radiusB: 0.085
+    k: 0.08
+  - shape: sphere
+    pos: [0.09, 1.42, 0.22]
+    radius: 0.055
+    op: subtract
+    k: 0.03
+`,
+		}, "creature.sculpt.yaml", nil, nil
+
 	default:
-		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop or scene)", tmpl)
+		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop, scene or sculpt)", tmpl)
 	}
 }

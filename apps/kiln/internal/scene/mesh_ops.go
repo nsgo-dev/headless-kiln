@@ -16,6 +16,7 @@ type MeshProcessOptions struct {
 	DecimateRatio   float32 // (0, 1) fraction of triangles to keep
 	TargetTriangles int     // explicit per-part target triangles (>0 overrides DecimateRatio)
 	MaxError        float32 // optional QEM error bound
+	Organic         OrganicDeformOptions
 	UnwrapUV        bool    // generate non-overlapping planar UV charts via lightbake.UnwrapMesh
 	Center          bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
 	Ground          bool    // shift Y so bounds minY == 0
@@ -158,6 +159,11 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				}
 			}
 		}
+	}
+
+	// 1b. Apply organic symmetry, Taubin smoothing, and taper/twist/bend deformations.
+	if opts.Organic.active() {
+		applyOrganicModifiers(b, opts.Organic, &nextMeshID)
 	}
 
 	// 2. Apply world-space normalize-size / center / ground by baking into vertices on identity nodes when requested.
