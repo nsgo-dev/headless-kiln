@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -39,8 +40,10 @@ type sculptResult struct {
 	Topology  map[string]scene.TopologyInfo `json:"topology,omitempty"`
 	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
-	// VertexColors reports whether the mesh carries blended per-vertex colours.
+	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
 	VertexColors bool `json:"vertexColors"`
+	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
+	ColorTexture *scene.SculptColorTexture `json:"colorTexture,omitempty"`
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
 	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
@@ -59,6 +62,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		center        bool
 		ground        bool
 		normalizeSize float64
+		colorTexture  string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
@@ -72,6 +76,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
+	fs.StringVar(&colorTexture, "color-texture", "auto", "bake blended vertex colours into a base-colour texture of `size` texels: auto (512 for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -94,6 +99,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative, got %v", normalizeSize)
+		}
+		colorTexSize, err := parseColorTextureSize(colorTexture)
+		if err != nil {
+			return err
 		}
 
 		inPath := args[0]
@@ -131,6 +140,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			return usagef("-o %q must end with .glb, .obj or .stl", out)
 		}
+		if colorTexSize > 0 && format != "glb" {
+			return usagef("-color-texture %s needs a .glb output; an .%s carries no materials", colorTexture, format)
+		}
 
 		field, err := scene.CompileSculpt(&sdoc, resolution)
 		if err != nil {
@@ -143,6 +155,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
+		// The colours are baked only when they differ; auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
+		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
+		bakeSize := 0
+		switch {
+		case colorTexture == "auto" && skinColors:
+			bakeSize = 512
+		case colorTexSize > 0 && field.ColorsVary():
+			bakeSize = colorTexSize
+		}
+
 		sc := scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 			DecimateRatio:   float32(decimate),
@@ -150,7 +172,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
 			},
-			UnwrapUV:      unwrapUV,
+			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas.
+			UnwrapUV:      unwrapUV || bakeSize > 0,
 			Center:        center,
 			Ground:        ground,
 			NormalizeSize: float32(normalizeSize),
@@ -165,6 +188,24 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.Materials = paint.Materials
 		doc.VertexColors = paint.VertexColors
+		if bakeSize > 0 {
+			ct, err := scene.BakeSculptColors(sc, bakeSize)
+			if err != nil {
+				return err
+			}
+			doc.ColorTexture = &ct
+			doc.VertexColors = false
+		} else if skinColors {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeSculptSkinColors,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: the mesh is skinned and its colours differ, but NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour", sdoc.Name),
+				Fix:      "use -color-texture auto or a size to bake the colours into a base-colour texture",
+			})
+		}
 		// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
 		if field.HasBones() {
 			skin, err := scene.SkinSculpt(sc, field, rep.Transform)
@@ -275,4 +316,17 @@ func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) 
 		add(sc.Built.Drawables[0].Object, "the materials "+strings.Join(names, ", ")+"; the surface is written as one mesh")
 	}
 	return out
+}
+
+// parseColorTextureSize validates the -color-texture value v and returns its size in texels, or 0 for auto and off.
+func parseColorTextureSize(v string) (int, error) {
+	switch v {
+	case "auto", "off":
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 64 || n > 2048 || n&(n-1) != 0 {
+		return 0, usagef("-color-texture must be auto, off or a power of two from 64 to 2048, got %q", v)
+	}
+	return n, nil
 }

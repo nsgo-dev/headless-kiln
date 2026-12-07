@@ -376,6 +376,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center` |  | center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground) |
+| `-color-texture size` | `auto` | bake blended vertex colours into a base-colour texture of size texels: auto (512 for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv) |
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1) (excludes -target-tris) |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
