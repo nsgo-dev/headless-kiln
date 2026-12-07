@@ -10,11 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -96,10 +95,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		var sdoc scene.SculptDoc
-		if err := yaml.Unmarshal(raw, &sdoc); err != nil {
-			return fmt.Errorf("parse %s: %w", inPath, err)
+		doc := sculptResult{
+			result: result{Version: jsonVersion, Command: "sculpt"},
+			Input:  inPath,
 		}
+		parsed, diags := scene.ParseSculpt(inPath, raw)
+		if len(diags) > 0 {
+			doc.Diagnostics = diags
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		sdoc := *parsed
 		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
 		stem = strings.TrimSuffix(stem, ".sculpt")
 		if sdoc.Name == "" {
@@ -121,38 +126,20 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with .glb, .obj or .stl", out)
 		}
 
+		mat, err := sculptMaterial(&sdoc)
+		if err != nil {
+			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+			return a.finish(asJSON, &doc, &doc.result)
+		}
 		mesh, _, err := scene.BuildSculptMesh(&sdoc, resolution)
 		if err != nil {
-			return err
-		}
-
-		mat := scenemodel.Material{
-			BaseColor: math3d.Vec4{X: 0.72, Y: 0.70, Z: 0.68, W: 1},
-			Roughness: 0.55,
-			Metallic:  0.0,
-		}
-		if strings.TrimSpace(sdoc.Color) != "" {
-			col, cerr := parseNamedHexColor("color", sdoc.Color)
-			if cerr != nil {
-				return cerr
-			}
-			mat.BaseColor = math3d.Vec4{
-				X: srgbByteToLinear(col.R),
-				Y: srgbByteToLinear(col.G),
-				Z: srgbByteToLinear(col.B),
-				W: 1,
-			}
-		}
-		if sdoc.Roughness != nil {
-			mat.Roughness = float32(math.Max(0, math.Min(1, *sdoc.Roughness)))
-		}
-		if sdoc.Metallic != nil {
-			mat.Metallic = float32(math.Max(0, math.Min(1, *sdoc.Metallic)))
+			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+			return a.finish(asJSON, &doc, &doc.result)
 		}
 
 		sc := scene.WrapSculptAsScene(sdoc.Name, mesh, mat)
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-			DecimateRatio: float32(decimate),
+			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothIters,
@@ -192,17 +179,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		doc := sculptResult{
-			result:    result{Version: jsonVersion, Command: "sculpt"},
-			Input:     inPath,
-			File:      out,
-			Format:    format,
-			Bytes:     len(outBytes),
-			Triangles: rep.AfterTriangles,
-			Vertices:  rep.AfterVertices,
-			UVCharts:  rep.UVCharts,
-			Topology:  scene.AnalyzeTopology(sc),
-		}
+		doc.File = out
+		doc.Format = format
+		doc.Bytes = len(outBytes)
+		doc.Triangles = rep.AfterTriangles
+		doc.Vertices = rep.AfterVertices
+		doc.UVCharts = rep.UVCharts
+		doc.Topology = scene.AnalyzeTopology(sc)
 		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
 			doc.Bounds = &scene.Box{
 				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
@@ -226,4 +209,39 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// sculptMaterial builds the sculpt's material from its color, roughness and metallic keys. A bad value is a *scene.SculptFieldError, so it is reported on its line like any other sculpt file problem rather than as a command-line usage error.
+func sculptMaterial(sdoc *scene.SculptDoc) (scenemodel.Material, error) {
+	mat := scenemodel.Material{
+		BaseColor: math3d.Vec4{X: 0.72, Y: 0.70, Z: 0.68, W: 1},
+		Roughness: 0.55,
+		Metallic:  0.0,
+	}
+	if strings.TrimSpace(sdoc.Color) != "" {
+		col, err := parseNamedHexColor("color", sdoc.Color)
+		if err != nil {
+			return mat, &scene.SculptFieldError{Field: "color", Msg: fmt.Sprintf("must be an sRGB '#rrggbb', got %q", sdoc.Color)}
+		}
+		mat.BaseColor = math3d.Vec4{
+			X: srgbByteToLinear(col.R),
+			Y: srgbByteToLinear(col.G),
+			Z: srgbByteToLinear(col.B),
+			W: 1,
+		}
+	}
+	for _, f := range []struct {
+		key string
+		v   *float64
+		dst *float32
+	}{{"roughness", sdoc.Roughness, &mat.Roughness}, {"metallic", sdoc.Metallic, &mat.Metallic}} {
+		if f.v == nil {
+			continue
+		}
+		if !(*f.v >= 0 && *f.v <= 1) {
+			return mat, &scene.SculptFieldError{Field: f.key, Msg: fmt.Sprintf("must be between 0 and 1, got %v", *f.v)}
+		}
+		*f.dst = float32(*f.v)
+	}
+	return mat, nil
 }

@@ -82,7 +82,7 @@ func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 	}
 }
 
-// ApplyMeshModifiers applies subdivision, QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
+// ApplyMeshModifiers applies, in this order, subdivision, the organic modifiers (mirror, smooth, taper, twist, bend), QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
 func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
 	if b == nil {
 		return MeshProcessReport{}, fmt.Errorf("scene is not built")
@@ -120,25 +120,48 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 		}
 	}
 
-	// 1. Subdivide and/or decimate each visible part in local space.
-	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
-			continue
+	// mutatePart stores m as part p's new geometry under a fresh MeshID.
+	mutatePart := func(p *scenemodel.Part, m render3d.Mesh) {
+		p.Mesh = m
+		p.MeshID = nextMeshID
+		nextMeshID++
+		p.LODs = nil
+		if len(p.VertexColors) != len(m.Positions) {
+			p.VertexColors = nil
 		}
-		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			m := p.Mesh
-			mutated := false
-			if opts.SubdivideLevels > 0 {
-				sm, err := m.Subdivide(opts.SubdivideLevels)
+	}
+
+	// 1. Subdivide each visible part in local space.
+	if opts.SubdivideLevels > 0 {
+		for _, d := range b.Drawables {
+			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+				continue
+			}
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				sm, err := p.Mesh.Subdivide(opts.SubdivideLevels)
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
-				m = sm
-				mutated = true
+				mutatePart(p, sm)
 			}
-			if opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
-				sm, err := render3d.SimplifyMesh(m, render3d.SimplifyOptions{
+		}
+	}
+
+	// 1b. Apply organic symmetry, Taubin smoothing, and taper/twist/bend deformations before decimating, so -mirror cannot double a -target-tris or -decimate budget and smoothing works on the full-resolution surface (the order the -lods path already uses).
+	if opts.Organic.active() {
+		applyOrganicModifiers(b, opts.Organic, &nextMeshID)
+	}
+
+	// 1c. QEM-decimate each visible part to the requested budget.
+	if opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
+		for _, d := range b.Drawables {
+			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+				continue
+			}
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				sm, err := render3d.SimplifyMesh(p.Mesh, render3d.SimplifyOptions{
 					Ratio:           opts.DecimateRatio,
 					TargetTriangles: opts.TargetTriangles,
 					MaxError:        opts.MaxError,
@@ -146,24 +169,9 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
 				}
-				m = sm
-				mutated = true
-			}
-			if mutated {
-				p.Mesh = m
-				p.MeshID = nextMeshID
-				nextMeshID++
-				p.LODs = nil
-				if len(p.VertexColors) != len(m.Positions) {
-					p.VertexColors = nil
-				}
+				mutatePart(p, sm)
 			}
 		}
-	}
-
-	// 1b. Apply organic symmetry, Taubin smoothing, and taper/twist/bend deformations.
-	if opts.Organic.active() {
-		applyOrganicModifiers(b, opts.Organic, &nextMeshID)
 	}
 
 	// 2. Apply world-space normalize-size / center / ground by baking into vertices on identity nodes when requested.

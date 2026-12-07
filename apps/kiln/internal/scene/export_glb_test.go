@@ -1,0 +1,120 @@
+package scene
+
+import (
+	"image"
+	"image/color"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/gpu"
+)
+
+// fullGLBTestScene builds one triangle drawable under layer "main" with material m and vertex colors.
+func fullGLBTestScene(m scenemodel.Material, colors []math3d.Vec4) *scenemodel.Built {
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	n := scene3d.NewNode("tri")
+	_ = layer.AddChild(n)
+	mesh := render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+		UVs:       []math3d.Vec2{{}, {X: 1}, {Y: 1}},
+		Indices:   []uint32{0, 1, 2},
+	}
+	d := &scenemodel.Drawable{Node: n, Object: "tri", Parts: []scenemodel.Part{{Mesh: mesh, MeshID: 1, Material: m, MaterialID: 1, VertexColors: colors}}}
+	return &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{d},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"tri": n},
+	}
+}
+
+func solidTexture(name string) *scenemodel.Texture {
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	for y := range 2 {
+		for x := range 2 {
+			img.Set(x, y, color.NRGBA{R: 200, G: 200, B: 200, A: 255})
+		}
+	}
+	return &scenemodel.Texture{Name: name, Image: img, Mipmaps: true, Sampler: render3d.SamplerOptions{
+		MinFilter: gpu.FilterLinear, MagFilter: gpu.FilterLinear, MipmapFilter: gpu.FilterLinear,
+		AddressU: gpu.AddressRepeat, AddressV: gpu.AddressRepeat,
+	}}
+}
+
+func TestEncodeGLBFullMaterialFidelity(t *testing.T) {
+	normal, occ := solidTexture("n"), solidTexture("o")
+	m := scenemodel.Material{
+		BaseColor:         math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
+		Roughness:         0.5,
+		NormalTexture:     normal,
+		NormalScale:       -1,
+		OcclusionTexture:  occ,
+		OcclusionStrength: 0,
+	}
+	colors := []math3d.Vec4{{X: 1, W: 1}, {Y: 1, W: 1}, {Z: 1, W: 1}}
+	data, err := EncodeGLBFull(fullGLBTestScene(m, colors), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gdoc, err := gltf.LoadFS(fstest.MapFS{"a.glb": {Data: data}}, "a.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gm := gdoc.Materials[0]
+	if gm.NormalTexture == nil || gm.NormalTexture.Scale != -1 {
+		t.Errorf("normalTexture = %+v, want scale -1", gm.NormalTexture)
+	}
+	if gm.OcclusionTexture == nil || gm.OcclusionTexture.Strength != 0 {
+		t.Errorf("occlusionTexture = %+v, want strength 0", gm.OcclusionTexture)
+	}
+	// Both maps share one default sampler.
+	if len(gdoc.Samplers) != 1 || gdoc.Samplers[0].MinFilter != gltf.FilterLinearMipmapLinear || gdoc.Samplers[0].WrapS != gltf.WrapRepeat {
+		t.Errorf("samplers = %+v, want one linear-mipmap repeat sampler", gdoc.Samplers)
+	}
+	prim := gdoc.Meshes[0].Primitives[0]
+	if len(prim.Colors0) != 3 || prim.Colors0[1] != colors[1] {
+		t.Errorf("COLOR_0 = %v, want %v", prim.Colors0, colors)
+	}
+}
+
+func TestEncodeGLBFullRejectsKTX2OnlyMap(t *testing.T) {
+	m := scenemodel.Material{
+		BaseColor:     math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1},
+		NormalTexture: &scenemodel.Texture{Name: "n.ktx2", KTX2: &scenemodel.KTX2Data{}},
+	}
+	_, err := EncodeGLBFull(fullGLBTestScene(m, nil), nil)
+	if err == nil || !strings.Contains(err.Error(), "KTX2") {
+		t.Fatalf("EncodeGLBFull error = %v, want a KTX2 error", err)
+	}
+}
+
+func TestEncodeGLBFullUnknownChannelTargetFails(t *testing.T) {
+	m := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Unlit: true}
+	anim := scenemodel.GLBAnimation{
+		Name:     "a",
+		Times:    []float32{0, 1},
+		Channels: []scenemodel.GLBChannel{{NodeName: "missing", Path: scenemodel.GLBPathTranslation, Translations: []math3d.Vec3{{}, {X: 1}}}},
+	}
+	if _, err := EncodeGLBFull(fullGLBTestScene(m, nil), []scenemodel.GLBAnimation{anim}); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("EncodeGLBFull error = %v, want an unknown-target error", err)
+	}
+}
+
+func TestNeedsFullGLBExportUnlit(t *testing.T) {
+	plain := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}
+	if NeedsFullGLBExport(fullGLBTestScene(plain, nil)) {
+		t.Error("a plain material needs the full exporter")
+	}
+	plain.Unlit = true
+	if !NeedsFullGLBExport(fullGLBTestScene(plain, nil)) {
+		t.Error("an unlit material does not select the full exporter, so KHR_materials_unlit would be dropped")
+	}
+}

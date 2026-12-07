@@ -1,8 +1,8 @@
 # Authoring scenes for kiln
 
-kiln reads two kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where, and an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
+kiln reads three kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where; an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves; and kiln's own sculpt file (`*.sculpt.yaml`), which `kiln sculpt` turns into an organic mesh. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
 
-Every YAML file in this guide is a complete file that a test runs through `kiln check`, and every output block is what `kiln check` prints for it.
+Every YAML file in this guide is a complete file that a test runs through `kiln check` (a sculpt file through `kiln sculpt`), and every output block is what `kiln check` prints for it.
 
 ## The loop
 
@@ -265,6 +265,67 @@ tracks:
 ### Composition order
 
 Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. At each t the timeline player sets the actor tracks, then the animation tracks, then the activation tracks; it then solves the ik tracks in file order, turning the upper and lower joints from wherever the other tracks left them, and last places the cutscene camera. A rotation is Rz·Ry·Rx of `rotX`, `rotY` and `rotZ`, as in the scene file; a property no track keys keeps its rest value. To orbit a camera, turn an empty parent of it, or use a camera track's `orbit`.
+
+## Sculpt files
+
+A sculpt file (`*.sculpt.yaml`) is kiln's own format, not an NSGo Game file: `kiln sculpt` blends signed-distance primitives into one smooth organic surface and writes it as a watertight `.glb`, `.obj` or `.stl` mesh, which a scene file can then load with `model:`. `kiln init -template sculpt` writes a starting creature.
+
+<!-- kiln: blob.sculpt.yaml -->
+```yaml
+version: 1
+name: blob
+resolution: 32
+smoothness: 0.08
+mirror: x
+color: '#6e8c78'
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.5, 0]
+    radii: [0.3, 0.4, 0.25]
+  - shape: capsule
+    a: [0.2, 0.6, 0]
+    b: [0.45, 0.35, 0.05]
+    radius: 0.07
+    radiusB: 0.05
+  - shape: torus
+    pos: [0, 0.95, 0]
+    radius: 0.12
+    tubeRadius: 0.03
+    k: 0.04
+  - shape: sphere
+    op: subtract
+    pos: [0.09, 0.7, 0.23]
+    radius: 0.04
+    k: 0.02
+```
+
+Lengths are metres, +Y is up, and positions are in the mesh's own space.
+
+| Key | Meaning |
+| --- | --- |
+| `version` | Required; `1`. |
+| `name` | The mesh and object name; the file name without `.sculpt.yaml` when absent. |
+| `resolution` | Voxels along the longest side of the sampled box, 12 to 160, 48 when absent; `-resolution` overrides it. Detail smaller than about two voxels is lost. |
+| `smoothness` | The blend radius k in metres every primitive uses unless it sets its own `k`; 0 (the default) joins shapes with hard edges. |
+| `mirror` | `x`, `y` or `z`: every primitive also exists reflected across the plane through the origin normal to that axis, and the mesh comes out exactly symmetric. |
+| `color`, `roughness`, `metallic` | The material: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
+| `primitives` | The shapes, combined in order into one solid. |
+
+Each primitive has a `shape` and the keys that shape reads:
+
+| `shape` | Keys |
+| --- | --- |
+| `sphere` | `pos`, `radius` |
+| `ellipsoid` | `pos`, `radii` (half-axes along x, y and z) |
+| `capsule` | `a` and `b` (the segment's ends), `radius` at `a`, and `radiusB` at `b` for a tapered capsule (`radius` when absent) |
+| `box` | `pos`, `size` (full dimensions), `round` (the bevel radius added around it, 0 when absent) |
+| `torus` | `pos`, `radius` (centre of the tube, in the XZ plane), `tubeRadius` |
+
+- `op` is `union` (the default), `subtract` or `intersect`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract` or `intersect`.
+- `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
+- `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size.
+
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris`, `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology.
 
 ## Common mistakes
 

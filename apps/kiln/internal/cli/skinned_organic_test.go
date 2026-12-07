@@ -1,16 +1,23 @@
 package cli
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
@@ -24,33 +31,29 @@ func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeSolidPNG := func(name string, c color.RGBA) {
-		im := image.NewRGBA(image.Rect(0, 0, 8, 8))
-		for y := range 8 {
-			for x := range 8 {
-				im.SetRGBA(x, y, c)
-			}
-		}
-		if err := media.WritePNG(filepath.Join(texDir, name), im); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writeSolidPNG("albedo.png", color.RGBA{R: 180, G: 110, B: 85, A: 255})
-	writeSolidPNG("normal.png", color.RGBA{R: 128, G: 128, B: 255, A: 255})
-	writeSolidPNG("orm.png", color.RGBA{R: 220, G: 140, B: 60, A: 255})
-	writeSolidPNG("emissive.png", color.RGBA{R: 40, G: 90, B: 180, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "albedo.png"), color.RGBA{R: 180, G: 110, B: 85, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "normal.png"), color.RGBA{R: 128, G: 128, B: 255, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "orm.png"), color.RGBA{R: 220, G: 140, B: 60, A: 255})
+	writeSolidPNG(t, filepath.Join(texDir, "emissive.png"), color.RGBA{R: 40, G: 90, B: 180, A: 255})
 
+	// The normal map's scale 0 must survive export (glTF's default is 1), and the UV tiling, nearest filter and clamp wrap must reach every map.
 	matYAML := `type: material
 version: 1
 name: SkinnedPBR
 texture: textures/albedo.png
 normalMap:
   texture: textures/normal.png
+  scale: 0
 ormMap: textures/orm.png
 emissiveMap:
   texture: textures/emissive.png
+  strength: 3
 roughness: 0.7
 metallic: 0.3
+uv:
+  scale: [4, 4]
+filter: nearest
+repeat: false
 `
 	if err := os.WriteFile(filepath.Join(matDir, "skinned.material.yaml"), []byte(matYAML), 0o644); err != nil {
 		t.Fatal(err)
@@ -106,7 +109,8 @@ layers:
 
 	idleCut := filepath.Join(dir, "idle.cutscene.yaml")
 	waveCut := filepath.Join(dir, "wave.cutscene.yaml")
-	if err := os.WriteFile(idleCut, []byte("version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: 500ms\ntracks:\n  - id: sway\n    kind: animation\n    target: j_mid\n    clips:\n      - start: 0s\n        duration: 500ms\n        animation: idle.animation.yaml\n"), 0o644); err != nil {
+	// The idle clip also moves the cutscene camera, which must reach the GLB as a cutscene_camera node with its channels.
+	if err := os.WriteFile(idleCut, []byte("version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: 500ms\ntracks:\n  - id: sway\n    kind: animation\n    target: j_mid\n    clips:\n      - start: 0s\n        duration: 500ms\n        animation: idle.animation.yaml\n  - id: pan\n    kind: camera\n    clips:\n      - start: 0s\n        duration: 500ms\n        action: move\n        fov: 50\n        fromPos: [-1, 1, 4]\n        toPos: [1, 1, 4]\n        fromLookAt: [0, 0.6, 0]\n        toLookAt: [0, 0.6, 0]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(waveCut, []byte("version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: 500ms\ntracks:\n  - id: bend\n    kind: animation\n    target: j_mid\n    clips:\n      - start: 0s\n        duration: 500ms\n        animation: wave.animation.yaml\n"), 0o644); err != nil {
@@ -131,6 +135,22 @@ layers:
 	if err != nil {
 		t.Fatalf("gltf.LoadFS(skinned.glb): %v", err)
 	}
+	if err := gdoc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	nodeByName := assertUniqueNodeNames(t, gdoc)
+
+	// Hierarchy: one copy of every node; the roots are the layer, the world-space envelope-skinned body and the cutscene camera.
+	if len(gdoc.Scenes) != 1 {
+		t.Fatalf("scenes = %d, want 1", len(gdoc.Scenes))
+	}
+	var rootNames []string
+	for _, r := range gdoc.Scenes[0].Roots {
+		rootNames = append(rootNames, gdoc.Nodes[r].Name)
+	}
+	if !slices.Equal(rootNames, []string{"main", "body", "cutscene_camera"}) {
+		t.Errorf("scene roots = %v, want [main body cutscene_camera]", rootNames)
+	}
 	if len(gdoc.Skins) != 1 {
 		t.Fatalf("expected 1 glTF skin, got %d", len(gdoc.Skins))
 	}
@@ -138,83 +158,431 @@ layers:
 	if len(sk.Joints) != 3 || len(sk.InverseBindMatrices) != 3 {
 		t.Fatalf("skin joints/IBMs wrong: joints=%d ibms=%d", len(sk.Joints), len(sk.InverseBindMatrices))
 	}
-	if len(gdoc.Meshes) == 0 || len(gdoc.Meshes[0].Primitives) == 0 {
-		t.Fatalf("exported GLB has no mesh primitives")
+	for i, want := range []string{"j_root", "j_mid", "j_tip"} {
+		if got := gdoc.Nodes[sk.Joints[i]].Name; got != want {
+			t.Errorf("skin joint %d = %q, want %q", i, got, want)
+		}
+		// The inverse bind matrix undoes the joint's rest world matrix.
+		id := sk.InverseBindMatrices[i].Mul(gdoc.Nodes[sk.Joints[i]].WorldMatrix)
+		for k := range 16 {
+			want := float32(0)
+			if k%5 == 0 {
+				want = 1
+			}
+			if math.Abs(float64(id[k]-want)) > 1e-4 {
+				t.Errorf("joint %s: IBM x world [%d] = %v, want %v", gdoc.Nodes[sk.Joints[i]].Name, k, id[k], want)
+				break
+			}
+		}
+	}
+	if len(gdoc.Meshes) != 1 || len(gdoc.Meshes[0].Primitives) == 0 {
+		t.Fatalf("exported GLB meshes = %d, want exactly the skinned body", len(gdoc.Meshes))
+	}
+	for i, n := range gdoc.Nodes {
+		if n.Mesh >= 0 && (n.Name != "body" || n.Skin != 0) {
+			t.Errorf("node %d %q carries mesh %d with skin %d; only body with skin 0 may carry a mesh", i, n.Name, n.Mesh, n.Skin)
+		}
+	}
+	if nodeByName["body"] < 0 {
+		t.Fatalf("no body node")
 	}
 	prim := gdoc.Meshes[0].Primitives[0]
-	if _, ok := prim.Attributes["JOINTS_0"]; !ok {
-		t.Errorf("skinned primitive missing JOINTS_0 attribute")
+	if len(prim.Joints0) != len(prim.Positions) || len(prim.Weights0) != len(prim.Positions) {
+		t.Fatalf("skinned primitive JOINTS_0/WEIGHTS_0 = %d/%d for %d vertices", len(prim.Joints0), len(prim.Weights0), len(prim.Positions))
 	}
-	if _, ok := prim.Attributes["WEIGHTS_0"]; !ok {
-		t.Errorf("skinned primitive missing WEIGHTS_0 attribute")
+	for v := range prim.Positions {
+		for _, j := range prim.Joints0[v] {
+			if int(j) >= len(sk.Joints) {
+				t.Fatalf("vertex %d joint index %d out of range (%d joints)", v, j, len(sk.Joints))
+			}
+		}
+		w := prim.Weights0[v]
+		if s := w.X + w.Y + w.Z + w.W; math.Abs(float64(s)-1) > 1e-3 {
+			t.Fatalf("vertex %d weights sum %v, want 1", v, s)
+		}
 	}
-	if len(gdoc.Materials) == 0 {
-		t.Fatalf("exported GLB has no materials")
+
+	// Cameras: the scene camera on its node and the cutscene camera root.
+	if len(gdoc.Cameras) != 2 {
+		t.Fatalf("cameras = %d, want scene camera and cutscene camera", len(gdoc.Cameras))
+	}
+	if ci := gdoc.Nodes[nodeByName["cam"]].Camera; ci < 0 || gdoc.Cameras[ci].Type != gltf.CameraPerspective || math.Abs(float64(gdoc.Cameras[ci].YFOV)-40*math.Pi/180) > 1e-4 {
+		t.Errorf("scene camera node cam: camera %d, cameras %+v", ci, gdoc.Cameras)
+	}
+	camNode := nodeByName["cutscene_camera"]
+	if gdoc.Nodes[camNode].Camera < 0 {
+		t.Errorf("cutscene_camera node has no camera")
+	}
+
+	// Animations: joint channels target skin joints, and the idle clip also moves the cutscene camera.
+	if len(gdoc.Animations) != 2 || gdoc.Animations[0].Name != "idle" || gdoc.Animations[1].Name != "wave" {
+		t.Fatalf("exported GLB animations mismatch: %+v", gdoc.Animations)
+	}
+	camChannels := 0
+	for _, an := range gdoc.Animations {
+		for _, ch := range an.Channels {
+			switch {
+			case ch.TargetNode == camNode:
+				camChannels++
+			case !slices.Contains(sk.Joints, ch.TargetNode):
+				t.Errorf("animation %s channel targets node %d %q, which is not a skin joint", an.Name, ch.TargetNode, gdoc.Nodes[ch.TargetNode].Name)
+			}
+		}
+	}
+	if camChannels == 0 {
+		t.Errorf("no animation channel targets the cutscene_camera node")
+	}
+
+	// PBR maps: each image arrives unchanged, occlusion and metallicRoughness share the ORM texture, and every map carries the UV transform and the nearest/clamp sampler.
+	if len(gdoc.Materials) != 1 {
+		t.Fatalf("materials = %d, want 1", len(gdoc.Materials))
 	}
 	mat := gdoc.Materials[0]
 	if mat.BaseColorTexture == nil || mat.NormalTexture == nil || mat.MetallicRoughnessTexture == nil || mat.OcclusionTexture == nil || mat.EmissiveTexture == nil {
-		t.Errorf("missing PBR textures on exported material: base=%v norm=%v mr=%v occ=%v em=%v",
+		t.Fatalf("missing PBR textures on exported material: base=%v norm=%v mr=%v occ=%v em=%v",
 			mat.BaseColorTexture != nil, mat.NormalTexture != nil, mat.MetallicRoughnessTexture != nil, mat.OcclusionTexture != nil, mat.EmissiveTexture != nil)
 	}
-	if len(gdoc.Animations) != 2 || gdoc.Animations[0].Name != "idle" || gdoc.Animations[1].Name != "wave" {
-		t.Errorf("exported GLB animations mismatch: %+v", gdoc.Animations)
+	if mat.OcclusionTexture.TextureIndex != mat.MetallicRoughnessTexture.TextureIndex {
+		t.Errorf("occlusion texture %d and metallicRoughness texture %d should share the ORM image", mat.OcclusionTexture.TextureIndex, mat.MetallicRoughnessTexture.TextureIndex)
+	}
+	for _, c := range []struct {
+		slot string
+		ref  *gltf.TextureRef
+		want color.RGBA
+	}{
+		{"baseColor", mat.BaseColorTexture, color.RGBA{R: 180, G: 110, B: 85, A: 255}},
+		{"normal", mat.NormalTexture, color.RGBA{R: 128, G: 128, B: 255, A: 255}},
+		{"metallicRoughness", mat.MetallicRoughnessTexture, color.RGBA{R: 220, G: 140, B: 60, A: 255}},
+		{"emissive", mat.EmissiveTexture, color.RGBA{R: 40, G: 90, B: 180, A: 255}},
+	} {
+		assertGLBTextureColor(t, gdoc, c.slot, c.ref, c.want)
+		if c.ref.Transform == nil || c.ref.Transform.Scale != [2]float32{4, 4} {
+			t.Errorf("%s texture transform = %+v, want scale [4 4]", c.slot, c.ref.Transform)
+		}
+		s := gdoc.Samplers[gdoc.Textures[c.ref.TextureIndex].Sampler]
+		if s.MagFilter != gltf.FilterNearest || s.WrapS != gltf.WrapClampToEdge || s.WrapT != gltf.WrapClampToEdge {
+			t.Errorf("%s sampler = %+v, want nearest magFilter and clamp-to-edge wrap", c.slot, s)
+		}
+	}
+	if mat.NormalTexture.Scale != 0 {
+		t.Errorf("normalTexture.scale = %v, want 0", mat.NormalTexture.Scale)
+	}
+	// Emissive 3 (map strength 3) exports as factor [1 1 1] with KHR_materials_emissive_strength 3.
+	if mat.EmissiveFactor != (math3d.Vec3{X: 1, Y: 1, Z: 1}) {
+		t.Errorf("emissiveFactor = %v, want [1 1 1]", mat.EmissiveFactor)
+	}
+	if es, err := mat.EmissiveStrength(); err != nil || es != 3 {
+		t.Errorf("emissiveStrength = %v (%v), want 3", es, err)
+	}
+	if !slices.Contains(gdoc.ExtensionsUsed, "KHR_texture_transform") {
+		t.Errorf("extensionsUsed = %v, want KHR_texture_transform", gdoc.ExtensionsUsed)
 	}
 
-	// Round-trip: re-import skinned.glb and render a preview PNG!
+	// Round trip through kiln import: the reimported model keeps its one skinned body and its size.
 	reimpScene := filepath.Join(dir, "reimported.scene.yaml")
 	reimpPrev := filepath.Join(dir, "reimported.png")
-	if code, _, stderr := runCapture(t, "import", glbPath, "-o", reimpScene, "-preview", reimpPrev, "-size", "32x32"); code != ExitOK {
+	if code, _, stderr := runCapture(t, "import", glbPath, "-floor=false", "-o", reimpScene, "-preview", reimpPrev, "-size", "32x32"); code != ExitOK {
 		t.Fatalf("re-import skinned.glb failed: exit %d, stderr=%s", code, stderr)
 	}
-	if _, err := os.Stat(reimpPrev); err != nil {
-		t.Errorf("missing re-imported preview %q: %v", reimpPrev, err)
+	if img := decodePNGFile(t, reimpPrev); img.Bounds().Dx() != 32 || img.Bounds().Dy() != 32 {
+		t.Errorf("re-imported preview size = %v, want 32x32", img.Bounds())
+	}
+	var orig, reimp struct {
+		Scene struct {
+			Counts scene.Counts `json:"counts"`
+		} `json:"scene"`
+	}
+	for _, c := range []struct {
+		path string
+		dst  any
+	}{{scenePath, &orig}, {reimpScene, &reimp}} {
+		code, out, stderr := runCapture(t, "inspect", c.path, "-json")
+		if code != ExitOK {
+			t.Fatalf("inspect %s: exit %d, stderr=%s", c.path, code, stderr)
+		}
+		decodeOne(t, out, c.dst)
+	}
+	if reimp.Scene.Counts.SkinnedObjects != 1 {
+		t.Errorf("reimported skinnedObjects = %d, want 1 (counts %+v)", reimp.Scene.Counts.SkinnedObjects, reimp.Scene.Counts)
+	}
+	if reimp.Scene.Counts.Triangles != orig.Scene.Counts.Triangles {
+		t.Errorf("reimported triangles = %d, want %d as exported", reimp.Scene.Counts.Triangles, orig.Scene.Counts.Triangles)
+	}
+}
+
+// TestRigidPBRGLBExportCLI exports a scene without skins whose maps force the full exporter, and checks that every object is emitted once and each material branch reaches glTF.
+func TestRigidPBRGLBExportCLI(t *testing.T) {
+	dir := t.TempDir()
+	for _, sub := range []string{"textures", "materials"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSolidPNG(t, filepath.Join(dir, "textures", "normal.png"), color.RGBA{R: 128, G: 128, B: 255, A: 255})
+	writeSolidPNG(t, filepath.Join(dir, "textures", "rough.png"), color.RGBA{R: 90, G: 90, B: 90, A: 255})
+	writeSolidPNG(t, filepath.Join(dir, "textures", "glow.png"), color.RGBA{R: 250, G: 200, B: 10, A: 255})
+	mats := map[string]string{
+		"normal.material.yaml": "type: material\nversion: 1\nname: Normal\nnormalMap:\n  texture: textures/normal.png\n",
+		"rough.material.yaml":  "type: material\nversion: 1\nname: Rough\nroughnessMap: textures/rough.png\n",
+		// An emission map without an emissive color or strength renders no glow, because the map is multiplied by Emissive (zero).
+		"dark.material.yaml":  "type: material\nversion: 1\nname: Dark\nemissiveMap:\n  texture: textures/glow.png\n",
+		"ghost.material.yaml": "type: material\nversion: 1\nname: Ghost\nunlit: true\nopacity: 0.5\nalpha:\n  mode: blend\n",
+	}
+	for name, body := range mats {
+		if err := os.WriteFile(filepath.Join(dir, "materials", name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scenePath := filepath.Join(dir, "rigid.scene.yaml")
+	if err := os.WriteFile(scenePath, []byte(`version: 4
+name: Rigid
+layers:
+  - name: main
+    objects:
+      - id: box
+        mesh: box
+        material: materials/normal.material.yaml
+      - id: flat
+        x: 4
+        scaleX: 0
+        scaleY: 0
+        scaleZ: 0
+        mesh: box
+        material: materials/normal.material.yaml
+  - name: second
+    objects:
+      - id: box2
+        x: 2
+        mesh: box
+        material: materials/rough.material.yaml
+      - id: box3
+        x: -2
+        mesh: box
+        material: materials/dark.material.yaml
+      - id: box4
+        z: 2
+        mesh: box
+        material: materials/ghost.material.yaml
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, stderr := runCapture(t, "export", scenePath, "-o", filepath.Join(dir, "rigid.glb"), "-json"); code != ExitOK {
+		t.Fatalf("export: exit %d, stdout=%s stderr=%s", code, out, stderr)
+	}
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "rigid.glb")
+	if err != nil {
+		t.Fatalf("gltf.LoadFS(rigid.glb): %v", err)
+	}
+	byName := assertUniqueNodeNames(t, gdoc)
+	var rootNames []string
+	for _, r := range gdoc.Scenes[0].Roots {
+		rootNames = append(rootNames, gdoc.Nodes[r].Name)
+	}
+	if !slices.Equal(rootNames, []string{"main", "second"}) {
+		t.Errorf("scene roots = %v, want the layers [main second] in document order", rootNames)
+	}
+	if len(gdoc.Meshes) != 5 {
+		t.Errorf("meshes = %d, want one per object (5)", len(gdoc.Meshes))
+	}
+	// A zero scale collapses the object in kiln's render, so it must not export as unit scale.
+	if s := gdoc.Nodes[byName["flat"]].Scale; s != (math3d.Vec3{}) {
+		t.Errorf("flat node scale = %v, want 0", s)
+	}
+	matOf := func(id string) gltf.Material {
+		t.Helper()
+		n := gdoc.Nodes[byName[id]]
+		if n.Mesh < 0 {
+			t.Fatalf("node %s has no mesh", id)
+		}
+		return gdoc.Materials[gdoc.Meshes[n.Mesh].Primitives[0].Material]
+	}
+	// A standalone roughness map is packed into metallicRoughness green with blue 255.
+	if m := matOf("box2"); m.MetallicRoughnessTexture == nil {
+		t.Errorf("box2 has no metallicRoughnessTexture")
+	} else {
+		assertGLBTextureColor(t, gdoc, "packed roughness", m.MetallicRoughnessTexture, color.RGBA{R: 255, G: 90, B: 255, A: 255})
+	}
+	if m := matOf("box3"); m.EmissiveTexture == nil || m.EmissiveFactor != (math3d.Vec3{}) {
+		t.Errorf("box3 emissive texture %v factor %v, want the texture with factor [0 0 0]", m.EmissiveTexture != nil, m.EmissiveFactor)
+	}
+	if m := matOf("box4"); !m.Unlit || m.AlphaMode != gltf.AlphaBlend {
+		t.Errorf("box4 unlit=%v alphaMode=%q, want unlit BLEND", m.Unlit, m.AlphaMode)
+	}
+	if !slices.Contains(gdoc.ExtensionsUsed, "KHR_materials_unlit") {
+		t.Errorf("extensionsUsed = %v, want KHR_materials_unlit", gdoc.ExtensionsUsed)
+	}
+}
+
+// assertUniqueNodeNames fails when two glTF nodes share a name, which is how a duplicated subtree shows, and returns each name's node index.
+func assertUniqueNodeNames(t *testing.T, gdoc *gltf.Document) map[string]int {
+	t.Helper()
+	byName := make(map[string]int, len(gdoc.Nodes))
+	for i, n := range gdoc.Nodes {
+		if prev, dup := byName[n.Name]; dup {
+			t.Errorf("node name %q appears at %d and %d", n.Name, prev, i)
+		}
+		byName[n.Name] = i
+	}
+	return byName
+}
+
+// assertGLBTextureColor decodes the image behind ref and checks that its first pixel is want.
+func assertGLBTextureColor(t *testing.T, gdoc *gltf.Document, slot string, ref *gltf.TextureRef, want color.RGBA) {
+	t.Helper()
+	img, err := gdoc.DecodeImage(gdoc.Textures[ref.TextureIndex].ImageIndex())
+	if err != nil {
+		t.Fatalf("%s image: %v", slot, err)
+	}
+	r, g, b, a := img.At(img.Bounds().Min.X, img.Bounds().Min.Y).RGBA()
+	got := color.RGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: uint8(a >> 8)}
+	if got != want {
+		t.Errorf("%s image pixel = %v, want %v", slot, got, want)
+	}
+}
+
+func writeSolidPNG(t *testing.T, path string, c color.RGBA) {
+	t.Helper()
+	im := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := range 8 {
+		for x := range 8 {
+			im.SetRGBA(x, y, c)
+		}
+	}
+	if err := media.WritePNG(path, im); err != nil {
+		t.Fatal(err)
 	}
 }
 
 func TestOrganicMeshModifiersCLI(t *testing.T) {
 	dir := t.TempDir()
-	halfScene := filepath.Join(dir, "half.scene.yaml")
-	if err := os.WriteFile(halfScene, []byte(`version: 4
-name: Half
-layers:
-  - name: main
-    objects:
-      - id: part
-        x: 0.6
-        "y": 0.5
-        csg:
-          shape: box
-          size: [0.4, 1.0, 0.4]
-`), 0o644); err != nil {
-		t.Fatal(err)
+	writeScene := func(name, objects string) string {
+		t.Helper()
+		p := filepath.Join(dir, name+".scene.yaml")
+		if err := os.WriteFile(p, []byte("version: 4\nname: "+name+"\nlayers:\n  - name: main\n    objects:\n"+objects), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	runMesh := func(scenePath, out string, args ...string) meshResult {
+		t.Helper()
+		full := append([]string{"mesh", scenePath}, args...)
+		full = append(full, "-o", filepath.Join(dir, out), "-json")
+		code, st, stderr := runCapture(t, full...)
+		if code != ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", full, code, stderr)
+		}
+		var mr meshResult
+		decodeOne(t, st, &mr)
+		return mr
+	}
+	assertClosed := func(label string, mr meshResult, wantVolume float64) {
+		t.Helper()
+		tp := mr.Topology["part"]
+		if !tp.Watertight || tp.NonManifoldEdges != 0 || tp.BoundaryEdges != 0 || tp.InvertedWinding {
+			t.Errorf("%s topology = %+v, want a closed manifold", label, tp)
+		}
+		if wantVolume > 0 && math.Abs(tp.Volume-wantVolume) > 1e-3 {
+			t.Errorf("%s volume = %v, want %v", label, tp.Volume, wantVolume)
+		}
+		if mr.Bounds == nil || math.Abs(mr.Bounds.Min[0]+mr.Bounds.Max[0]) > 1e-4 {
+			t.Errorf("%s bounds = %+v, want symmetric about x = 0", label, mr.Bounds)
+		}
 	}
 
-	// Mirror X: doubles triangles and produces symmetric X bounds [-0.8, 0.8].
-	mirOut := filepath.Join(dir, "mirrored.glb")
-	code, stMir, stderr := runCapture(t, "mesh", halfScene, "-mirror", "x", "-o", mirOut, "-json")
-	if code != ExitOK {
-		t.Fatalf("mesh -mirror x: exit %d, stderr=%s", code, stderr)
-	}
-	var mrMir meshResult
-	decodeOne(t, stMir, &mrMir)
+	// A part clear of the plane is duplicated: twice the triangles and symmetric X bounds [-0.8, 0.8].
+	away := writeScene("away", "      - id: part\n        x: 0.6\n        \"y\": 0.5\n        csg:\n          shape: box\n          size: [0.4, 1.0, 0.4]\n")
+	mrMir := runMesh(away, "mirrored.glb", "-mirror", "x")
 	if mrMir.AfterTriangles != mrMir.BeforeTriangles*2 {
 		t.Errorf("mirror tris: before=%d after=%d, want 2x", mrMir.BeforeTriangles, mrMir.AfterTriangles)
 	}
-	if mrMir.Bounds == nil || math.Abs(mrMir.Bounds.Min[0]+mrMir.Bounds.Max[0]) > 1e-2 {
-		t.Errorf("expected symmetric X bounds after -mirror x, got %+v", mrMir.Bounds)
+	if mrMir.Bounds == nil || math.Abs(float64(mrMir.Bounds.Max[0])-0.8) > 1e-4 {
+		t.Errorf("mirrored bounds = %+v, want x up to 0.8", mrMir.Bounds)
 	}
 	if tp := mrMir.Topology["part"]; !tp.Watertight || tp.InvertedWinding {
 		t.Errorf("mirrored mesh topology wrong: %+v", tp)
 	}
 
-	// Subdivide + Taubin smooth + taper + twist + bend.
-	orgOut := filepath.Join(dir, "organic.obj")
-	code, stOrg, stderr := runCapture(t, "mesh", halfScene, "-subdivide", "1", "-smooth", "4", "-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground", "-o", orgOut, "-json")
-	if code != ExitOK {
-		t.Fatalf("mesh organic deform: exit %d, stderr=%s", code, stderr)
+	// A half model whose seam face lies on the plane drops that face and welds into one closed box.
+	half := writeScene("half", "      - id: part\n        x: 0.2\n        csg:\n          shape: box\n          size: [0.4, 1.0, 0.4]\n")
+	assertClosed("seam on plane", runMesh(half, "half.glb", "-mirror", "x"), 0.32)
+	// A unit box straddling the plane (x from -0.4 to 0.6) keeps its larger +X side, cut at the plane and mirrored to x from -0.6 to 0.6, rather than a doubled, self-intersecting copy.
+	straddle := writeScene("straddle", "      - id: part\n        x: 0.1\n        mesh: box\n")
+	assertClosed("straddling", runMesh(straddle, "straddle.glb", "-mirror", "x"), 1.2)
+
+	// Decimation runs after mirroring, so -target-tris still bounds the result, and -lods decimates the mirrored base.
+	sphere := writeScene("sphere", "      - id: part\n        x: 0.3\n        mesh: sphere\n")
+	if mr := runMesh(sphere, "budget.glb", "-target-tris", "300", "-mirror", "x"); mr.AfterTriangles > 300 {
+		t.Errorf("-target-tris 300 -mirror x gave %d triangles", mr.AfterTriangles)
 	}
-	var mrOrg meshResult
-	decodeOne(t, stOrg, &mrOrg)
+	lodRes := runMesh(sphere, "lods", "-mirror", "x", "-lods", "1,0.5")
+	if len(lodRes.LODs) != 2 || lodRes.LODs[1].Triangles >= lodRes.LODs[0].Triangles {
+		t.Errorf("mirror + lods = %+v, want lod1 coarser than lod0", lodRes.LODs)
+	}
+	assertClosed("mirrored lod base", lodRes, 0)
+
+	// Taubin smoothing is deterministic: two runs write the same bytes.
+	runMesh(sphere, "smooth1.obj", "-subdivide", "1", "-smooth", "10")
+	runMesh(sphere, "smooth2.obj", "-subdivide", "1", "-smooth", "10")
+	s1, err1 := os.ReadFile(filepath.Join(dir, "smooth1.obj"))
+	s2, err2 := os.ReadFile(filepath.Join(dir, "smooth2.obj"))
+	if err1 != nil || err2 != nil || !bytes.Equal(s1, s2) {
+		t.Errorf("-smooth output differs between runs (errors %v, %v)", err1, err2)
+	}
+
+	// Each deformer alone on the 0.4 x 1 x 0.4 box centred at (0.6, 0.5, 0), measured on the vertices of its top face (y = 1 before deforming; the deformers keep vertex order).
+	runMesh(away, "base.obj")
+	basePos, _ := readOBJ(t, filepath.Join(dir, "base.obj"))
+	topFace := func(out string) (xs, zs []float64, normals map[[3]float64]bool) {
+		t.Helper()
+		pos, nrm := readOBJ(t, filepath.Join(dir, out))
+		if len(pos) != len(basePos) {
+			t.Fatalf("%s has %d vertices, want %d", out, len(pos), len(basePos))
+		}
+		normals = make(map[[3]float64]bool)
+		for _, n := range nrm {
+			normals[[3]float64{math.Round(n[0]*1e4) / 1e4, math.Round(n[1]*1e4) / 1e4, math.Round(n[2]*1e4) / 1e4}] = true
+		}
+		for i, p := range pos {
+			if basePos[i][1] > 1-1e-4 {
+				xs = append(xs, p[0])
+				zs = append(zs, p[2])
+			}
+		}
+		return xs, zs, normals
+	}
+	extent := func(vs []float64) float64 { return slices.Max(vs) - slices.Min(vs) }
+	mean := func(vs []float64) float64 {
+		var s float64
+		for _, v := range vs {
+			s += v
+		}
+		return s / float64(len(vs))
+	}
+	// Taper y:-0.4 scales the top cross-section to 60%, and the faces keep their hard edges: a box still has 6 face normals.
+	runMesh(away, "taper.obj", "-taper", "y:-0.4")
+	xs, zs, normals := topFace("taper.obj")
+	if math.Abs(extent(xs)-0.24) > 1e-3 || math.Abs(extent(zs)-0.24) > 1e-3 {
+		t.Errorf("taper top extent = %v x %v, want 0.24 x 0.24", extent(xs), extent(zs))
+	}
+	if len(normals) != 6 {
+		t.Errorf("tapered box has %d distinct normals, want 6 flat faces", len(normals))
+	}
+	// Twist y:90 turns the top face +45 degrees, so its corners reach 0.2*sqrt(2) along X.
+	runMesh(away, "twist.obj", "-twist", "y:90")
+	xs, _, _ = topFace("twist.obj")
+	if want := 0.4 * math.Sqrt2; math.Abs(extent(xs)-want) > 1e-3 {
+		t.Errorf("twist top X extent = %v, want %v", extent(xs), want)
+	}
+	// Bend y:30 bends the 1 m column into a 30 degree arc of radius 1/(pi/6), moving the top centre by R(1 - cos 15deg) along X.
+	runMesh(away, "bend.obj", "-bend", "y:30")
+	xs, _, _ = topFace("bend.obj")
+	r := 1 / (math.Pi / 6)
+	if want := 0.6 + r*(1-math.Cos(math.Pi/12)); math.Abs(mean(xs)-want) > 1e-3 {
+		t.Errorf("bend top centre X = %v, want %v", mean(xs), want)
+	}
+
+	// Everything together still subdivides 4x, grounds and stays closed.
+	mrOrg := runMesh(away, "organic.obj", "-subdivide", "1", "-smooth", "4", "-taper", "y:-0.4", "-twist", "y:60", "-bend", "y:30", "-ground")
 	if mrOrg.AfterTriangles != mrOrg.BeforeTriangles*4 || mrOrg.Bounds == nil || math.Abs(mrOrg.Bounds.Min[1]) > 1e-2 {
 		t.Errorf("organic deform result unexpected: %+v", mrOrg)
 	}
@@ -223,13 +591,47 @@ layers:
 	}
 }
 
+// readOBJ returns the vertex positions and normals of an OBJ file.
+func readOBJ(t *testing.T, path string) (pos, nrm [][3]float64) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 4 || (f[0] != "v" && f[0] != "vn") {
+			continue
+		}
+		var v [3]float64
+		for i := range 3 {
+			if v[i], err = strconv.ParseFloat(f[i+1], 64); err != nil {
+				t.Fatalf("%s: %q: %v", path, line, err)
+			}
+		}
+		if f[0] == "v" {
+			pos = append(pos, v)
+		} else {
+			nrm = append(nrm, v)
+		}
+	}
+	return pos, nrm
+}
+
 func TestSculptOrganicCLI(t *testing.T) {
 	dir := t.TempDir()
 	scDir := filepath.Join(dir, "creature-proj")
-	if code, _, stderr := runCapture(t, "init", "-template", "sculpt", scDir); code != ExitOK {
+	code, stInit, stderr := runCapture(t, "init", "-template", "sculpt", scDir, "-json")
+	if code != ExitOK {
 		t.Fatalf("init -template sculpt: exit %d, stderr=%s", code, stderr)
 	}
 	sculptFile := filepath.Join(scDir, "creature.sculpt.yaml")
+	// A sculpt file is not a scene, so init reports it under sculpt and leaves scene empty.
+	var ir initResult
+	decodeOne(t, stInit, &ir)
+	if ir.Sculpt != sculptFile || ir.Scene != "" {
+		t.Errorf("init -template sculpt -json: scene=%q sculpt=%q, want sculpt=%q and no scene", ir.Scene, ir.Sculpt, sculptFile)
+	}
 	glbOut := filepath.Join(dir, "creature.glb")
 	prevOut := filepath.Join(dir, "creature.png")
 
@@ -245,6 +647,27 @@ func TestSculptOrganicCLI(t *testing.T) {
 	decodeOne(t, stRaw, &srRaw)
 	if tp, ok := srRaw.Topology["creature"]; !ok || !tp.Watertight || tp.BoundaryEdges != 0 || tp.NonManifoldEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
 		t.Errorf("expected watertight manifold raw sculpt mesh, got %+v", srRaw.Topology)
+	}
+
+	// The template mirrors on X, so without -center the extracted mesh is already symmetric about x = 0, and the same run twice writes the same bytes.
+	symOut := filepath.Join(dir, "creature-sym.glb")
+	code, stSym, stderr := runCapture(t, "sculpt", sculptFile, "-resolution", "24", "-o", symOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln sculpt sym: exit %d, stderr=%s", code, stderr)
+	}
+	var srSym sculptResult
+	decodeOne(t, stSym, &srSym)
+	if srSym.Bounds == nil || math.Abs(srSym.Bounds.Min[0]+srSym.Bounds.Max[0]) > 1e-4 {
+		t.Errorf("mirrored sculpt bounds = %+v, want symmetric about x = 0", srSym.Bounds)
+	}
+	symOut2 := filepath.Join(dir, "creature-sym2.glb")
+	if code, _, stderr := runCapture(t, "sculpt", sculptFile, "-resolution", "24", "-o", symOut2); code != ExitOK {
+		t.Fatalf("kiln sculpt sym2: exit %d, stderr=%s", code, stderr)
+	}
+	b1, err1 := os.ReadFile(symOut)
+	b2, err2 := os.ReadFile(symOut2)
+	if err1 != nil || err2 != nil || !bytes.Equal(b1, b2) {
+		t.Errorf("sculpt output differs between runs (errors %v, %v)", err1, err2)
 	}
 
 	// Next verify sculpt with QEM decimation + auto-UV unwrap + preview render.
@@ -263,8 +686,8 @@ func TestSculptOrganicCLI(t *testing.T) {
 	if sr.Bounds == nil || math.Abs(sr.Bounds.Min[1]) > 1e-2 {
 		t.Errorf("expected grounded sculpt bounds, got %+v", sr.Bounds)
 	}
-	if tp, ok := sr.Topology["creature"]; !ok || tp.BoundaryEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
-		t.Errorf("expected closed positive-volume decimated sculpt mesh, got %+v", sr.Topology)
+	if tp, ok := sr.Topology["creature"]; !ok || !tp.Watertight || tp.BoundaryEdges != 0 || tp.NonManifoldEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
+		t.Errorf("expected closed manifold positive-volume decimated sculpt mesh, got %+v", sr.Topology)
 	}
 	// Verify exported GLB is valid glTF 2.0 and preview PNG has expected dimensions.
 	gdoc, err := gltf.LoadFS(os.DirFS(dir), "creature.glb")
@@ -277,5 +700,147 @@ func TestSculptOrganicCLI(t *testing.T) {
 	prevImg := decodePNGFile(t, prevOut)
 	if prevImg.Bounds().Dx() != 48 || prevImg.Bounds().Dy() != 48 {
 		t.Errorf("sculpt preview dims=%v, want 48x48", prevImg.Bounds())
+	}
+
+	// The sculpted mesh is meant to be loaded by a scene file with model:, so it must pass kiln check and draw in kiln render.
+	scenePath := filepath.Join(dir, "uses-sculpt.scene.yaml")
+	sceneBody := "version: 4\nname: UsesSculpt\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.8\n        posZ: 3.5\n        camera:\n          fov: 40\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: creature\n        model: creature.glb\n"
+	if err := os.WriteFile(scenePath, []byte(sceneBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, st, stderr := runCapture(t, "check", scenePath); code != ExitOK {
+		t.Fatalf("kiln check on a scene loading the sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
+	}
+	// kiln render fails with empty-render when nothing survives culling, so a successful render means the loaded sculpt was drawn.
+	withOut := filepath.Join(dir, "uses-sculpt.png")
+	if code, _, stderr := runCapture(t, "render", scenePath, "-size", "48x48", "-o", withOut); code != ExitOK {
+		t.Fatalf("kiln render on a scene loading the sculpt: exit %d, stderr=%s", code, stderr)
+	}
+	if img := decodePNGFile(t, withOut); img.Bounds().Dx() != 48 {
+		t.Errorf("render of the scene loading the sculpt is %v, want 48x48", img.Bounds())
+	}
+}
+
+// TestSculptShapesCLI runs the shapes and ops the template does not use, through the OBJ and STL encoders and the remaining mesh flags.
+func TestSculptShapesCLI(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		t.Helper()
+		p := filepath.Join(dir, name+".sculpt.yaml")
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	run := func(path string, args ...string) sculptResult {
+		t.Helper()
+		code, st, stderr := runCapture(t, append([]string{"sculpt", path, "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("sculpt %s %v: exit %d, stdout=%s stderr=%s", path, args, code, st, stderr)
+		}
+		var sr sculptResult
+		decodeOne(t, st, &sr)
+		return sr
+	}
+	closed := func(label string, sr sculptResult) scene.TopologyInfo {
+		t.Helper()
+		for _, tp := range sr.Topology {
+			if !tp.Watertight || tp.NonManifoldEdges != 0 || tp.BoundaryEdges != 0 || tp.InvertedWinding || tp.Volume <= 0 {
+				t.Errorf("%s topology = %+v, want closed and manifold", label, tp)
+			}
+			return tp
+		}
+		t.Fatalf("%s has no topology", label)
+		return scene.TopologyInfo{}
+	}
+
+	// A rounded box with a torus unioned on top, intersected with a big sphere that trims the box corners.
+	shapes := write("shapes", `version: 1
+resolution: 16
+smoothness: 0.05
+primitives:
+  - shape: box
+    size: [1, 0.5, 1]
+    round: 0.05
+  - shape: torus
+    pos: [0, 0.3, 0]
+    radius: 0.35
+    tubeRadius: 0.08
+  - shape: sphere
+    op: intersect
+    k: 0
+    radius: 0.68
+`)
+	objRes := run(shapes, "-smooth", "0", "-o", filepath.Join(dir, "shapes.obj"))
+	closed("shapes.obj", objRes)
+	if b := objRes.Bounds; b == nil || b.Max[1] < 0.35 || b.Max[1] > 0.45 || b.Max[0] > 0.62 {
+		t.Errorf("shapes bounds = %+v, want the torus on top (y up to ~0.38) and corners trimmed by the sphere", b)
+	}
+	if pos, _ := readOBJ(t, filepath.Join(dir, "shapes.obj")); len(pos) != objRes.Vertices {
+		t.Errorf("shapes.obj has %d vertices, JSON reports %d", len(pos), objRes.Vertices)
+	}
+	stlRes := run(shapes, "-target-tris", "400", "-normalize-size", "2", "-center", "-o", filepath.Join(dir, "shapes.stl"))
+	closed("shapes.stl", stlRes)
+	if stlRes.Triangles > 400 {
+		t.Errorf("-target-tris 400 gave %d triangles", stlRes.Triangles)
+	}
+	if b := stlRes.Bounds; b == nil || math.Abs(float64(max(b.Max[0]-b.Min[0], b.Max[1]-b.Min[1], b.Max[2]-b.Min[2]))-2) > 1e-3 || math.Abs(float64(b.Min[1]+b.Max[1])) > 1e-3 {
+		t.Errorf("-normalize-size 2 -center bounds = %+v, want largest extent 2 centred on y = 0", b)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "shapes.stl")); err != nil || fi.Size() != int64(84+50*stlRes.Triangles) {
+		t.Errorf("shapes.stl size = %v (%v), want a binary STL of %d triangles", fi, err, stlRes.Triangles)
+	}
+
+	// Mirroring joins a primitive and its reflection with a hard union, so a sphere on the plane keeps its radius.
+	onPlane := run(write("onplane", "version: 1\nresolution: 32\nsmoothness: 0.2\nmirror: x\nprimitives:\n  - shape: sphere\n    radius: 0.5\n"), "-smooth", "0", "-o", filepath.Join(dir, "onplane.glb"))
+	if b := onPlane.Bounds; b == nil || b.Max[0] > 0.505 || b.Max[1] > 0.505 {
+		t.Errorf("mirrored on-plane sphere bounds = %+v, want radius 0.5", b)
+	}
+
+	// Thirty coincident smooth-unioned spheres inflate the surface by almost k; the grid must still contain it.
+	stack := "version: 1\nresolution: 24\nsmoothness: 2\nprimitives:\n"
+	for range 30 {
+		stack += "  - shape: sphere\n    radius: 0.5\n"
+	}
+	closed("stacked smooth unions", run(write("stack", stack), "-smooth", "0", "-o", filepath.Join(dir, "stack.glb")))
+}
+
+// TestSculptFileErrorsCLI checks that a bad sculpt file fails with an error diagnostic on the line at fault instead of building something else.
+func TestSculptFileErrorsCLI(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		name, body, code, field string
+		line                    int
+	}{
+		{"unknown key", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    radius: 0.3\n    opp: subtract\n", diag.CodeSchema, "", 7},
+		{"version", "version: 7\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeSchema, "version", 1},
+		{"missing version", "primitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeSchema, "version", 0},
+		{"leading subtract", "version: 1\nprimitives:\n  - shape: sphere\n    op: subtract\n    radius: 2\n  - shape: sphere\n    radius: 0.3\n", diag.CodeBuildFailed, "primitives[0].op", 4},
+		{"nan", "version: 1\nsmoothness: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "smoothness", 2},
+		{"inf radius", "version: 1\nprimitives:\n  - shape: sphere\n    radius: .inf\n", diag.CodeBuildFailed, "primitives[0].radius", 4},
+		{"nan pos", "version: 1\nprimitives:\n  - shape: sphere\n    pos: [.nan, 0, 0]\n    radius: 0.5\n", diag.CodeBuildFailed, "primitives[0].pos", 4},
+		{"bad color", "version: 1\ncolor: 'zz'\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "color", 2},
+		{"roughness range", "version: 1\nroughness: 1.5\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "roughness", 2},
+		{"metallic nan", "version: 1\nmetallic: .nan\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeBuildFailed, "metallic", 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(dir, strings.ReplaceAll(c.name, " ", "_")+".sculpt.yaml")
+			if err := os.WriteFile(path, []byte(c.body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, st, _ := runCapture(t, "sculpt", path, "-o", filepath.Join(dir, "out.glb"), "-json")
+			if code != ExitFailed {
+				t.Fatalf("exit %d, want %d; stdout=%s", code, ExitFailed, st)
+			}
+			var sr sculptResult
+			decodeOne(t, st, &sr)
+			if sr.OK || len(sr.Diagnostics) == 0 {
+				t.Fatalf("result = %+v, want a failed result with diagnostics", sr.result)
+			}
+			d := sr.Diagnostics[0]
+			if d.Severity != diag.Error || d.Code != c.code || d.Field != c.field || (c.line > 0 && d.Line != c.line) || d.File != path {
+				t.Errorf("diagnostic = %+v, want %s on field %q line %d", d, c.code, c.field, c.line)
+			}
+		})
 	}
 }
