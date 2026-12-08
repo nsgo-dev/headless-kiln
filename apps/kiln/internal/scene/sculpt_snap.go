@@ -234,7 +234,7 @@ func (t *snapTarget) sdf(p [3]float64) float64 {
 			gd = dp
 		} else {
 			cp := &t.f.prims[m]
-			gd = sculptCombine(gd, dp, cp.op, cp.k)
+			gd = sculptCombine(gd, dp, cp.op, t.f.joinK(cp, gd, p[0], p[1], p[2]))
 		}
 	}
 	return gd
