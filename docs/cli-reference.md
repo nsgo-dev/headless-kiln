@@ -382,6 +382,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
+| `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-resolution resolution` |  | override voxel grid resolution along the longest axis (12-1024; 0 uses file value or 48) |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |

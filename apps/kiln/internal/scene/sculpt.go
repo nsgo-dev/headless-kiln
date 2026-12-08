@@ -49,26 +49,34 @@ type SculptDoc struct {
 	ColorBlend *float64          `yaml:"colorBlend"` // optional colour and material blend radius (metres) every primitive uses instead of its k; nil keeps each primitive's k
 	Bones      []SculptBone      `yaml:"bones"`      // optional skeleton, parents before children
 	Groups     []SculptGroup     `yaml:"groups"`     // optional blend groups primitives join with their group key, at most SculptMaxGroups
-	Primitives []SculptPrimitive `yaml:"primitives"`
+	// Frames are optional local coordinate systems, parents first, at most SculptMaxFrames (sculpt_frame.go); a primitive, group or bone binds one with its frame key and is written in its coordinates.
+	Frames []SculptFrame `yaml:"frames"`
+	// Poses maps a pose name to the frames it changes, each entry replacing the pos or rot it sets.
+	Poses      map[string]map[string]SculptFramePose `yaml:"poses"`
+	Primitives []SculptPrimitive                     `yaml:"primitives"`
+	// Pose names the entry of Poses CompileSculpt applies ("" for none), set by kiln sculpt -pose rather than by the file.
+	Pose string `yaml:"-"`
 }
 
 // SculptMaxGroups is the most blend groups a sculpt declares.
 const SculptMaxGroups = 256
 
-// SculptGroup is one blend group of a SculptDoc: its members fold in file order into a field of their own, each with its own op and k, and that field then enters the document's fold once, at the position of the group's first member, combined by Op over K. Groups do not nest.
+// SculptGroup is one blend group of a SculptDoc: its members fold in file order into a field of their own, each with its own op and k, and that field then enters the document's fold once, at the position of the group's first member, combined by Op over K. Blend groups do not nest. Frame is the frame of the members that set none.
 type SculptGroup struct {
 	Name       string   `yaml:"name"`
 	Op         string   `yaml:"op"`         // union (default), subtract, intersect
 	K          *float64 `yaml:"k"`          // blend radius (metres) of the whole group into the sculpt; nil uses doc Smoothness
 	ColorBlend *float64 `yaml:"colorBlend"` // colour and material blend radius (metres) of the group into the sculpt; nil uses doc ColorBlend, then K
+	Frame      string   `yaml:"frame"`      // optional frame of the members that set no frame of their own
 }
 
-// SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty).
+// SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set.
 type SculptBone struct {
 	Name   string     `yaml:"name"`
 	Parent string     `yaml:"parent"`
 	Head   [3]float64 `yaml:"head"`
 	Tail   [3]float64 `yaml:"tail"`
+	Frame  string     `yaml:"frame"`
 }
 
 // SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness or metallic.
@@ -100,6 +108,7 @@ type SculptPrimitive struct {
 	Bone       string     `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
 	MirrorBone string     `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
 	Group      string     `yaml:"group"`      // optional name from SculptDoc.Groups the primitive folds into; its k and op then blend it within the group
+	Frame      string     `yaml:"frame"`      // optional name from SculptDoc.Frames whose coordinates the primitive is written in; "" uses its group's frame, then sculpt space
 	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
 	// Points, Up and Closed are a tube's: the control points its centre line passes through, the reference for its cross-section's orientation at the first point, and whether the last point joins back to the first. Every other shape refuses them.
@@ -308,6 +317,8 @@ type SculptField struct {
 	skinBlend float64
 	// snaps lists every anchor surface snapping moved, in file order, in sculpt space.
 	snaps []SculptSnapUse
+	// frames are the compiled local frames in file order, pose applied.
+	frames []sculptFrame
 	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
 	paths []string
 	srcs  []int
@@ -450,7 +461,11 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if err != nil {
 		return nil, err
 	}
-	bones, boneByName, err := compileSculptBones(doc)
+	frames, err := compileSculptFrames(doc)
+	if err != nil {
+		return nil, err
+	}
+	bones, boneByName, err := compileSculptBones(doc, frames)
 	if err != nil {
 		return nil, err
 	}
@@ -473,11 +488,21 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 		docCB = doc.ColorBlend
 	}
-	groups, groupByName, err := compileSculptGroups(doc, defaultK, docCB)
+	groups, groupByName, err := compileSculptGroups(doc, defaultK, docCB, frames)
 	if err != nil {
 		return nil, err
 	}
-	expanded, err := expandSculptPrimitives(doc)
+	// A primitive is written in its own frame, else in its group's.
+	frameOf := func(i int, p *SculptPrimitive) (*repeatXform, error) {
+		if strings.TrimSpace(p.Frame) != "" {
+			return frames.xform(loaderr.Path("primitives", i, "frame"), p.Frame)
+		}
+		if g, ok := groupByName[strings.TrimSpace(p.Group)]; ok {
+			return frames.xform(loaderr.Path("groups", g, "frame"), doc.Groups[g].Frame)
+		}
+		return nil, nil
+	}
+	expanded, err := expandSculptPrimitives(doc, frameOf)
 	if err != nil {
 		return nil, err
 	}
@@ -665,6 +690,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			if primSnap, err = compileSnap(field("snap"), p.Snap, groupByName); err != nil {
 				return nil, err
 			}
+			e.frameDir(primSnap)
 		}
 		pointSnaps := make([]*resolvedSnap, len(p.Points))
 		anyPointSnap := false
@@ -673,6 +699,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				if pointSnaps[j], err = compileSnap(e.sub("points", j, "snap"), ps, groupByName); err != nil {
 					return nil, err
 				}
+				e.frameDir(pointSnaps[j])
 				anyPointSnap = anyPointSnap || !ps.Off
 			}
 		}
@@ -830,11 +857,11 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend, snaps: snaps, paths: paths, srcs: srcs}, nil
+	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs}, nil
 }
 
-// compileSculptGroups validates doc.Groups and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
-func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64) ([]compiledGroup, map[string]int, error) {
+// compileSculptGroups validates doc.Groups, each frame among frames, and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
+func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frames *sculptFrames) ([]compiledGroup, map[string]int, error) {
 	if len(doc.Groups) > SculptMaxGroups {
 		return nil, nil, sculptFieldErr("groups", "declares %d groups, more than the %d a sculpt may have", len(doc.Groups), SculptMaxGroups)
 	}
@@ -855,6 +882,9 @@ func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64) ([]co
 		}
 		if op != "union" && op != "subtract" && op != "intersect" {
 			return nil, nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", g.Op)
+		}
+		if _, err := frames.xform(field("frame"), g.Frame); err != nil {
+			return nil, nil, err
 		}
 		cg := compiledGroup{name: name, op: op, k: defaultK}
 		if g.K != nil {

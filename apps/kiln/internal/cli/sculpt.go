@@ -49,6 +49,9 @@ type sculptResult struct {
 	Paints []scene.SculptPaintUse `json:"paints,omitempty"`
 	// Snaps lists every anchor surface snapping moved (a primitive's pos, a capsule's a, a tube point's pos) with where it ended up in sculpt space and how far it moved, so a scene can place things against the surface.
 	Snaps []scene.SculptSnapUse `json:"snaps,omitempty"`
+	// Frames lists the sculpt's local frames in file order, each with its world transform in sculpt space (a column-major 4x4 matrix) with Pose, the -pose applied, if any.
+	Frames []scene.SculptFrameInfo `json:"frames,omitempty"`
+	Pose   string                  `json:"pose,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
 	VertexColors bool `json:"vertexColors"`
 	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
@@ -73,10 +76,12 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalizeSize float64
 		colorTexture  string
 		asJSON        bool
+		pose          string
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
 	fs.IntVar(&smoothIters, "smooth", 2, "post-extraction Taubin smoothing iterations `N` (0-50)")
 	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1), instead of the file's triangles (excludes -target-tris)")
@@ -153,12 +158,15 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-color-texture %s needs a .glb output; an .%s carries no materials", colorTexture, format)
 		}
 
+		sdoc.Pose = pose
+		doc.Pose = pose
 		field, err := scene.CompileSculpt(&sdoc, resolution)
 		if err != nil {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		doc.Snaps = field.Snaps()
+		doc.Frames = field.Frames()
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)

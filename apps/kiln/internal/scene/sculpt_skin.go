@@ -17,8 +17,8 @@ import (
 // sculptRootName is the name of the root node WrapSculptAsScene puts the mesh and the bones under, which a bone may not take, since a glTF node path names a node by its unique name.
 const sculptRootName = "main"
 
-// compileSculptBones validates doc.Bones and returns them compiled, with a name-to-index map. Each bone needs a unique name without '/' or '#' that is neither the sculpt's mesh node nor its root node, a parent declared before it, and a head distinct from its tail; there are at most render3d.MaxSkinJoints bones.
-func compileSculptBones(doc *SculptDoc) ([]sculptBone, map[string]int, error) {
+// compileSculptBones validates doc.Bones and returns them compiled, with a name-to-index map. Each bone needs a unique name without '/' or '#' that is neither the sculpt's mesh node nor its root node, a parent declared before it, and a head distinct from its tail; there are at most render3d.MaxSkinJoints bones. A bone with a frame has its head and tail read in that frame.
+func compileSculptBones(doc *SculptDoc, frames *sculptFrames) ([]sculptBone, map[string]int, error) {
 	if len(doc.Bones) == 0 {
 		return nil, nil, nil
 	}
@@ -62,8 +62,16 @@ func compileSculptBones(doc *SculptDoc) ([]sculptBone, map[string]int, error) {
 			}
 			parent = pi
 		}
+		head, tail := b.Head, b.Tail
+		xf, err := frames.xform(field("frame"), b.Frame)
+		if err != nil {
+			return nil, nil, err
+		}
+		if xf != nil {
+			head, tail = xf.point(head), xf.point(tail)
+		}
 		byName[name] = len(bones)
-		bones = append(bones, sculptBone{name: name, parent: parent, head: b.Head, tail: b.Tail})
+		bones = append(bones, sculptBone{name: name, parent: parent, head: head, tail: tail})
 	}
 	return bones, byName, nil
 }
