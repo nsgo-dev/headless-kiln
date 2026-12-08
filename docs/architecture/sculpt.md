@@ -28,4 +28,4 @@
 ## Reference silhouettes and fitting
 
 - `ReferenceCamera` fixes orthographic framing strictly by the reference's scale and anchor rather than fitting the model, keeping proportion errors visible.
-- `SculptField.Silhouette` traces exact first-hit depth per pixel using hierarchical tile and depth-slab interval pruning with parallel disjoint tile writes, which both `kiln compare` and `kiln fit` share.
+- `SculptField.Silhouette` traces exact first-hit depth per pixel using hierarchical tile and depth-slab interval pruning with parallel disjoint tile writes, which both `kiln compare` and `kiln fit` share. Leaves are sampled every half voxel; where detail makes the field steeper than 1, `SculptField.Lipschitz` bounds its slope from the layers (amplitude, scale, octaves, lacunarity, gain, flow, region, `sharpWith` seams) and the tracer halves each stretch that bound cannot rule a crossing out of, down to a quarter of the half voxel over the bound, so narrow crests are not stepped over.
