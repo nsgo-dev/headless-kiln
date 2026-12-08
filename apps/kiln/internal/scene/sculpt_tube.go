@@ -3,8 +3,6 @@ package scene
 import (
 	"fmt"
 	"math"
-
-	"github.com/nsgo-dev/game/pkg/loaderr"
 )
 
 // SculptTubePoint is one control point of a tube primitive: the centre line passes through Pos, where the cross-section is a disc of Radius swept along a segment of half-length Width (a round tube at 0, a flat ribbon above it), turned by Twist radians about the centre line.
@@ -213,8 +211,9 @@ func (t *compiledTube) bound(centres [][3]float64, r float64, segs *[]int32) (lo
 
 // compileTube validates tube primitive i and divides it into sub-segments, refusing a tube that would take the sculpt's sub-segments past SculptTubeMaxSegments, of which used are taken already.
 // snap, when not nil, moves the centre line's points after rot has turned them and before the spline is built through them, as CompileSculpt's surface snapping does.
-func compileTube(i int, p *SculptPrimitive, used int, snap func(pts [][3]float64) error) (*compiledTube, error) {
-	field := func(parts ...any) string { return loaderr.Path(append([]any{"primitives", i}, parts...)...) }
+// xf, when not nil, is the repeated copy's transform, applied to the points and up after rot and before snap; the points' radii and widths arrive scaled.
+func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, snap func(pts [][3]float64) error) (*compiledTube, error) {
+	field := func(parts ...any) string { return subPath(path, parts...) }
 	for _, fv := range []struct {
 		key string
 		set bool
@@ -292,6 +291,12 @@ func compileTube(i int, p *SculptPrimitive, used int, snap func(pts [][3]float64
 		if p.Up != nil {
 			up = rotateAbout(rot, [3]float64{}, up)
 		}
+	}
+	if xf != nil {
+		for j := range pts {
+			pts[j] = xf.point(pts[j])
+		}
+		up = xf.dir(up)
 	}
 	if snap != nil {
 		if err := snap(pts); err != nil {
@@ -397,15 +402,22 @@ func compileTube(i int, p *SculptPrimitive, used int, snap func(pts [][3]float64
 	// The side vector: normalize(cross(T, up)) at the first point, carried along by the rotation-minimising double-reflection frame (Wang et al. 2008).
 	t0 := samples[0].tan
 	if p.Up == nil {
+		// A repeated copy takes the default up of the authored tube, turned with it, so a fan of ribbons keeps its faces turned as the repeat turns them.
 		up = defaultTubeUp(t0)
+		if xf != nil {
+			up = xf.dir(defaultTubeUp(xf.undir(t0)))
+		}
 	}
 	upN := unit3(up)
 	side0 := cross3(t0, upN)
 	if norm3(side0) < 1e-6 {
 		// The author writes up in the file's frame, before rot turns it, so the suggestion is a perpendicular to the first tangent as written: the transpose of the rotation takes t0 back to it.
 		tw := t0
+		if xf != nil {
+			tw = unit3(xf.undir(tw))
+		}
 		if p.Rot != [3]float64{} {
-			tw = unit3(rotateAbout(transpose3(sculptRotation(p.Rot)), [3]float64{}, t0))
+			tw = unit3(rotateAbout(transpose3(sculptRotation(p.Rot)), [3]float64{}, tw))
 		}
 		return nil, sculptFieldErr(field("up"), "is parallel to the tube's direction at its first point, so it cannot orient the cross-section; give an up perpendicular to it, such as %v", fmtVec3(unit3(cross3(cross3(tw, defaultTubeUp(tw)), tw))))
 	}

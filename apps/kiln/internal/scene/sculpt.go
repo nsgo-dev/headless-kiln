@@ -108,6 +108,8 @@ type SculptPrimitive struct {
 	Closed bool              `yaml:"closed"`
 	// Snap moves the primitive to a set distance from the solid the primitives before it built: its pos, a capsule's a (b following by the same offset), or every point of a tube.
 	Snap *SculptSnap `yaml:"snap"`
+	// Repeat expands the primitive into copies with stepped offset, rotation, scale and colour (sculpt_repeat.go), each taking the primitive's other keys.
+	Repeat *SculptRepeat `yaml:"repeat"`
 	// keys is the set of keys the primitive's mapping in the file sets, which ParseSculpt records so a key set to its zero value (`pos: [0, 0, 0]` on a tube, `closed: false` on a sphere) is refused like any other value; nil for a primitive built in code, which then counts a key as set when its value is not zero.
 	keys map[string]bool
 }
@@ -277,7 +279,7 @@ func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
 	var fe *SculptFieldError
 	if errors.As(err, &fe) && fe.Field != "" {
 		d.Field = fe.Field
-		d.Line, d.Column = loaderr.FindField(data, fe.Field)
+		d.Line, d.Column = sculptFindField(data, fe.Field)
 		d.Fix = fe.Fix
 	}
 	return d
@@ -306,6 +308,9 @@ type SculptField struct {
 	skinBlend float64
 	// snaps lists every anchor surface snapping moved, in file order, in sculpt space.
 	snaps []SculptSnapUse
+	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
+	paths []string
+	srcs  []int
 }
 
 // sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
@@ -472,8 +477,14 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if err != nil {
 		return nil, err
 	}
+	expanded, err := expandSculptPrimitives(doc)
+	if err != nil {
+		return nil, err
+	}
 
-	prims := make([]compiledPrim, 0, len(doc.Primitives))
+	prims := make([]compiledPrim, 0, len(expanded))
+	paths := make([]string, 0, len(expanded))
+	srcs := make([]int, 0, len(expanded))
 	minB := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	maxB := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	maxK := defaultK
@@ -491,8 +502,11 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 	}
 
-	for i, p := range doc.Primitives {
-		field := func(key string) string { return loaderr.Path("primitives", i, key) }
+	for i := range expanded {
+		e := &expanded[i]
+		p := e.p
+		xf := e.xf
+		field := func(key string) string { return e.sub(key) }
 		for _, fv := range []struct {
 			key string
 			vs  []float64
@@ -534,7 +548,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, sculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
 			case strings.TrimSpace(p.Group) != "":
 				return nil, sculptFieldErrFix(field("group"), "drop group: a paint colours whatever surface its shape reaches, whichever primitives made it", "a paint primitive does not change the surface, so it cannot join a blend group's fold")
-			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "":
+			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.fade == nil):
 				return nil, sculptFieldErrFix(field("op"), "set color or material on it", "a paint primitive only colours the surface, so it needs a color or a material to paint with")
 			}
 		}
@@ -629,9 +643,13 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, err
 			}
 		}
-		// Inside a subtract or intersect group even a union member is part of a cut, so like a cut it paints and weighs only when it sets them.
+		fades := xf != nil && xf.fade != nil
+		if fades {
+			cp.color = xf.color(cp.color)
+		}
+		// Inside a subtract or intersect group even a union member is part of a cut, so like a cut it paints and weighs only when it sets them; a repeat's colour fade sets a colour.
 		union := op == "union" && groupOp == "union"
-		cp.paints = union || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != ""
+		cp.paints = union || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != "" || fades
 		cp.weighs = union || cp.bone >= 0 || cp.mirrorBone >= 0
 		if cp.group >= 0 {
 			grp := &groups[cp.group]
@@ -652,13 +670,13 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		anyPointSnap := false
 		for j := range p.Points {
 			if ps := p.Points[j].Snap; ps != nil && sh == "tube" {
-				if pointSnaps[j], err = compileSnap(loaderr.Path("primitives", i, "points", j, "snap"), ps, groupByName); err != nil {
+				if pointSnaps[j], err = compileSnap(e.sub("points", j, "snap"), ps, groupByName); err != nil {
 					return nil, err
 				}
 				anyPointSnap = anyPointSnap || !ps.Off
 			}
 		}
-		snapper := &snapContext{prims: prims, groups: groups, i: i, uses: &snaps}
+		snapper := &snapContext{prims: prims, groups: groups, i: i, path: e.path, uses: &snaps}
 		switch sh {
 		case "sphere":
 			if p.Radius <= 0 {
@@ -712,14 +730,14 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 							continue
 						}
 						var err error
-						if pts[j], err = snapper.apply(rs, loaderr.Path("primitives", i, "points", j, "pos"), fmt.Sprintf("points[%d]", j), pts[j]); err != nil {
+						if pts[j], err = snapper.apply(rs, e.sub("points", j, "pos"), fmt.Sprintf("points[%d]", j), pts[j]); err != nil {
 							return err
 						}
 					}
 					return nil
 				}
 			}
-			if cp.tube, err = compileTube(i, &p, tubeSegs, snapPts); err != nil {
+			if cp.tube, err = compileTube(e.path, &p, tubeSegs, xf, snapPts); err != nil {
 				return nil, err
 			}
 			tubeSegs += len(cp.tube.segs)
@@ -729,6 +747,10 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		// A sphere is the same shape whatever its rotation, and a capsule's is already in a and b, so only an ellipsoid, box or torus evaluates in a rotated frame.
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus") {
 			cp.rotated, cp.rot = true, sculptRotation(p.Rot)
+		}
+		if xf != nil && sh != "tube" {
+			// A repeated copy is the primitive, turned by its own rot, then scaled, turned and moved by the repeat; its snap then moves the copy.
+			xf.apply(&cp)
 		}
 		if primSnap != nil && sh != "tube" {
 			// The anchor is pos, or a capsule's a with b following by the same offset so the capsule keeps its length and direction.
@@ -757,6 +779,8 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 		}
 		prims = append(prims, cp)
+		paths = append(paths, e.path)
+		srcs = append(srcs, e.src)
 	}
 	order := make([]int32, 0, len(prims))
 	placed := make([]bool, len(groups))
@@ -806,7 +830,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend, snaps: snaps}, nil
+	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend, snaps: snaps, paths: paths, srcs: srcs}, nil
 }
 
 // compileSculptGroups validates doc.Groups and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
@@ -906,6 +930,8 @@ func primThickness(cp *compiledPrim) float64 {
 // SculptThinDiagnostics warns, with sculpt-thin-feature on the primitive's line, about every primitive thinner than two of the field's voxels, which the grid cannot keep: Polygonize still gives a closed surface, but the primitive comes out thinner, broken into pieces or missing, and a cut that thin may not cut at all. The fix names the resolution that samples it, or how thick it must be at SculptMaxResolution.
 func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
 	var out []diag.Diagnostic
+	// tipped marks the authored primitives whose tube tip is reported already, so the copies of a repeated tube report their rounded tips once.
+	tipped := map[int]bool{}
 	for i := range f.prims {
 		cp := &f.prims[i]
 		if cp.op == "paint" {
@@ -913,10 +939,14 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 			continue
 		}
 		t := primThickness(cp)
-		field := loaderr.Path("primitives", i)
-		line, col := loaderr.FindField(data, field)
+		field := f.paths[i]
+		line, col := sculptFindField(data, field)
 		if t >= sculptThinVoxels*f.voxel {
+			if tipped[f.srcs[i]] {
+				continue
+			}
 			if d, ok := f.tubeTipDiagnostic(file, field, line, col, cp); ok {
+				tipped[f.srcs[i]] = true
 				out = append(out, d)
 			}
 			continue
@@ -950,9 +980,11 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 // SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts, as does a member of a subtract or intersect group none of whose members paints. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
 func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
 	var out []diag.Diagnostic
+	// warned marks the authored primitives warned about already, so the copies of a repeated primitive share one warning.
+	warned := map[int]bool{}
 	for i := range f.prims {
 		cp := &f.prims[i]
-		if !cp.ownCB {
+		if !cp.ownCB || warned[f.srcs[i]] {
 			continue
 		}
 		var why, fix string
@@ -977,8 +1009,8 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 		default:
 			continue
 		}
-		field := loaderr.Path("primitives", i, "colorBlend")
-		out = append(out, colorBlendIgnored(file, data, field, why, fix))
+		warned[f.srcs[i]] = true
+		out = append(out, colorBlendIgnored(file, data, f.paths[i]+".colorBlend", why, fix))
 	}
 	for gi := range f.groups {
 		g := &f.groups[gi]
@@ -1003,7 +1035,7 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 
 // colorBlendIgnored is the sculpt-color-blend-ignored warning on the colorBlend at field.
 func colorBlendIgnored(file string, data []byte, field, why, fix string) diag.Diagnostic {
-	line, col := loaderr.FindField(data, field)
+	line, col := sculptFindField(data, field)
 	return diag.Diagnostic{
 		Severity: diag.Warning,
 		Code:     diag.CodeSculptColorBlendIgnored,

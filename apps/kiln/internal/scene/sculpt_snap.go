@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
-
-	"github.com/nsgo-dev/game/pkg/loaderr"
 )
 
 // SculptSnap is a primitive's or a tube point's surface snap: it moves the anchor to Gap metres from the solid the primitives before it built (or the group To names), along Dir when set and to the closest such point otherwise. Off is `snap: false` on a tube point, which keeps that point where it is written when its tube snaps.
@@ -258,6 +256,7 @@ type snapContext struct {
 	prims   []compiledPrim
 	groups  []compiledGroup
 	i       int
+	path    string
 	targets map[int]*snapTarget
 	uses    *[]SculptSnapUse
 }
@@ -349,7 +348,7 @@ func (c *snapContext) apply(rs *resolvedSnap, anchor, what string, p [3]float64)
 			}
 			fix = "point dir at the surface (another direction), or set a larger reach"
 		}
-		return p, sculptFieldErrFix(rs.field, fix, "%s of %s finds no point %g m from the target's surface %s within reach %.4g m; the closest |d - gap| it found was %.4g m", what, loaderr.Path("primitives", c.i), s.gap, along, s.reach, closest)
+		return p, sculptFieldErrFix(rs.field, fix, "%s of %s finds no point %g m from the target's surface %s within reach %.4g m; the closest |d - gap| it found was %.4g m", what, c.path, s.gap, along, s.reach, closest)
 	}
 	*c.uses = append(*c.uses, SculptSnapUse{Field: anchor, Pos: q, Moved: dist3(p, q)})
 	return q, nil

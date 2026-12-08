@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -34,9 +33,10 @@ type SculptPaint struct {
 
 // SculptPaintUse is one paint primitive (op: paint) and how many of the final mesh's vertices it takes a share of, before later primitives paint over it.
 type SculptPaintUse struct {
-	// Primitive is the primitive's index in the file's primitives list.
-	Primitive int `json:"primitive"`
-	Vertices  int `json:"vertices"`
+	// Primitive is the primitive's index in the file's primitives list, and Field its field path, "primitives[i]", or "primitives[i]#j" for copy j of a repeated paint.
+	Primitive int    `json:"primitive"`
+	Field     string `json:"field"`
+	Vertices  int    `json:"vertices"`
 }
 
 // paintCoverage counts, for every paint primitive, the vertices of positions (in the mesh's space, which inv maps back to sculpt space) where its own share, paintShare over its colorBlend, is above 0.
@@ -55,7 +55,7 @@ func (f *SculptField) paintCoverage(positions []math3d.Vec3, inv math3d.Mat4) []
 				n++
 			}
 		}
-		out = append(out, SculptPaintUse{Primitive: i, Vertices: n})
+		out = append(out, SculptPaintUse{Primitive: f.srcs[i], Field: f.paths[i], Vertices: n})
 	}
 	return out
 }
@@ -67,8 +67,8 @@ func SculptPaintDiagnostics(file string, data []byte, paint SculptPaint) []diag.
 		if pu.Vertices > 0 {
 			continue
 		}
-		field := loaderr.Path("primitives", pu.Primitive)
-		line, col := loaderr.FindField(data, field)
+		field := pu.Field
+		line, col := sculptFindField(data, field)
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeSculptPaintUnused,

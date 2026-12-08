@@ -565,7 +565,7 @@ primitives:
 - Paints apply in file order like any other primitive: a later paint covers an earlier one, and a union after a paint colours the surface it owns as usual.
 - A paint with a `material` splits the mesh like any other primitive, each triangle going to the material that owns most of its centre.
 - With `bone`, the painted surface follows that bone, over the wider of its `colorBlend` and `skinBlend`; without one, the paint leaves the bone weights as they are.
-- `-json` reports `paints`, each paint's index in `primitives` with the final `vertices` it colours, and `kiln sculpt` warns `sculpt-paint-unused` about a paint that colours none: its shape misses the surface, or lies inside the solid deeper than half its `colorBlend`.
+- `-json` reports `paints`, each paint's index in `primitives` and its `field` path with the final `vertices` it colours, and `kiln sculpt` warns `sculpt-paint-unused` about a paint that colours none: its shape misses the surface, or lies inside the solid deeper than half its `colorBlend`.
 
 ### Blend groups
 
@@ -724,6 +724,52 @@ primitives:
 - A snap that finds no point at the gap within `reach` is an error on its line, naming the anchor and the closest it came; point `dir` at the surface or raise `reach`.
 - `-json` reports `snaps`, each anchor's field path (such as `primitives[2].points[1].pos`), the `pos` it was snapped to in sculpt space, before `-center`, `-ground` or `-normalize-size` move the mesh, and how far it `moved`, so a scene can place things against the same surface.
 
+### Repeating a primitive
+
+Feathers, scales, spines, teeth, toes, petals, pickets and spokes are rows of near-identical parts whose angle, length and colour change a step at a time. `repeat` writes that row from one primitive: `count` copies, the first exactly as written and each next one stepped further towards the full `offset`, `rot`, `scale` and `color`, so the copies are graded and fanned instead of identical and evenly spaced. Here five ribbon feathers fan through 1.2 rad about their shared root, each shorter than the one before down to 0.7 of the first and fading from the body's white to grey:
+
+<!-- kiln: tailfan.sculpt.yaml -->
+```yaml
+version: 1
+name: tailfan
+resolution: 128
+smoothness: 0.03
+color: '#f2f0ea'
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.3, 0]
+    radii: [0.12, 0.12, 0.2]
+  - shape: tube
+    k: 0.01
+    up: [0, 1, 0]
+    repeat: {count: 5, rot: [0, 1.2, 0], pivot: [0, 0.32, -0.15], scale: 0.7, color: '#707070'}
+    points:
+      - {pos: [0, 0.32, -0.15], radius: 0.012, width: 0.015}
+      - {pos: [0.085, 0.34, -0.274], radius: 0.01, width: 0.04}
+      - {pos: [0.169, 0.36, -0.398], radius: 0.009, width: 0.03}
+      - {pos: [0.209, 0.37, -0.455], radius: 0.004}
+```
+
+`repeat` is a mapping of these keys; only `count` is required:
+
+| Key | Meaning |
+| --- | --- |
+| `count` | How many copies, 2 to 256. |
+| `offset` | `[x, y, z]` in metres the last copy moves by, 0 when absent. |
+| `rot` | `[x, y, z]` in radians the last copy turns by about `pivot`, in the order `rot` uses (Rz · Ry · Rx), 0 when absent. |
+| `scale` | The last copy's uniform scale about `pivot`, positive, 1 when absent. |
+| `pivot` | The point the copies scale and turn about; when absent, the point the primitive's own `rot` turns it about (a capsule's midpoint, a tube's centroid, any other shape's `pos`). |
+| `color` | `'#rrggbb'` the last copy takes; when absent every copy keeps the primitive's colour. |
+| `ease` | How the steps are spaced: `linear` (the default), `in` (t²), `out` (1 − (1 − t)²) or `inOut` (2t² up to one half, then 1 − 2(1 − t)²). |
+
+- Copy j of N has t = ease(j / (N − 1)), from exactly 0 for the first to exactly 1 for the last. It is the primitive, turned first by its own `rot`, then scaled by lerp(1, `scale`, t) about `pivot`, turned by t · `rot` about `pivot` and moved by t · `offset`.
+- Every length scales with the copy (`radius`, `radiusB`, `radii`, `size`, `round`, `tubeRadius`, and each tube point's `radius` and `width`), every position moves with it (`pos`, `a`, `b`, the tube's points), and a tube's `up` turns with it. A tube without `up` keeps the first copy's default orientation, turned, so a fan of ribbons does not flip as it turns past an axis.
+- With `color`, copy j's colour is the primitive's (its own `color`, else its material's) mixed with the end colour by t in linear space, as colours blend everywhere else; the first copy has exactly the start colour and the last exactly the end colour. A cut or paint with a repeat `color` paints, as one with its own `color` does.
+- Every copy takes the primitive's `op`, `k`, `colorBlend`, `material`, `group`, `bone`, `mirrorBone`, `mirror` and `snap`, and the copies stand in the file where the primitive does, in order. So they fold, blend, join a group, cut, paint and snap exactly as the same primitives written out by hand would: copy j blends with copies 0 to j − 1 like any later primitive, and with `snap` each copy snaps on its own, onto the solid built before it, the earlier copies included.
+- All of it is float64, each copy computed from its own index, with no randomness.
+- Every copy counts towards the limits, such as the 65,536 straight pieces of a sculpt's tubes, and a sculpt may have at most 4,096 primitives once its repeats are expanded.
+- A copy is named `primitives[i]#j` in diagnostics and `-json` (`snaps`, `paints`), such as `primitives[1]#4.pos` for the last copy's snapped anchor, and placed on the authored key's line, or on the `repeat` line for the copy as a whole: `sculpt-thin-feature` warns about each copy that `scale` takes below two voxels by its own name. The rounded-tip info of a repeated tube, like the feathers above, is reported once, for the first copy with such a tip.
+
 ### Rigging a sculpt
 
 With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
@@ -814,7 +860,7 @@ tracks:
 
 The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutscene.yaml -track hero/ankle` shows, with the `anim-model-joint` warnings every model node path carries. NSGo Game draws skinned parts without vertex colours, so for a boned sculpt whose primitives' colours differ `kiln sculpt` bakes the colours into a 512-texel base-colour texture by default (`-color-texture auto`), and a rigged sculpt keeps its colour changes in kiln and in the game while a cutscene bends it. With `-color-texture off` the file keeps `COLOR_0`, is drawn in its white base colour (a `model-dropped-content` warning where a scene loads it), and `kiln sculpt` warns `sculpt-skin-colors`.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a tube with fewer than 2 or more than 256 points, two consecutive points (or a closed tube's last and first) within 1e-6 m of each other, a negative `radius` or `width`, every `radius` and `width` 0, an `up` of zero length or along the curve at its first point (the fix names a perpendicular), `closed` with fewer than 3 points, `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a` or `b` on a tube, `points`, `up` or `closed` on any other shape, tubes needing more than 65,536 straight pieces, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `colorBlend` that is negative, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, a group without a name or declared twice, a group `op` other than `union`, `subtract` or `intersect`, a group `k` or `colorBlend` that is negative or not finite, more than 256 groups, a `group` no entry of `groups` names, a group whose first member is not a union, a group holding the first primitive whose `op` is not a union, a `k` or a `group` on a paint primitive, a paint primitive with neither `color` nor `material`, a `snap` key other than `gap`, `dir`, `mode`, `to` and `reach` or written twice (merge keys `<<` resolve as anywhere else in the file), a `snap` that is neither such a mapping nor `false` on a tube point, `snap: false` on a primitive, a snap `mode` other than `onto`, `outside` or `inside`, a zero-length `dir`, a `reach` that is not positive, a snap on the first primitive, a `to` no entry of `groups` names or naming a group with no member before the snapping primitive, a snap that finds no surface within its reach, two consecutive tube points snapped together, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a tube with fewer than 2 or more than 256 points, two consecutive points (or a closed tube's last and first) within 1e-6 m of each other, a negative `radius` or `width`, every `radius` and `width` 0, an `up` of zero length or along the curve at its first point (the fix names a perpendicular), `closed` with fewer than 3 points, `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a` or `b` on a tube, `points`, `up` or `closed` on any other shape, tubes needing more than 65,536 straight pieces, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `colorBlend` that is negative, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, a group without a name or declared twice, a group `op` other than `union`, `subtract` or `intersect`, a group `k` or `colorBlend` that is negative or not finite, more than 256 groups, a `group` no entry of `groups` names, a group whose first member is not a union, a group holding the first primitive whose `op` is not a union, a `k` or a `group` on a paint primitive, a paint primitive with neither `color` nor `material`, a `snap` key other than `gap`, `dir`, `mode`, `to` and `reach` or written twice (merge keys `<<` resolve as anywhere else in the file), a `snap` that is neither such a mapping nor `false` on a tube point, `snap: false` on a primitive, a snap `mode` other than `onto`, `outside` or `inside`, a zero-length `dir`, a `reach` that is not positive, a snap on the first primitive, a `to` no entry of `groups` names or naming a group with no member before the snapping primitive, a snap that finds no surface within its reach, two consecutive tube points snapped together, a `repeat` key other than `count`, `offset`, `rot`, `scale`, `pivot`, `color` and `ease`, a repeat `count` outside 2 to 256 (or absent), a repeat `scale` that is not positive, an `ease` other than `linear`, `in`, `out` and `inOut`, more than 4,096 primitives once repeats are expanded, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
 
 ## Common mistakes
 
