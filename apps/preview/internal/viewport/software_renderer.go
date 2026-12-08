@@ -42,6 +42,27 @@ func NewSoftwareRenderer(sc *kiln.Scene) *SoftwareRenderer {
 	}
 }
 
+// SetScene replaces the active kiln.Scene and rebuilds the software session on the next Render.
+func (r *SoftwareRenderer) SetScene(sc *kiln.Scene) {
+	if r == nil {
+		return
+	}
+	if r.session != nil {
+		_ = r.session.Close()
+		r.session = nil
+	}
+	r.scene = sc
+	r.gridLines = nil
+	if sc != nil && sc.Built() != nil {
+		bounds, hasBounds := sc.Built().WorldBounds()
+		r.gridLines = buildGridVertices(bounds, hasBounds)
+	}
+	r.sessW, r.sessH = 0, 0
+	r.sessShading = ""
+	r.sessLight = 0
+	r.lastRev = 0
+}
+
 func kilnShadingFor(m ShadingMode) string {
 	switch m {
 	case ShadingClay, ShadingWireframe:

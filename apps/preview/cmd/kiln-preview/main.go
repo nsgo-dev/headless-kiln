@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
+	"github.com/nsgo-dev/kiln-app/apps/preview/internal/watcher"
 )
 
 type cliOptions struct {
@@ -45,6 +46,15 @@ func main() {
 	}
 
 	state := viewport.NewState(asset)
+	reloader := watcher.NewReloader(opts.assetPath, opts.animPath, watcher.ReloaderOptions{}, func(res watcher.ReloadResult) {
+		if res.Err != nil {
+			state.SetReloadError(res.Err, res.Diagnostics)
+			return
+		}
+		state.ApplyReload(res.Asset)
+	})
+	defer reloader.Close()
+
 	nsgo.Run(
 		func(cx *core.Scope) core.Node {
 			return viewport.View(cx, state)

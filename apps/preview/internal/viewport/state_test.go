@@ -2,13 +2,16 @@ package viewport
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/gpu"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
 )
@@ -351,4 +354,157 @@ func TestGPURendererHeadlessSoftwareDevice(t *testing.T) {
 		t.Fatalf("GPURenderer after grid/lighting toggle: ok=%v err=%v", ok, rerr)
 	}
 	dev.Submit(e.Finish())
+
+	// Hot-reload scene swap on GPU device.
+	reloaded := loadTestCube(t)
+	st.ApplyReload(reloaded)
+	c2, r2, o2 := st.RenderSnapshot(64, 48)
+	if err := gr.SetBuilt(o2.Scene.Built(), o2.LightingRev); err != nil {
+		t.Fatalf("GPURenderer.SetBuilt: %v", err)
+	}
+	e2 := dev.BeginEncoder()
+	if ok, rerr := gr.Render(e2, c2, r2, 64, 48, o2); rerr != nil || !ok {
+		t.Fatalf("GPURenderer after SetBuilt: ok=%v err=%v", ok, rerr)
+	}
+	dev.Submit(e2.Finish())
+}
+
+func loadTestCADBox(t *testing.T, width float64) *loader.Asset {
+	t.Helper()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "box.cad.yaml")
+	dim := "1.0"
+	if width == 3.0 {
+		dim = "3.0"
+	}
+	yaml := "version: 1\nname: box\nunits: m\nparts:\n  - name: body\n    primitive: box\n    size: [" + dim + ", 0.5, 0.5]\n"
+	if err := os.WriteFile(p, []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asset, err := loader.Load(p, "")
+	if err != nil {
+		t.Fatalf("loadTestCADBox(%v): %v", width, err)
+	}
+	return asset
+}
+
+func TestStateHotReloadPreservesCameraAndToggles(t *testing.T) {
+	initial := loadTestCADBox(t, 1.0)
+	st := NewState(initial)
+
+	// Customize camera pose, projection, shading, grid, and studio lighting.
+	st.OrbitPixels(55, -25)
+	st.PanPixels(20, -10)
+	st.ZoomWheel(-120)
+	st.SetOrthographic(true)
+	st.SetShading(ShadingClay)
+	st.SetShowGrid(false)
+	st.SetStudioLighting(false)
+
+	wantCam, revBefore, _ := st.Snapshot()
+	_, _, optsBefore, _ := st.UISnapshot()
+
+	// Reload a larger model; camera and UI toggles must remain intact.
+	updated := loadTestCADBox(t, 3.0)
+	if !st.ApplyReload(updated) {
+		t.Fatal("ApplyReload returned false")
+	}
+
+	gotCam, revAfter, _ := st.Snapshot()
+	if revAfter <= revBefore {
+		t.Fatalf("expected revision to increment on reload: %d -> %d", revBefore, revAfter)
+	}
+	if gotCam != wantCam {
+		t.Fatalf("camera changed across reload:\ngot  %+v\nwant %+v", gotCam, wantCam)
+	}
+	_, orthoAfter, optsAfter, _ := st.UISnapshot()
+	if !orthoAfter {
+		t.Fatal("expected Orthographic mode to be preserved across reload")
+	}
+	if optsAfter.Shading != ShadingClay {
+		t.Fatalf("Shading = %v, want ShadingClay", optsAfter.Shading)
+	}
+	if optsAfter.ShowGrid {
+		t.Fatal("expected ShowGrid=false to be preserved across reload")
+	}
+	if optsAfter.StudioLighting {
+		t.Fatal("expected StudioLighting=false to be preserved across reload")
+	}
+	if updated.StudioLighting {
+		t.Fatal("expected reloaded Asset.StudioLighting to match preserved toggle (false)")
+	}
+	if optsAfter.SceneRev <= optsBefore.SceneRev {
+		t.Fatalf("expected SceneRev to increment: %d -> %d", optsBefore.SceneRev, optsAfter.SceneRev)
+	}
+	if optsAfter.Scene != updated.Scene {
+		t.Fatal("expected RenderOptions.Scene to point to reloaded scene")
+	}
+
+	// SoftwareRenderer.SetScene should swap cleanly and render the updated scene.
+	sr := NewSoftwareRenderer(initial.Scene)
+	defer func() { _ = sr.Close() }()
+	c1, r1, o1 := st.RenderSnapshot(64, 48)
+	sr.SetScene(o1.Scene)
+	img, _, err := sr.Render(c1, r1, 64, 48, o1)
+	if err != nil || img == nil {
+		t.Fatalf("SoftwareRenderer after SetScene: img=%v err=%v", img, err)
+	}
+}
+
+func TestStateReloadErrorFallbackAndAutoClear(t *testing.T) {
+	initial := loadTestCube(t)
+	st := NewState(initial)
+
+	if lines, visible := st.ReloadErrorSnapshot(); visible || len(lines) != 0 {
+		t.Fatalf("expected no initial reload error, got visible=%v lines=%v", visible, lines)
+	}
+
+	// Failed reload keeps last valid scene and exposes concise error diagnostics.
+	diags := []kiln.Diagnostic{
+		{Severity: kiln.SeverityWarning, Code: "W001", Message: "ignored warning"},
+		{Severity: kiln.SeverityError, Code: "E001", File: "model.cad.yaml", Line: 4, Message: "unknown primitive"},
+		{Severity: kiln.SeverityError, Code: "E002", File: "model.cad.yaml", Line: 9, Message: "invalid size"},
+	}
+	st.SetReloadError(errors.New("compile failed"), diags)
+
+	_, _, opts, _ := st.UISnapshot()
+	if opts.Scene != initial.Scene {
+		t.Fatal("failed reload must keep the last valid scene active")
+	}
+	lines, visible := st.ReloadErrorSnapshot()
+	if !visible {
+		t.Fatal("expected reload error overlay to be visible")
+	}
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 error diagnostic lines, got %d: %v", len(lines), lines)
+	}
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(joined, "unknown primitive") || !strings.Contains(joined, "invalid size") {
+		t.Fatalf("unexpected error overlay text: %q", joined)
+	}
+	if strings.Contains(joined, "ignored warning") {
+		t.Fatalf("expected warnings to be omitted from error overlay: %q", joined)
+	}
+
+	// Dismissing hides the overlay until another error arrives.
+	st.DismissReloadError()
+	if _, vis := st.ReloadErrorSnapshot(); vis {
+		t.Fatal("expected DismissReloadError to hide overlay")
+	}
+	st.SetReloadError(errors.New("yaml syntax error"), nil)
+	lines2, vis2 := st.ReloadErrorSnapshot()
+	if !vis2 || len(lines2) != 1 || lines2[0] != "yaml syntax error" {
+		t.Fatalf("expected fallback error line after second failure, got vis=%v lines=%v", vis2, lines2)
+	}
+
+	// Next valid reload automatically clears the error overlay and swaps the scene.
+	recovered := loadTestCube(t)
+	st.ApplyReload(recovered)
+	if lines3, vis3 := st.ReloadErrorSnapshot(); vis3 || len(lines3) != 0 {
+		t.Fatalf("expected ApplyReload to clear error overlay, got vis=%v lines=%v", vis3, lines3)
+	}
+	_, _, optsAfter, _ := st.UISnapshot()
+	if optsAfter.Scene != recovered.Scene {
+		t.Fatal("expected recovered scene to become active")
+	}
 }

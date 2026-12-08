@@ -1,14 +1,19 @@
 package viewport
 
 import (
+	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
 )
+
+const maxErrorOverlayLines = 4
 
 // ShadingMode selects how geometry is shaded in the preview viewport.
 type ShadingMode uint8
@@ -46,6 +51,8 @@ func (m ShadingMode) Label() string {
 
 // RenderOptions is an atomic snapshot of rendering flags consumed by GPU and software renderers.
 type RenderOptions struct {
+	Scene          *kiln.Scene
+	SceneRev       uint64
 	Shading        ShadingMode
 	ShowGrid       bool
 	StudioLighting bool
@@ -65,6 +72,7 @@ type PlaybackSnapshot struct {
 type State struct {
 	mu               sync.Mutex
 	Asset            *loader.Asset
+	SceneRev         uint64
 	Camera           camera.OrbitCamera
 	Home             camera.OrbitCamera
 	ActivePreset     camera.Preset
@@ -80,6 +88,8 @@ type State struct {
 	Width            float32
 	Height           float32
 	SoftwareFallback bool
+	ReloadErrors     []string
+	ErrorDismissed   bool
 	onUpdate         func()
 }
 
@@ -99,6 +109,7 @@ func NewState(asset *loader.Asset) *State {
 	}
 	return &State{
 		Asset:          asset,
+		SceneRev:       1,
 		Camera:         home,
 		Home:           home,
 		ActivePreset:   camera.PresetThreeQuarter,
@@ -112,6 +123,17 @@ func NewState(asset *loader.Asset) *State {
 		Width:          960,
 		Height:         640,
 	}
+}
+
+// DisplayName returns the base filename of the active asset.
+func (s *State) DisplayName() string {
+	if s == nil {
+		return "kiln-preview"
+	}
+	s.mu.Lock()
+	asset := s.Asset
+	s.mu.Unlock()
+	return asset.DisplayName()
 }
 
 // SetUpdateHook registers a callback invoked when state changes.
@@ -133,7 +155,13 @@ func (s *State) RenderSnapshot(w, h float32) (*scene3d.Camera, uint64, RenderOpt
 	s.mu.Lock()
 	cam := s.Camera
 	rev := s.Revision
+	var sc *kiln.Scene
+	if s.Asset != nil {
+		sc = s.Asset.Scene
+	}
 	opts := RenderOptions{
+		Scene:          sc,
+		SceneRev:       s.SceneRev,
 		Shading:        s.Shading,
 		ShowGrid:       s.ShowGrid,
 		StudioLighting: s.StudioLighting,
@@ -157,7 +185,13 @@ func (s *State) SceneCamera(w, h float32) (*scene3d.Camera, uint64) {
 func (s *State) UISnapshot() (preset camera.Preset, ortho bool, opts RenderOptions, play PlaybackSnapshot) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	var sc *kiln.Scene
+	if s.Asset != nil {
+		sc = s.Asset.Scene
+	}
 	opts = RenderOptions{
+		Scene:          sc,
+		SceneRev:       s.SceneRev,
 		Shading:        s.Shading,
 		ShowGrid:       s.ShowGrid,
 		StudioLighting: s.StudioLighting,
@@ -171,6 +205,135 @@ func (s *State) UISnapshot() (preset camera.Preset, ortho bool, opts RenderOptio
 		Duration:  s.AnimDuration,
 	}
 	return s.ActivePreset, s.Camera.Orthographic, opts, play
+}
+
+// ApplyReload swaps in a newly loaded asset while preserving the current orbit
+// camera pose, target, zoom, projection mode, shading, grid, and lighting toggles.
+// Any active reload error overlay is cleared automatically.
+func (s *State) ApplyReload(asset *loader.Asset) bool {
+	if s == nil || asset == nil || asset.Scene == nil {
+		return false
+	}
+	s.mu.Lock()
+	asset.SetStudioLighting(s.StudioLighting)
+	if asset.HasBounds {
+		s.Home = camera.FrameBounds(asset.Bounds)
+	}
+	if asset.Animation != nil {
+		s.AnimDuration = asset.Animation.Duration()
+		if s.AnimTime < 0 {
+			s.AnimTime = 0
+		}
+		if s.AnimDuration > 0 && s.AnimTime > s.AnimDuration {
+			s.AnimTime = s.AnimDuration
+		}
+		asset.Animation.Seek(s.AnimTime)
+		s.AnimRev++
+	} else {
+		s.AnimPlaying = false
+		s.AnimTime = 0
+		s.AnimDuration = 0
+	}
+	s.Asset = asset
+	s.ReloadErrors = nil
+	s.ErrorDismissed = false
+	s.SceneRev++
+	s.Revision++
+	cb := s.onUpdate
+	s.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+	return true
+}
+
+// SetReloadError records concise diagnostic messages from a failed reload while
+// keeping the last valid asset rendered in the viewport.
+func (s *State) SetReloadError(err error, diags []kiln.Diagnostic) {
+	if s == nil {
+		return
+	}
+	lines := formatReloadError(err, diags)
+	if len(lines) == 0 {
+		return
+	}
+	s.mu.Lock()
+	s.ReloadErrors = lines
+	s.ErrorDismissed = false
+	cb := s.onUpdate
+	s.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+}
+
+// DismissReloadError hides the active reload error overlay until another error occurs.
+func (s *State) DismissReloadError() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if len(s.ReloadErrors) == 0 || s.ErrorDismissed {
+		s.mu.Unlock()
+		return
+	}
+	s.ErrorDismissed = true
+	cb := s.onUpdate
+	s.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+}
+
+// ReloadErrorSnapshot returns the current reload error lines and whether the
+// overlay should be visible.
+func (s *State) ReloadErrorSnapshot() (lines []string, visible bool) {
+	if s == nil {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.ReloadErrors) == 0 {
+		return nil, false
+	}
+	cp := make([]string, len(s.ReloadErrors))
+	copy(cp, s.ReloadErrors)
+	return cp, !s.ErrorDismissed
+}
+
+func formatReloadError(err error, diags []kiln.Diagnostic) []string {
+	var all []string
+	seen := make(map[string]struct{})
+	add := func(msg string) {
+		msg = strings.TrimSpace(msg)
+		if msg == "" {
+			return
+		}
+		if _, ok := seen[msg]; ok {
+			return
+		}
+		seen[msg] = struct{}{}
+		all = append(all, msg)
+	}
+
+	for _, d := range diags {
+		if d.Severity == kiln.SeverityError {
+			add(d.String())
+		}
+	}
+	if len(all) == 0 && err != nil {
+		for _, line := range strings.Split(err.Error(), "\n") {
+			add(line)
+		}
+	}
+	if len(all) <= maxErrorOverlayLines {
+		return all
+	}
+	extra := len(all) - maxErrorOverlayLines
+	out := make([]string, 0, maxErrorOverlayLines+1)
+	out = append(out, all[:maxErrorOverlayLines]...)
+	out = append(out, fmt.Sprintf("… (+%d more)", extra))
+	return out
 }
 
 // HasAnimation reports whether an animation (cutscene or embedded glTF) is loaded.

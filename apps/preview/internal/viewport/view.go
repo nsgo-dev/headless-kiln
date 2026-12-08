@@ -39,13 +39,17 @@ var (
 	btnActiveText    = core.RGB(0xffffff)
 	dividerColor     = core.RGB(0x3a4150)
 	timeTextColor    = core.RGB(0xa8b2c3)
+	errBgColor       = core.RGBA(0x3b161c, 0.92)
+	errBorderColor   = core.RGB(0xa63c49)
+	errTextColor     = core.RGB(0xf9d8dc)
+	errBtnHoverColor = core.RGB(0x6b242e)
 	maxAnimStepDelta = 100 * time.Millisecond
 )
 
 // View mounts the interactive 3D viewport and minimal inspection controls for state.
 func View(cx *core.Scope, state *State) core.Node {
-	if state != nil && state.Asset != nil {
-		desktop.SetTitle(cx, state.Asset.DisplayName()+" — kiln-preview")
+	if state != nil {
+		desktop.SetTitle(cx, state.DisplayName()+" — kiln-preview")
 	}
 
 	// Keyboard shortcuts.
@@ -58,18 +62,22 @@ func View(cx *core.Scope, state *State) core.Node {
 	cx.OnKey("o", func() { state.ToggleOrthographic() })
 	cx.OnKey("g", func() { state.ToggleGrid() })
 	cx.OnKey("l", func() { state.ToggleStudioLighting() })
-	if state.HasAnimation() {
-		cx.OnKey("space", func() { state.TogglePlayback() })
-	}
+	cx.OnKey("space", func() { state.TogglePlayback() })
+	cx.OnKey("escape", func() { state.DismissReloadError() })
 
 	initPreset, initOrtho, initOpts, initPlay := state.UISnapshot()
+	initErrLines, initErrVisible := state.ReloadErrorSnapshot()
 	presetSig := core.NewSignal(cx, initPreset)
 	orthoSig := core.NewSignal(cx, initOrtho)
 	shadingSig := core.NewSignal(cx, initOpts.Shading)
 	gridSig := core.NewSignal(cx, initOpts.ShowGrid)
 	studioSig := core.NewSignal(cx, initOpts.StudioLighting)
+	animAvailSig := core.NewSignal(cx, initPlay.Available)
 	playingSig := core.NewSignal(cx, initPlay.Playing)
 	animTimeSig := core.NewSignal(cx, initPlay.Time)
+	animDurSig := core.NewSignal(cx, initPlay.Duration)
+	errTextSig := core.NewSignal(cx, strings.Join(initErrLines, "\n"))
+	errVisibleSig := core.NewSignal(cx, initErrVisible)
 
 	softRev := core.NewSignal(cx, uint64(0))
 	softMode := core.NewSignal(cx, !cx.Env().SupportsGPU())
@@ -81,16 +89,24 @@ func View(cx *core.Scope, state *State) core.Node {
 		if cx.Disposed() {
 			return
 		}
-		_, rev, soft := state.Snapshot()
-		p, ortho, opts, play := state.UISnapshot()
-		cx.Batch(func() {
+		cx.Post(func() {
+			if cx.Disposed() {
+				return
+			}
+			_, rev, soft := state.Snapshot()
+			p, ortho, opts, play := state.UISnapshot()
+			errLines, errVisible := state.ReloadErrorSnapshot()
 			presetSig.Set(p)
 			orthoSig.Set(ortho)
 			shadingSig.Set(opts.Shading)
 			gridSig.Set(opts.ShowGrid)
 			studioSig.Set(opts.StudioLighting)
+			animAvailSig.Set(play.Available)
 			playingSig.Set(play.Playing)
 			animTimeSig.Set(play.Time)
+			animDurSig.Set(play.Duration)
+			errTextSig.Set(strings.Join(errLines, "\n"))
+			errVisibleSig.Set(errVisible)
 			softMode.Set(soft)
 			if soft {
 				softRev.Set(rev)
@@ -99,51 +115,52 @@ func View(cx *core.Scope, state *State) core.Node {
 	})
 
 	// Drive animation playback via RequestAnimationFrame while playing.
-	if state.HasAnimation() {
-		cx.Effect(func() {
-			if !playingSig.Get() {
+	cx.Effect(func() {
+		if !animAvailSig.Get() || !playingSig.Get() {
+			return
+		}
+		var (
+			lastFrame time.Time
+			stopRAF   func()
+			loop      func(at time.Time)
+		)
+		loop = func(at time.Time) {
+			if cx.Disposed() || !animAvailSig.Get() || !playingSig.Get() {
 				return
 			}
-			var (
-				lastFrame time.Time
-				stopRAF   func()
-				loop      func(at time.Time)
-			)
-			loop = func(at time.Time) {
-				if cx.Disposed() || !playingSig.Get() {
-					return
+			if !lastFrame.IsZero() {
+				dt := at.Sub(lastFrame)
+				if dt > maxAnimStepDelta {
+					dt = maxAnimStepDelta
 				}
-				if !lastFrame.IsZero() {
-					dt := at.Sub(lastFrame)
-					if dt > maxAnimStepDelta {
-						dt = maxAnimStepDelta
-					}
-					if dt > 0 {
-						state.StepAnimation(dt)
-					}
-				}
-				lastFrame = at
-				if !cx.Disposed() && playingSig.Get() {
-					stopRAF = cx.RequestAnimationFrame(loop)
+				if dt > 0 {
+					state.StepAnimation(dt)
 				}
 			}
-			stopRAF = cx.RequestAnimationFrame(loop)
-			cx.Cleanup(func() {
-				if stopRAF != nil {
-					stopRAF()
-					stopRAF = nil
-				}
-			})
+			lastFrame = at
+			if !cx.Disposed() && animAvailSig.Get() && playingSig.Get() {
+				stopRAF = cx.RequestAnimationFrame(loop)
+			}
+		}
+		stopRAF = cx.RequestAnimationFrame(loop)
+		cx.Cleanup(func() {
+			if stopRAF != nil {
+				stopRAF()
+				stopRAF = nil
+			}
 		})
-	}
+	})
 
 	var (
-		gpuR  *GPURenderer
-		softR *SoftwareRenderer
-		gest  gestureState
+		gpuR         *GPURenderer
+		gpuSceneRev  uint64
+		softR        *SoftwareRenderer
+		softSceneRev uint64
+		gest         gestureState
 	)
-	if state != nil && state.Asset != nil && state.Asset.Scene != nil {
-		softR = NewSoftwareRenderer(state.Asset.Scene)
+	if initOpts.Scene != nil {
+		softR = NewSoftwareRenderer(initOpts.Scene)
+		softSceneRev = initOpts.SceneRev
 	}
 
 	dropGPU := func(fallback bool) {
@@ -184,6 +201,10 @@ func View(cx *core.Scope, state *State) core.Node {
 				return
 			}
 			cam, rev, opts := state.RenderSnapshot(float32(size.Width), float32(size.Height))
+			if opts.Scene != nil && opts.SceneRev != softSceneRev {
+				softR.SetScene(opts.Scene)
+				softSceneRev = opts.SceneRev
+			}
 			img, ver, err := softR.Render(cam, rev, w, h, opts)
 			if err != nil || img == nil {
 				return
@@ -266,24 +287,37 @@ func View(cx *core.Scope, state *State) core.Node {
 		},
 	}
 
+	errorOverlay := core.Show{
+		When: func() bool { return errVisibleSig.Get() },
+		Then: func(*core.Scope) core.Node {
+			return buildErrorOverlay(state, errTextSig)
+		},
+	}
+
 	gpuViewport := gpu.View(cx, gpu.ViewProps{
 		TestID:      "kiln-preview-gpu",
 		Label:       "3D Preview Viewport",
 		DepthFormat: depthFormat,
 		Style:       core.Style{FlexGrow: 1, Background: defaultClearColor},
-		Children:    []core.Node{softwareCanvas, inputOverlay},
+		Children:    []core.Node{softwareCanvas, inputOverlay, errorOverlay},
 		OnReady: func(dev *gpu.Device) {
 			_ = gpuR.Close()
 			gpuR = nil
-			if state == nil || state.Asset == nil || state.Asset.Scene == nil {
+			gpuSceneRev = 0
+			if state == nil {
 				return
 			}
-			r, err := NewGPURenderer(dev, state.Asset.Scene.Built())
+			_, _, opts := state.RenderSnapshot(1, 1)
+			if opts.Scene == nil || opts.Scene.Built() == nil {
+				return
+			}
+			r, err := NewGPURenderer(dev, opts.Scene.Built())
 			if err != nil {
 				dropGPU(true)
 				return
 			}
 			gpuR = r
+			gpuSceneRev = opts.SceneRev
 			state.SetSoftwareFallback(false)
 		},
 		OnFrame: func(f *gpu.Frame) {
@@ -295,6 +329,13 @@ func View(cx *core.Scope, state *State) core.Node {
 				return
 			}
 			cam, rev, opts := state.RenderSnapshot(float32(w), float32(h))
+			if opts.Scene != nil && opts.Scene.Built() != nil && opts.SceneRev != gpuSceneRev {
+				if err := gpuR.SetBuilt(opts.Scene.Built(), opts.LightingRev); err != nil {
+					dropGPU(true)
+					return
+				}
+				gpuSceneRev = opts.SceneRev
+			}
 			if _, err := gpuR.Render(f, cam, rev, w, h, opts); err != nil {
 				dropGPU(true)
 			}
@@ -310,10 +351,11 @@ func View(cx *core.Scope, state *State) core.Node {
 	})
 
 	toolbar := buildToolbar(state, presetSig, orthoSig, shadingSig, gridSig, studioSig)
-
-	children := []core.Node{toolbar, gpuViewport}
-	if state.HasAnimation() {
-		children = append(children, buildPlaybackBar(state, playingSig, animTimeSig, initPlay.Duration))
+	playbackBar := core.Show{
+		When: func() bool { return animAvailSig.Get() },
+		Then: func(*core.Scope) core.Node {
+			return buildPlaybackBar(state, playingSig, animTimeSig, animDurSig)
+		},
 	}
 
 	return core.View{
@@ -323,7 +365,7 @@ func View(cx *core.Scope, state *State) core.Node {
 			Direction:  core.Column,
 			Background: defaultClearColor,
 		},
-		Children: children,
+		Children: []core.Node{toolbar, gpuViewport, playbackBar},
 	}
 }
 
@@ -408,16 +450,70 @@ func buildToolbar(
 	}
 }
 
+func buildErrorOverlay(state *State, errTextSig *core.Signal[string]) core.Node {
+	return core.View{
+		TestID: "kiln-preview-error-overlay",
+		Style: core.Style{
+			Position:     core.Absolute,
+			Top:          core.Pt(10),
+			Left:         core.Pt(12),
+			Right:        core.Pt(12),
+			Direction:    core.Row,
+			AlignItems:   core.AlignStart,
+			Background:   errBgColor,
+			CornerRadius: 6,
+			Padding:      core.Edges{Top: 8, Right: 10, Bottom: 8, Left: 12},
+			Gap:          10,
+			Borders:      core.Edges{Top: 1, Right: 1, Bottom: 1, Left: 1},
+			BorderColors: core.EdgeColors{
+				Top:    errBorderColor,
+				Right:  errBorderColor,
+				Bottom: errBorderColor,
+				Left:   errBorderColor,
+			},
+		},
+		Children: []core.Node{
+			core.Text{
+				TestID:      "kiln-preview-error-text",
+				ContentFunc: func() string { return errTextSig.Get() },
+				Style: core.Style{
+					FlexGrow: 1,
+					FontSize: 12,
+					Color:    errTextColor,
+				},
+			},
+			base.Button{
+				TestID:  "kiln-preview-error-dismiss",
+				Label:   "Dismiss",
+				NoFocus: true,
+				OnPress: func(core.PressEvent) { state.DismissReloadError() },
+				Style: core.Style{
+					CornerRadius: 4,
+					Padding:      core.Edges{Top: 2, Right: 6, Bottom: 2, Left: 6},
+					FlexShrink:   core.NoShrink,
+					Hover:        &core.Style{Background: errBtnHoverColor},
+				},
+				Children: []core.Node{
+					core.Text{
+						Content: "×",
+						Style: core.Style{
+							FontSize:   14,
+							FontWeight: core.FontWeightMedium,
+							Color:      errTextColor,
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
 func buildPlaybackBar(
 	state *State,
 	playingSig *core.Signal[bool],
 	animTimeSig *core.Signal[time.Duration],
-	duration time.Duration,
+	animDurSig *core.Signal[time.Duration],
 ) core.Node {
-	durSec := duration.Seconds()
-	if durSec <= 0 {
-		durSec = 1
-	}
 	return core.View{
 		TestID: "kiln-preview-playback",
 		Style: core.Style{
@@ -446,17 +542,27 @@ func buildPlaybackBar(
 				TestID: "kiln-preview-anim-scrub",
 				Label:  "Animation Timeline",
 				Min:    0,
-				Max:    durSec,
-				Value:  func() float64 { return animTimeSig.Get().Seconds() },
+				Max:    1,
+				Value: func() float64 {
+					dur := animDurSig.Get().Seconds()
+					if dur <= 0 {
+						return 0
+					}
+					return animTimeSig.Get().Seconds() / dur
+				},
 				OnChange: func(v float64) {
-					state.SeekAnimation(time.Duration(v * float64(time.Second)))
+					dur := animDurSig.Get()
+					if dur <= 0 {
+						return
+					}
+					state.SeekAnimation(time.Duration(v * float64(dur)))
 				},
 				Style: core.Style{FlexGrow: 1},
 			},
 			ui.Tabular(core.Text{
 				TestID: "kiln-preview-anim-time",
 				ContentFunc: func() string {
-					return fmt.Sprintf("%.2fs / %.2fs", animTimeSig.Get().Seconds(), duration.Seconds())
+					return fmt.Sprintf("%.2fs / %.2fs", animTimeSig.Get().Seconds(), animDurSig.Get().Seconds())
 				},
 				Style: core.Style{
 					FontSize:   12,

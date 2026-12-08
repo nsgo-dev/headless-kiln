@@ -71,6 +71,48 @@ func NewGPURenderer(dev *gpu.Device, built *scenemodel.Built) (*GPURenderer, err
 	}, nil
 }
 
+// SetBuilt swaps the uploaded scene geometry and ground grid on r's device.
+// If uploading the replacement fails, the previous scene remains intact.
+func (r *GPURenderer) SetBuilt(built *scenemodel.Built, lightingRev uint64) error {
+	if r == nil || r.dev == nil {
+		return errors.New("viewport: nil gpu renderer")
+	}
+	if built == nil {
+		return errors.New("viewport: nil built scene")
+	}
+	sr, err := scenemodel.NewRenderer(nil, r.dev, built, scenemodel.RendererOptions{
+		Label:       "kiln.preview",
+		DepthFormat: depthFormat,
+	})
+	if err != nil {
+		return fmt.Errorf("viewport: reload scene renderer: %w", err)
+	}
+	bounds, hasBounds := built.WorldBounds()
+	lines, err := newGPULineOverlay(r.dev, bounds, hasBounds)
+	if err != nil {
+		_ = sr.Close()
+		return err
+	}
+	if r.clayScene != nil {
+		_ = r.clayScene.Close()
+		r.clayScene = nil
+	}
+	if r.scene != nil {
+		_ = r.scene.Close()
+	}
+	if r.lines != nil {
+		_ = r.lines.Close()
+	}
+	r.built = built
+	r.scene = sr
+	r.lines = lines
+	if lightingRev != 0 {
+		r.lightingRev = lightingRev
+	}
+	r.hasDrawn = false
+	return nil
+}
+
 func (r *GPURenderer) rebuildForLighting(rev uint64) error {
 	if r.clayScene != nil {
 		_ = r.clayScene.Close()
