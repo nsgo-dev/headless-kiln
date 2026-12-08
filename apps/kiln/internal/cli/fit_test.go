@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -68,6 +69,16 @@ func TestFitConverges(t *testing.T) {
 	code, doc, stdout, stderr := runFit(t, args...)
 	if code != ExitOK || !doc.OK {
 		t.Fatalf("exit %d: %s\n%s", code, stderr, stdout)
+	}
+	// stdout holds only the JSON document, which runFit decoded; progress goes to stderr, one line per sweep.
+	lines := strings.Split(strings.TrimSuffix(stderr, "\n"), "\n")
+	if len(lines) < 2 {
+		t.Errorf("progress lines: %q", stderr)
+	}
+	for i, l := range lines {
+		if want := "kiln fit: sweep " + strconv.Itoa(i+1) + "  evals "; !strings.HasPrefix(l, want) || !strings.Contains(l, "/400  cost ") || !strings.Contains(l, "  iou ") || !strings.HasSuffix(l, " m") {
+			t.Errorf("progress line %d: %q", i+1, l)
+		}
 	}
 	if !doc.Converged || doc.StopReason != "converged" || doc.Evals < 2 || doc.Evals > fitDefaultEvals+1 || doc.Size != 128 {
 		t.Errorf("search: converged %v %q after %d evals, size %d", doc.Converged, doc.StopReason, doc.Evals, doc.Size)
@@ -167,6 +178,17 @@ func TestFitWarnings(t *testing.T) {
 	_, doc, _, _ = runFit(t, exact, "-ref", ref, "-vary", "primitives[0].pos[2]:0.1", "-o", out)
 	if !hasFieldCode(doc.Diagnostics, diag.CodeFitNoImprovement, "") {
 		t.Errorf("no improvement: %+v", doc.Diagnostics)
+	}
+
+	// A number the search never moves keeps its exact value and text, however many decimals it has, and a fit that improves nothing writes the input unchanged.
+	const long = "version: 1\nresolution: 48\nprimitives:\n  - {shape: sphere, pos: [0.1000003, 0, 0.0333333], radius: 0.3}\n"
+	longPath := writeTestFile(t, filepath.Join(filepath.Dir(sculpt), "long.sculpt.yaml"), long)
+	_, doc, _, _ = runFit(t, longPath, "-ref", ref, "-vary", "primitives[0].pos[2]:0.2", "-o", out)
+	if p := fitParamByPath(t, doc, "primitives[0].pos[2]"); !p.Unobserved || p.Before != 0.0333333 || p.After != 0.0333333 || p.Delta != 0 {
+		t.Errorf("unmoved number: %+v", p)
+	}
+	if written, _ := os.ReadFile(out); string(written) != long {
+		t.Errorf("unmoved numbers rewritten:\n%s", written)
 	}
 }
 
