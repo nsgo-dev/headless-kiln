@@ -45,6 +45,8 @@ type sculptResult struct {
 	Topology         map[string]scene.TopologyInfo `json:"topology,omitempty"`
 	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
+	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
+	Paints []scene.SculptPaintUse `json:"paints,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
 	VertexColors bool `json:"vertexColors"`
 	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
@@ -226,6 +228,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.Materials = paint.Materials
+		doc.Paints = paint.Paints
+		doc.Diagnostics = append(doc.Diagnostics, scene.SculptPaintDiagnostics(inPath, raw, paint)...)
 		doc.VertexColors = paint.VertexColors
 		if bakeSize > 0 {
 			ct, err := scene.BakeSculptColors(sc, field, rep.Transform, rep.UVAtlasSize)

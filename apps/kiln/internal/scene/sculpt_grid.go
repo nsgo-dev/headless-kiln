@@ -182,6 +182,22 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 	for n := 0; n < len(f.order); {
 		i := int(f.order[n])
 		cp := &f.prims[i]
+		if cp.op == "paint" {
+			n++
+			// A paint never changes the field, so bound drops it; colorBound keeps it wherever its operand comes within half its colour band of 0, the only places its share of the colour is not exactly 0 (paintShare).
+			if !color {
+				continue
+			}
+			start := int32(len(keep.segs))
+			plo, _ := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
+			if h := sminTerm(cp.cb) / 2; plo > h+sculptMargin(h) {
+				keep.segs = keep.segs[:start]
+				continue
+			}
+			keep.prims = append(keep.prims, int32(i))
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+			continue
+		}
 		if cp.group < 0 {
 			n++
 			start := int32(len(keep.segs))
@@ -270,6 +286,10 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
 		cp := &f.prims[i]
+		if cp.op == "paint" {
+			// A paint primitive colours the surface and never moves it.
+			continue
+		}
 		dp := f.primDistanceOf(i, segs, x, y, z)
 		if cp.group >= 0 {
 			g := &f.groups[cp.group]

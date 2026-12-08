@@ -448,7 +448,7 @@ Each primitive has a `shape` and the keys that shape reads:
 | `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
 | `tube` | `points`, 2 to 256, each a `pos` the centre line passes through, a `radius`, a `width` (0 when absent) and a `twist` in radians (0 when absent); `up` and `closed` are optional; see [Tubes and ribbons](#tubes-and-ribbons) |
 
-- `op` is `union` (the default), `subtract` or `intersect`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract` or `intersect`.
+- `op` is `union` (the default), `subtract`, `intersect` or `paint`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract`, `intersect` or `paint`. A `paint` colours the surface inside its shape without moving it; see [Paint](#paint).
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
 - `colorBlend` blends this primitive's colour and material into the solid over that many metres instead of the document's `colorBlend`, or its `k` when neither is set. Like `k` for the shape, it sets the band of this primitive's colour edge against the primitives before it, so the edge between two primitives follows the later one's `colorBlend`. The first primitive's has no edge to apply to, and neither has a subtract or intersect that does not paint, so `kiln sculpt` warns `sculpt-color-blend-ignored` about either; to make every edge around a body crisp, set the document's `colorBlend` or the one on each primitive that meets it.
 - `rot: [x, y, z]` turns the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz·Ry·Rx), the way a scene object's `rotX`, `rotY` and `rotZ` turn it. An ellipsoid, box or torus turns about its `pos`, a capsule about the midpoint of `a` and `b` and a tube about the centroid of its points, its `up` turning with them; a sphere is the same whatever its `rot`, and accepts the key so a shape can change without dropping it. A rotation keeps every distance, so a rotated primitive blends, cuts, paints and weighs bones exactly as an unrotated one does, and the sampled box grows to hold its rotated extents.
@@ -522,6 +522,49 @@ primitives:
 ```
 
 Decimated to 4,000 triangles, its vertex colours would smear the beak's yellow and the eyes' black over the triangles around them; the 512-texel texture keeps the edges where the field puts them.
+
+### Paint
+
+A primitive with `op: paint` colours the surface inside its shape and changes nothing else: it never enters the distance fold, so a file with paints gives exactly the same vertices and triangles as without them. Use it for markings, blush, breeding plumage, countershading, stripes and dirt, where adding a colour shape that sits inside the body would swell the surface wherever it comes within its `k`. Here the breast and a mirrored cheek patch are painted onto the body without a bump:
+
+<!-- kiln: robin.sculpt.yaml -->
+```yaml
+version: 1
+name: robin
+resolution: 48
+smoothness: 0.05
+mirror: x
+color: '#7a6250'
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.35, 0]
+    radii: [0.2, 0.2, 0.26]
+    mirror: false
+  - shape: sphere
+    pos: [0, 0.6, 0.16]
+    radius: 0.13
+    mirror: false
+  - shape: ellipsoid
+    op: paint
+    pos: [0, 0.4, 0.2]
+    radii: [0.16, 0.18, 0.1]
+    mirror: false
+    colorBlend: 0.04
+    color: '#d8602a'
+  - shape: sphere
+    op: paint
+    pos: [0.1, 0.6, 0.24]
+    radius: 0.04
+    colorBlend: 0.02
+    color: '#f0e0d0'
+```
+
+- A paint takes any shape, with `rot`, `mirror` and a tube's points as usual, and must set `color` or `material` (or both). It may set `colorBlend` and `bone`; `k` and `group` are errors, since it moves no surface and folds into no group.
+- Its colour is all of it where its shape is at least half its `colorBlend` inside, none where it is at least that far outside, and a smooth ramp between, half where the shape's surface crosses the sculpt's. Its `colorBlend` defaults to the document's, then 0, which paints exactly the surface inside the shape.
+- Paints apply in file order like any other primitive: a later paint covers an earlier one, and a union after a paint colours the surface it owns as usual.
+- A paint with a `material` splits the mesh like any other primitive, each triangle going to the material that owns most of its centre.
+- With `bone`, the painted surface follows that bone, over the wider of its `colorBlend` and `skinBlend`; without one, the paint leaves the bone weights as they are.
+- `-json` reports `paints`, each paint's index in `primitives` with the final `vertices` it colours, and `kiln sculpt` warns `sculpt-paint-unused` about a paint that colours none: its shape misses the surface, or lies inside the solid deeper than half its `colorBlend`.
 
 ### Blend groups
 
@@ -690,7 +733,7 @@ tracks:
 
 The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutscene.yaml -track hero/ankle` shows, with the `anim-model-joint` warnings every model node path carries. NSGo Game draws skinned parts without vertex colours, so for a boned sculpt whose primitives' colours differ `kiln sculpt` bakes the colours into a 512-texel base-colour texture by default (`-color-texture auto`), and a rigged sculpt keeps its colour changes in kiln and in the game while a cutscene bends it. With `-color-texture off` the file keeps `COLOR_0`, is drawn in its white base colour (a `model-dropped-content` warning where a scene loads it), and `kiln sculpt` warns `sculpt-skin-colors`.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a tube with fewer than 2 or more than 256 points, two consecutive points (or a closed tube's last and first) within 1e-6 m of each other, a negative `radius` or `width`, every `radius` and `width` 0, an `up` of zero length or along the curve at its first point (the fix names a perpendicular), `closed` with fewer than 3 points, `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a` or `b` on a tube, `points`, `up` or `closed` on any other shape, tubes needing more than 65,536 straight pieces, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `colorBlend` that is negative, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, a group without a name or declared twice, a group `op` other than `union`, `subtract` or `intersect`, a group `k` or `colorBlend` that is negative or not finite, more than 256 groups, a `group` no entry of `groups` names, a group whose first member is not a union, a group holding the first primitive whose `op` is not a union, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a tube with fewer than 2 or more than 256 points, two consecutive points (or a closed tube's last and first) within 1e-6 m of each other, a negative `radius` or `width`, every `radius` and `width` 0, an `up` of zero length or along the curve at its first point (the fix names a perpendicular), `closed` with fewer than 3 points, `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a` or `b` on a tube, `points`, `up` or `closed` on any other shape, tubes needing more than 65,536 straight pieces, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `colorBlend` that is negative, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, a group without a name or declared twice, a group `op` other than `union`, `subtract` or `intersect`, a group `k` or `colorBlend` that is negative or not finite, more than 256 groups, a `group` no entry of `groups` names, a group whose first member is not a union, a group holding the first primitive whose `op` is not a union, a `k` or a `group` on a paint primitive, a paint primitive with neither `color` nor `material`, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
 
 ## Common mistakes
 
@@ -928,6 +971,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours; nothing is written. The fix is a larger `-color-texture`, or `-decimate` or `-target-tris` to cut the number of charts. |
 | `sculpt-thin-feature` | build | warning or info | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, a torus's tube, or twice a tube's largest radius), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. An info when only an open tube's tapered end is that thin. |
 | `sculpt-color-blend-ignored` | build | warning | A sculpt primitive sets a `colorBlend` that has no colour edge to apply to, so the colours are the same without it: the first primitive's (an edge blends over the `colorBlend` of the later primitive that meets it) or a blend group's first member's, a group's that holds the first primitive, or that of a subtract or intersect, primitive or group, that sets neither `color` nor `material` and so keeps the colour of what it cuts. The fix is the `colorBlend` of the primitives that meet it, or the document's, or a `color` or `material` on the cut. |
+| `sculpt-paint-unused` | build | warning | A sculpt's paint primitive (`op: paint`) colours no vertex of the final mesh: its shape misses the surface, or lies wholly inside the solid deeper than half its `colorBlend`. The fix is to move or grow the shape so it crosses the surface, or to widen its `colorBlend`. |
 | `sculpt-empty-group` | build | warning | A sculpt declares a blend group no primitive joins with `group`, so the group changes nothing. The fix is `group: <name>` on the primitives that belong to it, or dropping the group. |
 | `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |
 | `export-attribute-dropped` | export | warning | The output file cannot carry something the meshes have: an `.obj` or `.stl` writes no materials, so it drops every material map, the base colour map included, as well as skins (the rest pose is written) and vertex colours, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped of the meshes and their materials, such as a KTX2-only texture or a custom shader. `kiln mesh` writes the visible meshes only, so the cameras, lights and other scene objects it leaves out are not reported. |

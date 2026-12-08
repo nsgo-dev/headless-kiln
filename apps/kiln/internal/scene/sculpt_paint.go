@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // SculptMaterialUse is one material a painted sculpt uses and how many of its triangles it covers.
@@ -25,6 +28,70 @@ type SculptPaint struct {
 	VertexColors bool
 	// GLBMaterialNames names each part's glTF material "<object>_<material>", or is nil when the sculpt declares no materials and the exporter's own names stand, or when the part was not split.
 	GLBMaterialNames []string
+	// Paints lists every paint primitive in file order with the final vertices it colours.
+	Paints []SculptPaintUse
+}
+
+// SculptPaintUse is one paint primitive (op: paint) and how many of the final mesh's vertices it takes a share of, before later primitives paint over it.
+type SculptPaintUse struct {
+	// Primitive is the primitive's index in the file's primitives list.
+	Primitive int `json:"primitive"`
+	Vertices  int `json:"vertices"`
+}
+
+// paintCoverage counts, for every paint primitive, the vertices of positions (in the mesh's space, which inv maps back to sculpt space) where its own share, paintShare over its colorBlend, is above 0.
+func (f *SculptField) paintCoverage(positions []math3d.Vec3, inv math3d.Mat4) []SculptPaintUse {
+	var out []SculptPaintUse
+	for i := range f.prims {
+		cp := &f.prims[i]
+		if cp.op != "paint" {
+			continue
+		}
+		n := 0
+		for _, v := range positions {
+			q := inv.TransformPoint(v)
+			dp, _ := f.primDistance(i, float64(q.X), float64(q.Y), float64(q.Z))
+			if paintShare(dp, cp.cb) > 0 {
+				n++
+			}
+		}
+		out = append(out, SculptPaintUse{Primitive: i, Vertices: n})
+	}
+	return out
+}
+
+// SculptPaintDiagnostics warns, with sculpt-paint-unused on the primitive's line, about every paint primitive PaintSculpt found colouring no vertex of the final mesh: its shape misses the surface, or lies wholly inside the solid deeper than half its colorBlend.
+func SculptPaintDiagnostics(file string, data []byte, paint SculptPaint) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, pu := range paint.Paints {
+		if pu.Vertices > 0 {
+			continue
+		}
+		field := loaderr.Path("primitives", pu.Primitive)
+		line, col := loaderr.FindField(data, field)
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptPaintUnused,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    field,
+			Message:  fmt.Sprintf("%s (op: paint) colours no vertex of the mesh: its shape misses the surface, or lies inside the solid deeper than half its colorBlend", field),
+			Fix:      "move or grow the shape so it crosses the surface, or widen its colorBlend",
+		})
+	}
+	return out
+}
+
+// hasPaint reports whether any primitive is a paint (op: paint).
+func (f *SculptField) hasPaint() bool {
+	for i := range f.prims {
+		if f.prims[i].op == "paint" {
+			return true
+		}
+	}
+	return false
 }
 
 // usedMaterials returns the indices of the materials painting primitives use, in material list order.
@@ -83,6 +150,13 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	b := sc.Built
 	d := b.Drawables[0]
 	p := &d.Parts[0]
+	inv, invertible := toWorld.Inverse()
+	if f.hasPaint() {
+		if !invertible {
+			return out, errors.New("sculpt paint: the mesh transform is not invertible")
+		}
+		out.Paints = f.paintCoverage(p.Mesh.Positions, inv)
+	}
 	// The part starts with BaseMaterial, whose base colour is already the shared colour or white.
 	used := f.usedMaterials()
 	_, uniform := f.uniformColor()
@@ -101,8 +175,7 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 		return finish(used, []int{tris})
 	}
 
-	inv, ok := toWorld.Inverse()
-	if !ok {
+	if !invertible {
 		return out, errors.New("sculpt paint: the mesh transform is not invertible")
 	}
 	blendAt := func(v math3d.Vec3, w []float64) {

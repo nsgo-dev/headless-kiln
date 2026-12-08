@@ -82,7 +82,7 @@ type SculptMaterial struct {
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.
 type SculptPrimitive struct {
 	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube
-	Op         string     `yaml:"op"`         // union (default), subtract, intersect
+	Op         string     `yaml:"op"`         // union (default), subtract, intersect, paint
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
 	ColorBlend *float64   `yaml:"colorBlend"` // colour and material blend radius (metres); nil uses doc ColorBlend, then K
 	Pos        [3]float64 `yaml:"pos"`        // center for sphere/ellipsoid/box/torus
@@ -158,6 +158,8 @@ type compiledGroup struct {
 type SculptFieldError struct {
 	Field string
 	Msg   string
+	// Fix is the change that resolves it, when the message alone does not say.
+	Fix string
 }
 
 func (e *SculptFieldError) Error() string {
@@ -169,6 +171,11 @@ func (e *SculptFieldError) Error() string {
 
 func sculptFieldErr(field, format string, args ...any) error {
 	return &SculptFieldError{Field: field, Msg: fmt.Sprintf(format, args...)}
+}
+
+// sculptFieldErrFix is sculptFieldErr with the fix the diagnostic offers.
+func sculptFieldErrFix(field, fix, format string, args ...any) error {
+	return &SculptFieldError{Field: field, Msg: fmt.Sprintf(format, args...), Fix: fix}
 }
 
 // checkFinite reports the first NaN or infinite value of field, so a bad number names its key instead of surfacing later as an empty surface or a missing union.
@@ -269,6 +276,7 @@ func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
 	if errors.As(err, &fe) && fe.Field != "" {
 		d.Field = fe.Field
 		d.Line, d.Column = loaderr.FindField(data, fe.Field)
+		d.Fix = fe.Fix
 	}
 	return d
 }
@@ -506,12 +514,24 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		if op == "" {
 			op = "union"
 		}
-		if op != "union" && op != "subtract" && op != "intersect" {
-			return nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", p.Op)
+		if op != "union" && op != "subtract" && op != "intersect" && op != "paint" {
+			return nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract, intersect or paint)", p.Op)
 		}
 		if i == 0 && op != "union" {
-			// The first primitive starts the solid, so a subtract or intersect there has nothing to act on.
+			// The first primitive starts the solid, so a subtract, intersect or paint there has nothing to act on.
 			return nil, sculptFieldErr(field("op"), "the first primitive must be a union (it starts the solid), got %q", op)
+		}
+		paint := op == "paint"
+		if paint {
+			// A paint primitive never enters the distance fold, so it has no blend radius and cannot join a group's fold, and it exists only to colour, so it must say with what.
+			switch {
+			case p.K != nil:
+				return nil, sculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
+			case strings.TrimSpace(p.Group) != "":
+				return nil, sculptFieldErrFix(field("group"), "drop group: a paint colours whatever surface its shape reaches, whichever primitives made it", "a paint primitive does not change the surface, so it cannot join a blend group's fold")
+			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "":
+				return nil, sculptFieldErrFix(field("op"), "set color or material on it", "a paint primitive only colours the surface, so it needs a color or a material to paint with")
+			}
 		}
 		kVal := defaultK
 		if p.K != nil {
@@ -523,6 +543,9 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 			kVal = *p.K
 		}
+		if paint {
+			kVal = 0
+		}
 		if kVal > maxK {
 			maxK = kVal
 		}
@@ -531,6 +554,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			mAxis = ""
 		}
 
+		// A paint's colour band defaults to the document's colorBlend, then 0, a hard edge where its shape crosses the surface; every other primitive's falls back to its k.
 		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1, group: -1}
 		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
 		groupOp := op
@@ -824,6 +848,10 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 	var out []diag.Diagnostic
 	for i := range f.prims {
 		cp := &f.prims[i]
+		if cp.op == "paint" {
+			// A paint adds no geometry, so the grid has nothing of it to keep.
+			continue
+		}
 		t := primThickness(cp)
 		field := loaderr.Path("primitives", i)
 		line, col := loaderr.FindField(data, field)
@@ -1029,7 +1057,7 @@ func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (fl
 	return math.Min(dp, dm), dm < dp
 }
 
-// SDF is the sculpt's signed distance at (x, y, z) in sculpt space: the primitives folded in file order, the first starting the solid, a union as a smooth minimum, a subtract as smax(d, -dp) and an intersect as smax(d, dp). A blend group's members fold the same way into the group's own field, the first starting it, and the group's field enters the sculpt's fold once, at its first member's position, by the group's op over its k.
+// SDF is the sculpt's signed distance at (x, y, z) in sculpt space: the primitives other than paints folded in file order, the first starting the solid, a union as a smooth minimum, a subtract as smax(d, -dp) and an intersect as smax(d, dp). A blend group's members fold the same way into the group's own field, the first starting it, and the group's field enters the sculpt's fold once, at its first member's position, by the group's op over its k.
 func (f *SculptField) SDF(x, y, z float64) float64 {
 	return f.sdfOf(nil, x, y, z)
 }
@@ -1077,6 +1105,8 @@ func (f *SculptField) Primitives() int { return len(f.prims) }
 // Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(band-|a-b|, 0)/band, so the weights change smoothly across the band and always sum to 1. A band of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. The colour and material weights blend over each primitive's colorBlend, which is its k unless the file sets one, so a smooth shape join can carry a crisp colour edge or a hard one a soft gradient. With weights set the fold runs for bone weights instead, over k, where a primitive takes its share when it weighs rather than when it paints, so a cut bound to a bone owns the surface it cuts whatever its colour. The distance always follows each primitive's own k, while the weights blend over max(band, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
 //
 // A blend group runs the same fold over its members, giving them shares that sum to 1 within the group, and then takes the share own its field wins against the sculpt's by the same rule over the group's colorBlend (or max(k, minK) for bones): the members' shares are scaled by own and the earlier primitives' by 1 - own. Within the group every union member takes its share, painting or not, and a subtract or intersect member only when it paints (or weighs); a member that does not paint (or weigh) then gives up its share, which the earlier primitives keep, so where it is the surface that surface keeps the colour (and bones) of the solid before the group, whatever the members' order, and the weights still sum to 1.
+//
+// A paint primitive does not take part in the distance: its share is paintShare of its own operand over max(colorBlend, minK), applied like any other primitive's (the weights before it scaled by 1 - own), so a later paint overrides an earlier one and a later primitive paints over it as usual. Without a bone it takes no share of the bone weights.
 func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
 	f.blendOf(nil, x, y, z, minK, w, mirrored, weights)
 }
@@ -1101,6 +1131,18 @@ func blendShare(a, b, band float64, isMax bool) float64 {
 	return m
 }
 
+// paintShare is the share of the surface a paint primitive takes where its operand is dp, over its colour band: all of it at dp <= -band/2, none at dp >= band/2, and blendShare's quadratic ramp between, half at dp = 0. A band of 0 paints exactly where dp <= 0.
+func paintShare(dp, band float64) float64 {
+	h := band / 2
+	if h <= 1e-6 {
+		if dp <= 0 {
+			return 1
+		}
+		return 0
+	}
+	return blendShare(0, dp, h, false)
+}
+
 // blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
 func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
 	clear(w)
@@ -1115,6 +1157,19 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 		dp, mir := f.primDistanceSegs(i, segs, x, y, z)
 		if mirrored != nil {
 			mirrored[i] = mir
+		}
+		if cp.op == "paint" {
+			// A paint takes its share from its own operand alone, whatever the solid there, and leaves d as it is; without a bone it leaves the bone weights alone.
+			if contributes(cp) {
+				if own := paintShare(dp, math.Max(cp.cb, minK)); own != 0 {
+					for j := 0; j <= top; j++ {
+						w[j] *= 1 - own
+					}
+					w[i] = own
+				}
+			}
+			top = max(top, i)
+			continue
 		}
 		if cp.group >= 0 {
 			g := &f.groups[cp.group]
