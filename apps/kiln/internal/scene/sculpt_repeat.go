@@ -2,6 +2,7 @@ package scene
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -307,8 +308,65 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 	return out, nil
 }
 
-// sculptFindField places a sculpt field path in data: a repeated copy's path, "primitives[i]#j" and what follows it, is placed on the authored primitive's key, and the copy itself on its repeat.
+// sculptNameRE is the form of a primitive's name.
+var sculptNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// sculptPrimitiveNames validates the names of doc's primitives, each optional, of sculptNameRE's form and unique, and returns them indexed like doc.Primitives.
+func sculptPrimitiveNames(doc *SculptDoc) ([]string, error) {
+	names := make([]string, len(doc.Primitives))
+	seen := map[string]int{}
+	for i := range doc.Primitives {
+		n := doc.Primitives[i].Name
+		if n == "" && !doc.Primitives[i].keys["name"] {
+			continue
+		}
+		field := loaderr.Path("primitives", i, "name")
+		if !sculptNameRE.MatchString(n) {
+			return nil, sculptFieldErrFix(field, "use letters, digits, _, . and - only", "a primitive's name is made of letters, digits, _, . and -, got %q", n)
+		}
+		if j, dup := seen[n]; dup {
+			return nil, sculptFieldErrFix(field, "give each primitive its own name", "primitives[%d] is already named %q", j, n)
+		}
+		seen[n] = i
+		names[i] = n
+	}
+	return names, nil
+}
+
+// labelSculptPath prints the name of the primitive a field path starts with after its index, so "primitives[3]#2.radius" of a primitive named wing reads "primitives[3]#2(wing#2).radius"; a path of anything else, or of a primitive without a name, is returned as it is. names is indexed like the file's primitives list.
+func labelSculptPath(path string, names []string) string {
+	rest, ok := strings.CutPrefix(path, "primitives[")
+	if !ok {
+		return path
+	}
+	end := strings.IndexByte(rest, ']')
+	if end < 0 {
+		return path
+	}
+	i, err := strconv.Atoi(rest[:end])
+	if err != nil || i < 0 || i >= len(names) || names[i] == "" {
+		return path
+	}
+	head := len("primitives[") + end + 1
+	copyEnd := head
+	if copyEnd < len(path) && path[copyEnd] == '#' {
+		copyEnd++
+		for copyEnd < len(path) && path[copyEnd] >= '0' && path[copyEnd] <= '9' {
+			copyEnd++
+		}
+	}
+	return path[:copyEnd] + "(" + names[i] + path[head:copyEnd] + ")" + path[copyEnd:]
+}
+
+// label is field path p with its primitive's name, as labelSculptPath prints it.
+func (f *SculptField) label(p string) string { return labelSculptPath(p, f.names) }
+
+// sculptLabelRE matches the name labelSculptPath adds to a path.
+var sculptLabelRE = regexp.MustCompile(`\([A-Za-z0-9_.#-]*\)`)
+
+// sculptFindField places a sculpt field path in data, also one labelSculptPath has named: a repeated copy's path, "primitives[i]#j" and what follows it, is placed on the authored primitive's key, and the copy itself on its repeat.
 func sculptFindField(data []byte, field string) (line, col int) {
+	field = sculptLabelRE.ReplaceAllString(field, "")
 	head, rest, ok := strings.Cut(field, "#")
 	if !ok {
 		return loaderr.FindField(data, field)

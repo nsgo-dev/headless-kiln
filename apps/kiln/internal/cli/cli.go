@@ -324,7 +324,7 @@ type common struct {
 func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 	c := &common{size: size{W: 960, H: 540}, ss: 1, fxaa: "auto", fogShadowSamples: 4, pose: pose, renders: renders}
 	if renders {
-		fs.Var(&c.size, "size", "output size `WxH`. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s")
+		fs.Var(&c.size, "size", "output size `WxH`. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute")
 		fs.IntVar(&c.ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame", maxSS))
 		fs.IntVar(&c.msaa, "msaa", 0, "multisample count `N`, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1")
 		fs.StringVar(&c.fxaa, "fxaa", "auto", "FXAA post-process `mode` (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss")

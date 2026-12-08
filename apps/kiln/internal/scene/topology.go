@@ -2,6 +2,7 @@ package scene
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
@@ -17,6 +18,16 @@ type TopologyInfo struct {
 	Volume           float64 `json:"volume"`
 	Watertight       bool    `json:"watertight"`
 	InvertedWinding  bool    `json:"invertedWinding"`
+	// Shells is the number of connected pieces of the mesh, over vertices welded by position, and ShellList those pieces sorted by triangle count, largest first (ties in the order of their first vertex), so a watertight mesh of several shells shows which piece is the body and which the stray fragments.
+	Shells    int             `json:"shells"`
+	ShellList []TopologyShell `json:"shellList,omitempty"`
+}
+
+// TopologyShell is one connected piece of an object's mesh: its triangles, world bounds and the mean of its welded vertices.
+type TopologyShell struct {
+	Triangles int `json:"triangles"`
+	Bounds    Box `json:"bounds"`
+	Centroid  Vec `json:"centroid"`
 }
 
 type quantVert struct {
@@ -49,6 +60,8 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 	}
 	type acc struct {
 		verts     map[quantVert]int
+		pos       [][3]float64
+		tris3     [][3]int32
 		edges     map[topoEdge]int
 		tris      int
 		area      float64
@@ -107,6 +120,7 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 					}
 					idx := len(st.verts)
 					st.verts[k] = idx
+					st.pos = append(st.pos, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
 					return idx
 				}
 				v0, v1, v2 := intern(p0), intern(p1), intern(p2)
@@ -114,6 +128,7 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 					continue
 				}
 				st.tris++
+				st.tris3 = append(st.tris3, [3]int32{int32(v0), int32(v1), int32(v2)})
 				st.edges[makeTopoEdge(v0, v1)]++
 				st.edges[makeTopoEdge(v1, v2)]++
 				st.edges[makeTopoEdge(v2, v0)]++
@@ -154,7 +169,14 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 		}
 		watertight := st.tris >= 4 && boundary == 0 && nonManifold == 0
 		inverted := watertight && st.signedVol < -1e-6
+		shells, _ := weldShells(st.pos, st.tris3)
+		list := make([]TopologyShell, len(shells))
+		for k, sh := range shells {
+			list[k] = sh.info()
+		}
 		out[id] = TopologyInfo{
+			Shells:           len(shells),
+			ShellList:        list,
 			Triangles:        st.tris,
 			UniqueVertices:   len(st.verts),
 			Edges:            len(st.edges),
@@ -175,4 +197,104 @@ func round4Topo(v float64) float64 {
 		return 0
 	}
 	return r
+}
+
+// weldShell is one connected piece of a welded mesh: its triangle count, lowest vertex index, vertex count, bounds and the sum of its vertices.
+type weldShell struct {
+	tris, minV, verts int
+	lo, hi, sum       [3]float64
+}
+
+// centroid is the mean of the shell's vertices.
+func (s *weldShell) centroid() [3]float64 {
+	n := float64(max(s.verts, 1))
+	return [3]float64{s.sum[0] / n, s.sum[1] / n, s.sum[2] / n}
+}
+
+// size is the longest side of the shell's bounds.
+func (s *weldShell) size() float64 {
+	return math.Max(s.hi[0]-s.lo[0], math.Max(s.hi[1]-s.lo[1], s.hi[2]-s.lo[2]))
+}
+
+func (s *weldShell) info() TopologyShell {
+	c := s.centroid()
+	r := func(v [3]float64) Vec { return Vec{round4Topo(v[0]), round4Topo(v[1]), round4Topo(v[2])} }
+	return TopologyShell{Triangles: s.tris, Bounds: Box{Min: r(s.lo), Max: r(s.hi)}, Centroid: r(c)}
+}
+
+// weldShells splits the triangles tris over the welded vertices pos into connected shells with a union-find, sorted by triangle count descending and then by lowest vertex index, so the order is the same on every run; shellOf gives each triangle's index into that order. A vertex no triangle uses belongs to no shell.
+func weldShells(pos [][3]float64, tris [][3]int32) (shells []weldShell, shellOf []int) {
+	parent := make([]int32, len(pos))
+	for i := range parent {
+		parent[i] = int32(i)
+	}
+	find := func(v int32) int32 {
+		for parent[v] != v {
+			parent[v] = parent[parent[v]]
+			v = parent[v]
+		}
+		return v
+	}
+	union := func(a, b int32) {
+		ra, rb := find(a), find(b)
+		if ra == rb {
+			return
+		}
+		// The lower index becomes the root, so a root is its shell's lowest vertex.
+		if ra < rb {
+			parent[rb] = ra
+		} else {
+			parent[ra] = rb
+		}
+	}
+	for _, t := range tris {
+		union(t[0], t[1])
+		union(t[1], t[2])
+	}
+	byRoot := map[int32]int{}
+	shellOf = make([]int, len(tris))
+	for ti, t := range tris {
+		r := find(t[0])
+		k, ok := byRoot[r]
+		if !ok {
+			k = len(shells)
+			byRoot[r] = k
+			shells = append(shells, weldShell{minV: int(r), lo: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, hi: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}})
+		}
+		shells[k].tris++
+		shellOf[ti] = k
+	}
+	for v := range pos {
+		k, ok := byRoot[find(int32(v))]
+		if !ok {
+			continue
+		}
+		s := &shells[k]
+		s.verts++
+		for c := range 3 {
+			s.lo[c] = math.Min(s.lo[c], pos[v][c])
+			s.hi[c] = math.Max(s.hi[c], pos[v][c])
+			s.sum[c] += pos[v][c]
+		}
+	}
+	order := make([]int, len(shells))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int {
+		if shells[a].tris != shells[b].tris {
+			return shells[b].tris - shells[a].tris
+		}
+		return shells[a].minV - shells[b].minV
+	})
+	rank := make([]int, len(shells))
+	sorted := make([]weldShell, len(shells))
+	for r, k := range order {
+		rank[k] = r
+		sorted[r] = shells[k]
+	}
+	for ti := range shellOf {
+		shellOf[ti] = rank[shellOf[ti]]
+	}
+	return sorted, shellOf
 }

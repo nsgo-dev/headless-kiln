@@ -317,7 +317,7 @@ func mergePieces(pieces []sculptPiece) (render3d.Mesh, []int32) {
 
 // SculptShellInfo reports one separate shell kiln sculpt extracted.
 type SculptShellInfo struct {
-	// Group names the separate group, and Member, for a group with shells: member, the field path of the member the shell is made of.
+	// Group names the separate group, and Member, for a group with shells: member, the field path of the member the shell is made of, with its name after its index when it has one.
 	Group  string `json:"group"`
 	Member string `json:"member,omitempty"`
 	// Resolution and Voxel are the shell's own grid, SampledTriangles the triangles it extracted (0 when it extracted no surface) and Triangles those it kept after decimation.
@@ -364,7 +364,7 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 			iters = sh.smooth
 			info := SculptShellInfo{Group: f.groups[sh.group].name, Resolution: sh.field.res, SampledTriangles: tris, field: sh.path}
 			if sh.member >= 0 {
-				info.Member = f.paths[sh.member]
+				info.Member = f.label(f.paths[sh.member])
 			}
 			// Six significant digits, as kiln sculpt reports the main voxel.
 			info.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(sh.field.voxel, 'g', 6, 64), 64)

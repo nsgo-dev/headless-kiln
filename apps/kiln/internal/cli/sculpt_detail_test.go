@@ -114,7 +114,7 @@ func TestSculptTriangleBudget(t *testing.T) {
 	}
 }
 
-// TestSculptThinFeatureWarning checks that kiln sculpt warns about a primitive thinner than two voxels on its line, and that the resolution flag is bounded by the new maximum.
+// TestSculptThinFeatureWarning checks that kiln sculpt warns about a primitive thinner than two voxels on its line when it comes out missing, and that the resolution flag is bounded by the new maximum.
 func TestSculptThinFeatureWarning(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "head.sculpt.yaml")
@@ -134,8 +134,10 @@ primitives:
 	}
 	var sr sculptResult
 	decodeOne(t, st, &sr)
-	if len(sr.Diagnostics) != 1 || sr.Diagnostics[0].Code != diag.CodeSculptThinFeature || sr.Diagnostics[0].Line != 7 || !strings.Contains(sr.Diagnostics[0].Fix, "set resolution to") {
-		t.Errorf("diagnostics = %+v, want one sculpt-thin-feature warning on line 7 naming a resolution", sr.Diagnostics)
+	// The speck extracts nothing, so the thin warning stands and the speck is also buried.
+	if len(sr.Diagnostics) != 2 || sr.Diagnostics[0].Code != diag.CodeSculptThinFeature || sr.Diagnostics[0].Severity != diag.Warning || sr.Diagnostics[0].Line != 7 || !strings.Contains(sr.Diagnostics[0].Fix, "set resolution to") ||
+		sr.Diagnostics[1].Code != diag.CodeSculptPrimitiveBuried || sr.Diagnostics[1].Severity != diag.Info || sr.Diagnostics[1].Line != 7 {
+		t.Errorf("diagnostics = %+v, want a sculpt-thin-feature warning naming a resolution and a sculpt-primitive-buried note, both on line 7", sr.Diagnostics)
 	}
 	if code, _, _ := runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "x.glb"), "-resolution", "1025"); code != ExitUsage {
 		t.Errorf("-resolution 1025: exit %d, want a usage error", code)

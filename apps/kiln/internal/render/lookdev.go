@@ -272,6 +272,18 @@ func sampleUVColorGrid(u, v, shade float32) color.RGBA {
 
 // RenderMatcap renders every visible mesh using a view-space normal MatCap preset ("clay", "pearl", "chrome", or "normal").
 func RenderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, preset string) (*image.RGBA, bool) {
+	return renderMatcap(b, cam, fullW, fullH, region, preset, nil)
+}
+
+// TriangleTint gives the sRGB colour of triangle t of part p of drawable d, whose vertex indices are idx.
+type TriangleTint func(d, p, t int, idx [3]int) [3]uint8
+
+// RenderTinted renders every visible mesh like the clay MatCap, but in a flat colour per triangle that tint gives, shaded by the same key light, so a view of categories (which primitive, group, material or bone owns each part) reads both its colours and its shape.
+func RenderTinted(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, tint TriangleTint) (*image.RGBA, bool) {
+	return renderMatcap(b, cam, fullW, fullH, region, MatcapClay, tint)
+}
+
+func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, preset string, tint TriangleTint) (*image.RGBA, bool) {
 	if preset == "" {
 		preset = MatcapClay
 	}
@@ -301,7 +313,7 @@ func RenderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 	const nearEps = float32(1e-4)
 	drewAny := false
 
-	for _, d := range b.Drawables {
+	for di, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
 			continue
 		}
@@ -361,6 +373,10 @@ func RenderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 				if len(poly) < 3 {
 					continue
 				}
+				var tc [3]uint8
+				if tint != nil {
+					tc = tint(di, pi, ti, idx)
+				}
 				for k := 1; k+1 < len(poly); k++ {
 					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], func(_, _ int, _, n math3d.Vec3, _ math3d.Vec2) color.RGBA {
 						vn := math3d.Vec3{
@@ -371,6 +387,9 @@ func RenderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 						if vn.LenSq() > 1e-12 {
 							vn = vn.Norm()
 						}
+						if tint != nil {
+							return sampleTint(vn, tc)
+						}
 						return sampleMatcap(vn, preset)
 					}) {
 						drewAny = true
@@ -380,6 +399,14 @@ func RenderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 		}
 	}
 	return out, !drewAny
+}
+
+// sampleTint shades the sRGB colour c by the clay MatCap's wrapped key light, from 40% in shadow to full colour facing the light.
+func sampleTint(vn math3d.Vec3, c [3]uint8) color.RGBA {
+	nx, ny, nz := float64(vn.X), float64(vn.Y), math.Abs(float64(vn.Z))
+	key := math.Max(0, (nx*0.48+ny*0.62+nz*0.62+0.25)/1.25)
+	l := math.Min(1, 0.4+0.6*key)
+	return color.RGBA{R: clampByte(float64(c[0]) * l), G: clampByte(float64(c[1]) * l), B: clampByte(float64(c[2]) * l), A: 255}
 }
 
 func sampleMatcap(vn math3d.Vec3, preset string) color.RGBA {

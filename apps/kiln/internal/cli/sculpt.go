@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -29,10 +31,12 @@ var sculptCommand = &command{
 
 type sculptResult struct {
 	result
-	Input     string `json:"input"`
-	File      string `json:"file,omitempty"`
-	Format    string `json:"format,omitempty"`
-	Preview   string `json:"preview,omitempty"`
+	Input   string `json:"input"`
+	File    string `json:"file,omitempty"`
+	Format  string `json:"format,omitempty"`
+	Preview string `json:"preview,omitempty"`
+	// Legend is the legend (the preview's name with .legend.json in place of its extension) written next to a -preview-by preview: the view, and each owner's id, name, line, colour, vertex share and screen centroid.
+	Legend    string `json:"legend,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
 	Triangles int    `json:"triangles"`
 	Vertices  int    `json:"vertices"`
@@ -59,6 +63,8 @@ type sculptResult struct {
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
 	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
+	// Owners lists every primitive (each copy of a repeated one) with the share of the final mesh's vertices it owns, the largest of its shape weights; a primitive owning none is also a sculpt-primitive-buried note.
+	Owners []scene.SculptOwnerUse `json:"owners,omitempty"`
 	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid and triangles; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together.
 	Shells []scene.SculptShellInfo `json:"shells,omitempty"`
 }
@@ -68,6 +74,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out           string
 		preview       string
+		previewBy     string
 		resolution    int
 		smoothIters   int
 		decimate      float64
@@ -82,6 +89,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
+	fs.StringVar(&previewBy, "preview-by", "", "colour the -preview by the `owner` of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
@@ -115,6 +123,14 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative, got %v", normalizeSize)
+		}
+		switch previewBy {
+		case "", scene.SculptOwnerPrimitive, scene.SculptOwnerGroup, scene.SculptOwnerMaterial, scene.SculptOwnerBone:
+		default:
+			return usagef("-preview-by must be primitive, group, material or bone, got %q", previewBy)
+		}
+		if previewBy != "" && preview == "" {
+			return usagef("-preview-by colours the -preview, so it needs -preview <file>")
 		}
 		colorTexSize, err := parseColorTextureSize(colorTexture)
 		if err != nil {
@@ -292,6 +308,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, d)
 			}
 		}
+		// Ownership is read on the final mesh, so a fragment or a buried primitive is what the file holds.
+		own, err := scene.AnalyzeSculptOwners(sc, field, rep.Transform, raw)
+		if err != nil {
+			return err
+		}
+		doc.Owners = own.Owners
+		doc.Diagnostics = own.Diagnostics(inPath, raw, field, doc.Diagnostics)
 
 		var outBytes []byte
 		switch format {
@@ -351,7 +374,27 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if preview != "" {
 				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
-				img, _ := render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
+				var img *image.RGBA
+				if previewBy == "" {
+					img, _ = render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
+				} else {
+					ids, legend, err := own.View(sc, field, rep.Transform, raw, previewBy)
+					if err != nil {
+						return err
+					}
+					img, _ = render.RenderTinted(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), func(_, p, _ int, idx [3]int) [3]uint8 {
+						return scene.SculptOwnerRGB(int(majorityOwner(ids[p], idx)))
+					})
+					placeLegend(sc, cam, prevSz, ids, legend)
+					doc.Legend = strings.TrimSuffix(preview, filepath.Ext(preview)) + ".legend.json"
+					lb, err := json.MarshalIndent(sculptLegend{By: previewBy, Preview: preview, Width: prevSz.W, Height: prevSz.H, Owners: legend}, "", "  ")
+					if err != nil {
+						return err
+					}
+					if err := media.WriteFile(doc.Legend, append(lb, '\n')); err != nil {
+						return err
+					}
+				}
 				if err := writePNGFile(preview, img); err != nil {
 					return err
 				}
@@ -364,8 +407,62 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			if doc.Preview != "" {
 				fmt.Fprintln(a.stdout, doc.Preview)
 			}
+			if doc.Legend != "" {
+				fmt.Fprintln(a.stdout, doc.Legend)
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// sculptLegend is the <preview>.legend.json of a -preview-by preview.
+type sculptLegend struct {
+	By      string                    `json:"by"`
+	Preview string                    `json:"preview"`
+	Width   int                       `json:"width"`
+	Height  int                       `json:"height"`
+	Owners  []scene.SculptLegendEntry `json:"owners"`
+}
+
+// majorityOwner is the owner of a triangle whose vertices idx have the owners ids: the one two vertices share, else the first vertex's, so the preview's colour boundaries follow triangle edges.
+func majorityOwner(ids []int32, idx [3]int) int32 {
+	a, b, c := ids[idx[0]], ids[idx[1]], ids[idx[2]]
+	if b == c && a != b {
+		return b
+	}
+	return a
+}
+
+// placeLegend sets each legend entry's screen centroid: the mean position, in pixels of the sz preview through cam, of the vertices it owns that lie in front of the camera, rounded to a tenth of a pixel.
+func placeLegend(sc *scene.Scene, cam *scene3d.Camera, sz size, ids [][]int32, legend []scene.SculptLegendEntry) {
+	type acc struct {
+		x, y float64
+		n    int
+	}
+	sums := map[int32]*acc{}
+	vp := cam.ViewProj()
+	d := sc.Built.Drawables[0]
+	wm := d.Node.WorldMatrix()
+	for p := range d.Parts {
+		for v, pos := range d.Parts[p].Mesh.Positions {
+			c := vp.MulVec4(wm.TransformPoint(pos).Vec4(1))
+			if c.W <= 1e-6 {
+				continue
+			}
+			a := sums[ids[p][v]]
+			if a == nil {
+				a = &acc{}
+				sums[ids[p][v]] = a
+			}
+			a.x += (float64(c.X/c.W) + 1) * 0.5 * float64(sz.W)
+			a.y += (1 - float64(c.Y/c.W)) * 0.5 * float64(sz.H)
+			a.n++
+		}
+	}
+	for k := range legend {
+		if a := sums[int32(legend[k].ID)]; a != nil && a.n > 0 {
+			legend[k].ScreenCentroid = [2]float64{math.Round(a.x/float64(a.n)*10) / 10, math.Round(a.y/float64(a.n)*10) / 10}
+		}
 	}
 }
 

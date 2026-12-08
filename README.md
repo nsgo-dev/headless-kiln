@@ -52,7 +52,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-`check` and `inspect` take well under a second. Rendering uses every core and costs about 8 us per pixel on 12 cores: a 960x540 frame takes about 4 s, a 480x270 frame about 1 s, `-msaa 4` smooths edges for about 15% more, and `-ss 2` (2x supersampling) costs four times as much. The same scene, time and size give exactly the same pixels on every machine of one architecture; `manifest.json` records the architecture and a hash of each frame.
+`check` and `inspect` take well under a second. Rendering uses every core, and a frame costs as much for the triangles it draws as for its pixels: the demo pelican, 16,000 triangles, takes a few seconds at 480x270, and a scene of sculpted meshes totalling 540,000 triangles about a minute, so give a sculpt a `triangles` budget before rendering it often. `-msaa 4` smooths edges for about 15% more, and `-ss 2` (2x supersampling) costs four times as much. The same scene, time and size give exactly the same pixels on every machine of one architecture; `manifest.json` records the architecture and a hash of each frame.
 
 ## Documentation
 

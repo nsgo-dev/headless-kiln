@@ -96,6 +96,8 @@ type SculptMaterial struct {
 
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.
 type SculptPrimitive struct {
+	// Name is an optional identifier, unique among the primitives and made of A-Z, a-z, 0-9, _, . and -, that diagnostics and the -json reports print after the primitive's path, "primitives[i](name)", so a finding can be traced back to the part it is about; copy j of a repeated primitive is "name#j".
+	Name       string     `yaml:"name"`
 	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube
 	Op         string     `yaml:"op"`         // union (default), subtract, intersect, paint
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
@@ -326,6 +328,23 @@ func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
 		d.Field = fe.Field
 		d.Line, d.Column = sculptFindField(data, fe.Field)
 		d.Fix = fe.Fix
+		// The document may not compile, so the names come from a lenient read of the file.
+		var named struct {
+			Primitives []struct {
+				Name string `yaml:"name"`
+			} `yaml:"primitives"`
+		}
+		if yaml.Unmarshal(data, &named) == nil {
+			names := make([]string, len(named.Primitives))
+			for i, p := range named.Primitives {
+				if sculptNameRE.MatchString(p.Name) {
+					names[i] = p.Name
+				}
+			}
+			if label := labelSculptPath(fe.Field, names); label != fe.Field {
+				d.Message = strings.Replace(d.Message, fe.Field, label, 1)
+			}
+		}
 	}
 	return d
 }
@@ -358,6 +377,8 @@ type SculptField struct {
 	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
 	paths []string
 	srcs  []int
+	// names is each authored primitive's name, "" for one without, indexed like the file's primitives list; label prints a path with it.
+	names []string
 	// shells are the separate groups' shells in group declaration order, then member order (sculpt_shell.go), and primShell each primitive's surface tag: 0 for the main solid, k for shells[k-1]; both nil without separate groups. noMain is whether every solid primitive is in a separate group, so the main solid has no surface. resKey is the field that set res, "" for the document's resolution.
 	shells    []sculptShell
 	primShell []int32
@@ -542,6 +563,10 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			return frames.xform(loaderr.Path("groups", g, "frame"), doc.Groups[g].Frame)
 		}
 		return nil, nil
+	}
+	names, err := sculptPrimitiveNames(doc)
+	if err != nil {
+		return nil, err
 	}
 	expanded, err := expandSculptPrimitives(doc, frameOf)
 	if err != nil {
@@ -886,7 +911,10 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, noMain: noMain}
+	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, noMain: noMain}
+	for k := range f.snaps {
+		f.snaps[k].Field = labelSculptPath(f.snaps[k].Field, names)
+	}
 	f.setGrid(dims)
 	f.compileShells(res, docMirror)
 	return f, nil
@@ -1052,32 +1080,16 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 		t := primThickness(cp)
 		field := f.paths[i]
 		line, col := sculptFindField(data, field)
-		// A primitive of a separate shell is sampled on its shell's own grid.
-		sf, setRes := f, "resolution"
-		if f.primShell != nil && f.primShell[i] > 0 {
-			sh := &f.shells[f.primShell[i]-1]
-			sf, setRes = sh.field, fmt.Sprintf("group %q's resolution", f.groups[sh.group].name)
-		}
+		sf, setRes := f.gridOf(i)
 		if t >= sculptThinVoxels*sf.voxel {
 			if tipped[f.srcs[i]] {
 				continue
 			}
-			if d, ok := sf.tubeTipDiagnostic(file, field, line, col, cp); ok {
+			if d, ok := sf.tubeTipDiagnostic(file, field, f.label(field), line, col, cp); ok {
 				tipped[f.srcs[i]] = true
 				out = append(out, d)
 			}
 			continue
-		}
-		fix := ""
-		for res := sf.res + 1; res <= SculptMaxResolution; res++ {
-			if _, v := sculptPadVoxel(sf.span, sf.inflation, res); t >= sculptThinVoxels*v {
-				fix = fmt.Sprintf("set %s to %d or more, or make the %s at least %.3g m thick", setRes, res, cp.shape, sculptThinVoxels*sf.voxel)
-				break
-			}
-		}
-		if fix == "" {
-			_, v := sculptPadVoxel(sf.span, sf.inflation, SculptMaxResolution)
-			fix = fmt.Sprintf("make the %s at least %.3g m thick: even resolution %d samples voxels of %.3g m", cp.shape, sculptThinVoxels*v, SculptMaxResolution, v)
 		}
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
@@ -1087,11 +1099,39 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", field, cp.op, cp.shape, t, sf.voxel, sf.res),
-			Fix:      fix,
+			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", f.label(field), cp.op, cp.shape, t, sf.voxel, sf.res),
+			Fix:      sf.thinFix(setRes, cp, t),
 		})
 	}
 	return out
+}
+
+// gridOf is the field whose grid samples primitive i, the main solid's or, for a member of a separate group, its shell's, with the key that sets that grid's resolution.
+func (f *SculptField) gridOf(i int) (sf *SculptField, setRes string) {
+	if f.primShell != nil && f.primShell[i] > 0 {
+		sh := &f.shells[f.primShell[i]-1]
+		return sh.field, fmt.Sprintf("group %q's resolution", f.groups[sh.group].name)
+	}
+	return f, "resolution"
+}
+
+// resolutionFor is the lowest resolution above the grid's whose voxel is at most voxel, or 0 when even SculptMaxResolution's is larger.
+func (f *SculptField) resolutionFor(voxel float64) int {
+	for res := f.res + 1; res <= SculptMaxResolution; res++ {
+		if _, v := sculptPadVoxel(f.span, f.inflation, res); v <= voxel {
+			return res
+		}
+	}
+	return 0
+}
+
+// thinFix is the fix for primitive cp, t thick, that the grid samples too coarsely: the resolution (set by setRes) that samples it in two voxels, or how thick it must be at SculptMaxResolution.
+func (f *SculptField) thinFix(setRes string, cp *compiledPrim, t float64) string {
+	if res := f.resolutionFor(t / sculptThinVoxels); res > 0 {
+		return fmt.Sprintf("set %s to %d or more, or make the %s at least %.3g m thick", setRes, res, cp.shape, sculptThinVoxels*f.voxel)
+	}
+	_, v := sculptPadVoxel(f.span, f.inflation, SculptMaxResolution)
+	return fmt.Sprintf("make the %s at least %.3g m thick: even resolution %d samples voxels of %.3g m", cp.shape, sculptThinVoxels*v, SculptMaxResolution, v)
 }
 
 // SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts, as does a member of a subtract or intersect group none of whose members paints. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
@@ -1144,7 +1184,7 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 			}
 		}
 		if all {
-			out = append(out, colorBlendIgnored(file, data, f.paths[at]+".colorBlend", why, fix))
+			out = append(out, colorBlendIgnored(file, data, f.paths[at]+".colorBlend", f.label(f.paths[at]+".colorBlend"), why, fix))
 		}
 		i = end
 	}
@@ -1164,13 +1204,13 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 		default:
 			continue
 		}
-		out = append(out, colorBlendIgnored(file, data, loaderr.Path("groups", gi, "colorBlend"), why, fix))
+		out = append(out, colorBlendIgnored(file, data, loaderr.Path("groups", gi, "colorBlend"), loaderr.Path("groups", gi, "colorBlend"), why, fix))
 	}
 	return out
 }
 
 // colorBlendIgnored is the sculpt-color-blend-ignored warning on the colorBlend at field.
-func colorBlendIgnored(file string, data []byte, field, why, fix string) diag.Diagnostic {
+func colorBlendIgnored(file string, data []byte, field, label, why, fix string) diag.Diagnostic {
 	line, col := sculptFindField(data, field)
 	return diag.Diagnostic{
 		Severity: diag.Warning,
@@ -1180,7 +1220,7 @@ func colorBlendIgnored(file string, data []byte, field, why, fix string) diag.Di
 		Line:     line,
 		Column:   col,
 		Field:    field,
-		Message:  fmt.Sprintf("%s has no effect: %s", field, why),
+		Message:  fmt.Sprintf("%s has no effect: %s", label, why),
 		Fix:      fix,
 	}
 }
@@ -1211,7 +1251,7 @@ func SculptGroupDiagnostics(file string, data []byte, f *SculptField) []diag.Dia
 }
 
 // tubeTipDiagnostic is the sculpt-thin-feature info about a tube that is thick enough but tapers to an open end thinner than two voxels, or whose lens section thins to a rim that fine: a tip or a rim is meant to be thin, so it is not a warning, but the grid rounds it off shorter or blunter than written.
-func (f *SculptField) tubeTipDiagnostic(file, field string, line, col int, cp *compiledPrim) (diag.Diagnostic, bool) {
+func (f *SculptField) tubeTipDiagnostic(file, field, label string, line, col int, cp *compiledPrim) (diag.Diagnostic, bool) {
 	if cp.tube == nil {
 		return diag.Diagnostic{}, false
 	}
@@ -1231,13 +1271,13 @@ func (f *SculptField) tubeTipDiagnostic(file, field string, line, col int, cp *c
 	var msg, fix string
 	switch {
 	case len(ends) > 0:
-		msg = fmt.Sprintf("%s (%s tube) tapers at its %s point to less than two voxels of %.3g m at resolution %d, so the tip comes out rounded off and a little shorter than written", field, cp.op, strings.Join(ends, " and "), f.voxel, f.res)
+		msg = fmt.Sprintf("%s (%s tube) tapers at its %s point to less than two voxels of %.3g m at resolution %d, so the tip comes out rounded off and a little shorter than written", label, cp.op, strings.Join(ends, " and "), f.voxel, f.res)
 		if thinRim {
 			msg += fmt.Sprintf(", and its lens rim, at most %.3g m thick, comes out blunter", rim)
 		}
 		fix = "nothing, if the tip is meant to be fine; raise resolution for a sharper one"
 	default:
-		msg = fmt.Sprintf("%s (%s tube) has a lens rim at most %.3g m thick, less than two voxels of %.3g m at resolution %d, so the rim comes out blunter and a little narrower than written", field, cp.op, rim, f.voxel, f.res)
+		msg = fmt.Sprintf("%s (%s tube) has a lens rim at most %.3g m thick, less than two voxels of %.3g m at resolution %d, so the rim comes out blunter and a little narrower than written", label, cp.op, rim, f.voxel, f.res)
 		fix = "nothing, if the rim is meant to be fine; raise resolution to keep it, or edge to thicken it"
 	}
 	return diag.Diagnostic{

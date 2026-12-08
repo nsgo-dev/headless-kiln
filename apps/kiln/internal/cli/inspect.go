@@ -122,7 +122,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&track, "track", "", "comma-separated object `ids` whose world position is reported at every frame of -anim")
 	fs.BoolVar(&nodes, "nodes", false, "add one record per object: world transform, bounds, triangles and where it lands on screen")
 	fs.BoolVar(&skins, "skins", false, "add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems")
-	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding)")
+	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells)")
 	fs.StringVar(&pickStr, "pick", "", "semicolon-separated screen pixel coordinates `x,y[;x2,y2...]` in -size to raycast against exact mesh triangles")
 	fs.StringVar(&measureStr, "measure", "", "two comma-separated object `idA,idB` whose closest world-space surface distance is measured")
 	fs.StringVar(&view, "view", "", "standard viewpoint `preset` (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera")
@@ -487,8 +487,11 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	}
 	for _, id := range sortedKeys(doc.Topology) {
 		tp := doc.Topology[id]
-		fmt.Fprintf(w, "topology %s: area %g m2, vol %g m3, boundary %d, non-manifold %d, watertight %v, inverted %v\n",
-			id, tp.SurfaceArea, tp.Volume, tp.BoundaryEdges, tp.NonManifoldEdges, tp.Watertight, tp.InvertedWinding)
+		fmt.Fprintf(w, "topology %s: area %g m2, vol %g m3, boundary %d, non-manifold %d, watertight %v, inverted %v, shells %d\n",
+			id, tp.SurfaceArea, tp.Volume, tp.BoundaryEdges, tp.NonManifoldEdges, tp.Watertight, tp.InvertedWinding, tp.Shells)
+		for k, sh := range tp.ShellList {
+			fmt.Fprintf(w, "  shell %d: %d triangles, bounds %s..%s, centroid %s\n", k, sh.Triangles, fmtVec(sh.Bounds.Min), fmtVec(sh.Bounds.Max), fmtVec(sh.Centroid))
+		}
 	}
 	if an := doc.Animation; an != nil {
 		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)

@@ -133,7 +133,7 @@ func snapEntries(n *yaml.Node, errs *[]string) [][2]*yaml.Node {
 	return own
 }
 
-// SculptSnapUse is one snapped anchor as -json reports it: the field path of the anchor (a primitive's pos, a capsule's a, or a tube point's pos), where it ended up in sculpt space, and how far the snap moved it.
+// SculptSnapUse is one snapped anchor as -json reports it: the field path of the anchor (a primitive's pos, a capsule's a, or a tube point's pos, with the primitive's name after its index when it has one), where it ended up in sculpt space, and how far the snap moved it.
 type SculptSnapUse struct {
 	Field string     `json:"field"`
 	Pos   [3]float64 `json:"pos"`
