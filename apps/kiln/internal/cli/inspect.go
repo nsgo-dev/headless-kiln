@@ -139,6 +139,9 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("inspect takes one scene file, got %d arguments", len(args))
 		}
+		if scene.IsScene2DFile(args[0]) {
+			return inspect2D(a, fs, c, doRender, track, args[0])
+		}
 		if c.tSet && c.anim == "" {
 			return usagef("-t needs -anim: without an animation nothing moves")
 		}
@@ -357,6 +360,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if len(args) != 1 {
 			return usagef("check takes one scene file, got %d arguments", len(args))
+		}
+		if scene.IsScene2DFile(args[0]) {
+			return check2D(a, fs, c, args[0])
 		}
 		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
 			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")

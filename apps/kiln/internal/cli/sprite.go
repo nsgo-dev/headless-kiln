@@ -46,19 +46,33 @@ type spriteAtlasFrame struct {
 }
 
 type spriteAtlas struct {
-	Version      int                `json:"version"`
-	Image        string             `json:"image"`
-	Width        int                `json:"width"`
-	Height       int                `json:"height"`
-	CellWidth    int                `json:"cellWidth"`
-	CellHeight   int                `json:"cellHeight"`
-	Directions   int                `json:"directions"`
-	FramesPerDir int                `json:"framesPerDir"`
-	FPS          int                `json:"fps,omitempty"`
-	Loop         bool               `json:"loop,omitempty"`
-	Ortho        bool               `json:"ortho"`
-	Elevation    float64            `json:"elevation"`
-	Frames       []spriteAtlasFrame `json:"frames"`
+	Version      int     `json:"version"`
+	Image        string  `json:"image"`
+	Width        int     `json:"width"`
+	Height       int     `json:"height"`
+	CellWidth    int     `json:"cellWidth"`
+	CellHeight   int     `json:"cellHeight"`
+	Directions   int     `json:"directions"`
+	FramesPerDir int     `json:"framesPerDir"`
+	FPS          int     `json:"fps,omitempty"`
+	Loop         bool    `json:"loop,omitempty"`
+	Ortho        bool    `json:"ortho"`
+	Elevation    float64 `json:"elevation"`
+	// Trimmed says each frame was cropped to its opaque pixels and packed: x, y, w and h are the packed rectangle and trim its place [x, y, w, h] in the cellWidth x cellHeight cell; without it every frame is a whole cell on the dirs x framesPerDir grid.
+	Trimmed bool `json:"trimmed,omitempty"`
+	// PowerOfTwo says width and height were rounded up to powers of two (-pot).
+	PowerOfTwo bool               `json:"pot,omitempty"`
+	PixelArt   *spritePixelArt    `json:"pixelArt,omitempty"`
+	Frames     []spriteAtlasFrame `json:"frames"`
+}
+
+// spritePixelArt records the -pixel-art settings in the atlas: the internal oversampling factor, the downsample filter, the palette the opaque pixels were mapped to (#rrggbb, darkest first when computed), whether they were dithered and the outline colour.
+type spritePixelArt struct {
+	Oversample int      `json:"oversample"`
+	Filter     string   `json:"filter"`
+	Palette    []string `json:"palette,omitempty"`
+	Dither     bool     `json:"dither,omitempty"`
+	Outline    string   `json:"outline,omitempty"`
 }
 
 type spriteResult struct {
@@ -75,7 +89,11 @@ type spriteResult struct {
 	FramesPerDir int    `json:"framesPerDir"`
 	GOARCH       string `json:"goarch"`
 	PixelSHA256  string `json:"pixelSha256,omitempty"`
-	MS           int64  `json:"ms"`
+	// AtlasFormat is the atlas JSON's format: kiln, or texturepacker (JSON Hash with Aseprite frame tags).
+	AtlasFormat string `json:"atlasFormat"`
+	// Palette is the -pixel-art palette, #rrggbb.
+	Palette []string `json:"palette,omitempty"`
+	MS      int64    `json:"ms"`
 }
 
 func spriteDirectionName(index, total int) string {
@@ -114,6 +132,15 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		isolateStr  string
 		hideStr     string
 		asJSON      bool
+		pixelArt    bool
+		oversample  int
+		filter      string
+		paletteArg  string
+		dither      bool
+		outlineArg  string
+		trim        bool
+		pot         bool
+		atlasFormat string
 	)
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png); writes sibling .json atlas")
@@ -134,9 +161,30 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.BoolVar(&pixelArt, "pixel-art", false, "pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline")
+	fs.IntVar(&oversample, "oversample", 4, "internal render factor `N` (1-8) of -pixel-art")
+	fs.StringVar(&filter, "filter", "area", "-pixel-art downsample `filter`: area (mean of each NxN block) or nearest (its centre pixel)")
+	fs.StringVar(&paletteArg, "palette", "", "-pixel-art palette: a colour count `N` (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, or .png of its colours)")
+	fs.BoolVar(&dither, "dither", false, "ordered (4x4 Bayer) dithering when mapping to -palette")
+	fs.StringVar(&outlineArg, "outline", "", "-pixel-art 1px outline colour `#rrggbb` drawn around each sprite's opaque pixels")
+	fs.BoolVar(&trim, "trim", false, "crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim")
+	fs.BoolVar(&pot, "pot", false, "round the sheet's width and height up to powers of two")
+	fs.StringVar(&atlasFormat, "atlas-format", "kiln", "atlas JSON `format`: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("sprite takes one scene file, got %d arguments", len(args))
+		}
+		pa, err := parsePixelArt(fs, pixelArt, oversample, filter, paletteArg, dither, outlineArg)
+		if err != nil {
+			return err
+		}
+		if pixelArt && ss != 1 {
+			return usagef("-ss cannot be combined with -pixel-art: -oversample sets its internal size")
+		}
+		switch atlasFormat {
+		case "kiln", "texturepacker":
+		default:
+			return usagef("-atlas-format must be kiln or texturepacker, got %q", atlasFormat)
 		}
 		switch dirs {
 		case 1, 2, 4, 8, 16:
@@ -246,9 +294,13 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		t0 := time.Now()
+		scale := 1
+		if pa != nil {
+			scale = pa.oversample
+		}
 		rOpts := render.Options{
-			W:           sz.W,
-			H:           sz.H,
+			W:           sz.W * scale,
+			H:           sz.H * scale,
 			SS:          ss,
 			MSAA:        msaa,
 			Transparent: transparent,
@@ -260,20 +312,19 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer sess.Close()
 
-		sheetW := framesPerDir * sz.W
-		sheetH := dirs * sz.H
-		sheet := image.NewRGBA(image.Rect(0, 0, sheetW, sheetH))
+		// Every cell is rendered onto a dirs x framesPerDir grid first; the pixel-art passes and the layout work on that grid.
+		grid := image.NewRGBA(image.Rect(0, 0, framesPerDir*sz.W, dirs*sz.H))
 		atlas := spriteAtlas{
 			Version:      jsonVersion,
 			Image:        filepath.Base(out),
-			Width:        sheetW,
-			Height:       sheetH,
 			CellWidth:    sz.W,
 			CellHeight:   sz.H,
 			Directions:   dirs,
 			FramesPerDir: framesPerDir,
 			Ortho:        ortho,
 			Elevation:    elevation,
+			Trimmed:      trim,
+			PowerOfTwo:   pot,
 			Frames:       make([]spriteAtlasFrame, 0, dirs*framesPerDir),
 		}
 		if in.clip != nil {
@@ -305,10 +356,13 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 				if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
 					return fmt.Errorf("dir %s frame %d: %w", dirName, f, ferr)
 				}
+				if pa != nil {
+					cell = media.Downsample(cell, scale, pa.filter == "nearest")
+					media.HardAlpha(cell, cell.Rect)
+				}
 				dstX := (f - 1) * sz.W
 				dstY := d * sz.H
-				blitRGBA(sheet, dstX, dstY, cell)
-				trim := alphaTrimRect(cell)
+				blitRGBA(grid, dstX, dstY, cell)
 				atlas.Frames = append(atlas.Frames, spriteAtlasFrame{
 					Name:      fmt.Sprintf("%s_%04d", dirName, f),
 					Direction: dirName,
@@ -321,15 +375,24 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 					H:         sz.H,
 					PivotX:    pivotX,
 					PivotY:    pivotY,
-					Trim:      trim,
 				})
 			}
 		}
+		if pa != nil {
+			atlas.PixelArt = pa.apply(grid, sz)
+			doc.Palette = atlas.PixelArt.Palette
+		}
+		sheet := layoutSprites(grid, &atlas, trim, pot)
 
 		if err := writePNGFile(out, sheet); err != nil {
 			return err
 		}
-		atlasBytes, err := json.MarshalIndent(atlas, "", "  ")
+		var atlasBytes []byte
+		if atlasFormat == "texturepacker" {
+			atlasBytes, err = texturePackerAtlas(&atlas)
+		} else {
+			atlasBytes, err = json.MarshalIndent(atlas, "", "  ")
+		}
 		if err != nil {
 			return err
 		}
@@ -342,13 +405,14 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		doc.File = out
 		doc.Atlas = atlasPath
-		doc.Width = sheetW
-		doc.Height = sheetH
+		doc.AtlasFormat = atlasFormat
+		doc.Width = atlas.Width
+		doc.Height = atlas.Height
 		doc.FramesPerDir = framesPerDir
 		doc.PixelSHA256 = render.PixelHash(sheet)
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {
-			fmt.Fprintf(a.stdout, "%s (%dx%d, %d dirs x %d frames)\n%s\n", out, sheetW, sheetH, dirs, framesPerDir, atlasPath)
+			fmt.Fprintf(a.stdout, "%s (%dx%d, %d dirs x %d frames)\n%s\n", out, atlas.Width, atlas.Height, dirs, framesPerDir, atlasPath)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

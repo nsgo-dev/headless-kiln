@@ -1,0 +1,7 @@
+{
+  "frames": {
+    "block": {"frame": {"x": 0, "y": 0, "w": 8, "h": 8}, "rotated": false, "trimmed": false, "spriteSourceSize": {"x": 0, "y": 0, "w": 8, "h": 8}, "sourceSize": {"w": 8, "h": 8}},
+    "coin": {"frame": {"x": 8, "y": 0, "w": 8, "h": 8}, "rotated": false, "trimmed": false, "spriteSourceSize": {"x": 0, "y": 0, "w": 8, "h": 8}, "sourceSize": {"w": 8, "h": 8}}
+  },
+  "meta": {"image": "tiles.png", "size": {"w": 16, "h": 8}, "scale": "1"}
+}
