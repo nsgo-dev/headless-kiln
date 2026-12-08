@@ -443,14 +443,30 @@ func TestReadmesEquivalent(t *testing.T) {
 		}
 		return out
 	}
+	normBanner := func(s string) string {
+		if strings.HasPrefix(s, ".github/banner/en-") {
+			return ".github/banner/<lang>-" + strings.TrimPrefix(s, ".github/banner/en-")
+		}
+		if strings.HasPrefix(s, ".github/banner/zh-") {
+			return ".github/banner/<lang>-" + strings.TrimPrefix(s, ".github/banner/zh-")
+		}
+		return s
+	}
 	a, b := links(en), links(zh)
-	if !slices.Equal(a, b) {
+	aNorm, bNorm := make([]string, len(a)), make([]string, len(b))
+	for i, s := range a {
+		aNorm[i] = normBanner(s)
+	}
+	for i, s := range b {
+		bNorm[i] = normBanner(s)
+	}
+	if !slices.Equal(aNorm, bNorm) {
 		t.Errorf("link targets differ:\n%v\nvs\n%v", a, b)
 	}
 	if !slices.Contains(a, "docs/images/pelican.gif") {
 		t.Error("README.md does not show docs/images/pelican.gif")
 	}
-	for _, target := range a {
+	for _, target := range append(append([]string(nil), a...), b...) {
 		if strings.Contains(target, "://") {
 			continue
 		}

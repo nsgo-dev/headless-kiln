@@ -29,24 +29,25 @@ var bakemapsCommand = &command{
 
 type bakemapsResult struct {
 	result
-	Input         string            `json:"input"`
-	LowInput      string            `json:"lowInput,omitempty"`
-	File          string            `json:"file,omitempty"`
-	Bytes         int               `json:"bytes,omitempty"`
-	HighTriangles int               `json:"highTriangles"`
-	LowTriangles  int               `json:"lowTriangles"`
-	Size          int               `json:"size"`
-	Maps          []string          `json:"maps"`
-	UVCoverage    float64           `json:"uvCoverage"`
-	RayHitRate    float64           `json:"rayHitRate"`
-	Misses        int               `json:"misses"`
-	CageOffset    float64           `json:"cageOffset"`
-	MaxRayDist    float64           `json:"maxRayDist"`
-	MeanAO        float64           `json:"meanAO,omitempty"`
-	MapFiles      map[string]string `json:"mapFiles,omitempty"`
-	LODManifest   string            `json:"lodManifest,omitempty"`
-	LODs          []lodLevelResult  `json:"lods,omitempty"`
-	Preview       string            `json:"preview,omitempty"`
+	Input          string            `json:"input"`
+	LowInput       string            `json:"lowInput,omitempty"`
+	File           string            `json:"file,omitempty"`
+	Bytes          int               `json:"bytes,omitempty"`
+	HighTriangles  int               `json:"highTriangles"`
+	LowTriangles   int               `json:"lowTriangles"`
+	Size           int               `json:"size"`
+	Maps           []string          `json:"maps"`
+	UVCoverage     float64           `json:"uvCoverage"`
+	RayHitRate     float64           `json:"rayHitRate"`
+	Misses         int               `json:"misses"`
+	CageOffset     float64           `json:"cageOffset"`
+	MaxRayDist     float64           `json:"maxRayDist"`
+	MeanAO         float64           `json:"meanAO,omitempty"`
+	MaterialPreset string            `json:"materialPreset,omitempty"`
+	MapFiles       map[string]string `json:"mapFiles,omitempty"`
+	LODManifest    string            `json:"lodManifest,omitempty"`
+	LODs           []lodLevelResult  `json:"lods,omitempty"`
+	Preview        string            `json:"preview,omitempty"`
 }
 
 func isSculptFile(path string) bool {
@@ -137,22 +138,28 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 
 func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out        string
-		lowPath    string
-		targetTris int
-		decimate   float64
-		unwrapUV   bool
-		texSize    int
-		mapsSpec   string
-		mapsDir    string
-		cageOffset float64
-		maxRayDist float64
-		aa         int
-		aoSamples  int
-		aoDistance float64
-		lodsStr    string
-		preview    string
-		asJSON     bool
+		out          string
+		lowPath      string
+		targetTris   int
+		decimate     float64
+		unwrapUV     bool
+		texSize      int
+		mapsSpec     string
+		mapsDir      string
+		cageOffset   float64
+		maxRayDist   float64
+		aa           int
+		aoSamples    int
+		aoDistance   float64
+		lodsStr      string
+		matPreset    string
+		matSeed      int64
+		matScale     float64
+		matColor     string
+		edgeWear     float64
+		creviceGrime float64
+		preview      string
+		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb), or directory/prefix when -lods is set")
 	fs.StringVar(&lowPath, "low", "", "explicit low-poly target mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input")
@@ -168,12 +175,62 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
 	fs.StringVar(&lodsStr, "lods", "", "optional comma-separated triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest")
+	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
+	fs.Int64Var(&matSeed, "material-seed", 0, "procedural material random `seed` (needs -material-preset)")
+	fs.Float64Var(&matScale, "material-scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -material-preset)")
+	fs.StringVar(&matColor, "material-color", "", "optional hex base color override `#rrggbb` (needs -material-preset)")
+	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional curvature-driven edge wear intensity in [0, 1] (needs -material-preset)")
+	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional AO/cavity crevice grime intensity in [0, 1] (needs -material-preset)")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file` rendered from the baked low-poly mesh")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if len(args) != 1 {
 			return usagef("bakemaps takes one high-poly input file, got %d arguments", len(args))
+		}
+		var procOpts *scene.ProcTexOptions
+		if matPreset != "" {
+			preset, perr := scene.ParseProcTexPreset(matPreset)
+			if perr != nil {
+				return usagef("-material-preset: %v", perr)
+			}
+			if math.IsNaN(matScale) || math.IsInf(matScale, 0) || matScale <= 0 {
+				return usagef("-material-scale must be positive, got %v", matScale)
+			}
+			po := scene.ProcTexOptions{
+				Preset: preset,
+				Size:   texSize,
+				Seed:   matSeed,
+				Scale:  matScale,
+			}
+			if matColor != "" {
+				c, cerr := scene.ParseHexColorRGB(matColor)
+				if cerr != nil {
+					return usagef("-material-color: %v", cerr)
+				}
+				po.BaseColor = &c
+			}
+			if set["edge-wear"] {
+				if math.IsNaN(edgeWear) || math.IsInf(edgeWear, 0) || edgeWear < 0 || edgeWear > 1 {
+					return usagef("-edge-wear must be in [0, 1], got %v", edgeWear)
+				}
+				po.EdgeWear = &edgeWear
+			}
+			if set["crevice-grime"] {
+				if math.IsNaN(creviceGrime) || math.IsInf(creviceGrime, 0) || creviceGrime < 0 || creviceGrime > 1 {
+					return usagef("-crevice-grime must be in [0, 1], got %v", creviceGrime)
+				}
+				po.CreviceGrime = &creviceGrime
+			}
+			procOpts = &po
+		} else {
+			for _, f := range []string{"material-seed", "material-scale", "material-color", "edge-wear", "crevice-grime"} {
+				if set[f] {
+					return usagef("-%s needs -material-preset", f)
+				}
+			}
 		}
 		if !scene.IsValidBakeSize(texSize) {
 			return usagef("-size must be a power of two between 64 and 2048, got %d", texSize)
@@ -302,6 +359,15 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		if procOpts != nil {
+			// Ensure AO, curvature, and tangent-space normal maps are baked to drive procedural weathering and RNM normal blending.
+			mapSet.AO = true
+			mapSet.Curvature = true
+			mapSet.Normal = true
+			mapSet.ORM = true
+			mapSet.BaseColor = true
+		}
+
 		bakeRes, err := scene.BakeMaps(highSc.Built, lowSc.Built, scene.BakeMapsOptions{
 			Size:       texSize,
 			Maps:       mapSet,
@@ -314,6 +380,23 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		})
 		if err != nil {
 			return err
+		}
+
+		if procOpts != nil {
+			procOpts.AOMap = bakeRes.Images["ao"]
+			procOpts.CurvatureMap = bakeRes.Images["curvature"]
+			procOpts.BaseNormalMap = bakeRes.Images["normal"]
+			procRes, perr := scene.SynthesizeProcTex(*procOpts)
+			if perr != nil {
+				return perr
+			}
+			if err := scene.ApplyProcTexToBuilt(lowSc.Built, procRes, sanitizeFilePart(stem), false); err != nil {
+				return err
+			}
+			bakeRes.Images["basecolor"] = procRes.BaseColor
+			bakeRes.Images["normal"] = procRes.Normal
+			bakeRes.Images["orm"] = procRes.ORM
+			doc.MaterialPreset = string(procRes.Preset)
 		}
 
 		doc.HighTriangles = bakeRes.HighTriangles

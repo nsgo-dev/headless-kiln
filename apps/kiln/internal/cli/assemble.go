@@ -1,0 +1,431 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var assembleCommand = &command{
+	name:    "assemble",
+	args:    "<file.assembly.yaml>",
+	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml",
+	define:  defineAssemble,
+}
+
+type assemblePartSummary struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Source    string `json:"source"`
+	AttachTo  string `json:"attachTo,omitempty"`
+	Material  string `json:"material,omitempty"`
+	Triangles int    `json:"triangles"`
+	Vertices  int    `json:"vertices"`
+	Skinned   bool   `json:"skinned,omitempty"`
+}
+
+type assembleResult struct {
+	result
+	Input       string                     `json:"input"`
+	File        string                     `json:"file,omitempty"`
+	SceneFile   string                     `json:"sceneFile,omitempty"`
+	Bytes       int                        `json:"bytes,omitempty"`
+	Triangles   int                        `json:"triangles"`
+	Vertices    int                        `json:"vertices"`
+	Skins       int                        `json:"skins,omitempty"`
+	Joints      int                        `json:"joints,omitempty"`
+	Parts       []assemblePartSummary      `json:"parts,omitempty"`
+	Attachments []scene.AssemblyAttachment `json:"attachments,omitempty"`
+	Bounds      *scene.Box                 `json:"bounds,omitempty"`
+	Preview     string                     `json:"preview,omitempty"`
+}
+
+func isAssemblyFile(path string) bool {
+	l := strings.ToLower(path)
+	return strings.HasSuffix(l, ".assembly.yaml") || strings.HasSuffix(l, ".assembly.yml")
+}
+
+func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out      string
+		sceneOut string
+		preview  string
+		asJSON   bool
+	)
+	fs.StringVar(&out, "o", "", "output combined .glb `file` (default out/<name>.glb)")
+	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb")
+	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("assemble takes one *.assembly.yaml file, got %d arguments", len(args))
+		}
+		inPath := args[0]
+		if !isAssemblyFile(inPath) {
+			return usagef("%q is not an assembly file: kiln assemble reads *.assembly.yaml", inPath)
+		}
+		raw, err := os.ReadFile(inPath)
+		if err != nil {
+			return err
+		}
+
+		doc := assembleResult{
+			result: result{Version: jsonVersion, Command: "assemble", Diagnostics: []diag.Diagnostic{}},
+			Input:  inPath,
+		}
+
+		asmDoc, ds := scene.ParseAssembly(inPath, raw)
+		if len(ds) > 0 {
+			doc.Diagnostics = ds
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
+		stem = strings.TrimSuffix(stem, ".assembly")
+		if asmDoc.Name == "" {
+			asmDoc.Name = sanitizeFilePart(stem)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+".glb")
+		}
+		if strings.ToLower(filepath.Ext(out)) != ".glb" {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if sceneOut != "" {
+			sl := strings.ToLower(sceneOut)
+			if !strings.HasSuffix(sl, ".scene.yaml") && !strings.HasSuffix(sl, ".scene.yml") {
+				return usagef("-scene %q must end with .scene.yaml or .scene.yml", sceneOut)
+			}
+		}
+
+		baseDir := filepath.Dir(inPath)
+		resolvePartPath := func(rel string) string {
+			if filepath.IsAbs(rel) {
+				return rel
+			}
+			return filepath.Join(baseDir, filepath.FromSlash(rel))
+		}
+
+		// Cache synthesized procedural PBR materials by declared name (or preset shorthand).
+		procCache := make(map[string]*scene.ProcTexResult)
+		getProcMat := func(matName string) (*scene.ProcTexResult, error) {
+			if cached, ok := procCache[matName]; ok {
+				return cached, nil
+			}
+			var opts scene.ProcTexOptions
+			if spec, ok := asmDoc.Materials[matName]; ok {
+				var oerr error
+				opts, oerr = scene.ProcTexOptionsFromAssembly(spec)
+				if oerr != nil {
+					return nil, oerr
+				}
+			} else {
+				preset, perr := scene.ParseProcTexPreset(matName)
+				if perr != nil {
+					return nil, perr
+				}
+				opts = scene.ProcTexOptions{Preset: preset, Size: 512, Scale: 1.0}
+			}
+			res, serr := scene.SynthesizeProcTex(opts)
+			if serr != nil {
+				return nil, fmt.Errorf("material %q: %w", matName, serr)
+			}
+			procCache[matName] = res
+			return res, nil
+		}
+
+		loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+		partSummaries := make([]assemblePartSummary, 0, len(asmDoc.Parts))
+
+		for _, part := range asmDoc.Parts {
+			var (
+				sc      *scene.Scene
+				pdiags  []diag.Diagnostic
+				kind    string
+				srcRel  string
+				skinned bool
+			)
+			switch {
+			case part.Sculpt != "":
+				kind = "sculpt"
+				srcRel = part.Sculpt
+				srcPath := resolvePartPath(part.Sculpt)
+				sc, pdiags, skinned, err = loadAssemblySculpt(srcPath, part)
+			case part.CAD != "":
+				kind = "cad"
+				srcRel = part.CAD
+				srcPath := resolvePartPath(part.CAD)
+				sc, pdiags, err = loadAssemblyCAD(srcPath)
+			default:
+				kind = "model"
+				srcRel = part.Model
+				srcPath := resolvePartPath(part.Model)
+				sc, pdiags, _, err = loadBakeInput(srcPath)
+			}
+			if len(pdiags) > 0 {
+				doc.Diagnostics = append(doc.Diagnostics, pdiags...)
+			}
+			if err != nil {
+				return fmt.Errorf("part %q (%s): %w", part.ID, srcRel, err)
+			}
+			if diag.HasErrors(pdiags) || sc == nil || sc.Built == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+
+			if part.Material != "" {
+				procRes, merr := getProcMat(part.Material)
+				if merr != nil {
+					return fmt.Errorf("part %q: %w", part.ID, merr)
+				}
+				if builtNeedsUVs(sc.Built) {
+					atlasSize := part.TexSize
+					if atlasSize == 0 {
+						atlasSize = procRes.Size
+					}
+					if _, uerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+						UnwrapUV:        true,
+						UnwrapAtlasSize: atlasSize,
+						UnwrapAtlasMax:  max(atlasSize, 2048),
+					}); uerr != nil {
+						return fmt.Errorf("part %q unwrap UVs: %w", part.ID, uerr)
+					}
+				}
+				if err := scene.ApplyProcTexToBuilt(sc.Built, procRes, sanitizeFilePart(part.ID+"_"+part.Material), true); err != nil {
+					return fmt.Errorf("part %q apply material: %w", part.ID, err)
+				}
+			}
+
+			partSummaries = append(partSummaries, assemblePartSummary{
+				ID:        part.ID,
+				Kind:      kind,
+				Source:    srcRel,
+				AttachTo:  part.AttachTo,
+				Material:  part.Material,
+				Triangles: scene.CountVisibleTriangles(sc.Built),
+				Vertices:  countVisibleVertices(sc.Built),
+				Skinned:   skinned || len(sc.Built.Skins) > 0,
+			})
+			loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
+		}
+
+		mergedSc, attachments, err := scene.MergeAssemblyParts(asmDoc.Name, loadedParts)
+		if err != nil {
+			return err
+		}
+
+		outBytes, err := scene.EncodeGLBFull(mergedSc.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+		doc.Parts = partSummaries
+		doc.Attachments = attachments
+		doc.Triangles = scene.CountVisibleTriangles(mergedSc.Built)
+		doc.Vertices = countVisibleVertices(mergedSc.Built)
+		seenSkin := map[*scenemodel.Skin]bool{}
+		for _, sk := range mergedSc.Built.Skins {
+			if sk != nil && !seenSkin[sk] {
+				seenSkin[sk] = true
+				doc.Skins++
+				doc.Joints += len(sk.Joints)
+			}
+		}
+		for _, d := range mergedSc.Built.Drawables {
+			if d != nil && d.Skin != nil && !seenSkin[d.Skin] {
+				seenSkin[d.Skin] = true
+				doc.Skins++
+				doc.Joints += len(d.Skin.Joints)
+			}
+		}
+
+		var bounds math3d.AABB
+		if wb, ok, _ := scene.TargetBounds(mergedSc.Built, ""); ok {
+			bounds = wb
+			doc.Bounds = &scene.Box{
+				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
+				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
+			}
+		}
+
+		if sceneOut != "" {
+			absSceneDir, err := filepath.Abs(filepath.Dir(sceneOut))
+			if err != nil {
+				return err
+			}
+			absGLB, err := filepath.Abs(out)
+			if err != nil {
+				return err
+			}
+			relGLB, err := filepath.Rel(absSceneDir, absGLB)
+			if err != nil {
+				return err
+			}
+			relGLB = filepath.ToSlash(relGLB)
+			sceneYAML := scene.FormatAssemblySceneYAML(asmDoc.Name, relGLB, bounds)
+			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(sceneOut, []byte(sceneYAML)); err != nil {
+				return err
+			}
+			doc.SceneFile = sceneOut
+		}
+
+		if preview != "" && doc.Bounds != nil {
+			syncBuiltMeshIDs(mergedSc.Built)
+			restoreLight := scene.ApplyStudioLighting(mergedSc.Built)
+			defer restoreLight()
+			sess, serr := render.NewSession(mergedSc.Built, render.Options{W: 480, H: 480, MSAA: 4})
+			if serr != nil {
+				return fmt.Errorf("preview session: %w", serr)
+			}
+			defer sess.Close()
+			cam := scene.OrbitCamera(bounds, 32, 22, 0, 38, 1.0)
+			img, _, rerr := sess.Frame(cam)
+			if rerr != nil {
+				return fmt.Errorf("preview render: %w", rerr)
+			}
+			if err := writePNGFile(preview, img); err != nil {
+				return err
+			}
+			doc.Preview = preview
+		}
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d parts, %d triangles, %d skins, %d bytes)\n",
+				doc.File, len(doc.Parts), doc.Triangles, doc.Skins, doc.Bytes)
+			if doc.SceneFile != "" {
+				fmt.Fprintln(a.stdout, doc.SceneFile)
+			}
+			if doc.Preview != "" {
+				fmt.Fprintln(a.stdout, doc.Preview)
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, []diag.Diagnostic, bool, error) {
+	raw, err := os.ReadFile(srcPath)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	sdoc, sdiags := scene.ParseSculpt(srcPath, raw)
+	if len(sdiags) > 0 && diag.HasErrors(sdiags) {
+		return nil, sdiags, false, nil
+	}
+	stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(srcPath), ".yaml"), ".yml")
+	stem = strings.TrimSuffix(stem, ".sculpt")
+	if sdoc.Name == "" {
+		sdoc.Name = sanitizeFilePart(stem)
+	}
+	field, err := scene.CompileSculpt(sdoc, 0)
+	if err != nil {
+		return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, false, nil
+	}
+	var sc *scene.Scene
+	if field.HasShells() {
+		sc, _, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{})
+		if err != nil {
+			return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, false, nil
+		}
+	} else {
+		mesh, _, _, err := field.PolygonizeStats()
+		if err != nil {
+			return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, false, nil
+		}
+		sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+	}
+
+	needUV := part.BakePBR || part.Material != ""
+	atlasSize := part.TexSize
+	if atlasSize == 0 {
+		atlasSize = 512
+	}
+	transform := math3d.Mat4Identity()
+	if needUV {
+		rep, uerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+			UnwrapUV:        true,
+			UnwrapAtlasSize: atlasSize,
+			UnwrapAtlasMax:  max(atlasSize, 2048),
+		})
+		if uerr != nil {
+			return nil, sdiags, false, uerr
+		}
+		transform = rep.Transform
+		if rep.UVAtlasSize > 0 {
+			atlasSize = rep.UVAtlasSize
+		}
+	}
+
+	if _, perr := scene.PaintSculpt(sc, field, transform, true); perr != nil {
+		return nil, sdiags, false, perr
+	}
+	if part.BakePBR {
+		if _, berr := scene.BakeSculptColors(sc, field, transform, atlasSize); berr != nil {
+			return nil, sdiags, false, berr
+		}
+		if _, berr := scene.BakeSculptPBR(sc, field, transform, scene.SculptPBRBakeOptions{
+			Size:              atlasSize,
+			BakeAO:            true,
+			BakeORM:           true,
+			ModulateBaseColor: field.HasAODarken(),
+		}); berr != nil {
+			return nil, sdiags, false, berr
+		}
+		if _, berr := scene.BakeSculptNormals(sc, field, transform, atlasSize); berr != nil {
+			return nil, sdiags, false, berr
+		}
+	}
+
+	skinned := false
+	if field.HasBones() {
+		if _, serr := scene.SkinSculpt(sc, field, transform); serr != nil {
+			return nil, sdiags, false, serr
+		}
+		skinned = true
+	}
+	return sc, sdiags, skinned, nil
+}
+
+func loadAssemblyCAD(srcPath string) (*scene.Scene, []diag.Diagnostic, error) {
+	raw, err := os.ReadFile(srcPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	parsed, diags := cad.Parse(srcPath, raw)
+	if len(diags) > 0 && diag.HasErrors(diags) {
+		return nil, diags, nil
+	}
+	stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(srcPath), ".yaml"), ".yml")
+	stem = strings.TrimSuffix(stem, ".cad")
+	if parsed.Name == "" {
+		parsed.Name = sanitizeFilePart(stem)
+	}
+	asm, compDiags := cad.Compile(parsed)
+	diags = append(diags, compDiags...)
+	if diag.HasErrors(diags) {
+		return nil, diags, nil
+	}
+	return buildCADScene(asm), diags, nil
+}

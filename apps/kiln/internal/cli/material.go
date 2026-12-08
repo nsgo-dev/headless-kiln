@@ -20,14 +20,15 @@ import (
 
 var materialCommand = &command{
 	name:    "material",
-	args:    "<file.material.yaml>",
-	summary: "Render a standalone Blender-style shader ball preview of a *.material.yaml file under calibrated 3-point studio lighting",
+	args:    "[file.material.yaml]",
+	summary: "Render a standalone Blender-style shader ball preview of a *.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting",
 	define:  defineMaterial,
 }
 
 type materialResult struct {
 	result
 	Material    string `json:"material"`
+	Preset      string `json:"preset,omitempty"`
 	Shape       string `json:"shape"`
 	File        string `json:"file,omitempty"`
 	Width       int    `json:"width"`
@@ -40,23 +41,37 @@ type materialResult struct {
 func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	sz := size{W: 480, H: 480}
 	var (
-		out         string
-		shape       string
-		rootDir     string
-		ss          int
-		msaa        int
-		exposureEV  float64
-		tonemap     string
-		renderer    string
-		spp         int
-		bounces     int
-		denoise     bool
-		asJSON      bool
+		out          string
+		shape        string
+		rootDir      string
+		presetStr    string
+		texSize      int
+		seed         int64
+		scale        float64
+		colorHex     string
+		edgeWear     float64
+		creviceGrime float64
+		ss           int
+		msaa         int
+		exposureEV   float64
+		tonemap      string
+		renderer     string
+		spp          int
+		bounces      int
+		denoise      bool
+		asJSON       bool
 	)
 	fs.Var(&sz, "size", "output preview size `WxH`")
 	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
 	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
 	fs.StringVar(&rootDir, "root", "", "project root `dir` for resolving textures inside the material file (default auto-detected)")
+	fs.StringVar(&presetStr, "preset", "", "procedural PBR surface `preset` to synthesize and preview instead of a *.material.yaml file ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
+	fs.IntVar(&texSize, "tex-size", 512, "procedural texture size `N` in texels (power of two in 64..2048; needs -preset)")
+	fs.Int64Var(&seed, "seed", 0, "procedural texture random `seed` (needs -preset)")
+	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -preset)")
+	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` (needs -preset)")
+	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional edge wear intensity in [0, 1] (needs -preset)")
+	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional crevice grime intensity in [0, 1] (needs -preset)")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
@@ -69,8 +84,19 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if len(args) != 1 {
-			return usagef("material takes one *.material.yaml file, got %d arguments", len(args))
+		if presetStr != "" {
+			if len(args) != 0 {
+				return usagef("material with -preset takes no positional file argument, got %d", len(args))
+			}
+		} else {
+			if len(args) != 1 {
+				return usagef("material takes one *.material.yaml file (or -preset <name>), got %d arguments", len(args))
+			}
+			for _, f := range []string{"tex-size", "seed", "scale", "color", "edge-wear", "crevice-grime"} {
+				if set[f] {
+					return usagef("-%s needs -preset", f)
+				}
+			}
 		}
 		shape = strings.ToLower(strings.TrimSpace(shape))
 		switch shape {
@@ -108,50 +134,115 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		matPath := args[0]
-		absMat, err := filepath.Abs(matPath)
-		if err != nil {
-			return err
-		}
-		if _, err := os.Stat(absMat); err != nil {
-			return err
-		}
-		baseDir := rootDir
-		if baseDir == "" {
-			matDir := filepath.Dir(absMat)
-			if strings.EqualFold(filepath.Base(matDir), "materials") {
-				baseDir = filepath.Dir(matDir)
-			} else {
-				baseDir = matDir
+		var (
+			matLabel string
+			procRes  *scene.ProcTexResult
+			sc       *scene.Scene
+			ds       []diag.Diagnostic
+		)
+		if presetStr != "" {
+			preset, perr := scene.ParseProcTexPreset(presetStr)
+			if perr != nil {
+				return usagef("%v", perr)
+			}
+			if !scene.IsValidBakeSize(texSize) {
+				return usagef("-tex-size must be a power of two between 64 and 2048, got %d", texSize)
+			}
+			if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+				return usagef("-scale must be positive, got %v", scale)
+			}
+			opts := scene.ProcTexOptions{
+				Preset: preset,
+				Size:   texSize,
+				Seed:   seed,
+				Scale:  scale,
+			}
+			if colorHex != "" {
+				c, cerr := scene.ParseHexColorRGB(colorHex)
+				if cerr != nil {
+					return usagef("-color: %v", cerr)
+				}
+				opts.BaseColor = &c
+			}
+			if set["edge-wear"] {
+				if math.IsNaN(edgeWear) || math.IsInf(edgeWear, 0) || edgeWear < 0 || edgeWear > 1 {
+					return usagef("-edge-wear must be in [0, 1], got %v", edgeWear)
+				}
+				opts.EdgeWear = &edgeWear
+			}
+			if set["crevice-grime"] {
+				if math.IsNaN(creviceGrime) || math.IsInf(creviceGrime, 0) || creviceGrime < 0 || creviceGrime > 1 {
+					return usagef("-crevice-grime must be in [0, 1], got %v", creviceGrime)
+				}
+				opts.CreviceGrime = &creviceGrime
+			}
+			var serr error
+			procRes, serr = scene.SynthesizeProcTex(opts)
+			if serr != nil {
+				return serr
+			}
+			matLabel = string(preset)
+			if out == "" {
+				out = filepath.Join("out", string(preset)+"-preview.png")
+			}
+			stageYAML := buildMaterialStageYAML(shape, "")
+			var lerr error
+			sc, ds, lerr = scene.LoadBytes("_kiln_material_preview.scene.yaml", []byte(stageYAML), scene.LoadOptions{})
+			if lerr != nil && sc == nil {
+				return lerr
+			}
+			if sc != nil && sc.Built != nil {
+				applyProcTexToSpecimen(sc.Built, procRes, string(preset))
 			}
 		} else {
-			baseDir, err = filepath.Abs(baseDir)
+			matPath := args[0]
+			matLabel = matPath
+			absMat, err := filepath.Abs(matPath)
 			if err != nil {
 				return err
 			}
-		}
-		relMat, err := filepath.Rel(baseDir, absMat)
-		if err != nil || strings.HasPrefix(relMat, "..") {
-			baseDir = filepath.Dir(absMat)
-			relMat = filepath.Base(absMat)
-		}
-		relMat = filepath.ToSlash(relMat)
+			if _, err := os.Stat(absMat); err != nil {
+				return err
+			}
+			baseDir := rootDir
+			if baseDir == "" {
+				matDir := filepath.Dir(absMat)
+				if strings.EqualFold(filepath.Base(matDir), "materials") {
+					baseDir = filepath.Dir(matDir)
+				} else {
+					baseDir = matDir
+				}
+			} else {
+				baseDir, err = filepath.Abs(baseDir)
+				if err != nil {
+					return err
+				}
+			}
+			relMat, err := filepath.Rel(baseDir, absMat)
+			if err != nil || strings.HasPrefix(relMat, "..") {
+				baseDir = filepath.Dir(absMat)
+				relMat = filepath.Base(absMat)
+			}
+			relMat = filepath.ToSlash(relMat)
 
-		if out == "" {
-			stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(matPath), ".yaml"), ".yml")
-			stem = strings.TrimSuffix(stem, ".material")
-			out = filepath.Join("out", stem+"-preview.png")
-		}
+			if out == "" {
+				stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(matPath), ".yaml"), ".yml")
+				stem = strings.TrimSuffix(stem, ".material")
+				out = filepath.Join("out", stem+"-preview.png")
+			}
 
-		stageYAML := buildMaterialStageYAML(shape, relMat)
-		logicalPath := filepath.Join(baseDir, "_kiln_material_preview.scene.yaml")
-		sc, ds, err := scene.LoadBytes(logicalPath, []byte(stageYAML), scene.LoadOptions{FS: os.DirFS(baseDir)})
-		if err != nil && sc == nil {
-			return err
+			stageYAML := buildMaterialStageYAML(shape, relMat)
+			logicalPath := filepath.Join(baseDir, "_kiln_material_preview.scene.yaml")
+			var lerr error
+			sc, ds, lerr = scene.LoadBytes(logicalPath, []byte(stageYAML), scene.LoadOptions{FS: os.DirFS(baseDir)})
+			if lerr != nil && sc == nil {
+				return lerr
+			}
 		}
 		doc := materialResult{
 			result:   result{Version: jsonVersion, Command: "material", Diagnostics: ds},
-			Material: matPath,
+			Material: matLabel,
+			Preset:   presetStr,
 			Shape:    shape,
 			Width:    sz.W,
 			Height:   sz.H,
@@ -230,35 +321,36 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 func buildMaterialStageYAML(shape, relMat string) string {
+	matLine := ""
+	if relMat != "" {
+		matLine = fmt.Sprintf("\n        material: %q", relMat)
+	}
 	var objSpec string
 	switch shape {
 	case "box":
 		objSpec = fmt.Sprintf(`      - id: specimen
         "y": 0.5
         rotY: 0.55
-        mesh: box
-        material: %q`, relMat)
+        mesh: box%s`, matLine)
 	case "torus":
 		objSpec = fmt.Sprintf(`      - id: specimen
         "y": 0.52
         rotX: 0.55
-        rotY: 0.35
-        material: %q
+        rotY: 0.35%s
         csg:
           shape: torus
           radius: 0.36
           tubeRadius: 0.16
           segments: 48
-          rings: 24`, relMat)
+          rings: 24`, matLine)
 	case "cylinder":
 		objSpec = fmt.Sprintf(`      - id: specimen
-        "y": 0.5
-        material: %q
+        "y": 0.5%s
         csg:
           shape: cylinder
           radius: 0.44
           height: 1.0
-          segments: 48`, relMat)
+          segments: 48`, matLine)
 	case "capsule":
 		objSpec = fmt.Sprintf(`      - id: specimen
         "y": 0.55
@@ -266,25 +358,22 @@ func buildMaterialStageYAML(shape, relMat string) string {
         scaleX: 0.65
         scaleY: 0.65
         scaleZ: 0.65
-        mesh: capsule
-        material: %q`, relMat)
+        mesh: capsule%s`, matLine)
 	case "plane":
 		objSpec = fmt.Sprintf(`      - id: specimen
         "y": 0.55
         rotX: 0.85
         scaleX: 1.15
         scaleZ: 1.15
-        mesh: plane
-        material: %q`, relMat)
+        mesh: plane%s`, matLine)
 	default: // sphere
 		objSpec = fmt.Sprintf(`      - id: specimen
-        "y": 0.5
-        material: %q
+        "y": 0.5%s
         csg:
           shape: sphere
           radius: 0.5
           segments: 48
-          rings: 32`, relMat)
+          rings: 32`, matLine)
 	}
 	return fmt.Sprintf(`version: 4
 name: MaterialPreview
