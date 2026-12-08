@@ -24,8 +24,13 @@ func (f *SculptField) Bounds() math3d.AABB {
 
 // Silhouette is the field's exact silhouette in a w x h view of the orthographic camera cam: for every pixel, whether the ray through its centre (OrthoPixelRay) meets the surface, and the distance along the ray from its origin to the first point where the field is not positive, NaN on a miss. It reads the field itself rather than a polygonized mesh, so it is the surface before smoothing, which can differ from an exported mesh by up to about one voxel.
 //
-// The view is split into 8x8-pixel tiles and each tile's rays into depth slabs. The field's interval bound over a ball holding a block of rays and depths skips the blocks the surface cannot cross; the others are split, across their pixels while those are wider than the block is deep and otherwise in depth, front half first, until each is one ray over at most half a voxel, whose far end is sampled with only the primitives the bound kept, and the first sign change is bisected. Every ray is therefore sampled at least every half voxel wherever the surface can be, as Polygonize samples it, and a ray crossing the surface over less than that can be missed. Tiles run in parallel and write only their own pixels, so the result does not depend on scheduling.
+// The view is split into 8x8-pixel tiles and each tile's rays into depth slabs. The field's interval bound over a ball holding a block of rays and depths skips the blocks the surface cannot cross; the others are split, across their pixels while those are wider than the block is deep and otherwise in depth, front half first, until each is one ray over at most half a voxel, whose far end is sampled with only the primitives the bound kept, and the first sign change is bisected (rayLeaf). Every ray is therefore sampled at least every half voxel wherever the surface can be, as Polygonize samples it, and a ray crossing the surface over less than that can be missed. Where detail lets the field change faster than 1 per metre, up to its Lipschitz bound L (Lipschitz), a crossing can be L times shorter for the same depth, so each such stretch is also halved, front half first, down to a quarter of half a voxel over L, wherever the bound cannot rule a crossing out between its two ends. Tiles run in parallel and write only their own pixels, so the result does not depend on scheduling.
 func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, depth []float64) {
+	return f.silhouette(cam, w, h, f.Lipschitz())
+}
+
+// silhouette is Silhouette for a field whose distance changes by at most lip per metre; a lip of 1 samples each half-voxel stretch at its far end only.
+func (f *SculptField) silhouette(cam *scene3d.Camera, w, h int, lip float64) (mask []bool, depth []float64) {
 	mask = make([]bool, w*h)
 	depth = make([]float64, w*h)
 	for i := range depth {
@@ -94,9 +99,9 @@ func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, de
 			single := x1-x0 == 1 && y1-y0 == 1
 			if single && t1-t0 <= step {
 				i := y0*w + x0
-				if f.rayField(keep, mid, dir, t1) <= 0 {
+				if t, ok := f.rayLeaf(keep, mid, dir, t0, t1, step, lip); ok {
 					mask[i] = true
-					depth[i] = f.bisectSurface(keep, mid, dir, t0, t1)
+					depth[i] = t
 				}
 				return
 			}
@@ -131,6 +136,41 @@ func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, de
 		}
 	})
 	return mask, depth
+}
+
+// rayLeaf looks for the surface on depths [t0, t1] of the ray from o along dir, the field positive at t0, at most step long: with lip 1 only where the field at t1 is not positive, and otherwise also inside, through rayRefine. It returns the depth of the first crossing it finds, bisected.
+func (f *SculptField) rayLeaf(keep *sculptKeep, o, dir [3]float64, t0, t1, step, lip float64) (float64, bool) {
+	f1 := f.rayField(keep, o, dir, t1)
+	if lip <= 1 {
+		if f1 <= 0 {
+			return f.bisectSurface(keep, o, dir, t0, t1), true
+		}
+		return 0, false
+	}
+	return f.rayRefine(keep, o, dir, t0, f.rayField(keep, o, dir, t0), t1, f1, step/(4*lip), lip)
+}
+
+// rayRefine finds the first crossing on [t0, t1], where the field is f0 > 0 and f1: a field changing by at most lip per metre has none where f0 + f1 > lip (t1 - t0); otherwise the stretch is halved, front half first, down to floor long, where a stretch ending at or below 0 is bisected.
+func (f *SculptField) rayRefine(keep *sculptKeep, o, dir [3]float64, t0, f0, t1, f1, floor, lip float64) (float64, bool) {
+	if f0+f1 > lip*(t1-t0) {
+		return 0, false
+	}
+	if t1-t0 <= floor {
+		if f1 <= 0 {
+			return f.bisectSurface(keep, o, dir, t0, t1), true
+		}
+		return 0, false
+	}
+	tm := (t0 + t1) / 2
+	fm := f.rayField(keep, o, dir, tm)
+	if t, ok := f.rayRefine(keep, o, dir, t0, f0, tm, fm, floor, lip); ok {
+		return t, true
+	}
+	if fm <= 0 {
+		// The front half ends inside without a crossing found at its floor only when fm is within rounding of 0.
+		return f.bisectSurface(keep, o, dir, t0, tm), true
+	}
+	return f.rayRefine(keep, o, dir, tm, fm, t1, f1, floor, lip)
 }
 
 // rayField is the field, folding only the primitives keep lists, at depth t along the ray from o in direction dir.

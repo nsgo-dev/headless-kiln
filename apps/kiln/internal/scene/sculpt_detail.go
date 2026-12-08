@@ -994,3 +994,112 @@ func (f *SculptField) finestDetail() float64 {
 	})
 	return m
 }
+
+// perlinSlope bounds improved Perlin noise's slope per lattice unit: along each axis at most 1 + 7.5 (the gradients' share is at most 1, and the fade's slope, at most 15/8, times a corner difference of at most 4), so at most 8.5·√3 in all, though 3.2 is the most seen. A Worley distance F1 or F2 changes by at most 1 per lattice unit, so F2 - F1 by at most 2.
+const perlinSlope = 8.5 * 1.7320508075688772
+
+// slope bounds how fast the layer's displacement amp·mask·n changes per unit of its frame: the pattern's slope through its flow's map (at most 4 toward a point, 1 + the side vectors' turn per unit length times the tube's reach along a tube), plus amp times the mask's slope, 1.5 / falloff times the region's own.
+func (l *detailLayer) slope() float64 {
+	// octaves is the multi-octave sum's slope over its first octave's: octave i weighs gain^i at lacunarity^i times the frequency, and the sum is divided by the weights' sum.
+	lac, gain := l.lacunarity, l.gain
+	if lac == 0 {
+		lac = 2
+	}
+	if gain == 0 {
+		gain = 0.5
+	}
+	var num, den float64
+	w, f := 1.0, 1.0
+	for range l.octaves {
+		num += w * f
+		den += w
+		w *= gain
+		f *= lac
+	}
+	octaves := num / den
+	var g float64
+	switch l.kind {
+	case detailStripes:
+		g = 2 * math.Pi * l.inv
+	case detailVoronoi:
+		// 1 - 2·min(1, F1), or the cracks pattern with ridge.
+		g = 2 * l.inv * octaves
+		if l.ridge {
+			g = 8 * l.inv * octaves
+		}
+	case detailCracks:
+		// 2·min(1, 2·(F2 - F1)) - 1.
+		g = 8 * l.inv * octaves
+	default:
+		g = perlinSlope * l.inv * octaves
+	}
+	// A ridge folds the pattern with 1 - 2·abs(n), doubling its slope.
+	if l.kind == detailRidged || (l.ridge && l.kind != detailVoronoi) {
+		g *= 2
+	}
+	switch l.flow {
+	case flowToward:
+		if l.kind != detailStripes {
+			g *= 4
+		}
+	case flowTube:
+		turn := 0.0
+		for j := range l.tube.segs {
+			sg := &l.tube.segs[j]
+			if sg.b2 > 1e-24 {
+				turn = max(turn, norm3(sg.ds)/math.Sqrt(sg.b2))
+			}
+		}
+		// The offsets reach the tube's largest radius plus half-width, plus the layer's own amplitude; the side vector's turn moves them by that much per unit turn, and normalising it can double that.
+		g *= 1 + 2*turn*(l.tube.all.pad+l.amp)
+	}
+	s := l.amp * g
+	if l.region != nil {
+		lr := l.region.lipschitz()
+		if l.region.shape == "ellipsoid" {
+			r := l.region.radii
+			lr = max(r[0], r[1], r[2]) / min(r[0], r[1], r[2])
+		}
+		s += l.amp * 1.5 / l.falloff * lr
+	}
+	return s
+}
+
+// slope bounds how fast the detail's mesh layers, and its normal layers too with normals, change the distance per metre: their slopes added, unchanged by the frame's scale, which scales the amplitudes and the wavelengths alike.
+func (c *compiledDetail) slope(normals bool) float64 {
+	var s float64
+	for i := range c.layers {
+		if !c.layers[i].normal || normals {
+			s += c.layers[i].slope()
+		}
+	}
+	return s
+}
+
+// Lipschitz bounds how fast the field's distance changes per metre, taking every primitive's own distance to change by at most 1 as the samplers do: 1 plus the steepest primitive's detail, the steepest group's detail and the document's detail, which a smooth or hard union, subtraction or intersection of operands never exceeds; a sharpWith seam, whose blend radius follows its neighbours' distances, can add up to 3/4 of that. It is 1 for a field without detail or seams.
+func (f *SculptField) Lipschitz() float64 {
+	if f.noDetail {
+		return 1
+	}
+	var ps, gs float64
+	pairs := false
+	for i := range f.prims {
+		if c := f.prims[i].detail; c != nil {
+			ps = max(ps, c.slope(f.normalLayers))
+		}
+		pairs = pairs || len(f.prims[i].pairs) > 0
+	}
+	for g := range f.groups {
+		if c := f.groups[g].detail; c != nil {
+			gs = max(gs, c.slope(f.normalLayers))
+		}
+	}
+	l := 1 + ps + gs
+	if f.detail != nil {
+		l += f.detail.slope(f.normalLayers)
+	}
+	if pairs {
+		l *= 1.75
+	}
+	return l
+}
