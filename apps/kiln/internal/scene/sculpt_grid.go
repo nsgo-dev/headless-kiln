@@ -60,8 +60,8 @@ func capsuleInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 	l := p.lipschitz()
 	lo, hi = d-l*r, d+l*r
 	seg := capsuleSegmentDistance(p, x, y, z)
-	rmin, rmax := math.Min(p.r1, p.r2), math.Max(p.r1, p.r2)
-	return math.Max(lo, math.Max(0, seg-r)-rmax), math.Min(hi, seg+r-rmin)
+	rmin, rmax := min(p.r1, p.r2), max(p.r1, p.r2)
+	return max(lo, max(0, seg-r)-rmax), min(hi, seg+r-rmin)
 }
 
 // capsuleSegmentDistance is the distance from (x, y, z) to the capsule's segment, computed as evalPrim computes it before subtracting the radius.
@@ -81,14 +81,14 @@ func capsuleSegmentDistance(p *compiledPrim, x, y, z float64) float64 {
 func ellipsoidInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 	px, py, pz := p.local(x, y, z)
 	rx, ry, rz := p.radii[0], p.radii[1], p.radii[2]
-	rmin, rmax := math.Min(rx, math.Min(ry, rz)), math.Max(rx, math.Max(ry, rz))
+	rmin, rmax := min(rx, min(ry, rz)), max(rx, max(ry, rz))
 	k0 := math.Sqrt(sq(px/rx) + sq(py/ry) + sq(pz/rz))
 	k1 := math.Sqrt(sq(px/(rx*rx)) + sq(py/(ry*ry)) + sq(pz/(rz*rz)))
-	k0lo, k0hi := math.Max(0, k0-r/rmin), k0+r/rmin
-	k1lo, k1hi := math.Max(0, k1-r/(rmin*rmin)), k1+r/(rmin*rmin)
+	k0lo, k0hi := max(0, k0-r/rmin), k0+r/rmin
+	k1lo, k1hi := max(0, k1-r/(rmin*rmin)), k1+r/(rmin*rmin)
 	g1, g2 := rmin, rmax
 	if k0lo > 1e-6 && k1lo > 0 {
-		g1, g2 = math.Max(g1, k0lo/k1hi), math.Min(g2, k0hi/k1lo)
+		g1, g2 = max(g1, k0lo/k1hi), min(g2, k0hi/k1lo)
 	}
 	a1, a2 := k0lo-1, k0hi-1
 	lo, hi = a1*g1, a2*g2
@@ -100,7 +100,7 @@ func ellipsoidInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 	}
 	if k0lo <= 1e-6 {
 		// evalPrim returns -rmin at the centre itself, where the estimate is undefined.
-		lo, hi = math.Min(lo, -rmin), math.Max(hi, -rmin)
+		lo, hi = min(lo, -rmin), max(hi, -rmin)
 	}
 	return lo, hi
 }
@@ -118,9 +118,10 @@ func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64, segs *[]in
 		mz = -z
 	}
 	if cp.tube != nil {
-		centres := [][3]float64{{x, y, z}}
+		cs := [2][3]float64{{x, y, z}, {mx, my, mz}}
+		centres := cs[:1]
 		if cp.mirrorAxis != "" {
-			centres = append(centres, [3]float64{mx, my, mz})
+			centres = cs[:2]
 		}
 		lo, hi = cp.tube.bound(centres, r, segs)
 		return lo - sculptMargin(lo), hi + sculptMargin(hi)
@@ -130,7 +131,24 @@ func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64, segs *[]in
 		return lo, hi
 	}
 	mlo, mhi := primInterval(cp, mx, my, mz, r)
-	return math.Min(lo, mlo), math.Min(hi, mhi)
+	return min(lo, mlo), min(hi, mhi)
+}
+
+// tubeDrops reports whether tube primitive i, a union, loses by at least band to hi everywhere in the ball of radius r about (x, y, z), judged from the sphere holding the whole tube. Its lower bound never exceeds the one primDistanceInterval gives, so when it drops the tube, foldInterval would have dropped it too, and the fold comes out exactly the same without bounding the tube's chunks and sub-segments.
+func (f *SculptField) tubeDrops(i int, x, y, z, r, hi, band float64) bool {
+	cp := &f.prims[i]
+	if cp.tube == nil || cp.op != "union" {
+		return false
+	}
+	cs := [2][3]float64{{x, y, z}, {x, y, z}}
+	centres := cs[:1]
+	if ax := axisIdx(cp.mirrorAxis); cp.mirrorAxis != "" {
+		cs[1][ax] = -cs[1][ax]
+		centres = cs[:2]
+	}
+	lo := cp.tube.lower(centres, r)
+	lo -= sculptMargin(lo)
+	return lo >= hi+band+sculptMargin(hi)
 }
 
 // sculptKeep is what a region's bound keeps: the primitives that can change the field there, in file order, and for each kept tube the sub-segments that can be its nearest there, so a long tube costs a few sub-segments per sample rather than all of them.
@@ -139,6 +157,8 @@ type sculptKeep struct {
 	// segs holds the kept tubes' sub-segments one after another, and span[k] is prims[k]'s range in it, empty for every other shape.
 	segs []int32
 	span [][2]int32
+	// los is boundIn's scratch space for a tube's sub-segment lower bounds, kept with the list so it is allocated once.
+	los []float64
 }
 
 // reset empties k for reuse.
@@ -167,6 +187,7 @@ func sminTerm(k float64) float64 {
 //
 // A kept tube also keeps only its sub-segments that can be nearest in the ball (primDistanceInterval), which gives it exactly its whole distance there.
 func (f *SculptField) bound(x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
+
 	return f.boundBands(x, y, z, r, keep, false)
 }
 
@@ -202,6 +223,9 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 		}
 		if cp.group < 0 {
 			n++
+			if i != 0 && f.tubeDrops(i, x, y, z, r, hi, dropBand(cp.k, cp.cb, color && cp.paints)) {
+				continue
+			}
 			start := int32(len(keep.segs))
 			plo, phi := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
 			if i == 0 {
@@ -225,6 +249,9 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 		var glo, ghi float64
 		for mi, m := range g.members {
 			mcp := &f.prims[m]
+			if mi != 0 && f.tubeDrops(int(m), x, y, z, r, ghi, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))) {
+				continue
+			}
 			start := int32(len(keep.segs))
 			plo, phi := f.primDistanceInterval(int(m), x, y, z, r, &keep.segs)
 			if mi == 0 {
@@ -255,7 +282,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 func dropBand(k, cb float64, painted bool) float64 {
 	band := sminTerm(k)
 	if painted {
-		band = math.Max(band, sminTerm(cb))
+		band = max(band, sminTerm(cb))
 	}
 	return band
 }
@@ -283,6 +310,7 @@ func foldInterval(lo, hi, plo, phi float64, op string, k, band float64) (drop bo
 
 // sdfOf is SDF folding only the primitives keep lists, and of each tube only the sub-segments it lists, which bound returns for a region; inside that region it equals SDF exactly. A nil keep folds every primitive.
 func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
+
 	d, gd := 1e9, 0.0
 	n := f.foldLen(keep)
 	for kn := range n {
@@ -639,4 +667,93 @@ func (g *sculptGrid) sampledTriangles() int {
 		total += n
 	}
 	return 2 * total
+}
+
+// boundIn is bound over the ball of radius r about (x, y, z), folding only what parent keeps: the primitives of parent, and of each kept tube only its kept sub-segments. parent must be what bound or boundIn kept for a region holding every point the caller samples with keep; there the field parent folds equals the sculpt's, so the bound and keep this returns are exact for those points, as bound's are for its whole ball, while costing only the primitives and sub-segments parent kept. Paint primitives are never kept.
+func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
+
+	keep.reset()
+	n := len(parent.prims)
+	for kn := 0; kn < n; {
+		i := int(parent.prims[kn])
+		cp := &f.prims[i]
+		if cp.group < 0 {
+			start := int32(len(keep.segs))
+			plo, phi := f.primIntervalIn(i, parent.tubeSegs(kn), x, y, z, r, &keep.segs, &keep.los)
+			kn++
+			if i == 0 {
+				lo, hi = plo, phi
+				keep.prims = append(keep.prims, 0)
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+				continue
+			}
+			var drop bool
+			if drop, lo, hi = foldInterval(lo, hi, plo, phi, cp.op, cp.k, sminTerm(cp.k)); drop {
+				keep.segs = keep.segs[:start]
+				continue
+			}
+			keep.prims = append(keep.prims, int32(i))
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+			continue
+		}
+		g := &f.groups[cp.group]
+		prims, segs := len(keep.prims), len(keep.segs)
+		var glo, ghi float64
+		// The group's kept members follow one another in parent, its first member always among them.
+		for first := true; kn < n && f.prims[parent.prims[kn]].group == cp.group; first = false {
+			m := parent.prims[kn]
+			mcp := &f.prims[m]
+			start := int32(len(keep.segs))
+			plo, phi := f.primIntervalIn(int(m), parent.tubeSegs(kn), x, y, z, r, &keep.segs, &keep.los)
+			kn++
+			if first {
+				glo, ghi = plo, phi
+			} else {
+				var drop bool
+				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, sminTerm(mcp.k)); drop {
+					keep.segs = keep.segs[:start]
+					continue
+				}
+			}
+			keep.prims = append(keep.prims, m)
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+		}
+		if g.members[0] == 0 {
+			lo, hi = glo, ghi
+			continue
+		}
+		var drop bool
+		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, sminTerm(g.k)); drop {
+			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
+		}
+	}
+	return lo, hi
+}
+
+// primIntervalIn is primDistanceInterval over the ball of radius r about (x, y, z), a tube's taken over only the sub-segments within lists, of which it appends to segs those that can be the nearest in the ball; los is scratch space for their lower bounds. Every other shape ignores within.
+func (f *SculptField) primIntervalIn(i int, within []int32, x, y, z, r float64, segs *[]int32, los *[]float64) (lo, hi float64) {
+	cp := &f.prims[i]
+	if cp.tube == nil {
+		return f.primDistanceInterval(i, x, y, z, r, nil)
+	}
+	cs := [2][3]float64{{x, y, z}, {x, y, z}}
+	centres := cs[:1]
+	if cp.mirrorAxis != "" {
+		ax := axisIdx(cp.mirrorAxis)
+		cs[1][ax] = -cs[1][ax]
+		centres = cs[:2]
+	}
+	lo, hi = math.Inf(1), math.Inf(1)
+	*los = (*los)[:0]
+	for _, j := range within {
+		jlo, jhi := cp.tube.segInterval(j, centres, r)
+		lo, hi = min(lo, jlo), min(hi, jhi)
+		*los = append(*los, jlo)
+	}
+	for k, j := range within {
+		if jlo := (*los)[k]; jlo-sculptMargin(jlo) <= hi+sculptMargin(hi) {
+			*segs = append(*segs, j)
+		}
+	}
+	return lo - sculptMargin(lo), hi + sculptMargin(hi)
 }

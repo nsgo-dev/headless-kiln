@@ -7,12 +7,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 )
 
-// Silhouette bounds the field over tiles of silhouetteTile pixels a side and splits the ones the surface can cross until a block is at most silhouetteLeaf pixels a side and silhouetteLeafSteps half voxels deep, which it samples.
-const (
-	silhouetteTile      = 8
-	silhouetteLeaf      = 4
-	silhouetteLeafSteps = 16
-)
+// Silhouette bounds the field over tiles of silhouetteTile pixels a side, each cut into depth slabs, and splits a block the surface can cross across its pixels or its depth, whichever is the larger, down to stretches of a single ray at most half a voxel long, which it samples.
+const silhouetteTile = 8
 
 // Bounds is the box the field is sampled in, which holds the whole surface with a margin of a few voxels.
 func (f *SculptField) Bounds() math3d.AABB {
@@ -28,7 +24,7 @@ func (f *SculptField) Bounds() math3d.AABB {
 
 // Silhouette is the field's exact silhouette in a w x h view of the orthographic camera cam: for every pixel, whether the ray through its centre (OrthoPixelRay) meets the surface, and the distance along the ray from its origin to the first point where the field is not positive, NaN on a miss. It reads the field itself rather than a polygonized mesh, so it is the surface before smoothing, which can differ from an exported mesh by up to about one voxel.
 //
-// The view is split into 8x8-pixel tiles and each tile's rays into depth slabs; the field's interval bound over a ball holding a slab skips the slabs the surface cannot cross, and inside the others each ray is sampled every half voxel with only the primitives the bound kept, then the first sign change is bisected. A ray crossing the surface over less than half a voxel can be missed, as Polygonize misses it. Tiles run in parallel and write only their own pixels, so the result does not depend on scheduling.
+// The view is split into 8x8-pixel tiles and each tile's rays into depth slabs. The field's interval bound over a ball holding a block of rays and depths skips the blocks the surface cannot cross; the others are split, across their pixels while those are wider than the block is deep and otherwise in depth, front half first, until each is one ray over at most half a voxel, whose far end is sampled with only the primitives the bound kept, and the first sign change is bisected. Every ray is therefore sampled at least every half voxel wherever the surface can be, as Polygonize samples it, and a ray crossing the surface over less than that can be missed. Tiles run in parallel and write only their own pixels, so the result does not depend on scheduling.
 func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, depth []float64) {
 	mask = make([]bool, w*h)
 	depth = make([]float64, w*h)
@@ -62,10 +58,11 @@ func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, de
 		if enter > leave {
 			return
 		}
-		var keep sculptKeep
-		// visit bounds the field over the ball holding the pixel centres of [x0, x1) x [y0, y1) over depths [t0, t1]; where the surface can cross it, it splits the block into its quadrants and the depth range into halves, front half first so each pixel meets its depths in order, until a block of at most silhouetteLeaf pixels a side and silhouetteLeafSteps half voxels of depth remains, whose pixels are sampled every half voxel.
-		var visit func(x0, y0, x1, y1 int, t0, t1 float64)
-		visit = func(x0, y0, x1, y1 int, t0, t1 float64) {
+		// keeps[l] is what the bound of the block at recursion level l kept, from which its sub-blocks bound only what it kept (boundIn); level 0 bounds the whole field.
+		var keeps []*sculptKeep
+		// visit bounds the field over the ball holding the rays through the pixel centres of [x0, x1) x [y0, y1) over depths [t0, t1]. Where the surface can cross it, it splits the block across its pixels while their centres spread wider than the block is deep, and otherwise in depth, front half first, so each ray meets its depths in order; one ray over at most half a voxel is sampled at its far end, the near end being known outside already.
+		var visit func(level, x0, y0, x1, y1 int, t0, t1 float64)
+		visit = func(level, x0, y0, x1, y1 int, t0, t1 float64) {
 			open := false
 			for y := y0; y < y1 && !open; y++ {
 				for x := x0; x < x1 && !open; x++ {
@@ -75,64 +72,62 @@ func (f *SculptField) Silhouette(cam *scene3d.Camera, w, h int) (mask []bool, de
 			if !open {
 				return
 			}
-			halfW, halfH := (float64(x1-x0)/2)*pw, (float64(y1-y0)/2)*ph
-			r := math.Sqrt(halfW*halfW + halfH*halfH + (t1-t0)*(t1-t0)/4)
+			spanW, spanH := float64(x1-x0-1)*pw, float64(y1-y0-1)*ph
+			r := math.Sqrt(spanW*spanW+spanH*spanH+(t1-t0)*(t1-t0)) / 2
 			r += sculptMargin(r)
 			mid, _ := OrthoPixelRay(cam, w, h, float64(x0+x1)/2, float64(y0+y1)/2)
 			c := vec3Add(mid, vec3Scale(dir, (t0+t1)/2))
-			keep.reset()
-			if lo, _ := f.bound(c[0], c[1], c[2], r, &keep); lo > 0 {
+			if level == len(keeps) {
+				keeps = append(keeps, &sculptKeep{})
+			}
+			keep := keeps[level]
+			var lo float64
+			if level == 0 {
+				keep.reset()
+				lo, _ = f.bound(c[0], c[1], c[2], r, keep)
+			} else {
+				lo, _ = f.boundIn(keeps[level-1], c[0], c[1], c[2], r, keep)
+			}
+			if lo > 0 {
 				return
 			}
-			if x1-x0 > silhouetteLeaf || y1-y0 > silhouetteLeaf || t1-t0 > silhouetteLeafSteps*step {
+			single := x1-x0 == 1 && y1-y0 == 1
+			if single && t1-t0 <= step {
+				i := y0*w + x0
+				if f.rayField(keep, mid, dir, t1) <= 0 {
+					mask[i] = true
+					depth[i] = f.bisectSurface(keep, mid, dir, t0, t1)
+				}
+				return
+			}
+			if !single && math.Max(spanW, spanH) >= t1-t0 {
+				// Split across the pixels, in raster order: the quadrants are disjoint rays, so each still meets its depths in order.
 				xm, ym := (x0+x1+1)/2, (y0+y1+1)/2
-				halves, tm := 1, t1
-				if t1-t0 > silhouetteLeafSteps*step {
-					halves, tm = 2, (t0+t1)/2
+				if x1-x0 == 1 {
+					xm = x1
 				}
-				for hv := range halves {
-					a, b := t0, tm
-					if hv == 1 {
-						a, b = tm, t1
-					}
-					visit(x0, y0, xm, ym, a, b)
+				if y1-y0 == 1 {
+					ym = y1
+				}
+				visit(level+1, x0, y0, xm, ym, t0, t1)
+				if xm < x1 {
+					visit(level+1, xm, y0, x1, ym, t0, t1)
+				}
+				if ym < y1 {
+					visit(level+1, x0, ym, xm, y1, t0, t1)
 					if xm < x1 {
-						visit(xm, y0, x1, ym, a, b)
-					}
-					if ym < y1 {
-						visit(x0, ym, xm, y1, a, b)
-						if xm < x1 {
-							visit(xm, ym, x1, y1, a, b)
-						}
+						visit(level+1, xm, ym, x1, y1, t0, t1)
 					}
 				}
 				return
 			}
-			n := max(1, int(math.Ceil((t1-t0)/step)))
-			for y := y0; y < y1; y++ {
-				for x := x0; x < x1; x++ {
-					if mask[y*w+x] {
-						continue
-					}
-					o, _ := OrthoPixelRay(cam, w, h, float64(x)+0.5, float64(y)+0.5)
-					ft, found := t0, f.rayField(&keep, o, dir, t0) <= 0
-					for s, prevT := 1, t0; s <= n && !found; s++ {
-						ct := t0 + (t1-t0)*float64(s)/float64(n)
-						if f.rayField(&keep, o, dir, ct) <= 0 {
-							ft, found = f.bisectSurface(&keep, o, dir, prevT, ct), true
-						}
-						prevT = ct
-					}
-					if found {
-						mask[y*w+x] = true
-						depth[y*w+x] = ft
-					}
-				}
-			}
+			tm := (t0 + t1) / 2
+			visit(level+1, x0, y0, x1, y1, t0, tm)
+			visit(level+1, x0, y0, x1, y1, tm, t1)
 		}
 		slab := max(16*step, 2*math.Hypot(float64(x1-x0)*pw/2, float64(y1-y0)*ph/2))
 		for t0 := enter; t0 < leave; t0 += slab {
-			visit(x0, y0, x1, y1, t0, min(t0+slab, leave))
+			visit(0, x0, y0, x1, y1, t0, min(t0+slab, leave))
 		}
 	})
 	return mask, depth

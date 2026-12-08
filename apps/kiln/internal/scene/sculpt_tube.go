@@ -73,6 +73,8 @@ type compiledTube struct {
 	// section is the cross-section and edge the fraction of the radius its rim keeps, for a lens or ellipse.
 	section uint8
 	edge    float64
+	// all bounds every chunk: each chunk's sphere lies within all.rad of all.c, and all.pad is their largest pad.
+	all tubeChunk
 }
 
 // dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
@@ -84,7 +86,7 @@ func (s *tubeSeg) dist(x, y, z float64) float64 {
 	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
 	b2 := s.b2
 	if b2 <= 1e-12 {
-		return math.Sqrt(pax*pax+pay*pay+paz*paz) - math.Max(s.ra, s.rb)
+		return math.Sqrt(pax*pax+pay*pay+paz*paz) - max(s.ra, s.rb)
 	}
 	ax := pax*bax + pay*bay + paz*baz // the position along the segment, times b2
 	t := ax / b2
@@ -98,8 +100,8 @@ func (s *tubeSeg) dist(x, y, z float64) float64 {
 		sx, sy, sz = sx-bax*k, sy-bay*k, sz-baz*k
 		if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
 			u := (dx*sx + dy*sy + dz*sz) / n
-			e := math.Max(math.Abs(u)-w, 0)
-			rho2 = math.Max(rho2-u*u, 0) + e*e
+			e := max(math.Abs(u)-w, 0)
+			rho2 = max(rho2-u*u, 0) + e*e
 		}
 	}
 	return roundCone(rho2, ax, b2, s.ra, s.rb)
@@ -111,7 +113,7 @@ func roundCone(rho2, ax, l2, r1, r2 float64) float64 {
 	rr := r1 - r2
 	a2 := l2 - rr*rr
 	if a2 <= 0 {
-		return math.Min(math.Sqrt(rho2+ax*ax/l2)-r1, math.Sqrt(rho2+bz*bz/l2)-r2)
+		return min(math.Sqrt(rho2+ax*ax/l2)-r1, math.Sqrt(rho2+bz*bz/l2)-r2)
 	}
 	il2 := 1 / l2
 	x2 := rho2 * l2 * l2
@@ -188,45 +190,78 @@ func (t *compiledTube) eval(segs []int32, x, y, z float64) float64 {
 // bound bounds the tube's distance, joined with its reflection when centres holds the mirrored centre too, over the ball of radius r about each centre, and appends to segs, when it is not nil, the sub-segments that can be the nearest anywhere in those balls: every other one is above the bound's upper end there, so the minimum over the ones kept is exactly the tube's distance.
 func (t *compiledTube) bound(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
 	lo, hi = math.Inf(1), math.Inf(1)
-	var los []float64
 	start := 0
 	if segs != nil {
 		start = len(*segs)
 	}
+	// hi starts from the chunk with the lowest bound, which prunes far more chunks in the index-order pass below than starting from +Inf. That chunk is never pruned (its bound is at most its sub-segments' upper ends), and a pruned chunk's sub-segments all lie above the final hi, so lo, hi and the sub-segments kept are what a pass from +Inf gives.
+	best, bestLo := -1, math.Inf(1)
+	for ci := range t.chunks {
+		if clo := t.chunkLower(ci, centres, r); clo < bestLo {
+			best, bestLo = ci, clo
+		}
+	}
+	if best >= 0 {
+		for j := t.chunks[best].from; j < t.chunks[best].to; j++ {
+			_, jhi := t.segInterval(j, centres, r)
+			hi = min(hi, jhi)
+		}
+	}
 	for ci := range t.chunks {
 		c := &t.chunks[ci]
-		clo := math.Inf(1)
-		for _, p := range centres {
-			clo = math.Min(clo, c.lower(p[0], p[1], p[2], r))
-		}
-		if clo-sculptMargin(clo) > hi+sculptMargin(hi) {
-			lo = math.Min(lo, clo)
+		clo := t.chunkLower(ci, centres, r)
+		if ci != best && clo-sculptMargin(clo) > hi+sculptMargin(hi) {
+			lo = min(lo, clo)
 			continue
 		}
 		for j := c.from; j < c.to; j++ {
-			jlo, jhi := math.Inf(1), math.Inf(1)
-			for _, p := range centres {
-				l, h := t.segs[j].interval(p[0], p[1], p[2], r)
-				jlo, jhi = math.Min(jlo, l), math.Min(jhi, h)
-			}
-			lo, hi = math.Min(lo, jlo), math.Min(hi, jhi)
+			jlo, jhi := t.segInterval(j, centres, r)
+			lo, hi = min(lo, jlo), min(hi, jhi)
 			if segs != nil {
 				*segs = append(*segs, j)
-				los = append(los, jlo)
 			}
 		}
 	}
 	if segs != nil {
-		// Keep only the sub-segments whose lower bound reaches the final upper bound, in index order.
+		// Keep only the sub-segments whose lower bound reaches the final upper bound, in index order. The lower bounds are computed again rather than kept from the pass above, which would allocate on every call.
 		kept := (*segs)[:start]
-		for k, j := range (*segs)[start:] {
-			if los[k]-sculptMargin(los[k]) <= hi+sculptMargin(hi) {
+		for _, j := range (*segs)[start:] {
+			if jlo, _ := t.segInterval(j, centres, r); jlo-sculptMargin(jlo) <= hi+sculptMargin(hi) {
 				kept = append(kept, j)
 			}
 		}
 		*segs = kept
 	}
 	return lo, hi
+}
+
+// chunkLower is chunk ci's lower bound over the ball of radius r about each of centres.
+func (t *compiledTube) chunkLower(ci int, centres [][3]float64, r float64) float64 {
+	lo := math.Inf(1)
+	for _, p := range centres {
+		lo = min(lo, t.chunks[ci].lower(p[0], p[1], p[2], r))
+	}
+	return lo
+}
+
+// segInterval is sub-segment j's interval over the ball of radius r about each of centres, joined by a hard minimum.
+func (t *compiledTube) segInterval(j int32, centres [][3]float64, r float64) (lo, hi float64) {
+
+	lo, hi = math.Inf(1), math.Inf(1)
+	for _, p := range centres {
+		l, h := t.segs[j].interval(p[0], p[1], p[2], r)
+		lo, hi = min(lo, l), min(hi, h)
+	}
+	return lo, hi
+}
+
+// lower is a lower bound of the tube's distance over the ball of radius r about each of centres, from the sphere that holds every chunk: no larger than the lower bound bound gives, and far cheaper.
+func (t *compiledTube) lower(centres [][3]float64, r float64) float64 {
+	lo := math.Inf(1)
+	for _, p := range centres {
+		lo = min(lo, t.all.lower(p[0], p[1], p[2], r))
+	}
+	return lo
 }
 
 // compileTube validates tube primitive i and divides it into sub-segments, refusing a tube that would take the sculpt's sub-segments past SculptTubeMaxSegments, of which used are taken already.
@@ -558,6 +593,23 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		c.rad += 1e-9 * (1 + c.rad)
 		t.chunks = append(t.chunks, c)
 	}
+	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	t.all.cosh = 1
+	for _, c := range t.chunks {
+		t.all.cosh = math.Min(t.all.cosh, c.cosh)
+		for k := range 3 {
+			lo[k], hi[k] = math.Min(lo[k], c.c[k]-c.rad), math.Max(hi[k], c.c[k]+c.rad)
+		}
+		t.all.pad = math.Max(t.all.pad, c.pad)
+	}
+	for k := range 3 {
+		t.all.c[k] = (lo[k] + hi[k]) * 0.5
+	}
+	for _, c := range t.chunks {
+		t.all.rad = math.Max(t.all.rad, dist3(t.all.c, c.c)+c.rad)
+	}
+	t.all.rad += 1e-9 * (1 + t.all.rad)
 	return t, nil
 }
 

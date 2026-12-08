@@ -1,0 +1,226 @@
+# A generic lizard-like creature for the silhouette benchmark: 35 tubes, 11 ellipsoids, 10 spheres and a box, mirrored across z.
+version: 1
+name: creature
+resolution: 300
+smoothness: 0.025
+mirror: z
+primitives:
+  - {shape: ellipsoid, pos: [0, 0.45, 0], radii: [0.42, 0.2, 0.2]}
+  - {shape: ellipsoid, pos: [0.3, 0.5, 0], radii: [0.22, 0.2, 0.18], rot: [0, 0, 0.2]}
+  - {shape: ellipsoid, pos: [-0.3, 0.47, 0], radii: [0.22, 0.19, 0.19], rot: [0, 0, -0.1]}
+  - {shape: ellipsoid, pos: [0, 0.36, 0], radii: [0.35, 0.12, 0.16]}
+  - {shape: ellipsoid, pos: [0.55, 0.62, 0], radii: [0.12, 0.1, 0.1], rot: [0, 0, 0.6]}
+  - {shape: ellipsoid, pos: [0.78, 0.72, 0], radii: [0.16, 0.1, 0.11]}
+  - {shape: ellipsoid, pos: [0.86, 0.66, 0], radii: [0.14, 0.05, 0.09]}
+  - {shape: ellipsoid, pos: [0.82, 0.78, 0.06], radii: [0.06, 0.03, 0.04]}
+  - {shape: ellipsoid, pos: [0.74, 0.7, 0.09], radii: [0.05, 0.04, 0.03]}
+  - {shape: ellipsoid, pos: [0.94, 0.71, 0], radii: [0.06, 0.04, 0.06]}
+  - {shape: ellipsoid, pos: [-0.15, 0.62, 0], radii: [0.2, 0.06, 0.08]}
+  - {shape: sphere, pos: [0.82, 0.77, 0.08], radius: 0.025}
+  - {shape: sphere, pos: [0.32, 0.33, 0.17], radius: 0.06}
+  - {shape: sphere, pos: [-0.32, 0.32, 0.17], radius: 0.065}
+  - {shape: sphere, pos: [0.36, 0.16, 0.19], radius: 0.04}
+  - {shape: sphere, pos: [-0.36, 0.15, 0.2], radius: 0.045}
+  - {shape: sphere, pos: [0.42, 0.03, 0.2], radius: 0.03}
+  - {shape: sphere, pos: [-0.3, 0.03, 0.21], radius: 0.032}
+  - {shape: sphere, pos: [0, 0.6, 0], radius: 0.1}
+  - {shape: sphere, pos: [0.6, 0.58, 0], radius: 0.09}
+  - {shape: sphere, pos: [-0.55, 0.45, 0], radius: 0.11}
+  - shape: tube
+    points:
+      - {pos: [0.32, 0.33, 0.17], radius: 0.055}
+      - {pos: [0.36, 0.16, 0.19], radius: 0.04}
+      - {pos: [0.42, 0.03, 0.2], radius: 0.03}
+  - shape: tube
+    points:
+      - {pos: [-0.32, 0.32, 0.17], radius: 0.06}
+      - {pos: [-0.36, 0.15, 0.2], radius: 0.045}
+      - {pos: [-0.3, 0.03, 0.21], radius: 0.032}
+  - shape: tube
+    points:
+      - {pos: [0.42, 0.025, 0.21], radius: 0.018}
+      - {pos: [0.4545, 0.03, 0.1811], radius: 0.014}
+      - {pos: [0.4889, 0.012, 0.1521], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [0.42, 0.025, 0.21], radius: 0.018}
+      - {pos: [0.4623, 0.03, 0.1946], radius: 0.014}
+      - {pos: [0.5046, 0.012, 0.1792], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [0.42, 0.025, 0.21], radius: 0.018}
+      - {pos: [0.465, 0.03, 0.21], radius: 0.014}
+      - {pos: [0.51, 0.012, 0.21], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [0.42, 0.025, 0.21], radius: 0.018}
+      - {pos: [0.4623, 0.03, 0.2254], radius: 0.014}
+      - {pos: [0.5046, 0.012, 0.2408], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [0.42, 0.025, 0.21], radius: 0.018}
+      - {pos: [0.4545, 0.03, 0.2389], radius: 0.014}
+      - {pos: [0.4889, 0.012, 0.2679], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [-0.3, 0.025, 0.21], radius: 0.018}
+      - {pos: [-0.2655, 0.03, 0.1811], radius: 0.014}
+      - {pos: [-0.2311, 0.012, 0.1521], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [-0.3, 0.025, 0.21], radius: 0.018}
+      - {pos: [-0.2577, 0.03, 0.1946], radius: 0.014}
+      - {pos: [-0.2154, 0.012, 0.1792], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [-0.3, 0.025, 0.21], radius: 0.018}
+      - {pos: [-0.255, 0.03, 0.21], radius: 0.014}
+      - {pos: [-0.21, 0.012, 0.21], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [-0.3, 0.025, 0.21], radius: 0.018}
+      - {pos: [-0.2577, 0.03, 0.2254], radius: 0.014}
+      - {pos: [-0.2154, 0.012, 0.2408], radius: 0.006}
+  - shape: tube
+    points:
+      - {pos: [-0.3, 0.025, 0.21], radius: 0.018}
+      - {pos: [-0.2655, 0.03, 0.2389], radius: 0.014}
+      - {pos: [-0.2311, 0.012, 0.2679], radius: 0.006}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.5, 0.45, 0], radius: 0.12}
+      - {pos: [-0.8, 0.38, 0], radius: 0.08}
+      - {pos: [-1.05, 0.3, 0.05], radius: 0.05}
+      - {pos: [-1.25, 0.25, 0.12], radius: 0.03}
+      - {pos: [-1.4, 0.24, 0.2], radius: 0.01}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.55, 0.65, 0], radius: 0.025}
+      - {pos: [0.53, 0.72, 0], radius: 0.012}
+      - {pos: [0.5, 0.76, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.43, 0.635, 0], radius: 0.025}
+      - {pos: [0.41, 0.705, 0], radius: 0.012}
+      - {pos: [0.38, 0.745, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.31, 0.62, 0], radius: 0.025}
+      - {pos: [0.29, 0.69, 0], radius: 0.012}
+      - {pos: [0.26, 0.73, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.19, 0.605, 0], radius: 0.025}
+      - {pos: [0.17, 0.675, 0], radius: 0.012}
+      - {pos: [0.14, 0.715, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.07, 0.59, 0], radius: 0.025}
+      - {pos: [0.05, 0.66, 0], radius: 0.012}
+      - {pos: [0.02, 0.7, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.05, 0.575, 0], radius: 0.025}
+      - {pos: [-0.07, 0.645, 0], radius: 0.012}
+      - {pos: [-0.1, 0.685, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.17, 0.56, 0], radius: 0.025}
+      - {pos: [-0.19, 0.63, 0], radius: 0.012}
+      - {pos: [-0.22, 0.67, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.29, 0.545, 0], radius: 0.025}
+      - {pos: [-0.31, 0.615, 0], radius: 0.012}
+      - {pos: [-0.34, 0.655, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.41, 0.52, 0], radius: 0.025}
+      - {pos: [-0.43, 0.59, 0], radius: 0.012}
+      - {pos: [-0.46, 0.63, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.53, 0.49, 0], radius: 0.025}
+      - {pos: [-0.55, 0.56, 0], radius: 0.012}
+      - {pos: [-0.58, 0.6, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.65, 0.46, 0], radius: 0.025}
+      - {pos: [-0.67, 0.53, 0], radius: 0.012}
+      - {pos: [-0.7, 0.57, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.77, 0.43, 0], radius: 0.025}
+      - {pos: [-0.79, 0.5, 0], radius: 0.012}
+      - {pos: [-0.82, 0.54, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-0.89, 0.4, 0], radius: 0.025}
+      - {pos: [-0.91, 0.47, 0], radius: 0.012}
+      - {pos: [-0.94, 0.51, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-1.01, 0.37, 0], radius: 0.025}
+      - {pos: [-1.03, 0.44, 0], radius: 0.012}
+      - {pos: [-1.06, 0.48, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-1.13, 0.34, 0], radius: 0.025}
+      - {pos: [-1.15, 0.41, 0], radius: 0.012}
+      - {pos: [-1.18, 0.45, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-1.25, 0.31, 0], radius: 0.025}
+      - {pos: [-1.27, 0.38, 0], radius: 0.012}
+      - {pos: [-1.3, 0.42, 0], radius: 0.002}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [-1.37, 0.28, 0], radius: 0.025}
+      - {pos: [-1.39, 0.35, 0], radius: 0.012}
+      - {pos: [-1.42, 0.39, 0], radius: 0.002}
+  - shape: tube
+    points:
+      - {pos: [0.8, 0.8, 0.05], radius: 0.015}
+      - {pos: [0.75, 0.88, 0.09], radius: 0.01}
+      - {pos: [0.68, 0.92, 0.12], radius: 0.003}
+  - shape: tube
+    points:
+      - {pos: [0.75, 0.8, 0.05], radius: 0.015}
+      - {pos: [0.68, 0.88, 0.09], radius: 0.01}
+      - {pos: [0.59, 0.92, 0.12], radius: 0.003}
+  - shape: tube
+    points:
+      - {pos: [0.7, 0.8, 0.05], radius: 0.015}
+      - {pos: [0.61, 0.88, 0.09], radius: 0.01}
+      - {pos: [0.5, 0.92, 0.12], radius: 0.003}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.5, 0.6, 0], radius: 0.06}
+      - {pos: [0.62, 0.66, 0], radius: 0.07}
+      - {pos: [0.72, 0.7, 0], radius: 0.06}
+  - shape: tube
+    mirror: false
+    points:
+      - {pos: [0.95, 0.66, 0], radius: 0.01}
+      - {pos: [1.02, 0.64, 0], radius: 0.008}
+      - {pos: [1.07, 0.62, 0.02], radius: 0.004}
+  - {shape: box, pos: [0, -0.02, 0], size: [1.2, 0.04, 0.7], round: 0.01, mirror: false}
