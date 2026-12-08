@@ -52,4 +52,5 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | --- | --- |
 | [Rendering and determinism](docs/architecture/rendering.md) | Changing `render.Session`, software GPU usage, parallel motion-blur sub-frames or golden tests. |
 | [Sculpt pipeline](docs/architecture/sculpt.md) | Changing SDF compilation, sparse extraction, separate shells, sharp features, detail layers or texture baking. |
+| [Interactive preview app](docs/architecture/preview.md) | Building or changing `apps/preview`, `kiln preview`, or live-reloading 3D desktop preview. |
 | [Upstream workarounds](docs/architecture/upstream-workarounds.md) | Updating NSGo or NSGo Game dependencies, or changing GLB export, glTF skinning or build error mapping. |
