@@ -133,6 +133,8 @@ type SculptPrimitive struct {
 	Frame      string      `yaml:"frame"`      // optional name from SculptDoc.Frames whose coordinates the primitive is written in; "" uses its group's frame, then sculpt space
 	// Sharp keeps the primitive's creases and corners crisp: the mesher places the vertices of the cells within 1.5 voxels of its own surface on its creases and corners (dual contouring) and splits the normals along creases sharper than 30 degrees. It does not change k, so a crisp join needs k 0 on the primitive. A paint refuses it.
 	Sharp bool `yaml:"sharp"`
+	// SharpWith names primitives folded before this one, in the same group or both outside groups, that it joins with a hard, crisp seam: its k fades to 0 where the solid it joins is one of theirs, and the mesher creases the cells near both surfaces, while its other joins keep its k and its own edges stay as they are unless Sharp is also set.
+	SharpWith []string `yaml:"sharpWith"`
 	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
 	// Points, Up and Closed are a tube's: the control points its centre line passes through, the reference for its cross-section's orientation at the first point, and whether the last point joins back to the first. Every other shape refuses them.
@@ -204,6 +206,9 @@ type compiledPrim struct {
 	sharp bool
 	// detail is the primitive's surface detail, nil for none.
 	detail *compiledDetail
+	// pairs are the primitives its sharpWith names (every copy of a repeated one), which it joins with a hard seam (joinK), and seamOnly whether sharpWith rather than sharp made it sharp, so only the cells near one of their surfaces too are creased.
+	pairs    []int32
+	seamOnly bool
 }
 
 // compiledGroup is one compiled blend group: its members (indices into SculptField.prims, in file order) fold into the group's own field, which joins the document's fold by op over k. cb is the band its colour and material blend over and ownCB whether the group sets colorBlend itself; paints and weighs are whether any member paints or weighs.
@@ -739,6 +744,8 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, sculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
 			case p.Sharp:
 				return nil, sculptFieldErrFix(field("sharp"), "drop sharp", "sharp has no effect on a paint primitive, which never moves the surface")
+			case len(p.SharpWith) > 0:
+				return nil, sculptFieldErrFix(field("sharpWith"), "drop sharpWith", "a paint primitive never joins the surface, so it has no seam to sharpen")
 			case len(p.Detail) > 0:
 				return nil, sculptFieldErrFix(field("detail"), "drop detail, or put it on the primitives whose surface it should move", "a paint primitive does not change the surface, so it has no detail")
 			case strings.TrimSpace(p.Group) != "":
@@ -766,7 +773,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 
 		// A paint's colour band defaults to the document's colorBlend, then 0, a hard edge where its shape crosses the surface; every other primitive's falls back to its k.
-		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1, group: -1, sharp: p.Sharp}
+		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1, group: -1, sharp: p.Sharp || len(p.SharpWith) > 0, seamOnly: !p.Sharp && len(p.SharpWith) > 0}
 		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
 		groupOp := op
 		if name := strings.TrimSpace(p.Group); name != "" {
@@ -991,6 +998,9 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				mlo[ax], mhi[ax] = -hi[ax], -lo[ax]
 				expandBounds(mlo, mhi)
 			}
+		}
+		if cp.pairs, err = sharpPairs(doc, prims, srcs, e.src, cp.group); err != nil {
+			return nil, err
 		}
 		prims = append(prims, cp)
 		paths = append(paths, e.path)
@@ -1660,11 +1670,12 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 				if cp.op == "subtract" {
 					b = -dp
 				}
+				k := f.joinK(cp, gd, x, y, z)
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
 				if cp.op == "union" || contributes(cp) {
 					band := cp.cb
 					if mode != blendColour {
-						band = cp.k
+						band = k
 					}
 					if own := blendShare(a, b, math.Max(band, minK), cp.op != "union"); own != 0 {
 						for _, m := range g.members {
@@ -1676,7 +1687,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 						w[i] = own
 					}
 				}
-				gd = sculptCombine(gd, dp, cp.op, cp.k)
+				gd = sculptCombine(gd, dp, cp.op, k)
 			}
 			if !f.groupEnds(keep, kn) {
 				continue
@@ -1703,10 +1714,11 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 		if cp.op == "subtract" {
 			b = -dp
 		}
+		k := f.joinK(cp, d, x, y, z)
 		if contributes(cp) {
 			band := cp.cb
 			if mode != blendColour {
-				band = cp.k
+				band = k
 			}
 			if own := blendShare(a, b, math.Max(band, minK), isMax); own != 0 {
 				// Without groups top is i-1; a group's later members can lie beyond i.
@@ -1717,7 +1729,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 			}
 		}
 		top = max(top, i)
-		d = sculptCombine(a, dp, cp.op, cp.k)
+		d = sculptCombine(a, dp, cp.op, k)
 	}
 }
 

@@ -454,6 +454,7 @@ Each primitive has a `shape` and the keys that shape reads:
 - `op` is `union` (the default), `subtract`, `intersect` or `paint`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract`, `intersect` or `paint`. A `paint` colours the surface inside its shape without moving it; see [Paint](#paint).
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
 - `sharp: true` keeps the primitive's creases and corners crisp. It does not change `k`, so a crisp join needs `k: 0` on the primitive; see [Crisp edges](#crisp-edges).
+- `sharpWith: [names]` joins the primitive with a hard, crisp seam to the primitives it names, written before it in the same blend group or both outside groups, while its other joins keep its `k`; see [Crisp edges](#crisp-edges).
 - `colorBlend` blends this primitive's colour and material into the solid over that many metres instead of the document's `colorBlend`, or its `k` when neither is set. Like `k` for the shape, it sets the band of this primitive's colour edge against the primitives before it, so the edge between two primitives follows the later one's `colorBlend`. The first primitive's has no edge to apply to, and neither has a subtract or intersect that does not paint, so `kiln sculpt` warns `sculpt-color-blend-ignored` about either; to make every edge around a body crisp, set the document's `colorBlend` or the one on each primitive that meets it.
 - `rot: [x, y, z]` turns the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz·Ry·Rx), the way a scene object's `rotX`, `rotY` and `rotZ` turn it. An ellipsoid, box or torus turns about its `pos`, a capsule about the midpoint of `a` and `b` and a tube about the centroid of its points, its `up` turning with them; a sphere is the same whatever its `rot`, and accepts the key so a shape can change without dropping it. A rotation keeps every distance, so a rotated primitive blends, cuts, paints and weighs bones exactly as an unrotated one does, and the sampled box grows to hold its rotated extents.
 - `mirror: false` keeps one primitive off the document's mirror. A primitive and its reflection join with a hard union, so a shape centred on the plane keeps its size. The reflection is reflected with its rotation, so across `mirror: x` its angles about Y and Z change sign: an arm tilted up and forward on one side is tilted up and forward on the other. So a primitive centred on the plane and turned about either other axis (Y or Z for `mirror: x`) joins its reflection as a cross of two copies tilted opposite ways; give a centred head, beak or tail that tilts sideways or turns `mirror: false`. A turn about the mirror axis alone, such as a nod about X for `mirror: x`, keeps a centred primitive whole.
@@ -562,6 +563,35 @@ primitives:
 - `-json` reports `featureVertices`: how many vertices came out on a crease or corner, before decimation. When none near a sharp primitive did, `kiln sculpt` reports `sculpt-sharp-unused` on its `sharp` line: it joins the solid with a `k` above 0, its surface meets nothing at an angle and has no edge the resolution resolves, a later primitive or group with a `k` above 0 rounds it, or a box `round` wider than about two voxels makes its edges round.
 - Quads near a crease split along the diagonal that turns no triangle against the surface, and a crease vertex slides along the crease to stay in its own voxel, so a hard cut such as the hole above folds no triangle over. The grid still decides what a sculpt can hold. A blade or slot thinner than a voxel needs a higher resolution, as `sculpt-thin-feature` warns, and a corner or tip that pokes less than a voxel past the samples around it is cut off. Where two creases pass within a voxel of each other, or a crease turns within one, a triangle can still fold over; a higher resolution separates them.
 - A `paint` refuses `sharp`, since it never moves the surface.
+- A lens tube with `edge: 0` has a knife rim, which `sharp: true` keeps as a crease along the whole rim, as it does a box's edges at `round: 0`.
+
+`k: 0` with `sharp` hardens every join the primitive makes. To harden only some, name them in `sharpWith`: the primitive joins the solid over its `k` as usual, except that the radius fades to 0 where the solid it joins is the surface of one it names, over a band of `k` beside it, and only the cells within 1.5 voxels of both its surface and theirs are creased, so its own edges and its other joins stay as they were (add `sharp: true` to crease its own edges as well). Here a bolt head sits on a plate with a crisp seam, while its join with the boss beside it stays a smooth fillet:
+
+<!-- kiln: bolt.sculpt.yaml -->
+```yaml
+version: 1
+name: bolt
+resolution: 96
+smoothness: 0.02
+primitives:
+  - name: plate
+    shape: box
+    size: [0.4, 0.04, 0.3]
+  - name: boss
+    shape: capsule
+    a: [0.1, 0.02, -0.1]
+    b: [0.1, 0.02, 0.1]
+    radius: 0.03
+    k: 0
+  - shape: box
+    pos: [0.05, 0.035, 0]
+    size: [0.08, 0.03, 0.08]
+    round: 0.004
+    sharpWith: [plate]
+```
+
+- A name names every copy of a repeated primitive. The primitive it names must be written before it, since a primitive joins only the solid the primitives before it built, so the seam is set on the later of the two; and in the same fold, both outside groups or both in one group, since a group joins the sculpt as a whole over the group's own `k`.
+- `snap`, `kiln compare` and `kiln fit` read the seam as the mesh has it. When no vertex along the seam comes out on a crease, `kiln sculpt` reports `sculpt-sharp-unused` on the `sharpWith` line.
 
 `apps/kiln/examples/sculpt/hard-surface.sculpt.yaml` builds a machined bracket this way.
 
