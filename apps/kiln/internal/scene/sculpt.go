@@ -145,6 +145,8 @@ type SculptPrimitive struct {
 	keys map[string]bool
 	// generated is whether resolveTubeParams made the tube's points from its from, to and profile keys rather than the file listing them.
 	generated bool
+	// curves are a generated tube's radius, width and twist along its length, which compileTube samples between the generated points.
+	curves *tubeCurves
 }
 
 // sets reports whether the primitive sets key: the file names it, or its value is not zero (nonZero).

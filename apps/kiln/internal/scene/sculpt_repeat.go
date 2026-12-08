@@ -156,7 +156,7 @@ func (e *expandedPrim) frameDir(s *resolvedSnap) {
 	}
 }
 
-// scalePoints gives the primitive's tube points their own copy with radii and widths scaled by xf.
+// scalePoints gives the primitive's tube points their own copy with radii and widths scaled by xf, and a generated tube's radius and width curves with them.
 func (e *expandedPrim) scalePoints() {
 	if len(e.p.Points) == 0 || e.xf == nil || !e.xf.geom {
 		return
@@ -167,6 +167,9 @@ func (e *expandedPrim) scalePoints() {
 		pts[k] = q
 	}
 	e.p.Points = pts
+	if e.p.curves != nil {
+		e.p.curves = e.p.curves.scaled(e.xf.length(1))
+	}
 }
 
 // sub is the field path of key (and any further parts) under the expanded primitive.

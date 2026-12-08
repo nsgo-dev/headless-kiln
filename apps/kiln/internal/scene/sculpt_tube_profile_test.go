@@ -40,7 +40,7 @@ func compareSDF(t *testing.T, got, want *SculptField, tol float64) {
 	}
 }
 
-// TestSculptTubeGeneratedMatchesPoints checks that a tube written with from, to or dir, bend and profile curves is exactly the tube written with the points it generates, for every section, and that the points lie evenly along the bent curve from from to its bent tip.
+// TestSculptTubeGeneratedMatchesPoints checks that the points a tube written with from, to or dir, bend and profile curves generates lie evenly along the bent curve from from to its bent tip with the curves' values, and that with constant curves it is exactly the tube written with those points, for every section. With keys it differs between the points, where it keeps the keys (TestSculptTubeProfileKeysKept).
 func TestSculptTubeGeneratedMatchesPoints(t *testing.T) {
 	cases := []SculptPrimitive{
 		{Shape: "tube", From: vec3p(0, 0, 0), To: vec3p(0, 0.4, 0.1), Bend: [3]float64{0.1, 0.05, 0}, Segments: 9,
@@ -71,6 +71,9 @@ func TestSculptTubeGeneratedMatchesPoints(t *testing.T) {
 					t.Errorf("points %v apart, want even spacing", gaps)
 					break
 				}
+			}
+			if p.Profile != "" || p.RadiusIn.Keys != nil || p.Width.Keys != nil || p.Twist.Keys != nil {
+				return
 			}
 			f := compileOne(t, 48, p)
 			g := compileOne(t, 48, hand)
@@ -294,10 +297,11 @@ primitives:
 	}
 }
 
-// TestSculptTubeGeneratedRepeatAndSnap checks that a generated tube repeats and snaps exactly as the tube of its points does.
+// TestSculptTubeGeneratedRepeatAndSnap checks that a generated tube repeats, scaling its curves, and snaps exactly as the tube of its points does; its curves are constant, so the two agree between the points too.
 func TestSculptTubeGeneratedRepeatAndSnap(t *testing.T) {
 	body := SculptPrimitive{Shape: "ellipsoid", Pos: [3]float64{0, 0.3, 0}, Radii: [3]float64{0.2, 0.15, 0.3}}
-	gen := SculptPrimitive{Shape: "tube", From: vec3p(0.15, 0.35, 0.2), Dir: vec3p(1, 0.2, -0.3), Length: 0.35, Bend: [3]float64{0, -0.08, 0}, Profile: "quill",
+	gen := SculptPrimitive{Shape: "tube", From: vec3p(0.15, 0.35, 0.2), Dir: vec3p(1, 0.2, -0.3), Length: 0.35, Bend: [3]float64{0, -0.08, 0},
+		Radius: 0.012, Width: SculptCurve{Num: 0.03, Set: true}, Section: "lens",
 		Repeat: &SculptRepeat{Count: 3, Offset: [3]float64{0, -0.04, -0.12}, Rot: [3]float64{0, 0.3, 0}, Scale: f64p(0.8)}}
 	hand := generatedPoints(t, gen)
 	hand.Repeat = gen.Repeat
@@ -510,5 +514,70 @@ func TestSculptTubeBuiltinProfilesDocumented(t *testing.T) {
 	}
 	if !reflect.DeepEqual(doc.Profiles, sculptBuiltinProfiles) {
 		t.Errorf("the guide lists %+v, kiln defines %+v", doc.Profiles, sculptBuiltinProfiles)
+	}
+}
+
+// TestSculptTubeSectionInPlaneBend checks that a ribbon bent within the plane of its width keeps the same distance all along the bend, for every section: the straight sub-segments of a lens or ellipse end flat, so without the wedge each one fills where it turns into the next, a crack opens at every joint on the outside of the bend, wider the farther from the centre line, which serrates the rim of a sideways-curved leaf, feather or blade.
+func TestSculptTubeSectionInPlaneBend(t *testing.T) {
+	const r, w, R = 0.02, 0.1, 0.3
+	var pts []SculptTubePoint
+	for j := range 9 {
+		a := float64(j) / 8 * math.Pi / 2
+		pts = append(pts, SculptTubePoint{Pos: [3]float64{R * math.Cos(a), 0, R * math.Sin(a)}, Radius: r, Width: w})
+	}
+	for _, sec := range []string{"stadium", "lens", "ellipse"} {
+		f := compileOne(t, 48, SculptPrimitive{Shape: "tube", Up: vec3p(0, 1, 0), Section: sec, Points: pts})
+		depths := []float64{0.002, 0.03}
+		if sec == "stadium" {
+			// A stadium's round cones meet without a crack, but deeper than its radius inside they give a little less than the full depth.
+			depths = depths[:1]
+		}
+		// The same section on a straight ribbon along Z, whose side is X, gives the distance across it.
+		straight := compileOne(t, 48, SculptPrimitive{Shape: "tube", Up: vec3p(0, 1, 0), Section: sec, Points: []SculptTubePoint{{Pos: [3]float64{0, 0, -0.3}, Radius: r, Width: w}, {Pos: [3]float64{0, 0, 0.3}, Radius: r, Width: w}}})
+		for _, delta := range depths {
+			want := straight.SDF(r+w-delta, 0, 0)
+			for _, side := range []float64{1, -1} {
+				lo, hi := math.Inf(1), math.Inf(-1)
+				for k := range 401 {
+					a := (10 + 70*float64(k)/400) * math.Pi / 180
+					rho := R + side*(r+w-delta)
+					d := f.SDF(rho*math.Cos(a), 0, rho*math.Sin(a))
+					lo, hi = math.Min(lo, d), math.Max(hi, d)
+				}
+				if lo < want-3e-4 || hi > want+3e-4 {
+					t.Errorf("%s, %g m inside the %s rim: the distance ranges over [%.5f, %.5f] along the bend, want %.5f all along", sec, delta, map[float64]string{1: "outer", -1: "inner"}[side], lo, hi, want)
+				}
+			}
+		}
+	}
+}
+
+// TestSculptTubeProfileKeysKept checks that a generated tube keeps every key of its curves wherever it falls between the points it generates: the leaf's widest point at t = 0.35 at its full width and in its place, at any segments, and a narrow neck a single key wide.
+func TestSculptTubeProfileKeysKept(t *testing.T) {
+	const L = 0.5
+	for _, n := range []int{3, 5, 8} {
+		f := compileOne(t, 48, SculptPrimitive{Shape: "tube", From: vec3p(0, 0, 0), To: vec3p(0, L, 0), Profile: "leaf", Segments: n})
+		tb := f.prims[0].tube
+		widest, at := 0.0, 0.0
+		for _, s := range tb.segs {
+			if s.wa > widest {
+				widest, at = s.wa, s.a[1]
+			}
+		}
+		if math.Abs(widest-0.2*L) > 1e-12 || math.Abs(at-0.35*L) > 1e-9 {
+			t.Errorf("segments %d: widest %v at y %v, want %v at %v", n, widest, at, 0.2*L, 0.35*L)
+		}
+		if math.Abs(tb.rmax-0.02*L) > 1e-12 {
+			t.Errorf("segments %d: largest radius %v, want %v", n, tb.rmax, 0.02*L)
+		}
+	}
+	f := compileOne(t, 48, SculptPrimitive{Shape: "tube", From: vec3p(0, 0, 0), To: vec3p(0, 0.4, 0), Bend: [3]float64{0.1, 0, 0},
+		RadiusIn: keyed([2]float64{0, 0.03}, [2]float64{0.05, 0.004}, [2]float64{0.1, 0.03}, [2]float64{1, 0.03})})
+	thinnest := math.Inf(1)
+	for _, s := range f.prims[0].tube.segs {
+		thinnest = math.Min(thinnest, math.Min(s.ra, s.rb))
+	}
+	if math.Abs(thinnest-0.004) > 1e-12 {
+		t.Errorf("neck radius %v, want the key's 0.004", thinnest)
 	}
 }

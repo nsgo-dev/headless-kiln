@@ -203,29 +203,76 @@ func tubeSection(field, s string) (uint8, error) {
 	return 0, sculptFieldErr(field, "unknown section %q (want stadium, ellipse or lens)", s)
 }
 
-// curveAt evaluates a set curve at t in [0, 1], its values multiplied by scale: a number is constant, and keys are interpolated by the monotone cubic of the tube's own radius, width and twist, each span between two keys parametrised linearly in t.
-func curveAt(c SculptCurve, t, scale float64) float64 {
+// tubeCurve is a set curve ready to evaluate along a tube written with from: a constant num, or the monotone cubic through its keys, each span between two keys parametrised linearly in t, as the tube's own radius, width and twist are between points. mul scales every value: the profile's fractions of the length, and a repeated copy's scale.
+type tubeCurve struct {
+	set  bool
+	num  float64
+	t    []float64
+	prof tubeProfile
+	mul  float64
+}
+
+// newTubeCurve readies c with its values multiplied by scale.
+func newTubeCurve(c SculptCurve, scale float64) tubeCurve {
+	tc := tubeCurve{set: c.Set, num: c.Num, mul: scale}
 	if c.Keys == nil {
-		return c.Num * scale
+		return tc
 	}
-	n := len(c.Keys)
-	switch {
-	case n == 1 || t <= c.Keys[0][0]:
-		return c.Keys[0][1] * scale
-	case t >= c.Keys[n-1][0]:
-		return c.Keys[n-1][1] * scale
-	}
-	pts := make([]SculptTubePoint, n)
+	pts := make([]SculptTubePoint, len(c.Keys))
+	tc.t = make([]float64, len(c.Keys))
 	for k, key := range c.Keys {
-		pts[k].Radius = key[1]
+		tc.t[k], pts[k].Radius = key[0], key[1]
 	}
-	prof := monotoneProfile(pts, false, func(q SculptTubePoint) float64 { return q.Radius })
+	tc.prof = monotoneProfile(pts, false, func(q SculptTubePoint) float64 { return q.Radius })
+	return tc
+}
+
+// at is the curve at t in [0, 1], held at the first and last key's value beyond them, or 0 when the curve is not set.
+func (c *tubeCurve) at(t float64) float64 {
+	if !c.set {
+		return 0
+	}
+	if c.t == nil {
+		return c.num * c.mul
+	}
+	n := len(c.t)
+	switch {
+	case n == 1 || t <= c.t[0]:
+		return c.prof.y[0] * c.mul
+	case t >= c.t[n-1]:
+		return c.prof.y[n-1] * c.mul
+	}
 	s := 0
-	for s+1 < n-1 && t >= c.Keys[s+1][0] {
+	for s+1 < n-1 && t >= c.t[s+1] {
 		s++
 	}
-	u := (t - c.Keys[s][0]) / (c.Keys[s+1][0] - c.Keys[s][0])
-	return prof.at(s, u) * scale
+	u := (t - c.t[s]) / (c.t[s+1] - c.t[s])
+	return c.prof.at(s, u) * c.mul
+}
+
+// tubeCurves are a tube written with from's radius, width and twist as curves of t, the fraction of its length, which compileTube evaluates at the end of every sub-segment, with a sub-segment ending at each key, rather than only at the points it generates.
+type tubeCurves struct {
+	radius, width, twist tubeCurve
+}
+
+// scaled is the curves with radius and width multiplied by f, for a repeated copy's scale.
+func (c *tubeCurves) scaled(f float64) *tubeCurves {
+	out := *c
+	out.radius.mul *= f
+	out.width.mul *= f
+	return &out
+}
+
+// keysIn appends to out each key t of the curves that falls strictly inside (lo, hi), mapped to the span's own parameter (t - lo) / (hi - lo).
+func (c *tubeCurves) keysIn(lo, hi float64, out []float64) []float64 {
+	for _, tc := range []*tubeCurve{&c.radius, &c.width, &c.twist} {
+		for _, t := range tc.t {
+			if u := (t - lo) / (hi - lo); u > 1e-9 && u < 1-1e-9 {
+				out = append(out, u)
+			}
+		}
+	}
+	return out
 }
 
 // radiusCurve is the primitive's own radius as a curve: its keys, or its number when it sets one.
@@ -398,17 +445,11 @@ func resolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*Scu
 	if !radius.Set {
 		return sculptFieldErrFix(field("radius"), "set radius, a number or [t, value] keys, or a profile that gives one", "a tube written with from needs a radius")
 	}
+	curves := &tubeCurves{radius: newTubeCurve(radius, rScale), width: newTubeCurve(width, wScale), twist: newTubeCurve(twist, twScale)}
 	pts := make([]SculptTubePoint, n)
 	for j := range n {
 		s := float64(j) / float64(n-1)
-		pt := SculptTubePoint{Pos: at(paramAt(s)), Radius: curveAt(radius, s, rScale)}
-		if width.Set {
-			pt.Width = curveAt(width, s, wScale)
-		}
-		if twist.Set {
-			pt.Twist = curveAt(twist, s, twScale)
-		}
-		pts[j] = pt
+		pts[j] = SculptTubePoint{Pos: at(paramAt(s)), Radius: curves.radius.at(s), Width: curves.width.at(s), Twist: curves.twist.at(s)}
 	}
 	if prof != nil {
 		if !p.sets("section", p.Section != "") {
@@ -422,6 +463,7 @@ func resolveTubeParams(path string, p *SculptPrimitive, profiles map[string]*Scu
 	}
 	p.Points = pts
 	p.generated = true
+	p.curves = curves
 	return nil
 }
 
@@ -469,8 +511,80 @@ func ellipseDist(u, v, a, b float64) float64 {
 	return math.Min(d, hyp(u, v)-b)
 }
 
-// distSection is the sub-segment's distance for a lens or ellipse section: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q, all lerped along the segment as the stadium's radius and width are.
+// distSection is the sub-segment's distance for a lens or ellipse section: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it and rounded by the edge q, all lerped along the segment as the stadium's radius and width are.
+// Where the sub-segment meets a neighbour, it ends at the mitre plane halfway between their directions instead of flat, and has no face there: within its mitred length it is the extrusion alone, so neither a crack opens on the outside of a turn (flat ends meeting at an angle leave a wedge, wider the farther from the centre line, which would serrate the rim of a ribbon curved in the plane of its width) nor does the distance inside rise to 0 at every joint. The lerp runs from one end plane to the other, so both neighbours give the same section on their shared plane. Beyond a mitre plane the point belongs to the neighbour, and the flat-ended extrusion (prismDist), which lies within the tube, gives a distance no lower than the tube's.
 func (s *tubeSeg) distSection(x, y, z float64) float64 {
+	if !s.mitreA && !s.mitreB {
+		return s.prismDist(x, y, z)
+	}
+	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
+	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
+	b2 := s.b2
+	l := math.Sqrt(b2)
+	t := (pax*bax + pay*bay + paz*baz) / b2
+	// dS and dE are how far the point is past the start plane and short of the end plane.
+	dS, dE := t*l, (1-t)*l
+	if s.mitreA {
+		if dS = pax*s.na[0] + pay*s.na[1] + paz*s.na[2]; dS < 0 {
+			return s.prismDist(x, y, z)
+		}
+	}
+	if s.mitreB {
+		if dE = -((x-s.b[0])*s.nb[0] + (y-s.b[1])*s.nb[1] + (z-s.b[2])*s.nb[2]); dE < 0 {
+			return s.prismDist(x, y, z)
+		}
+	}
+	h := clampF64(t, 0, 1)
+	if sum := dS + dE; sum > 1e-12 {
+		h = clampF64(dS/sum, 0, 1)
+	}
+	dx, dy, dz := pax-bax*t, pay-bay*t, paz-baz*t
+	rho2 := dx*dx + dy*dy + dz*dz
+	var u float64
+	sx, sy, sz := s.sa[0]+s.ds[0]*h, s.sa[1]+s.ds[1]*h, s.sa[2]+s.ds[2]*h
+	k := (sx*bax + sy*bay + sz*baz) / b2
+	sx, sy, sz = sx-bax*k, sy-bay*k, sz-baz*k
+	if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
+		u = math.Abs(dx*sx+dy*sy+dz*sz) / n
+	}
+	v := math.Sqrt(math.Max(rho2-u*u, 0))
+	r := s.ra + (s.rb-s.ra)*h
+	w := s.wa + (s.wb-s.wa)*h
+	q := s.qa + (s.qb-s.qa)*h
+	dc := sectionCore(s.sec, u, v, r+w-q, r-q)
+	// Only a flat end, an open tube's tip, has a face.
+	da := math.Inf(-1)
+	if !s.mitreA {
+		da = -dS
+	}
+	if !s.mitreB {
+		da = math.Max(da, -dE)
+	}
+	if math.IsInf(da, -1) {
+		return dc - q
+	}
+	ox, oy := math.Max(dc, 0), math.Max(da, 0)
+	return math.Sqrt(ox*ox+oy*oy) + math.Min(math.Max(dc, da), 0) - q
+}
+
+// mitre joins a lens or ellipse sub-segment's end to next's start at the plane halfway between their directions, when both have one and they turn by less than a right angle; otherwise both keep their flat ends there. A point within a's mitred length past its end is at most tan(θ/2) of its distance from the centre line along it, θ the turn, so its distance from the segment is at most 1/cos(θ/2) of that: cosh records the cosine for interval's bound.
+func mitre(a, next *tubeSeg) {
+	if a.b2 <= 1e-12 || next.b2 <= 1e-12 {
+		return
+	}
+	t0, t1 := unit3(a.ba), unit3(next.ba)
+	if dot3(t0, t1) <= 1e-9 {
+		return
+	}
+	n := unit3([3]float64{t0[0] + t1[0], t0[1] + t1[1], t0[2] + t1[2]})
+	a.mitreB, a.nb = true, n
+	next.mitreA, next.na = true, n
+	c := dot3(n, t0)
+	a.cosh, next.cosh = math.Min(a.cosh, c), math.Min(next.cosh, c)
+}
+
+// prismDist is the distance to the sub-segment's lens or ellipse with flat ends: the point's offset from the centre line, taken where it projects onto the segment, gives the distance dc to the section's core in the plane across the segment, which is then extruded along it, its ends flat, and rounded by the edge q.
+func (s *tubeSeg) prismDist(x, y, z float64) float64 {
 	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
 	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
 	b2 := s.b2

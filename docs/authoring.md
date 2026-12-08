@@ -778,8 +778,8 @@ primitives:
 | `from` | Where the tube starts. A tube has `points` or `from`, not both. |
 | `to`, or `dir` and `length` | Where it ends, or the direction it leaves in and its length in metres along it. |
 | `bend` | Moves the tip by this offset, less its part along the line, with the curve between bending as t²: `[0, 0.08, 0]` arches the leaf up 8 cm at its tip. |
-| `segments` | How many points kiln places along the curve, evenly by length, 3 to 64, 8 when absent. Raise it for a profile with more keys or a longer bend; the curve between the points is the usual smooth spline. |
-| `radius`, `width`, `twist` | A number, the same all along, or `[t, value]` keys, t from 0 at `from` to 1 at the tip in increasing order, interpolated without overshoot and held flat beyond the first and last key. `radius` is the half-thickness and is required, unless the profile gives it; `width` and `twist` are 0 when absent. Each point takes the values at its t. |
+| `segments` | How many points kiln places along the curve, evenly by length, 3 to 64, 8 when absent. They only shape the centre line, the usual smooth spline through them, so raise it for a longer bend; the profile's keys are kept wherever they fall. |
+| `radius`, `width`, `twist` | A number, the same all along, or `[t, value]` keys, t from 0 at `from` to 1 at the tip in increasing order, interpolated without overshoot and held flat beyond the first and last key. `radius` is the half-thickness and is required, unless the profile gives it; `width` and `twist` are 0 when absent. The tube is cut into straight pieces at every key and as finely between as the curve turns, so a narrow neck or a sharp peak keeps its value. |
 | `profile` | A profile's name: the tube takes the profile's `radius`, `width`, `twist`, `section` and `edge` for each of them it leaves out. A profile's `radius` and `width` are fractions of the tube's length, so one profile fits a 3 cm claw and a 30 cm horn; the tube's own are metres. |
 
 Everything else about the tube then works as on one written with `points`: `up`, `rot`, `frame`, `mirror`, `snap` (moving every generated point), `repeat`, `bone` and the rest.
