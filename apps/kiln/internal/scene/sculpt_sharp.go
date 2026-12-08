@@ -718,7 +718,7 @@ func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext Sculpt
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (%s %s) is sharp, but no vertex near it came out on a crease or corner: %s", f.label(f.paths[pi]), cp.op, cp.shape, why),
+			Message:  fmt.Sprintf("%s (%s %s) is sharp, but no vertex near it came out on a crease or corner: %s", f.tag(f.paths[pi]), cp.op, cp.shape, why),
 			Fix:      fix,
 		})
 	}

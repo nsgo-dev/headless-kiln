@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
@@ -122,5 +123,47 @@ func TestSculptPreviewByPrimitive(t *testing.T) {
 	}
 	if code, _, _ := runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "x.glb"), "-preview", prev, "-preview-by", "colour"); code != ExitUsage {
 		t.Errorf("-preview-by colour: exit %d, want a usage error", code)
+	}
+}
+
+// TestSculptLegendTagsUnnamed checks that a -preview-by legend labels unnamed primitives by their group or frame and shape, so the legend says what each colour is without a name in the file, while -json's owners keep the bare path.
+func TestSculptLegendTagsUnnamed(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "crest.sculpt.yaml")
+	writeFile(t, in, `version: 1
+resolution: 32
+smoothness: 0.03
+groups:
+  - name: crest
+frames:
+  - {name: tail, pos: [0, 0, -0.3]}
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.3}
+  - {shape: ellipsoid, pos: [0, 0.32, 0], radii: [0.04, 0.1, 0.08], group: crest}
+  - {shape: capsule, frame: tail, a: [0, 0, 0], b: [0, 0.1, -0.15], radius: 0.05}
+`)
+	code, st, stderr := runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "c.glb"), "-preview", filepath.Join(dir, "c.png"), "-preview-by", "primitive", "-size", "64x36", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
+	}
+	var sr sculptResult
+	decodeOne(t, st, &sr)
+	raw, err := os.ReadFile(sr.Legend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lg sculptLegend
+	if err := json.Unmarshal(raw, &lg); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range lg.Owners {
+		names = append(names, e.Name)
+	}
+	if want := []string{"primitives[0](sphere)", "primitives[1](crest.ellipsoid)", "primitives[2](tail.capsule)"}; !slices.Equal(names, want) {
+		t.Errorf("legend names %q, want %q", names, want)
+	}
+	if len(sr.Owners) != 3 || sr.Owners[1].Field != "primitives[1]" || sr.Owners[1].Name != "" {
+		t.Errorf("owners %+v, want bare paths and no names", sr.Owners)
 	}
 }

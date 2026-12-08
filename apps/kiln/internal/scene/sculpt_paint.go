@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -37,6 +38,8 @@ type SculptPaintUse struct {
 	Primitive int    `json:"primitive"`
 	Field     string `json:"field"`
 	Vertices  int    `json:"vertices"`
+	// tag is Field with the label sculptTag derives for a paint without a name, which its diagnostic prints.
+	tag string
 }
 
 // paintCoverage counts, for every paint primitive, the vertices of positions (in the mesh's space, which inv maps back to sculpt space) where its own share, paintShare over its colorBlend, is above 0.
@@ -55,7 +58,7 @@ func (f *SculptField) paintCoverage(positions []math3d.Vec3, inv math3d.Mat4) []
 				n++
 			}
 		}
-		out = append(out, SculptPaintUse{Primitive: f.srcs[i], Field: f.label(f.paths[i]), Vertices: n})
+		out = append(out, SculptPaintUse{Primitive: f.srcs[i], Field: f.label(f.paths[i]), Vertices: n, tag: f.tag(f.paths[i])})
 	}
 	return out
 }
@@ -77,7 +80,7 @@ func SculptPaintDiagnostics(file string, data []byte, paint SculptPaint) []diag.
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (op: paint) colours no vertex of the mesh: its shape misses the surface, or lies inside the solid deeper than half its colorBlend", pu.Field),
+			Message:  fmt.Sprintf("%s (op: paint) colours no vertex of the mesh: its shape misses the surface, or lies inside the solid deeper than half its colorBlend", cmp.Or(pu.tag, pu.Field)),
 			Fix:      "move or grow the shape so it crosses the surface, or widen its colorBlend",
 		})
 	}

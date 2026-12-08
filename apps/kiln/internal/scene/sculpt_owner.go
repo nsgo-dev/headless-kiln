@@ -274,15 +274,31 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *SculptField, 
 			fr := firstCrumb[src]
 			d.Severity = diag.Warning
 			d.Message += fmt.Sprintf("; here it also left %s of the surface, each a sculpt-fragment warning on this line, so this is a warning", plural(crumbs[src], "stray piece", "stray pieces"))
-			d.Fix = f.fragmentFix(fr.Owner, &f.prims[fr.Owner], f.label(f.paths[fr.Owner]), fr)
+			d.Fix = f.fragmentFix(fr.Owner, &f.prims[fr.Owner], f.tag(f.paths[fr.Owner]), fr)
 		}
 	}
 	pieces := len(o.Fragments) + 1
-	for _, fr := range o.Fragments {
+	twin := f.mirrorTwins(o.Fragments)
+	for k, fr := range o.Fragments {
+		if twin[k] >= 0 && twin[k] < k {
+			// The pair's warning went on its first fragment.
+			continue
+		}
 		i := fr.Owner
 		cp := &f.prims[i]
-		label := f.label(f.paths[i])
+		label := f.tag(f.paths[i])
 		line, col := sculptFindField(data, f.paths[i])
+		msg := fmt.Sprintf("%s owns a stray piece of the surface, %d triangles %.3g m across, %.3g m from the main body, so the mesh is %d separate pieces", label, fr.Triangles, fr.Size, fr.Gap, pieces)
+		switch ax := "xyz"[max(f.mirAx, 0)]; {
+		case twin[k] >= 0:
+			msg = fmt.Sprintf("%s owns two stray pieces of the surface, mirror images of each other across the %c = 0 plane, each %d triangles %.3g m across, %.3g m from the main body, so the mesh is %d separate pieces", label, ax, fr.Triangles, fr.Size, fr.Gap, pieces)
+		case f.mirAx >= 0 && cp.mirrorAxis != "":
+			side := "+"
+			if fr.Centroid[f.mirAx] < 0 {
+				side = "-"
+			}
+			msg = fmt.Sprintf("%s owns a stray piece of the surface on its %s%c side, %d triangles %.3g m across, %.3g m from the main body, so the mesh is %d separate pieces", label, side, ax, fr.Triangles, fr.Size, fr.Gap, pieces)
+		}
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeSculptFragment,
@@ -291,7 +307,7 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *SculptField, 
 			Line:     line,
 			Column:   col,
 			Field:    f.paths[i],
-			Message:  fmt.Sprintf("%s owns a stray piece of the surface, %d triangles %.3g m across, %.3g m from the main body, so the mesh is %d separate pieces", label, fr.Triangles, fr.Size, fr.Gap, pieces),
+			Message:  msg,
 			Fix:      f.fragmentFix(i, cp, label, fr),
 		})
 	}
@@ -309,11 +325,47 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *SculptField, 
 			Line:     line,
 			Column:   col,
 			Field:    f.paths[i],
-			Message:  fmt.Sprintf("%s (%s) owns no vertex of the mesh: it lies inside other primitives, is cut away, or extracted nothing", f.label(f.paths[i]), cp.shape),
+			Message:  fmt.Sprintf("%s (%s) owns no vertex of the mesh: it lies inside other primitives, is cut away, or extracted nothing", f.tag(f.paths[i]), cp.shape),
 			Fix:      "nothing, if it only fills the inside; otherwise move or grow it until it reaches the surface",
 		})
 	}
 	return ds
+}
+
+// mirrorTwins pairs each fragment of a mirrored sculpt with its mirror image, another fragment of the same primitive whose centroid is its own reflected across the mirror plane to within a voxel and whose triangles differ by at most a tenth, so a pair is reported once: twin[k] is the index of fragment k's twin, -1 for none. A fragment centred on the plane is its own image and has none.
+func (f *SculptField) mirrorTwins(frags []SculptFragment) []int {
+	twin := make([]int, len(frags))
+	for k := range twin {
+		twin[k] = -1
+	}
+	if f.mirAx < 0 {
+		return twin
+	}
+	for a := range frags {
+		if twin[a] >= 0 || math.Abs(frags[a].Centroid[f.mirAx]) <= f.voxel {
+			continue
+		}
+		for b := a + 1; b < len(frags); b++ {
+			fa, fb := &frags[a], &frags[b]
+			if twin[b] >= 0 || fa.Owner != fb.Owner || 10*absInt(fa.Triangles-fb.Triangles) > max(fa.Triangles, fb.Triangles) {
+				continue
+			}
+			r := fb.Centroid
+			r[f.mirAx] = -r[f.mirAx]
+			if dist3(fa.Centroid, r) <= f.voxel {
+				twin[a], twin[b] = b, a
+				break
+			}
+		}
+	}
+	return twin
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 // fragmentFix is the change that joins primitive i's fragment fr to the main body: where the primitive is thinner than two voxels, the resolution or thickness that samples it, the resolution that keeps a connection broken by sampling (a gap of at most two voxels), or else overlapping the primitive with the body. The primitive's thickness there is twice its depth at the fragment's centroid, when that lies inside it, so a tube tapering to a tip that crumbles is thin there however thick its root.
@@ -329,9 +381,9 @@ func (f *SculptField) fragmentFix(i int, cp *compiledPrim, label string, fr Scul
 	gap := fr.Gap
 	if gap <= sculptThinVoxels*sf.voxel {
 		if res := sf.resolutionFor(sf.voxel / 2); res > 0 {
-			return fmt.Sprintf("a connection thinner than two voxels of %.3g m broke in sampling: set %s to %d or more, or make %s at least %.3g m thick where it joins the body", sf.voxel, setRes, res, label, sculptThinVoxels*sf.voxel)
+			return fmt.Sprintf("a connection thinner than two voxels of %.3g m broke in sampling: set %s to %d or more, or make %s at least %.3g m thick where it joins the body", sf.voxel, setRes, res, label, sculptThinVoxels*sf.voxel) + sf.separateHint(cp, sf.voxel)
 		}
-		return fmt.Sprintf("a connection thinner than two voxels of %.3g m broke in sampling: make %s at least %.3g m thick where it joins the body", sf.voxel, label, sculptThinVoxels*sf.voxel)
+		return fmt.Sprintf("a connection thinner than two voxels of %.3g m broke in sampling: make %s at least %.3g m thick where it joins the body", sf.voxel, label, sculptThinVoxels*sf.voxel) + sf.separateHint(cp, sf.voxel)
 	}
 	return fmt.Sprintf("move or grow %s by %.3g m so it overlaps the body, or put it in a group with surface: separate if it is meant to stand apart", label, gap)
 }
@@ -366,7 +418,7 @@ func (o *SculptOwnership) View(sc *Scene, f *SculptField, toWorld math3d.Mat4, d
 		case id < 0:
 			e.Name = "(no " + by + ")"
 		case by == SculptOwnerPrimitive:
-			field, e.Name = f.paths[id], f.label(f.paths[id])
+			field, e.Name = f.paths[id], f.tag(f.paths[id])
 		case by == SculptOwnerGroup:
 			field, e.Name = loaderr.Path("groups", int(id)), f.groups[id].name
 		case by == SculptOwnerMaterial:

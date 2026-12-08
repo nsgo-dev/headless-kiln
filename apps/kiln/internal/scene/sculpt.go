@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -353,15 +354,20 @@ func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
 		// The document may not compile, so the names come from a lenient read of the file.
 		var named struct {
 			Primitives []struct {
-				Name string `yaml:"name"`
+				Name  string `yaml:"name"`
+				Shape string `yaml:"shape"`
+				Group string `yaml:"group"`
+				Frame string `yaml:"frame"`
 			} `yaml:"primitives"`
 		}
 		if yaml.Unmarshal(data, &named) == nil {
 			names := make([]string, len(named.Primitives))
 			for i, p := range named.Primitives {
+				name := ""
 				if sculptNameRE.MatchString(p.Name) {
-					names[i] = p.Name
+					name = p.Name
 				}
+				names[i] = sculptTag(name, p.Shape, p.Group, p.Frame)
 			}
 			if label := labelSculptPath(fe.Field, names); label != fe.Field {
 				d.Message = strings.Replace(d.Message, fe.Field, label, 1)
@@ -399,8 +405,9 @@ type SculptField struct {
 	// paths is each primitive's field path, "primitives[i]" or a repeated copy's "primitives[i]#j", and srcs the index i in the file's primitives list.
 	paths []string
 	srcs  []int
-	// names is each authored primitive's name, "" for one without, indexed like the file's primitives list; label prints a path with it.
+	// names is each authored primitive's name, "" for one without, indexed like the file's primitives list; label prints a path with it. tags is the name, or sculptTag's label of a primitive without one, which tag prints a path with for diagnostics and legends.
 	names []string
+	tags  []string
 	// shells are the separate groups' shells in group declaration order, then member order (sculpt_shell.go), and primShell each primitive's surface tag: 0 for the main solid, k for shells[k-1]; both nil without separate groups. noMain is whether every solid primitive is in a separate group, so the main solid has no surface. resKey is the field that set res, "" for the document's resolution.
 	shells    []sculptShell
 	primShell []int32
@@ -1029,7 +1036,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, noMain: noMain, detail: docDetail, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
+	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, tags: sculptPrimitiveTags(doc, names), noMain: noMain, detail: docDetail, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
 	for k := range f.snaps {
 		f.snaps[k].Field = labelSculptPath(f.snaps[k].Field, names)
 	}
@@ -1216,7 +1223,7 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 			if tipped[f.srcs[i]] {
 				continue
 			}
-			if d, ok := sf.tubeTipDiagnostic(file, field, f.label(field), line, col, cp); ok {
+			if d, ok := sf.tubeTipDiagnostic(file, field, f.tag(field), line, col, cp); ok {
 				tipped[f.srcs[i]] = true
 				out = append(out, d)
 			}
@@ -1230,7 +1237,7 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", f.label(field), cp.op, cp.shape, t, sf.voxel, sf.res),
+			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", f.tag(field), cp.op, cp.shape, t, sf.voxel, sf.res),
 			Fix:      sf.thinFix(setRes, cp, t),
 		})
 	}
@@ -1259,10 +1266,35 @@ func (f *SculptField) resolutionFor(voxel float64) int {
 // thinFix is the fix for primitive cp, t thick, that the grid samples too coarsely: the resolution (set by setRes) that samples it in two voxels, or how thick it must be at SculptMaxResolution.
 func (f *SculptField) thinFix(setRes string, cp *compiledPrim, t float64) string {
 	if res := f.resolutionFor(t / sculptThinVoxels); res > 0 {
-		return fmt.Sprintf("set %s to %d or more, or make the %s at least %.3g m thick", setRes, res, cp.shape, sculptThinVoxels*f.voxel)
+		return fmt.Sprintf("set %s to %d or more, or make the %s at least %.3g m thick", setRes, res, cp.shape, sculptThinVoxels*f.voxel) + f.separateHint(cp, t)
 	}
 	_, v := sculptPadVoxel(f.span, f.inflation, SculptMaxResolution)
-	return fmt.Sprintf("make the %s at least %.3g m thick: even resolution %d samples voxels of %.3g m", cp.shape, sculptThinVoxels*v, SculptMaxResolution, v)
+	return fmt.Sprintf("make the %s at least %.3g m thick: even resolution %d samples voxels of %.3g m", cp.shape, sculptThinVoxels*v, SculptMaxResolution, v) + f.separateHint(cp, t)
+}
+
+// separateHint is the fix, appended to another, of a part t thick that a fused union blend group holds: the group made a separate surface at the resolution whose voxels its own bounds give sample t in two, so the part gets a fine grid of its own instead of the whole sculpt being sampled finer. It is "" outside such a group, or when no resolution samples it.
+func (f *SculptField) separateHint(cp *compiledPrim, t float64) string {
+	if cp.group < 0 || int(cp.group) >= len(f.groups) {
+		return ""
+	}
+	g := &f.groups[cp.group]
+	if g.separate || g.op != "union" || len(g.members) == 0 {
+		return ""
+	}
+	maxK := 0.0
+	for _, m := range g.members {
+		maxK = math.Max(maxK, f.prims[m].k)
+	}
+	lo, hi := shellBounds(f.prims, f.groups, f.detail, func(i int32) bool { return slices.Contains(g.members, i) }, false)
+	if lo[0] > hi[0] {
+		return ""
+	}
+	for res := SculptMinResolution; res <= SculptMaxResolution; res++ {
+		if sizeSculptGrid(lo, hi, maxK, res, -1).voxel <= t/sculptThinVoxels {
+			return fmt.Sprintf("; or, if group %q need not blend into the rest of the sculpt, give it surface: separate and resolution: %d, so it is a surface of its own sampled on a grid of its own", g.name, res)
+		}
+	}
+	return ""
 }
 
 // SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts, as does a member of a subtract or intersect group none of whose members paints. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
@@ -1315,7 +1347,7 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 			}
 		}
 		if all {
-			out = append(out, colorBlendIgnored(file, data, f.paths[at]+".colorBlend", f.label(f.paths[at]+".colorBlend"), why, fix))
+			out = append(out, colorBlendIgnored(file, data, f.paths[at]+".colorBlend", f.tag(f.paths[at]+".colorBlend"), why, fix))
 		}
 		i = end
 	}
