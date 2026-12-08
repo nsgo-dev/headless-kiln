@@ -92,10 +92,14 @@ func TestCompareMasksLimit(t *testing.T) {
 	if c.Regions[0].Pixels < c.Regions[1].Pixels || c.Regions[1].Pixels < c.Regions[2].Pixels {
 		t.Errorf("not largest first: %+v", c.Regions)
 	}
-	// With nothing in the reference there is no edge to measure from: every region is listed, without a depth or a site.
+	// With either mask empty there is no edge to measure depth from: no region is listed, though the areas still count.
 	c = CompareMasks(model, NewMask(80, 20), 0)
-	if len(c.Regions) != 5 || c.Regions[0].HasSite || c.Regions[0].Depth != 0 {
-		t.Fatalf("empty reference: %+v", c.Regions)
+	if len(c.Regions) != 0 || c.Omitted != 0 || c.Model == 0 || c.IoU != 0 {
+		t.Fatalf("empty reference: %+v", c)
+	}
+	c = CompareMasks(NewMask(80, 20), model, 0)
+	if len(c.Regions) != 0 || c.Omitted != 0 || c.Reference == 0 || c.IoU != 0 {
+		t.Fatalf("empty model: %+v", c)
 	}
 }
 

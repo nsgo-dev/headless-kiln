@@ -227,10 +227,9 @@ type MaskRegion struct {
 	Depth float64
 	// Centroid is the mean of the region's pixel centres.
 	Centroid [2]float64
-	// Deepest is the pixel at Depth (the first in raster order on a tie), and Site the nearest pixel of the other mask to it. When the other mask is empty there is no edge to measure from: HasSite is false, Depth is 0 and Deepest is the region's first pixel in raster order.
+	// Deepest is the pixel at Depth (the first in raster order on a tie), and Site the nearest pixel of the other mask to it.
 	Deepest, Site image.Point
-	HasSite       bool
-	// Attribution is the model pixel the region is attributed to: Deepest for an over region, Site (the nearest model pixel) for an under one; an under region without a site has none.
+	// Attribution is the model pixel the region is attributed to: Deepest for an over region, Site (the nearest model pixel) for an under one.
 	Attribution image.Point
 	// Box is the region's bounding box, which orders regions of equal area.
 	Box MaskBox
@@ -247,7 +246,7 @@ type MaskComparison struct {
 	ModelBox, ReferenceBox *MaskBox
 	// ModelCentroid and ReferenceCentroid are the means of the pixel centres, zero for an empty mask.
 	ModelCentroid, ReferenceCentroid [2]float64
-	// Regions are the over and under regions at least RegionMinDepth deep, largest first, then by their top row and left column, at most the limit CompareMasks was given; Omitted counts the rest.
+	// Regions are the over and under regions at least RegionMinDepth deep; when either mask is empty there is no edge to measure depth from and none are listed. They are ordered largest first, then by their top row and left column, at most the limit CompareMasks was given; Omitted counts the rest.
 	Regions []MaskRegion
 	Omitted int
 }
@@ -313,8 +312,11 @@ func growBox(b *MaskBox, x, y int) *MaskBox {
 	return b
 }
 
-// appendRegions labels the 8-connected components of the pixels in reports, in raster order of their first pixel, and appends those at least RegionMinDepth deep, measured by d2 and site, the squared distance transform of the other mask.
+// appendRegions labels the 8-connected components of the pixels in reports, in raster order of their first pixel, and appends those at least RegionMinDepth deep, measured by d2 and site, the squared distance transform of the other mask. When the other mask is empty (site is -1 everywhere) no region has a depth and none is appended.
 func appendRegions(out []MaskRegion, kind string, w, h int, in func(int) bool, d2 []float64, site []int32) []MaskRegion {
+	if len(site) == 0 || site[0] < 0 {
+		return out
+	}
 	seen := make([]bool, w*h)
 	var stack []int32
 	minD2 := float64(RegionMinDepth * RegionMinDepth)
@@ -351,21 +353,15 @@ func appendRegions(out []MaskRegion, kind string, w, h int, in func(int) bool, d
 			}
 		}
 		r.Centroid = [2]float64{sx / float64(r.Pixels), sy / float64(r.Pixels)}
-		r.Deepest = image.Pt(deepest%w, deepest/w)
+		if deepD2 < minD2 {
+			continue
+		}
+		s := int(site[deepest])
+		r.Depth = math.Sqrt(deepD2)
+		r.Deepest, r.Site = image.Pt(deepest%w, deepest/w), image.Pt(s%w, s/w)
 		r.Attribution = r.Deepest
-		if s := int(site[deepest]); s >= 0 {
-			if deepD2 < minD2 {
-				continue
-			}
-			r.Depth = math.Sqrt(deepD2)
-			r.Site, r.HasSite = image.Pt(s%w, s/w), true
-			if kind == RegionUnder {
-				r.Attribution = r.Site
-			}
-		} else {
-			// The other mask is empty, so every pixel ties at d2 = -1 and deepest is the region's first pixel.
-			r.Deepest = image.Pt(start%w, start/w)
-			r.Attribution = r.Deepest
+		if kind == RegionUnder {
+			r.Attribution = r.Site
 		}
 		out = append(out, r)
 	}
