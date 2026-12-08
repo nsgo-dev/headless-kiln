@@ -1,0 +1,34 @@
+{
+  "fill": {
+    "automatic-gradient": "display-p3:0.95,0.93,0.90,1"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "01-shader-orb.svg",
+          "name": "01-shader-orb"
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "image-name": "02-top-facet.svg",
+          "name": "02-top-facet"
+        },
+        {
+          "image-name": "03-left-facet.svg",
+          "name": "03-left-facet"
+        },
+        {
+          "image-name": "04-right-facet.svg",
+          "name": "04-right-facet"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
