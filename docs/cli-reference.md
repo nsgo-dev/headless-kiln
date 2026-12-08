@@ -318,6 +318,33 @@ kiln bake [flags] <scene.yaml>
 | `-seed seed` | `1` | deterministic path-tracer RNG seed |
 | `-texels-per-unit N` | `8` | lightmap texels per world unit N |
 
+## kiln bakemaps
+
+Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor and packed ORM PBR maps embedded in .glb.
+
+```sh
+kiln bakemaps [flags] <high-poly-file>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aa N` | `1` | anti-aliasing samples per texel N (1, 2 or 4) |
+| `-ao-distance metres` |  | maximum ambient occlusion ray length in metres (0 auto-computes 15% of diagonal) |
+| `-ao-samples N` | `32` | deterministic hemisphere ray samples per texel N for ambient occlusion (1..256) |
+| `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
+| `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lods ratios` |  | optional comma-separated triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest |
+| `-low file` |  | explicit low-poly target mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
+| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, or all |
+| `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
+| `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
+| `-o file` |  | output baked .glb file (default out/\<name>-baked.glb), or directory/prefix when -lods is set |
+| `-preview file` |  | optional studio PBR preview PNG file rendered from the baked low-poly mesh |
+| `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..2048) |
+| `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
+| `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
+
 ## kiln import
 
 Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game \*.scene.yaml with auto-framed camera and studio lighting.
