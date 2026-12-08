@@ -407,6 +407,7 @@ kiln cad [flags] <file.cad.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
+| `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |

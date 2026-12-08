@@ -1,0 +1,1339 @@
+package cad
+
+import (
+	"cmp"
+	"fmt"
+	"math"
+	"slices"
+)
+
+// BooleanOp identifies a manifold 3D CSG boolean operation.
+type BooleanOp string
+
+const (
+	BoolUnion     BooleanOp = "union"
+	BoolSubtract  BooleanOp = "subtract"
+	BoolIntersect BooleanOp = "intersect"
+)
+
+// Boolean performs a BVH-accelerated watertight manifold CSG boolean between a and b.
+func Boolean(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
+	if a == nil || len(a.Faces) == 0 {
+		return nil, fmt.Errorf("boolean %s: left mesh is empty", op)
+	}
+	if b == nil || len(b.Faces) == 0 {
+		if op == BoolUnion || op == BoolSubtract {
+			return a.Clone(), nil
+		}
+		return nil, fmt.Errorf("boolean %s: right mesh is empty", op)
+	}
+	return booleanCore(a, b, op)
+}
+
+// BooleanBatch applies op between a and a slice of tool meshes bs.
+// Mutually disjoint tool meshes (such as bolt-hole rings or vent arrays) are
+// batched into a single BVH-accelerated boolean pass to avoid repeated
+// re-triangulation and keep topology clean.
+func BooleanBatch(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) {
+	if a == nil || len(a.Faces) == 0 {
+		return nil, fmt.Errorf("boolean %s: target mesh is empty", op)
+	}
+	var nonEmpty []*PolyMesh
+	for _, b := range bs {
+		if b != nil && len(b.Faces) > 0 {
+			nonEmpty = append(nonEmpty, b)
+		}
+	}
+	if len(nonEmpty) == 0 {
+		if op == BoolUnion || op == BoolSubtract {
+			return a.Clone(), nil
+		}
+		return nil, fmt.Errorf("boolean %s: tool mesh list is empty", op)
+	}
+	if len(nonEmpty) == 1 {
+		return Boolean(a, nonEmpty[0], op)
+	}
+
+	if op == BoolIntersect {
+		cur := a.Clone()
+		for i, b := range nonEmpty {
+			next, err := Boolean(cur, b, BoolIntersect)
+			if err != nil {
+				return nil, fmt.Errorf("intersect[%d]: %w", i, err)
+			}
+			cur = next
+		}
+		return cur, nil
+	}
+
+	// Partition nonEmpty into minimal disjoint batches (by BBox) so each batch
+	// runs in one BVH boolean pass without self-intersecting tools.
+	bounds := make([]BBox, len(nonEmpty))
+	for i, b := range nonEmpty {
+		bounds[i] = b.Bounds()
+	}
+	type batch struct {
+		indices []int
+	}
+	var batches []batch
+	for i := range nonEmpty {
+		placed := false
+		for bi := range batches {
+			overlaps := false
+			for _, j := range batches[bi].indices {
+				if boxesOverlap(bounds[i], bounds[j], 1e-6) {
+					overlaps = true
+					break
+				}
+			}
+			if !overlaps {
+				batches[bi].indices = append(batches[bi].indices, i)
+				placed = true
+				break
+			}
+		}
+		if !placed {
+			batches = append(batches, batch{indices: []int{i}})
+		}
+	}
+
+	cur := a.Clone()
+	for bi, bt := range batches {
+		combined := NewPolyMesh()
+		for _, idx := range bt.indices {
+			combined.Merge(nonEmpty[idx])
+		}
+		next, err := Boolean(cur, combined, op)
+		if err != nil {
+			return nil, fmt.Errorf("boolean %s batch %d: %w", op, bi, err)
+		}
+		cur = next
+	}
+	return cur, nil
+}
+
+// --- Internal exact triangle-mesh CSG engine ---
+
+const (
+	csgWeldEps  = 1e-7
+	csgPlaneEps = 1e-7
+	csgCoplEps  = 1e-6
+)
+
+type csgTri struct {
+	V         [3]int // canonical vertex indices in pointWelder
+	Normal    Vec3
+	Tag       string
+	Material  string
+	Smooth    bool
+	Source    int     // 0 = A, 1 = B
+	SharpEdge [3]bool // original sharp edges (v0-v1, v1-v2, v2-v0)
+}
+
+type pointWelder struct {
+	eps     float64
+	invCell float64
+	pts     []Vec3
+	grid    map[[3]int64][]int
+}
+
+func newPointWelder(eps float64) *pointWelder {
+	return &pointWelder{
+		eps:     eps,
+		invCell: 1.0 / (eps * 2.0),
+		grid:    make(map[[3]int64][]int),
+	}
+}
+
+func (w *pointWelder) cell(p Vec3) [3]int64 {
+	return [3]int64{
+		int64(math.Floor(p.X * w.invCell)),
+		int64(math.Floor(p.Y * w.invCell)),
+		int64(math.Floor(p.Z * w.invCell)),
+	}
+}
+
+func (w *pointWelder) Add(p Vec3) int {
+	c := w.cell(p)
+	epsSq := w.eps * w.eps
+	bestIdx := -1
+	bestDistSq := epsSq
+	for dx := int64(-1); dx <= 1; dx++ {
+		for dy := int64(-1); dy <= 1; dy++ {
+			for dz := int64(-1); dz <= 1; dz++ {
+				key := [3]int64{c[0] + dx, c[1] + dy, c[2] + dz}
+				for _, idx := range w.grid[key] {
+					dSq := w.pts[idx].Sub(p).LenSq()
+					if dSq <= bestDistSq {
+						if dSq < bestDistSq || bestIdx < 0 || idx < bestIdx {
+							bestDistSq = dSq
+							bestIdx = idx
+						}
+					}
+				}
+			}
+		}
+	}
+	if bestIdx >= 0 {
+		return bestIdx
+	}
+	idx := len(w.pts)
+	w.pts = append(w.pts, p)
+	w.grid[c] = append(w.grid[c], idx)
+	return idx
+}
+
+func meshToCSGTris(m *PolyMesh, src int, w *pointWelder) ([]csgTri, []BVHTri) {
+	vertMap := make([]int, len(m.Verts))
+	for i, p := range m.Verts {
+		vertMap[i] = w.Add(p)
+	}
+	var ctris []csgTri
+	var btris []BVHTri
+	for _, f := range m.Faces {
+		for _, t := range m.triangulateFace(f.Verts) {
+			v0, v1, v2 := vertMap[t[0]], vertMap[t[1]], vertMap[t[2]]
+			if v0 == v1 || v1 == v2 || v2 == v0 {
+				continue
+			}
+			p0, p1, p2 := w.pts[v0], w.pts[v1], w.pts[v2]
+			cr := p1.Sub(p0).Cross(p2.Sub(p0))
+			if cr.LenSq() < 1e-22 {
+				continue
+			}
+			n := cr.Norm()
+			idx := len(ctris)
+			ctris = append(ctris, csgTri{
+				V:        [3]int{v0, v1, v2},
+				Normal:   n,
+				Tag:      f.Tag,
+				Material: f.Material,
+				Smooth:   f.Smooth,
+				Source:   src,
+				SharpEdge: [3]bool{
+					m.IsEdgeSharp(t[0], t[1]),
+					m.IsEdgeSharp(t[1], t[2]),
+					m.IsEdgeSharp(t[2], t[0]),
+				},
+			})
+			bb := EmptyBBox()
+			bb.Expand(p0)
+			bb.Expand(p1)
+			bb.Expand(p2)
+			btris = append(btris, BVHTri{
+				V:      [3]Vec3{p0, p1, p2},
+				Normal: n,
+				Bounds: bb,
+				Index:  idx,
+			})
+		}
+	}
+	return ctris, btris
+}
+
+type csgSeg struct {
+	a, b int // canonical vertex indices in pointWelder
+}
+
+func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
+	welder := newPointWelder(csgWeldEps)
+	trisA, bvhTrisA := meshToCSGTris(a, 0, welder)
+	trisB, bvhTrisB := meshToCSGTris(b, 1, welder)
+	if len(trisA) == 0 || len(trisB) == 0 {
+		return nil, fmt.Errorf("boolean %s: degenerate input mesh", op)
+	}
+
+	bvhA := NewTriBVH(bvhTrisA)
+	bvhB := NewTriBVH(bvhTrisB)
+
+	// 1. Find all overlapping triangle pairs via BVH.
+	pairs := bvhA.OverlapPairs(bvhB, csgCoplEps)
+
+	// Fast path when A and B surfaces have no overlapping triangle AABBs.
+	if len(pairs) == 0 {
+		return booleanDisjoint(a, b, bvhA, bvhB, op)
+	}
+
+	segsA := make(map[int][]csgSeg)
+	segsB := make(map[int][]csgSeg)
+	var allIsectPts []int
+	seenIsectPt := make(map[int]bool)
+	recordPt := func(vi int) {
+		if !seenIsectPt[vi] {
+			seenIsectPt[vi] = true
+			allIsectPts = append(allIsectPts, vi)
+		}
+	}
+
+	// 2. Compute exact 3D intersection segments for every overlapping pair.
+	for _, pair := range pairs {
+		iA, iB := pair[0], pair[1]
+		tA, tB := &trisA[iA], &trisB[iB]
+		pA := [3]Vec3{welder.pts[tA.V[0]], welder.pts[tA.V[1]], welder.pts[tA.V[2]]}
+		pB := [3]Vec3{welder.pts[tB.V[0]], welder.pts[tB.V[1]], welder.pts[tB.V[2]]}
+
+		sA, sB := intersectTriangles3D(pA, tA.Normal, pB, tB.Normal)
+		for _, s := range sA {
+			v0 := welder.Add(s[0])
+			v1 := welder.Add(s[1])
+			if v0 != v1 {
+				segsA[iA] = append(segsA[iA], csgSeg{v0, v1})
+				recordPt(v0)
+				recordPt(v1)
+			}
+		}
+		for _, s := range sB {
+			v0 := welder.Add(s[0])
+			v1 := welder.Add(s[1])
+			if v0 != v1 {
+				segsB[iB] = append(segsB[iB], csgSeg{v0, v1})
+				recordPt(v0)
+				recordPt(v1)
+			}
+		}
+	}
+
+	// 3. Propagate intersection points onto any boundary edge of ANY triangle in A or B
+	// so adjacent triangles split their shared edges at identical canonical vertices (zero T-junctions).
+	edgePtsA := make(map[int][]int)
+	edgePtsB := make(map[int][]int)
+	var candBuf []int
+	for _, vi := range allIsectPts {
+		p := welder.pts[vi]
+		candBuf = bvhA.QueryPoint(p, csgWeldEps*2, candBuf[:0])
+		for _, ti := range candBuf {
+			if pointStrictlyOnTriEdge(p, welder.pts[trisA[ti].V[0]], welder.pts[trisA[ti].V[1]], welder.pts[trisA[ti].V[2]], csgWeldEps*2) {
+				edgePtsA[ti] = append(edgePtsA[ti], vi)
+			}
+		}
+		candBuf = bvhB.QueryPoint(p, csgWeldEps*2, candBuf[:0])
+		for _, ti := range candBuf {
+			if pointStrictlyOnTriEdge(p, welder.pts[trisB[ti].V[0]], welder.pts[trisB[ti].V[1]], welder.pts[trisB[ti].V[2]], csgWeldEps*2) {
+				edgePtsB[ti] = append(edgePtsB[ti], vi)
+			}
+		}
+	}
+
+	// 4. Conformally split touched triangles using 2D PSLG arrangement, then heal any
+	// residual edge T-junctions created by secondary 2D crossings.
+	splitA := healTJunctions(splitCSGTriangles(trisA, segsA, edgePtsA, welder), welder)
+	splitB := healTJunctions(splitCSGTriangles(trisB, segsB, edgePtsB, welder), welder)
+
+	// 5. Classify every sub-triangle of A against B and every sub-triangle of B against A.
+	var kept []csgTri
+	for _, t := range splitA {
+		if classifyKeep(t, 0, bvhB, welder, op) {
+			kept = append(kept, t)
+		}
+	}
+	for _, t := range splitB {
+		if classifyKeep(t, 1, bvhA, welder, op) {
+			if op == BoolSubtract {
+				// Flip winding of inner cutter triangles for subtraction.
+				t.V[1], t.V[2] = t.V[2], t.V[1]
+				t.Normal = t.Normal.Neg()
+				t.SharpEdge[0], t.SharpEdge[2] = t.SharpEdge[2], t.SharpEdge[0]
+			}
+			kept = append(kept, t)
+		}
+	}
+
+	if len(kept) == 0 {
+		return nil, fmt.Errorf("boolean %s produced empty geometry", op)
+	}
+
+	// 6. Assemble output PolyMesh with compact vertex indices and sharp seam detection.
+	out := NewPolyMesh()
+	vRemap := make(map[int]int, len(welder.pts))
+	getVert := func(vi int) int {
+		if id, ok := vRemap[vi]; ok {
+			return id
+		}
+		id := out.AddVert(welder.pts[vi])
+		vRemap[vi] = id
+		return id
+	}
+
+	edgeSrc := make(map[EdgeKey]int, len(kept)*3) // bitmask: 1=A, 2=B
+	for _, t := range kept {
+		v0, v1, v2 := getVert(t.V[0]), getVert(t.V[1]), getVert(t.V[2])
+		if v0 == v1 || v1 == v2 || v2 == v0 {
+			continue
+		}
+		fi := out.AddFace([]int{v0, v1, v2}, t.Tag, t.Smooth)
+		out.Faces[fi].Material = t.Material
+		vs := [3]int{v0, v1, v2}
+		bit := 1 << t.Source
+		for e := range 3 {
+			ek := MakeEdgeKey(vs[e], vs[(e+1)%3])
+			edgeSrc[ek] |= bit
+			if t.SharpEdge[e] {
+				out.SetEdgeSharp(ek.A, ek.B, 1.0)
+			}
+		}
+	}
+	// Mark all new boolean intersection seam edges (shared between A and B) as sharp.
+	for ek, mask := range edgeSrc {
+		if mask == 3 {
+			out.SetEdgeSharp(ek.A, ek.B, 1.0)
+		}
+	}
+
+	rep := out.CheckTopology()
+	if !rep.Watertight || rep.NonManifoldEdges > 0 || rep.BoundaryEdges > 0 || rep.OrientationErrors > 0 {
+		return nil, fmt.Errorf("boolean %s produced non-manifold geometry (boundary=%d, nonManifold=%d, orientErr=%d)",
+			op, rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors)
+	}
+	if rep.Volume <= 0 {
+		return nil, fmt.Errorf("boolean %s produced non-positive volume (%g)", op, rep.Volume)
+	}
+	return out, nil
+}
+
+func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMesh, error) {
+	// Test containment using one vertex of A in B and one vertex of B in A.
+	aInB := bvhB.WindingNumber(a.Verts[0]) > 0.5
+	bInA := bvhA.WindingNumber(b.Verts[0]) > 0.5
+
+	switch op {
+	case BoolUnion:
+		if aInB {
+			return b.Clone(), nil
+		}
+		if bInA {
+			return a.Clone(), nil
+		}
+		out := a.Clone()
+		out.Merge(b)
+		return out, nil
+	case BoolSubtract:
+		if aInB {
+			return nil, fmt.Errorf("boolean subtract removed entire target solid")
+		}
+		if bInA {
+			// B is an internal cavity inside A.
+			out := a.Clone()
+			cav := b.Clone()
+			cav.FlipWinding()
+			out.Merge(cav)
+			return out, nil
+		}
+		return a.Clone(), nil
+	case BoolIntersect:
+		if aInB {
+			return a.Clone(), nil
+		}
+		if bInA {
+			return b.Clone(), nil
+		}
+		return nil, fmt.Errorf("boolean intersect produced empty geometry (solids are disjoint)")
+	default:
+		return nil, fmt.Errorf("unknown boolean op %q", op)
+	}
+}
+
+func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp) bool {
+	p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
+	cent := p0.Add(p1).Add(p2).Scale(1.0 / 3.0)
+
+	// Check if centroid lies coplanar on a triangle of the other mesh.
+	cands := otherBVH.QueryPoint(cent, csgCoplEps*2, nil)
+	for _, ti := range cands {
+		ot := &otherBVH.tris[ti]
+		if pointTriDistSq(cent, ot.V[0], ot.V[1], ot.V[2]) <= csgCoplEps*csgCoplEps {
+			dot := t.Normal.Dot(ot.Normal)
+			if math.Abs(dot) > 0.999 {
+				sameDir := dot > 0
+				if src == 1 {
+					// Coplanar faces are always resolved by A (src == 0) to prevent duplicates.
+					return false
+				}
+				switch op {
+				case BoolUnion, BoolIntersect:
+					return sameDir
+				case BoolSubtract:
+					return !sameDir
+				}
+			}
+		}
+	}
+
+	inside := otherBVH.WindingNumber(cent) > 0.5
+	switch op {
+	case BoolUnion:
+		return !inside
+	case BoolIntersect:
+		return inside
+	case BoolSubtract:
+		if src == 0 {
+			return !inside
+		}
+		return inside
+	default:
+		return false
+	}
+}
+
+func pointStrictlyOnTriEdge(p, a, b, c Vec3, eps float64) bool {
+	epsSq := eps * eps
+	edges := [3][2]Vec3{{a, b}, {b, c}, {c, a}}
+	for _, e := range edges {
+		ab := e[1].Sub(e[0])
+		lSq := ab.LenSq()
+		if lSq < 1e-20 {
+			continue
+		}
+		t := p.Sub(e[0]).Dot(ab) / lSq
+		if t <= 1e-6 || t >= 1.0-1e-6 {
+			continue
+		}
+		proj := e[0].Add(ab.Scale(t))
+		if p.Sub(proj).LenSq() <= epsSq {
+			return true
+		}
+	}
+	return false
+}
+
+// intersectTriangles3D computes the intersection segment(s) between triangles pA and pB,
+// returning segments to record on A and segments to record on B.
+func intersectTriangles3D(pA [3]Vec3, nA Vec3, pB [3]Vec3, nB Vec3) ([][2]Vec3, [][2]Vec3) {
+	// Signed distances of pB's vertices to pA's plane.
+	dB := [3]float64{
+		pB[0].Sub(pA[0]).Dot(nA),
+		pB[1].Sub(pA[0]).Dot(nA),
+		pB[2].Sub(pA[0]).Dot(nA),
+	}
+	// Check coplanar case.
+	if math.Abs(dB[0]) <= csgPlaneEps && math.Abs(dB[1]) <= csgPlaneEps && math.Abs(dB[2]) <= csgPlaneEps {
+		sA := clipTriEdgesToTri(pB, pA, nA)
+		sB := clipTriEdgesToTri(pA, pB, nB)
+		return sA, sB
+	}
+	// All of B strictly on one side of A's plane?
+	if (dB[0] > csgPlaneEps && dB[1] > csgPlaneEps && dB[2] > csgPlaneEps) ||
+		(dB[0] < -csgPlaneEps && dB[1] < -csgPlaneEps && dB[2] < -csgPlaneEps) {
+		return nil, nil
+	}
+
+	dA := [3]float64{
+		pA[0].Sub(pB[0]).Dot(nB),
+		pA[1].Sub(pB[0]).Dot(nB),
+		pA[2].Sub(pB[0]).Dot(nB),
+	}
+	if (dA[0] > csgPlaneEps && dA[1] > csgPlaneEps && dA[2] > csgPlaneEps) ||
+		(dA[0] < -csgPlaneEps && dA[1] < -csgPlaneEps && dA[2] < -csgPlaneEps) {
+		return nil, nil
+	}
+
+	// Compute line of intersection direction L = nA x nB.
+	lineDir := nA.Cross(nB)
+	if lineDir.LenSq() < 1e-16 {
+		return nil, nil
+	}
+	lineDir = lineDir.Norm()
+
+	segA, okA := triPlaneSlice(pA, dA)
+	segB, okB := triPlaneSlice(pB, dB)
+	if !okA || !okB {
+		return nil, nil
+	}
+
+	// Project both segments onto lineDir and take their 1D overlap.
+	orig := segA[0]
+	tA0 := 0.0
+	tA1 := segA[1].Sub(orig).Dot(lineDir)
+	if tA0 > tA1 {
+		tA0, tA1 = tA1, tA0
+		segA[0], segA[1] = segA[1], segA[0]
+	}
+	tB0 := segB[0].Sub(orig).Dot(lineDir)
+	tB1 := segB[1].Sub(orig).Dot(lineDir)
+	if tB0 > tB1 {
+		tB0, tB1 = tB1, tB0
+		segB[0], segB[1] = segB[1], segB[0]
+	}
+
+	tMin := math.Max(tA0, tB0)
+	tMax := math.Min(tA1, tB1)
+	if tMax-tMin <= 1e-9 {
+		return nil, nil
+	}
+
+	var q0, q1 Vec3
+	if tA0 >= tB0 {
+		q0 = segA[0]
+	} else {
+		q0 = segB[0]
+	}
+	if tA1 <= tB1 {
+		q1 = segA[1]
+	} else {
+		q1 = segB[1]
+	}
+	if q1.Sub(q0).LenSq() <= 1e-18 {
+		return nil, nil
+	}
+	seg := [][2]Vec3{{q0, q1}}
+	return seg, seg
+}
+
+// triPlaneSlice returns the 3D segment where triangle pts crosses the plane with
+// vertex signed distances d.
+func triPlaneSlice(pts [3]Vec3, d [3]float64) ([2]Vec3, bool) {
+	var hits [4]Vec3
+	n := 0
+	for i := range 3 {
+		if math.Abs(d[i]) <= csgPlaneEps {
+			hits[n] = pts[i]
+			n++
+		}
+	}
+	for i := range 3 {
+		j := (i + 1) % 3
+		if (d[i] > csgPlaneEps && d[j] < -csgPlaneEps) || (d[i] < -csgPlaneEps && d[j] > csgPlaneEps) {
+			t := d[i] / (d[i] - d[j])
+			hits[n] = pts[i].Lerp(pts[j], t)
+			n++
+		}
+	}
+	if n < 2 {
+		return [2]Vec3{}, false
+	}
+	// Pick the two farthest points among hits.
+	bestD := -1.0
+	var out [2]Vec3
+	for i := range n {
+		for j := i + 1; j < n; j++ {
+			dSq := hits[j].Sub(hits[i]).LenSq()
+			if dSq > bestD {
+				bestD = dSq
+				out[0], out[1] = hits[i], hits[j]
+			}
+		}
+	}
+	return out, bestD > 1e-18
+}
+
+// clipTriEdgesToTri clips each edge of src against coplanar triangle dst in dst's 2D plane.
+func clipTriEdgesToTri(src, dst [3]Vec3, nDst Vec3) [][2]Vec3 {
+	uAxis, vAxis := triFrame2D(dst[0], dst[1], nDst)
+	proj := func(p Vec3) Vec2 {
+		d := p.Sub(dst[0])
+		return Vec2{d.Dot(uAxis), d.Dot(vAxis)}
+	}
+	unproj := func(q Vec2) Vec3 {
+		return dst[0].Add(uAxis.Scale(q.X)).Add(vAxis.Scale(q.Y))
+	}
+	poly := [3]Vec2{proj(dst[0]), proj(dst[1]), proj(dst[2])}
+	var out [][2]Vec3
+	for i := range 3 {
+		a := proj(src[i])
+		b := proj(src[(i+1)%3])
+		if ca, cb, ok := clipSegToTri2D(a, b, poly); ok {
+			out = append(out, [2]Vec3{unproj(ca), unproj(cb)})
+		}
+	}
+	return out
+}
+
+func triFrame2D(p0, p1, n Vec3) (Vec3, Vec3) {
+	u := p1.Sub(p0).Norm()
+	v := n.Cross(u).Norm()
+	return u, v
+}
+
+// clipSegToTri2D clips 2D segment [a, b] against CCW triangle poly using Liang-Barsky.
+func clipSegToTri2D(a, b Vec2, poly [3]Vec2) (Vec2, Vec2, bool) {
+	t0, t1 := 0.0, 1.0
+	d := b.Sub(a)
+	for i := range 3 {
+		e0 := poly[i]
+		e1 := poly[(i+1)%3]
+		edge := e1.Sub(e0)
+		// Inward normal for CCW triangle: (-edge.Y, edge.X).
+		// Signed distance = edge.Cross(p - e0) >= 0 inside.
+		num := edge.Cross(a.Sub(e0))
+		den := -edge.Cross(d)
+		if math.Abs(den) < 1e-14 {
+			if num < -1e-9 {
+				return Vec2{}, Vec2{}, false
+			}
+			continue
+		}
+		t := num / den
+		if den < 0 {
+			// Entering half-plane
+			if t > t0 {
+				t0 = t
+			}
+		} else {
+			// Leaving half-plane
+			if t < t1 {
+				t1 = t
+			}
+		}
+		if t0 > t1+1e-9 {
+			return Vec2{}, Vec2{}, false
+		}
+	}
+	if t1-t0 <= 1e-9 {
+		return Vec2{}, Vec2{}, false
+	}
+	ca := a.Add(d.Scale(t0))
+	cb := a.Add(d.Scale(t1))
+	if cb.Sub(ca).LenSq() <= 1e-18 {
+		return Vec2{}, Vec2{}, false
+	}
+	return ca, cb, true
+}
+
+// splitCSGTriangles conformally splits every triangle that has intersection segments
+// or boundary split points using a 2D PSLG arrangement.
+func splitCSGTriangles(tris []csgTri, segsMap map[int][]csgSeg, edgePtsMap map[int][]int, w *pointWelder) []csgTri {
+	out := make([]csgTri, 0, len(tris))
+	for ti, t := range tris {
+		segs := segsMap[ti]
+		edgePts := edgePtsMap[ti]
+		if len(segs) == 0 && len(edgePts) == 0 {
+			out = append(out, t)
+			continue
+		}
+		subs := splitOneTriPSLG(t, segs, edgePts, w)
+		out = append(out, subs...)
+	}
+	return out
+}
+
+func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder) []csgTri {
+	p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
+	uAxis, vAxis := triFrame2D(p0, p1, t.Normal)
+	proj := func(p Vec3) Vec2 {
+		d := p.Sub(p0)
+		return Vec2{d.Dot(uAxis), d.Dot(vAxis)}
+	}
+	unproj := func(q Vec2) Vec3 {
+		return p0.Add(uAxis.Scale(q.X)).Add(vAxis.Scale(q.Y))
+	}
+
+	tri2 := [3]Vec2{proj(p0), proj(p1), proj(p2)}
+
+	// Collect all 2D input segments: triangle boundary (3 edges) + clipped intersection segments.
+	type seg2 struct {
+		a, b   Vec2
+		isEdge int // 0,1,2 for original tri edge, -1 for interior cut
+	}
+	rawSegs := make([]seg2, 0, 3+len(segs))
+	rawSegs = append(rawSegs,
+		seg2{tri2[0], tri2[1], 0},
+		seg2{tri2[1], tri2[2], 1},
+		seg2{tri2[2], tri2[0], 2},
+	)
+	for _, s := range segs {
+		a2 := proj(w.pts[s.a])
+		b2 := proj(w.pts[s.b])
+		if ca, cb, ok := clipSegToTri2D(a2, b2, tri2); ok {
+			rawSegs = append(rawSegs, seg2{ca, cb, -1})
+		}
+	}
+
+	// Collect split parameters along each raw segment from:
+	// (a) boundary edgePts, (b) all pairwise segment-segment intersections/overlaps.
+	splits := make([][]float64, len(rawSegs))
+	for i := range rawSegs {
+		splits[i] = []float64{0, 1}
+	}
+	for _, vi := range edgePts {
+		q := proj(w.pts[vi])
+		for e := range 3 {
+			if param, ok := pointOnSeg2DParam(q, rawSegs[e].a, rawSegs[e].b, csgWeldEps*2); ok {
+				splits[e] = append(splits[e], param)
+			}
+		}
+	}
+	for i := range rawSegs {
+		for j := i + 1; j < len(rawSegs); j++ {
+			tiList, tjList := segSegIsectParams2D(rawSegs[i].a, rawSegs[i].b, rawSegs[j].a, rawSegs[j].b, csgWeldEps*2)
+			splits[i] = append(splits[i], tiList...)
+			splits[j] = append(splits[j], tjList...)
+		}
+	}
+
+	// Build elementary non-crossing segments with canonical 3D vertex indices.
+	type elemEdge struct {
+		a, b int // canonical 3D vertex indices
+	}
+	edgeMap := make(map[EdgeKey]bool)
+	var elemEdges []elemEdge
+	vert2D := make(map[int]Vec2)
+	// Seed triangle corners.
+	for i := range 3 {
+		vert2D[t.V[i]] = tri2[i]
+	}
+
+	// Track which canonical edges lie on each original triangle edge (for preserving SharpEdge).
+	origEdgeSegs := make(map[EdgeKey]int)
+
+	for si, s := range rawSegs {
+		ts := splits[si]
+		slices.Sort(ts)
+		// Deduplicate close parameters.
+		var clean []float64
+		for _, tv := range ts {
+			if tv < 0 {
+				tv = 0
+			}
+			if tv > 1 {
+				tv = 1
+			}
+			if len(clean) == 0 || tv-clean[len(clean)-1] > 1e-7 {
+				clean = append(clean, tv)
+			}
+		}
+		if len(clean) < 2 {
+			continue
+		}
+		d := s.b.Sub(s.a)
+		for k := 0; k+1 < len(clean); k++ {
+			q0 := s.a.Add(d.Scale(clean[k]))
+			q1 := s.a.Add(d.Scale(clean[k+1]))
+			if q1.Sub(q0).LenSq() < 1e-18 {
+				continue
+			}
+			v0 := w.Add(unproj(q0))
+			v1 := w.Add(unproj(q1))
+			if v0 == v1 {
+				continue
+			}
+			if _, ok := vert2D[v0]; !ok {
+				vert2D[v0] = proj(w.pts[v0])
+			}
+			if _, ok := vert2D[v1]; !ok {
+				vert2D[v1] = proj(w.pts[v1])
+			}
+			ek := MakeEdgeKey(v0, v1)
+			if s.isEdge >= 0 {
+				origEdgeSegs[ek] = s.isEdge
+			}
+			if !edgeMap[ek] {
+				edgeMap[ek] = true
+				elemEdges = append(elemEdges, elemEdge{ek.A, ek.B})
+			}
+		}
+	}
+
+	if len(elemEdges) < 3 {
+		return []csgTri{t}
+	}
+
+	// Build 2D planar subdivision half-edge graph and extract minimal cycles.
+	type halfE struct{ u, v int }
+	adj := make(map[int][]int, len(vert2D))
+	for _, ee := range elemEdges {
+		adj[ee.a] = append(adj[ee.a], ee.b)
+		adj[ee.b] = append(adj[ee.b], ee.a)
+	}
+	// Sort outgoing neighbors at each vertex CCW by angle.
+	for u, nbs := range adj {
+		pu := vert2D[u]
+		slices.SortFunc(nbs, func(a, b int) int {
+			da := vert2D[a].Sub(pu)
+			db := vert2D[b].Sub(pu)
+			aa := math.Atan2(da.Y, da.X)
+			ab := math.Atan2(db.Y, db.X)
+			return cmp.Or(cmp.Compare(aa, ab), cmp.Compare(a, b))
+		})
+		adj[u] = nbs
+	}
+
+	visited := make(map[halfE]bool, len(elemEdges)*2)
+	// Sort starting vertices deterministically.
+	vertsSorted := make([]int, 0, len(adj))
+	for u := range adj {
+		vertsSorted = append(vertsSorted, u)
+	}
+	slices.Sort(vertsSorted)
+
+	type polyLoop struct {
+		verts []int
+		pts   []Vec2
+		area  float64
+	}
+	var posLoops []polyLoop
+	var negLoops []polyLoop
+
+	for _, u := range vertsSorted {
+		for _, v := range adj[u] {
+			start := halfE{u, v}
+			if visited[start] {
+				continue
+			}
+			var loop []int
+			cur := start
+			ok := true
+			for step := 0; step <= len(elemEdges)*2+2; step++ {
+				if visited[cur] {
+					if cur != start {
+						ok = false
+					}
+					break
+				}
+				visited[cur] = true
+				loop = append(loop, cur.u)
+				nbs := adj[cur.v]
+				idx := slices.Index(nbs, cur.u)
+				if idx < 0 {
+					ok = false
+					break
+				}
+				nextV := nbs[(idx-1+len(nbs))%len(nbs)]
+				cur = halfE{cur.v, nextV}
+			}
+			if !ok || len(loop) < 3 {
+				continue
+			}
+			pts := make([]Vec2, len(loop))
+			for i, vi := range loop {
+				pts[i] = vert2D[vi]
+			}
+			area := signedArea2D(pts)
+			if area > 1e-12 {
+				posLoops = append(posLoops, polyLoop{verts: loop, pts: pts, area: area})
+			} else if area < -1e-12 {
+				negLoops = append(negLoops, polyLoop{verts: loop, pts: pts, area: area})
+			}
+		}
+	}
+
+	// Attach any interior CW hole loops (negLoops whose area magnitude is smaller than an enclosing posLoop)
+	// to their smallest enclosing CCW posLoop.
+	holesByPos := make([][]polyLoop, len(posLoops))
+	for _, nl := range negLoops {
+		bestParent := -1
+		bestArea := math.Inf(1)
+		for pi, pl := range posLoops {
+			if pl.area <= -nl.area+1e-12 {
+				continue
+			}
+			// Test edge midpoints and vertices of nl so a hole touching pl at one vertex is still detected.
+			inside := false
+			for k := range nl.pts {
+				mid := nl.pts[k].Add(nl.pts[(k+1)%len(nl.pts)]).Scale(0.5)
+				if pointInPoly2DStrict(mid, pl.pts) {
+					inside = true
+					break
+				}
+			}
+			if inside && pl.area < bestArea {
+				bestArea = pl.area
+				bestParent = pi
+			}
+		}
+		if bestParent >= 0 {
+			holesByPos[bestParent] = append(holesByPos[bestParent], nl)
+		}
+	}
+
+	var result []csgTri
+	for pi, pl := range posLoops {
+		var tris2 [][3]int
+		var allVerts []int
+		if len(holesByPos[pi]) == 0 {
+			allVerts = pl.verts
+			tris2 = earClip2D(pl.pts)
+		} else {
+			allVerts = append(allVerts, pl.verts...)
+			holePolys := make([][]Vec2, len(holesByPos[pi]))
+			for hi, hl := range holesByPos[pi] {
+				holePolys[hi] = hl.pts
+				allVerts = append(allVerts, hl.verts...)
+			}
+			var err error
+			tris2, err = triangulatePolyWithHoles2D(pl.pts, holePolys)
+			if err != nil {
+				continue
+			}
+		}
+		for _, lt := range tris2 {
+			v0, v1, v2 := allVerts[lt[0]], allVerts[lt[1]], allVerts[lt[2]]
+			if v0 == v1 || v1 == v2 || v2 == v0 {
+				continue
+			}
+			sub := csgTri{
+				V:        [3]int{v0, v1, v2},
+				Normal:   t.Normal,
+				Tag:      t.Tag,
+				Material: t.Material,
+				Smooth:   t.Smooth,
+				Source:   t.Source,
+			}
+			vs := [3]int{v0, v1, v2}
+			for e := range 3 {
+				if origE, ok := origEdgeSegs[MakeEdgeKey(vs[e], vs[(e+1)%3])]; ok {
+					sub.SharpEdge[e] = t.SharpEdge[origE]
+				}
+			}
+			result = append(result, sub)
+		}
+	}
+
+	if len(result) == 0 {
+		return []csgTri{t}
+	}
+	return result
+}
+
+func pointOnSeg2DParam(p, a, b Vec2, eps float64) (float64, bool) {
+	ab := b.Sub(a)
+	lSq := ab.LenSq()
+	if lSq < 1e-20 {
+		return 0, false
+	}
+	t := p.Sub(a).Dot(ab) / lSq
+	if t < -1e-6 || t > 1.0+1e-6 {
+		return 0, false
+	}
+	if t < 0 {
+		t = 0
+	}
+	if t > 1 {
+		t = 1
+	}
+	proj := a.Add(ab.Scale(t))
+	if p.Sub(proj).LenSq() <= eps*eps {
+		return t, true
+	}
+	return 0, false
+}
+
+func segSegIsectParams2D(a0, a1, b0, b1 Vec2, eps float64) ([]float64, []float64) {
+	da := a1.Sub(a0)
+	db := b1.Sub(b0)
+	denom := da.Cross(db)
+	diff := b0.Sub(a0)
+	if math.Abs(denom) > 1e-12 {
+		t := diff.Cross(db) / denom
+		u := diff.Cross(da) / denom
+		if t >= -1e-6 && t <= 1.0+1e-6 && u >= -1e-6 && u <= 1.0+1e-6 {
+			return []float64{math.Max(0, math.Min(1, t))}, []float64{math.Max(0, math.Min(1, u))}
+		}
+		return nil, nil
+	}
+	// Parallel / collinear: check if endpoints of one lie on the other.
+	var ta, tb []float64
+	if p, ok := pointOnSeg2DParam(b0, a0, a1, eps); ok {
+		ta = append(ta, p)
+	}
+	if p, ok := pointOnSeg2DParam(b1, a0, a1, eps); ok {
+		ta = append(ta, p)
+	}
+	if p, ok := pointOnSeg2DParam(a0, b0, b1, eps); ok {
+		tb = append(tb, p)
+	}
+	if p, ok := pointOnSeg2DParam(a1, b0, b1, eps); ok {
+		tb = append(tb, p)
+	}
+	return ta, tb
+}
+
+func pointInPoly2DStrict(p Vec2, poly []Vec2) bool {
+	n := len(poly)
+	inside := false
+	for i := range n {
+		a := poly[i]
+		b := poly[(i+1)%n]
+		if _, on := pointOnSeg2DParam(p, a, b, 1e-7); on {
+			return false
+		}
+		if (a.Y > p.Y) != (b.Y > p.Y) {
+			xInt := a.X + (p.Y-a.Y)*(b.X-a.X)/(b.Y-a.Y)
+			if p.X < xInt {
+				inside = !inside
+			}
+		}
+	}
+	return inside
+}
+
+// triangulatePolyWithHoles2D bridges an arbitrary number of CW holes into a CCW
+// outer polygon using exact visibility + interior-sector verification (safe even
+// when multiple holes share a bridge vertex) and ear-clips the merged simple polygon.
+func triangulatePolyWithHoles2D(outer []Vec2, holes [][]Vec2) ([][3]int, error) {
+	allPts := make([]Vec2, 0, len(outer))
+	allPts = append(allPts, outer...)
+	holeStarts := make([]int, len(holes))
+	for i, h := range holes {
+		holeStarts[i] = len(allPts)
+		allPts = append(allPts, h...)
+	}
+
+	poly := make([]int, len(outer))
+	for i := range outer {
+		poly[i] = i
+	}
+
+	type holeRef struct {
+		start  int
+		length int
+		maxIdx int
+		maxPt  Vec2
+	}
+	refs := make([]holeRef, len(holes))
+	for hi, hc := range holes {
+		best := 0
+		for i := 1; i < len(hc); i++ {
+			if hc[i].X > hc[best].X || (hc[i].X == hc[best].X && hc[i].Y > hc[best].Y) {
+				best = i
+			}
+		}
+		refs[hi] = holeRef{
+			start:  holeStarts[hi],
+			length: len(hc),
+			maxIdx: best,
+			maxPt:  hc[best],
+		}
+	}
+	slices.SortFunc(refs, func(a, b holeRef) int {
+		return cmp.Or(cmp.Compare(b.maxPt.X, a.maxPt.X), cmp.Compare(b.maxPt.Y, a.maxPt.Y), cmp.Compare(a.start, b.start))
+	})
+
+	for hi, hr := range refs {
+		M := hr.maxPt
+		mVert := hr.start + hr.maxIdx
+		hPrev := allPts[hr.start+(hr.maxIdx+hr.length-1)%hr.length]
+		hNext := allPts[hr.start+(hr.maxIdx+1)%hr.length]
+
+		bestPos := -1
+		bestDistSq := math.Inf(1)
+		pLen := len(poly)
+		for i := range pLen {
+			pVert := poly[i]
+			P := allPts[pVert]
+			dSq := P.Sub(M).LenSq()
+			if dSq < 1e-18 || dSq >= bestDistSq {
+				continue
+			}
+			// 1. Bridge M->P must lie strictly inside the interior sector at poly[i].
+			prevP := allPts[poly[(i+pLen-1)%pLen]]
+			nextP := allPts[poly[(i+1)%pLen]]
+			if !inInteriorSector2D(prevP, P, nextP, M) {
+				continue
+			}
+			// 2. Bridge M->P must lie strictly inside the exterior (solid) sector at hole vertex M.
+			if !inInteriorSector2D(hPrev, M, hNext, P) {
+				continue
+			}
+			// 3. Bridge M->P must not properly intersect any edge of poly or any hole.
+			blocked := false
+			for j := range pLen {
+				u, v := poly[j], poly[(j+1)%pLen]
+				if u == pVert || v == pVert || u == mVert || v == mVert {
+					continue
+				}
+				if segsTouchOrCross2D(M, P, allPts[u], allPts[v]) {
+					blocked = true
+					break
+				}
+			}
+			if blocked {
+				continue
+			}
+			for hj := hi; hj < len(refs); hj++ {
+				h2 := refs[hj]
+				for k := range h2.length {
+					u := h2.start + k
+					v := h2.start + (k+1)%h2.length
+					if u == mVert || v == mVert || u == pVert || v == pVert {
+						continue
+					}
+					if segsTouchOrCross2D(M, P, allPts[u], allPts[v]) {
+						blocked = true
+						break
+					}
+				}
+				if blocked {
+					break
+				}
+			}
+			if !blocked {
+				bestDistSq = dSq
+				bestPos = i
+			}
+		}
+		if bestPos < 0 {
+			return nil, fmt.Errorf("no visible bridge vertex for hole %d", hi)
+		}
+
+		merged := make([]int, 0, len(poly)+hr.length+2)
+		merged = append(merged, poly[:bestPos+1]...)
+		for k := range hr.length {
+			merged = append(merged, hr.start+(hr.maxIdx+k)%hr.length)
+		}
+		merged = append(merged, mVert)
+		merged = append(merged, poly[bestPos:]...)
+		poly = merged
+	}
+
+	polyPts := make([]Vec2, len(poly))
+	for i, vi := range poly {
+		polyPts[i] = allPts[vi]
+	}
+	localTris := earClip2D(polyPts)
+	if len(localTris) == 0 {
+		return nil, fmt.Errorf("failed to ear-clip merged polygon with holes")
+	}
+	out := make([][3]int, 0, len(localTris))
+	for _, t := range localTris {
+		a, b, c := poly[t[0]], poly[t[1]], poly[t[2]]
+		if a == b || b == c || c == a {
+			continue
+		}
+		out = append(out, [3]int{a, b, c})
+	}
+	return out, nil
+}
+
+// inInteriorSector2D reports whether ray (curr -> target) lies strictly inside
+// the CCW interior wedge of polygon corner (prev -> curr -> next).
+func inInteriorSector2D(prev, curr, next, target Vec2) bool {
+	const eps = 1e-12
+	vPrev := prev.Sub(curr)
+	vNext := next.Sub(curr)
+	vTgt := target.Sub(curr)
+	// For a CCW polygon, the interior is to the LEFT of (prev->curr) and (curr->next).
+	// Equivalently, walking CCW from vNext to vPrev sweeps the interior!
+	turn := vNext.Cross(vPrev)
+	if turn >= 0 {
+		// Convex (or straight) corner: target must be CCW of vNext AND CW of vPrev.
+		return vNext.Cross(vTgt) > eps && vTgt.Cross(vPrev) > eps
+	}
+	// Reflex corner: target is inside if it is NOT in the exterior cone (vPrev -> vNext).
+	return !(vPrev.Cross(vTgt) >= -eps && vTgt.Cross(vNext) >= -eps)
+}
+
+// segsTouchOrCross2D reports whether closed segments [a0, a1] and [b0, b1] intersect or touch.
+func segsTouchOrCross2D(a0, a1, b0, b1 Vec2) bool {
+	const eps = 1e-9
+	// Quick AABB reject.
+	if math.Max(a0.X, a1.X) < math.Min(b0.X, b1.X)-eps ||
+		math.Max(b0.X, b1.X) < math.Min(a0.X, a1.X)-eps ||
+		math.Max(a0.Y, a1.Y) < math.Min(b0.Y, b1.Y)-eps ||
+		math.Max(b0.Y, b1.Y) < math.Min(a0.Y, a1.Y)-eps {
+		return false
+	}
+	da := a1.Sub(a0)
+	db := b1.Sub(b0)
+	denom := da.Cross(db)
+	diff := b0.Sub(a0)
+	if math.Abs(denom) > 1e-12 {
+		t := diff.Cross(db) / denom
+		u := diff.Cross(da) / denom
+		return t >= -1e-7 && t <= 1.0+1e-7 && u >= -1e-7 && u <= 1.0+1e-7
+	}
+	// Collinear overlap check.
+	if math.Abs(diff.Cross(da)) > eps*da.Len() {
+		return false
+	}
+	_, ok1 := pointOnSeg2DParam(b0, a0, a1, eps)
+	_, ok2 := pointOnSeg2DParam(b1, a0, a1, eps)
+	_, ok3 := pointOnSeg2DParam(a0, b0, b1, eps)
+	_, ok4 := pointOnSeg2DParam(a1, b0, b1, eps)
+	return ok1 || ok2 || ok3 || ok4
+}
+
+// healTJunctions splits any triangle that has another mesh vertex lying strictly
+// on one of its 3 edges so shared edges remain 100% conformal with zero T-junctions.
+func healTJunctions(tris []csgTri, w *pointWelder) []csgTri {
+	if len(tris) == 0 {
+		return tris
+	}
+	// Collect unique vertices referenced by tris.
+	usedSet := make(map[int]bool, len(tris))
+	var usedVerts []int
+	for _, t := range tris {
+		for _, vi := range t.V {
+			if !usedSet[vi] {
+				usedSet[vi] = true
+				usedVerts = append(usedVerts, vi)
+			}
+		}
+	}
+	slices.Sort(usedVerts)
+
+	const eps = csgWeldEps * 2
+	const epsSq = eps * eps
+
+	for pass := 0; pass < 4; pass++ {
+		// Build BVH over current triangles.
+		btris := make([]BVHTri, len(tris))
+		for i, t := range tris {
+			p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
+			bb := EmptyBBox()
+			bb.Expand(p0)
+			bb.Expand(p1)
+			bb.Expand(p2)
+			btris[i] = BVHTri{V: [3]Vec3{p0, p1, p2}, Normal: t.Normal, Bounds: bb, Index: i}
+		}
+		bvh := NewTriBVH(btris)
+
+		// Find one T-junction vertex per triangle edge (if any).
+		type edgeSplit struct {
+			edge int
+			vert int
+		}
+		splitByTri := make(map[int]edgeSplit)
+		var cands []int
+		for _, vi := range usedVerts {
+			p := w.pts[vi]
+			cands = bvh.QueryPoint(p, eps, cands[:0])
+			for _, ti := range cands {
+				if _, already := splitByTri[ti]; already {
+					continue
+				}
+				t := tris[ti]
+				if vi == t.V[0] || vi == t.V[1] || vi == t.V[2] {
+					continue
+				}
+				for e := range 3 {
+					a := w.pts[t.V[e]]
+					b := w.pts[t.V[(e+1)%3]]
+					ab := b.Sub(a)
+					lSq := ab.LenSq()
+					if lSq < 1e-20 {
+						continue
+					}
+					u := p.Sub(a).Dot(ab) / lSq
+					if u <= 1e-6 || u >= 1.0-1e-6 {
+						continue
+					}
+					if p.Sub(a.Add(ab.Scale(u))).LenSq() <= epsSq {
+						splitByTri[ti] = edgeSplit{edge: e, vert: vi}
+						break
+					}
+				}
+			}
+		}
+		if len(splitByTri) == 0 {
+			break
+		}
+		next := make([]csgTri, 0, len(tris)+len(splitByTri))
+		for ti, t := range tris {
+			sp, ok := splitByTri[ti]
+			if !ok {
+				next = append(next, t)
+				continue
+			}
+			v0, v1, v2 := t.V[sp.edge], t.V[(sp.edge+1)%3], t.V[(sp.edge+2)%3]
+			s0, s1, s2 := t.SharpEdge[sp.edge], t.SharpEdge[(sp.edge+1)%3], t.SharpEdge[(sp.edge+2)%3]
+			t1 := t
+			t1.V = [3]int{v0, sp.vert, v2}
+			t1.SharpEdge = [3]bool{s0, false, s2}
+			t2 := t
+			t2.V = [3]int{sp.vert, v1, v2}
+			t2.SharpEdge = [3]bool{s0, s1, false}
+			next = append(next, t1, t2)
+		}
+		tris = next
+	}
+	return tris
+}

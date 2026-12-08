@@ -1213,6 +1213,12 @@ parts:
 - Rotations use `rot` in radians (matching Kiln scenes) or `rotDeg` in degrees (mutually exclusive). `mirror` accepts an axis (`x`, `y`, `z`), axis list or `[bool, bool, bool]` and flips face winding automatically.
 - `on` seats a part flush against an earlier part's face (`top`, `bottom`, `left`, `right`, `front`, `back`, with optional `offset`); `align` aligns `min`/`center`/`max` on `x`/`y`/`z` to a target part or constant.
 - `templates` define reusable parameterized part groups instantiated with `use` and `with`; `pattern` expands `linear` (`count`, `step`, `center`) or `radial` (`count`, `axis`, `radius`, `startAngle`/`startAngleDeg`, `angle`/`angleDeg`, `rotate`) arrays.
+- Sequential hard-surface modifiers and manifold CSG booleans run in a part's `ops:` pipeline (local part space, before `rot`/`move`/`on`/`align`/`pattern`) using semantic selectors instead of vertex/edge indices:
+  - Edge selectors: `all`, `sharp` (tagged crease or dihedral angle >= `minAngleDeg`), `vertical`, `horizontal`, `top_rim`, `bottom_rim`, `outer_rim`, or a list/mapping with `axis`, `material`, `tag`, `region` (`min`/`max`/`minX`..`maxZ`), and `invert`.
+  - Face selectors: `all`, `top`, `bottom`, `sides`, `rim`, `cap`, `planar`, `front`, `back`, `left`, `right`, `inner`, `outer`, or a list/mapping with `axis`, `normal`, `material`, `tag`, `region`, and `invert`.
+  - Modifiers: `bevel` (`edges`, `width`, `segments`, `clamp`), `shell`/`solidify` (`thickness`, `openTop`, `openFaces`, `innerMaterial`), `inset` (`faces`, `amount`, `depth`, `material`, `sideMaterial`), `extrude` (`faces`, `distance`, `scale`, `material`, `sideMaterial`), and crease-aware Catmull-Clark `subsurf` (`levels` 1..4, `crease`, `smooth`).
+  - Manifold booleans: `union`, `subtract`, and `intersect` with inline `part:` or `parts:` (including `pattern:` arrays such as bolt-hole rings batched in a single BVH pass, with `self` available for `on`/`align`).
+- `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls.
 
 ## Reference comparison
 

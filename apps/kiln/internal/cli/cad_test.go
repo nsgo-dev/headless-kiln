@@ -274,3 +274,234 @@ parts:
 		}
 	}
 }
+
+func TestCADHardSurfaceOperatorsEndToEnd(t *testing.T) {
+	dir := t.TempDir()
+	src := `version: 1
+name: bolted_enclosure
+units: mm
+params:
+  w: 80
+  h: 40
+  d: 60
+  wall: 4
+materials:
+  chassis:
+    color: "#3b4252"
+    roughness: 0.42
+    metallic: 0.75
+  trim:
+    color: "#e09f3e"
+    roughness: 0.3
+    metallic: 0.6
+parts:
+  - name: flange
+    primitive: box
+    size: [w + 20, 6, d + 20]
+    material: chassis
+    ops:
+      - op: bevel
+        edges: vertical
+        width: 5
+        segments: 3
+      - op: subtract
+        parts:
+          - primitive: cylinder
+            radius: 2.5
+            height: 12
+            segments: 16
+            pattern:
+              kind: radial
+              count: 8
+              radius: 36
+  - name: body
+    primitive: box
+    size: [w, h, d]
+    material: chassis
+    ops:
+      - op: bevel
+        edges: vertical
+        width: 4
+        segments: 2
+      - op: shell
+        thickness: wall
+        openTop: true
+    on:
+      target: flange
+      face: top
+  - name: lid
+    primitive: box
+    size: [w - 2, 8, d - 2]
+    material: trim
+    ops:
+      - op: bevel
+        edges: vertical
+        width: 3
+        segments: 2
+      - op: inset
+        faces: top
+        amount: 6
+        depth: 2
+        material: chassis
+    on:
+      target: body
+      face: top
+  - name: knob
+    primitive: cylinder
+    radius: 10
+    height: 12
+    segments: 12
+    material: trim
+    ops:
+      - op: subsurf
+        levels: 2
+        crease: true
+    on:
+      target: lid
+      face: top
+`
+	inPath := filepath.Join(dir, "enclosure.cad.yaml")
+	if err := os.WriteFile(inPath, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	glbPath := filepath.Join(dir, "enclosure.glb")
+	prevPath := filepath.Join(dir, "enclosure.png")
+	code, stdout, stderr := runApp(t, nil, "cad", inPath, "-o", glbPath, "-preview", prevPath, "-size", "64x64", "-critique", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln cad enclosure failed (%d): %s\n%s", code, stdout, stderr)
+	}
+	var res cadResult
+	decodeOne(t, stdout, &res)
+	if !res.OK || !res.Watertight || len(res.Parts) != 4 {
+		t.Fatalf("unexpected enclosure result: ok=%v watertight=%v parts=%d", res.OK, res.Watertight, len(res.Parts))
+	}
+	if res.Parts[0].Genus != 8 {
+		t.Fatalf("flange genus = %d, want 8", res.Parts[0].Genus)
+	}
+	if res.Craftsmanship == nil || res.Craftsmanship.IntersectingPairs != 0 || res.Craftsmanship.ContactPairs < 3 {
+		t.Fatalf("unexpected craftsmanship report: %+v", res.Craftsmanship)
+	}
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("expected 0 critique diagnostics on clean enclosure, got %+v", res.Diagnostics)
+	}
+	if _, err := os.Stat(prevPath); err != nil {
+		t.Fatalf("preview png missing: %v", err)
+	}
+
+	// Byte-identical determinism check.
+	b1, err := os.ReadFile(glbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	glbPath2 := filepath.Join(dir, "enclosure2.glb")
+	code, stdout, stderr = runApp(t, nil, "cad", inPath, "-o", glbPath2, "-json")
+	if code != ExitOK {
+		t.Fatalf("second kiln cad failed (%d): %s\n%s", code, stdout, stderr)
+	}
+	b2, err := os.ReadFile(glbPath2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(b1, b2) {
+		t.Fatalf("hard-surface CAD .glb is not deterministic (%d vs %d bytes)", len(b1), len(b2))
+	}
+
+	// Verify imported .glb passes kiln inspect -topology with zero non-manifold/boundary edges.
+	scenePath := filepath.Join(dir, "enclosure.scene.yaml")
+	code, stdout, stderr = runApp(t, nil, "import", glbPath, "-o", scenePath, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln import failed (%d): %s\n%s", code, stdout, stderr)
+	}
+	code, stdout, stderr = runApp(t, nil, "inspect", scenePath, "-topology", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln inspect -topology failed (%d): %s\n%s", code, stdout, stderr)
+	}
+	var insp struct {
+		OK       bool `json:"ok"`
+		Topology map[string]struct {
+			Watertight       bool `json:"watertight"`
+			BoundaryEdges    int  `json:"boundaryEdges"`
+			NonManifoldEdges int  `json:"nonManifoldEdges"`
+		} `json:"topology"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &insp); err != nil {
+		t.Fatalf("decode inspect json: %v\n%s", err, stdout)
+	}
+	for id, topo := range insp.Topology {
+		if id == "ground" {
+			continue
+		}
+		if !topo.Watertight || topo.BoundaryEdges != 0 || topo.NonManifoldEdges != 0 {
+			t.Fatalf("imported part %q failed kiln inspect -topology: %+v", id, topo)
+		}
+	}
+}
+
+func TestCADCritiqueAndDegenerateBoolean(t *testing.T) {
+	dir := t.TempDir()
+
+	// 1. Critique detects INTERSECTING, NEAR_GAP, and thin wall.
+	flawed := `version: 1
+name: flawed_asm
+units: mm
+parts:
+  - name: a
+    primitive: box
+    size: [20, 20, 20]
+  - name: b_overlap
+    primitive: box
+    size: [20, 20, 20]
+    move: [10, 0, 0]
+  - name: c_neargap
+    primitive: box
+    size: [10, 0.3, 10]
+    on:
+      target: a
+      face: top
+      offset: 1.0
+`
+	flawedPath := filepath.Join(dir, "flawed.cad.yaml")
+	if err := os.WriteFile(flawedPath, []byte(flawed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := runApp(t, nil, "cad", flawedPath, "-o", filepath.Join(dir, "flawed.glb"), "-critique", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln cad -critique should succeed with warnings, got %d: %s\n%s", code, stdout, stderr)
+	}
+	var res cadResult
+	decodeOne(t, stdout, &res)
+	if res.Craftsmanship == nil || res.Craftsmanship.IntersectingPairs < 1 || res.Craftsmanship.NearGapPairs < 1 {
+		t.Fatalf("expected intersecting & near-gap pairs, got %+v", res.Craftsmanship)
+	}
+	if len(res.Diagnostics) < 3 {
+		t.Fatalf("expected >= 3 critique warnings (overlap, near-gap, thin wall), got %+v", res.Diagnostics)
+	}
+
+	// 2. Degenerate boolean emits line-accurate error diagnostic instead of broken geometry.
+	degen := `version: 1
+name: degen_bool
+units: mm
+parts:
+  - name: target
+    primitive: box
+    size: [10, 10, 10]
+    ops:
+      - op: subtract
+        parts:
+          - primitive: box
+            size: [50, 50, 50]
+`
+	degenPath := filepath.Join(dir, "degen.cad.yaml")
+	if err := os.WriteFile(degenPath, []byte(degen), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ = runApp(t, nil, "cad", degenPath, "-o", filepath.Join(dir, "degen.glb"), "-json")
+	if code == ExitOK {
+		t.Fatalf("expected non-zero exit on degenerate boolean, got 0: %s", stdout)
+	}
+	var degenRes cadResult
+	decodeOne(t, stdout, &degenRes)
+	if len(degenRes.Diagnostics) == 0 || degenRes.Diagnostics[0].Line == 0 || !strings.Contains(degenRes.Diagnostics[0].Message, "subtract") {
+		t.Fatalf("expected line-accurate subtract diagnostic, got %+v", degenRes.Diagnostics)
+	}
+}

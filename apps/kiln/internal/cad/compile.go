@@ -391,6 +391,13 @@ func (c *compiler) buildPart(pd PartDecl, vars map[string]float64, scope map[str
 		return nil
 	}
 
+	// 0. Apply sequential hard-surface modifiers and manifold booleans in local part space.
+	if len(pd.Ops) > 0 {
+		if !c.applyOps(items, pd.Ops, vars, scope, matName, fullName, depth) {
+			return nil
+		}
+	}
+
 	// 1. Apply local transforms: scale -> mirror -> rot/rotDeg -> move/pos.
 	if !c.applyTransforms(items, pd, vars, fullName) {
 		return nil
@@ -1037,4 +1044,349 @@ func srgbToLinear(c float64) float64 {
 		return c / 12.92
 	}
 	return math.Pow((c+0.055)/1.055, 2.4)
+}
+
+func (c *compiler) checkOptMaterial(mat string, sp Span, field, obj string) bool {
+	if mat == "" {
+		return true
+	}
+	if _, ok := c.matMap[mat]; !ok {
+		c.err(diag.CodeCADRef, sp, field, obj, fmt.Sprintf("unknown material %q", mat), "declare it under top-level materials:")
+		return false
+	}
+	return true
+}
+
+func (c *compiler) evalRegion(rs RegionSpec, vars map[string]float64, field, obj string) (RegionFilter, bool) {
+	var rf RegionFilter
+	if !rs.Set {
+		return rf, true
+	}
+	if rs.Min.Set {
+		v, ok := c.evalVec3(rs.Min, vars, field+".min", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Min = v
+		rf.HasMin = [3]bool{true, true, true}
+	}
+	if rs.Max.Set {
+		v, ok := c.evalVec3(rs.Max, vars, field+".max", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Max = v
+		rf.HasMax = [3]bool{true, true, true}
+	}
+	if rs.MinX.Set {
+		v, ok := c.eval(rs.MinX, vars, field+".minX", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Min.X = v
+		rf.HasMin[0] = true
+	}
+	if rs.MaxX.Set {
+		v, ok := c.eval(rs.MaxX, vars, field+".maxX", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Max.X = v
+		rf.HasMax[0] = true
+	}
+	if rs.MinY.Set {
+		v, ok := c.eval(rs.MinY, vars, field+".minY", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Min.Y = v
+		rf.HasMin[1] = true
+	}
+	if rs.MaxY.Set {
+		v, ok := c.eval(rs.MaxY, vars, field+".maxY", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Max.Y = v
+		rf.HasMax[1] = true
+	}
+	if rs.MinZ.Set {
+		v, ok := c.eval(rs.MinZ, vars, field+".minZ", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Min.Z = v
+		rf.HasMin[2] = true
+	}
+	if rs.MaxZ.Set {
+		v, ok := c.eval(rs.MaxZ, vars, field+".maxZ", obj)
+		if !ok {
+			return rf, false
+		}
+		rf.Max.Z = v
+		rf.HasMax[2] = true
+	}
+	return rf, true
+}
+
+func (c *compiler) evalEdgeSelector(d EdgeSelectorDecl, defaultKind string, vars map[string]float64, field, obj string) (EdgeSelector, bool) {
+	if !d.Set {
+		return EdgeSelector{Kind: defaultKind}, true
+	}
+	if len(d.Union) > 0 {
+		subs := make([]EdgeSelector, 0, len(d.Union))
+		for i, u := range d.Union {
+			s, ok := c.evalEdgeSelector(u, defaultKind, vars, fmt.Sprintf("%s[%d]", field, i), obj)
+			if !ok {
+				return EdgeSelector{}, false
+			}
+			subs = append(subs, s)
+		}
+		return EdgeSelector{Union: subs, Invert: d.Invert}, true
+	}
+	minAng, ok1 := c.evalOpt(d.MinAngleDeg, 0, vars, field+".minAngleDeg", obj)
+	maxAng, ok2 := c.evalOpt(d.MaxAngleDeg, 0, vars, field+".maxAngleDeg", obj)
+	reg, ok3 := c.evalRegion(d.Region, vars, field+".region", obj)
+	if !ok1 || !ok2 || !ok3 {
+		return EdgeSelector{}, false
+	}
+	kind := d.Kind
+	if kind == "" {
+		kind = defaultKind
+	}
+	return EdgeSelector{
+		Kind:        kind,
+		Axis:        d.Axis,
+		MinAngleDeg: minAng,
+		MaxAngleDeg: maxAng,
+		Material:    d.Material,
+		Tag:         d.Tag,
+		Region:      reg,
+		Invert:      d.Invert,
+	}, true
+}
+
+func (c *compiler) evalFaceSelector(d FaceSelectorDecl, defaultKind string, vars map[string]float64, field, obj string) (FaceSelector, bool) {
+	if !d.Set {
+		return FaceSelector{Kind: defaultKind}, true
+	}
+	if len(d.Union) > 0 {
+		subs := make([]FaceSelector, 0, len(d.Union))
+		for i, u := range d.Union {
+			s, ok := c.evalFaceSelector(u, defaultKind, vars, fmt.Sprintf("%s[%d]", field, i), obj)
+			if !ok {
+				return FaceSelector{}, false
+			}
+			subs = append(subs, s)
+		}
+		return FaceSelector{Union: subs, Invert: d.Invert}, true
+	}
+	var norm Vec3
+	hasNorm := false
+	if d.Normal.Set {
+		v, ok := c.evalVec3(d.Normal, vars, field+".normal", obj)
+		if !ok {
+			return FaceSelector{}, false
+		}
+		norm = v
+		hasNorm = true
+	}
+	reg, ok := c.evalRegion(d.Region, vars, field+".region", obj)
+	if !ok {
+		return FaceSelector{}, false
+	}
+	kind := d.Kind
+	if kind == "" {
+		kind = defaultKind
+	}
+	return FaceSelector{
+		Kind:      kind,
+		Axis:      d.Axis,
+		HasNormal: hasNorm,
+		Normal:    norm,
+		Material:  d.Material,
+		Tag:       d.Tag,
+		Region:    reg,
+		Invert:    d.Invert,
+	}, true
+}
+
+func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, vars map[string]float64, scope map[string]BBox, inheritedMat, obj string, depth int) bool {
+	for oi, op := range ops {
+		opField := fmt.Sprintf("ops[%d]", oi)
+		switch op.Op {
+		case "bevel":
+			w, okW := c.eval(op.Width, vars, opField+".width", obj)
+			segs, okS := c.evalIntOpt(op.Segments, 1, vars, opField+".segments", obj)
+			sel, okE := c.evalEdgeSelector(op.Edges, "sharp", vars, opField+".edges", obj)
+			if !okW || !okS || !okE {
+				return false
+			}
+			clamp := true
+			if op.Clamp != nil {
+				clamp = *op.Clamp
+			}
+			for i := range items {
+				res, err := Bevel(items[i].Mesh, BevelOptions{
+					Edges:    sel,
+					Width:    w,
+					Segments: segs,
+					Clamp:    clamp,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check bevel width, segments, and edge selector")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "shell", "solidify":
+			th, okT := c.eval(op.Thickness, vars, opField+".thickness", obj)
+			if !okT {
+				return false
+			}
+			if !c.checkOptMaterial(op.InnerMaterial, op.Span, opField+".innerMaterial", obj) {
+				return false
+			}
+			var openSel FaceSelector
+			hasOpen := op.OpenFaces.Set
+			if hasOpen {
+				var okF bool
+				openSel, okF = c.evalFaceSelector(op.OpenFaces, "top", vars, opField+".openFaces", obj)
+				if !okF {
+					return false
+				}
+			}
+			for i := range items {
+				res, err := Shell(items[i].Mesh, ShellOptions{
+					Thickness:     th,
+					OpenTop:       op.OpenTop,
+					HasOpenFaces:  hasOpen,
+					OpenFaces:     openSel,
+					InnerMaterial: op.InnerMaterial,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check shell thickness and openFaces")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "inset":
+			amt, okA := c.eval(op.Amount, vars, opField+".amount", obj)
+			dep, okD := c.evalOpt(op.Depth, 0, vars, opField+".depth", obj)
+			sel, okF := c.evalFaceSelector(op.Faces, "all", vars, opField+".faces", obj)
+			if !okA || !okD || !okF {
+				return false
+			}
+			if !c.checkOptMaterial(op.Material, op.Span, opField+".material", obj) ||
+				!c.checkOptMaterial(op.SideMaterial, op.Span, opField+".sideMaterial", obj) {
+				return false
+			}
+			for i := range items {
+				res, err := Inset(items[i].Mesh, InsetOptions{
+					Faces:        sel,
+					Amount:       amt,
+					Depth:        dep,
+					Material:     op.Material,
+					SideMaterial: op.SideMaterial,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check inset amount, depth, and faces selector")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "extrude":
+			dist, okD := c.eval(op.Distance, vars, opField+".distance", obj)
+			sc, okS := c.evalOpt(op.Scale, 1.0, vars, opField+".scale", obj)
+			sel, okF := c.evalFaceSelector(op.Faces, "top", vars, opField+".faces", obj)
+			if !okD || !okS || !okF {
+				return false
+			}
+			if !c.checkOptMaterial(op.Material, op.Span, opField+".material", obj) ||
+				!c.checkOptMaterial(op.SideMaterial, op.Span, opField+".sideMaterial", obj) {
+				return false
+			}
+			for i := range items {
+				res, err := Extrude(items[i].Mesh, ExtrudeOptions{
+					Faces:        sel,
+					Distance:     dist,
+					Scale:        sc,
+					Material:     op.Material,
+					SideMaterial: op.SideMaterial,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check extrude distance, scale, and faces selector")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "subsurf":
+			lv, okL := c.evalIntOpt(op.Levels, 1, vars, opField+".levels", obj)
+			if !okL {
+				return false
+			}
+			crease := true
+			if op.Crease != nil {
+				crease = *op.Crease
+			}
+			smooth := true
+			if op.Smooth != nil {
+				smooth = *op.Smooth
+			}
+			for i := range items {
+				res, err := Subsurf(items[i].Mesh, SubsurfOptions{
+					Levels: lv,
+					Crease: crease,
+					Smooth: smooth,
+				})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use levels in 1..4")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
+		case "union", "subtract", "intersect":
+			var boolOp BooleanOp
+			switch op.Op {
+			case "union":
+				boolOp = BoolUnion
+			case "subtract":
+				boolOp = BoolSubtract
+			case "intersect":
+				boolOp = BoolIntersect
+			}
+			for i := range items {
+				toolScope := make(map[string]BBox, len(scope)+1)
+				for k, v := range scope {
+					toolScope[k] = v
+				}
+				toolScope["self"] = items[i].Mesh.Bounds()
+				toolParts := c.buildPartList(op.Parts, vars, toolScope, items[i].Name+"."+op.Op, inheritedMat, depth+1)
+				if diag.HasErrors(c.diags) {
+					return false
+				}
+				toolMeshes := make([]*PolyMesh, 0, len(toolParts))
+				for _, tp := range toolParts {
+					tp.Mesh.SetDefaultMaterial(tp.Material)
+					toolMeshes = append(toolMeshes, tp.Mesh)
+				}
+				res, err := BooleanBatch(items[i].Mesh, toolMeshes, boolOp)
+				if err != nil {
+					code := diag.CodeCADGeometry
+					if strings.Contains(err.Error(), "non-manifold") {
+						code = diag.CodeCADNonManifold
+					}
+					c.err(code, op.Span, opField, items[i].Name, err.Error(), "ensure boolean operands are valid watertight solids with non-degenerate overlap")
+					return false
+				}
+				items[i].Mesh = res
+			}
+		}
+	}
+	return true
 }

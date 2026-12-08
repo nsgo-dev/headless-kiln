@@ -39,21 +39,23 @@ type cadPartSummary struct {
 
 type cadResult struct {
 	result
-	Input       string                        `json:"input"`
-	File        string                        `json:"file,omitempty"`
-	Format      string                        `json:"format,omitempty"`
-	Preview     string                        `json:"preview,omitempty"`
-	Bytes       int                           `json:"bytes,omitempty"`
-	Units       string                        `json:"units,omitempty"`
-	Triangles   int                           `json:"triangles"`
-	Vertices    int                           `json:"vertices"`
-	UVCharts    int                           `json:"uvCharts,omitempty"`
-	Volume      float64                       `json:"volume"`
-	SurfaceArea float64                       `json:"surfaceArea"`
-	Watertight  bool                          `json:"watertight"`
-	Bounds      *scene.Box                    `json:"bounds,omitempty"`
-	Parts       []cadPartSummary              `json:"parts,omitempty"`
-	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	Input         string                        `json:"input"`
+	File          string                        `json:"file,omitempty"`
+	Format        string                        `json:"format,omitempty"`
+	Preview       string                        `json:"preview,omitempty"`
+	Bytes         int                           `json:"bytes,omitempty"`
+	Units         string                        `json:"units,omitempty"`
+	Triangles     int                           `json:"triangles"`
+	Vertices      int                           `json:"vertices"`
+	UVCharts      int                           `json:"uvCharts,omitempty"`
+	Volume        float64                       `json:"volume"`
+	SurfaceArea   float64                       `json:"surfaceArea"`
+	Watertight    bool                          `json:"watertight"`
+	Bounds        *scene.Box                    `json:"bounds,omitempty"`
+	Parts         []cadPartSummary              `json:"parts,omitempty"`
+	Topology      map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	Contacts      []cad.PartContact             `json:"contacts,omitempty"`
+	Craftsmanship *cad.CraftsmanshipReport      `json:"craftsmanship,omitempty"`
 }
 
 func isCADFile(path string) bool {
@@ -69,6 +71,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		unwrapUV bool
 		center   bool
 		ground   bool
+		critique bool
 		asJSON   bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
@@ -77,6 +80,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh")
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
+	fs.BoolVar(&critique, "critique", false, "emit craftsmanship warnings for intersecting parts, near-gaps and thin walls")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -200,6 +204,25 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.SurfaceArea = round4(float32(asm.SurfaceArea))
 		doc.Watertight = asm.Watertight
 		doc.Topology = scene.AnalyzeTopology(sc)
+
+		if asJSON || critique {
+			craftOpts := cad.CraftsmanshipOptions{}
+			craft := cad.AnalyzeCraftsmanship(asm, craftOpts)
+			for i := range craft.Contacts {
+				craft.Contacts[i].Clearance = round4(float32(craft.Contacts[i].Clearance))
+			}
+			for i := range craft.Parts {
+				craft.Parts[i].WallThickness.Min = round4(float32(craft.Parts[i].WallThickness.Min))
+				craft.Parts[i].WallThickness.Median = round4(float32(craft.Parts[i].WallThickness.Median))
+				craft.Parts[i].MidSectionArea = round4(float32(craft.Parts[i].MidSectionArea))
+			}
+			doc.Contacts = craft.Contacts
+			doc.Craftsmanship = craft
+			if critique {
+				doc.Diagnostics = append(doc.Diagnostics, cad.CritiqueDiagnostics(inPath, craft, craftOpts)...)
+				diag.Sort(doc.Diagnostics)
+			}
+		}
 
 		doc.Parts = make([]cadPartSummary, len(asm.Parts))
 		for i, p := range asm.Parts {
