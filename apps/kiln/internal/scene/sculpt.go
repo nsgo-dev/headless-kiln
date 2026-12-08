@@ -163,6 +163,8 @@ type SculptPrimitive struct {
 	generated bool
 	// curves are a generated tube's radius, width and twist along its length, which compileTube samples between the generated points.
 	curves *tubeCurves
+	// pointFrames are the frames the tube's points name, nil when none does (expandSculptPrimitives).
+	pointFrames []tubePointFrame
 }
 
 // sets reports whether the primitive sets key: the file names it, or its value is not zero (nonZero).
@@ -659,7 +661,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if err != nil {
 		return nil, err
 	}
-	expanded, err := expandSculptPrimitives(doc, frameOf)
+	expanded, err := expandSculptPrimitives(doc, frameOf, frames.xform)
 	if err != nil {
 		return nil, err
 	}

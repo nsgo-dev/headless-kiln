@@ -14,6 +14,8 @@ type SculptTubePoint struct {
 	Twist  float64    `yaml:"twist"`
 	// Snap places this point at a set distance from the solid built before the tube, overriding the tube's own snap; `snap: false` keeps the point where it is written when the tube snaps.
 	Snap *SculptSnap `yaml:"snap"`
+	// Frame names the frame the point is written in instead of its tube's, so posing that frame moves the point and bends the tube.
+	Frame string `yaml:"frame"`
 }
 
 // Tube limits: the control points of one tube, the straight sub-segments one span (or the piece of one between two keys of a generated tube's curves) is divided into, and the sub-segments of every tube of a sculpt together, which bound the work of compiling and evaluating the field.
@@ -308,12 +310,12 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	if !anyThick {
 		return nil, sculptFieldErr(field("points"), "every point has radius and width 0, so the tube has no volume; give some points a radius")
 	}
-	for j := 1; j < n; j++ {
+	for j := 1; j < n && p.pointFrames == nil; j++ {
 		if dist3(p.Points[j].Pos, p.Points[j-1].Pos) < sculptTubeMinGap {
 			return nil, sculptFieldErr(field("points", j, "pos"), "is within %g m of points[%d]; consecutive points must be apart for the centre line to have a direction, so drop the repeated point", sculptTubeMinGap, j-1)
 		}
 	}
-	if p.Closed && dist3(p.Points[n-1].Pos, p.Points[0].Pos) < sculptTubeMinGap {
+	if p.Closed && p.pointFrames == nil && dist3(p.Points[n-1].Pos, p.Points[0].Pos) < sculptTubeMinGap {
 		return nil, sculptFieldErr(field("points", n-1, "pos"), "is within %g m of points[0]; a closed tube joins its last point back to the first, so drop the repeated last point", sculptTubeMinGap)
 	}
 	sec, err := tubeSection(field("section"), p.Section)
@@ -366,6 +368,18 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 			pts[j] = xf.point(pts[j])
 		}
 		up = xf.dir(up)
+	}
+	p.placeOwnFramePoints(pts)
+	if p.pointFrames != nil {
+		// Points of different frames can meet once placed, which the check on the written points cannot see.
+		for j := 1; j < n; j++ {
+			if dist3(pts[j], pts[j-1]) < sculptTubeMinGap {
+				return nil, sculptFieldErr(field("points", j, "pos"), "is placed within %g m of points[%d] by their frames; consecutive points must be apart for the centre line to have a direction", sculptTubeMinGap, j-1)
+			}
+		}
+		if p.Closed && dist3(pts[n-1], pts[0]) < sculptTubeMinGap {
+			return nil, sculptFieldErr(field("points", n-1, "pos"), "is placed within %g m of points[0] by their frames, which a closed tube joins it back to", sculptTubeMinGap)
+		}
 	}
 	if snap != nil {
 		if err := snap(pts); err != nil {

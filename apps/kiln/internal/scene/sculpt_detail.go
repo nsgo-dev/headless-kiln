@@ -610,6 +610,23 @@ func primDetailFrame(p *SculptPrimitive, cp *compiledPrim, xf *repeatXform) deta
 		if xf != nil {
 			fr.origin = xf.point(fr.origin)
 		}
+		if p.pointFrames != nil {
+			// Points written in different frames have their centroid where the frames place them.
+			pts := make([][3]float64, len(p.Points))
+			for j, q := range p.Points {
+				pts[j] = q.Pos
+				if xf != nil {
+					pts[j] = xf.point(pts[j])
+				}
+			}
+			p.placeOwnFramePoints(pts)
+			fr.origin = [3]float64{}
+			for _, q := range pts {
+				for k := range 3 {
+					fr.origin[k] += q[k] / float64(len(pts))
+				}
+			}
+		}
 	default:
 		fr.origin = cp.pos
 	}
