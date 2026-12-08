@@ -156,6 +156,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
+		doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)
 		mesh, _, err := field.Polygonize()
 		if err != nil {
 			doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))

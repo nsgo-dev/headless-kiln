@@ -48,7 +48,19 @@ type SculptDoc struct {
 	SkinBlend  *float64          `yaml:"skinBlend"`  // optional weight blend radius (metres) independent of each primitive's k; nil uses max(smoothness, 2 voxels)
 	ColorBlend *float64          `yaml:"colorBlend"` // optional colour and material blend radius (metres) every primitive uses instead of its k; nil keeps each primitive's k
 	Bones      []SculptBone      `yaml:"bones"`      // optional skeleton, parents before children
+	Groups     []SculptGroup     `yaml:"groups"`     // optional blend groups primitives join with their group key, at most SculptMaxGroups
 	Primitives []SculptPrimitive `yaml:"primitives"`
+}
+
+// SculptMaxGroups is the most blend groups a sculpt declares.
+const SculptMaxGroups = 256
+
+// SculptGroup is one blend group of a SculptDoc: its members fold in file order into a field of their own, each with its own op and k, and that field then enters the document's fold once, at the position of the group's first member, combined by Op over K. Groups do not nest.
+type SculptGroup struct {
+	Name       string   `yaml:"name"`
+	Op         string   `yaml:"op"`         // union (default), subtract, intersect
+	K          *float64 `yaml:"k"`          // blend radius (metres) of the whole group into the sculpt; nil uses doc Smoothness
+	ColorBlend *float64 `yaml:"colorBlend"` // colour and material blend radius (metres) of the group into the sculpt; nil uses doc ColorBlend, then K
 }
 
 // SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty).
@@ -87,6 +99,7 @@ type SculptPrimitive struct {
 	Color      string     `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
 	Bone       string     `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
 	MirrorBone string     `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
+	Group      string     `yaml:"group"`      // optional name from SculptDoc.Groups the primitive folds into; its k and op then blend it within the group
 	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
 	// Points, Up and Closed are a tube's: the control points its centre line passes through, the reference for its cross-section's orientation at the first point, and whether the last point joins back to the first. Every other shape refuses them.
@@ -127,6 +140,18 @@ type compiledPrim struct {
 	rot     [3][3]float64
 	// tube is a tube's centre line divided into sub-segments, nil for every other shape.
 	tube *compiledTube
+	// group indexes SculptField.groups, -1 for a primitive outside every group.
+	group int32
+}
+
+// compiledGroup is one compiled blend group: its members (indices into SculptField.prims, in file order) fold into the group's own field, which joins the document's fold by op over k. cb is the band its colour and material blend over and ownCB whether the group sets colorBlend itself; paints and weighs are whether any member paints or weighs.
+type compiledGroup struct {
+	name           string
+	op             string
+	k, cb          float64
+	ownCB          bool
+	members        []int32
+	paints, weighs bool
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -250,7 +275,10 @@ func SculptDiagnostic(file string, data []byte, err error) diag.Diagnostic {
 
 // SculptField is a compiled sculpt document: its primitives, materials and sampling grid, ready to polygonise and to answer distance and blend-weight queries in the sculpt's own space.
 type SculptField struct {
-	prims     []compiledPrim
+	prims []compiledPrim
+	// groups are the blend groups in file order, and order the primitives in the order the fold visits them: file order, except that each group's members come together, in file order, at the position of its first member.
+	groups    []compiledGroup
+	order     []int32
 	materials []sculptSurface
 	minB      [3]float64
 	voxel     float64
@@ -428,6 +456,10 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 		docCB = doc.ColorBlend
 	}
+	groups, groupByName, err := compileSculptGroups(doc, defaultK, docCB)
+	if err != nil {
+		return nil, err
+	}
 
 	prims := make([]compiledPrim, 0, len(doc.Primitives))
 	minB := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -499,7 +531,32 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			mAxis = ""
 		}
 
-		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1}
+		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1, group: -1}
+		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
+		groupOp := op
+		if name := strings.TrimSpace(p.Group); name != "" {
+			g, ok := groupByName[name]
+			if !ok {
+				return nil, sculptFieldErr(field("group"), "unknown group %q (declare it under groups)", p.Group)
+			}
+			cp.group = int32(g)
+			grp := &groups[g]
+			if len(grp.members) == 0 {
+				if op != "union" {
+					// The first member starts the group's solid, as the first primitive starts the sculpt's.
+					return nil, sculptFieldErr(field("op"), "the first member of group %q must be a union (it starts the group's solid), got %q; the group's own op says how the group joins the sculpt", grp.name, op)
+				}
+				if i == 0 && grp.op != "union" {
+					return nil, sculptFieldErr(loaderr.Path("groups", g, "op"), "group %q holds the first primitive, so it starts the solid and must be a union, got %q", grp.name, grp.op)
+				}
+			}
+			grp.members = append(grp.members, int32(i))
+			groupOp = grp.op
+			if kVal+grp.k > maxK {
+				// A smooth union inside the group swells the group's surface by up to its k/4, and the group's own blend adds up to k_g/4 on top.
+				maxK = kVal + grp.k
+			}
+		}
 		switch {
 		case p.ColorBlend != nil:
 			if err := checkColorBlend(field("colorBlend"), *p.ColorBlend); err != nil {
@@ -543,8 +600,15 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, err
 			}
 		}
-		cp.paints = op == "union" || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != ""
-		cp.weighs = op == "union" || cp.bone >= 0 || cp.mirrorBone >= 0
+		// Inside a subtract or intersect group even a union member is part of a cut, so like a cut it paints and weighs only when it sets them.
+		union := op == "union" && groupOp == "union"
+		cp.paints = union || strings.TrimSpace(p.Material) != "" || strings.TrimSpace(p.Color) != ""
+		cp.weighs = union || cp.bone >= 0 || cp.mirrorBone >= 0
+		if cp.group >= 0 {
+			grp := &groups[cp.group]
+			grp.paints = grp.paints || cp.paints
+			grp.weighs = grp.weighs || cp.weighs
+		}
 		switch sh {
 		case "sphere":
 			if p.Radius <= 0 {
@@ -599,7 +663,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 		lo, hi := primBounds(&cp)
 
-		if op == "union" {
+		if op == "union" && groupOp == "union" {
 			expandBounds(lo, hi)
 			if mAxis != "" {
 				mlo, mhi := lo, hi
@@ -609,6 +673,18 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 		}
 		prims = append(prims, cp)
+	}
+	order := make([]int32, 0, len(prims))
+	placed := make([]bool, len(groups))
+	for i := range prims {
+		g := prims[i].group
+		switch {
+		case g < 0:
+			order = append(order, int32(i))
+		case !placed[g]:
+			placed[g] = true
+			order = append(order, groups[g].members...)
+		}
 	}
 
 	// A mirrored sculpt is symmetric about its plane, so the grid must be too: extend the bounds to mirror each other on that axis.
@@ -646,7 +722,56 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend}, nil
+	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend}, nil
+}
+
+// compileSculptGroups validates doc.Groups and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
+func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64) ([]compiledGroup, map[string]int, error) {
+	if len(doc.Groups) > SculptMaxGroups {
+		return nil, nil, sculptFieldErr("groups", "declares %d groups, more than the %d a sculpt may have", len(doc.Groups), SculptMaxGroups)
+	}
+	groups := make([]compiledGroup, 0, len(doc.Groups))
+	byName := make(map[string]int, len(doc.Groups))
+	for i, g := range doc.Groups {
+		field := func(key string) string { return loaderr.Path("groups", i, key) }
+		name := strings.TrimSpace(g.Name)
+		if name == "" {
+			return nil, nil, sculptFieldErr(field("name"), "every group needs a name")
+		}
+		if _, dup := byName[name]; dup {
+			return nil, nil, sculptFieldErr(field("name"), "group %q is declared twice", name)
+		}
+		op := strings.ToLower(strings.TrimSpace(g.Op))
+		if op == "" {
+			op = "union"
+		}
+		if op != "union" && op != "subtract" && op != "intersect" {
+			return nil, nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", g.Op)
+		}
+		cg := compiledGroup{name: name, op: op, k: defaultK}
+		if g.K != nil {
+			if err := checkFinite(field("k"), *g.K); err != nil {
+				return nil, nil, err
+			}
+			if *g.K < 0 {
+				return nil, nil, sculptFieldErr(field("k"), "must be non-negative, got %v", *g.K)
+			}
+			cg.k = *g.K
+		}
+		cg.cb = cg.k
+		switch {
+		case g.ColorBlend != nil:
+			if err := checkColorBlend(field("colorBlend"), *g.ColorBlend); err != nil {
+				return nil, nil, err
+			}
+			cg.cb, cg.ownCB = *g.ColorBlend, true
+		case docCB != nil:
+			cg.cb = *docCB
+		}
+		byName[name] = len(groups)
+		groups = append(groups, cg)
+	}
+	return groups, byName, nil
 }
 
 // checkColorBlend refuses a colorBlend at field that is not finite or is negative.
@@ -747,6 +872,9 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 		case i == 0:
 			why = "the first primitive starts the solid, so it has no colour edge of its own: each edge blends over the colorBlend of the later primitive that meets it"
 			fix = "set colorBlend on the primitives that meet it, or the document's colorBlend for every edge; or drop this one"
+		case cp.group >= 0 && f.groups[cp.group].members[0] == int32(i):
+			why = fmt.Sprintf("the first member of group %q starts the group's solid, so it has no colour edge of its own: an edge inside the group blends over the colorBlend of the later member that meets it, and the group's edge against the rest of the sculpt over the group's colorBlend", f.groups[cp.group].name)
+			fix = "set colorBlend on the members that meet it, or on the group; or drop this one"
 		case !cp.paints:
 			why = fmt.Sprintf("a %s that sets neither color nor material does not paint, so the surface it cuts keeps the colour of what it cuts", cp.op)
 			fix = "set color or material on it to paint the cut, or drop colorBlend"
@@ -754,17 +882,65 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 			continue
 		}
 		field := loaderr.Path("primitives", i, "colorBlend")
+		out = append(out, colorBlendIgnored(file, data, field, why, fix))
+	}
+	for gi := range f.groups {
+		g := &f.groups[gi]
+		if !g.ownCB || len(g.members) == 0 {
+			continue
+		}
+		var why, fix string
+		switch {
+		case g.members[0] == 0:
+			why = fmt.Sprintf("group %q holds the first primitive, so it starts the solid and has no colour edge of its own against the rest of the sculpt", g.name)
+			fix = "set colorBlend on the primitives or groups that meet it, or the document's colorBlend; or drop this one"
+		case !g.paints:
+			why = fmt.Sprintf("no member of the %s group %q sets color or material, so the group does not paint and the surface it cuts keeps the colour of what it cuts", g.op, g.name)
+			fix = "set color or material on a member to paint the cut, or drop colorBlend"
+		default:
+			continue
+		}
+		out = append(out, colorBlendIgnored(file, data, loaderr.Path("groups", gi, "colorBlend"), why, fix))
+	}
+	return out
+}
+
+// colorBlendIgnored is the sculpt-color-blend-ignored warning on the colorBlend at field.
+func colorBlendIgnored(file string, data []byte, field, why, fix string) diag.Diagnostic {
+	line, col := loaderr.FindField(data, field)
+	return diag.Diagnostic{
+		Severity: diag.Warning,
+		Code:     diag.CodeSculptColorBlendIgnored,
+		Stage:    diag.StageBuild,
+		File:     file,
+		Line:     line,
+		Column:   col,
+		Field:    field,
+		Message:  fmt.Sprintf("%s has no effect: %s", field, why),
+		Fix:      fix,
+	}
+}
+
+// SculptGroupDiagnostics warns, with sculpt-empty-group on the group's line, about every declared blend group no primitive joins, which changes nothing.
+func SculptGroupDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for gi := range f.groups {
+		g := &f.groups[gi]
+		if len(g.members) > 0 {
+			continue
+		}
+		field := loaderr.Path("groups", gi)
 		line, col := loaderr.FindField(data, field)
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Warning,
-			Code:     diag.CodeSculptColorBlendIgnored,
+			Code:     diag.CodeSculptEmptyGroup,
 			Stage:    diag.StageBuild,
 			File:     file,
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s has no effect: %s", field, why),
-			Fix:      fix,
+			Message:  fmt.Sprintf("group %q has no members, so it changes nothing", g.name),
+			Fix:      fmt.Sprintf("set group: %s on the primitives that belong to it, or drop the group", g.name),
 		})
 	}
 	return out
@@ -845,58 +1021,136 @@ func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (fl
 	return math.Min(dp, dm), dm < dp
 }
 
-// SDF is the sculpt's signed distance at (x, y, z) in sculpt space: the primitives folded in file order, the first starting the solid, a union as a smooth minimum, a subtract as smax(d, -dp) and an intersect as smax(d, dp).
+// SDF is the sculpt's signed distance at (x, y, z) in sculpt space: the primitives folded in file order, the first starting the solid, a union as a smooth minimum, a subtract as smax(d, -dp) and an intersect as smax(d, dp). A blend group's members fold the same way into the group's own field, the first starting it, and the group's field enters the sculpt's fold once, at its first member's position, by the group's op over its k.
 func (f *SculptField) SDF(x, y, z float64) float64 {
-	d := 1e9
-	for i := range f.prims {
-		cp := &f.prims[i]
-		dp, _ := f.primDistance(i, x, y, z)
-		if i == 0 {
-			d = dp
-			continue
-		}
-		switch cp.op {
-		case "subtract":
-			d = smax(d, -dp, cp.k)
-		case "intersect":
-			d = smax(d, dp, cp.k)
-		default:
-			d = smin(d, dp, cp.k)
-		}
+	return f.sdfOf(nil, x, y, z)
+}
+
+// sculptCombine folds the operand dp into the solid d by op over the blend radius k.
+func sculptCombine(d, dp float64, op string, k float64) float64 {
+	switch op {
+	case "subtract":
+		return smax(d, -dp, k)
+	case "intersect":
+		return smax(d, dp, k)
 	}
-	return d
+	return smin(d, dp, k)
+}
+
+// foldItem is the n-th primitive the fold visits and the tube sub-segments to evaluate it over: of keep when not nil, else of the whole field.
+func (f *SculptField) foldItem(keep *sculptKeep, n int) (int, []int32) {
+	if keep == nil {
+		return int(f.order[n]), nil
+	}
+	return int(keep.prims[n]), keep.tubeSegs(n)
+}
+
+// foldLen is how many primitives the fold visits: those keep lists, or all of them when nil.
+func (f *SculptField) foldLen(keep *sculptKeep) int {
+	if keep == nil {
+		return len(f.order)
+	}
+	return len(keep.prims)
+}
+
+// groupEnds reports whether the n-th visited primitive, a member of a group, is the last of its group the fold visits, so the group's field joins the sculpt after it.
+func (f *SculptField) groupEnds(keep *sculptKeep, n int) bool {
+	if n+1 >= f.foldLen(keep) {
+		return true
+	}
+	i, _ := f.foldItem(keep, n)
+	j, _ := f.foldItem(keep, n+1)
+	return f.prims[j].group != f.prims[i].group
 }
 
 // Primitives is the number of primitives, the length Blend's weight vector needs.
 func (f *SculptField) Primitives() int { return len(f.prims) }
 
 // Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(band-|a-b|, 0)/band, so the weights change smoothly across the band and always sum to 1. A band of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. The colour and material weights blend over each primitive's colorBlend, which is its k unless the file sets one, so a smooth shape join can carry a crisp colour edge or a hard one a soft gradient. With weights set the fold runs for bone weights instead, over k, where a primitive takes its share when it weighs rather than when it paints, so a cut bound to a bone owns the surface it cuts whatever its colour. The distance always follows each primitive's own k, while the weights blend over max(band, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
+//
+// A blend group runs the same fold over its members, giving them shares that sum to 1 within the group, and then takes the share own its field wins against the sculpt's by the same rule over the group's colorBlend (or max(k, minK) for bones): the members' shares are scaled by own and the earlier primitives' by 1 - own. A member that does not paint (or weigh) gives up its share, which the earlier primitives keep, so the weights still sum to 1.
 func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
 	f.blendOf(nil, x, y, z, minK, w, mirrored, weights)
+}
+
+// blendShare is the share of the weight the operand b takes from the solid a in a smooth minimum (or maximum when isMax) over band: it wins outright, loses, or shares inside the band.
+func blendShare(a, b, band float64, isMax bool) float64 {
+	solidWins := a <= b
+	if isMax {
+		solidWins = a >= b
+	}
+	if band <= 1e-6 {
+		if (isMax && b > a) || (!isMax && b < a) {
+			return 1
+		}
+		return 0
+	}
+	h := math.Max(band-math.Abs(a-b), 0) / band
+	m := h * h * 0.5
+	if !solidWins {
+		return 1 - m
+	}
+	return m
 }
 
 // blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
 func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
 	clear(w)
-	n := len(f.prims)
-	if keep != nil {
-		n = len(keep.prims)
-	}
-	d := 1e9
+	n := f.foldLen(keep)
+	d, gd := 1e9, 0.0
+	// top is the highest index of a primitive the sculpt's fold holds weight for, so scaling the earlier weights visits w[:top+1]; the primitives it has not reached hold 0.
+	top := -1
+	contributes := func(cp *compiledPrim) bool { return (weights && cp.weighs) || (!weights && cp.paints) }
 	for kn := range n {
-		i := kn
-		var segs []int32
-		if keep != nil {
-			i, segs = int(keep.prims[kn]), keep.tubeSegs(kn)
-		}
+		i, segs := f.foldItem(keep, kn)
 		cp := &f.prims[i]
 		dp, mir := f.primDistanceSegs(i, segs, x, y, z)
 		if mirrored != nil {
 			mirrored[i] = mir
 		}
+		if cp.group >= 0 {
+			g := &f.groups[cp.group]
+			if int32(i) == g.members[0] {
+				gd = dp
+				w[i] = 1
+			} else {
+				a, b := gd, dp
+				if cp.op == "subtract" {
+					b = -dp
+				}
+				if contributes(cp) {
+					band := cp.cb
+					if weights {
+						band = cp.k
+					}
+					if own := blendShare(a, b, math.Max(band, minK), cp.op != "union"); own != 0 {
+						for _, m := range g.members {
+							if int(m) == i {
+								break
+							}
+							w[m] *= 1 - own
+						}
+						w[i] = own
+					}
+				}
+				gd = sculptCombine(gd, dp, cp.op, cp.k)
+			}
+			if !f.groupEnds(keep, kn) {
+				continue
+			}
+			f.joinGroup(g, d, gd, top, minK, w, weights, contributes)
+			if g.members[0] == 0 {
+				d = gd
+			} else {
+				d = sculptCombine(d, gd, g.op, g.k)
+			}
+			top = max(top, int(g.members[len(g.members)-1]))
+			continue
+		}
 		if i == 0 {
 			d = dp
 			w[0] = 1
+			top = 0
 			continue
 		}
 		// a is the existing solid's operand and b the primitive's, as the smooth min or max sees them.
@@ -905,42 +1159,63 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 		if cp.op == "subtract" {
 			b = -dp
 		}
-		if (weights && cp.weighs) || (!weights && cp.paints) {
+		if contributes(cp) {
 			band := cp.cb
 			if weights {
 				band = cp.k
 			}
-			band = math.Max(band, minK)
-			// own is the weight the primitive's operand takes: it wins the min (or max) outright, loses it, or shares it inside the band.
-			var own float64
-			solidWins := a <= b
-			if isMax {
-				solidWins = a >= b
-			}
-			if band <= 1e-6 {
-				if (isMax && b > a) || (!isMax && b < a) {
-					own = 1
-				}
-			} else {
-				h := math.Max(band-math.Abs(a-b), 0) / band
-				m := h * h * 0.5
-				own = m
-				if !solidWins {
-					own = 1 - m
-				}
-			}
-			if own != 0 {
-				for j := range i {
+			if own := blendShare(a, b, math.Max(band, minK), isMax); own != 0 {
+				// Without groups top is i-1; a group's later members can lie beyond i.
+				for j := 0; j <= top; j++ {
 					w[j] *= 1 - own
 				}
 				w[i] = own
 			}
 		}
-		if isMax {
-			d = smax(a, b, cp.k)
-		} else {
-			d = smin(a, b, cp.k)
+		top = max(top, i)
+		d = sculptCombine(a, dp, cp.op, cp.k)
+	}
+}
+
+// joinGroup turns the weights the group's members hold within the group into their shares of the sculpt as the group's field gd joins the solid d: own, the share gd wins over the group's band, is split among the members that paint (or weigh) by their shares, and the weights of the primitives the sculpt's fold already holds, up to index top, keep the rest.
+func (f *SculptField) joinGroup(g *compiledGroup, d, gd float64, top int, minK float64, w []float64, weights bool, contributes func(*compiledPrim) bool) {
+	var held float64
+	for _, m := range g.members {
+		if !contributes(&f.prims[m]) {
+			w[m] = 0
 		}
+		held += w[m]
+	}
+	if g.members[0] == 0 {
+		// The group starts the solid and holds all of it; only its first member, a union, can be the one that does not contribute, and a union always does.
+		return
+	}
+	own := 0.0
+	if (weights && g.weighs) || (!weights && g.paints) {
+		band := g.cb
+		if weights {
+			band = g.k
+		}
+		b := gd
+		if g.op == "subtract" {
+			b = -gd
+		}
+		own = blendShare(d, b, math.Max(band, minK), g.op != "union")
+	}
+	if own == 0 || held == 0 {
+		for _, m := range g.members {
+			w[m] = 0
+		}
+		return
+	}
+	scale := 1 - own*held
+	for j := 0; j <= top; j++ {
+		if f.prims[j].group != f.prims[g.members[0]].group {
+			w[j] *= scale
+		}
+	}
+	for _, m := range g.members {
+		w[m] *= own
 	}
 }
 

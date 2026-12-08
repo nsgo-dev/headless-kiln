@@ -176,66 +176,123 @@ func (f *SculptField) colorBound(x, y, z, r float64, keep *sculptKeep) (lo, hi f
 }
 
 // boundBands is bound, widening the band a painting primitive must lose by to be dropped to its colorBlend when color is set.
+//
+// A blend group is one operand of the sculpt's fold: its members' intervals fold into the group's interval, each member dropped only when it cannot change the group's field in the ball, and the whole group is dropped, with every member it kept, only when the group's field cannot change the sculpt's there.
 func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color bool) (lo, hi float64) {
-	for i := range f.prims {
+	for n := 0; n < len(f.order); {
+		i := int(f.order[n])
 		cp := &f.prims[i]
-		start := int32(len(keep.segs))
-		plo, phi := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
-		if i == 0 {
-			lo, hi = plo, phi
-			keep.prims = append(keep.prims, 0)
+		if cp.group < 0 {
+			n++
+			start := int32(len(keep.segs))
+			plo, phi := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
+			if i == 0 {
+				lo, hi = plo, phi
+				keep.prims = append(keep.prims, 0)
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+				continue
+			}
+			var drop bool
+			if drop, lo, hi = foldInterval(lo, hi, plo, phi, cp.op, cp.k, dropBand(cp.k, cp.cb, color && cp.paints)); drop {
+				keep.segs = keep.segs[:start]
+				continue
+			}
+			keep.prims = append(keep.prims, int32(i))
 			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 			continue
 		}
-		k := sminTerm(cp.k)
-		if color && cp.paints {
-			k = math.Max(k, sminTerm(cp.cb))
+		g := &f.groups[cp.group]
+		n += len(g.members)
+		prims, segs := len(keep.prims), len(keep.segs)
+		var glo, ghi float64
+		for mi, m := range g.members {
+			mcp := &f.prims[m]
+			start := int32(len(keep.segs))
+			plo, phi := f.primDistanceInterval(int(m), x, y, z, r, &keep.segs)
+			if mi == 0 {
+				glo, ghi = plo, phi
+			} else {
+				var drop bool
+				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, dropBand(mcp.k, mcp.cb, color && mcp.paints)); drop {
+					keep.segs = keep.segs[:start]
+					continue
+				}
+			}
+			keep.prims = append(keep.prims, m)
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 		}
-		switch cp.op {
-		case "subtract":
-			// smax(d, -dp) is d wherever -dp <= d - k.
-			if -plo <= lo-k-sculptMargin(lo) {
-				keep.segs = keep.segs[:start]
-				continue
-			}
-			lo, hi = smax(lo, -phi, cp.k), smax(hi, -plo, cp.k)
-		case "intersect":
-			if phi <= lo-k-sculptMargin(lo) {
-				keep.segs = keep.segs[:start]
-				continue
-			}
-			lo, hi = smax(lo, plo, cp.k), smax(hi, phi, cp.k)
-		default:
-			if plo >= hi+k+sculptMargin(hi) {
-				keep.segs = keep.segs[:start]
-				continue
-			}
-			lo, hi = smin(lo, plo, cp.k), smin(hi, phi, cp.k)
+		if g.members[0] == 0 {
+			lo, hi = glo, ghi
+			continue
 		}
-		keep.prims = append(keep.prims, int32(i))
-		keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+		var drop bool
+		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, dropBand(g.k, g.cb, color && g.paints)); drop {
+			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
+		}
 	}
 	return lo, hi
 }
 
-// sdfOf is SDF folding only the primitives keep lists, and of each tube only the sub-segments it lists, which bound returns for a region; inside that region it equals SDF exactly.
+// dropBand is how far an operand blended over k, and over the colour band cb when painted, must lose for dropping it to leave both the field and the colour weights exactly as they are.
+func dropBand(k, cb float64, painted bool) float64 {
+	band := sminTerm(k)
+	if painted {
+		band = math.Max(band, sminTerm(cb))
+	}
+	return band
+}
+
+// foldInterval folds the operand interval [plo, phi] into the solid's [lo, hi] by op over k, or reports drop when the operand loses by at least band everywhere, which leaves the smooth minimum or maximum exactly equal to the solid (its blend term is exactly 0).
+func foldInterval(lo, hi, plo, phi float64, op string, k, band float64) (drop bool, _, _ float64) {
+	switch op {
+	case "subtract":
+		// smax(d, -dp) is d wherever -dp <= d - k.
+		if -plo <= lo-band-sculptMargin(lo) {
+			return true, lo, hi
+		}
+		return false, smax(lo, -phi, k), smax(hi, -plo, k)
+	case "intersect":
+		if phi <= lo-band-sculptMargin(lo) {
+			return true, lo, hi
+		}
+		return false, smax(lo, plo, k), smax(hi, phi, k)
+	}
+	if plo >= hi+band+sculptMargin(hi) {
+		return true, lo, hi
+	}
+	return false, smin(lo, plo, k), smin(hi, phi, k)
+}
+
+// sdfOf is SDF folding only the primitives keep lists, and of each tube only the sub-segments it lists, which bound returns for a region; inside that region it equals SDF exactly. A nil keep folds every primitive.
 func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
-	d := 1e9
-	for n, i := range keep.prims {
+	d, gd := 1e9, 0.0
+	n := f.foldLen(keep)
+	for kn := range n {
+		i, segs := f.foldItem(keep, kn)
 		cp := &f.prims[i]
-		dp := f.primDistanceOf(int(i), keep.tubeSegs(n), x, y, z)
+		dp := f.primDistanceOf(i, segs, x, y, z)
+		if cp.group >= 0 {
+			g := &f.groups[cp.group]
+			if int32(i) == g.members[0] {
+				gd = dp
+			} else {
+				gd = sculptCombine(gd, dp, cp.op, cp.k)
+			}
+			if !f.groupEnds(keep, kn) {
+				continue
+			}
+			if g.members[0] == 0 {
+				d = gd
+			} else {
+				d = sculptCombine(d, gd, g.op, g.k)
+			}
+			continue
+		}
 		if i == 0 {
 			d = dp
 			continue
 		}
-		switch cp.op {
-		case "subtract":
-			d = smax(d, -dp, cp.k)
-		case "intersect":
-			d = smax(d, dp, cp.k)
-		default:
-			d = smin(d, dp, cp.k)
-		}
+		d = sculptCombine(d, dp, cp.op, cp.k)
 	}
 	return d
 }
