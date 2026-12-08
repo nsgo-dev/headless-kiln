@@ -215,3 +215,25 @@ func TestDrawSilhouetteOverlay(t *testing.T) {
 		t.Errorf("outline: %v", got)
 	}
 }
+
+func TestMaskDownsample(t *testing.T) {
+	// 5x3, downsampled by 2 to 3x2: a block is foreground when at least half its 4 pixels are, the missing pixels past the edges counting as background.
+	m := Mask{W: 5, H: 3, Bits: []bool{
+		true, true, false, false, true,
+		true, false, true, false, true,
+		false, false, true, true, true,
+	}}
+	got := m.Downsample(2)
+	want := []bool{true, false, true, false, true, false}
+	if got.W != 3 || got.H != 2 {
+		t.Fatalf("size %dx%d, want 3x2", got.W, got.H)
+	}
+	for i := range want {
+		if got.Bits[i] != want[i] {
+			t.Errorf("block %d,%d is %v, want %v", i%3, i/3, got.Bits[i], want[i])
+		}
+	}
+	if same := m.Downsample(1); &same.Bits[0] != &m.Bits[0] {
+		t.Error("a factor of 1 copies the mask")
+	}
+}
