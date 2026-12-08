@@ -213,7 +213,7 @@ func TestFitUsage(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"no vary", []string{sculpt, "-ref", ref}, "-vary is required"},
+		{"no vary", []string{sculpt, "-ref", ref}, "-vary or -auto is required"},
 		{"no ref", []string{sculpt, "-vary", "primitives[0].radius:0.1"}, "-ref is required"},
 		{"not a sculpt", []string{ref, "-ref", ref, "-vary", "primitives[0].radius:0.1"}, "not a sculpt file"},
 		{"unfittable", []string{sculpt, "-ref", ref, "-vary", "primitives[0].color:0.1"}, "cannot be fitted"},

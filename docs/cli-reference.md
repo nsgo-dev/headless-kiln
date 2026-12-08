@@ -607,6 +607,7 @@ kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assem
 | `-ref-right file` |  | direct right-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-ref-side file` |  | alias for -ref-right: direct side-view orthographic reference PNG/JPEG file |
 | `-ref-top file` |  | direct top-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-suggest` |  | for a sculpt, derive the kiln fit -vary flags that can close the regions: each region's primitive's position and size along the region's direction, with a DELTA of 1.5 times its depth |
 | `-target id` |  | compare only this object or part id and its descendants (scenes, CAD, assemblies and models); use it when a scene has a ground or backdrop |
 
 ## kiln fit
@@ -619,6 +620,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-auto` |  | for a sculpt, also vary what kiln compare -suggest derives from the regions where the silhouettes disagree, besides any -vary |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-evals evaluations` | `400` | most evaluations (1-20000) the search may make, its only bound besides convergence |
 | `-o file` |  | output file (default out/\<name>.fit.sculpt.yaml or out/\<name>.fit.cad.yaml); it may be the input, which is then rewritten |
@@ -632,7 +634,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 | `-ref-side file` |  | alias for -ref-right: direct side-view orthographic reference PNG/JPEG file |
 | `-ref-top file` |  | direct top-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-size pixels` | `128` | longest side in pixels (32-512) of the masks the search compares; the reference is downsampled to it |
-| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: a sculpt field path (primitives\[3\].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts\[0\].height:5); repeatable, at least one, at most 64 numbers in all |
+| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: a sculpt field path (primitives\[3\].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts\[0\].height:5); repeatable, at most 64 numbers in all, and at least one unless -auto is given (sculpts) |
 
 ## kiln inspect
 
