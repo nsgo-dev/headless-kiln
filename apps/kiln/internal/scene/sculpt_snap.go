@@ -21,11 +21,9 @@ type SculptSnap struct {
 	Off   bool
 }
 
-// UnmarshalYAML decodes a snap mapping strictly, as ParseSculpt decodes the rest of the file (yaml.v3 does not carry KnownFields into a custom unmarshaler), or the scalar false. Each problem is a yaml.TypeError entry on its line.
+// UnmarshalYAML decodes a snap mapping strictly, as ParseSculpt decodes the rest of the file (yaml.v3 does not carry KnownFields or its duplicate-key check into a custom unmarshaler), or the scalar false. A key written twice is refused as yaml.v3 refuses it elsewhere in the file, and `<<` merge keys resolve as yaml.v3 resolves them: the mapping's own keys override merged ones, and an earlier mapping in a merged sequence overrides a later one. Each problem is a yaml.TypeError entry on its line.
 func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
-	for n.Kind == yaml.AliasNode && n.Alias != nil {
-		n = n.Alias
-	}
+	n = snapResolveAlias(n)
 	switch n.Kind {
 	case yaml.ScalarNode:
 		var b bool
@@ -40,8 +38,8 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 	}
 	*s = SculptSnap{}
 	var errs []string
-	for k := 0; k+1 < len(n.Content); k += 2 {
-		key, val := n.Content[k], n.Content[k+1]
+	for _, e := range snapEntries(n, &errs) {
+		key, val := e[0], e[1]
 		var dst any
 		switch key.Value {
 		case "gap":
@@ -73,6 +71,67 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 		return &yaml.TypeError{Errors: errs}
 	}
 	return nil
+}
+
+// snapResolveAlias follows n through any aliases to the node they name.
+func snapResolveAlias(n *yaml.Node) *yaml.Node {
+	for n.Kind == yaml.AliasNode && n.Alias != nil {
+		n = n.Alias
+	}
+	return n
+}
+
+// snapEntries flattens the mapping n into its key and value nodes, merges resolved: the mapping's own keys in file order, then each merged key no earlier entry set. A key n writes twice, and a merge value that is not a mapping or a sequence of mappings, is appended to errs, in yaml.v3's words.
+func snapEntries(n *yaml.Node, errs *[]string) [][2]*yaml.Node {
+	var own [][2]*yaml.Node
+	var merges []*yaml.Node
+	line := map[string]int{}
+	for k := 0; k+1 < len(n.Content); k += 2 {
+		key, val := n.Content[k], n.Content[k+1]
+		merge := key.Kind == yaml.ScalarNode && key.Value == "<<" && (key.Tag == "" || key.Tag == "!" || key.ShortTag() == "!!merge")
+		id := key.Value
+		if merge {
+			id = "\x00<<"
+		}
+		if at, dup := line[id]; dup {
+			*errs = append(*errs, fmt.Sprintf("line %d: mapping key %q already defined at line %d", key.Line, key.Value, at))
+			continue
+		}
+		line[id] = key.Line
+		if merge {
+			merges = append(merges, val)
+			continue
+		}
+		own = append(own, [2]*yaml.Node{key, val})
+	}
+	for _, m := range merges {
+		m = snapResolveAlias(m)
+		var srcs []*yaml.Node
+		switch m.Kind {
+		case yaml.MappingNode:
+			srcs = []*yaml.Node{m}
+		case yaml.SequenceNode:
+			for _, c := range m.Content {
+				srcs = append(srcs, snapResolveAlias(c))
+			}
+		default:
+			srcs = []*yaml.Node{m}
+		}
+		for _, src := range srcs {
+			if src.Kind != yaml.MappingNode {
+				*errs = append(*errs, fmt.Sprintf("line %d: map merge requires map or sequence of maps as the value", src.Line))
+				continue
+			}
+			for _, e := range snapEntries(src, errs) {
+				if _, set := line[e[0].Value]; set {
+					continue
+				}
+				line[e[0].Value] = e[0].Line
+				own = append(own, e)
+			}
+		}
+	}
+	return own
 }
 
 // SculptSnapUse is one snapped anchor as -json reports it: the field path of the anchor (a primitive's pos, a capsule's a, or a tube point's pos), where it ended up in sculpt space, and how far the snap moved it.

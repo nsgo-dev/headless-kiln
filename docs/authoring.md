@@ -646,7 +646,7 @@ primitives:
 
 ### Snapping to the surface
 
-A smooth union swells the surface where shapes meet and an ellipsoid's distance is only approximate, so working out by hand where a blended body's surface is lands parts slightly inside it, where they sink, or slightly off it, where they float as stubs. `snap` asks kiln instead: it moves a primitive, or each point of a tube, to `gap` metres from the solid the primitives before it built. Here a row of three feathers lies along the flank of a body blended from two ellipsoids, each feather's centre line 6 mm off the surface so its 6 mm-thick underside rests on it, following the swell of the chest:
+A smooth union swells the surface where shapes meet and an ellipsoid's distance is only approximate, so working out by hand where a blended body's surface is lands parts slightly inside it, where they sink, or slightly off it, where they float as stubs. `snap` asks kiln instead: it moves a primitive, or each point of a tube, to `gap` metres from the solid the primitives before it built. Here a row of three feathers lies along the flank of a body blended from two ellipsoids, each feather's six points snapped 6 mm off the surface so its 6 mm-thick underside rests on it, following the swell of the chest, and set close enough together that the curve between them stays within 1.5 mm of that gap:
 
 <!-- kiln: wing.sculpt.yaml -->
 ```yaml
@@ -674,7 +674,10 @@ primitives:
     snap: {gap: 0.006, dir: [1, 0, 0]}
     points:
       - {pos: [0.2, 0.52, 0.12], radius: 0.006, width: 0.01}
-      - {pos: [0.2, 0.5, -0.02], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.51, 0.06], radius: 0.006, width: 0.02}
+      - {pos: [0.2, 0.5, -0.01], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.49, -0.07], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.47, -0.14], radius: 0.006, width: 0.015}
       - {pos: [0.2, 0.45, -0.2], radius: 0.006}
   - shape: tube
     material: feather
@@ -683,8 +686,11 @@ primitives:
     snap: {gap: 0.006, dir: [1, 0, 0]}
     points:
       - {pos: [0.2, 0.45, 0.1], radius: 0.006, width: 0.01}
-      - {pos: [0.2, 0.43, -0.04], radius: 0.006, width: 0.03}
-      - {pos: [0.2, 0.38, -0.24], radius: 0.006}
+      - {pos: [0.2, 0.45, 0.04], radius: 0.006, width: 0.02}
+      - {pos: [0.2, 0.44, -0.03], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.42, -0.09], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.41, -0.16], radius: 0.006, width: 0.015}
+      - {pos: [0.2, 0.39, -0.22], radius: 0.006}
   - shape: tube
     material: feather
     k: 0
@@ -692,8 +698,11 @@ primitives:
     snap: {gap: 0.006, dir: [1, 0, 0]}
     points:
       - {pos: [0.2, 0.38, 0.08], radius: 0.006, width: 0.01}
-      - {pos: [0.2, 0.36, -0.06], radius: 0.006, width: 0.03}
-      - {pos: [0.2, 0.31, -0.26], radius: 0.006}
+      - {pos: [0.2, 0.38, 0.02], radius: 0.006, width: 0.02}
+      - {pos: [0.2, 0.37, -0.03], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.36, -0.09], radius: 0.006, width: 0.03}
+      - {pos: [0.2, 0.35, -0.14], radius: 0.006, width: 0.015}
+      - {pos: [0.2, 0.33, -0.2], radius: 0.006}
 ```
 
 `snap` is a mapping of these keys, all optional:
@@ -708,6 +717,7 @@ primitives:
 
 - The anchor is a sphere's, ellipsoid's, box's or torus's `pos`, a capsule's `a` (its `b` moves by the same offset, so the capsule keeps its length and direction), or every point of a tube. A point's own `snap` overrides its tube's, `snap: false` on a point keeps it exactly where it is written, and a point can snap when its tube does not.
 - The target is the solid the primitives before this one in the file build, folded exactly as the sculpt folds them, smooth-union swell, cuts and approximate ellipsoid distance included, with paints left out. A group counts once its first member is before this primitive, with the members before it. So a snapped primitive is itself part of the target of later snaps, and the first primitive cannot snap.
+- Only the anchors snap. A tube's curve between two snapped points is not projected onto the surface, so across a convex surface it cuts inside the gap, and can sink into the target, and across a concave one it floats off; the farther apart the points and the tighter the surface curves, the more. Space a tube's points more closely where the target curves sharply, as the feathers above do with a point every 6 to 7 cm.
 - `rot` turns the primitive first, about the point it turns about as written (a tube's centroid, a capsule's midpoint, any other shape's `pos`); the snap then moves the turned shape.
 - The document's mirror reflects the snapped primitive as it does any other, and the reflection is not snapped again. Give the target and the snapped primitive the same mirror, as above, so the reflection lands on the target's reflection.
 - Without `dir` the anchor takes Newton steps along the field's gradient (a central difference over 1e-5 m), at most 32, until it is within 1e-6 m of the gap; if those do not get there within `reach`, it searches along the gradient at the start instead. With `dir` it steps along the line by 0.9 of its distance from the gap (at least 0.1 mm) and then halves the step 48 times around the crossing, so a thin part of the target narrower than its step can be stepped over. All of it is float64 with fixed steps, independent of `resolution`.
@@ -804,7 +814,7 @@ tracks:
 
 The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutscene.yaml -track hero/ankle` shows, with the `anim-model-joint` warnings every model node path carries. NSGo Game draws skinned parts without vertex colours, so for a boned sculpt whose primitives' colours differ `kiln sculpt` bakes the colours into a 512-texel base-colour texture by default (`-color-texture auto`), and a rigged sculpt keeps its colour changes in kiln and in the game while a cutscene bends it. With `-color-texture off` the file keeps `COLOR_0`, is drawn in its white base colour (a `model-dropped-content` warning where a scene loads it), and `kiln sculpt` warns `sculpt-skin-colors`.
 
-`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a tube with fewer than 2 or more than 256 points, two consecutive points (or a closed tube's last and first) within 1e-6 m of each other, a negative `radius` or `width`, every `radius` and `width` 0, an `up` of zero length or along the curve at its first point (the fix names a perpendicular), `closed` with fewer than 3 points, `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a` or `b` on a tube, `points`, `up` or `closed` on any other shape, tubes needing more than 65,536 straight pieces, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `colorBlend` that is negative, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, a group without a name or declared twice, a group `op` other than `union`, `subtract` or `intersect`, a group `k` or `colorBlend` that is negative or not finite, more than 256 groups, a `group` no entry of `groups` names, a group whose first member is not a union, a group holding the first primitive whose `op` is not a union, a `k` or a `group` on a paint primitive, a paint primitive with neither `color` nor `material`, a `snap` key other than `gap`, `dir`, `mode`, `to` and `reach`, a `snap` that is neither such a mapping nor `false` on a tube point, `snap: false` on a primitive, a snap `mode` other than `onto`, `outside` or `inside`, a zero-length `dir`, a `reach` that is not positive, a snap on the first primitive, a `to` no entry of `groups` names or naming a group with no member before the snapping primitive, a snap that finds no surface within its reach, two consecutive tube points snapped together, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
+`kiln sculpt` decodes the file strictly: an unknown or misspelt key, a value of the wrong type, a version other than 1, a number that is not finite, a `color` that is not `'#rrggbb'`, a `roughness` or `metallic` outside 0 to 1, a material without a name, named `default` or declared twice, a `material` no entry of `materials` names, a tube with fewer than 2 or more than 256 points, two consecutive points (or a closed tube's last and first) within 1e-6 m of each other, a negative `radius` or `width`, every `radius` and `width` 0, an `up` of zero length or along the curve at its first point (the fix names a perpendicular), `closed` with fewer than 3 points, `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a` or `b` on a tube, `points`, `up` or `closed` on any other shape, tubes needing more than 65,536 straight pieces, a bone without a name, declared twice, named with `/` or `#` or like the mesh or its root node `main`, with its tail at its head or a `parent` not listed before it, more than 128 bones, a `bone` or `mirrorBone` no bone names (or any `bone` without `bones`), a `mirrorBone` on a primitive that is not mirrored, a `skinBlend` that is not positive, a `colorBlend` that is negative, a `resolution` outside 12 to 1024 or one whose surface would sample more than 8 million triangles, a negative `triangles`, a group without a name or declared twice, a group `op` other than `union`, `subtract` or `intersect`, a group `k` or `colorBlend` that is negative or not finite, more than 256 groups, a `group` no entry of `groups` names, a group whose first member is not a union, a group holding the first primitive whose `op` is not a union, a `k` or a `group` on a paint primitive, a paint primitive with neither `color` nor `material`, a `snap` key other than `gap`, `dir`, `mode`, `to` and `reach` or written twice (merge keys `<<` resolve as anywhere else in the file), a `snap` that is neither such a mapping nor `false` on a tube point, `snap: false` on a primitive, a snap `mode` other than `onto`, `outside` or `inside`, a zero-length `dir`, a `reach` that is not positive, a snap on the first primitive, a `to` no entry of `groups` names or naming a group with no member before the snapping primitive, a snap that finds no surface within its reach, two consecutive tube points snapped together, and a first primitive that is not a union are each an error diagnostic on the line at fault, and nothing is written. After extracting the surface it applies `-smooth` (2 Taubin iterations unless given) and the optional `-decimate`, `-target-tris` (or the file's `triangles`), `-unwrap-uv`, `-center`, `-ground` and `-normalize-size`, and reports the mesh's topology, with `-json` also reporting the `resolution`, the `voxel` edge in metres and the `sampledTriangles` the surface had before decimation; `-color-texture` with a size, or `auto` on a boned sculpt whose colours differ, also unwraps the UVs, packed for the texture.
 
 ## Common mistakes
 

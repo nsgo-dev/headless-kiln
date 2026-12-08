@@ -236,6 +236,10 @@ primitives:
 		{"misspelt key", strings.Replace(base, "dir: [1, 0, 0]}", "gpa: 1}", 1), "gpa: 1", "field gpa not found in type scene.SculptSnap"},
 		{"false on primitive", strings.Replace(base, "snap: {gap: 0.01, dir: [1, 0, 0]}", "snap: false", 1), "snap: false", "on a primitive it means nothing"},
 		{"true", strings.Replace(base, "snap: {gap: 0.01, dir: [1, 0, 0]}", "snap: true", 1), "snap: true", "snap must be a mapping"},
+		{"duplicate key", strings.Replace(base, "dir: [1, 0, 0]}", "gap: 0.3}", 1), "gap: 0.3}", `mapping key "gap" already defined at line 12`},
+		{"duplicate merge", strings.Replace(base, "{gap: 0.01, dir: [1, 0, 0]}", "{<<: {gap: 0.01}, <<: {dir: [1, 0, 0]}}", 1), "<<: {gap: 0.01}", `mapping key "<<" already defined at line 12`},
+		{"merge of a scalar", strings.Replace(base, "dir: [1, 0, 0]}", "<<: 1}", 1), "<<: 1", "map merge requires map or sequence of maps"},
+		{"misspelt merged key", strings.Replace(base, "dir: [1, 0, 0]}", "<<: {gpa: 1}}", 1), "gpa: 1", "field gpa not found in type scene.SculptSnap"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			line, msg, _ := snapErr(t, tc.src)
@@ -370,6 +374,38 @@ func TestSculptSnapIndependentOfResolution(t *testing.T) {
 		}
 		if !reflect.DeepEqual(f.prims[2].tube, first.prims[2].tube) {
 			t.Errorf("resolution %d compiled a different tube", res)
+		}
+	}
+}
+
+// TestSculptSnapMergeKeys checks that a snap resolves YAML merge keys as yaml.v3 does elsewhere in the file: its own keys override the merged ones, and an earlier mapping of a merged sequence overrides a later one.
+func TestSculptSnapMergeKeys(t *testing.T) {
+	const src = `version: 1
+resolution: 24
+primitives:
+  - shape: sphere
+    pos: [0, 0, 0]
+    radius: 0.5
+  - shape: sphere
+    pos: [1, 0, 0]
+    radius: 0.01
+    k: 0
+    snap: &s {gap: 0.3, dir: [-1, 0, 0]}
+  - shape: sphere
+    pos: [0, 1, 0]
+    radius: 0.01
+    k: 0
+    snap: {<<: *s, dir: [0, -1, 0]}
+  - shape: sphere
+    pos: [0, 0, 0.6]
+    radius: 0.01
+    k: 0
+    snap: {<<: [{gap: 0.2}, {gap: 0.9, dir: [0, 0, 1], mode: outside}]}
+`
+	f := compileSnapSrc(t, src, 0)
+	for i, want := range map[int][3]float64{1: {0.8, 0, 0}, 2: {0, 0.8, 0}, 3: {0, 0, 0.7}} {
+		if d := dist3(f.prims[i].pos, want); d > 1e-6 {
+			t.Errorf("primitives[%d] snapped to %v, want %v", i, f.prims[i].pos, want)
 		}
 	}
 }
