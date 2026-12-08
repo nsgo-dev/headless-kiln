@@ -43,6 +43,29 @@ func (m Mask) TouchesBorder() bool {
 	return false
 }
 
+// Downsample shrinks m by the integer factor f: each f x f block of pixels becomes one, foreground when at least half the block is, the blocks past the right and bottom edges counting their missing pixels as background. The result is ceil(W/f) x ceil(H/f); f <= 1 returns m.
+func (m Mask) Downsample(f int) Mask {
+	if f <= 1 {
+		return m
+	}
+	w, h := (m.W+f-1)/f, (m.H+f-1)/f
+	out := NewMask(w, h)
+	for by := range h {
+		for bx := range w {
+			n := 0
+			for y := by * f; y < min(by*f+f, m.H); y++ {
+				for x := bx * f; x < min(bx*f+f, m.W); x++ {
+					if m.Bits[y*m.W+x] {
+						n++
+					}
+				}
+			}
+			out.Bits[by*w+bx] = 2*n >= f*f
+		}
+	}
+	return out
+}
+
 // ReferenceBackgroundTolerance is the largest channel difference from the background colour that a reference pixel without alpha may have and still be background.
 const ReferenceBackgroundTolerance = 32
 

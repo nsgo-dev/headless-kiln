@@ -468,6 +468,23 @@ kiln compare [flags] <scene.yaml | file.sculpt.yaml> <file.reference.yaml>
 | `-o file` |  | output overlay sheet PNG file (default out/\<input name>-compare.png) |
 | `-target id` |  | compare only this scene object id and its descendants (scenes only); use it when the scene has a ground or backdrop |
 
+## kiln fit
+
+Fit chosen numbers of a sculpt to the silhouettes of a reference file by a deterministic bounded search, and write them back into a copy of the file.
+
+```sh
+kiln fit [flags] <file.sculpt.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-evals evaluations` | `400` | most evaluations (1-20000) the search may make, its only bound besides convergence |
+| `-o file` |  | output sculpt file (default out/\<name>.fit.sculpt.yaml); it may be the input, which is then rewritten |
+| `-ref file` |  | reference file (\*.reference.yaml) whose views the sculpt is fitted to (required) |
+| `-size pixels` | `128` | longest side in pixels (32-512) of the masks the search compares; the reference is downsampled to it |
+| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: its field path and the most it may change, in metres or degrees for rot, such as primitives\[3\].pos:0.05 or primitives\[2\].points\[\*\].radius:0.01; repeatable, at least one, at most 64 numbers in all |
+
 ## kiln inspect
 
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic; CPU only unless -render.

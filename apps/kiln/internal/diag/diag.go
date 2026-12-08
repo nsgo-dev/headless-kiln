@@ -32,6 +32,7 @@ const (
 	StageMesh    = "mesh"
 	StageExport  = "export"
 	StageCompare = "compare"
+	StageFit     = "fit"
 )
 
 // Codes. A code is a stable kebab-case id that agents and tests match on; its meaning never changes once released.
@@ -131,6 +132,11 @@ const (
 	CodeReferenceInvalid = "reference-invalid"
 	CodeReferenceMask    = "reference-mask"
 	CodeReferenceClipped = "reference-clipped"
+
+	// fitting to references
+	CodeFitParamAtBound    = "fit-param-at-bound"
+	CodeFitParamUnobserved = "fit-param-unobserved"
+	CodeFitNoImprovement   = "fit-no-improvement"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

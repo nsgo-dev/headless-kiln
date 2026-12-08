@@ -1,6 +1,6 @@
 # Authoring scenes for kiln
 
-kiln reads four kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where; an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves; kiln's own sculpt file (`*.sculpt.yaml`), which `kiln sculpt` turns into an organic mesh; and kiln's own reference file (`*.reference.yaml`), which places reference images for `kiln compare`. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
+kiln reads four kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where; an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves; kiln's own sculpt file (`*.sculpt.yaml`), which `kiln sculpt` turns into an organic mesh; and kiln's own reference file (`*.reference.yaml`), which places reference images for `kiln compare` and `kiln fit`. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
 
 Every YAML file in this guide is a complete file that a test runs through `kiln check` (a sculpt file through `kiln sculpt`, a reference file through its strict parser), and every output block is what `kiln check` prints for it.
 
@@ -24,7 +24,7 @@ kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -size 480x270 -ss 
 
 A sculpt has a loop of its own: `kiln sculpt creature.sculpt.yaml -preview creature.png -preview-by primitive -json` builds the mesh, reports every finding on the line of the primitive it is about, lists in `owners` the share of the mesh's vertices each primitive owns (the primitive that shapes the surface there: a cut owns the face it cuts, and a paint, which shapes nothing, owns none whatever it colours or binds), and colours the preview by the primitive owning each vertex, with `creature.legend.json` naming each colour's primitive, line, vertex share and centroid in the image, so a lump or a stray piece in the picture leads straight to its line. `-preview-by group`, `material` and `bone` colour by blend group, by the material each surface takes and by the bone that most weights it. Give the primitives a `name` and every report prints it after the index.
 
-A model built to match drawings has its own step before any of these: `kiln compare model.sculpt.yaml model.reference.yaml` (or a scene with `-target`) measures its silhouettes against the drawings at their own scale, and its regions name the primitive or object to move and by how much; see [Reference comparison](#reference-comparison).
+A model built to match drawings has its own step before any of these: `kiln compare model.sculpt.yaml model.reference.yaml` (or a scene with `-target`) measures its silhouettes against the drawings at their own scale, and its regions name the primitive or object to move and by how much, and for a sculpt `kiln fit` then moves the numbers you name until the silhouettes match; see [Reference comparison](#reference-comparison) and [Fitting to references](#fitting-to-references).
 
 ## Scene files
 
@@ -1089,6 +1089,30 @@ For each view `kiln compare` reports, in metres and square metres along the worl
 
 The overlay sheet, `out/<input name>-compare.png` unless `-o` says otherwise, has one tile per view at the rectangle's size, labelled with the view and its IoU: the reference in grey, the pixels both share darker grey, the model's overshoot red, its shortfall blue, a dark 1 px outline round the model, and each listed region's id at its deepest pixel. The command exits 1 only on errors; the metrics are not judged against a threshold.
 
+### Fitting to references
+
+`kiln fit` turns what `kiln compare` measures into numbers: it moves the numbers of a sculpt that you name, each within a range you give, until the sculpt's silhouettes match the reference file's as closely as they can, and writes them back into a copy of the file. It reads the same reference file as `kiln compare`, frames each view by the same scale and anchor and takes the reference's silhouette the same way, so the two never disagree; the registration is explicit in the file, so the search cannot shrink or move the frame to score better.
+
+```sh
+kiln fit blob.sculpt.yaml -ref blob.reference.yaml -vary 'primitives[0].pos:0.05' -vary 'primitives[2].points[*].radius:0.01' -json
+kiln fit blob.sculpt.yaml -ref blob.reference.yaml -vary 'primitives[1].rot[2]:10' -o blob.sculpt.yaml
+```
+
+Each `-vary PATH:DELTA` names numbers by the field paths diagnostics use, and the most each may move from its value in the file: metres, or degrees for `rot`, whose values the file keeps in radians. `primitives[3].pos` is all three components and `primitives[3].pos[1]` one; `[*]` is every index of a list, such as `primitives[12].points[*].radius`. The numbers kiln fit varies are those that shape a primitive's surface: `pos`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a`, `b`, `rot` and `k`, each only on a shape that uses it, and a tube point's `pos`, `radius` and `width`. Everything else is a usage error that names this list, as are a repeat's copy (`primitives[i]#j`, which the repeat derives), a paint primitive, an anchor surface snapping moves (a snapped primitive's `pos`, a snapped capsule's `a`, a snapped tube point's `pos`), which the snap would put back, a key the file does not write (write it out at its current value first), a number that is not a bare integer or decimal written in place (quoted, tagged, or reached through an alias or a `<<` merge key), a number named twice, more than 64 numbers in all, a `DELTA` that is not positive, `-size` outside 32 to 512 and `-max-evals` outside 1 to 20,000. A length or size that must stay positive is kept at 0.1 mm or more.
+
+The search compares masks at most `-size` pixels (128 by default) on their longest side: each view's rectangle shrinks by the smallest whole factor that fits, a block of the reference counting as silhouette when half of it is. The cost of a view is every model pixel outside the reference weighted by its distance from the reference, plus every reference pixel the model misses weighted by its distance from the model, over the reference's area, so it keeps falling while a part that misses the reference altogether moves toward it, where IoU stays flat; the views count equally. The search is a compass search: it visits the numbers in `-vary` order and tries each one's step up, then down, keeping the first that lowers the cost; after a sweep that keeps none it halves every step. Steps start at half of `DELTA` and stop below half a pixel for lengths, or the turn that moves the model's extent by half a pixel for `rot` (at least 0.05°), or when `-max-evals` evaluations (400 by default) are spent; there is no time limit and no randomness, so the same files give the same result on every machine of one architecture. The values are then rounded to 0.1 mm (0.0001 rad for `rot`) and scored again, so the reported result is what the written file gives.
+
+The output, `out/<name>.fit.sculpt.yaml` unless `-o` names another file or the input itself, is the input with only the fitted numbers' bytes changed: comments, key order, flow or block style and a generated JSON layout stay as they were. The report gives the evaluations used, `converged` and `stopReason` (`converged` or `budget`), the cost before and after, and for each view its cost and its IoU before and after, the IoU measured at the reference's own resolution exactly as `kiln compare` measures it. `params` is the patch: each number's `path`, the `line` and `column` it is written at, its `unit`, its value `before` and `after`, the change, its range `lo` to `hi`, `atBound` and `unobserved`. A sculpt a script generates gets regenerated, so apply the patch to the script rather than keeping only the rewritten file.
+
+Silhouettes leave a lot unsaid, so fit narrowly:
+
+- Fit what the views see. A depth along the only view's axis changes no silhouette (`fit-param-unobserved`), and a part hidden behind another in every view cannot be told apart. Give each number a view that shows it.
+- Vary a few parts at a time, the ones `kiln compare`'s regions point at, with small ranges. Many coupled numbers, such as a tube point's position against its radius, can match the outline with a lumpy shape; a narrow `DELTA` keeps the search near what you meant.
+- A number that ends on the edge of its range (`fit-param-at-bound`) wanted to go further: widen its `DELTA` only after checking the reference's scale and anchor, since a wrong `metresPerPixel` pulls every size the same way.
+- Render the result and compare again: the cost measures outlines, not whether the shape reads right.
+
+The loop is author, `kiln compare`, `kiln fit` with narrow ranges on the parts the regions name, then render and compare again.
+
 ## Common mistakes
 
 This scene has five of them:
@@ -1262,7 +1286,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, `render` draws, and `compare` compares a model with a reference file.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, `render` draws, `compare` compares a model with a reference file, and `fit` fits a sculpt to one.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -1337,3 +1361,6 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `reference-invalid` | compare | error | `kiln compare` refused a reference file's view: an unknown view or `iso`, a view listed twice, no views, an image that is missing or cannot be decoded, a `metresPerPixel` that is not positive, a `rect` that is not four values, reaches outside the image or is more than 2048 px a side (an image without `rect` too), an `anchor.pixel` that is not two values or an `anchor.point` not three, or a `background` that is not `'#rrggbb'`. Nothing is compared. |
 | `reference-mask` | compare | warning | A reference view's silhouette covers less than 0.5% or more than 95% of its rectangle: the background was probably not told apart from the subject (a wrong `background`, or an outline with a gap the fill leaked through). The fix is an alpha channel, the right `background`, or a closed outline. |
 | `reference-clipped` | compare | warning | The model reaches the edge of a view's rectangle, so its area and extent there are cut off, or none of it falls inside the rectangle, so nothing was compared (usually an anchor outside the rectangle or `metresPerPixel` in the wrong unit). The fix is a wider `rect` or a larger `metresPerPixel`, a corrected anchor or scale, or `-target` for a scene with a ground or backdrop. |
+| `fit-param-at-bound` | fit | warning | `kiln fit` left a number on the edge of the range its `-vary` DELTA allows, so the best fit may lie beyond it. The fix is a wider DELTA, after checking the reference's scale and anchor. |
+| `fit-param-unobserved` | fit | warning | No step `kiln fit` tried on a number changed any view's silhouette, so it kept its value: no view constrains it, such as a depth along the only view's axis, or a part hidden behind others. The fix is a view that sees it, or leaving it out of `-vary`. |
+| `fit-no-improvement` | fit | warning | No change within the `-vary` ranges lowered the silhouette cost, so the output has the input's numbers. The fix is to vary the parts `kiln compare`'s regions name, or to check the reference's scale and anchor. |
