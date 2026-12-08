@@ -960,7 +960,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 			*anchor = q
 		}
-		if cp.detail, err = compileDetail(e.path, p.Detail, primDetailFrame(&p, &cp, xf), int64(e.j)); err != nil {
+		if cp.detail, err = compileDetail(e.path, p.Detail, primDetailFrame(&p, &cp, xf), int64(e.j), cp.tube); err != nil {
 			return nil, err
 		}
 		lo, hi := primBounds(&cp)
@@ -1009,7 +1009,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if docMirror != "" {
 		mirAx = axisIdx(docMirror)
 	}
-	docDetail, err := compileDetail("", doc.Detail, detailFrame{s: 1, fold: mirAx}, 0)
+	docDetail, err := compileDetail("", doc.Detail, detailFrame{s: 1, fold: mirAx}, 0, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1119,7 +1119,7 @@ func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frame
 		if docMirror != "" {
 			fr.fold = axisIdx(docMirror)
 		}
-		if cg.detail, err = compileDetail(loaderr.Path("groups", i), g.Detail, fr, 0); err != nil {
+		if cg.detail, err = compileDetail(loaderr.Path("groups", i), g.Detail, fr, 0, nil); err != nil {
 			return nil, nil, err
 		}
 		if g.K != nil {
