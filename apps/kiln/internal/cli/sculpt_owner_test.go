@@ -167,3 +167,65 @@ primitives:
 		t.Errorf("owners %+v, want bare paths and no names", sr.Owners)
 	}
 }
+
+// TestSculptPreviewView checks kiln sculpt -view: front looks along -Z so the bird's beak lies right of its head and its head right of its body, right (and its alias side) sees the three in a column, az,el turns the studio camera so 32,22 is the default preview byte for byte, the legend records the view, and a bad view or a missing -preview is a usage error.
+func TestSculptPreviewView(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "bird.sculpt.yaml")
+	writeFile(t, in, ownerSculpt)
+	run := func(name string, extra ...string) (sculptLegend, []byte) {
+		t.Helper()
+		prev := filepath.Join(dir, name+".png")
+		args := append([]string{"sculpt", in, "-o", filepath.Join(dir, name+".glb"), "-preview", prev, "-preview-by", "primitive", "-size", "64x36"}, extra...)
+		if code, st, stderr := runCapture(t, args...); code != ExitOK {
+			t.Fatalf("%v: exit %d, stdout=%s stderr=%s", extra, code, st, stderr)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, name+".legend.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lg sculptLegend
+		if err := json.Unmarshal(raw, &lg); err != nil {
+			t.Fatal(err)
+		}
+		png, err := os.ReadFile(prev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return lg, png
+	}
+	cx := func(lg sculptLegend) (body, head, beak float64) {
+		return lg.Owners[0].ScreenCentroid[0], lg.Owners[1].ScreenCentroid[0], lg.Owners[2].ScreenCentroid[0]
+	}
+
+	front, _ := run("front", "-view", "front")
+	if body, head, beak := cx(front); front.View != "front" || !(body < head && head < beak) {
+		t.Errorf("-view front: legend view %q, centroids x body %v head %v beak %v, want front and body < head < beak", front.View, body, head, beak)
+	}
+	right, rightPNG := run("right", "-view", "right")
+	if body, head, beak := cx(right); math.Abs(body-beak) > 3 || math.Abs(head-beak) > 3 {
+		t.Errorf("-view right: centroids x body %v head %v beak %v, want one column", body, head, beak)
+	}
+	if _, sidePNG := run("side", "-view", "side"); !slices.Equal(sidePNG, rightPNG) {
+		t.Error("-view side differs from -view right")
+	}
+	_, defPNG := run("default")
+	if _, orbitPNG := run("orbit", "-view", "32,22"); !slices.Equal(orbitPNG, defPNG) {
+		t.Error("-view 32,22 differs from the default studio preview")
+	}
+	if _, turnedPNG := run("turned", "-view", "-60,10"); slices.Equal(turnedPNG, defPNG) {
+		t.Error("-view -60,10 renders the default studio preview")
+	}
+
+	for _, args := range [][]string{
+		{"-view", "front"},
+		{"-preview", filepath.Join(dir, "x.png"), "-view", "diagonal"},
+		{"-preview", filepath.Join(dir, "x.png"), "-view", "10,95"},
+		{"-preview", filepath.Join(dir, "x.png"), "-view", "10,20,3"},
+		{"-preview", filepath.Join(dir, "x.png"), "-view", "a,b"},
+	} {
+		if code, _, _ := runCapture(t, append([]string{"sculpt", in, "-o", filepath.Join(dir, "x.glb")}, args...)...); code != ExitUsage {
+			t.Errorf("%v: exit %d, want a usage error", args, code)
+		}
+	}
+}
