@@ -143,9 +143,11 @@ func sculptEase(ease string, u float64) float64 {
 
 // expandedPrim is one primitive of the expanded list CompileSculpt folds: an authored primitive, or one copy of a repeated one. path is the field path diagnostics name it by, "primitives[i]" or "primitives[i]#j"; src is i, xf the transform from the authored primitive to sculpt space, the copy's and then its frame's (nil for neither), and frame the frame's alone (nil for none).
 type expandedPrim struct {
-	p     SculptPrimitive
-	path  string
-	src   int
+	p    SculptPrimitive
+	path string
+	src  int
+	// j is the copy's index, 0 for a primitive without repeat; it offsets the copy's detail seeds so the copies differ.
+	j     int
 	xf    *repeatXform
 	frame *repeatXform
 }
@@ -300,7 +302,7 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			}
 			cp := p
 			cp.Repeat = nil
-			e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, xf: composeXform(frame, xf), frame: frame}
+			e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, j: j, xf: composeXform(frame, xf), frame: frame}
 			e.scalePoints()
 			out = append(out, e)
 		}

@@ -124,14 +124,17 @@ func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64, segs *[]in
 			centres = cs[:2]
 		}
 		lo, hi = cp.tube.bound(centres, r, segs)
-		return lo - sculptMargin(lo), hi + sculptMargin(hi)
+		a := f.detailReach(cp, x, y, z, mx, my, mz, r)
+		return lo - a - sculptMargin(lo), hi + a + sculptMargin(hi)
 	}
 	lo, hi = primInterval(cp, x, y, z, r)
-	if cp.mirrorAxis == "" {
-		return lo, hi
+	if cp.mirrorAxis != "" {
+		mlo, mhi := primInterval(cp, mx, my, mz, r)
+		lo, hi = min(lo, mlo), min(hi, mhi)
 	}
-	mlo, mhi := primInterval(cp, mx, my, mz, r)
-	return min(lo, mlo), min(hi, mhi)
+	// Detail moves the surface by at most its reach, a hard bound, so the widened interval still holds the displaced distance.
+	a := f.detailReach(cp, x, y, z, mx, my, mz, r)
+	return lo - a, hi + a
 }
 
 // tubeDrops reports whether tube primitive i, a union, loses by at least band to hi everywhere in the ball of radius r about (x, y, z), judged from the sphere holding the whole tube. Its lower bound never exceeds the one primDistanceInterval gives, so when it drops the tube, foldInterval would have dropped it too, and the fold comes out exactly the same without bounding the tube's chunks and sub-segments.
@@ -147,7 +150,7 @@ func (f *SculptField) tubeDrops(i int, x, y, z, r, hi, band float64) bool {
 		centres = cs[:2]
 	}
 	lo := cp.tube.lower(centres, r)
-	lo -= sculptMargin(lo)
+	lo -= f.detailReach(cp, x, y, z, cs[1][0], cs[1][1], cs[1][2], r) + sculptMargin(lo)
 	return lo >= hi+band+sculptMargin(hi)
 }
 
@@ -266,6 +269,9 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 			keep.prims = append(keep.prims, m)
 			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 		}
+		if a := f.groupDetailReach(g, x, y, z, r); a > 0 {
+			glo, ghi = glo-a, ghi+a
+		}
 		if g.members[0] == 0 {
 			lo, hi = glo, ghi
 			continue
@@ -331,6 +337,7 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
+			gd = f.groupDetail(g, gd, x, y, z)
 			if g.members[0] == 0 {
 				d = gd
 			} else {
@@ -718,6 +725,9 @@ func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *scul
 			keep.prims = append(keep.prims, m)
 			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
 		}
+		if a := f.groupDetailReach(g, x, y, z, r); a > 0 {
+			glo, ghi = glo-a, ghi+a
+		}
 		if g.members[0] == 0 {
 			lo, hi = glo, ghi
 			continue
@@ -755,5 +765,6 @@ func (f *SculptField) primIntervalIn(i int, within []int32, x, y, z, r float64, 
 			*segs = append(*segs, j)
 		}
 	}
-	return lo - sculptMargin(lo), hi + sculptMargin(hi)
+	a := f.detailReach(cp, x, y, z, cs[1][0], cs[1][1], cs[1][2], r)
+	return lo - a - sculptMargin(lo), hi + a + sculptMargin(hi)
 }

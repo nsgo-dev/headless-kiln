@@ -75,6 +75,8 @@ type SculptGroup struct {
 	Shells     string `yaml:"shells"`
 	Resolution *int   `yaml:"resolution"`
 	Smooth     *int   `yaml:"smooth"`
+	// Detail moves the group's whole surface by noise or stripes evaluated in sculpt space (sculpt_detail.go).
+	Detail []SculptDetail `yaml:"detail"`
 }
 
 // SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set.
@@ -145,6 +147,8 @@ type SculptPrimitive struct {
 	Snap *SculptSnap `yaml:"snap"`
 	// Repeat expands the primitive into copies with stepped offset, rotation, scale and colour (sculpt_repeat.go), each taking the primitive's other keys.
 	Repeat *SculptRepeat `yaml:"repeat"`
+	// Detail moves the primitive's surface by noise or stripes evaluated in its own frame (sculpt_detail.go).
+	Detail []SculptDetail `yaml:"detail"`
 	// keys is the set of keys the primitive's mapping in the file sets, which ParseSculpt records so a key set to its zero value (`pos: [0, 0, 0]` on a tube, `closed: false` on a sphere) is refused like any other value; nil for a primitive built in code, which then counts a key as set when its value is not zero.
 	keys map[string]bool
 	// generated is whether resolveTubeParams made the tube's points from its from, to and profile keys rather than the file listing them.
@@ -187,6 +191,8 @@ type compiledPrim struct {
 	group int32
 	// sharp is the primitive's sharp key: the mesher places the vertices near its surface on creases and corners (sculpt_sharp.go).
 	sharp bool
+	// detail is the primitive's surface detail, nil for none.
+	detail *compiledDetail
 }
 
 // compiledGroup is one compiled blend group: its members (indices into SculptField.prims, in file order) fold into the group's own field, which joins the document's fold by op over k. cb is the band its colour and material blend over and ownCB whether the group sets colorBlend itself; paints and weighs are whether any member paints or weighs.
@@ -202,6 +208,8 @@ type compiledGroup struct {
 	res                 int
 	resKey              string
 	smooth              int
+	// detail is the group's surface detail, applied to its folded field before it joins the sculpt; nil for none.
+	detail *compiledDetail
 }
 
 // SculptFieldError is a problem with the sculpt document's value at Field, a loaderr path such as "primitives[2].radius" ("" for the whole document).
@@ -390,6 +398,8 @@ type SculptField struct {
 	resKey    string
 	// sharp lists every sharp primitive of the sculpt in file order with the boxes their gate tests a cell against, sized for this field's voxel; only those this field's fold visits gate its cells (sculpt_sharp.go).
 	sharp []sculptSharpPrim
+	// noDetail leaves every detail layer out of the field, its intervals and its bounds: the field a snap reads, which targets the base surface.
+	noDetail bool
 }
 
 // sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
@@ -556,7 +566,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 		docCB = doc.ColorBlend
 	}
-	groups, groupByName, err := compileSculptGroups(doc, defaultK, docCB, frames)
+	groups, groupByName, err := compileSculptGroups(doc, defaultK, docCB, frames, docMirror)
 	if err != nil {
 		return nil, err
 	}
@@ -645,6 +655,8 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, sculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
 			case p.Sharp:
 				return nil, sculptFieldErrFix(field("sharp"), "drop sharp", "sharp has no effect on a paint primitive, which never moves the surface")
+			case len(p.Detail) > 0:
+				return nil, sculptFieldErrFix(field("detail"), "drop detail, or put it on the primitives whose surface it should move", "a paint primitive does not change the surface, so it has no detail")
 			case strings.TrimSpace(p.Group) != "":
 				return nil, sculptFieldErrFix(field("group"), "drop group: a paint colours whatever surface its shape reaches, whichever primitives made it", "a paint primitive does not change the surface, so it cannot join a blend group's fold")
 			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.fade == nil):
@@ -873,7 +885,19 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 			*anchor = q
 		}
+		if cp.detail, err = compileDetail(e.path, p.Detail, primDetailFrame(&p, &cp, xf), int64(e.j)); err != nil {
+			return nil, err
+		}
 		lo, hi := primBounds(&cp)
+		if cp.group >= 0 {
+			if gdet := groups[cp.group].detail; gdet != nil {
+				// The group's detail moves every member's surface by up to its amplitude.
+				for c := range 3 {
+					lo[c] -= gdet.amp
+					hi[c] += gdet.amp
+				}
+			}
+		}
 
 		if op == "union" && groupOp == "union" && !sep {
 			expandBounds(lo, hi)
@@ -976,7 +1000,7 @@ func (f *SculptField) setGrid(d sculptGridDims) {
 }
 
 // compileSculptGroups validates doc.Groups, each frame among frames, and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
-func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frames *sculptFrames) ([]compiledGroup, map[string]int, error) {
+func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frames *sculptFrames, docMirror string) ([]compiledGroup, map[string]int, error) {
 	if len(doc.Groups) > SculptMaxGroups {
 		return nil, nil, sculptFieldErr("groups", "declares %d groups, more than the %d a sculpt may have", len(doc.Groups), SculptMaxGroups)
 	}
@@ -1002,6 +1026,15 @@ func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frame
 			return nil, nil, err
 		}
 		cg := compiledGroup{name: name, op: op, k: defaultK}
+		// A group's detail is evaluated in sculpt space, folded onto the positive side of the document's mirror plane so a mirrored sculpt stays symmetric.
+		fr := detailFrame{s: 1, fold: -1}
+		if docMirror != "" {
+			fr.fold = axisIdx(docMirror)
+		}
+		var err error
+		if cg.detail, err = compileDetail(loaderr.Path("groups", i), g.Detail, fr, 0); err != nil {
+			return nil, nil, err
+		}
 		if g.K != nil {
 			if err := checkFinite(field("k"), *g.K); err != nil {
 				return nil, nil, err
@@ -1332,7 +1365,7 @@ func evalPrimSegs(p *compiledPrim, segs []int32, x, y, z float64) float64 {
 // primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil.
 func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (float64, bool) {
 	cp := &f.prims[i]
-	dp := evalPrimSegs(cp, segs, x, y, z)
+	dp := f.primDetail(cp, evalPrimSegs(cp, segs, x, y, z), x, y, z)
 	if cp.mirrorAxis == "" {
 		return dp, false
 	}
@@ -1346,7 +1379,8 @@ func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (fl
 		mz = -z
 	}
 	// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
-	dm := evalPrimSegs(cp, segs, mx, my, mz)
+	// The reflection's detail is the primitive's evaluated at the reflected point, so the pair stays exactly symmetric.
+	dm := f.primDetail(cp, evalPrimSegs(cp, segs, mx, my, mz), mx, my, mz)
 	return math.Min(dp, dm), dm < dp
 }
 
@@ -1524,6 +1558,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
+			gd = f.groupDetail(g, gd, x, y, z)
 			f.joinGroup(g, d, gd, top, minK, w, mode)
 			if g.members[0] == 0 {
 				d = gd
@@ -1995,8 +2030,8 @@ func sculptRotation(r [3]float64) [3][3]float64 {
 	}
 }
 
-// primBounds is the exact axis-aligned box of a compiled primitive's solid in sculpt space, its rotation included, before any mirror (or a conservative one for a tapered capsule, padded by its larger radius at both ends).
-func primBounds(cp *compiledPrim) (lo, hi [3]float64) {
+// primShapeBounds is the exact axis-aligned box of a compiled primitive's shape in sculpt space, its rotation included, before any mirror and without its detail (or a conservative one for a tapered capsule, padded by its larger radius at both ends).
+func primShapeBounds(cp *compiledPrim) (lo, hi [3]float64) {
 	var ext [3]float64
 	bevel := 0.0
 	r := &cp.rot
@@ -2042,6 +2077,18 @@ func primBounds(cp *compiledPrim) (lo, hi [3]float64) {
 	}
 	for c := range 3 {
 		lo[c], hi[c] = cp.pos[c]-ext[c]-bevel, cp.pos[c]+ext[c]+bevel
+	}
+	return lo, hi
+}
+
+// primBounds is the axis-aligned box of a compiled primitive's solid in sculpt space with its detail: the exact box of its shape (primShapeBounds) grown by the most its detail layers can move the surface.
+func primBounds(cp *compiledPrim) (lo, hi [3]float64) {
+	lo, hi = primShapeBounds(cp)
+	if cp.detail != nil {
+		for c := range 3 {
+			lo[c] -= cp.detail.amp
+			hi[c] += cp.detail.amp
+		}
 	}
 	return lo, hi
 }

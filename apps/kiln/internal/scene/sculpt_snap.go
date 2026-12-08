@@ -299,7 +299,8 @@ func (c *snapContext) target(rs *resolvedSnap) (*snapTarget, error) {
 	if rs.to < 0 && !slices.ContainsFunc(order, func(j int32) bool { return prims[j].op != "paint" }) {
 		return nil, sculptFieldErrFix(rs.field, "snap to the group with to, or move this primitive after a primitive of the main solid", "every primitive before this one is in a separate group, so the main solid has no surface to snap to yet")
 	}
-	t := &snapTarget{f: &SculptField{prims: prims, groups: groups, order: order}, group: rs.to, before: int32(c.i)}
+	// A snap targets the base surface, without detail: the anchor then lands within the detail's amplitude of the surface the mesh draws, and the search keeps the exact distance its tracing relies on.
+	t := &snapTarget{f: &SculptField{prims: prims, groups: groups, order: order, noDetail: true}, group: rs.to, before: int32(c.i)}
 	var members []int32
 	if rs.to >= 0 {
 		members = groups[rs.to].members
