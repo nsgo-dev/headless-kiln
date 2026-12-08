@@ -19,6 +19,16 @@ Although NSGo Game provides `scenemodel.NewImageRenderer`, Kiln maintains `rende
 - For `-motion-blur` on small raster frames (`render` and `frames`), `cli` keeps up to four scene/cutscene/`Session` replicas sharing baked probes, renders sub-frames in parallel and accumulates strictly in sub-frame index order so pixels match serial execution.
 - Parallel sub-frames are disabled for `-all-cameras`, `-panorama`, path tracing and scenes with smoke domains. `SmokeDomain.SeekTime` advances simulation state incrementally from its prior pose, so out-of-order sub-frames on replicas would diverge.
 
+## 2D scenes
+
+- `scene.IsScene2DFile` routes a version 3 scene, or any scene with no 3D content that draws sprites, particles or tilemaps, to the 2D path; `render`, `frames`, `inspect` and `check` take it, and the other commands refuse it.
+- `scene.Load2D` builds it with `sceneformat.Build` and NSGo Game's project resolver rooted at the nearest `game.yaml`, with the same skip-and-retry as 3D so each failing object becomes a diagnostic on its line; `anim` binds 2D timeline cutscenes through `cutscene.NewTimelinePlayer`.
+- `render.Frame2D` scales the virtual viewport to fit `-size` (times `-ss`) and rasterizes `BuiltScene.Draw` with NSGo Game's deterministic canvas rasterizer (`gametest.RenderOps`), which samples sprites nearest.
+
+## Sprite sheets
+
+- `-pixel-art` shrinks, thresholds alpha, quantizes, dithers and outlines in `media` with integer arithmetic only, so its output depends only on the rendered cells.
+
 ## Determinism guarantees
 
 - Within one `GOARCH`, identical scene, time and output size produce bit-identical pixels. `manifest.json` and `render -json` record `goarch` alongside frame hashes.

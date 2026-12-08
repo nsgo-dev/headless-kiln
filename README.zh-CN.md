@@ -32,6 +32,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **声明式 SDF 雕刻**：从 `*.sculpt.yaml` 提取水密有机或硬表面网格，支持平滑融合、锐利折痕、表面细节层、贴图烘焙与自动蒙皮。
 - **参考图对比与拟合**：对照 `*.reference.yaml` 或直接 `-ref-front`/`-ref-side` 参考图衡量场景、雕刻、CAD 模型、混合装配及 `.glb`/`.obj`/`.stl` 资产的正交轮廓，并通过确定性有界搜索拟合雕刻或 CAD 参数。
 - **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、材质球预览，以及 `.glb`/`.obj`/`.stl` 导入导出。
+- **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景（精灵图层、瓦片地图、2D 相机与时间线），诊断精确到行；把 3D 资产烘焙为紧凑取景的精灵表，可选像素风（调色板、抖动、描边）、裁剪装箱或 TexturePacker 图集，并行渲染各格。
 - **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型，确定性地渲染 `*image.RGBA`。
 
 ## 安装
@@ -102,6 +103,7 @@ img, stats, err := sess.Render(cam)
 - [为 kiln 编写场景](docs/authoring.md)：场景规范、雕刻与参考图格式、动画、确定性与全部诊断代码。
 - [命令参考](docs/cli-reference.md)：自动生成的全部命令与参数说明。
 - [鹈鹕示例](apps/kiln/examples/pelican/README.md)：演示场景搭建说明。
+- [Hop 示例](apps/kiln/examples/hop/README.md)：带精灵图集与时间线过场动画的小型 2D 场景。
 - [架构](ARCHITECTURE.md)：代码地图、边界、核心流程与设计主题。
 - [Agent 指南](AGENTS.md)：仓库规范与验证流程。
 

@@ -1342,6 +1342,16 @@ Silhouettes leave a lot unsaid, so fit narrowly:
 
 The loop is author, `kiln compare`, `kiln fit` with narrow ranges on the parts the regions name, then render and compare again.
 
+## 2D scenes
+
+A scene file with no 3D content, no `environment` and no object with a `camera`, `light`, `mesh`, `model`, `gridMap`, `terrain`, `csg`, `path3d`, `posZ`, 3D rotation or `scaleZ`, that draws sprites, particles or a tilemap or sets `virtualWidth` and `virtualHeight`, is a 2D scene, as NSGo Game decides it; every scene before version 4 is one. `kiln render`, `frames`, `inspect` and `check` take it, with `-size`, `-ss`, `-anim`, `-fps`, `-loop`, `-t`, `-frame`, `-transparent`, `-json`, `-o` and, for `frames`, `-range`, `-only`, `-gif`, `-mp4` and `-sheet`; the 3D flags and the other commands refuse it with a usage error. [The hop example](../apps/kiln/examples/hop/README.md) is a complete one.
+
+- Kiln builds it with NSGo Game's `sceneformat.Build` and draws it with `BuiltScene.Draw` into NSGo Game's software canvas rasterizer. The virtual viewport (`virtualWidth` x `virtualHeight`, from the top left, through the scene's `camera`) is scaled uniformly to fit `-size` and centred; the rest is `backgroundColor`, or kiln's clear colour when the scene has none. Sprites are sampled nearest, so pixel art stays crisp at a whole-number scale.
+- A sprite's `atlas` names a TexturePacker (JSON Hash or Array) or Aseprite JSON atlas without its `.json`, by its base name or its path from the project root, and the atlas's `meta.image` names its PNG relative to the JSON. The project root is the nearest directory above the scene holding a `game.yaml`, else the scene's own directory. `kiln sprite -atlas-format texturepacker` writes an atlas a 2D scene can name.
+- The cutscene plays 2D tracks: camera clips `hold`, `pan` and `follow`, actor clips `walk`, `drop`, `patrol` and `state`, animation clips keying 2D properties such as `sprite.frame`, activation, driver and control tracks. A 3D action is `anim-rejected` and a target the scene lacks is `anim-node-missing`, each on its line.
+- The scene's findings are its schema, parse and build: an atlas the project lacks is `missing-asset` on the sprite's `atlas`, a frame the atlas lacks is `build-failed` on its `frame`, and the object is left out so the rest still builds. A frame in which every pixel is the background is `empty-render`. The 3D lints and the framing, IK and seam checks do not apply.
+- `inspect` reports the virtual size, the counts of objects and sprites, each layer, the 2D camera at the pose, `-track` positions (`x`, `y`) at every frame and, with `-render`, the frame's pixel hash.
+
 ## Common mistakes
 
 This scene has five of them:
@@ -1513,6 +1523,8 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 - The same scene, cutscene and animation files, time, `-fps`, `-size`, `-ss`, `-msaa`, `-fxaa`, `-fog-shadow-samples`, `-format`, `-transparent`, `-shading`, `-panorama`, `-motion-blur`/`-shutter`, `-motion-path`, `-probes` and `-renderer`/`-seed` give exactly the same pixels on every machine of one architecture (Go's GOARCH, such as `amd64` or `arm64`). `manifest.json` records `goarch`, the render settings and each frame's `pixelSha256`, a hash of the RGBA pixels (or big-endian RGBA64 pixels for `-format png16`) rather than of the PNG bytes, along with the inputs: the scene and the cutscene (`anim`) with their SHA-256 sums, every animation file the cutscene plays (`animFiles`, each a `file` and its `sha256`), and `fps`, `length` (seconds) and `loop`.
 - Across architectures some pixels differ slightly, because arm64 fuses multiply-adds that amd64 rounds separately. Poses are numbers kiln and NSGo Game compute in software and agree within 1e-4 on every architecture; kiln's tests hold poses to that, and hold renders to small images compared with a tolerance (each channel within 3, at most 0.5% of pixels off).
 - A GIF made from the same frames is the same bytes: one palette for the whole clip, chosen deterministically, with no dithering.
+- A 2D scene's pixels come from NSGo Game's canvas rasterizer, which samples sprites nearest; they are exact within one architecture, and the hop example's golden is compared with the same tolerance.
+- `kiln sprite -pixel-art` shrinks, thresholds alpha, picks the median-cut palette, dithers and outlines with integer arithmetic only, so the same rendered cells give the same sprite sheet everywhere; across architectures the cells themselves can differ in a few edge pixels, which the alpha threshold turns into whole pixels.
 
 ## Diagnostic codes
 

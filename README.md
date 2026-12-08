@@ -32,6 +32,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 - **Declarative SDF sculpting**: Extract watertight organic or hard-surface meshes from `*.sculpt.yaml` with smooth blends, sharp creases, detail layers, texture baking and auto-skinning.
 - **Reference comparison and fitting**: Measure orthographic silhouettes of scenes, sculpts, CAD models, hybrid assemblies and `.glb`/`.obj`/`.stl` assets against `*.reference.yaml` or direct `-ref-front`/`-ref-side` images, and fit sculpt or CAD parameters with bounded deterministic search.
 - **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, preview materials and import or export `.glb`, `.obj` and `.stl`.
+- **2D scenes and game sprites**: Render NSGo Game 2D scenes (sprite layers, tilemaps, 2D cameras and timelines) with line-accurate diagnostics, and bake 3D assets into tightly framed spritesheets, optionally as pixel art with palettes, dithering and outlines, trimmed or as TexturePacker atlases, rendering cells in parallel.
 - **Embeddable Go library**: Load scenes or standalone models and render deterministic `*image.RGBA` frames directly from Go via `pkg/kiln`.
 
 ## Install
@@ -102,6 +103,7 @@ img, stats, err := sess.Render(cam)
 - [Authoring scenes for kiln](docs/authoring.md): conventions, sculpt and reference formats, animation, determinism and diagnostic codes.
 - [Command reference](docs/cli-reference.md): generated reference of every command and flag.
 - [The pelican example](apps/kiln/examples/pelican/README.md): walkthrough of the demo scene.
+- [The hop example](apps/kiln/examples/hop/README.md): a small 2D scene with a sprite atlas and a timeline cutscene.
 - [Architecture](ARCHITECTURE.md): package map, boundaries, core flows and design subjects.
 - [Agent guide](AGENTS.md): repository rules and verification workflow.
 
