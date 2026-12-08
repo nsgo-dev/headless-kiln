@@ -1977,10 +1977,10 @@ func clampF64(v, lo, hi float64) float64 {
 // Polynomial smooth minimum (Inigo Quilez smin).
 func smin(a, b, k float64) float64 {
 	if k <= 1e-6 {
-		return math.Min(a, b)
+		return min(a, b)
 	}
-	h := math.Max(k-math.Abs(a-b), 0) / k
-	return math.Min(a, b) - h*h*k*0.25
+	h := max(k-math.Abs(a-b), 0) / k
+	return min(a, b) - h*h*k*0.25
 }
 
 func smax(a, b, k float64) float64 {

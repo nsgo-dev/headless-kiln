@@ -1,0 +1,151 @@
+package scene
+
+import (
+	"math"
+	"os"
+	"runtime"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+)
+
+// bruteSilhouette samples the whole field along every pixel's ray at a fine fixed step, and reports for each pixel whether it hit and how close to 0 the field's minimum along the ray came, so a test can skip the rays that only graze the surface.
+func bruteSilhouette(f *SculptField, cam *scene3d.Camera, w, h int, step float64) (mask []bool, graze []float64) {
+	box := f.Bounds()
+	lo, hi := v64(box.Min), v64(box.Max)
+	mask, graze = make([]bool, w*h), make([]float64, w*h)
+	for y := range h {
+		for x := range w {
+			o, d := OrthoPixelRay(cam, w, h, float64(x)+0.5, float64(y)+0.5)
+			best := math.Inf(1)
+			if a, b, ok := rayBox(o, d, lo, hi); ok {
+				for t := a; t <= b; t += step {
+					v := f.SDF(o[0]+d[0]*t, o[1]+d[1]*t, o[2]+d[2]*t)
+					best = min(best, v)
+				}
+			}
+			mask[y*w+x] = best <= 0
+			graze[y*w+x] = math.Abs(best)
+		}
+	}
+	return mask, graze
+}
+
+func TestSculptSilhouetteMatchesBruteForce(t *testing.T) {
+	cases := []struct{ name, src string }{
+		{"sphere", "primitives:\n  - {shape: sphere, pos: [0.05, -0.1, 0], radius: 0.4}\n"},
+		{"rotated ellipsoid", "primitives:\n  - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.5, 0.2, 0.3], rot: [0.4, 0.7, 0.3]}\n"},
+		{"tapered capsule", "primitives:\n  - {shape: capsule, a: [-0.4, -0.3, 0.1], b: [0.3, 0.35, -0.2], radius: 0.18, radiusB: 0.06}\n"},
+		{"tube", "primitives:\n  - shape: tube\n    points:\n      - {pos: [-0.5, -0.2, 0], radius: 0.1}\n      - {pos: [0, 0.3, 0.2], radius: 0.14, width: 0.06}\n      - {pos: [0.45, -0.1, -0.1], radius: 0.05}\n"},
+		{"subtract", "primitives:\n  - {shape: box, pos: [0, 0, 0], size: [0.8, 0.6, 0.5], round: 0.04}\n  - {shape: sphere, op: subtract, pos: [0.3, 0.2, 0], radius: 0.3, k: 0.05}\n"},
+		{"intersect", "primitives:\n  - {shape: sphere, pos: [0, 0, 0], radius: 0.5}\n  - {shape: box, op: intersect, pos: [0.1, 0, 0], size: [0.6, 0.7, 2], k: 0.03}\n"},
+		{"mirror", "mirror: x\nsmoothness: 0.05\nprimitives:\n  - {shape: sphere, pos: [0, 0, 0], radius: 0.2}\n  - {shape: ellipsoid, pos: [0.3, 0.1, 0], radii: [0.15, 0.25, 0.1], rot: [0, 0, 0.5]}\n"},
+		{"blend group", "smoothness: 0.02\ngroups:\n  - {name: g, k: 0.1}\nprimitives:\n  - {shape: sphere, pos: [-0.2, 0, 0], radius: 0.3}\n  - {shape: sphere, pos: [0.25, 0.1, 0], radius: 0.2, group: g}\n  - {shape: sphere, op: subtract, pos: [0.35, 0.2, 0.1], radius: 0.12, group: g, k: 0.02}\n"},
+	}
+	const w, h = 32, 32
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := compileTestSculpt(t, "version: 1\nresolution: 48\n"+c.src)
+			for _, view := range []string{ViewFront, ViewRight, ViewTop} {
+				cam, err := ReferenceCamera(view, w, h, 0.04, [2]float64{16, 16}, math3d.Vec3{}, f.Bounds())
+				if err != nil {
+					t.Fatal(err)
+				}
+				mask, _ := f.Silhouette(cam, w, h)
+				want, graze := bruteSilhouette(f, cam, w, h, f.Voxel()/16)
+				covered := 0
+				for i := range mask {
+					if mask[i] {
+						covered++
+					}
+					// A ray whose field only dips to within a millimetre of 0 crosses the surface over less than the half-voxel sampling step can resolve.
+					if mask[i] != want[i] && graze[i] > 1e-3 {
+						t.Errorf("%s: pixel %d,%d is %v, brute force %v (field minimum %g along the ray)", view, i%w, i/w, mask[i], want[i], graze[i])
+					}
+				}
+				if covered == 0 {
+					t.Errorf("%s: the silhouette is empty", view)
+				}
+			}
+		})
+	}
+}
+
+func TestSculptSilhouetteSphereArea(t *testing.T) {
+	f := compileTestSculpt(t, "version: 1\nresolution: 64\nprimitives:\n  - {shape: sphere, radius: 0.3}\n")
+	const w, h, mpp = 128, 128, 0.006
+	cam, err := ReferenceCamera(ViewTop, w, h, mpp, [2]float64{64, 64}, math3d.Vec3{}, f.Bounds())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mask, _ := f.Silhouette(cam, w, h)
+	n := 0
+	for _, b := range mask {
+		if b {
+			n++
+		}
+	}
+	want := math.Pi * 0.3 * 0.3 / (mpp * mpp)
+	if math.Abs(float64(n)-want) > 0.02*want {
+		t.Errorf("the sphere covers %d pixels, want %.0f within 2%%", n, want)
+	}
+}
+
+func TestSculptSilhouetteSchedulingIndependent(t *testing.T) {
+	data, err := os.ReadFile("testdata/creature.sculpt.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, ds := ParseSculpt("creature.sculpt.yaml", data)
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 96)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cam := creatureCamera(t, f, ViewFront, 96)
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	one, oneDepth := f.Silhouette(cam, 96, 96)
+	runtime.GOMAXPROCS(4)
+	four, fourDepth := f.Silhouette(cam, 96, 96)
+	for i := range one {
+		if one[i] != four[i] || (oneDepth[i] != fourDepth[i] && !(math.IsNaN(oneDepth[i]) && math.IsNaN(fourDepth[i]))) {
+			t.Fatalf("pixel %d differs between GOMAXPROCS 1 and 4", i)
+		}
+	}
+}
+
+// creatureCamera frames the whole sampled box of f in a size x size view.
+func creatureCamera(tb testing.TB, f *SculptField, view string, size int) *scene3d.Camera {
+	tb.Helper()
+	b := f.Bounds()
+	span := float64(max(b.Max.X-b.Min.X, b.Max.Y-b.Min.Y, b.Max.Z-b.Min.Z))
+	half := float64(size) / 2
+	cam, err := ReferenceCamera(view, size, size, span/float64(size), [2]float64{half, half}, b.Center(), b)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return cam
+}
+
+// BenchmarkSculptSilhouette measures one 128x128 view of a sculpt of 57 primitives, 35 of them tubes, at its own resolution of 300: the work of one view of one kiln fit evaluation, whose budget is about 30 ms on 8 cores.
+func BenchmarkSculptSilhouette(b *testing.B) {
+	data, err := os.ReadFile("testdata/creature.sculpt.yaml")
+	if err != nil {
+		b.Fatal(err)
+	}
+	doc, ds := ParseSculpt("creature.sculpt.yaml", data)
+	if len(ds) > 0 {
+		b.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		b.Fatal(err)
+	}
+	cam := creatureCamera(b, f, ViewFront, 128)
+	for b.Loop() {
+		f.Silhouette(cam, 128, 128)
+	}
+}
