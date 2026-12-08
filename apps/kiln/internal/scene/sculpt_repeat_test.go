@@ -371,8 +371,9 @@ primitives:
 		if want := paintLineOf(t, thin, "repeat:"); d.Line != want {
 			t.Errorf("%s warned on line %d, want the repeat's line %d", d.Field, d.Line, want)
 		}
-		if !strings.HasPrefix(d.Message, d.Field+" ") {
-			t.Errorf("message %q does not name %s", d.Message, d.Field)
+		// An unnamed copy is labelled by its shape and copy index.
+		if want := d.Field + "(sphere#" + strings.TrimPrefix(d.Field, "primitives[1]#") + ") "; !strings.HasPrefix(d.Message, want) {
+			t.Errorf("message %q does not start %q", d.Message, want)
 		}
 	}
 	if strings.Join(thinFields, " ") != "primitives[1]#1 primitives[1]#2" {
@@ -479,7 +480,7 @@ resolution: 32
 primitives:
   - {shape: sphere, pos: [0, 0, 0], radius: 0.3, color: '#ffffff'}
   - {shape: sphere, pos: [0.25, 0, -0.1], radius: 0.05, op: subtract, colorBlend: 0.05, repeat: {count: 3, offset: [0, 0, 0.2]}}
-`, "primitives[1]#0.colorBlend: primitives[1]#0.colorBlend has no effect: a subtract that sets neither"},
+`, "primitives[1]#0.colorBlend: primitives[1]#0(sphere#0).colorBlend has no effect: a subtract that sets neither"},
 		{"first member of an unpainted cut group", `version: 1
 resolution: 32
 groups:
@@ -488,7 +489,7 @@ groups:
 primitives:
   - {shape: sphere, pos: [0, 0, 0], radius: 0.3, color: '#ffffff'}
   - {shape: sphere, pos: [0.25, 0, -0.1], radius: 0.05, colorBlend: 0.05, group: cut, repeat: {count: 3, offset: [0, 0, 0.2]}}
-`, "primitives[1]#1.colorBlend: primitives[1]#1.colorBlend has no effect: no member of the subtract group"},
+`, "primitives[1]#1.colorBlend: primitives[1]#1(cut.sphere#1).colorBlend has no effect: no member of the subtract group"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := compileSnapSrc(t, tc.src, 0)

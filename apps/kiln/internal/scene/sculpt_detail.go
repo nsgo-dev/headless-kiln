@@ -734,7 +734,7 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 				Line:     line,
 				Column:   col,
 				Field:    field,
-				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", f.label(field), kind, l.scale*c.s, l.octaves, need, sf.res, sf.voxel),
+				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", f.tag(field), kind, l.scale*c.s, l.octaves, need, sf.res, sf.voxel),
 				Fix:      fix,
 			})
 		}

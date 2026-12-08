@@ -360,6 +360,41 @@ func labelSculptPath(path string, names []string) string {
 // label is field path p with its primitive's name, as labelSculptPath prints it.
 func (f *SculptField) label(p string) string { return labelSculptPath(p, f.names) }
 
+// tag is field path p with its primitive's tag, the name or the label sculptTag derives for a primitive without one, as diagnostics and -preview-by legends print it.
+func (f *SculptField) tag(p string) string { return labelSculptPath(p, f.tags) }
+
+// sculptTagRE matches what sculptTag keeps of a group's or frame's name.
+var sculptTagRE = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
+
+// sculptTag is how diagnostics and legends name a primitive: its name, or for one without, its group's name, else its frame's, and its shape, joined by a dot, such as crest.ellipsoid, or the shape alone, so an unnamed primitive still says what it is. Characters a name could not hold become _, so the tag reads back off a path as a name does.
+func sculptTag(name, shape, group, frame string) string {
+	if name != "" {
+		return name
+	}
+	shape = strings.ToLower(strings.TrimSpace(shape))
+	if !sculptNameRE.MatchString(shape) {
+		shape = "primitive"
+	}
+	owner := strings.TrimSpace(group)
+	if owner == "" {
+		owner = strings.TrimSpace(frame)
+	}
+	if owner == "" {
+		return shape
+	}
+	return sculptTagRE.ReplaceAllString(owner, "_") + "." + shape
+}
+
+// sculptPrimitiveTags is sculptTag of each of doc's primitives, names their validated names.
+func sculptPrimitiveTags(doc *SculptDoc, names []string) []string {
+	tags := make([]string, len(doc.Primitives))
+	for i := range doc.Primitives {
+		p := &doc.Primitives[i]
+		tags[i] = sculptTag(names[i], p.Shape, p.Group, p.Frame)
+	}
+	return tags
+}
+
 // sculptLabelRE matches the name labelSculptPath adds to a path.
 var sculptLabelRE = regexp.MustCompile(`\([A-Za-z0-9_.#-]*\)`)
 
