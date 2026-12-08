@@ -1,0 +1,16 @@
+version: 2
+kind: timeline
+scene: hop.scene.yaml
+length: 1s
+tracks:
+  - id: coin
+    name: Coin
+    kind: actor
+    target: coin
+    clips:
+      - id: roll
+        start: 0s
+        duration: 1s
+        action: walk
+        fromX: 4
+        toX: 52

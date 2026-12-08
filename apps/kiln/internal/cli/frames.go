@@ -84,6 +84,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		scenePath := args[0]
+		if scene.IsScene2DFile(scenePath) {
+			return frames2D(a, fs, c, o, f, sel, scenePath)
+		}
 		if f.out == "" {
 			f.out = filepath.Join("out", sceneBase(scenePath))
 		}

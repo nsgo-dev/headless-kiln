@@ -25,6 +25,7 @@ var (
 	readmeEN     = filepath.Join(repoRoot, "README.md")
 	readmeZH     = filepath.Join(repoRoot, "README.zh-CN.md")
 	pelicanDoc   = filepath.Join(moduleRoot, "examples", "pelican", "README.md")
+	hopDoc       = filepath.Join(moduleRoot, "examples", "hop", "README.md")
 )
 
 // mdBlock is one fenced code block of a Markdown document.
@@ -327,6 +328,7 @@ func TestDocCommands(t *testing.T) {
 		{readmeEN, moduleRoot},
 		{readmeZH, moduleRoot},
 		{pelicanDoc, moduleRoot},
+		{hopDoc, moduleRoot},
 		{authoringDoc, ""},
 	}
 	total := 0
