@@ -1,7 +1,6 @@
 package scene
 
 import (
-	"fmt"
 	"math"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -31,59 +30,35 @@ func lerpVec4(a, b math3d.Vec4, f float32) math3d.Vec4 {
 	return math3d.Vec4{X: a.X + (b.X-a.X)*f, Y: a.Y + (b.Y-a.Y)*f, Z: a.Z + (b.Z-a.Z)*f, W: a.W + (b.W-a.W)*f}
 }
 
-// subdivideWithExtras returns m.Subdivide(levels) and ex carried onto it with the interpolation upstream gives Mesh.Colors: an original vertex keeps its value and every new one is the linear blend, within its parent triangle, of the parent corners'. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3604.
-//
-// It subdivides a carrier copy of m, the positions and indices with ex packed into UVs and UV2s (float32, so there is no 8-bit rounding), and reads each result vertex's values from the carrier vertex at the same triangle corner, which render3d.Mesh.Subdivide documents: triangle i of the result lies in triangle i/4^levels of the input, and topology comes from welded positions only. When m has no UVs, UV2s or Mesh.Colors, upstream would weld every vertex that shares a position and so merge the faces of a vertex-colour seam into one vertex; the carrier result, which keeps one wedge per input vertex like a mesh with attributes does, is then returned with its carrier UVs removed. keepWedges asks for that carrier result even without ex, for data carried per vertex outside m and ex, such as a skin whose co-located vertices are bound to different joints.
-func subdivideWithExtras(m render3d.Mesh, levels int, ex vertexExtras, keepWedges bool) (render3d.Mesh, vertexExtras, error) {
-	n := len(m.Positions)
-	hasColors := len(ex.Colors) == n && n > 0
-	noAttrs := len(m.UVs) == 0 && len(m.UV2s) == 0 && len(m.Colors) == 0
-	if !hasColors && (!keepWedges || !noAttrs || n == 0) {
-		sm, err := m.Subdivide(levels)
-		return sm, vertexExtras{}, err
-	}
-	carrier := render3d.Mesh{Positions: m.Positions, Indices: m.Indices, UVs: make([]math3d.Vec2, n), UV2s: make([]math3d.Vec2, n)}
-	if hasColors {
-		for i, c := range ex.Colors {
-			carrier.UVs[i] = math3d.Vec2{X: c.X, Y: c.Y}
-			carrier.UV2s[i] = math3d.Vec2{X: c.Z, Y: c.W}
-		}
-	}
-	cm, err := carrier.Subdivide(levels)
+// subdivideWithExtras returns m.Subdivide(levels) and ex carried onto it through Mesh.LinearColors, which upstream interpolates linearly within each input triangle in floating point and keeps apart at colour seams like any other attribute. The result's LinearColors are kept only when m had its own.
+func subdivideWithExtras(m render3d.Mesh, levels int, ex vertexExtras) (render3d.Mesh, vertexExtras, error) {
+	in, carry := withLinearColors(m, ex)
+	sm, err := in.Subdivide(levels)
 	if err != nil {
 		return render3d.Mesh{}, vertexExtras{}, err
 	}
-	colorAt := func(v uint32) math3d.Vec4 {
-		return math3d.Vec4{X: cm.UVs[v].X, Y: cm.UVs[v].Y, Z: cm.UV2s[v].X, W: cm.UV2s[v].Y}
+	return takeLinearColors(m, sm, carry)
+}
+
+// withLinearColors returns m with ex's colours as its Mesh.LinearColors, so an upstream mesh operation carries them, and whether it set them.
+func withLinearColors(m render3d.Mesh, ex vertexExtras) (render3d.Mesh, bool) {
+	if n := len(m.Positions); n == 0 || len(ex.Colors) != n {
+		return m, false
 	}
-	if noAttrs {
-		var res vertexExtras
-		if hasColors {
-			res.Colors = make([]math3d.Vec4, len(cm.Positions))
-			for v := range cm.Positions {
-				res.Colors[v] = colorAt(uint32(v))
-			}
-		}
-		cm.UVs, cm.UV2s = nil, nil
-		return cm, res, nil
+	m.LinearColors = ex.Colors
+	return m, true
+}
+
+// takeLinearColors returns res, the result of an upstream operation on src, with the colours withLinearColors carried through it moved back out into vertexExtras; res keeps its LinearColors only when src had its own.
+func takeLinearColors(src, res render3d.Mesh, carried bool) (render3d.Mesh, vertexExtras, error) {
+	if !carried {
+		return res, vertexExtras{}, nil
 	}
-	sm, err := m.Subdivide(levels)
-	if err != nil {
-		return render3d.Mesh{}, vertexExtras{}, err
+	ex := vertexExtras{Colors: res.LinearColors}
+	if len(src.LinearColors) == 0 {
+		res.LinearColors = nil
 	}
-	if len(sm.Indices) != len(cm.Indices) {
-		return render3d.Mesh{}, vertexExtras{}, fmt.Errorf("subdivided vertex colours: %d corners for %d mesh corners", len(cm.Indices), len(sm.Indices))
-	}
-	res := vertexExtras{Colors: make([]math3d.Vec4, len(sm.Positions))}
-	set := make([]bool, len(sm.Positions))
-	for i, v := range sm.Indices {
-		// A vertex several corners share takes the first corner's value; with upstream's per-input-vertex wedges they all agree.
-		if !set[v] {
-			set[v] = true
-			res.Colors[v] = colorAt(cm.Indices[i])
-		}
-	}
-	return sm, res, nil
+	return res, ex, nil
 }
 
 // nearestSourceVertices returns, for every position in dst, the index of the nearest position in src (ties go to the lowest index), found through a uniform grid over src so the search stays near linear; it returns nil when src is empty.
@@ -202,51 +177,14 @@ func abs64(v int64) int64 {
 	return v
 }
 
-// quantizeColor packs the linear RGBA c, clamped to [0, 1], into the 0xRRGGBBAA bytes render3d.Mesh.Colors holds.
-func quantizeColor(c math3d.Vec4) core.Color {
-	q := func(v float32) core.Color { return core.Color(math.Round(float64(min(max(v, 0), 1)) * 255)) }
-	return q(c.X)<<24 | q(c.Y)<<16 | q(c.Z)<<8 | q(c.W)
-}
-
-// simplifyWithExtras returns render3d.SimplifyMesh(m, opts) and ex carried onto it by transferExtrasNearest. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3604.
-//
-// SimplifyMesh keeps vertices that share a position as separate wedges only where the Mesh attributes it sees (normals, UVs, UV2s, Mesh.Colors, tangents) differ, so when m has no Mesh.Colors the simplifier runs on a copy holding ex's colours quantised to 8 bits there: a seam only Part.VertexColors draws then survives as a wedge seam, like a Mesh.Colors seam, and the stand-in colours are removed from the result.
+// simplifyWithExtras returns render3d.SimplifyMesh(m, opts) and ex carried onto it through Mesh.LinearColors, which upstream interpolates along each collapsed edge and keeps apart at colour seams.
 func simplifyWithExtras(m render3d.Mesh, opts render3d.SimplifyOptions, ex vertexExtras) (render3d.Mesh, vertexExtras, error) {
-	n := len(m.Positions)
-	if len(ex.Colors) != n || n == 0 {
-		sm, err := render3d.SimplifyMesh(m, opts)
-		return sm, vertexExtras{}, err
-	}
-	in := m
-	standIn := len(m.Colors) == 0
-	if standIn {
-		in.Colors = make([]core.Color, n)
-		for i, c := range ex.Colors {
-			in.Colors[i] = quantizeColor(c)
-		}
-	}
+	in, carry := withLinearColors(m, ex)
 	sm, err := render3d.SimplifyMesh(in, opts)
 	if err != nil {
 		return render3d.Mesh{}, vertexExtras{}, err
 	}
-	res := transferExtrasNearest(in, sm, ex)
-	if standIn {
-		sm.Colors = nil
-	}
-	return sm, res, nil
-}
-
-// transferExtrasNearest carries ex from the vertices of src onto the vertices of dst by copying each from its nearestWedges source vertex.
-func transferExtrasNearest(src, dst render3d.Mesh, ex vertexExtras) vertexExtras {
-	var res vertexExtras
-	if len(ex.Colors) != len(src.Positions) || len(ex.Colors) == 0 {
-		return res
-	}
-	res.Colors = make([]math3d.Vec4, len(dst.Positions))
-	for di, s := range nearestWedges(src, dst) {
-		res.Colors[di] = ex.Colors[s]
-	}
-	return res
+	return takeLinearColors(m, sm, carry)
 }
 
 // nearestWedges returns, for every vertex of dst, the source vertex of src to copy per-vertex data from: the nearest one by position and, where several source vertices share that position (the wedges of a hard edge, UV seam or colour seam), the one whose normal, UVs, UV2s and Mesh.Colors are closest to the destination vertex's, then the lowest index, so a vertex a simplifier kept in place gets back exactly its own values. It returns nil when src has no vertices.

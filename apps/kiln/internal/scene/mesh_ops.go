@@ -182,7 +182,7 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 
 // ApplyMeshModifiers applies, in this order, subdivision, the organic modifiers (mirror, smooth, taper, twist, bend), QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
 //
-// Skinned parts keep their skins: subdivision blends the parent triangle's joint influences, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
+// Skinned parts keep their skins: subdivision smooths the joint influences with the Loop stencils of the positions, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
 func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
 	if b == nil {
 		return MeshProcessReport{}, fmt.Errorf("scene is not built")
@@ -238,7 +238,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors}, p.Skin != nil)
+				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
