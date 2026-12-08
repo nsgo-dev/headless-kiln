@@ -168,28 +168,28 @@ func btoi(b bool) int {
 	return 0
 }
 
-// TestSculptColorTextureCLI checks -color-texture on a red-and-blue boned leg: auto bakes the colours into one shared base-colour texture (every primitive has TEXCOORD_0, no COLOR_0, and its material samples the texture with a white base colour), -json reports the texture, two runs write the same bytes, and kiln render draws the thigh red and the shin blue at rest and keeps both colours while an ik track bends the leg, where -color-texture off draws it white and warns with sculpt-skin-colors.
+// TestSculptColorTextureCLI checks -color-texture on a red-and-blue boned leg: 512 bakes the colours into one shared base-colour texture (every primitive has TEXCOORD_0, no COLOR_0, and its material samples the texture with a white base colour), -json reports the texture, two runs write the same bytes, and kiln render draws the thigh red and the shin blue at rest and keeps both colours while an ik track bends the leg; by default (auto, which bakes only for aoDarken) the leg keeps its vertex colours, which NSGo Game draws on the skinned parts at rest and posed alike.
 func TestSculptColorTextureCLI(t *testing.T) {
 	dir := t.TempDir()
-	autoDir, offDir := filepath.Join(dir, "auto"), filepath.Join(dir, "off")
-	for _, d := range []string{autoDir, offDir} {
+	bakedDir, defDir := filepath.Join(dir, "baked"), filepath.Join(dir, "default")
+	for _, d := range []string{bakedDir, defDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	sr, glb := sculptIn(t, autoDir, "leg", twoToneLegYAML, filepath.Join(autoDir, "leg.glb"))
+	sr, glb := sculptIn(t, bakedDir, "leg", twoToneLegYAML, filepath.Join(bakedDir, "leg.glb"), "-color-texture", "512")
 	for _, d := range sr.Diagnostics {
 		if d.Severity != diag.Info {
 			t.Errorf("unexpected %s", d.String())
 		}
 	}
 	if sr.ColorTexture == nil || sr.ColorTexture.Size != 512 || sr.ColorTexture.Coverage <= 0.05 || sr.ColorTexture.Coverage >= 1 {
-		t.Fatalf("colorTexture = %+v, want auto to bake 512 texels with real coverage", sr.ColorTexture)
+		t.Fatalf("colorTexture = %+v, want 512 texels with real coverage", sr.ColorTexture)
 	}
 	if sr.VertexColors || len(sr.Materials) != 2 || len(sr.Bones) != 3 || sr.UVCharts == 0 {
 		t.Errorf("vertexColors %v, materials %+v, %d bones, %d UV charts; want the colours baked, two materials, three bones and unwrapped charts", sr.VertexColors, sr.Materials, len(sr.Bones), sr.UVCharts)
 	}
-	gdoc, err := gltf.LoadFS(os.DirFS(autoDir), "leg.glb")
+	gdoc, err := gltf.LoadFS(os.DirFS(bakedDir), "leg.glb")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,38 +216,33 @@ func TestSculptColorTextureCLI(t *testing.T) {
 	if prims != 2 || len(gdoc.Images) != 1 {
 		t.Errorf("%d primitives and %d images, want one primitive per material and one shared image", prims, len(gdoc.Images))
 	}
-	if _, again := sculptIn(t, autoDir, "leg", twoToneLegYAML, filepath.Join(autoDir, "leg2.glb")); !bytes.Equal(glb, again) {
+	if _, again := sculptIn(t, bakedDir, "leg", twoToneLegYAML, filepath.Join(bakedDir, "leg2.glb"), "-color-texture", "512"); !bytes.Equal(glb, again) {
 		t.Error("the baked sculpt differs between runs")
 	}
 
-	off, _ := sculptIn(t, offDir, "leg", twoToneLegYAML, filepath.Join(offDir, "leg.glb"), "-color-texture", "off")
-	warned := false
-	for _, d := range off.Diagnostics {
-		if d.Code == diag.CodeSculptSkinColors {
-			warned = d.Severity == diag.Warning && d.Stage == diag.StageExport && d.Object == "leg" && strings.Contains(d.Fix, "-color-texture")
+	def, _ := sculptIn(t, defDir, "leg", twoToneLegYAML, filepath.Join(defDir, "leg.glb"))
+	for _, d := range def.Diagnostics {
+		if d.Severity != diag.Info {
+			t.Errorf("default: unexpected %s", d.String())
 		}
 	}
-	if !warned || off.ColorTexture != nil || !off.VertexColors {
-		t.Errorf("off: diagnostics %+v, colorTexture %+v, vertexColors %v; want a sculpt-skin-colors warning and the vertex colours kept", off.Diagnostics, off.ColorTexture, off.VertexColors)
+	if def.ColorTexture != nil || !def.VertexColors {
+		t.Errorf("default: colorTexture %+v, vertexColors %v; want the vertex colours kept", def.ColorTexture, def.VertexColors)
 	}
 
-	// At rest the thigh, the top of the drawn leg, is red and the shin below it blue; baked, both survive the ik pose too.
-	cut := filepath.Join(autoDir, "kick.cutscene.yaml")
-	for _, d := range []string{autoDir, offDir} {
+	// At rest the thigh, the top of the drawn leg, is red and the shin below it blue; baked or as vertex colours, both survive the ik pose too.
+	for _, d := range []string{bakedDir, defDir} {
 		writeFile(t, filepath.Join(d, "leg.scene.yaml"), twoToneScene)
-	}
-	writeFile(t, cut, legCutscene)
-	rest := renderTones(t, filepath.Join(autoDir, "leg.scene.yaml"))
-	if rest.drawn < 300 || rest.topRed < rest.drawn/12 || rest.topRed < 4*rest.topBlue || rest.bottomBlue < rest.drawn/12 || rest.bottomBlue < 4*rest.bottomRed {
-		t.Errorf("rest render tones %+v: want a red top third and a blue bottom third", rest)
-	}
-	posed := renderTones(t, filepath.Join(autoDir, "leg.scene.yaml"), "-anim", cut, "-fps", "12", "-frame", "12")
-	if posed.red < posed.drawn/8 || posed.blue < posed.drawn/8 {
-		t.Errorf("posed render tones %+v: want both colours while the ik track bends the leg", posed)
-	}
-	white := renderTones(t, filepath.Join(offDir, "leg.scene.yaml"))
-	if white.drawn < 300 || white.red+white.blue > white.drawn/20 {
-		t.Errorf("-color-texture off render tones %+v: want the white base colour NSGo Game draws a skinned part in", white)
+		cut := filepath.Join(d, "kick.cutscene.yaml")
+		writeFile(t, cut, legCutscene)
+		rest := renderTones(t, filepath.Join(d, "leg.scene.yaml"))
+		if rest.drawn < 300 || rest.topRed < rest.drawn/12 || rest.topRed < 4*rest.topBlue || rest.bottomBlue < rest.drawn/12 || rest.bottomBlue < 4*rest.bottomRed {
+			t.Errorf("%s: rest render tones %+v: want a red top third and a blue bottom third", filepath.Base(d), rest)
+		}
+		posed := renderTones(t, filepath.Join(d, "leg.scene.yaml"), "-anim", cut, "-fps", "12", "-frame", "12")
+		if posed.red < posed.drawn/8 || posed.blue < posed.drawn/8 {
+			t.Errorf("%s: posed render tones %+v: want both colours while the ik track bends the leg", filepath.Base(d), posed)
+		}
 	}
 }
 
@@ -265,7 +260,7 @@ func ringSculptYAML() string {
 	return b.String()
 }
 
-// TestSculptColorTextureUnchanged checks that auto leaves the sculpts it does not bake byte-identical to -color-texture off: an unboned sculpt with two colours and a boned sculpt with one; that an explicit size bakes an unboned sculpt's colours at that size; that an explicit size on a one-colour sculpt unwraps its UVs and reports, as info, that it baked nothing; and that a size too small for a sculpt's charts is refused with sculpt-color-texture-size.
+// TestSculptColorTextureUnchanged checks that an explicit size bakes an unboned sculpt's colours at that size; that an explicit size on a one-colour sculpt unwraps its UVs and reports, as info, that it baked nothing; and that a size too small for a sculpt's charts is refused with sculpt-color-texture-size.
 func TestSculptColorTextureUnchanged(t *testing.T) {
 	dir := t.TempDir()
 	unboned := twoToneLegYAML[:strings.Index(twoToneLegYAML, "bones:\n")] + twoToneLegYAML[strings.Index(twoToneLegYAML, "primitives:\n"):]
@@ -273,18 +268,6 @@ func TestSculptColorTextureUnchanged(t *testing.T) {
 	unboned = strings.ReplaceAll(unboned, "    bone: knee\n", "")
 	unboned = strings.ReplaceAll(unboned, "    bone: ankle\n", "")
 	oneColor := strings.ReplaceAll(twoToneLegYAML, "'#2040d0'", "'#d03020'")
-	for _, c := range []struct{ name, body string }{{"unboned", unboned}, {"onecolor", oneColor}} {
-		a, ab := sculptIn(t, dir, c.name, c.body, filepath.Join(dir, c.name+"-auto.glb"))
-		o, ob := sculptIn(t, dir, c.name, c.body, filepath.Join(dir, c.name+"-off.glb"), "-color-texture", "off")
-		if !bytes.Equal(ab, ob) || a.ColorTexture != nil || o.ColorTexture != nil {
-			t.Errorf("%s: auto and off differ (colorTexture %+v, %+v)", c.name, a.ColorTexture, o.ColorTexture)
-		}
-		for _, d := range append(a.Diagnostics, o.Diagnostics...) {
-			if d.Code == diag.CodeSculptSkinColors {
-				t.Errorf("%s: unexpected %s", c.name, d.String())
-			}
-		}
-	}
 
 	sized, _ := sculptIn(t, dir, "unboned", unboned, filepath.Join(dir, "unboned-64.glb"), "-color-texture", "64")
 	if sized.ColorTexture == nil || sized.ColorTexture.Size != 64 || sized.VertexColors {

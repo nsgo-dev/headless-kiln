@@ -116,7 +116,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
 	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
 	fs.StringVar(&aoMap, "ao-map", "auto", "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.StringVar(&ormMap, "orm-map", "auto", "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
@@ -296,11 +296,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		bakeAO := format == "glb" && (aoMapSize > 0 || (aoMap == "auto" && (field.HasAOSettings() || bakeORM)))
 		aoDarkenColors := format == "glb" && (bakeAO || bakeORM) && field.HasAODarken() && colorTexture != "off"
 
-		// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
-		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
+		// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them only for aoDarken, since NSGo Game draws vertex colours on every part, skinned ones included.
 		bakeColors := false
 		switch {
-		case colorTexture == "auto" && (skinColors || aoDarkenColors):
+		case colorTexture == "auto" && aoDarkenColors:
 			bakeColors = true
 		case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors):
 			bakeColors = true
@@ -378,16 +377,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.ColorTexture = &ct
 			doc.VertexColors = false
-		} else if !bakeColors && skinColors {
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Warning,
-				Code:     diag.CodeSculptSkinColors,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the mesh is skinned and its colours differ, but NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour", sdoc.Name),
-				Fix:      "use -color-texture auto or a size to bake the colours into a base-colour texture",
-			})
 		}
 		if bakeAO || bakeORM || modulateBase {
 			pbrRes, err := scene.BakeSculptPBR(sc, field, rep.Transform, scene.SculptPBRBakeOptions{
@@ -467,7 +456,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch format {
 		case "glb":
 			if scene.NeedsFullGLBExport(sc.Built) {
-				// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: upstream's exporter writes no glTF skins.
+				// The same exporter as kiln export for skins and PBR maps; see scene.NeedsFullGLBExport.
 				if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
 					return err
 				}
