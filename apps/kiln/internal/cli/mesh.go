@@ -302,7 +302,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			switch format {
 			case "glb":
 				if scene.NeedsFullGLBExport(sc.Built) {
-					// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: export glTF skins and full PBR maps.
+					// The same exporter as kiln export for skins and PBR maps; see scene.NeedsFullGLBExport.
 					return scene.EncodeGLBFull(sc.Built, nil)
 				}
 				var buf bytes.Buffer

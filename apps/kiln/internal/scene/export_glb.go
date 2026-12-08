@@ -21,8 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map) that upstream scenemodel.EncodeGLB currently omits.
-// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594; remove once upstream lands skin and PBR map export.
+// NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map), which EncodeGLBFull writes. Upstream splits these between two exporters: scenemodel.EncodeGLB writes animations and cameras but no skins or textures, and scenemodel.ExportGLB writes skins and PBR maps (since https://github.com/nsgo-dev/nsgo-game/issues/3594) but no animations, cameras, unlit or transmission and no standalone roughness map, so one kiln exporter writes them all and kiln export, mesh and sculpt write a skinned or mapped asset the same way.
 func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	if b == nil {
 		return false
@@ -54,7 +53,6 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 }
 
 // EncodeGLBFull serializes b (including rigid and skinned meshes with COLOR_0 vertex colors, glTF skins with JOINTS_0/WEIGHTS_0/inverseBindMatrices, full PBR texture maps with their samplers and KHR_texture_transform, KHR_materials_transmission, scene cameras, the cutscene camera node, and multi-clip TRS animations) to a deterministic binary glTF 2.0 (.glb) buffer. A material map that carries only KTX2 data is an error, since this exporter embeds PNG images only.
-// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	if b == nil {
 		return nil, errors.New("scene: nil built scene")
