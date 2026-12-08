@@ -421,8 +421,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			m := p.Mesh
 			hadNormals := len(m.Normals) == n
-			m.Tangents = nil
-			if err := m.GenerateTangents(); err != nil {
+			if err := gltfTangents(&m); err != nil {
 				return rep, fmt.Errorf("%s part %d tangents: %w", d.Object, pi, err)
 			}
 			if !hadNormals {
@@ -592,8 +591,7 @@ func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult, weld bool) (o
 		out, srcIdx = expandUnwrappedCorners(m, res, weld)
 	}
 	if hadTangents {
-		out.Tangents = nil
-		if err := out.GenerateTangents(); err != nil {
+		if err := gltfTangents(&out); err != nil {
 			return render3d.Mesh{}, nil, err
 		}
 	}
@@ -736,4 +734,16 @@ func meshSurfaceArea(m render3d.Mesh, world math3d.Mat4) float64 {
 		area += 0.5 * float64(at(i+1).Sub(p0).Cross(at(i+2).Sub(p0)).Len())
 	}
 	return area
+}
+
+// gltfTangents regenerates m's tangents in glTF's convention, the one NSGo Game shades a normal map with: GenerateTangents points the bitangent, cross(normal, tangent) * W, along increasing V, while glTF runs V down the image and a normal map's green channel up it, so W is negated, as scenemodel's withNormalMapTangents (pkg/scenemodel/normalmap.go) does for the tangents it generates.
+func gltfTangents(m *render3d.Mesh) error {
+	m.Tangents = nil
+	if err := m.GenerateTangents(); err != nil {
+		return err
+	}
+	for i := range m.Tangents {
+		m.Tangents[i].W = -m.Tangents[i].W
+	}
+	return nil
 }
