@@ -938,7 +938,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	}
 	if noMain {
 		// Every solid primitive is in a separate group: the main grid, which then samples nothing, spans them all so the reported resolution and voxel stay meaningful.
-		minB, maxB = shellBounds(prims, func(int32) bool { return true }, true)
+		minB, maxB = shellBounds(prims, groups, func(int32) bool { return true }, true)
 	}
 	dims := sizeSculptGrid(minB, maxB, maxK, res, mirAx)
 	skinBlend := math.Max(defaultK, 2*dims.voxel)
@@ -1024,16 +1024,19 @@ func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frame
 		if op != "union" && op != "subtract" && op != "intersect" {
 			return nil, nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", g.Op)
 		}
-		if _, err := frames.xform(field("frame"), g.Frame); err != nil {
+		gx, err := frames.xform(field("frame"), g.Frame)
+		if err != nil {
 			return nil, nil, err
 		}
 		cg := compiledGroup{name: name, op: op, k: defaultK}
-		// A group's detail is evaluated in sculpt space, folded onto the positive side of the document's mirror plane so a mirrored sculpt stays symmetric.
+		// A group's detail is evaluated in sculpt space, or in the group's frame when it sets one, so a pose that moves the members carries the pattern with them; the point is folded first onto the frame's side of the document's mirror plane, so a mirrored sculpt stays symmetric.
 		fr := detailFrame{s: 1, fold: -1}
+		if gx != nil {
+			fr.origin, fr.rotated, fr.rot, fr.s = gx.point([3]float64{}), gx.rotated, gx.r, gx.s
+		}
 		if docMirror != "" {
 			fr.fold = axisIdx(docMirror)
 		}
-		var err error
 		if cg.detail, err = compileDetail(loaderr.Path("groups", i), g.Detail, fr, 0); err != nil {
 			return nil, nil, err
 		}

@@ -102,8 +102,8 @@ func checkMainStart(prims []compiledPrim, groups []compiledGroup, order []int32,
 	return true, nil
 }
 
-// shellBounds is the bounding box of the union primitives include accepts, and of their reflections when reflect is set and they mirror.
-func shellBounds(prims []compiledPrim, include func(int32) bool, reflect bool) (lo, hi [3]float64) {
+// shellBounds is the bounding box of the union primitives include accepts, and of their reflections when reflect is set and they mirror, each grown by its group's detail, which moves the group's whole surface.
+func shellBounds(prims []compiledPrim, groups []compiledGroup, include func(int32) bool, reflect bool) (lo, hi [3]float64) {
 	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for i := range prims {
@@ -112,6 +112,14 @@ func shellBounds(prims []compiledPrim, include func(int32) bool, reflect bool) (
 			continue
 		}
 		plo, phi := primBounds(cp)
+		if cp.group >= 0 {
+			if gd := groups[cp.group].detail; gd != nil {
+				for c := range 3 {
+					plo[c] -= gd.amp
+					phi[c] += gd.amp
+				}
+			}
+		}
 		for c := range 3 {
 			lo[c], hi[c] = math.Min(lo[c], plo[c]), math.Max(hi[c], phi[c])
 		}
@@ -186,7 +194,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		mirrors := f.prims[m].mirrorAxis != ""
 		allMirror, anyMirror = allMirror && mirrors, anyMirror || mirrors
 	}
-	lo, hi := shellBounds(f.prims, in, false)
+	lo, hi := shellBounds(f.prims, f.groups, in, false)
 	sub.mirAx = -1
 	if anyMirror {
 		ax := axisIdx(docMirror)
@@ -201,7 +209,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 				return sh
 			}
 		}
-		lo, hi = shellBounds(f.prims, in, true)
+		lo, hi = shellBounds(f.prims, f.groups, in, true)
 		sub.mirAx = ax
 	}
 	sub.setGrid(sizeSculptGrid(lo, hi, maxK, sub.res, sub.mirAx))
