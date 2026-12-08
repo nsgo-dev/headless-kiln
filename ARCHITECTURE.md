@@ -10,7 +10,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/pkg/kiln` | Public Go library facade wrapping `diag`, `scene`, `anim` and `render`. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
 | `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, expression evaluator and `*.cad.yaml` compiler. |
-| `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL export. |
+| `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, high-to-low PBR map baking, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL export. |
 | `apps/kiln/internal/anim` | Timeline cutscene loading, glTF node-path binding, pure-time posing and full-clip diagnostic sweeps. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software GPU, AOV passes, shading modes, denoising and pixel hashing. |
 | `apps/kiln/internal/media` | PNG/EXR/HDR/GIF/MP4 encoding, contact sheets, overlays, scopes, pixel diff, silhouette comparison and `manifest.json`. |

@@ -63,7 +63,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `inspect` | 以 JSON 输出统计、包围盒、连通组、拾取、测距、蒙皮和拓扑审计。 |
 | `render`、`frames` | 渲染静帧或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
-| `material`、`batch`、`bake` | 预览独立材质球、运行 YAML 渲染队列或烘焙光照贴图与探针。 |
+| `material`、`batch`、`bake`、`bakemaps` | 预览独立材质球、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj` 与 `.stl`。 |
 | `sculpt` | 从 `*.sculpt.yaml` 生成水密、带贴图与蒙皮的 3D 网格。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |

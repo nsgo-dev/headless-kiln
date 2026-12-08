@@ -1220,6 +1220,20 @@ parts:
   - Manifold booleans: `union`, `subtract`, and `intersect` with inline `part:` or `parts:` (including `pattern:` arrays such as bolt-hole rings batched in a single BVH pass, with `self` available for `on`/`align`).
 - `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls.
 
+### Baking high-poly detail to low-poly PBR maps
+
+`kiln bakemaps` projects any high-poly mesh (`*.cad.yaml`, `*.sculpt.yaml`, `*.scene.yaml`, `.glb`, `.gltf`, `.obj`, or `.stl`) onto a low-poly target mesh via a BVH-accelerated cage ray tracer, embedding the baked PBR textures into `.glb` (preserving glTF skins when `-low` is skinned):
+
+```sh
+kiln bakemaps bracket.cad.yaml -target-tris 2000 -size 1024 -o out/bracket-baked.glb -json
+kiln bakemaps high.glb -low low.glb -maps all -maps-dir out/maps -aa 2 -lods 1.0,0.5,0.25 -o out/lods
+```
+
+- Omitting `-low` merges the high-poly assembly, runs QEM decimation (`-target-tris` or `-decimate`, defaulting to 4,000 triangles when the input exceeds 4,000), and packs non-overlapping UV charts for `-size` (power of two `64..2048`, default `1024`). Supplying `-low` preserves its hierarchy and skin; add `-unwrap-uv` if it has no UVs.
+- Cage rays extrude outward along smoothed welded low-poly normals (`-cage-offset`, default 2% of diagonal) and shoot inward up to `-max-ray-dist` with closest-point fallback, `-aa 1|2|4` supersampling, and 4-texel UV chart dilation.
+- `-maps` selects comma-separated maps (default `normal,ao,orm,basecolor`, or `all`): `normal` (glTF `+Y` tangent-space), `object-normal`, `ao` (deterministic cosine-weighted hemisphere ray-traced occlusion with `-ao-samples` and `-ao-distance`), `curvature` (dihedral convexity/concavity centered at 0.5), `height` (signed projection distance normalized to `[0, 1]`), `basecolor` (high-poly materials, base-color textures, and `COLOR_0` in sRGB), and `orm` (packed R=AO, G=Roughness, B=Metallic shared across `occlusionTexture` and `metallicRoughnessTexture`).
+- `-maps-dir` writes standalone PNGs per baked map, `-lods` writes a decimated LOD chain sharing the baked atlas with `lods.json`, and `-preview` renders a studio-lit PBR preview PNG. `-json` reports `highTriangles`, `lowTriangles`, `size`, `maps`, `uvCoverage`, `rayHitRate`, `misses`, `cageOffset`, `maxRayDist`, `lods`, and output file paths.
+
 ## Reference comparison
 
 A reference file (`*.reference.yaml`) is kiln's own format, like a sculpt file: it ties orthographic reference images, such as a concept sheet's front and side views, to the model's space, so `kiln compare` can show where a model departs from them in metres rather than by eye.

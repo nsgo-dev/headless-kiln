@@ -63,7 +63,7 @@ Every command accepts `-json` and prints exactly one JSON document to stdout, in
 | `inspect` | Emit JSON counts, bounds, islands, picks, measurements, skins and topology. |
 | `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
-| `material`, `batch`, `bake` | Preview standalone materials, run YAML render queues or bake lightmaps and probes. |
+| `material`, `batch`, `bake`, `bakemaps` | Preview standalone materials, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj` and `.stl`. |
 | `sculpt` | Build watertight, textured and skinned meshes from `*.sculpt.yaml`. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
