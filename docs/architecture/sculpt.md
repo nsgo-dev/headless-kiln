@@ -22,7 +22,7 @@
 
 - Cells within 1.5 voxels of a `sharp` primitive place their vertex by QEF dual contouring (`sculpt_sharp.go`), splitting quads along the crease and splitting normals per side after the closed-mesh check. One vertex per cell keeps topology manifold.
 - Surface `detail` layers (at document, group or primitive level) use deterministic float64 Perlin noise and 3D cellular fields clamped to `[-1, 1]`. Interval bounds widen by layer amplitudes so sparse brick pruning remains exact.
-- `BakeSculptColors` and `BakeSculptNormals` share one UV atlas and `dilateAtlas` chart padding. Both sample the field per texel (with brick candidate lists shared across parallel rows) so colour edges and normal detail stay crisp on decimated and skinned meshes.
+- `BakeSculptColors`, `BakeSculptNormals` and `BakeSculptPBR` share one UV atlas and `dilateAtlas` chart padding. All sample the field per texel (with brick candidate lists shared across parallel rows) so colour edges, normal detail, SDF ambient occlusion, Laplacian curvature and packed ORM (`MetallicRoughnessTexture` + shared `OcclusionTexture`) stay crisp on decimated and skinned meshes.
 - `AnalyzeSculptOwners` maps each final vertex to its shaping primitive and connected shell so diagnostics (`sculpt-fragment`, `sculpt-primitive-buried`, `sculpt-thin-feature`) and `-preview-by` point directly to authored lines.
 
 ## Reference silhouettes and fitting
