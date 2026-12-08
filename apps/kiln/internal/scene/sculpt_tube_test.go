@@ -46,22 +46,63 @@ func meshGenus(m render3d.Mesh) int {
 	return (2 - chi) / 2
 }
 
-// TestSculptTubeTwoPointsIsCapsule checks that a two-point round tube is exactly the tapered capsule between its points: one sub-segment, the same distance at 10,000 random points.
-func TestSculptTubeTwoPointsIsCapsule(t *testing.T) {
+// TestSculptTubeTwoPointsIsRoundCone checks that a two-point round tube is one sub-segment whose distance is, at 10,000 random points, the capsule's when its radii are equal and, when it tapers, the round cone's: the distance to the union of the balls swept from one end to the other, found by brute force over 4,000 of them, outside the tube.
+func TestSculptTubeTwoPointsIsRoundCone(t *testing.T) {
 	a, b := [3]float64{0.1, -0.2, 0.3}, [3]float64{-0.4, 0.5, 0.2}
 	f := compileOne(t, 24,
+		SculptPrimitive{Shape: "tube", Points: []SculptTubePoint{{Pos: a, Radius: 0.08}, {Pos: b, Radius: 0.08}}},
+		SculptPrimitive{Shape: "capsule", A: a, B: b, Radius: 0.08},
 		SculptPrimitive{Shape: "tube", Points: []SculptTubePoint{{Pos: a, Radius: 0.12}, {Pos: b, Radius: 0.03}}},
-		SculptPrimitive{Shape: "capsule", A: a, B: b, Radius: 0.12, RadiusB: 0.03},
 	)
-	tube, capsule := &f.prims[0], &f.prims[1]
-	if n := len(tube.tube.segs); n != 1 {
-		t.Fatalf("a straight two-point tube has %d sub-segments, want 1", n)
+	tube, capsule, cone := &f.prims[0], &f.prims[1], &f.prims[2]
+	if n, m := len(tube.tube.segs), len(cone.tube.segs); n != 1 || m != 1 {
+		t.Fatalf("straight two-point tubes have %d and %d sub-segments, want 1", n, m)
+	}
+	swept := func(x, y, z float64) float64 {
+		d := math.Inf(1)
+		for k := range 4001 {
+			h := float64(k) / 4000
+			c := [3]float64{a[0] + (b[0]-a[0])*h, a[1] + (b[1]-a[1])*h, a[2] + (b[2]-a[2])*h}
+			d = math.Min(d, math.Sqrt(sq(x-c[0])+sq(y-c[1])+sq(z-c[2]))-(0.12+(0.03-0.12)*h))
+		}
+		return d
 	}
 	rng := rand.New(rand.NewPCG(1, 1))
-	for range 10000 {
+	for n := range 10000 {
 		x, y, z := rng.Float64()*2-1, rng.Float64()*2-1, rng.Float64()*2-1
 		if dt, dc := evalPrim(tube, x, y, z), evalPrim(capsule, x, y, z); math.Abs(dt-dc) > 1e-12 {
 			t.Fatalf("at (%v, %v, %v) the tube gives %v, the capsule %v", x, y, z, dt, dc)
+		}
+		if n%10 != 0 {
+			continue
+		}
+		if dt := evalPrim(cone, x, y, z); dt > 0 {
+			if ds := swept(x, y, z); math.Abs(dt-ds) > 1e-5 {
+				t.Fatalf("at (%v, %v, %v) the tapered tube gives %v, the swept balls %v", x, y, z, dt, ds)
+			}
+		}
+	}
+}
+
+// TestSculptTubeTaperHasNoRidges checks that a straight tube through four evenly spaced points whose radius tapers linearly is exactly one round cone, the two-point tube from its first point to its last: each sub-segment meets the next tangent to the ball at their shared end, where a radius lerped along each sub-segment left that ball standing proud of the thinner sub-segment after it, a ridge round the tube at every joint.
+func TestSculptTubeTaperHasNoRidges(t *testing.T) {
+	var pts []SculptTubePoint
+	for k := range 4 {
+		pts = append(pts, SculptTubePoint{Pos: [3]float64{0.1 * float64(k), 0, 0}, Radius: 0.08 - 0.02*float64(k)})
+	}
+	f := compileOne(t, 24,
+		SculptPrimitive{Shape: "tube", Points: pts},
+		SculptPrimitive{Shape: "tube", Points: []SculptTubePoint{pts[0], pts[3]}},
+	)
+	chain, cone := &f.prims[0], &f.prims[1]
+	if n := len(chain.tube.segs); n < 3 {
+		t.Fatalf("the four-point tube has %d sub-segments, want at least 3", n)
+	}
+	rng := rand.New(rand.NewPCG(5, 9))
+	for range 10000 {
+		x, y, z := rng.Float64()*0.5-0.1, rng.Float64()*0.3-0.15, rng.Float64()*0.3-0.15
+		if dc, d1 := evalPrim(chain, x, y, z), evalPrim(cone, x, y, z); math.Abs(dc-d1) > 1e-9 {
+			t.Fatalf("at (%v, %v, %v) the four-point tube gives %v, one round cone %v", x, y, z, dc, d1)
 		}
 	}
 }

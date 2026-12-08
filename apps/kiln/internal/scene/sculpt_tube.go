@@ -62,35 +62,56 @@ type compiledTube struct {
 	closed bool
 }
 
-// dist is the sub-segment's distance at (x, y, z): the point's offset from its nearest point on the segment (h clamped to the segment, as for a tapered capsule) split into u along the side vector and the rest v, giving hypot(max(|u| - w(h), 0), |v|) - r(h), the distance to a flat stadium of half-length w swept by a disc of radius r. With no width it is exactly the tapered capsule's distance.
+// dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
 func (s *tubeSeg) dist(x, y, z float64) float64 {
 	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
 	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
 	b2 := s.b2
-	h := 0.0
-	if b2 > 1e-12 {
-		h = clampF64((pax*bax+pay*bay+paz*baz)/b2, 0, 1)
+	if b2 <= 1e-12 {
+		return math.Sqrt(pax*pax+pay*pay+paz*paz) - math.Max(s.ra, s.rb)
 	}
-	dx, dy, dz := pax-bax*h, pay-bay*h, paz-baz*h
-	r := s.ra + (s.rb-s.ra)*h
-	w := s.wa + (s.wb-s.wa)*h
-	if w <= 0 {
-		return math.Sqrt(dx*dx+dy*dy+dz*dz) - r
+	ax := pax*bax + pay*bay + paz*baz // the position along the segment, times b2
+	t := ax / b2
+	h := clampF64(t, 0, 1)
+	// The offset from the centre line, perpendicular to the segment.
+	dx, dy, dz := pax-bax*t, pay-bay*t, paz-baz*t
+	rho2 := dx*dx + dy*dy + dz*dz
+	if w := s.wa + (s.wb-s.wa)*h; w > 0 {
+		sx, sy, sz := s.sa[0]+s.ds[0]*h, s.sa[1]+s.ds[1]*h, s.sa[2]+s.ds[2]*h
+		k := (sx*bax + sy*bay + sz*baz) / b2
+		sx, sy, sz = sx-bax*k, sy-bay*k, sz-baz*k
+		if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
+			u := (dx*sx + dy*sy + dz*sz) / n
+			e := math.Max(math.Abs(u)-w, 0)
+			rho2 = math.Max(rho2-u*u, 0) + e*e
+		}
 	}
-	sx, sy, sz := s.sa[0]+s.ds[0]*h, s.sa[1]+s.ds[1]*h, s.sa[2]+s.ds[2]*h
-	if b2 > 1e-12 {
-		t := (sx*bax + sy*bay + sz*baz) / b2
-		sx, sy, sz = sx-bax*t, sy-bay*t, sz-baz*t
+	return roundCone(rho2, ax, b2, s.ra, s.rb)
+}
+
+// roundCone is the distance from a point to the round cone of radius r1 at a and r2 at b, the convex hull of those two balls, given the point's squared distance rho2 from the line through a and b and ax, its position along it times l2 = |b - a|² (0 at a, l2 at b), by Inigo Quilez's closed form. When one ball holds the other the hull is the larger ball.
+func roundCone(rho2, ax, l2, r1, r2 float64) float64 {
+	bz := ax - l2
+	rr := r1 - r2
+	a2 := l2 - rr*rr
+	if a2 <= 0 {
+		return math.Min(math.Sqrt(rho2+ax*ax/l2)-r1, math.Sqrt(rho2+bz*bz/l2)-r2)
 	}
-	n := math.Sqrt(sx*sx + sy*sy + sz*sz)
-	if n < 1e-12 {
-		return math.Sqrt(dx*dx+dy*dy+dz*dz) - r
+	il2 := 1 / l2
+	x2 := rho2 * l2 * l2
+	y2 := ax * ax * l2
+	z2 := bz * bz * l2
+	k := math.Copysign(rr*rr*x2, rr)
+	if rr == 0 {
+		k = 0
 	}
-	sx, sy, sz = sx/n, sy/n, sz/n
-	u := dx*sx + dy*sy + dz*sz
-	vx, vy, vz := dx-u*sx, dy-u*sy, dz-u*sz
-	e := math.Max(math.Abs(u)-w, 0)
-	return math.Sqrt(e*e+vx*vx+vy*vy+vz*vz) - r
+	if math.Copysign(a2*z2, bz) > k {
+		return math.Sqrt(x2+z2)*il2 - r2
+	}
+	if math.Copysign(a2*y2, ax) < k {
+		return math.Sqrt(x2+y2)*il2 - r1
+	}
+	return (math.Sqrt(x2*a2*il2)+ax*rr)*il2 - r1
 }
 
 // segDist is the distance from (x, y, z) to the sub-segment's centre line, computed as dist computes it.
