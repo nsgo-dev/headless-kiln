@@ -42,12 +42,15 @@ type framesResult struct {
 	// Dir is the output directory; Manifest is the manifest.json written there, absent when nothing was rendered.
 	Dir      string          `json:"dir"`
 	Manifest *media.Manifest `json:"manifest,omitempty"`
+	// Workers is how many frames rendered at once, each on its own copy of the scene.
+	Workers int `json:"workers,omitempty"`
 }
 
 // framesFlags are the flags only kiln frames has.
 type framesFlags struct {
 	out, span, only string
 	gif, mp4, sheet bool
+	workers         int
 }
 
 func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -60,6 +63,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&f.gif, "gif", false, "also write "+gifName+" from the rendered frames")
 	fs.BoolVar(&f.mp4, "mp4", false, "also write "+mp4Name+" with ffmpeg, which must be on PATH; the frames must be consecutive")
 	fs.BoolVar(&f.sheet, "sheet", true, "write "+contactName+", every rendered frame in a grid labelled with its number")
+	fs.IntVar(&f.workers, "workers", 0, fmt.Sprintf("frames rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d, for frames of at most %d supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (LOD or visibility-range hysteresis, smoke domains), -renderer pathtrace, -fast and -panorama render one after another", maxRenderReplicas, maxParallelSubframePixels))
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
@@ -72,6 +76,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if c.anim == "" {
 			return usagef("frames needs -anim, the animation to render")
+		}
+		if f.workers < 0 {
+			return usagef("-workers must be 0 (automatic) or more, got %d", f.workers)
 		}
 		if o.transparent && f.gif {
 			return usagef("-transparent cannot be combined with -gif: the GIF palette is opaque")
@@ -195,70 +202,91 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
 			defer sess.Close()
 		}
-		pool := newSubframePool(replicaBuilder(scenePath, c, o, in.sc, sceneOverrides(o)))
+		build := replicaBuilder(scenePath, c, o, in.sc, sceneOverrides(o))
+		pool := newSubframePool(build)
 		// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
 		defer pool.Close()
+		// Frames render side by side on replicas of the scene when they do not depend on each other; each replica's -motion-blur sub-frames then stay serial on it.
+		nw := framesWorkers(f.workers, in.sc, c, o, len(frames))
+		mainWorker := &frameWorker{sc: in.sc, clip: clip, sess: sess, pool: pool}
+		if nw > 1 {
+			mainWorker.pool = nil
+		}
+		ws, err := buildReplicas(mainWorker, nw, func() (*frameWorker, error) {
+			r, err := build()
+			if err != nil {
+				return nil, fmt.Errorf("frames replica: %w", err)
+			}
+			return &frameWorker{sc: r.sc, clip: r.clip, sess: r.sess}, nil
+		}, func(w *frameWorker) { _ = w.sess.Close() })
+		if err != nil {
+			return err
+		}
+		defer func() {
+			for _, w := range ws[1:] {
+				_ = w.sess.Close()
+			}
+		}()
+		doc.Workers = nw
 		keep := f.gif || f.sheet
 		var imgs []*image.RGBA
 		var empty []int
 		var emptyStats render.Stats
-		warnedFOV := false
 		auxList := o.auxPasses()
+		exrPasses := o.format == render.FormatEXR && len(o.passes) > 0
 		ext := render.FormatExt(o.format)
-		for i, n := range frames {
+		var (
+			stopDoc bool  // a frame's diagnostics end the command with the document
+			loopErr error // a frame failed
+		)
+		orderedJobs(ws, len(frames), func(w *frameWorker, i int) *frameOut {
+			return w.render(frames[i], c, o, tracks, scenePath, auxList, exrPasses)
+		}, func(i int, out *frameOut) bool {
+			n := frames[i]
 			t := clip.Time(n)
-			var (
-				sf  *sampledFrame
-				err error
-			)
-			if o.wantsBeauty() {
-				sf, err = renderSampledFrame(in.sc, clip, sess, pool, c, o, t, &warnedFOV)
-			} else {
-				sf = &sampledFrame{}
-				clip.Pose(t)
-				var ok bool
-				sf.cam, sf.track, ok = frameCamera(clip, t, sess)
-				sf.noCam = !ok
-			}
+			sf := out.sf
 			if len(sf.extra) > 0 {
 				doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
 				diag.Sort(doc.Diagnostics)
 			}
 			if sf.noCam {
 				doc.Diagnostics = append(doc.Diagnostics, noCameraDiag(scenePath))
-				return a.finish(c.json, &doc, &doc.result)
+				stopDoc = true
+				return false
 			}
 			if diag.HasErrors(sf.extra) {
-				return a.finish(c.json, &doc, &doc.result)
+				stopDoc = true
+				return false
 			}
 			switch {
-			case errors.Is(err, render.ErrEmptyRender):
+			case errors.Is(out.err, render.ErrEmptyRender):
 				empty, emptyStats = append(empty, n), sf.stats
-			case err != nil:
-				return fmt.Errorf("frame %d: %w", n, err)
+			case out.err != nil:
+				loopErr = fmt.Errorf("frame %d: %w", n, out.err)
+				return false
 			}
 			baseName := media.FrameName(n)
 			name := strings.TrimSuffix(baseName, ".png") + ext
 			mf := media.ManifestFrame{Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
-			if o.format == render.FormatEXR && len(o.passes) > 0 {
+			if exrPasses {
 				var auxImgs map[string]*image.RGBA
 				if len(auxList) > 0 {
-					clip.Pose(t)
+					if out.auxErr != nil {
+						loopErr = out.auxErr
+						return false
+					}
 					auxImgs = make(map[string]*image.RGBA, len(auxList))
-					for _, p := range auxList {
-						pImg, perr := sess.FramePass(sf.cam, p)
-						if perr != nil {
-							return fmt.Errorf("frame %d pass %s: %w", n, p, perr)
-						}
-						auxImgs[p] = pImg
+					for j, p := range auxList {
+						auxImgs[p] = out.aux[j]
 						if sf.preview == nil {
-							sf.preview = pImg
+							sf.preview = out.aux[j]
 						}
 					}
 				}
 				pixHash, werr := writeMultiLayerEXR(filepath.Join(f.out, name), o, sf, auxImgs)
 				if werr != nil {
-					return werr
+					loopErr = werr
+					return false
 				}
 				mf.File = name
 				mf.PixelSHA256 = pixHash
@@ -268,44 +296,48 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			} else {
 				if o.wantsBeauty() {
-					if o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos {
-						clip.Pose(t)
-					}
-					applyPostOverlays(sf, in.sc, c, o, tracks, clip.FPS, clip.Loop, n, scenePath, t.Seconds())
 					pixHash, werr := writeSampledOutput(filepath.Join(f.out, name), o.format, sf)
 					if werr != nil {
-						return werr
+						loopErr = werr
+						return false
 					}
 					mf.File = name
 					mf.PixelSHA256 = pixHash
 				}
 				if len(auxList) > 0 {
-					clip.Pose(t)
+					if out.auxErr != nil {
+						loopErr = out.auxErr
+						return false
+					}
 					mf.Passes = make(map[string]string, len(auxList))
-					for _, p := range auxList {
-						pImg, perr := sess.FramePass(sf.cam, p)
-						if perr != nil {
-							return fmt.Errorf("frame %d pass %s: %w", n, p, perr)
-						}
+					for j, p := range auxList {
 						pName := passOutputPath(baseName, p)
-						if err := media.WritePNG(filepath.Join(f.out, pName), pImg); err != nil {
-							return err
+						if err := media.WritePNG(filepath.Join(f.out, pName), out.aux[j]); err != nil {
+							loopErr = err
+							return false
 						}
 						mf.Passes[p] = pName
 						if sf.preview == nil {
-							sf.preview = pImg
+							sf.preview = out.aux[j]
 						}
 					}
 				}
 			}
 			m.Rendered = append(m.Rendered, mf)
 			if keep && sf.preview != nil {
-				// Copy when SS == 1 on 8-bit so the next Frame does not overwrite the surface buffer.
+				// Copy when SS == 1 on 8-bit so the worker's next Frame does not overwrite the surface buffer.
 				cp := image.NewRGBA(sf.preview.Bounds())
 				copy(cp.Pix, sf.preview.Pix)
 				imgs = append(imgs, cp)
 			}
 			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
+			return true
+		})
+		if stopDoc {
+			return a.finish(c.json, &doc, &doc.result)
+		}
+		if loopErr != nil {
+			return loopErr
 		}
 		if err := pool.Close(); err != nil {
 			return err

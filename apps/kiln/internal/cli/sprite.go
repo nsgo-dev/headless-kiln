@@ -101,7 +101,15 @@ type spriteResult struct {
 	AtlasFormat string `json:"atlasFormat"`
 	// Palette is the -pixel-art palette, #rrggbb.
 	Palette []string `json:"palette,omitempty"`
-	MS      int64    `json:"ms"`
+	// Workers is how many cells rendered at once, each on its own copy of the scene (1 when the scene's rendering depends on the frames before, or with -workers 1).
+	Workers int   `json:"workers,omitempty"`
+	MS      int64 `json:"ms"`
+}
+
+// spriteWorker is one copy of the scene kiln sprite renders cells on: its cutscene (nil for a static sprite), which poses that copy, and its session.
+type spriteWorker struct {
+	clip *anim.Clip
+	sess *render.Session
 }
 
 func spriteDirectionName(index, total int) string {
@@ -151,6 +159,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		atlasFormat string
 		fit         bool
 		margin      int
+		workers     int
 	)
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png); writes sibling .json atlas")
@@ -181,6 +190,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&pot, "pot", false, "round the sheet's width and height up to powers of two")
 	fs.BoolVar(&fit, "fit", true, "frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere)")
 	fs.IntVar(&margin, "margin", 1, "-fit: pixels `N` kept clear around the subject on every side of a cell")
+	fs.IntVar(&workers, "workers", 0, fmt.Sprintf("cells rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d; 1 renders them one after another); the sheet is the same for every N", maxRenderReplicas))
 	fs.StringVar(&atlasFormat, "atlas-format", "kiln", "atlas JSON `format`: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -227,6 +237,9 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-fit and -margin apply to orthographic sprites; with -ortho=false the camera frames the bounding sphere")
 		}
 		fit = fit && ortho
+		if workers < 0 {
+			return usagef("-workers must be 0 (automatic) or more, got %d", workers)
+		}
 		if margin < 0 || 2*margin >= min(sz.W, sz.H) {
 			return usagef("-margin must be at least 0 and leave room in the %dx%d cell, got %d", sz.W, sz.H, margin)
 		}
@@ -383,33 +396,17 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		for d := range dirs {
-			azDeg, cam := azimuths[d], cams[d]
 			dirName := spriteDirectionName(d, dirs)
-			pivotX, pivotY := projectAnchorPivot(cam, anchor, sz.W, sz.H)
-
+			pivotX, pivotY := projectAnchorPivot(cams[d], anchor, sz.W, sz.H)
 			for f := 1; f <= framesPerDir; f++ {
-				if in.clip != nil {
-					in.clip.Pose(in.clip.Time(f))
-				}
-				cell, _, ferr := sess.Frame(cam)
-				if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
-					return fmt.Errorf("dir %s frame %d: %w", dirName, f, ferr)
-				}
-				if pa != nil {
-					cell = media.Downsample(cell, scale, pa.filter == "nearest")
-					media.HardAlpha(cell, cell.Rect)
-				}
-				dstX := (f - 1) * sz.W
-				dstY := d * sz.H
-				blitRGBA(grid, dstX, dstY, cell)
 				atlas.Frames = append(atlas.Frames, spriteAtlasFrame{
 					Name:      fmt.Sprintf("%s_%04d", dirName, f),
 					Direction: dirName,
 					DirIndex:  d,
-					AngleDeg:  round4(float32(azDeg)),
+					AngleDeg:  round4(float32(azimuths[d])),
 					Frame:     f,
-					X:         dstX,
-					Y:         dstY,
+					X:         (f - 1) * sz.W,
+					Y:         d * sz.H,
 					W:         sz.W,
 					H:         sz.H,
 					PivotX:    pivotX,
@@ -417,6 +414,73 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 				})
 			}
 		}
+
+		// The cells are independent, so they render side by side on replicas of the scene, each posing its own copy, and land on the grid in order.
+		cells := len(atlas.Frames)
+		nw := 1
+		if historyFree(in.sc.Built) {
+			nw = renderWorkers(workers, cells)
+		}
+		ws, err := buildReplicas(spriteWorker{in.clip, sess}, nw, func() (spriteWorker, error) {
+			rin, err := loadRenderInputs(scenePath, cLoad)
+			if err != nil {
+				return spriteWorker{}, err
+			}
+			if diag.HasErrors(rin.ds) || rin.sc == nil || rin.sc.Built == nil || (animFile != "") != (rin.clip != nil) {
+				return spriteWorker{}, errors.New("sprite replica: the scene or cutscene did not load as it did the first time")
+			}
+			if _, err := scene.ApplyVisibility(rin.sc.Built, isoIDs, hideIDs); err != nil {
+				return spriteWorker{}, err
+			}
+			if studio {
+				scene.ApplyStudioLighting(rin.sc.Built)
+			}
+			rs, err := render.NewSession(rin.sc.Built, rOpts)
+			if err != nil {
+				return spriteWorker{}, err
+			}
+			return spriteWorker{rin.clip, rs}, nil
+		}, func(w spriteWorker) { _ = w.sess.Close() })
+		if err != nil {
+			return err
+		}
+		defer func() {
+			for _, w := range ws[1:] {
+				_ = w.sess.Close()
+			}
+		}()
+		type cellResult struct {
+			img *image.RGBA
+			err error
+		}
+		var renderErr error
+		orderedJobs(ws, cells, func(w spriteWorker, k int) cellResult {
+			fr := atlas.Frames[k]
+			if w.clip != nil {
+				w.clip.Pose(w.clip.Time(fr.Frame))
+			}
+			cam := *cams[fr.DirIndex]
+			cell, _, ferr := w.sess.Frame(&cam)
+			if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
+				return cellResult{err: fmt.Errorf("dir %s frame %d: %w", fr.Direction, fr.Frame, ferr)}
+			}
+			if pa != nil {
+				cell = media.Downsample(cell, scale, pa.filter == "nearest")
+				media.HardAlpha(cell, cell.Rect)
+			}
+			return cellResult{img: cell}
+		}, func(k int, r cellResult) bool {
+			if r.err != nil {
+				renderErr = r.err
+				return false
+			}
+			blitRGBA(grid, atlas.Frames[k].X, atlas.Frames[k].Y, r.img)
+			return true
+		})
+		if renderErr != nil {
+			return renderErr
+		}
+		doc.Workers = nw
 		if pa != nil {
 			atlas.PixelArt = pa.apply(grid, sz)
 			doc.Palette = atlas.PixelArt.Palette
