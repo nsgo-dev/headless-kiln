@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -344,7 +345,7 @@ func TestSculptSurfaceFusedIsDefault(t *testing.T) {
 	}
 }
 
-// TestSculptShellTriangleBudget checks that the triangles budget is shared by the surfaces in proportion to their sampled triangles, each decimated on its own, and that a separate shell is smoothed only by its group's smooth.
+// TestSculptShellTriangleBudget checks that the triangles budget is shared by the surfaces in proportion to their areas, each decimated on its own, and that a separate shell is smoothed only by its group's smooth.
 func TestSculptShellTriangleBudget(t *testing.T) {
 	f := compileShellDoc(t, featherDoc(96, false))
 	pieces, _, err := f.polygonizeShells(SculptMaxSampledTriangles)
@@ -364,9 +365,13 @@ func TestSculptShellTriangleBudget(t *testing.T) {
 	if len(shells) != 1 || shells[0].Group != "feather" || shells[0].SampledTriangles != sampled[1] {
 		t.Fatalf("got shells %+v, want the feather's with %d sampled triangles", shells, sampled[1])
 	}
-	want := total / 4 * sampled[1] / total
+	areas := [2]float64{meshArea(pieces[0].mesh), meshArea(pieces[1].mesh)}
+	want := int(float64(total/4) * areas[1] / (areas[0] + areas[1]))
 	if got := shells[0].Triangles; math.Abs(float64(got-want)) > 0.1*float64(want) {
 		t.Errorf("the feather keeps %d triangles, want about %d", got, want)
+	}
+	if surf.Main == nil || surf.Main.SampledTriangles != sampled[0] || surf.Main.Triangles+shells[0].Triangles != len(sc.Built.Drawables[0].Parts[0].Mesh.Indices)/3 {
+		t.Errorf("main surface %+v, want %d sampled and the rest of the mesh's triangles", surf.Main, sampled[0])
 	}
 	m := sc.Built.Drawables[0].Parts[0].Mesh
 	if got := len(m.Indices) / 3; math.Abs(float64(got-total/4)) > 0.1*float64(total/4) {
@@ -532,6 +537,69 @@ primitives:
 				t.Errorf("%s: separate weights %v, want the fused %v", c.name, ws, wf)
 				break
 			}
+		}
+	}
+}
+
+// TestSculptShareTriangles checks the area split of a triangles budget: in proportion to area, a surface whose share covers it kept whole and its leftover shared by the rest, none below the floor, and no budget keeping every surface.
+func TestSculptShareTriangles(t *testing.T) {
+	for _, tc := range []struct {
+		budget int
+		tris   []int
+		areas  []float64
+		want   []int
+	}{
+		{0, []int{100, 100}, []float64{1, 1}, []int{0, 0}},
+		{100, []int{1000, 1000}, []float64{3, 1}, []int{75, 32}},
+		{1000, []int{2000, 2000}, []float64{3, 1}, []int{750, 250}},
+		// The small surface's share, 400, is more than its 100 triangles, so it keeps them and the large one takes the other 900.
+		{1000, []int{5000, 100}, []float64{3, 2}, []int{900, 0}},
+		{1000, []int{5000, 0, 2000}, []float64{1, 0, 1}, []int{500, 0, 500}},
+		{100000, []int{50, 60}, []float64{1, 1}, []int{0, 0}},
+	} {
+		if got := shareTriangles(tc.budget, tc.tris, tc.areas); !slices.Equal(got, tc.want) {
+			t.Errorf("shareTriangles(%d, %v, %v) = %v, want %v", tc.budget, tc.tris, tc.areas, got, tc.want)
+		}
+	}
+}
+
+// TestSculptShellBudgetSmallShells checks that many small shells sampled finely do not starve the main surface of the triangles budget: the body keeps about its share by area, where a split by sampled triangles would leave it a fraction of that.
+func TestSculptShellBudgetSmallShells(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("version: 1\nresolution: 48\ngroups:\n  - {name: scales, surface: separate, shells: member, resolution: 96}\nprimitives:\n  - {shape: sphere, pos: [0, 0, 0], radius: 0.3}\n")
+	for k := range 12 {
+		a := float64(k) * math.Pi / 6
+		fmt.Fprintf(&b, "  - {shape: sphere, pos: [%g, 0.32, %g], radius: 0.02, group: scales}\n", 0.1*math.Cos(a), 0.1*math.Sin(a))
+	}
+	f := compileShellDoc(t, b.String())
+	pieces, _, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total, area := 0, 0.0
+	for _, pc := range pieces {
+		total += len(pc.mesh.Indices) / 3
+		area += meshArea(pc.mesh)
+	}
+	mainTris := len(pieces[0].mesh.Indices) / 3
+	if mainTris*2 > total {
+		t.Fatalf("the body samples %d of %d triangles; the scales should sample most", mainTris, total)
+	}
+	budget := mainTris / 2
+	_, surf, err := BuildSculptShellScene("scaly", f, SculptSurfaceOptions{TargetTriangles: budget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := float64(budget) * meshArea(pieces[0].mesh) / area
+	if got := float64(surf.Main.Triangles); math.Abs(got-want) > 0.1*want {
+		t.Errorf("the body keeps %v triangles, want about %v, its share of the budget by area", got, want)
+	}
+	for _, sh := range surf.Shells {
+		if sh.Triangles < sculptMinShellTriangles || sh.Triangles > sh.SampledTriangles {
+			t.Errorf("shell %s keeps %d of %d triangles", sh.Member, sh.Triangles, sh.SampledTriangles)
+		}
+		if sh.Area <= 0 {
+			t.Errorf("shell %s reports area %v", sh.Member, sh.Area)
 		}
 	}
 }

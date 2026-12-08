@@ -15,7 +15,7 @@
 
 - `Polygonize` evaluates only 8-voxel bricks whose interval bounds (`sculptGrid`) do not exclude the surface, retaining only primitives (and swept `tube` sub-segments) that can affect each brick.
 - Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
-- Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), then smoothed and decimated independently so thin layered parts never weld.
+- Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), then smoothed and decimated independently so thin layered parts never weld; `shareTriangles` splits the `triangles` budget among the surfaces by area.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
 
 ## Sharp features, detail layers and texture baking

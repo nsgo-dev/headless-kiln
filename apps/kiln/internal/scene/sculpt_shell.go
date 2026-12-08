@@ -338,11 +338,12 @@ type SculptShellInfo struct {
 	// Group names the separate group, and Member, for a group with shells: member, the field path of the member the shell is made of, with its name after its index when it has one.
 	Group  string `json:"group"`
 	Member string `json:"member,omitempty"`
-	// Resolution and Voxel are the shell's own grid, SampledTriangles the triangles it extracted (0 when it extracted no surface) and Triangles those it kept after decimation.
+	// Resolution and Voxel are the shell's own grid, SampledTriangles the triangles it extracted (0 when it extracted no surface), Triangles those it kept after decimation, and Area its extracted surface area in square metres, by which it shares the triangles budget.
 	Resolution       int     `json:"resolution"`
 	Voxel            float64 `json:"voxel"`
 	SampledTriangles int     `json:"sampledTriangles"`
 	Triangles        int     `json:"triangles"`
+	Area             float64 `json:"area"`
 	// field is the path sculpt-shell-empty goes on.
 	field string
 }
@@ -351,15 +352,16 @@ type SculptShellInfo struct {
 type SculptSurfaceOptions struct {
 	// Smooth is the main solid's Taubin iterations (-smooth); a shell takes its group's smooth instead.
 	Smooth int
-	// DecimateRatio and TargetTriangles are the QEM budget of the whole mesh (-decimate, or -target-tris and the file's triangles), shared by the surfaces in proportion to the triangles each sampled.
+	// DecimateRatio and TargetTriangles are the QEM budget of the whole mesh (-decimate, or -target-tris and the file's triangles); TargetTriangles is shared by the surfaces in proportion to their areas (shareTriangles).
 	DecimateRatio   float32
 	TargetTriangles int
 }
 
 // SculptSurfaces reports the surfaces BuildSculptShellScene extracted.
 type SculptSurfaces struct {
-	// SampledTriangles is the triangles every surface extracted together, and Shells the separate shells in order.
+	// SampledTriangles is the triangles every surface extracted together, Main the main solid's own counts (nil when every solid primitive is in a separate group), and Shells the separate shells in order.
 	SampledTriangles int
+	Main             *SculptSurfaceInfo
 	Shells           []SculptShellInfo
 	// Extraction is what dual contouring did across every surface, for kiln sculpt's featureVertices and SculptSharpDiagnostics.
 	Extraction SculptExtraction
@@ -373,17 +375,25 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 	if err != nil {
 		return nil, rep, err
 	}
-	for _, pc := range pieces {
-		rep.SampledTriangles += len(pc.mesh.Indices) / 3
+	tris := make([]int, len(pieces))
+	areas := make([]float64, len(pieces))
+	for k, pc := range pieces {
+		tris[k] = len(pc.mesh.Indices) / 3
+		areas[k] = meshArea(pc.mesh)
+		rep.SampledTriangles += tris[k]
 	}
+	targets := shareTriangles(opts.TargetTriangles, tris, areas)
 	for k := range pieces {
 		pc := &pieces[k]
-		tris := len(pc.mesh.Indices) / 3
+		tris := tris[k]
+		area := roundSig(areas[k])
 		iters := opts.Smooth
-		if pc.tag > 0 {
+		if pc.tag == 0 {
+			rep.Main = &SculptSurfaceInfo{SampledTriangles: tris, Area: area}
+		} else {
 			sh := &f.shells[pc.tag-1]
 			iters = sh.smooth
-			info := SculptShellInfo{Group: f.groups[sh.group].name, Resolution: sh.field.res, SampledTriangles: tris, field: sh.path}
+			info := SculptShellInfo{Group: f.groups[sh.group].name, Resolution: sh.field.res, SampledTriangles: tris, Area: area, field: sh.path}
 			if sh.member >= 0 {
 				info.Member = f.label(f.paths[sh.member])
 			}
@@ -394,12 +404,7 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 		if tris == 0 {
 			continue
 		}
-		target := 0
-		if opts.TargetTriangles > 0 {
-			if target = max(1, int(int64(opts.TargetTriangles)*int64(tris)/int64(rep.SampledTriangles))); target >= tris {
-				target = 0
-			}
-		}
+		target := targets[k]
 		if iters > 0 || target > 0 || opts.DecimateRatio > 0 {
 			ws := WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.mesh}})
 			// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
@@ -411,6 +416,8 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 		}
 		if pc.tag > 0 {
 			rep.Shells[len(rep.Shells)-1].Triangles = len(pc.mesh.Indices) / 3
+		} else {
+			rep.Main.Triangles = len(pc.mesh.Indices) / 3
 		}
 	}
 	mesh, tags := mergePieces(pieces)
@@ -422,6 +429,74 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 	sc := WrapSculptAsScene(name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial(), VertexColors: carrier}})
 	sc.sculptShellCarrier = true
 	return sc, rep, nil
+}
+
+// SculptSurfaceInfo reports the main solid's surface of a sculpt with separate shells: the triangles it extracted and kept, and its extracted area in square metres.
+type SculptSurfaceInfo struct {
+	SampledTriangles int     `json:"sampledTriangles"`
+	Triangles        int     `json:"triangles"`
+	Area             float64 `json:"area"`
+}
+
+// sculptMinShellTriangles is the fewest triangles shareTriangles decimates a surface to, so a small shell keeps a recognisable closed shape however small its share.
+const sculptMinShellTriangles = 32
+
+// shareTriangles splits a triangles budget over surfaces that extracted tris triangles with the given areas: each takes the budget in proportion to its area, so every surface ends up with about the same triangle density whatever grid it was sampled at, a surface whose share is at least what it has keeps all of it and hands the rest to the others, and none is cut below sculptMinShellTriangles. A target of 0 keeps a surface as extracted, as does a budget of 0.
+func shareTriangles(budget int, tris []int, areas []float64) []int {
+	targets := make([]int, len(tris))
+	if budget <= 0 {
+		return targets
+	}
+	active := make([]bool, len(tris))
+	left := budget
+	for k := range tris {
+		active[k] = tris[k] > 0
+	}
+	for {
+		var area float64
+		for k := range tris {
+			if active[k] {
+				area += areas[k]
+			}
+		}
+		// A surface whose share would keep it whole keeps it, and the budget it leaves goes round the others again.
+		kept := false
+		for k := range tris {
+			if active[k] && (area <= 0 || float64(left)*areas[k]/area >= float64(tris[k])) {
+				active[k], kept = false, true
+				left -= tris[k]
+			}
+		}
+		if !kept {
+			for k := range tris {
+				if active[k] {
+					targets[k] = min(tris[k], max(sculptMinShellTriangles, int(float64(left)*areas[k]/area)))
+					if targets[k] >= tris[k] {
+						targets[k] = 0
+					}
+				}
+			}
+			return targets
+		}
+	}
+}
+
+// meshArea is the surface area of m's triangles, summed in float64 in index order.
+func meshArea(m render3d.Mesh) float64 {
+	var a float64
+	for t := 0; t+2 < len(m.Indices); t += 3 {
+		p0, p1, p2 := m.Positions[m.Indices[t]], m.Positions[m.Indices[t+1]], m.Positions[m.Indices[t+2]]
+		u := [3]float64{float64(p1.X - p0.X), float64(p1.Y - p0.Y), float64(p1.Z - p0.Z)}
+		v := [3]float64{float64(p2.X - p0.X), float64(p2.Y - p0.Y), float64(p2.Z - p0.Z)}
+		a += 0.5 * norm3(cross3(u, v))
+	}
+	return a
+}
+
+// roundSig rounds v to six significant digits, as kiln sculpt reports a voxel.
+func roundSig(v float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 6, 64), 64)
+	return r
 }
 
 // takeShellTags moves the surface tags BuildSculptShellScene put in the vertex colours of sc's one part into sc.sculptShellTags. A sculpt with shells must come from BuildSculptShellScene.
