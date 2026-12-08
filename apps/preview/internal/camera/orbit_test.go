@@ -198,3 +198,71 @@ func TestSceneCameraPerspectiveAndOrtho(t *testing.T) {
 		t.Fatalf("Ortho Aspect = %v, want %v", scOrtho.Projection.Aspect, 800.0/600.0)
 	}
 }
+
+func TestPresetsAndOrthographicToggle(t *testing.T) {
+	home := FrameBounds(math3d.AABB{
+		Min: math3d.Vec3{X: -1, Y: 0, Z: -1},
+		Max: math3d.Vec3{X: 1, Y: 2, Z: 1},
+	})
+	cases := []struct {
+		preset  Preset
+		key     string
+		label   string
+		wantFwd [3]float32
+	}{
+		{PresetFront, "1", "Front", [3]float32{0, 0, -1}},
+		{PresetBack, "2", "Back", [3]float32{0, 0, 1}},
+		{PresetLeft, "3", "Left", [3]float32{1, 0, 0}},
+		{PresetRight, "4", "Right", [3]float32{-1, 0, 0}},
+		{PresetTop, "5", "Top", [3]float32{0, -1, 0}},
+		{PresetThreeQuarter, "6", "3/4", [3]float32{}},
+	}
+	if len(AllPresets) != len(cases) {
+		t.Fatalf("AllPresets len = %d, want %d", len(AllPresets), len(cases))
+	}
+	for i, tc := range cases {
+		if AllPresets[i] != tc.preset {
+			t.Fatalf("AllPresets[%d] = %v, want %v", i, AllPresets[i], tc.preset)
+		}
+		if tc.preset.Key() != tc.key || tc.preset.Label() != tc.label {
+			t.Fatalf("preset %v: key=%q label=%q, want %q/%q", tc.preset, tc.preset.Key(), tc.preset.Label(), tc.key, tc.label)
+		}
+		cam := home
+		cam.Orbit(1.2, -0.4)
+		cam.Pan(3, 2)
+		cam.ZoomBy(2)
+		cam.Orthographic = true
+
+		cam.ApplyPreset(tc.preset, home)
+		if !cam.Orthographic {
+			t.Fatalf("preset %s dropped Orthographic state", tc.label)
+		}
+		if cam.Target != home.Target || cam.Distance != home.Distance {
+			t.Fatalf("preset %s did not restore home framing: got target=%v dist=%v, want %v %v", tc.label, cam.Target, cam.Distance, home.Target, home.Distance)
+		}
+		r, u, f := cam.Basis()
+		if !almostEqual(len3(r), 1, 1e-5) || !almostEqual(len3(u), 1, 1e-5) || !almostEqual(len3(f), 1, 1e-5) {
+			t.Fatalf("preset %s produced non-unit basis: r=%v u=%v f=%v", tc.label, r, u, f)
+		}
+		if tc.preset != PresetThreeQuarter {
+			for axis := 0; axis < 3; axis++ {
+				if !almostEqual(float64(f[axis]), float64(tc.wantFwd[axis]), 1e-4) {
+					t.Fatalf("preset %s forward = %v, want %v", tc.label, f, tc.wantFwd)
+				}
+			}
+		} else if cam.Yaw != DefaultYaw || cam.Pitch != DefaultPitch {
+			t.Fatalf("3/4 preset yaw/pitch = (%v, %v), want (%v, %v)", cam.Yaw, cam.Pitch, DefaultYaw, DefaultPitch)
+		}
+	}
+
+	cam := home
+	if cam.Orthographic {
+		t.Fatal("home camera should start perspective")
+	}
+	if !cam.ToggleOrthographic() || !cam.Orthographic {
+		t.Fatal("first ToggleOrthographic should enable orthographic")
+	}
+	if cam.ToggleOrthographic() || cam.Orthographic {
+		t.Fatal("second ToggleOrthographic should restore perspective")
+	}
+}

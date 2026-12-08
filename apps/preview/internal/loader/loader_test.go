@@ -1,9 +1,14 @@
 package loader
 
 import (
+	"encoding/base64"
+	"encoding/binary"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
@@ -168,5 +173,126 @@ func TestLoadErrors(t *testing.T) {
 	p := kilnExamplePath(t, "pelican/pelican.scene.yaml")
 	if _, err := Load(p, filepath.Join(t.TempDir(), "missing.cutscene.yaml")); err == nil {
 		t.Fatal("expected error for missing -anim file")
+	}
+}
+
+func TestLoadCutsceneAndStudioLightingToggle(t *testing.T) {
+	p := kilnExamplePath(t, "pelican/pelican.scene.yaml")
+	anim := kilnExamplePath(t, "pelican/pelican.cutscene.yaml")
+	asset, err := Load(p, anim)
+	if err != nil {
+		t.Fatalf("Load error = %v", err)
+	}
+	if asset.Animation == nil {
+		t.Fatal("expected cutscene animation to be loaded")
+	}
+	if asset.Animation.Duration() <= 0 {
+		t.Fatalf("expected positive animation duration, got %v", asset.Animation.Duration())
+	}
+	asset.Animation.Seek(asset.Animation.Duration() / 2)
+	asset.Animation.Reset()
+
+	// Pelican scene has its own lighting, so StudioLighting starts false.
+	if asset.StudioLighting {
+		t.Fatal("expected lit scene to start with StudioLighting=false")
+	}
+	origCount := len(asset.Scene.Built().Lights)
+	if !asset.SetStudioLighting(true) || !asset.StudioLighting {
+		t.Fatal("expected SetStudioLighting(true) to enable studio rig")
+	}
+	if len(asset.Scene.Built().Lights) != 3 {
+		t.Fatalf("expected 3 studio lights, got %d", len(asset.Scene.Built().Lights))
+	}
+	if !asset.SetStudioLighting(false) || asset.StudioLighting {
+		t.Fatal("expected SetStudioLighting(false) to restore scene lighting")
+	}
+	if len(asset.Scene.Built().Lights) != origCount {
+		t.Fatalf("expected restored light count %d, got %d", origCount, len(asset.Scene.Built().Lights))
+	}
+}
+
+func TestLoadEmbeddedGLTFAnimation(t *testing.T) {
+	dir := t.TempDir()
+	gltfPath := filepath.Join(dir, "mover.gltf")
+
+	// Build binary buffer:
+	// 0..36: 3 triangle vertices (9 float32)
+	// 36..44: 2 keyframe times [0.0, 2.0] (2 float32)
+	// 44..68: 2 translation vectors [0,0,0], [2,0,0] (6 float32)
+	var buf []byte
+	appendF32 := func(vals ...float32) {
+		var tmp [4]byte
+		for _, v := range vals {
+			binary.LittleEndian.PutUint32(tmp[:], math.Float32bits(v))
+			buf = append(buf, tmp[:]...)
+		}
+	}
+	appendF32(
+		0, 0, 0,
+		1, 0, 0,
+		0, 1, 0,
+	)
+	appendF32(0, 2)
+	appendF32(
+		0, 0, 0,
+		2, 0, 0,
+	)
+	uri := "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(buf)
+
+	gltfJSON := fmt.Sprintf(`{
+  "asset": { "version": "2.0" },
+  "scene": 0,
+  "scenes": [{ "nodes": [0] }],
+  "nodes": [{ "name": "mover", "mesh": 0, "translation": [0, 0, 0] }],
+  "meshes": [{
+    "primitives": [{
+      "attributes": { "POSITION": 0 }
+    }]
+  }],
+  "buffers": [{ "uri": %q, "byteLength": %d }],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0,  "byteLength": 36 },
+    { "buffer": 0, "byteOffset": 36, "byteLength": 8  },
+    { "buffer": 0, "byteOffset": 44, "byteLength": 24 }
+  ],
+  "accessors": [
+    { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0,0,0], "max": [1,1,0] },
+    { "bufferView": 1, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [2] },
+    { "bufferView": 2, "componentType": 5126, "count": 2, "type": "VEC3" }
+  ],
+  "animations": [{
+    "name": "slide",
+    "samplers": [{ "input": 1, "output": 2, "interpolation": "LINEAR" }],
+    "channels": [{ "sampler": 0, "target": { "node": 0, "path": "translation" } }]
+  }]
+}`, uri, len(buf))
+
+	if err := os.WriteFile(gltfPath, []byte(gltfJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	asset, err := Load(gltfPath, "")
+	if err != nil {
+		t.Fatalf("Load(animated gltf) error = %v", err)
+	}
+	if asset.Animation == nil {
+		t.Fatal("expected embedded glTF animation to be detected")
+	}
+	if asset.Animation.Name() != "slide" {
+		t.Fatalf("Animation.Name() = %q, want slide", asset.Animation.Name())
+	}
+	if asset.Animation.Duration() != 2*time.Second {
+		t.Fatalf("Animation.Duration() = %v, want 2s", asset.Animation.Duration())
+	}
+
+	asset.Animation.Seek(time.Second)
+	var movedX float32
+	for _, m := range asset.Scene.Built().Models {
+		if len(m.Nodes) > 0 && m.Nodes[0] != nil {
+			movedX = m.Nodes[0].Local.Pos.X
+		}
+	}
+	if math.Abs(float64(movedX-1.0)) > 1e-4 {
+		t.Fatalf("node X at t=1s = %v, want 1.0", movedX)
 	}
 }
