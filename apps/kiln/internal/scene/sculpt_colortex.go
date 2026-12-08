@@ -247,16 +247,14 @@ func atlasTexelBary(size int, meshes []render3d.Mesh, tris []atlasTri, own int32
 	return bw, t, true
 }
 
-// finishAtlas turns the linear colours lin of the texels owner marks covered into an opaque 8-bit sRGB image: the covered texels are grown by colorTextureDilation texels, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and the texels left take the mean colour of the covered ones. It also returns how many texels were covered. Every loop runs in a fixed order, so the image depends only on its inputs.
+// finishAtlas turns the linear colours lin of the texels owner marks covered into an opaque 8-bit sRGB image: the covered texels are grown by dilateAtlas, and the texels left take the mean colour of the covered ones. It also returns how many texels were covered. Every loop runs in a fixed order, so the image depends only on its inputs.
 func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
-	cov := make([]bool, size*size)
-	covered := 0
 	var mean [3]float64
+	covered := 0
 	for o, own := range owner {
 		if own == atlasUncovered {
 			continue
 		}
-		cov[o] = true
 		covered++
 		mean[0] += float64(lin[3*o])
 		mean[1] += float64(lin[3*o+1])
@@ -269,8 +267,27 @@ func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
 	} else {
 		mean = [3]float64{1, 1, 1}
 	}
+	cov := dilateAtlas(size, lin, owner)
+	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+	mr, mg, mb := linearToSRGBByte(mean[0]), linearToSRGBByte(mean[1]), linearToSRGBByte(mean[2])
+	for o := range cov {
+		p := img.Pix[4*o : 4*o+4 : 4*o+4]
+		if cov[o] {
+			p[0], p[1], p[2] = linearToSRGBByte(float64(lin[3*o])), linearToSRGBByte(float64(lin[3*o+1])), linearToSRGBByte(float64(lin[3*o+2]))
+		} else {
+			p[0], p[1], p[2] = mr, mg, mb
+		}
+		p[3] = 255
+	}
+	return img, covered
+}
 
-	// Each dilation pass reads only the texels covered before it began, so the result does not depend on the order texels are visited in.
+// dilateAtlas grows the texels owner marks covered by colorTextureDilation texels in lin, three values per texel, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and returns which texels hold a value after it. Each pass reads only the texels covered before it began, and every loop runs in a fixed order, so the result depends only on its inputs.
+func dilateAtlas(size int, lin []float32, owner []int32) []bool {
+	cov := make([]bool, size*size)
+	for o, own := range owner {
+		cov[o] = own != atlasUncovered
+	}
 	type fill struct {
 		o       int
 		r, g, b float32
@@ -316,19 +333,7 @@ func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
 			cov[f.o] = true
 		}
 	}
-
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	mr, mg, mb := linearToSRGBByte(mean[0]), linearToSRGBByte(mean[1]), linearToSRGBByte(mean[2])
-	for o := range cov {
-		p := img.Pix[4*o : 4*o+4 : 4*o+4]
-		if cov[o] {
-			p[0], p[1], p[2] = linearToSRGBByte(float64(lin[3*o])), linearToSRGBByte(float64(lin[3*o+1])), linearToSRGBByte(float64(lin[3*o+2]))
-		} else {
-			p[0], p[1], p[2] = mr, mg, mb
-		}
-		p[3] = 255
-	}
-	return img, covered
+	return cov
 }
 
 // linearToSRGBByte encodes the linear colour channel v, clamped to [0, 1], as an 8-bit sRGB value, the inverse of srgbByteToLinear.

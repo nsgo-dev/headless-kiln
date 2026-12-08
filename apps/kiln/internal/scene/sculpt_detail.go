@@ -17,7 +17,7 @@ type SculptDetail struct {
 	Octaves   *int          `yaml:"octaves"`   // fbm and ridged only, 1..6, default 3
 	Seed      int64         `yaml:"seed"`      // default 0
 	Dir       *[3]float64   `yaml:"dir"`       // stripes only, required there: the direction the stripes vary along
-	Layer     string        `yaml:"layer"`     // mesh (default): the meshed surface moves
+	Layer     string        `yaml:"layer"`     // mesh (default): the meshed surface moves; normal: only the baked normal map carries it
 	Region    *SculptRegion `yaml:"region"`    // optional mask, 1 inside the shape
 	Falloff   *float64      `yaml:"falloff"`   // metres, the region's edge width; defaults to Scale, and needs Region
 }
@@ -60,9 +60,11 @@ type detailLayer struct {
 	dir     [3]float64
 	region  *compiledPrim
 	falloff float64
+	// normal marks a layer: normal, which only the baked normal map carries (BakeSculptNormals).
+	normal bool
 }
 
-// compiledDetail is the detail layers of one primitive or group and the frame they are evaluated in: a sculpt-space point p is at R^T (p - origin) / s in the frame, so a primitive's detail moves, turns and scales with it (and with its repeat copy), and a mirrored half, evaluated at its reflected point, carries exactly the reflected detail. A group's frame is sculpt space itself, with the noise point folded to |p| on fold, the document's mirror axis (-1 for none), so a mirrored sculpt keeps a symmetric surface. amp is the most the layers can move the surface in sculpt units, s times the sum of their amplitudes.
+// compiledDetail is the detail layers of one primitive or group and the frame they are evaluated in: a sculpt-space point p is at R^T (p - origin) / s in the frame, so a primitive's detail moves, turns and scales with it (and with its repeat copy), and a mirrored half, evaluated at its reflected point, carries exactly the reflected detail. A group's frame is sculpt space itself, with the noise point folded to |p| on fold, the document's mirror axis (-1 for none), so a mirrored sculpt keeps a symmetric surface. amp is the most the mesh layers can move the surface in sculpt units, s times the sum of their amplitudes, and allAmp the same over every layer, the normal layers included.
 type compiledDetail struct {
 	layers  []detailLayer
 	origin  [3]float64
@@ -71,6 +73,7 @@ type compiledDetail struct {
 	s       float64
 	fold    int
 	amp     float64
+	allAmp  float64
 }
 
 // local maps the sculpt-space point (x, y, z) into the detail's frame.
@@ -89,12 +92,18 @@ func (c *compiledDetail) local(x, y, z float64) [3]float64 {
 	return d
 }
 
-// displace is the distance d at (x, y, z) moved by the layers: d - s * sum of amp * mask * n, so a positive n raises the surface.
-func (c *compiledDetail) displace(d, x, y, z float64) float64 {
+// displace is the distance d at (x, y, z) moved by the mesh layers, and the normal layers too when normals is set: d - s * sum of amp * mask * n, so a positive n raises the surface. Without normals, a detail of normal layers only returns d itself.
+func (c *compiledDetail) displace(d, x, y, z float64, normals bool) float64 {
+	if !normals && c.amp == 0 {
+		return d
+	}
 	lp := c.local(x, y, z)
 	var sum float64
 	for i := range c.layers {
 		l := &c.layers[i]
+		if l.normal && !normals {
+			continue
+		}
 		m := 1.0
 		if l.region != nil {
 			dr := evalPrim(l.region, lp[0], lp[1], lp[2])
@@ -112,12 +121,18 @@ func (c *compiledDetail) displace(d, x, y, z float64) float64 {
 }
 
 // reach is how far the layers can move the surface anywhere in the ball of radius r about (x, y, z): the sum of the amplitudes of the layers whose region the ball can reach, in sculpt units. It is a hard bound, since every layer's n is clamped to [-1, 1] and its mask to [0, 1], so an interval bound widened by it holds without any assumption on how fast the noise changes.
-func (c *compiledDetail) reach(x, y, z, r float64) float64 {
+func (c *compiledDetail) reach(x, y, z, r float64, normals bool) float64 {
+	if !normals && c.amp == 0 {
+		return 0
+	}
 	lp := c.local(x, y, z)
 	lr := r / c.s
 	var a float64
 	for i := range c.layers {
 		l := &c.layers[i]
+		if l.normal && !normals {
+			continue
+		}
 		if l.region != nil {
 			if lo, _ := primInterval(l.region, lp[0], lp[1], lp[2], lr); lo >= l.falloff+sculptMargin(l.falloff) {
 				continue
@@ -273,8 +288,10 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 		}
 		switch strings.ToLower(strings.TrimSpace(d.Layer)) {
 		case "", "mesh":
+		case "normal":
+			l.normal = true
 		default:
-			return nil, sculptFieldErr(field("layer"), "unknown detail layer %q (want mesh)", d.Layer)
+			return nil, sculptFieldErr(field("layer"), "unknown detail layer %q (want mesh or normal)", d.Layer)
 		}
 		if d.Scale <= 0 {
 			return nil, sculptFieldErr(field("scale"), "must be positive, got %v", d.Scale)
@@ -342,9 +359,13 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 			}
 		}
 		c.layers = append(c.layers, l)
-		c.amp += l.amp
+		c.allAmp += l.amp
+		if !l.normal {
+			c.amp += l.amp
+		}
 	}
 	c.amp *= c.s
+	c.allAmp *= c.s
 	return c, nil
 }
 
@@ -463,7 +484,7 @@ func (f *SculptField) primDetail(cp *compiledPrim, d, x, y, z float64) float64 {
 	if cp.detail == nil || f.noDetail {
 		return d
 	}
-	return cp.detail.displace(d, x, y, z)
+	return cp.detail.displace(d, x, y, z, f.normalLayers)
 }
 
 // detailReach is how far primitive cp's detail can move its surface in the ball of radius r about (x, y, z) or, when it mirrors, about the reflected centre (mx, my, mz): the wider of the two, which widens the hard union of both halves' intervals.
@@ -471,9 +492,9 @@ func (f *SculptField) detailReach(cp *compiledPrim, x, y, z, mx, my, mz, r float
 	if cp.detail == nil || f.noDetail {
 		return 0
 	}
-	a := cp.detail.reach(x, y, z, r)
+	a := cp.detail.reach(x, y, z, r, f.normalLayers)
 	if cp.mirrorAxis != "" {
-		a = max(a, cp.detail.reach(mx, my, mz, r))
+		a = max(a, cp.detail.reach(mx, my, mz, r, f.normalLayers))
 	}
 	return a
 }
@@ -483,7 +504,7 @@ func (f *SculptField) groupDetail(g *compiledGroup, gd, x, y, z float64) float64
 	if g.detail == nil || f.noDetail {
 		return gd
 	}
-	return g.detail.displace(gd, x, y, z)
+	return g.detail.displace(gd, x, y, z, f.normalLayers)
 }
 
 // groupDetailReach is how far group g's detail can move its surface in the ball of radius r about (x, y, z).
@@ -491,7 +512,7 @@ func (f *SculptField) groupDetailReach(g *compiledGroup, x, y, z, r float64) flo
 	if g.detail == nil || f.noDetail {
 		return 0
 	}
-	return g.detail.reach(x, y, z, r)
+	return g.detail.reach(x, y, z, r, f.normalLayers)
 }
 
 // sculptDetailMinVoxels and sculptDetailMinOctaveVoxels are how many voxels a mesh layer's wavelength and its finest octave's must span for the grid to draw them rather than alias them into blotches.
@@ -514,6 +535,10 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 	check := func(owner string, key [2]int, c *compiledDetail) {
 		for k := range c.layers {
 			l := &c.layers[k]
+			if l.normal {
+				// A normal layer is never meshed; the normal map's texels sample it.
+				continue
+			}
 			need := detailNeeds(l, c.s)
 			if need >= f.voxel || seen[[2]int{key[0], key[1]*SculptMaxDetailLayers + k}] {
 				continue
@@ -556,4 +581,41 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 		}
 	}
 	return out
+}
+
+// eachDetail calls fn for every compiled detail of the field's primitives and groups.
+func (f *SculptField) eachDetail(fn func(c *compiledDetail)) {
+	for i := range f.prims {
+		if c := f.prims[i].detail; c != nil {
+			fn(c)
+		}
+	}
+	for g := range f.groups {
+		if c := f.groups[g].detail; c != nil {
+			fn(c)
+		}
+	}
+}
+
+// HasNormalLayers reports whether any primitive or group has a `layer: normal` detail layer, which only a baked normal map carries.
+func (f *SculptField) HasNormalLayers() bool {
+	has := false
+	f.eachDetail(func(c *compiledDetail) {
+		for i := range c.layers {
+			has = has || c.layers[i].normal
+		}
+	})
+	return has
+}
+
+// finestDetail is the smallest wavelength of any detail layer in sculpt units, its finest octave's, or +Inf without detail.
+func (f *SculptField) finestDetail() float64 {
+	m := math.Inf(1)
+	f.eachDetail(func(c *compiledDetail) {
+		for i := range c.layers {
+			l := &c.layers[i]
+			m = min(m, l.scale*c.s/math.Pow(2, float64(l.octaves-1)))
+		}
+	})
+	return m
 }

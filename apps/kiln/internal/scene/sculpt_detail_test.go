@@ -49,7 +49,7 @@ func TestPerlinDeterministic(t *testing.T) {
 			if v < -1 || v > 1 || math.IsNaN(v) {
 				t.Fatalf("kind %d at %v = %v, outside [-1, 1]", l.kind, p, v)
 			}
-			if d := c.displace(0, p[0], p[1], p[2]); math.Abs(d) > l.amp {
+			if d := c.displace(0, p[0], p[1], p[2], false); math.Abs(d) > l.amp {
 				t.Fatalf("kind %d at %v moves the surface by %v, more than its amplitude %v", l.kind, p, d, l.amp)
 			}
 		}

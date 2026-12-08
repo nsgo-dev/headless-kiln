@@ -62,6 +62,8 @@ type sculptResult struct {
 	VertexColors bool `json:"vertexColors"`
 	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
 	ColorTexture *scene.SculptColorTexture `json:"colorTexture,omitempty"`
+	// NormalMap reports the tangent-space normal map the detail was baked into, with -normal-map.
+	NormalMap *scene.SculptNormalMap `json:"normalMap,omitempty"`
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
 	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
@@ -86,6 +88,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		ground        bool
 		normalizeSize float64
 		colorTexture  string
+		normalMap     string
 		asJSON        bool
 		pose          string
 	)
@@ -103,6 +106,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
 	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -134,9 +138,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if previewBy != "" && preview == "" {
 			return usagef("-preview-by colours the -preview, so it needs -preview <file>")
 		}
-		colorTexSize, err := parseColorTextureSize(colorTexture)
+		colorTexSize, err := parseTextureSize("-color-texture", colorTexture)
 		if err != nil {
 			return err
+		}
+		normalMapSize, err := parseTextureSize("-normal-map", normalMap)
+		if err != nil {
+			return err
+		}
+		if colorTexSize > 0 && normalMapSize > 0 && colorTexSize != normalMapSize {
+			return usagef("-color-texture %d and -normal-map %d must be the same size: the two textures share one UV atlas", colorTexSize, normalMapSize)
 		}
 
 		inPath := args[0]
@@ -176,6 +187,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if colorTexSize > 0 && format != "glb" {
 			return usagef("-color-texture %s needs a .glb output; an .%s carries no materials", colorTexture, format)
+		}
+		if normalMapSize > 0 && format != "glb" {
+			return usagef("-normal-map %s needs a .glb output; an .%s carries no materials", normalMap, format)
 		}
 
 		sdoc.Pose = pose
@@ -246,6 +260,19 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Message:  fmt.Sprintf("%s: every primitive has the same colour, so -color-texture %d baked no texture; the material's base colour carries it, and the UVs were still unwrapped", sdoc.Name, colorTexSize),
 			})
 		}
+		bakeColors := bakeSize > 0
+		// The normal map bakes with an explicit size, or by default when a detail layer exists only for it; it shares the colour texture's atlas, so both take one size: an explicit one when either sets it, else the larger auto start.
+		bakeNormals := format == "glb" && (normalMapSize > 0 || (normalMap == "auto" && field.HasNormalLayers()))
+		if bakeNormals {
+			switch {
+			case normalMapSize > 0:
+				bakeSize, bakeMax = normalMapSize, normalMapSize
+			case colorTexSize > 0:
+				bakeSize, bakeMax = colorTexSize, colorTexSize
+			default:
+				bakeSize, bakeMax = 1024, 2048
+			}
+		}
 
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 			DecimateRatio:   float32(decimateAll),
@@ -256,7 +283,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				KeepCreases: field.HasSharp(),
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
-			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,
+			UnwrapUV:        unwrapUV || colorTexSize > 0 || normalMapSize > 0 || bakeSize > 0,
 			UnwrapAtlasSize: bakeSize,
 			UnwrapAtlasMax:  bakeMax,
 			Center:          center,
@@ -270,8 +297,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Stage:    diag.StageExport,
 				File:     inPath,
 				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel colour texture with room between them, so their colours would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
-				Fix:      "use a larger -color-texture, or -decimate or -target-tris to cut the number of charts",
+				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel texture with room between them, so their colours or normals would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
+				Fix:      "use a larger -color-texture or -normal-map, or -decimate or -target-tris to cut the number of charts",
 			})
 			return a.finish(asJSON, &doc, &doc.result)
 		}
@@ -287,7 +314,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Paints = paint.Paints
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptPaintDiagnostics(inPath, raw, paint)...)
 		doc.VertexColors = paint.VertexColors
-		if bakeSize > 0 {
+		if bakeColors {
 			ct, err := scene.BakeSculptColors(sc, field, rep.Transform, rep.UVAtlasSize)
 			if err != nil {
 				return err
@@ -303,6 +330,39 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Object:   sdoc.Name,
 				Message:  fmt.Sprintf("%s: the mesh is skinned and its colours differ, but NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour", sdoc.Name),
 				Fix:      "use -color-texture auto or a size to bake the colours into a base-colour texture",
+			})
+		}
+		switch {
+		case bakeNormals:
+			nm, err := scene.BakeSculptNormals(sc, field, rep.Transform, rep.UVAtlasSize)
+			if err != nil {
+				return err
+			}
+			doc.NormalMap = &nm
+			if nm.Covered > 0 && float64(nm.Misses) > 0.01*float64(nm.Covered) {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeSculptNormalMapMiss,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Object:   sdoc.Name,
+					Message:  fmt.Sprintf("%s: %d of the normal map's %d covered texels (%.1f%%) found no detailed surface within %.3g m along the mesh normal, so they show the nearest surface's normal instead, which can be the wrong side of a thin part", sdoc.Name, nm.Misses, nm.Covered, 100*float64(nm.Misses)/float64(nm.Covered), nm.Cage),
+					Fix:      "decimate less (a larger triangles budget or -target-tris), or raise resolution, so the mesh stays closer to the detailed surface",
+				})
+			}
+		case field.HasNormalLayers():
+			why := "-normal-map off"
+			if format != "glb" {
+				why = "an ." + format + " carries no normal map"
+			}
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeSculptDetailUnbaked,
+				Stage:    diag.StageExport,
+				File:     inPath,
+				Object:   sdoc.Name,
+				Message:  fmt.Sprintf("%s: the sculpt has detail layers with layer: normal, but %s, so the output shows none of them", sdoc.Name, why),
+				Fix:      "write a .glb with -normal-map auto or a size, or make the layers layer: mesh",
 			})
 		}
 		// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
@@ -502,15 +562,15 @@ func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) 
 	return out
 }
 
-// parseColorTextureSize validates the -color-texture value v and returns its size in texels, or 0 for auto and off.
-func parseColorTextureSize(v string) (int, error) {
+// parseTextureSize validates the value v of the texture-size flag name (-color-texture or -normal-map) and returns its size in texels, or 0 for auto and off.
+func parseTextureSize(name, v string) (int, error) {
 	switch v {
 	case "auto", "off":
 		return 0, nil
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 64 || n > 2048 || n&(n-1) != 0 {
-		return 0, usagef("-color-texture must be auto, off or a power of two from 64 to 2048, got %q", v)
+		return 0, usagef("%s must be auto, off or a power of two from 64 to 2048, got %q", name, v)
 	}
 	return n, nil
 }

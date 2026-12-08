@@ -42,6 +42,8 @@ type clipVertex struct {
 	pos  math3d.Vec3
 	norm math3d.Vec3
 	uv   math3d.Vec2
+	// tan is the world-space tangent, W its handedness, read only when the part draws a normal map.
+	tan math3d.Vec4
 }
 
 func clipNearPlaneVerts(tri [3]clipVertex, nearEps float32) []clipVertex {
@@ -75,6 +77,7 @@ func lerpClipVertex(a, b clipVertex, t float32) clipVertex {
 		pos:  a.pos.Scale(u).Add(b.pos.Scale(t)),
 		norm: a.norm.Scale(u).Add(b.norm.Scale(t)),
 		uv:   math3d.Vec2{X: a.uv.X*u + b.uv.X*t, Y: a.uv.Y*u + b.uv.Y*t},
+		tan:  math3d.Vec4{X: a.tan.X*u + b.tan.X*t, Y: a.tan.Y*u + b.tan.Y*t, Z: a.tan.Z*u + b.tan.Z*t, W: a.tan.W*u + b.tan.W*t},
 	}
 }
 
@@ -196,7 +199,7 @@ func RenderUVChecker(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int,
 					continue
 				}
 				for k := 1; k+1 < len(poly); k++ {
-					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], func(px, py int, pos, n math3d.Vec3, uv math3d.Vec2) color.RGBA {
+					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], nil, func(px, py int, pos, n math3d.Vec3, uv math3d.Vec2) color.RGBA {
 						vDir := cam.Pos.Sub(pos)
 						if vDir.LenSq() > 1e-12 {
 							vDir = vDir.Norm()
@@ -270,7 +273,7 @@ func sampleUVColorGrid(u, v, shade float32) color.RGBA {
 	return scaleRGBA(base[0]*mul, base[1]*mul, base[2]*mul, shade)
 }
 
-// RenderMatcap renders every visible mesh using a view-space normal MatCap preset ("clay", "pearl", "chrome", or "normal").
+// RenderMatcap renders every visible mesh using a view-space normal MatCap preset ("clay", "pearl", "chrome", or "normal"). A part whose material has a normal map and whose mesh has UVs and tangents is shaded with its normal perturbed as NSGo Game's lit shader perturbs it (lookdevNormalMap), so a sculpt's baked detail shows in its preview.
 func RenderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, preset string) (*image.RGBA, bool) {
 	return renderMatcap(b, cam, fullW, fullH, region, preset, nil)
 }
@@ -312,6 +315,7 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 	offX, offY := float32(region.Min.X), float32(region.Min.Y)
 	const nearEps = float32(1e-4)
 	drewAny := false
+	maps := lookdevNormalMaps{}
 
 	for di, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
@@ -325,6 +329,7 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 			if len(m.Positions) < 3 {
 				continue
 			}
+			nmap := maps.get(&d.Parts[pi])
 			hasNorm := len(m.Normals) == len(m.Positions)
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
@@ -348,6 +353,12 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 					wp[k] = wm.TransformPoint(p)
 					tri[k].clip = mvp.MulVec4(p.Vec4(1))
 					tri[k].pos = wp[k]
+					if nmap != nil {
+						tg := m.Tangents[idx[k]]
+						wt := wm.TransformPoint(math3d.Vec3{X: tg.X, Y: tg.Y, Z: tg.Z}).Sub(wm.TransformPoint(math3d.Vec3{}))
+						tri[k].tan = math3d.Vec4{X: wt.X, Y: wt.Y, Z: wt.Z, W: tg.W}
+						tri[k].uv = m.UVs[idx[k]]
+					}
 				}
 				faceN := wp[1].Sub(wp[0]).Cross(wp[2].Sub(wp[0]))
 				if faceN.LenSq() <= 1e-12 {
@@ -378,7 +389,7 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 					tc = tint(di, pi, ti, idx)
 				}
 				for k := 1; k+1 < len(poly); k++ {
-					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], func(_, _ int, _, n math3d.Vec3, _ math3d.Vec2) color.RGBA {
+					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], nmap, func(_, _ int, _, n math3d.Vec3, _ math3d.Vec2) color.RGBA {
 						vn := math3d.Vec3{
 							X: n.Dot(camRight),
 							Y: n.Dot(camUp),
@@ -723,6 +734,7 @@ func rasterizeLookdev(
 	w, h int,
 	fw, fh, offX, offY float32,
 	v0, v1, v2 clipVertex,
+	nmap *lookdevNormalMap,
 	shade func(px, py int, pos, norm math3d.Vec3, uv math3d.Vec2) color.RGBA,
 ) bool {
 	invW0, invW1, invW2 := 1/v0.clip.W, 1/v1.clip.W, 1/v2.clip.W
@@ -779,6 +791,15 @@ func rasterizeLookdev(
 			uv := math3d.Vec2{
 				X: v0.uv.X*a0 + v1.uv.X*a1 + v2.uv.X*a2,
 				Y: v0.uv.Y*a0 + v1.uv.Y*a1 + v2.uv.Y*a2,
+			}
+			if nmap != nil {
+				tan := math3d.Vec4{
+					X: v0.tan.X*a0 + v1.tan.X*a1 + v2.tan.X*a2,
+					Y: v0.tan.Y*a0 + v1.tan.Y*a1 + v2.tan.Y*a2,
+					Z: v0.tan.Z*a0 + v1.tan.Z*a1 + v2.tan.Z*a2,
+					W: v0.tan.W*a0 + v1.tan.W*a1 + v2.tan.W*a2,
+				}
+				norm = nmap.perturb(norm, tan, uv)
 			}
 			c := shade(x, y, pos, norm, uv)
 			off := idx * 4
@@ -872,4 +893,85 @@ func clampByte(v float64) uint8 {
 		return 255
 	}
 	return uint8(math.Round(v))
+}
+
+// lookdevNormalMap is a part's tangent-space normal map as RenderMatcap reads it: the image's channels in [0, 1], sampled bilinearly with the edge clamped as render3d.SamplerLinearClamp samples it, and the material's NormalScale.
+type lookdevNormalMap struct {
+	w, h  int
+	pix   []float32
+	scale float32
+}
+
+// lookdevNormalMaps converts each normal map image once per render.
+type lookdevNormalMaps map[*scenemodel.Texture]*lookdevNormalMap
+
+// get is the normal map p draws with, or nil when it has none, it is scaled to nothing, or its mesh lacks the UVs, normals and tangents it needs.
+func (c lookdevNormalMaps) get(p *scenemodel.Part) *lookdevNormalMap {
+	t := p.Material.NormalTexture
+	n := len(p.Mesh.Positions)
+	s := p.Material.NormalScale
+	if t == nil || t.Image == nil || len(p.Mesh.Tangents) != n || len(p.Mesh.UVs) != n || len(p.Mesh.Normals) != n || s == 0 || math.IsNaN(float64(s)) || math.IsInf(float64(s), 0) {
+		return nil
+	}
+	m, ok := c[t]
+	if !ok {
+		bnd := t.Image.Bounds()
+		if bnd.Empty() {
+			c[t] = nil
+			return nil
+		}
+		m = &lookdevNormalMap{w: bnd.Dx(), h: bnd.Dy()}
+		m.pix = make([]float32, 3*m.w*m.h)
+		for y := range m.h {
+			for x := range m.w {
+				r, g, b, _ := t.Image.At(bnd.Min.X+x, bnd.Min.Y+y).RGBA()
+				o := 3 * (y*m.w + x)
+				m.pix[o], m.pix[o+1], m.pix[o+2] = float32(r)/65535, float32(g)/65535, float32(b)/65535
+			}
+		}
+		c[t] = m
+	}
+	if m == nil {
+		return nil
+	}
+	out := *m
+	out.scale = s
+	return &out
+}
+
+// sample is the bilinear texel at uv, texel (x, y) centred on ((x + 0.5) / w, (y + 0.5) / h), clamped at the edges.
+func (m *lookdevNormalMap) sample(uv math3d.Vec2) [3]float32 {
+	fx := float64(uv.X)*float64(m.w) - 0.5
+	fy := float64(uv.Y)*float64(m.h) - 0.5
+	x0, y0 := math.Floor(fx), math.Floor(fy)
+	tx, ty := float32(fx-x0), float32(fy-y0)
+	xa, xb := min(max(int(x0), 0), m.w-1), min(max(int(x0)+1, 0), m.w-1)
+	ya, yb := min(max(int(y0), 0), m.h-1), min(max(int(y0)+1, 0), m.h-1)
+	var out [3]float32
+	for c := range 3 {
+		top := m.pix[3*(ya*m.w+xa)+c]*(1-tx) + m.pix[3*(ya*m.w+xb)+c]*tx
+		bot := m.pix[3*(yb*m.w+xa)+c]*(1-tx) + m.pix[3*(yb*m.w+xb)+c]*tx
+		out[c] = top*(1-ty) + bot*ty
+	}
+	return out
+}
+
+// perturb is the world-space normal n turned by the map at uv in the tangent frame NSGo Game's lit shader builds: t is the tangent tan made perpendicular to n, b = cross(n, t) * sign(tan.W), and the texel's X and Y, scaled by the material's NormalScale, weigh t and b against n. n comes back unchanged where the frame or the result degenerates.
+func (m *lookdevNormalMap) perturb(n math3d.Vec3, tan math3d.Vec4, uv math3d.Vec2) math3d.Vec3 {
+	tv := math3d.Vec3{X: tan.X, Y: tan.Y, Z: tan.Z}
+	t := tv.Sub(n.Scale(n.Dot(tv)))
+	if t.LenSq() <= 1e-12 {
+		return n
+	}
+	t = t.Norm()
+	b := n.Cross(t)
+	if tan.W < 0 {
+		b = b.Scale(-1)
+	}
+	tx := m.sample(uv)
+	p := t.Scale((tx[0]*2 - 1) * m.scale).Add(b.Scale((tx[1]*2 - 1) * m.scale)).Add(n.Scale(tx[2]*2 - 1))
+	if p.LenSq() <= 1e-12 {
+		return n
+	}
+	return p.Norm()
 }

@@ -129,6 +129,8 @@ const (
 	CodeSculptPrimitiveBuried     = "sculpt-primitive-buried"
 	CodeSculptSharpUnused         = "sculpt-sharp-unused"
 	CodeSculptDetailUndersampled  = "sculpt-detail-undersampled"
+	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
+	CodeSculptNormalMapMiss       = "sculpt-normal-map-miss"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"
