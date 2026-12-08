@@ -21,7 +21,7 @@ const maxRenderReplicas = 8
 
 // renderWorkers returns how many workers render jobs independent cells or frames: n when -workers set it (n > 0), else min(GOMAXPROCS, maxRenderReplicas); never more than jobs, never less than 1.
 //
-// One small frame keeps about one core busy, because NSGo's software GPU shades vertices serially and once per triangle corner (https://github.com/nsgo-dev/nsgo/issues/3387), so frames render side by side on replicas.
+// One small frame keeps about one core busy, because NSGo's software GPU shades vertices serially and once per triangle corner (https://github.com/nsgo-dev/nsgo/issues/3387, https://github.com/nsgo-dev/nsgo/issues/3553), so frames render side by side on replicas.
 func renderWorkers(n, jobs int) int {
 	if n <= 0 {
 		n = min(runtime.GOMAXPROCS(0), maxRenderReplicas)
@@ -29,7 +29,7 @@ func renderWorkers(n, jobs int) int {
 	return max(1, min(n, jobs))
 }
 
-// historyFree reports whether a frame of b renders the same whatever the renderer drew before it, so frames can render on separate replicas in any order. It is false when LOD selection has hysteresis or a drawable's visibility range has hysteresis margins, both of which NSGo Game's render queue decides from the previous frame, and when b has smoke domains, whose grids step forward from wherever they were last posed.
+// historyFree reports whether a frame of b renders the same whatever the renderer drew before it, so frames can render on separate replicas in any order. It is false when LOD selection has hysteresis or a drawable's visibility range has hysteresis margins, both of which NSGo Game's render queue decides from the previous frame, and when b has smoke domains, whose grids step forward from wherever they were last posed. NSGo Game offers no way to reset a Renderer's LOD history (https://github.com/nsgo-dev/nsgo-game/issues/3656).
 func historyFree(b *scenemodel.Built) bool {
 	if b.LODHysteresis > 0 || len(b.SmokeDomains) > 0 {
 		return false

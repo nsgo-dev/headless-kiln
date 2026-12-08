@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// Has3D reports whether doc holds 3D content: an environment, or an object with a camera, light, mesh, model, grid map, terrain, CSG shape, 3D path, Z position, 3D rotation or Z scale. It is the rule NSGo Game's sceneformat uses to tell a 3D scene from a 2D one (sceneDocHas3D in pkg/sceneformat/vcam.go), which it does not export, so kiln keeps a copy; scenes older than version 4 are always 2D.
+// Has3D reports whether doc holds 3D content: an environment, or an object with a camera, light, mesh, model, grid map, terrain, CSG shape, 3D path, Z position, 3D rotation or Z scale. It is the rule NSGo Game's sceneformat uses to tell a 3D scene from a 2D one (sceneDocHas3D in pkg/sceneformat/vcam.go), which it does not export, so kiln keeps a copy (https://github.com/nsgo-dev/nsgo-game/issues/3655); scenes older than version 4 are always 2D.
 func Has3D(doc *sceneformat.SceneDoc) bool {
 	if doc == nil || doc.Version < 4 {
 		return false
