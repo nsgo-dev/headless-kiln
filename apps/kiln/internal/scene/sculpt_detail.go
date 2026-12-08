@@ -1,0 +1,559 @@
+package scene
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// SculptDetail is one surface-detail layer of a primitive or a blend group: a noise or stripe pattern n in [-1, 1] that moves the surface along its normal by Amplitude * n, raising it where n is positive, optionally only inside Region with an edge Falloff wide.
+type SculptDetail struct {
+	Type      string        `yaml:"type"`      // fbm, ridged or stripes
+	Amplitude float64       `yaml:"amplitude"` // metres, > 0 and at most Scale/2
+	Scale     float64       `yaml:"scale"`     // metres, the feature wavelength: one noise lattice cell or one stripe period
+	Octaves   *int          `yaml:"octaves"`   // fbm and ridged only, 1..6, default 3
+	Seed      int64         `yaml:"seed"`      // default 0
+	Dir       *[3]float64   `yaml:"dir"`       // stripes only, required there: the direction the stripes vary along
+	Layer     string        `yaml:"layer"`     // mesh (default): the meshed surface moves
+	Region    *SculptRegion `yaml:"region"`    // optional mask, 1 inside the shape
+	Falloff   *float64      `yaml:"falloff"`   // metres, the region's edge width; defaults to Scale, and needs Region
+}
+
+// SculptRegion is the shape a detail layer is masked to: a sphere, ellipsoid, capsule or box with the keys a primitive of that shape takes, in the frame the layer is evaluated in.
+type SculptRegion struct {
+	Shape   string     `yaml:"shape"`
+	Pos     [3]float64 `yaml:"pos"`
+	Radius  float64    `yaml:"radius"`
+	RadiusB float64    `yaml:"radiusB"`
+	Radii   [3]float64 `yaml:"radii"`
+	Size    [3]float64 `yaml:"size"`
+	Round   float64    `yaml:"round"`
+	A       [3]float64 `yaml:"a"`
+	B       [3]float64 `yaml:"b"`
+	Rot     [3]float64 `yaml:"rot"`
+}
+
+// SculptMaxDetailLayers is the most detail layers one primitive or group carries.
+const SculptMaxDetailLayers = 4
+
+// Detail layer kinds.
+const (
+	detailFBM = iota
+	detailRidged
+	detailStripes
+)
+
+// sculptDetailMaxOctaves is the most octaves an fbm or ridged layer sums.
+const sculptDetailMaxOctaves = 6
+
+// detailLayer is one compiled detail layer, in the units of its frame: amp and scale as written, inv = 1/scale, seeds one lattice seed per octave, dir the unit stripe direction, region the mask shape (nil for none) and falloff its edge width.
+type detailLayer struct {
+	kind    uint8
+	amp     float64
+	scale   float64
+	inv     float64
+	octaves int
+	seeds   [sculptDetailMaxOctaves]uint64
+	dir     [3]float64
+	region  *compiledPrim
+	falloff float64
+}
+
+// compiledDetail is the detail layers of one primitive or group and the frame they are evaluated in: a sculpt-space point p is at R^T (p - origin) / s in the frame, so a primitive's detail moves, turns and scales with it (and with its repeat copy), and a mirrored half, evaluated at its reflected point, carries exactly the reflected detail. A group's frame is sculpt space itself, with the noise point folded to |p| on fold, the document's mirror axis (-1 for none), so a mirrored sculpt keeps a symmetric surface. amp is the most the layers can move the surface in sculpt units, s times the sum of their amplitudes.
+type compiledDetail struct {
+	layers  []detailLayer
+	origin  [3]float64
+	rotated bool
+	rot     [3][3]float64
+	s       float64
+	fold    int
+	amp     float64
+}
+
+// local maps the sculpt-space point (x, y, z) into the detail's frame.
+func (c *compiledDetail) local(x, y, z float64) [3]float64 {
+	d := [3]float64{x - c.origin[0], y - c.origin[1], z - c.origin[2]}
+	if c.fold >= 0 {
+		d[c.fold] = math.Abs(d[c.fold])
+	}
+	if c.rotated {
+		r := &c.rot
+		d = [3]float64{r[0][0]*d[0] + r[1][0]*d[1] + r[2][0]*d[2], r[0][1]*d[0] + r[1][1]*d[1] + r[2][1]*d[2], r[0][2]*d[0] + r[1][2]*d[1] + r[2][2]*d[2]}
+	}
+	if c.s != 1 {
+		d = scale3(d, 1/c.s)
+	}
+	return d
+}
+
+// displace is the distance d at (x, y, z) moved by the layers: d - s * sum of amp * mask * n, so a positive n raises the surface.
+func (c *compiledDetail) displace(d, x, y, z float64) float64 {
+	lp := c.local(x, y, z)
+	var sum float64
+	for i := range c.layers {
+		l := &c.layers[i]
+		m := 1.0
+		if l.region != nil {
+			dr := evalPrim(l.region, lp[0], lp[1], lp[2])
+			if dr >= l.falloff {
+				continue
+			}
+			if dr > 0 {
+				t := dr / l.falloff
+				m = 1 - t*t*(3-2*t)
+			}
+		}
+		sum += l.amp * m * l.value(lp)
+	}
+	return d - c.s*sum
+}
+
+// reach is how far the layers can move the surface anywhere in the ball of radius r about (x, y, z): the sum of the amplitudes of the layers whose region the ball can reach, in sculpt units. It is a hard bound, since every layer's n is clamped to [-1, 1] and its mask to [0, 1], so an interval bound widened by it holds without any assumption on how fast the noise changes.
+func (c *compiledDetail) reach(x, y, z, r float64) float64 {
+	lp := c.local(x, y, z)
+	lr := r / c.s
+	var a float64
+	for i := range c.layers {
+		l := &c.layers[i]
+		if l.region != nil {
+			if lo, _ := primInterval(l.region, lp[0], lp[1], lp[2], lr); lo >= l.falloff+sculptMargin(l.falloff) {
+				continue
+			}
+		}
+		a += l.amp
+	}
+	return a * c.s
+}
+
+// value is the layer's pattern at the frame point p, clamped to [-1, 1].
+func (l *detailLayer) value(p [3]float64) float64 {
+	var n float64
+	switch l.kind {
+	case detailStripes:
+		return math.Sin(2 * math.Pi * dot3(p, l.dir) * l.inv)
+	case detailRidged:
+		n = 1 - 2*math.Abs(l.fbm(p))
+	default:
+		n = l.fbm(p)
+	}
+	return max(-1, min(1, n))
+}
+
+// fbm is the sum over the octaves i of 0.5^i * perlin(2^i * p / scale), each octave on its own lattice seed, divided by the sum of 0.5^i.
+func (l *detailLayer) fbm(p [3]float64) float64 {
+	x, y, z := p[0]*l.inv, p[1]*l.inv, p[2]*l.inv
+	var sum, norm float64
+	w, f := 1.0, 1.0
+	for i := range l.octaves {
+		sum += w * perlin3(x*f, y*f, z*f, l.seeds[i])
+		norm += w
+		w *= 0.5
+		f *= 2
+	}
+	return sum / norm
+}
+
+// splitmix64 is the SplitMix64 finaliser: a bijective mix of the 64 bits of x.
+func splitmix64(x uint64) uint64 {
+	x += 0x9e3779b97f4a7c15
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	return x ^ (x >> 31)
+}
+
+// detailSeed is the lattice seed of octave oct of a layer seeded seed.
+func detailSeed(seed int64, oct int) uint64 {
+	return splitmix64(splitmix64(uint64(seed)) ^ uint64(oct+1)*0xd1b54a32d192ed03)
+}
+
+// latticeHash picks the gradient of lattice corner (ix, iy, iz) under seed.
+func latticeHash(ix, iy, iz int64, seed uint64) uint64 {
+	h := splitmix64(seed ^ uint64(ix))
+	h = splitmix64(h ^ uint64(iy))
+	return splitmix64(h ^ uint64(iz))
+}
+
+// gradDot is the dot product of (x, y, z) with the corner gradient h picks among the 12 edge vectors of improved Perlin noise.
+func gradDot(h uint64, x, y, z float64) float64 {
+	switch h % 12 {
+	case 0:
+		return x + y
+	case 1:
+		return -x + y
+	case 2:
+		return x - y
+	case 3:
+		return -x - y
+	case 4:
+		return x + z
+	case 5:
+		return -x + z
+	case 6:
+		return x - z
+	case 7:
+		return -x - z
+	case 8:
+		return y + z
+	case 9:
+		return -y + z
+	case 10:
+		return y - z
+	default:
+		return -y - z
+	}
+}
+
+// fade is improved Perlin noise's quintic 6t^5 - 15t^4 + 10t^3.
+func fade(t float64) float64 { return t * t * t * (t*(t*6-15) + 10) }
+
+func lerp(a, b, t float64) float64 { return a + t*(b-a) }
+
+// perlin3 is improved Perlin gradient noise at (x, y, z) on the lattice seed picks, in float64: integer corners at floor(p), one of the 12 edge gradients per corner from a SplitMix64 hash of its coordinates and the seed, and a quintic fade. It is a pure function of its arguments, with no tables, randomness or shared state.
+func perlin3(x, y, z float64, seed uint64) float64 {
+	fx, fy, fz := math.Floor(x), math.Floor(y), math.Floor(z)
+	ix, iy, iz := int64(fx), int64(fy), int64(fz)
+	x, y, z = x-fx, y-fy, z-fz
+	u, v, w := fade(x), fade(y), fade(z)
+	n000 := gradDot(latticeHash(ix, iy, iz, seed), x, y, z)
+	n100 := gradDot(latticeHash(ix+1, iy, iz, seed), x-1, y, z)
+	n010 := gradDot(latticeHash(ix, iy+1, iz, seed), x, y-1, z)
+	n110 := gradDot(latticeHash(ix+1, iy+1, iz, seed), x-1, y-1, z)
+	n001 := gradDot(latticeHash(ix, iy, iz+1, seed), x, y, z-1)
+	n101 := gradDot(latticeHash(ix+1, iy, iz+1, seed), x-1, y, z-1)
+	n011 := gradDot(latticeHash(ix, iy+1, iz+1, seed), x, y-1, z-1)
+	n111 := gradDot(latticeHash(ix+1, iy+1, iz+1, seed), x-1, y-1, z-1)
+	return lerp(lerp(lerp(n000, n100, u), lerp(n010, n110, u), v), lerp(lerp(n001, n101, u), lerp(n011, n111, u), v), w)
+}
+
+// detailFrame is the frame a compiled detail is evaluated in.
+type detailFrame struct {
+	origin  [3]float64
+	rotated bool
+	rot     [3][3]float64
+	s       float64
+	fold    int
+}
+
+// compileDetail validates the detail layers ds written at base ("primitives[i]" or "groups[g]", a repeat copy's "primitives[i]#j") and compiles them into frame, offsetting every seed by seedOffset (a repeat copy's index, so the copies differ). It returns nil for no layers.
+func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset int64) (*compiledDetail, error) {
+	if len(ds) == 0 {
+		return nil, nil
+	}
+	if len(ds) > SculptMaxDetailLayers {
+		return nil, sculptFieldErrFix(subPath(base, "detail"), fmt.Sprintf("keep at most %d layers, combining the ones that overlap", SculptMaxDetailLayers), "has %d detail layers, more than the %d a primitive or group may have", len(ds), SculptMaxDetailLayers)
+	}
+	c := &compiledDetail{origin: frame.origin, rotated: frame.rotated, rot: frame.rot, s: frame.s, fold: frame.fold}
+	if c.s == 0 {
+		c.s = 1
+	}
+	for k := range ds {
+		d := &ds[k]
+		field := func(key string) string { return subPath(base, "detail", k, key) }
+		if err := checkFinite(field("amplitude"), d.Amplitude); err != nil {
+			return nil, err
+		}
+		if err := checkFinite(field("scale"), d.Scale); err != nil {
+			return nil, err
+		}
+		l := detailLayer{amp: d.Amplitude, scale: d.Scale}
+		switch strings.ToLower(strings.TrimSpace(d.Type)) {
+		case "fbm":
+			l.kind = detailFBM
+		case "ridged":
+			l.kind = detailRidged
+		case "stripes":
+			l.kind = detailStripes
+		case "":
+			return nil, sculptFieldErr(subPath(base, "detail", k), "every detail layer needs a type: fbm, ridged or stripes")
+		default:
+			return nil, sculptFieldErr(field("type"), "unknown detail type %q (want fbm, ridged or stripes)", d.Type)
+		}
+		switch strings.ToLower(strings.TrimSpace(d.Layer)) {
+		case "", "mesh":
+		default:
+			return nil, sculptFieldErr(field("layer"), "unknown detail layer %q (want mesh)", d.Layer)
+		}
+		if d.Scale <= 0 {
+			return nil, sculptFieldErr(field("scale"), "must be positive, got %v", d.Scale)
+		}
+		if d.Amplitude <= 0 {
+			return nil, sculptFieldErr(field("amplitude"), "must be positive, got %v", d.Amplitude)
+		}
+		if d.Amplitude > d.Scale/2 {
+			return nil, sculptFieldErrFix(field("amplitude"), fmt.Sprintf("set amplitude to at most %.4g, or raise scale to at least %.4g", d.Scale/2, 2*d.Amplitude), "amplitude %v is more than half the scale %v, so the moved surface would fold over itself", d.Amplitude, d.Scale)
+		}
+		l.inv = 1 / d.Scale
+		l.octaves = 1
+		if l.kind == detailStripes {
+			if d.Octaves != nil {
+				return nil, sculptFieldErrFix(field("octaves"), "drop octaves", "stripes have one wavelength, so they take no octaves")
+			}
+			if d.Dir == nil {
+				return nil, sculptFieldErrFix(subPath(base, "detail", k), "set dir: [x, y, z], the direction the stripes vary along", "a stripes layer needs dir")
+			}
+		} else {
+			if d.Dir != nil {
+				return nil, sculptFieldErrFix(field("dir"), "drop dir", "only stripes have a direction, not %s", strings.ToLower(strings.TrimSpace(d.Type)))
+			}
+			l.octaves = 3
+			if d.Octaves != nil {
+				if *d.Octaves < 1 || *d.Octaves > sculptDetailMaxOctaves {
+					return nil, sculptFieldErr(field("octaves"), "must be between 1 and %d, got %d", sculptDetailMaxOctaves, *d.Octaves)
+				}
+				l.octaves = *d.Octaves
+			}
+		}
+		if d.Dir != nil {
+			if err := checkFinite(field("dir"), d.Dir[:]...); err != nil {
+				return nil, err
+			}
+			n := norm3(*d.Dir)
+			if n < 1e-12 {
+				return nil, sculptFieldErr(field("dir"), "must not be zero length")
+			}
+			l.dir = scale3(*d.Dir, 1/n)
+		}
+		for i := range l.octaves {
+			l.seeds[i] = detailSeed(d.Seed+seedOffset, i)
+		}
+		if d.Falloff != nil {
+			if err := checkFinite(field("falloff"), *d.Falloff); err != nil {
+				return nil, err
+			}
+			if d.Region == nil {
+				return nil, sculptFieldErrFix(field("falloff"), "drop falloff, or add a region it softens the edge of", "falloff is the width of a region's edge, and the layer has no region")
+			}
+			if *d.Falloff <= 0 {
+				return nil, sculptFieldErr(field("falloff"), "must be positive, got %v", *d.Falloff)
+			}
+		}
+		if d.Region != nil {
+			reg, err := compileRegion(subPath(base, "detail", k, "region"), d.Region)
+			if err != nil {
+				return nil, err
+			}
+			l.region = reg
+			l.falloff = d.Scale
+			if d.Falloff != nil {
+				l.falloff = *d.Falloff
+			}
+		}
+		c.layers = append(c.layers, l)
+		c.amp += l.amp
+	}
+	c.amp *= c.s
+	return c, nil
+}
+
+// compileRegion validates a detail layer's region at field and compiles it as a primitive in the layer's frame.
+func compileRegion(field string, r *SculptRegion) (*compiledPrim, error) {
+	sub := func(key string) string { return field + "." + key }
+	for _, fv := range []struct {
+		key string
+		vs  []float64
+	}{
+		{"pos", r.Pos[:]}, {"radius", []float64{r.Radius}}, {"radiusB", []float64{r.RadiusB}}, {"radii", r.Radii[:]}, {"size", r.Size[:]}, {"round", []float64{r.Round}}, {"a", r.A[:]}, {"b", r.B[:]}, {"rot", r.Rot[:]},
+	} {
+		if err := checkFinite(sub(fv.key), fv.vs...); err != nil {
+			return nil, err
+		}
+	}
+	sh := strings.ToLower(strings.TrimSpace(r.Shape))
+	// uses lists the keys each shape reads; a region setting any other refuses it, as a primitive does.
+	uses := map[string][]string{
+		"sphere":    {"pos", "radius", "rot"},
+		"ellipsoid": {"pos", "radii", "rot"},
+		"capsule":   {"a", "b", "radius", "radiusB", "rot"},
+		"box":       {"pos", "size", "round", "rot"},
+	}
+	keys, ok := uses[sh]
+	if !ok {
+		return nil, sculptFieldErr(sub("shape"), "a detail region is a sphere, ellipsoid, capsule or box, got %q", r.Shape)
+	}
+	for _, kv := range []struct {
+		key string
+		set bool
+	}{
+		{"pos", r.Pos != [3]float64{}}, {"radius", r.Radius != 0}, {"radiusB", r.RadiusB != 0}, {"radii", r.Radii != [3]float64{}}, {"size", r.Size != [3]float64{}}, {"round", r.Round != 0}, {"a", r.A != [3]float64{}}, {"b", r.B != [3]float64{}},
+	} {
+		if kv.set && !slices.Contains(keys, kv.key) {
+			return nil, sculptFieldErr(sub(kv.key), "a %s region has no %s", sh, kv.key)
+		}
+	}
+	cp := &compiledPrim{shape: sh, pos: r.Pos, bone: -1, mirrorBone: -1, group: -1}
+	switch sh {
+	case "sphere":
+		if r.Radius <= 0 {
+			return nil, sculptFieldErr(sub("radius"), "region radius must be positive")
+		}
+		cp.r1 = r.Radius
+	case "ellipsoid":
+		if r.Radii[0] <= 0 || r.Radii[1] <= 0 || r.Radii[2] <= 0 {
+			return nil, sculptFieldErr(sub("radii"), "region radii must be positive")
+		}
+		cp.radii = r.Radii
+	case "capsule":
+		if r.Radius <= 0 {
+			return nil, sculptFieldErr(sub("radius"), "region radius must be positive")
+		}
+		if r.RadiusB < 0 {
+			return nil, sculptFieldErr(sub("radiusB"), "must not be negative, got %v", r.RadiusB)
+		}
+		r2 := r.RadiusB
+		if r2 == 0 {
+			r2 = r.Radius
+		}
+		cp.a, cp.b, cp.r1, cp.r2 = r.A, r.B, r.Radius, r2
+		if r.Rot != [3]float64{} {
+			rot := sculptRotation(r.Rot)
+			mid := scale3([3]float64{r.A[0] + r.B[0], r.A[1] + r.B[1], r.A[2] + r.B[2]}, 0.5)
+			cp.a, cp.b = rotateAbout(rot, mid, r.A), rotateAbout(rot, mid, r.B)
+		}
+	case "box":
+		if r.Size[0] <= 0 || r.Size[1] <= 0 || r.Size[2] <= 0 {
+			return nil, sculptFieldErr(sub("size"), "region size must be positive")
+		}
+		if r.Round < 0 {
+			return nil, sculptFieldErr(sub("round"), "must not be negative, got %v", r.Round)
+		}
+		cp.halfSize = scale3(r.Size, 0.5)
+		cp.round = r.Round
+	}
+	if r.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box") {
+		cp.rotated, cp.rot = true, sculptRotation(r.Rot)
+	}
+	return cp, nil
+}
+
+// primDetailFrame is the frame a primitive's detail is evaluated in: its own rot after its repeat copy's turn and scale, about pos (a capsule's midpoint, a tube's written centroid moved with the copy), after any snap has moved a rigid shape.
+func primDetailFrame(p *SculptPrimitive, cp *compiledPrim, xf *repeatXform) detailFrame {
+	fr := detailFrame{s: 1, fold: -1}
+	if p.Rot != [3]float64{} {
+		fr.rotated, fr.rot = true, sculptRotation(p.Rot)
+	}
+	if xf != nil && xf.geom {
+		fr.s = xf.s
+		if xf.rotated {
+			if fr.rotated {
+				fr.rot = mulMat3(xf.r, fr.rot)
+			} else {
+				fr.rotated, fr.rot = true, xf.r
+			}
+		}
+	}
+	switch cp.shape {
+	case "capsule":
+		fr.origin = scale3([3]float64{cp.a[0] + cp.b[0], cp.a[1] + cp.b[1], cp.a[2] + cp.b[2]}, 0.5)
+	case "tube":
+		fr.origin = repeatPivot(p)
+		if xf != nil {
+			fr.origin = xf.point(fr.origin)
+		}
+	default:
+		fr.origin = cp.pos
+	}
+	return fr
+}
+
+// primDetail is primitive cp's detail displacement of its own distance d at (x, y, z), or d when the field evaluates no detail.
+func (f *SculptField) primDetail(cp *compiledPrim, d, x, y, z float64) float64 {
+	if cp.detail == nil || f.noDetail {
+		return d
+	}
+	return cp.detail.displace(d, x, y, z)
+}
+
+// detailReach is how far primitive cp's detail can move its surface in the ball of radius r about (x, y, z) or, when it mirrors, about the reflected centre (mx, my, mz): the wider of the two, which widens the hard union of both halves' intervals.
+func (f *SculptField) detailReach(cp *compiledPrim, x, y, z, mx, my, mz, r float64) float64 {
+	if cp.detail == nil || f.noDetail {
+		return 0
+	}
+	a := cp.detail.reach(x, y, z, r)
+	if cp.mirrorAxis != "" {
+		a = max(a, cp.detail.reach(mx, my, mz, r))
+	}
+	return a
+}
+
+// groupDetail is group g's detail displacement of its folded field gd at (x, y, z), or gd when the field evaluates no detail.
+func (f *SculptField) groupDetail(g *compiledGroup, gd, x, y, z float64) float64 {
+	if g.detail == nil || f.noDetail {
+		return gd
+	}
+	return g.detail.displace(gd, x, y, z)
+}
+
+// groupDetailReach is how far group g's detail can move its surface in the ball of radius r about (x, y, z).
+func (f *SculptField) groupDetailReach(g *compiledGroup, x, y, z, r float64) float64 {
+	if g.detail == nil || f.noDetail {
+		return 0
+	}
+	return g.detail.reach(x, y, z, r)
+}
+
+// sculptDetailMinVoxels and sculptDetailMinOctaveVoxels are how many voxels a mesh layer's wavelength and its finest octave's must span for the grid to draw them rather than alias them into blotches.
+const (
+	sculptDetailMinVoxels       = 4
+	sculptDetailMinOctaveVoxels = 2
+)
+
+// detailNeeds is the smallest voxel that samples layer l of a detail scaled by s: 1/4 of its wavelength and 1/2 of its finest octave's.
+func detailNeeds(l *detailLayer, s float64) float64 {
+	scale := l.scale * s
+	finest := scale / math.Pow(2, float64(l.octaves-1))
+	return min(scale/sculptDetailMinVoxels, finest/sculptDetailMinOctaveVoxels)
+}
+
+// SculptDetailDiagnostics warns, with sculpt-detail-undersampled on the layer's line, about every mesh detail layer whose wavelength is under 4 voxels or whose finest octave is under 2, which the grid aliases into blotches or loses. A repeated primitive's layer is reported once, for the first copy that undersamples it. The fix names the resolution that samples it.
+func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	seen := map[[2]int]bool{}
+	check := func(owner string, key [2]int, c *compiledDetail) {
+		for k := range c.layers {
+			l := &c.layers[k]
+			need := detailNeeds(l, c.s)
+			if need >= f.voxel || seen[[2]int{key[0], key[1]*SculptMaxDetailLayers + k}] {
+				continue
+			}
+			seen[[2]int{key[0], key[1]*SculptMaxDetailLayers + k}] = true
+			field := subPath(owner, "detail", k)
+			line, col := sculptFindField(data, field)
+			fix := ""
+			for res := f.res + 1; res <= SculptMaxResolution; res++ {
+				if _, v := sculptPadVoxel(f.span, f.inflation, res); v <= need {
+					fix = fmt.Sprintf("set resolution to %d or more, or raise the layer's scale", res)
+					break
+				}
+			}
+			if fix == "" {
+				fix = fmt.Sprintf("raise the layer's scale: even resolution %d cannot sample it", SculptMaxResolution)
+			}
+			kind := [...]string{"fbm", "ridged", "stripes"}[l.kind]
+			out = append(out, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeSculptDetailUndersampled,
+				Stage:    diag.StageBuild,
+				File:     file,
+				Line:     line,
+				Column:   col,
+				Field:    field,
+				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", field, kind, l.scale*c.s, l.octaves, need, f.res, f.voxel),
+				Fix:      fix,
+			})
+		}
+	}
+	for i := range f.prims {
+		if c := f.prims[i].detail; c != nil {
+			check(f.paths[i], [2]int{0, f.srcs[i]}, c)
+		}
+	}
+	for g := range f.groups {
+		if c := f.groups[g].detail; c != nil {
+			check(fmt.Sprintf("groups[%d]", g), [2]int{1, g}, c)
+		}
+	}
+	return out
+}

@@ -190,6 +190,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)
+		doc.Diagnostics = append(doc.Diagnostics, scene.SculptDetailDiagnostics(inPath, raw, field)...)
 		// The file's triangles budget applies unless a flag sets the decimation.
 		if targetTris == 0 && decimate == 0 {
 			targetTris = sdoc.Triangles

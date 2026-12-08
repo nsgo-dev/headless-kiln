@@ -438,7 +438,7 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `materials` | Optional named materials, each a `name` and its own `color`, `roughness` and `metallic`; a key it leaves out falls back to the document's. The name `default` is reserved for the document's material. |
 | `bones` | Optional skeleton, each bone a `name`, a `head` and a `tail` (where the joint sits and where the bone points), a `parent` naming a bone listed before it (a root without), and a `frame` whose coordinates `head` and `tail` are written in (sculpt space without). At most 128 bones; see [Rigging a sculpt](#rigging-a-sculpt). |
 | `skinBlend` | The radius in metres over which bone weights blend between primitives, independent of their `k`; the larger of `smoothness` and two voxels when absent. |
-| `groups` | Optional blend groups, each a `name`, an `op` (`union`, the default, `subtract` or `intersect`), a `k` (the document's `smoothness` when absent) and a `colorBlend`, which say how the group as a whole joins the sculpt, and a `frame` for the members that set none; primitives join one with `group`. A union group can instead be a surface of its own with `surface: separate` (`fused`, the default, folds it into the sculpt's surface), as one shell of the whole group or, with `shells: member`, one shell per member, sampled at its own `resolution` (12 to 1024, the document's when absent) and smoothed by its own `smooth` (0 to 50 Taubin iterations, 0 when absent). At most 256; see [Blend groups](#blend-groups) and [Separate shells](#separate-shells). |
+| `groups` | Optional blend groups, each a `name`, an `op` (`union`, the default, `subtract` or `intersect`), a `k` (the document's `smoothness` when absent) and a `colorBlend`, which say how the group as a whole joins the sculpt, a `frame` for the members that set none, and a `detail` that moves its whole surface ([Surface detail](#surface-detail)); primitives join one with `group`. A union group can instead be a surface of its own with `surface: separate` (`fused`, the default, folds it into the sculpt's surface), as one shell of the whole group or, with `shells: member`, one shell per member, sampled at its own `resolution` (12 to 1024, the document's when absent) and smoothed by its own `smooth` (0 to 50 Taubin iterations, 0 when absent). At most 256; see [Blend groups](#blend-groups) and [Separate shells](#separate-shells). |
 | `frames` | Optional local coordinate systems, each a `name`, a `parent` naming a frame listed before it, a `pos`, a `rot` and a uniform `scale`, that primitives, groups and bones are written in with `frame`. At most 256; see [Frames and poses](#frames-and-poses). |
 | `poses` | Optional named poses, each a map of frame names to the `rot` and `pos` that replace the frame's own while `kiln sculpt -pose <name>` builds the mesh. |
 | `profiles` | Optional named tube profiles, each a `name` and any of `radius`, `width`, `twist`, `section` and `edge`, that a tube written with `from` takes with `profile`; one named `leaf`, `quill`, `horn` or `blade` replaces the built-in profile of that name. At most 256; see [Tubes and ribbons](#tubes-and-ribbons). |
@@ -466,6 +466,7 @@ Each primitive has a `shape` and the keys that shape reads:
 - `group` names the blend group the primitive folds into: its `op` and `k` then blend it with the group's members before it, and the group's own `op` and `k` blend the group into the sculpt.
 - `snap` places the primitive at a set distance from the solid the primitives before it built; see [Snapping to the surface](#snapping-to-the-surface).
 - `frame` names the frame the primitive is written in, so its positions, directions and lengths are that frame's, its group's `frame` when absent, and sculpt space without either; see [Frames and poses](#frames-and-poses).
+- `detail` moves the primitive's surface by noise or stripes, the small forms a smooth blend lacks; see [Surface detail](#surface-detail).
 - `bone` names the bone the primitive's surface follows, and `mirrorBone`, on a mirrored primitive only, the bone its reflection follows (`bone` when absent), such as `arm.L` and `arm.R`.
 
 Colours blend across each primitive's `colorBlend`, which is its `k` unless the file sets one: where a primitive meets the primitives before it their colours mix over its band, and away from any blend each primitive keeps its own. So an edge follows the later primitive's `colorBlend`, and the first primitive's changes nothing. A `colorBlend` narrower than `k` keeps a smooth shape join with a crisp colour edge, for markings, beaks, eyes, stripes and spots, and a wider one spreads a soft gradient over a hard join, for blush or dusting; it changes neither the surface nor the bone weights. When the primitives' colours differ, the mesh carries them as per-vertex colours (glTF `COLOR_0`) and every material's base colour is white, since glTF multiplies the two. A vertex colour is the field's colour at the vertex, and a triangle interpolates its corners' colours, so a colour edge is only as sharp as the triangles it crosses: after `triangles` or `-decimate` leaves large triangles, it smears across them. With `-color-texture` and a size, a power of two from 64 to 2048, the colours are baked instead into one base-colour texture every material samples, over UVs unwrapped before the mesh is split by material, and the `.glb` carries no `COLOR_0`. Each texel takes the colour the field gives at its own point on the final surface, so a colour edge in the texture is as crisp as `colorBlend` and the texel size allow wherever the vertices fell; a crisp colour edge on a decimated sculpt needs `-color-texture`. When the primitives use more than one material, each triangle goes to the material that owns most of the surface at its centre over the same `colorBlend` weights, so the roughness and metallic change along triangle edges in the middle of the band whatever the texture, and the `.glb` holds one primitive per material, in the order of `materials` after the document's own, named `<name>_<material>`. Colours and materials are evaluated after `-smooth`, `-decimate` and the other modifiers, on the final vertices, and `-json` reports `materials` (each with its triangle count) and `vertexColors`, and, with a texture, `colorTexture` with its `size`, the `coverage` of its texels by triangles and `sampling: field`. The UV charts are packed to fill that texture with 8 texels between them, so every chart keeps texels of its own; when the charts do not fit the size, `kiln sculpt` reports a `sculpt-color-texture-size` error and writes nothing, and `auto` tries 1024 and 2048 before it gives up. When every primitive has the same colour there is nothing to bake: a size still unwraps the UVs, and `kiln sculpt` reports a `sculpt-color-texture-skipped` info. An `.obj` or `.stl` keeps neither and is written as one watertight mesh, which `kiln sculpt` reports as an `export-attribute-dropped` warning.
@@ -974,6 +975,53 @@ primitives:
 - Every copy counts towards the limits, such as the 65,536 straight pieces of a sculpt's tubes, and a sculpt may have at most 4,096 primitives once its repeats are expanded.
 - A copy is named `primitives[i]#j` in diagnostics and `-json` (`snaps`, `paints`, `owners`), followed by `(name#j)` when the primitive has a `name`, such as `primitives[1]#4.pos` for the last copy's snapped anchor, and placed on the authored key's line, or on the `repeat` line for the copy as a whole: `sculpt-thin-feature` warns about each copy that `scale` takes below two voxels by its own name. The rounded-tip info of a repeated tube, like the feathers above, is reported once, for the first copy with such a tip. A repeated primitive's `colorBlend` is warned about by `sculpt-color-blend-ignored` only when it changes no copy: copy #0 of a repeated first primitive or first group member starts the solid, but the later copies have an edge that blends over it.
 
+### Surface detail
+
+Smooth blends give a soft clay surface. `detail` adds the small forms on top of it: pores, bark, hammered metal, wrinkles, creases, ribs and grooves. Each entry is one layer, a pattern n between -1 and 1 that moves the surface along its normal by `amplitude` × n, out where n is positive. A primitive or a group carries at most 4 layers. Here a stone gets a lumpy fbm surface and, around one spot, sharp ridged cracks:
+
+<!-- kiln: stone.sculpt.yaml -->
+```yaml
+version: 1
+name: stone
+resolution: 160
+color: '#8a8378'
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.2, 0]
+    radii: [0.3, 0.2, 0.25]
+    detail:
+      - type: fbm
+        amplitude: 0.012
+        scale: 0.12
+        seed: 4
+      - type: ridged
+        amplitude: 0.006
+        scale: 0.05
+        octaves: 2
+        region:
+          shape: sphere
+          pos: [0.15, 0.1, 0.1]
+          radius: 0.12
+        falloff: 0.04
+```
+
+| Key | Meaning |
+| --- | --- |
+| `type` | `fbm`: smooth gradient noise summed over octaves, for lumps, pores and bark. `ridged`: 1 − 2·abs(fbm), sharp crests between soft hollows, for creases, wrinkles and cracks. `stripes`: sin(2π · p·`dir` / `scale`), for ribs, grooves and bands. |
+| `amplitude` | How far the surface moves, in metres, positive and at most `scale` / 2; more would fold the surface over itself. |
+| `scale` | The feature size in metres: one noise cell, or one stripe period. |
+| `octaves` | `fbm` and `ridged` only: 1 to 6 (3 when absent). Each octave is half the size and half the amplitude of the one before. |
+| `seed` | An integer (0 when absent) that picks another pattern of the same kind. |
+| `dir` | `stripes` only, and required there: `[x, y, z]`, the direction the stripes change along. |
+| `layer` | `mesh` (the default): the sampled surface moves. |
+| `region` | Optional: a `sphere`, `ellipsoid`, `capsule` or `box` with the keys that shape takes as a primitive (`pos`, `radius`, `radii`, `size`, `round`, `a`, `b`, `radiusB`, `rot`). The layer is full inside it and fades out across `falloff`. |
+| `falloff` | With `region` only: the width in metres of the region's edge, `scale` when absent. |
+
+- A primitive's detail lives in the primitive's own frame: the pattern, `dir` and `region` are measured from its `pos` (a capsule's midpoint, a tube's centroid) along its own axes after `rot`, so the detail moves and turns with it, and `kiln fit` moving it does not make the pattern swim. A mirrored primitive's reflection carries the reflected detail, so the mesh stays exactly symmetric. Each copy of a `repeat` carries the detail moved, turned and scaled with it, its `amplitude` and `scale` included, with its `seed` raised by the copy's index so no two copies look the same.
+- A group's detail moves the group's whole blended surface, in sculpt space; with the document's `mirror` its pattern is reflected at the plane, which leaves a faint crease on the plane where the pattern meets its reflection.
+- Detail is part of the surface, so it is bounded exactly: the sampled box grows by the amplitudes, colours and bone weights follow the moved surface, and `kiln compare` and `kiln fit` see it. `snap` targets the surface without detail, so a snapped part sits within the target's amplitude of the surface the mesh draws.
+- The grid has to sample the pattern: a layer needs at least 4 voxels across its `scale` and 2 across its finest octave (`scale` / 2^(`octaves` − 1)), and `kiln sculpt` warns `sculpt-detail-undersampled` on a layer that has fewer, naming the resolution that samples it. Detail adds a few noise evaluations per sample for each layer near the surface, so the stone above takes about as long as without it.
+
 ### Rigging a sculpt
 
 With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
@@ -1392,6 +1440,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-paint-unused` | build | warning | A sculpt's paint primitive (`op: paint`) colours no vertex of the final mesh: its shape misses the surface, or lies wholly inside the solid deeper than half its `colorBlend`. The fix is to move or grow the shape so it crosses the surface, or to widen its `colorBlend`. |
 | `sculpt-shell-empty` | build | warning | A shell of a sculpt's separate group (`surface: separate`) extracts no surface, so the mesh has nothing of it: its cuts remove its members entirely. The warning is on the group's line, or the member's with `shells: member`. The fix is to check the group's cuts, or drop the group. |
 | `sculpt-sharp-unused` | build | info | A sculpt primitive sets `sharp: true`, but no vertex near its surface came out on a crease or corner, so `sharp` changes nothing: it joins the solid with a `k` above 0 (its own, or the document's `smoothness` when it sets none), its surface meets nothing at an angle and has no edge the resolution resolves, a later primitive or group with a `k` above 0 rounds it, or a box `round` wider than about two voxels makes its edges round. The fix is `k: 0` on the primitive for a crisp join, a smaller `round`, a higher resolution, or dropping `sharp` where the shape is meant to be smooth. |
+| `sculpt-detail-undersampled` | build | warning | A sculpt's detail layer is finer than the grid samples: its `scale` spans fewer than 4 voxels, or its finest octave fewer than 2, so the mesh aliases it into blotches or loses it. The fix names the resolution that samples it, or a larger `scale`. |
 | `sculpt-empty-group` | build | warning | A sculpt declares a blend group no primitive joins with `group`, so the group changes nothing. The fix is `group: <name>` on the primitives that belong to it, or dropping the group. |
 | `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |
 | `export-attribute-dropped` | export | warning | The output file cannot carry something the meshes have: an `.obj` or `.stl` writes no materials, so it drops every material map, the base colour map included, as well as skins (the rest pose is written) and vertex colours, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped of the meshes and their materials, such as a KTX2-only texture or a custom shader. `kiln mesh` writes the visible meshes only, so the cameras, lights and other scene objects it leaves out are not reported. |
