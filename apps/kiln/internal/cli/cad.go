@@ -43,6 +43,7 @@ type cadResult struct {
 	File          string                        `json:"file,omitempty"`
 	Format        string                        `json:"format,omitempty"`
 	Preview       string                        `json:"preview,omitempty"`
+	Fast          bool                          `json:"fast,omitempty"`
 	Bytes         int                           `json:"bytes,omitempty"`
 	Units         string                        `json:"units,omitempty"`
 	Triangles     int                           `json:"triangles"`
@@ -68,6 +69,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		preview  string
+		fast     bool
 		unwrapUV bool
 		center   bool
 		ground   bool
@@ -76,6 +78,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
+	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh")
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
@@ -249,7 +252,18 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if preview != "" {
 				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
-				img, _ := render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
+				var img *image.RGBA
+				if fast {
+					img, _, _ = render.FastPreview(sc.Built, cam, render.FastPreviewOptions{
+						W:       prevSz.W,
+						H:       prevSz.H,
+						Shading: render.ShadingMatcap,
+						Matcap:  render.MatcapClay,
+					})
+					doc.Fast = true
+				} else {
+					img, _ = render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
+				}
 				if err := writePNGFile(preview, img); err != nil {
 					return err
 				}

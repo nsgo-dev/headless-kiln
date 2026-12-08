@@ -1,0 +1,1154 @@
+package render
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// ShadingSilhouette renders a high-contrast foreground/background silhouette in FastPreview.
+const ShadingSilhouette = "silhouette"
+
+const (
+	fastTileSize     = 32
+	fastTilePixels   = fastTileSize * fastTileSize
+	fastNearEps      = float32(1e-4)
+	fastParallelVert = 4096
+)
+
+// FastPreviewOptions configures FastPreview, Kiln's pure-Go multi-core tile rasterizer
+// for rapid high-poly (200k-1M+ triangle) modeling-loop inspection.
+type FastPreviewOptions struct {
+	// W and H are the full frame dimensions in pixels.
+	W, H int
+	// Region optionally crops output to a sub-rectangle of W x H. Empty renders the full frame.
+	Region image.Rectangle
+	// Shading selects "lit" (default), "clay", "matcap", "normal", "silhouette", "unlit", or "depth".
+	Shading string
+	// Matcap selects the MatCap preset ("clay", "pearl", "chrome", "normal") when Shading == ShadingMatcap.
+	Matcap string
+	// Transparent leaves background pixels at alpha 0 instead of filling with ClearColor.
+	Transparent bool
+	// Cavity enables a lightweight screen-space cavity and depth-silhouette accent for clay/matcap/lit.
+	// Nil defaults to true.
+	Cavity *bool
+	// Workers sets the parallel worker count; <= 0 uses runtime.GOMAXPROCS(0).
+	Workers int
+}
+
+// ValidateFastShading reports whether s is a shading mode accepted by FastPreview.
+func ValidateFastShading(s string) error {
+	switch s {
+	case "", ShadingLit, ShadingClay, ShadingMatcap, ShadingNormal, ShadingSilhouette, ShadingUnlit, ShadingDepth:
+		return nil
+	default:
+		return fmt.Errorf("render: fast preview shading %q must be lit, clay, matcap, normal, silhouette, unlit or depth", s)
+	}
+}
+
+type fpPartInfo struct {
+	nmap        *lookdevNormalMap
+	baseColor   [3]float32
+	hasVCol     bool
+	doubleSided bool
+	cullFront   bool
+}
+
+type fpVertex struct {
+	clipX, clipY, clipZ, clipW float32
+	scrX, scrY, scrZ, invW     float32
+	nx, ny, nz                 float32
+	u, v                       float32
+	tx, ty, tz, tw             float32
+	r, g, b                    float32
+	outcode                    uint8
+}
+
+type fpTri struct {
+	x0, y0, z0, invW0  float32
+	x1, y1, z1, invW1  float32
+	x2, y2, z2, invW2  float32
+	nx0, ny0, nz0      float32
+	nx1, ny1, nz1      float32
+	nx2, ny2, nz2      float32
+	u0, v0             float32
+	u1, v1             float32
+	u2, v2             float32
+	tx0, ty0, tz0, tw0 float32
+	tx1, ty1, tz1, tw1 float32
+	tx2, ty2, tz2, tw2 float32
+	r0, g0, b0         float32
+	r1, g1, b1         float32
+	r2, g2, b2         float32
+	area               float32
+	minX, maxX         int32
+	minY, maxY         int32
+	partIdx            int32
+}
+
+type fpClipVert struct {
+	clipX, clipY, clipZ, clipW float32
+	nx, ny, nz                 float32
+	u, v                       float32
+	tx, ty, tz, tw             float32
+	r, g, b                    float32
+}
+
+const (
+	ocLeft   uint8 = 1 << 0
+	ocRight  uint8 = 1 << 1
+	ocBottom uint8 = 1 << 2
+	ocTop    uint8 = 1 << 3
+	ocNear   uint8 = 1 << 4
+	ocFar    uint8 = 1 << 5
+)
+
+// FastPreview renders b through cam using a pure-Go multi-core deferred visibility-buffer
+// tile rasterizer. Output pixels are strictly deterministic within a GOARCH regardless of
+// goroutine scheduling. Returns ErrEmptyRender alongside the cleared image when no geometry
+// is visible.
+func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptions) (*image.RGBA, Stats, error) {
+	start := time.Now()
+	if b == nil {
+		return nil, Stats{}, errors.New("render: nil scene")
+	}
+	if cam == nil {
+		return nil, Stats{}, errors.New("render: nil camera")
+	}
+	if opts.W <= 0 || opts.H <= 0 {
+		return nil, Stats{}, fmt.Errorf("render: size %dx%d must be positive", opts.W, opts.H)
+	}
+	frame := image.Rect(0, 0, opts.W, opts.H)
+	region := opts.Region
+	if region == (image.Rectangle{}) {
+		region = frame
+	} else if region.Empty() || !region.In(frame) {
+		return nil, Stats{}, fmt.Errorf("render: region %v must be non-empty and inside %dx%d", region, opts.W, opts.H)
+	}
+	shading := opts.Shading
+	if shading == "" {
+		shading = ShadingLit
+	}
+	if err := ValidateFastShading(shading); err != nil {
+		return nil, Stats{}, err
+	}
+	matcap := opts.Matcap
+	if matcap == "" {
+		matcap = MatcapClay
+	}
+	if err := ValidateMatcap(matcap); err != nil {
+		return nil, Stats{}, fmt.Errorf("render: %w", err)
+	}
+
+	w, h := region.Dx(), region.Dy()
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	if !opts.Transparent {
+		bg := rgba8(ClearColor)
+		for i := 0; i < len(out.Pix); i += 4 {
+			out.Pix[i+0], out.Pix[i+1], out.Pix[i+2], out.Pix[i+3] = bg.R, bg.G, bg.B, bg.A
+		}
+	}
+
+	workers := opts.Workers
+	if workers <= 0 {
+		workers = runtime.GOMAXPROCS(0)
+	}
+	if workers < 1 {
+		workers = 1
+	}
+
+	vp := cam.ViewProj()
+	frustum := cam.Frustum()
+	camRight := cam.Right().Norm()
+	camUp := cam.Up().Norm()
+	camBack := cam.Forward().Scale(-1).Norm()
+	fw, fh := float32(opts.W), float32(opts.H)
+	offX, offY := float32(region.Min.X), float32(region.Min.Y)
+
+	useNormalMap := shading == ShadingMatcap || shading == ShadingClay || shading == ShadingNormal || shading == ShadingLit
+	useColor := shading == ShadingLit || shading == ShadingUnlit
+	useCavity := true
+	if opts.Cavity != nil {
+		useCavity = *opts.Cavity
+	}
+	if shading == ShadingNormal || shading == ShadingSilhouette || shading == ShadingUnlit || shading == ShadingDepth {
+		useCavity = false
+	}
+
+	stats := Stats{
+		Width:  w,
+		Height: h,
+		SS:     1,
+		MSAA:   1,
+	}
+
+	maps := lookdevNormalMaps{}
+	var parts []fpPartInfo
+	var tris []fpTri
+	var jointMats []math3d.Mat4
+	var verts []fpVertex
+
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
+			continue
+		}
+		stats.TotalItems += len(d.Parts)
+
+		// Drawable-level frustum culling for rigid objects with explicit non-empty bounds.
+		if d.Skin == nil && d.Node.LocalBounds != (math3d.AABB{}) {
+			wb := d.Node.WorldBounds()
+			if wb.Min.X <= wb.Max.X && wb.Min.Y <= wb.Max.Y && wb.Min.Z <= wb.Max.Z {
+				if d.ExtraCullMargin > 0 {
+					m := d.ExtraCullMargin
+					wb.Min = wb.Min.Sub(math3d.Vec3{X: m, Y: m, Z: m})
+					wb.Max = wb.Max.Add(math3d.Vec3{X: m, Y: m, Z: m})
+				}
+				if !frustum.IntersectsAABB(wb) {
+					stats.CulledItems += len(d.Parts)
+					continue
+				}
+			}
+		}
+
+		wm := d.Node.WorldMatrix()
+		nMat := lookdevNormalMatrix(wm)
+		mvp := vp.Mul(wm)
+		flipRigid := mat3Det(wm) < 0
+
+		if d.Skin != nil {
+			jointMats = d.Skin.JointMatrices(jointMats[:0], nil)
+		}
+
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			m := p.Mesh
+			nv := len(m.Positions)
+			if nv < 3 {
+				stats.CulledItems++
+				continue
+			}
+
+			indexed := len(m.Indices) >= 3
+			triCount := nv / 3
+			if indexed {
+				triCount = len(m.Indices) / 3
+			}
+			if triCount == 0 {
+				stats.CulledItems++
+				continue
+			}
+
+			stats.VisibleItems++
+			stats.DrawCalls++
+			stats.Triangles += uint64(triCount)
+
+			var nmap *lookdevNormalMap
+			if useNormalMap {
+				nmap = maps.get(p)
+			}
+			hasNorm := len(m.Normals) == nv
+			hasUV := nmap != nil && len(m.UVs) == nv
+			hasTan := nmap != nil && len(m.Tangents) == nv
+			hasVCol := useColor && len(p.VertexColors) == nv && (d.Skin == nil || p.Skin == nil)
+			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
+
+			bc := partLinearBaseColor(p.Material.BaseColor)
+			partIdx := int32(len(parts))
+			parts = append(parts, fpPartInfo{
+				nmap:        nmap,
+				baseColor:   bc,
+				hasVCol:     hasVCol,
+				doubleSided: p.Material.DoubleSided,
+				cullFront:   p.Material.CullFront,
+			})
+
+			if cap(verts) < nv {
+				verts = make([]fpVertex, nv)
+			} else {
+				verts = verts[:nv]
+			}
+
+			transformVertRange := func(lo, hi int) {
+				for vi := lo; vi < hi; vi++ {
+					pos := m.Positions[vi]
+					var clip math3d.Vec4
+					var wn math3d.Vec3
+					var wt math3d.Vec4
+
+					if skinned {
+						jm := blendSkinMatrix(p.Skin.Joints[vi], p.Skin.Weights[vi], jointMats)
+						wp := jm.TransformPoint(pos)
+						clip = vp.MulVec4(wp.Vec4(1))
+						if hasNorm {
+							wn = transformVec3Dir(jm, m.Normals[vi])
+							if wn.LenSq() > 1e-12 {
+								wn = wn.Norm()
+							}
+						}
+						if hasTan {
+							tg := m.Tangents[vi]
+							td := transformVec3Dir(jm, math3d.Vec3{X: tg.X, Y: tg.Y, Z: tg.Z})
+							wt = math3d.Vec4{X: td.X, Y: td.Y, Z: td.Z, W: tg.W}
+						}
+					} else {
+						clip = mvp.MulVec4(pos.Vec4(1))
+						if hasNorm {
+							wn = mulNormMat(nMat, m.Normals[vi])
+							if wn.LenSq() > 1e-12 {
+								wn = wn.Norm()
+							}
+						}
+						if hasTan {
+							tg := m.Tangents[vi]
+							td := transformVec3Dir(wm, math3d.Vec3{X: tg.X, Y: tg.Y, Z: tg.Z})
+							wt = math3d.Vec4{X: td.X, Y: td.Y, Z: td.Z, W: tg.W}
+						}
+					}
+
+					var oc uint8
+					if clip.W <= fastNearEps || clip.Z < 0 {
+						oc |= ocNear
+					}
+					if clip.Z > clip.W {
+						oc |= ocFar
+					}
+					if clip.X < -clip.W {
+						oc |= ocLeft
+					}
+					if clip.X > clip.W {
+						oc |= ocRight
+					}
+					if clip.Y < -clip.W {
+						oc |= ocBottom
+					}
+					if clip.Y > clip.W {
+						oc |= ocTop
+					}
+
+					v := fpVertex{
+						clipX: clip.X, clipY: clip.Y, clipZ: clip.Z, clipW: clip.W,
+						nx: wn.X, ny: wn.Y, nz: wn.Z,
+						outcode: oc,
+					}
+					if clip.W > fastNearEps {
+						invW := 1 / clip.W
+						v.invW = invW
+						v.scrX = (clip.X*invW+1)*0.5*fw - offX
+						v.scrY = (1-clip.Y*invW)*0.5*fh - offY
+						v.scrZ = clip.Z * invW
+					}
+					if hasUV {
+						uv := m.UVs[vi]
+						v.u, v.v = uv.X, uv.Y
+					}
+					if hasTan {
+						v.tx, v.ty, v.tz, v.tw = wt.X, wt.Y, wt.Z, wt.W
+					}
+					if hasVCol {
+						vc := p.VertexColors[vi]
+						v.r, v.g, v.b = vc.X, vc.Y, vc.Z
+					} else {
+						v.r, v.g, v.b = 1, 1, 1
+					}
+					verts[vi] = v
+				}
+			}
+
+			if workers > 1 && nv >= fastParallelVert {
+				parallelRange(nv, workers, transformVertRange)
+			} else {
+				transformVertRange(0, nv)
+			}
+
+			flipWinding := !skinned && flipRigid
+			cullBack := !p.Material.DoubleSided
+			wantPositiveArea := p.Material.CullFront != flipWinding
+
+			// Assemble triangles, frustum-cull, near-clip, and backface-cull.
+			// For large meshes, split into deterministic chunks in parallel, then append in chunk order.
+			assembleChunk := func(dst *[]fpTri, tLo, tHi int) {
+				var clipBuf [4]fpClipVert
+				for ti := tLo; ti < tHi; ti++ {
+					var i0, i1, i2 int
+					if indexed {
+						base := ti * 3
+						i0, i1, i2 = int(m.Indices[base]), int(m.Indices[base+1]), int(m.Indices[base+2])
+					} else {
+						base := ti * 3
+						i0, i1, i2 = base, base+1, base+2
+					}
+					if i0 >= nv || i1 >= nv || i2 >= nv {
+						continue
+					}
+					v0, v1, v2 := &verts[i0], &verts[i1], &verts[i2]
+					if (v0.outcode & v1.outcode & v2.outcode) != 0 {
+						continue
+					}
+
+					// Fallback face normal if mesh lacks vertex normals.
+					var fnx, fny, fnz float32
+					needFaceN := !hasNorm
+					if needFaceN {
+						var p0, p1, p2 math3d.Vec3
+						if skinned {
+							p0 = blendSkinMatrix(p.Skin.Joints[i0], p.Skin.Weights[i0], jointMats).TransformPoint(m.Positions[i0])
+							p1 = blendSkinMatrix(p.Skin.Joints[i1], p.Skin.Weights[i1], jointMats).TransformPoint(m.Positions[i1])
+							p2 = blendSkinMatrix(p.Skin.Joints[i2], p.Skin.Weights[i2], jointMats).TransformPoint(m.Positions[i2])
+						} else {
+							p0 = wm.TransformPoint(m.Positions[i0])
+							p1 = wm.TransformPoint(m.Positions[i1])
+							p2 = wm.TransformPoint(m.Positions[i2])
+						}
+						fn := p1.Sub(p0).Cross(p2.Sub(p0))
+						if fn.LenSq() <= 1e-12 {
+							continue
+						}
+						fn = fn.Norm()
+						fnx, fny, fnz = fn.X, fn.Y, fn.Z
+					}
+
+					if v0.clipW > fastNearEps && v1.clipW > fastNearEps && v2.clipW > fastNearEps {
+						area := (v1.scrX-v0.scrX)*(v2.scrY-v0.scrY) - (v1.scrY-v0.scrY)*(v2.scrX-v0.scrX)
+						if area > -1e-4 && area < 1e-4 {
+							continue
+						}
+						if cullBack {
+							if wantPositiveArea {
+								if area <= 0 {
+									continue
+								}
+							} else {
+								if area >= 0 {
+									continue
+								}
+							}
+						}
+						minXf := min(v0.scrX, min(v1.scrX, v2.scrX))
+						maxXf := max(v0.scrX, max(v1.scrX, v2.scrX))
+						minYf := min(v0.scrY, min(v1.scrY, v2.scrY))
+						maxYf := max(v0.scrY, max(v1.scrY, v2.scrY))
+						minX := max(0, int(math.Floor(float64(minXf))))
+						maxX := min(w-1, int(math.Ceil(float64(maxXf))))
+						minY := max(0, int(math.Floor(float64(minYf))))
+						maxY := min(h-1, int(math.Ceil(float64(maxYf))))
+						if minX > maxX || minY > maxY {
+							continue
+						}
+
+						ft := fpTri{
+							x0: v0.scrX, y0: v0.scrY, z0: v0.scrZ, invW0: v0.invW,
+							x1: v1.scrX, y1: v1.scrY, z1: v1.scrZ, invW1: v1.invW,
+							x2: v2.scrX, y2: v2.scrY, z2: v2.scrZ, invW2: v2.invW,
+							u0: v0.u, v0: v0.v,
+							u1: v1.u, v1: v1.v,
+							u2: v2.u, v2: v2.v,
+							tx0: v0.tx, ty0: v0.ty, tz0: v0.tz, tw0: v0.tw,
+							tx1: v1.tx, ty1: v1.ty, tz1: v1.tz, tw1: v1.tw,
+							tx2: v2.tx, ty2: v2.ty, tz2: v2.tz, tw2: v2.tw,
+							r0: v0.r, g0: v0.g, b0: v0.b,
+							r1: v1.r, g1: v1.g, b1: v1.b,
+							r2: v2.r, g2: v2.g, b2: v2.b,
+							area:    area,
+							minX:    int32(minX),
+							maxX:    int32(maxX),
+							minY:    int32(minY),
+							maxY:    int32(maxY),
+							partIdx: partIdx,
+						}
+						if needFaceN {
+							ft.nx0, ft.ny0, ft.nz0 = fnx, fny, fnz
+							ft.nx1, ft.ny1, ft.nz1 = fnx, fny, fnz
+							ft.nx2, ft.ny2, ft.nz2 = fnx, fny, fnz
+						} else {
+							ft.nx0, ft.ny0, ft.nz0 = v0.nx, v0.ny, v0.nz
+							ft.nx1, ft.ny1, ft.nz1 = v1.nx, v1.ny, v1.nz
+							ft.nx2, ft.ny2, ft.nz2 = v2.nx, v2.ny, v2.nz
+						}
+						*dst = append(*dst, ft)
+						continue
+					}
+
+					// Slow path: near-plane clipping (stack-allocated, zero heap allocs).
+					var inTri [3]fpClipVert
+					inTri[0] = fpVertexToClip(v0, needFaceN, fnx, fny, fnz)
+					inTri[1] = fpVertexToClip(v1, needFaceN, fnx, fny, fnz)
+					inTri[2] = fpVertexToClip(v2, needFaceN, fnx, fny, fnz)
+					nClip := clipNearFast(inTri, &clipBuf)
+					if nClip < 3 {
+						continue
+					}
+					for k := 1; k+1 < nClip; k++ {
+						c0, c1, c2 := &clipBuf[0], &clipBuf[k], &clipBuf[k+1]
+						invW0, invW1, invW2 := 1/c0.clipW, 1/c1.clipW, 1/c2.clipW
+						x0, y0, z0 := (c0.clipX*invW0+1)*0.5*fw-offX, (1-c0.clipY*invW0)*0.5*fh-offY, c0.clipZ*invW0
+						x1, y1, z1 := (c1.clipX*invW1+1)*0.5*fw-offX, (1-c1.clipY*invW1)*0.5*fh-offY, c1.clipZ*invW1
+						x2, y2, z2 := (c2.clipX*invW2+1)*0.5*fw-offX, (1-c2.clipY*invW2)*0.5*fh-offY, c2.clipZ*invW2
+						area := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
+						if area > -1e-4 && area < 1e-4 {
+							continue
+						}
+						if cullBack {
+							if wantPositiveArea {
+								if area <= 0 {
+									continue
+								}
+							} else {
+								if area >= 0 {
+									continue
+								}
+							}
+						}
+						minX := max(0, int(math.Floor(float64(min(x0, min(x1, x2))))))
+						maxX := min(w-1, int(math.Ceil(float64(max(x0, max(x1, x2))))))
+						minY := max(0, int(math.Floor(float64(min(y0, min(y1, y2))))))
+						maxY := min(h-1, int(math.Ceil(float64(max(y0, max(y1, y2))))))
+						if minX > maxX || minY > maxY {
+							continue
+						}
+						*dst = append(*dst, fpTri{
+							x0: x0, y0: y0, z0: z0, invW0: invW0,
+							x1: x1, y1: y1, z1: z1, invW1: invW1,
+							x2: x2, y2: y2, z2: z2, invW2: invW2,
+							nx0: c0.nx, ny0: c0.ny, nz0: c0.nz,
+							nx1: c1.nx, ny1: c1.ny, nz1: c1.nz,
+							nx2: c2.nx, ny2: c2.ny, nz2: c2.nz,
+							u0: c0.u, v0: c0.v,
+							u1: c1.u, v1: c1.v,
+							u2: c2.u, v2: c2.v,
+							tx0: c0.tx, ty0: c0.ty, tz0: c0.tz, tw0: c0.tw,
+							tx1: c1.tx, ty1: c1.ty, tz1: c1.tz, tw1: c1.tw,
+							tx2: c2.tx, ty2: c2.ty, tz2: c2.tz, tw2: c2.tw,
+							r0: c0.r, g0: c0.g, b0: c0.b,
+							r1: c1.r, g1: c1.g, b1: c1.b,
+							r2: c2.r, g2: c2.g, b2: c2.b,
+							area:    area,
+							minX:    int32(minX),
+							maxX:    int32(maxX),
+							minY:    int32(minY),
+							maxY:    int32(maxY),
+							partIdx: partIdx,
+						})
+					}
+				}
+			}
+
+			if workers > 1 && triCount >= fastParallelVert {
+				chunkTris := make([][]fpTri, workers)
+				var wg sync.WaitGroup
+				chunkSize := (triCount + workers - 1) / workers
+				for wi := range workers {
+					tLo := wi * chunkSize
+					if tLo >= triCount {
+						break
+					}
+					tHi := min(triCount, tLo+chunkSize)
+					wg.Add(1)
+					go func(idx, lo, hi int) {
+						defer wg.Done()
+						local := make([]fpTri, 0, (hi-lo)/2+16)
+						assembleChunk(&local, lo, hi)
+						chunkTris[idx] = local
+					}(wi, tLo, tHi)
+				}
+				wg.Wait()
+				totalNew := 0
+				for _, ct := range chunkTris {
+					totalNew += len(ct)
+				}
+				if cap(tris)-len(tris) < totalNew {
+					grown := make([]fpTri, len(tris), len(tris)+totalNew)
+					copy(grown, tris)
+					tris = grown
+				}
+				for _, ct := range chunkTris {
+					tris = append(tris, ct...)
+				}
+			} else {
+				assembleChunk(&tris, 0, triCount)
+			}
+		}
+	}
+
+	if len(tris) == 0 {
+		stats.Elapsed = time.Since(start)
+		return out, stats, ErrEmptyRender
+	}
+
+	// Stage 2: Deterministic tile binning into 32x32 screen-space tiles.
+	tilesX := (w + fastTileSize - 1) / fastTileSize
+	tilesY := (h + fastTileSize - 1) / fastTileSize
+	numTiles := tilesX * tilesY
+
+	// Bin in parallel across triangle chunks, keeping per-chunk bins separate so each tile
+	// visits triangles in strictly deterministic global order (chunk 0..numBinWorkers-1).
+	numBinWorkers := 1
+	if workers > 1 && len(tris) >= fastParallelVert {
+		numBinWorkers = min(workers, 8)
+	}
+	chunkBins := make([][][]int32, numBinWorkers)
+	if numBinWorkers == 1 {
+		bins := make([][]int32, numTiles)
+		for ti := range tris {
+			t := &tris[ti]
+			tx0, tx1 := int(t.minX)/fastTileSize, int(t.maxX)/fastTileSize
+			ty0, ty1 := int(t.minY)/fastTileSize, int(t.maxY)/fastTileSize
+			for ty := ty0; ty <= ty1; ty++ {
+				row := ty * tilesX
+				for tx := tx0; tx <= tx1; tx++ {
+					bins[row+tx] = append(bins[row+tx], int32(ti))
+				}
+			}
+		}
+		chunkBins[0] = bins
+	} else {
+		var wg sync.WaitGroup
+		chunkSize := (len(tris) + numBinWorkers - 1) / numBinWorkers
+		for wi := range numBinWorkers {
+			lo := wi * chunkSize
+			if lo >= len(tris) {
+				continue
+			}
+			hi := min(len(tris), lo+chunkSize)
+			wg.Add(1)
+			go func(idx, tLo, tHi int) {
+				defer wg.Done()
+				bins := make([][]int32, numTiles)
+				for ti := tLo; ti < tHi; ti++ {
+					t := &tris[ti]
+					tx0, tx1 := int(t.minX)/fastTileSize, int(t.maxX)/fastTileSize
+					ty0, ty1 := int(t.minY)/fastTileSize, int(t.maxY)/fastTileSize
+					for ty := ty0; ty <= ty1; ty++ {
+						row := ty * tilesX
+						for tx := tx0; tx <= tx1; tx++ {
+							bins[row+tx] = append(bins[row+tx], int32(ti))
+						}
+					}
+				}
+				chunkBins[idx] = bins
+			}(wi, lo, hi)
+		}
+		wg.Wait()
+	}
+
+	// Optional full-frame depth + view-normal buffers for seamless cross-tile screen-space cavity.
+	var zFull []float32
+	var vnFull [][3]float32
+	if useCavity {
+		nPix := w * h
+		zFull = make([]float32, nPix)
+		vnFull = make([][3]float32, nPix)
+		for i := range zFull {
+			zFull[i] = 2.0
+		}
+	}
+
+	// Stage 3: Parallel deferred tile rasterization.
+	var nextTile atomic.Int32
+	var anyDrew atomic.Bool
+
+	rasterWorkers := min(workers, numTiles)
+	var wg sync.WaitGroup
+	wg.Add(rasterWorkers)
+	for range rasterWorkers {
+		go func() {
+			defer wg.Done()
+			var (
+				tileZ   [fastTilePixels]float32
+				tileTri [fastTilePixels]int32
+				tileW0  [fastTilePixels]float32
+				tileW1  [fastTilePixels]float32
+			)
+			localDrew := false
+			for {
+				tIdx := int(nextTile.Add(1) - 1)
+				if tIdx >= numTiles {
+					break
+				}
+				hasAny := false
+				for ci := range chunkBins {
+					if chunkBins[ci] != nil && len(chunkBins[ci][tIdx]) > 0 {
+						hasAny = true
+						break
+					}
+				}
+				if !hasAny {
+					continue
+				}
+
+				tx := tIdx % tilesX
+				ty := tIdx / tilesX
+				xStart := tx * fastTileSize
+				yStart := ty * fastTileSize
+				xEnd := min(w, xStart+fastTileSize)
+				yEnd := min(h, yStart+fastTileSize)
+				tw := xEnd - xStart
+				th := yEnd - yStart
+
+				for i := range th * tw {
+					tileZ[i] = 2.0
+					tileTri[i] = -1
+				}
+
+				// Rasterize all triangles overlapping this tile in strictly deterministic order.
+				for ci := range chunkBins {
+					bins := chunkBins[ci]
+					if bins == nil {
+						continue
+					}
+					for _, triID := range bins[tIdx] {
+						t := &tris[triID]
+						minX := max(xStart, int(t.minX))
+						maxX := min(xEnd-1, int(t.maxX))
+						minY := max(yStart, int(t.minY))
+						maxY := min(yEnd-1, int(t.maxY))
+						if minX > maxX || minY > maxY {
+							continue
+						}
+
+						invArea := 1 / t.area
+						// Edge function coefficients (pre-multiplied by invArea so inside <=> w0,w1,w2 >= -eps).
+						// w0(px,py) = ((x1-px)*(y2-py) - (y1-py)*(x2-px)) * invArea
+						//           = (y1-y2)*invArea*px + (x2-x1)*invArea*py + (x1*y2 - y1*x2)*invArea
+						dW0dx := (t.y1 - t.y2) * invArea
+						dW0dy := (t.x2 - t.x1) * invArea
+						dW1dx := (t.y2 - t.y0) * invArea
+						dW1dy := (t.x0 - t.x2) * invArea
+
+						px0 := float32(minX) + 0.5
+						py0 := float32(minY) + 0.5
+						w0Row := ((t.x1-px0)*(t.y2-py0) - (t.y1-py0)*(t.x2-px0)) * invArea
+						w1Row := ((t.x2-px0)*(t.y0-py0) - (t.y2-py0)*(t.x0-px0)) * invArea
+
+						z0, z1, z2 := t.z0, t.z1, t.z2
+						const edgeEps = float32(-1e-5)
+
+						for y := minY; y <= maxY; y++ {
+							w0 := w0Row
+							w1 := w1Row
+							rowOff := (y - yStart) * tw
+							for x := minX; x <= maxX; x++ {
+								w2 := 1 - w0 - w1
+								if w0 >= edgeEps && w1 >= edgeEps && w2 >= edgeEps {
+									z := w0*z0 + w1*z1 + w2*z2
+									if z >= 0 && z <= 1 {
+										li := rowOff + (x - xStart)
+										// Strict '<' preserves deterministic tie-breaking by triangle order.
+										if z < tileZ[li] {
+											tileZ[li] = z
+											tileTri[li] = triID
+											tileW0[li] = w0
+											tileW1[li] = w1
+										}
+									}
+								}
+								w0 += dW0dx
+								w1 += dW1dx
+							}
+							w0Row += dW0dy
+							w1Row += dW1dy
+						}
+					}
+				}
+
+				// Deferred shading pass: shade each visible pixel at most once.
+				for ly := range th {
+					y := yStart + ly
+					lRow := ly * tw
+					imgRow := y * out.Stride
+					bufRow := y * w
+					for lx := range tw {
+						li := lRow + lx
+						triID := tileTri[li]
+						if triID < 0 {
+							continue
+						}
+						localDrew = true
+						t := &tris[triID]
+						w0 := tileW0[li]
+						w1 := tileW1[li]
+						w2 := 1 - w0 - w1
+
+						p0 := w0 * t.invW0
+						p1 := w1 * t.invW1
+						p2 := w2 * t.invW2
+						denom := p0 + p1 + p2
+						var a0, a1, a2 float32
+						if denom > 1e-12 {
+							invD := 1 / denom
+							a0, a1, a2 = p0*invD, p1*invD, p2*invD
+						} else {
+							a0, a1, a2 = w0, w1, w2
+						}
+
+						var c color.RGBA
+						var vn math3d.Vec3
+
+						if shading == ShadingSilhouette {
+							c = color.RGBA{R: 232, G: 236, B: 244, A: 255}
+						} else if shading == ShadingDepth {
+							// Invert NDC depth [0..1] so nearer surfaces are brighter.
+							g := clampByte(float64(1-tileZ[li]) * 255)
+							c = color.RGBA{R: g, G: g, B: g, A: 255}
+						} else {
+							norm := math3d.Vec3{
+								X: t.nx0*a0 + t.nx1*a1 + t.nx2*a2,
+								Y: t.ny0*a0 + t.ny1*a1 + t.ny2*a2,
+								Z: t.nz0*a0 + t.nz1*a1 + t.nz2*a2,
+							}
+							if norm.LenSq() > 1e-12 {
+								norm = norm.Norm()
+							}
+							part := &parts[t.partIdx]
+							if part.nmap != nil {
+								uv := math3d.Vec2{
+									X: t.u0*a0 + t.u1*a1 + t.u2*a2,
+									Y: t.v0*a0 + t.v1*a1 + t.v2*a2,
+								}
+								tan := math3d.Vec4{
+									X: t.tx0*a0 + t.tx1*a1 + t.tx2*a2,
+									Y: t.ty0*a0 + t.ty1*a1 + t.ty2*a2,
+									Z: t.tz0*a0 + t.tz1*a1 + t.tz2*a2,
+									W: t.tw0*a0 + t.tw1*a1 + t.tw2*a2,
+								}
+								norm = part.nmap.perturb(norm, tan, uv)
+							}
+							vn = math3d.Vec3{
+								X: norm.Dot(camRight),
+								Y: norm.Dot(camUp),
+								Z: norm.Dot(camBack),
+							}
+							if vn.LenSq() > 1e-12 {
+								vn = vn.Norm()
+							}
+							switch shading {
+							case ShadingMatcap:
+								c = sampleMatcap(vn, matcap)
+							case ShadingClay:
+								c = sampleFastClay(vn)
+							case ShadingNormal:
+								c = color.RGBA{
+									R: clampByte((float64(norm.X)*0.5 + 0.5) * 255),
+									G: clampByte((float64(norm.Y)*0.5 + 0.5) * 255),
+									B: clampByte((float64(norm.Z)*0.5 + 0.5) * 255),
+									A: 255,
+								}
+							case ShadingUnlit:
+								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
+								if part.hasVCol {
+									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
+									g *= t.g0*a0 + t.g1*a1 + t.g2*a2
+									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
+								}
+								c = linearToSRGB8(r, g, bl)
+							default: // ShadingLit
+								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
+								if part.hasVCol {
+									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
+									g *= t.g0*a0 + t.g1*a1 + t.g2*a2
+									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
+								}
+								c = sampleFastLit(vn, r, g, bl)
+							}
+						}
+
+						x := xStart + lx
+						off := imgRow + x*4
+						out.Pix[off+0], out.Pix[off+1], out.Pix[off+2], out.Pix[off+3] = c.R, c.G, c.B, c.A
+						if useCavity {
+							bi := bufRow + x
+							zFull[bi] = tileZ[li]
+							vnFull[bi] = [3]float32{vn.X, vn.Y, vn.Z}
+						}
+					}
+				}
+			}
+			if localDrew {
+				anyDrew.Store(true)
+			}
+		}()
+	}
+	wg.Wait()
+
+	if !anyDrew.Load() {
+		stats.Elapsed = time.Since(start)
+		return out, stats, ErrEmptyRender
+	}
+
+	// Stage 4: Lightweight screen-space cavity (ridge/valley) & depth-silhouette accent.
+	if useCavity {
+		applyFastCavity(out, zFull, vnFull, w, h, workers)
+	}
+
+	stats.Elapsed = time.Since(start)
+	return out, stats, nil
+}
+
+// sampleFastClay shades a view-space normal with neutral warm-grey studio clay lighting.
+func sampleFastClay(vn math3d.Vec3) color.RGBA {
+	nx, ny, nz := float64(vn.X), float64(vn.Y), math.Abs(float64(vn.Z))
+	key := math.Max(0, (nx*0.50+ny*0.64+nz*0.58+0.20)/1.20)
+	fill := math.Max(0, -nx*0.55+ny*0.18+nz*0.81)
+	rim := math.Pow(1-nz, 2.4) * 0.18
+	spec := math.Pow(math.Max(0, nx*0.36+ny*0.56+nz*0.75), 20) * 0.12
+	l := 0.16 + 0.62*key + 0.14*fill + rim + spec
+	r := l * 0.96
+	g := l * 0.94
+	b := l * 0.91
+	return color.RGBA{
+		R: clampByte(math.Pow(math.Min(1, r), 1/2.2) * 255),
+		G: clampByte(math.Pow(math.Min(1, g), 1/2.2) * 255),
+		B: clampByte(math.Pow(math.Min(1, b), 1/2.2) * 255),
+		A: 255,
+	}
+}
+
+// sampleFastLit shades a view-space normal and linear base color with 3-point studio lighting.
+func sampleFastLit(vn math3d.Vec3, br, bg, bb float32) color.RGBA {
+	nx, ny, nz := float64(vn.X), float64(vn.Y), math.Abs(float64(vn.Z))
+	key := math.Max(0, (nx*0.48+ny*0.64+nz*0.60+0.15)/1.15)
+	fill := math.Max(0, -nx*0.55+ny*0.20+nz*0.81)
+	rim := math.Pow(1-nz, 2.6) * 0.22
+	spec := math.Pow(math.Max(0, nx*0.35+ny*0.55+nz*0.76), 24) * 0.16
+
+	lr := float64(br)*(0.14+0.74*key*1.03+0.14*fill*0.92) + rim*0.18 + spec
+	lg := float64(bg)*(0.14+0.74*key*1.00+0.14*fill*0.97) + rim*0.20 + spec
+	lb := float64(bb)*(0.14+0.74*key*0.95+0.14*fill*1.06) + rim*0.24 + spec
+	return linearToSRGB8(float32(lr), float32(lg), float32(lb))
+}
+
+func linearToSRGB8(r, g, b float32) color.RGBA {
+	return color.RGBA{
+		R: clampByte(math.Pow(math.Max(0, math.Min(1, float64(r))), 1/2.2) * 255),
+		G: clampByte(math.Pow(math.Max(0, math.Min(1, float64(g))), 1/2.2) * 255),
+		B: clampByte(math.Pow(math.Max(0, math.Min(1, float64(b))), 1/2.2) * 255),
+		A: 255,
+	}
+}
+
+// applyFastCavity modulates shaded pixels with a lightweight 4-neighbor screen-space
+// ridge/valley cavity and depth-silhouette accent so bevels, creases, and silhouettes read clearly.
+func applyFastCavity(out *image.RGBA, zbuf []float32, vn [][3]float32, w, h, workers int) {
+	if w < 3 || h < 3 {
+		return
+	}
+	processRows := func(yLo, yHi int) {
+		for y := yLo; y < yHi; y++ {
+			row := y * w
+			imgRow := y * out.Stride
+			for x := range w {
+				idx := row + x
+				z := zbuf[idx]
+				if z > 1.0 {
+					continue
+				}
+				n := vn[idx]
+				var div float32
+				var count float32
+				silEdge := false
+
+				if x > 0 {
+					zi := zbuf[idx-1]
+					if zi <= 1.0 && abs32(zi-z) < 0.02 {
+						div += n[0] - vn[idx-1][0]
+						count++
+					} else if zi > z+0.02 {
+						silEdge = true
+					}
+				}
+				if x+1 < w {
+					zi := zbuf[idx+1]
+					if zi <= 1.0 && abs32(zi-z) < 0.02 {
+						div += vn[idx+1][0] - n[0]
+						count++
+					} else if zi > z+0.02 {
+						silEdge = true
+					}
+				}
+				if y > 0 {
+					zi := zbuf[idx-w]
+					if zi <= 1.0 && abs32(zi-z) < 0.02 {
+						div += vn[idx-w][1] - n[1]
+						count++
+					} else if zi > z+0.02 {
+						silEdge = true
+					}
+				}
+				if y+1 < h {
+					zi := zbuf[idx+w]
+					if zi <= 1.0 && abs32(zi-z) < 0.02 {
+						div += n[1] - vn[idx+w][1]
+						count++
+					} else if zi > z+0.02 {
+						silEdge = true
+					}
+				}
+
+				mul := float32(1.0)
+				if count > 0 {
+					// Positive divergence => convex bevel (ridge brighten); negative => concave crease (valley darken).
+					c := div / count
+					if c > 0 {
+						mul += min(float32(0.18), c*0.35)
+					} else {
+						mul += max(float32(-0.28), c*0.55)
+					}
+				}
+				if silEdge {
+					mul *= 0.88
+				}
+				if mul == 1.0 {
+					continue
+				}
+				off := imgRow + x*4
+				out.Pix[off+0] = clampByte(float64(out.Pix[off+0]) * float64(mul))
+				out.Pix[off+1] = clampByte(float64(out.Pix[off+1]) * float64(mul))
+				out.Pix[off+2] = clampByte(float64(out.Pix[off+2]) * float64(mul))
+			}
+		}
+	}
+	if workers > 1 && h >= 64 {
+		parallelRange(h, workers, processRows)
+	} else {
+		processRows(0, h)
+	}
+}
+
+func partLinearBaseColor(bc math3d.Vec4) [3]float32 {
+	if bc.X == 0 && bc.Y == 0 && bc.Z == 0 && bc.W == 0 {
+		return [3]float32{0.8, 0.8, 0.8}
+	}
+	return [3]float32{bc.X, bc.Y, bc.Z}
+}
+
+func blendSkinMatrix(joints [4]uint16, weights math3d.Vec4, mats []math3d.Mat4) math3d.Mat4 {
+	var out math3d.Mat4
+	ws := [4]float32{weights.X, weights.Y, weights.Z, weights.W}
+	n := len(mats)
+	var sumW float32
+	for k := range 4 {
+		w := ws[k]
+		if w == 0 {
+			continue
+		}
+		ji := int(joints[k])
+		if ji < 0 || ji >= n {
+			continue
+		}
+		sumW += w
+		m := mats[ji]
+		for c := range 16 {
+			out[c] += m[c] * w
+		}
+	}
+	if sumW == 0 {
+		return math3d.Mat4Identity()
+	}
+	return out
+}
+
+func transformVec3Dir(m math3d.Mat4, v math3d.Vec3) math3d.Vec3 {
+	return math3d.Vec3{
+		X: m[0]*v.X + m[4]*v.Y + m[8]*v.Z,
+		Y: m[1]*v.X + m[5]*v.Y + m[9]*v.Z,
+		Z: m[2]*v.X + m[6]*v.Y + m[10]*v.Z,
+	}
+}
+
+func mat3Det(m math3d.Mat4) float32 {
+	a, b, c := m[0], m[4], m[8]
+	d, e, f := m[1], m[5], m[9]
+	g, h, i := m[2], m[6], m[10]
+	return a*(e*i-f*h) - b*(d*i-f*g) + c*(d*h-e*g)
+}
+
+func fpVertexToClip(v *fpVertex, useFaceN bool, fnx, fny, fnz float32) fpClipVert {
+	cv := fpClipVert{
+		clipX: v.clipX, clipY: v.clipY, clipZ: v.clipZ, clipW: v.clipW,
+		nx: v.nx, ny: v.ny, nz: v.nz,
+		u: v.u, v: v.v,
+		tx: v.tx, ty: v.ty, tz: v.tz, tw: v.tw,
+		r: v.r, g: v.g, b: v.b,
+	}
+	if useFaceN {
+		cv.nx, cv.ny, cv.nz = fnx, fny, fnz
+	}
+	return cv
+}
+
+func clipNearFast(tri [3]fpClipVert, out *[4]fpClipVert) int {
+	n := 0
+	for i := range 3 {
+		a := tri[i]
+		b := tri[(i+1)%3]
+		aIn := a.clipW > fastNearEps
+		bIn := b.clipW > fastNearEps
+		if aIn {
+			out[n] = a
+			n++
+		}
+		if aIn != bIn {
+			t := (fastNearEps - a.clipW) / (b.clipW - a.clipW)
+			u := 1 - t
+			out[n] = fpClipVert{
+				clipX: a.clipX*u + b.clipX*t,
+				clipY: a.clipY*u + b.clipY*t,
+				clipZ: a.clipZ*u + b.clipZ*t,
+				clipW: a.clipW*u + b.clipW*t,
+				nx:    a.nx*u + b.nx*t,
+				ny:    a.ny*u + b.ny*t,
+				nz:    a.nz*u + b.nz*t,
+				u:     a.u*u + b.u*t,
+				v:     a.v*u + b.v*t,
+				tx:    a.tx*u + b.tx*t,
+				ty:    a.ty*u + b.ty*t,
+				tz:    a.tz*u + b.tz*t,
+				tw:    a.tw*u + b.tw*t,
+				r:     a.r*u + b.r*t,
+				g:     a.g*u + b.g*t,
+				b:     a.b*u + b.b*t,
+			}
+			n++
+		}
+	}
+	return n
+}
+
+func parallelRange(total, workers int, fn func(lo, hi int)) {
+	if workers <= 1 || total <= 1 {
+		fn(0, total)
+		return
+	}
+	n := min(workers, total)
+	chunk := (total + n - 1) / n
+	var wg sync.WaitGroup
+	for i := range n {
+		lo := i * chunk
+		if lo >= total {
+			break
+		}
+		hi := min(total, lo+chunk)
+		wg.Add(1)
+		go func(a, b int) {
+			defer wg.Done()
+			fn(a, b)
+		}(lo, hi)
+	}
+	wg.Wait()
+}
+
+func abs32(x float32) float32 {
+	if x < 0 {
+		return -x
+	}
+	return x
+}

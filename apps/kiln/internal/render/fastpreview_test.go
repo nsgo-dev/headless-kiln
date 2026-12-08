@@ -1,0 +1,375 @@
+package render
+
+import (
+	"image"
+	"image/color"
+	"math"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// makeTestSphereMesh builds an indexed UV sphere with normals, UVs, and tangents.
+// Total triangles = 2 * uSegs * vSegs.
+func makeTestSphereMesh(uSegs, vSegs int, radius float32) render3d.Mesh {
+	numVerts := (uSegs + 1) * (vSegs + 1)
+	positions := make([]math3d.Vec3, 0, numVerts)
+	normals := make([]math3d.Vec3, 0, numVerts)
+	uvs := make([]math3d.Vec2, 0, numVerts)
+	tangents := make([]math3d.Vec4, 0, numVerts)
+
+	for iv := 0; iv <= vSegs; iv++ {
+		v := float64(iv) / float64(vSegs)
+		theta := v * math.Pi
+		sinT, cosT := math.Sin(theta), math.Cos(theta)
+		for iu := 0; iu <= uSegs; iu++ {
+			u := float64(iu) / float64(uSegs)
+			phi := u * 2 * math.Pi
+			sinP, cosP := math.Sin(phi), math.Cos(phi)
+
+			nx := float32(sinT * cosP)
+			ny := float32(cosT)
+			nz := float32(sinT * sinP)
+			positions = append(positions, math3d.Vec3{X: nx * radius, Y: ny * radius, Z: nz * radius})
+			normals = append(normals, math3d.Vec3{X: nx, Y: ny, Z: nz})
+			uvs = append(uvs, math3d.Vec2{X: float32(u), Y: float32(v)})
+			tangents = append(tangents, math3d.Vec4{X: float32(-sinP), Y: 0, Z: float32(cosP), W: 1})
+		}
+	}
+
+	indices := make([]uint32, 0, uSegs*vSegs*6)
+	stride := uSegs + 1
+	for iv := 0; iv < vSegs; iv++ {
+		for iu := 0; iu < uSegs; iu++ {
+			a := uint32(iv*stride + iu)
+			b := uint32((iv+1)*stride + iu)
+			c := uint32((iv+1)*stride + iu + 1)
+			d := uint32(iv*stride + iu + 1)
+			// CCW outward winding
+			indices = append(indices, a, d, b, b, d, c)
+		}
+	}
+
+	return render3d.Mesh{
+		Positions: positions,
+		Normals:   normals,
+		UVs:       uvs,
+		Tangents:  tangents,
+		Indices:   indices,
+	}
+}
+
+func makeBuiltSceneFromMesh(mesh render3d.Mesh, mat scenemodel.Material) *scenemodel.Built {
+	root := scene3d.NewNode("main")
+	n := scene3d.NewNode("obj")
+	_ = root.AddChild(n)
+	part := scenemodel.Part{
+		Mesh:     mesh,
+		Material: mat,
+	}
+	d := &scenemodel.Drawable{
+		Node:   n,
+		Object: "obj",
+		Parts:  []scenemodel.Part{part},
+	}
+	return &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": root},
+		Objects:   map[string]*scene3d.Node{"obj": n},
+		Drawables: []*scenemodel.Drawable{d},
+	}
+}
+
+func makeTestCamera(ortho bool, aspect float32) *scene3d.Camera {
+	var cam *scene3d.Camera
+	if ortho {
+		cam = scene3d.NewOrthographicCamera(math3d.Vec3{X: 0, Y: 0.4, Z: 3.5}, 2.6, aspect, 0.1, 20)
+	} else {
+		cam = scene3d.NewPerspectiveCamera(math3d.Vec3{X: 0, Y: 0.4, Z: 3.5}, 40*math.Pi/180, aspect, 0.1, 20)
+	}
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	return cam
+}
+
+func TestFastPreviewDeterminism(t *testing.T) {
+	// 20,000-triangle sphere to exercise parallel vertex transform, chunk binning, and tile rasterization.
+	mesh := makeTestSphereMesh(100, 100, 1.0)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.7, Y: 0.4, Z: 0.25, W: 1}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+	cam := makeTestCamera(false, 16.0/9.0)
+
+	img1, st1, err := FastPreview(b, cam, FastPreviewOptions{W: 240, H: 135, Shading: ShadingMatcap, Matcap: MatcapClay, Workers: 1})
+	if err != nil {
+		t.Fatalf("FastPreview(workers=1): %v", err)
+	}
+	h1 := PixelHash(img1)
+	if st1.Triangles != 20000 {
+		t.Fatalf("triangles = %d, want 20000", st1.Triangles)
+	}
+
+	for _, w := range []int{2, 4, 8, 8} {
+		imgN, _, err := FastPreview(b, cam, FastPreviewOptions{W: 240, H: 135, Shading: ShadingMatcap, Matcap: MatcapClay, Workers: w})
+		if err != nil {
+			t.Fatalf("FastPreview(workers=%d): %v", w, err)
+		}
+		hN := PixelHash(imgN)
+		if hN != h1 {
+			t.Fatalf("FastPreview(workers=%d) hash %s != workers=1 hash %s", w, hN, h1)
+		}
+	}
+}
+
+func TestFastPreviewShadingModes(t *testing.T) {
+	mesh := makeTestSphereMesh(32, 24, 1.0)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.2, Y: 0.65, Z: 0.85, W: 1}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+	cam := makeTestCamera(false, 4.0/3.0)
+
+	modes := []struct {
+		shading string
+		matcap  string
+	}{
+		{ShadingLit, ""},
+		{ShadingClay, ""},
+		{ShadingMatcap, MatcapClay},
+		{ShadingMatcap, MatcapPearl},
+		{ShadingMatcap, MatcapChrome},
+		{ShadingMatcap, MatcapNormal},
+		{ShadingNormal, ""},
+		{ShadingSilhouette, ""},
+		{ShadingUnlit, ""},
+		{ShadingDepth, ""},
+	}
+	seen := map[string]string{}
+	for _, m := range modes {
+		img, st, err := FastPreview(b, cam, FastPreviewOptions{
+			W:       128,
+			H:       96,
+			Shading: m.shading,
+			Matcap:  m.matcap,
+		})
+		if err != nil {
+			t.Fatalf("mode %s/%s failed: %v", m.shading, m.matcap, err)
+		}
+		if st.Triangles == 0 || st.DrawCalls == 0 {
+			t.Fatalf("mode %s/%s reported empty stats: %+v", m.shading, m.matcap, st)
+		}
+		h := PixelHash(img)
+		key := m.shading + ":" + m.matcap
+		if prev, dup := seen[h]; dup {
+			t.Errorf("mode %s produced identical pixels to %s", key, prev)
+		}
+		seen[h] = key
+	}
+}
+
+func TestFastPreviewProjectionsAndTransparent(t *testing.T) {
+	mesh := makeTestSphereMesh(32, 24, 0.9)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+
+	perspCam := makeTestCamera(false, 1.0)
+	orthoCam := makeTestCamera(true, 1.0)
+
+	imgP, _, err := FastPreview(b, perspCam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingClay, Transparent: true})
+	if err != nil {
+		t.Fatalf("perspective transparent: %v", err)
+	}
+	imgO, _, err := FastPreview(b, orthoCam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingClay, Transparent: true})
+	if err != nil {
+		t.Fatalf("ortho transparent: %v", err)
+	}
+	if PixelHash(imgP) == PixelHash(imgO) {
+		t.Fatal("perspective and orthographic projections produced identical pixels")
+	}
+	// Corner should be transparent background; center should be opaque sphere.
+	if a := imgP.RGBAAt(0, 0).A; a != 0 {
+		t.Errorf("transparent corner alpha = %d, want 0", a)
+	}
+	if a := imgP.RGBAAt(64, 64).A; a != 255 {
+		t.Errorf("sphere center alpha = %d, want 255", a)
+	}
+	if a := imgO.RGBAAt(0, 0).A; a != 0 {
+		t.Errorf("ortho transparent corner alpha = %d, want 0", a)
+	}
+	if a := imgO.RGBAAt(64, 64).A; a != 255 {
+		t.Errorf("ortho sphere center alpha = %d, want 255", a)
+	}
+}
+
+func TestFastPreviewNormalMapPerturbation(t *testing.T) {
+	mesh := makeTestSphereMesh(24, 16, 1.0)
+	matPlain := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.7, Y: 0.7, Z: 0.7, W: 1}}
+	bPlain := makeBuiltSceneFromMesh(mesh, matPlain)
+
+	// Build a strong diagonal ripple tangent-space normal map.
+	nmImg := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := range 64 {
+			nx := 0.5 + 0.45*math.Sin(float64(x+y)*0.5)
+			ny := 0.5 + 0.45*math.Cos(float64(x-y)*0.5)
+			nmImg.SetRGBA(x, y, color.RGBA{
+				R: clampByte(nx * 255),
+				G: clampByte(ny * 255),
+				B: 220,
+				A: 255,
+			})
+		}
+	}
+	matMapped := matPlain
+	matMapped.NormalTexture = &scenemodel.Texture{Image: nmImg}
+	matMapped.NormalScale = 1.0
+	bMapped := makeBuiltSceneFromMesh(mesh, matMapped)
+
+	cam := makeTestCamera(false, 1.0)
+	imgPlain, _, err := FastPreview(bPlain, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingMatcap, Matcap: MatcapClay})
+	if err != nil {
+		t.Fatalf("plain: %v", err)
+	}
+	imgMapped, _, err := FastPreview(bMapped, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingMatcap, Matcap: MatcapClay})
+	if err != nil {
+		t.Fatalf("mapped: %v", err)
+	}
+	if PixelHash(imgPlain) == PixelHash(imgMapped) {
+		t.Fatal("normal map had no visible effect in FastPreview")
+	}
+}
+
+func TestFastPreviewSkinnedMesh(t *testing.T) {
+	mesh := makeTestSphereMesh(24, 16, 0.7)
+	nv := len(mesh.Positions)
+
+	root := scene3d.NewNode("main")
+	j0 := scene3d.NewNode("joint0")
+	j1 := scene3d.NewNode("joint1")
+	_ = root.AddChild(j0)
+	_ = j0.AddChild(j1)
+	j1.SetLocal(math3d.Transform{Pos: math3d.Vec3{Y: 0.5}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}})
+
+	inv0, _ := j0.WorldMatrix().Inverse()
+	inv1, _ := j1.WorldMatrix().Inverse()
+
+	skin := &scenemodel.Skin{
+		Name:        "rig",
+		Joints:      []*scene3d.Node{j0, j1},
+		InverseBind: []math3d.Mat4{inv0, inv1},
+		WorldSpace:  true,
+	}
+	joints := make([][4]uint16, nv)
+	weights := make([]math3d.Vec4, nv)
+	for i, p := range mesh.Positions {
+		if p.Y > 0 {
+			joints[i] = [4]uint16{1, 0, 0, 0}
+			weights[i] = math3d.Vec4{X: 1}
+		} else {
+			joints[i] = [4]uint16{0, 0, 0, 0}
+			weights[i] = math3d.Vec4{X: 1}
+		}
+	}
+
+	objNode := scene3d.NewNode("skinned")
+	_ = root.AddChild(objNode)
+	d := &scenemodel.Drawable{
+		Node:   objNode,
+		Object: "skinned",
+		Skin:   skin,
+		Parts: []scenemodel.Part{{
+			Mesh:     mesh,
+			Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 0.8, Y: 0.6, Z: 0.4, W: 1}},
+			Skin:     &scenemodel.PartSkin{Joints: joints, Weights: weights},
+		}},
+	}
+	b := &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": root},
+		Objects:   map[string]*scene3d.Node{"skinned": objNode},
+		Drawables: []*scenemodel.Drawable{d},
+		Skins:     []*scenemodel.Skin{skin},
+	}
+
+	cam := makeTestCamera(false, 1.0)
+	imgRest, _, err := FastPreview(b, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingClay})
+	if err != nil {
+		t.Fatalf("rest pose: %v", err)
+	}
+
+	// Translate joint 1 to the right so the upper hemisphere visibly shifts.
+	j1.SetLocal(math3d.Transform{Pos: math3d.Vec3{X: 0.7, Y: 0.5}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}})
+	imgPosed, _, err := FastPreview(b, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingClay})
+	if err != nil {
+		t.Fatalf("posed: %v", err)
+	}
+	if PixelHash(imgRest) == PixelHash(imgPosed) {
+		t.Fatal("posing skinned joint did not change FastPreview pixels")
+	}
+}
+
+func TestFastPreviewCavityToggle(t *testing.T) {
+	mesh := makeTestSphereMesh(32, 24, 1.0)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.75, Y: 0.75, Z: 0.75, W: 1}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+	cam := makeTestCamera(false, 1.0)
+
+	on, off := true, false
+	imgOn, _, err := FastPreview(b, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingClay, Cavity: &on})
+	if err != nil {
+		t.Fatalf("cavity on: %v", err)
+	}
+	imgOff, _, err := FastPreview(b, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingClay, Cavity: &off})
+	if err != nil {
+		t.Fatalf("cavity off: %v", err)
+	}
+	if PixelHash(imgOn) == PixelHash(imgOff) {
+		t.Fatal("cavity toggle had no effect")
+	}
+}
+
+func make200kTestScene() (*scenemodel.Built, *scene3d.Camera) {
+	// 320 * 313 * 2 = 200,320 triangles.
+	mesh := makeTestSphereMesh(320, 313, 1.0)
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.72, Y: 0.58, Z: 0.45, W: 1}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+	cam := makeTestCamera(false, 480.0/270.0)
+	return b, cam
+}
+
+func BenchmarkFastPreview200kMatcap(b *testing.B) {
+	sc, cam := make200kTestScene()
+	opts := FastPreviewOptions{W: 480, H: 270, Shading: ShadingMatcap, Matcap: MatcapClay}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if _, _, err := FastPreview(sc, cam, opts); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkFastPreview200kLit(b *testing.B) {
+	sc, cam := make200kTestScene()
+	opts := FastPreviewOptions{W: 480, H: 270, Shading: ShadingLit}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if _, _, err := FastPreview(sc, cam, opts); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkSessionRender200kLit(b *testing.B) {
+	sc, cam := make200kTestScene()
+	sess, err := NewSession(sc, Options{W: 480, H: 270, MSAA: 1, Shading: ShadingLit})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer sess.Close()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for range b.N {
+		if _, _, err := sess.Frame(cam); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

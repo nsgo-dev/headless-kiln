@@ -80,6 +80,8 @@ type renderResult struct {
 	ExposureEV *float64 `json:"exposureEv,omitempty"`
 	Gamma      float64  `json:"gamma,omitempty"`
 	Stereo     string   `json:"stereo,omitempty"`
+	// Fast is true when -fast used the pure-Go multi-core preview rasterizer.
+	Fast bool `json:"fast,omitempty"`
 	// Renderer, SPP, Bounces and Seed are set when -renderer pathtrace is used.
 	Renderer string `json:"renderer,omitempty"`
 	SPP      int    `json:"spp,omitempty"`
@@ -168,6 +170,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			ToneMap:    o.tonemap,
 			Gamma:      o.gamma,
 			Stereo:     o.stereo,
+			Fast:       o.fast,
 			GOARCH:     runtime.GOARCH,
 		}
 		if o.exposureSet {
@@ -210,7 +213,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.Frame, doc.T = c.frame, t.Seconds()
 		var sess *render.Session
-		if o.renderer != rendererPathtrace {
+		if o.renderer != rendererPathtrace && !o.fast {
 			if o.probes == "auto" {
 				// Bake unbaked probes at the authored pose, before posing the timeline.
 				var pOpts scene.ProbeBakeOptions
@@ -227,6 +230,8 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.MSAA = sess.Options().MSAA
 			doc.FXAA = sess.Options().FXAA == render.FXAAOn
 			doc.FogShadowSamples = sess.Options().FogShadowSamples
+		} else if o.fast {
+			doc.MSAA = 1
 		}
 		warnedFOV := false
 		var (

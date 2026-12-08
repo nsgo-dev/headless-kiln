@@ -2,8 +2,10 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -48,6 +50,7 @@ type bakemapsResult struct {
 	LODManifest    string            `json:"lodManifest,omitempty"`
 	LODs           []lodLevelResult  `json:"lods,omitempty"`
 	Preview        string            `json:"preview,omitempty"`
+	Fast           bool              `json:"fast,omitempty"`
 }
 
 func isSculptFile(path string) bool {
@@ -159,6 +162,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		edgeWear     float64
 		creviceGrime float64
 		preview      string
+		fast         bool
 		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb), or directory/prefix when -lods is set")
@@ -182,6 +186,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional curvature-driven edge wear intensity in [0, 1] (needs -material-preset)")
 	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional AO/cavity crevice grime intensity in [0, 1] (needs -material-preset)")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file` rendered from the baked low-poly mesh")
+	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -498,23 +503,38 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if preview != "" {
-			syncBuiltMeshIDs(lowSc.Built)
-			restoreLight := scene.ApplyStudioLighting(lowSc.Built)
-			defer restoreLight()
 			if wb, ok, _ := scene.TargetBounds(lowSc.Built, ""); ok {
-				sess, serr := render.NewSession(lowSc.Built, render.Options{
-					W:    480,
-					H:    480,
-					MSAA: 4,
-				})
-				if serr != nil {
-					return fmt.Errorf("preview session: %w", serr)
-				}
-				defer sess.Close()
 				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, 1.0)
-				img, _, rerr := sess.Frame(cam)
-				if rerr != nil {
-					return fmt.Errorf("preview render: %w", rerr)
+				var img *image.RGBA
+				if fast {
+					var rerr error
+					img, _, rerr = render.FastPreview(lowSc.Built, cam, render.FastPreviewOptions{
+						W:       480,
+						H:       480,
+						Shading: render.ShadingLit,
+					})
+					if rerr != nil && !errors.Is(rerr, render.ErrEmptyRender) {
+						return fmt.Errorf("preview render: %w", rerr)
+					}
+					doc.Fast = true
+				} else {
+					syncBuiltMeshIDs(lowSc.Built)
+					restoreLight := scene.ApplyStudioLighting(lowSc.Built)
+					defer restoreLight()
+					sess, serr := render.NewSession(lowSc.Built, render.Options{
+						W:    480,
+						H:    480,
+						MSAA: 4,
+					})
+					if serr != nil {
+						return fmt.Errorf("preview session: %w", serr)
+					}
+					defer sess.Close()
+					var rerr error
+					img, _, rerr = sess.Frame(cam)
+					if rerr != nil {
+						return fmt.Errorf("preview render: %w", rerr)
+					}
 				}
 				if err := writePNGFile(preview, img); err != nil {
 					return err
