@@ -350,8 +350,8 @@ func (c *alongCurve) frameAt(f float64) (pos [3]float64, fr [3][3]float64) {
 	return pos, fr
 }
 
-// compileRepeat validates primitive i's repeat (p, with its tube points generated already, frame its frame's transform) and returns the transform of each copy j, from the authored primitive to the copy in frame coordinates. frameOf and profiles place a tube that along names.
-func compileRepeat(doc *SculptDoc, i int, p *SculptPrimitive, frame *repeatXform, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error), profiles map[string]*SculptTubeProfile) (func(j int) *repeatXform, error) {
+// compileRepeat validates primitive i's repeat (p, with its tube points generated already, frame its frame's transform) and returns the transform of each copy j, from the authored primitive to the copy in frame coordinates. x places a tube that along names.
+func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *repeatXform) (func(j int) *repeatXform, error) {
 	r := p.Repeat
 	field := func(parts ...any) string { return subPath(loaderr.Path("primitives", i, "repeat"), parts...) }
 	for _, v := range []struct {
@@ -451,7 +451,7 @@ func compileRepeat(doc *SculptDoc, i int, p *SculptPrimitive, frame *repeatXform
 		}
 	} else {
 		var err error
-		if curve, err = repeatAlongCurve(doc, i, r, frame, frameOf, profiles); err != nil {
+		if curve, err = repeatAlongCurve(x, i, r, frame); err != nil {
 			return nil, err
 		}
 		switch strings.ToLower(strings.TrimSpace(r.Align)) {
@@ -599,7 +599,8 @@ func compileRepeat(doc *SculptDoc, i int, p *SculptPrimitive, frame *repeatXform
 }
 
 // repeatAlongCurve is the curve primitive i's repeat follows, in the coordinates of the primitive's frame (whose transform is frame): its own points, or the centre line of the tube along names, as that tube's rot and frame place it.
-func repeatAlongCurve(doc *SculptDoc, i int, r *SculptRepeat, frame *repeatXform, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error), profiles map[string]*SculptTubeProfile) (*alongCurve, error) {
+func repeatAlongCurve(x *expandContext, i int, r *SculptRepeat, frame *repeatXform) (*alongCurve, error) {
+	doc := x.doc
 	field := func(parts ...any) string { return subPath(loaderr.Path("primitives", i, "repeat"), parts...) }
 	if name := strings.TrimSpace(r.Along.Name); name != "" || r.Along.Points == nil {
 		if r.Closed != nil {
@@ -628,10 +629,11 @@ func repeatAlongCurve(doc *SculptDoc, i int, r *SculptRepeat, frame *repeatXform
 		if snaps {
 			return nil, sculptFieldErrFix(field("along"), "name a tube that does not snap, or list the curve's points", "tube %q snaps, which moves its centre line after the repeat is laid out", name)
 		}
-		if err := resolveTubeParams(loaderr.Path("primitives", k), &tube, profiles); err != nil {
+		if err := resolveTubeParams(loaderr.Path("primitives", k), &tube, x.profiles); err != nil {
 			return nil, err
 		}
-		pts, err := tubeWorldPoints(k, &tube, frameOf)
+		tube.pointFrames = x.pointFrames[k]
+		pts, err := tubeWorldPoints(k, &tube, x.frameOf)
 		if err != nil {
 			return nil, err
 		}
@@ -653,7 +655,7 @@ func repeatAlongCurve(doc *SculptDoc, i int, r *SculptRepeat, frame *repeatXform
 	return newAlongCurve(pts, closed), nil
 }
 
-// tubeWorldPoints is tube k's centre-line points in sculpt space, turned by its rot about their centroid and placed by its frame, before any snap.
+// tubeWorldPoints is tube k's centre-line points in sculpt space, turned by its rot about their centroid and placed by its frame, or each by its own frame, before any snap.
 func tubeWorldPoints(k int, tube *SculptPrimitive, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error)) ([][3]float64, error) {
 	pts := make([][3]float64, len(tube.Points))
 	for j, q := range tube.Points {
@@ -675,6 +677,7 @@ func tubeWorldPoints(k int, tube *SculptPrimitive, frameOf func(i int, p *Sculpt
 			pts[j] = fr.point(pts[j])
 		}
 	}
+	tube.placeOwnFramePoints(pts)
 	return pts, nil
 }
 
