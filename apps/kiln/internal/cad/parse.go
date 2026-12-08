@@ -175,6 +175,87 @@ type PartDecl struct {
 	On      OnSpec
 	Align   AlignSpec
 	Pattern PatternSpec
+
+	// Sequential hard-surface modifiers & manifold booleans.
+	Ops []OpDecl
+}
+
+// RegionSpec describes optional coordinate bounds for a semantic selector.
+type RegionSpec struct {
+	Set  bool
+	Min  Vec3Expr
+	Max  Vec3Expr
+	MinX Expr
+	MaxX Expr
+	MinY Expr
+	MaxY Expr
+	MinZ Expr
+	MaxZ Expr
+	Span Span
+}
+
+// EdgeSelectorDecl is a parsed YAML edge selector (scalar, sequence union, or filter mapping).
+type EdgeSelectorDecl struct {
+	Set         bool
+	Kind        string
+	Axis        string
+	MinAngleDeg Expr
+	MaxAngleDeg Expr
+	Material    string
+	Tag         string
+	Region      RegionSpec
+	Invert      bool
+	Union       []EdgeSelectorDecl
+	Span        Span
+}
+
+// FaceSelectorDecl is a parsed YAML face selector (scalar, sequence union, or filter mapping).
+type FaceSelectorDecl struct {
+	Set      bool
+	Kind     string
+	Axis     string
+	Normal   Vec3Expr
+	Material string
+	Tag      string
+	Region   RegionSpec
+	Invert   bool
+	Union    []FaceSelectorDecl
+	Span     Span
+}
+
+// OpDecl is one sequential modifier or CSG boolean in a part's ops: pipeline.
+type OpDecl struct {
+	Op   string // bevel, shell, solidify, inset, extrude, subsurf, union, subtract, intersect
+	Span Span
+
+	// bevel
+	Edges    EdgeSelectorDecl
+	Width    Expr
+	Segments Expr
+	Clamp    *bool
+
+	// shell / solidify
+	Thickness     Expr
+	OpenTop       bool
+	OpenFaces     FaceSelectorDecl
+	InnerMaterial string
+
+	// inset / extrude
+	Faces        FaceSelectorDecl
+	Amount       Expr
+	Depth        Expr
+	Distance     Expr
+	Scale        Expr
+	Material     string
+	SideMaterial string
+
+	// subsurf
+	Levels Expr
+	Crease *bool
+	Smooth *bool
+
+	// boolean (union, subtract, intersect)
+	Parts []PartDecl
 }
 
 // Doc is a parsed *.cad.yaml document.
@@ -798,6 +879,8 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Align = p.parseAlign(vn, kf)
 		case "pattern":
 			part.Pattern = p.parsePattern(vn, kf)
+		case "ops", "modifiers":
+			part.Ops = p.parseOps(vn, kf)
 		default:
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), "")
 		}
@@ -1081,6 +1164,295 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		p.schemaErr(n, field, "cannot set both angle and angleDeg", "")
 	}
 	return spec
+}
+
+func (p *yamlParser) parseOps(n *yaml.Node, field string) []OpDecl {
+	if n.Kind != yaml.SequenceNode {
+		p.schemaErr(n, field, "ops must be a YAML sequence of modifier/boolean steps", "")
+		return nil
+	}
+	out := make([]OpDecl, 0, len(n.Content))
+	for i, elem := range n.Content {
+		if op, ok := p.parseOp(elem, loaderr.Path(field, i)); ok {
+			out = append(out, op)
+		}
+	}
+	return out
+}
+
+func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "op entry must be a YAML mapping", "")
+		return OpDecl{}, false
+	}
+	op := OpDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "op", "type", "kind":
+			s, ok := p.parseString(vn, kf)
+			if ok {
+				op.Op = strings.ToLower(strings.TrimSpace(s))
+			}
+		case "edges":
+			op.Edges = p.parseEdgeSelector(vn, kf)
+		case "width":
+			op.Width = p.parseExpr(vn, kf)
+		case "segments":
+			op.Segments = p.parseExpr(vn, kf)
+		case "clamp":
+			if b, ok := p.parseBool(vn, kf); ok {
+				op.Clamp = &b
+			}
+		case "thickness":
+			op.Thickness = p.parseExpr(vn, kf)
+		case "openTop":
+			op.OpenTop, _ = p.parseBool(vn, kf)
+		case "openFaces":
+			op.OpenFaces = p.parseFaceSelector(vn, kf)
+		case "innerMaterial":
+			op.InnerMaterial, _ = p.parseString(vn, kf)
+		case "faces":
+			op.Faces = p.parseFaceSelector(vn, kf)
+		case "amount":
+			op.Amount = p.parseExpr(vn, kf)
+		case "depth":
+			op.Depth = p.parseExpr(vn, kf)
+		case "distance":
+			op.Distance = p.parseExpr(vn, kf)
+		case "scale":
+			op.Scale = p.parseExpr(vn, kf)
+		case "material":
+			op.Material, _ = p.parseString(vn, kf)
+		case "sideMaterial":
+			op.SideMaterial, _ = p.parseString(vn, kf)
+		case "levels":
+			op.Levels = p.parseExpr(vn, kf)
+		case "crease":
+			if b, ok := p.parseBool(vn, kf); ok {
+				op.Crease = &b
+			}
+		case "smooth":
+			if b, ok := p.parseBool(vn, kf); ok {
+				op.Smooth = &b
+			}
+		case "part", "target":
+			if pt, ok := p.parsePart(vn, kf); ok {
+				op.Parts = append(op.Parts, pt)
+			}
+		case "parts", "targets":
+			op.Parts = append(op.Parts, p.parseParts(vn, kf)...)
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), "")
+		}
+	}
+
+	switch op.Op {
+	case "bevel":
+		if !op.Width.Set {
+			p.schemaErr(n, loaderr.Path(field, "width"), "bevel requires width", "")
+		}
+	case "shell", "solidify":
+		if !op.Thickness.Set {
+			p.schemaErr(n, loaderr.Path(field, "thickness"), op.Op+" requires thickness", "")
+		}
+	case "inset":
+		if !op.Amount.Set {
+			p.schemaErr(n, loaderr.Path(field, "amount"), "inset requires amount", "")
+		}
+	case "extrude":
+		if !op.Distance.Set {
+			p.schemaErr(n, loaderr.Path(field, "distance"), "extrude requires distance", "")
+		}
+	case "subsurf":
+		// levels defaults to 1 if omitted
+	case "union", "subtract", "intersect":
+		if len(op.Parts) == 0 {
+			p.schemaErr(n, loaderr.Path(field, "parts"), op.Op+" requires part: or parts:", "")
+		}
+	case "":
+		p.schemaErr(n, loaderr.Path(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, union, subtract, intersect)", "")
+	default:
+		p.schemaErr(n, loaderr.Path(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, union, subtract or intersect")
+	}
+	return op, true
+}
+
+func (p *yamlParser) parseRegion(n *yaml.Node, field string) RegionSpec {
+	reg := RegionSpec{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "region must be a YAML mapping with min/max or minX/maxX/minY/maxY/minZ/maxZ", "")
+		return reg
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "min":
+			reg.Min, _ = p.parseVec3Expr(vn, kf)
+		case "max":
+			reg.Max, _ = p.parseVec3Expr(vn, kf)
+		case "minX":
+			reg.MinX = p.parseExpr(vn, kf)
+		case "maxX":
+			reg.MaxX = p.parseExpr(vn, kf)
+		case "minY":
+			reg.MinY = p.parseExpr(vn, kf)
+		case "maxY":
+			reg.MaxY = p.parseExpr(vn, kf)
+		case "minZ":
+			reg.MinZ = p.parseExpr(vn, kf)
+		case "maxZ":
+			reg.MaxZ = p.parseExpr(vn, kf)
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown region key %q", key), "allowed keys: min, max, minX, maxX, minY, maxY, minZ, maxZ")
+		}
+	}
+	return reg
+}
+
+func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorDecl {
+	sel := EdgeSelectorDecl{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		sel.Kind = strings.ToLower(strings.TrimSpace(n.Value))
+		if !ValidEdgeSelectorKind(sel.Kind) {
+			p.schemaErr(n, field, fmt.Sprintf("unknown edge selector %q", n.Value), "use all, sharp, vertical, horizontal, top_rim, bottom_rim or outer_rim")
+		}
+	case yaml.SequenceNode:
+		for i, elem := range n.Content {
+			sel.Union = append(sel.Union, p.parseEdgeSelector(elem, loaderr.Path(field, i)))
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			key := kn.Value
+			kf := loaderr.Path(field, key)
+			switch key {
+			case "select", "kind":
+				if s, ok := p.parseString(vn, kf); ok {
+					sel.Kind = strings.ToLower(strings.TrimSpace(s))
+					if !ValidEdgeSelectorKind(sel.Kind) {
+						p.schemaErr(vn, kf, fmt.Sprintf("unknown edge selector %q", s), "use all, sharp, vertical, horizontal, top_rim, bottom_rim or outer_rim")
+					}
+				}
+			case "axis":
+				if s, ok := p.parseString(vn, kf); ok {
+					l := strings.ToLower(strings.TrimSpace(s))
+					if l != "x" && l != "y" && l != "z" {
+						p.schemaErr(vn, kf, fmt.Sprintf("invalid axis %q; expected x, y or z", s), "")
+					} else {
+						sel.Axis = l
+					}
+				}
+			case "minAngleDeg":
+				sel.MinAngleDeg = p.parseExpr(vn, kf)
+			case "maxAngleDeg":
+				sel.MaxAngleDeg = p.parseExpr(vn, kf)
+			case "material":
+				sel.Material, _ = p.parseString(vn, kf)
+			case "tag":
+				sel.Tag, _ = p.parseString(vn, kf)
+			case "region":
+				sel.Region = p.parseRegion(vn, kf)
+			case "minX":
+				sel.Region.Set = true
+				sel.Region.MinX = p.parseExpr(vn, kf)
+			case "maxX":
+				sel.Region.Set = true
+				sel.Region.MaxX = p.parseExpr(vn, kf)
+			case "minY":
+				sel.Region.Set = true
+				sel.Region.MinY = p.parseExpr(vn, kf)
+			case "maxY":
+				sel.Region.Set = true
+				sel.Region.MaxY = p.parseExpr(vn, kf)
+			case "minZ":
+				sel.Region.Set = true
+				sel.Region.MinZ = p.parseExpr(vn, kf)
+			case "maxZ":
+				sel.Region.Set = true
+				sel.Region.MaxZ = p.parseExpr(vn, kf)
+			case "invert":
+				sel.Invert, _ = p.parseBool(vn, kf)
+			default:
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), "")
+			}
+		}
+	default:
+		p.schemaErr(n, field, "edge selector must be a string, list of selectors, or mapping", "")
+	}
+	return sel
+}
+
+func (p *yamlParser) parseFaceSelector(n *yaml.Node, field string) FaceSelectorDecl {
+	sel := FaceSelectorDecl{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		sel.Kind = strings.ToLower(strings.TrimSpace(n.Value))
+		if !ValidFaceSelectorKind(sel.Kind) {
+			p.schemaErr(n, field, fmt.Sprintf("unknown face selector %q", n.Value), "use all, top, bottom, sides, rim, cap, planar, front, back, left, right, inner or outer")
+		}
+	case yaml.SequenceNode:
+		for i, elem := range n.Content {
+			sel.Union = append(sel.Union, p.parseFaceSelector(elem, loaderr.Path(field, i)))
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			key := kn.Value
+			kf := loaderr.Path(field, key)
+			switch key {
+			case "select", "kind":
+				if s, ok := p.parseString(vn, kf); ok {
+					sel.Kind = strings.ToLower(strings.TrimSpace(s))
+					if !ValidFaceSelectorKind(sel.Kind) {
+						p.schemaErr(vn, kf, fmt.Sprintf("unknown face selector %q", s), "use all, top, bottom, sides, rim, cap, planar, front, back, left, right, inner or outer")
+					}
+				}
+			case "axis":
+				if s, ok := p.parseString(vn, kf); ok {
+					sel.Axis = strings.ToLower(strings.TrimSpace(s))
+				}
+			case "normal":
+				sel.Normal, _ = p.parseVec3Expr(vn, kf)
+			case "material":
+				sel.Material, _ = p.parseString(vn, kf)
+			case "tag":
+				sel.Tag, _ = p.parseString(vn, kf)
+			case "region":
+				sel.Region = p.parseRegion(vn, kf)
+			case "minX":
+				sel.Region.Set = true
+				sel.Region.MinX = p.parseExpr(vn, kf)
+			case "maxX":
+				sel.Region.Set = true
+				sel.Region.MaxX = p.parseExpr(vn, kf)
+			case "minY":
+				sel.Region.Set = true
+				sel.Region.MinY = p.parseExpr(vn, kf)
+			case "maxY":
+				sel.Region.Set = true
+				sel.Region.MaxY = p.parseExpr(vn, kf)
+			case "minZ":
+				sel.Region.Set = true
+				sel.Region.MinZ = p.parseExpr(vn, kf)
+			case "maxZ":
+				sel.Region.Set = true
+				sel.Region.MaxZ = p.parseExpr(vn, kf)
+			case "invert":
+				sel.Invert, _ = p.parseBool(vn, kf)
+			default:
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), "")
+			}
+		}
+	default:
+		p.schemaErr(n, field, "face selector must be a string, list of selectors, or mapping", "")
+	}
+	return sel
 }
 
 func yamlErrDiag(file string, err error) diag.Diagnostic {
