@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -109,21 +108,10 @@ func TestModelJointIKCheck(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("check: exit %d, stderr %s, diagnostics %+v", code, stderr, doc.Diagnostics)
 	}
-	var warned []string
 	for _, d := range doc.Diagnostics {
-		switch {
-		case d.Code == diag.CodeAnimModelJoint:
-			if d.Severity != diag.Warning || d.Line == 0 || !strings.Contains(d.Message, "NSGo Game") {
-				t.Errorf("anim-model-joint = %+v, want a located warning naming the NSGo Game gap", d)
-			}
-			warned = append(warned, d.Object)
-		case d.Severity != diag.Info:
+		if d.Severity != diag.Info {
 			t.Errorf("unexpected %s", d.String())
 		}
-	}
-	slices.Sort(warned)
-	if want := []string{"hero/j_mid", "hero/j_root", "hero/j_tip"}; !slices.Equal(warned, want) {
-		t.Errorf("anim-model-joint objects = %v, want one each for %v", warned, want)
 	}
 }
 
@@ -364,18 +352,15 @@ func TestEnvelopeSkinBoundsNotDoubled(t *testing.T) {
 	t.Fatalf("no body node in %+v", doc.Nodes)
 }
 
-// TestModelJointSpring holds spring tracks on glTF joints to what NSGo Game's player can walk: a tip whose parent is the root plays, with the anim-model-joint warning, and a tip further down is an anim-model-joint error, since the player walks from tip to root by id and cannot step through model nodes.
+// TestModelJointSpring checks that spring tracks on glTF joints pass check whether the tip's parent is the root or a joint further down, which NSGo Game's player walks through by node path.
 func TestModelJointSpring(t *testing.T) {
 	dir := writeHero(t)
 	spring := func(root, tip string) string {
 		return "version: 2\nkind: timeline\nscene: hero.scene.yaml\nlength: 1s\ntracks:\n  - id: tail\n    kind: spring\n    root: " + root + "\n    tip: " + tip + "\n    spring: {stiffness: 1.5, drag: 0.4, gravity: [0, -1, 0]}\n    clips:\n      - {start: 0s, duration: 1s}\n"
 	}
-	for _, tc := range []struct {
-		name, root, tip string
-		wantErr         bool
-	}{
-		{"direct parent", "hero/j_mid", "hero/j_tip", false},
-		{"through a joint", "hero/j_root", "hero/j_tip", true},
+	for _, tc := range []struct{ name, root, tip string }{
+		{"direct parent", "hero/j_mid", "hero/j_tip"},
+		{"through a joint", "hero/j_root", "hero/j_tip"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(dir, "spring.cutscene.yaml")
@@ -391,14 +376,8 @@ func TestModelJointSpring(t *testing.T) {
 					errs = append(errs, d)
 				}
 			}
-			if !tc.wantErr {
-				if code != ExitOK || len(errs) > 0 {
-					t.Fatalf("exit %d, errors %+v", code, errs)
-				}
-				return
-			}
-			if code != ExitFailed || len(errs) != 1 || errs[0].Code != diag.CodeAnimModelJoint || errs[0].Field != "tracks[0].tip" {
-				t.Fatalf("exit %d, errors %+v; want one anim-model-joint error on the tip", code, errs)
+			if code != ExitOK || len(errs) > 0 {
+				t.Fatalf("exit %d, errors %+v", code, errs)
 			}
 		})
 	}
@@ -424,7 +403,7 @@ func TestModelJointRender(t *testing.T) {
 	}
 }
 
-// TestModelJointClipFields holds model joints named only in a clip's or a spring's own fields, which NSGo Game's player resolves through the same node lookup as track targets: a parent clip's parent, aim and copy clip targets and spring colliders play, each with its anim-model-joint warning on that field, and a prop parented or copied to a joint lands on it.
+// TestModelJointClipFields holds model joints named only in a clip's or a spring's own fields, which NSGo Game's player resolves through the same node lookup as track targets: a parent clip's parent, aim and copy clip targets and spring colliders pass check, and a prop parented or copied to a joint lands on it.
 func TestModelJointClipFields(t *testing.T) {
 	dir := writeHero(t)
 	propScene := strings.Replace(heroScene, "name: Hero\n", "name: Prop\n", 1) + "      - id: sword\n        x: -1\n        mesh: box\n        scaleX: 0.1\n        scaleY: 0.1\n        scaleZ: 0.1\n      - id: t_root\n        x: -1\n        \"y\": 0.1\n        children:\n          - id: t_tip\n            \"y\": 0.5\n"
@@ -453,14 +432,10 @@ func TestModelJointClipFields(t *testing.T) {
 			if code != ExitOK {
 				t.Fatalf("check: exit %d, stderr %s, diagnostics %+v", code, stderr, doc.Diagnostics)
 			}
-			var warned []diag.Diagnostic
 			for _, d := range doc.Diagnostics {
-				if d.Code == diag.CodeAnimModelJoint {
-					warned = append(warned, d)
+				if d.Severity != diag.Info {
+					t.Errorf("%s: unexpected %s", tc.field, d.String())
 				}
-			}
-			if len(warned) != 1 || warned[0].Object != "hero/j_tip" || warned[0].Field != tc.field || warned[0].Severity != diag.Warning {
-				t.Errorf("anim-model-joint = %+v, want one warning for hero/j_tip on %s", warned, tc.field)
 			}
 			if !tc.onTip {
 				return
