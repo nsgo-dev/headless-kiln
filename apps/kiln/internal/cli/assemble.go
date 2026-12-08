@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,6 +51,7 @@ type assembleResult struct {
 	Attachments []scene.AssemblyAttachment `json:"attachments,omitempty"`
 	Bounds      *scene.Box                 `json:"bounds,omitempty"`
 	Preview     string                     `json:"preview,omitempty"`
+	Fast        bool                       `json:"fast,omitempty"`
 }
 
 func isAssemblyFile(path string) bool {
@@ -61,11 +64,13 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		sceneOut string
 		preview  string
+		fast     bool
 		asJSON   bool
 	)
 	fs.StringVar(&out, "o", "", "output combined .glb `file` (default out/<name>.glb)")
 	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
+	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -292,18 +297,33 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if preview != "" && doc.Bounds != nil {
-			syncBuiltMeshIDs(mergedSc.Built)
-			restoreLight := scene.ApplyStudioLighting(mergedSc.Built)
-			defer restoreLight()
-			sess, serr := render.NewSession(mergedSc.Built, render.Options{W: 480, H: 480, MSAA: 4})
-			if serr != nil {
-				return fmt.Errorf("preview session: %w", serr)
-			}
-			defer sess.Close()
 			cam := scene.OrbitCamera(bounds, 32, 22, 0, 38, 1.0)
-			img, _, rerr := sess.Frame(cam)
-			if rerr != nil {
-				return fmt.Errorf("preview render: %w", rerr)
+			var img *image.RGBA
+			if fast {
+				var rerr error
+				img, _, rerr = render.FastPreview(mergedSc.Built, cam, render.FastPreviewOptions{
+					W:       480,
+					H:       480,
+					Shading: render.ShadingLit,
+				})
+				if rerr != nil && !errors.Is(rerr, render.ErrEmptyRender) {
+					return fmt.Errorf("preview render: %w", rerr)
+				}
+				doc.Fast = true
+			} else {
+				syncBuiltMeshIDs(mergedSc.Built)
+				restoreLight := scene.ApplyStudioLighting(mergedSc.Built)
+				defer restoreLight()
+				sess, serr := render.NewSession(mergedSc.Built, render.Options{W: 480, H: 480, MSAA: 4})
+				if serr != nil {
+					return fmt.Errorf("preview session: %w", serr)
+				}
+				defer sess.Close()
+				var rerr error
+				img, _, rerr = sess.Frame(cam)
+				if rerr != nil {
+					return fmt.Errorf("preview render: %w", rerr)
+				}
 			}
 			if err := writePNGFile(preview, img); err != nil {
 				return err

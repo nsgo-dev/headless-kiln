@@ -113,7 +113,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if o.renderer != rendererPathtrace && o.probes == "auto" {
+		if o.renderer != rendererPathtrace && !o.fast && o.probes == "auto" {
 			var pOpts scene.ProbeBakeOptions
 			if a.probeBakeOpts != nil {
 				pOpts = *a.probeBakeOpts
@@ -178,6 +178,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sess *render.Session
 		if o.renderer == rendererPathtrace {
 			m.Renderer, m.SPP, m.Bounces, m.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
+		} else if o.fast {
+			m.Renderer = "fast"
+			m.MSAA = 1
 		} else {
 			sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
 			if err != nil {

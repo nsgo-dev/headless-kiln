@@ -40,6 +40,7 @@ kiln render [flags] <scene.yaml>
 | `-denoise` |  | apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace) |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
+| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading) |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
@@ -107,6 +108,7 @@ kiln frames [flags] <scene.yaml>
 | `-denoise` |  | apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace) |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
+| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading) |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
@@ -170,6 +172,7 @@ kiln views [flags] <scene.yaml>
 | `-camera id` |  | render through the camera object with this id instead of the scene's current camera; a camera track of -anim takes over once its first clip starts |
 | `-cols N` | `3` | number of grid columns N in the sheet |
 | `-dir directory` |  | optional directory to also save each individual \<view>.png tile |
+| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
@@ -178,6 +181,7 @@ kiln views [flags] <scene.yaml>
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-matcap preset` |  | MatCap preset for -shading matcap: clay (default), pearl, chrome or normal |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o file` |  | output labelled sheet PNG file (default out/\<scene name>-views.png) |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
@@ -374,6 +378,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
 | `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] (needs -material-preset) |
+| `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods ratios` |  | optional comma-separated triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest |
 | `-low file` |  | explicit low-poly target mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
@@ -453,6 +458,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-center` |  | center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground) |
 | `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ) |
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
+| `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
@@ -480,6 +486,7 @@ kiln cad [flags] <file.cad.yaml>
 | --- | --- | --- |
 | `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
 | `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |
+| `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
@@ -497,6 +504,7 @@ kiln assemble [flags] <file.assembly.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output combined .glb file (default out/\<name>.glb) |
 | `-preview file` |  | optional studio PBR preview PNG file |

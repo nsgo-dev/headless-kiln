@@ -40,6 +40,7 @@ type viewsResult struct {
 	TileHeight  int              `json:"tileHeight"`
 	Cols        int              `json:"cols"`
 	Shading     string           `json:"shading,omitempty"`
+	Fast        bool             `json:"fast,omitempty"`
 	Wireframe   bool             `json:"wireframe,omitempty"`
 	GOARCH      string           `json:"goarch"`
 	PixelSHA256 string           `json:"pixelSha256,omitempty"`
@@ -56,6 +57,8 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		target         string
 		cols           int
 		shading        string
+		matcap         string
+		fast           bool
 		wireframe      bool
 		wireframeColor string
 		probes         string
@@ -69,6 +72,8 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
 	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao")
+	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
+	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
 	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
 	fs.StringVar(&probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto or off")
@@ -89,8 +94,21 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-cols must be positive, got %d", cols)
 		}
 		shading = strings.ToLower(strings.TrimSpace(shading))
-		if _, err := render.ParseShading(shading); err != nil {
+		if fast {
+			if err := render.ValidateFastShading(shading); err != nil {
+				return usagef("-shading with -fast must be lit, clay, matcap, normal, silhouette, unlit or depth, got %q", shading)
+			}
+		} else if _, err := render.ParseShading(shading); err != nil {
 			return usagef("-shading must be lit, clay, unlit, depth, normal or id, got %q", shading)
+		}
+		matcap = strings.ToLower(strings.TrimSpace(matcap))
+		if matcap != "" {
+			if shading != render.ShadingMatcap {
+				return usagef("-matcap needs -shading matcap")
+			}
+			if err := render.ValidateMatcap(matcap); err != nil {
+				return usagef("-%v", err)
+			}
 		}
 		probes = strings.ToLower(strings.TrimSpace(probes))
 		if probes != "auto" && probes != "off" {
@@ -133,6 +151,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			TileWidth:  c.size.W,
 			TileHeight: c.size.H,
 			Cols:       cols,
+			Fast:       fast,
 			Wireframe:  wireframe,
 			GOARCH:     runtime.GOARCH,
 		}
@@ -173,21 +192,25 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
 			return a.finish(c.json, &doc, &doc.result)
 		}
-		if probes == "auto" {
-			var pOpts scene.ProbeBakeOptions
-			if a.probeBakeOpts != nil {
-				pOpts = *a.probeBakeOpts
+		var sess *render.Session
+		if !fast {
+			if probes == "auto" {
+				var pOpts scene.ProbeBakeOptions
+				if a.probeBakeOpts != nil {
+					pOpts = *a.probeBakeOpts
+				}
+				doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
+				diag.Sort(doc.Diagnostics)
 			}
-			doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
-			diag.Sort(doc.Diagnostics)
+			opts := c.renderOptions()
+			opts.Shading = shading
+			opts.Matcap = matcap
+			sess, err = render.NewSession(in.sc.Built, opts)
+			if err != nil {
+				return err
+			}
+			defer sess.Close()
 		}
-		opts := c.renderOptions()
-		opts.Shading = shading
-		sess, err := render.NewSession(in.sc.Built, opts)
-		if err != nil {
-			return err
-		}
-		defer sess.Close()
 
 		aspect := float32(c.size.W) / float32(c.size.H)
 		tiles := make([]*image.RGBA, 0, len(viewList))
@@ -197,7 +220,21 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			img, st, ferr := sess.Frame(cam)
+			var (
+				img  *image.RGBA
+				st   render.Stats
+				ferr error
+			)
+			if fast {
+				img, st, ferr = render.FastPreview(in.sc.Built, cam, render.FastPreviewOptions{
+					W:       c.size.W,
+					H:       c.size.H,
+					Shading: shading,
+					Matcap:  matcap,
+				})
+			} else {
+				img, st, ferr = sess.Frame(cam)
+			}
 			if ferr != nil && !errors.Is(ferr, render.ErrEmptyRender) {
 				return fmt.Errorf("view %s: %w", v, ferr)
 			}
@@ -225,8 +262,10 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Views = append(doc.Views, tr)
 		}
-		if err := sess.Close(); err != nil {
-			return err
+		if sess != nil {
+			if err := sess.Close(); err != nil {
+				return err
+			}
 		}
 
 		sheet := media.LabeledSheet(tiles, labels, cols)

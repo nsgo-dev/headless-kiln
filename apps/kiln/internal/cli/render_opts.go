@@ -95,6 +95,7 @@ type outputFlags struct {
 	bgColor        color.RGBA
 	bgImagePath    string
 	bgImg          image.Image
+	fast           bool
 }
 
 func addOutputFlags(fs *flag.FlagSet) *outputFlags {
@@ -117,6 +118,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
 	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao")
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
+	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline CPU path tracer)")
 	fs.IntVar(&o.spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
@@ -168,7 +170,11 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		return usagef("-transparent cannot be used with -format hdr (Radiance HDR has no alpha channel; use png, png16 or exr)")
 	}
 	o.shading = strings.ToLower(strings.TrimSpace(o.shading))
-	if _, err := render.ParseShading(o.shading); err != nil {
+	if o.fast {
+		if err := render.ValidateFastShading(o.shading); err != nil {
+			return usagef("-shading with -fast must be lit, clay, matcap, normal, silhouette, unlit or depth, got %q", o.shading)
+		}
+	} else if _, err := render.ParseShading(o.shading); err != nil {
 		return usagef("-shading must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao, got %q", o.shading)
 	}
 	o.matcap = strings.ToLower(strings.TrimSpace(o.matcap))
@@ -181,6 +187,22 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		}
 	}
 	o.renderer = strings.ToLower(strings.TrimSpace(o.renderer))
+	if o.fast {
+		if o.renderer == rendererPathtrace {
+			return usagef("-fast cannot be used with -renderer pathtrace")
+		}
+		if o.format != render.FormatPNG {
+			return usagef("-fast requires -format png, got %q", o.format)
+		}
+		for _, name := range []string{"passes", "panorama", "stereo"} {
+			if set[name] {
+				return usagef("-%s cannot be used with -fast", name)
+			}
+		}
+		if o.motionBlur > 1 {
+			return usagef("-motion-blur cannot be used with -fast")
+		}
+	}
 	switch o.renderer {
 	case rendererRaster:
 		for _, name := range []string{"spp", "bounces", "seed", "denoise"} {
@@ -1156,6 +1178,17 @@ func renderSampledFrame(
 func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *common, o *outputFlags) (sampleFunc, cameraFunc) {
 	isLinear := render.IsLinearFormat(o.format)
 	renderOne := func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
+		if o.fast {
+			img, st, err := render.FastPreview(sc.Built, cam, render.FastPreviewOptions{
+				W:           c.size.W,
+				H:           c.size.H,
+				Region:      o.region,
+				Shading:     o.shading,
+				Matcap:      o.matcap,
+				Transparent: o.transparent || o.bgColorSet || o.bgImg != nil,
+			})
+			return img, nil, img, st, err
+		}
 		if o.renderer == rendererPathtrace {
 			t0 := time.Now()
 			restoreColor := render.ApplyColorManagementOverride(sc.Built, o.sessionOptions(c))
