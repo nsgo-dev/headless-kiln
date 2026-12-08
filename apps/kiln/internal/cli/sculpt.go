@@ -207,6 +207,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			doc.Shells = surf.Shells
+			extraction = surf.Extraction
 			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
 			sampled = surf.SampledTriangles
 			smoothAll, decimateAll, targetAll = 0, 0, 0
@@ -250,7 +251,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			TargetTriangles: targetAll,
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothAll,
-				// A sharp primitive's creases come out as split normals, which smoothing keeps.
+				// A sharp primitive's creases come out as split normals, which smoothing keeps; a sculpt with shells has smoothed each surface already, keeping its creases the same way.
 				KeepCreases: field.HasSharp(),
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.

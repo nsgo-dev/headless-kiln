@@ -3,6 +3,7 @@ package scene
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -31,11 +32,12 @@ var sculptCubeEdges = [12][2][3]int{
 	{{0, 0, 0}, {0, 0, 1}}, {{1, 0, 0}, {1, 0, 1}}, {{0, 1, 0}, {0, 1, 1}}, {{1, 1, 0}, {1, 1, 1}},
 }
 
-// sculptSharpPrim is one sharp primitive's gate: its index in SculptField.prims, its box grown by the gate distance, and its mirror axis (-1 for none), whose reflection the gate also tests.
+// sculptSharpPrim is one sharp primitive's gate: its index in SculptField.prims, its box grown by the gate distance, its mirror axis (-1 for none), whose reflection the gate also tests, and whether the field's fold visits it. Every field of a sculpt, the main solid's and each separate shell's, lists the same sharp primitives in the same order, so their extractions' SharpFeatures add up index by index; a primitive the fold does not visit (one in a separate group, seen from the main solid or another shell) gates none of the field's cells.
 type sculptSharpPrim struct {
 	prim   int32
 	lo, hi [3]float64
 	mirror int
+	live   bool
 }
 
 // SculptExtraction reports what dual contouring did during an extraction: FeatureVertices is how many vertices it placed on a crease or corner, counted before the normals split and before any decimation, and SharpFeatures how many of them each sharp primitive's gate held, in file order of the sharp primitives.
@@ -44,11 +46,29 @@ type SculptExtraction struct {
 	SharpFeatures   []int
 }
 
-// HasSharp reports whether any primitive is sharp, so the mesh may carry split normals along creases that smoothing should keep.
-func (f *SculptField) HasSharp() bool { return len(f.sharp) > 0 }
+// add adds o's counts to e's, index by index.
+func (e *SculptExtraction) add(o SculptExtraction) {
+	e.FeatureVertices += o.FeatureVertices
+	if e.SharpFeatures == nil {
+		e.SharpFeatures = make([]int, len(o.SharpFeatures))
+	}
+	for i, n := range o.SharpFeatures {
+		e.SharpFeatures[i] += n
+	}
+}
 
-// compileSharpGates lists the sharp primitives of prims, in file order, with their boxes grown by the gate distance at the grid's voxel.
-func compileSharpGates(prims []compiledPrim, voxel float64) []sculptSharpPrim {
+// HasSharp reports whether any primitive the field's fold visits is sharp, so its mesh may carry split normals along creases that smoothing should keep.
+func (f *SculptField) HasSharp() bool {
+	for i := range f.sharp {
+		if f.sharp[i].live {
+			return true
+		}
+	}
+	return false
+}
+
+// compileSharpGates lists the sharp primitives of prims, in file order, with their boxes grown by the gate distance at the grid's voxel, each live when order, the fold's visiting order, holds it.
+func compileSharpGates(prims []compiledPrim, order []int32, voxel float64) []sculptSharpPrim {
 	var out []sculptSharpPrim
 	grow := sculptSharpGate * voxel
 	for i := range prims {
@@ -65,7 +85,7 @@ func compileSharpGates(prims []compiledPrim, voxel float64) []sculptSharpPrim {
 		if cp.mirrorAxis != "" {
 			m = axisIdx(cp.mirrorAxis)
 		}
-		out = append(out, sculptSharpPrim{prim: int32(i), lo: lo, hi: hi, mirror: m})
+		out = append(out, sculptSharpPrim{prim: int32(i), lo: lo, hi: hi, mirror: m, live: slices.Contains(order, int32(i))})
 	}
 	return out
 }
@@ -95,7 +115,7 @@ func (f *SculptField) sharpGate(x, y, z int, hits []int32) []int32 {
 	r := sculptSharpGate * f.voxel
 	for si := range f.sharp {
 		sp := &f.sharp[si]
-		if !sp.near(c) {
+		if !sp.live || !sp.near(c) {
 			continue
 		}
 		if d, _ := f.primDistance(int(sp.prim), c[0], c[1], c[2]); math.Abs(d) <= r {
@@ -675,18 +695,20 @@ func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext Sculpt
 			continue
 		}
 		cp := &f.prims[pi]
+		// A primitive in a separate group is sampled on its shell's grid, at that grid's voxel, and joins the shell's solid rather than the main one.
+		sf, setRes := f.gridOf(pi)
 		field := f.paths[pi] + ".sharp"
 		line, col := sculptFindField(data, field)
 		why := "its surface meets no other at an angle and has no edge of its own the grid resolves at this resolution, or a later primitive or group with k above 0 rounds it"
-		fix := "raise resolution, or drop sharp where the shape is meant to be smooth"
+		fix := "raise " + setRes + ", or drop sharp where the shape is meant to be smooth"
 		switch {
-		case pi > 0 && cp.k > 0:
+		case !sf.startsFold(pi) && cp.k > 0:
 			// sharp does not change k: a primitive that blends into the solid rounds the crease it makes there.
 			why = fmt.Sprintf("it joins the solid with k %.3g m (its own k, or the document's smoothness when it sets none), which rounds the crease where it meets it", cp.k)
-			fix = "set k: 0 on this primitive for a crisp join, or raise resolution"
-		case cp.shape == "box" && cp.round > 2*f.voxel:
-			why = fmt.Sprintf("its round of %.3g m is %.1f voxels wide, so its edges are rounded rather than creased", cp.round, cp.round/f.voxel)
-			fix = fmt.Sprintf("set round below about 2 voxels (%.3g m) for a crisp edge, or raise resolution", 2*f.voxel)
+			fix = "set k: 0 on this primitive for a crisp join, or raise " + setRes
+		case cp.shape == "box" && cp.round > 2*sf.voxel:
+			why = fmt.Sprintf("its round of %.3g m is %.1f voxels wide, so its edges are rounded rather than creased", cp.round, cp.round/sf.voxel)
+			fix = fmt.Sprintf("set round below about 2 voxels (%.3g m) for a crisp edge, or raise %s", 2*sf.voxel, setRes)
 		}
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Info,
@@ -696,11 +718,21 @@ func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext Sculpt
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (%s %s) is sharp, but no vertex near it came out on a crease or corner: %s", f.paths[pi], cp.op, cp.shape, why),
+			Message:  fmt.Sprintf("%s (%s %s) is sharp, but no vertex near it came out on a crease or corner: %s", f.label(f.paths[pi]), cp.op, cp.shape, why),
 			Fix:      fix,
 		})
 	}
 	return out
+}
+
+// startsFold reports whether primitive i is the first solid primitive the field's fold visits, which starts the solid rather than joining it over its k: the first primitive of the file, of the main solid when separate groups come before it, or of a shell.
+func (f *SculptField) startsFold(i int) bool {
+	for _, j := range f.order {
+		if f.prims[j].op != "paint" {
+			return int(j) == i
+		}
+	}
+	return false
 }
 
 // vec64 widens a float32 vector to float64.

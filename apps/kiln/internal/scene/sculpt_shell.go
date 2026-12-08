@@ -226,15 +226,17 @@ type sculptPiece struct {
 	mesh render3d.Mesh
 }
 
-// polygonizeShells extracts the main solid and then every shell, each on its own grid, refusing them once they sample more than maxTris triangles together. A shell that extracts no surface gives an empty piece; when no surface extracts anything it is errSculptEmpty.
-func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, error) {
+// polygonizeShells extracts the main solid and then every shell, each on its own grid, refusing them once they sample more than maxTris triangles together, and adds up what dual contouring did across them; a reflected shell's feature vertices count twice, as its mirror image carries them too. A shell that extracts no surface gives an empty piece; when no surface extracts anything it is errSculptEmpty.
+func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, SculptExtraction, error) {
 	var out []sculptPiece
+	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
 	used := 0
 	if !f.noMain {
-		m, _, err := f.polygonize(maxTris)
+		m, _, e, err := f.extract(maxTris)
 		if err != nil {
-			return nil, err
+			return nil, ext, err
 		}
+		ext.add(e)
 		out = append(out, sculptPiece{tag: 0, mesh: m})
 		used += len(m.Indices) / 3
 	}
@@ -244,23 +246,25 @@ func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, error) {
 		if sh.mirror >= 0 {
 			budget /= 2
 		}
-		m, _, err := sh.field.polygonize(budget)
+		m, _, e, err := sh.field.extract(budget)
 		if errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles) {
-			m, err = render3d.Mesh{}, nil
+			m, e, err = render3d.Mesh{}, SculptExtraction{}, nil
 		}
 		if err != nil {
-			return nil, err
+			return nil, ext, err
 		}
 		if sh.mirror >= 0 && len(m.Indices) > 0 {
 			m = withReflection(m, sh.mirror)
+			ext.add(e)
 		}
+		ext.add(e)
 		out = append(out, sculptPiece{tag: int32(k + 1), mesh: m})
 		used += len(m.Indices) / 3
 	}
 	if used == 0 {
-		return nil, errSculptEmpty
+		return nil, ext, errSculptEmpty
 	}
-	return out, nil
+	return out, ext, nil
 }
 
 // withReflection is m followed by its mirror image across the plane through the origin normal to axis ax, wound outwards.
@@ -343,12 +347,15 @@ type SculptSurfaces struct {
 	// SampledTriangles is the triangles every surface extracted together, and Shells the separate shells in order.
 	SampledTriangles int
 	Shells           []SculptShellInfo
+	// Extraction is what dual contouring did across every surface, for kiln sculpt's featureVertices and SculptSharpDiagnostics.
+	Extraction SculptExtraction
 }
 
 // BuildSculptShellScene extracts the main solid and every shell of f, a sculpt with separate shells, smooths and decimates each on its own with opts so no two surfaces ever weld, and wraps them, appended in order, as the one part of a scene that kiln sculpt's other steps then take as they take WrapSculptAsScene's: ApplyMeshModifiers without smoothing or decimation, then PaintSculpt, BakeSculptColors and SkinSculpt, which evaluate each vertex on the field of the surface it came from.
 func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOptions) (*Scene, SculptSurfaces, error) {
 	var rep SculptSurfaces
-	pieces, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	pieces, ext, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	rep.Extraction = ext
 	if err != nil {
 		return nil, rep, err
 	}
@@ -381,7 +388,9 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 		}
 		if iters > 0 || target > 0 || opts.DecimateRatio > 0 {
 			ws := WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.mesh}})
-			if _, err := ApplyMeshModifiers(ws.Built, MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: OrganicDeformOptions{SmoothIterations: iters}}); err != nil {
+			// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
+			organic := OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.surfaceField(pc.tag).HasSharp()}
+			if _, err := ApplyMeshModifiers(ws.Built, MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); err != nil {
 				return nil, rep, err
 			}
 			pc.mesh = ws.Built.Drawables[0].Parts[0].Mesh
