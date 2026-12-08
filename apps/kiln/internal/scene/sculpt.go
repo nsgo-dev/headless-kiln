@@ -35,20 +35,24 @@ const SculptMaxSampledTriangles = 8_000_000
 
 // SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/authoring.md.
 type SculptDoc struct {
-	Version    int              `yaml:"version"`
-	Name       string           `yaml:"name"`
-	Resolution int              `yaml:"resolution"` // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
-	Triangles  int              `yaml:"triangles"`  // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
-	Smoothness float64          `yaml:"smoothness"` // default polynomial smooth-blend radius k (metres)
-	Mirror     string           `yaml:"mirror"`     // optional "", "x", "y", or "z"
-	Color      string           `yaml:"color"`      // optional hex #rrggbb base color
-	Roughness  *float64         `yaml:"roughness"`  // optional 0..1
-	Metallic   *float64         `yaml:"metallic"`   // optional 0..1
-	Materials  []SculptMaterial `yaml:"materials"`  // optional named materials primitives refer to, in list order
-	SkinBlend  *float64         `yaml:"skinBlend"`  // optional weight blend radius (metres) independent of each primitive's k; nil uses max(smoothness, 2 voxels)
-	ColorBlend *float64         `yaml:"colorBlend"` // optional colour and material blend radius (metres) every primitive uses instead of its k; nil keeps each primitive's k
-	Bones      []SculptBone     `yaml:"bones"`      // optional skeleton, parents before children
-	Groups     []SculptGroup    `yaml:"groups"`     // optional blend groups primitives join with their group key, at most SculptMaxGroups
+	Version            int              `yaml:"version"`
+	Name               string           `yaml:"name"`
+	Resolution         int              `yaml:"resolution"`         // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
+	Triangles          int              `yaml:"triangles"`          // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
+	Smoothness         float64          `yaml:"smoothness"`         // default polynomial smooth-blend radius k (metres)
+	Mirror             string           `yaml:"mirror"`             // optional "", "x", "y", or "z"
+	Color              string           `yaml:"color"`              // optional hex #rrggbb base color
+	Roughness          *float64         `yaml:"roughness"`          // optional 0..1
+	Metallic           *float64         `yaml:"metallic"`           // optional 0..1
+	AORadius           *float64         `yaml:"aoRadius"`           // optional > 0 (metres); nil uses auto radius from sculpt span and voxel
+	AOStrength         *float64         `yaml:"aoStrength"`         // optional 0..1 (glTF occlusionTexture strength); nil uses 1
+	AODarken           *float64         `yaml:"aoDarken"`           // optional 0..1; darkens BaseColor in occluded crevices when baking AO
+	CurvatureRoughness *float64         `yaml:"curvatureRoughness"` // optional -1..1; shifts Roughness by SDF curvature when baking ORM (positive: smoother convex edges, rougher crevices)
+	Materials          []SculptMaterial `yaml:"materials"`          // optional named materials primitives refer to, in list order
+	SkinBlend          *float64         `yaml:"skinBlend"`          // optional weight blend radius (metres) independent of each primitive's k; nil uses max(smoothness, 2 voxels)
+	ColorBlend         *float64         `yaml:"colorBlend"`         // optional colour and material blend radius (metres) every primitive uses instead of its k; nil keeps each primitive's k
+	Bones              []SculptBone     `yaml:"bones"`              // optional skeleton, parents before children
+	Groups             []SculptGroup    `yaml:"groups"`             // optional blend groups primitives join with their group key, at most SculptMaxGroups
 	// Frames are optional local coordinate systems, parents first, at most SculptMaxFrames (sculpt_frame.go); a primitive, group or bone binds one with its frame key and is written in its coordinates.
 	Frames []SculptFrame `yaml:"frames"`
 	// Poses maps a pose name to the frames it changes, each entry replacing the pos or rot it sets.
@@ -90,12 +94,14 @@ type SculptBone struct {
 	Frame  string     `yaml:"frame"`
 }
 
-// SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness or metallic.
+// SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness, metallic, aoDarken or curvatureRoughness.
 type SculptMaterial struct {
-	Name      string   `yaml:"name"`
-	Color     string   `yaml:"color"`     // optional hex #rrggbb
-	Roughness *float64 `yaml:"roughness"` // optional 0..1
-	Metallic  *float64 `yaml:"metallic"`  // optional 0..1
+	Name               string   `yaml:"name"`
+	Color              string   `yaml:"color"`              // optional hex #rrggbb
+	Roughness          *float64 `yaml:"roughness"`          // optional 0..1
+	Metallic           *float64 `yaml:"metallic"`           // optional 0..1
+	AODarken           *float64 `yaml:"aoDarken"`           // optional 0..1
+	CurvatureRoughness *float64 `yaml:"curvatureRoughness"` // optional -1..1
 }
 
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.
@@ -406,6 +412,11 @@ type SculptField struct {
 	noDetail bool
 	// normalLayers adds the `layer: normal` detail layers to the field and its bounds: the field BakeSculptNormals reads, on a copy of the meshed one.
 	normalLayers bool
+	// aoRadius and aoStrength are the document's AO bake settings (0 and 1 when unset), and hasAOSettings / hasORMSettings record whether the file opted into automatic AO or ORM baking.
+	aoRadius       float64
+	aoStrength     float64
+	hasAOSettings  bool
+	hasORMSettings bool
 }
 
 // sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
@@ -417,8 +428,10 @@ type sculptBone struct {
 
 // sculptSurface is one material a sculpt can assign: index 0 is the document's own material (color, roughness and metallic at the top level), followed by SculptDoc.Materials in list order.
 type sculptSurface struct {
-	name string
-	mat  scenemodel.Material
+	name      string
+	mat       scenemodel.Material
+	aoDarken  float64
+	curvRough float64
 }
 
 // sculptDefaultColor is the linear base colour of a sculpt that sets no colour anywhere.
@@ -465,6 +478,17 @@ func sculptUnit(field string, v *float64, def float32) (float32, error) {
 	return float32(*v), nil
 }
 
+// sculptSignedUnit checks an optional value in [-1, 1] and returns it, or def when v is nil.
+func sculptSignedUnit(field string, v *float64, def float64) (float64, error) {
+	if v == nil {
+		return def, nil
+	}
+	if !(*v >= -1 && *v <= 1) {
+		return 0, sculptFieldErr(field, "must be between -1 and 1, got %v", *v)
+	}
+	return *v, nil
+}
+
 // compileSculptMaterials validates the document-level material and doc.Materials and returns them as sculptSurfaces (the document's first) with a name-to-index map, in which SculptDefaultMaterialName is the document's material and is reserved.
 func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, error) {
 	base := scenemodel.Material{BaseColor: sculptDefaultColor, Roughness: 0.55}
@@ -482,7 +506,15 @@ func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, er
 	if base.Metallic, err = sculptUnit("metallic", doc.Metallic, base.Metallic); err != nil {
 		return nil, nil, err
 	}
-	surfaces := []sculptSurface{{name: SculptDefaultMaterialName, mat: base}}
+	baseAODarken32, err := sculptUnit("aoDarken", doc.AODarken, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	baseCurvRough, err := sculptSignedUnit("curvatureRoughness", doc.CurvatureRoughness, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	surfaces := []sculptSurface{{name: SculptDefaultMaterialName, mat: base, aoDarken: float64(baseAODarken32), curvRough: baseCurvRough}}
 	// The document's material is reachable by its reported name too, so `material: default` on a primitive means the same as leaving the key out, and no declared material can share that name in -json or the .glb.
 	byName := map[string]int{SculptDefaultMaterialName: 0}
 	for i, m := range doc.Materials {
@@ -509,8 +541,16 @@ func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, er
 		if mat.Metallic, err = sculptUnit(field("metallic"), m.Metallic, base.Metallic); err != nil {
 			return nil, nil, err
 		}
+		matAODarken32, err := sculptUnit(field("aoDarken"), m.AODarken, baseAODarken32)
+		if err != nil {
+			return nil, nil, err
+		}
+		matCurvRough, err := sculptSignedUnit(field("curvatureRoughness"), m.CurvatureRoughness, baseCurvRough)
+		if err != nil {
+			return nil, nil, err
+		}
 		byName[name] = len(surfaces)
-		surfaces = append(surfaces, sculptSurface{name: name, mat: mat})
+		surfaces = append(surfaces, sculptSurface{name: name, mat: mat, aoDarken: float64(matAODarken32), curvRough: matCurvRough})
 	}
 	return surfaces, byName, nil
 }
@@ -562,6 +602,35 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 		if *doc.SkinBlend <= 0 {
 			return nil, sculptFieldErr("skinBlend", "must be positive, got %v", *doc.SkinBlend)
+		}
+	}
+
+	var aoRadius float64
+	if doc.AORadius != nil {
+		if err := checkFinite("aoRadius", *doc.AORadius); err != nil {
+			return nil, err
+		}
+		if *doc.AORadius <= 0 {
+			return nil, sculptFieldErr("aoRadius", "must be positive, got %v", *doc.AORadius)
+		}
+		aoRadius = *doc.AORadius
+	}
+	aoStrength := 1.0
+	if doc.AOStrength != nil {
+		s, err := sculptUnit("aoStrength", doc.AOStrength, 1)
+		if err != nil {
+			return nil, err
+		}
+		aoStrength = float64(s)
+	}
+	hasAOSettings := doc.AORadius != nil || doc.AOStrength != nil
+	hasORMSettings := false
+	for _, s := range surfaces {
+		if s.aoDarken > 0 {
+			hasAOSettings = true
+		}
+		if s.curvRough != 0 {
+			hasORMSettings = true
 		}
 	}
 
@@ -958,7 +1027,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, noMain: noMain, detail: docDetail}
+	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, noMain: noMain, detail: docDetail, aoRadius: aoRadius, aoStrength: aoStrength, hasAOSettings: hasAOSettings, hasORMSettings: hasORMSettings}
 	for k := range f.snaps {
 		f.snaps[k].Field = labelSculptPath(f.snaps[k].Field, names)
 	}

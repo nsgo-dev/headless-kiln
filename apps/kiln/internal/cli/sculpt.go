@@ -64,6 +64,10 @@ type sculptResult struct {
 	ColorTexture *scene.SculptColorTexture `json:"colorTexture,omitempty"`
 	// NormalMap reports the tangent-space normal map the detail was baked into, with -normal-map.
 	NormalMap *scene.SculptNormalMap `json:"normalMap,omitempty"`
+	// AOMap reports the SDF ambient-occlusion map baked with -ao-map or packed into -orm-map.
+	AOMap *scene.SculptAOMap `json:"aoMap,omitempty"`
+	// ORMMap reports the packed occlusion/roughness/metallic map baked with -orm-map.
+	ORMMap *scene.SculptORMMap `json:"ormMap,omitempty"`
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
 	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
@@ -89,6 +93,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalizeSize float64
 		colorTexture  string
 		normalMap     string
+		aoMap         string
+		ormMap        string
+		aoRadius      float64
+		aoStrength    float64
 		asJSON        bool
 		pose          string
 	)
@@ -107,6 +115,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
 	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
 	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&aoMap, "ao-map", "auto", "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&ormMap, "orm-map", "auto", "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
+	fs.Float64Var(&aoStrength, "ao-strength", -1, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -146,8 +158,37 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if colorTexSize > 0 && normalMapSize > 0 && colorTexSize != normalMapSize {
-			return usagef("-color-texture %d and -normal-map %d must be the same size: the two textures share one UV atlas", colorTexSize, normalMapSize)
+		aoMapSize, err := parseTextureSize("-ao-map", aoMap)
+		if err != nil {
+			return err
+		}
+		ormMapSize, err := parseTextureSize("-orm-map", ormMap)
+		if err != nil {
+			return err
+		}
+		if math.IsNaN(aoRadius) || math.IsInf(aoRadius, 0) || aoRadius < 0 {
+			return usagef("-ao-radius must be non-negative, got %v", aoRadius)
+		}
+		if aoStrength != -1 && (math.IsNaN(aoStrength) || math.IsInf(aoStrength, 0) || aoStrength < 0 || aoStrength > 1) {
+			return usagef("-ao-strength must be between 0 and 1 (or -1 for default), got %v", aoStrength)
+		}
+		explicitName, explicitSize := "", 0
+		for _, spec := range []struct {
+			name string
+			size int
+		}{
+			{"-color-texture", colorTexSize},
+			{"-normal-map", normalMapSize},
+			{"-ao-map", aoMapSize},
+			{"-orm-map", ormMapSize},
+		} {
+			if spec.size == 0 {
+				continue
+			}
+			if explicitSize > 0 && spec.size != explicitSize {
+				return usagef("%s %d and %s %d must be the same size: the baked textures share one UV atlas", explicitName, explicitSize, spec.name, spec.size)
+			}
+			explicitName, explicitSize = spec.name, spec.size
 		}
 
 		inPath := args[0]
@@ -190,6 +231,12 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if normalMapSize > 0 && format != "glb" {
 			return usagef("-normal-map %s needs a .glb output; an .%s carries no materials", normalMap, format)
+		}
+		if aoMapSize > 0 && format != "glb" {
+			return usagef("-ao-map %s needs a .glb output; an .%s carries no materials", aoMap, format)
+		}
+		if ormMapSize > 0 && format != "glb" {
+			return usagef("-orm-map %s needs a .glb output; an .%s carries no materials", ormMap, format)
 		}
 
 		sdoc.Pose = pose
@@ -241,15 +288,19 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
 		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
 
-		// The colours are baked only when they differ; auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
+		// Decide which PBR maps bake onto the shared UV atlas.
+		bakeORM := format == "glb" && (ormMapSize > 0 || (ormMap == "auto" && field.HasORMSettings()))
+		bakeAO := format == "glb" && (aoMapSize > 0 || (aoMap == "auto" && (field.HasAOSettings() || bakeORM)))
+		aoDarkenColors := format == "glb" && (bakeAO || bakeORM) && field.HasAODarken() && colorTexture != "off"
+
+		// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
 		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
-		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows from 512 until the charts fit, an explicit size is kept or refused.
-		bakeSize, bakeMax := 0, 0
+		bakeColors := false
 		switch {
-		case colorTexture == "auto" && skinColors:
-			bakeSize, bakeMax = 512, 2048
-		case colorTexSize > 0 && field.ColorsVary():
-			bakeSize, bakeMax = colorTexSize, colorTexSize
+		case colorTexture == "auto" && (skinColors || aoDarkenColors):
+			bakeColors = true
+		case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors):
+			bakeColors = true
 		case colorTexSize > 0:
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 				Severity: diag.Info,
@@ -260,17 +311,19 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Message:  fmt.Sprintf("%s: every primitive has the same colour, so -color-texture %d baked no texture; the material's base colour carries it, and the UVs were still unwrapped", sdoc.Name, colorTexSize),
 			})
 		}
-		bakeColors := bakeSize > 0
-		// The normal map bakes with an explicit size, or by default when a detail layer exists only for it; it shares the colour texture's atlas, so both take one size: an explicit one when either sets it, else the larger auto start.
+		// The normal map bakes with an explicit size, or by default when a detail layer exists only for it.
 		bakeNormals := format == "glb" && (normalMapSize > 0 || (normalMap == "auto" && field.HasNormalLayers()))
-		if bakeNormals {
+
+		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
+		bakeSize, bakeMax := 0, 0
+		if bakeColors || bakeNormals || bakeAO || bakeORM {
 			switch {
-			case normalMapSize > 0:
-				bakeSize, bakeMax = normalMapSize, normalMapSize
-			case colorTexSize > 0:
-				bakeSize, bakeMax = colorTexSize, colorTexSize
-			default:
+			case explicitSize > 0:
+				bakeSize, bakeMax = explicitSize, explicitSize
+			case bakeNormals:
 				bakeSize, bakeMax = 1024, 2048
+			default:
+				bakeSize, bakeMax = 512, 2048
 			}
 		}
 
@@ -283,7 +336,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				KeepCreases: field.HasSharp(),
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
-			UnwrapUV:        unwrapUV || colorTexSize > 0 || normalMapSize > 0 || bakeSize > 0,
+			UnwrapUV:        unwrapUV || explicitSize > 0 || bakeSize > 0,
 			UnwrapAtlasSize: bakeSize,
 			UnwrapAtlasMax:  bakeMax,
 			Center:          center,
@@ -297,8 +350,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Stage:    diag.StageExport,
 				File:     inPath,
 				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel texture with room between them, so their colours or normals would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
-				Fix:      "use a larger -color-texture or -normal-map, or -decimate or -target-tris to cut the number of charts",
+				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel texture with room between them, so their baked maps would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
+				Fix:      "use a larger -color-texture, -normal-map, -ao-map or -orm-map, or -decimate or -target-tris to cut the number of charts",
 			})
 			return a.finish(asJSON, &doc, &doc.result)
 		}
@@ -314,14 +367,15 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Paints = paint.Paints
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptPaintDiagnostics(inPath, raw, paint)...)
 		doc.VertexColors = paint.VertexColors
-		if bakeColors {
+		modulateBase := bakeColors && aoDarkenColors
+		if bakeColors && !modulateBase {
 			ct, err := scene.BakeSculptColors(sc, field, rep.Transform, rep.UVAtlasSize)
 			if err != nil {
 				return err
 			}
 			doc.ColorTexture = &ct
 			doc.VertexColors = false
-		} else if skinColors {
+		} else if !bakeColors && skinColors {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 				Severity: diag.Warning,
 				Code:     diag.CodeSculptSkinColors,
@@ -331,6 +385,26 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Message:  fmt.Sprintf("%s: the mesh is skinned and its colours differ, but NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour", sdoc.Name),
 				Fix:      "use -color-texture auto or a size to bake the colours into a base-colour texture",
 			})
+		}
+		if bakeAO || bakeORM || modulateBase {
+			pbrRes, err := scene.BakeSculptPBR(sc, field, rep.Transform, scene.SculptPBRBakeOptions{
+				Size:              rep.UVAtlasSize,
+				BakeAO:            bakeAO,
+				BakeORM:           bakeORM,
+				ModulateBaseColor: modulateBase,
+				AORadius:          aoRadius,
+				AOStrength:        aoStrength,
+				SetAOStrength:     aoStrength >= 0,
+			})
+			if err != nil {
+				return err
+			}
+			doc.AOMap = pbrRes.AO
+			doc.ORMMap = pbrRes.ORM
+			if pbrRes.ColorTexture != nil {
+				doc.ColorTexture = pbrRes.ColorTexture
+				doc.VertexColors = false
+			}
 		}
 		switch {
 		case bakeNormals:
@@ -407,13 +481,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		case "obj":
-			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, format, paint)...)
+			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			outBytes, _, err = scene.EncodeOBJ(sc.Built)
 			if err != nil {
 				return err
 			}
 		case "stl":
-			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, format, paint)...)
+			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			outBytes, _, err = scene.EncodeSTL(sc.Built)
 			if err != nil {
 				return err
@@ -536,8 +610,8 @@ func placeLegend(sc *scene.Scene, cam *scene3d.Camera, sz size, ids [][]int32, l
 	}
 }
 
-// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials and the skin a sculpt has that an .obj or .stl output cannot carry.
-func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) []diag.Diagnostic {
+// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked PBR settings and the skin a sculpt has that an .obj or .stl output cannot carry.
+func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string, paint scene.SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	add := func(object, what string) {
 		out = append(out, diag.Diagnostic{
@@ -546,7 +620,7 @@ func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) 
 			Stage:    diag.StageExport,
 			Object:   object,
 			Message:  fmt.Sprintf("%s: the %s output drops %s", object, format, what),
-			Fix:      "write .glb to keep the sculpt's colours, materials and bones",
+			Fix:      "write .glb to keep the sculpt's colours, materials, baked maps and bones",
 		})
 	}
 	for _, dr := range scene.MeshFormatDrops(sc.Built) {
@@ -559,10 +633,20 @@ func sculptFormatDrops(sc *scene.Scene, format string, paint scene.SculptPaint) 
 		}
 		add(sc.Built.Drawables[0].Object, "the materials "+strings.Join(names, ", ")+"; the surface is written as one mesh")
 	}
+	var pbrMaps []string
+	if field != nil && field.HasAOSettings() {
+		pbrMaps = append(pbrMaps, "ambient occlusion")
+	}
+	if field != nil && field.HasORMSettings() {
+		pbrMaps = append(pbrMaps, "metallic-roughness (ORM)")
+	}
+	if len(pbrMaps) > 0 {
+		add(sc.Built.Drawables[0].Object, "the baked "+strings.Join(pbrMaps, " and ")+" map settings")
+	}
 	return out
 }
 
-// parseTextureSize validates the value v of the texture-size flag name (-color-texture or -normal-map) and returns its size in texels, or 0 for auto and off.
+// parseTextureSize validates the value v of a texture-size flag (-color-texture, -normal-map, -ao-map or -orm-map) and returns its size in texels, or 0 for auto and off.
 func parseTextureSize(name, v string) (int, error) {
 	switch v {
 	case "auto", "off":
