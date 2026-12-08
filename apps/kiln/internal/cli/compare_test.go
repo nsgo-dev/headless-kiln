@@ -224,6 +224,17 @@ func TestCompareDiagnostics(t *testing.T) {
 		t.Fatalf("exit %d, diagnostics %+v", code, doc.Diagnostics)
 	}
 
+	// An anchor far outside the rectangle puts the whole model out of view: that warns, and no depth-0 region is listed.
+	writeDiscReference(t, dir, "disc.png", 40, 40, 20, 20, 0.01, disc{0, 0, 0.1})
+	away := writeTestFile(t, filepath.Join(dir, "away.reference.yaml"), "version: 1\nviews:\n  - view: front\n    image: disc.png\n    metresPerPixel: 0.01\n    anchor: {pixel: [400, 20]}\n")
+	code, doc, _ = runCompare(t, sculpt, away, "-o", filepath.Join(dir, "b.png"))
+	if code != ExitOK || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeReferenceClipped || doc.Diagnostics[0].Line != 3 || !strings.Contains(doc.Diagnostics[0].Message, "none of") {
+		t.Fatalf("model out of view: exit %d, diagnostics %+v", code, doc.Diagnostics)
+	}
+	if v := doc.Views[0]; v.IoU != 0 || len(v.Regions) != 0 || v.RegionsOmitted != 0 {
+		t.Fatalf("model out of view: %+v", v)
+	}
+
 	for _, tc := range []struct {
 		name, ref string
 		line      int

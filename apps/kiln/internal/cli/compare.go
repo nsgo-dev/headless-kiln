@@ -209,28 +209,30 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 					Fix:     "give the image an alpha channel, set background to the colour around the subject, or close the subject's outline so the background fill cannot leak inside",
 				})
 			}
-			if mask.TouchesBorder() {
+			if empty := mask.Count() == 0; empty || mask.TouchesBorder() {
 				line, col := loaderr.FindField(refData, field)
 				what := "the model"
 				if target != "" {
 					what = fmt.Sprintf("%q", target)
 				}
+				msg := fmt.Sprintf("%s reaches the edge of the %s view, so its area and extent are cut off there", what, rv.spec.View)
 				fix := "widen rect or lower metresPerPixel so the whole model fits, or check the anchor"
+				if empty {
+					msg = fmt.Sprintf("none of %s falls inside the %s view, so nothing was compared", what, rv.spec.View)
+					fix = "check that anchor.pixel is inside the rectangle (it counts from rect's top-left corner), that anchor.point lies on the model, and that metresPerPixel is metres, not millimetres or centimetres"
+				}
 				if target == "" && !isSculpt {
 					fix += "; pass -target with the subject's id when the scene has a ground or backdrop"
 				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 					Severity: diag.Warning, Code: diag.CodeReferenceClipped, Stage: diag.StageCompare, File: refPath, Line: line, Column: col, Field: field,
-					Message: fmt.Sprintf("%s reaches the edge of the %s view, so its area and extent are cut off there", what, rv.spec.View),
+					Message: msg,
 					Fix:     fix,
 				})
 			}
 			c := media.CompareMasks(mask, rv.mask, compareMaxRegions)
 			v := newCompareView(rv, cam, c)
 			for k, r := range c.Regions {
-				if r.Kind == media.RegionUnder && !r.HasSite {
-					continue
-				}
 				v.Regions[k].Part = m.attribute(cam, w, h, r.Attribution)
 			}
 			doc.Views = append(doc.Views, v)
@@ -602,11 +604,9 @@ func newCompareView(rv referenceView, cam *scene3d.Camera, c *media.MaskComparis
 			Pixel:    [2]int{r.Deepest.X, r.Deepest.Y},
 			Centroid: map[string]float64{f.rightAxis: r4f(cr), f.upAxis: r4f(cu)},
 		}
-		if r.HasSite {
-			dx, dy := float64(r.Deepest.X-r.Site.X), float64(r.Site.Y-r.Deepest.Y)
-			if l := math.Hypot(dx, dy); l > 0 {
-				reg.Direction = map[string]float64{f.rightAxis: r4f(f.rightSign * dx / l), f.upAxis: r4f(f.upSign * dy / l)}
-			}
+		dx, dy := float64(r.Deepest.X-r.Site.X), float64(r.Site.Y-r.Deepest.Y)
+		if l := math.Hypot(dx, dy); l > 0 {
+			reg.Direction = map[string]float64{f.rightAxis: r4f(f.rightSign * dx / l), f.upAxis: r4f(f.upSign * dy / l)}
 		}
 		v.Regions = append(v.Regions, reg)
 	}
