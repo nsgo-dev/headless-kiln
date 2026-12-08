@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
@@ -51,6 +52,8 @@ type compareResult struct {
 	GOARCH      string        `json:"goarch"`
 	PixelSHA256 string        `json:"pixelSha256,omitempty"`
 	Views       []compareView `json:"views"`
+	// Suggest is the kiln fit -vary flags -suggest derived, when it was given.
+	Suggest *fitSuggestion `json:"suggest,omitempty"`
 }
 
 // compareView is one view's comparison; every length is in metres and every area in square metres, keyed by world axis.
@@ -160,6 +163,18 @@ func (f *directRefFlags) validate() error {
 		return usagef("-ref-height requires at least one direct -ref-* image flag")
 	}
 	return nil
+}
+
+// args is the direct reference flags as kiln fit takes them, in entries order, with -ref-height when set.
+func (f *directRefFlags) args() []string {
+	var out []string
+	for _, e := range f.entries() {
+		out = append(out, "-ref-"+e.view, e.path)
+	}
+	if f.height > 0 {
+		out = append(out, "-ref-height", strconv.FormatFloat(f.height, 'f', -1, 64))
+	}
+	return out
 }
 
 func (f *directRefFlags) entries() []struct{ view, path string } {
@@ -342,13 +357,15 @@ func compareStem(inPath string) string {
 
 func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out    string
-		target string
-		asJSON bool
-		direct directRefFlags
+		out     string
+		target  string
+		suggest bool
+		asJSON  bool
+		direct  directRefFlags
 	)
 	fs.StringVar(&out, "o", "", "output overlay sheet PNG `file` (default out/<input name>-compare.png)")
 	fs.StringVar(&target, "target", "", "compare only this object or part `id` and its descendants (scenes, CAD, assemblies and models); use it when a scene has a ground or backdrop")
+	fs.BoolVar(&suggest, "suggest", false, "for a sculpt, derive the kiln fit -vary flags that can close the regions: each region's primitive's position and size along the region's direction, with a DELTA of 1.5 times its depth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	direct.register(fs)
 	return func(args []string) error {
@@ -378,6 +395,9 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if isSculpt && target != "" {
 			return usagef("-target picks a scene object; a sculpt is compared whole")
+		}
+		if suggest && !isSculpt {
+			return usagef("-suggest derives kiln fit flags from the sculpt primitives compare attributes regions to; a scene, CAD model, assembly or asset has none, so name a CAD model's params with kiln fit -vary")
 		}
 		if out == "" {
 			out = filepath.Join("out", compareStem(inPath)+"-compare.png")
@@ -503,14 +523,15 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 					Fix:     fix,
 				})
 			}
-			c := media.CompareMasks(mask, rv.mask, compareMaxRegions)
-			v := newCompareView(rv, cam, c)
-			for k, r := range c.Regions {
-				v.Regions[k].Part = m.attribute(cam, w, h, r.Attribution)
-			}
+			c, v := compareView1(m, rv, cam, mask)
 			doc.Views = append(doc.Views, v)
 			tiles = append(tiles, media.DrawSilhouetteOverlay(rv.img, rv.rect, mask, rv.mask, c))
 			labels = append(labels, fmt.Sprintf("%s IOU %.2f", strings.ToUpper(rv.spec.View), c.IoU))
+		}
+		if suggest {
+			sm := m.(*sculptModel)
+			sg := suggestVary(sm.doc, sm.data, doc.Views, fitMaxParams)
+			doc.Suggest = &sg
 		}
 		sheet := media.LabeledSheet(padTiles(tiles), labels, min(3, len(tiles)))
 		if err := writePNGFile(out, sheet); err != nil {
@@ -524,9 +545,26 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, v := range doc.Views {
 				fmt.Fprintln(a.stdout, compareLine(v))
 			}
+			if doc.Suggest != nil && len(doc.Suggest.Vary) > 0 {
+				refArgs := []string{"-ref", refPath}
+				if useDirect {
+					refArgs = direct.args()
+				}
+				fmt.Fprintln(a.stdout, fitCommandLine(inPath, refArgs, doc.Suggest.Vary))
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// compareView1 compares the model's mask in rv's view, rendered by cam, with the reference's and attributes each region to the model's part there.
+func compareView1(m compareModel, rv referenceView, cam *scene3d.Camera, mask media.Mask) (*media.MaskComparison, compareView) {
+	c := media.CompareMasks(mask, rv.mask, compareMaxRegions)
+	v := newCompareView(rv, cam, c)
+	for k, r := range c.Regions {
+		v.Regions[k].Part = m.attribute(cam, mask.W, mask.H, r.Attribution)
+	}
+	return c, v
 }
 
 // loadReferenceViews reads every view's image, checks its rectangle and background, and takes its mask. A problem with an image is a reference-invalid error on its line.
@@ -597,6 +635,7 @@ type compareModel interface {
 
 // sculptModel compares a sculpt through its exact field silhouette, in sculpt space.
 type sculptModel struct {
+	doc   *scene.SculptDoc
 	field *scene.SculptField
 	data  []byte
 	depth []float64
@@ -618,7 +657,7 @@ func loadSculptModel(path string) (compareModel, []diag.Diagnostic, error) {
 	ds = append(ds, scene.SculptThinDiagnostics(path, raw, field)...)
 	ds = append(ds, scene.SculptColorBlendDiagnostics(path, raw, field)...)
 	ds = append(ds, scene.SculptGroupDiagnostics(path, raw, field)...)
-	return &sculptModel{field: field, data: raw}, ds, nil
+	return &sculptModel{doc: parsed, field: field, data: raw}, ds, nil
 }
 
 func (s *sculptModel) bounds() math3d.AABB { return s.field.Bounds() }
