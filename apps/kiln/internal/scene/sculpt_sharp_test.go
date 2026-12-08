@@ -464,3 +464,87 @@ func TestSculptSharpUnused(t *testing.T) {
 	check("bevelled box", "version: 1\nresolution: 24\nprimitives:\n  - shape: box\n    size: [1, 1, 1]\n    round: 0.01\n    sharp: true\n", 0, 0, "")
 	check("repeated spheres", "version: 1\nresolution: 48\nprimitives:\n  - shape: sphere\n    radius: 0.5\n    sharp: true\n    repeat: {count: 2, offset: [1.2, 0, 0]}\n", 1, 6, "primitives[0]#0")
 }
+
+// sharpShellDoc is a sphere and a unit box at x = 1 in a separate group smoothed twice, with the box sharp when boxSharp is set and the sphere when sphereSharp is, both mirrored across x when mirror is set.
+func sharpShellDoc(boxSharp, sphereSharp, mirror bool) string {
+	m := ""
+	if mirror {
+		m = "mirror: x\n"
+	}
+	return fmt.Sprintf(`version: 1
+resolution: 48
+%sgroups:
+  - {name: plate, surface: separate, resolution: 32, smooth: 2}
+primitives:
+  - {shape: sphere, pos: [-0.2, 0, 0], radius: 0.4, sharp: %t, mirror: false}
+  - {shape: box, pos: [1, 0, 0], size: [1, 1, 1], k: 0, group: plate, sharp: %t}
+`, m, sphereSharp, boxSharp)
+}
+
+// TestSculptSharpShell checks a sharp primitive in a separate group: only its own shell gates cells for it, on the shell's own grid, its feature vertices count toward the sculpt's extraction (twice for a reflected shell), and the group's smooth keeps its corners, while a sharp primitive of the main solid never gates the shell.
+func TestSculptSharpShell(t *testing.T) {
+	f := compileShellDoc(t, sharpShellDoc(true, false, false))
+	shell := f.shells[0].field
+	if f.HasSharp() || !shell.HasSharp() {
+		t.Fatalf("HasSharp: main %v, shell %v, want only the shell's", f.HasSharp(), shell.HasSharp())
+	}
+	_, _, own, err := shell.extract(SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, ext, err := f.PolygonizeStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ext.FeatureVertices == 0 || ext.FeatureVertices != own.FeatureVertices || len(ext.SharpFeatures) != 1 || ext.SharpFeatures[0] != ext.FeatureVertices {
+		t.Fatalf("extraction %+v, shell's own %+v, want the shell's feature vertices, all held by the box", ext, own)
+	}
+	if ds := SculptSharpDiagnostics("t.sculpt.yaml", []byte(sharpShellDoc(true, false, false)), f, ext); len(ds) != 0 {
+		t.Errorf("sculpt-sharp-unused on a box that creased its shell: %v", ds)
+	}
+
+	// The group's smooth keeps the box's corners where they are, and rounds them without sharp.
+	worst := func(src string) float64 {
+		t.Helper()
+		f := compileShellDoc(t, src)
+		sc, _, err := BuildSculptShellScene("plate", f, SculptSurfaceOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := sc.Built.Drawables[0].Parts[0].Mesh
+		shifted := render3d.Mesh{Positions: make([]math3d.Vec3, len(m.Positions))}
+		for i, p := range m.Positions {
+			shifted.Positions[i] = math3d.Vec3{X: p.X - 1, Y: p.Y, Z: p.Z}
+		}
+		return worstCornerError(shifted) / f.shells[0].field.Voxel()
+	}
+	if e := worst(sharpShellDoc(true, false, false)); e > 0.1 {
+		t.Errorf("after the group's smooth a corner of the sharp box is %.3f shell voxels from its nearest vertex", e)
+	}
+	if e := worst(sharpShellDoc(false, false, false)); e < 0.1 {
+		t.Errorf("the smooth box kept its corners (%.3f shell voxels), so the test proves nothing", e)
+	}
+
+	// A sharp sphere of the main solid gates only the main grid.
+	g := compileShellDoc(t, sharpShellDoc(false, true, false))
+	if !g.HasSharp() || g.shells[0].field.HasSharp() {
+		t.Errorf("HasSharp: main %v, shell %v, want only the main solid's", g.HasSharp(), g.shells[0].field.HasSharp())
+	}
+
+	// A mirrored shell sampled on one side counts its feature vertices once per side.
+	mf := compileShellDoc(t, sharpShellDoc(true, false, true))
+	if mf.shells[0].mirror < 0 {
+		t.Fatal("the mirrored box's shell is not reflected")
+	}
+	_, _, mown, err := mf.shells[0].field.extract(SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, mext, err := mf.PolygonizeStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mown.FeatureVertices == 0 || mext.FeatureVertices != 2*mown.FeatureVertices {
+		t.Errorf("mirrored extraction %d feature vertices, shell's own %d, want twice", mext.FeatureVertices, mown.FeatureVertices)
+	}
+}

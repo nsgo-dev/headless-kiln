@@ -136,7 +136,7 @@ func TestSculptShellResolution(t *testing.T) {
 	var tris [2]int
 	for k, res := range []int{64, 128} {
 		f := compileShellDoc(t, featherDoc(res, false))
-		pieces, err := f.polygonizeShells(SculptMaxSampledTriangles)
+		pieces, _, err := f.polygonizeShells(SculptMaxSampledTriangles)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func TestSculptShellResolution(t *testing.T) {
 
 	// Mirrored, the shell samples the feather on one side only and reflects it: the same voxel and twice the triangles.
 	mf := compileShellDoc(t, featherDoc(64, true))
-	pieces, err := mf.polygonizeShells(SculptMaxSampledTriangles)
+	pieces, _, err := mf.polygonizeShells(SculptMaxSampledTriangles)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestSculptSurfaceFusedIsDefault(t *testing.T) {
 // TestSculptShellTriangleBudget checks that the triangles budget is shared by the surfaces in proportion to their sampled triangles, each decimated on its own, and that a separate shell is smoothed only by its group's smooth.
 func TestSculptShellTriangleBudget(t *testing.T) {
 	f := compileShellDoc(t, featherDoc(96, false))
-	pieces, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	pieces, _, err := f.polygonizeShells(SculptMaxSampledTriangles)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -388,7 +388,7 @@ type SculptField struct {
 	primShell []int32
 	noMain    bool
 	resKey    string
-	// sharp lists the sharp primitives in file order with the boxes their gate tests a cell against (sculpt_sharp.go).
+	// sharp lists every sharp primitive of the sculpt in file order with the boxes their gate tests a cell against, sized for this field's voxel; only those this field's fold visits gate its cells (sculpt_sharp.go).
 	sharp []sculptSharpPrim
 }
 
@@ -969,10 +969,10 @@ func sizeSculptGrid(minB, maxB [3]float64, maxK float64, res, mirAx int) sculptG
 	return sculptGridDims{minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, half: half, span: rawSpan, inflation: inflation}
 }
 
-// setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel.
+// setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel: a shell's grid has its own.
 func (f *SculptField) setGrid(d sculptGridDims) {
 	f.minB, f.voxel, f.nx, f.ny, f.nz, f.half, f.span, f.inflation = d.minB, d.voxel, d.nx, d.ny, d.nz, d.half, d.span, d.inflation
-	f.sharp = compileSharpGates(f.prims, d.voxel)
+	f.sharp = compileSharpGates(f.prims, f.order, d.voxel)
 }
 
 // compileSculptGroups validates doc.Groups, each frame among frames, and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
@@ -1622,20 +1622,21 @@ var (
 //
 // A sculpt with separate groups gives the main solid followed by every shell (sculpt_shell.go), each extracted on its own grid, as one mesh of separate closed surfaces; the limit counts them all.
 func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
-	if !f.HasShells() {
-		return f.polygonize(SculptMaxSampledTriangles)
-	}
-	pieces, err := f.polygonizeShells(SculptMaxSampledTriangles)
-	if err != nil {
-		return render3d.Mesh{}, math3d.AABB{}, err
-	}
-	m, _ := mergePieces(pieces)
-	return m, m.Bounds(), nil
+	m, box, _, err := f.PolygonizeStats()
+	return m, box, err
 }
 
-// PolygonizeStats is Polygonize that also reports how many vertices dual contouring placed on creases and corners.
+// PolygonizeStats is Polygonize that also reports how many vertices dual contouring placed on creases and corners, across the main solid and every shell.
 func (f *SculptField) PolygonizeStats() (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
-	return f.extract(SculptMaxSampledTriangles)
+	if !f.HasShells() {
+		return f.extract(SculptMaxSampledTriangles)
+	}
+	pieces, ext, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	if err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, ext, err
+	}
+	m, _ := mergePieces(pieces)
+	return m, m.Bounds(), ext, nil
 }
 
 // polygonize is Polygonize refusing a surface of more than maxTris sampled triangles.
