@@ -1164,6 +1164,56 @@ The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutsce
 
 The topology `kiln sculpt` reports, like `kiln inspect -topology`, counts the mesh's `shells`, its pieces connected through vertices welded by position, and lists them in `shellList`, largest first, each with its `triangles`, `bounds` and `centroid`: a mesh can be watertight and still be several pieces. On the final mesh `kiln sculpt` then finds the primitive owning each vertex, the one with the largest share of the shape weights (the weights bones follow), and reports them under `owners`, each primitive (each copy of a repeated one) with its `field`, `name`, `line`, `vertices` and `vertexShare`. Every piece of the main solid but the largest is a `sculpt-fragment` warning on the line of the primitive owning its centroid, giving its size and its gap to the largest piece, with a fix naming the resolution or thickness that keeps it joined, or how far to move the primitive; the shells of `surface: separate` groups are meant to stand apart and are not counted. A `sculpt-thin-feature` warning stays a warning only for a primitive that owns a fragment or no vertex, and becomes an info for one that came out whole, and a union primitive owning no vertex is a `sculpt-primitive-buried` info.
 
+## CAD files
+
+A CAD file (`*.cad.yaml`) declares a parametric, watertight polyhedral hard-surface assembly compiled by `kiln cad` into multi-part `.glb`, `.obj` or `.stl` (use `kiln init -template cad` for a starter). Unlike voxel SDF sculpts, CAD solids keep exact double-precision polygonal faces, sharp crease edges, and deterministic manifold topology.
+
+<!-- kiln: bracket.cad.yaml -->
+```yaml
+version: 1
+name: bracket
+units: mm
+params:
+  w: 80
+  d: 50
+  thick: 8
+  boss_r: 14
+materials:
+  steel:
+    color: '#8e99a4'
+    roughness: 0.35
+    metallic: 0.85
+  brass:
+    color: '#c9a24b'
+    roughness: 0.3
+    metallic: 0.9
+parts:
+  - name: base
+    material: steel
+    primitive: box
+    size: [w, thick, d]
+    align:
+      y: {anchor: min, to: 0}
+  - name: hub
+    material: brass
+    primitive: pipe
+    outerRadius: boss_r
+    innerRadius: boss_r / 2
+    height: 14
+    on: base
+    align:
+      target: base
+      x: center
+      z: center
+```
+
+- `units` defaults to `m` and accepts `mm`, `cm` or `in`, converted cleanly to metres on export.
+- Numeric fields accept arithmetic expressions over `params` (`+`, `-`, `*`, `/`, `%`, `^`, parentheses, `pi`, `tau`, `e`, `sin`, `cos`, `tan`, `sqrt`, `abs`, `min`, `max`, `deg`, `rad`, `clamp`, `hypot`).
+- Primitives and builders: `box`, `cylinder`, `cone`, `sphere`, `torus`, `pipe`, `extrude2d` (2D `profile` with optional inner `holes`), `revolve` (2D `[r, y]` profile around Y, auto-closing at `r=0`), `loft` (3D `sections`), `sweep` (2D `profile` along 3D `path` with rotation-minimizing frame, `endScale` and `twist`/`twistDeg`), `gear` (involute spur gear with optional `boreRadius`), and `thread` (watertight helical screw thread).
+- Rotations use `rot` in radians (matching Kiln scenes) or `rotDeg` in degrees (mutually exclusive). `mirror` accepts an axis (`x`, `y`, `z`), axis list or `[bool, bool, bool]` and flips face winding automatically.
+- `on` seats a part flush against an earlier part's face (`top`, `bottom`, `left`, `right`, `front`, `back`, with optional `offset`); `align` aligns `min`/`center`/`max` on `x`/`y`/`z` to a target part or constant.
+- `templates` define reusable parameterized part groups instantiated with `use` and `with`; `pattern` expands `linear` (`count`, `step`, `center`) or `radial` (`count`, `axis`, `radius`, `startAngle`/`startAngleDeg`, `angle`/`angleDeg`, `rotate`) arrays.
+
 ## Reference comparison
 
 A reference file (`*.reference.yaml`) is kiln's own format, like a sculpt file: it ties orthographic reference images, such as a concept sheet's front and side views, to the model's space, so `kiln compare` can show where a model departs from them in metres rather than by eye.
@@ -1501,3 +1551,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `fit-param-at-bound` | fit | warning | `kiln fit` left a number on the edge of the range its `-vary` DELTA allows, so the best fit may lie beyond it. The fix is a wider DELTA, after checking the reference's scale and anchor. |
 | `fit-param-unobserved` | fit | warning | No step `kiln fit` tried on a number changed any view's silhouette, so it kept its value: no view constrains it, such as a depth along the only view's axis, or a part hidden behind others. The fix is a view that sees it, or leaving it out of `-vary`. |
 | `fit-no-improvement` | fit | warning | No change within the `-vary` ranges lowered the silhouette cost, so the output has the input's numbers. The fix is to vary the parts `kiln compare`'s regions name, or to check the reference's scale and anchor. |
+| `cad-expr` | cad | error | An arithmetic expression in a `*.cad.yaml` file failed to parse or evaluate (unknown parameter or function, division by zero, or non-finite result). |
+| `cad-ref` | cad | error | A `*.cad.yaml` file referenced an unknown `material`, `template`, or `on`/`align` target part (targets must be declared earlier in the same scope), or exceeded the template recursion limit. |
+| `cad-geometry` | cad | error | A `*.cad.yaml` primitive, builder, transform, or pattern received invalid dimensions or parameters (such as non-positive size, inner radius >= outer radius, or too few profile points). |
+| `cad-non-manifold` | cad | error | A compiled `*.cad.yaml` part failed strict watertight/manifold topology validation (boundary edges, non-manifold edges, or inconsistent half-edge orientation). |

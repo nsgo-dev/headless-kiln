@@ -1,0 +1,1105 @@
+package cad
+
+import (
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// Span records a 1-based source location in a *.cad.yaml file.
+type Span struct {
+	Line int
+	Col  int
+}
+
+// Expr is a numeric scalar or arithmetic expression with its source location.
+type Expr struct {
+	Raw  string
+	Set  bool
+	Span Span
+}
+
+// Vec2Expr is a 2D point of expressions.
+type Vec2Expr struct {
+	X, Y Expr
+	Span Span
+}
+
+// Vec3Expr is a 3D point/vector of expressions.
+type Vec3Expr struct {
+	X, Y, Z Expr
+	Set     bool
+	Span    Span
+}
+
+// ParamDecl is a named parameter expression in declaration order.
+type ParamDecl struct {
+	Name string
+	Expr Expr
+	Span Span
+}
+
+// MaterialDecl is a named PBR material in a CAD document.
+type MaterialDecl struct {
+	Name              string
+	Color             string
+	Roughness         *float64
+	Metallic          *float64
+	Emissive          string
+	EmissiveIntensity *float64
+	Alpha             *float64
+	Transmission      *float64
+	Span              Span
+}
+
+// TemplateDecl is a reusable parameterized part group macro.
+type TemplateDecl struct {
+	Name   string
+	Params []ParamDecl
+	Parts  []PartDecl
+	Span   Span
+}
+
+// OnSpec describes flush face-to-face placement on another part.
+type OnSpec struct {
+	Set    bool
+	Target string
+	Face   string // top, bottom, left, right, front, back, +x, -x, +y, -y, +z, -z
+	Offset Expr
+	Span   Span
+}
+
+// AxisAlignSpec describes alignment along a single axis (X, Y, or Z).
+type AxisAlignSpec struct {
+	Set       bool
+	Target    string
+	Anchor    string // "min", "center", "max" (default "center")
+	ToKeyword string // "min", "center", "max" (when aligning to target)
+	ToValue   Expr   // numeric coordinate (when aligning to a constant)
+	Offset    Expr
+	Span      Span
+}
+
+// AlignSpec describes relational or absolute alignment on X, Y, and/or Z.
+type AlignSpec struct {
+	Set    bool
+	Target string // default target for axes that don't specify their own
+	X      AxisAlignSpec
+	Y      AxisAlignSpec
+	Z      AxisAlignSpec
+	Span   Span
+}
+
+// PatternSpec describes linear or radial repetition of a part or group.
+type PatternSpec struct {
+	Set           bool
+	Kind          string // "linear" or "radial"
+	Count         Expr
+	Step          Vec3Expr
+	CenterLinear  bool
+	CenterPoint   Vec3Expr
+	Axis          string // "x", "y", "z" (default "y")
+	Radius        Expr
+	StartAngle    Expr
+	StartAngleDeg Expr
+	Angle         Expr
+	AngleDeg      Expr
+	Rotate        *bool
+	Span          Span
+}
+
+// PartDecl is one solid primitive, template instantiation, or nested group.
+type PartDecl struct {
+	Name     string
+	Material string
+	Span     Span
+
+	// Primitive / builder kind (mutually exclusive with Use and Parts).
+	Primitive string
+	// Template instantiation.
+	Use  string
+	With []ParamDecl
+	// Nested group children.
+	Parts []PartDecl
+
+	// Primitive / builder parameters.
+	Size             Vec3Expr
+	Width            Expr
+	Height           Expr
+	Depth            Expr
+	Radius           Expr
+	RadiusBottom     Expr
+	RadiusTop        Expr
+	MajorRadius      Expr
+	MinorRadius      Expr
+	OuterRadius      Expr
+	InnerRadius      Expr
+	Segments         Expr
+	Rings            Expr
+	MajorSegments    Expr
+	MinorSegments    Expr
+	Profile          []Vec2Expr
+	Holes            [][]Vec2Expr
+	Sections         [][]Vec3Expr
+	Path             []Vec3Expr
+	Closed           bool
+	Angle            Expr
+	AngleDeg         Expr
+	EndScale         Expr
+	Twist            Expr
+	TwistDeg         Expr
+	Teeth            Expr
+	Module           Expr
+	Thickness        Expr
+	PressureAngle    Expr
+	PressureAngleDeg Expr
+	BoreRadius       Expr
+	BoreSegments     Expr
+	Pitch            Expr
+	Turns            Expr
+
+	// Transforms.
+	Move   Vec3Expr
+	Rot    Vec3Expr
+	RotDeg Vec3Expr
+	Scale  Vec3Expr
+	Mirror [3]bool
+
+	// Relational placement & repetition.
+	On      OnSpec
+	Align   AlignSpec
+	Pattern PatternSpec
+}
+
+// Doc is a parsed *.cad.yaml document.
+type Doc struct {
+	File      string
+	Version   int
+	Name      string
+	Units     string // "", "m", "mm", "cm", "in"
+	Params    []ParamDecl
+	Materials []MaterialDecl
+	Templates []TemplateDecl
+	Parts     []PartDecl
+}
+
+// UnitScale returns the multiplier converting document units to metres.
+func UnitScale(units string) (float64, bool) {
+	switch strings.ToLower(strings.TrimSpace(units)) {
+	case "", "m", "meter", "meters", "metre", "metres":
+		return 1.0, true
+	case "mm", "millimeter", "millimeters", "millimetre", "millimetres":
+		return 0.001, true
+	case "cm", "centimeter", "centimeters", "centimetre", "centimetres":
+		return 0.01, true
+	case "in", "inch", "inches":
+		return 0.0254, true
+	default:
+		return 0, false
+	}
+}
+
+// Parse strictly decodes a *.cad.yaml file and returns line-accurate diagnostics on any schema or syntax error.
+func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return nil, []diag.Diagnostic{yamlErrDiag(file, err)}
+	}
+	if root.Kind == 0 || len(root.Content) == 0 {
+		return nil, []diag.Diagnostic{{
+			Severity: diag.Error,
+			Code:     diag.CodeSchema,
+			Stage:    diag.StageSchema,
+			File:     file,
+			Line:     1,
+			Column:   1,
+			Message:  "empty CAD document",
+			Fix:      "declare version: 1 and at least one part under parts:",
+		}}
+	}
+	top := root.Content[0]
+	if top.Kind != yaml.MappingNode {
+		return nil, []diag.Diagnostic{{
+			Severity: diag.Error,
+			Code:     diag.CodeSchema,
+			Stage:    diag.StageSchema,
+			File:     file,
+			Line:     top.Line,
+			Column:   top.Column,
+			Message:  "CAD document root must be a YAML mapping",
+		}}
+	}
+
+	p := &yamlParser{file: file}
+	doc := &Doc{File: file}
+	hasVersion := false
+
+	for i := 0; i+1 < len(top.Content); i += 2 {
+		kNode, vNode := top.Content[i], top.Content[i+1]
+		key := kNode.Value
+		switch key {
+		case "version":
+			v, ok := p.parseInt(vNode, "version")
+			if ok {
+				hasVersion = true
+				doc.Version = v
+				if v != 1 {
+					p.schemaErr(vNode, "version", fmt.Sprintf("unsupported CAD version %d; expected 1", v), "set version: 1")
+				}
+			}
+		case "name":
+			doc.Name, _ = p.parseString(vNode, "name")
+		case "units":
+			u, ok := p.parseString(vNode, "units")
+			if ok {
+				if _, valid := UnitScale(u); !valid {
+					p.schemaErr(vNode, "units", fmt.Sprintf("unknown units %q", u), "use m, mm, cm or in")
+				} else {
+					doc.Units = u
+				}
+			}
+		case "params":
+			doc.Params = p.parseParamsMap(vNode, "params")
+		case "materials":
+			doc.Materials = p.parseMaterials(vNode, "materials")
+		case "templates":
+			doc.Templates = p.parseTemplates(vNode, "templates")
+		case "parts":
+			doc.Parts = p.parseParts(vNode, "parts")
+		default:
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, params, materials, templates, parts")
+		}
+	}
+
+	if !hasVersion {
+		p.schemaErr(top, "version", "missing required field version", "add version: 1 at the top of the file")
+	}
+	if len(doc.Parts) == 0 && len(p.diags) == 0 {
+		p.schemaErr(top, "parts", "CAD document must declare at least one part under parts:", "add a parts: list with at least one primitive or template")
+	}
+
+	if len(p.diags) > 0 {
+		diag.Sort(p.diags)
+		return nil, p.diags
+	}
+	return doc, nil
+}
+
+type yamlParser struct {
+	file  string
+	diags []diag.Diagnostic
+}
+
+func (p *yamlParser) schemaErr(n *yaml.Node, field, msg, fix string) {
+	line, col := 0, 0
+	if n != nil {
+		line, col = n.Line, n.Column
+	}
+	p.diags = append(p.diags, diag.Diagnostic{
+		Severity: diag.Error,
+		Code:     diag.CodeSchema,
+		Stage:    diag.StageSchema,
+		File:     p.file,
+		Line:     line,
+		Column:   col,
+		Field:    field,
+		Message:  msg,
+		Fix:      fix,
+	})
+}
+
+func (p *yamlParser) parseString(n *yaml.Node, field string) (string, bool) {
+	if n.Kind != yaml.ScalarNode {
+		p.schemaErr(n, field, "expected a string", "")
+		return "", false
+	}
+	return n.Value, true
+}
+
+func (p *yamlParser) parseInt(n *yaml.Node, field string) (int, bool) {
+	if n.Kind != yaml.ScalarNode {
+		p.schemaErr(n, field, "expected an integer", "")
+		return 0, false
+	}
+	v, err := strconv.Atoi(strings.TrimSpace(n.Value))
+	if err != nil {
+		p.schemaErr(n, field, fmt.Sprintf("expected an integer, got %q", n.Value), "")
+		return 0, false
+	}
+	return v, true
+}
+
+func (p *yamlParser) parseFloat(n *yaml.Node, field string) (float64, bool) {
+	if n.Kind != yaml.ScalarNode {
+		p.schemaErr(n, field, "expected a number", "")
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(n.Value), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		p.schemaErr(n, field, fmt.Sprintf("expected a finite number, got %q", n.Value), "")
+		return 0, false
+	}
+	return v, true
+}
+
+func (p *yamlParser) parseBool(n *yaml.Node, field string) (bool, bool) {
+	if n.Kind != yaml.ScalarNode {
+		p.schemaErr(n, field, "expected a boolean", "")
+		return false, false
+	}
+	v, err := strconv.ParseBool(strings.TrimSpace(n.Value))
+	if err != nil {
+		p.schemaErr(n, field, fmt.Sprintf("expected true or false, got %q", n.Value), "")
+		return false, false
+	}
+	return v, true
+}
+
+func (p *yamlParser) parseExpr(n *yaml.Node, field string) Expr {
+	if n.Kind != yaml.ScalarNode {
+		p.schemaErr(n, field, "expected a number or arithmetic expression", "")
+		return Expr{}
+	}
+	raw := strings.TrimSpace(n.Value)
+	if raw == "" {
+		p.schemaErr(n, field, "empty numeric expression", "")
+		return Expr{}
+	}
+	return Expr{
+		Raw:  raw,
+		Set:  true,
+		Span: Span{Line: n.Line, Col: n.Column},
+	}
+}
+
+func (p *yamlParser) parseVec2Expr(n *yaml.Node, field string) (Vec2Expr, bool) {
+	if n.Kind != yaml.SequenceNode || len(n.Content) != 2 {
+		p.schemaErr(n, field, "expected a 2-element sequence [x, y]", "")
+		return Vec2Expr{}, false
+	}
+	x := p.parseExpr(n.Content[0], loaderr.Path(field, 0))
+	y := p.parseExpr(n.Content[1], loaderr.Path(field, 1))
+	return Vec2Expr{X: x, Y: y, Span: Span{Line: n.Line, Col: n.Column}}, x.Set && y.Set
+}
+
+func (p *yamlParser) parseVec3Expr(n *yaml.Node, field string) (Vec3Expr, bool) {
+	if n.Kind != yaml.SequenceNode || len(n.Content) != 3 {
+		p.schemaErr(n, field, "expected a 3-element sequence [x, y, z]", "")
+		return Vec3Expr{}, false
+	}
+	x := p.parseExpr(n.Content[0], loaderr.Path(field, 0))
+	y := p.parseExpr(n.Content[1], loaderr.Path(field, 1))
+	z := p.parseExpr(n.Content[2], loaderr.Path(field, 2))
+	return Vec3Expr{X: x, Y: y, Z: z, Set: true, Span: Span{Line: n.Line, Col: n.Column}}, x.Set && y.Set && z.Set
+}
+
+func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) []Vec2Expr {
+	if n.Kind != yaml.SequenceNode {
+		p.schemaErr(n, field, "expected a sequence of [x, y] points", "")
+		return nil
+	}
+	out := make([]Vec2Expr, 0, len(n.Content))
+	for i, elem := range n.Content {
+		if pt, ok := p.parseVec2Expr(elem, loaderr.Path(field, i)); ok {
+			out = append(out, pt)
+		}
+	}
+	return out
+}
+
+func (p *yamlParser) parseParamsMap(n *yaml.Node, field string) []ParamDecl {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "expected a mapping of parameter names to numbers or expressions", "")
+		return nil
+	}
+	out := make([]ParamDecl, 0, len(n.Content)/2)
+	seen := make(map[string]bool)
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		name := strings.TrimSpace(kn.Value)
+		if name == "" {
+			p.schemaErr(kn, field, "parameter name cannot be empty", "")
+			continue
+		}
+		if seen[name] {
+			p.schemaErr(kn, loaderr.Path(field, name), fmt.Sprintf("duplicate parameter %q", name), "")
+			continue
+		}
+		seen[name] = true
+		e := p.parseExpr(vn, loaderr.Path(field, name))
+		if e.Set {
+			out = append(out, ParamDecl{Name: name, Expr: e, Span: Span{Line: kn.Line, Col: kn.Column}})
+		}
+	}
+	return out
+}
+
+func (p *yamlParser) parseMaterials(n *yaml.Node, field string) []MaterialDecl {
+	var out []MaterialDecl
+	seen := make(map[string]bool)
+
+	switch n.Kind {
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			name := strings.TrimSpace(kn.Value)
+			mf := loaderr.Path(field, name)
+			if name == "" {
+				p.schemaErr(kn, field, "material name cannot be empty", "")
+				continue
+			}
+			if seen[name] {
+				p.schemaErr(kn, mf, fmt.Sprintf("duplicate material %q", name), "")
+				continue
+			}
+			seen[name] = true
+			if m, ok := p.parseMaterialBody(vn, mf, name); ok {
+				out = append(out, m)
+			}
+		}
+	case yaml.SequenceNode:
+		for i, elem := range n.Content {
+			mf := loaderr.Path(field, i)
+			if m, ok := p.parseMaterialBody(elem, mf, ""); ok {
+				if m.Name == "" {
+					p.schemaErr(elem, loaderr.Path(mf, "name"), "material needs a name", "")
+					continue
+				}
+				if seen[m.Name] {
+					p.schemaErr(elem, loaderr.Path(mf, "name"), fmt.Sprintf("duplicate material %q", m.Name), "")
+					continue
+				}
+				seen[m.Name] = true
+				out = append(out, m)
+			}
+		}
+	default:
+		p.schemaErr(n, field, "materials must be a mapping or sequence", "")
+	}
+	return out
+}
+
+func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (MaterialDecl, bool) {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "material must be a YAML mapping", "")
+		return MaterialDecl{}, false
+	}
+	m := MaterialDecl{Name: mapName, Span: Span{Line: n.Line, Col: n.Column}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "name":
+			if mapName != "" {
+				p.schemaErr(kn, kf, "name is already given by the mapping key", "")
+				continue
+			}
+			m.Name, _ = p.parseString(vn, kf)
+		case "color":
+			m.Color, _ = p.parseString(vn, kf)
+		case "roughness":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 || v > 1 {
+					p.schemaErr(vn, kf, fmt.Sprintf("roughness must be in [0, 1], got %g", v), "")
+				} else {
+					m.Roughness = &v
+				}
+			}
+		case "metallic":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 || v > 1 {
+					p.schemaErr(vn, kf, fmt.Sprintf("metallic must be in [0, 1], got %g", v), "")
+				} else {
+					m.Metallic = &v
+				}
+			}
+		case "emissive":
+			m.Emissive, _ = p.parseString(vn, kf)
+		case "emissiveIntensity":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 {
+					p.schemaErr(vn, kf, fmt.Sprintf("emissiveIntensity must be >= 0, got %g", v), "")
+				} else {
+					m.EmissiveIntensity = &v
+				}
+			}
+		case "alpha":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 || v > 1 {
+					p.schemaErr(vn, kf, fmt.Sprintf("alpha must be in [0, 1], got %g", v), "")
+				} else {
+					m.Alpha = &v
+				}
+			}
+		case "transmission":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 || v > 1 {
+					p.schemaErr(vn, kf, fmt.Sprintf("transmission must be in [0, 1], got %g", v), "")
+				} else {
+					m.Transmission = &v
+				}
+			}
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission")
+		}
+	}
+	return m, true
+}
+
+func (p *yamlParser) parseTemplates(n *yaml.Node, field string) []TemplateDecl {
+	var out []TemplateDecl
+	seen := make(map[string]bool)
+
+	switch n.Kind {
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			name := strings.TrimSpace(kn.Value)
+			tf := loaderr.Path(field, name)
+			if name == "" {
+				p.schemaErr(kn, field, "template name cannot be empty", "")
+				continue
+			}
+			if seen[name] {
+				p.schemaErr(kn, tf, fmt.Sprintf("duplicate template %q", name), "")
+				continue
+			}
+			seen[name] = true
+			if tmpl, ok := p.parseTemplateBody(vn, tf, name); ok {
+				out = append(out, tmpl)
+			}
+		}
+	case yaml.SequenceNode:
+		for i, elem := range n.Content {
+			tf := loaderr.Path(field, i)
+			if tmpl, ok := p.parseTemplateBody(elem, tf, ""); ok {
+				if tmpl.Name == "" {
+					p.schemaErr(elem, loaderr.Path(tf, "name"), "template needs a name", "")
+					continue
+				}
+				if seen[tmpl.Name] {
+					p.schemaErr(elem, loaderr.Path(tf, "name"), fmt.Sprintf("duplicate template %q", tmpl.Name), "")
+					continue
+				}
+				seen[tmpl.Name] = true
+				out = append(out, tmpl)
+			}
+		}
+	default:
+		p.schemaErr(n, field, "templates must be a mapping or sequence", "")
+	}
+	return out
+}
+
+func (p *yamlParser) parseTemplateBody(n *yaml.Node, field, mapName string) (TemplateDecl, bool) {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "template must be a YAML mapping", "")
+		return TemplateDecl{}, false
+	}
+	t := TemplateDecl{Name: mapName, Span: Span{Line: n.Line, Col: n.Column}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "name":
+			if mapName != "" {
+				p.schemaErr(kn, kf, "name is already given by the mapping key", "")
+				continue
+			}
+			t.Name, _ = p.parseString(vn, kf)
+		case "params":
+			t.Params = p.parseParamsMap(vn, kf)
+		case "parts":
+			t.Parts = p.parseParts(vn, kf)
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown template key %q", key), "allowed keys: params, parts")
+		}
+	}
+	if len(t.Parts) == 0 {
+		p.schemaErr(n, loaderr.Path(field, "parts"), "template must declare at least one part", "")
+	}
+	return t, true
+}
+
+func (p *yamlParser) parseParts(n *yaml.Node, field string) []PartDecl {
+	if n.Kind != yaml.SequenceNode {
+		p.schemaErr(n, field, "parts must be a YAML sequence", "")
+		return nil
+	}
+	out := make([]PartDecl, 0, len(n.Content))
+	for i, elem := range n.Content {
+		if part, ok := p.parsePart(elem, loaderr.Path(field, i)); ok {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "part must be a YAML mapping", "")
+		return PartDecl{}, false
+	}
+	part := PartDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	hasMove, hasPos := false, false
+
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "name":
+			part.Name, _ = p.parseString(vn, kf)
+		case "material":
+			part.Material, _ = p.parseString(vn, kf)
+		case "primitive", "shape":
+			if part.Primitive != "" {
+				p.schemaErr(kn, kf, "primitive/shape specified twice", "")
+				continue
+			}
+			part.Primitive, _ = p.parseString(vn, kf)
+		case "use":
+			part.Use, _ = p.parseString(vn, kf)
+		case "with":
+			part.With = p.parseParamsMap(vn, kf)
+		case "parts", "children":
+			part.Parts = p.parseParts(vn, kf)
+		case "size":
+			part.Size, _ = p.parseVec3Expr(vn, kf)
+		case "width":
+			part.Width = p.parseExpr(vn, kf)
+		case "height":
+			part.Height = p.parseExpr(vn, kf)
+		case "depth":
+			part.Depth = p.parseExpr(vn, kf)
+		case "radius":
+			part.Radius = p.parseExpr(vn, kf)
+		case "radiusBottom":
+			part.RadiusBottom = p.parseExpr(vn, kf)
+		case "radiusTop":
+			part.RadiusTop = p.parseExpr(vn, kf)
+		case "majorRadius":
+			part.MajorRadius = p.parseExpr(vn, kf)
+		case "minorRadius":
+			part.MinorRadius = p.parseExpr(vn, kf)
+		case "outerRadius":
+			part.OuterRadius = p.parseExpr(vn, kf)
+		case "innerRadius":
+			part.InnerRadius = p.parseExpr(vn, kf)
+		case "segments":
+			part.Segments = p.parseExpr(vn, kf)
+		case "rings":
+			part.Rings = p.parseExpr(vn, kf)
+		case "majorSegments":
+			part.MajorSegments = p.parseExpr(vn, kf)
+		case "minorSegments":
+			part.MinorSegments = p.parseExpr(vn, kf)
+		case "profile", "points":
+			part.Profile = p.parseProfile2D(vn, kf)
+		case "holes":
+			if vn.Kind != yaml.SequenceNode {
+				p.schemaErr(vn, kf, "holes must be a sequence of 2D polygons", "")
+			} else {
+				for hi, hn := range vn.Content {
+					part.Holes = append(part.Holes, p.parseProfile2D(hn, loaderr.Path(kf, hi)))
+				}
+			}
+		case "sections":
+			if vn.Kind != yaml.SequenceNode {
+				p.schemaErr(vn, kf, "sections must be a sequence of 3D point loops", "")
+			} else {
+				for si, sn := range vn.Content {
+					sf := loaderr.Path(kf, si)
+					if sn.Kind != yaml.SequenceNode {
+						p.schemaErr(sn, sf, "section must be a sequence of [x, y, z] points", "")
+						continue
+					}
+					var sec []Vec3Expr
+					for pi, pn := range sn.Content {
+						if pt, ok := p.parseVec3Expr(pn, loaderr.Path(sf, pi)); ok {
+							sec = append(sec, pt)
+						}
+					}
+					part.Sections = append(part.Sections, sec)
+				}
+			}
+		case "path":
+			if vn.Kind != yaml.SequenceNode {
+				p.schemaErr(vn, kf, "path must be a sequence of [x, y, z] points", "")
+			} else {
+				for pi, pn := range vn.Content {
+					if pt, ok := p.parseVec3Expr(pn, loaderr.Path(kf, pi)); ok {
+						part.Path = append(part.Path, pt)
+					}
+				}
+			}
+		case "closed":
+			part.Closed, _ = p.parseBool(vn, kf)
+		case "angle":
+			part.Angle = p.parseExpr(vn, kf)
+		case "angleDeg":
+			part.AngleDeg = p.parseExpr(vn, kf)
+		case "endScale":
+			part.EndScale = p.parseExpr(vn, kf)
+		case "twist":
+			part.Twist = p.parseExpr(vn, kf)
+		case "twistDeg":
+			part.TwistDeg = p.parseExpr(vn, kf)
+		case "teeth":
+			part.Teeth = p.parseExpr(vn, kf)
+		case "module":
+			part.Module = p.parseExpr(vn, kf)
+		case "thickness":
+			part.Thickness = p.parseExpr(vn, kf)
+		case "pressureAngle":
+			part.PressureAngle = p.parseExpr(vn, kf)
+		case "pressureAngleDeg":
+			part.PressureAngleDeg = p.parseExpr(vn, kf)
+		case "boreRadius", "bore":
+			part.BoreRadius = p.parseExpr(vn, kf)
+		case "boreSegments":
+			part.BoreSegments = p.parseExpr(vn, kf)
+		case "pitch":
+			part.Pitch = p.parseExpr(vn, kf)
+		case "turns":
+			part.Turns = p.parseExpr(vn, kf)
+		case "move":
+			hasMove = true
+			part.Move, _ = p.parseVec3Expr(vn, kf)
+		case "pos":
+			hasPos = true
+			part.Move, _ = p.parseVec3Expr(vn, kf)
+		case "rot":
+			part.Rot, _ = p.parseVec3Expr(vn, kf)
+		case "rotDeg":
+			part.RotDeg, _ = p.parseVec3Expr(vn, kf)
+		case "scale":
+			if vn.Kind == yaml.ScalarNode {
+				e := p.parseExpr(vn, kf)
+				if e.Set {
+					part.Scale = Vec3Expr{X: e, Y: e, Z: e, Set: true, Span: e.Span}
+				}
+			} else {
+				part.Scale, _ = p.parseVec3Expr(vn, kf)
+			}
+		case "mirror":
+			part.Mirror = p.parseMirror(vn, kf)
+		case "on":
+			part.On = p.parseOn(vn, kf)
+		case "align":
+			part.Align = p.parseAlign(vn, kf)
+		case "pattern":
+			part.Pattern = p.parsePattern(vn, kf)
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), "")
+		}
+	}
+
+	if hasMove && hasPos {
+		p.schemaErr(n, field, "cannot set both move and pos on the same part", "keep either move or pos")
+	}
+	if part.Rot.Set && part.RotDeg.Set {
+		p.schemaErr(n, field, "cannot set both rot and rotDeg on the same part", "use rot (radians) or rotDeg (degrees)")
+	}
+	if part.Angle.Set && part.AngleDeg.Set {
+		p.schemaErr(n, field, "cannot set both angle and angleDeg", "")
+	}
+	if part.Twist.Set && part.TwistDeg.Set {
+		p.schemaErr(n, field, "cannot set both twist and twistDeg", "")
+	}
+	if part.PressureAngle.Set && part.PressureAngleDeg.Set {
+		p.schemaErr(n, field, "cannot set both pressureAngle and pressureAngleDeg", "")
+	}
+
+	kinds := 0
+	if part.Primitive != "" {
+		kinds++
+	}
+	if part.Use != "" {
+		kinds++
+	}
+	if len(part.Parts) > 0 {
+		kinds++
+	}
+	if kinds == 0 {
+		p.schemaErr(n, field, "part must specify primitive (or shape), use (template), or nested parts", "")
+	} else if kinds > 1 {
+		p.schemaErr(n, field, "part may only specify one of primitive, use, or nested parts", "")
+	}
+	return part, true
+}
+
+func (p *yamlParser) parseMirror(n *yaml.Node, field string) [3]bool {
+	var out [3]bool
+	applyAxis := func(s string, node *yaml.Node) {
+		switch strings.ToLower(strings.TrimSpace(s)) {
+		case "x":
+			out[0] = true
+		case "y":
+			out[1] = true
+		case "z":
+			out[2] = true
+		default:
+			p.schemaErr(node, field, fmt.Sprintf("invalid mirror axis %q; expected x, y or z", s), "")
+		}
+	}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		applyAxis(n.Value, n)
+	case yaml.SequenceNode:
+		if len(n.Content) == 3 {
+			allBool := true
+			var bs [3]bool
+			for i, elem := range n.Content {
+				if elem.Kind != yaml.ScalarNode {
+					allBool = false
+					break
+				}
+				b, err := strconv.ParseBool(strings.TrimSpace(elem.Value))
+				if err != nil {
+					allBool = false
+					break
+				}
+				bs[i] = b
+			}
+			if allBool {
+				return bs
+			}
+		}
+		for _, elem := range n.Content {
+			if elem.Kind != yaml.ScalarNode {
+				p.schemaErr(elem, field, "mirror axis must be x, y or z", "")
+				continue
+			}
+			applyAxis(elem.Value, elem)
+		}
+	default:
+		p.schemaErr(n, field, "mirror must be an axis ('x', 'y', 'z'), list of axes, or [bool, bool, bool]", "")
+	}
+	return out
+}
+
+func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
+	spec := OnSpec{Set: true, Face: "top", Span: Span{Line: n.Line, Col: n.Column}}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		spec.Target = strings.TrimSpace(n.Value)
+		if spec.Target == "" {
+			p.schemaErr(n, field, "on target part name cannot be empty", "")
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			key := kn.Value
+			kf := loaderr.Path(field, key)
+			switch key {
+			case "target", "part":
+				spec.Target, _ = p.parseString(vn, kf)
+			case "face":
+				spec.Face, _ = p.parseString(vn, kf)
+			case "offset":
+				spec.Offset = p.parseExpr(vn, kf)
+			default:
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown on key %q", key), "allowed keys: target, face, offset")
+			}
+		}
+		if strings.TrimSpace(spec.Target) == "" {
+			p.schemaErr(n, loaderr.Path(field, "target"), "on placement requires target", "")
+		}
+		if !validFaceName(spec.Face) {
+			p.schemaErr(n, loaderr.Path(field, "face"), fmt.Sprintf("unknown face %q", spec.Face), "use top, bottom, left, right, front, back, +x, -x, +y, -y, +z or -z")
+		}
+	default:
+		p.schemaErr(n, field, "on must be a target part name or mapping {target, face, offset}", "")
+	}
+	return spec
+}
+
+func validFaceName(f string) bool {
+	switch strings.ToLower(strings.TrimSpace(f)) {
+	case "top", "+y", "bottom", "-y", "right", "+x", "left", "-x", "front", "+z", "back", "-z":
+		return true
+	}
+	return false
+}
+
+func (p *yamlParser) parseAlign(n *yaml.Node, field string) AlignSpec {
+	spec := AlignSpec{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "align must be a YAML mapping with x, y, z and optional target", "")
+		return spec
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "target", "part":
+			spec.Target, _ = p.parseString(vn, kf)
+		case "x":
+			spec.X = p.parseAxisAlign(vn, kf)
+		case "y":
+			spec.Y = p.parseAxisAlign(vn, kf)
+		case "z":
+			spec.Z = p.parseAxisAlign(vn, kf)
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown align key %q", key), "allowed keys: target, x, y, z")
+		}
+	}
+	return spec
+}
+
+func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
+	ax := AxisAlignSpec{Set: true, Anchor: "center", Span: Span{Line: n.Line, Col: n.Column}}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		val := strings.TrimSpace(n.Value)
+		lower := strings.ToLower(val)
+		if lower == "min" || lower == "center" || lower == "max" {
+			ax.Anchor = lower
+			ax.ToKeyword = lower
+		} else {
+			ax.ToValue = p.parseExpr(n, field)
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			kn, vn := n.Content[i], n.Content[i+1]
+			key := kn.Value
+			kf := loaderr.Path(field, key)
+			switch key {
+			case "target", "part":
+				ax.Target, _ = p.parseString(vn, kf)
+			case "anchor", "from":
+				v, ok := p.parseString(vn, kf)
+				if ok {
+					l := strings.ToLower(strings.TrimSpace(v))
+					if l != "min" && l != "center" && l != "max" {
+						p.schemaErr(vn, kf, fmt.Sprintf("anchor must be min, center or max, got %q", v), "")
+					} else {
+						ax.Anchor = l
+					}
+				}
+			case "to":
+				if vn.Kind != yaml.ScalarNode {
+					p.schemaErr(vn, kf, "to must be min, center, max, or a number/expression", "")
+					continue
+				}
+				l := strings.ToLower(strings.TrimSpace(vn.Value))
+				if l == "min" || l == "center" || l == "max" {
+					ax.ToKeyword = l
+				} else {
+					ax.ToValue = p.parseExpr(vn, kf)
+				}
+			case "offset":
+				ax.Offset = p.parseExpr(vn, kf)
+			default:
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown axis align key %q", key), "allowed keys: target, anchor, to, offset")
+			}
+		}
+		if ax.ToKeyword == "" && !ax.ToValue.Set {
+			// Default to matching anchor on target.
+			ax.ToKeyword = ax.Anchor
+		}
+	default:
+		p.schemaErr(n, field, "axis align must be min/center/max, a number/expression, or {target, anchor, to, offset}", "")
+	}
+	return ax
+}
+
+func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
+	spec := PatternSpec{Set: true, Axis: "y", Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "pattern must be a YAML mapping", "")
+		return spec
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Path(field, key)
+		switch key {
+		case "kind", "type":
+			spec.Kind, _ = p.parseString(vn, kf)
+		case "count":
+			spec.Count = p.parseExpr(vn, kf)
+		case "step", "offset":
+			spec.Step, _ = p.parseVec3Expr(vn, kf)
+		case "center":
+			if vn.Kind == yaml.ScalarNode {
+				spec.CenterLinear, _ = p.parseBool(vn, kf)
+			} else {
+				spec.CenterPoint, _ = p.parseVec3Expr(vn, kf)
+			}
+		case "axis":
+			ax, ok := p.parseString(vn, kf)
+			if ok {
+				l := strings.ToLower(strings.TrimSpace(ax))
+				if l != "x" && l != "y" && l != "z" {
+					p.schemaErr(vn, kf, fmt.Sprintf("pattern axis must be x, y or z, got %q", ax), "")
+				} else {
+					spec.Axis = l
+				}
+			}
+		case "radius":
+			spec.Radius = p.parseExpr(vn, kf)
+		case "startAngle":
+			spec.StartAngle = p.parseExpr(vn, kf)
+		case "startAngleDeg":
+			spec.StartAngleDeg = p.parseExpr(vn, kf)
+		case "angle":
+			spec.Angle = p.parseExpr(vn, kf)
+		case "angleDeg":
+			spec.AngleDeg = p.parseExpr(vn, kf)
+		case "rotate":
+			if b, ok := p.parseBool(vn, kf); ok {
+				spec.Rotate = &b
+			}
+		default:
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
+		}
+	}
+	kind := strings.ToLower(strings.TrimSpace(spec.Kind))
+	if kind != "linear" && kind != "radial" {
+		p.schemaErr(n, loaderr.Path(field, "kind"), fmt.Sprintf("pattern kind must be linear or radial, got %q", spec.Kind), "")
+	} else {
+		spec.Kind = kind
+	}
+	if !spec.Count.Set {
+		p.schemaErr(n, loaderr.Path(field, "count"), "pattern requires count", "")
+	}
+	if spec.StartAngle.Set && spec.StartAngleDeg.Set {
+		p.schemaErr(n, field, "cannot set both startAngle and startAngleDeg", "")
+	}
+	if spec.Angle.Set && spec.AngleDeg.Set {
+		p.schemaErr(n, field, "cannot set both angle and angleDeg", "")
+	}
+	return spec
+}
+
+func yamlErrDiag(file string, err error) diag.Diagnostic {
+	line := 0
+	msg := err.Error()
+	// go.yaml.in/yaml/v3 formats syntax errors as "yaml: line N: ...".
+	if _, after, ok := strings.Cut(msg, "yaml: line "); ok {
+		if numStr, _, ok2 := strings.Cut(after, ":"); ok2 {
+			if n, perr := strconv.Atoi(strings.TrimSpace(numStr)); perr == nil {
+				line = n
+			}
+		}
+	}
+	return diag.Diagnostic{
+		Severity: diag.Error,
+		Code:     diag.CodeParse,
+		Stage:    diag.StageParse,
+		File:     file,
+		Line:     line,
+		Message:  msg,
+	}
+}

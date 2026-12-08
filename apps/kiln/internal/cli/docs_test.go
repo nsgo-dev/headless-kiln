@@ -168,6 +168,11 @@ func TestAuthoringSnippets(t *testing.T) {
 				t.Fatalf("authoring.md:%d: sculpt file %s takes no scene=<file>", s.line, s.file)
 			}
 			args = append([]string{"sculpt", s.file, "-o", strings.TrimSuffix(s.file, ".sculpt.yaml") + ".glb", "-json"}, s.flags...)
+		case strings.HasSuffix(s.file, ".cad.yaml"):
+			if s.scene != "" {
+				t.Fatalf("authoring.md:%d: cad file %s takes no scene=<file>", s.line, s.file)
+			}
+			args = append([]string{"cad", s.file, "-o", strings.TrimSuffix(s.file, ".cad.yaml") + ".glb", "-json"}, s.flags...)
 		case strings.HasSuffix(s.file, ".reference.yaml"):
 			// A reference file is parsed strictly; its images are read only by kiln compare, so the guide's need not exist.
 			if s.scene != "" || s.flags != nil {

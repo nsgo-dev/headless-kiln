@@ -6,7 +6,7 @@ Every command of `kiln`, with its usage line and flags, generated from the comma
 
 ## kiln init
 
-Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), or a sculpt template holding a \*.sculpt.yaml for kiln sculpt.
+Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (\*.sculpt.yaml), or a cad template (\*.cad.yaml).
 
 ```sh
 kiln init [flags] [dir]
@@ -16,7 +16,7 @@ kiln init [flags] [dir]
 | --- | --- | --- |
 | `-force` |  | overwrite existing files in the target directory |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama) or sculpt (SDF organic creature template) |
+| `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template) or cad (parametric polyhedral hard-surface template) |
 
 ## kiln render
 
@@ -395,6 +395,24 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
+
+## kiln cad
+
+Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj or .stl.
+
+```sh
+kiln cad [flags] <file.cad.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
+| `-ground` |  | shift assembly vertically so minY == 0 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
+| `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
+| `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
+| `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh |
 
 ## kiln export
 

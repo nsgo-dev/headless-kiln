@@ -1,0 +1,421 @@
+package cad
+
+import (
+	"math"
+	"testing"
+)
+
+func assertWatertight(t *testing.T, name string, m *PolyMesh, wantGenus int) TopologyReport {
+	t.Helper()
+	rep := m.CheckTopology()
+	if !rep.Watertight {
+		t.Fatalf("%s: not watertight: boundary=%d nonManifold=%d orientErr=%d faces=%d",
+			name, rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors, rep.Faces)
+	}
+	if rep.NonManifoldEdges != 0 || rep.BoundaryEdges != 0 || rep.OrientationErrors != 0 {
+		t.Fatalf("%s: topology errors: %+v", name, rep)
+	}
+	if rep.InvertedWinding || rep.Volume <= 0 {
+		t.Fatalf("%s: invalid volume=%g inverted=%v", name, rep.Volume, rep.InvertedWinding)
+	}
+	if wantGenus >= 0 && rep.Genus != wantGenus {
+		t.Fatalf("%s: genus=%d, want %d (V=%d E=%d F=%d chi=%d shells=%d)",
+			name, rep.Genus, wantGenus, rep.Vertices, rep.Edges, rep.Faces, rep.EulerChar, rep.Shells)
+	}
+	// Also ensure Triangulate succeeds with valid indices and unit normals.
+	parts := m.Triangulate("default")
+	if len(parts) == 0 {
+		t.Fatalf("%s: Triangulate returned no parts", name)
+	}
+	for _, p := range parts {
+		if err := p.Mesh.Validate(); err != nil {
+			t.Fatalf("%s: render3d.Mesh.Validate failed: %v", name, err)
+		}
+	}
+	return rep
+}
+
+func TestPrimitivesWatertight(t *testing.T) {
+	box, err := Box(2, 3, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := assertWatertight(t, "box", box, 0)
+	if math.Abs(rep.Volume-24) > 1e-9 {
+		t.Fatalf("box volume=%g, want 24", rep.Volume)
+	}
+	if math.Abs(rep.SurfaceArea-52) > 1e-9 {
+		t.Fatalf("box area=%g, want 52", rep.SurfaceArea)
+	}
+
+	cyl, err := Cylinder(1, 2, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = assertWatertight(t, "cylinder", cyl, 0)
+	if math.Abs(rep.Volume-2*math.Pi) > 0.05 {
+		t.Fatalf("cylinder volume=%g, want ~%g", rep.Volume, 2*math.Pi)
+	}
+
+	coneTip, err := Cone(1, 0, 3, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "cone_tip", coneTip, 0)
+
+	coneInv, err := Cone(0, 1, 3, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "cone_inv", coneInv, 0)
+
+	frustum, err := Cone(1, 0.5, 2, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "frustum", frustum, 0)
+
+	sph, err := Sphere(1, 24, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = assertWatertight(t, "sphere", sph, 0)
+	if math.Abs(rep.Volume-4.0/3.0*math.Pi) > 0.15 {
+		t.Fatalf("sphere volume=%g, want ~%g", rep.Volume, 4.0/3.0*math.Pi)
+	}
+
+	tor, err := Torus(2, 0.5, 24, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = assertWatertight(t, "torus", tor, 1)
+	wantTorVol := 2 * math.Pi * math.Pi * 2 * 0.25
+	if math.Abs(rep.Volume-wantTorVol) > 0.45 {
+		t.Fatalf("torus volume=%g, want ~%g", rep.Volume, wantTorVol)
+	}
+
+	pipe, err := Pipe(1, 0.6, 2, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = assertWatertight(t, "pipe", pipe, 1)
+	wantPipeVol := math.Pi * (1 - 0.36) * 2
+	if math.Abs(rep.Volume-wantPipeVol) > 0.1 {
+		t.Fatalf("pipe volume=%g, want ~%g", rep.Volume, wantPipeVol)
+	}
+}
+
+func TestBuildersWatertight(t *testing.T) {
+	// Extrude2D without holes
+	outer := []Vec2{{0, 0}, {4, 0}, {4, 3}, {2, 3}, {2, 1}, {0, 1}}
+	extSimple, err := Extrude2D(outer, nil, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := assertWatertight(t, "extrude2d_simple", extSimple, 0)
+	// L-shape area = 4*1 + 2*2 = 8, height = 2 => volume = 16
+	if math.Abs(rep.Volume-16) > 1e-6 {
+		t.Fatalf("extrude2d_simple volume=%g, want 16", rep.Volume)
+	}
+
+	// Extrude2D with two holes -> genus 2
+	plateOuter := []Vec2{{-5, -3}, {5, -3}, {5, 3}, {-5, 3}}
+	hole1 := []Vec2{{-3, -1}, {-1, -1}, {-1, 1}, {-3, 1}}
+	hole2 := []Vec2{{1, -1}, {3, -1}, {3, 1}, {1, 1}}
+	extHoles, err := Extrude2D(plateOuter, [][]Vec2{hole1, hole2}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = assertWatertight(t, "extrude2d_holes", extHoles, 2)
+	// Area = 10*6 - 4 - 4 = 52, height = 1 => vol = 52
+	if math.Abs(rep.Volume-52) > 1e-6 {
+		t.Fatalf("extrude2d_holes volume=%g, want 52", rep.Volume)
+	}
+
+	// Revolve full with poles at r=0
+	revFull, err := Revolve([]Vec2{{0, 0}, {1, 0}, {0.8, 1}, {0.3, 1.5}, {0, 2}}, 24, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "revolve_full_poles", revFull, 0)
+
+	// Revolve full open ends (auto-capped)
+	revCapped, err := Revolve([]Vec2{{0.5, 0}, {1.0, 0.5}, {0.6, 1.5}}, 24, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "revolve_full_capped", revCapped, 0)
+
+	// Revolve closed ring -> torus-like genus 1
+	revRing, err := Revolve([]Vec2{{1.5, -0.3}, {2.0, -0.3}, {2.0, 0.3}, {1.5, 0.3}, {1.5, -0.3}}, 24, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "revolve_closed_ring", revRing, 1)
+
+	// Revolve partial (90 deg)
+	revPartial, err := Revolve([]Vec2{{0.5, 0}, {1.5, 0}, {1.5, 1}, {0.5, 1}}, 12, math.Pi/2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "revolve_partial", revPartial, 0)
+
+	// Loft with mixed section counts (4 -> 8)
+	s0 := []Vec3{{-1, 0, -1}, {1, 0, -1}, {1, 0, 1}, {-1, 0, 1}}
+	s1 := make([]Vec3, 8)
+	for i := range 8 {
+		th := 2 * math.Pi * float64(i) / 8
+		s1[i] = Vec3{0.6 * math.Cos(th), 2, -0.6 * math.Sin(th)}
+	}
+	loftMesh, err := Loft([][]Vec3{s0, s1}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "loft", loftMesh, 0)
+
+	// Sweep open with scale and twist
+	sqProf := []Vec2{{-0.2, -0.2}, {0.2, -0.2}, {0.2, 0.2}, {-0.2, 0.2}}
+	path := []Vec3{{0, 0, 0}, {0, 1, 0}, {0.8, 2, 0.4}, {1.5, 2.5, 1.0}}
+	swOpen, err := Sweep(sqProf, path, SweepOptions{EndScale: 0.6, Twist: math.Pi / 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "sweep_open", swOpen, 0)
+
+	// Sweep closed loop -> genus 1
+	loopPath := make([]Vec3, 16)
+	for i := range 16 {
+		th := 2 * math.Pi * float64(i) / 16
+		loopPath[i] = Vec3{2 * math.Cos(th), 0, -2 * math.Sin(th)}
+	}
+	swClosed, err := Sweep(sqProf, loopPath, SweepOptions{Closed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "sweep_closed", swClosed, 1)
+
+	// Gear without bore -> genus 0
+	gearSolid, err := Gear(GearOptions{Teeth: 12, Module: 0.02, Thickness: 0.05})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "gear_solid", gearSolid, 0)
+
+	// Gear with bore -> genus 1
+	gearBore, err := Gear(GearOptions{Teeth: 16, Module: 0.02, Thickness: 0.05, BoreRadius: 0.05, BoreSegs: 16})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "gear_bore", gearBore, 1)
+
+	// Helical screw thread -> genus 0
+	thread, err := Thread(ThreadOptions{Radius: 0.05, Pitch: 0.015, Turns: 4, Segs: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "thread", thread, 0)
+}
+
+func TestEvalExpr(t *testing.T) {
+	vars := map[string]float64{"w": 80, "h": 20, "r": 5}
+	cases := []struct {
+		src  string
+		want float64
+	}{
+		{"42", 42},
+		{"-3.5 + 1.5", -2},
+		{"w / 2 + h * 3", 100},
+		{"(w - h) / 3", 20},
+		{"2 ^ 3 ^ 2", 512}, // right-associative
+		{"sqrt(r*r + 144)", 13},
+		{"abs(-7) + min(4, 2, 9) + max(1, 3)", 12},
+		{"sin(deg(90)) + cos(0)", 2},
+		{"round(3.6) + floor(2.9) + ceil(1.1)", 8},
+		{"clamp(15, 0, 10)", 10},
+		{"pi * 2 - tau", 0},
+	}
+	for _, tc := range cases {
+		got, err := EvalExpr(tc.src, vars)
+		if err != nil {
+			t.Fatalf("EvalExpr(%q): unexpected error: %v", tc.src, err)
+		}
+		if math.Abs(got-tc.want) > 1e-9 {
+			t.Fatalf("EvalExpr(%q) = %g, want %g", tc.src, got, tc.want)
+		}
+	}
+
+	bad := []string{
+		"",
+		"1 / 0",
+		"1 % 0",
+		"unknown_var + 1",
+		"sqrt(-1)",
+		"nosuchfn(1)",
+		"sin(1, 2)",
+		"(1 + 2",
+	}
+	for _, src := range bad {
+		if _, err := EvalExpr(src, vars); err == nil {
+			t.Errorf("EvalExpr(%q): expected error, got nil", src)
+		}
+	}
+}
+
+func TestParseAndCompileDiagnostics(t *testing.T) {
+	// Unknown key on line 3.
+	srcUnknown := "version: 1\nname: bad\nbogusKey: 123\nparts:\n  - primitive: box\n"
+	_, ds := Parse("bad.cad.yaml", []byte(srcUnknown))
+	if len(ds) == 0 || ds[0].Code != "schema" || ds[0].Line != 3 {
+		t.Fatalf("expected schema error on line 3, got %+v", ds)
+	}
+
+	// Bad expression on line 5.
+	srcExpr := `version: 1
+params:
+  w: 10
+parts:
+  - name: p
+    primitive: box
+    size: [w / 0, 1, 1]
+`
+	doc, ds := Parse("expr.cad.yaml", []byte(srcExpr))
+	if len(ds) != 0 {
+		t.Fatalf("unexpected parse diags: %+v", ds)
+	}
+	_, cds := Compile(doc)
+	if len(cds) == 0 || cds[0].Code != "cad-expr" || cds[0].Line != 7 {
+		t.Fatalf("expected cad-expr on line 7, got %+v", cds)
+	}
+
+	// Unknown on target on line 7.
+	srcRef := `version: 1
+parts:
+  - name: a
+    primitive: box
+    size: [1, 1, 1]
+    on: nonexistent
+`
+	doc, ds = Parse("ref.cad.yaml", []byte(srcRef))
+	if len(ds) != 0 {
+		t.Fatalf("unexpected parse diags: %+v", ds)
+	}
+	_, cds = Compile(doc)
+	if len(cds) == 0 || cds[0].Code != "cad-ref" || cds[0].Line != 6 {
+		t.Fatalf("expected cad-ref on line 6, got %+v", cds)
+	}
+}
+
+func TestCompileUnitsPlacementPatternsTemplates(t *testing.T) {
+	src := `version: 1
+name: test_asm
+units: mm
+params:
+  base_w: 100
+  base_h: 20
+  base_d: 60
+  pin_r: 5
+  pin_h: base_h * 1.5
+materials:
+  steel:
+    color: '#8899aa'
+    roughness: 0.3
+    metallic: 0.9
+  glass:
+    color: '#cceeff'
+    roughness: 0.1
+    transmission: 0.8
+templates:
+  pin:
+    params:
+      r: 4
+      h: 10
+    parts:
+      - name: body
+        primitive: cylinder
+        radius: r
+        height: h
+        segments: 16
+parts:
+  - name: base
+    material: steel
+    primitive: box
+    size: [base_w, base_h, base_d]
+    align:
+      y: {anchor: min, to: 0}
+  - name: top_block
+    material: glass
+    primitive: box
+    size: [40, 10, 40]
+    on: base
+    align:
+      target: base
+      x: max
+      z: center
+  - name: mirrored_wedge
+    material: steel
+    primitive: extrude2d
+    profile: [[0, 0], [10, 0], [0, 10]]
+    height: 10
+    mirror: x
+    on: {target: base, face: top, offset: 0}
+  - name: pins_linear
+    material: steel
+    use: pin
+    with:
+      r: pin_r
+      h: pin_h
+    on: base
+    pattern:
+      kind: linear
+      count: 3
+      step: [25, 0, 0]
+      center: true
+  - name: pins_radial
+    material: steel
+    primitive: cone
+    radiusBottom: 4
+    radiusTop: 0
+    height: 12
+    segments: 12
+    on: top_block
+    pattern:
+      kind: radial
+      count: 4
+      radius: 12
+      axis: y
+      startAngleDeg: 0
+`
+	doc, ds := Parse("asm.cad.yaml", []byte(src))
+	if len(ds) != 0 {
+		t.Fatalf("parse diags: %+v", ds)
+	}
+	asm, cds := Compile(doc)
+	if len(cds) != 0 {
+		t.Fatalf("compile diags: %+v", cds)
+	}
+	if !asm.Watertight {
+		t.Fatalf("assembly not watertight")
+	}
+	// 1 base + 1 top_block + 1 mirrored_wedge + 3 linear pins + 4 radial pins = 10 parts
+	if len(asm.Parts) != 10 {
+		t.Fatalf("parts=%d, want 10", len(asm.Parts))
+	}
+	// Base is 100x20x60 mm -> 0.1x0.02x0.06 m, grounded at minY = 0
+	base := asm.Parts[0]
+	if math.Abs(base.Bounds.Min.Y) > 1e-9 || math.Abs(base.Bounds.Max.Y-0.02) > 1e-9 {
+		t.Fatalf("base Y bounds = [%g, %g], want [0, 0.02]", base.Bounds.Min.Y, base.Bounds.Max.Y)
+	}
+	// top_block sits flush on base (minY == 0.02), maxX == base.Max.X (0.05)
+	tb := asm.Parts[1]
+	if math.Abs(tb.Bounds.Min.Y-0.02) > 1e-9 {
+		t.Fatalf("top_block minY=%g, want 0.02 (flush on base)", tb.Bounds.Min.Y)
+	}
+	if math.Abs(tb.Bounds.Max.X-0.05) > 1e-9 {
+		t.Fatalf("top_block maxX=%g, want 0.05 (aligned to base max)", tb.Bounds.Max.X)
+	}
+	// mirrored_wedge must still have positive volume & outward winding
+	mw := asm.Parts[2]
+	if !mw.Topology.Watertight || mw.Topology.InvertedWinding || mw.Topology.Volume <= 0 {
+		t.Fatalf("mirrored_wedge topology invalid: %+v", mw.Topology)
+	}
+}
