@@ -93,8 +93,8 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 
 	var positions []math3d.Vec3
 	var normals []math3d.Vec3
-	var feature []bool
-	features := 0
+	var feature, gated []bool
+	features, gates := 0, 0
 	var hits []int32
 
 	for z := range nz {
@@ -123,11 +123,18 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 				positions = append(positions, p)
 				normals = append(normals, n)
 				feature = append(feature, ft)
+				gated = append(gated, len(hits) > 0)
+				if len(hits) > 0 {
+					gates++
+				}
 			}
 		}
 	}
 	if features == 0 {
 		feature = nil
+	}
+	if gates == 0 {
+		gated = nil
 	}
 	if len(positions) < 4 {
 		return render3d.Mesh{}, math3d.AABB{}, fixes, errors.New("sculpt produced empty surface (primitives may be too small for resolution)")
@@ -142,7 +149,7 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 		if flip {
 			v1, v3 = v3, v1
 		}
-		indices = appendQuad(indices, f.quadDiagonal(positions, feature, v0, v1, v2, v3), v0, v1, v2, v3)
+		indices = appendQuad(indices, f.quadDiagonal(positions, gated, v0, v1, v2, v3), v0, v1, v2, v3)
 	}
 
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
