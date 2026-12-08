@@ -1,0 +1,434 @@
+package scene
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// AssemblyDoc is the top-level Kiln *.assembly.yaml recipe that combines organic *.sculpt.yaml
+// meshes (preserving skeletons and skins), hard-surface *.cad.yaml parts, standard 3D models,
+// and deterministic procedural PBR materials into a single standard .glb and/or *.scene.yaml.
+type AssemblyDoc struct {
+	Version   int                         `yaml:"version"`
+	Name      string                      `yaml:"name"`
+	Materials map[string]AssemblyMaterial `yaml:"materials,omitempty"`
+	Parts     []AssemblyPart              `yaml:"parts"`
+}
+
+// AssemblyMaterial declares a deterministic procedural PBR material preset reusable across assembly parts.
+type AssemblyMaterial struct {
+	Preset       string      `yaml:"preset"`
+	Size         int         `yaml:"size,omitempty"`
+	Seed         int64       `yaml:"seed,omitempty"`
+	Scale        float64     `yaml:"scale,omitempty"`
+	Color        string      `yaml:"color,omitempty"`
+	WearColor    string      `yaml:"wearColor,omitempty"`
+	GrimeColor   string      `yaml:"grimeColor,omitempty"`
+	Roughness    *[2]float64 `yaml:"roughness,omitempty"`
+	Metallic     *float64    `yaml:"metallic,omitempty"`
+	Bump         *float64    `yaml:"bump,omitempty"`
+	EdgeWear     *float64    `yaml:"edgeWear,omitempty"`
+	CreviceGrime *float64    `yaml:"creviceGrime,omitempty"`
+}
+
+// AssemblyPart is one organic sculpt, hard-surface CAD assembly, or 3D model placed into the hybrid scene.
+type AssemblyPart struct {
+	ID       string      `yaml:"id"`
+	Sculpt   string      `yaml:"sculpt,omitempty"`
+	CAD      string      `yaml:"cad,omitempty"`
+	Model    string      `yaml:"model,omitempty"`
+	AttachTo string      `yaml:"attachTo,omitempty"`
+	Pos      [3]float64  `yaml:"pos,omitempty"`
+	Rot      [3]float64  `yaml:"rot,omitempty"` // pitch (X), yaw (Y), roll (Z) in radians
+	Scale    *[3]float64 `yaml:"scale,omitempty"`
+	Material string      `yaml:"material,omitempty"`
+	BakePBR  bool        `yaml:"bakePBR,omitempty"`
+	TexSize  int         `yaml:"texSize,omitempty"`
+}
+
+// ParseAssembly strictly decodes and validates a *.assembly.yaml document.
+func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
+	var doc AssemblyDoc
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	dec.KnownFields(true)
+	if err := dec.Decode(&doc); err != nil {
+		return nil, []diag.Diagnostic{{
+			Severity: diag.Error,
+			Code:     diag.CodeParse,
+			Stage:    diag.StageParse,
+			File:     path,
+			Message:  fmt.Sprintf("parse assembly: %v", err),
+		}}
+	}
+
+	var ds []diag.Diagnostic
+	addErr := func(msg, fix string) {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Error,
+			Code:     diag.CodeSchema,
+			Stage:    diag.StageSchema,
+			File:     path,
+			Message:  msg,
+			Fix:      fix,
+		})
+	}
+
+	if doc.Version != 1 {
+		addErr(fmt.Sprintf("assembly version must be 1, got %d", doc.Version), "set version: 1")
+	}
+
+	// Validate declared procedural materials in sorted key order for determinism.
+	matNames := make([]string, 0, len(doc.Materials))
+	for k := range doc.Materials {
+		matNames = append(matNames, k)
+	}
+	sort.Strings(matNames)
+	for _, mName := range matNames {
+		m := doc.Materials[mName]
+		if _, err := ParseProcTexPreset(m.Preset); err != nil {
+			addErr(fmt.Sprintf("materials.%s: %v", mName, err), "use one of: "+strings.Join(ProcTexPresets(), ", "))
+		}
+		if m.Size != 0 && !IsValidBakeSize(m.Size) {
+			addErr(fmt.Sprintf("materials.%s.size must be a power of two in 64..2048, got %d", mName, m.Size), "use 64, 128, 256, 512, 1024 or 2048")
+		}
+		if m.Scale < 0 || math.IsNaN(m.Scale) || math.IsInf(m.Scale, 0) {
+			addErr(fmt.Sprintf("materials.%s.scale must be positive, got %v", mName, m.Scale), "omit scale or set a positive number")
+		}
+		if m.Color != "" {
+			if _, err := ParseHexColorRGB(m.Color); err != nil {
+				addErr(fmt.Sprintf("materials.%s.color: %v", mName, err), "use a CSS hex color like '#3b5998'")
+			}
+		}
+		if m.WearColor != "" {
+			if _, err := ParseHexColorRGB(m.WearColor); err != nil {
+				addErr(fmt.Sprintf("materials.%s.wearColor: %v", mName, err), "use a CSS hex color like '#c8cdd4'")
+			}
+		}
+		if m.GrimeColor != "" {
+			if _, err := ParseHexColorRGB(m.GrimeColor); err != nil {
+				addErr(fmt.Sprintf("materials.%s.grimeColor: %v", mName, err), "use a CSS hex color like '#241f1b'")
+			}
+		}
+		if m.Metallic != nil && (*m.Metallic < 0 || *m.Metallic > 1 || math.IsNaN(*m.Metallic)) {
+			addErr(fmt.Sprintf("materials.%s.metallic must be in [0, 1]", mName), "set metallic between 0 and 1")
+		}
+		if m.Bump != nil && (*m.Bump < 0 || math.IsNaN(*m.Bump)) {
+			addErr(fmt.Sprintf("materials.%s.bump must be non-negative", mName), "set bump >= 0")
+		}
+		if m.EdgeWear != nil && (*m.EdgeWear < 0 || *m.EdgeWear > 1 || math.IsNaN(*m.EdgeWear)) {
+			addErr(fmt.Sprintf("materials.%s.edgeWear must be in [0, 1]", mName), "set edgeWear between 0 and 1")
+		}
+		if m.CreviceGrime != nil && (*m.CreviceGrime < 0 || *m.CreviceGrime > 1 || math.IsNaN(*m.CreviceGrime)) {
+			addErr(fmt.Sprintf("materials.%s.creviceGrime must be in [0, 1]", mName), "set creviceGrime between 0 and 1")
+		}
+	}
+
+	if len(doc.Parts) == 0 {
+		addErr("assembly must declare at least one part", "add a part under parts:")
+	}
+
+	seenIDs := make(map[string]bool, len(doc.Parts))
+	for i, p := range doc.Parts {
+		id := strings.TrimSpace(p.ID)
+		if id == "" {
+			addErr(fmt.Sprintf("parts[%d]: id is required", i), "give every part a unique id")
+		} else if seenIDs[id] {
+			addErr(fmt.Sprintf("parts[%d]: duplicate part id %q", i, id), "use distinct part ids")
+		} else {
+			seenIDs[id] = true
+		}
+
+		sources := 0
+		if strings.TrimSpace(p.Sculpt) != "" {
+			sources++
+		}
+		if strings.TrimSpace(p.CAD) != "" {
+			sources++
+		}
+		if strings.TrimSpace(p.Model) != "" {
+			sources++
+		}
+		if sources != 1 {
+			addErr(fmt.Sprintf("parts[%d] (%s): specify exactly one of sculpt, cad or model", i, id), "set one source path per part")
+		}
+		if p.Material != "" {
+			if _, ok := doc.Materials[p.Material]; !ok {
+				// Allow using a built-in preset name directly as a shorthand too.
+				if _, perr := ParseProcTexPreset(p.Material); perr != nil {
+					addErr(fmt.Sprintf("parts[%d] (%s): unknown material %q", i, id, p.Material), "declare it under materials: or use a built-in preset name")
+				}
+			}
+		}
+		if p.TexSize != 0 && !IsValidBakeSize(p.TexSize) {
+			addErr(fmt.Sprintf("parts[%d] (%s): texSize must be a power of two in 64..2048, got %d", i, id, p.TexSize), "use 64, 128, 256, 512, 1024 or 2048")
+		}
+		if p.Scale != nil {
+			for axis, sv := range p.Scale {
+				if sv == 0 || math.IsNaN(sv) || math.IsInf(sv, 0) {
+					addErr(fmt.Sprintf("parts[%d] (%s): scale[%d] must be finite and non-zero", i, id, axis), "use positive scale factors")
+				}
+			}
+		}
+	}
+
+	if len(ds) > 0 {
+		diag.Sort(ds)
+		return nil, ds
+	}
+	return &doc, nil
+}
+
+// ProcTexOptionsFromAssembly converts an AssemblyMaterial into ProcTexOptions.
+func ProcTexOptionsFromAssembly(m AssemblyMaterial) (ProcTexOptions, error) {
+	preset, err := ParseProcTexPreset(m.Preset)
+	if err != nil {
+		return ProcTexOptions{}, err
+	}
+	opts := ProcTexOptions{
+		Preset:       preset,
+		Size:         m.Size,
+		Seed:         m.Seed,
+		Scale:        m.Scale,
+		Roughness:    m.Roughness,
+		Metallic:     m.Metallic,
+		BumpStrength: m.Bump,
+		EdgeWear:     m.EdgeWear,
+		CreviceGrime: m.CreviceGrime,
+	}
+	if m.Color != "" {
+		c, err := ParseHexColorRGB(m.Color)
+		if err != nil {
+			return ProcTexOptions{}, err
+		}
+		opts.BaseColor = &c
+	}
+	if m.WearColor != "" {
+		c, err := ParseHexColorRGB(m.WearColor)
+		if err != nil {
+			return ProcTexOptions{}, err
+		}
+		opts.SecondaryColor = &c
+	}
+	if m.GrimeColor != "" {
+		c, err := ParseHexColorRGB(m.GrimeColor)
+		if err != nil {
+			return ProcTexOptions{}, err
+		}
+		opts.GrimeColor = &c
+	}
+	return opts, nil
+}
+
+// LoadedAssemblyPart pairs an AssemblyPart specification with its compiled *Scene.
+type LoadedAssemblyPart struct {
+	Spec  AssemblyPart
+	Scene *Scene
+}
+
+// AssemblyAttachment records one hard-surface/model attachment to a skeleton joint or scene node.
+type AssemblyAttachment struct {
+	Part     string `json:"part"`
+	AttachTo string `json:"attachTo"`
+}
+
+// MergeAssemblyParts combines multiple compiled parts (organic sculpts with optional skins,
+// hard-surface CAD assemblies, and standard models) into one unified *Scene with preserved
+// skeletons, skins, PBR materials, and parent-child bone attachments.
+func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []AssemblyAttachment, error) {
+	if name == "" {
+		name = "assembly"
+	}
+	root := scene3d.NewNode("main")
+	merged := &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: make(map[string]*scene3d.Node),
+	}
+
+	nodesByName := map[string]*scene3d.Node{"main": root}
+	var attachments []AssemblyAttachment
+
+	indexTree := func(n *scene3d.Node) {
+		n.Walk(func(cur *scene3d.Node) bool {
+			if cur.Name != "" {
+				if _, exists := nodesByName[cur.Name]; !exists {
+					nodesByName[cur.Name] = cur
+				}
+			}
+			return true
+		})
+	}
+
+	for _, lp := range parts {
+		if lp.Scene == nil || lp.Scene.Built == nil {
+			return nil, nil, fmt.Errorf("assembly part %q has no built scene", lp.Spec.ID)
+		}
+		parent := root
+		if lp.Spec.AttachTo != "" {
+			target, ok := nodesByName[lp.Spec.AttachTo]
+			if !ok {
+				return nil, nil, fmt.Errorf("assembly part %q: attachTo target %q not found in earlier parts", lp.Spec.ID, lp.Spec.AttachTo)
+			}
+			parent = target
+			attachments = append(attachments, AssemblyAttachment{
+				Part:     lp.Spec.ID,
+				AttachTo: lp.Spec.AttachTo,
+			})
+		}
+
+		// Create a dedicated transform wrapper node for this part under parent.
+		partNode := scene3d.NewNode(lp.Spec.ID)
+		partNode.SetPosition(math3d.Vec3{
+			X: float32(lp.Spec.Pos[0]),
+			Y: float32(lp.Spec.Pos[1]),
+			Z: float32(lp.Spec.Pos[2]),
+		})
+		if lp.Spec.Rot != [3]float64{} {
+			partNode.SetRotation(math3d.QuatFromEuler(
+				float32(lp.Spec.Rot[0]),
+				float32(lp.Spec.Rot[1]),
+				float32(lp.Spec.Rot[2]),
+			))
+		}
+		if lp.Spec.Scale != nil {
+			partNode.SetScale(math3d.Vec3{
+				X: float32(lp.Spec.Scale[0]),
+				Y: float32(lp.Spec.Scale[1]),
+				Z: float32(lp.Spec.Scale[2]),
+			})
+		}
+		if err := parent.AddChild(partNode); err != nil {
+			return nil, nil, fmt.Errorf("assembly part %q: attach node: %w", lp.Spec.ID, err)
+		}
+		merged.Objects[lp.Spec.ID] = partNode
+		nodesByName[lp.Spec.ID] = partNode
+
+		// Collect top-level layer roots from the part scene in deterministic key order.
+		sb := lp.Scene.Built
+		layerNames := make([]string, 0, len(sb.Layers))
+		for ln := range sb.Layers {
+			layerNames = append(layerNames, ln)
+		}
+		sort.Strings(layerNames)
+		for _, ln := range layerNames {
+			layerNode := sb.Layers[ln]
+			if layerNode == nil {
+				continue
+			}
+			children := append([]*scene3d.Node(nil), layerNode.Children()...)
+			for _, ch := range children {
+				if err := ch.SetParent(partNode, false); err != nil {
+					return nil, nil, fmt.Errorf("assembly part %q: reparent child %q: %w", lp.Spec.ID, ch.Name, err)
+				}
+				indexTree(ch)
+			}
+		}
+
+		// Copy objects map entries (preserving unique names).
+		objNames := make([]string, 0, len(sb.Objects))
+		for on := range sb.Objects {
+			objNames = append(objNames, on)
+		}
+		sort.Strings(objNames)
+		for _, on := range objNames {
+			if _, exists := merged.Objects[on]; !exists {
+				merged.Objects[on] = sb.Objects[on]
+			}
+		}
+
+		// Copy drawables and skins.
+		for _, d := range sb.Drawables {
+			if d == nil {
+				continue
+			}
+			merged.Drawables = append(merged.Drawables, d)
+		}
+		for _, sk := range sb.Skins {
+			if sk == nil {
+				continue
+			}
+			merged.Skins = append(merged.Skins, sk)
+		}
+	}
+
+	// Assign deterministic MeshID and MaterialID across all merged drawables.
+	var nextMeshID uint32 = 1
+	var nextMatID uint32 = 1
+	for _, d := range merged.Drawables {
+		for pi := range d.Parts {
+			d.Parts[pi].MeshID = nextMeshID
+			nextMeshID++
+			d.Parts[pi].MaterialID = nextMatID
+			nextMatID++
+		}
+	}
+	merged.Meshes = int(nextMeshID - 1)
+	merged.Materials = int(nextMatID - 1)
+
+	if len(merged.Drawables) == 0 {
+		return nil, nil, errors.New("assembly produced no drawable geometry")
+	}
+	return &Scene{Path: name + ".assembly.yaml", Built: merged}, attachments, nil
+}
+
+// FormatAssemblySceneYAML generates a standard NSGo Game version 4 *.scene.yaml that loads
+// the companion .glb asset with a calibrated camera framing its bounding box.
+func FormatAssemblySceneYAML(name, glbRel string, bounds math3d.AABB) string {
+	if name == "" {
+		name = "Assembly"
+	}
+	cx := (bounds.Min.X + bounds.Max.X) * 0.5
+	cy := (bounds.Min.Y + bounds.Max.Y) * 0.5
+	cz := (bounds.Min.Z + bounds.Max.Z) * 0.5
+	dx := bounds.Max.X - bounds.Min.X
+	dy := bounds.Max.Y - bounds.Min.Y
+	dz := bounds.Max.Z - bounds.Min.Z
+	span := float32(math.Sqrt(float64(dx*dx + dy*dy + dz*dz)))
+	if span < 0.5 {
+		span = 1.0
+	}
+	camZ := cz + span*1.85
+	camY := cy + span*0.38
+	pitch := -float32(math.Atan2(float64(camY-cy), float64(camZ-cz)))
+
+	return fmt.Sprintf(`version: 4
+name: %q
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.35
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "x": %.4f
+        "y": %.4f
+        posZ: %.4f
+        rotX: %.4f
+        camera:
+          fov: 38
+          current: true
+      - id: key_light
+        "x": %.4f
+        "y": %.4f
+        posZ: %.4f
+        rotX: -0.65
+        rotY: 0.55
+        light:
+          kind: directional
+          color: '#fff6ea'
+          intensity: 2.2
+      - id: asset
+        model: %q
+`, name, cx, camY, camZ, pitch, cx+span, cy+span*1.5, cz+span, glbRel)
+}

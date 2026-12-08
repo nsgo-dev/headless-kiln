@@ -31,7 +31,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **精确定位诊断**：在渲染前捕获单位错误、零件悬空、IK 越界、循环断口和游戏资产预算超限。
 - **声明式 SDF 雕刻**：从 `*.sculpt.yaml` 提取水密有机或硬表面网格，支持平滑融合、锐利折痕、表面细节层、贴图烘焙与自动蒙皮。
 - **参考图对比与拟合**：按 `*.reference.yaml` 固定比例对比正交轮廓，并通过确定性有界搜索拟合雕刻参数。
-- **完整资产管线**：支持项目脚手架、光照贴图与精灵表烘焙、网格修改器与 LOD 链、材质球预览，以及 `.glb`/`.obj`/`.stl` 导入导出。
+- **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、材质球预览，以及 `.glb`/`.obj`/`.stl` 导入导出。
 - **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型，确定性地渲染 `*image.RGBA`。
 
 ## 安装
@@ -63,9 +63,9 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `inspect` | 以 JSON 输出统计、包围盒、连通组、拾取、测距、蒙皮和拓扑审计。 |
 | `render`、`frames` | 渲染静帧或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
-| `material`、`batch`、`bake`、`bakemaps` | 预览独立材质球、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
+| `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj` 与 `.stl`。 |
-| `sculpt` | 从 `*.sculpt.yaml` 生成水密、带贴图与蒙皮的 3D 网格。 |
+| `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `compare`、`fit` | 对照 `*.reference.yaml` 衡量轮廓偏差并拟合雕刻参数。 |
 | `schema` | 输出场景格式的 JSON Schema。 |

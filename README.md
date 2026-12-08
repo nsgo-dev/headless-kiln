@@ -31,7 +31,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 - **Line-accurate diagnostics**: Catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Declarative SDF sculpting**: Extract watertight organic or hard-surface meshes from `*.sculpt.yaml` with smooth blends, sharp creases, detail layers, texture baking and auto-skinning.
 - **Reference comparison and fitting**: Measure orthographic silhouettes against `*.reference.yaml` drawings and fit sculpt parameters with bounded deterministic search.
-- **Asset pipeline**: Scaffold projects, bake lightmaps and spritesheets, run mesh modifiers and LOD chains, preview materials and import or export `.glb`, `.obj` and `.stl`.
+- **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, preview materials and import or export `.glb`, `.obj` and `.stl`.
 - **Embeddable Go library**: Load scenes or standalone models and render deterministic `*image.RGBA` frames directly from Go via `pkg/kiln`.
 
 ## Install
@@ -63,9 +63,9 @@ Every command accepts `-json` and prints exactly one JSON document to stdout, in
 | `inspect` | Emit JSON counts, bounds, islands, picks, measurements, skins and topology. |
 | `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
-| `material`, `batch`, `bake`, `bakemaps` | Preview standalone materials, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
+| `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj` and `.stl`. |
-| `sculpt` | Build watertight, textured and skinned meshes from `*.sculpt.yaml`. |
+| `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
 | `compare`, `fit` | Compare silhouettes against `*.reference.yaml` and fit sculpt parameters. |
 | `schema` | Print the JSON Schema of the scene format. |

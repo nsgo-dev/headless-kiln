@@ -1234,6 +1234,33 @@ kiln bakemaps high.glb -low low.glb -maps all -maps-dir out/maps -aa 2 -lods 1.0
 - `-maps` selects comma-separated maps (default `normal,ao,orm,basecolor`, or `all`): `normal` (glTF `+Y` tangent-space), `object-normal`, `ao` (deterministic cosine-weighted hemisphere ray-traced occlusion with `-ao-samples` and `-ao-distance`), `curvature` (dihedral convexity/concavity centered at 0.5), `height` (signed projection distance normalized to `[0, 1]`), `basecolor` (high-poly materials, base-color textures, and `COLOR_0` in sRGB), and `orm` (packed R=AO, G=Roughness, B=Metallic shared across `occlusionTexture` and `metallicRoughnessTexture`).
 - `-maps-dir` writes standalone PNGs per baked map, `-lods` writes a decimated LOD chain sharing the baked atlas with `lods.json`, and `-preview` renders a studio-lit PBR preview PNG. `-json` reports `highTriangles`, `lowTriangles`, `size`, `maps`, `uvCoverage`, `rayHitRate`, `misses`, `cageOffset`, `maxRayDist`, `lods`, and output file paths.
 
+### Procedural PBR textures
+
+`kiln texture` synthesizes deterministic, seamlessly tileable pure-Go PBR map sets (`BaseColor` sRGB, glTF `+Y` tangent-space `Normal`, and linear packed `ORM` with `R=AO`, `G=Roughness`, `B=Metallic`) and ready-to-use `*.material.yaml` files, or applies them directly onto a 3D model `.glb`:
+
+```sh
+kiln texture -preset painted-metal -size 512 -o out/painted -json
+kiln texture -preset brushed-metal bracket.cad.yaml -o out/bracket-brushed.glb -json
+kiln material -preset leather -o out/leather-preview.png
+kiln bakemaps bracket.cad.yaml -material-preset painted-metal -size 512 -o out/bracket-weathered.glb
+```
+
+- Built-in presets: `brushed-metal`, `painted-metal`, `leather`, `wood`, `fabric`, and `stone`, customizable via `-color`, `-wear-color`, `-grime-color`, `-roughness min,max`, `-metallic`, `-bump`, `-scale`, `-seed`, `-edge-wear`, and `-crevice-grime`.
+- Supplying optional baked masks (`-ao`, `-curvature`, `-normal`, `-basecolor`, or one-pass `kiln bakemaps -material-preset <preset>`) drives curvature-based edge wear on convex edges, AO/cavity grime in concave crevices, and Reoriented Normal Mapping (RNM) micro-detail blending onto baked tangent-space normal maps.
+- `kiln material -preset <preset>` renders deterministic studio shader-ball previews of any procedural surface preset without writing intermediate files.
+
+### Hybrid organic and hard-surface assembly
+
+`kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
+
+```sh
+kiln assemble hero.assembly.yaml -o out/hero.glb -scene out/hero.scene.yaml -json
+```
+
+- `materials:` declares reusable procedural PBR presets (`preset`, `size`, `seed`, `scale`, `color`, `wearColor`, `grimeColor`, `roughness`, `metallic`, `bump`, `edgeWear`, `creviceGrime`); parts may reference a declared material name or any built-in preset directly.
+- `parts:` lists ordered entries with `id`, one source (`sculpt`, `cad`, or `model`), optional `pos`, `rot` (Euler radians), `scale`, `material`, `bakePBR`, `texSize`, and `attachTo` to parent hard-surface CAD or model parts directly under a skeleton bone or node introduced by an earlier part.
+- `-scene` writes a standard NSGo Game `version: 4` `*.scene.yaml` referencing the exported `.glb` so the hybrid asset loads directly in `kiln check`, `kiln render`, `pkg/kiln`, and NSGo Game without forking the scene format.
+
 ## Reference comparison
 
 A reference file (`*.reference.yaml`) is kiln's own format, like a sculpt file: it ties orthographic reference images, such as a concept sheet's front and side views, to the model's space, so `kiln compare` can show where a model departs from them in metres rather than by eye.

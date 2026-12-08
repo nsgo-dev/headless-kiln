@@ -260,27 +260,66 @@ kiln sprite [flags] <scene.yaml>
 
 ## kiln material
 
-Render a standalone Blender-style shader ball preview of a \*.material.yaml file under calibrated 3-point studio lighting.
+Render a standalone Blender-style shader ball preview of a \*.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting.
 
 ```sh
-kiln material [flags] <file.material.yaml>
+kiln material [flags] [file.material.yaml]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
+| `-color #rrggbb` |  | optional hex base color override #rrggbb (needs -preset) |
+| `-crevice-grime float` | `-1` | optional crevice grime intensity in \[0, 1\] (needs -preset) |
 | `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
+| `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
+| `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone) |
 | `-renderer backend` | `raster` | renderer backend: raster or pathtrace |
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |
+| `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -preset) |
+| `-seed seed` |  | procedural texture random seed (needs -preset) |
 | `-shape shape` | `sphere` | preview geometry shape: sphere, box, torus, cylinder, capsule or plane |
 | `-size WxH` | `480x480` | output preview size WxH |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
+| `-tex-size N` | `512` | procedural texture size N in texels (power of two in 64..2048; needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
+
+## kiln texture
+
+Synthesize deterministic procedural PBR maps (BaseColor, RNM Normal, packed ORM) and \*.material.yaml, or apply them directly onto a 3D model .glb.
+
+```sh
+kiln texture [flags] [model-file]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao file` |  | optional input baked AO PNG file |
+| `-basecolor file` |  | optional input baked basecolor PNG file |
+| `-bump float` | `-1` | optional micro-normal bump strength override (>= 0) |
+| `-color #rrggbb` |  | optional hex base color override #rrggbb |
+| `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] |
+| `-curvature file` |  | optional input baked curvature PNG file |
+| `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] |
+| `-grime-color #rrggbb` |  | optional hex crevice grime color override #rrggbb |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-maps-dir directory` |  | optional directory to also save standalone PNG maps and \*.material.yaml when exporting a .glb |
+| `-metallic float` | `-1` | optional base metallic factor override in \[0, 1\] |
+| `-name name` |  | base output name for map files and material (default preset name or model stem) |
+| `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
+| `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb \`file\` when a model input is given |
+| `-preset preset` | `brushed-metal` | procedural surface preset: brushed-metal, painted-metal, leather, wood, fabric, stone |
+| `-preview file` |  | optional studio PBR preview PNG file |
+| `-roughness min,max` |  | optional roughness min,max range override in \[0, 1\] |
+| `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0) |
+| `-seed seed` |  | deterministic random seed |
+| `-size N` | `512` | texture size N in texels (power of two in 64..2048) |
+| `-wear-color #rrggbb` |  | optional hex secondary/wear color override #rrggbb |
 
 ## kiln batch
 
@@ -332,12 +371,18 @@ kiln bakemaps [flags] <high-poly-file>
 | `-ao-distance metres` |  | maximum ambient occlusion ray length in metres (0 auto-computes 15% of diagonal) |
 | `-ao-samples N` | `32` | deterministic hemisphere ray samples per texel N for ambient occlusion (1..256) |
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
+| `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
+| `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] (needs -material-preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods ratios` |  | optional comma-separated triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest |
 | `-low file` |  | explicit low-poly target mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
 | `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, or all |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
+| `-material-color #rrggbb` |  | optional hex base color override #rrggbb (needs -material-preset) |
+| `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone) |
+| `-material-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -material-preset) |
+| `-material-seed seed` |  | procedural material random seed (needs -material-preset) |
 | `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
 | `-o file` |  | output baked .glb file (default out/\<name>-baked.glb), or directory/prefix when -lods is set |
 | `-preview file` |  | optional studio PBR preview PNG file rendered from the baked low-poly mesh |
@@ -441,6 +486,21 @@ kiln cad [flags] <file.cad.yaml>
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh |
+
+## kiln assemble
+
+Compile and combine organic \*.sculpt.yaml parts (with skins), hard-surface \*.cad.yaml parts and procedural PBR materials into a standard .glb and/or \*.scene.yaml.
+
+```sh
+kiln assemble [flags] <file.assembly.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output combined .glb file (default out/\<name>.glb) |
+| `-preview file` |  | optional studio PBR preview PNG file |
+| `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb |
 
 ## kiln export
 
