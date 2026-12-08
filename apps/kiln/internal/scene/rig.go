@@ -5,7 +5,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -30,9 +29,7 @@ type NodeLookup struct {
 	Fix string
 }
 
-// ResolveNode returns the built node a cutscene id names: the scene object with that id, else, for "<object>/<name>" or "<object>/#<index>" where <object> is an object with model:, the glTF node of that model with that unique name or index. modelNode reports the second case. A node the build did not create (outside a modelNode selection, a consumed LOD level) is not found.
-//
-// NSGo Game's timeline player and game check resolve only scene object ids (cutscene.Scene3DTarget registers Built.Objects plus an optional Node lookup), so kiln resolves node-path ids itself through Scene3DTarget.Node and warns that such a cutscene does not play outside kiln yet. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3598.
+// ResolveNode returns the built node a cutscene id names, as NSGo Game's timeline player and game check resolve it (scenemodel.Built.Node): the scene object with that id, else, for "<object>/<name>" or "<object>/#<index>" where <object> is an object with model:, the glTF node of that model with that unique name or index, the longest such object id first. modelNode reports the second case. A node the build did not create (outside a modelNode selection, a consumed LOD level) is not found.
 func (s *Scene) ResolveNode(id string) (n *scene3d.Node, modelNode, ok bool) {
 	r := s.LookupNode(id)
 	return r.Node, r.Node != nil && r.Model != "", r.Node != nil
@@ -48,7 +45,20 @@ func (s *Scene) LookupNode(id string) NodeLookup {
 		r.Node = n
 		return r
 	}
-	// An instanced scene's object ids already contain '/', so every '/' is tried and the first prefix that is a model object wins.
+	// An instanced scene's object ids already contain '/', so every '/' is tried, the longest model object id first, as scenemodel.Built.Node does.
+	for i := len(id) - 1; i > 0; i-- {
+		if id[i] != '/' {
+			continue
+		}
+		obj, rest := id[:i], id[i+1:]
+		if m := s.Built.Models[obj]; m != nil {
+			if ni, ok := m.NodeIndex(rest); ok {
+				r.Node, r.Model, r.Index = m.Nodes[ni], obj, ni
+				return r
+			}
+		}
+	}
+	// Nothing resolved: the shortest prefix that is a model object says why.
 	for i := 0; i < len(id); i++ {
 		if id[i] != '/' {
 			continue
@@ -88,7 +98,7 @@ func (s *Scene) nearModelFix(id string) string {
 	return ""
 }
 
-// lookupModelNode resolves rest, the part of a node-path id after its model object r.Model, in m.
+// lookupModelNode resolves rest, the part of a node-path id after its model object r.Model, in m, matching names and indices as scenemodel.Model.NodeIndex does, and says why when it names no node.
 func (s *Scene) lookupModelNode(r *NodeLookup, m *scenemodel.Model, rest string) {
 	doc := m.Doc
 	built := func(ni int) bool { return ni >= 0 && ni < len(m.Nodes) && m.Nodes[ni] != nil }
@@ -111,10 +121,9 @@ func (s *Scene) lookupModelNode(r *NodeLookup, m *scenemodel.Model, rest string)
 		}
 		return prefix + fmt.Sprintf("the model's %s are %s", kind, list)
 	}
-	if strings.HasPrefix(rest, "#") {
-		ni, err := strconv.Atoi(rest[1:])
+	if ni, ok := scenemodel.ParseModelNodeIndex(rest); ok {
 		switch {
-		case err != nil || ni < 0 || ni >= len(doc.Nodes):
+		case ni >= len(doc.Nodes):
 			r.Problem = fmt.Sprintf("%q's model has no glTF node %s: it has %d nodes, #0 to #%d", r.Model, rest, len(doc.Nodes), len(doc.Nodes)-1)
 			r.Fix = listFix("")
 		case !built(ni):
@@ -127,7 +136,7 @@ func (s *Scene) lookupModelNode(r *NodeLookup, m *scenemodel.Model, rest string)
 	}
 	var matches []int
 	for i := range doc.Nodes {
-		if doc.Nodes[i].Name == rest {
+		if strings.TrimSpace(doc.Nodes[i].Name) == rest {
 			matches = append(matches, i)
 		}
 	}
@@ -169,20 +178,11 @@ func modelHasJoints(m *scenemodel.Model) bool {
 	return false
 }
 
-// ModelNodeID returns the id a cutscene names glTF node ni of the model of object obj by: "<obj>/<name>" when the node's name is not empty, does not start with '#', contains no '/', and no other node of doc has it; "<obj>/#<ni>" otherwise. Upstream names model cameras the same way.
-func ModelNodeID(doc *gltf.Document, obj string, ni int) string {
-	name := doc.Nodes[ni].Name
-	if name != "" && !strings.HasPrefix(name, "#") && !strings.Contains(name, "/") {
-		unique := true
-		for i := range doc.Nodes {
-			if i != ni && doc.Nodes[i].Name == name {
-				unique = false
-				break
-			}
-		}
-		if unique {
-			return obj + "/" + name
-		}
+// ModelNodeID returns the id a cutscene names built glTF node ni of model m of object obj by: upstream's scenemodel.Model.NodeID ("<obj>/<name>" for a trimmed name no other built node has, "<obj>/#<ni>" otherwise), except that a name starting with '#' or containing '/' is named by its index, so the id cannot read as another node's index or as a longer object id.
+func ModelNodeID(m *scenemodel.Model, obj string, ni int) string {
+	name := strings.TrimSpace(m.Doc.Nodes[ni].Name)
+	if id := m.NodeID(obj, ni); id != "" && !strings.HasPrefix(name, "#") && !strings.Contains(name, "/") {
+		return id
 	}
 	return fmt.Sprintf("%s/#%d", obj, ni)
 }
@@ -203,7 +203,7 @@ func ModelNodeIDs(obj string, m *scenemodel.Model, jointsOnly bool) []string {
 		if ni >= len(m.Nodes) || m.Nodes[ni] == nil || (jointsOnly && !joints[ni]) {
 			continue
 		}
-		out = append(out, ModelNodeID(m.Doc, obj, ni))
+		out = append(out, ModelNodeID(m, obj, ni))
 	}
 	return out
 }
@@ -419,8 +419,9 @@ func (s *Scene) skinInfo(r *skinRec) SkinInfo {
 	sk := r.skin
 	info := SkinInfo{Object: r.object, Name: sk.Name, WorldSpace: sk.WorldSpace, Joints: make([]SkinJoint, len(sk.Joints))}
 	var doc *gltf.Document
-	if m := s.Built.Models[r.object]; m != nil && !sk.WorldSpace {
-		doc = m.Doc
+	model := s.Built.Models[r.object]
+	if model != nil && !sk.WorldSpace {
+		doc = model.Doc
 	}
 	index := map[*scene3d.Node]int{}
 	for i, j := range sk.Joints {
@@ -436,7 +437,7 @@ func (s *Scene) skinInfo(r *skinRec) SkinInfo {
 		switch {
 		case doc != nil && i < len(sk.JointNodes) && sk.JointNodes[i] >= 0 && sk.JointNodes[i] < len(doc.Nodes):
 			sj.Name = doc.Nodes[sk.JointNodes[i]].Name
-			sj.ID = ModelNodeID(doc, r.object, sk.JointNodes[i])
+			sj.ID = ModelNodeID(model, r.object, sk.JointNodes[i])
 		case sk.Doc != nil && i < len(sk.Doc.Joints):
 			sj.Name, sj.ID = sk.Doc.Joints[i], sk.Doc.Joints[i]
 		case j != nil:
