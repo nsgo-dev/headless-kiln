@@ -1,0 +1,31 @@
+# Sculpt pipeline
+
+`kiln sculpt` turns a declarative SDF/metaball `*.sculpt.yaml` file into a watertight, optionally skinned and texture-baked mesh. The pipeline keeps evaluation deterministic and ensures opt-in features do not alter outputs of files that omit them.
+
+## Compilation order
+
+`CompileSculpt` resolves authoring constructs into a flat `SculptField` before any voxel sampling occurs:
+
+1. Local `frames` compile into world similarity transforms with any active `-pose` applied.
+2. `repeat` directives expand in place inside their primitive's frame, then compose with the frame transform; diagnostics identify copies as `primitives[i]#j`.
+3. `snap` anchors resolve in file order against the field built by prior primitives (ignoring surface detail layers via `noDetail`), so each snapped primitive becomes part of the target for later ones.
+4. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
+
+## Sparse extraction and shells
+
+- `Polygonize` evaluates only 8-voxel bricks whose interval bounds (`sculptGrid`) do not exclude the surface, retaining only primitives (and swept `tube` sub-segments) that can affect each brick.
+- Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
+- Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), then smoothed and decimated independently so thin layered parts never weld.
+- Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
+
+## Sharp features, detail layers and texture baking
+
+- Cells within 1.5 voxels of a `sharp` primitive place their vertex by QEF dual contouring (`sculpt_sharp.go`), splitting quads along the crease and splitting normals per side after the closed-mesh check. One vertex per cell keeps topology manifold.
+- Surface `detail` layers (at document, group or primitive level) use deterministic float64 Perlin noise and 3D cellular fields clamped to `[-1, 1]`. Interval bounds widen by layer amplitudes so sparse brick pruning remains exact.
+- `BakeSculptColors` and `BakeSculptNormals` share one UV atlas and `dilateAtlas` chart padding. Both sample the field per texel (with brick candidate lists shared across parallel rows) so colour edges and normal detail stay crisp on decimated and skinned meshes.
+- `AnalyzeSculptOwners` maps each final vertex to its shaping primitive and connected shell so diagnostics (`sculpt-fragment`, `sculpt-primitive-buried`, `sculpt-thin-feature`) and `-preview-by` point directly to authored lines.
+
+## Reference silhouettes and fitting
+
+- `ReferenceCamera` fixes orthographic framing strictly by the reference's scale and anchor rather than fitting the model, keeping proportion errors visible.
+- `SculptField.Silhouette` traces exact first-hit depth per pixel using hierarchical tile and depth-slab interval pruning with parallel disjoint tile writes, which both `kiln compare` and `kiln fit` share.

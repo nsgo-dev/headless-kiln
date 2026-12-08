@@ -1,0 +1,26 @@
+# Rendering and determinism
+
+Kiln renders headless on the CPU without a window or GPU, using NSGo's software GPU device (`gpu.NewSoftwareRendererWithConfig`) for rasterization and NSGo Game's `lightbake.RenderCameraImage` for offline path tracing (`-renderer pathtrace`).
+
+## Why `render.Session` wraps `scenemodel.Renderer`
+
+Although NSGo Game provides `scenemodel.NewImageRenderer`, Kiln maintains `render.Session` over a single software device and `scenemodel.Renderer` per scene. This boundary exposes capabilities not available through `ImageRenderer`:
+
+- 16-bit linear `RGBA16Float` readback (`-format png16|hdr|exr`) and multi-layer OpenEXR AOV packing.
+- Transparent RGBA backgrounds (`-transparent`) that keep sky IBL lighting.
+- CPU FXAA (`-fxaa`), 6-face equirectangular panorama resampling and fog-volume shadow-sample tuning.
+- Per-frame culling and draw statistics used by the `empty-render` guard and `inspect -render`.
+
+## Concurrency and performance model
+
+- NSGo's software device rasterizes each draw across all CPU cores ([nsgo-dev/nsgo#3076](https://github.com/nsgo-dev/nsgo/pull/3076), fixing [nsgo-dev/nsgo#3067](https://github.com/nsgo-dev/nsgo/issues/3067)). Because a single frame already saturates the machine, `kiln frames` renders frames sequentially on one built scene.
+- Frame time scales with both triangle count and pixel count. High-poly sculpts should set a `triangles` budget before repeated rendering.
+- For `-motion-blur` on small raster frames (`render` and `frames`), `cli` keeps up to four scene/cutscene/`Session` replicas sharing baked probes, renders sub-frames in parallel and accumulates strictly in sub-frame index order so pixels match serial execution.
+- Parallel sub-frames are disabled for `-all-cameras`, `-panorama`, path tracing and scenes with smoke domains. `SmokeDomain.SeekTime` advances simulation state incrementally from its prior pose, so out-of-order sub-frames on replicas would diverge.
+
+## Determinism guarantees
+
+- Within one `GOARCH`, identical scene, time and output size produce bit-identical pixels. `manifest.json` and `render -json` record `goarch` alongside frame hashes.
+- Across architectures, arm64 fuses multiply-adds that amd64 rounds separately ([nsgo-dev/nsgo#3103](https://github.com/nsgo-dev/nsgo/pull/3103)), causing slight pixel differences.
+- Cross-architecture tests hold poses to `1e-4` and keep pixel goldens at most `64x36`, compared via `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% off).
+- Exact pixel equality is asserted only within one run (repeated frame, recycled device, `-only` vs full clip).
