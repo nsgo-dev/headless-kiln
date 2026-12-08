@@ -7,3 +7,4 @@
 ### Changed
 
 - Frame orthographic `kiln sprite` cells to the posed subject with one scale and anchor pixel for the whole sheet (`-fit`, `-margin`; `-fit=false` restores the old framing).
+- Render `kiln sprite` cells and small `kiln frames` frames in parallel on scene replicas with byte-identical output (`-workers N`; `-workers 1` is serial).

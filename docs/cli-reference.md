@@ -157,6 +157,7 @@ kiln frames [flags] <scene.yaml>
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+| `-workers N` |  | frames rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8, for frames of at most 500000 supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (LOD or visibility-range hysteresis, smoke domains), -renderer pathtrace, -fast and -panorama render one after another |
 
 ## kiln views
 
@@ -272,6 +273,7 @@ kiln sprite [flags] <scene.yaml>
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-transparent` | `true` | write background as alpha 0 in the spritesheet PNG |
 | `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
+| `-workers N` |  | cells rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8; 1 renders them one after another); the sheet is the same for every N |
 
 ## kiln material
 
