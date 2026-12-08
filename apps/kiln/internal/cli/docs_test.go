@@ -381,8 +381,11 @@ func checkDocCommand(t *testing.T, doc, base string, args []string) {
 	}
 }
 
-// mdLink matches a Markdown link or image target.
-var mdLink = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+// mdLink matches a Markdown link or image target, and htmlLink matches HTML href/src attributes.
+var (
+	mdLink   = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+	htmlLink = regexp.MustCompile(`\b(?:href|src)="([^"]+)"`)
+)
 
 // TestReadmesEquivalent checks what can be compared between README.md and its Chinese translation without reading the prose: the same headings at the same levels, the same code blocks and the same link and image targets, in order.
 func TestReadmesEquivalent(t *testing.T) {
@@ -426,9 +429,11 @@ func TestReadmesEquivalent(t *testing.T) {
 
 	links := func(doc string) []string {
 		var out []string
-		for _, m := range mdLink.FindAllStringSubmatch(doc, -1) {
-			if m[1] != "README.md" && m[1] != "README.zh-CN.md" {
-				out = append(out, m[1])
+		for _, re := range []*regexp.Regexp{mdLink, htmlLink} {
+			for _, m := range re.FindAllStringSubmatch(doc, -1) {
+				if m[1] != "README.md" && m[1] != "README.zh-CN.md" {
+					out = append(out, m[1])
+				}
 			}
 		}
 		return out
@@ -448,7 +453,9 @@ func TestReadmesEquivalent(t *testing.T) {
 			t.Errorf("README link %s: %v", target, err)
 		}
 	}
-	if !strings.Contains(en, "[简体中文](README.zh-CN.md)") || !strings.Contains(zh, "[English](README.md)") {
+	hasZH := strings.Contains(en, "[简体中文](README.zh-CN.md)") || strings.Contains(en, `href="README.zh-CN.md"`)
+	hasEN := strings.Contains(zh, "[English](README.md)") || strings.Contains(zh, `href="README.md"`)
+	if !hasZH || !hasEN {
 		t.Error("the READMEs do not link to each other")
 	}
 }

@@ -1,22 +1,34 @@
 # Kiln
 
-Kiln is a headless 3D modeling, rendering and animation tool for agents, built on NSGo Game: an agent writes a scene as text, Kiln renders it to images or frame sequences without a window or GPU, and reports what it built so the agent can check its work. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing code.
+Kiln is a headless 3D modeling, rendering and animation tool for agents, built on NSGo Game. Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing code, then any relevant subject under `docs/architecture/`.
 
 ## Principles
 
-- Keep each app under `apps/`: the Kiln command line and its packages are the Go module in `apps/kiln`; run Go commands there.
-- A website, when there is one, lives in `apps/website`, built with TanStack Start and Bun. Build web front ends with the TanStack stack, never Astro.
-- Keep documentation at the repository root.
-- Scenes are NSGo Game scene files. Kiln adds rendering, animation and diagnostics around them and does not fork the format.
-- Output is deterministic: the same scene, time and size give the same pixels on every machine of one architecture (GOARCH), which `manifest.json` records. Across architectures the software GPU's fused multiply-adds change some pixels, so pose goldens, compared at 1e-4, carry the cross-architecture guarantee, and pixel goldens stay tiny (at most 64x36) and tolerant (`gametest.AssertGoldenTolerant` with each channel within 3 and at most 0.5% of pixels off).
-- Report problems in NSGo to [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues) and in NSGo Game to [nsgo-dev/nsgo-game](https://github.com/nsgo-dev/nsgo-game/issues), and link the issue from any workaround here.
+- Keep each app under `apps/`: the Kiln CLI and Go library live in `apps/kiln`; run Go commands there.
+- A website, when added, lives in `apps/website`, built with TanStack Start and Bun, never Astro.
+- Keep internal documentation at the repository root and architecture subjects under `docs/architecture/`.
+- Scenes are NSGo Game scene files; Kiln adds rendering, animation and diagnostics without forking the format.
+- Keep output deterministic within each `GOARCH` (recorded in `manifest.json`). Hold cross-architecture guarantees with pose goldens at `1e-4`, and keep pixel goldens at most 64x36 using `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% pixels off).
+- Report NSGo issues to [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues) and NSGo Game issues to [nsgo-dev/nsgo-game](https://github.com/nsgo-dev/nsgo-game/issues), and link the issue from any workaround.
+
+## Working with the user
+
+- Ask before breaking the public Go API (`apps/kiln/pkg/kiln`), changing dependencies or publishing a release.
+- An explicit request to publish a named version authorizes the release commit, tag and push; requests to prepare a release or edit documents do not.
 
 ## Verification
 
-From `apps/kiln`, run `go vet ./...` and `go test ./...`. CI runs the same on macOS, Windows and Linux, so a render test must hold on all three.
+- Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`. CI runs them on macOS, Windows and Linux, so render tests must hold on all three.
+- After changing a CLI command or flag, regenerate [docs/cli-reference.md](docs/cli-reference.md) with `go test ./internal/cli -run TestReference -update`.
 
 ## Documentation
 
-- Update a document only when a fact its reader needs changes, and repair what you touch instead of appending to it.
-- Record user-visible changes in [CHANGELOG.md](CHANGELOG.md).
+- Update a document only when a fact its reader needs changes, and repair documents you touch instead of only appending to them.
+- Avoid secondary labels and descriptions that restate a heading or value; let the layout explain.
+- Write only what code and comments cannot show: purpose, boundaries and reasons, not names, fields, defaults or step-by-step behavior.
+- Keep each document within its budget; check its size after editing and trim before handing off when it is over.
+- Record user-visible outcomes as one-clause bullets with author credits (`(#12 by @alice)`) in a kebab-case `changelog.d/` fragment (`### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), never directly in `CHANGELOG.md`.
+- Fold `changelog.d/` into `CHANGELOG.md` at release time, and remove the published section once its GitHub Release is live.
+- Do not keep roadmap files in the repository; track planned work and gaps in GitHub Issues.
 - Keep `README.md` and `README.zh-CN.md` equivalent; everything else, including code comments, is English.
+- Keep documentation on the code branch and reconcile it during merges.
