@@ -264,3 +264,65 @@ func TestSculptNormalMapClay(t *testing.T) {
 		t.Fatalf("in clay the baked ribs differ from the meshed ones by %.3f, the ball without its map by %.3f: clay does not draw the normal map", good, bad)
 	}
 }
+
+// eyeYAML is a 0.6 m body with a 3 cm eye whose fine wrinkles exist only as a normal layer, so the map must give the small eye enough texels.
+const eyeYAML = `version: 1
+name: eye
+resolution: 64
+triangles: 3000
+color: '#b0a090'
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.3, 0]
+    radii: [0.3, 0.2, 0.25]
+  - shape: sphere
+    pos: [0.2, 0.4, 0.15]
+    radius: 0.03
+    k: 0.005
+    detail:
+      - type: ridged
+        layer: normal
+        amplitude: 0.0004
+        scale: 0.0016
+        octaves: 1
+`
+
+// TestSculptNormalMapDensity checks that -normal-map auto grows to 2048 texels when 1024 would give a small part's normal layer fewer than two texels across its finest octave, that -json reports how many texels each normal layer gets, at least twice as many at 1024 as at 512, and that a map too coarse for a layer is a sculpt-normal-map-coarse warning on the layer's line naming the size that carries it.
+func TestSculptNormalMapDensity(t *testing.T) {
+	dir := t.TempDir()
+	auto, _ := sculptIn(t, dir, "auto", eyeYAML, filepath.Join(dir, "auto.glb"))
+	if auto.NormalMap == nil || auto.NormalMap.Size != 2048 || len(auto.NormalMap.Layers) != 1 {
+		t.Fatalf("auto: normalMap %+v, want a 2048 bake measuring one layer", auto.NormalMap)
+	}
+	if l := auto.NormalMap.Layers[0]; l.Path != "primitives[1].detail[0]" || l.Texels < scene.SculptNormalMinTexels {
+		t.Errorf("auto: layer %+v, want primitives[1].detail[0] with at least %d texels", l, scene.SculptNormalMinTexels)
+	}
+	coarse := func(sr sculptResult) *diag.Diagnostic {
+		for i, d := range sr.Diagnostics {
+			if d.Code == diag.CodeSculptNormalMapCoarse {
+				return &sr.Diagnostics[i]
+			}
+		}
+		return nil
+	}
+	if d := coarse(auto); d != nil {
+		t.Errorf("auto: %s", d.Message)
+	}
+	small, _ := sculptIn(t, dir, "small", eyeYAML, filepath.Join(dir, "small.glb"), "-normal-map", "512")
+	mid, _ := sculptIn(t, dir, "mid", eyeYAML, filepath.Join(dir, "mid.glb"), "-normal-map", "1024")
+	if len(small.NormalMap.Layers) != 1 || len(mid.NormalMap.Layers) != 1 {
+		t.Fatalf("layers at 256 %+v and at 1024 %+v, want one each", small.NormalMap.Layers, mid.NormalMap.Layers)
+	}
+	// The charts' padding takes a larger share of a smaller map, so the ratio is at least the 2 of the sizes.
+	if r := mid.NormalMap.Layers[0].Texels / small.NormalMap.Layers[0].Texels; r < 1.9 || r > 3 {
+		t.Errorf("1024 gives %v texels and 512 %v, a ratio of %.2f, want about 2", mid.NormalMap.Layers[0].Texels, small.NormalMap.Layers[0].Texels, r)
+	}
+	d := coarse(small)
+	if d == nil || d.Severity != diag.Warning || d.Field != "primitives[1].detail[0]" || d.Line != 15 || !strings.Contains(d.Fix, "-normal-map 2048") {
+		t.Fatalf("512: %+v, want a sculpt-normal-map-coarse warning on line 15 whose fix names -normal-map 2048", d)
+	}
+	// The ribbed ball's coarse ribs keep the 1024 start.
+	if sr, _ := sculptIn(t, dir, "ball", strings.ReplaceAll(ribbedBallYAML, "%s", "normal"), filepath.Join(dir, "ball.glb")); sr.NormalMap == nil || sr.NormalMap.Size != 1024 || coarse(sr) != nil {
+		t.Errorf("ribbed ball: %+v, want a 1024 bake without a coarse warning", sr.NormalMap)
+	}
+}

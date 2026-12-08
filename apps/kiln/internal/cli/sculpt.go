@@ -117,7 +117,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
 	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
-	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
 	fs.StringVar(&aoMap, "ao-map", "auto", "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.StringVar(&ormMap, "orm-map", "auto", "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
@@ -318,12 +318,15 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
 		bakeSize, bakeMax := 0, 0
+		// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
+		minDensity := 0.0
 		if bakeColors || bakeNormals || bakeAO || bakeORM {
 			switch {
 			case explicitSize > 0:
 				bakeSize, bakeMax = explicitSize, explicitSize
 			case bakeNormals:
 				bakeSize, bakeMax = 1024, 2048
+				minDensity = field.NormalLayerDensity()
 			default:
 				bakeSize, bakeMax = 512, 2048
 			}
@@ -338,12 +341,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				KeepCreases: field.HasSharp(),
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
-			UnwrapUV:        unwrapUV || explicitSize > 0 || bakeSize > 0,
-			UnwrapAtlasSize: bakeSize,
-			UnwrapAtlasMax:  bakeMax,
-			Center:          center,
-			Ground:          ground,
-			NormalizeSize:   float32(normalizeSize),
+			UnwrapUV:               unwrapUV || explicitSize > 0 || bakeSize > 0,
+			UnwrapAtlasSize:        bakeSize,
+			UnwrapAtlasMax:         bakeMax,
+			UnwrapMinTexelsPerUnit: minDensity,
+			Center:                 center,
+			Ground:                 ground,
+			NormalizeSize:          float32(normalizeSize),
 		})
 		if ae, ok := errors.AsType[*scene.AtlasTooSmallError](err); ok {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
@@ -414,6 +418,32 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					Object:   sdoc.Name,
 					Message:  fmt.Sprintf("%s: %d of the normal map's %d covered texels (%.1f%%) found no detailed surface within %.3g m along the mesh normal, so they show the nearest surface's normal instead, which can be the wrong side of a thin part", sdoc.Name, nm.Misses, nm.Covered, 100*float64(nm.Misses)/float64(nm.Covered), nm.Cage),
 					Fix:      "decimate less (a larger triangles budget or -target-tris), or raise resolution, so the mesh stays closer to the detailed surface",
+				})
+			}
+			for _, l := range nm.Layers {
+				if l.Texels >= scene.SculptNormalMinTexels {
+					continue
+				}
+				line, col := scene.SculptFieldLine(raw, l.Path)
+				// The texels across a layer grow with the map's size, so the fix names the smallest size up to 2048 that carries it.
+				fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a 2048-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scene.SculptNormalMinTexels)
+				for size := nm.Size * 2; size <= 2048; size *= 2 {
+					if l.Texels*float64(size)/float64(nm.Size) >= scene.SculptNormalMinTexels {
+						fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale or lower its octaves", size)
+						break
+					}
+				}
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeSculptNormalMapCoarse,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Line:     line,
+					Column:   col,
+					Field:    l.Path,
+					Object:   sdoc.Name,
+					Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %d it needs, so the map aliases the layer into noise", l.Path, nm.Size, l.Finest, l.Texels, scene.SculptNormalMinTexels),
+					Fix:      fix,
 				})
 			}
 		case field.HasNormalLayers():

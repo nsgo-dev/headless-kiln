@@ -130,6 +130,7 @@ const (
 	CodeSculptDetailUndersampled  = "sculpt-detail-undersampled"
 	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
 	CodeSculptNormalMapMiss       = "sculpt-normal-map-miss"
+	CodeSculptNormalMapCoarse     = "sculpt-normal-map-coarse"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"
