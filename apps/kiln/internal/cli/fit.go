@@ -258,14 +258,32 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !before.ok {
 			return fmt.Errorf("the sculpt does not compile with its own values")
 		}
-		search := fitSearch(ev, v0, before.total, lo, hi, deltas, minStep, maxEvals)
-		after := make([]float64, n)
-		for k := range after {
-			after[k] = roundFit(search.values[k])
+		// One progress line per sweep on stderr, so stdout keeps only the result.
+		progress := func(sweep int, s fitScore, steps []float64) {
+			fmt.Fprintf(a.stderr, "kiln fit: sweep %d  evals %d/%d  cost %.4f  iou %.3f  max step %s\n", sweep, ev.evals, maxEvals, s.total, s.iou, fitStepText(params, steps))
 		}
-		final := ev.eval(after)
-		if !final.ok {
-			return fmt.Errorf("the sculpt does not compile with the rounded fitted values")
+		search := fitSearch(ev, v0, before, lo, hi, deltas, minStep, maxEvals, progress)
+		// Only the numbers the search moved are rounded; the others keep their value, and so their text in the file.
+		after := make([]float64, n)
+		moved := false
+		for k := range after {
+			after[k] = v0[k]
+			if search.values[k] != v0[k] {
+				after[k] = roundFit(search.values[k])
+				moved = moved || after[k] != v0[k]
+			}
+		}
+		final := before
+		if moved {
+			final = ev.eval(after)
+			if !final.ok {
+				return fmt.Errorf("the sculpt does not compile with the rounded fitted values")
+			}
+			// Rounding can undo a gain finer than its grid; the file then keeps its own values.
+			if final.total >= before.total {
+				copy(after, v0)
+				final = before
+			}
 		}
 		doc.Evals = ev.evals
 		doc.Converged = search.converged
@@ -427,7 +445,9 @@ type fitEval struct {
 type fitScore struct {
 	total float64
 	views []float64
-	ok    bool
+	// iou is the mean over the views of the masks' intersection over union at the search's resolution.
+	iou float64
+	ok  bool
 }
 
 // eval sets values on the sculpt, compiles it and scores its silhouette in every view. A sculpt that does not compile with them scores not ok, which the search treats as an infinite cost.
@@ -450,6 +470,7 @@ func (e *fitEval) eval(values []float64) fitScore {
 		mask, _ := f.Silhouette(cam, t.w, t.h)
 		s.views[i] = fitCost(mask, t)
 		s.total += s.views[i]
+		s.iou += maskIoU(mask, t.ref.Bits) / float64(len(e.targets))
 	}
 	return s
 }
@@ -471,6 +492,44 @@ func fitCost(model []bool, t fitTarget) float64 {
 	return sum / float64(t.area)
 }
 
+// maskIoU is the intersection over the union of two masks of the same size, 1 when both are empty.
+func maskIoU(a, b []bool) float64 {
+	inter, union := 0, 0
+	for i := range a {
+		if a[i] && b[i] {
+			inter++
+		}
+		if a[i] || b[i] {
+			union++
+		}
+	}
+	if union == 0 {
+		return 1
+	}
+	return float64(inter) / float64(union)
+}
+
+// fitStepText is the largest step of the lengths, in metres, and of the angles, in degrees, for the progress line.
+func fitStepText(params []scene.SculptParam, steps []float64) string {
+	var parts []string
+	for _, angle := range [2]bool{false, true} {
+		m, found := 0.0, false
+		for k, p := range params {
+			if p.Angle == angle {
+				m, found = max(m, steps[k]), true
+			}
+		}
+		switch {
+		case !found:
+		case angle:
+			parts = append(parts, fmt.Sprintf("%.4g deg", m*180/math.Pi))
+		default:
+			parts = append(parts, fmt.Sprintf("%.4g m", m))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 // fitOutcome is where a search ended: the values, whether every step fell below its smallest, and which parameters were tried but never changed the cost.
 type fitOutcome struct {
 	values     []float64
@@ -478,8 +537,8 @@ type fitOutcome struct {
 	unobserved []bool
 }
 
-// fitSearch is a compass search from v0, whose cost is cost0, within [lo, hi]: it visits the parameters in order, tries each one's step up then down, clamped to its range, and takes the first that lowers the cost by more than fitImprove of it; after a sweep that takes none it halves every step. It starts each step at half its DELTA and stops when every step is below its minStep (converged) or the evaluations reach maxEvals. It uses no randomness and evaluates in a fixed order, so the same input gives the same result.
-func fitSearch(ev *fitEval, v0 []float64, cost0 float64, lo, hi, deltas, minStep []float64, maxEvals int) fitOutcome {
+// fitSearch is a compass search from v0, whose score is score0, within [lo, hi]: it visits the parameters in order, tries each one's step up then down, clamped to its range, and takes the first that lowers the cost by more than fitImprove of it; after a sweep that takes none it halves every step. It starts each step at half its DELTA and stops when every step is below its minStep (converged) or the evaluations reach maxEvals. It uses no randomness and evaluates in a fixed order, so the same input gives the same result. After each sweep it calls progress, when not nil, with the sweep's number from 1, the best score so far and the steps the next sweep will use.
+func fitSearch(ev *fitEval, v0 []float64, score0 fitScore, lo, hi, deltas, minStep []float64, maxEvals int, progress func(sweep int, best fitScore, steps []float64)) fitOutcome {
 	n := len(v0)
 	cur := append([]float64(nil), v0...)
 	steps := make([]float64, n)
@@ -487,7 +546,8 @@ func fitSearch(ev *fitEval, v0 []float64, cost0 float64, lo, hi, deltas, minStep
 		steps[k] = deltas[k] / 2
 	}
 	observed, tried := make([]bool, n), make([]bool, n)
-	best := cost0
+	best := score0
+	sweep := 0
 	done := func(converged bool) fitOutcome {
 		unobserved := make([]bool, n)
 		for k := range unobserved {
@@ -523,11 +583,11 @@ func fitSearch(ev *fitEval, v0 []float64, cost0 float64, lo, hi, deltas, minStep
 				cur[k] = cand
 				s := ev.eval(cur)
 				tried[k] = true
-				if s.ok && s.total != best {
+				if s.ok && s.total != best.total {
 					observed[k] = true
 				}
-				if s.ok && s.total < best-fitImprove*best {
-					best, took = s.total, true
+				if s.ok && s.total < best.total-fitImprove*best.total {
+					best, took = s, true
 					break
 				}
 				cur[k] = was
@@ -537,6 +597,10 @@ func fitSearch(ev *fitEval, v0 []float64, cost0 float64, lo, hi, deltas, minStep
 			for k := range steps {
 				steps[k] /= 2
 			}
+		}
+		sweep++
+		if progress != nil {
+			progress(sweep, best, steps)
 		}
 	}
 }
