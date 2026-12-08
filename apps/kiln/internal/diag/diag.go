@@ -121,6 +121,7 @@ const (
 	CodeSculptThinFeature         = "sculpt-thin-feature"
 	CodeSculptColorBlendIgnored   = "sculpt-color-blend-ignored"
 	CodeSculptEmptyGroup          = "sculpt-empty-group"
+	CodeSculptShellEmpty          = "sculpt-shell-empty"
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 )
 

@@ -141,11 +141,14 @@ func (f *SculptField) BaseMaterial() scenemodel.Material {
 	return mat
 }
 
-// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), from the same colorBlend weights as the colours, so a material boundary follows triangle edges, and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is.
+// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), from the same colorBlend weights as the colours, so a material boundary follows triangle edges, and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is. A sculpt with separate shells must come from BuildSculptShellScene: PaintSculpt takes the surface tags out of its vertex colours, and colours each vertex, and assigns each triangle its material, on the field of the surface it came from.
 func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (SculptPaint, error) {
 	var out SculptPaint
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != 1 {
 		return out, errors.New("sculpt paint: expected one drawable with one part")
+	}
+	if err := takeShellTags(sc, f); err != nil {
+		return out, err
 	}
 	b := sc.Built
 	d := b.Drawables[0]
@@ -178,16 +181,17 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	if !invertible {
 		return out, errors.New("sculpt paint: the mesh transform is not invertible")
 	}
-	blendAt := func(v math3d.Vec3, w []float64) {
+	// Each vertex blends on the field of the surface it came from: the main solid, or its separate shell.
+	blendAt := func(vi uint32, v math3d.Vec3, w []float64) {
 		q := inv.TransformPoint(v)
-		f.Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
+		f.surfaceField(sc.shellTag(0, int(vi))).Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
 	}
 	if !uniform {
 		vc := make([]math3d.Vec4, len(p.Mesh.Positions))
 		parallelChunks(len(vc), func(lo, hi int) {
 			w := make([]float64, len(f.prims))
 			for vi := lo; vi < hi; vi++ {
-				blendAt(p.Mesh.Positions[vi], w)
+				blendAt(uint32(vi), p.Mesh.Positions[vi], w)
 				c := f.blendColor(w)
 				vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 			}
@@ -209,7 +213,7 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 		matW := make([]float64, len(f.materials))
 		for t := lo; t < hi; t++ {
 			c := pos[idx[3*t]].Add(pos[idx[3*t+1]]).Add(pos[idx[3*t+2]]).Scale(1.0 / 3)
-			blendAt(c, w)
+			blendAt(idx[3*t], c, w)
 			clear(matW)
 			for i, wi := range w {
 				matW[f.prims[i].mat] += wi
@@ -242,6 +246,7 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	}
 	var parts []scenemodel.Part
 	var mats, partCounts []int
+	var tags [][]int32
 	for _, m := range used {
 		if counts[m] == 0 {
 			continue
@@ -250,12 +255,18 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 		np.Material = f.materials[m].mat
 		np.Material.BaseColor = p.Material.BaseColor
 		np.Mesh, np.VertexColors = subMesh(p.Mesh, p.VertexColors, triMat, m)
+		if sc.sculptShellTags != nil {
+			tags = append(tags, subTags(sc.sculptShellTags[0], p.Mesh.Indices, triMat, m))
+		}
 		parts = append(parts, np)
 		mats = append(mats, m)
 		partCounts = append(partCounts, counts[m])
 	}
 	if len(parts) > 1 {
 		setSculptParts(b, d, parts)
+		if sc.sculptShellTags != nil {
+			sc.sculptShellTags = tags
+		}
 	} else {
 		// Every triangle went to one material, so the part stays whole and only takes that material.
 		bc := p.Material.BaseColor
@@ -306,6 +317,24 @@ func subMesh(m render3d.Mesh, vc []math3d.Vec4, triMat []int, mat int) (render3d
 		}
 	}
 	return out, outVC
+}
+
+// subTags is the surface tags of the vertices subMesh keeps for mat, in the order it numbers them.
+func subTags(tags []int32, indices []uint32, triMat []int, mat int) []int32 {
+	seen := make([]bool, len(tags))
+	var out []int32
+	for t, tm := range triMat {
+		if tm != mat {
+			continue
+		}
+		for k := range 3 {
+			if src := indices[3*t+k]; !seen[src] {
+				seen[src] = true
+				out = append(out, tags[src])
+			}
+		}
+	}
+	return out
 }
 
 // RenameGLBMaterials sets the name of the material each mesh primitive of glb uses, in the order the primitives appear across the meshes, to names (one per primitive), and repacks the binary glTF. This works around a gap in NSGo Game: ExportGLB (materialExportName in pkg/scenemodel/export_glb.go) names materials it did not load from a file "material_<id>", and scenemodel.Part carries no material name to give it instead.

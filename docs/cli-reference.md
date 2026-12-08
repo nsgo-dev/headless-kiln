@@ -386,7 +386,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-resolution resolution` |  | override voxel grid resolution along the longest axis (12-1024; 0 uses file value or 48) |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
-| `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) |
+| `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
 

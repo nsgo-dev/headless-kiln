@@ -1,0 +1,455 @@
+package scene
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// A blend group with surface: separate is left out of the sculpt's main fold and polygonized as shells of its own: one of the whole group's field (shells: group) or one of each member (shells: member), each over its own bounds at its own resolution. Overlapping thin parts, such as feathers, scales or layered cloth, then stay distinct closed surfaces however close they lie, where one field always welds them into one slab once they are closer than about two voxels.
+//
+// A shell is a SculptField sharing the sculpt's primitives, materials and bones, whose fold visits only its members and then every paint, and whose grid covers its members alone. Everything that reads a field (Polygonize, Blend, the bone weights and the colour bake) works on it unchanged, and each vertex of the final mesh carries the tag of the surface it came from, so its colour, material and bone weights come from that surface's members.
+
+// sculptMaxSmooth is the most Taubin iterations a group's smooth may ask for, -smooth's limit.
+const sculptMaxSmooth = 50
+
+// sculptShell is one separate shell: the group it belongs to, the member it is made of (-1 for a shell of the whole group), its field, the axis it is sampled on one side of and reflected across (-1 for none), its Taubin iterations, and the field path its diagnostics go on.
+type sculptShell struct {
+	group  int
+	member int32
+	field  *SculptField
+	mirror int
+	smooth int
+	path   string
+}
+
+// compileGroupSurface validates the surface, shells, resolution and smooth of the group g into cg; field names g's keys.
+func compileGroupSurface(cg *compiledGroup, g *SculptGroup, field func(string) string) error {
+	switch strings.ToLower(strings.TrimSpace(g.Surface)) {
+	case "", "fused":
+	case "separate":
+		cg.separate = true
+	default:
+		return sculptFieldErr(field("surface"), "unknown surface %q (want fused or separate)", g.Surface)
+	}
+	if cg.separate && cg.op != "union" {
+		return sculptFieldErrFix(field("surface"), "drop surface: separate, or make the group a union", "a %s group cuts the sculpt's surface, so it cannot be a separate surface of its own", cg.op)
+	}
+	needs := func(key string) error {
+		return sculptFieldErrFix(field(key), "set surface: separate on the group, or drop "+key, "%s applies to a group's own shells, so it needs surface: separate", key)
+	}
+	switch strings.ToLower(strings.TrimSpace(g.Shells)) {
+	case "", "group":
+		if strings.TrimSpace(g.Shells) != "" && !cg.separate {
+			return needs("shells")
+		}
+	case "member":
+		if !cg.separate {
+			return needs("shells")
+		}
+		cg.perMember = true
+	default:
+		return sculptFieldErr(field("shells"), "unknown shells %q (want group or member)", g.Shells)
+	}
+	if g.Resolution != nil {
+		if !cg.separate {
+			return needs("resolution")
+		}
+		if r := *g.Resolution; r < SculptMinResolution || r > SculptMaxResolution {
+			return sculptFieldErr(field("resolution"), "must be between %d and %d, got %d", SculptMinResolution, SculptMaxResolution, r)
+		}
+		cg.res, cg.resKey = *g.Resolution, field("resolution")
+	}
+	if g.Smooth != nil {
+		if !cg.separate {
+			return needs("smooth")
+		}
+		if s := *g.Smooth; s < 0 || s > sculptMaxSmooth {
+			return sculptFieldErr(field("smooth"), "must be between 0 and %d, got %d", sculptMaxSmooth, s)
+		}
+		cg.smooth = *g.Smooth
+	}
+	return nil
+}
+
+// checkMainStart checks that the main solid, the primitives order visits, starts with a union, as the first primitive starts the sculpt: when the first primitive is in a separate group, the first one outside such groups starts it. noMain reports that order holds no solid primitive at all.
+func checkMainStart(prims []compiledPrim, groups []compiledGroup, order []int32, paths []string) (noMain bool, err error) {
+	for _, i := range order {
+		cp := &prims[i]
+		switch {
+		case cp.op == "paint":
+			continue
+		case i == 0:
+			// CompileSculpt has checked the first primitive and its group already.
+		case cp.group >= 0 && groups[cp.group].op != "union":
+			g := &groups[cp.group]
+			return false, sculptFieldErr(loaderr.Path("groups", int(cp.group), "op"), "group %q starts the main solid, as the primitives before it are in separate groups, so it must be a union, got %q", g.name, g.op)
+		case cp.group < 0 && cp.op != "union":
+			return false, sculptFieldErr(subPath(paths[i], "op"), "the primitive starts the main solid, as the primitives before it are in separate groups, so it must be a union, got %q", cp.op)
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
+// shellBounds is the bounding box of the union primitives include accepts, and of their reflections when reflect is set and they mirror.
+func shellBounds(prims []compiledPrim, include func(int32) bool, reflect bool) (lo, hi [3]float64) {
+	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for i := range prims {
+		cp := &prims[i]
+		if cp.op != "union" || !include(int32(i)) {
+			continue
+		}
+		plo, phi := primBounds(cp)
+		for c := range 3 {
+			lo[c], hi[c] = math.Min(lo[c], plo[c]), math.Max(hi[c], phi[c])
+		}
+		if reflect && cp.mirrorAxis != "" {
+			ax := axisIdx(cp.mirrorAxis)
+			lo[ax], hi[ax] = math.Min(lo[ax], -phi[ax]), math.Max(hi[ax], -plo[ax])
+		}
+	}
+	return lo, hi
+}
+
+// compileShells makes the shells of every separate group, in group declaration order and then member order, each sampled at its group's resolution or res.
+func (f *SculptField) compileShells(res int, docMirror string) {
+	for gi := range f.groups {
+		g := &f.groups[gi]
+		if !g.separate || len(g.members) == 0 {
+			continue
+		}
+		sets := [][]int32{g.members}
+		if g.perMember {
+			sets = sets[:0]
+			for _, m := range g.members {
+				sets = append(sets, []int32{m})
+			}
+		}
+		if f.primShell == nil {
+			f.primShell = make([]int32, len(f.prims))
+		}
+		for _, ms := range sets {
+			sh := f.newShell(gi, ms, res, docMirror)
+			for _, m := range ms {
+				f.primShell[m] = int32(len(f.shells) + 1)
+			}
+			f.shells = append(f.shells, sh)
+		}
+	}
+}
+
+// newShell is the shell of group gi made of the members ms.
+func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sculptShell {
+	g := &f.groups[gi]
+	sh := sculptShell{group: gi, member: -1, mirror: -1, smooth: g.smooth, path: loaderr.Path("groups", gi)}
+	sub := *f
+	sub.shells, sub.primShell, sub.noMain = nil, nil, false
+	sub.res, sub.resKey = res, ""
+	if g.res > 0 {
+		sub.res, sub.resKey = g.res, g.resKey
+	}
+	if g.perMember {
+		// The member is the only one its shell's fold visits, so it is the group's only member there.
+		sub.groups = slices.Clone(f.groups)
+		sub.groups[gi].members = ms
+		sh.member, sh.path = ms[0], f.paths[ms[0]]
+	}
+	// The shell's own members, then every paint in file order, so a paint touching the shell paints it.
+	sub.order = slices.Clone(ms)
+	for i := range f.prims {
+		if f.prims[i].op == "paint" {
+			sub.order = append(sub.order, int32(i))
+		}
+	}
+	in := func(i int32) bool { return slices.Contains(ms, i) }
+	maxK, allMirror, anyMirror := 0.0, true, false
+	for _, m := range ms {
+		maxK = math.Max(maxK, f.prims[m].k)
+		mirrors := f.prims[m].mirrorAxis != ""
+		allMirror, anyMirror = allMirror && mirrors, anyMirror || mirrors
+	}
+	lo, hi := shellBounds(f.prims, in, false)
+	sub.mirAx = -1
+	if anyMirror {
+		ax := axisIdx(docMirror)
+		if allMirror {
+			// A shell whose box lies wholly on one side of the mirror plane is sampled there alone, at the voxel its own size gives, and its reflection is the mirror image of that surface.
+			d := sizeSculptGrid(lo, hi, maxK, sub.res, -1)
+			top := d.minB[ax] + float64([3]int{d.nx, d.ny, d.nz}[ax])*d.voxel
+			if d.minB[ax] > 0 || top < 0 {
+				sub.setGrid(d)
+				sh.mirror = ax
+				sh.field = &sub
+				return sh
+			}
+		}
+		lo, hi = shellBounds(f.prims, in, true)
+		sub.mirAx = ax
+	}
+	sub.setGrid(sizeSculptGrid(lo, hi, maxK, sub.res, sub.mirAx))
+	sh.field = &sub
+	return sh
+}
+
+// surfaceField is the field of the surface tag names: the main solid for 0, shell k-1 for k.
+func (f *SculptField) surfaceField(tag int32) *SculptField {
+	if tag <= 0 {
+		return f
+	}
+	return f.shells[tag-1].field
+}
+
+// HasShells reports whether the sculpt has separate shells, which kiln sculpt then extracts, smooths and decimates one by one with BuildSculptShellScene.
+func (f *SculptField) HasShells() bool { return len(f.shells) > 0 }
+
+// sculptPiece is one extracted surface: the main solid (tag 0) or a shell (tag k for shell k-1), with an empty mesh when the shell extracted no surface.
+type sculptPiece struct {
+	tag  int32
+	mesh render3d.Mesh
+}
+
+// polygonizeShells extracts the main solid and then every shell, each on its own grid, refusing them once they sample more than maxTris triangles together. A shell that extracts no surface gives an empty piece; when no surface extracts anything it is errSculptEmpty.
+func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, error) {
+	var out []sculptPiece
+	used := 0
+	if !f.noMain {
+		m, _, err := f.polygonize(maxTris)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, sculptPiece{tag: 0, mesh: m})
+		used += len(m.Indices) / 3
+	}
+	for k := range f.shells {
+		sh := &f.shells[k]
+		budget := maxTris - used
+		if sh.mirror >= 0 {
+			budget /= 2
+		}
+		m, _, err := sh.field.polygonize(budget)
+		if errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles) {
+			m, err = render3d.Mesh{}, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if sh.mirror >= 0 && len(m.Indices) > 0 {
+			m = withReflection(m, sh.mirror)
+		}
+		out = append(out, sculptPiece{tag: int32(k + 1), mesh: m})
+		used += len(m.Indices) / 3
+	}
+	if used == 0 {
+		return nil, errSculptEmpty
+	}
+	return out, nil
+}
+
+// withReflection is m followed by its mirror image across the plane through the origin normal to axis ax, wound outwards.
+func withReflection(m render3d.Mesh, ax int) render3d.Mesh {
+	n := len(m.Positions)
+	flip := func(v math3d.Vec3) math3d.Vec3 {
+		switch ax {
+		case 0:
+			v.X = -v.X
+		case 1:
+			v.Y = -v.Y
+		default:
+			v.Z = -v.Z
+		}
+		return v
+	}
+	out := render3d.Mesh{Positions: slices.Grow(slices.Clone(m.Positions), n), Indices: slices.Grow(slices.Clone(m.Indices), len(m.Indices))}
+	for _, p := range m.Positions {
+		out.Positions = append(out.Positions, flip(p))
+	}
+	if len(m.Normals) == n {
+		out.Normals = slices.Grow(slices.Clone(m.Normals), n)
+		for _, nv := range m.Normals {
+			out.Normals = append(out.Normals, flip(nv))
+		}
+	}
+	for t := 0; t+2 < len(m.Indices); t += 3 {
+		a, b, c := m.Indices[t], m.Indices[t+1], m.Indices[t+2]
+		out.Indices = append(out.Indices, a+uint32(n), c+uint32(n), b+uint32(n))
+	}
+	return out
+}
+
+// mergePieces appends the pieces' meshes in order into one mesh, and returns each vertex's surface tag.
+func mergePieces(pieces []sculptPiece) (render3d.Mesh, []int32) {
+	var out render3d.Mesh
+	var tags []int32
+	for _, pc := range pieces {
+		base := uint32(len(out.Positions))
+		out.Positions = append(out.Positions, pc.mesh.Positions...)
+		out.Normals = append(out.Normals, pc.mesh.Normals...)
+		for _, i := range pc.mesh.Indices {
+			out.Indices = append(out.Indices, base+i)
+		}
+		for range pc.mesh.Positions {
+			tags = append(tags, pc.tag)
+		}
+	}
+	if len(out.Normals) != len(out.Positions) {
+		out.Normals = nil
+	}
+	return out, tags
+}
+
+// SculptShellInfo reports one separate shell kiln sculpt extracted.
+type SculptShellInfo struct {
+	// Group names the separate group, and Member, for a group with shells: member, the field path of the member the shell is made of.
+	Group  string `json:"group"`
+	Member string `json:"member,omitempty"`
+	// Resolution and Voxel are the shell's own grid, SampledTriangles the triangles it extracted (0 when it extracted no surface) and Triangles those it kept after decimation.
+	Resolution       int     `json:"resolution"`
+	Voxel            float64 `json:"voxel"`
+	SampledTriangles int     `json:"sampledTriangles"`
+	Triangles        int     `json:"triangles"`
+	// field is the path sculpt-shell-empty goes on.
+	field string
+}
+
+// SculptSurfaceOptions are the smoothing and decimation kiln sculpt applies to the surfaces it extracts.
+type SculptSurfaceOptions struct {
+	// Smooth is the main solid's Taubin iterations (-smooth); a shell takes its group's smooth instead.
+	Smooth int
+	// DecimateRatio and TargetTriangles are the QEM budget of the whole mesh (-decimate, or -target-tris and the file's triangles), shared by the surfaces in proportion to the triangles each sampled.
+	DecimateRatio   float32
+	TargetTriangles int
+}
+
+// SculptSurfaces reports the surfaces BuildSculptShellScene extracted.
+type SculptSurfaces struct {
+	// SampledTriangles is the triangles every surface extracted together, and Shells the separate shells in order.
+	SampledTriangles int
+	Shells           []SculptShellInfo
+}
+
+// BuildSculptShellScene extracts the main solid and every shell of f, a sculpt with separate shells, smooths and decimates each on its own with opts so no two surfaces ever weld, and wraps them, appended in order, as the one part of a scene that kiln sculpt's other steps then take as they take WrapSculptAsScene's: ApplyMeshModifiers without smoothing or decimation, then PaintSculpt, BakeSculptColors and SkinSculpt, which evaluate each vertex on the field of the surface it came from.
+func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOptions) (*Scene, SculptSurfaces, error) {
+	var rep SculptSurfaces
+	pieces, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	if err != nil {
+		return nil, rep, err
+	}
+	for _, pc := range pieces {
+		rep.SampledTriangles += len(pc.mesh.Indices) / 3
+	}
+	for k := range pieces {
+		pc := &pieces[k]
+		tris := len(pc.mesh.Indices) / 3
+		iters := opts.Smooth
+		if pc.tag > 0 {
+			sh := &f.shells[pc.tag-1]
+			iters = sh.smooth
+			info := SculptShellInfo{Group: f.groups[sh.group].name, Resolution: sh.field.res, SampledTriangles: tris, field: sh.path}
+			if sh.member >= 0 {
+				info.Member = f.paths[sh.member]
+			}
+			// Six significant digits, as kiln sculpt reports the main voxel.
+			info.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(sh.field.voxel, 'g', 6, 64), 64)
+			rep.Shells = append(rep.Shells, info)
+		}
+		if tris == 0 {
+			continue
+		}
+		target := 0
+		if opts.TargetTriangles > 0 {
+			if target = max(1, int(int64(opts.TargetTriangles)*int64(tris)/int64(rep.SampledTriangles))); target >= tris {
+				target = 0
+			}
+		}
+		if iters > 0 || target > 0 || opts.DecimateRatio > 0 {
+			ws := WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.mesh}})
+			if _, err := ApplyMeshModifiers(ws.Built, MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: OrganicDeformOptions{SmoothIterations: iters}}); err != nil {
+				return nil, rep, err
+			}
+			pc.mesh = ws.Built.Drawables[0].Parts[0].Mesh
+		}
+		if pc.tag > 0 {
+			rep.Shells[len(rep.Shells)-1].Triangles = len(pc.mesh.Indices) / 3
+		}
+	}
+	mesh, tags := mergePieces(pieces)
+	// The tags ride through ApplyMeshModifiers in the vertex colours, which every modifier carries with its vertex (unwrapping copies a seam vertex's to each copy, and the similarity leaves them alone); PaintSculpt takes them back out before it colours anything.
+	carrier := make([]math3d.Vec4, len(tags))
+	for v, t := range tags {
+		carrier[v] = math3d.Vec4{X: float32(t)}
+	}
+	sc := WrapSculptAsScene(name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial(), VertexColors: carrier}})
+	sc.sculptShellCarrier = true
+	return sc, rep, nil
+}
+
+// takeShellTags moves the surface tags BuildSculptShellScene put in the vertex colours of sc's one part into sc.sculptShellTags. A sculpt with shells must come from BuildSculptShellScene.
+func takeShellTags(sc *Scene, f *SculptField) error {
+	if !f.HasShells() {
+		return nil
+	}
+	if sc.sculptShellTags != nil {
+		return nil
+	}
+	if !sc.sculptShellCarrier {
+		return errors.New("sculpt paint: a sculpt with separate shells must be built by BuildSculptShellScene")
+	}
+	p := &sc.Built.Drawables[0].Parts[0]
+	if len(p.VertexColors) != len(p.Mesh.Positions) {
+		return errors.New("sculpt paint: the shell tags did not survive the mesh modifiers")
+	}
+	tags := make([]int32, len(p.VertexColors))
+	for v, c := range p.VertexColors {
+		tags[v] = int32(c.X)
+	}
+	p.VertexColors = nil
+	sc.sculptShellTags, sc.sculptShellCarrier = [][]int32{tags}, false
+	return nil
+}
+
+// shellTag is the surface tag of vertex v of part pi of sc, 0 without shells.
+func (sc *Scene) shellTag(pi, v int) int32 {
+	if sc.sculptShellTags == nil {
+		return 0
+	}
+	return sc.sculptShellTags[pi][v]
+}
+
+// SculptShellDiagnostics warns, with sculpt-shell-empty on the group's line (or the member's, with shells: member), about every shell that extracted no surface: its members are cut away entirely or lie nowhere.
+func SculptShellDiagnostics(file string, data []byte, shells []SculptShellInfo) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, s := range shells {
+		if s.SampledTriangles > 0 {
+			continue
+		}
+		line, col := sculptFindField(data, s.field)
+		what := fmt.Sprintf("the shell of group %q", s.Group)
+		if s.Member != "" {
+			what = fmt.Sprintf("the shell of %s in group %q", s.Member, s.Group)
+		}
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptShellEmpty,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    s.field,
+			Message:  fmt.Sprintf("%s extracts no surface at resolution %d, so the mesh has nothing of it", what, s.Resolution),
+			Fix:      "check that the group's cuts do not remove its members entirely, or drop the group",
+		})
+	}
+	return out
+}

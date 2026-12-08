@@ -103,6 +103,9 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[sculptRootName] == nil {
 		return out, errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
 	}
+	if f.HasShells() && sc.sculptShellTags == nil {
+		return out, errors.New("sculpt skin: a sculpt with separate shells must be painted by PaintSculpt first")
+	}
 	inv, ok := toWorld.Inverse()
 	if !ok {
 		return out, errors.New("sculpt skin: the mesh transform is not invertible")
@@ -152,7 +155,8 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 			ws := newSculptWeightScratch(f)
 			for v := lo; v < hi; v++ {
 				q := inv.TransformPoint(p.Mesh.Positions[v])
-				ps.Joints[v], ps.Weights[v] = f.boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
+				// A vertex takes its weights from the surface it came from: the main solid, or its separate shell.
+				ps.Joints[v], ps.Weights[v] = f.surfaceField(sc.shellTag(pi, v)).boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
 			}
 		})
 		for v, js := range ps.Joints {

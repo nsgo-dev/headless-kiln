@@ -68,7 +68,10 @@ func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) 
 		}
 		meshes[i] = p.Mesh
 	}
-	img, covered := f.bakeFieldAtlas(size, meshes, inv)
+	if f.HasShells() && sc.sculptShellTags == nil {
+		return SculptColorTexture{}, errors.New("sculpt colour texture: a sculpt with separate shells must be painted by PaintSculpt first")
+	}
+	img, covered := f.bakeFieldAtlas(size, meshes, inv, sc.sculptShellTags)
 	tex := &scenemodel.Texture{
 		Name:    d.Object + "_baseColor",
 		Image:   img,
@@ -85,33 +88,35 @@ func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) 
 	return SculptColorTexture{Size: size, Coverage: math.Round(float64(covered)/float64(size*size)*1e4) / 1e4, Sampling: "field"}, nil
 }
 
-// bakeFieldAtlas bakes the field's colour into a size x size image over meshes' UVs: each covered texel takes the colour of Blend at its point, the barycentric interpolation of its triangle's vertex positions mapped into sculpt space by inv, and the image is finished by finishAtlas. Each point is evaluated with the primitives that can change its colour in the 8-voxel brick of the sampling grid holding it (colorBound), which gives Blend's weights exactly at a fraction of the cost; a brick's list is computed by the first row that needs it and shared, and as it depends only on the brick, which row computes it does not change the image. Rows run in parallel, each writing only its own texels.
-func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3d.Mat4) (*image.NRGBA, int) {
+// bakeFieldAtlas bakes the field's colour into a size x size image over meshes' UVs: each covered texel takes the colour of Blend at its point, the barycentric interpolation of its triangle's vertex positions mapped into sculpt space by inv, and the image is finished by finishAtlas. Each point is evaluated with the primitives that can change its colour in the 8-voxel brick of the sampling grid holding it (colorBound), which gives Blend's weights exactly at a fraction of the cost; a brick's list is computed by the first row that needs it and shared, and as it depends only on the brick, which row computes it does not change the image. Rows run in parallel, each writing only its own texels. With tags (each mesh's vertex surface tags, nil without separate shells), a texel is evaluated on the field and grid of its triangle's surface.
+func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3d.Mat4, tags [][]int32) (*image.NRGBA, int) {
 	owner, tris := rasterizeAtlas(size, meshes)
 	var m [16]float64
 	for i, v := range inv {
 		m[i] = float64(v)
 	}
-	brickSide := sculptBrick * f.voxel
-	reach := (sculptBrickReach*math.Sqrt(3) + 0.01) * f.voxel
+	// A key is a brick of one surface's grid: its surface tag and its brick coordinates.
 	var keeps sync.Map
-	keepAt := func(key [3]int64) *sculptKeep {
+	keepAt := func(key [4]int64) *sculptKeep {
 		if k, ok := keeps.Load(key); ok {
 			return k.(*sculptKeep)
 		}
+		sf := f.surfaceField(int32(key[3]))
+		brickSide := sculptBrick * sf.voxel
+		reach := (sculptBrickReach*math.Sqrt(3) + 0.01) * sf.voxel
 		var c [3]float64
 		for a := range 3 {
-			c[a] = f.minB[a] + (float64(key[a])+0.5)*brickSide
+			c[a] = sf.minB[a] + (float64(key[a])+0.5)*brickSide
 		}
 		k := &sculptKeep{}
-		f.colorBound(c[0], c[1], c[2], reach, k)
+		sf.colorBound(c[0], c[1], c[2], reach, k)
 		actual, _ := keeps.LoadOrStore(key, k)
 		return actual.(*sculptKeep)
 	}
 	lin := make([]float32, size*size*3)
 	parallel(size, func(y int) {
 		w := make([]float64, len(f.prims))
-		var lastKey [3]int64
+		var lastKey [4]int64
 		var keep *sculptKeep
 		for x := range size {
 			o := y*size + x
@@ -130,11 +135,17 @@ func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3
 			sx := m[0]*wp[0] + m[4]*wp[1] + m[8]*wp[2] + float64(m[12])
 			sy := m[1]*wp[0] + m[5]*wp[1] + m[9]*wp[2] + float64(m[13])
 			sz := m[2]*wp[0] + m[6]*wp[1] + m[10]*wp[2] + float64(m[14])
-			key := [3]int64{int64(math.Floor((sx - f.minB[0]) / brickSide)), int64(math.Floor((sy - f.minB[1]) / brickSide)), int64(math.Floor((sz - f.minB[2]) / brickSide))}
+			tag := int32(0)
+			if tags != nil {
+				tag = tags[t.mesh][t.idx[0]]
+			}
+			sf := f.surfaceField(tag)
+			brickSide := sculptBrick * sf.voxel
+			key := [4]int64{int64(math.Floor((sx - sf.minB[0]) / brickSide)), int64(math.Floor((sy - sf.minB[1]) / brickSide)), int64(math.Floor((sz - sf.minB[2]) / brickSide)), int64(tag)}
 			if keep == nil || key != lastKey {
 				keep, lastKey = keepAt(key), key
 			}
-			f.blendOf(keep, sx, sy, sz, 0, w, nil, false)
+			sf.blendOf(keep, sx, sy, sz, 0, w, nil, false)
 			c := f.blendColor(w)
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 		}

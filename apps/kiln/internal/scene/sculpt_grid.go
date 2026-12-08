@@ -179,6 +179,8 @@ func (f *SculptField) colorBound(x, y, z, r float64, keep *sculptKeep) (lo, hi f
 //
 // A blend group is one operand of the sculpt's fold: its members' intervals fold into the group's interval, each member dropped only when it cannot change the group's field in the ball, and the whole group is dropped, with every member it kept, only when the group's field cannot change the sculpt's there.
 func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color bool) (lo, hi float64) {
+	// The fold starts from the same far-away solid sdfOf starts from, which the first operand replaces exactly when it is not the first primitive, as in a separate shell's field or a main solid whose first primitives make shells.
+	lo, hi = 1e9, 1e9
 	for n := 0; n < len(f.order); {
 		i := int(f.order[n])
 		cp := &f.prims[i]

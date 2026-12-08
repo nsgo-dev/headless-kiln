@@ -59,6 +59,8 @@ type sculptResult struct {
 	// Bones lists the skeleton the mesh is skinned to, in file order, with the vertices each bone influences; MaxInfluences is the most bones weighting one vertex.
 	Bones         []scene.SculptBoneInfo `json:"bones,omitempty"`
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
+	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid and triangles; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together.
+	Shells []scene.SculptShellInfo `json:"shells,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -83,7 +85,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
-	fs.IntVar(&smoothIters, "smooth", 2, "post-extraction Taubin smoothing iterations `N` (0-50)")
+	fs.IntVar(&smoothIters, "smooth", 2, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
 	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1), instead of the file's triangles (excludes -target-tris)")
 	fs.IntVar(&targetTris, "target-tris", 0, "optional QEM decimation target triangle count `N`, overriding the file's triangles (excludes -decimate)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the sculpted mesh")
@@ -170,18 +172,36 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)
-		mesh, _, err := field.Polygonize()
-		if err != nil {
-			doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		doc.Resolution = field.Resolution()
-		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
-		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
 		// The file's triangles budget applies unless a flag sets the decimation.
 		if targetTris == 0 && decimate == 0 {
 			targetTris = sdoc.Triangles
 		}
+		var sc *scene.Scene
+		// sampled is the triangles every surface extracted, and the modifiers below smooth and decimate only a sculpt without separate shells, whose shells BuildSculptShellScene has smoothed and decimated one by one.
+		sampled := -1
+		smoothAll, decimateAll, targetAll := smoothIters, decimate, targetTris
+		if field.HasShells() {
+			var surf scene.SculptSurfaces
+			sc, surf, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{Smooth: smoothIters, DecimateRatio: float32(decimate), TargetTriangles: targetTris})
+			if err != nil {
+				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Shells = surf.Shells
+			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
+			sampled = surf.SampledTriangles
+			smoothAll, decimateAll, targetAll = 0, 0, 0
+		} else {
+			mesh, _, err := field.Polygonize()
+			if err != nil {
+				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+		}
+		doc.Resolution = field.Resolution()
+		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
+		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
 
 		// The colours are baked only when they differ; auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
 		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
@@ -203,12 +223,11 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			})
 		}
 
-		sc := scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-			DecimateRatio:   float32(decimate),
-			TargetTriangles: targetTris,
+			DecimateRatio:   float32(decimateAll),
+			TargetTriangles: targetAll,
 			Organic: scene.OrganicDeformOptions{
-				SmoothIterations: smoothIters,
+				SmoothIterations: smoothAll,
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
 			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,
@@ -318,6 +337,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Format = format
 		doc.Bytes = len(outBytes)
 		doc.SampledTriangles = rep.BeforeTriangles
+		if sampled >= 0 {
+			doc.SampledTriangles = sampled
+		}
 		doc.Triangles = rep.AfterTriangles
 		doc.Vertices = rep.AfterVertices
 		doc.UVCharts = rep.UVCharts

@@ -55,6 +55,10 @@ type Scene struct {
 	paths map[string]string
 	// fsys is the filesystem backing Assets, rooted at Dir (or LoadOptions.FS when set).
 	fsys fs.FS
+
+	// sculptShellCarrier is whether the vertex colours of a sculpt built by BuildSculptShellScene still carry its surface tags, and sculptShellTags, once PaintSculpt has taken them out, each part's tags, one per vertex (sculpt_shell.go).
+	sculptShellCarrier bool
+	sculptShellTags    [][]int32
 }
 
 // LoadOptions configures Load.
