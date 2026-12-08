@@ -25,6 +25,110 @@ const (
 	wheelZoomRate        float64 = 0.0025
 )
 
+// Preset identifies a standard inspection viewpoint.
+type Preset uint8
+
+const (
+	PresetFront Preset = iota + 1
+	PresetBack
+	PresetLeft
+	PresetRight
+	PresetTop
+	PresetThreeQuarter
+)
+
+// AllPresets lists the 6 standard inspection presets in keyboard shortcut order (1-6).
+var AllPresets = []Preset{
+	PresetFront,
+	PresetBack,
+	PresetLeft,
+	PresetRight,
+	PresetTop,
+	PresetThreeQuarter,
+}
+
+// Label returns the concise button label for p.
+func (p Preset) Label() string {
+	switch p {
+	case PresetFront:
+		return "Front"
+	case PresetBack:
+		return "Back"
+	case PresetLeft:
+		return "Left"
+	case PresetRight:
+		return "Right"
+	case PresetTop:
+		return "Top"
+	case PresetThreeQuarter:
+		return "3/4"
+	default:
+		return ""
+	}
+}
+
+// Key returns the keyboard shortcut digit ("1"-"6") for p.
+func (p Preset) Key() string {
+	switch p {
+	case PresetFront:
+		return "1"
+	case PresetBack:
+		return "2"
+	case PresetLeft:
+		return "3"
+	case PresetRight:
+		return "4"
+	case PresetTop:
+		return "5"
+	case PresetThreeQuarter:
+		return "6"
+	default:
+		return ""
+	}
+}
+
+// Angles returns the (yaw, pitch) in radians for p.
+func (p Preset) Angles() (yaw, pitch float32) {
+	switch p {
+	case PresetFront:
+		return 0, 0
+	case PresetBack:
+		return float32(math.Pi), 0
+	case PresetLeft:
+		return float32(-math.Pi / 2), 0
+	case PresetRight:
+		return float32(math.Pi / 2), 0
+	case PresetTop:
+		return 0, float32(math.Pi / 2)
+	case PresetThreeQuarter:
+		return DefaultYaw, DefaultPitch
+	default:
+		return DefaultYaw, DefaultPitch
+	}
+}
+
+// ApplyPreset snaps c to the viewpoint p framed around home's target and distance,
+// while preserving c's current Orthographic projection mode.
+func (c *OrbitCamera) ApplyPreset(p Preset, home OrbitCamera) {
+	if c == nil {
+		return
+	}
+	ortho := c.Orthographic
+	*c = home
+	c.Yaw, c.Pitch = p.Angles()
+	c.Orthographic = ortho
+}
+
+// ToggleOrthographic switches between perspective and orthographic projection
+// and returns the new orthographic state.
+func (c *OrbitCamera) ToggleOrthographic() bool {
+	if c == nil {
+		return false
+	}
+	c.Orthographic = !c.Orthographic
+	return c.Orthographic
+}
+
 // OrbitCamera is a right-handed (Y-up) orbit camera looking at Target from
 // Distance away at azimuth Yaw and elevation Pitch.
 type OrbitCamera struct {

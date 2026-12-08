@@ -10,15 +10,20 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
-// Asset holds a loaded Kiln scene together with its source metadata and world bounds.
+// Asset holds a loaded Kiln scene together with its source metadata, optional
+// animation, lighting state, and world bounds.
 type Asset struct {
-	Path        string
-	AnimPath    string
-	Kind        kiln.AssetKind
-	Scene       *kiln.Scene
-	Diagnostics []kiln.Diagnostic
-	Bounds      kiln.AABB
-	HasBounds   bool
+	Path           string
+	AnimPath       string
+	Kind           kiln.AssetKind
+	Scene          *kiln.Scene
+	Animation      *Animation
+	Diagnostics    []kiln.Diagnostic
+	Bounds         kiln.AABB
+	HasBounds      bool
+	StudioLighting bool
+
+	restoreStudio func()
 }
 
 // DisplayName returns the base filename of the loaded asset.
@@ -29,9 +34,30 @@ func (a *Asset) DisplayName() string {
 	return filepath.Base(a.Path)
 }
 
+// SetStudioLighting switches between Kiln's 3-point studio lookdev rig and the
+// asset's original lighting. Returns true when the lighting state changed.
+func (a *Asset) SetStudioLighting(on bool) bool {
+	if a == nil || a.Scene == nil || a.StudioLighting == on {
+		return false
+	}
+	if on {
+		a.restoreStudio = a.Scene.ApplyStudioLighting()
+		a.StudioLighting = true
+		return true
+	}
+	if a.restoreStudio != nil {
+		a.restoreStudio()
+		a.restoreStudio = nil
+	}
+	a.StudioLighting = false
+	return true
+}
+
 // Load detects and loads any Kiln-supported asset (.glb, .gltf, .obj, .stl,
 // *.scene.yaml, *.sculpt.yaml, *.cad.yaml, or *.assembly.yaml). Non-scene
 // assets and unlit scenes receive default studio lighting automatically.
+// When animPath is non-empty, it is loaded as a Kiln cutscene; otherwise any
+// embedded glTF animation on the loaded asset is attached automatically.
 func Load(assetPath, animPath string) (*Asset, error) {
 	if strings.TrimSpace(assetPath) == "" {
 		return nil, errors.New("preview: missing asset path")
@@ -46,10 +72,7 @@ func Load(assetPath, animPath string) (*Asset, error) {
 		}
 	}
 
-	opts := kiln.AssetOptions{
-		StudioLighting: kind != kiln.AssetScene,
-	}
-	sc, diags, err := kiln.LoadAsset(assetPath, opts)
+	sc, diags, err := kiln.LoadAsset(assetPath, kiln.AssetOptions{})
 	asset := &Asset{
 		Path:        assetPath,
 		AnimPath:    animPath,
@@ -63,8 +86,29 @@ func Load(assetPath, animPath string) (*Asset, error) {
 	if sc == nil || sc.Built() == nil {
 		return asset, kiln.ErrNotBuilt
 	}
-	if kind == kiln.AssetScene && !sc.Built().HasSceneLighting() {
-		sc.ApplyStudioLighting()
+	if kind != kiln.AssetScene || !sc.Built().HasSceneLighting() {
+		asset.SetStudioLighting(true)
+	}
+
+	if strings.TrimSpace(animPath) != "" {
+		cs, animDiags, animErr := kiln.LoadCutscene(animPath, sc, kiln.CutsceneOptions{
+			FPS:  30,
+			Loop: true,
+		})
+		if len(animDiags) > 0 {
+			asset.Diagnostics = append(asset.Diagnostics, animDiags...)
+		}
+		if animErr != nil {
+			return asset, fmt.Errorf("preview: load animation %q: %w", animPath, animErr)
+		}
+		if cs == nil {
+			return asset, fmt.Errorf("preview: animation %q failed validation", animPath)
+		}
+		asset.Animation = newCutsceneAnimation(filepath.Base(animPath), cs)
+		asset.Animation.Seek(0)
+	} else if emb := findEmbeddedGLTFAnimation(sc); emb != nil {
+		asset.Animation = emb
+		asset.Animation.Seek(0)
 	}
 
 	bounds, hasBounds, err := sc.Bounds("")
