@@ -1,8 +1,8 @@
 # Authoring scenes for kiln
 
-kiln reads three kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where; an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves; and kiln's own sculpt file (`*.sculpt.yaml`), which `kiln sculpt` turns into an organic mesh. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
+kiln reads four kinds of text file: an NSGo Game scene file (`*.scene.yaml`), which says what exists and where; an optional NSGo Game timeline cutscene (`*.cutscene.yaml`) with the animation files it plays, which say how it moves; kiln's own sculpt file (`*.sculpt.yaml`), which `kiln sculpt` turns into an organic mesh; and kiln's own reference file (`*.reference.yaml`), which places reference images for `kiln compare`. This guide covers the conventions they follow, the order kiln combines motion in, what kiln promises about pixels, and every diagnostic it reports. [The command reference](cli-reference.md) lists the commands and flags.
 
-Every YAML file in this guide is a complete file that a test runs through `kiln check` (a sculpt file through `kiln sculpt`), and every output block is what `kiln check` prints for it.
+Every YAML file in this guide is a complete file that a test runs through `kiln check` (a sculpt file through `kiln sculpt`, a reference file through its strict parser), and every output block is what `kiln check` prints for it.
 
 ## The loop
 
@@ -23,6 +23,8 @@ kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -size 480x270 -ss 
 5. `frames -gif` renders every frame, the GIF and `manifest.json`.
 
 A sculpt has a loop of its own: `kiln sculpt creature.sculpt.yaml -preview creature.png -preview-by primitive -json` builds the mesh, reports every finding on the line of the primitive it is about, lists in `owners` the share of the mesh's vertices each primitive owns (the primitive that shapes the surface there: a cut owns the face it cuts, and a paint, which shapes nothing, owns none whatever it colours or binds), and colours the preview by the primitive owning each vertex, with `creature.legend.json` naming each colour's primitive, line, vertex share and centroid in the image, so a lump or a stray piece in the picture leads straight to its line. `-preview-by group`, `material` and `bone` colour by blend group, by the material each surface takes and by the bone that most weights it. Give the primitives a `name` and every report prints it after the index.
+
+A model built to match drawings has its own step before any of these: `kiln compare model.sculpt.yaml model.reference.yaml` (or a scene with `-target`) measures its silhouettes against the drawings at their own scale, and its regions name the primitive or object to move and by how much; see [Reference comparison](#reference-comparison).
 
 ## Scene files
 
@@ -1030,6 +1032,63 @@ The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutsce
 
 The topology `kiln sculpt` reports, like `kiln inspect -topology`, counts the mesh's `shells`, its pieces connected through vertices welded by position, and lists them in `shellList`, largest first, each with its `triangles`, `bounds` and `centroid`: a mesh can be watertight and still be several pieces. On the final mesh `kiln sculpt` then finds the primitive owning each vertex, the one with the largest share of the shape weights (the weights bones follow), and reports them under `owners`, each primitive (each copy of a repeated one) with its `field`, `name`, `line`, `vertices` and `vertexShare`. Every piece of the main solid but the largest is a `sculpt-fragment` warning on the line of the primitive owning its centroid, giving its size and its gap to the largest piece, with a fix naming the resolution or thickness that keeps it joined, or how far to move the primitive; the shells of `surface: separate` groups are meant to stand apart and are not counted. A `sculpt-thin-feature` warning stays a warning only for a primitive that owns a fragment or no vertex, and becomes an info for one that came out whole, and a union primitive owning no vertex is a `sculpt-primitive-buried` info.
 
+## Reference comparison
+
+A reference file (`*.reference.yaml`) is kiln's own format, like a sculpt file: it ties orthographic reference images, such as a concept sheet's front and side views, to the model's space, so `kiln compare` can show where a model departs from them in metres rather than by eye.
+
+<!-- kiln: blob.reference.yaml -->
+```yaml
+version: 1
+views:
+  - view: front
+    image: refs/blob-sheet.png
+    rect: [0, 0, 512, 512]
+    metresPerPixel: 0.0025
+    anchor:
+      pixel: [256, 480]
+      point: [0, 0, 0]
+  - view: right
+    image: refs/blob-sheet.png
+    rect: [512, 0, 512, 512]
+    metresPerPixel: 0.0025
+    anchor:
+      pixel: [256, 480]
+    background: '#f4f1ea'
+```
+
+```sh
+kiln compare blob.sculpt.yaml blob.reference.yaml -json
+kiln compare bike.scene.yaml bike.reference.yaml -target pelican -o out/pelican-compare.png
+```
+
+Each entry of `views` is one orthographic view: `view` is `front`, `back`, `right`, `left`, `top` or `bottom`, each at most once; `image` is a PNG or JPEG, relative to the reference file; `rect` is an optional `[x, y, w, h]` sub-rectangle of it in pixels (the whole image by default), at most 2048 px a side, so one sheet can hold several views, each with its own scale; `metresPerPixel` is the world size of one pixel; `anchor.pixel` is where `anchor.point` (a scene point, or a sculpt-space point; the origin by default) falls in the rectangle, in pixels from its top-left corner, counting pixel edges, so `[256, 480]` is the corner shared by four pixels; and `background` is the colour around the subject in an image without alpha, the rectangle's top-left pixel by default. The point's component along the view axis is ignored. An `iso` view is refused: a perspective drawing has no single scale, and a reference compared pixel for pixel must be orthographic, which perspective concept art, or a sheet whose views are drawn at different scales without their own `rect` and `metresPerPixel`, is not.
+
+The framing is explicit only. The view shows `w * metresPerPixel` by `h * metresPerPixel` metres around the anchor, and nothing is fitted to the model's bounds, as `-view` and `kiln views` do: a model 10% too tall shows 10% too tall instead of being scaled back into the frame. The image's axes in each view are:
+
+| View | Image right | Image up |
+| --- | --- | --- |
+| `front` | +x | +y |
+| `back` | -x | +y |
+| `right` | -z | +y |
+| `left` | +z | +y |
+| `top` | +x | -z |
+| `bottom` | +x | +z |
+
+The reference's silhouette is its pixels with alpha of at least 128 when any pixel of the rectangle is not opaque. Otherwise it is everything a flood fill from the rectangle's border, over pixels within 32 of `background` on every channel, does not reach, so the inside of a closed outline counts as solid while an outline with a gap lets the fill leak inside. The model's silhouette is exact and single-sampled: a scene through the object-ID pass, every visible object included (so pass `-target <id>` when the scene has a ground or a backdrop, which would otherwise fill the frame); a sculpt through its field itself, in sculpt space, before smoothing, which can differ from the exported mesh by up to about one voxel. A sculpt exported with `-center`, `-ground` or `-normalize-size` has other coordinates than its sculpt space, so compare the scene that places the `.glb` instead. The model is compared at its rest pose.
+
+For each view `kiln compare` reports, in metres and square metres along the world axes, keyed by axis:
+
+- `iou`: the shared pixels over the pixels of either silhouette.
+- `area`: the reference's and the model's, and the model's `delta` from the reference in m² and in percent.
+- `extent`: the reference's and the model's `[min, max]` on the view's two axes.
+- `edges`: how far the model reaches past the reference in each direction, such as `"+y": 0.12` when it is 12 cm too tall at the top and `"-x": -0.01` when it stops 1 cm short on the left.
+- `size`: the model's extent over the reference's on each axis, and `centroidDelta` the model's centroid minus the reference's.
+- `regions`: the connected places where the silhouettes disagree, at most 16, largest first (`regionsOmitted` counts the rest): `over` where the model sticks out past the reference and `under` where it falls short of it, each with its `area`, its `depth` (the farthest its pixels are from the other silhouette), its `centroid`, its `pixel` (its deepest pixel, where the overlay prints its `id`), its `direction` (the unit vector from the nearest pixel of the other silhouette to the deepest: where the model sticks out, or where it must grow), and its `part`. A region less than 2 pixels deep is edge noise, such as a thick outline stroke, and is left out of the list, though it still counts in `iou` and `area`.
+
+`part` is read at a model pixel: the deepest pixel of an over region, and the model pixel nearest the deepest pixel of an under region. In a scene it is the `object` whose id colour the pixel has (or `ambiguous` with every id when two ids hash to one colour) and the surface `point`; in a sculpt it is the surface `point` and the two `primitives` whose own distance there is smallest, each with its `path` (`primitives[i]`, or `primitives[i]#j` for a repeat's copy), the `line` it is written on, whether its `mirrored` reflection is the nearer, and that `distance`. It is the nearest surface, not a cause: a gap in a smooth blend may belong to a neighbour, which is why two primitives are listed.
+
+The overlay sheet, `out/<input name>-compare.png` unless `-o` says otherwise, has one tile per view at the rectangle's size, labelled with the view and its IoU: the reference in grey, the pixels both share darker grey, the model's overshoot red, its shortfall blue, a dark 1 px outline round the model, and each listed region's id at its deepest pixel. The command exits 1 only on errors; the metrics are not judged against a threshold.
+
 ## Common mistakes
 
 This scene has five of them:
@@ -1203,7 +1262,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, and `render` draws.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, `render` draws, and `compare` compares a model with a reference file.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -1275,3 +1334,6 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-empty-group` | build | warning | A sculpt declares a blend group no primitive joins with `group`, so the group changes nothing. The fix is `group: <name>` on the primitives that belong to it, or dropping the group. |
 | `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |
 | `export-attribute-dropped` | export | warning | The output file cannot carry something the meshes have: an `.obj` or `.stl` writes no materials, so it drops every material map, the base colour map included, as well as skins (the rest pose is written) and vertex colours, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped of the meshes and their materials, such as a KTX2-only texture or a custom shader. `kiln mesh` writes the visible meshes only, so the cameras, lights and other scene objects it leaves out are not reported. |
+| `reference-invalid` | compare | error | `kiln compare` refused a reference file's view: an unknown view or `iso`, a view listed twice, no views, an image that is missing or cannot be decoded, a `metresPerPixel` that is not positive, a `rect` that is not four values, reaches outside the image or is more than 2048 px a side (an image without `rect` too), an `anchor.pixel` that is not two values or an `anchor.point` not three, or a `background` that is not `'#rrggbb'`. Nothing is compared. |
+| `reference-mask` | compare | warning | A reference view's silhouette covers less than 0.5% or more than 95% of its rectangle: the background was probably not told apart from the subject (a wrong `background`, or an outline with a gap the fill leaked through). The fix is an alpha channel, the right `background`, or a closed outline. |
+| `reference-clipped` | compare | warning | The model reaches the edge of a view's rectangle, so its area and extent there are cut off. The fix is a wider `rect` or a larger `metresPerPixel`, a corrected anchor, or `-target` for a scene with a ground or backdrop. |

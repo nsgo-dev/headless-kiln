@@ -31,6 +31,7 @@ const (
 	StageBake    = "bake"
 	StageMesh    = "mesh"
 	StageExport  = "export"
+	StageCompare = "compare"
 )
 
 // Codes. A code is a stable kebab-case id that agents and tests match on; its meaning never changes once released.
@@ -125,6 +126,11 @@ const (
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 	CodeSculptFragment            = "sculpt-fragment"
 	CodeSculptPrimitiveBuried     = "sculpt-primitive-buried"
+
+	// reference comparison
+	CodeReferenceInvalid = "reference-invalid"
+	CodeReferenceMask    = "reference-mask"
+	CodeReferenceClipped = "reference-clipped"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

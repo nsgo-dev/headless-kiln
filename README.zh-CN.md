@@ -28,6 +28,7 @@ agent 用 NSGo Game 的场景文件描述场景，用 NSGo Game 的时间线过�
 - `kiln uv` 导出 2D `[0,1]` UV 线框布局图并审计 UV 覆盖率、重叠率、越界及零面积 UV 三角形。
 - `kiln scopes` 分析 PNG、EXR 与 HDR 图像的曝光、亮度分位、高光/暗部裁切、饱和度及动态范围，并可选生成 RGB/亮度直方图。
 - `kiln diff` 逐像素对比两张 PNG 渲染图，输出差异指标（`MAE`、`PSNR`、差异包围盒）及可选的 `A | B | DIFF` 可视化热力图。
+- `kiln compare` 按 `*.reference.yaml` 文件（[格式说明](docs/authoring.md)）中声明的正交参考图衡量场景或雕刻：以参考图自身的比例与锚点取景、不自动构图，逐视图报告 IoU、面积、范围、各边以米计的超出量，以及多出与缺少区域的深度和所属的场景对象或雕刻图元，并输出带标注的叠加对比图。
 - `kiln schema` 输出场景格式的 JSON Schema。
 
 每个命令都支持 `-json`，此时 stdout 上恰好输出一个 JSON 文档，失败时也是如此。

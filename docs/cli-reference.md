@@ -454,6 +454,20 @@ kiln diff [flags] <a.png> <b.png>
 | `-o file` |  | optional output PNG file for a labelled A \| B \| DIFF visual comparison image |
 | `-threshold N` |  | per-channel tolerance N (0-255): pixels within N on every channel count as identical |
 
+## kiln compare
+
+Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts.
+
+```sh
+kiln compare [flags] <scene.yaml | file.sculpt.yaml> <file.reference.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output overlay sheet PNG file (default out/\<input name>-compare.png) |
+| `-target id` |  | compare only this scene object id and its descendants (scenes only); use it when the scene has a ground or backdrop |
+
 ## kiln inspect
 
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic; CPU only unless -render.

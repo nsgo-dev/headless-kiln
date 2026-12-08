@@ -122,27 +122,9 @@ func ViewCamera(bounds math3d.AABB, view string, aspect float32) (*scene3d.Camer
 	size := bounds.Size()
 	radius := max(size.Len()*0.5, 0.25)
 
-	var dir, up math3d.Vec3
-	ortho := true
-	switch view {
-	case ViewFront:
-		dir, up = math3d.Vec3{Z: 1}, math3d.Vec3{Y: 1}
-	case ViewBack:
-		dir, up = math3d.Vec3{Z: -1}, math3d.Vec3{Y: 1}
-	case ViewRight:
-		dir, up = math3d.Vec3{X: 1}, math3d.Vec3{Y: 1}
-	case ViewLeft:
-		dir, up = math3d.Vec3{X: -1}, math3d.Vec3{Y: 1}
-	case ViewTop:
-		dir, up = math3d.Vec3{Y: 1}, math3d.Vec3{Z: -1}
-	case ViewBottom:
-		dir, up = math3d.Vec3{Y: -1}, math3d.Vec3{Z: 1}
-	case ViewIso:
-		dir = math3d.Vec3{X: 1, Y: 0.75, Z: 1}.Norm()
-		up = math3d.Vec3{Y: 1}
-		ortho = false
-	default:
-		return nil, fmt.Errorf("unknown view %q (want front, back, right, left, top, bottom or iso)", view)
+	dir, up, ortho, err := viewBasis(view)
+	if err != nil {
+		return nil, err
 	}
 
 	if ortho {
@@ -154,6 +136,27 @@ func ViewCamera(bounds math3d.AABB, view string, aspect float32) (*scene3d.Camer
 		return cam, nil
 	}
 	return perspectiveFramingCamera(bounds, dir, up, 40, aspect, 1.15), nil
+}
+
+// viewBasis is the named viewpoint's direction from the subject to the camera, its up vector, and whether it is orthographic: every preset but iso is.
+func viewBasis(view string) (dir, up math3d.Vec3, ortho bool, err error) {
+	switch view {
+	case ViewFront:
+		return math3d.Vec3{Z: 1}, math3d.Vec3{Y: 1}, true, nil
+	case ViewBack:
+		return math3d.Vec3{Z: -1}, math3d.Vec3{Y: 1}, true, nil
+	case ViewRight:
+		return math3d.Vec3{X: 1}, math3d.Vec3{Y: 1}, true, nil
+	case ViewLeft:
+		return math3d.Vec3{X: -1}, math3d.Vec3{Y: 1}, true, nil
+	case ViewTop:
+		return math3d.Vec3{Y: 1}, math3d.Vec3{Z: -1}, true, nil
+	case ViewBottom:
+		return math3d.Vec3{Y: -1}, math3d.Vec3{Z: 1}, true, nil
+	case ViewIso:
+		return math3d.Vec3{X: 1, Y: 0.75, Z: 1}.Norm(), math3d.Vec3{Y: 1}, false, nil
+	}
+	return math3d.Vec3{}, math3d.Vec3{}, false, fmt.Errorf("unknown view %q (want front, back, right, left, top, bottom or iso)", view)
 }
 
 // FrameCameraOn repositions (and resizes orthoHeight if orthographic) a copy of cam to tightly frame bounds while keeping cam's viewing direction and projection kind.
