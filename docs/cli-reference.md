@@ -473,6 +473,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
+| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22 |
 
 ## kiln cad
 

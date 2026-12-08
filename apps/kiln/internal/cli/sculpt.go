@@ -86,6 +86,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		preview       string
 		previewBy     string
 		fast          bool
+		view          string
 		resolution    int
 		smoothIters   int
 		decimate      float64
@@ -107,6 +108,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.StringVar(&previewBy, "preview-by", "", "colour the -preview by the `owner` of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image")
+	fs.StringVar(&view, "view", "", "look at the -preview from the `preset` front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
@@ -153,6 +155,17 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if previewBy != "" && preview == "" {
 			return usagef("-preview-by colours the -preview, so it needs -preview <file>")
+		}
+		var viewPreset string
+		var viewAz, viewEl float32
+		if view != "" {
+			if preview == "" {
+				return usagef("-view turns the -preview, so it needs -preview <file>")
+			}
+			var err error
+			if viewPreset, viewAz, viewEl, err = parseSculptView(view); err != nil {
+				return err
+			}
 		}
 		colorTexSize, err := parseTextureSize("-color-texture", colorTexture)
 		if err != nil {
@@ -511,7 +524,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
 			}
 			if preview != "" {
-				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
+				aspect := float32(prevSz.W) / float32(prevSz.H)
+				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, aspect)
+				switch {
+				case viewPreset != "":
+					if cam, err = scene.ViewCamera(wb, viewPreset, aspect); err != nil {
+						return err
+					}
+				case view != "":
+					cam = scene.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+				}
 				var img *image.RGBA
 				if previewBy == "" {
 					if fast {
@@ -535,7 +557,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					})
 					placeLegend(sc, cam, prevSz, ids, legend)
 					doc.Legend = strings.TrimSuffix(preview, filepath.Ext(preview)) + ".legend.json"
-					lb, err := json.MarshalIndent(sculptLegend{By: previewBy, Preview: preview, Width: prevSz.W, Height: prevSz.H, Owners: legend}, "", "  ")
+					lb, err := json.MarshalIndent(sculptLegend{By: previewBy, View: view, Preview: preview, Width: prevSz.W, Height: prevSz.H, Owners: legend}, "", "  ")
 					if err != nil {
 						return err
 					}
@@ -563,9 +585,36 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
+// parseSculptView reads a sculpt -view: a viewpoint preset, side naming the right view, or az,el in degrees for the studio camera's orbit.
+func parseSculptView(s string) (preset string, az, el float32, err error) {
+	if !strings.Contains(s, ",") {
+		if s == "side" {
+			return scene.ViewRight, 0, 0, nil
+		}
+		if !scene.ValidView(s) {
+			return "", 0, 0, usagef("-view must be front, back, right, side, left, top, bottom, iso or az,el in degrees, got %q", s)
+		}
+		return s, 0, 0, nil
+	}
+	parts := strings.Split(s, ",")
+	if len(parts) != 2 {
+		return "", 0, 0, usagef("-view expects a preset or az,el in degrees, got %q", s)
+	}
+	a, e1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	e, e2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if e1 != nil || e2 != nil || math.IsNaN(a) || math.IsInf(a, 0) || math.IsNaN(e) || math.IsInf(e, 0) {
+		return "", 0, 0, usagef("-view angles must be finite numbers, got %q", s)
+	}
+	if e < -89 || e > 89 {
+		return "", 0, 0, usagef("-view elevation must be between -89 and 89 degrees, got %v", e)
+	}
+	return "", float32(a), float32(e), nil
+}
+
 // sculptLegend is the <preview>.legend.json of a -preview-by preview.
 type sculptLegend struct {
 	By      string                    `json:"by"`
+	View    string                    `json:"view,omitempty"`
 	Preview string                    `json:"preview"`
 	Width   int                       `json:"width"`
 	Height  int                       `json:"height"`
