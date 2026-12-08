@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -34,7 +33,7 @@ primitives:
         dir: [0, 1, 0]
 `
 
-// TestSculptNormalMapGLB bakes the ribbed ball's normal layer at 128 texels: the .glb carries a 128x128 normalTexture and TANGENT on every primitive, -json reports normalMap, and the clay preview shows the ribs, held by testdata/golden/sculpt-normal-map.png at 64x36.
+// TestSculptNormalMapGLB bakes the ribbed ball's normal layer at 128 texels: the .glb carries a 128x128 normalTexture and TANGENT on every primitive, -json reports normalMap, and the clay preview shows the ribs: it differs clearly from the preview of the same ball with the layer unbaked.
 func TestSculptNormalMapGLB(t *testing.T) {
 	dir := t.TempDir()
 	preview := filepath.Join(dir, "ball.png")
@@ -75,7 +74,27 @@ func TestSculptNormalMapGLB(t *testing.T) {
 			}
 		}
 	}
-	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "sculpt-normal-map.png"), readPNG(t, preview), pixelTolerance)
+	// The baked map follows the chart packing, which fused multiply-adds shift between architectures, so no pixel golden holds it across GOARCH; instead the preview must differ clearly from the same ball with the layer left unbaked, where the ribs exist nowhere.
+	flatPreview := filepath.Join(dir, "flat.png")
+	sculptIn(t, dir, "flat", strings.ReplaceAll(ribbedBallYAML, "%s", "normal"), filepath.Join(dir, "flat.glb"), "-normal-map", "off", "-preview", flatPreview, "-size", "64x36")
+	ribbed, flat := readPNG(t, preview), readPNG(t, flatPreview)
+	// The preview has an opaque backdrop, so the ball is where the unbaked preview differs from its corner pixel.
+	var changed, covered int
+	for i := 0; i+3 < len(flat.Pix); i += 4 {
+		if flat.Pix[i] == flat.Pix[0] && flat.Pix[i+1] == flat.Pix[1] && flat.Pix[i+2] == flat.Pix[2] {
+			continue
+		}
+		covered++
+		for c := range 3 {
+			if d := int(ribbed.Pix[i+c]) - int(flat.Pix[i+c]); d > 8 || d < -8 {
+				changed++
+				break
+			}
+		}
+	}
+	if covered == 0 || changed*3 < covered {
+		t.Errorf("baked normal map changes %d of the ball's %d preview pixels by more than 8, want at least a third (about two thirds on arm64 and amd64): the ribs do not show", changed, covered)
+	}
 }
 
 // TestSculptNormalMapUnbaked checks the sculpt-detail-unbaked warning when a normal layer is not baked, with -normal-map off and for an .obj, and that auto bakes the normal layer into a .glb, starting at 1024, but bakes nothing for mesh detail alone.
