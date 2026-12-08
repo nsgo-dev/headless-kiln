@@ -243,8 +243,11 @@ kiln sprite [flags] <scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml) to bake every frame per direction |
+| `-atlas-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read |
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
+| `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
+| `-filter filter` | `area` | -pixel-art downsample filter: area (mean of each NxN block) or nearest (its centre pixel) |
 | `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
 | `-fps N` | `12` | frames per second N of -anim (1-240) |
 | `-hide ids` |  | comma-separated object ids to hide |
@@ -254,6 +257,11 @@ kiln sprite [flags] <scene.yaml>
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png); writes sibling .json atlas |
 | `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |
+| `-outline #rrggbb` |  | -pixel-art 1px outline colour #rrggbb drawn around each sprite's opaque pixels |
+| `-oversample N` | `4` | internal render factor N (1-8) of -pixel-art |
+| `-palette N` |  | -pixel-art palette: a colour count N (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, or .png of its colours) |
+| `-pixel-art` |  | pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline |
+| `-pot` |  | round the sheet's width and height up to powers of two |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-size WxH` | `64x64` | per-frame sprite cell size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
@@ -261,6 +269,7 @@ kiln sprite [flags] <scene.yaml>
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-transparent` | `true` | write background as alpha 0 in the spritesheet PNG |
+| `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
 
 ## kiln material
 
