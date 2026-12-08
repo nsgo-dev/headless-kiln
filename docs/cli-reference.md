@@ -72,7 +72,7 @@ kiln render [flags] <scene.yaml>
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
@@ -143,7 +143,7 @@ kiln frames [flags] <scene.yaml>
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
@@ -183,7 +183,7 @@ kiln views [flags] <scene.yaml>
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
@@ -382,10 +382,12 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
+| `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
+| `-preview-by owner` |  | colour the -preview by the owner of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image |
 | `-resolution resolution` |  | override voxel grid resolution along the longest axis (12-1024; 0 uses file value or 48) |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
-| `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) |
+| `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
 
@@ -482,11 +484,11 @@ kiln inspect [flags] <scene.yaml>
 | `-pick x,y[;x2,y2...]` |  | semicolon-separated screen pixel coordinates x,y\[;x2,y2...\] in -size to raycast against exact mesh triangles |
 | `-render` |  | also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core and costs about 8 us per pixel on 12 cores: 960x540 takes about 4 s per frame, 480x270 about 1 s |
+| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skins` |  | add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
-| `-topology` |  | audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding) |
+| `-topology` |  | audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
 | `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
 | `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera |
 

@@ -17,8 +17,8 @@ import (
 // sculptRootName is the name of the root node WrapSculptAsScene puts the mesh and the bones under, which a bone may not take, since a glTF node path names a node by its unique name.
 const sculptRootName = "main"
 
-// compileSculptBones validates doc.Bones and returns them compiled, with a name-to-index map. Each bone needs a unique name without '/' or '#' that is neither the sculpt's mesh node nor its root node, a parent declared before it, and a head distinct from its tail; there are at most render3d.MaxSkinJoints bones.
-func compileSculptBones(doc *SculptDoc) ([]sculptBone, map[string]int, error) {
+// compileSculptBones validates doc.Bones and returns them compiled, with a name-to-index map. Each bone needs a unique name without '/' or '#' that is neither the sculpt's mesh node nor its root node, a parent declared before it, and a head distinct from its tail; there are at most render3d.MaxSkinJoints bones. A bone with a frame has its head and tail read in that frame.
+func compileSculptBones(doc *SculptDoc, frames *sculptFrames) ([]sculptBone, map[string]int, error) {
 	if len(doc.Bones) == 0 {
 		return nil, nil, nil
 	}
@@ -62,8 +62,16 @@ func compileSculptBones(doc *SculptDoc) ([]sculptBone, map[string]int, error) {
 			}
 			parent = pi
 		}
+		head, tail := b.Head, b.Tail
+		xf, err := frames.xform(field("frame"), b.Frame)
+		if err != nil {
+			return nil, nil, err
+		}
+		if xf != nil {
+			head, tail = xf.point(head), xf.point(tail)
+		}
 		byName[name] = len(bones)
-		bones = append(bones, sculptBone{name: name, parent: parent, head: b.Head, tail: b.Tail})
+		bones = append(bones, sculptBone{name: name, parent: parent, head: head, tail: tail})
 	}
 	return bones, byName, nil
 }
@@ -94,6 +102,9 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[sculptRootName] == nil {
 		return out, errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
+	}
+	if f.HasShells() && sc.sculptShellTags == nil {
+		return out, errors.New("sculpt skin: a sculpt with separate shells must be painted by PaintSculpt first")
 	}
 	inv, ok := toWorld.Inverse()
 	if !ok {
@@ -144,7 +155,8 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 			ws := newSculptWeightScratch(f)
 			for v := lo; v < hi; v++ {
 				q := inv.TransformPoint(p.Mesh.Positions[v])
-				ps.Joints[v], ps.Weights[v] = f.boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
+				// A vertex takes its weights from the surface it came from: the main solid, or its separate shell.
+				ps.Joints[v], ps.Weights[v] = f.surfaceField(sc.shellTag(pi, v)).boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
 			}
 		})
 		for v, js := range ps.Joints {

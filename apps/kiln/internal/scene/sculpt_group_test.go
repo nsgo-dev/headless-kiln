@@ -350,7 +350,7 @@ func TestSculptGroupBoundHolds(t *testing.T) {
 				if got := f.sdfOf(&keep, x, y, z); got != whole {
 					t.Fatalf("sculpt %d: the %d kept of %d primitives give %v, the whole fold %v", n, len(keep.prims), len(f.prims), got, whole)
 				}
-				f.blendOf(&ckeep, x, y, z, 0, w, nil, false)
+				f.blendOf(&ckeep, x, y, z, 0, w, nil, blendColour)
 				f.Blend(x, y, z, 0, full, nil, false)
 				if !slices.Equal(w, full) {
 					t.Fatalf("sculpt %d at %v: the colour weights over the %d kept primitives %v differ from Blend's %v", n, [3]float64{x, y, z}, len(ckeep.prims), w, full)

@@ -402,7 +402,7 @@ func TestSculptFieldBakeMatchesBlend(t *testing.T) {
 		}
 		keep.reset()
 		f.colorBound(c[0], c[1], c[2], reach, &keep)
-		f.blendOf(&keep, p[0], p[1], p[2], 0, w, nil, false)
+		f.blendOf(&keep, p[0], p[1], p[2], 0, w, nil, blendColour)
 		f.Blend(p[0], p[1], p[2], 0, full, nil, false)
 		if !slices.Equal(w, full) {
 			t.Fatalf("at %v the colour weights over the brick's %d candidates differ from Blend's over all %d primitives", p, len(keep.prims), f.Primitives())

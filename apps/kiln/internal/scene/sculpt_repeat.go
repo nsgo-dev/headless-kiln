@@ -2,6 +2,7 @@ package scene
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -140,12 +141,36 @@ func sculptEase(ease string, u float64) float64 {
 	return u
 }
 
-// expandedPrim is one primitive of the expanded list CompileSculpt folds: an authored primitive, or one copy of a repeated one. path is the field path diagnostics name it by, "primitives[i]" or "primitives[i]#j"; src is i, and xf the copy's transform (nil for a primitive without repeat).
+// expandedPrim is one primitive of the expanded list CompileSculpt folds: an authored primitive, or one copy of a repeated one. path is the field path diagnostics name it by, "primitives[i]" or "primitives[i]#j"; src is i, xf the transform from the authored primitive to sculpt space, the copy's and then its frame's (nil for neither), and frame the frame's alone (nil for none).
 type expandedPrim struct {
-	p    SculptPrimitive
-	path string
-	src  int
-	xf   *repeatXform
+	p     SculptPrimitive
+	path  string
+	src   int
+	xf    *repeatXform
+	frame *repeatXform
+}
+
+// frameDir turns a snap's dir, written in the primitive's frame, into sculpt space; its gap and reach stay sculpt metres.
+func (e *expandedPrim) frameDir(s *resolvedSnap) {
+	if e.frame != nil && s != nil && s.hasDir {
+		s.dir = e.frame.dir(s.dir)
+	}
+}
+
+// scalePoints gives the primitive's tube points their own copy with radii and widths scaled by xf, and a generated tube's radius and width curves with them.
+func (e *expandedPrim) scalePoints() {
+	if len(e.p.Points) == 0 || e.xf == nil || !e.xf.geom {
+		return
+	}
+	pts := make([]SculptTubePoint, len(e.p.Points))
+	for k, q := range e.p.Points {
+		q.Radius, q.Width = e.xf.length(q.Radius), e.xf.length(q.Width)
+		pts[k] = q
+	}
+	e.p.Points = pts
+	if e.p.curves != nil {
+		e.p.curves = e.p.curves.scaled(e.xf.length(1))
+	}
 }
 
 // sub is the field path of key (and any further parts) under the expanded primitive.
@@ -181,8 +206,8 @@ func repeatPivot(p *SculptPrimitive) [3]float64 {
 	return p.Pos
 }
 
-// expandSculptPrimitives validates every repeat and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. A tube copy's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot.
-func expandSculptPrimitives(doc *SculptDoc) ([]expandedPrim, error) {
+// expandSculptPrimitives validates every repeat and every tube written with from, and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. frameOf gives primitive i's frame transform, which applies after the repeat: a repeat steps in frame coordinates. A tube's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot.
+func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error)) ([]expandedPrim, error) {
 	total := 0
 	lastRepeat := -1
 	for i := range doc.Primitives {
@@ -195,13 +220,27 @@ func expandSculptPrimitives(doc *SculptDoc) ([]expandedPrim, error) {
 		}
 		total++
 	}
+	profiles, err := compileSculptProfiles(doc)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]expandedPrim, 0, min(total, SculptMaxExpandedPrimitives))
 	for i := range doc.Primitives {
 		p := doc.Primitives[i]
 		path := loaderr.Path("primitives", i)
+		// A tube written with from becomes the tube of the points it generates before anything reads its points: its repeat pivots about their centroid and scales their radii.
+		if err := resolveTubeParams(path, &p, profiles); err != nil {
+			return nil, err
+		}
+		frame, err := frameOf(i, &p)
+		if err != nil {
+			return nil, err
+		}
 		r := p.Repeat
 		if r == nil {
-			out = append(out, expandedPrim{p: p, path: path, src: i})
+			e := expandedPrim{p: p, path: path, src: i, xf: frame, frame: frame}
+			e.scalePoints()
+			out = append(out, e)
 			continue
 		}
 		field := func(key string) string { return loaderr.Path("primitives", i, "repeat", key) }
@@ -261,21 +300,73 @@ func expandSculptPrimitives(doc *SculptDoc) ([]expandedPrim, error) {
 			}
 			cp := p
 			cp.Repeat = nil
-			if len(p.Points) > 0 && xf.geom {
-				cp.Points = make([]SculptTubePoint, len(p.Points))
-				for k, q := range p.Points {
-					q.Radius, q.Width = xf.length(q.Radius), xf.length(q.Width)
-					cp.Points[k] = q
-				}
-			}
-			out = append(out, expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, xf: xf})
+			e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, xf: composeXform(frame, xf), frame: frame}
+			e.scalePoints()
+			out = append(out, e)
 		}
 	}
 	return out, nil
 }
 
-// sculptFindField places a sculpt field path in data: a repeated copy's path, "primitives[i]#j" and what follows it, is placed on the authored primitive's key, and the copy itself on its repeat.
+// sculptNameRE is the form of a primitive's name.
+var sculptNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// sculptPrimitiveNames validates the names of doc's primitives, each optional, of sculptNameRE's form and unique, and returns them indexed like doc.Primitives.
+func sculptPrimitiveNames(doc *SculptDoc) ([]string, error) {
+	names := make([]string, len(doc.Primitives))
+	seen := map[string]int{}
+	for i := range doc.Primitives {
+		n := doc.Primitives[i].Name
+		if n == "" && !doc.Primitives[i].keys["name"] {
+			continue
+		}
+		field := loaderr.Path("primitives", i, "name")
+		if !sculptNameRE.MatchString(n) {
+			return nil, sculptFieldErrFix(field, "use letters, digits, _, . and - only", "a primitive's name is made of letters, digits, _, . and -, got %q", n)
+		}
+		if j, dup := seen[n]; dup {
+			return nil, sculptFieldErrFix(field, "give each primitive its own name", "primitives[%d] is already named %q", j, n)
+		}
+		seen[n] = i
+		names[i] = n
+	}
+	return names, nil
+}
+
+// labelSculptPath prints the name of the primitive a field path starts with after its index, so "primitives[3]#2.radius" of a primitive named wing reads "primitives[3]#2(wing#2).radius"; a path of anything else, or of a primitive without a name, is returned as it is. names is indexed like the file's primitives list.
+func labelSculptPath(path string, names []string) string {
+	rest, ok := strings.CutPrefix(path, "primitives[")
+	if !ok {
+		return path
+	}
+	end := strings.IndexByte(rest, ']')
+	if end < 0 {
+		return path
+	}
+	i, err := strconv.Atoi(rest[:end])
+	if err != nil || i < 0 || i >= len(names) || names[i] == "" {
+		return path
+	}
+	head := len("primitives[") + end + 1
+	copyEnd := head
+	if copyEnd < len(path) && path[copyEnd] == '#' {
+		copyEnd++
+		for copyEnd < len(path) && path[copyEnd] >= '0' && path[copyEnd] <= '9' {
+			copyEnd++
+		}
+	}
+	return path[:copyEnd] + "(" + names[i] + path[head:copyEnd] + ")" + path[copyEnd:]
+}
+
+// label is field path p with its primitive's name, as labelSculptPath prints it.
+func (f *SculptField) label(p string) string { return labelSculptPath(p, f.names) }
+
+// sculptLabelRE matches the name labelSculptPath adds to a path.
+var sculptLabelRE = regexp.MustCompile(`\([A-Za-z0-9_.#-]*\)`)
+
+// sculptFindField places a sculpt field path in data, also one labelSculptPath has named: a repeated copy's path, "primitives[i]#j" and what follows it, is placed on the authored primitive's key, and the copy itself on its repeat.
 func sculptFindField(data []byte, field string) (line, col int) {
+	field = sculptLabelRE.ReplaceAllString(field, "")
 	head, rest, ok := strings.Cut(field, "#")
 	if !ok {
 		return loaderr.FindField(data, field)

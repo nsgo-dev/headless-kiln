@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -132,7 +133,7 @@ func snapEntries(n *yaml.Node, errs *[]string) [][2]*yaml.Node {
 	return own
 }
 
-// SculptSnapUse is one snapped anchor as -json reports it: the field path of the anchor (a primitive's pos, a capsule's a, or a tube point's pos), where it ended up in sculpt space, and how far the snap moved it.
+// SculptSnapUse is one snapped anchor as -json reports it: the field path of the anchor (a primitive's pos, a capsule's a, or a tube point's pos, with the primitive's name after its index when it has one), where it ended up in sculpt space, and how far the snap moved it.
 type SculptSnapUse struct {
 	Field string     `json:"field"`
 	Pos   [3]float64 `json:"pos"`
@@ -288,10 +289,15 @@ func (c *snapContext) target(rs *resolvedSnap) (*snapTarget, error) {
 		switch {
 		case g < 0:
 			order = append(order, int32(j))
+		case groups[g].separate:
+			// A separate group is not part of the main solid; snap to it with to.
 		case !placed[g]:
 			placed[g] = true
 			order = append(order, groups[g].members...)
 		}
+	}
+	if rs.to < 0 && !slices.ContainsFunc(order, func(j int32) bool { return prims[j].op != "paint" }) {
+		return nil, sculptFieldErrFix(rs.field, "snap to the group with to, or move this primitive after a primitive of the main solid", "every primitive before this one is in a separate group, so the main solid has no surface to snap to yet")
 	}
 	t := &snapTarget{f: &SculptField{prims: prims, groups: groups, order: order}, group: rs.to, before: int32(c.i)}
 	var members []int32

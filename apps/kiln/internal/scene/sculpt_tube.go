@@ -3,6 +3,7 @@ package scene
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // SculptTubePoint is one control point of a tube primitive: the centre line passes through Pos, where the cross-section is a disc of Radius swept along a segment of half-length Width (a round tube at 0, a flat ribbon above it), turned by Twist radians about the centre line.
@@ -15,7 +16,7 @@ type SculptTubePoint struct {
 	Snap *SculptSnap `yaml:"snap"`
 }
 
-// Tube limits: the control points of one tube, the straight sub-segments one span is divided into, and the sub-segments of every tube of a sculpt together, which bound the work of compiling and evaluating the field.
+// Tube limits: the control points of one tube, the straight sub-segments one span (or the piece of one between two keys of a generated tube's curves) is divided into, and the sub-segments of every tube of a sculpt together, which bound the work of compiling and evaluating the field.
 const (
 	SculptTubeMinPoints   = 2
 	SculptTubeMaxPoints   = 256
@@ -37,12 +38,19 @@ type tubeSeg struct {
 	sa, sb [3]float64
 	ba, ds [3]float64
 	b2     float64
+	// sec is the cross-section, and qa and qb the edge rounding of a lens or ellipse at each end (0 for a stadium).
+	sec    uint8
+	qa, qb float64
+	// mitreA and mitreB are whether a lens or ellipse sub-segment meets its neighbour at a and at b, where na and nb are the unit normals, along the way the tube runs, of the plane halfway between their directions; an end that meets none, an open tube's tip, is flat. cosh is the cosine of the larger half-angle a mitred end turns by, 1 with none.
+	mitreA, mitreB bool
+	na, nb         [3]float64
+	cosh           float64
 }
 
 // newTubeSeg is the sub-segment from a to b with those end values.
 func newTubeSeg(a, b [3]float64, ra, rb, wa, wb float64, sa, sb [3]float64) tubeSeg {
 	ba := sub3(b, a)
-	return tubeSeg{a: a, b: b, ra: ra, rb: rb, wa: wa, wb: wb, sa: sa, sb: sb, ba: ba, ds: sub3(sb, sa), b2: ba[0]*ba[0] + ba[1]*ba[1] + ba[2]*ba[2]}
+	return tubeSeg{a: a, b: b, ra: ra, rb: rb, wa: wa, wb: wb, sa: sa, sb: sb, ba: ba, ds: sub3(sb, sa), b2: ba[0]*ba[0] + ba[1]*ba[1] + ba[2]*ba[2], cosh: 1}
 }
 
 // tubeChunk bounds sub-segments [from, to) of a tube: every end point lies within rad of c, and pad is their largest radius plus their largest half-width.
@@ -50,20 +58,28 @@ type tubeChunk struct {
 	c        [3]float64
 	rad, pad float64
 	from, to int32
+	// cosh is the smallest of the sub-segments' cosh.
+	cosh float64
 }
 
 // compiledTube is a tube primitive divided into straight sub-segments, the field's only use of it: its distance is the hard minimum over them.
 type compiledTube struct {
 	segs   []tubeSeg
 	chunks []tubeChunk
-	// rmax is the largest radius over the control points, and tips the radius at the first and last point of an open tube (closed tubes have none).
+	// rmax is the largest radius along the tube, and tips the radius at its first and last point when it is open (closed tubes have none).
 	rmax   float64
 	tips   [2]float64
 	closed bool
+	// section is the cross-section and edge the fraction of the radius its rim keeps, for a lens or ellipse.
+	section uint8
+	edge    float64
 }
 
 // dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
 func (s *tubeSeg) dist(x, y, z float64) float64 {
+	if s.sec != tubeStadium {
+		return s.distSection(x, y, z)
+	}
 	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
 	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
 	b2 := s.b2
@@ -127,16 +143,20 @@ func (s *tubeSeg) segDist(x, y, z float64) float64 {
 	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
-// interval bounds the sub-segment's distance over the ball of radius r about (x, y, z). The distance lies between the centre-line distance less the radius and half-width and the centre-line distance less the radius, whatever the twist, and the centre-line distance changes by at most 1 per metre.
+// interval bounds the sub-segment's distance over the ball of radius r about (x, y, z). The distance lies between the centre-line distance less the radius and half-width and the centre-line distance less the radius, whatever the twist, and the centre-line distance changes by at most 1 per metre. A mitred end reaches past its end of the centre line by up to its half-angle, so there the centre-line distance counts only times cosh (distSection).
 func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 	seg := s.segDist(x, y, z)
-	return math.Max(0, seg-r) - (math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb)), seg + r - math.Min(s.ra, s.rb)
+	lo = math.Max(0, seg-r)*s.cosh - (math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb))
+	if s.sec != tubeStadium {
+		return lo, s.sectionHi(x, y, z, r, seg)
+	}
+	return lo, seg + r - math.Min(s.ra, s.rb)
 }
 
 // chunkLower is a lower bound of the distance of every sub-segment of c over the ball of radius r about (x, y, z).
 func (c *tubeChunk) lower(x, y, z, r float64) float64 {
 	d := math.Sqrt(sq(x-c.c[0]) + sq(y-c.c[1]) + sq(z-c.c[2]))
-	return math.Max(0, d-c.rad-r) - c.pad
+	return math.Max(0, d-c.rad-r)*c.cosh - c.pad
 }
 
 // eval is the tube's distance at (x, y, z), the minimum over the sub-segments segs lists, or over all of them when segs is nil. Over all of them it skips a chunk whose lower bound cannot beat the nearest sub-segment found so far, which leaves the minimum exactly as a sweep of every sub-segment gives it.
@@ -221,7 +241,7 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		{"pos", p.Pos != [3]float64{}}, {"radius", p.Radius != 0}, {"radiusB", p.RadiusB != 0}, {"tubeRadius", p.TubeRadius != 0},
 		{"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"round", p.Round != 0}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}},
 	} {
-		if p.sets(fv.key, fv.set) {
+		if p.sets(fv.key, fv.set) && !(p.generated && fv.key == "radius") {
 			return nil, sculptFieldErr(field(fv.key), "a tube reads its shape from points (each a pos, radius, width and twist), not %s; move it into the points", fv.key)
 		}
 	}
@@ -260,6 +280,20 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	}
 	if p.Closed && dist3(p.Points[n-1].Pos, p.Points[0].Pos) < sculptTubeMinGap {
 		return nil, sculptFieldErr(field("points", n-1, "pos"), "is within %g m of points[0]; a closed tube joins its last point back to the first, so drop the repeated last point", sculptTubeMinGap)
+	}
+	sec, err := tubeSection(field("section"), p.Section)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkEdge(field("edge"), p.Edge); err != nil {
+		return nil, err
+	}
+	edge := sculptDefaultEdge
+	if p.Edge != nil {
+		if sec == tubeStadium {
+			return nil, sculptFieldErrFix(field("edge"), "set section: lens or ellipse, or drop edge", "a stadium section is rounded by its radius, so it has no edge")
+		}
+		edge = *p.Edge
 	}
 	var up [3]float64
 	if p.Up != nil {
@@ -357,9 +391,18 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		return pos, unit3(sub3(h.p1, h.p0))
 	}
 
+	// radiusAt, widthAt and twistAt are the values on span s at u: the points' own, interpolated between them, or for a tube written with from its curves at t = (s + u) / (n - 1), the fraction of its length (its points lie evenly along it), so a key between two points is kept rather than smoothed over by the points' interpolation.
 	radius := monotoneProfile(p.Points, p.Closed, func(q SculptTubePoint) float64 { return q.Radius })
 	width := monotoneProfile(p.Points, p.Closed, func(q SculptTubePoint) float64 { return q.Width })
 	twist := monotoneProfile(p.Points, p.Closed, func(q SculptTubePoint) float64 { return q.Twist })
+	radiusAt, widthAt, twistAt := radius.at, width.at, twist.at
+	gen := p.curves
+	if gen != nil {
+		tOf := func(s int, u float64) float64 { return (float64(s) + u) / float64(n-1) }
+		radiusAt = func(s int, u float64) float64 { return gen.radius.at(tOf(s, u)) }
+		widthAt = func(s int, u float64) float64 { return gen.width.at(tOf(s, u)) }
+		twistAt = func(s int, u float64) float64 { return gen.twist.at(tOf(s, u)) }
+	}
 
 	// Samples along the centre line: the sub-segments' end points, shared between neighbours.
 	type sample struct {
@@ -368,30 +411,44 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	}
 	samples := make([]sample, 0, spans+1)
 	total := used
+	var breaks []float64
 	for s := range spans {
 		h := &curves[s]
-		var turn float64
-		_, prev := at(h, 0)
-		for k := 1; k < 64; k++ {
-			_, tk := at(h, float64(k)/63)
-			turn += math.Acos(clampF64(dot3(prev, tk), -1, 1))
-			prev = tk
+		// A span is divided at every key of a generated tube's curves inside it, where the curve may turn sharply, and each piece between into as many sub-segments as its turn, twist, radius and width ask for.
+		breaks = append(breaks[:0], 0)
+		if gen != nil {
+			breaks = gen.keysIn(float64(s)/float64(n-1), float64(s+1)/float64(n-1), breaks)
+			slices.Sort(breaks)
+			breaks = slices.Compact(breaks)
 		}
-		turnDeg := turn * 180 / math.Pi
-		twistDeg := math.Abs(twist.at(s, 1)-twist.at(s, 0)) * 180 / math.Pi
-		segs := int(math.Ceil(turnDeg/2-1e-9)) + int(math.Ceil(twistDeg/5-1e-9)) + max(radius.segments(s), width.segments(s))
-		segs = min(max(segs, 1), sculptTubeMaxSpanSegs)
-		total += segs
-		if total > SculptTubeMaxSegments {
-			return nil, sculptFieldErr(field("points"), "the sculpt's tubes need %d or more straight sub-segments, more than the %d kiln evaluates; use fewer points, less turn or less twist between them", total, SculptTubeMaxSegments)
-		}
-		for k := range segs + 1 {
-			if k == 0 && s > 0 {
-				continue
+		breaks = append(breaks, 1)
+		for b := 1; b < len(breaks); b++ {
+			ua, ub := breaks[b-1], breaks[b]
+			uAt := func(frac float64) float64 { return ua + (ub-ua)*frac }
+			var turn float64
+			_, prev := at(h, ua)
+			for k := 1; k < 64; k++ {
+				_, tk := at(h, uAt(float64(k)/63))
+				turn += math.Acos(clampF64(dot3(prev, tk), -1, 1))
+				prev = tk
 			}
-			u := float64(k) / float64(segs)
-			pos, tan := at(h, u)
-			samples = append(samples, sample{pos: pos, tan: tan, r: math.Max(0, radius.at(s, u)), w: math.Max(0, width.at(s, u)), tw: twist.at(s, u)})
+			turnDeg := turn * 180 / math.Pi
+			twistDeg := math.Abs(twistAt(s, ub)-twistAt(s, ua)) * 180 / math.Pi
+			valueSegs := max(profileSegments(func(u float64) float64 { return radiusAt(s, u) }, ua, ub), profileSegments(func(u float64) float64 { return widthAt(s, u) }, ua, ub))
+			segs := int(math.Ceil(turnDeg/2-1e-9)) + int(math.Ceil(twistDeg/5-1e-9)) + valueSegs
+			segs = min(max(segs, 1), sculptTubeMaxSpanSegs)
+			total += segs
+			if total > SculptTubeMaxSegments {
+				return nil, sculptFieldErr(field("points"), "the sculpt's tubes need %d or more straight sub-segments, more than the %d kiln evaluates; use fewer points, less turn or less twist between them", total, SculptTubeMaxSegments)
+			}
+			for k := range segs + 1 {
+				if k == 0 && (s > 0 || b > 1) {
+					continue
+				}
+				u := uAt(float64(k) / float64(segs))
+				pos, tan := at(h, u)
+				samples = append(samples, sample{pos: pos, tan: tan, r: math.Max(0, radiusAt(s, u)), w: math.Max(0, widthAt(s, u)), tw: twistAt(s, u)})
+			}
 		}
 	}
 	if p.Closed {
@@ -444,32 +501,53 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		sides[k] = unit3(rotateAboutAxis(sides[k], samples[k].tan, angle))
 	}
 
-	t := &compiledTube{closed: p.Closed}
-	for _, q := range p.Points {
-		t.rmax = math.Max(t.rmax, q.Radius)
+	t := &compiledTube{closed: p.Closed, section: sec}
+	if sec != tubeStadium {
+		t.edge = edge
+	}
+	// The samples, rather than the points, hold a generated tube's radius between its points; a tube written with points never exceeds them between.
+	for _, q := range samples {
+		t.rmax = math.Max(t.rmax, q.r)
 	}
 	if !p.Closed {
-		t.tips = [2]float64{p.Points[0].Radius, p.Points[n-1].Radius}
+		t.tips = [2]float64{samples[0].r, samples[len(samples)-1].r}
 	}
 	t.segs = make([]tubeSeg, len(samples)-1)
 	for k := range t.segs {
 		a, b := &samples[k], &samples[k+1]
 		t.segs[k] = newTubeSeg(a.pos, b.pos, a.r, b.r, a.w, b.w, sides[k], sides[k+1])
+		if sec != tubeStadium {
+			t.segs[k].sec, t.segs[k].qa, t.segs[k].qb = sec, edge*a.r, edge*b.r
+		}
+	}
+	if sec != tubeStadium {
+		for k := range t.segs {
+			next := k + 1
+			if next == len(t.segs) {
+				if !p.Closed {
+					break
+				}
+				next = 0
+			}
+			mitre(&t.segs[k], &t.segs[next])
+		}
 	}
 	for from := 0; from < len(t.segs); from += sculptTubeChunk {
 		to := min(from+sculptTubeChunk, len(t.segs))
 		lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 		hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 		var pad float64
+		cosh := 1.0
 		for j := from; j < to; j++ {
 			s := &t.segs[j]
+			cosh = math.Min(cosh, s.cosh)
 			for k := range 3 {
 				lo[k] = math.Min(lo[k], math.Min(s.a[k], s.b[k]))
 				hi[k] = math.Max(hi[k], math.Max(s.a[k], s.b[k]))
 			}
 			pad = math.Max(pad, math.Max(s.ra, s.rb)+math.Max(s.wa, s.wb))
 		}
-		c := tubeChunk{from: int32(from), to: int32(to), pad: pad}
+		c := tubeChunk{from: int32(from), to: int32(to), pad: pad, cosh: cosh}
 		for k := range 3 {
 			c.c[k] = (lo[k] + hi[k]) * 0.5
 		}
@@ -587,13 +665,13 @@ func (p *tubeProfile) at(s int, u float64) float64 {
 	return (2*u3-3*u2+1)*p.y[s] + (u3-2*u2+u)*p.m[s] + (-2*u3+3*u2)*p.y[k1] + (u3-u2)*p.m[k1]
 }
 
-// segments is how many straight sub-segments span s needs for a piecewise-linear profile to stay within 2% of its larger end value: the curve's largest departure from its chord, measured on 64 samples, falls with the square of the sub-segments. A linear span needs none beyond those the turn asks for.
-func (p *tubeProfile) segments(s int) int {
-	y0, y1 := p.at(s, 0), p.at(s, 1)
+// profileSegments is how many straight sub-segments the piece of a span from ua to ub needs for a piecewise-linear f to stay within 2% of its larger end value: the curve's largest departure from its chord, measured on 64 samples, falls with the square of the sub-segments. A linear piece needs none beyond those the turn asks for.
+func profileSegments(f func(u float64) float64, ua, ub float64) int {
+	y0, y1 := f(ua), f(ub)
 	var dev float64
 	for k := 1; k < 63; k++ {
-		u := float64(k) / 63
-		dev = math.Max(dev, math.Abs(p.at(s, u)-(y0+(y1-y0)*u)))
+		frac := float64(k) / 63
+		dev = math.Max(dev, math.Abs(f(ua+(ub-ua)*frac)-(y0+(y1-y0)*frac)))
 	}
 	tol := 0.02 * math.Max(math.Abs(y0), math.Abs(y1))
 	if tol <= 0 || dev <= tol {
