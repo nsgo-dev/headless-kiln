@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // Paths of the documents the tests read, from this package's directory.
@@ -167,6 +168,30 @@ func TestAuthoringSnippets(t *testing.T) {
 				t.Fatalf("authoring.md:%d: sculpt file %s takes no scene=<file>", s.line, s.file)
 			}
 			args = append([]string{"sculpt", s.file, "-o", strings.TrimSuffix(s.file, ".sculpt.yaml") + ".glb", "-json"}, s.flags...)
+		case strings.HasSuffix(s.file, ".reference.yaml"):
+			// A reference file is parsed strictly; its images are read only by kiln compare, so the guide's need not exist.
+			if s.scene != "" || s.flags != nil {
+				t.Fatalf("authoring.md:%d: reference file %s takes no scene or flags", s.line, s.file)
+			}
+			checked++
+			data, err := os.ReadFile(s.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, ds := scene.ParseReference(s.file, data)
+			got := map[string]bool{}
+			for _, d := range ds {
+				got[d.Code] = true
+				if !slices.Contains(s.expect, d.Code) {
+					t.Errorf("authoring.md:%d: %s: unexpected %s", s.line, s.file, d.String())
+				}
+			}
+			for _, c := range s.expect {
+				if !got[c] {
+					t.Errorf("authoring.md:%d: %s: ParseReference does not report %s", s.line, s.file, c)
+				}
+			}
+			continue
 		default:
 			if s.scene != "" || s.flags != nil || s.expect != nil {
 				t.Fatalf("authoring.md:%d: %s is not checked, so its marker takes no scene, flags or expect", s.line, s.file)

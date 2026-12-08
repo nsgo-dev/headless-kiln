@@ -28,6 +28,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as an NSGo Gam
 - `kiln uv` exports a 2D `[0,1]` UV wireframe layout PNG and audits UV coverage, overlaps, out-of-bounds and zero-area UV triangles.
 - `kiln scopes` measures image exposure, luminance percentiles, highlight/black clipping, saturation and dynamic range for PNG, EXR and HDR images, with an optional RGB/luminance histogram chart.
 - `kiln diff` compares two PNG renders pixel-by-pixel with metrics (`MAE`, `PSNR`, diff bounding box) and an optional labelled `A | B | DIFF` visual heatmap.
+- `kiln compare` measures a scene or sculpt against orthographic reference images declared in a `*.reference.yaml` file ([format](docs/authoring.md)): at the reference's own scale and anchor, without auto-framing, it reports each view's IoU, area, extents, per-edge overshoot in metres and the over and under regions with their depth and the scene object or sculpt primitives they belong to, and writes a labelled overlay sheet.
 - `kiln schema` prints the JSON Schema of the scene format.
 
 Every command takes `-json` and then writes exactly one JSON document to stdout, also on failure.
