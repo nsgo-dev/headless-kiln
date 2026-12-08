@@ -47,6 +47,8 @@ type sculptResult struct {
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
 	Paints []scene.SculptPaintUse `json:"paints,omitempty"`
+	// Snaps lists every anchor surface snapping moved (a primitive's pos, a capsule's a, a tube point's pos) with where it ended up in sculpt space and how far it moved, so a scene can place things against the surface.
+	Snaps []scene.SculptSnapUse `json:"snaps,omitempty"`
 	// VertexColors reports whether the mesh carries blended per-vertex colours; it is false when they were baked into ColorTexture instead.
 	VertexColors bool `json:"vertexColors"`
 	// ColorTexture reports the base-colour texture the blended colours were baked into, with -color-texture.
@@ -156,6 +158,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
+		doc.Snaps = field.Snaps()
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
 		doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)

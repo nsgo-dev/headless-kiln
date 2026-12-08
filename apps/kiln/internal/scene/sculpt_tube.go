@@ -13,6 +13,8 @@ type SculptTubePoint struct {
 	Radius float64    `yaml:"radius"`
 	Width  float64    `yaml:"width"`
 	Twist  float64    `yaml:"twist"`
+	// Snap places this point at a set distance from the solid built before the tube, overriding the tube's own snap; `snap: false` keeps the point where it is written when the tube snaps.
+	Snap *SculptSnap `yaml:"snap"`
 }
 
 // Tube limits: the control points of one tube, the straight sub-segments one span is divided into, and the sub-segments of every tube of a sculpt together, which bound the work of compiling and evaluating the field.
@@ -210,7 +212,8 @@ func (t *compiledTube) bound(centres [][3]float64, r float64, segs *[]int32) (lo
 }
 
 // compileTube validates tube primitive i and divides it into sub-segments, refusing a tube that would take the sculpt's sub-segments past SculptTubeMaxSegments, of which used are taken already.
-func compileTube(i int, p *SculptPrimitive, used int) (*compiledTube, error) {
+// snap, when not nil, moves the centre line's points after rot has turned them and before the spline is built through them, as CompileSculpt's surface snapping does.
+func compileTube(i int, p *SculptPrimitive, used int, snap func(pts [][3]float64) error) (*compiledTube, error) {
 	field := func(parts ...any) string { return loaderr.Path(append([]any{"primitives", i}, parts...)...) }
 	for _, fv := range []struct {
 		key string
@@ -288,6 +291,20 @@ func compileTube(i int, p *SculptPrimitive, used int) (*compiledTube, error) {
 		}
 		if p.Up != nil {
 			up = rotateAbout(rot, [3]float64{}, up)
+		}
+	}
+	if snap != nil {
+		if err := snap(pts); err != nil {
+			return nil, err
+		}
+		// Snapping can bring two consecutive points together, which leaves the centre line no direction between them.
+		for j := 1; j < n; j++ {
+			if dist3(pts[j], pts[j-1]) < sculptTubeMinGap {
+				return nil, sculptFieldErr(field("points", j, "pos"), "snaps to within %g m of points[%d]; consecutive points must stay apart for the centre line to have a direction, so give one of them another snap dir or drop it", sculptTubeMinGap, j-1)
+			}
+		}
+		if p.Closed && dist3(pts[n-1], pts[0]) < sculptTubeMinGap {
+			return nil, sculptFieldErr(field("points", n-1, "pos"), "snaps to within %g m of points[0], which a closed tube joins it back to; give one of them another snap dir or drop it", sculptTubeMinGap)
 		}
 	}
 

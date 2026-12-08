@@ -106,6 +106,8 @@ type SculptPrimitive struct {
 	Points []SculptTubePoint `yaml:"points"`
 	Up     *[3]float64       `yaml:"up"`
 	Closed bool              `yaml:"closed"`
+	// Snap moves the primitive to a set distance from the solid the primitives before it built: its pos, a capsule's a (b following by the same offset), or every point of a tube.
+	Snap *SculptSnap `yaml:"snap"`
 	// keys is the set of keys the primitive's mapping in the file sets, which ParseSculpt records so a key set to its zero value (`pos: [0, 0, 0]` on a tube, `closed: false` on a sphere) is refused like any other value; nil for a primitive built in code, which then counts a key as set when its value is not zero.
 	keys map[string]bool
 }
@@ -302,6 +304,8 @@ type SculptField struct {
 	// bones is the skeleton in file order (parents first) and skinBlend the blend radius of the skin weights, both unused without bones.
 	bones     []sculptBone
 	skinBlend float64
+	// snaps lists every anchor surface snapping moved, in file order, in sculpt space.
+	snaps []SculptSnapUse
 }
 
 // sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
@@ -474,6 +478,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	maxB := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	maxK := defaultK
 	tubeSegs := 0
+	var snaps []SculptSnapUse
 
 	expandBounds := func(lo, hi [3]float64) {
 		for k := range 3 {
@@ -633,6 +638,27 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			grp.paints = grp.paints || cp.paints
 			grp.weighs = grp.weighs || cp.weighs
 		}
+		// Surface snapping (sculpt_snap.go) reads the solid the primitives before this one built, so it runs here in file order, after rot has turned the shape and before its bounds are taken.
+		var primSnap *resolvedSnap
+		if p.Snap != nil {
+			if p.Snap.Off {
+				return nil, sculptFieldErrFix(field("snap"), "drop snap from the primitive, or write it on the point you mean", "snap: false keeps a tube point where it is written when its tube snaps; on a primitive it means nothing")
+			}
+			if primSnap, err = compileSnap(field("snap"), p.Snap, groupByName); err != nil {
+				return nil, err
+			}
+		}
+		pointSnaps := make([]*resolvedSnap, len(p.Points))
+		anyPointSnap := false
+		for j := range p.Points {
+			if ps := p.Points[j].Snap; ps != nil && sh == "tube" {
+				if pointSnaps[j], err = compileSnap(loaderr.Path("primitives", i, "points", j, "snap"), ps, groupByName); err != nil {
+					return nil, err
+				}
+				anyPointSnap = anyPointSnap || !ps.Off
+			}
+		}
+		snapper := &snapContext{prims: prims, groups: groups, i: i, uses: &snaps}
 		switch sh {
 		case "sphere":
 			if p.Radius <= 0 {
@@ -674,7 +700,26 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			}
 			cp.r1, cp.r2 = p.Radius, p.TubeRadius
 		case "tube":
-			if cp.tube, err = compileTube(i, &p, tubeSegs); err != nil {
+			var snapPts func([][3]float64) error
+			if primSnap != nil || anyPointSnap {
+				snapPts = func(pts [][3]float64) error {
+					for j := range pts {
+						rs := primSnap
+						if ps := pointSnaps[j]; ps != nil {
+							rs = ps
+						}
+						if rs == nil || rs.off {
+							continue
+						}
+						var err error
+						if pts[j], err = snapper.apply(rs, loaderr.Path("primitives", i, "points", j, "pos"), fmt.Sprintf("points[%d]", j), pts[j]); err != nil {
+							return err
+						}
+					}
+					return nil
+				}
+			}
+			if cp.tube, err = compileTube(i, &p, tubeSegs, snapPts); err != nil {
 				return nil, err
 			}
 			tubeSegs += len(cp.tube.segs)
@@ -684,6 +729,21 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		// A sphere is the same shape whatever its rotation, and a capsule's is already in a and b, so only an ellipsoid, box or torus evaluates in a rotated frame.
 		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus") {
 			cp.rotated, cp.rot = true, sculptRotation(p.Rot)
+		}
+		if primSnap != nil && sh != "tube" {
+			// The anchor is pos, or a capsule's a with b following by the same offset so the capsule keeps its length and direction.
+			anchor, key := &cp.pos, "pos"
+			if sh == "capsule" {
+				anchor, key = &cp.a, "a"
+			}
+			q, err := snapper.apply(primSnap, field(key), key, *anchor)
+			if err != nil {
+				return nil, err
+			}
+			if sh == "capsule" {
+				cp.b = [3]float64{cp.b[0] + q[0] - cp.a[0], cp.b[1] + q[1] - cp.a[1], cp.b[2] + q[2] - cp.a[2]}
+			}
+			*anchor = q
 		}
 		lo, hi := primBounds(&cp)
 
@@ -746,7 +806,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend}, nil
+	return &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend, snaps: snaps}, nil
 }
 
 // compileSculptGroups validates doc.Groups and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
