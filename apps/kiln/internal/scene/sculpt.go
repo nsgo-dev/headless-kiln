@@ -56,6 +56,8 @@ type SculptDoc struct {
 	Primitives []SculptPrimitive                     `yaml:"primitives"`
 	// Profiles are named radius, width and twist curves with a section and edge that a tube written with from takes with its profile key, replacing the built-in profile of the same name (sculpt_tube_profile.go).
 	Profiles []SculptTubeProfile `yaml:"profiles"`
+	// Detail moves the whole sculpt's folded surface by noise, cellular patterns or stripes evaluated in sculpt space (sculpt_detail.go).
+	Detail []SculptDetail `yaml:"detail"`
 	// Pose names the entry of Poses CompileSculpt applies ("" for none), set by kiln sculpt -pose rather than by the file.
 	Pose string `yaml:"-"`
 }
@@ -398,6 +400,8 @@ type SculptField struct {
 	resKey    string
 	// sharp lists every sharp primitive of the sculpt in file order with the boxes their gate tests a cell against, sized for this field's voxel; only those this field's fold visits gate its cells (sculpt_sharp.go).
 	sharp []sculptSharpPrim
+	// detail is the document's surface detail, applied to the whole folded field in sculpt space; nil for none.
+	detail *compiledDetail
 	// noDetail leaves every detail layer out of the field, its intervals and its bounds: the field a snap reads, which targets the base surface.
 	noDetail bool
 	// normalLayers adds the `layer: normal` detail layers to the field and its bounds: the field BakeSculptNormals reads, on a copy of the meshed one.
@@ -936,16 +940,25 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	if docMirror != "" {
 		mirAx = axisIdx(docMirror)
 	}
+	docDetail, err := compileDetail("", doc.Detail, detailFrame{s: 1, fold: mirAx}, 0)
+	if err != nil {
+		return nil, err
+	}
 	if noMain {
 		// Every solid primitive is in a separate group: the main grid, which then samples nothing, spans them all so the reported resolution and voxel stay meaningful.
-		minB, maxB = shellBounds(prims, groups, func(int32) bool { return true }, true)
+		minB, maxB = shellBounds(prims, groups, docDetail, func(int32) bool { return true }, true)
+	} else if docDetail != nil && docDetail.amp > 0 {
+		for c := range 3 {
+			minB[c] -= docDetail.amp
+			maxB[c] += docDetail.amp
+		}
 	}
 	dims := sizeSculptGrid(minB, maxB, maxK, res, mirAx)
 	skinBlend := math.Max(defaultK, 2*dims.voxel)
 	if doc.SkinBlend != nil {
 		skinBlend = *doc.SkinBlend
 	}
-	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, noMain: noMain}
+	f := &SculptField{prims: prims, groups: groups, order: order, materials: surfaces, mirAx: mirAx, res: res, bones: bones, skinBlend: skinBlend, snaps: snaps, frames: frames.list, paths: paths, srcs: srcs, names: names, noMain: noMain, detail: docDetail}
 	for k := range f.snaps {
 		f.snaps[k].Field = labelSculptPath(f.snaps[k].Field, names)
 	}

@@ -9,17 +9,22 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// SculptDetail is one surface-detail layer of a primitive or a blend group: a noise or stripe pattern n in [-1, 1] that moves the surface along its normal by Amplitude * n, raising it where n is positive, optionally only inside Region with an edge Falloff wide.
+// SculptDetail is one surface-detail layer of a document, blend group or primitive: a noise, cellular or stripe pattern n in [-1, 1] that moves the surface along its normal by Amplitude * n, raising it where n is positive, optionally only inside Region with an edge Falloff wide.
 type SculptDetail struct {
-	Type      string        `yaml:"type"`      // fbm, ridged or stripes
-	Amplitude float64       `yaml:"amplitude"` // metres, > 0 and at most Scale/2
-	Scale     float64       `yaml:"scale"`     // metres, the feature wavelength: one noise lattice cell or one stripe period
-	Octaves   *int          `yaml:"octaves"`   // fbm and ridged only, 1..6, default 3
-	Seed      int64         `yaml:"seed"`      // default 0
-	Dir       *[3]float64   `yaml:"dir"`       // stripes only, required there: the direction the stripes vary along
-	Layer     string        `yaml:"layer"`     // mesh (default): the meshed surface moves; normal: only the baked normal map carries it
-	Region    *SculptRegion `yaml:"region"`    // optional mask, 1 inside the shape
-	Falloff   *float64      `yaml:"falloff"`   // metres, the region's edge width; defaults to Scale, and needs Region
+	Type       string        `yaml:"type"`       // fbm, ridged, stripes, voronoi or cracks
+	Amplitude  float64       `yaml:"amplitude"`  // metres, > 0 and at most Scale/2
+	Scale      float64       `yaml:"scale"`      // metres, the feature wavelength: one noise lattice cell or one stripe period (mutually exclusive with Frequency)
+	Frequency  *float64      `yaml:"frequency"`  // cycles per metre, alternative to Scale (scale = 1 / frequency)
+	Octaves    *int          `yaml:"octaves"`    // multi-octave types (fbm, ridged, voronoi, cracks), 1..6; default 3 for fbm/ridged, 1 for voronoi/cracks
+	Lacunarity *float64      `yaml:"lacunarity"` // multi-octave types only, frequency multiplier per octave, > 1, default 2
+	Gain       *float64      `yaml:"gain"`       // multi-octave types only, amplitude multiplier per octave, in (0, 1], default 0.5
+	Seed       int64         `yaml:"seed"`       // default 0
+	Dir        *[3]float64   `yaml:"dir"`        // stripes only, required there: the direction the stripes vary along
+	Ridge      bool          `yaml:"ridge"`      // sharpen into ridges/creases (fbm, stripes, voronoi)
+	Invert     bool          `yaml:"invert"`     // negate the pattern so bumps/ridges become recessed pores/cracks/grooves
+	Layer      string        `yaml:"layer"`      // mesh (default, or both): the meshed surface moves; normal: only the baked normal map carries it
+	Region     *SculptRegion `yaml:"region"`     // optional mask, 1 inside the shape
+	Falloff    *float64      `yaml:"falloff"`    // metres, the region's edge width; defaults to Scale, and needs Region
 }
 
 // SculptRegion is the shape a detail layer is masked to: a sphere, ellipsoid, capsule or box with the keys a primitive of that shape takes, in the frame the layer is evaluated in.
@@ -44,22 +49,28 @@ const (
 	detailFBM = iota
 	detailRidged
 	detailStripes
+	detailVoronoi
+	detailCracks
 )
 
-// sculptDetailMaxOctaves is the most octaves an fbm or ridged layer sums.
+// sculptDetailMaxOctaves is the most octaves an fbm, ridged, voronoi or cracks layer sums.
 const sculptDetailMaxOctaves = 6
 
-// detailLayer is one compiled detail layer, in the units of its frame: amp and scale as written, inv = 1/scale, seeds one lattice seed per octave, dir the unit stripe direction, region the mask shape (nil for none) and falloff its edge width.
+// detailLayer is one compiled detail layer, in the units of its frame: amp and scale as written, inv = 1/scale, octaves/lacunarity/gain for multi-octave sums, seeds one lattice seed per octave, dir the unit stripe direction, ridge/invert modifiers, region the mask shape (nil for none) and falloff its edge width.
 type detailLayer struct {
-	kind    uint8
-	amp     float64
-	scale   float64
-	inv     float64
-	octaves int
-	seeds   [sculptDetailMaxOctaves]uint64
-	dir     [3]float64
-	region  *compiledPrim
-	falloff float64
+	kind       uint8
+	amp        float64
+	scale      float64
+	inv        float64
+	octaves    int
+	lacunarity float64
+	gain       float64
+	seeds      [sculptDetailMaxOctaves]uint64
+	dir        [3]float64
+	ridge      bool
+	invert     bool
+	region     *compiledPrim
+	falloff    float64
 	// normal marks a layer: normal, which only the baked normal map carries (BakeSculptNormals).
 	normal bool
 }
@@ -152,27 +163,106 @@ func (l *detailLayer) value(p [3]float64) float64 {
 	var n float64
 	switch l.kind {
 	case detailStripes:
-		return math.Sin(2 * math.Pi * dot3(p, l.dir) * l.inv)
+		n = math.Sin(2 * math.Pi * dot3(p, l.dir) * l.inv)
+		if l.ridge {
+			n = 1 - 2*math.Abs(n)
+		}
 	case detailRidged:
 		n = 1 - 2*math.Abs(l.fbm(p))
+	case detailVoronoi:
+		n = l.voronoiSum(p, l.ridge)
+	case detailCracks:
+		n = l.voronoiSum(p, true)
 	default:
 		n = l.fbm(p)
+		if l.ridge {
+			n = 1 - 2*math.Abs(n)
+		}
 	}
-	return max(-1, min(1, n))
+	n = max(-1, min(1, n))
+	if l.invert {
+		n = -n
+	}
+	return n
 }
 
-// fbm is the sum over the octaves i of 0.5^i * perlin(2^i * p / scale), each octave on its own lattice seed, divided by the sum of 0.5^i.
+// fbm is the sum over the octaves i of gain^i * perlin(lacunarity^i * p / scale), each octave on its own lattice seed, divided by the sum of gain^i.
 func (l *detailLayer) fbm(p [3]float64) float64 {
 	x, y, z := p[0]*l.inv, p[1]*l.inv, p[2]*l.inv
+	lac, gain := l.lacunarity, l.gain
+	if lac == 0 {
+		lac = 2
+	}
+	if gain == 0 {
+		gain = 0.5
+	}
 	var sum, norm float64
 	w, f := 1.0, 1.0
 	for i := range l.octaves {
 		sum += w * perlin3(x*f, y*f, z*f, l.seeds[i])
 		norm += w
-		w *= 0.5
-		f *= 2
+		w *= gain
+		f *= lac
 	}
 	return sum / norm
+}
+
+// voronoiSum is the multi-octave cellular Worley sum at p: when cracks is false, each octave is 1 - 2*min(1, F1) (raised cells/scales, +1 at cell centres); when cracks is true, each octave is 2*min(1, 2*(F2-F1)) - 1 (recessed cracks, -1 along cell boundaries and +1 on plates).
+func (l *detailLayer) voronoiSum(p [3]float64, cracks bool) float64 {
+	x, y, z := p[0]*l.inv, p[1]*l.inv, p[2]*l.inv
+	lac, gain := l.lacunarity, l.gain
+	if lac == 0 {
+		lac = 2
+	}
+	if gain == 0 {
+		gain = 0.5
+	}
+	var sum, norm float64
+	w, f := 1.0, 1.0
+	for i := range l.octaves {
+		f1, f2 := voronoi3(x*f, y*f, z*f, l.seeds[i])
+		var v float64
+		if cracks {
+			v = 2*min(1, 2*(f2-f1)) - 1
+		} else {
+			v = 1 - 2*min(1, f1)
+		}
+		sum += w * v
+		norm += w
+		w *= gain
+		f *= lac
+	}
+	return sum / norm
+}
+
+// voronoi3 is deterministic 3D Worley cellular noise at (x, y, z) under seed, returning the Euclidean distances (F1, F2) to the two closest feature points in the 3x3x3 cell neighbourhood. Each integer cell holds one feature point derived from latticeHash in float64 with no tables or shared state.
+func voronoi3(x, y, z float64, seed uint64) (f1, f2 float64) {
+	ix, iy, iz := int64(math.Floor(x)), int64(math.Floor(y)), int64(math.Floor(z))
+	const inv53 = 1.0 / (1 << 53)
+	d1, d2 := math.Inf(1), math.Inf(1)
+	for dz := int64(-1); dz <= 1; dz++ {
+		cz := iz + dz
+		for dy := int64(-1); dy <= 1; dy++ {
+			cy := iy + dy
+			for dx := int64(-1); dx <= 1; dx++ {
+				cx := ix + dx
+				h0 := latticeHash(cx, cy, cz, seed)
+				h1 := splitmix64(h0 ^ 0x9e3779b97f4a7c15)
+				h2 := splitmix64(h1 ^ 0x9e3779b97f4a7c15)
+				px := float64(cx) + float64(h0>>11)*inv53 - x
+				py := float64(cy) + float64(h1>>11)*inv53 - y
+				pz := float64(cz) + float64(h2>>11)*inv53 - z
+				d := px*px + py*py + pz*pz
+				if d < d1 {
+					d2 = d1
+					d1 = d
+				} else if d < d2 {
+					d2 = d
+				}
+			}
+		}
+	}
+	return math.Sqrt(d1), math.Sqrt(d2)
 }
 
 // splitmix64 is the SplitMix64 finaliser: a bijective mix of the 64 bits of x.
@@ -256,13 +346,13 @@ type detailFrame struct {
 	fold    int
 }
 
-// compileDetail validates the detail layers ds written at base ("primitives[i]" or "groups[g]", a repeat copy's "primitives[i]#j") and compiles them into frame, offsetting every seed by seedOffset (a repeat copy's index, so the copies differ). It returns nil for no layers.
+// compileDetail validates the detail layers ds written at base ("", "primitives[i]" or "groups[g]", a repeat copy's "primitives[i]#j") and compiles them into frame, offsetting every seed by seedOffset (a repeat copy's index, so the copies differ). It returns nil for no layers.
 func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset int64) (*compiledDetail, error) {
 	if len(ds) == 0 {
 		return nil, nil
 	}
 	if len(ds) > SculptMaxDetailLayers {
-		return nil, sculptFieldErrFix(subPath(base, "detail"), fmt.Sprintf("keep at most %d layers, combining the ones that overlap", SculptMaxDetailLayers), "has %d detail layers, more than the %d a primitive or group may have", len(ds), SculptMaxDetailLayers)
+		return nil, sculptFieldErrFix(subPath(base, "detail"), fmt.Sprintf("keep at most %d layers, combining the ones that overlap", SculptMaxDetailLayers), "has %d detail layers, more than the %d a document, primitive or group may have", len(ds), SculptMaxDetailLayers)
 	}
 	c := &compiledDetail{origin: frame.origin, rotated: frame.rotated, rot: frame.rot, s: frame.s, fold: frame.fold}
 	if c.s == 0 {
@@ -277,7 +367,20 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 		if err := checkFinite(field("scale"), d.Scale); err != nil {
 			return nil, err
 		}
-		l := detailLayer{amp: d.Amplitude, scale: d.Scale}
+		scale := d.Scale
+		if d.Frequency != nil {
+			if err := checkFinite(field("frequency"), *d.Frequency); err != nil {
+				return nil, err
+			}
+			if d.Scale != 0 {
+				return nil, sculptFieldErrFix(field("frequency"), "drop frequency or scale", "cannot set both scale and frequency")
+			}
+			if *d.Frequency <= 0 {
+				return nil, sculptFieldErr(field("frequency"), "must be positive, got %v", *d.Frequency)
+			}
+			scale = 1 / *d.Frequency
+		}
+		l := detailLayer{amp: d.Amplitude, scale: scale, lacunarity: 2, gain: 0.5, ridge: d.Ridge, invert: d.Invert}
 		switch strings.ToLower(strings.TrimSpace(d.Type)) {
 		case "fbm":
 			l.kind = detailFBM
@@ -285,32 +388,42 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 			l.kind = detailRidged
 		case "stripes":
 			l.kind = detailStripes
+		case "voronoi":
+			l.kind = detailVoronoi
+		case "cracks":
+			l.kind = detailCracks
 		case "":
-			return nil, sculptFieldErr(subPath(base, "detail", k), "every detail layer needs a type: fbm, ridged or stripes")
+			return nil, sculptFieldErr(subPath(base, "detail", k), "every detail layer needs a type: fbm, ridged, stripes, voronoi or cracks")
 		default:
-			return nil, sculptFieldErr(field("type"), "unknown detail type %q (want fbm, ridged or stripes)", d.Type)
+			return nil, sculptFieldErr(field("type"), "unknown detail type %q (want fbm, ridged, stripes, voronoi or cracks)", d.Type)
 		}
 		switch strings.ToLower(strings.TrimSpace(d.Layer)) {
-		case "", "mesh":
+		case "", "mesh", "both":
 		case "normal":
 			l.normal = true
 		default:
-			return nil, sculptFieldErr(field("layer"), "unknown detail layer %q (want mesh or normal)", d.Layer)
+			return nil, sculptFieldErr(field("layer"), "unknown detail layer %q (want mesh, normal or both)", d.Layer)
 		}
-		if d.Scale <= 0 {
+		if scale <= 0 {
 			return nil, sculptFieldErr(field("scale"), "must be positive, got %v", d.Scale)
 		}
 		if d.Amplitude <= 0 {
 			return nil, sculptFieldErr(field("amplitude"), "must be positive, got %v", d.Amplitude)
 		}
-		if d.Amplitude > d.Scale/2 {
-			return nil, sculptFieldErrFix(field("amplitude"), fmt.Sprintf("set amplitude to at most %.4g, or raise scale to at least %.4g", d.Scale/2, 2*d.Amplitude), "amplitude %v is more than half the scale %v, so the moved surface would fold over itself", d.Amplitude, d.Scale)
+		if d.Amplitude > scale/2 {
+			return nil, sculptFieldErrFix(field("amplitude"), fmt.Sprintf("set amplitude to at most %.4g, or raise scale to at least %.4g", scale/2, 2*d.Amplitude), "amplitude %v is more than half the scale %v, so the moved surface would fold over itself", d.Amplitude, scale)
 		}
-		l.inv = 1 / d.Scale
+		l.inv = 1 / scale
 		l.octaves = 1
 		if l.kind == detailStripes {
 			if d.Octaves != nil {
 				return nil, sculptFieldErrFix(field("octaves"), "drop octaves", "stripes have one wavelength, so they take no octaves")
+			}
+			if d.Lacunarity != nil {
+				return nil, sculptFieldErrFix(field("lacunarity"), "drop lacunarity", "stripes have one wavelength, so they take no lacunarity")
+			}
+			if d.Gain != nil {
+				return nil, sculptFieldErrFix(field("gain"), "drop gain", "stripes have one wavelength, so they take no gain")
 			}
 			if d.Dir == nil {
 				return nil, sculptFieldErrFix(subPath(base, "detail", k), "set dir: [x, y, z], the direction the stripes vary along", "a stripes layer needs dir")
@@ -319,12 +432,32 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 			if d.Dir != nil {
 				return nil, sculptFieldErrFix(field("dir"), "drop dir", "only stripes have a direction, not %s", strings.ToLower(strings.TrimSpace(d.Type)))
 			}
-			l.octaves = 3
+			if l.kind == detailFBM || l.kind == detailRidged {
+				l.octaves = 3
+			}
 			if d.Octaves != nil {
 				if *d.Octaves < 1 || *d.Octaves > sculptDetailMaxOctaves {
 					return nil, sculptFieldErr(field("octaves"), "must be between 1 and %d, got %d", sculptDetailMaxOctaves, *d.Octaves)
 				}
 				l.octaves = *d.Octaves
+			}
+			if d.Lacunarity != nil {
+				if err := checkFinite(field("lacunarity"), *d.Lacunarity); err != nil {
+					return nil, err
+				}
+				if *d.Lacunarity <= 1 {
+					return nil, sculptFieldErr(field("lacunarity"), "must be greater than 1, got %v", *d.Lacunarity)
+				}
+				l.lacunarity = *d.Lacunarity
+			}
+			if d.Gain != nil {
+				if err := checkFinite(field("gain"), *d.Gain); err != nil {
+					return nil, err
+				}
+				if *d.Gain <= 0 || *d.Gain > 1 {
+					return nil, sculptFieldErr(field("gain"), "must be in (0, 1], got %v", *d.Gain)
+				}
+				l.gain = *d.Gain
 			}
 		}
 		if d.Dir != nil {
@@ -357,7 +490,7 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 				return nil, err
 			}
 			l.region = reg
-			l.falloff = d.Scale
+			l.falloff = scale
 			if d.Falloff != nil {
 				l.falloff = *d.Falloff
 			}
@@ -519,6 +652,22 @@ func (f *SculptField) groupDetailReach(g *compiledGroup, x, y, z, r float64) flo
 	return g.detail.reach(x, y, z, r, f.normalLayers)
 }
 
+// docDetail is the document's detail displacement of the folded field d at (x, y, z), or d when the field evaluates no detail.
+func (f *SculptField) docDetail(d, x, y, z float64) float64 {
+	if f.detail == nil || f.noDetail {
+		return d
+	}
+	return f.detail.displace(d, x, y, z, f.normalLayers)
+}
+
+// docDetailReach is how far the document's detail can move the surface in the ball of radius r about (x, y, z).
+func (f *SculptField) docDetailReach(x, y, z, r float64) float64 {
+	if f.detail == nil || f.noDetail {
+		return 0
+	}
+	return f.detail.reach(x, y, z, r, f.normalLayers)
+}
+
 // sculptDetailMinVoxels and sculptDetailMinOctaveVoxels are how many voxels a mesh layer's wavelength and its finest octave's must span for the grid to draw them rather than alias them into blotches.
 const (
 	sculptDetailMinVoxels       = 4
@@ -528,7 +677,11 @@ const (
 // detailNeeds is the smallest voxel that samples layer l of a detail scaled by s: 1/4 of its wavelength and 1/2 of its finest octave's.
 func detailNeeds(l *detailLayer, s float64) float64 {
 	scale := l.scale * s
-	finest := scale / math.Pow(2, float64(l.octaves-1))
+	lac := l.lacunarity
+	if lac == 0 {
+		lac = 2
+	}
+	finest := scale / math.Pow(lac, float64(l.octaves-1))
 	return min(scale/sculptDetailMinVoxels, finest/sculptDetailMinOctaveVoxels)
 }
 
@@ -555,7 +708,7 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 			if res := sf.resolutionFor(need); res > 0 {
 				fix = fmt.Sprintf("set %s to %d or more, or raise the layer's scale", setRes, res)
 			}
-			kind := [...]string{"fbm", "ridged", "stripes"}[l.kind]
+			kind := [...]string{"fbm", "ridged", "stripes", "voronoi", "cracks"}[l.kind]
 			out = append(out, diag.Diagnostic{
 				Severity: diag.Warning,
 				Code:     diag.CodeSculptDetailUndersampled,
@@ -568,6 +721,26 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 				Fix:      fix,
 			})
 		}
+	}
+	if f.detail != nil {
+		sf, setRes := f, "resolution"
+		if f.noMain && len(f.shells) > 0 {
+			sf = f.shells[0].field
+			setRes = "resolution"
+			if sf.resKey != "" {
+				setRes = fmt.Sprintf("group %q's resolution", f.groups[f.shells[0].group].name)
+			}
+		}
+		for k := range f.shells {
+			if mf := f.shells[k].field; mf.voxel > sf.voxel {
+				sf = mf
+				setRes = "resolution"
+				if mf.resKey != "" {
+					setRes = fmt.Sprintf("group %q's resolution", f.groups[f.shells[k].group].name)
+				}
+			}
+		}
+		check("", [2]int{2, 0}, f.detail, sf, setRes)
 	}
 	for i := range f.prims {
 		if c := f.prims[i].detail; c != nil {
@@ -592,8 +765,11 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 	return out
 }
 
-// eachDetail calls fn for every compiled detail of the field's primitives and groups.
+// eachDetail calls fn for every compiled detail of the field's document, primitives and groups.
 func (f *SculptField) eachDetail(fn func(c *compiledDetail)) {
+	if f.detail != nil {
+		fn(f.detail)
+	}
 	for i := range f.prims {
 		if c := f.prims[i].detail; c != nil {
 			fn(c)
@@ -606,7 +782,7 @@ func (f *SculptField) eachDetail(fn func(c *compiledDetail)) {
 	}
 }
 
-// HasNormalLayers reports whether any primitive or group has a `layer: normal` detail layer, which only a baked normal map carries.
+// HasNormalLayers reports whether the document or any primitive or group has a `layer: normal` detail layer, which only a baked normal map carries.
 func (f *SculptField) HasNormalLayers() bool {
 	has := false
 	f.eachDetail(func(c *compiledDetail) {
@@ -623,7 +799,11 @@ func (f *SculptField) finestDetail() float64 {
 	f.eachDetail(func(c *compiledDetail) {
 		for i := range c.layers {
 			l := &c.layers[i]
-			m = min(m, l.scale*c.s/math.Pow(2, float64(l.octaves-1)))
+			lac := l.lacunarity
+			if lac == 0 {
+				lac = 2
+			}
+			m = min(m, l.scale*c.s/math.Pow(lac, float64(l.octaves-1)))
 		}
 	})
 	return m
