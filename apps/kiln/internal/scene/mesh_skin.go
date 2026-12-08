@@ -10,7 +10,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/nsgo/core"
 )
 
 // MeshModifierError is the error ApplyMeshModifiers returns when a modifier cannot run on a part without losing or corrupting data the part carries, such as its skin or its texture maps. Modifier is the command-line flag that asked for it, such as "-mirror".
@@ -507,103 +506,31 @@ func bakeRigidWorldTransforms(b *scenemodel.Built, mm *meshMutator, modifier str
 	return nil
 }
 
-// subdivideSkin returns the joint influences of res, the result of m.Subdivide(levels) (or of a carrier of m with the same triangles), from ps, m's influences. Each result vertex blends its parent triangle's three corners by its barycentric coordinates in that triangle: the weights of each joint index are summed over the corners, the four heaviest joints are kept (ties go to the lower joint index) and their weights are normalised.
-//
-// The barycentric coordinates come from subdividing a carrier with one vertex per corner of m whose UVs are (1, 0), (0, 1) and (0, 0): upstream interpolates UVs linearly within each input triangle, takes topology from welded positions only, and puts triangle i of the result in triangle i / 4^levels of the input, so corner k of result triangle i matches corner k of carrier triangle i.
-//
-// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3602: render3d has no skinned Subdivide.
+// subdivideSkin returns the joint influences of res, the result of m.Subdivide(levels), from ps, m's influences, through render3d.SubdivideSkinned: it smooths the influences with the Loop stencils that move the positions and gives every vertex at one welded position the same influences, so a seam stays closed when posed. Both subdivisions weld the same positions and put triangle i of the result in triangle i / 4^levels of the input, and the skin belongs to the welded vertex, so corner k of a result triangle takes the influences at corner k of the skinned result's triangle, whatever wedges the colours or UV2s of m split it into.
 func subdivideSkin(m render3d.Mesh, levels int, res render3d.Mesh, ps *scenemodel.PartSkin) (*scenemodel.PartSkin, error) {
-	indexed := len(m.Indices) >= 3
-	tris := len(m.Positions) / 3
-	if indexed {
-		tris = len(m.Indices) / 3
-	}
-	corner := func(t, k int) int {
-		if indexed {
-			return int(m.Indices[t*3+k])
-		}
-		return t*3 + k
-	}
-	unit := [3]math3d.Vec2{{X: 1}, {Y: 1}, {}}
-	carrier := render3d.Mesh{Positions: make([]math3d.Vec3, tris*3), UVs: make([]math3d.Vec2, tris*3)}
-	for t := range tris {
-		for k := range 3 {
-			carrier.Positions[t*3+k] = m.Positions[corner(t, k)]
-			carrier.UVs[t*3+k] = unit[k]
-		}
-	}
-	cm, err := carrier.Subdivide(levels)
+	sk, err := render3d.SubdivideSkinned(render3d.SkinnedMesh{
+		Positions: m.Positions,
+		Normals:   m.Normals,
+		UVs:       m.UVs,
+		Joints:    ps.Joints,
+		Weights:   ps.Weights,
+		Indices:   m.Indices,
+	}, levels)
 	if err != nil {
 		return nil, err
 	}
-	if len(cm.Indices) != len(res.Indices) {
-		return nil, fmt.Errorf("subdivided skin: %d carrier corners for %d mesh corners", len(cm.Indices), len(res.Indices))
+	if len(sk.Indices) != len(res.Indices) {
+		return nil, fmt.Errorf("subdivided skin: %d skinned corners for %d mesh corners", len(sk.Indices), len(res.Indices))
 	}
-	per := 1 << (2 * levels)
 	out := &scenemodel.PartSkin{Joints: make([][4]uint16, len(res.Positions)), Weights: make([]math3d.Vec4, len(res.Positions))}
-	set := make([]bool, len(res.Positions))
 	for i, v := range res.Indices {
-		if set[v] {
-			continue
-		}
-		set[v] = true
-		t := i / 3 / per
-		uv := cm.UVs[cm.Indices[i]]
-		bary := [3]float64{float64(uv.X), float64(uv.Y), max(0, 1-float64(uv.X)-float64(uv.Y))}
-		out.Joints[v], out.Weights[v] = blendInfluences(ps, [3]int{corner(t, 0), corner(t, 1), corner(t, 2)}, bary)
-	}
-	for v := range set {
-		if !set[v] {
-			out.Weights[v] = math3d.Vec4{X: 1}
-		}
+		s := sk.Indices[i]
+		out.Joints[v], out.Weights[v] = sk.Joints[s], sk.Weights[s]
 	}
 	return out, nil
 }
 
-// blendInfluences sums the normalised influences of the vertices corners of ps, scaled by bary, per joint index, and returns the four heaviest joints (ties to the lower index) with their weights normalised.
-func blendInfluences(ps *scenemodel.PartSkin, corners [3]int, bary [3]float64) ([4]uint16, math3d.Vec4) {
-	type jw struct {
-		j uint16
-		w float64
-	}
-	var acc []jw
-	for k, c := range corners {
-		if bary[k] <= 0 {
-			continue
-		}
-		w := render3d.NormalizeSkinWeights(ps.Weights[c])
-		ws := [4]float32{w.X, w.Y, w.Z, w.W}
-		for s := range 4 {
-			if ws[s] <= 0 {
-				continue
-			}
-			j := ps.Joints[c][s]
-			add := bary[k] * float64(ws[s])
-			if i := slices.IndexFunc(acc, func(e jw) bool { return e.j == j }); i >= 0 {
-				acc[i].w += add
-			} else {
-				acc = append(acc, jw{j: j, w: add})
-			}
-		}
-	}
-	slices.SortFunc(acc, func(a, b jw) int {
-		if c := cmp.Compare(b.w, a.w); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.j, b.j)
-	})
-	var joints [4]uint16
-	var ws [4]float32
-	for s := 0; s < 4 && s < len(acc); s++ {
-		joints[s], ws[s] = acc[s].j, float32(acc[s].w)
-	}
-	if len(acc) == 0 {
-		return ps.Joints[corners[0]], render3d.NormalizeSkinWeights(ps.Weights[corners[0]])
-	}
-	return joints, render3d.NormalizeSkinWeights(math3d.Vec4{X: ws[0], Y: ws[1], Z: ws[2], W: ws[3]})
-}
-
-// simplifySkinnedPart QEM-simplifies the skinned mesh m with render3d.SimplifySkinnedMesh, which keeps each surviving vertex's joints and weights, and carries the attributes it does not keep (Mesh.Colors, UV2s and the part's vertex colours vc) from the nearest source wedge as transferExtrasNearest does. Tangents are left for the caller to regenerate. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3601.
+// simplifySkinnedPart QEM-simplifies the skinned mesh m with render3d.SimplifySkinnedMesh, which keeps each surviving vertex's joints and weights and interpolates Mesh.Colors and UV2s and regenerates tangents as SimplifyMesh does. The part's vertex colours vc, which render3d.SkinnedMesh has no linear field for, are copied from the nearest source wedge.
 func simplifySkinnedPart(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount int, opts render3d.SimplifyOptions, vc []math3d.Vec4) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin, error) {
 	sm, err := render3d.SimplifySkinnedMesh(render3d.SkinnedMesh{
 		Positions:  m.Positions,
@@ -613,33 +540,19 @@ func simplifySkinnedPart(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount in
 		Weights:    ps.Weights,
 		Indices:    m.Indices,
 		JointCount: jointCount,
+		Colors:     m.Colors,
+		Tangents:   m.Tangents,
+		UV2s:       m.UV2s,
 	}, opts)
 	if err != nil {
 		return render3d.Mesh{}, nil, nil, err
 	}
-	out := render3d.Mesh{Positions: sm.Positions, Normals: sm.Normals, UVs: sm.UVs, Indices: sm.Indices}
-	n := len(m.Positions)
-	hasC, hasUV2, hasVC := len(m.Colors) == n && n > 0, len(m.UV2s) == n && n > 0, len(vc) == n && n > 0
+	out := render3d.Mesh{Positions: sm.Positions, Normals: sm.Normals, UVs: sm.UVs, Indices: sm.Indices, Colors: sm.Colors, Tangents: sm.Tangents, UV2s: sm.UV2s}
 	var outVC []math3d.Vec4
-	if hasC || hasUV2 || hasVC {
-		src := nearestWedges(m, out)
-		if hasC {
-			out.Colors = make([]core.Color, len(src))
-			for i, s := range src {
-				out.Colors[i] = m.Colors[s]
-			}
-		}
-		if hasUV2 {
-			out.UV2s = make([]math3d.Vec2, len(src))
-			for i, s := range src {
-				out.UV2s[i] = m.UV2s[s]
-			}
-		}
-		if hasVC {
-			outVC = make([]math3d.Vec4, len(src))
-			for i, s := range src {
-				outVC[i] = vc[s]
-			}
+	if n := len(m.Positions); n > 0 && len(vc) == n {
+		outVC = make([]math3d.Vec4, len(out.Positions))
+		for i, s := range nearestWedges(m, out) {
+			outVC[i] = vc[s]
 		}
 	}
 	return out, outVC, &scenemodel.PartSkin{Joints: sm.Joints, Weights: sm.Weights}, nil
