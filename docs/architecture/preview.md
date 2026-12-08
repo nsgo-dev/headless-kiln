@@ -5,7 +5,7 @@
 ## Boundaries
 
 - `apps/kiln` remains a headless CLI and Go library with no desktop windowing dependency.
-- `apps/preview` is a separate Go application under `apps/` that imports `apps/kiln/pkg/kiln` for asset loading and diagnostics, and renders the resulting `scenemodel.Scene` directly in an NSGo GPU view (falling back to software rendering when hardware GPU is unavailable).
+- `apps/preview` is a separate Go application under `apps/` that imports `apps/kiln/pkg/kiln` for asset loading and diagnostics, and renders the resulting `*scenemodel.Built` directly in an NSGo GPU view (falling back to software rendering when hardware GPU is unavailable).
 - `kiln preview <path>` bridges the two: it talks to a running `kiln-preview` instance over a per-user local endpoint to switch or reload the active asset, or spawns `kiln-preview` when none is running.
 - `kiln views` stays intact for headless agent workflows and automated image generation.
 

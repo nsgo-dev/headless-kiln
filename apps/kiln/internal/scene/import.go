@@ -172,9 +172,9 @@ layers:
 
 // LoadModelFS loads a standalone .glb, .gltf, .obj or .stl model from fsys as a built Scene with auto-framed camera and lighting.
 func LoadModelFS(fsys fs.FS, modelPath string, opts ImportOptions) (*Scene, []diag.Diagnostic, error) {
-	yamlBytes, _, err := ImportModelYAML(fsys, modelPath, opts)
+	yamlBytes, ds, err := ImportModelYAML(fsys, modelPath, opts)
 	if err != nil {
-		return nil, nil, err
+		return nil, ds, err
 	}
 	clean := path.Clean(filepath.ToSlash(modelPath))
 	dir := path.Dir(clean)

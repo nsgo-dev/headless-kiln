@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -144,11 +145,20 @@ func finalizeScene(sc *scene.Scene, ds []diag.Diagnostic, err error, opts SceneO
 }
 
 // Built returns the underlying NSGo Game scenemodel.Built, or nil if the scene was not built.
+// Callers (such as hardware GPU viewports) can pass the returned *scenemodel.Built directly to scenemodel.NewRenderer.
 func (s *Scene) Built() *scenemodel.Built {
 	if s == nil || s.inner == nil {
 		return nil
 	}
 	return s.inner.Built
+}
+
+// World returns the underlying NSGo Game scene3d.Scene (root node and spatial index), or nil if the scene was not built.
+func (s *Scene) World() *scene3d.Scene {
+	if s == nil || s.inner == nil {
+		return nil
+	}
+	return s.inner.World
 }
 
 // Path returns the logical path the scene was loaded from.

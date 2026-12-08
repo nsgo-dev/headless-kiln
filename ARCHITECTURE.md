@@ -21,7 +21,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 ## Boundaries
 
-- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library.
+- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; all errors and lints return as Go errors and `[]Diagnostic`.
 - Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`.
 - Interfaces appear only where a test needs substitution (such as `app.lookPath` for `ffmpeg`).
