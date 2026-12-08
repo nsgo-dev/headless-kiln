@@ -14,7 +14,7 @@ import (
 // DefaultWireframeColor is the default colour of -wireframe edges (crisp dark slate).
 var DefaultWireframeColor = color.RGBA{R: 20, G: 24, B: 32, A: 255}
 
-// ApplyClayOverride temporarily replaces every drawable part's material in b with a uniform neutral matte grey PBR material while preserving lights, shadows, normals, DoubleSided and CullFront.
+// ApplyClayOverride temporarily replaces every drawable part's material in b with a uniform neutral matte grey PBR material while preserving lights, shadows, normals, the normal map (NormalTexture and NormalScale, so baked surface detail still shades), DoubleSided and CullFront.
 // Call the returned restore function when done (Session.Close calls it automatically).
 func ApplyClayOverride(b *scenemodel.Built) (restore func()) {
 	if b == nil {
@@ -51,6 +51,9 @@ func ApplyClayOverride(b *scenemodel.Built) (restore func()) {
 				AlphaMode:   render3d.AlphaOpaque,
 				DoubleSided: p.Material.DoubleSided,
 				CullFront:   p.Material.CullFront,
+				// A normal map is surface shape, not colour, so clay keeps it: a sculpt's baked detail shows.
+				NormalTexture: p.Material.NormalTexture,
+				NormalScale:   p.Material.NormalScale,
 			}
 			p.MaterialID = mid
 			p.VertexColors = nil
