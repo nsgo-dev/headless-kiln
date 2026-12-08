@@ -302,7 +302,7 @@ func TestSculptTubeGeneratedRepeatAndSnap(t *testing.T) {
 	body := SculptPrimitive{Shape: "ellipsoid", Pos: [3]float64{0, 0.3, 0}, Radii: [3]float64{0.2, 0.15, 0.3}}
 	gen := SculptPrimitive{Shape: "tube", From: vec3p(0.15, 0.35, 0.2), Dir: vec3p(1, 0.2, -0.3), Length: 0.35, Bend: [3]float64{0, -0.08, 0},
 		Radius: 0.012, Width: SculptCurve{Num: 0.03, Set: true}, Section: "lens",
-		Repeat: &SculptRepeat{Count: 3, Offset: [3]float64{0, -0.04, -0.12}, Rot: [3]float64{0, 0.3, 0}, Scale: f64p(0.8)}}
+		Repeat: &SculptRepeat{Count: 3, Offset: SculptRepeatVec{Vec: [3]float64{0, -0.04, -0.12}, Set: true}, Rot: SculptRepeatVec{Vec: [3]float64{0, 0.3, 0}, Set: true}, Scale: SculptCurve{Num: 0.8, Set: true}}}
 	hand := generatedPoints(t, gen)
 	hand.Repeat = gen.Repeat
 	compareSculpts(t, compileOne(t, 64, body, gen), compileOne(t, 64, body, hand))

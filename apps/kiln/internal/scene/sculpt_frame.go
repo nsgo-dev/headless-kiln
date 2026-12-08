@@ -182,7 +182,7 @@ func composeXform(outer, inner *repeatXform) *repeatXform {
 	if inner == nil || !inner.geom {
 		c := *outer
 		if inner != nil {
-			c.t, c.fade = inner.t, inner.fade
+			c.t, c.mix, c.fade = inner.t, inner.mix, inner.fade
 		}
 		return &c
 	}

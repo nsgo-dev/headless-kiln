@@ -10,15 +10,20 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
-// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set.
+// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy.
 type SculptRepeat struct {
-	Count  int         `yaml:"count"`
-	Offset [3]float64  `yaml:"offset"`
-	Rot    [3]float64  `yaml:"rot"`
-	Scale  *float64    `yaml:"scale"`
-	Pivot  *[3]float64 `yaml:"pivot"`
-	Color  string      `yaml:"color"`
-	Ease   string      `yaml:"ease"`
+	Count     int                    `yaml:"count"`
+	Offset    SculptRepeatVec        `yaml:"offset"`
+	Rot       SculptRepeatVec        `yaml:"rot"`
+	Scale     SculptCurve            `yaml:"scale"`
+	Pivot     *[3]float64            `yaml:"pivot"`
+	Color     SculptRepeatColor      `yaml:"color"`
+	Ease      string                 `yaml:"ease"`
+	Along     *SculptRepeatAlong     `yaml:"along"`
+	T         *[2]float64            `yaml:"t"`
+	Align     string                 `yaml:"align"`
+	Closed    *bool                  `yaml:"closed"`
+	Alternate *SculptRepeatAlternate `yaml:"alternate"`
 }
 
 // Repeat limits: the copies one repeat makes, and the primitives a sculpt may have once every repeat is expanded.
@@ -31,6 +36,7 @@ const (
 // repeatXform is the transform of one repeated copy: a point p goes to pivot + s·R·(p - pivot) + off. geom is false for the first copy (t = 0), which keeps the authored geometry bit for bit; rotated is false when R is the identity. fade, when set, is the linear end colour the copy's colour moves towards by t.
 type repeatXform struct {
 	t          float64
+	mix        float64
 	geom       bool
 	s          float64
 	rotated    bool
@@ -49,6 +55,19 @@ func (x *repeatXform) point(p [3]float64) [3]float64 {
 		d = rotateAbout(x.r, [3]float64{}, d)
 	}
 	return [3]float64{x.pivot[0] + d[0] + x.off[0], x.pivot[1] + d[1] + x.off[1], x.pivot[2] + d[2] + x.off[2]}
+}
+
+// unpoint maps a point of the copy back to the authored primitive.
+func (x *repeatXform) unpoint(p [3]float64) [3]float64 {
+	if !x.geom {
+		return p
+	}
+	d := [3]float64{p[0] - x.pivot[0] - x.off[0], p[1] - x.pivot[1] - x.off[1], p[2] - x.pivot[2] - x.off[2]}
+	if x.rotated {
+		d = rotateAbout(transpose3(x.r), [3]float64{}, d)
+	}
+	d = scale3(d, 1/x.s)
+	return [3]float64{x.pivot[0] + d[0], x.pivot[1] + d[1], x.pivot[2] + d[2]}
 }
 
 // dir turns a direction of the authored primitive into the copy's, and undir turns it back.
@@ -74,12 +93,15 @@ func (x *repeatXform) length(v float64) float64 {
 	return v * x.s
 }
 
-// color fades the copy's linear colour c towards the end colour.
+// color fades the copy's linear colour c towards the end colour by mix.
 func (x *repeatXform) color(c math3d.Vec4) math3d.Vec4 {
 	if x.fade == nil {
 		return c
 	}
-	l := func(a, b float32) float32 { return float32((1-x.t)*float64(a) + x.t*float64(b)) }
+	if x.mix == 1 {
+		return math3d.Vec4{X: x.fade.X, Y: x.fade.Y, Z: x.fade.Z, W: c.W}
+	}
+	l := func(a, b float32) float32 { return float32((1-x.mix)*float64(a) + x.mix*float64(b)) }
 	return math3d.Vec4{X: l(c.X, x.fade.X), Y: l(c.Y, x.fade.Y), Z: l(c.Z, x.fade.Z), W: c.W}
 }
 
@@ -255,54 +277,12 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		if len(out)+r.Count > SculptMaxExpandedPrimitives || (i == lastRepeat && total > SculptMaxExpandedPrimitives) {
 			return nil, sculptFieldErrFix(field("count"), "use fewer copies, or fewer primitives", "the sculpt expands to %d primitives with its repeats, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
 		}
-		for _, fv := range []struct {
-			key string
-			vs  []float64
-		}{{"offset", r.Offset[:]}, {"rot", r.Rot[:]}} {
-			if err := checkFinite(field(fv.key), fv.vs...); err != nil {
-				return nil, err
-			}
-		}
-		scale := 1.0
-		if r.Scale != nil {
-			if err := checkFinite(field("scale"), *r.Scale); err != nil {
-				return nil, err
-			}
-			if *r.Scale <= 0 {
-				return nil, sculptFieldErr(field("scale"), "must be positive, got %v", *r.Scale)
-			}
-			scale = *r.Scale
-		}
-		pivot := repeatPivot(&p)
-		if r.Pivot != nil {
-			if err := checkFinite(field("pivot"), r.Pivot[:]...); err != nil {
-				return nil, err
-			}
-			pivot = *r.Pivot
-		}
-		ease := strings.ToLower(strings.TrimSpace(r.Ease))
-		switch ease {
-		case "":
-			ease = "linear"
-		case "linear", "in", "out", "inout":
-		default:
-			return nil, sculptFieldErr(field("ease"), "unknown ease %q (want linear, in, out or inOut)", r.Ease)
-		}
-		var fade *math3d.Vec4
-		if strings.TrimSpace(r.Color) != "" {
-			c, err := parseSculptColor(field("color"), r.Color)
-			if err != nil {
-				return nil, err
-			}
-			fade = &c
+		copyXform, err := compileRepeat(doc, i, &p, frame, frameOf, profiles)
+		if err != nil {
+			return nil, err
 		}
 		for j := range r.Count {
-			// Every copy is computed in float64 from its own index, never from the copy before it, so copy j is the same whatever the count of copies before it adds up to.
-			t := sculptEase(ease, float64(j)/float64(r.Count-1))
-			xf := &repeatXform{t: t, geom: t != 0, s: (1 - t) + t*scale, pivot: pivot, off: scale3(r.Offset, t), fade: fade}
-			if rot := scale3(r.Rot, t); rot != [3]float64{} {
-				xf.rotated, xf.r = true, sculptRotation(rot)
-			}
+			xf := copyXform(j)
 			cp := p
 			cp.Repeat = nil
 			e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, j: j, xf: composeXform(frame, xf), frame: frame}
