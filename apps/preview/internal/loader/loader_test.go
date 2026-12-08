@@ -1,0 +1,172 @@
+package loader
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+)
+
+func kilnExamplePath(t *testing.T, rel string) string {
+	t.Helper()
+	p := filepath.Join("..", "..", "..", "kiln", "examples", filepath.FromSlash(rel))
+	if _, err := os.Stat(p); err != nil {
+		t.Fatalf("example asset %q not found: %v", p, err)
+	}
+	return p
+}
+
+func TestLoadSceneAndSculptExamples(t *testing.T) {
+	t.Run("scene.yaml", func(t *testing.T) {
+		p := kilnExamplePath(t, "pelican/pelican.scene.yaml")
+		anim := kilnExamplePath(t, "pelican/pelican.cutscene.yaml")
+		asset, err := Load(p, anim)
+		if err != nil {
+			t.Fatalf("Load(%q) error = %v", p, err)
+		}
+		if asset.Kind != kiln.AssetScene {
+			t.Fatalf("Kind = %q, want %q", asset.Kind, kiln.AssetScene)
+		}
+		if asset.AnimPath != anim {
+			t.Fatalf("AnimPath = %q, want %q", asset.AnimPath, anim)
+		}
+		if asset.Scene == nil || asset.Scene.Built() == nil {
+			t.Fatal("expected non-nil built scene")
+		}
+		if !asset.HasBounds {
+			t.Fatal("expected valid world bounds")
+		}
+		if asset.DisplayName() != "pelican.scene.yaml" {
+			t.Fatalf("DisplayName() = %q, want pelican.scene.yaml", asset.DisplayName())
+		}
+	})
+
+	t.Run("sculpt.yaml", func(t *testing.T) {
+		p := kilnExamplePath(t, "sculpt/hard-surface.sculpt.yaml")
+		asset, err := Load(p, "")
+		if err != nil {
+			t.Fatalf("Load(%q) error = %v", p, err)
+		}
+		if asset.Kind != kiln.AssetSculpt {
+			t.Fatalf("Kind = %q, want %q", asset.Kind, kiln.AssetSculpt)
+		}
+		if asset.Scene == nil || asset.Scene.Built() == nil {
+			t.Fatal("expected non-nil built sculpt scene")
+		}
+		if !asset.Scene.Built().HasSceneLighting() {
+			t.Fatal("expected studio lighting to be applied to sculpt asset")
+		}
+		if !asset.HasBounds {
+			t.Fatal("expected valid bounds for sculpt asset")
+		}
+	})
+}
+
+func TestLoadOBJCADAssemblyAndUnlitScene(t *testing.T) {
+	dir := t.TempDir()
+
+	// Standalone .obj cube.
+	objPath := filepath.Join(dir, "box.obj")
+	objData := `
+v -0.5 0.0 -0.5
+v  0.5 0.0 -0.5
+v  0.5 1.0 -0.5
+v -0.5 1.0 -0.5
+v -0.5 0.0  0.5
+v  0.5 0.0  0.5
+v  0.5 1.0  0.5
+v -0.5 1.0  0.5
+f 1 2 3 4
+f 5 8 7 6
+f 1 5 6 2
+f 2 6 7 3
+f 3 7 8 4
+f 4 8 5 1
+`
+	if err := os.WriteFile(objPath, []byte(objData), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	objAsset, err := Load(objPath, "")
+	if err != nil {
+		t.Fatalf("Load(obj) error = %v", err)
+	}
+	if objAsset.Kind != kiln.AssetModel || !objAsset.HasBounds || !objAsset.Scene.Built().HasSceneLighting() {
+		t.Fatalf("unexpected obj asset state: kind=%q hasBounds=%v lit=%v", objAsset.Kind, objAsset.HasBounds, objAsset.Scene.Built().HasSceneLighting())
+	}
+
+	// Parametric *.cad.yaml.
+	cadPath := filepath.Join(dir, "block.cad.yaml")
+	cadYAML := `version: 1
+name: block
+units: m
+parts:
+  - name: body
+    primitive: box
+    size: [1.0, 0.5, 0.8]
+`
+	if err := os.WriteFile(cadPath, []byte(cadYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cadAsset, err := Load(cadPath, "")
+	if err != nil {
+		t.Fatalf("Load(cad) error = %v", err)
+	}
+	if cadAsset.Kind != kiln.AssetCAD || !cadAsset.HasBounds || !cadAsset.Scene.Built().HasSceneLighting() {
+		t.Fatalf("unexpected cad asset state: kind=%q hasBounds=%v lit=%v", cadAsset.Kind, cadAsset.HasBounds, cadAsset.Scene.Built().HasSceneLighting())
+	}
+
+	// Hybrid *.assembly.yaml referencing the CAD part.
+	asmPath := filepath.Join(dir, "unit.assembly.yaml")
+	asmYAML := `version: 1
+name: unit
+parts:
+  - id: base
+    cad: block.cad.yaml
+`
+	if err := os.WriteFile(asmPath, []byte(asmYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asmAsset, err := Load(asmPath, "")
+	if err != nil {
+		t.Fatalf("Load(assembly) error = %v", err)
+	}
+	if asmAsset.Kind != kiln.AssetAssembly || !asmAsset.HasBounds || !asmAsset.Scene.Built().HasSceneLighting() {
+		t.Fatalf("unexpected assembly asset state: kind=%q hasBounds=%v lit=%v", asmAsset.Kind, asmAsset.HasBounds, asmAsset.Scene.Built().HasSceneLighting())
+	}
+
+	// Unlit *.scene.yaml should automatically receive studio lighting.
+	unlitScenePath := filepath.Join(dir, "unlit.scene.yaml")
+	unlitYAML := `
+version: 4
+name: unlit
+layers:
+  - name: main
+    objects:
+      - id: cube
+        mesh: box
+`
+	if err := os.WriteFile(unlitScenePath, []byte(unlitYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	unlitAsset, err := Load(unlitScenePath, "")
+	if err != nil {
+		t.Fatalf("Load(unlit scene) error = %v", err)
+	}
+	if !unlitAsset.Scene.Built().HasSceneLighting() {
+		t.Fatal("expected unlit scene to receive default studio lighting")
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	if _, err := Load("", ""); err == nil {
+		t.Fatal("expected error for empty asset path")
+	}
+	if _, err := Load("model.txt", ""); err == nil {
+		t.Fatal("expected error for unsupported format")
+	}
+	p := kilnExamplePath(t, "pelican/pelican.scene.yaml")
+	if _, err := Load(p, filepath.Join(t.TempDir(), "missing.cutscene.yaml")); err == nil {
+		t.Fatal("expected error for missing -anim file")
+	}
+}

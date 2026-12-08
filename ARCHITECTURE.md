@@ -16,6 +16,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/internal/media` | PNG/EXR/HDR/GIF/MP4 encoding, contact sheets, overlays, scopes, pixel diff, silhouette comparison and `manifest.json`. |
 | `apps/kiln/internal/cli` | Command dispatch, shared flags, `-json` contract, `compare`/`fit` orchestration and documentation tests. |
 | `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) exercised by CLI tests. |
+| `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) rendering assets loaded via `apps/kiln/pkg/kiln` in a GPU viewport with software fallback. |
 | `docs` | User authoring guide ([authoring.md](docs/authoring.md)), generated [cli-reference.md](docs/cli-reference.md) and architecture subjects. |
 | `.github/workflows/ci.yml` | Runs `go vet` and `go test` in `apps/kiln` on macOS, Windows and Linux. |
 

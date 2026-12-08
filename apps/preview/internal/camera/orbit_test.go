@@ -1,0 +1,200 @@
+package camera
+
+import (
+	"math"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+)
+
+func almostEqual(a, b, tol float64) bool {
+	return math.Abs(a-b) <= tol
+}
+
+func dot3(a, b [3]float32) float64 {
+	return float64(a[0])*float64(b[0]) + float64(a[1])*float64(b[1]) + float64(a[2])*float64(b[2])
+}
+
+func len3(a [3]float32) float64 {
+	return math.Sqrt(dot3(a, a))
+}
+
+func TestBasisOrthonormal(t *testing.T) {
+	angles := [][2]float32{
+		{0, 0},
+		{DefaultYaw, DefaultPitch},
+		{1.5, -0.8},
+		{-2.3, MaxPitch},
+		{0.7, -MaxPitch},
+		{0, float32(math.Pi / 2)},
+		{0, -float32(math.Pi / 2)},
+	}
+	for _, a := range angles {
+		cam := Default()
+		cam.Yaw, cam.Pitch = a[0], a[1]
+		r, u, f := cam.Basis()
+
+		if !almostEqual(len3(r), 1, 1e-5) || !almostEqual(len3(u), 1, 1e-5) || !almostEqual(len3(f), 1, 1e-5) {
+			t.Fatalf("non-unit basis at yaw=%v pitch=%v: r=%v u=%v f=%v", a[0], a[1], r, u, f)
+		}
+		if math.Abs(dot3(r, u)) > 1e-5 || math.Abs(dot3(r, f)) > 1e-5 || math.Abs(dot3(u, f)) > 1e-5 {
+			t.Fatalf("non-orthogonal basis at yaw=%v pitch=%v: r·u=%v r·f=%v u·f=%v", a[0], a[1], dot3(r, u), dot3(r, f), dot3(u, f))
+		}
+	}
+}
+
+func TestEyeDistanceAndDirection(t *testing.T) {
+	cam := OrbitCamera{
+		Target:   [3]float32{1, 2, 3},
+		Yaw:      0,
+		Pitch:    0,
+		Distance: 5,
+		FOV:      DefaultFOV,
+		Near:     0.01,
+		Far:      100,
+	}
+	eye := cam.Eye()
+	if !almostEqual(float64(eye[0]), 1, 1e-5) || !almostEqual(float64(eye[1]), 2, 1e-5) || !almostEqual(float64(eye[2]), 8, 1e-5) {
+		t.Fatalf("Eye() = %v, want [1 2 8]", eye)
+	}
+	_, _, fwd := cam.Basis()
+	if !almostEqual(float64(fwd[0]), 0, 1e-5) || !almostEqual(float64(fwd[1]), 0, 1e-5) || !almostEqual(float64(fwd[2]), -1, 1e-5) {
+		t.Fatalf("forward = %v, want [0 0 -1]", fwd)
+	}
+}
+
+func TestOrbitClampsPitch(t *testing.T) {
+	cam := Default()
+	cam.Orbit(0.5, 10)
+	if cam.Pitch != MaxPitch {
+		t.Fatalf("pitch = %v, want MaxPitch (%v)", cam.Pitch, MaxPitch)
+	}
+	cam.Orbit(-0.5, -20)
+	if cam.Pitch != -MaxPitch {
+		t.Fatalf("pitch = %v, want -MaxPitch (%v)", cam.Pitch, -MaxPitch)
+	}
+
+	yawBefore := cam.Yaw
+	cam.Orbit(float32(math.NaN()), float32(math.Inf(1)))
+	if cam.Yaw != yawBefore || math.IsNaN(float64(cam.Pitch)) {
+		t.Fatalf("NaN/Inf orbit corrupted camera: %+v", cam)
+	}
+}
+
+func TestPanMovesTargetInImagePlane(t *testing.T) {
+	cam := OrbitCamera{
+		Target:   [3]float32{0, 0, 0},
+		Yaw:      0,
+		Pitch:    0,
+		Distance: 10,
+		FOV:      DefaultFOV,
+	}
+	cam.Pan(2, -1)
+	if !almostEqual(float64(cam.Target[0]), 2, 1e-5) || !almostEqual(float64(cam.Target[1]), -1, 1e-5) || !almostEqual(float64(cam.Target[2]), 0, 1e-5) {
+		t.Fatalf("Target after Pan(2,-1) = %v, want [2 -1 0]", cam.Target)
+	}
+
+	cam2 := OrbitCamera{
+		Target:   [3]float32{0, 0, 0},
+		Yaw:      0,
+		Pitch:    0,
+		Distance: 10,
+		FOV:      DefaultFOV,
+	}
+	// Dragging right by half the viewport height should shift target left by half OrthoHeight.
+	cam2.PanPixels(300, 0, 600)
+	wantX := -float64(cam2.OrthoHeight()) * 0.5
+	if !almostEqual(float64(cam2.Target[0]), wantX, 1e-4) {
+		t.Fatalf("Target.X after PanPixels = %v, want %v", cam2.Target[0], wantX)
+	}
+}
+
+func TestZoomClampingAndWheel(t *testing.T) {
+	cam := Default()
+	cam.Distance = 10
+
+	cam.ZoomBy(2)
+	if !almostEqual(float64(cam.Distance), 5, 1e-5) {
+		t.Fatalf("Distance after ZoomBy(2) = %v, want 5", cam.Distance)
+	}
+	cam.ZoomBy(1e9)
+	if cam.Distance != MinDistance {
+		t.Fatalf("Distance = %v, want MinDistance (%v)", cam.Distance, MinDistance)
+	}
+	cam.ZoomBy(1e-9)
+	if cam.Distance != MaxDistance {
+		t.Fatalf("Distance = %v, want MaxDistance (%v)", cam.Distance, MaxDistance)
+	}
+
+	// Invalid factors should be ignored.
+	before := cam.Distance
+	cam.ZoomBy(0)
+	cam.ZoomBy(-2)
+	cam.ZoomBy(float32(math.NaN()))
+	if cam.Distance != before {
+		t.Fatalf("invalid ZoomBy mutated Distance from %v to %v", before, cam.Distance)
+	}
+
+	// Negative wheel delta zooms in (smaller distance), positive zooms out.
+	cam.Distance = 10
+	cam.ZoomWheel(-100)
+	if !(cam.Distance < 10) {
+		t.Fatalf("ZoomWheel(-100) should zoom in, got Distance=%v", cam.Distance)
+	}
+	zoomedIn := cam.Distance
+	cam.ZoomWheel(100)
+	if !almostEqual(float64(cam.Distance), 10, 1e-4) || !(cam.Distance > zoomedIn) {
+		t.Fatalf("ZoomWheel(+100) should restore Distance≈10, got %v", cam.Distance)
+	}
+}
+
+func TestFrameBounds(t *testing.T) {
+	bounds := math3d.AABB{
+		Min: math3d.Vec3{X: 2, Y: 0, Z: -1},
+		Max: math3d.Vec3{X: 6, Y: 4, Z: 3},
+	}
+	cam := FrameBounds(bounds)
+	wantCenter := [3]float32{4, 2, 1}
+	for i := 0; i < 3; i++ {
+		if !almostEqual(float64(cam.Target[i]), float64(wantCenter[i]), 1e-5) {
+			t.Fatalf("Target[%d] = %v, want %v", i, cam.Target[i], wantCenter[i])
+		}
+	}
+	radius := 0.5 * math.Sqrt(4*4+4*4+4*4)
+	minVisibleDist := radius / math.Sin(float64(cam.FOV)*0.5)
+	if float64(cam.Distance) < minVisibleDist {
+		t.Fatalf("Distance %v is too close to fit sphere of radius %v (min %v)", cam.Distance, radius, minVisibleDist)
+	}
+	if !(cam.Near > 0 && cam.Near < cam.Distance && cam.Far > cam.Distance+float32(radius)) {
+		t.Fatalf("invalid clip range: near=%v dist=%v far=%v", cam.Near, cam.Distance, cam.Far)
+	}
+
+	// Degenerate zero-size bounds should still produce a valid finite camera.
+	zeroCam := FrameBounds(math3d.AABB{})
+	if zeroCam.Distance <= 0 || math.IsNaN(float64(zeroCam.Distance)) {
+		t.Fatalf("FrameBounds(zero) produced invalid Distance=%v", zeroCam.Distance)
+	}
+}
+
+func TestSceneCameraPerspectiveAndOrtho(t *testing.T) {
+	cam := FrameBounds(math3d.AABB{
+		Min: math3d.Vec3{X: -1, Y: 0, Z: -1},
+		Max: math3d.Vec3{X: 1, Y: 2, Z: 1},
+	})
+	scPersp := cam.SceneCamera(1280, 720)
+	if scPersp == nil {
+		t.Fatal("SceneCamera(perspective) returned nil")
+	}
+	if !almostEqual(float64(scPersp.Projection.Aspect), 1280.0/720.0, 1e-5) {
+		t.Fatalf("Aspect = %v, want %v", scPersp.Projection.Aspect, 1280.0/720.0)
+	}
+
+	cam.Orthographic = true
+	scOrtho := cam.SceneCamera(800, 600)
+	if scOrtho == nil {
+		t.Fatal("SceneCamera(orthographic) returned nil")
+	}
+	if !almostEqual(float64(scOrtho.Projection.Aspect), 800.0/600.0, 1e-5) {
+		t.Fatalf("Ortho Aspect = %v, want %v", scOrtho.Projection.Aspect, 800.0/600.0)
+	}
+}
