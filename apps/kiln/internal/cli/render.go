@@ -542,6 +542,8 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 		{".cutscene.yaml", "a cutscene", "pass it with -anim and the scene its scene field names as the argument"},
 		{".animation.yaml", "an animation clip", "play it from an animation track of a cutscene passed with -anim, and pass the scene as the argument"},
 		{".sculpt.yaml", "a sculpt", "run kiln sculpt on it and load the .glb it writes with model: in a scene"},
+		{".cad.yaml", "a CAD model", "run kiln cad on it and load the .glb it writes with model: in a scene"},
+		{".cad.yml", "a CAD model", "run kiln cad on it and load the .glb it writes with model: in a scene"},
 		{".material.yaml", "a material", "name it in an object's material: in a scene and pass the scene"},
 	} {
 		if strings.HasSuffix(strings.ToLower(scenePath), f.suffix) {

@@ -1,0 +1,304 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var cadCommand = &command{
+	name:    "cad",
+	args:    "<file.cad.yaml>",
+	summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj or .stl",
+	define:  defineCAD,
+}
+
+type cadPartSummary struct {
+	Name        string    `json:"name"`
+	Material    string    `json:"material"`
+	Triangles   int       `json:"triangles"`
+	Vertices    int       `json:"vertices"`
+	Volume      float64   `json:"volume"`
+	SurfaceArea float64   `json:"surfaceArea"`
+	Genus       int       `json:"genus"`
+	Watertight  bool      `json:"watertight"`
+	Bounds      scene.Box `json:"bounds"`
+}
+
+type cadResult struct {
+	result
+	Input       string                        `json:"input"`
+	File        string                        `json:"file,omitempty"`
+	Format      string                        `json:"format,omitempty"`
+	Preview     string                        `json:"preview,omitempty"`
+	Bytes       int                           `json:"bytes,omitempty"`
+	Units       string                        `json:"units,omitempty"`
+	Triangles   int                           `json:"triangles"`
+	Vertices    int                           `json:"vertices"`
+	UVCharts    int                           `json:"uvCharts,omitempty"`
+	Volume      float64                       `json:"volume"`
+	SurfaceArea float64                       `json:"surfaceArea"`
+	Watertight  bool                          `json:"watertight"`
+	Bounds      *scene.Box                    `json:"bounds,omitempty"`
+	Parts       []cadPartSummary              `json:"parts,omitempty"`
+	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
+}
+
+func isCADFile(path string) bool {
+	l := strings.ToLower(path)
+	return strings.HasSuffix(l, ".cad.yaml") || strings.HasSuffix(l, ".cad.yml")
+}
+
+func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
+	prevSz := size{W: 480, H: 480}
+	var (
+		out      string
+		preview  string
+		unwrapUV bool
+		center   bool
+		ground   bool
+		asJSON   bool
+	)
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
+	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
+	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh")
+	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
+	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("cad takes one *.cad.yaml file, got %d arguments", len(args))
+		}
+		inPath := args[0]
+		if !isCADFile(inPath) {
+			return usagef("%q is not a CAD file: kiln cad reads *.cad.yaml", inPath)
+		}
+		raw, err := os.ReadFile(inPath)
+		if err != nil {
+			return err
+		}
+
+		doc := cadResult{
+			result: result{Version: jsonVersion, Command: "cad"},
+			Input:  inPath,
+		}
+
+		parsed, diags := cad.Parse(inPath, raw)
+		if len(diags) > 0 {
+			doc.Diagnostics = diags
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
+		stem = strings.TrimSuffix(stem, ".cad")
+		if parsed.Name == "" {
+			parsed.Name = sanitizeFilePart(stem)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+".glb")
+		}
+		ext := strings.ToLower(filepath.Ext(out))
+		var format string
+		switch ext {
+		case ".glb":
+			format = "glb"
+		case ".obj":
+			format = "obj"
+		case ".stl":
+			format = "stl"
+		default:
+			return usagef("-o %q must end with .glb, .obj or .stl", out)
+		}
+
+		asm, compDiags := cad.Compile(parsed)
+		if len(compDiags) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, compDiags...)
+			if diag.HasErrors(compDiags) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		sc := buildCADScene(asm)
+		if unwrapUV || center || ground {
+			rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+				UnwrapUV: unwrapUV,
+				Center:   center,
+				Ground:   ground,
+			})
+			if err != nil {
+				return err
+			}
+			doc.UVCharts = rep.UVCharts
+		}
+
+		var outBytes []byte
+		switch format {
+		case "glb":
+			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
+				return err
+			}
+		case "obj":
+			if len(asm.Materials) > 1 {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeExportAttributeDropped,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Message:  fmt.Sprintf("%s: the obj output drops PBR materials", parsed.Name),
+					Fix:      "write .glb to keep per-part PBR materials",
+				})
+			}
+			outBytes, _, err = scene.EncodeOBJ(sc.Built)
+			if err != nil {
+				return err
+			}
+		case "stl":
+			if len(asm.Materials) > 1 {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeExportAttributeDropped,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Message:  fmt.Sprintf("%s: the stl output drops PBR materials", parsed.Name),
+					Fix:      "write .glb to keep per-part PBR materials",
+				})
+			}
+			outBytes, _, err = scene.EncodeSTL(sc.Built)
+			if err != nil {
+				return err
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Format = format
+		doc.Bytes = len(outBytes)
+		doc.Units = asm.Units
+		doc.Triangles = asm.Triangles
+		doc.Vertices = asm.Vertices
+		doc.Volume = round4(float32(asm.Volume))
+		doc.SurfaceArea = round4(float32(asm.SurfaceArea))
+		doc.Watertight = asm.Watertight
+		doc.Topology = scene.AnalyzeTopology(sc)
+
+		doc.Parts = make([]cadPartSummary, len(asm.Parts))
+		for i, p := range asm.Parts {
+			doc.Parts[i] = cadPartSummary{
+				Name:        p.Name,
+				Material:    p.Material,
+				Triangles:   p.Topology.Triangles,
+				Vertices:    p.Topology.Vertices,
+				Volume:      round4(float32(p.Topology.Volume)),
+				SurfaceArea: round4(float32(p.Topology.SurfaceArea)),
+				Genus:       p.Topology.Genus,
+				Watertight:  p.Topology.Watertight,
+				Bounds: scene.Box{
+					Min: scene.Vec{round4(float32(p.Bounds.Min.X)), round4(float32(p.Bounds.Min.Y)), round4(float32(p.Bounds.Min.Z))},
+					Max: scene.Vec{round4(float32(p.Bounds.Max.X)), round4(float32(p.Bounds.Max.Y)), round4(float32(p.Bounds.Max.Z))},
+				},
+			}
+		}
+
+		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
+			doc.Bounds = &scene.Box{
+				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
+				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
+			}
+			if preview != "" {
+				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
+				img, _ := render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
+				if err := writePNGFile(preview, img); err != nil {
+					return err
+				}
+				doc.Preview = preview
+			}
+		}
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d parts, %d triangles, %d bytes)\n", out, len(asm.Parts), doc.Triangles, doc.Bytes)
+			if doc.Preview != "" {
+				fmt.Fprintln(a.stdout, doc.Preview)
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene
+// with one Drawable per part and deterministic MeshID/MaterialID numbering.
+func buildCADScene(asm *cad.CompiledAssembly) *scene.Scene {
+	root := scene3d.NewNode("main")
+	b := &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: make(map[string]*scene3d.Node, len(asm.Parts)),
+	}
+
+	matIDByName := make(map[string]uint32, len(asm.Materials))
+	matByName := make(map[string]scenemodel.Material, len(asm.Materials))
+	var matNames []string
+	var nextMeshID uint32 = 1
+
+	for _, cp := range asm.Parts {
+		tris := cp.Mesh.Triangulate(cp.Material)
+		if len(tris) == 0 {
+			continue
+		}
+		n := scene3d.NewNode(cp.Name)
+		_ = root.AddChild(n)
+		b.Objects[cp.Name] = n
+
+		d := &scenemodel.Drawable{
+			Node:   n,
+			Object: cp.Name,
+			Parts:  make([]scenemodel.Part, 0, len(tris)),
+		}
+		for _, tp := range tris {
+			mName := tp.Material
+			if mName == "" {
+				mName = cad.DefaultMaterialName
+			}
+			mid, ok := matIDByName[mName]
+			if !ok {
+				mid = uint32(len(matNames) + 1)
+				matIDByName[mName] = mid
+				matNames = append(matNames, mName)
+				if cm, exists := asm.MaterialMap[mName]; exists {
+					matByName[mName] = cm.Material
+				} else if cm, exists := asm.MaterialMap[cad.DefaultMaterialName]; exists {
+					matByName[mName] = cm.Material
+				}
+			}
+			d.Parts = append(d.Parts, scenemodel.Part{
+				Mesh:       tp.Mesh,
+				MeshID:     nextMeshID,
+				Material:   matByName[mName],
+				MaterialID: mid,
+			})
+			nextMeshID++
+		}
+		b.Drawables = append(b.Drawables, d)
+	}
+	b.Meshes = int(nextMeshID - 1)
+	b.Materials = len(matNames)
+	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b}
+}
