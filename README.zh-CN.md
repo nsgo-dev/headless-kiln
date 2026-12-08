@@ -67,7 +67,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj` 与 `.stl`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
-| `compare`、`fit` | 对照 `*.reference.yaml` 或直接 `-ref-*` 图片衡量轮廓偏差并拟合雕刻或 CAD 参数。 |
+| `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `schema` | 输出场景格式的 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。

@@ -67,7 +67,7 @@ Every command accepts `-json` and prints exactly one JSON document to stdout, in
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj` and `.stl`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
-| `compare`, `fit` | Compare silhouettes against `*.reference.yaml` or direct `-ref-*` images and fit sculpt or CAD parameters. |
+| `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `schema` | Print the JSON Schema of the scene format. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.

@@ -573,6 +573,24 @@ kiln diff [flags] <a.png> <b.png>
 | `-o file` |  | optional output PNG file for a labelled A \| B \| DIFF visual comparison image |
 | `-threshold N` |  | per-channel tolerance N (0-255): pixels within N on every channel count as identical |
 
+## kiln reference
+
+Turn a concept image or turnaround sheet into reference masks and a \*.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height.
+
+```sh
+kiln reference [flags] <image.png | image.jpg>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg auto` | `auto` | how the background is keyed: auto (alpha when any pixel is not opaque, else the top-left pixel's colour), alpha, corner (the top-left pixel's colour), or a '#rrggbb' colour |
+| `-height metres` |  | the subject's real height in metres, measured as the tallest front, back, right or left view's subject (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output reference file (default out/\<image name>.reference.yaml); each view's mask is written beside it as \<name>-\<view>.png |
+| `-rect VIEW=X,Y,W,H` |  | a view's rectangle in the image, as VIEW=X,Y,W,H in pixels from the top-left corner, instead of finding it; repeatable, for every view or none |
+| `-tol int` | `32` | largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour |
+| `-views views` | `front` | the views the image shows, comma-separated, left to right: front, back, right, left, top or bottom |
+
 ## kiln compare
 
 Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts.
