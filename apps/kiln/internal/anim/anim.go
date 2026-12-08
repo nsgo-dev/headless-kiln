@@ -77,7 +77,7 @@ const (
 	fixKind     = "kiln plays timeline cutscenes: set version: 2 and kind: timeline, with length and tracks"
 )
 
-// Options configures Load.
+// Options configures Load and LoadFS.
 type Options struct {
 	// FPS is the frame rate: frame n is posed at t = (n-1)/FPS. Zero means DefaultFPS.
 	FPS int
@@ -85,6 +85,8 @@ type Options struct {
 	Loop bool
 	// Aspect is the viewport's width over its height, which a cutscene camera projects with. Zero means 16/9.
 	Aspect float32
+	// FS, when non-nil, is the filesystem used by LoadFS to read the cutscene and its referenced animation files.
+	FS fs.FS
 }
 
 // Clip is a timeline cutscene bound to a built scene by NSGo Game's timeline player.
@@ -119,17 +121,40 @@ type AnimFile struct {
 
 // Load reads the timeline cutscene at file and binds it to the built scene sc. It reports every problem as a diagnostic located in the cutscene or in the animation file at fault: anim-parse and keys-invalid for files NSGo Game does not accept, anim-scene-mismatch when the cutscene's scene is not sc, missing-asset, anim-node-missing, anim-bad-prop, ik-chain-broken, ik-target-in-chain, scaled-joint and anim-rejected for what does not fit the scene. The Clip is nil when any of them is an error or nothing was built. The error is non-nil only when file cannot be read.
 func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+	if o.FS != nil {
+		return LoadFS(o.FS, file, sc, o)
+	}
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, nil, err
 	}
+	return loadBytes(file, data, nil, sc, o)
+}
+
+// LoadFS reads the timeline cutscene at file from fsys and binds it to the built scene sc. Animation paths inside the cutscene resolve relative to the cutscene's directory (or an ancestor directory in fsys that matches sc.Path).
+func LoadFS(fsys fs.FS, file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+	if fsys == nil {
+		return nil, nil, errors.New("anim: nil filesystem")
+	}
+	clean := path.Clean(filepath.ToSlash(file))
+	if !fs.ValidPath(clean) || clean == "." {
+		return nil, nil, fmt.Errorf("anim: invalid cutscene path %q", file)
+	}
+	data, err := fs.ReadFile(fsys, clean)
+	if err != nil {
+		return nil, nil, err
+	}
+	return loadBytes(clean, data, fsys, sc, o)
+}
+
+func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
 	if o.FPS == 0 {
 		o.FPS = DefaultFPS
 	}
 	if o.Aspect <= 0 {
 		o.Aspect = 16.0 / 9
 	}
-	l := &loader{file: file, data: data, sc: sc, anims: map[string]*AnimFile{}, by: map[string][]string{}}
+	l := &loader{file: file, data: data, fsys: fsys, sc: sc, anims: map[string]*AnimFile{}, by: map[string][]string{}}
 	c, err := cutscene.Parse(data)
 	if err != nil {
 		e, ok := loaderr.As(loaderr.Locate(err, file, data, fixCutscene))
@@ -176,13 +201,25 @@ func Load(file string, sc *scene.Scene, o Options) (*Clip, []diag.Diagnostic, er
 			return *cam
 		}
 	}
+	var playerFS fs.FS
 	cutsceneRel := filepath.ToSlash(file)
-	if r, err := filepath.Rel(filepath.FromSlash(l.root), file); err == nil && !strings.HasPrefix(r, "..") {
-		cutsceneRel = filepath.ToSlash(r)
+	if fsys != nil {
+		playerFS = fsys
+		if l.root != "" && l.root != "." {
+			if sub, err := fs.Sub(fsys, l.root); err == nil {
+				playerFS = sub
+				cutsceneRel = strings.TrimPrefix(cutsceneRel, l.root+"/")
+			}
+		}
+	} else {
+		playerFS = os.DirFS(l.root)
+		if r, err := filepath.Rel(filepath.FromSlash(l.root), file); err == nil && !strings.HasPrefix(r, "..") {
+			cutsceneRel = filepath.ToSlash(r)
+		}
 	}
 	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{
 		Scene3D:      target,
-		FS:           os.DirFS(l.root),
+		FS:           playerFS,
 		CutscenePath: cutsceneRel,
 		LoadAnimation: func(p string) (*resource.Animation, error) {
 			if a := l.anims[p]; a != nil {
@@ -293,6 +330,7 @@ func trackLabel(tr cutscene.Track, i int) string {
 type loader struct {
 	file  string
 	data  []byte
+	fsys  fs.FS
 	c     *cutscene.Cutscene
 	sc    *scene.Scene
 	root  string
@@ -330,6 +368,37 @@ func newDiag(sev, code, stage, file string, data []byte, field, object, msg, fix
 
 // matchScene sets the root the cutscene's paths resolve against, with / between directories on every system so reported paths and manifest.json are alike on Windows, and reports anim-scene-mismatch when its scene does not name the scene being rendered. The root is the cutscene's directory or the nearest directory above it from which scene names that scene, so a cutscene written for an NSGo Game project, whose paths start at the project's root, resolves too.
 func (l *loader) matchScene() {
+	if l.fsys != nil {
+		dir := path.Dir(l.file)
+		l.root = dir
+		if l.sc == nil {
+			return
+		}
+		want := path.Clean(filepath.ToSlash(l.sc.Path))
+		ref := l.c.Scene
+		if ref != "" && !strings.HasPrefix(ref, "/") {
+			d := dir
+			for {
+				cand := path.Clean(path.Join(d, ref))
+				if cand == want {
+					l.root = d
+					return
+				}
+				if d == "." || d == "/" {
+					break
+				}
+				d = path.Dir(d)
+			}
+		}
+		rel := path.Base(want)
+		fix := fmt.Sprintf("set scene: %s, the scene's path from the cutscene's directory", rel)
+		if ref == "" {
+			l.add(diag.Warning, diag.CodeAnimSceneMismatch, "scene", "", fix, "the cutscene names no scene; kiln plays it on %s", l.sc.Path)
+			return
+		}
+		l.add(diag.Warning, diag.CodeAnimSceneMismatch, "scene", "", fix+", or render the scene the cutscene was written for", "scene %q does not name %s, the scene being rendered, from the cutscene's directory or any directory above it", ref, l.sc.Path)
+		return
+	}
 	dir := filepath.Dir(l.file)
 	l.root = filepath.ToSlash(dir)
 	if l.sc == nil {
@@ -565,7 +634,15 @@ func (l *loader) animation(rel, field string) *AnimFile {
 		return nil
 	}
 	file := path.Join(l.root, clean)
-	data, err := os.ReadFile(file)
+	var (
+		data []byte
+		err  error
+	)
+	if l.fsys != nil {
+		data, err = fs.ReadFile(l.fsys, file)
+	} else {
+		data, err = os.ReadFile(file)
+	}
 	if err != nil {
 		l.errorf(diag.CodeMissingAsset, field, "", fmt.Sprintf("create %s, or name an existing *.animation.yaml relative to %s", file, l.root), "cannot read animation %s: %v", file, unwrapPathError(err))
 		return nil

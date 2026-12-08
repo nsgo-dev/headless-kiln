@@ -54,6 +54,31 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 
 `check` and `inspect` take well under a second. Rendering uses every core, and a frame costs as much for the triangles it draws as for its pixels: the demo pelican, 16,000 triangles, takes a few seconds at 480x270, and a scene of sculpted meshes totalling 540,000 triangles about a minute, so give a sculpt a `triangles` budget before rendering it often. `-msaa 4` smooths edges for about 15% more, and `-ss 2` (2x supersampling) costs four times as much. The same scene, time and size give exactly the same pixels on every machine of one architecture; `manifest.json` records the architecture and a hash of each frame.
 
+## Go Library
+
+External Go applications can embed Kiln's headless 3D renderer directly by importing `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln`:
+
+```go
+sc, ds, err := kiln.LoadModel("model.glb", kiln.ModelOptions{NormalizeSize: 2.0, StudioLighting: true})
+// Or load a scene from disk / fs.FS:
+// sc, ds, err := kiln.LoadScene("scene.yaml", kiln.SceneOptions{BakeProbes: true})
+// cs, cds, err := kiln.LoadCutscene("clip.cutscene.yaml", sc, kiln.CutsceneOptions{FPS: 24, Loop: true})
+
+sess, err := kiln.NewSession(sc, kiln.SessionOptions{
+    Width:       640,
+    Height:      360,
+    Transparent: true, // alpha-premultiplied *image.RGBA with alpha-0 background
+    MSAA:        4,
+})
+defer sess.Close()
+
+bounds, _, _ := sc.Bounds("")
+cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
+img, stats, err := sess.Render(cam)
+```
+
+`pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps rendering deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls.
+
 ## Documentation
 
 - [Authoring scenes for kiln](docs/authoring.md): units and axes, pivots, CSG, animation with timeline cutscenes, determinism and every diagnostic code.

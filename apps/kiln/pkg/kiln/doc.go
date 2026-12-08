@@ -1,0 +1,25 @@
+// Package kiln exposes Kiln's headless 3D scene/model loading, deterministic
+// timeline animation, programmatic camera control, and reusable software GPU
+// rendering as an importable Go library.
+//
+// Callers can load NSGo Game scene files (*.scene.yaml) from disk or any fs.FS,
+// load standalone 3D models (.glb, .gltf, .obj, .stl) with automatic framing,
+// grounding and scale normalization, bind optional timeline cutscenes
+// (*.cutscene.yaml) for deterministic out-of-order seeking, drive cameras
+// programmatically (orbit, turntable, free camera, look-at, focal length,
+// standard viewpoints), and render frames to *image.RGBA without opening a
+// window, touching os.Stdout/os.Stderr, or exiting the process.
+//
+// # Pixel format & transparency
+//
+// Session.Render returns standard Go *image.RGBA images with alpha-premultiplied
+// sRGB pixels (R, G, B <= A). When SessionOptions.Transparent is true, the
+// background sky and clear color are left at (0, 0, 0, 0) while sky image-based
+// lighting (IBL) still illuminates scene surfaces, so frames can be composited
+// directly over 2D layers.
+//
+// # Determinism
+//
+// For a given scene, pose, camera, size, and CPU architecture (GOARCH),
+// rendering is deterministic across repeated or out-of-order seeks.
+package kiln

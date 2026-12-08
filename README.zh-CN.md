@@ -54,6 +54,31 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 
 `check` 和 `inspect` 用时远不到一秒。渲染会用满所有核心，一帧的耗时既取决于像素，也同样取决于要画的三角形数：示例鹈鹕共 16,000 个三角形，480x270 下要几秒；合计 540,000 个三角形的雕刻网格场景约需一分钟，所以要频繁渲染的雕刻件先用 `triangles` 设定三角形预算。`-msaa 4` 平滑边缘只多花约 15%，`-ss 2`（2 倍超采样）的耗时是原来的四倍。同一场景、时间和尺寸，在同一架构的每台机器上得到完全相同的像素；`manifest.json` 记录了架构和每一帧的哈希。
 
+## Go 库
+
+外部 Go 应用可以直接导入 `github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln` 嵌入 Kiln 的无头 3D 渲染器：
+
+```go
+sc, ds, err := kiln.LoadModel("model.glb", kiln.ModelOptions{NormalizeSize: 2.0, StudioLighting: true})
+// Or load a scene from disk / fs.FS:
+// sc, ds, err := kiln.LoadScene("scene.yaml", kiln.SceneOptions{BakeProbes: true})
+// cs, cds, err := kiln.LoadCutscene("clip.cutscene.yaml", sc, kiln.CutsceneOptions{FPS: 24, Loop: true})
+
+sess, err := kiln.NewSession(sc, kiln.SessionOptions{
+    Width:       640,
+    Height:      360,
+    Transparent: true, // alpha-premultiplied *image.RGBA with alpha-0 background
+    MSAA:        4,
+})
+defer sess.Close()
+
+bounds, _, _ := sc.Bounds("")
+cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
+img, stats, err := sess.Render(cam)
+```
+
+`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持确定性渲染。
+
 ## 文档
 
 - [为 kiln 编写场景](docs/authoring.md)：单位与坐标轴、枢轴、CSG、用时间线过场动画制作动画、确定性，以及所有诊断代码。
