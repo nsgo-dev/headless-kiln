@@ -50,10 +50,12 @@ type fitResult struct {
 	Output    string `json:"output,omitempty"`
 	GOARCH    string `json:"goarch"`
 	// Size is the longest side, in pixels, of the masks the search compares.
-	Size      int  `json:"size"`
-	MaxEvals  int  `json:"maxEvals"`
-	Evals     int  `json:"evals"`
-	Converged bool `json:"converged"`
+	Size     int `json:"size"`
+	MaxEvals int `json:"maxEvals"`
+	Evals    int `json:"evals"`
+	// EvalsPerSecond is the evaluations the search made over the time it took, which tells how long a larger -max-evals or -size would take on this machine.
+	EvalsPerSecond float64 `json:"evalsPerSecond"`
+	Converged      bool    `json:"converged"`
 	// StopReason is "converged" when every step fell below its smallest, or "budget" when the evaluations ran out first.
 	StopReason string     `json:"stopReason,omitempty"`
 	MS         int64      `json:"ms"`
@@ -423,6 +425,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			ev = &cadFitEval{file: inPath, data: data, doc: cadDoc, params: cadParams, targets: targets}
 		}
 
+		searchStart := time.Now()
 		before := ev.eval(v0)
 		if !before.ok {
 			return fmt.Errorf("the %s does not compile with its own values", ev.label())
@@ -432,6 +435,9 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintf(a.stderr, "kiln fit: sweep %d  evals %d/%d  cost %.4f  iou %.3f  max step %s\n", sweep, ev.evalCount(), maxEvals, s.total, s.iou, fitStepText(meta, steps))
 		}
 		search := fitSearch(ev, v0, before, lo, hi, deltas, minStep, maxEvals, progress)
+		if secs := time.Since(searchStart).Seconds(); secs > 0 {
+			doc.EvalsPerSecond = math.Round(float64(ev.evalCount())/secs*10) / 10
+		}
 		// Only the numbers the search moved are rounded; the others keep their value, and so their text in the file.
 		after := make([]float64, n)
 		moved := false
@@ -529,7 +535,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 					fmt.Fprintf(a.stdout, "%s: %s -> %s (line %d)\n", p.Path, ev.formatNum(p.Before), ev.formatNum(p.After), p.Line)
 				}
 			}
-			fmt.Fprintf(a.stdout, "%d evaluations, %s\n", doc.Evals, doc.StopReason)
+			fmt.Fprintf(a.stdout, "%d evaluations (%.1f/s), %s\n", doc.Evals, doc.EvalsPerSecond, doc.StopReason)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
