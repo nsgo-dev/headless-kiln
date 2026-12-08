@@ -104,8 +104,9 @@ type compiledPrim struct {
 	shape string
 	op    string
 	k     float64
-	// cb is the band the primitive's colour and material blend over, its colorBlend (the document's when it sets none) or else k; the distance and the bone weights keep k.
+	// cb is the band the primitive's colour and material blend over, its colorBlend (the document's when it sets none) or else k; the distance and the bone weights keep k. ownCB is whether the primitive sets colorBlend itself, which SculptColorBlendDiagnostics checks has an edge to apply to.
 	cb         float64
+	ownCB      bool
 	pos        [3]float64
 	a, b       [3]float64
 	r1, r2     float64
@@ -505,6 +506,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, err
 			}
 			cp.cb = *p.ColorBlend
+			cp.ownCB = true
 		case docCB != nil:
 			cp.cb = *docCB
 		}
@@ -726,6 +728,42 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 			Column:   col,
 			Field:    field,
 			Message:  fmt.Sprintf("%s (%s %s) is %.3g m thick, less than two voxels of %.3g m at resolution %d, so it may come out thinner, in pieces or not at all", field, cp.op, cp.shape, t, f.voxel, f.res),
+			Fix:      fix,
+		})
+	}
+	return out
+}
+
+// SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
+func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for i := range f.prims {
+		cp := &f.prims[i]
+		if !cp.ownCB {
+			continue
+		}
+		var why, fix string
+		switch {
+		case i == 0:
+			why = "the first primitive starts the solid, so it has no colour edge of its own: each edge blends over the colorBlend of the later primitive that meets it"
+			fix = "set colorBlend on the primitives that meet it, or the document's colorBlend for every edge; or drop this one"
+		case !cp.paints:
+			why = fmt.Sprintf("a %s that sets neither color nor material does not paint, so the surface it cuts keeps the colour of what it cuts", cp.op)
+			fix = "set color or material on it to paint the cut, or drop colorBlend"
+		default:
+			continue
+		}
+		field := loaderr.Path("primitives", i, "colorBlend")
+		line, col := loaderr.FindField(data, field)
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptColorBlendIgnored,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    field,
+			Message:  fmt.Sprintf("%s has no effect: %s", field, why),
 			Fix:      fix,
 		})
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // twoToneSculpt is a white and a black sphere joined over a k-wide smooth union, with the document-level colorBlend cb (none when nil); the colour boundary is the plane x = 0.
@@ -169,6 +170,76 @@ func TestSculptColorBlendErrors(t *testing.T) {
 	}
 	if d := SculptDiagnostic("duo.sculpt.yaml", []byte(src), err); d.Line != 10 || d.Field != "primitives[1].colorBlend" {
 		t.Errorf("diagnostic = %+v, want line 10 on primitives[1].colorBlend", d)
+	}
+}
+
+// TestSculptColorBlendIgnored checks that a colorBlend with no colour edge to apply to, on the first primitive or on a cut that does not paint, paints exactly as without it and is a sculpt-color-blend-ignored warning on its line, while one on a later union, a painting cut or the document is not reported.
+func TestSculptColorBlendIgnored(t *testing.T) {
+	src := `version: 1
+name: duo
+smoothness: 0.05
+colorBlend: 0.01
+primitives:
+  - shape: sphere
+    pos: [-0.25, 0, 0]
+    radius: 0.35
+    color: '#ffffff'
+    colorBlend: 0
+  - shape: sphere
+    pos: [0.25, 0, 0]
+    radius: 0.35
+    color: '#000000'
+    colorBlend: 0.02
+  - shape: sphere
+    op: subtract
+    pos: [0, 0.4, 0]
+    radius: 0.1
+    colorBlend: 0
+  - shape: sphere
+    op: subtract
+    pos: [0, -0.4, 0]
+    radius: 0.1
+    color: '#ff0000'
+    colorBlend: 0
+`
+	doc, ds := ParseSculpt("duo.sculpt.yaml", []byte(src))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := SculptColorBlendDiagnostics("duo.sculpt.yaml", []byte(src), f)
+	want := []struct {
+		field string
+		line  int
+	}{{"primitives[0].colorBlend", 10}, {"primitives[2].colorBlend", 20}}
+	if len(got) != len(want) {
+		t.Fatalf("got %d diagnostics, want %d: %+v", len(got), len(want), got)
+	}
+	for i, w := range want {
+		d := got[i]
+		if d.Code != diag.CodeSculptColorBlendIgnored || d.Severity != diag.Warning || d.Field != w.field || d.Line != w.line || d.Fix == "" {
+			t.Errorf("diagnostic %d = %+v, want a sculpt-color-blend-ignored warning on %s at line %d", i, d, w.field, w.line)
+		}
+	}
+
+	// The ignored colorBlends paint exactly as if they were absent.
+	without := *doc
+	without.Primitives = slices.Clone(doc.Primitives)
+	without.Primitives[0].ColorBlend, without.Primitives[2].ColorBlend = nil, nil
+	scWith, _ := paintSculpt(t, doc, 0)
+	scWithout, _ := paintSculpt(t, &without, 0)
+	if a, b := scWith.Built.Drawables[0].Parts[0].VertexColors, scWithout.Built.Drawables[0].Parts[0].VertexColors; !slices.Equal(a, b) {
+		t.Error("an ignored colorBlend changed the vertex colours")
+	}
+	f2, err := CompileSculpt(&without, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ds := SculptColorBlendDiagnostics("duo.sculpt.yaml", nil, f2); len(ds) != 0 {
+		t.Errorf("a document colorBlend and colorBlends with an edge were reported: %+v", ds)
 	}
 }
 
