@@ -248,12 +248,14 @@ kiln sprite [flags] <scene.yaml>
 | `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
 | `-filter filter` | `area` | -pixel-art downsample filter: area (mean of each NxN block) or nearest (its centre pixel) |
+| `-fit` | `true` | frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere) |
 | `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
 | `-fps N` | `12` | frames per second N of -anim (1-240) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | mark the sprite animation as looping in the atlas JSON |
+| `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png); writes sibling .json atlas |
 | `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |

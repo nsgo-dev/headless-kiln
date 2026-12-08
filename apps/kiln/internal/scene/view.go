@@ -77,6 +77,44 @@ func TargetBounds(b *scenemodel.Built, objectID string) (math3d.AABB, bool, erro
 	return box, have, nil
 }
 
+// VisitPositions calls fn with the world position at the current pose of every vertex of objectID's visible drawables (all visible drawables when objectID is empty), skinned parts through their joints, in drawable, part and vertex order. It returns an error only when objectID does not exist in b.
+func VisitPositions(b *scenemodel.Built, objectID string, fn func(math3d.Vec3)) error {
+	if b == nil {
+		return nil
+	}
+	var root *scene3d.Node
+	if objectID != "" {
+		root = b.Objects[objectID]
+		if root == nil {
+			return fmt.Errorf("unknown object id %q", objectID)
+		}
+	}
+	var jm []math3d.Mat4
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) || (root != nil && !isDescendantOrSelf(d.Node, root)) {
+			continue
+		}
+		for pi := range d.Parts {
+			for _, wp := range partWorldPositions(d, pi, &jm) {
+				fn(wp)
+			}
+		}
+	}
+	return nil
+}
+
+// PlaceOrthoCamera returns a copy of the orthographic camera cam, looking the same way, that draws pxPerMetre pixels per metre in a w x h-pixel image and puts the world point anchor at pixel (ax, ay), measured from the image's top-left corner. Its near and far planes stay where cam had them around anchor's depth.
+func PlaceOrthoCamera(cam *scene3d.Camera, anchor math3d.Vec3, pxPerMetre float64, w, h int, ax, ay float64) *scene3d.Camera {
+	cp := *cam
+	right, up, fwd := cam.Right(), cam.Up(), cam.Forward()
+	// The view centre sits in the plane through anchor facing the camera, shifted so anchor lands at (ax, ay).
+	centre := anchor.Sub(right.Scale(float32((ax - float64(w)/2) / pxPerMetre))).Sub(up.Scale(float32((float64(h)/2 - ay) / pxPerMetre)))
+	depth := anchor.Sub(cam.Pos).Dot(fwd)
+	cp.Pos = centre.Sub(fwd.Scale(depth))
+	cp.Projection.OrthoHeight = float32(float64(h) / pxPerMetre)
+	return &cp
+}
+
 func nodeChainVisible(n *scene3d.Node) bool {
 	for cur := n; cur != nil; cur = cur.Parent() {
 		if !cur.Visible {

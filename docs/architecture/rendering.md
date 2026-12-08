@@ -27,6 +27,7 @@ Although NSGo Game provides `scenemodel.NewImageRenderer`, Kiln maintains `rende
 
 ## Sprite sheets
 
+- `kiln sprite -fit` (the default for orthographic sprites) measures the posed vertices of every frame along each direction's screen axes and places every direction's camera with `scene.PlaceOrthoCamera`, so the sheet shares one scale and one anchor pixel.
 - `-pixel-art` shrinks, thresholds alpha, quantizes, dithers and outlines in `media` with integer arithmetic only, so its output depends only on the rendered cells.
 
 ## Determinism guarantees
