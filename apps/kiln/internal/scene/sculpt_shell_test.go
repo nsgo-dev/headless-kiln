@@ -603,3 +603,89 @@ func TestSculptShellBudgetSmallShells(t *testing.T) {
 		}
 	}
 }
+
+// serialShells is polygonizeShells as it ran before it went parallel: each surface extracted in turn with what the ones before it left.
+func serialShells(f *SculptField, maxTris int) ([]sculptPiece, SculptExtraction, error) {
+	var out []sculptPiece
+	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
+	used := 0
+	if !f.noMain {
+		m, _, e, err := f.extract(maxTris)
+		if err != nil {
+			return nil, ext, err
+		}
+		ext.add(e)
+		out = append(out, sculptPiece{tag: 0, mesh: m})
+		used += len(m.Indices) / 3
+	}
+	for k := range f.shells {
+		sh := &f.shells[k]
+		budget := maxTris - used
+		if sh.mirror >= 0 {
+			budget /= 2
+		}
+		m, _, e, err := sh.field.extract(budget)
+		if errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles) {
+			m, e, err = render3d.Mesh{}, SculptExtraction{}, nil
+		}
+		if err != nil {
+			return nil, ext, err
+		}
+		if sh.mirror >= 0 && len(m.Indices) > 0 {
+			m = withReflection(m, sh.mirror)
+			ext.add(e)
+		}
+		ext.add(e)
+		out = append(out, sculptPiece{tag: int32(k + 1), mesh: m})
+		used += len(m.Indices) / 3
+	}
+	if used == 0 {
+		return nil, ext, errSculptEmpty
+	}
+	return out, ext, nil
+}
+
+// TestSculptShellsParallelMatchSerial checks that extracting the surfaces in parallel gives byte for byte the meshes, feature counts and errors of extracting them one after another, with mirrored, sharp and empty shells, and with limits that stop it at each surface.
+func TestSculptShellsParallelMatchSerial(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("version: 1\nresolution: 40\nmirror: x\ngroups:\n  - {name: scales, surface: separate, shells: member, resolution: 48}\n  - {name: plate, surface: separate, resolution: 40}\n  - {name: gone, surface: separate}\nprimitives:\n  - {shape: sphere, pos: [0, 0, 0], radius: 0.3}\n")
+	for k := range 6 {
+		fmt.Fprintf(&b, "  - {shape: ellipsoid, pos: [%g, 0.3, %g], radii: [0.05, 0.01, 0.04], group: scales}\n", 0.05+0.04*float64(k), -0.1+0.04*float64(k))
+	}
+	b.WriteString("  - {shape: box, pos: [0, -0.32, 0], size: [0.2, 0.02, 0.2], sharp: true, k: 0, mirror: false, group: plate}\n")
+	b.WriteString("  - {shape: sphere, pos: [0, 0.6, 0], radius: 0.05, mirror: false, group: gone}\n  - {shape: sphere, op: subtract, pos: [0, 0.6, 0], radius: 0.08, k: 0, mirror: false, group: gone}\n")
+	f := compileShellDoc(t, b.String())
+	want, wantExt, err := serialShells(f, SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		got, gotExt, err := f.polygonizeShells(SculptMaxSampledTriangles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != len(want) || fmt.Sprint(gotExt) != fmt.Sprint(wantExt) {
+			t.Fatalf("%d pieces and %+v, serial %d and %+v", len(got), gotExt, len(want), wantExt)
+		}
+		for k := range got {
+			if got[k].tag != want[k].tag || !meshesEqual(got[k].mesh, want[k].mesh) {
+				t.Fatalf("piece %d (tag %d) differs from the serial extraction", k, got[k].tag)
+			}
+		}
+	}
+	total := 0
+	for _, pc := range want {
+		total += len(pc.mesh.Indices) / 3
+	}
+	// A limit that runs out at the main surface, within the shells, and just short of the last one each fails where the serial extraction does, with its message.
+	for _, limit := range []int{100, len(want[0].mesh.Indices)/3 + 50, total - 10, total - 1} {
+		_, _, gotErr := f.polygonizeShells(limit)
+		_, _, wantErr := serialShells(f, limit)
+		if wantErr == nil {
+			t.Errorf("limit %d of %d: the serial extraction fits", limit, total)
+		}
+		if fmt.Sprint(gotErr) != fmt.Sprint(wantErr) {
+			t.Errorf("limit %d: error %v, serial %v", limit, gotErr, wantErr)
+		}
+	}
+}
