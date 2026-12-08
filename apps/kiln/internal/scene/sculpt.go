@@ -1773,16 +1773,25 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 
 // extract is polygonize with the extraction's feature counts.
 func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
+	return f.extractGrid(newSculptGrid(f), maxTris)
+}
+
+// sampledLimitErr is the error of a surface that would sample tris triangles, more than the maxTris it may.
+func (f *SculptField) sampledLimitErr(tris, maxTris int) error {
+	// The surface's triangles grow with the square of the resolution; the margin covers the rounding of the grid.
+	fit := max(SculptMinResolution, int(float64(f.res)*math.Sqrt(float64(maxTris)/float64(tris))*0.97))
+	key := f.resKey
+	if key == "" {
+		key = "resolution"
+	}
+	return sculptFieldErr(key, "resolution %d samples about %d triangles, more than the %d kiln sculpt extracts: the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less", f.res, tris, maxTris, fit)
+}
+
+// extractGrid is extract over g, the field's sampled grid.
+func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
 	nx, ny, nz := f.nx, f.ny, f.nz
-	g := newSculptGrid(f)
 	if tris := g.sampledTriangles(); tris > maxTris {
-		// The surface's triangles grow with the square of the resolution; the margin covers the rounding of the grid.
-		fit := max(SculptMinResolution, int(float64(f.res)*math.Sqrt(float64(maxTris)/float64(tris))*0.97))
-		key := f.resKey
-		if key == "" {
-			key = "resolution"
-		}
-		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, sculptFieldErr(key, "resolution %d samples about %d triangles, more than the %d kiln sculpt extracts: the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less", f.res, tris, maxTris, fit)
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, f.sampledLimitErr(tris, maxTris)
 	}
 
 	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness). A face is resolved by moving its inside corner closest to the surface just outside. The move only ever turns inside corners outside, never back, so the passes converge: each one that changes anything removes at least one inside corner. A face with corners of both signs lies in a cell with corners of both signs, so only the live bricks hold one; the cells around a moved corner may gain corners of both signs, so their bricks become live, and the sweep reaches them as it would on the whole grid.

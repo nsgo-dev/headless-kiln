@@ -241,38 +241,63 @@ type sculptPiece struct {
 }
 
 // polygonizeShells extracts the main solid and then every shell, each on its own grid, refusing them once they sample more than maxTris triangles together, and adds up what dual contouring did across them; a reflected shell's feature vertices count twice, as its mirror image carries them too. A shell that extracts no surface gives an empty piece; when no surface extracts anything it is errSculptEmpty.
+//
+// The surfaces are extracted in parallel, each capped at what it could take alone, and then taken in order, each held to what the ones before it left, so the meshes, the counts and the first error are those of extracting them one after another.
 func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, SculptExtraction, error) {
+	type job struct {
+		field  *SculptField
+		tag    int32
+		mirror int
+		// est is the triangles the grid would sample, and mesh, ext and err the extraction when est fit the cap.
+		est  int
+		mesh render3d.Mesh
+		ext  SculptExtraction
+		err  error
+	}
+	var jobs []job
+	if !f.noMain {
+		jobs = append(jobs, job{field: f, tag: 0, mirror: -1})
+	}
+	for k := range f.shells {
+		jobs = append(jobs, job{field: f.shells[k].field, tag: int32(k + 1), mirror: f.shells[k].mirror})
+	}
+	// limit is the most a surface may sample with left triangles to go, half for a shell whose mirror image doubles it.
+	limit := func(j *job, left int) int {
+		if j.mirror >= 0 {
+			return left / 2
+		}
+		return left
+	}
+	parallel(len(jobs), func(i int) {
+		j := &jobs[i]
+		g := newSculptGrid(j.field)
+		if j.est = g.sampledTriangles(); j.est > limit(j, maxTris) {
+			return
+		}
+		j.mesh, _, j.ext, j.err = j.field.extractGrid(g, maxTris)
+	})
+
 	var out []sculptPiece
 	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
 	used := 0
-	if !f.noMain {
-		m, _, e, err := f.extract(maxTris)
-		if err != nil {
-			return nil, ext, err
+	for i := range jobs {
+		j := &jobs[i]
+		if budget := limit(j, maxTris-used); j.est > budget {
+			return nil, ext, j.field.sampledLimitErr(j.est, budget)
 		}
-		ext.add(e)
-		out = append(out, sculptPiece{tag: 0, mesh: m})
-		used += len(m.Indices) / 3
-	}
-	for k := range f.shells {
-		sh := &f.shells[k]
-		budget := maxTris - used
-		if sh.mirror >= 0 {
-			budget /= 2
-		}
-		m, _, e, err := sh.field.extract(budget)
-		if errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles) {
+		m, e, err := j.mesh, j.ext, j.err
+		if j.tag > 0 && (errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles)) {
 			m, e, err = render3d.Mesh{}, SculptExtraction{}, nil
 		}
 		if err != nil {
 			return nil, ext, err
 		}
-		if sh.mirror >= 0 && len(m.Indices) > 0 {
-			m = withReflection(m, sh.mirror)
+		if j.mirror >= 0 && len(m.Indices) > 0 {
+			m = withReflection(m, j.mirror)
 			ext.add(e)
 		}
 		ext.add(e)
-		out = append(out, sculptPiece{tag: int32(k + 1), mesh: m})
+		out = append(out, sculptPiece{tag: j.tag, mesh: m})
 		used += len(m.Indices) / 3
 	}
 	if used == 0 {
