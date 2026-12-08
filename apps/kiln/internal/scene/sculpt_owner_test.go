@@ -230,3 +230,109 @@ func mustPolygonize(t *testing.T, f *SculptField) render3d.Mesh {
 	}
 	return m
 }
+
+// TestSculptOwnersIgnoreBoundPaint checks that ownership follows the shape alone: a paint bound to a bone, which takes its share of the bone weights where it covers the surface, owns no vertex, no group and no fragment, so the body under it stays the owner and is not reported buried, and a cut owns the surface it cuts whether or not it binds a bone.
+func TestSculptOwnersIgnoreBoundPaint(t *testing.T) {
+	src := `version: 1
+name: o
+resolution: 40
+bones:
+  - name: b
+    head: [0, -0.5, 0]
+    tail: [0, 0.5, 0]
+groups:
+  - name: torso
+primitives:
+  - name: body
+    shape: sphere
+    pos: [0, 0, 0]
+    radius: 0.4
+    bone: b
+    group: torso
+  - name: patch
+    op: paint
+    shape: sphere
+    pos: [0, 0, 0]
+    radius: 0.6
+    color: "#ff0000"
+    bone: b
+  - name: notch
+    op: subtract
+    shape: sphere
+    pos: [0, 0.45, 0]
+    radius: 0.15
+`
+	for _, bound := range []bool{false, true} {
+		s := src
+		if bound {
+			s += "    bone: b\n"
+		}
+		f, sc, o := ownedSculpt(t, s)
+		if o.Owners[0].Vertices == 0 || o.Owners[1].Vertices != 0 || o.Owners[2].Vertices == 0 {
+			t.Errorf("bound cut %v: owners = %+v, want the body and the notch owning vertices and the paint none", bound, o.Owners)
+		}
+		for _, d := range o.Diagnostics("o.sculpt.yaml", []byte(s), f, nil) {
+			t.Errorf("bound cut %v: unexpected diagnostic %+v", bound, d)
+		}
+		ids, legend, err := o.View(sc, f, math3d.Mat4Identity(), []byte(s), SculptOwnerGroup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The ungrouped notch owns its cut face, which is the "(no group)" entry; the torso owns the rest.
+		if len(ids) == 0 || len(legend) != 2 || legend[1].ID != 0 || legend[1].VertexShare < 0.9 {
+			t.Errorf("bound cut %v: group legend = %+v, want the notch's cut as no group and the torso group the rest", bound, legend)
+		}
+	}
+}
+
+// TestSculptTipNoteFollowsFragments checks that the sculpt-thin-feature note about a tube tapering to a fine tip stays a note while the tube comes out in one piece, and becomes a warning that drops the "nothing" fix once the tip crumbles into stray fragments the tube owns.
+func TestSculptTipNoteFollowsFragments(t *testing.T) {
+	src := `version: 1
+name: o
+resolution: 40
+primitives:
+  - name: body
+    shape: sphere
+    pos: [0, 0, 0]
+    radius: 0.4
+  - name: spike
+    shape: tube
+    points:
+      - {pos: [0.3, 0, 0], radius: 0.12}
+      - {pos: [1.1, 0, 0], radius: 0.001}
+`
+	tip := func(src string) (diag.Diagnostic, int) {
+		f, _, o := ownedSculpt(t, src)
+		ds := o.Diagnostics("o.sculpt.yaml", []byte(src), f, SculptThinDiagnostics("o.sculpt.yaml", []byte(src), f))
+		var note diag.Diagnostic
+		frags := 0
+		for _, d := range ds {
+			switch {
+			case d.Code == diag.CodeSculptThinFeature && d.Field == "primitives[1]":
+				note = d
+			case d.Code == diag.CodeSculptFragment:
+				frags++
+			}
+		}
+		if note.Code == "" {
+			t.Fatalf("diagnostics = %+v, want a tip note on the spike", ds)
+		}
+		return note, frags
+	}
+	if d, frags := tip(src); frags != 0 || d.Severity != diag.Info || !strings.HasPrefix(d.Fix, "nothing") {
+		t.Errorf("whole tip: %+v with %d fragments, want an info whose fix is nothing", d, frags)
+	}
+
+	// A tip cut off by an unpainted slot past the body stands apart as a stray piece the spike owns.
+	cut := src + `  - name: slot
+    op: subtract
+    shape: box
+    pos: [0.65, 0, 0]
+    size: [0.06, 0.4, 0.4]
+    k: 0
+`
+	d, frags := tip(cut)
+	if frags == 0 || d.Severity != diag.Warning || strings.HasPrefix(d.Fix, "nothing") || !strings.Contains(d.Message, "stray piece") {
+		t.Errorf("crumbled tip: %+v with %d fragments, want a warning naming the stray pieces with a fix that is not nothing", d, frags)
+	}
+}

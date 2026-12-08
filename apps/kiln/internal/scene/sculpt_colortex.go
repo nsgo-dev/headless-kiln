@@ -145,7 +145,7 @@ func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3
 			if keep == nil || key != lastKey {
 				keep, lastKey = keepAt(key), key
 			}
-			sf.blendOf(keep, sx, sy, sz, 0, w, nil, false)
+			sf.blendOf(keep, sx, sy, sz, 0, w, nil, blendColour)
 			c := f.blendColor(w)
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 		}

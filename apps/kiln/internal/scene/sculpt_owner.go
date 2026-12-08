@@ -20,7 +20,7 @@ const (
 	SculptOwnerBone      = "bone"
 )
 
-// SculptOwnerUse is one primitive and the vertices of the final mesh it owns: those where its share of SculptField.Blend's shape weights (over k, the weights bones follow) is the largest.
+// SculptOwnerUse is one primitive and the vertices of the final mesh it owns: those where its share of the shape weights (shapeBlend: Blend's fold over k in which every primitive but a paint takes its share) is the largest, so a paint, whatever it binds, owns no vertex and a cut owns the surface it cuts.
 type SculptOwnerUse struct {
 	// Primitive is the index in the file's primitives list and Field the primitive's path, "primitives[i]" or "primitives[i]#j" for copy j of a repeated one, followed by its name in brackets when it has one; Name is that name and Line the line of the primitive in the file.
 	Primitive   int     `json:"primitive"`
@@ -91,7 +91,7 @@ func AnalyzeSculptOwners(sc *Scene, f *SculptField, toWorld math3d.Mat4, data []
 	return o, nil
 }
 
-// sculptVertexOwners is the owner of every vertex of every part of sc in the view by: the primitive with the largest shape weight, its group (-1 for none), the material with the most colour weight, as PaintSculpt assigns materials, or the bone with the most skin weight, as SkinSculpt binds them (-1 without bones). Ties go to the lower index.
+// sculptVertexOwners is the owner of every vertex of every part of sc in the view by: the primitive with the largest shape weight (shapeBlend), its group (-1 for none), the material with the most colour weight, as PaintSculpt assigns materials, or the bone with the most skin weight, as SkinSculpt binds them (-1 without bones). Ties go to the lower index.
 func sculptVertexOwners(sc *Scene, f *SculptField, inv math3d.Mat4, by string) [][]int32 {
 	d := sc.Built.Drawables[0]
 	out := make([][]int32, len(d.Parts))
@@ -124,7 +124,7 @@ func sculptVertexOwners(sc *Scene, f *SculptField, inv math3d.Mat4, by string) [
 						ids[v] = int32(js[argmax([]float64{float64(bw.X), float64(bw.Y), float64(bw.Z), float64(bw.W)})])
 					}
 				default:
-					sf.Blend(x, y, z, 0, w, nil, true)
+					sf.shapeBlend(x, y, z, w)
 					i := argmax(w)
 					switch {
 					case i < 0 || w[i] <= 0:
@@ -209,7 +209,7 @@ func (f *SculptField) mainFragments(sc *Scene, inv math3d.Mat4) []SculptFragment
 	for k := 1; k < len(shells); k++ {
 		sh := &shells[k]
 		c := sh.centroid()
-		f.Blend(c[0], c[1], c[2], 0, w, nil, true)
+		f.shapeBlend(c[0], c[1], c[2], w)
 		out = append(out, SculptFragment{Owner: max(argmax(w), 0), Triangles: sh.tris, Size: sh.size(), Gap: shellGap(members[k], sh.lo, sh.hi, main), Centroid: c})
 	}
 	return out
@@ -237,11 +237,19 @@ func shellGap(frag [][3]float64, lo, hi [3]float64, main [][3]float64) float64 {
 	return math.Sqrt(best)
 }
 
-// Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, so a warning stays only where the mesh shows the damage.
+// Diagnostics adds the findings ownership settles to ds, the diagnostics kiln sculpt collected before extracting the surface: a sculpt-fragment warning on the line of the primitive owning each fragment, a sculpt-primitive-buried note for every union primitive that owns no vertex, and it turns each sculpt-thin-feature warning into a note unless its primitive owns a fragment or no vertex, and each sculpt-thin-feature note about a fine tip or rim into a warning when its primitive, in any of its repeated copies, owns a fragment, so a warning stays exactly where the mesh shows the damage.
 func (o *SculptOwnership) Diagnostics(file string, data []byte, f *SculptField, ds []diag.Diagnostic) []diag.Diagnostic {
 	fragmented := map[int]bool{}
+	// crumbs counts the fragments of each authored primitive, over its repeated copies, and firstCrumb is its largest one, since a tip note is reported once per authored primitive.
+	crumbs := map[int]int{}
+	firstCrumb := map[int]SculptFragment{}
 	for _, fr := range o.Fragments {
 		fragmented[fr.Owner] = true
+		src := f.srcs[fr.Owner]
+		if crumbs[src] == 0 {
+			firstCrumb[src] = fr
+		}
+		crumbs[src]++
 	}
 	byPath := make(map[string]int, len(f.paths))
 	for i, p := range f.paths {
@@ -249,12 +257,24 @@ func (o *SculptOwnership) Diagnostics(file string, data []byte, f *SculptField, 
 	}
 	for k := range ds {
 		d := &ds[k]
-		if d.Code != diag.CodeSculptThinFeature || d.Severity != diag.Warning {
+		if d.Code != diag.CodeSculptThinFeature {
 			continue
 		}
-		if i, ok := byPath[d.Field]; ok && !fragmented[i] && o.Owners[i].Vertices > 0 {
+		i, ok := byPath[d.Field]
+		if !ok {
+			continue
+		}
+		switch {
+		case d.Severity == diag.Warning && !fragmented[i] && o.Owners[i].Vertices > 0:
 			d.Severity = diag.Info
 			d.Message += "; here it came out in one piece, so this is a note"
+		case d.Severity == diag.Info && crumbs[f.srcs[i]] > 0:
+			// A fine tip or rim is meant to round off, but this one crumbled into stray pieces, so it is not left alone.
+			src := f.srcs[i]
+			fr := firstCrumb[src]
+			d.Severity = diag.Warning
+			d.Message += fmt.Sprintf("; here it also left %s of the surface, each a sculpt-fragment warning on this line, so this is a warning", plural(crumbs[src], "stray piece", "stray pieces"))
+			d.Fix = f.fragmentFix(fr.Owner, &f.prims[fr.Owner], f.label(f.paths[fr.Owner]), fr)
 		}
 	}
 	pieces := len(o.Fragments) + 1

@@ -1392,7 +1392,36 @@ func (f *SculptField) Primitives() int { return len(f.prims) }
 //
 // A paint primitive does not take part in the distance: its share is paintShare of its own operand over max(colorBlend, minK), applied like any other primitive's (the weights before it scaled by 1 - own), so a later paint overrides an earlier one and a later primitive paints over it as usual. Without a bone it takes no share of the bone weights.
 func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
-	f.blendOf(nil, x, y, z, minK, w, mirrored, weights)
+	mode := blendColour
+	if weights {
+		mode = blendBones
+	}
+	f.blendOf(nil, x, y, z, minK, w, mirrored, mode)
+}
+
+// blendMode is which weights blendOf folds: the colour and material weights (blendColour), the bone weights (blendBones), or the shape weights (blendShape), which say which primitive made the surface at a point and back the ownership views of kiln sculpt.
+type blendMode int
+
+const (
+	blendColour blendMode = iota
+	blendBones
+	blendShape
+)
+
+// shapeBlend writes into w the shape weights at (x, y, z): Blend's fold over k in which every primitive but a paint takes its share, a cut whatever it binds or paints, so a cut owns the surface it cuts and a paint, which changes no surface, owns none of it, however it is coloured or bound.
+func (f *SculptField) shapeBlend(x, y, z float64, w []float64) {
+	f.blendOf(nil, x, y, z, 0, w, nil, blendShape)
+}
+
+// contributes is whether primitive cp takes its share in the fold of mode: when it paints for colour, when it weighs for bones, and unless it is a paint for the shape.
+func (mode blendMode) contributes(cp *compiledPrim) bool {
+	switch mode {
+	case blendBones:
+		return cp.weighs
+	case blendShape:
+		return cp.op != "paint"
+	}
+	return cp.paints
 }
 
 // blendShare is the share of the weight the operand b takes from the solid a in a smooth minimum (or maximum when isMax) over band: it wins outright, loses, or shares inside the band.
@@ -1428,13 +1457,13 @@ func paintShare(dp, band float64) float64 {
 }
 
 // blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
-func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
+func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, mode blendMode) {
 	clear(w)
 	n := f.foldLen(keep)
 	d, gd := 1e9, 0.0
 	// top is the highest index of a primitive the sculpt's fold holds weight for, so scaling the earlier weights visits w[:top+1]; the primitives it has not reached hold 0.
 	top := -1
-	contributes := func(cp *compiledPrim) bool { return (weights && cp.weighs) || (!weights && cp.paints) }
+	contributes := mode.contributes
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
 		cp := &f.prims[i]
@@ -1468,7 +1497,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
 				if cp.op == "union" || contributes(cp) {
 					band := cp.cb
-					if weights {
+					if mode != blendColour {
 						band = cp.k
 					}
 					if own := blendShare(a, b, math.Max(band, minK), cp.op != "union"); own != 0 {
@@ -1486,7 +1515,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 			if !f.groupEnds(keep, kn) {
 				continue
 			}
-			f.joinGroup(g, d, gd, top, minK, w, weights, contributes)
+			f.joinGroup(g, d, gd, top, minK, w, mode)
 			if g.members[0] == 0 {
 				d = gd
 			} else {
@@ -1509,7 +1538,7 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 		}
 		if contributes(cp) {
 			band := cp.cb
-			if weights {
+			if mode != blendColour {
 				band = cp.k
 			}
 			if own := blendShare(a, b, math.Max(band, minK), isMax); own != 0 {
@@ -1526,10 +1555,10 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 }
 
 // joinGroup turns the weights the group's members hold within the group into their shares of the sculpt as the group's field gd joins the solid d: own, the share gd wins over the group's band, is split among the members that paint (or weigh) by their shares, and the weights of the primitives the sculpt's fold already holds, up to index top, keep the rest.
-func (f *SculptField) joinGroup(g *compiledGroup, d, gd float64, top int, minK float64, w []float64, weights bool, contributes func(*compiledPrim) bool) {
+func (f *SculptField) joinGroup(g *compiledGroup, d, gd float64, top int, minK float64, w []float64, mode blendMode) {
 	var held float64
 	for _, m := range g.members {
-		if !contributes(&f.prims[m]) {
+		if !mode.contributes(&f.prims[m]) {
 			w[m] = 0
 		}
 		held += w[m]
@@ -1539,9 +1568,10 @@ func (f *SculptField) joinGroup(g *compiledGroup, d, gd float64, top int, minK f
 		return
 	}
 	own := 0.0
-	if (weights && g.weighs) || (!weights && g.paints) {
+	// A group holds no paint, so in the shape fold it always takes its share.
+	if (mode == blendBones && g.weighs) || (mode == blendColour && g.paints) || mode == blendShape {
 		band := g.cb
-		if weights {
+		if mode != blendColour {
 			band = g.k
 		}
 		b := gd
