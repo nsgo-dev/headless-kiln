@@ -380,6 +380,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
 | `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |

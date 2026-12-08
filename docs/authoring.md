@@ -1013,14 +1013,44 @@ primitives:
 | `octaves` | `fbm` and `ridged` only: 1 to 6 (3 when absent). Each octave is half the size and half the amplitude of the one before. |
 | `seed` | An integer (0 when absent) that picks another pattern of the same kind. |
 | `dir` | `stripes` only, and required there: `[x, y, z]`, the direction the stripes change along. |
-| `layer` | `mesh` (the default): the sampled surface moves. |
+| `layer` | `mesh` (the default): the sampled surface moves. `normal`: the mesh stays as it is and only the baked normal map carries the layer; see below. |
 | `region` | Optional: a `sphere`, `ellipsoid`, `capsule` or `box` with the keys that shape takes as a primitive (`pos`, `radius`, `radii`, `size`, `round`, `a`, `b`, `radiusB`, `rot`). The layer is full inside it and fades out across `falloff`. |
 | `falloff` | With `region` only: the width in metres of the region's edge, `scale` when absent. |
 
 - A primitive's detail lives in the primitive's own frame: the pattern, `dir` and `region` are measured from its `pos` (a capsule's midpoint, a tube's centroid) along its own axes after `rot`, so the detail moves and turns with it, and `kiln fit` moving it does not make the pattern swim. A mirrored primitive's reflection carries the reflected detail, so the mesh stays exactly symmetric. Each copy of a `repeat` carries the detail moved, turned and scaled with it, its `amplitude` and `scale` included, with its `seed` raised by the copy's index so no two copies look the same.
 - A group's detail moves the group's whole blended surface, in sculpt space; with the document's `mirror` its pattern is reflected at the plane, which leaves a faint crease on the plane where the pattern meets its reflection.
 - Detail is part of the surface, so it is bounded exactly: the sampled box grows by the amplitudes, colours and bone weights follow the moved surface, and `kiln compare` and `kiln fit` see it. `snap` targets the surface without detail, so a snapped part sits within the target's amplitude of the surface the mesh draws.
-- The grid has to sample the pattern: a layer needs at least 4 voxels across its `scale` and 2 across its finest octave (`scale` / 2^(`octaves` − 1)), and `kiln sculpt` warns `sculpt-detail-undersampled` on a layer that has fewer, naming the resolution that samples it. Detail adds a few noise evaluations per sample for each layer near the surface, so the stone above takes about as long as without it.
+- The grid has to sample the pattern: a mesh layer needs at least 4 voxels across its `scale` and 2 across its finest octave (`scale` / 2^(`octaves` − 1)), and `kiln sculpt` warns `sculpt-detail-undersampled` on a layer that has fewer, naming the resolution that samples it. Detail adds a few noise evaluations per sample for each layer near the surface, so the stone above takes about as long as without it.
+
+Detail finer than the mesh should hold, such as pores, fine wrinkles or scales on a game asset with a triangle budget, belongs in a normal map. With `-normal-map` (`auto` by default), `kiln sculpt` bakes one into a `.glb`: over the same unwrapped UVs as `-color-texture`, each texel looks along the mesh normal, out to a cage on either side, for the surface the field gives with every layer, `layer: normal` included, and stores that surface's normal in the tangent frame the `.glb`'s `TANGENT` gives the vertex, the frame NSGo Game and other glTF viewers shade the map with. So the map also restores mesh detail that `triangles` or `-decimate` took off the mesh. Here the lumps are meshed, while the ridged wrinkles exist only in the 256-texel map of a 3,000-triangle mesh:
+
+<!-- kiln: pebble.sculpt.yaml flags=-normal-map,256 -->
+```yaml
+version: 1
+name: pebble
+resolution: 96
+triangles: 3000
+color: '#8a8378'
+primitives:
+  - shape: ellipsoid
+    pos: [0, 0.2, 0]
+    radii: [0.3, 0.2, 0.25]
+    detail:
+      - type: fbm
+        amplitude: 0.012
+        scale: 0.12
+        seed: 4
+      - type: ridged
+        layer: normal
+        amplitude: 0.004
+        scale: 0.03
+```
+
+- `-normal-map auto` bakes a 1024-texel map, or 2048 when the UV charts do not fit, whenever the sculpt has a `layer: normal` layer and writes a `.glb`; a sculpt with mesh layers only is not baked. A size, a power of two from 64 to 2048, bakes at that size whatever the layers, and `off` bakes nothing. When the colours are baked too, both textures share one atlas and one size: an explicit size on either flag sets it, and two different explicit sizes are a usage error.
+- `-json` reports `normalMap` with its `size`, the `coverage` of its texels by triangles, the `cage` in metres each texel searched to, and the `misses`: texels whose search found no surface, which take the normal of the nearest surface point instead. More than 1% of misses is a `sculpt-normal-map-miss` warning, usually a part decimated so far that its mesh no longer lies near its surface. A normal layer that is not baked, with `-normal-map off` or an `.obj` or `.stl` output, is a `sculpt-detail-unbaked` warning.
+- A texel samples the pattern once, so a normal layer needs about 2 texels across its finest octave on the surface; finer detail aliases into noise.
+- `kiln sculpt -preview` and `-shading matcap` draw the map, so the preview shows the baked detail.
+- A boned sculpt is baked at its rest pose. NSGo Game moves a skinned mesh's normals but not its tangents when it poses it, so a posed, boned sculpt shades its normal map in rest-pose tangents; see [Rendering limits](#rendering-limits).
 
 ### Rigging a sculpt
 
@@ -1361,6 +1391,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 - `-motion-blur N` (1–64) and `-shutter F` (`(0, 1]`, default 0.5) average N sub-frame poses per frame around the frame time; each sub-frame is a full render, so CPU time grows with N, but frames up to 0.5 megapixels (output size times `-ss` squared) render up to four sub-frames at once on copies of the scene, with the same pixels; `-panorama equirect` renders 6 90° cube faces of `ceil(W/pi)` px into a 2:1 equirectangular image (perspective cameras only).
 - Unbaked `reflectionProbe` and `lightProbeGrid` objects are baked automatically at the authored pose when `-probes auto` (default) is active and cached under `<user cache dir>/kiln/probes` by content hash (`-probes off` skips baking). Static lightmaps are baked offline with `kiln bake <scene.yaml>`, writing `<scene>.lightmaps.yaml` beside the scene, which `render`, `frames`, `inspect` and `check` load automatically. `kiln export <scene.yaml> -o <out.glb>` exports a built scene (and optional `-anim` cutscene sampled at `-fps`) to a binary glTF 2.0 file.
 - A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
+- NSGo Game skins a mesh's positions and normals but not its tangents, so a posed skinned part with a normal map, such as a boned sculpt baked with `-normal-map`, shades the map in its rest-pose tangents: the detail looks right at rest and tilts slightly wrong where a joint bends far.
 
 ## Determinism
 
@@ -1432,7 +1463,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
 | `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-mirror` on a skinned part (its joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular. Nothing is written; the fix names the flag to drop. |
 | `sculpt-skin-colors` | export | warning | `kiln sculpt -color-texture off` wrote a boned sculpt whose primitives' colours differ: NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour. The fix is `-color-texture auto` or a size, which bakes the colours into a base-colour texture. |
-| `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours; nothing is written. The fix is a larger `-color-texture`, or `-decimate` or `-target-tris` to cut the number of charts. |
+| `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` or `-normal-map` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours or normals; nothing is written. The fix is a larger `-color-texture` or `-normal-map`, or `-decimate` or `-target-tris` to cut the number of charts. |
 | `sculpt-thin-feature` | build | warning or info | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, a torus's tube, or twice a tube's largest radius), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. An info when only an open tube's tapered end or lens rim is that thin, unless that tube owns a `sculpt-fragment`, and, once the surface is extracted, when the primitive came out in one piece (it owns vertices and no `sculpt-fragment`). |
 | `sculpt-color-blend-ignored` | build | warning | A sculpt primitive sets a `colorBlend` that has no colour edge to apply to, so the colours are the same without it: the first primitive's (an edge blends over the `colorBlend` of the later primitive that meets it) or a blend group's first member's, a group's that holds the first primitive, or that of a subtract or intersect, primitive or group, that sets neither `color` nor `material` and so keeps the colour of what it cuts. The fix is the `colorBlend` of the primitives that meet it, or the document's, or a `color` or `material` on the cut. |
 | `sculpt-fragment` | build | warning | A piece of a sculpt's main solid does not connect to its largest piece, so the mesh is several pieces: a part that does not reach the body, or a thin part or connection the grid broke. It is placed on the line of the primitive owning the piece's centroid and gives the piece's size and gap; the fix names the resolution or thickness that keeps it whole, or how far to move the primitive, or a `surface: separate` group for a part meant to stand apart. |
@@ -1441,6 +1472,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-shell-empty` | build | warning | A shell of a sculpt's separate group (`surface: separate`) extracts no surface, so the mesh has nothing of it: its cuts remove its members entirely. The warning is on the group's line, or the member's with `shells: member`. The fix is to check the group's cuts, or drop the group. |
 | `sculpt-sharp-unused` | build | info | A sculpt primitive sets `sharp: true`, but no vertex near its surface came out on a crease or corner, so `sharp` changes nothing: it joins the solid with a `k` above 0 (its own, or the document's `smoothness` when it sets none), its surface meets nothing at an angle and has no edge the resolution resolves, a later primitive or group with a `k` above 0 rounds it, or a box `round` wider than about two voxels makes its edges round. The fix is `k: 0` on the primitive for a crisp join, a smaller `round`, a higher resolution, or dropping `sharp` where the shape is meant to be smooth. |
 | `sculpt-detail-undersampled` | build | warning | A sculpt's detail layer is finer than the grid samples: its `scale` spans fewer than 4 voxels, or its finest octave fewer than 2, so the mesh aliases it into blotches or loses it. The fix names the resolution that samples it, or a larger `scale`. |
+| `sculpt-detail-unbaked` | export | warning | A sculpt has `layer: normal` detail layers, but `-normal-map off` or an `.obj` or `.stl` output baked no normal map, so the output shows none of them. The fix is a `.glb` with `-normal-map auto` or a size, or `layer: mesh`. |
+| `sculpt-normal-map-miss` | export | warning | More than 1% of the texels of the normal map `kiln sculpt` baked found no surface along the mesh normal within the cage, so they show the nearest surface's normal, which can be the wrong side of a thin part. The fix is to decimate less or raise the resolution, so the mesh stays near the surface. |
 | `sculpt-empty-group` | build | warning | A sculpt declares a blend group no primitive joins with `group`, so the group changes nothing. The fix is `group: <name>` on the primitives that belong to it, or dropping the group. |
 | `sculpt-color-texture-skipped` | export | info | `kiln sculpt -color-texture` was given a size for a sculpt whose primitives all have one colour, so it baked no texture: the material's base colour carries the colour. The UVs are still unwrapped. |
 | `export-attribute-dropped` | export | warning | The output file cannot carry something the meshes have: an `.obj` or `.stl` writes no materials, so it drops every material map, the base colour map included, as well as skins (the rest pose is written) and vertex colours, and a geometry-only `.glb` drops what NSGo Game's exporter reports it skipped of the meshes and their materials, such as a KTX2-only texture or a custom shader. `kiln mesh` writes the visible meshes only, so the cameras, lights and other scene objects it leaves out are not reported. |

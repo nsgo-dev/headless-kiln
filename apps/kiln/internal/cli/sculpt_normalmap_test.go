@@ -1,0 +1,220 @@
+package cli
+
+import (
+	"image"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// ribbedBallYAML is a ball whose horizontal ribs exist only as a normal layer, sampled coarsely and decimated, so only a baked normal map carries them.
+const ribbedBallYAML = `version: 1
+name: ball
+resolution: 40
+triangles: 600
+color: '#c8b8a0'
+primitives:
+  - shape: sphere
+    pos: [0, 0.3, 0]
+    radius: 0.3
+    detail:
+      - type: stripes
+        layer: %s
+        amplitude: 0.02
+        scale: 0.15
+        dir: [0, 1, 0]
+`
+
+// TestSculptNormalMapGLB bakes the ribbed ball's normal layer at 128 texels: the .glb carries a 128x128 normalTexture and TANGENT on every primitive, -json reports normalMap, and the clay preview shows the ribs, held by testdata/golden/sculpt-normal-map.png at 64x36.
+func TestSculptNormalMapGLB(t *testing.T) {
+	dir := t.TempDir()
+	preview := filepath.Join(dir, "ball.png")
+	sr, _ := sculptIn(t, dir, "ball", strings.ReplaceAll(ribbedBallYAML, "%s", "normal"), filepath.Join(dir, "ball.glb"), "-normal-map", "128", "-preview", preview, "-size", "64x36")
+	nm := sr.NormalMap
+	if nm == nil || nm.Size != 128 || nm.Coverage <= 0.2 || nm.Cage <= 0 || nm.Misses != 0 {
+		t.Fatalf("normalMap = %+v, want a 128-texel map covering the charts with no misses", nm)
+	}
+	for _, d := range sr.Diagnostics {
+		if d.Code == diag.CodeSculptDetailUnbaked || d.Code == diag.CodeSculptNormalMapMiss {
+			t.Errorf("unexpected %s", d.String())
+		}
+	}
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "ball.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gdoc.Materials) == 0 {
+		t.Fatal("no materials")
+	}
+	for _, m := range gdoc.Materials {
+		if m.NormalTexture == nil {
+			t.Fatalf("material %q has no normalTexture", m.Name)
+		}
+		img, err := gdoc.DecodeImage(gdoc.Textures[m.NormalTexture.TextureIndex].ImageIndex())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := img.Bounds(); b.Dx() != 128 || b.Dy() != 128 {
+			t.Fatalf("normal map is %v, want 128x128", b)
+		}
+	}
+	for _, m := range gdoc.Meshes {
+		for _, p := range m.Primitives {
+			if _, ok := p.Attributes["TANGENT"]; !ok {
+				t.Fatalf("mesh %q has no TANGENT", m.Name)
+			}
+		}
+	}
+	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "sculpt-normal-map.png"), readPNG(t, preview), pixelTolerance)
+}
+
+// TestSculptNormalMapUnbaked checks the sculpt-detail-unbaked warning when a normal layer is not baked, with -normal-map off and for an .obj, and that auto bakes the normal layer into a .glb, starting at 1024, but bakes nothing for mesh detail alone.
+func TestSculptNormalMapUnbaked(t *testing.T) {
+	dir := t.TempDir()
+	normal := strings.ReplaceAll(ribbedBallYAML, "%s", "normal")
+	unbaked := func(sr sculptResult) bool {
+		for _, d := range sr.Diagnostics {
+			if d.Code == diag.CodeSculptDetailUnbaked {
+				return d.Severity == diag.Warning
+			}
+		}
+		return false
+	}
+	if sr, _ := sculptIn(t, dir, "off", normal, filepath.Join(dir, "off.glb"), "-normal-map", "off"); !unbaked(sr) || sr.NormalMap != nil {
+		t.Errorf("-normal-map off: %+v, want sculpt-detail-unbaked and no normal map", sr.Diagnostics)
+	}
+	if sr, _ := sculptIn(t, dir, "obj", normal, filepath.Join(dir, "obj.obj")); !unbaked(sr) || sr.NormalMap != nil {
+		t.Errorf(".obj: %+v, want sculpt-detail-unbaked and no normal map", sr.Diagnostics)
+	}
+	if sr, _ := sculptIn(t, dir, "auto", normal, filepath.Join(dir, "auto.glb")); unbaked(sr) || sr.NormalMap == nil || sr.NormalMap.Size != 1024 {
+		t.Errorf("auto with a normal layer: normalMap %+v, diagnostics %+v, want a 1024 bake", sr.NormalMap, sr.Diagnostics)
+	}
+	if sr, _ := sculptIn(t, dir, "mesh", strings.ReplaceAll(ribbedBallYAML, "%s", "mesh"), filepath.Join(dir, "mesh.glb")); unbaked(sr) || sr.NormalMap != nil || sr.UVCharts != 0 {
+		t.Errorf("auto with mesh detail only: normalMap %+v, %d UV charts, want no bake and no unwrap", sr.NormalMap, sr.UVCharts)
+	}
+}
+
+// TestSculptNormalMapUsage checks the usage errors: a size that is not a power of two from 64 to 2048, a size different from -color-texture's, and a size for an output that carries no materials.
+func TestSculptNormalMapUsage(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "ball.sculpt.yaml")
+	writeFile(t, in, strings.ReplaceAll(ribbedBallYAML, "%s", "normal"))
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-normal-map", "100"}, "-normal-map must be auto, off or a power of two"},
+		{[]string{"-normal-map", "256", "-color-texture", "512"}, "must be the same size"},
+		{[]string{"-normal-map", "256", "-o", filepath.Join(dir, "ball.obj")}, "-normal-map 256 needs a .glb output"},
+	} {
+		args := append([]string{"sculpt", in, "-o", filepath.Join(dir, "ball.glb")}, c.args...)
+		code, _, stderr := runCapture(t, args...)
+		if code != ExitUsage || !strings.Contains(stderr, c.want) {
+			t.Errorf("%v: exit %d, stderr %q, want a usage error mentioning %q", c.args, code, stderr, c.want)
+		}
+	}
+}
+
+// litFrame renders the scene a .glb sculpt is placed in through NSGo Game's lit renderer, after edit changes the loaded scene.
+func litFrame(t *testing.T, dir, glb string, w, h int, edit func(*scene.Scene)) *image.RGBA {
+	t.Helper()
+	path := filepath.Join(dir, strings.TrimSuffix(glb, ".glb")+".scene.yaml")
+	writeFile(t, path, `version: 4
+name: Lit
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.3
+        posZ: 1.3
+        camera:
+          fov: 40
+          current: true
+      - id: key
+        "y": 5
+        rotX: -0.5
+        rotY: 0.4
+        light:
+          kind: directional
+      - id: hero
+        model: `+glb+"\n")
+	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	if err != nil || sc == nil || diag.HasErrors(ds) {
+		t.Fatalf("load %s: %v %v", path, err, ds)
+	}
+	if edit != nil {
+		edit(sc)
+	}
+	sess, err := render.NewSession(sc.Built, render.Options{W: w, H: h})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	cam, ok := sc.Built.ActiveCamera(float32(w) / float32(h))
+	if !ok {
+		t.Fatal("no camera")
+	}
+	img, _, err := sess.Frame(cam)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img
+}
+
+// meanDiff is the mean absolute difference of two images' colour channels.
+func meanDiff(a, b *image.RGBA) float64 {
+	var sum float64
+	for i := 0; i < len(a.Pix); i += 4 {
+		for c := range 3 {
+			sum += math.Abs(float64(a.Pix[i+c]) - float64(b.Pix[i+c]))
+		}
+	}
+	return sum / float64(len(a.Pix)/4*3)
+}
+
+// TestSculptNormalMapHandedness renders the ribbed ball through NSGo Game's lit renderer three ways: with the ribs baked into a normal map and loaded back from the .glb with its TANGENT, with the same normal map's green channel flipped (the other handedness), and with the ribs meshed at a high resolution. The baked ribs must look like the meshed ones, and much more so than the flipped ones, so the bake, the exported tangents and the renderer agree on glTF's frame.
+func TestSculptNormalMapHandedness(t *testing.T) {
+	dir := t.TempDir()
+	sculptIn(t, dir, "baked", strings.ReplaceAll(ribbedBallYAML, "%s", "normal"), filepath.Join(dir, "baked.glb"), "-normal-map", "512")
+	meshed := strings.ReplaceAll(strings.ReplaceAll(ribbedBallYAML, "%s", "mesh"), "resolution: 40\ntriangles: 600\n", "resolution: 160\n")
+	sculptIn(t, dir, "meshed", meshed, filepath.Join(dir, "meshed.glb"))
+	const w, h = 160, 90
+	want := litFrame(t, dir, "meshed.glb", w, h, nil)
+	baked := litFrame(t, dir, "baked.glb", w, h, nil)
+	flipped := litFrame(t, dir, "baked.glb", w, h, func(sc *scene.Scene) {
+		for _, d := range sc.Built.Drawables {
+			for i := range d.Parts {
+				tex := d.Parts[i].Material.NormalTexture
+				if tex == nil {
+					t.Fatal("the loaded .glb part has no normal map")
+				}
+				b := tex.Image.Bounds()
+				out := image.NewNRGBA(b)
+				for y := b.Min.Y; y < b.Max.Y; y++ {
+					for x := b.Min.X; x < b.Max.X; x++ {
+						r, g, bl, a := tex.Image.At(x, y).RGBA()
+						o := out.PixOffset(x, y)
+						out.Pix[o], out.Pix[o+1], out.Pix[o+2], out.Pix[o+3] = uint8(r>>8), 255-uint8(g>>8), uint8(bl>>8), uint8(a>>8)
+					}
+				}
+				cp := *tex
+				cp.Image = out
+				d.Parts[i].Material.NormalTexture = &cp
+			}
+		}
+	})
+	good, bad := meanDiff(baked, want), meanDiff(flipped, want)
+	t.Logf("mean channel difference from the meshed ribs: baked %.3f, flipped %.3f", good, bad)
+	if good > 0.6*bad {
+		t.Fatalf("the baked ribs differ from the meshed ones by %.3f, the flipped bake by %.3f: the bake's handedness does not match the renderer's", good, bad)
+	}
+}
