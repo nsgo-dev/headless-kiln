@@ -1459,6 +1459,17 @@ For a sculpt, `-suggest` turns the regions into `kiln fit` flags: `suggest.vary`
 
 The overlay sheet, `out/<input name>-compare.png` unless `-o` says otherwise, has one tile per view at the rectangle's size, labelled with the view and its IoU: the reference in grey, the pixels both share darker grey, the model's overshoot red, its shortfall blue, a dark 1 px outline round the model, and each listed region's id at its deepest pixel. The command exits 1 only on errors; the metrics are not judged against a threshold.
 
+### Making a reference from a concept sheet
+
+`kiln reference` writes a reference file, and the masks it points at, from a concept image or a turnaround sheet with the views side by side:
+
+```sh
+kiln reference robot-sheet.png -height 1.8 -views front,right,back -o refs/robot.reference.yaml
+kiln reference robot-sheet.jpg -height 1.8 -views front,top -rect front=0,0,600,900 -rect top=600,0,600,900 -bg '#f4f1ea' -tol 24
+```
+
+It keys the background out the way `kiln compare` does: `-bg auto`, the default, by alpha when any pixel is not opaque and otherwise by colour, a flood fill from the border over pixels within `-tol` (32 by default) of the top-left pixel on every channel, so the inside of a closed outline stays solid; `alpha` and `corner` force one or the other, and `'#rrggbb'` names the background colour. Without `-rect` it finds the views as the runs of columns holding subject, separated by at least one empty column, left to right in `-views` order, leaving out runs with under 1% of the subject's pixels, and fails naming the runs it found when their number is not the views'; give every view a `-rect` (`VIEW=X,Y,W,H` in pixels) for a sheet laid out otherwise or with labels between the figures. In each view, parts of the subject with under 0.5% of its largest part's pixels, such as a label's letters, are dropped. `-height` is the subject's real height in metres, measured on the tallest front, back, right or left view, and sets one `metresPerPixel` for every view, as a turnaround sheet is drawn at one scale. Each view's anchor is the bottom centre of its subject for a side view and the centre for `top` and `bottom`, at the origin, so the model is expected to stand on y = 0 centred on its axis; move a view's `anchor.point` where it is not. It writes each view's mask, the subject opaque on transparent pixels cropped to the view with 8 pixels round it, as `<name>-<view>.png` beside the reference file (`out/<image name>.reference.yaml` unless `-o` says otherwise), which `kiln compare` and `kiln fit` key by alpha. `-json` reports the keying, the scale, and for each view its `rect` in the image, its mask's size, the subject's `box`, the `anchor`, its `coverage` of the mask and the `droppedPixels`.
+
 ### Fitting to references
 
 `kiln fit` turns what `kiln compare` measures into numbers: it moves the numbers of a sculpt (`*.sculpt.yaml`) or parametric CAD file (`*.cad.yaml`) that you name, each within a range you give, until the model's silhouettes match the reference images as closely as they can, and writes them back into a copy of the file. It accepts either `-ref <file.reference.yaml>` or the same direct `-ref-front`/`-ref-side`/etc. flags (with optional `-ref-height`) as `kiln compare`, framing each view once before the search starts so the search cannot shrink or move the frame to score better.

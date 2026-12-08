@@ -71,6 +71,23 @@ const ReferenceBackgroundTolerance = 32
 
 // ReferenceMask is the foreground of rect, a rectangle of img, as a mask of rect's size. When any pixel of rect is not opaque the foreground is the pixels with alpha of at least 128, and alpha reports true. Otherwise the background is what a 4-connected flood fill from rect's border reaches over pixels within ReferenceBackgroundTolerance of bg on every channel (the rectangle's top-left pixel when bg is nil), and everything else is foreground, so the inside of a closed outline counts as solid.
 func ReferenceMask(img image.Image, rect image.Rectangle, bg *color.RGBA) (mask Mask, alpha bool) {
+	return KeyMask(img, rect, KeyAuto, bg, ReferenceBackgroundTolerance)
+}
+
+// KeyMode is how KeyMask separates a subject from its background.
+type KeyMode int
+
+const (
+	// KeyAuto keys by alpha when any pixel of the rectangle is not opaque, and by colour otherwise.
+	KeyAuto KeyMode = iota
+	// KeyAlpha keys by alpha: the foreground is the pixels with alpha of at least 128.
+	KeyAlpha
+	// KeyColor keys by colour, ignoring alpha.
+	KeyColor
+)
+
+// KeyMask is ReferenceMask with the keying chosen by mode and the colour key's tolerance tol (0 to 255, the largest channel difference from bg a background pixel may have); alpha reports whether it keyed by alpha.
+func KeyMask(img image.Image, rect image.Rectangle, mode KeyMode, bg *color.RGBA, tol int) (mask Mask, alpha bool) {
 	w, h := rect.Dx(), rect.Dy()
 	mask = NewMask(w, h)
 	px := make([]color.NRGBA, w*h)
@@ -78,12 +95,12 @@ func ReferenceMask(img image.Image, rect image.Rectangle, bg *color.RGBA) (mask 
 		for x := range w {
 			c := color.NRGBAModel.Convert(img.At(rect.Min.X+x, rect.Min.Y+y)).(color.NRGBA)
 			px[y*w+x] = c
-			if c.A < 255 {
+			if c.A < 255 && mode == KeyAuto {
 				alpha = true
 			}
 		}
 	}
-	if alpha {
+	if alpha || mode == KeyAlpha {
 		for i, c := range px {
 			mask.Bits[i] = c.A >= 128
 		}
@@ -94,7 +111,7 @@ func ReferenceMask(img image.Image, rect image.Rectangle, bg *color.RGBA) (mask 
 		ref = color.NRGBA{R: bg.R, G: bg.G, B: bg.B, A: 255}
 	}
 	near := func(c color.NRGBA) bool {
-		return absDiff8(c.R, ref.R) <= ReferenceBackgroundTolerance && absDiff8(c.G, ref.G) <= ReferenceBackgroundTolerance && absDiff8(c.B, ref.B) <= ReferenceBackgroundTolerance
+		return absDiff8(c.R, ref.R) <= tol && absDiff8(c.G, ref.G) <= tol && absDiff8(c.B, ref.B) <= tol
 	}
 	background := make([]bool, w*h)
 	var queue []int32
@@ -133,6 +150,53 @@ func ReferenceMask(img image.Image, rect image.Rectangle, bg *color.RGBA) (mask 
 		mask.Bits[i] = !b
 	}
 	return mask, false
+}
+
+// DropSmallParts clears every 8-connected part of m with fewer than frac of the largest part's pixels, such as a label's letters or specks beside a figure, and returns how many pixels it cleared.
+func DropSmallParts(m Mask, frac float64) int {
+	label := make([]int32, len(m.Bits))
+	var sizes []int
+	var stack []int
+	for start, b := range m.Bits {
+		if !b || label[start] != 0 {
+			continue
+		}
+		id := int32(len(sizes) + 1)
+		n := 0
+		label[start] = id
+		stack = append(stack[:0], start)
+		for len(stack) > 0 {
+			i := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			n++
+			x, y := i%m.W, i/m.W
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					nx, ny := x+dx, y+dy
+					if nx < 0 || ny < 0 || nx >= m.W || ny >= m.H {
+						continue
+					}
+					if j := ny*m.W + nx; m.Bits[j] && label[j] == 0 {
+						label[j] = id
+						stack = append(stack, j)
+					}
+				}
+			}
+		}
+		sizes = append(sizes, n)
+	}
+	largest := 0
+	for _, n := range sizes {
+		largest = max(largest, n)
+	}
+	cleared := 0
+	for i, l := range label {
+		if l != 0 && float64(sizes[l-1]) < frac*float64(largest) {
+			m.Bits[i] = false
+			cleared++
+		}
+	}
+	return cleared
 }
 
 // MaskEDT is the exact Euclidean distance, in pixels, from every pixel's centre to the centre of the nearest foreground pixel of mask (w x h): 0 on the foreground, +Inf everywhere when mask has none.
