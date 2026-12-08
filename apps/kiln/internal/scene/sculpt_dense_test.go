@@ -15,7 +15,6 @@ import (
 // densePolygonize is the extraction Polygonize replaced, kept as the reference it must match: it samples every corner of the grid with the whole field and sweeps every cell, face and edge. It also returns how many corners the checkerboard fixes moved.
 func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int, _ error) {
 	nx, ny, nz := f.nx, f.ny, f.nz
-	minB, voxel := f.minB, f.voxel
 	gridCoord := f.gridCoord
 	evalSDF := f.SDF
 
@@ -92,95 +91,43 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 		cellVert[i] = -1
 	}
 
-	cubeEdges := [12][2][3]int{
-		{{0, 0, 0}, {1, 0, 0}}, {{0, 1, 0}, {1, 1, 0}}, {{0, 0, 1}, {1, 0, 1}}, {{0, 1, 1}, {1, 1, 1}},
-		{{0, 0, 0}, {0, 1, 0}}, {{1, 0, 0}, {1, 1, 0}}, {{0, 0, 1}, {0, 1, 1}}, {{1, 0, 1}, {1, 1, 1}},
-		{{0, 0, 0}, {0, 0, 1}}, {{1, 0, 0}, {1, 0, 1}}, {{0, 1, 0}, {0, 1, 1}}, {{1, 1, 0}, {1, 1, 1}},
-	}
-
 	var positions []math3d.Vec3
 	var normals []math3d.Vec3
-	gradEps := voxel * 0.25
+	var feature []bool
+	features := 0
+	var hits []int32
 
 	for z := range nz {
 		for y := range ny {
 			for x := range nx {
 				var cval [2][2][2]float64
-				neg, pos := 0, 0
 				for dz := range 2 {
 					for dy := range 2 {
 						for dx := range 2 {
-							v := field[fIdx(x+dx, y+dy, z+dz)]
-							cval[dx][dy][dz] = v
-							if v < 0 {
-								neg++
-							} else {
-								pos++
-							}
+							cval[dx][dy][dz] = field[fIdx(x+dx, y+dy, z+dz)]
 						}
 					}
 				}
-				if neg == 0 || pos == 0 {
+				if !cellCrosses(&cval) {
 					continue
 				}
-				var sumX, sumY, sumZ float64
-				crossings := 0
-				for _, e := range cubeEdges {
-					a, b := e[0], e[1]
-					va := cval[a[0]][a[1]][a[2]]
-					vb := cval[b[0]][b[1]][b[2]]
-					if (va < 0) == (vb < 0) {
-						continue
-					}
-					t := va / (va - vb)
-					sumX += float64(a[0]) + t*float64(b[0]-a[0])
-					sumY += float64(a[1]) + t*float64(b[1]-a[1])
-					sumZ += float64(a[2]) + t*float64(b[2]-a[2])
-					crossings++
-				}
-				if crossings == 0 {
+				hits = f.sharpGate(x, y, z, hits[:0])
+				p, n, ft, ok := f.placeCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0)
+				if !ok {
 					continue
 				}
-				invC := 1.0 / float64(crossings)
-				px := minB[0] + (float64(x)+sumX*invC)*voxel
-				py := minB[1] + (float64(y)+sumY*invC)*voxel
-				pz := minB[2] + (float64(z)+sumZ*invC)*voxel
-
-				// Project onto exact zero-isosurface with 2 Newton steps, staying strictly inside the cell so adjacent cell vertices never weld and pinch.
-				inset := voxel * 0.05
-				loX, hiX := gridCoord(0, x)+inset, gridCoord(0, x+1)-inset
-				loY, hiY := gridCoord(1, y)+inset, gridCoord(1, y+1)-inset
-				loZ, hiZ := gridCoord(2, z)+inset, gridCoord(2, z+1)-inset
-				var gx, gy, gz float64
-				for range 2 {
-					fv := evalSDF(px, py, pz)
-					gx = (evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)) / (2 * gradEps)
-					gy = (evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)) / (2 * gradEps)
-					gz = (evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)) / (2 * gradEps)
-					g2 := gx*gx + gy*gy + gz*gz
-					if g2 < 1e-12 {
-						break
-					}
-					step := fv / g2
-					px = clampF64(px-gx*step, loX, hiX)
-					py = clampF64(py-gy*step, loY, hiY)
-					pz = clampF64(pz-gz*step, loZ, hiZ)
-				}
-				// Final analytical gradient normal at projected point.
-				gx = evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)
-				gy = evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)
-				gz = evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)
-				n := math3d.Vec3{X: float32(gx), Y: float32(gy), Z: float32(gz)}
-				if n.LenSq() > 1e-12 {
-					n = n.Norm()
-				} else {
-					n = math3d.Vec3{Y: 1}
+				if ft {
+					features++
 				}
 				cellVert[cIdx(x, y, z)] = int32(len(positions))
-				positions = append(positions, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
+				positions = append(positions, p)
 				normals = append(normals, n)
+				feature = append(feature, ft)
 			}
 		}
+	}
+	if features == 0 {
+		feature = nil
 	}
 	if len(positions) < 4 {
 		return render3d.Mesh{}, math3d.AABB{}, fixes, errors.New("sculpt produced empty surface (primitives may be too small for resolution)")
@@ -195,14 +142,7 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 		if flip {
 			v1, v3 = v3, v1
 		}
-		// Split quad along shorter diagonal for better triangle quality.
-		d02 := positions[v0].Sub(positions[v2]).LenSq()
-		d13 := positions[v1].Sub(positions[v3]).LenSq()
-		if d02 <= d13 {
-			indices = append(indices, uint32(v0), uint32(v1), uint32(v2), uint32(v0), uint32(v2), uint32(v3))
-		} else {
-			indices = append(indices, uint32(v0), uint32(v1), uint32(v3), uint32(v1), uint32(v2), uint32(v3))
-		}
+		indices = appendQuad(indices, f.quadDiagonal(positions, feature, v0, v1, v2, v3), v0, v1, v2, v3)
 	}
 
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
@@ -275,21 +215,39 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 		Normals:   normals,
 		Indices:   indices,
 	}
+	if feature != nil {
+		splitCreaseNormals(&mesh, feature)
+	}
 	return mesh, mesh.Bounds(), fixes, nil
 }
 
-// TestSculptPolygonizeMatchesDense checks that the sparse extraction gives exactly the mesh, or exactly the error, the dense sweep gives, over random sculpts and over random sculpts of primitives thinner than a voxel, which need checkerboard fixes and so exercise the bricks those fixes make live, and over random sculpts with blend groups of mixed ops, interleaved and mirrored members.
+// TestSculptPolygonizeMatchesDense checks that the sparse extraction gives exactly the mesh, or exactly the error, the dense sweep gives, over random sculpts and over random sculpts of primitives thinner than a voxel, which need checkerboard fixes and so exercise the bricks those fixes make live, over random sculpts with blend groups of mixed ops, interleaved and mirrored members, and over random sculpts with sharp primitives, whose feature vertices, quad splits and split normals must match too.
 func TestSculptPolygonizeMatchesDense(t *testing.T) {
 	rng := rand.New(rand.NewPCG(17, 4))
 	// Blend groups come from a stream of their own, so the sculpts without them stay the ones this test always drew.
 	grng := rand.New(rand.NewPCG(5, 23))
-	meshes, fixed, grouped := 0, 0, 0
-	for n := range 360 {
+	// Sharp primitives come from a stream of their own too, on sculpts after those.
+	srng := rand.New(rand.NewPCG(41, 9))
+	meshes, fixed, grouped, sharpened := 0, 0, 0, 0
+	for n := range 480 {
 		thin := n%2 == 1
 		res := 12 + rng.IntN(37)
 		doc := randomSculptDoc(rng, res)
 		if n >= 240 {
 			addRandomGroups(grng, &doc)
+		}
+		if n >= 360 {
+			// Mark about half the primitives sharp, mirrored, grouped and tubes among them, with k 0 or unset.
+			for i := range doc.Primitives {
+				if srng.IntN(2) == 0 {
+					continue
+				}
+				p := &doc.Primitives[i]
+				p.Sharp = true
+				if p.K != nil || srng.IntN(3) == 0 {
+					p.K = new(0.0)
+				}
+			}
 		}
 		if thin {
 			// Shrink every primitive's width to around a voxel or less (the sampled box is about 3 m across) while keeping where it is.
@@ -311,7 +269,7 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 			continue
 		}
 		want, wantBox, fixes, wantErr := densePolygonize(f)
-		got, gotBox, gotErr := f.Polygonize()
+		got, gotBox, ext, gotErr := f.PolygonizeStats()
 		if fmt.Sprint(gotErr) != fmt.Sprint(wantErr) {
 			t.Fatalf("sculpt %d (thin %v, resolution %d): error %v, the dense sweep %v", n, thin, res, gotErr, wantErr)
 		}
@@ -326,6 +284,9 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 			if fixes > 0 {
 				fixed++
 			}
+			if ext.FeatureVertices > 0 {
+				sharpened++
+			}
 		}
 	}
 	// A checkerboard fix at a brick's corner can turn a brick that was all inside into one with corners of both signs, which only activateAround makes live; random sculpts almost never reach it.
@@ -338,10 +299,10 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("notched box: %d vertices and %d triangles, the dense sweep %d and %d, or the same counts with different values", len(got.Positions), len(got.Indices)/3, len(want.Positions), len(want.Indices)/3)
 	}
-	if meshes < 50 || fixed < 5 || grouped < 25 {
-		t.Fatalf("%d sculpts gave a mesh, %d of them with blend groups, and %d needed checkerboard fixes, too few to compare", meshes, grouped, fixed)
+	if meshes < 50 || fixed < 5 || grouped < 25 || sharpened < 20 {
+		t.Fatalf("%d sculpts gave a mesh, %d of them with blend groups and %d with feature vertices, and %d needed checkerboard fixes, too few to compare", meshes, grouped, sharpened, fixed)
 	}
-	t.Logf("%d meshes, %d with blend groups, %d with checkerboard fixes", meshes, grouped, fixed)
+	t.Logf("%d meshes, %d with blend groups, %d with feature vertices, %d with checkerboard fixes", meshes, grouped, sharpened, fixed)
 }
 
 // notchedBoxSculpt is a box whose +x +y edge lies a tenth of a voxel beyond the corner of brick (3, 3) in x and y, with a fin six tenths of a voxel thick running diagonally out of that edge. Each face across the fin's root has its two inside corners on the diagonal and its two outside ones off it, a checkerboard, and the fix moves the corner on the box's edge outside, giving the brick below and left of it, all inside until then, corners of both signs.

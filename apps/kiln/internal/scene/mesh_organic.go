@@ -20,6 +20,8 @@ type OrganicDeformOptions struct {
 	TwistDeg         float32 // total twist angle in degrees across axis span
 	BendAxis         string  // "", "x", "y", or "z"
 	BendDeg          float32 // total bend arc angle in degrees across axis span
+	// KeepCreases makes smoothing keep the creases a sharp sculpt's mesh carries as split normals: a position holding two or more normals does not move, and normals are recomputed per group of vertices sharing a position and a normal. kiln sculpt sets it for a sculpt with a sharp primitive; it has no flag, so kiln mesh -smooth rounds imported hard edges as before.
+	KeepCreases bool
 }
 
 func (o OrganicDeformOptions) active() bool {
@@ -78,7 +80,7 @@ func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, mm *m
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				if err := mm.set(d, pi, taubinSmoothMesh(p.Mesh, opts.SmoothIterations), p.VertexColors, p.Skin, "-smooth"); err != nil {
+				if err := mm.set(d, pi, taubinSmoothMesh(p.Mesh, opts.SmoothIterations, opts.KeepCreases), p.VertexColors, p.Skin, "-smooth"); err != nil {
 					return err
 				}
 			}
@@ -365,7 +367,8 @@ func mirrorMesh(m render3d.Mesh, axis string, ex vertexExtras) (render3d.Mesh, v
 	return out, outEx
 }
 
-func taubinSmoothMesh(m render3d.Mesh, iters int) render3d.Mesh {
+// taubinSmoothMesh runs iters Taubin steps over m welded by position and recomputes its normals. With keepCreases a welded position whose vertices carry two or more distinct normals (a crease or corner) stays put, and the normals are recomputed per group of vertices sharing a position and a normal (smoothGroups), so the split normals along a crease stay split.
+func taubinSmoothMesh(m render3d.Mesh, iters int, keepCreases bool) render3d.Mesh {
 	if len(m.Positions) < 3 || iters <= 0 {
 		return m
 	}
@@ -470,18 +473,76 @@ func taubinSmoothMesh(m render3d.Mesh, iters int) render3d.Mesh {
 		}
 	}
 
+	var pinned []bool
+	var groupOf []int
+	var origPos []math3d.Vec3
+	nG := 0
+	if keepCreases {
+		origPos = slices.Clone(weldPos)
+		groupOf, nG = smoothGroups(out)
+		// A welded position is pinned when its vertices fall in two or more normal groups.
+		first := make([]int, nW)
+		for i := range first {
+			first[i] = -1
+		}
+		pinned = make([]bool, nW)
+		for i := range nV {
+			w := vertToWeld[i]
+			switch {
+			case first[w] < 0:
+				first[w] = groupOf[i]
+			case first[w] != groupOf[i]:
+				pinned[w] = true
+			}
+		}
+	}
+
 	tmp := make([]math3d.Vec3, nW)
 	const lambda = float32(0.50)
 	const mu = float32(-0.53)
 	for range iters {
 		step(weldPos, tmp, lambda)
 		step(tmp, weldPos, mu)
+		for i, p := range pinned {
+			if p {
+				weldPos[i] = origPos[i]
+			}
+		}
 	}
 	for i := range nV {
 		out.Positions[i] = weldPos[vertToWeld[i]]
 	}
-	recomputeSmoothNormals(&out, vertToWeld, nW)
+	if keepCreases {
+		recomputeSmoothNormals(&out, groupOf, nG)
+	} else {
+		recomputeSmoothNormals(&out, vertToWeld, nW)
+	}
 	return out
+}
+
+// smoothGroups groups m's vertices by quantised position and quantised normal, as the deform modifiers do, so normals recomputed per group stay split along hard edges and stay shared where they were smooth. It returns each vertex's group and the number of groups, numbered in vertex order.
+func smoothGroups(m render3d.Mesh) ([]int, int) {
+	nV := len(m.Positions)
+	hasN := len(m.Normals) == nV
+	type weldKey struct{ p, n quantVert }
+	keyToWeld := make(map[weldKey]int, nV)
+	vertToWeld := make([]int, nV)
+	nW := 0
+	for i, pos := range m.Positions {
+		k := weldKey{p: quantizeWorld(pos)}
+		if hasN {
+			n := m.Normals[i]
+			k.n = quantVert{x: int64(math.Round(float64(n.X) * 1e3)), y: int64(math.Round(float64(n.Y) * 1e3)), z: int64(math.Round(float64(n.Z) * 1e3))}
+		}
+		wi, ok := keyToWeld[k]
+		if !ok {
+			wi = nW
+			keyToWeld[k] = wi
+			nW++
+		}
+		vertToWeld[i] = wi
+	}
+	return vertToWeld, nW
 }
 
 func recomputeSmoothNormals(m *render3d.Mesh, vertToWeld []int, nW int) {
@@ -526,26 +587,9 @@ func deformScenePositions(b *scenemodel.Built, mm *meshMutator, modifier string,
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := cloneMesh(p.Mesh)
-			nV := len(m.Positions)
-			hasN := len(m.Normals) == nV
 			// Group vertices that share a position and an original normal, before deforming, so normals are recomputed per smoothing group: split vertices along hard edges stay split (a deformed box keeps flat faces) while shared smooth normals stay smooth.
-			type weldKey struct{ p, n quantVert }
-			keyToWeld := make(map[weldKey]int, nV)
-			vertToWeld := make([]int, nV)
-			nW := 0
+			vertToWeld, nW := smoothGroups(m)
 			for i, pos := range m.Positions {
-				k := weldKey{p: quantizeWorld(pos)}
-				if hasN {
-					n := m.Normals[i]
-					k.n = quantVert{x: int64(math.Round(float64(n.X) * 1e3)), y: int64(math.Round(float64(n.Y) * 1e3)), z: int64(math.Round(float64(n.Z) * 1e3))}
-				}
-				wi, ok := keyToWeld[k]
-				if !ok {
-					wi = nW
-					keyToWeld[k] = wi
-					nW++
-				}
-				vertToWeld[i] = wi
 				m.Positions[i] = fn(pos)
 			}
 			recomputeSmoothNormals(&m, vertToWeld, nW)

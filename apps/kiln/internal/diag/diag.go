@@ -127,6 +127,7 @@ const (
 	CodeSculptPaintUnused         = "sculpt-paint-unused"
 	CodeSculptFragment            = "sculpt-fragment"
 	CodeSculptPrimitiveBuried     = "sculpt-primitive-buried"
+	CodeSculptSharpUnused         = "sculpt-sharp-unused"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"
