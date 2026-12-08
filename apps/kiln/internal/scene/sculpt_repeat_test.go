@@ -455,3 +455,55 @@ func TestSculptRepeatDocsTailFan(t *testing.T) {
 		t.Errorf("last feather colour %v, want exactly %v", c, end)
 	}
 }
+
+// TestSculptRepeatColorBlend checks that a repeated primitive's colorBlend is warned about only when no copy's colour edge follows it: copy #0 of a repeated first primitive or first group member starts the solid, but the later copies blend over the key, so neither is warned about, while a repeated subtract that does not paint gets one warning whose reason covers every copy.
+func TestSculptRepeatColorBlend(t *testing.T) {
+	for _, tc := range []struct {
+		name, src, want string
+	}{
+		{"first primitive", `version: 1
+resolution: 32
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.2, color: '#ff0000', colorBlend: 0.1, repeat: {count: 3, offset: [0.3, 0, 0], color: '#0000ff'}}
+`, ""},
+		{"first group member", `version: 1
+resolution: 32
+groups:
+  - name: fins
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.3, color: '#ffffff'}
+  - {shape: sphere, pos: [0, 0.3, -0.1], radius: 0.08, color: '#ff0000', colorBlend: 0.05, group: fins, repeat: {count: 3, offset: [0, 0, 0.2], color: '#0000ff'}}
+`, ""},
+		{"unpainted subtract", `version: 1
+resolution: 32
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.3, color: '#ffffff'}
+  - {shape: sphere, pos: [0.25, 0, -0.1], radius: 0.05, op: subtract, colorBlend: 0.05, repeat: {count: 3, offset: [0, 0, 0.2]}}
+`, "primitives[1]#0.colorBlend: primitives[1]#0.colorBlend has no effect: a subtract that sets neither"},
+		{"first member of an unpainted cut group", `version: 1
+resolution: 32
+groups:
+  - name: cut
+    op: subtract
+primitives:
+  - {shape: sphere, pos: [0, 0, 0], radius: 0.3, color: '#ffffff'}
+  - {shape: sphere, pos: [0.25, 0, -0.1], radius: 0.05, colorBlend: 0.05, group: cut, repeat: {count: 3, offset: [0, 0, 0.2]}}
+`, "primitives[1]#1.colorBlend: primitives[1]#1.colorBlend has no effect: no member of the subtract group"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := compileSnapSrc(t, tc.src, 0)
+			var got []string
+			for _, d := range SculptColorBlendDiagnostics("snap.sculpt.yaml", []byte(tc.src), f) {
+				if d.Code == diag.CodeSculptColorBlendIgnored {
+					got = append(got, d.Field+": "+d.Message)
+				}
+			}
+			switch {
+			case tc.want == "" && len(got) != 0:
+				t.Errorf("warned %q, want no warning: a later copy blends over the key", got)
+			case tc.want != "" && (len(got) != 1 || !strings.HasPrefix(got[0], tc.want)):
+				t.Errorf("warned %q, want one warning starting %q", got, tc.want)
+			}
+		})
+	}
+}

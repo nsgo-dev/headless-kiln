@@ -980,37 +980,56 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 // SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts, as does a member of a subtract or intersect group none of whose members paints. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
 func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
 	var out []diag.Diagnostic
-	// warned marks the authored primitives warned about already, so the copies of a repeated primitive share one warning.
-	warned := map[int]bool{}
-	for i := range f.prims {
+	// reason says why primitive i's own colorBlend changes nothing, if it does not; positional marks the reasons that hold for one copy of a repeated primitive only, because it starts the solid or its group.
+	reason := func(i int) (why, fix string, positional, ignored bool) {
 		cp := &f.prims[i]
-		if !cp.ownCB || warned[f.srcs[i]] {
-			continue
-		}
-		var why, fix string
 		switch {
 		case i == 0:
-			why = "the first primitive starts the solid, so it has no colour edge of its own: each edge blends over the colorBlend of the later primitive that meets it"
-			fix = "set colorBlend on the primitives that meet it, or the document's colorBlend for every edge; or drop this one"
+			return "the first primitive starts the solid, so it has no colour edge of its own: each edge blends over the colorBlend of the later primitive that meets it",
+				"set colorBlend on the primitives that meet it, or the document's colorBlend for every edge; or drop this one", true, true
 		case cp.group >= 0 && f.groups[cp.group].members[0] == int32(i):
-			why = fmt.Sprintf("the first member of group %q starts the group's solid, so it has no colour edge of its own: an edge inside the group blends over the colorBlend of the later member that meets it, and the group's edge against the rest of the sculpt over the group's colorBlend", f.groups[cp.group].name)
-			fix = "set colorBlend on the members that meet it, or on the group; or drop this one"
+			return fmt.Sprintf("the first member of group %q starts the group's solid, so it has no colour edge of its own: an edge inside the group blends over the colorBlend of the later member that meets it, and the group's edge against the rest of the sculpt over the group's colorBlend", f.groups[cp.group].name),
+				"set colorBlend on the members that meet it, or on the group; or drop this one", true, true
 		case !cp.paints && cp.op == "union" && cp.group >= 0:
 			// A union member of a subtract or intersect group that does not paint still bounds, over its colorBlend, the colour of the members that do, so its colorBlend has no effect only when none of them paints.
 			g := &f.groups[cp.group]
 			if g.paints {
-				continue
+				return "", "", false, false
 			}
-			why = fmt.Sprintf("no member of the %s group %q sets color or material, so the group does not paint and the surface it cuts keeps the colour of what it cuts", g.op, g.name)
-			fix = "set color or material on a member to paint the cut, or drop colorBlend"
+			return fmt.Sprintf("no member of the %s group %q sets color or material, so the group does not paint and the surface it cuts keeps the colour of what it cuts", g.op, g.name),
+				"set color or material on a member to paint the cut, or drop colorBlend", false, true
 		case !cp.paints:
-			why = fmt.Sprintf("a %s that sets neither color nor material does not paint, so the surface it cuts keeps the colour of what it cuts", cp.op)
-			fix = "set color or material on it to paint the cut, or drop colorBlend"
-		default:
+			return fmt.Sprintf("a %s that sets neither color nor material does not paint, so the surface it cuts keeps the colour of what it cuts", cp.op),
+				"set color or material on it to paint the cut, or drop colorBlend", false, true
+		}
+		return "", "", false, false
+	}
+	// The copies of a repeated primitive share the authored colorBlend key and lie next to each other in f.prims, so each run of one authored primitive gets at most one warning, and only when no copy's colour edge follows the key: copy #0 may start the solid or its group while the later copies still blend over it.
+	for i := 0; i < len(f.prims); {
+		end := i + 1
+		for end < len(f.prims) && f.srcs[end] == f.srcs[i] {
+			end++
+		}
+		if !f.prims[i].ownCB {
+			i = end
 			continue
 		}
-		warned[f.srcs[i]] = true
-		out = append(out, colorBlendIgnored(file, data, f.paths[i]+".colorBlend", why, fix))
+		at, why, fix, atPositional, all := -1, "", "", false, true
+		for j := i; j < end; j++ {
+			w, fx, positional, ignored := reason(j)
+			if !ignored {
+				all = false
+				break
+			}
+			// Name the first copy whose reason holds for every copy: a positional reason holds for one copy only, so with two or more copies all ignored another copy gives the reason that covers them all.
+			if at < 0 || (atPositional && !positional) {
+				at, why, fix, atPositional = j, w, fx, positional
+			}
+		}
+		if all {
+			out = append(out, colorBlendIgnored(file, data, f.paths[at]+".colorBlend", why, fix))
+		}
+		i = end
 	}
 	for gi := range f.groups {
 		g := &f.groups[gi]
