@@ -110,3 +110,47 @@ func TestSuggestLimits(t *testing.T) {
 		t.Errorf("exit %d, last line %q, want it to start %q: %s", code, lines[len(lines)-1], want, stderr)
 	}
 }
+
+// TestCompareMirrorPairs checks that a mirrored sculpt's mirror-image regions name the same authored primitive, the one on the reflected side with mirrored set, each part marked with its side of the plane and each region with its partner's id, while a region the reference has on one side only stays unpaired.
+func TestCompareMirrorPairs(t *testing.T) {
+	dir := t.TempDir()
+	// Ears too small and too low on both sides, and a tail on the left only.
+	writeDiscReference(t, dir, "front.png", 64, 64, 32, 32, 0.02, disc{0, 0, 0.3}, disc{0.36, 0.34, 0.13}, disc{-0.36, 0.34, 0.13}, disc{-0.38, -0.3, 0.08})
+	ref := writeTestFile(t, filepath.Join(dir, "m.reference.yaml"), "version: 1\nviews:\n  - view: front\n    image: front.png\n    metresPerPixel: 0.02\n    anchor: {pixel: [32, 32]}\n")
+	sculpt := writeTestFile(t, filepath.Join(dir, "m.sculpt.yaml"), "version: 1\nresolution: 64\nmirror: x\nprimitives:\n  - {name: body, shape: sphere, pos: [0, 0, 0], radius: 0.3}\n  - {name: ear, shape: sphere, pos: [0.3, 0.3, 0], radius: 0.09, k: 0}\n")
+	code, doc, stderr := runCompare(t, sculpt, ref, "-suggest", "-o", filepath.Join(dir, "c.png"))
+	if code != ExitOK || len(doc.Views) != 1 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	regs := doc.Views[0].Regions
+	byID := map[int]compareRegion{}
+	for _, r := range regs {
+		byID[r.ID] = r
+	}
+	pairs := 0
+	for _, r := range regs {
+		if r.Part == nil || (r.Part.Side != "+x" && r.Part.Side != "-x") || (r.Part.Side == "-x") != (r.Part.Point[0] < 0) {
+			t.Fatalf("region %d part %+v", r.ID, r.Part)
+		}
+		if r.Mirror == 0 {
+			continue
+		}
+		m, ok := byID[r.Mirror]
+		if !ok || m.Mirror != r.ID || m.Part.Side == r.Part.Side {
+			t.Fatalf("region %d pairs with %d: %+v", r.ID, r.Mirror, m)
+		}
+		pairs++
+		a, b := r.Part.Primitives[0], m.Part.Primitives[0]
+		if a.Path != "primitives[1]" || a.Path != b.Path || a.Mirrored == b.Mirrored || a.Mirrored != (r.Part.Side == "-x") {
+			t.Errorf("region %d names %+v on %s, its mirror %d names %+v on %s", r.ID, a, r.Part.Side, m.ID, b, m.Part.Side)
+		}
+	}
+	if pairs != 4 {
+		t.Errorf("%d paired regions, want the ears' two under and two over regions: %+v", pairs, regs)
+	}
+	for _, r := range regs {
+		if r.Mirror == 0 && r.Part.Side != "-x" {
+			t.Errorf("unpaired region %d on %s, want only the left tail unpaired", r.ID, r.Part.Side)
+		}
+	}
+}
