@@ -1088,12 +1088,46 @@ primitives:
 | `lacunarity` | Multi-octave types only: frequency multiplier per octave, > 1 (2 when absent). |
 | `gain` | Multi-octave types only: amplitude multiplier per octave, in (0, 1] (0.5 when absent). |
 | `seed` | An integer (0 when absent) that picks another pattern of the same kind. |
-| `dir` | `stripes` only, and required there: `[x, y, z]`, the direction the stripes change along. |
+| `dir` | `stripes` only, and required there unless `flow` is set: `[x, y, z]`, the direction the stripes change along. |
+| `flow` | Optional: the direction field the pattern follows, one of `{tube: true}` (a tube primitive's own centre line), `{axis: [x, y, z]}` (one direction) or `{toward: [x, y, z]}` (the direction toward a point). Noise and cellular patterns stretch along it, and stripes change along it, so they become bands across it. See below. |
+| `stretch` | With `flow`, for `fbm`, `ridged`, `voronoi` and `cracks`: how many times longer the pattern is along the flow than across it, 1 to 16 (4 when absent). |
 | `ridge` | Optional boolean: sharpens `fbm` into `ridged`, `stripes` into sharp folded creases (`1 − 2·abs(sin)`), and `voronoi` into `cracks`. |
 | `invert` | Optional boolean: negates the pattern so raised bumps or ridges become recessed pores, cracks or grooves. |
 | `layer` | `mesh` (the default, or `both`): the sampled surface moves and normal-map bakes see it too. `normal`: the mesh stays as it is and only the baked normal map carries the layer; see below. |
 | `region` | Optional: a `sphere`, `ellipsoid`, `capsule` or `box` with the keys that shape takes as a primitive (`pos`, `radius`, `radii`, `size`, `round`, `a`, `b`, `radiusB`, `rot`). The layer is full inside it and fades out across `falloff`. |
 | `falloff` | With `region` only: the width in metres of the region's edge, `scale` when absent. |
+
+A pattern without `flow` is the same in every direction, which reads as clay, stone or bark. Feather barbs, scale rows, wood grain and the plates down a tail run one way across a surface; `flow` gives them that way:
+
+- `{tube: true}` follows the centre line of the tube the layer is on, round every bend: the pattern's coordinates are the length along the centre line and the offset from it in the tube's own cross-section frame, so rings of `stripes` stay square to the tube and stretched noise runs along it. A point is measured from the sub-segment nearest it, so on the inside of a tight bend the pattern can jump a little where the nearest sub-segment changes.
+- `{axis: [x, y, z]}` is one direction in the frame the layer is evaluated in: the primitive's own axes after `rot`, or the group's frame.
+- `{toward: [x, y, z]}` runs out from a point written like a region's `pos`, relative to the primitive's centre or in the group's frame: `stripes` become rings about it and stretched noise rays from it. Across the flow the pattern has its `scale` at the point's distance from the centre (at least `scale`), and grows or shrinks in proportion nearer or farther, so place the point at or beyond the surface rather than at the centre.
+
+The pattern is stretched in space, so on the surface it is stretched along the flow's direction within the surface; where the flow runs straight into the surface rather than along it, the pattern there is the same in every direction. Here a tail carries scale plates that stretch along it and a row of grooves across it:
+
+<!-- kiln: tail.sculpt.yaml -->
+```yaml
+version: 1
+name: tail
+resolution: 128
+color: '#5f7a4a'
+primitives:
+  - shape: tube
+    from: [0, 0.1, 0]
+    to: [0.6, 0.1, 0]
+    bend: [0, 0.12, 0]
+    radius: [[0, 0.06], [1, 0.015]]
+    detail:
+      - type: cracks
+        amplitude: 0.004
+        scale: 0.03
+        flow: {tube: true}
+        stretch: 1.6
+      - type: stripes
+        amplitude: 0.002
+        scale: 0.06
+        flow: {tube: true}
+```
 
 - A primitive's detail lives in the primitive's own frame: the pattern, `dir` and `region` are measured from its `pos` (a capsule's midpoint, a tube's centroid) along its own axes after `rot`, so the detail moves and turns with it, and `kiln fit` moving it does not make the pattern swim. A mirrored primitive and its reflection take the detail once, after they are joined, with the pattern of the primitive's own side reflected onto the other, so the mesh stays exactly symmetric; a primitive centred on the plane gets one pattern reflected at the plane, which leaves the same faint crease on the plane as a group's detail. Each copy of a `repeat` carries the detail moved, turned and scaled with it, its `amplitude` and `scale` included, with its `seed` raised by the copy's index so no two copies look the same.
 - A group's detail moves the group's whole blended surface, in sculpt space, or in the group's `frame` when it sets one, so a pose that turns the members carries the pattern with them; with the document's `mirror` its pattern is reflected at the plane, which leaves a faint crease on the plane where the pattern meets its reflection.
