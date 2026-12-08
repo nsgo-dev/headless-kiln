@@ -442,6 +442,7 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `frames` | Optional local coordinate systems, each a `name`, a `parent` naming a frame listed before it, a `pos`, a `rot` and a uniform `scale`, that primitives, groups and bones are written in with `frame`. At most 256; see [Frames and poses](#frames-and-poses). |
 | `poses` | Optional named poses, each a map of frame names to the `rot` and `pos` that replace the frame's own while `kiln sculpt -pose <name>` builds the mesh. |
 | `profiles` | Optional named tube profiles, each a `name` and any of `radius`, `width`, `twist`, `section` and `edge`, that a tube written with `from` takes with `profile`; one named `leaf`, `quill`, `horn` or `blade` replaces the built-in profile of that name. At most 256; see [Tubes and ribbons](#tubes-and-ribbons). |
+| `detail` | Optional document-level surface detail layers (at most 4) that move the whole sculpt's folded surface in sculpt space; see [Surface detail](#surface-detail). |
 | `primitives` | The shapes, combined in order into one solid. |
 
 Each primitive has a `shape` and the keys that shape reads:
@@ -977,7 +978,7 @@ primitives:
 
 ### Surface detail
 
-Smooth blends give a soft clay surface. `detail` adds the small forms on top of it: pores, bark, hammered metal, wrinkles, creases, ribs and grooves. Each entry is one layer, a pattern n between -1 and 1 that moves the surface along its normal by `amplitude` × n, out where n is positive. A primitive or a group carries at most 4 layers. Here a stone gets a lumpy fbm surface and, around one spot, sharp ridged cracks:
+Smooth blends give a soft clay surface. `detail` adds the small forms on top of it: pores, scales, bark, hammered metal, rock cracks, wrinkles, creases, ribs and grooves. Each entry is one layer, a pattern n between -1 and 1 that moves the surface along its normal by `amplitude` × n, out where n is positive. The document, each group and each primitive carries at most 4 layers. Here a stone gets a lumpy fbm surface and, around one spot, sharp ridged cracks:
 
 <!-- kiln: stone.sculpt.yaml -->
 ```yaml
@@ -1007,21 +1008,27 @@ primitives:
 
 | Key | Meaning |
 | --- | --- |
-| `type` | `fbm`: smooth gradient noise summed over octaves, for lumps, pores and bark. `ridged`: 1 − 2·abs(fbm), sharp crests between soft hollows, for creases, wrinkles and cracks. `stripes`: sin(2π · p·`dir` / `scale`), for ribs, grooves and bands. |
+| `type` | `fbm`: smooth gradient noise summed over octaves, for lumps, pores and bark. `ridged`: 1 − 2·abs(fbm), sharp crests between soft hollows, for creases, wrinkles and cracks. `voronoi`: 3D cellular Worley F1 bumps (`1 − 2·min(1, F1)`), for scales, cobbles and (with `invert: true`) pores. `cracks`: 3D cellular Worley edge cracks (`2·min(1, 2·(F2 − F1)) − 1`), recessed along cell borders, for rock cracks and (with `invert: true`) raised veins. `stripes`: sin(2π · p·`dir` / `scale`), for ribs, grooves and fabric folds. |
 | `amplitude` | How far the surface moves, in metres, positive and at most `scale` / 2; more would fold the surface over itself. |
-| `scale` | The feature size in metres: one noise cell, or one stripe period. |
-| `octaves` | `fbm` and `ridged` only: 1 to 6 (3 when absent). Each octave is half the size and half the amplitude of the one before. |
+| `scale` | The feature size in metres: one noise or cellular cell, or one stripe period. Mutually exclusive with `frequency`. |
+| `frequency` | Alternative to `scale`: cycles per metre (`scale` = 1 / `frequency`), positive. |
+| `octaves` | Multi-octave types (`fbm`, `ridged`, `voronoi`, `cracks`) only: 1 to 6 (3 when absent for `fbm`/`ridged`, 1 for `voronoi`/`cracks`). |
+| `lacunarity` | Multi-octave types only: frequency multiplier per octave, > 1 (2 when absent). |
+| `gain` | Multi-octave types only: amplitude multiplier per octave, in (0, 1] (0.5 when absent). |
 | `seed` | An integer (0 when absent) that picks another pattern of the same kind. |
 | `dir` | `stripes` only, and required there: `[x, y, z]`, the direction the stripes change along. |
-| `layer` | `mesh` (the default): the sampled surface moves. `normal`: the mesh stays as it is and only the baked normal map carries the layer; see below. |
+| `ridge` | Optional boolean: sharpens `fbm` into `ridged`, `stripes` into sharp folded creases (`1 − 2·abs(sin)`), and `voronoi` into `cracks`. |
+| `invert` | Optional boolean: negates the pattern so raised bumps or ridges become recessed pores, cracks or grooves. |
+| `layer` | `mesh` (the default, or `both`): the sampled surface moves and normal-map bakes see it too. `normal`: the mesh stays as it is and only the baked normal map carries the layer; see below. |
 | `region` | Optional: a `sphere`, `ellipsoid`, `capsule` or `box` with the keys that shape takes as a primitive (`pos`, `radius`, `radii`, `size`, `round`, `a`, `b`, `radiusB`, `rot`). The layer is full inside it and fades out across `falloff`. |
 | `falloff` | With `region` only: the width in metres of the region's edge, `scale` when absent. |
 
 - A primitive's detail lives in the primitive's own frame: the pattern, `dir` and `region` are measured from its `pos` (a capsule's midpoint, a tube's centroid) along its own axes after `rot`, so the detail moves and turns with it, and `kiln fit` moving it does not make the pattern swim. A mirrored primitive and its reflection take the detail once, after they are joined, with the pattern of the primitive's own side reflected onto the other, so the mesh stays exactly symmetric; a primitive centred on the plane gets one pattern reflected at the plane, which leaves the same faint crease on the plane as a group's detail. Each copy of a `repeat` carries the detail moved, turned and scaled with it, its `amplitude` and `scale` included, with its `seed` raised by the copy's index so no two copies look the same.
 - A group's detail moves the group's whole blended surface, in sculpt space, or in the group's `frame` when it sets one, so a pose that turns the members carries the pattern with them; with the document's `mirror` its pattern is reflected at the plane, which leaves a faint crease on the plane where the pattern meets its reflection.
+- Document-level `detail` moves the whole sculpt's folded surface in sculpt space (reflected across the document's `mirror` plane when set), expanding the sampled grid and every separate shell's grid by its amplitude.
 - In a `surface: separate` group the detail moves the shell's surface: the shell's grid grows to hold it, and `sculpt-detail-undersampled` measures a layer against the shell's own voxel and names the group's `resolution`.
 - Detail is part of the surface, so it is bounded exactly: the sampled box grows by the amplitudes, colours and bone weights follow the moved surface, and `kiln compare` and `kiln fit` see it. `snap` targets the surface without detail, so a snapped part sits within the target's amplitude of the surface the mesh draws.
-- The grid has to sample the pattern: a mesh layer needs at least 4 voxels across its `scale` and 2 across its finest octave (`scale` / 2^(`octaves` − 1)), and `kiln sculpt` warns `sculpt-detail-undersampled` on a layer that has fewer, naming the resolution that samples it. Detail adds a few noise evaluations per sample for each layer near the surface, so the stone above takes about as long as without it.
+- The grid has to sample the pattern: a mesh layer needs at least 4 voxels across its `scale` and 2 across its finest octave (`scale` / `lacunarity`^(`octaves` − 1)), and `kiln sculpt` warns `sculpt-detail-undersampled` on a layer that has fewer, naming the resolution that samples it. Detail adds a few noise evaluations per sample for each layer near the surface, so the stone above takes about as long as without it.
 
 Detail finer than the mesh should hold, such as pores, fine wrinkles or scales on a game asset with a triangle budget, belongs in a normal map. With `-normal-map` (`auto` by default), `kiln sculpt` bakes one into a `.glb`: over the same unwrapped UVs as `-color-texture`, each texel looks along the mesh normal, out to a cage on either side, for the surface the field gives with every layer, `layer: normal` included (a separate shell's texels search that shell's own surface, so a shell lying close to another surface never takes its normals), and stores that surface's normal in the tangent frame the `.glb`'s `TANGENT` gives the vertex, the frame NSGo Game and other glTF viewers shade the map with. So the map also restores mesh detail that `triangles` or `-decimate` took off the mesh. Here the lumps are meshed, while the ridged wrinkles exist only in the 256-texel map of a 3,000-triangle mesh:
 

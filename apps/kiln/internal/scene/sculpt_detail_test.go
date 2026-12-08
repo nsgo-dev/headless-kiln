@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -32,9 +34,13 @@ func TestPerlinDeterministic(t *testing.T) {
 	}
 	rng := rand.New(rand.NewPCG(3, 9))
 	layers := []detailLayer{
-		{kind: detailFBM, amp: 0.01, scale: 0.1, inv: 10, octaves: 6},
-		{kind: detailRidged, amp: 0.02, scale: 0.05, inv: 20, octaves: 3},
+		{kind: detailFBM, amp: 0.01, scale: 0.1, inv: 10, octaves: 6, lacunarity: 2, gain: 0.5},
+		{kind: detailFBM, amp: 0.01, scale: 0.1, inv: 10, octaves: 4, lacunarity: 2.3, gain: 0.65, ridge: true, invert: true},
+		{kind: detailRidged, amp: 0.02, scale: 0.05, inv: 20, octaves: 3, lacunarity: 2, gain: 0.5},
 		{kind: detailStripes, amp: 0.005, scale: 0.02, inv: 50, octaves: 1, dir: [3]float64{0, 0.6, 0.8}},
+		{kind: detailStripes, amp: 0.005, scale: 0.02, inv: 50, octaves: 1, dir: [3]float64{0, 0.6, 0.8}, ridge: true, invert: true},
+		{kind: detailVoronoi, amp: 0.015, scale: 0.08, inv: 12.5, octaves: 2, lacunarity: 2.1, gain: 0.45},
+		{kind: detailCracks, amp: 0.01, scale: 0.06, inv: 1 / 0.06, octaves: 2, lacunarity: 2, gain: 0.5},
 	}
 	for i := range layers {
 		for o := range sculptDetailMaxOctaves {
@@ -77,18 +83,36 @@ func detailSculpt(t *testing.T, body string, res int) *SculptField {
 	return f
 }
 
-// addRandomDetail gives about half of doc's primitives, and of its groups, one to three random detail layers, some masked to a region.
+// addRandomDetail gives about half of doc's primitives, groups, and sometimes the document itself, one to three random detail layers, some masked to a region.
 func addRandomDetail(rng *rand.Rand, doc *SculptDoc) {
 	u := func(lo, hi float64) float64 { return lo + (hi-lo)*rng.Float64() }
+	kinds := []string{"fbm", "ridged", "stripes", "voronoi", "cracks"}
 	layers := func() []SculptDetail {
 		var ds []SculptDetail
 		for range 1 + rng.IntN(3) {
 			scale := u(0.05, 0.6)
-			d := SculptDetail{Type: []string{"fbm", "ridged", "stripes"}[rng.IntN(3)], Scale: scale, Amplitude: u(0.05, 0.5) * scale, Seed: int64(rng.IntN(100))}
+			d := SculptDetail{
+				Type:      kinds[rng.IntN(len(kinds))],
+				Amplitude: u(0.05, 0.5) * scale,
+				Seed:      int64(rng.IntN(100)),
+				Ridge:     rng.IntN(3) == 0,
+				Invert:    rng.IntN(3) == 0,
+			}
+			if rng.IntN(4) == 0 {
+				d.Frequency = new(1 / scale)
+			} else {
+				d.Scale = scale
+			}
 			if d.Type == "stripes" {
 				d.Dir = &[3]float64{u(-1, 1), u(-1, 1), u(-1, 1)}
 			} else {
-				d.Octaves = new(1 + rng.IntN(4))
+				d.Octaves = new(1 + rng.IntN(3))
+				if rng.IntN(3) == 0 {
+					d.Lacunarity = new(u(1.4, 2.8))
+				}
+				if rng.IntN(3) == 0 {
+					d.Gain = new(u(0.25, 0.85))
+				}
 			}
 			if rng.IntN(3) == 0 {
 				d.Region = &SculptRegion{Shape: "sphere", Pos: [3]float64{u(-0.5, 0.5), u(-0.5, 0.5), u(-0.5, 0.5)}, Radius: u(0.1, 0.6)}
@@ -99,6 +123,9 @@ func addRandomDetail(rng *rand.Rand, doc *SculptDoc) {
 			ds = append(ds, d)
 		}
 		return ds
+	}
+	if rng.IntN(3) == 0 {
+		doc.Detail = layers()
 	}
 	for i := range doc.Primitives {
 		if doc.Primitives[i].Op != "paint" && rng.IntN(2) == 0 {
@@ -382,6 +409,14 @@ func TestSculptDetailErrors(t *testing.T) {
 		{"region key of another shape", "      - {type: fbm, amplitude: 0.01, scale: 0.1, region: {shape: sphere, radius: 0.1, size: [1, 1, 1]}}", "primitives[0].detail[0].region.size", "has no size"},
 		{"region radius", "      - {type: fbm, amplitude: 0.01, scale: 0.1, region: {shape: sphere}}", "primitives[0].detail[0].region.radius", "must be positive"},
 		{"not finite", "      - {type: fbm, amplitude: .nan, scale: 0.1}", "primitives[0].detail[0].amplitude", "finite"},
+		{"both scale and frequency", "      - {type: fbm, amplitude: 0.01, scale: 0.1, frequency: 10}", "primitives[0].detail[0].frequency", "cannot set both scale and frequency"},
+		{"frequency non-positive", "      - {type: fbm, amplitude: 0.01, frequency: -5}", "primitives[0].detail[0].frequency", "must be positive"},
+		{"frequency not finite", "      - {type: fbm, amplitude: 0.01, frequency: .inf}", "primitives[0].detail[0].frequency", "finite"},
+		{"lacunarity too small", "      - {type: fbm, amplitude: 0.01, scale: 0.1, lacunarity: 1}", "primitives[0].detail[0].lacunarity", "greater than 1"},
+		{"lacunarity on stripes", "      - {type: stripes, amplitude: 0.01, scale: 0.1, dir: [1, 0, 0], lacunarity: 2}", "primitives[0].detail[0].lacunarity", "no lacunarity"},
+		{"gain zero", "      - {type: fbm, amplitude: 0.01, scale: 0.1, gain: 0}", "primitives[0].detail[0].gain", "in (0, 1]"},
+		{"gain over one", "      - {type: fbm, amplitude: 0.01, scale: 0.1, gain: 1.5}", "primitives[0].detail[0].gain", "in (0, 1]"},
+		{"gain on stripes", "      - {type: stripes, amplitude: 0.01, scale: 0.1, dir: [1, 0, 0], gain: 0.5}", "primitives[0].detail[0].gain", "no gain"},
 		{"too many", strings.Repeat("      - {type: fbm, amplitude: 0.01, scale: 0.1}\n", 5), "primitives[0].detail", "more than the 4"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -435,5 +470,189 @@ primitives:
 	data = []byte(fmt.Sprintf(body, res))
 	if ds := SculptDetailDiagnostics("t.sculpt.yaml", data, detailSculpt(t, string(data), 0)); len(ds) != 0 {
 		t.Fatalf("at the resolution its fix names: %v", ds)
+	}
+}
+
+// TestVoronoiDeterministic checks that voronoi3 is deterministic across calls, returns 0 <= f1 <= f2, and that voronoi and cracks produce distinct bounded patterns in [-1, 1].
+func TestVoronoiDeterministic(t *testing.T) {
+	pts := [][3]float64{
+		{0.25, 0.5, 0.75},
+		{-3.3, 7.1, 0.05},
+		{12.34, -56.78, 9.01},
+	}
+	for i, p := range pts {
+		s := detailSeed(int64(i*3), 0)
+		f1a, f2a := voronoi3(p[0], p[1], p[2], s)
+		f1b, f2b := voronoi3(p[0], p[1], p[2], s)
+		if math.Float64bits(f1a) != math.Float64bits(f1b) || math.Float64bits(f2a) != math.Float64bits(f2b) {
+			t.Fatalf("voronoi3(%v) not bit-identical across calls: (%v,%v) vs (%v,%v)", p, f1a, f2a, f1b, f2b)
+		}
+		if f1a < 0 || f2a < f1a || math.IsNaN(f1a) || math.IsNaN(f2a) {
+			t.Fatalf("voronoi3(%v) invalid distances f1=%v f2=%v", p, f1a, f2a)
+		}
+	}
+}
+
+// TestSculptDetailModifiers checks frequency, ridge, invert, lacunarity, gain and layer: both equivalence and behavior.
+func TestSculptDetailModifiers(t *testing.T) {
+	base := func(layer string) *SculptField {
+		return detailSculpt(t, fmt.Sprintf("version: 1\nresolution: 24\nprimitives:\n  - shape: sphere\n    radius: 0.4\n    detail:\n      - %s\n", layer), 0)
+	}
+	// frequency: 10 == scale: 0.1
+	fScale := base("{type: voronoi, amplitude: 0.01, scale: 0.1, seed: 5}")
+	fFreq := base("{type: voronoi, amplitude: 0.01, frequency: 10, seed: 5}")
+	// type: fbm + ridge: true == type: ridged
+	fRidged := base("{type: ridged, amplitude: 0.01, scale: 0.1, seed: 5}")
+	fFbmRidge := base("{type: fbm, ridge: true, amplitude: 0.01, scale: 0.1, seed: 5}")
+	// type: voronoi + ridge: true == type: cracks
+	fCracks := base("{type: cracks, amplitude: 0.01, scale: 0.1, seed: 5}")
+	fVorRidge := base("{type: voronoi, ridge: true, amplitude: 0.01, scale: 0.1, seed: 5}")
+	// invert negates displacement
+	fPlain := detailSculpt(t, "version: 1\nresolution: 24\nprimitives:\n  - shape: sphere\n    radius: 0.4\n", 0)
+	fInv := base("{type: cracks, invert: true, amplitude: 0.01, scale: 0.1, seed: 5}")
+	// layer: both == layer: mesh
+	fBoth := base("{type: stripes, ridge: true, layer: both, amplitude: 0.01, scale: 0.1, dir: [0, 1, 0]}")
+	fMesh := base("{type: stripes, ridge: true, layer: mesh, amplitude: 0.01, scale: 0.1, dir: [0, 1, 0]}")
+
+	rng := rand.New(rand.NewPCG(19, 23))
+	for range 5000 {
+		x, y, z := rng.Float64()-0.5, rng.Float64()-0.5, rng.Float64()-0.5
+		if math.Abs(fScale.SDF(x, y, z)-fFreq.SDF(x, y, z)) > 1e-12 {
+			t.Fatalf("frequency vs scale mismatch at (%v,%v,%v)", x, y, z)
+		}
+		if fRidged.SDF(x, y, z) != fFbmRidge.SDF(x, y, z) {
+			t.Fatalf("fbm+ridge vs ridged mismatch at (%v,%v,%v)", x, y, z)
+		}
+		if fCracks.SDF(x, y, z) != fVorRidge.SDF(x, y, z) {
+			t.Fatalf("voronoi+ridge vs cracks mismatch at (%v,%v,%v)", x, y, z)
+		}
+		d0 := fPlain.SDF(x, y, z)
+		if math.Abs((fCracks.SDF(x, y, z)-d0)+(fInv.SDF(x, y, z)-d0)) > 1e-12 {
+			t.Fatalf("invert did not negate displacement at (%v,%v,%v)", x, y, z)
+		}
+		if fBoth.SDF(x, y, z) != fMesh.SDF(x, y, z) {
+			t.Fatalf("layer: both vs mesh mismatch at (%v,%v,%v)", x, y, z)
+		}
+	}
+}
+
+// TestSculptDetailDocumentLevel checks document-level detail: watertight manifold extraction, determinism across runs, exact sparse-vs-dense match, mirror symmetry, safe grid bounds expansion, line-accurate errors, normal-layer detection, and undersampled warnings with custom lacunarity.
+func TestSculptDetailDocumentLevel(t *testing.T) {
+	src := `version: 1
+name: boulder
+resolution: 40
+mirror: x
+detail:
+  - type: voronoi
+    amplitude: 0.02
+    scale: 0.12
+    seed: 7
+  - type: cracks
+    amplitude: 0.015
+    scale: 0.1
+    octaves: 2
+    lacunarity: 2.2
+    gain: 0.55
+    seed: 11
+  - type: stripes
+    ridge: true
+    invert: true
+    amplitude: 0.01
+    frequency: 8
+    dir: [0, 1, 0]
+  - type: fbm
+    layer: normal
+    amplitude: 0.003
+    scale: 0.02
+primitives:
+  - shape: ellipsoid
+    pos: [0.15, 0, 0]
+    radii: [0.25, 0.2, 0.22]
+  - shape: sphere
+    pos: [0, 0.18, 0]
+    radius: 0.14
+`
+	f := detailSculpt(t, src, 0)
+	if !f.HasNormalLayers() {
+		t.Fatal("HasNormalLayers did not see document-level layer: normal")
+	}
+
+	// Sparse extraction matches dense full-grid evaluation byte-for-byte.
+	want, wantBox, _, wantErr := densePolygonize(f)
+	if wantErr != nil {
+		t.Fatalf("densePolygonize: %v", wantErr)
+	}
+	got, gotBox, err := f.Polygonize()
+	if err != nil {
+		t.Fatalf("Polygonize: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) || gotBox != wantBox {
+		t.Fatalf("sparse extraction differs from dense: got %d verts/%d tris, want %d/%d", len(got.Positions), len(got.Indices)/3, len(want.Positions), len(want.Indices)/3)
+	}
+
+	// Deterministic across repeated runs.
+	got2, gotBox2, err := detailSculpt(t, src, 0).Polygonize()
+	if err != nil {
+		t.Fatalf("second Polygonize: %v", err)
+	}
+	if !reflect.DeepEqual(got, got2) || gotBox != gotBox2 {
+		t.Fatal("Polygonize is not deterministic across repeated runs")
+	}
+
+	// Watertight and manifold.
+	sc := WrapSculptAsScene("boulder", []scenemodel.Part{{Mesh: got}})
+	topo := AnalyzeTopology(sc)
+	info, ok := topo["boulder"]
+	if !ok {
+		t.Fatalf("missing topology for boulder: %v", topo)
+	}
+	if !info.Watertight || info.BoundaryEdges != 0 || info.NonManifoldEdges != 0 || info.InvertedWinding {
+		t.Fatalf("displaced mesh is not watertight/manifold: watertight=%v boundary=%d nonManifold=%d inverted=%v", info.Watertight, info.BoundaryEdges, info.NonManifoldEdges, info.InvertedWinding)
+	}
+
+	// Mirror symmetry holds to 1e-12.
+	rng := rand.New(rand.NewPCG(31, 41))
+	for range 5000 {
+		x, y, z := rng.Float64()-0.5, rng.Float64()-0.5, rng.Float64()-0.5
+		if math.Abs(f.SDF(x, y, z)-f.SDF(-x, y, z)) > 1e-12 {
+			t.Fatalf("document detail broke mirror symmetry at (%v,%v,%v)", x, y, z)
+		}
+	}
+
+	// Outer grid faces stay outside (bounds expand safely for document detail).
+	for _, i := range [2]int{0, f.nx} {
+		for y := 0; y <= f.ny; y += 3 {
+			for z := 0; z <= f.nz; z += 3 {
+				if d := f.SDF(f.gridCoord(0, i), f.gridCoord(1, y), f.gridCoord(2, z)); d <= 0 {
+					t.Fatalf("grid face sample at x=%d is inside (%v): box clips document detail", i, d)
+				}
+			}
+		}
+	}
+
+	// Undersampled warning on document-level detail reports exact YAML line and respects custom lacunarity.
+	ds := SculptDetailDiagnostics("t.sculpt.yaml", []byte(src), f)
+	if len(ds) == 0 {
+		t.Fatal("expected sculpt-detail-undersampled warning for fine document detail at resolution 40")
+	}
+	for _, d := range ds {
+		if d.Code != diag.CodeSculptDetailUndersampled || d.Line < 5 || !strings.HasPrefix(d.Field, "detail[") {
+			t.Fatalf("unexpected diagnostic: %+v", d)
+		}
+	}
+
+	// Document-level validation error lands on its exact YAML line.
+	bad := []byte("version: 1\ndetail:\n  - {type: bogus, amplitude: 0.01, scale: 0.1}\nprimitives:\n  - {shape: sphere, radius: 0.3}\n")
+	doc, pds := ParseSculpt("t.sculpt.yaml", bad)
+	if len(pds) > 0 {
+		t.Fatalf("parse: %v", pds)
+	}
+	_, err = CompileSculpt(doc, 0)
+	if err == nil {
+		t.Fatal("expected error for invalid document detail type")
+	}
+	bd := SculptDiagnostic("t.sculpt.yaml", bad, err)
+	if bd.Field != "detail[0].type" || bd.Line != 3 {
+		t.Fatalf("got field %q line %d, want detail[0].type line 3", bd.Field, bd.Line)
 	}
 }

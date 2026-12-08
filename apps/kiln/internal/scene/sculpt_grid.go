@@ -281,6 +281,9 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
 		}
 	}
+	if a := f.docDetailReach(x, y, z, r); a > 0 {
+		lo, hi = lo-a, hi+a
+	}
 	return lo, hi
 }
 
@@ -351,7 +354,7 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 		}
 		d = sculptCombine(d, dp, cp.op, cp.k)
 	}
-	return d
+	return f.docDetail(d, x, y, z)
 }
 
 // sculptGrid holds the corner samples of the bricks Polygonize needs, a page of 8x8x8 corners per brick, and the bricks whose cells it extracts. A brick's page holds the corners at its own lower indices, so a cell at a brick's upper faces reads corners from the pages of the bricks above it.
@@ -736,6 +739,9 @@ func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *scul
 		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, sminTerm(g.k)); drop {
 			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
 		}
+	}
+	if a := f.docDetailReach(x, y, z, r); a > 0 {
+		lo, hi = lo-a, hi+a
 	}
 	return lo, hi
 }

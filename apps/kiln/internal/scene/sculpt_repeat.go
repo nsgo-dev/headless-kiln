@@ -184,6 +184,9 @@ func subPath(base string, parts ...any) string {
 		return base
 	}
 	p := loaderr.Path(parts...)
+	if base == "" {
+		return p
+	}
 	if strings.HasPrefix(p, "[") {
 		return base + p
 	}
