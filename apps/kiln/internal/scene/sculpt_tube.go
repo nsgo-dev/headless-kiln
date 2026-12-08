@@ -1,0 +1,651 @@
+package scene
+
+import (
+	"fmt"
+	"math"
+)
+
+// SculptTubePoint is one control point of a tube primitive: the centre line passes through Pos, where the cross-section is a disc of Radius swept along a segment of half-length Width (a round tube at 0, a flat ribbon above it), turned by Twist radians about the centre line.
+type SculptTubePoint struct {
+	Pos    [3]float64 `yaml:"pos"`
+	Radius float64    `yaml:"radius"`
+	Width  float64    `yaml:"width"`
+	Twist  float64    `yaml:"twist"`
+	// Snap places this point at a set distance from the solid built before the tube, overriding the tube's own snap; `snap: false` keeps the point where it is written when the tube snaps.
+	Snap *SculptSnap `yaml:"snap"`
+}
+
+// Tube limits: the control points of one tube, the straight sub-segments one span is divided into, and the sub-segments of every tube of a sculpt together, which bound the work of compiling and evaluating the field.
+const (
+	SculptTubeMinPoints   = 2
+	SculptTubeMaxPoints   = 256
+	sculptTubeMaxSpanSegs = 128
+	SculptTubeMaxSegments = 65536
+)
+
+// sculptTubeMinGap is the shortest distance two consecutive control points may be apart, below which the centre line has no direction between them.
+const sculptTubeMinGap = 1e-6
+
+// sculptTubeChunk is how many consecutive sub-segments share one bounding sphere, which lets a distance query or a brick's bound skip the sub-segments of a far part of a long tube together.
+const sculptTubeChunk = 16
+
+// tubeSeg is one straight sub-segment of a compiled tube from a to b: its radius, its half-width and its side vector (the unit direction the width extends along) at each end, each lerped along the segment. ba is b - a and b2 its squared length, and ds is sb - sa, kept so each distance does not recompute them.
+type tubeSeg struct {
+	a, b   [3]float64
+	ra, rb float64
+	wa, wb float64
+	sa, sb [3]float64
+	ba, ds [3]float64
+	b2     float64
+}
+
+// newTubeSeg is the sub-segment from a to b with those end values.
+func newTubeSeg(a, b [3]float64, ra, rb, wa, wb float64, sa, sb [3]float64) tubeSeg {
+	ba := sub3(b, a)
+	return tubeSeg{a: a, b: b, ra: ra, rb: rb, wa: wa, wb: wb, sa: sa, sb: sb, ba: ba, ds: sub3(sb, sa), b2: ba[0]*ba[0] + ba[1]*ba[1] + ba[2]*ba[2]}
+}
+
+// tubeChunk bounds sub-segments [from, to) of a tube: every end point lies within rad of c, and pad is their largest radius plus their largest half-width.
+type tubeChunk struct {
+	c        [3]float64
+	rad, pad float64
+	from, to int32
+}
+
+// compiledTube is a tube primitive divided into straight sub-segments, the field's only use of it: its distance is the hard minimum over them.
+type compiledTube struct {
+	segs   []tubeSeg
+	chunks []tubeChunk
+	// rmax is the largest radius over the control points, and tips the radius at the first and last point of an open tube (closed tubes have none).
+	rmax   float64
+	tips   [2]float64
+	closed bool
+}
+
+// dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
+func (s *tubeSeg) dist(x, y, z float64) float64 {
+	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
+	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
+	b2 := s.b2
+	if b2 <= 1e-12 {
+		return math.Sqrt(pax*pax+pay*pay+paz*paz) - math.Max(s.ra, s.rb)
+	}
+	ax := pax*bax + pay*bay + paz*baz // the position along the segment, times b2
+	t := ax / b2
+	h := clampF64(t, 0, 1)
+	// The offset from the centre line, perpendicular to the segment.
+	dx, dy, dz := pax-bax*t, pay-bay*t, paz-baz*t
+	rho2 := dx*dx + dy*dy + dz*dz
+	if w := s.wa + (s.wb-s.wa)*h; w > 0 {
+		sx, sy, sz := s.sa[0]+s.ds[0]*h, s.sa[1]+s.ds[1]*h, s.sa[2]+s.ds[2]*h
+		k := (sx*bax + sy*bay + sz*baz) / b2
+		sx, sy, sz = sx-bax*k, sy-bay*k, sz-baz*k
+		if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
+			u := (dx*sx + dy*sy + dz*sz) / n
+			e := math.Max(math.Abs(u)-w, 0)
+			rho2 = math.Max(rho2-u*u, 0) + e*e
+		}
+	}
+	return roundCone(rho2, ax, b2, s.ra, s.rb)
+}
+
+// roundCone is the distance from a point to the round cone of radius r1 at a and r2 at b, the convex hull of those two balls, given the point's squared distance rho2 from the line through a and b and ax, its position along it times l2 = |b - a|² (0 at a, l2 at b), by Inigo Quilez's closed form. When one ball holds the other the hull is the larger ball.
+func roundCone(rho2, ax, l2, r1, r2 float64) float64 {
+	bz := ax - l2
+	rr := r1 - r2
+	a2 := l2 - rr*rr
+	if a2 <= 0 {
+		return math.Min(math.Sqrt(rho2+ax*ax/l2)-r1, math.Sqrt(rho2+bz*bz/l2)-r2)
+	}
+	il2 := 1 / l2
+	x2 := rho2 * l2 * l2
+	y2 := ax * ax * l2
+	z2 := bz * bz * l2
+	k := math.Copysign(rr*rr*x2, rr)
+	if rr == 0 {
+		k = 0
+	}
+	if math.Copysign(a2*z2, bz) > k {
+		return math.Sqrt(x2+z2)*il2 - r2
+	}
+	if math.Copysign(a2*y2, ax) < k {
+		return math.Sqrt(x2+y2)*il2 - r1
+	}
+	return (math.Sqrt(x2*a2*il2)+ax*rr)*il2 - r1
+}
+
+// segDist is the distance from (x, y, z) to the sub-segment's centre line, computed as dist computes it.
+func (s *tubeSeg) segDist(x, y, z float64) float64 {
+	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
+	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
+	b2 := s.b2
+	h := 0.0
+	if b2 > 1e-12 {
+		h = clampF64((pax*bax+pay*bay+paz*baz)/b2, 0, 1)
+	}
+	dx, dy, dz := pax-bax*h, pay-bay*h, paz-baz*h
+	return math.Sqrt(dx*dx + dy*dy + dz*dz)
+}
+
+// interval bounds the sub-segment's distance over the ball of radius r about (x, y, z). The distance lies between the centre-line distance less the radius and half-width and the centre-line distance less the radius, whatever the twist, and the centre-line distance changes by at most 1 per metre.
+func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
+	seg := s.segDist(x, y, z)
+	return math.Max(0, seg-r) - (math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb)), seg + r - math.Min(s.ra, s.rb)
+}
+
+// chunkLower is a lower bound of the distance of every sub-segment of c over the ball of radius r about (x, y, z).
+func (c *tubeChunk) lower(x, y, z, r float64) float64 {
+	d := math.Sqrt(sq(x-c.c[0]) + sq(y-c.c[1]) + sq(z-c.c[2]))
+	return math.Max(0, d-c.rad-r) - c.pad
+}
+
+// eval is the tube's distance at (x, y, z), the minimum over the sub-segments segs lists, or over all of them when segs is nil. Over all of them it skips a chunk whose lower bound cannot beat the nearest sub-segment found so far, which leaves the minimum exactly as a sweep of every sub-segment gives it.
+func (t *compiledTube) eval(segs []int32, x, y, z float64) float64 {
+	d := math.Inf(1)
+	if segs != nil {
+		// A plain comparison rather than math.Min: no distance is NaN, and it is the hot loop of sampling.
+		for _, j := range segs {
+			if v := t.segs[j].dist(x, y, z); v < d {
+				d = v
+			}
+		}
+		return d
+	}
+	for ci := range t.chunks {
+		c := &t.chunks[ci]
+		if lb := c.lower(x, y, z, 0); lb-sculptMargin(lb) > d {
+			continue
+		}
+		for j := c.from; j < c.to; j++ {
+			if v := t.segs[j].dist(x, y, z); v < d {
+				d = v
+			}
+		}
+	}
+	return d
+}
+
+// bound bounds the tube's distance, joined with its reflection when centres holds the mirrored centre too, over the ball of radius r about each centre, and appends to segs, when it is not nil, the sub-segments that can be the nearest anywhere in those balls: every other one is above the bound's upper end there, so the minimum over the ones kept is exactly the tube's distance.
+func (t *compiledTube) bound(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
+	lo, hi = math.Inf(1), math.Inf(1)
+	var los []float64
+	start := 0
+	if segs != nil {
+		start = len(*segs)
+	}
+	for ci := range t.chunks {
+		c := &t.chunks[ci]
+		clo := math.Inf(1)
+		for _, p := range centres {
+			clo = math.Min(clo, c.lower(p[0], p[1], p[2], r))
+		}
+		if clo-sculptMargin(clo) > hi+sculptMargin(hi) {
+			lo = math.Min(lo, clo)
+			continue
+		}
+		for j := c.from; j < c.to; j++ {
+			jlo, jhi := math.Inf(1), math.Inf(1)
+			for _, p := range centres {
+				l, h := t.segs[j].interval(p[0], p[1], p[2], r)
+				jlo, jhi = math.Min(jlo, l), math.Min(jhi, h)
+			}
+			lo, hi = math.Min(lo, jlo), math.Min(hi, jhi)
+			if segs != nil {
+				*segs = append(*segs, j)
+				los = append(los, jlo)
+			}
+		}
+	}
+	if segs != nil {
+		// Keep only the sub-segments whose lower bound reaches the final upper bound, in index order.
+		kept := (*segs)[:start]
+		for k, j := range (*segs)[start:] {
+			if los[k]-sculptMargin(los[k]) <= hi+sculptMargin(hi) {
+				kept = append(kept, j)
+			}
+		}
+		*segs = kept
+	}
+	return lo, hi
+}
+
+// compileTube validates tube primitive i and divides it into sub-segments, refusing a tube that would take the sculpt's sub-segments past SculptTubeMaxSegments, of which used are taken already.
+// snap, when not nil, moves the centre line's points after rot has turned them and before the spline is built through them, as CompileSculpt's surface snapping does.
+// xf, when not nil, is the repeated copy's transform, applied to the points and up after rot and before snap; the points' radii and widths arrive scaled.
+func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, snap func(pts [][3]float64) error) (*compiledTube, error) {
+	field := func(parts ...any) string { return subPath(path, parts...) }
+	for _, fv := range []struct {
+		key string
+		set bool
+	}{
+		{"pos", p.Pos != [3]float64{}}, {"radius", p.Radius != 0}, {"radiusB", p.RadiusB != 0}, {"tubeRadius", p.TubeRadius != 0},
+		{"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"round", p.Round != 0}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}},
+	} {
+		if p.sets(fv.key, fv.set) {
+			return nil, sculptFieldErr(field(fv.key), "a tube reads its shape from points (each a pos, radius, width and twist), not %s; move it into the points", fv.key)
+		}
+	}
+	n := len(p.Points)
+	if n < SculptTubeMinPoints || n > SculptTubeMaxPoints {
+		return nil, sculptFieldErr(field("points"), "a tube needs %d to %d points, got %d", SculptTubeMinPoints, SculptTubeMaxPoints, n)
+	}
+	if p.Closed && n < 3 {
+		return nil, sculptFieldErr(field("closed"), "a closed tube needs at least 3 points, got %d", n)
+	}
+	anyThick := false
+	for j, pt := range p.Points {
+		for _, fv := range []struct {
+			key string
+			vs  []float64
+		}{{"pos", pt.Pos[:]}, {"radius", []float64{pt.Radius}}, {"width", []float64{pt.Width}}, {"twist", []float64{pt.Twist}}} {
+			if err := checkFinite(field("points", j, fv.key), fv.vs...); err != nil {
+				return nil, err
+			}
+		}
+		if pt.Radius < 0 {
+			return nil, sculptFieldErr(field("points", j, "radius"), "must be non-negative, got %v", pt.Radius)
+		}
+		if pt.Width < 0 {
+			return nil, sculptFieldErr(field("points", j, "width"), "must be non-negative, got %v", pt.Width)
+		}
+		anyThick = anyThick || pt.Radius > 0 || pt.Width > 0
+	}
+	if !anyThick {
+		return nil, sculptFieldErr(field("points"), "every point has radius and width 0, so the tube has no volume; give some points a radius")
+	}
+	for j := 1; j < n; j++ {
+		if dist3(p.Points[j].Pos, p.Points[j-1].Pos) < sculptTubeMinGap {
+			return nil, sculptFieldErr(field("points", j, "pos"), "is within %g m of points[%d]; consecutive points must be apart for the centre line to have a direction, so drop the repeated point", sculptTubeMinGap, j-1)
+		}
+	}
+	if p.Closed && dist3(p.Points[n-1].Pos, p.Points[0].Pos) < sculptTubeMinGap {
+		return nil, sculptFieldErr(field("points", n-1, "pos"), "is within %g m of points[0]; a closed tube joins its last point back to the first, so drop the repeated last point", sculptTubeMinGap)
+	}
+	var up [3]float64
+	if p.Up != nil {
+		if err := checkFinite(field("up"), p.Up[:]...); err != nil {
+			return nil, err
+		}
+		up = *p.Up
+		if l := norm3(up); l < 1e-12 {
+			return nil, sculptFieldErr(field("up"), "must not be zero length")
+		}
+	}
+
+	pts := make([][3]float64, n)
+	for j := range pts {
+		pts[j] = p.Points[j].Pos
+	}
+	if p.Rot != [3]float64{} {
+		// A tube turns about its points' centroid, and its up with it, as a capsule turns about its midpoint.
+		rot := sculptRotation(p.Rot)
+		var c [3]float64
+		for _, q := range pts {
+			for k := range 3 {
+				c[k] += q[k] / float64(n)
+			}
+		}
+		for j := range pts {
+			pts[j] = rotateAbout(rot, c, pts[j])
+		}
+		if p.Up != nil {
+			up = rotateAbout(rot, [3]float64{}, up)
+		}
+	}
+	if xf != nil {
+		for j := range pts {
+			pts[j] = xf.point(pts[j])
+		}
+		up = xf.dir(up)
+	}
+	if snap != nil {
+		if err := snap(pts); err != nil {
+			return nil, err
+		}
+		// Snapping can bring two consecutive points together, which leaves the centre line no direction between them.
+		for j := 1; j < n; j++ {
+			if dist3(pts[j], pts[j-1]) < sculptTubeMinGap {
+				return nil, sculptFieldErr(field("points", j, "pos"), "snaps to within %g m of points[%d]; consecutive points must stay apart for the centre line to have a direction, so give one of them another snap dir or drop it", sculptTubeMinGap, j-1)
+			}
+		}
+		if p.Closed && dist3(pts[n-1], pts[0]) < sculptTubeMinGap {
+			return nil, sculptFieldErr(field("points", n-1, "pos"), "snaps to within %g m of points[0], which a closed tube joins it back to; give one of them another snap dir or drop it", sculptTubeMinGap)
+		}
+	}
+
+	// The spans of the centre line: n-1 for an open tube, n for a closed one, each a cubic Hermite equal to the centripetal Catmull-Rom span through its four neighbouring points.
+	spans := n - 1
+	if p.Closed {
+		spans = n
+	}
+	ctrl := func(k int) [3]float64 {
+		if p.Closed {
+			return pts[((k%n)+n)%n]
+		}
+		switch {
+		case k < 0:
+			return sub3(scale3(pts[0], 2), pts[1])
+		case k >= n:
+			return sub3(scale3(pts[n-1], 2), pts[n-2])
+		}
+		return pts[k]
+	}
+	type hermite struct{ p0, p1, m0, m1 [3]float64 }
+	curves := make([]hermite, spans)
+	for s := range spans {
+		p0, p1, p2, p3 := ctrl(s-1), ctrl(s), ctrl(s+1), ctrl(s+2)
+		t01, t12, t23 := math.Sqrt(dist3(p0, p1)), math.Sqrt(dist3(p1, p2)), math.Sqrt(dist3(p2, p3))
+		var m1, m2 [3]float64
+		for k := range 3 {
+			m1[k] = t12 * ((p1[k]-p0[k])/t01 - (p2[k]-p0[k])/(t01+t12) + (p2[k]-p1[k])/t12)
+			m2[k] = t12 * ((p2[k]-p1[k])/t12 - (p3[k]-p1[k])/(t12+t23) + (p3[k]-p2[k])/t23)
+		}
+		curves[s] = hermite{p1, p2, m1, m2}
+	}
+	at := func(h *hermite, u float64) (pos, tan [3]float64) {
+		u2, u3 := u*u, u*u*u
+		h00, h10, h01, h11 := 2*u3-3*u2+1, u3-2*u2+u, -2*u3+3*u2, u3-u2
+		d00, d10, d01, d11 := 6*u2-6*u, 3*u2-4*u+1, -6*u2+6*u, 3*u2-2*u
+		for k := range 3 {
+			pos[k] = h00*h.p0[k] + h10*h.m0[k] + h01*h.p1[k] + h11*h.m1[k]
+			tan[k] = d00*h.p0[k] + d10*h.m0[k] + d01*h.p1[k] + d11*h.m1[k]
+		}
+		if l := norm3(tan); l > 1e-15 {
+			return pos, scale3(tan, 1/l)
+		}
+		// A vanishing derivative (the spline stops for an instant) takes the chord's direction.
+		return pos, unit3(sub3(h.p1, h.p0))
+	}
+
+	radius := monotoneProfile(p.Points, p.Closed, func(q SculptTubePoint) float64 { return q.Radius })
+	width := monotoneProfile(p.Points, p.Closed, func(q SculptTubePoint) float64 { return q.Width })
+	twist := monotoneProfile(p.Points, p.Closed, func(q SculptTubePoint) float64 { return q.Twist })
+
+	// Samples along the centre line: the sub-segments' end points, shared between neighbours.
+	type sample struct {
+		pos, tan [3]float64
+		r, w, tw float64
+	}
+	samples := make([]sample, 0, spans+1)
+	total := used
+	for s := range spans {
+		h := &curves[s]
+		var turn float64
+		_, prev := at(h, 0)
+		for k := 1; k < 64; k++ {
+			_, tk := at(h, float64(k)/63)
+			turn += math.Acos(clampF64(dot3(prev, tk), -1, 1))
+			prev = tk
+		}
+		turnDeg := turn * 180 / math.Pi
+		twistDeg := math.Abs(twist.at(s, 1)-twist.at(s, 0)) * 180 / math.Pi
+		segs := int(math.Ceil(turnDeg/2-1e-9)) + int(math.Ceil(twistDeg/5-1e-9)) + max(radius.segments(s), width.segments(s))
+		segs = min(max(segs, 1), sculptTubeMaxSpanSegs)
+		total += segs
+		if total > SculptTubeMaxSegments {
+			return nil, sculptFieldErr(field("points"), "the sculpt's tubes need %d or more straight sub-segments, more than the %d kiln evaluates; use fewer points, less turn or less twist between them", total, SculptTubeMaxSegments)
+		}
+		for k := range segs + 1 {
+			if k == 0 && s > 0 {
+				continue
+			}
+			u := float64(k) / float64(segs)
+			pos, tan := at(h, u)
+			samples = append(samples, sample{pos: pos, tan: tan, r: math.Max(0, radius.at(s, u)), w: math.Max(0, width.at(s, u)), tw: twist.at(s, u)})
+		}
+	}
+	if p.Closed {
+		// The last sample is the first point again; its frame must come back to the first's.
+		samples[len(samples)-1].pos = samples[0].pos
+	}
+
+	// The side vector: normalize(cross(T, up)) at the first point, carried along by the rotation-minimising double-reflection frame (Wang et al. 2008).
+	t0 := samples[0].tan
+	if p.Up == nil {
+		// A repeated copy takes the default up of the authored tube, turned with it, so a fan of ribbons keeps its faces turned as the repeat turns them.
+		up = defaultTubeUp(t0)
+		if xf != nil {
+			up = xf.dir(defaultTubeUp(xf.undir(t0)))
+		}
+	}
+	upN := unit3(up)
+	side0 := cross3(t0, upN)
+	if norm3(side0) < 1e-6 {
+		// The author writes up in the file's frame, before rot turns it, so the suggestion is a perpendicular to the first tangent as written: the transpose of the rotation takes t0 back to it.
+		tw := t0
+		if xf != nil {
+			tw = unit3(xf.undir(tw))
+		}
+		if p.Rot != [3]float64{} {
+			tw = unit3(rotateAbout(transpose3(sculptRotation(p.Rot)), [3]float64{}, tw))
+		}
+		return nil, sculptFieldErr(field("up"), "is parallel to the tube's direction at its first point, so it cannot orient the cross-section; give an up perpendicular to it, such as %v", fmtVec3(unit3(cross3(cross3(tw, defaultTubeUp(tw)), tw))))
+	}
+	sides := make([][3]float64, len(samples))
+	sides[0] = unit3(side0)
+	for k := 1; k < len(samples); k++ {
+		sides[k] = rmfStep(samples[k-1].pos, samples[k].pos, samples[k-1].tan, samples[k].tan, sides[k-1])
+	}
+	lengths := make([]float64, len(samples))
+	for k := 1; k < len(samples); k++ {
+		lengths[k] = lengths[k-1] + dist3(samples[k-1].pos, samples[k].pos)
+	}
+	var seam float64
+	if p.Closed {
+		// Spread the frame's leftover rotation at the seam linearly along the length, so it comes back to where it started.
+		last := sides[len(sides)-1]
+		seam = math.Atan2(dot3(cross3(last, sides[0]), t0), dot3(last, sides[0]))
+	}
+	for k := range samples {
+		angle := samples[k].tw
+		if p.Closed && lengths[len(lengths)-1] > 0 {
+			angle += seam * lengths[k] / lengths[len(lengths)-1]
+		}
+		sides[k] = unit3(rotateAboutAxis(sides[k], samples[k].tan, angle))
+	}
+
+	t := &compiledTube{closed: p.Closed}
+	for _, q := range p.Points {
+		t.rmax = math.Max(t.rmax, q.Radius)
+	}
+	if !p.Closed {
+		t.tips = [2]float64{p.Points[0].Radius, p.Points[n-1].Radius}
+	}
+	t.segs = make([]tubeSeg, len(samples)-1)
+	for k := range t.segs {
+		a, b := &samples[k], &samples[k+1]
+		t.segs[k] = newTubeSeg(a.pos, b.pos, a.r, b.r, a.w, b.w, sides[k], sides[k+1])
+	}
+	for from := 0; from < len(t.segs); from += sculptTubeChunk {
+		to := min(from+sculptTubeChunk, len(t.segs))
+		lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+		hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+		var pad float64
+		for j := from; j < to; j++ {
+			s := &t.segs[j]
+			for k := range 3 {
+				lo[k] = math.Min(lo[k], math.Min(s.a[k], s.b[k]))
+				hi[k] = math.Max(hi[k], math.Max(s.a[k], s.b[k]))
+			}
+			pad = math.Max(pad, math.Max(s.ra, s.rb)+math.Max(s.wa, s.wb))
+		}
+		c := tubeChunk{from: int32(from), to: int32(to), pad: pad}
+		for k := range 3 {
+			c.c[k] = (lo[k] + hi[k]) * 0.5
+		}
+		for j := from; j < to; j++ {
+			c.rad = math.Max(c.rad, math.Max(dist3(c.c, t.segs[j].a), dist3(c.c, t.segs[j].b)))
+		}
+		// Rounding in the distances above must not shrink the sphere below an end point.
+		c.rad += 1e-9 * (1 + c.rad)
+		t.chunks = append(t.chunks, c)
+	}
+	return t, nil
+}
+
+// defaultTubeUp is whichever of +Y, +Z and +X is least parallel to the tangent t, the first in that order on a tie.
+func defaultTubeUp(t [3]float64) [3]float64 {
+	best, bestDot := [3]float64{0, 1, 0}, math.Abs(t[1])
+	if d := math.Abs(t[2]); d < bestDot {
+		best, bestDot = [3]float64{0, 0, 1}, d
+	}
+	if d := math.Abs(t[0]); d < bestDot {
+		best = [3]float64{1, 0, 0}
+	}
+	return best
+}
+
+// rmfStep carries the reference vector r at x0 (tangent t0) to x1 (tangent t1) by the double reflection of Wang, Jüttler, Zheng and Liu (2008), which approximates the rotation-minimising frame to fourth order.
+func rmfStep(x0, x1, t0, t1, r [3]float64) [3]float64 {
+	v1 := sub3(x1, x0)
+	c1 := dot3(v1, v1)
+	if c1 < 1e-30 {
+		return r
+	}
+	rl := sub3(r, scale3(v1, 2/c1*dot3(v1, r)))
+	tl := sub3(t0, scale3(v1, 2/c1*dot3(v1, t0)))
+	v2 := sub3(t1, tl)
+	c2 := dot3(v2, v2)
+	if c2 < 1e-30 {
+		return unit3(rl)
+	}
+	return unit3(sub3(rl, scale3(v2, 2/c2*dot3(v2, rl))))
+}
+
+// rotateAboutAxis turns v by angle radians about the unit axis k (Rodrigues' formula).
+func rotateAboutAxis(v, k [3]float64, angle float64) [3]float64 {
+	if angle == 0 {
+		return v
+	}
+	c, s := math.Cos(angle), math.Sin(angle)
+	kv := cross3(k, v)
+	kd := dot3(k, v) * (1 - c)
+	var out [3]float64
+	for i := range 3 {
+		out[i] = v[i]*c + kv[i]*s + k[i]*kd
+	}
+	return out
+}
+
+// tubeProfile is one per-point value of a tube (radius, width or twist) interpolated along each span by a monotone cubic Hermite (Fritsch and Carlson 1980), which never leaves the range of the span's two end values, so a radius never dips below zero or overshoots past its neighbours.
+type tubeProfile struct {
+	y, m []float64
+	n    int
+}
+
+// monotoneProfile builds the profile of get over the points, periodic when closed.
+func monotoneProfile(pts []SculptTubePoint, closed bool, get func(SculptTubePoint) float64) tubeProfile {
+	n := len(pts)
+	y := make([]float64, n)
+	for i, q := range pts {
+		y[i] = get(q)
+	}
+	spans := n - 1
+	if closed {
+		spans = n
+	}
+	delta := make([]float64, spans)
+	for k := range spans {
+		delta[k] = y[(k+1)%n] - y[k]
+	}
+	m := make([]float64, n)
+	for i := range n {
+		switch {
+		case !closed && i == 0:
+			m[i] = delta[0]
+		case !closed && i == n-1:
+			m[i] = delta[n-2]
+		default:
+			dl, dr := delta[(i-1+spans)%spans], delta[i%spans]
+			if dl*dr <= 0 {
+				m[i] = 0
+			} else {
+				m[i] = (dl + dr) / 2
+			}
+		}
+	}
+	// Limit the slopes so that alpha^2 + beta^2 <= 9 on every span, which keeps it monotone.
+	for k := range spans {
+		k1 := (k + 1) % n
+		if delta[k] == 0 {
+			m[k], m[k1] = 0, 0
+			continue
+		}
+		a, b := m[k]/delta[k], m[k1]/delta[k]
+		if s := a*a + b*b; s > 9 {
+			tau := 3 / math.Sqrt(s)
+			m[k], m[k1] = tau*a*delta[k], tau*b*delta[k]
+		}
+	}
+	return tubeProfile{y: y, m: m, n: n}
+}
+
+// at is the profile on span s at u in [0, 1].
+func (p *tubeProfile) at(s int, u float64) float64 {
+	k1 := (s + 1) % p.n
+	u2, u3 := u*u, u*u*u
+	return (2*u3-3*u2+1)*p.y[s] + (u3-2*u2+u)*p.m[s] + (-2*u3+3*u2)*p.y[k1] + (u3-u2)*p.m[k1]
+}
+
+// segments is how many straight sub-segments span s needs for a piecewise-linear profile to stay within 2% of its larger end value: the curve's largest departure from its chord, measured on 64 samples, falls with the square of the sub-segments. A linear span needs none beyond those the turn asks for.
+func (p *tubeProfile) segments(s int) int {
+	y0, y1 := p.at(s, 0), p.at(s, 1)
+	var dev float64
+	for k := 1; k < 63; k++ {
+		u := float64(k) / 63
+		dev = math.Max(dev, math.Abs(p.at(s, u)-(y0+(y1-y0)*u)))
+	}
+	tol := 0.02 * math.Max(math.Abs(y0), math.Abs(y1))
+	if tol <= 0 || dev <= tol {
+		return 0
+	}
+	return int(math.Ceil(math.Sqrt(dev / tol)))
+}
+
+// tubeBounds is the box of a compiled tube: every sub-segment's box padded by its largest radius and half-width.
+func tubeBounds(t *compiledTube) (lo, hi [3]float64) {
+	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for j := range t.segs {
+		s := &t.segs[j]
+		pad := math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb)
+		for k := range 3 {
+			lo[k] = math.Min(lo[k], math.Min(s.a[k], s.b[k])-pad)
+			hi[k] = math.Max(hi[k], math.Max(s.a[k], s.b[k])+pad)
+		}
+	}
+	return lo, hi
+}
+
+func sub3(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+
+func scale3(a [3]float64, s float64) [3]float64 { return [3]float64{a[0] * s, a[1] * s, a[2] * s} }
+
+func dot3(a, b [3]float64) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+
+func cross3(a, b [3]float64) [3]float64 {
+	return [3]float64{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
+}
+
+func norm3(a [3]float64) float64 { return math.Sqrt(dot3(a, a)) }
+
+func dist3(a, b [3]float64) float64 { return norm3(sub3(a, b)) }
+
+func unit3(a [3]float64) [3]float64 {
+	l := norm3(a)
+	if l == 0 {
+		return a
+	}
+	return scale3(a, 1/l)
+}
+
+// fmtVec3 formats v to three decimals for a fix, with no negative zero.
+func fmtVec3(v [3]float64) string {
+	r := func(x float64) float64 { return math.Round(x*1000)/1000 + 0 }
+	return fmt.Sprintf("[%g, %g, %g]", r(v[0]), r(v[1]), r(v[2]))
+}
+
+// transpose3 is the transpose of m, the inverse of a rotation.
+func transpose3(m [3][3]float64) [3][3]float64 {
+	return [3][3]float64{{m[0][0], m[1][0], m[2][0]}, {m[0][1], m[1][1], m[2][1]}, {m[0][2], m[1][2], m[2][2]}}
+}

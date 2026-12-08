@@ -9,6 +9,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // SculptMaterialUse is one material a painted sculpt uses and how many of its triangles it covers.
@@ -25,6 +27,71 @@ type SculptPaint struct {
 	VertexColors bool
 	// GLBMaterialNames names each part's glTF material "<object>_<material>", or is nil when the sculpt declares no materials and the exporter's own names stand, or when the part was not split.
 	GLBMaterialNames []string
+	// Paints lists every paint primitive in file order with the final vertices it colours.
+	Paints []SculptPaintUse
+}
+
+// SculptPaintUse is one paint primitive (op: paint) and how many of the final mesh's vertices it takes a share of, before later primitives paint over it.
+type SculptPaintUse struct {
+	// Primitive is the primitive's index in the file's primitives list, and Field its field path, "primitives[i]", or "primitives[i]#j" for copy j of a repeated paint.
+	Primitive int    `json:"primitive"`
+	Field     string `json:"field"`
+	Vertices  int    `json:"vertices"`
+}
+
+// paintCoverage counts, for every paint primitive, the vertices of positions (in the mesh's space, which inv maps back to sculpt space) where its own share, paintShare over its colorBlend, is above 0.
+func (f *SculptField) paintCoverage(positions []math3d.Vec3, inv math3d.Mat4) []SculptPaintUse {
+	var out []SculptPaintUse
+	for i := range f.prims {
+		cp := &f.prims[i]
+		if cp.op != "paint" {
+			continue
+		}
+		n := 0
+		for _, v := range positions {
+			q := inv.TransformPoint(v)
+			dp, _ := f.primDistance(i, float64(q.X), float64(q.Y), float64(q.Z))
+			if paintShare(dp, cp.cb) > 0 {
+				n++
+			}
+		}
+		out = append(out, SculptPaintUse{Primitive: f.srcs[i], Field: f.paths[i], Vertices: n})
+	}
+	return out
+}
+
+// SculptPaintDiagnostics warns, with sculpt-paint-unused on the primitive's line, about every paint primitive PaintSculpt found colouring no vertex of the final mesh: its shape misses the surface, or lies wholly inside the solid deeper than half its colorBlend.
+func SculptPaintDiagnostics(file string, data []byte, paint SculptPaint) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, pu := range paint.Paints {
+		if pu.Vertices > 0 {
+			continue
+		}
+		field := pu.Field
+		line, col := sculptFindField(data, field)
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptPaintUnused,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    field,
+			Message:  fmt.Sprintf("%s (op: paint) colours no vertex of the mesh: its shape misses the surface, or lies inside the solid deeper than half its colorBlend", field),
+			Fix:      "move or grow the shape so it crosses the surface, or widen its colorBlend",
+		})
+	}
+	return out
+}
+
+// hasPaint reports whether any primitive is a paint (op: paint).
+func (f *SculptField) hasPaint() bool {
+	for i := range f.prims {
+		if f.prims[i].op == "paint" {
+			return true
+		}
+	}
+	return false
 }
 
 // usedMaterials returns the indices of the materials painting primitives use, in material list order.
@@ -74,7 +141,7 @@ func (f *SculptField) BaseMaterial() scenemodel.Material {
 	return mat
 }
 
-// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is.
+// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), from the same colorBlend weights as the colours, so a material boundary follows triangle edges, and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is.
 func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (SculptPaint, error) {
 	var out SculptPaint
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != 1 {
@@ -83,6 +150,13 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	b := sc.Built
 	d := b.Drawables[0]
 	p := &d.Parts[0]
+	inv, invertible := toWorld.Inverse()
+	if f.hasPaint() {
+		if !invertible {
+			return out, errors.New("sculpt paint: the mesh transform is not invertible")
+		}
+		out.Paints = f.paintCoverage(p.Mesh.Positions, inv)
+	}
 	// The part starts with BaseMaterial, whose base colour is already the shared colour or white.
 	used := f.usedMaterials()
 	_, uniform := f.uniformColor()
@@ -101,8 +175,7 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 		return finish(used, []int{tris})
 	}
 
-	inv, ok := toWorld.Inverse()
-	if !ok {
+	if !invertible {
 		return out, errors.New("sculpt paint: the mesh transform is not invertible")
 	}
 	blendAt := func(v math3d.Vec3, w []float64) {
@@ -115,17 +188,8 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 			w := make([]float64, len(f.prims))
 			for vi := lo; vi < hi; vi++ {
 				blendAt(p.Mesh.Positions[vi], w)
-				var r, g, bl float64
-				for i, wi := range w {
-					if wi == 0 {
-						continue
-					}
-					c := f.prims[i].color
-					r += wi * float64(c.X)
-					g += wi * float64(c.Y)
-					bl += wi * float64(c.Z)
-				}
-				vc[vi] = math3d.Vec4{X: float32(r), Y: float32(g), Z: float32(bl), W: 1}
+				c := f.blendColor(w)
+				vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 			}
 		})
 		p.VertexColors = vc

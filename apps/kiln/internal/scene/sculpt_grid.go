@@ -44,6 +44,9 @@ func primInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 		lo, hi = ellipsoidInterval(p, x, y, z, r)
 	case "capsule":
 		lo, hi = capsuleInterval(p, x, y, z, r)
+	case "tube":
+		// The margin is added once below.
+		lo, hi = p.tube.bound([][3]float64{{x, y, z}}, r, nil)
 	default:
 		d := evalPrim(p, x, y, z)
 		lo, hi = d-r, d+r
@@ -102,23 +105,54 @@ func ellipsoidInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 	return lo, hi
 }
 
-// primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union.
-func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64) (lo, hi float64) {
+// primDistanceInterval bounds primDistance(i) over the ball of radius r about (x, y, z): the primitive joined with its reflection by a hard union. For a tube it also appends to segs, when not nil, the sub-segments that can be nearest in the ball or its reflection.
+func (f *SculptField) primDistanceInterval(i int, x, y, z, r float64, segs *[]int32) (lo, hi float64) {
 	cp := &f.prims[i]
+	mx, my, mz := x, y, z
+	switch cp.mirrorAxis {
+	case "x":
+		mx = -x
+	case "y":
+		my = -y
+	case "z":
+		mz = -z
+	}
+	if cp.tube != nil {
+		centres := [][3]float64{{x, y, z}}
+		if cp.mirrorAxis != "" {
+			centres = append(centres, [3]float64{mx, my, mz})
+		}
+		lo, hi = cp.tube.bound(centres, r, segs)
+		return lo - sculptMargin(lo), hi + sculptMargin(hi)
+	}
 	lo, hi = primInterval(cp, x, y, z, r)
 	if cp.mirrorAxis == "" {
 		return lo, hi
 	}
-	switch cp.mirrorAxis {
-	case "x":
-		x = -x
-	case "y":
-		y = -y
-	case "z":
-		z = -z
-	}
-	mlo, mhi := primInterval(cp, x, y, z, r)
+	mlo, mhi := primInterval(cp, mx, my, mz, r)
 	return math.Min(lo, mlo), math.Min(hi, mhi)
+}
+
+// sculptKeep is what a region's bound keeps: the primitives that can change the field there, in file order, and for each kept tube the sub-segments that can be its nearest there, so a long tube costs a few sub-segments per sample rather than all of them.
+type sculptKeep struct {
+	prims []int32
+	// segs holds the kept tubes' sub-segments one after another, and span[k] is prims[k]'s range in it, empty for every other shape.
+	segs []int32
+	span [][2]int32
+}
+
+// reset empties k for reuse.
+func (k *sculptKeep) reset() {
+	k.prims, k.segs, k.span = k.prims[:0], k.segs[:0], k.span[:0]
+}
+
+// tubeSegs is the kept sub-segments of the k-th kept primitive, nil when it is not a tube.
+func (k *sculptKeep) tubeSegs(n int) []int32 {
+	sp := k.span[n]
+	if sp[0] == sp[1] {
+		return nil
+	}
+	return k.segs[sp[0]:sp[1]]
 }
 
 // sminTerm is the blend radius smin and smax apply: a k of at most 1e-6 is a hard minimum.
@@ -130,57 +164,155 @@ func sminTerm(k float64) float64 {
 }
 
 // bound bounds the field over the ball of radius r about (x, y, z) and appends to keep, in file order, the primitives that can change it there. smin and smax never decrease when either operand grows, so folding the primitives' intervals through them bounds the field. A union whose distance is at least k above the solid's everywhere in the ball leaves the smooth minimum exactly equal to the solid (its blend term is exactly 0), and likewise a subtract or intersect that cannot reach the smooth maximum, so dropping them gives the same float64 value as the whole fold at every point of the ball.
-func (f *SculptField) bound(x, y, z, r float64, keep []int32) (lo, hi float64, _ []int32) {
-	for i := range f.prims {
-		cp := &f.prims[i]
-		plo, phi := f.primDistanceInterval(i, x, y, z, r)
-		if i == 0 {
-			lo, hi = plo, phi
-			keep = append(keep, 0)
-			continue
-		}
-		k := sminTerm(cp.k)
-		switch cp.op {
-		case "subtract":
-			// smax(d, -dp) is d wherever -dp <= d - k.
-			if -plo <= lo-k-sculptMargin(lo) {
-				continue
-			}
-			lo, hi = smax(lo, -phi, cp.k), smax(hi, -plo, cp.k)
-		case "intersect":
-			if phi <= lo-k-sculptMargin(lo) {
-				continue
-			}
-			lo, hi = smax(lo, plo, cp.k), smax(hi, phi, cp.k)
-		default:
-			if plo >= hi+k+sculptMargin(hi) {
-				continue
-			}
-			lo, hi = smin(lo, plo, cp.k), smin(hi, phi, cp.k)
-		}
-		keep = append(keep, int32(i))
-	}
-	return lo, hi, keep
+//
+// A kept tube also keeps only its sub-segments that can be nearest in the ball (primDistanceInterval), which gives it exactly its whole distance there.
+func (f *SculptField) bound(x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
+	return f.boundBands(x, y, z, r, keep, false)
 }
 
-// sdfOf is SDF folding only the primitives keep lists, which bound returns for a region; inside that region it equals SDF exactly.
-func (f *SculptField) sdfOf(keep []int32, x, y, z float64) float64 {
-	d := 1e9
-	for _, i := range keep {
+// colorBound is bound keeping, besides the primitives that can change the field in the ball, every painting primitive whose operand comes within its colour band of the solid's there, so blendOf's colour weights over the kept primitives equal Blend's exactly at every point of the ball: a dropped primitive's operand loses by at least the wider of its k and its colorBlend, so its blend term and its share of the colour are both exactly 0.
+func (f *SculptField) colorBound(x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
+	return f.boundBands(x, y, z, r, keep, true)
+}
+
+// boundBands is bound, widening the band a painting primitive must lose by to be dropped to its colorBlend when color is set.
+//
+// A blend group is one operand of the sculpt's fold: its members' intervals fold into the group's interval, each member dropped only when it cannot change the group's field in the ball, and the whole group is dropped, with every member it kept, only when the group's field cannot change the sculpt's there.
+func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color bool) (lo, hi float64) {
+	for n := 0; n < len(f.order); {
+		i := int(f.order[n])
 		cp := &f.prims[i]
-		dp, _ := f.primDistance(int(i), x, y, z)
+		if cp.op == "paint" {
+			n++
+			// A paint never changes the field, so bound drops it; colorBound keeps it wherever its operand comes within half its colour band of 0, the only places its share of the colour is not exactly 0 (paintShare).
+			if !color {
+				continue
+			}
+			start := int32(len(keep.segs))
+			plo, _ := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
+			if h := sminTerm(cp.cb) / 2; plo > h+sculptMargin(h) {
+				keep.segs = keep.segs[:start]
+				continue
+			}
+			keep.prims = append(keep.prims, int32(i))
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+			continue
+		}
+		if cp.group < 0 {
+			n++
+			start := int32(len(keep.segs))
+			plo, phi := f.primDistanceInterval(i, x, y, z, r, &keep.segs)
+			if i == 0 {
+				lo, hi = plo, phi
+				keep.prims = append(keep.prims, 0)
+				keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+				continue
+			}
+			var drop bool
+			if drop, lo, hi = foldInterval(lo, hi, plo, phi, cp.op, cp.k, dropBand(cp.k, cp.cb, color && cp.paints)); drop {
+				keep.segs = keep.segs[:start]
+				continue
+			}
+			keep.prims = append(keep.prims, int32(i))
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+			continue
+		}
+		g := &f.groups[cp.group]
+		n += len(g.members)
+		prims, segs := len(keep.prims), len(keep.segs)
+		var glo, ghi float64
+		for mi, m := range g.members {
+			mcp := &f.prims[m]
+			start := int32(len(keep.segs))
+			plo, phi := f.primDistanceInterval(int(m), x, y, z, r, &keep.segs)
+			if mi == 0 {
+				glo, ghi = plo, phi
+			} else {
+				var drop bool
+				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))); drop {
+					keep.segs = keep.segs[:start]
+					continue
+				}
+			}
+			keep.prims = append(keep.prims, m)
+			keep.span = append(keep.span, [2]int32{start, int32(len(keep.segs))})
+		}
+		if g.members[0] == 0 {
+			lo, hi = glo, ghi
+			continue
+		}
+		var drop bool
+		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, dropBand(g.k, g.cb, color && g.paints)); drop {
+			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
+		}
+	}
+	return lo, hi
+}
+
+// dropBand is how far an operand blended over k, and over the colour band cb when painted, must lose for dropping it to leave both the field and the colour weights exactly as they are.
+func dropBand(k, cb float64, painted bool) float64 {
+	band := sminTerm(k)
+	if painted {
+		band = math.Max(band, sminTerm(cb))
+	}
+	return band
+}
+
+// foldInterval folds the operand interval [plo, phi] into the solid's [lo, hi] by op over k, or reports drop when the operand loses by at least band everywhere, which leaves the smooth minimum or maximum exactly equal to the solid (its blend term is exactly 0).
+func foldInterval(lo, hi, plo, phi float64, op string, k, band float64) (drop bool, _, _ float64) {
+	switch op {
+	case "subtract":
+		// smax(d, -dp) is d wherever -dp <= d - k.
+		if -plo <= lo-band-sculptMargin(lo) {
+			return true, lo, hi
+		}
+		return false, smax(lo, -phi, k), smax(hi, -plo, k)
+	case "intersect":
+		if phi <= lo-band-sculptMargin(lo) {
+			return true, lo, hi
+		}
+		return false, smax(lo, plo, k), smax(hi, phi, k)
+	}
+	if plo >= hi+band+sculptMargin(hi) {
+		return true, lo, hi
+	}
+	return false, smin(lo, plo, k), smin(hi, phi, k)
+}
+
+// sdfOf is SDF folding only the primitives keep lists, and of each tube only the sub-segments it lists, which bound returns for a region; inside that region it equals SDF exactly. A nil keep folds every primitive.
+func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
+	d, gd := 1e9, 0.0
+	n := f.foldLen(keep)
+	for kn := range n {
+		i, segs := f.foldItem(keep, kn)
+		cp := &f.prims[i]
+		if cp.op == "paint" {
+			// A paint primitive colours the surface and never moves it.
+			continue
+		}
+		dp := f.primDistanceOf(i, segs, x, y, z)
+		if cp.group >= 0 {
+			g := &f.groups[cp.group]
+			if int32(i) == g.members[0] {
+				gd = dp
+			} else {
+				gd = sculptCombine(gd, dp, cp.op, cp.k)
+			}
+			if !f.groupEnds(keep, kn) {
+				continue
+			}
+			if g.members[0] == 0 {
+				d = gd
+			} else {
+				d = sculptCombine(d, gd, g.op, g.k)
+			}
+			continue
+		}
 		if i == 0 {
 			d = dp
 			continue
 		}
-		switch cp.op {
-		case "subtract":
-			d = smax(d, -dp, cp.k)
-		case "intersect":
-			d = smax(d, dp, cp.k)
-		default:
-			d = smin(d, dp, cp.k)
-		}
+		d = sculptCombine(d, dp, cp.op, cp.k)
 	}
 	return d
 }
@@ -195,7 +327,7 @@ type sculptGrid struct {
 	// page is each brick's page number, -1 when none of its corners are sampled. vals holds each page's corner values, keeps the primitives its brick's bound keeps, and level how much of it is sampled: pageFaces for the corners on its three lower faces, which are all the cells of the bricks below it read, or pageFull.
 	page  []int32
 	vals  []*[sculptBrickCells]float64
-	keeps [][]int32
+	keeps []*sculptKeep
 	level []uint8
 	// slot is each cell brick's number among the active bricks, the ones whose bound does not exclude the surface, or -1; actives lists them in the order they became active. live marks, in a bitset per row of bricks along x, the active bricks with corners of both signs, the only ones with cells that change sign.
 	slot    []int32
@@ -289,12 +421,12 @@ func newSculptGrid(f *SculptField) *sculptGrid {
 	// A cell brick is active when its bound does not exclude 0: every cell with corners of both signs lies in one.
 	crosses := make([]bool, g.cbx*g.cby*g.cbz)
 	parallel(g.cbz, func(bz int) {
-		var keep []int32
+		var keep sculptKeep
 		for by := range g.cby {
 			for bx := range g.cbx {
 				x, y, z, r := g.brickCentre(bx, by, bz)
-				var lo, hi float64
-				lo, hi, keep = f.bound(x, y, z, r, keep[:0])
+				keep.reset()
+				lo, hi := f.bound(x, y, z, r, &keep)
 				crosses[(bz*g.cby+by)*g.cbx+bx] = lo <= sculptMargin(lo) && hi >= -sculptMargin(hi)
 			}
 		}
@@ -407,7 +539,8 @@ func (g *sculptGrid) samplePages(reqs []pageRequest) {
 		keep := g.keeps[p]
 		if keep == nil {
 			x, y, z, r := g.brickCentre(bx, by, bz)
-			_, _, keep = g.f.bound(x, y, z, r, nil)
+			keep = &sculptKeep{}
+			g.f.bound(x, y, z, r, keep)
 			g.keeps[p] = keep
 		}
 		vals := g.vals[p]

@@ -537,6 +537,17 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 	case ".glb", ".gltf", ".obj", ".stl":
 		return nil, usagef("%q is a model, not a scene: run kiln import on it and pass the *.scene.yaml it writes", scenePath)
 	}
+	// kiln's other YAML files would only fail the scene schema with every top-level key unknown, which hides the mistake.
+	for _, f := range []struct{ suffix, what, fix string }{
+		{".cutscene.yaml", "a cutscene", "pass it with -anim and the scene its scene field names as the argument"},
+		{".animation.yaml", "an animation clip", "play it from an animation track of a cutscene passed with -anim, and pass the scene as the argument"},
+		{".sculpt.yaml", "a sculpt", "run kiln sculpt on it and load the .glb it writes with model: in a scene"},
+		{".material.yaml", "a material", "name it in an object's material: in a scene and pass the scene"},
+	} {
+		if strings.HasSuffix(strings.ToLower(scenePath), f.suffix) {
+			return nil, usagef("%q is %s, not a scene: %s", scenePath, f.what, f.fix)
+		}
+	}
 	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
 	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
 		return nil, err

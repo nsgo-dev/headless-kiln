@@ -119,6 +119,9 @@ const (
 	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"
 	CodeSculptColorTextureSize    = "sculpt-color-texture-size"
 	CodeSculptThinFeature         = "sculpt-thin-feature"
+	CodeSculptColorBlendIgnored   = "sculpt-color-blend-ignored"
+	CodeSculptEmptyGroup          = "sculpt-empty-group"
+	CodeSculptPaintUnused         = "sculpt-paint-unused"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

@@ -278,14 +278,19 @@ func densePolygonize(f *SculptField) (_ render3d.Mesh, _ math3d.AABB, fixes int,
 	return mesh, mesh.Bounds(), fixes, nil
 }
 
-// TestSculptPolygonizeMatchesDense checks that the sparse extraction gives exactly the mesh, or exactly the error, the dense sweep gives, over random sculpts and over random sculpts of primitives thinner than a voxel, which need checkerboard fixes and so exercise the bricks those fixes make live.
+// TestSculptPolygonizeMatchesDense checks that the sparse extraction gives exactly the mesh, or exactly the error, the dense sweep gives, over random sculpts and over random sculpts of primitives thinner than a voxel, which need checkerboard fixes and so exercise the bricks those fixes make live, and over random sculpts with blend groups of mixed ops, interleaved and mirrored members.
 func TestSculptPolygonizeMatchesDense(t *testing.T) {
 	rng := rand.New(rand.NewPCG(17, 4))
-	meshes, fixed := 0, 0
-	for n := range 240 {
+	// Blend groups come from a stream of their own, so the sculpts without them stay the ones this test always drew.
+	grng := rand.New(rand.NewPCG(5, 23))
+	meshes, fixed, grouped := 0, 0, 0
+	for n := range 360 {
 		thin := n%2 == 1
 		res := 12 + rng.IntN(37)
 		doc := randomSculptDoc(rng, res)
+		if n >= 240 {
+			addRandomGroups(grng, &doc)
+		}
 		if thin {
 			// Shrink every primitive's width to around a voxel or less (the sampled box is about 3 m across) while keeping where it is.
 			s := 0.02 + 0.08*rng.Float64()
@@ -295,6 +300,10 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 				p.Radii = [3]float64{p.Radii[0] * s, p.Radii[1] * s, p.Radii[2] * s}
 				p.Size[rng.IntN(3)] *= s
 				p.Round *= s
+				for j := range p.Points {
+					p.Points[j].Radius *= s
+					p.Points[j].Width *= s
+				}
 			}
 		}
 		f, err := CompileSculpt(&doc, 0)
@@ -311,6 +320,9 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 		}
 		if wantErr == nil {
 			meshes++
+			if len(doc.Groups) > 0 {
+				grouped++
+			}
 			if fixes > 0 {
 				fixed++
 			}
@@ -326,10 +338,10 @@ func TestSculptPolygonizeMatchesDense(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("notched box: %d vertices and %d triangles, the dense sweep %d and %d, or the same counts with different values", len(got.Positions), len(got.Indices)/3, len(want.Positions), len(want.Indices)/3)
 	}
-	if meshes < 50 || fixed < 5 {
-		t.Fatalf("%d sculpts gave a mesh and %d of them needed checkerboard fixes, too few to compare", meshes, fixed)
+	if meshes < 50 || fixed < 5 || grouped < 25 {
+		t.Fatalf("%d sculpts gave a mesh, %d of them with blend groups, and %d needed checkerboard fixes, too few to compare", meshes, grouped, fixed)
 	}
-	t.Logf("%d meshes, %d with checkerboard fixes", meshes, fixed)
+	t.Logf("%d meshes, %d with blend groups, %d with checkerboard fixes", meshes, grouped, fixed)
 }
 
 // notchedBoxSculpt is a box whose +x +y edge lies a tenth of a voxel beyond the corner of brick (3, 3) in x and y, with a fin six tenths of a voxel thick running diagonally out of that edge. Each face across the fin's root has its two inside corners on the diagonal and its two outside ones off it, a checkerboard, and the fix moves the corner on the box's edge outside, giving the brick below and left of it, all inside until then, corners of both signs.
