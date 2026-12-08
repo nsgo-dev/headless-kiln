@@ -120,7 +120,7 @@ type SculptPrimitive struct {
 	MirrorBone string      `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
 	Group      string      `yaml:"group"`      // optional name from SculptDoc.Groups the primitive folds into; its k and op then blend it within the group
 	Frame      string      `yaml:"frame"`      // optional name from SculptDoc.Frames whose coordinates the primitive is written in; "" uses its group's frame, then sculpt space
-	// Sharp keeps the primitive's creases and corners crisp: it joins the solid with k = 0 unless it sets k, and the mesher places the vertices of the cells within 1.5 voxels of its own surface on its creases and corners (dual contouring) and splits the normals along creases sharper than 30 degrees. A paint refuses it.
+	// Sharp keeps the primitive's creases and corners crisp: the mesher places the vertices of the cells within 1.5 voxels of its own surface on its creases and corners (dual contouring) and splits the normals along creases sharper than 30 degrees. It does not change k, so a crisp join needs k 0 on the primitive. A paint refuses it.
 	Sharp bool `yaml:"sharp"`
 	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
@@ -660,12 +660,6 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, sculptFieldErr(field("k"), "must be non-negative, got %v", *p.K)
 			}
 			kVal = *p.K
-			if p.Sharp && kVal > 0 {
-				return nil, sculptFieldErrFix(field("k"), "drop k, so the sharp primitive joins with k = 0", "k %v rounds away the crease sharp keeps; a sharp primitive joins the solid with k = 0 when it sets no k", kVal)
-			}
-		} else if p.Sharp {
-			// A sharp primitive joins crisply on its own: the document's smoothness would round the crease it keeps.
-			kVal = 0
 		}
 		if paint {
 			kVal = 0
@@ -1713,6 +1707,7 @@ func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptEx
 	type brickVerts struct {
 		pos, nrm []math3d.Vec3
 		feat     []bool
+		gated    []bool
 		sharpHit []int
 	}
 	cellVert := make([]int32, len(g.actives)*sculptBrickCells)
@@ -1768,6 +1763,7 @@ func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptEx
 					bv.pos = append(bv.pos, pos)
 					bv.nrm = append(bv.nrm, nrm)
 					bv.feat = append(bv.feat, feature)
+					bv.gated = append(bv.gated, len(hits) > 0)
 				}
 			}
 		}
@@ -1775,7 +1771,8 @@ func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptEx
 	// Number the vertices in the z, y, x order of their cells across the whole grid.
 	var positions []math3d.Vec3
 	var normals []math3d.Vec3
-	var feature []bool
+	var feature, gated []bool
+	anyGated := false
 	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
 	for z := range nz {
 		for y := range ny {
@@ -1790,6 +1787,9 @@ func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptEx
 					ext.FeatureVertices++
 				}
 				feature = append(feature, ft)
+				gt := verts[s].gated[*c]
+				anyGated = anyGated || gt
+				gated = append(gated, gt)
 				*c, positions, normals = int32(len(positions)), append(positions, verts[s].pos[*c]), append(normals, verts[s].nrm[*c])
 			})
 		}
@@ -1802,6 +1802,9 @@ func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptEx
 	}
 	if ext.FeatureVertices == 0 {
 		feature = nil
+	}
+	if !anyGated {
+		gated = nil
 	}
 	if len(positions) < 4 {
 		return render3d.Mesh{}, math3d.AABB{}, ext, errSculptEmpty
@@ -1823,7 +1826,7 @@ func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptEx
 		if flip {
 			v1, v3 = v3, v1
 		}
-		indices = appendQuad(indices, f.quadDiagonal(positions, feature, v0, v1, v2, v3), v0, v1, v2, v3)
+		indices = appendQuad(indices, f.quadDiagonal(positions, gated, v0, v1, v2, v3), v0, v1, v2, v3)
 	}
 	// A sign-changing edge lies in the cell at its lower corner, which therefore has corners of both signs and is in a live brick; edges on the grid's lower faces have no quad of four cells around them.
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).

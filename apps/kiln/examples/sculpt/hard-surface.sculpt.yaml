@@ -1,4 +1,4 @@
-# A machined angle bracket: two bevelled plates, two bolt holes through the base and one through the upright. Every primitive is sharp, so the plates join at a crisp inside corner, the 3 mm bevels stay bevels and the holes keep clean rims.
+# A machined angle bracket: two plates with 3 mm rounds, two bolt holes through the base and one through the upright. Every primitive is sharp and the document has no smoothness, so every join is k 0: the plates meet at a crisp inside corner, the holes keep clean rims, and each 3 mm round, narrower than a voxel, comes out as a crisp edge on the round.
 version: 1
 name: bracket
 resolution: 128

@@ -26,7 +26,6 @@ primitives:
   - {<<: *base, pos: [0, 3, 0]}
   - {shape: sphere, op: paint, pos: [0, 0, 0], radius: 0.2, color: '#ff0000'}
   - {shape: sphere, pos: [0, 4, 0], radius: 0.2, repeat: {count: 2, offset: [1, 0, 0]}}
-  - {shape: box, pos: [0, 5, 0], size: [0.2, 0.2, 0.2], k: 0, sharp: true}
 `
 
 func parseFitSrc(t *testing.T, src string) *SculptDoc {
@@ -90,8 +89,7 @@ func TestResolveSculptParams(t *testing.T) {
 		{"primitives[0].radii", "cannot be fitted on a sphere"},
 		{"primitives[0].rot", "cannot be fitted on a sphere"},
 		{"primitives[1].k", "does not write k"},
-		{"primitives[11].pos", "out of range"},
-		{"primitives[10].k", "sharp primitive"},
+		{"primitives[10].pos", "out of range"},
 		{"primitives[2].points[3].radius", "out of range"},
 		{"primitives[0].pos[3]", "out of range"},
 		{"primitives[0].radius[0]", "single number"},

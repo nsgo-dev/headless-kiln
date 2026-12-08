@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
@@ -84,11 +85,11 @@ func TestSculptSharpExample(t *testing.T) {
 	gametest.AssertGoldenTolerant(t, pngPath, img, pixelTolerance)
 }
 
-// TestSculptSharpUnusedCLI checks that kiln sculpt reports sculpt-sharp-unused, on the sharp line, for a sharp sphere alone, which has no crease to keep, and omits featureVertices from -json.
+// TestSculptSharpUnusedCLI checks that kiln sculpt reports sculpt-sharp-unused, on the sharp line, for a sharp sphere that blends into another over k 0.05, which rounds the crease it would make, with the fix of k 0, and omits featureVertices from -json.
 func TestSculptSharpUnusedCLI(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "ball.sculpt.yaml")
-	writeFile(t, in, "version: 1\nresolution: 24\nprimitives:\n  - shape: sphere\n    radius: 0.5\n    sharp: true\n")
+	writeFile(t, in, "version: 1\nresolution: 64\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    pos: [0.5, 0, 0]\n    radius: 0.3\n    k: 0.05\n    sharp: true\n")
 	code, st, stderr := runCapture(t, "sculpt", in, "-o", filepath.Join(dir, "ball.glb"), "-json")
 	if code != ExitOK {
 		t.Fatalf("kiln sculpt: exit %d, stdout=%s stderr=%s", code, st, stderr)
@@ -98,10 +99,10 @@ func TestSculptSharpUnusedCLI(t *testing.T) {
 	found := false
 	for _, d := range sr.Diagnostics {
 		if d.Code == diag.CodeSculptSharpUnused {
-			found = d.Line == 6 && d.Field == "primitives[0].sharp" && d.Severity == diag.Info
+			found = d.Line == 10 && d.Field == "primitives[1].sharp" && d.Severity == diag.Info && strings.Contains(d.Fix, "k: 0")
 		}
 	}
 	if !found || sr.FeatureVertices != 0 {
-		t.Fatalf("diagnostics %+v and %d feature vertices, want sculpt-sharp-unused on line 6 and none", sr.Diagnostics, sr.FeatureVertices)
+		t.Fatalf("diagnostics %+v and %d feature vertices, want sculpt-sharp-unused on line 10 and none", sr.Diagnostics, sr.FeatureVertices)
 	}
 }

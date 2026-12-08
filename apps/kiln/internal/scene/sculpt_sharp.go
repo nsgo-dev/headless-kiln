@@ -122,7 +122,7 @@ func cellCrosses(cval *[2][2][2]float64) bool {
 	return neg > 0 && pos > 0
 }
 
-// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit falls back to the ungated placement. Every vertex stays inside the cell, inset by 0.05 voxel, so neighbouring vertices never weld. ok is false for a cell with no crossing.
+// placeCellVertex places the vertex of the sign-changing cell (x, y, z), whose corner values are cval, evaluating the field with evalSDF. An ungated cell takes the mass point of its edge crossings, moved toward the surface by two Newton steps, with the field's gradient as its normal. A gated cell fits the tangent planes at its edge crossings (solveQEF): where they meet at a crease or corner the fit is refined on planes nearer it (refitFeature) and settled onto the surface (settleFeature), and the vertex goes there and is a feature vertex, whose normal splitCreaseNormals replaces; a flat fit, or one that stays more than sculptFeatureTol voxels off the surface, falls back to the ungated placement. Every vertex stays inside the cell, inset by 0.05 voxel, so neighbouring vertices never weld. ok is false for a cell with no crossing.
 func (f *SculptField) placeCellVertex(evalSDF func(x, y, z float64) float64, cval *[2][2][2]float64, x, y, z int, gated bool) (pos, nrm math3d.Vec3, feature, ok bool) {
 	minB, voxel := f.minB, f.voxel
 	gradEps := voxel * 0.25
@@ -184,16 +184,18 @@ func (f *SculptField) placeCellVertex(evalSDF func(x, y, z float64) float64, cva
 			}
 			n++
 		}
-		// A crease or corner fit must lie inside the inset cell: one beyond it would be clamped onto the cell's face, off the crease, and fold its triangles, so the fit drops to fewer directions and, flat, falls back to the ungated placement.
-		inside := func(q [3]float64) bool {
-			return q[0] >= loX && q[0] <= hiX && q[1] >= loY && q[1] <= hiY && q[2] >= loZ && q[2] <= hiZ
-		}
-		if q, rank := solveQEF(ps[:n], ns[:n], [3]float64{px, py, pz}, inside); rank >= 2 {
-			nv := math3d.Vec3{Y: 1}
-			if l := math.Sqrt(mean[0]*mean[0] + mean[1]*mean[1] + mean[2]*mean[2]); l > 1e-12 {
-				nv = math3d.Vec3{X: float32(mean[0] / l), Y: float32(mean[1] / l), Z: float32(mean[2] / l)}
+		// A crease or corner fit must lie inside the inset cell: one beyond it would be clamped onto the cell's face, off the crease, and fold its triangles, so the fit slides along the crease into the cell or drops to fewer directions and, flat, falls back to the ungated placement.
+		box := [2][3]float64{{loX, loY, loZ}, {hiX, hiY, hiZ}}
+		m := [3]float64{px, py, pz}
+		if q, rank := solveQEF(ps[:n], ns[:n], m, &box); rank >= 2 {
+			// A fit that cannot be settled onto the surface falls back to the ungated placement.
+			if q, on := f.settleFeature(f.refitFeature(ps[:n], ns[:n], q, m, &box), &box); on {
+				nv := math3d.Vec3{Y: 1}
+				if l := math.Sqrt(mean[0]*mean[0] + mean[1]*mean[1] + mean[2]*mean[2]); l > 1e-12 {
+					nv = math3d.Vec3{X: float32(mean[0] / l), Y: float32(mean[1] / l), Z: float32(mean[2] / l)}
+				}
+				return math3d.Vec3{X: float32(q[0]), Y: float32(q[1]), Z: float32(q[2])}, nv, true, true
 			}
-			return math3d.Vec3{X: float32(q[0]), Y: float32(q[1]), Z: float32(q[2])}, nv, true, true
 		}
 	}
 
@@ -224,6 +226,69 @@ func (f *SculptField) placeCellVertex(evalSDF func(x, y, z float64) float64, cva
 		nv = math3d.Vec3{Y: 1}
 	}
 	return math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)}, nv, false, true
+}
+
+// refitFeature refines the crease or corner fit q of the planes through ps with unit normals ns (solveQEF from m within box) by fitting it again to planes taken nearer q: each crossing's plane moves to the surface point found from halfway between q and the crossing, when the normal there is within 25 degrees of the crossing's own, so it lies on the same face. On a curved face the planes at the cell's edges tilt away from the face at the crease, and the planes nearer it put the fit on the crease rather than up to a fifth of a voxel off it. It evaluates the whole field, so the sparse and the dense extraction agree, and returns q unchanged when the second fit is not a crease or corner.
+func (f *SculptField) refitFeature(ps, ns [][3]float64, q, m [3]float64, box *[2][3]float64) [3]float64 {
+	eps := f.voxel * sculptQEFEps
+	var ps2, ns2 [12][3]float64
+	for j := range ps {
+		s := [3]float64{(q[0] + ps[j][0]) * 0.5, (q[1] + ps[j][1]) * 0.5, (q[2] + ps[j][2]) * 0.5}
+		ps2[j], ns2[j] = ps[j], ns[j]
+		// Newton along the crossing's own normal keeps the step on its face.
+		for range 2 {
+			d := f.SDF(s[0], s[1], s[2])
+			for c := range 3 {
+				s[c] -= d * ns[j][c]
+			}
+		}
+		g := [3]float64{
+			f.SDF(s[0]+eps, s[1], s[2]) - f.SDF(s[0]-eps, s[1], s[2]),
+			f.SDF(s[0], s[1]+eps, s[2]) - f.SDF(s[0], s[1]-eps, s[2]),
+			f.SDF(s[0], s[1], s[2]+eps) - f.SDF(s[0], s[1], s[2]-eps),
+		}
+		l := math.Sqrt(dot3(g, g))
+		if !(l > 1e-300) {
+			continue
+		}
+		g = [3]float64{g[0] / l, g[1] / l, g[2] / l}
+		if dot3(g, ns[j]) < 0.9 || math.Abs(f.SDF(s[0], s[1], s[2])) > 0.05*f.voxel {
+			continue
+		}
+		ps2[j], ns2[j] = s, g
+	}
+	if q2, rank := solveQEF(ps2[:len(ps)], ns2[:len(ps)], m, box); rank >= 2 {
+		return q2
+	}
+	return q
+}
+
+// sculptFeatureTol is how far, in voxels, a feature vertex may lie from the surface once settled: a fit further off it, such as the sharp corner a box's sub-voxel round cuts off, is a bump the surface does not have.
+const sculptFeatureTol = 0.1
+
+// settleFeature moves the crease or corner fit q onto the surface by up to two Newton steps along the field's gradient, kept within box, when it lies more than 0.01 voxel off it, and reports whether it ends within sculptFeatureTol voxels of the surface. On a crease or corner of the field it is already on the surface and stays put; where a box's round is narrower than a voxel the planes meet outside the round, and the step takes the vertex onto the round, so the edge comes out as a crease on the bevel rather than a knife edge proud of it.
+func (f *SculptField) settleFeature(q [3]float64, box *[2][3]float64) ([3]float64, bool) {
+	eps := f.voxel * 0.25
+	d := f.SDF(q[0], q[1], q[2])
+	for range 2 {
+		if math.Abs(d) <= 0.01*f.voxel {
+			return q, true
+		}
+		g := [3]float64{
+			(f.SDF(q[0]+eps, q[1], q[2]) - f.SDF(q[0]-eps, q[1], q[2])) / (2 * eps),
+			(f.SDF(q[0], q[1]+eps, q[2]) - f.SDF(q[0], q[1]-eps, q[2])) / (2 * eps),
+			(f.SDF(q[0], q[1], q[2]+eps) - f.SDF(q[0], q[1], q[2]-eps)) / (2 * eps),
+		}
+		g2 := dot3(g, g)
+		if g2 < 1e-12 {
+			break
+		}
+		for c := range 3 {
+			q[c] = clampF64(q[c]-g[c]*d/g2, box[0][c], box[1][c])
+		}
+		d = f.SDF(q[0], q[1], q[2])
+	}
+	return q, math.Abs(d) <= sculptFeatureTol*f.voxel
 }
 
 // sculptCrossingSteps is how many Illinois steps refine an edge crossing for the tangent-plane fit.
@@ -266,8 +331,8 @@ func (f *SculptField) refineCrossing(evalSDF func(x, y, z float64) float64, cval
 
 // solveQEF is the point nearest m that best fits the planes through ps with unit normals ns in the least-squares sense, and the rank of the fit: the planes' A^T A = sum n n^T is decomposed (jacobiEigen3), the directions whose eigenvalue is below sculptQEFRank of the largest are dropped, and the rest solve A^T A (x - m) = sum n (n . (p - m)). Planes of one direction give rank 1 (m moved onto them), two directions a crease (rank 2, the point of their line nearest m) and three a corner (rank 3).
 //
-// When inside is not nil and the fit lies outside it, the weakest kept direction is dropped in turn, largest eigenvalue first kept, until the fit lies inside or one direction is left: a curved crease can pass the rank test as a corner whose point lies far off, and the crease through the cell is the better fit.
-func solveQEF(ps, ns [][3]float64, m [3]float64, inside func([3]float64) bool) (x [3]float64, rank int) {
+// When box is not nil and the fit lies outside it, a corner drops to the crease of its two strongest directions, and a crease whose point nearest m lies outside the box moves along its line to the nearest point inside, if the line crosses the box: a curved crease can pass the rank test as a corner whose point lies far off, and the mass point m can sit beside a crease that still crosses the cell. A crease that misses the box drops to rank 1.
+func solveQEF(ps, ns [][3]float64, m [3]float64, box *[2][3]float64) (x [3]float64, rank int) {
 	var ata [3][3]float64
 	var atb [3]float64
 	for j := range ps {
@@ -310,11 +375,51 @@ func solveQEF(ps, ns [][3]float64, m [3]float64, inside func([3]float64) bool) (
 				x[r] += steps[k][r]
 			}
 		}
-		if rank == 1 || inside == nil || inside(x) {
+		if rank == 1 || box == nil || inBox(box, x) {
 			return x, rank
+		}
+		if rank == 2 {
+			// The crease's line runs along the dropped direction, the eigenvector of the smallest eigenvalue.
+			k := order[2]
+			if y, ok := clipLineToBox(box, x, [3]float64{vecs[0][k], vecs[1][k], vecs[2][k]}); ok {
+				return y, 2
+			}
 		}
 	}
 	return m, 0
+}
+
+// inBox reports whether q lies in the closed box b.
+func inBox(b *[2][3]float64, q [3]float64) bool {
+	return q[0] >= b[0][0] && q[0] <= b[1][0] && q[1] >= b[0][1] && q[1] <= b[1][1] && q[2] >= b[0][2] && q[2] <= b[1][2]
+}
+
+// clipLineToBox is the point of the line x + t d inside the box b with the smallest |t|, and false when the line misses the box.
+func clipLineToBox(b *[2][3]float64, x, d [3]float64) ([3]float64, bool) {
+	t0, t1 := math.Inf(-1), math.Inf(1)
+	for c := range 3 {
+		if math.Abs(d[c]) < 1e-12 {
+			if x[c] < b[0][c] || x[c] > b[1][c] {
+				return x, false
+			}
+			continue
+		}
+		a, e := (b[0][c]-x[c])/d[c], (b[1][c]-x[c])/d[c]
+		if a > e {
+			a, e = e, a
+		}
+		t0, t1 = max(t0, a), min(t1, e)
+	}
+	if t0 > t1 {
+		return x, false
+	}
+	t := clampF64(0, t0, t1)
+	y := [3]float64{x[0] + t*d[0], x[1] + t*d[1], x[2] + t*d[2]}
+	// Rounding can leave the point a hair outside a face the line only grazes.
+	for c := range 3 {
+		y[c] = clampF64(y[c], b[0][c], b[1][c])
+	}
+	return y, true
 }
 
 // jacobiEigen3 decomposes the symmetric 3x3 matrix a by cyclic Jacobi rotations: 8 sweeps over the pairs (0,1), (0,2), (1,2) in that order, skipping a pair only when its off-diagonal entry is exactly zero, so the same input always takes the same steps. It returns the eigenvalues and the eigenvectors as the columns of vecs.
@@ -366,16 +471,38 @@ func appendQuad(indices []uint32, along02 bool, v0, v1, v2, v3 int32) []uint32 {
 	return append(indices, uint32(v0), uint32(v1), uint32(v3), uint32(v1), uint32(v2), uint32(v3))
 }
 
-// quadDiagonal chooses the diagonal a quad splits along, reporting whether it is v0-v2. A quad without a feature vertex (feature nil, or none of its four) splits along its shorter diagonal, for better triangles. A quad with one first avoids the diagonal that gives more triangles facing against the quad's own orientation, (v2-v0) x (v3-v1), which would fold the surface over; then it splits along the diagonal whose midpoint lies nearer the surface by the whole field, more than sculptDiagonalTol voxels nearer: across a crease that is the diagonal along it, while the other cuts across the solid or the air. Otherwise it keeps the shorter.
-func (f *SculptField) quadDiagonal(positions []math3d.Vec3, feature []bool, v0, v1, v2, v3 int32) bool {
+// quadDiagonal chooses the diagonal a quad splits along, reporting whether it is v0-v2. A quad without a vertex of a gated cell (gated nil, or none of its four) splits along its shorter diagonal, for better triangles. A quad with one, on or beside a crease, first avoids the diagonal that gives more triangles facing against the field's gradient at their centroids, which would turn the surface inside out; then the diagonal that gives more triangles facing against the quad's own orientation, (v2-v0) x (v3-v1), which would fold it over its neighbours; then it splits along the diagonal whose midpoint lies nearer the surface by the whole field, more than sculptDiagonalTol voxels nearer: across a crease that is the diagonal along it, while the other cuts across the solid or the air. Otherwise it keeps the shorter.
+func (f *SculptField) quadDiagonal(positions []math3d.Vec3, gated []bool, v0, v1, v2, v3 int32) bool {
 	d02 := positions[v0].Sub(positions[v2]).LenSq()
 	d13 := positions[v1].Sub(positions[v3]).LenSq()
 	short := d02 <= d13
-	if feature == nil || !(feature[v0] || feature[v1] || feature[v2] || feature[v3]) {
+	if gated == nil || !(gated[v0] || gated[v1] || gated[v2] || gated[v3]) {
 		return short
 	}
-	// A diagonal whose triangles face against the quad's own orientation folds the surface over, whatever the field says.
 	p0, p1, p2, p3 := vec64(positions[v0]), vec64(positions[v1]), vec64(positions[v2]), vec64(positions[v3])
+	// A triangle facing against the field's gradient at its centroid is turned inside out, whatever its neighbours do.
+	eps := f.voxel * 0.001
+	inverted := func(a, b, c [3]float64) int {
+		cx, cy, cz := (a[0]+b[0]+c[0])/3, (a[1]+b[1]+c[1])/3, (a[2]+b[2]+c[2])/3
+		g := [3]float64{
+			f.SDF(cx+eps, cy, cz) - f.SDF(cx-eps, cy, cz),
+			f.SDF(cx, cy+eps, cz) - f.SDF(cx, cy-eps, cz),
+			f.SDF(cx, cy, cz+eps) - f.SDF(cx, cy, cz-eps),
+		}
+		if dot3(cross3(sub3(b, a), sub3(c, a)), g) < 0 {
+			return 1
+		}
+		return 0
+	}
+	i02 := inverted(p0, p1, p2) + inverted(p0, p2, p3)
+	i13 := inverted(p0, p1, p3) + inverted(p1, p2, p3)
+	switch {
+	case i02 < i13:
+		return true
+	case i13 < i02:
+		return false
+	}
+	// A diagonal whose triangles face against the quad's own orientation folds the surface over its neighbours.
 	qn := cross3(sub3(p2, p0), sub3(p3, p1))
 	folds := func(a, b, c [3]float64) int {
 		if dot3(cross3(sub3(b, a), sub3(c, a)), qn) <= 0 {
@@ -529,7 +656,7 @@ func splitCreaseNormals(m *render3d.Mesh, feature []bool) {
 	}
 }
 
-// SculptSharpDiagnostics is the sculpt-sharp-unused info, on its sharp line, about every sharp primitive no copy of which gated a cell that came out as a feature vertex in the extraction ext: sharp then changes nothing, because the surface near it has no crease or corner the grid can resolve.
+// SculptSharpDiagnostics is the sculpt-sharp-unused info, on its sharp line, about every sharp primitive no copy of which gated a cell that came out as a feature vertex in the extraction ext: sharp then changes nothing, because the surface near it has no crease or corner the grid can resolve, most often because the primitive joins the solid with a k above 0.
 func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext SculptExtraction) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	if len(ext.SharpFeatures) != len(f.sharp) {
@@ -552,9 +679,14 @@ func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext Sculpt
 		line, col := sculptFindField(data, field)
 		why := "its surface meets no other at an angle and has no edge of its own the grid resolves at this resolution, or a later primitive or group with k above 0 rounds it"
 		fix := "raise resolution, or drop sharp where the shape is meant to be smooth"
-		if cp.shape == "box" && cp.round > 2*f.voxel {
+		switch {
+		case pi > 0 && cp.k > 0:
+			// sharp does not change k: a primitive that blends into the solid rounds the crease it makes there.
+			why = fmt.Sprintf("it joins the solid with k %.3g m (its own k, or the document's smoothness when it sets none), which rounds the crease where it meets it", cp.k)
+			fix = "set k: 0 on this primitive for a crisp join, or raise resolution"
+		case cp.shape == "box" && cp.round > 2*f.voxel:
 			why = fmt.Sprintf("its round of %.3g m is %.1f voxels wide, so its edges are rounded rather than creased", cp.round, cp.round/f.voxel)
-			fix = fmt.Sprintf("set round below about 2 voxels (%.3g m) for a crisp bevel, or raise resolution", 2*f.voxel)
+			fix = fmt.Sprintf("set round below about 2 voxels (%.3g m) for a crisp edge, or raise resolution", 2*f.voxel)
 		}
 		out = append(out, diag.Diagnostic{
 			Severity: diag.Info,
