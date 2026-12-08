@@ -11,16 +11,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// fitCommand moves chosen numbers of a sculpt, within bounds, until its silhouettes match a reference file's.
+// fitCommand moves chosen numbers of a sculpt or CAD file, within bounds, until its silhouettes match reference images.
 var fitCommand = &command{
 	name:    "fit",
-	args:    "<file.sculpt.yaml>",
-	summary: "Fit chosen numbers of a sculpt to the silhouettes of a reference file by a deterministic bounded search, and write them back into a copy of the file",
+	args:    "<file.sculpt.yaml | file.cad.yaml>",
+	summary: "Fit chosen numbers of a sculpt or CAD file to the silhouettes of reference images by a deterministic bounded search, and write them back into a copy of the file",
 	define:  defineFit,
 }
 
@@ -36,7 +39,7 @@ const (
 	fitImprove = 1e-9
 	// fitMinRot is the smallest rotation step, in radians (0.05 degrees).
 	fitMinRot = 0.05 * math.Pi / 180
-	// fitRound is the grid fitted numbers are rounded to: 0.1 mm, or 0.0001 rad for rot.
+	// fitRound is the grid fitted numbers are rounded to: 0.1 mm (in metres), or 0.0001 in document units / rad.
 	fitRound = 1e-4
 )
 
@@ -72,7 +75,7 @@ type fitView struct {
 	CostAfter      float64 `json:"costAfter"`
 }
 
-// fitParam is one fitted number: the patch to apply to whatever writes the sculpt. Unit is "m", or "rad" for rot; Lo and Hi are the range it was searched in.
+// fitParam is one fitted number: the patch to apply to whatever writes the model. Unit is the file's length unit (e.g. "m", "mm"), "rad" for rot/angle, or "deg" for *Deg; Lo and Hi are the range it was searched in.
 type fitParam struct {
 	Path       string  `json:"path"`
 	Line       int     `json:"line"`
@@ -97,11 +100,29 @@ func (v *varyList) Set(s string) error {
 	return nil
 }
 
-// fitSpec is one parsed -vary: the parameters its path expands to and the largest change it allows each, in the file's units.
+// fitSpec is one parsed -vary for a sculpt: the parameters its path expands to and the largest change it allows each, in the file's units.
 type fitSpec struct {
 	raw    string
 	params []scene.SculptParam
 	delta  float64
+}
+
+// cadFitSpec is one parsed -vary for a CAD file.
+type cadFitSpec struct {
+	raw    string
+	params []cad.CADParam
+	delta  float64
+}
+
+// fitParamMeta is the format-independent metadata of one parameter being fitted.
+type fitParamMeta struct {
+	path      string
+	line, col int
+	unit      string
+	angleRad  bool
+	angleDeg  bool
+	size      bool
+	rawSpec   string
 }
 
 // fitTarget is one reference view prepared for the search: the reference mask at the search's resolution, its distance transform and area, and the camera's scale and anchor at that resolution.
@@ -115,6 +136,16 @@ type fitTarget struct {
 	area   int
 }
 
+// fitBackend abstracts sculpt vs CAD evaluation and splicing for kiln fit.
+type fitBackend interface {
+	eval(values []float64) fitScore
+	evalCount() int
+	fullIoU(values []float64) ([]float64, error)
+	splice(values []float64) ([]byte, error)
+	formatNum(v float64) string
+	label() string
+}
+
 func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		refPath  string
@@ -123,26 +154,40 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		size     int
 		maxEvals int
 		asJSON   bool
+		direct   directRefFlags
 	)
-	fs.StringVar(&refPath, "ref", "", "reference `file` (*.reference.yaml) whose views the sculpt is fitted to (required)")
-	fs.Var(&vary, "vary", "number to fit, as `PATH:DELTA`: its field path and the most it may change, in metres or degrees for rot, such as primitives[3].pos:0.05 or primitives[2].points[*].radius:0.01; repeatable, at least one, at most 64 numbers in all")
-	fs.StringVar(&out, "o", "", "output sculpt `file` (default out/<name>.fit.sculpt.yaml); it may be the input, which is then rewritten")
+	fs.StringVar(&refPath, "ref", "", "reference `file` (*.reference.yaml) whose views the model is fitted to (alternative to direct -ref-* flags)")
+	fs.Var(&vary, "vary", "number to fit, as `PATH:DELTA`: a sculpt field path (primitives[3].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts[0].height:5); repeatable, at least one, at most 64 numbers in all")
+	fs.StringVar(&out, "o", "", "output `file` (default out/<name>.fit.sculpt.yaml or out/<name>.fit.cad.yaml); it may be the input, which is then rewritten")
 	fs.IntVar(&size, "size", fitDefaultSize, "longest side in `pixels` (32-512) of the masks the search compares; the reference is downsampled to it")
 	fs.IntVar(&maxEvals, "max-evals", fitDefaultEvals, "most `evaluations` (1-20000) the search may make, its only bound besides convergence")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	direct.register(fs)
 	return func(args []string) error {
 		start := time.Now()
+		if err := direct.validate(); err != nil {
+			return err
+		}
 		if len(args) != 1 {
-			return usagef("fit takes one sculpt file, got %d arguments", len(args))
+			return usagef("fit takes one sculpt or CAD file, got %d arguments", len(args))
 		}
 		inPath := args[0]
-		if !isSculptPath(inPath) {
-			return usagef("%q is not a sculpt file: kiln fit reads *.sculpt.yaml", inPath)
+		isSculpt := isSculptPath(inPath)
+		isCAD := isCADFile(inPath)
+		if !isSculpt && !isCAD {
+			return usagef("%q is not a sculpt file or CAD file: kiln fit reads *.sculpt.yaml or *.cad.yaml", inPath)
 		}
-		if refPath == "" {
-			return usagef("-ref is required: the reference file to fit to")
+		useDirect := direct.any()
+		if refPath != "" && useDirect {
+			return usagef("pass either -ref <file.reference.yaml> or direct -ref-* flags, not both")
+		}
+		if refPath == "" && !useDirect {
+			return usagef("-ref is required (or pass at least one direct -ref-front/-ref-side/... image flag)")
 		}
 		if len(vary) == 0 {
+			if isCAD {
+				return usagef("-vary is required: name at least one parameter to fit, such as -vary params.width:10")
+			}
 			return usagef("-vary is required: name at least one number to fit, such as -vary primitives[0].pos:0.05")
 		}
 		if size < fitMinSize || size > fitMaxSize {
@@ -152,11 +197,19 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-max-evals must be between 1 and %d, got %d", fitMaxEvals, maxEvals)
 		}
 		if out == "" {
-			out = filepath.Join("out", strings.TrimSuffix(sceneBase(inPath), ".sculpt")+".fit.sculpt.yaml")
+			if isCAD {
+				out = filepath.Join("out", strings.TrimSuffix(sceneBase(inPath), ".cad")+".fit.cad.yaml")
+			} else {
+				out = filepath.Join("out", strings.TrimSuffix(sceneBase(inPath), ".sculpt")+".fit.sculpt.yaml")
+			}
 		}
-		if !isSculptPath(out) {
+		if isSculpt && !isSculptPath(out) {
 			return usagef("-o %q must end in .sculpt.yaml so kiln reads it as a sculpt", out)
 		}
+		if isCAD && !isCADFile(out) {
+			return usagef("-o %q must end in .cad.yaml so kiln reads it as a CAD file", out)
+		}
+
 		doc := fitResult{
 			result:    result{Version: jsonVersion, Command: "fit"},
 			Input:     inPath,
@@ -172,55 +225,163 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		sculpt, ds := scene.ParseSculpt(inPath, data)
-		doc.Diagnostics = append(doc.Diagnostics, ds...)
-		if sculpt == nil || diag.HasErrors(ds) {
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		specs, err := parseFitSpecs(sculpt, data, vary)
-		if err != nil {
-			return err
-		}
-		var params []scene.SculptParam
-		var deltas []float64
-		var owner []int
-		for si, s := range specs {
-			for _, p := range s.params {
-				params = append(params, p)
-				deltas = append(deltas, s.delta)
-				owner = append(owner, si)
+
+		var (
+			meta      []fitParamMeta
+			v0        []float64
+			deltas    []float64
+			unitScale = 1.0
+			initBox   math3d.AABB
+			minSize   = scene.SculptFitMinSize
+			// backend constructors delayed until targets are ready
+			sculptDoc    *scene.SculptDoc
+			sculptParams []scene.SculptParam
+			cadDoc       *cad.Doc
+			cadParams    []cad.CADParam
+		)
+
+		if isSculpt {
+			var ds []diag.Diagnostic
+			sculptDoc, ds = scene.ParseSculpt(inPath, data)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if sculptDoc == nil || diag.HasErrors(ds) {
+				return a.finish(asJSON, &doc, &doc.result)
 			}
-		}
-		for i := range params {
-			for j := range i {
-				if params[i].Path == params[j].Path {
-					return usagef("%s is listed twice, by -vary %s and -vary %s", params[i].Path, specs[owner[j]].raw, specs[owner[i]].raw)
+			specs, err := parseFitSpecs(sculptDoc, data, vary)
+			if err != nil {
+				return err
+			}
+			var owner []int
+			for si, s := range specs {
+				for _, p := range s.params {
+					sculptParams = append(sculptParams, p)
+					deltas = append(deltas, s.delta)
+					owner = append(owner, si)
 				}
 			}
-		}
-		if len(params) > fitMaxParams {
-			return usagef("the -vary flags name %d numbers, more than %d; fit a few parts at a time", len(params), fitMaxParams)
-		}
-		field, err := scene.CompileSculpt(sculpt, 0)
-		if err != nil {
-			doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, data, err))
-			return a.finish(asJSON, &doc, &doc.result)
+			for i := range sculptParams {
+				for j := range i {
+					if sculptParams[i].Path == sculptParams[j].Path {
+						return usagef("%s is listed twice, by -vary %s and -vary %s", sculptParams[i].Path, specs[owner[j]].raw, specs[owner[i]].raw)
+					}
+				}
+			}
+			if len(sculptParams) > fitMaxParams {
+				return usagef("the -vary flags name %d numbers, more than %d; fit a few parts at a time", len(sculptParams), fitMaxParams)
+			}
+			field, err := scene.CompileSculpt(sculptDoc, 0)
+			if err != nil {
+				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, data, err))
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			initBox = field.Bounds()
+			meta = make([]fitParamMeta, len(sculptParams))
+			v0 = make([]float64, len(sculptParams))
+			for k, p := range sculptParams {
+				u := "m"
+				if p.Angle {
+					u = "rad"
+				}
+				meta[k] = fitParamMeta{
+					path:     p.Path,
+					line:     p.Line,
+					col:      p.Column,
+					unit:     u,
+					angleRad: p.Angle,
+					size:     p.Size,
+					rawSpec:  specs[owner[k]].raw,
+				}
+				v0[k] = p.Get(sculptDoc)
+			}
+		} else {
+			var ds []diag.Diagnostic
+			cadDoc, ds = cad.Parse(inPath, data)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if cadDoc == nil || diag.HasErrors(ds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			specs, err := parseCADFitSpecs(cadDoc, data, vary)
+			if err != nil {
+				return err
+			}
+			var owner []int
+			for si, s := range specs {
+				for _, p := range s.params {
+					cadParams = append(cadParams, p)
+					deltas = append(deltas, s.delta)
+					owner = append(owner, si)
+				}
+			}
+			for i := range cadParams {
+				for j := range i {
+					if cadParams[i].Path == cadParams[j].Path {
+						return usagef("%s is listed twice, by -vary %s and -vary %s", cadParams[i].Path, specs[owner[j]].raw, specs[owner[i]].raw)
+					}
+				}
+			}
+			if len(cadParams) > fitMaxParams {
+				return usagef("the -vary flags name %d numbers, more than %d; fit a few parameters at a time", len(cadParams), fitMaxParams)
+			}
+			asm, compDiags := cad.Compile(cadDoc)
+			doc.Diagnostics = append(doc.Diagnostics, compDiags...)
+			if asm == nil || diag.HasErrors(compDiags) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			unitScale = asm.UnitScale
+			cadUnit := asm.Units
+			if cadUnit == "" {
+				cadUnit = "m"
+			}
+			minSize = cad.CADFitMinSize / unitScale
+			initBox = asm.AABB()
+			meta = make([]fitParamMeta, len(cadParams))
+			v0 = make([]float64, len(cadParams))
+			for k, p := range cadParams {
+				u := cadUnit
+				if p.AngleRad {
+					u = "rad"
+				} else if p.AngleDeg {
+					u = "deg"
+				}
+				meta[k] = fitParamMeta{
+					path:     p.Path,
+					line:     p.Line,
+					col:      p.Column,
+					unit:     u,
+					angleRad: p.AngleRad,
+					angleDeg: p.AngleDeg,
+					size:     p.Size,
+					rawSpec:  specs[owner[k]].raw,
+				}
+				v0[k] = p.Get(cadDoc)
+			}
 		}
 
-		refData, err := os.ReadFile(refPath)
-		if err != nil {
-			return err
+		var views []referenceView
+		if useDirect {
+			var ds []diag.Diagnostic
+			views, ds = direct.loadViews(initBox)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(doc.Diagnostics) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		} else {
+			refData, err := os.ReadFile(refPath)
+			if err != nil {
+				return err
+			}
+			refDoc, ds := scene.ParseReference(refPath, refData)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if refDoc == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			views, ds = loadReferenceViews(refPath, refData, refDoc)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(doc.Diagnostics) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
 		}
-		refDoc, ds := scene.ParseReference(refPath, refData)
-		doc.Diagnostics = append(doc.Diagnostics, ds...)
-		if refDoc == nil {
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		views, ds := loadReferenceViews(refPath, refData, refDoc)
-		doc.Diagnostics = append(doc.Diagnostics, ds...)
-		if diag.HasErrors(doc.Diagnostics) {
-			return a.finish(asJSON, &doc, &doc.result)
-		}
+
 		targets := make([]fitTarget, 0, len(views))
 		for _, rv := range views {
 			t := newFitTarget(rv, size)
@@ -230,37 +391,45 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			targets = append(targets, t)
 		}
 
-		// The search's units: half a pixel of the finest view for lengths, and the angle that turns the model's extent by that much for rot.
+		// The search's units: half a pixel of the finest view for lengths (in file units), and the angle that turns the model's extent by that much for rotations.
 		px := math.Inf(1)
 		for _, t := range targets {
 			px = min(px, t.mpp)
 		}
-		b := field.Bounds()
-		extent := float64(max(b.Max.X-b.Min.X, b.Max.Y-b.Min.Y, b.Max.Z-b.Min.Z)) / 2
-		n := len(params)
-		v0, lo, hi, minStep := make([]float64, n), make([]float64, n), make([]float64, n), make([]float64, n)
-		for k, p := range params {
-			v0[k] = p.Get(sculpt)
+		extent := float64(max(initBox.Max.X-initBox.Min.X, initBox.Max.Y-initBox.Min.Y, initBox.Max.Z-initBox.Min.Z)) / 2
+		n := len(meta)
+		lo, hi, minStep := make([]float64, n), make([]float64, n), make([]float64, n)
+		for k, m := range meta {
 			lo[k], hi[k] = v0[k]-deltas[k], v0[k]+deltas[k]
-			if p.Size {
-				lo[k] = max(lo[k], min(v0[k], scene.SculptFitMinSize))
+			if m.size {
+				lo[k] = max(lo[k], min(v0[k], minSize))
 			}
-			minStep[k] = px / 2
-			if p.Angle {
+			switch {
+			case m.angleRad:
 				minStep[k] = max(fitMinRot, px/2/max(extent, 1e-9))
+			case m.angleDeg:
+				minStep[k] = max(0.05, (px/2/max(extent, 1e-9))*180/math.Pi)
+			default:
+				minStep[k] = (px / 2) / unitScale
 			}
 			// Every number is tried at least once, at half its DELTA, even when that is finer than the masks resolve.
 			minStep[k] = min(minStep[k], deltas[k]/2)
 		}
 
-		ev := &fitEval{doc: sculpt, params: params, targets: targets}
+		var ev fitBackend
+		if isSculpt {
+			ev = &fitEval{file: inPath, data: data, doc: sculptDoc, params: sculptParams, targets: targets}
+		} else {
+			ev = &cadFitEval{file: inPath, data: data, doc: cadDoc, params: cadParams, targets: targets}
+		}
+
 		before := ev.eval(v0)
 		if !before.ok {
-			return fmt.Errorf("the sculpt does not compile with its own values")
+			return fmt.Errorf("the %s does not compile with its own values", ev.label())
 		}
 		// One progress line per sweep on stderr, so stdout keeps only the result.
 		progress := func(sweep int, s fitScore, steps []float64) {
-			fmt.Fprintf(a.stderr, "kiln fit: sweep %d  evals %d/%d  cost %.4f  iou %.3f  max step %s\n", sweep, ev.evals, maxEvals, s.total, s.iou, fitStepText(params, steps))
+			fmt.Fprintf(a.stderr, "kiln fit: sweep %d  evals %d/%d  cost %.4f  iou %.3f  max step %s\n", sweep, ev.evalCount(), maxEvals, s.total, s.iou, fitStepText(meta, steps))
 		}
 		search := fitSearch(ev, v0, before, lo, hi, deltas, minStep, maxEvals, progress)
 		// Only the numbers the search moved are rounded; the others keep their value, and so their text in the file.
@@ -277,7 +446,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if moved {
 			final = ev.eval(after)
 			if !final.ok {
-				return fmt.Errorf("the sculpt does not compile with the rounded fitted values")
+				return fmt.Errorf("the %s does not compile with the rounded fitted values", ev.label())
 			}
 			// Rounding can undo a gain finer than its grid; the file then keeps its own values.
 			if final.total >= before.total {
@@ -285,7 +454,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 				final = before
 			}
 		}
-		doc.Evals = ev.evals
+		doc.Evals = ev.evalCount()
 		doc.Converged = search.converged
 		doc.StopReason = "budget"
 		if search.converged {
@@ -293,33 +462,11 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.CostBefore, doc.CostAfter = r4f(before.total), r4f(final.total)
 
-		// IoU at each reference's own resolution, as kiln compare measures it, before and after.
-		iou := func(values []float64) ([]float64, error) {
-			for k, p := range params {
-				p.Set(sculpt, values[k])
-			}
-			f, err := scene.CompileSculpt(sculpt, 0)
-			if err != nil {
-				return nil, err
-			}
-			m := &sculptModel{field: f, data: data}
-			out := make([]float64, len(targets))
-			for i, t := range targets {
-				w, h := t.rv.rect.Dx(), t.rv.rect.Dy()
-				cam, err := scene.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
-				if err != nil {
-					return nil, err
-				}
-				mask, _ := m.silhouette(cam, w, h)
-				out[i] = media.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
-			}
-			return out, nil
-		}
-		iouBefore, err := iou(v0)
+		iouBefore, err := ev.fullIoU(v0)
 		if err != nil {
 			return err
 		}
-		iouAfter, err := iou(after)
+		iouAfter, err := ev.fullIoU(after)
 		if err != nil {
 			return err
 		}
@@ -331,29 +478,26 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			})
 		}
 
-		for k, p := range params {
+		for k, m := range meta {
 			fp := fitParam{
-				Path: p.Path, Line: p.Line, Column: p.Column, Unit: "m",
+				Path: m.path, Line: m.line, Column: m.col, Unit: m.unit,
 				Before: v0[k], After: after[k], Delta: r4f(after[k] - v0[k]), Lo: r4f(lo[k]), Hi: r4f(hi[k]),
 				Unobserved: search.unobserved[k],
-			}
-			if p.Angle {
-				fp.Unit = "rad"
 			}
 			tol := max(minStep[k], fitRound)
 			lowEnd := math.Abs(after[k]-(v0[k]-deltas[k])) <= tol
 			fp.AtBound = lowEnd || math.Abs(after[k]-hi[k]) <= tol
 			doc.Params = append(doc.Params, fp)
 			at := func(code, msg, fix string) {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: code, Stage: diag.StageFit, File: inPath, Line: p.Line, Column: p.Column, Field: p.Path, Message: msg, Fix: fix})
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: code, Stage: diag.StageFit, File: inPath, Line: m.line, Column: m.col, Field: m.path, Message: msg, Fix: fix})
 			}
 			switch {
 			case fp.Unobserved:
-				at(diag.CodeFitParamUnobserved, fmt.Sprintf("%s changed no view's silhouette at any step tried, so it kept its value: no reference view constrains it, such as a depth along the only view's axis", p.Path),
+				at(diag.CodeFitParamUnobserved, fmt.Sprintf("%s changed no view's silhouette at any step tried, so it kept its value: no reference view constrains it, such as a depth along the only view's axis", m.path),
 					"add a reference view that sees it, or leave it out of -vary")
 			case fp.AtBound:
-				at(diag.CodeFitParamAtBound, fmt.Sprintf("%s ended at %s, the end of its range [%s, %s], so the best fit may lie beyond it", p.Path, scene.FormatSculptNumber(after[k]), scene.FormatSculptNumber(fp.Lo), scene.FormatSculptNumber(fp.Hi)),
-					fmt.Sprintf("widen the DELTA of -vary %s if the part really must move that far, and check the reference's scale and anchor first", specs[owner[k]].raw))
+				at(diag.CodeFitParamAtBound, fmt.Sprintf("%s ended at %s, the end of its range [%s, %s], so the best fit may lie beyond it", m.path, ev.formatNum(after[k]), ev.formatNum(fp.Lo), ev.formatNum(fp.Hi)),
+					fmt.Sprintf("widen the DELTA of -vary %s if the part really must move that far, and check the reference's scale and anchor first", m.rawSpec))
 			}
 		}
 		if final.total >= before.total {
@@ -362,7 +506,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 				Fix:     "vary the parts kiln compare attributes the over and under regions to, or check the reference's scale and anchor"})
 		}
 
-		spliced, err := scene.SpliceSculptNumbers(inPath, data, params, after)
+		spliced, err := ev.splice(after)
 		if err != nil {
 			return fmt.Errorf("internal error writing the fitted values, nothing was written: %v", err)
 		}
@@ -382,7 +526,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			for _, p := range doc.Params {
 				if p.After != p.Before {
-					fmt.Fprintf(a.stdout, "%s: %s -> %s (line %d)\n", p.Path, scene.FormatSculptNumber(p.Before), scene.FormatSculptNumber(p.After), p.Line)
+					fmt.Fprintf(a.stdout, "%s: %s -> %s (line %d)\n", p.Path, ev.formatNum(p.Before), ev.formatNum(p.After), p.Line)
 				}
 			}
 			fmt.Fprintf(a.stdout, "%d evaluations, %s\n", doc.Evals, doc.StopReason)
@@ -421,6 +565,31 @@ func parseFitSpecs(doc *scene.SculptDoc, data []byte, vary []string) ([]fitSpec,
 	return specs, nil
 }
 
+// parseCADFitSpecs parses each -vary PATH:DELTA and resolves it against a CAD document.
+func parseCADFitSpecs(doc *cad.Doc, data []byte, vary []string) ([]cadFitSpec, error) {
+	specs := make([]cadFitSpec, 0, len(vary))
+	for _, raw := range vary {
+		k := strings.LastIndex(raw, ":")
+		if k < 0 {
+			return nil, usagef("-vary %s is not PATH:DELTA, such as params.width:10 or parts[0].height:5", raw)
+		}
+		path, ds := raw[:k], raw[k+1:]
+		delta, err := strconv.ParseFloat(ds, 64)
+		if err != nil || math.IsNaN(delta) || math.IsInf(delta, 0) || delta <= 0 {
+			return nil, usagef("-vary %s: DELTA %q must be a positive number in the CAD file's units (or degrees for angles)", raw, ds)
+		}
+		params, err := cad.ResolveCADParams(doc, data, path)
+		if err != nil {
+			return nil, usagef("-vary %s: %v", raw, err)
+		}
+		if params[0].AngleRad {
+			delta *= math.Pi / 180
+		}
+		specs = append(specs, cadFitSpec{raw: raw, params: params, delta: delta})
+	}
+	return specs, nil
+}
+
 // newFitTarget prepares a reference view for a search whose masks are at most size pixels on their longest side: the rectangle shrinks by the smallest integer factor that fits it, the camera's scale and anchor with it.
 func newFitTarget(rv referenceView, size int) fitTarget {
 	w, h := rv.rect.Dx(), rv.rect.Dy()
@@ -433,15 +602,21 @@ func newFitTarget(rv referenceView, size int) fitTarget {
 	return t
 }
 
-// fitEval evaluates the sculpt for a set of parameter values and counts the evaluations.
+// fitEval evaluates a sculpt for a set of parameter values and counts the evaluations.
 type fitEval struct {
+	file    string
+	data    []byte
 	doc     *scene.SculptDoc
 	params  []scene.SculptParam
 	targets []fitTarget
 	evals   int
 }
 
-// fitScore is one evaluation: the summed cost, each view's, and whether the sculpt compiled.
+func (e *fitEval) evalCount() int             { return e.evals }
+func (e *fitEval) formatNum(v float64) string { return scene.FormatSculptNumber(v) }
+func (e *fitEval) label() string              { return "sculpt" }
+
+// fitScore is one evaluation: the summed cost, each view's, and whether the model compiled.
 type fitScore struct {
 	total float64
 	views []float64
@@ -473,6 +648,96 @@ func (e *fitEval) eval(values []float64) fitScore {
 		s.iou += maskIoU(mask, t.ref.Bits) / float64(len(e.targets))
 	}
 	return s
+}
+
+func (e *fitEval) fullIoU(values []float64) ([]float64, error) {
+	for k, p := range e.params {
+		p.Set(e.doc, values[k])
+	}
+	f, err := scene.CompileSculpt(e.doc, 0)
+	if err != nil {
+		return nil, err
+	}
+	m := &sculptModel{field: f, data: e.data}
+	out := make([]float64, len(e.targets))
+	for i, t := range e.targets {
+		w, h := t.rv.rect.Dx(), t.rv.rect.Dy()
+		cam, err := scene.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
+		if err != nil {
+			return nil, err
+		}
+		mask, _ := m.silhouette(cam, w, h)
+		out[i] = media.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
+	}
+	return out, nil
+}
+
+func (e *fitEval) splice(values []float64) ([]byte, error) {
+	return scene.SpliceSculptNumbers(e.file, e.data, e.params, values)
+}
+
+// cadFitEval evaluates a *.cad.yaml document using fast exact orthographic triangle rasterization.
+type cadFitEval struct {
+	file    string
+	data    []byte
+	doc     *cad.Doc
+	params  []cad.CADParam
+	targets []fitTarget
+	evals   int
+}
+
+func (e *cadFitEval) evalCount() int             { return e.evals }
+func (e *cadFitEval) formatNum(v float64) string { return cad.FormatCADNumber(v) }
+func (e *cadFitEval) label() string              { return "CAD file" }
+
+func (e *cadFitEval) eval(values []float64) fitScore {
+	e.evals++
+	for k, p := range e.params {
+		p.Set(e.doc, values[k])
+	}
+	asm, ds := cad.Compile(e.doc)
+	if asm == nil || diag.HasErrors(ds) || asm.Bounds.IsEmpty() {
+		return fitScore{total: math.Inf(1)}
+	}
+	s := fitScore{views: make([]float64, len(e.targets)), ok: true}
+	b := asm.AABB()
+	for i, t := range e.targets {
+		cam, err := scene.ReferenceCamera(t.rv.spec.View, t.w, t.h, t.mpp, t.anchor, t.rv.spec.Anchor.AnchorPoint(), b)
+		if err != nil {
+			return fitScore{total: math.Inf(1)}
+		}
+		mask, _, _ := asm.Silhouette(cam, t.w, t.h)
+		s.views[i] = fitCost(mask, t)
+		s.total += s.views[i]
+		s.iou += maskIoU(mask, t.ref.Bits) / float64(len(e.targets))
+	}
+	return s
+}
+
+func (e *cadFitEval) fullIoU(values []float64) ([]float64, error) {
+	for k, p := range e.params {
+		p.Set(e.doc, values[k])
+	}
+	asm, ds := cad.Compile(e.doc)
+	if asm == nil || diag.HasErrors(ds) {
+		return nil, fmt.Errorf("CAD compile failed: %v", ds)
+	}
+	m := &cadModel{asm: asm}
+	out := make([]float64, len(e.targets))
+	for i, t := range e.targets {
+		w, h := t.rv.rect.Dx(), t.rv.rect.Dy()
+		cam, err := scene.ReferenceCamera(t.rv.spec.View, w, h, t.rv.spec.MetresPerPixel, t.rv.spec.Anchor.AnchorPixel(), t.rv.spec.Anchor.AnchorPoint(), m.bounds())
+		if err != nil {
+			return nil, err
+		}
+		mask, _ := m.silhouette(cam, w, h)
+		out[i] = media.CompareMasks(mask, t.rv.mask, compareMaxRegions).IoU
+	}
+	return out, nil
+}
+
+func (e *cadFitEval) splice(values []float64) ([]byte, error) {
+	return cad.SpliceCADNumbers(e.file, e.data, e.params, values)
 }
 
 // fitCost is how far the model's mask is from the reference's, normalised by the reference's area: every model pixel outside the reference weighs its distance in pixels to the reference, and every reference pixel the model misses its distance to the model, so the cost still falls as a part outside the reference moves toward it, where IoU is flat. A model with no pixels in the view puts every reference pixel at the view's width plus height.
@@ -509,23 +774,30 @@ func maskIoU(a, b []bool) float64 {
 	return float64(inter) / float64(union)
 }
 
-// fitStepText is the largest step of the lengths, in metres, and of the angles, in degrees, for the progress line.
-func fitStepText(params []scene.SculptParam, steps []float64) string {
+// fitStepText is the largest step of the lengths (in file units) and of the angles (in degrees), for the progress line.
+func fitStepText(params []fitParamMeta, steps []float64) string {
 	var parts []string
-	for _, angle := range [2]bool{false, true} {
-		m, found := 0.0, false
-		for k, p := range params {
-			if p.Angle == angle {
-				m, found = max(m, steps[k]), true
-			}
-		}
+	// Non-angle lengths
+	maxLen, foundLen, lenUnit := 0.0, false, "m"
+	maxDeg, foundDeg := 0.0, false
+	for k, p := range params {
 		switch {
-		case !found:
-		case angle:
-			parts = append(parts, fmt.Sprintf("%.4g deg", m*180/math.Pi))
+		case p.angleRad:
+			maxDeg, foundDeg = max(maxDeg, steps[k]*180/math.Pi), true
+		case p.angleDeg:
+			maxDeg, foundDeg = max(maxDeg, steps[k]), true
 		default:
-			parts = append(parts, fmt.Sprintf("%.4g m", m))
+			if !foundLen && p.unit != "" {
+				lenUnit = p.unit
+			}
+			maxLen, foundLen = max(maxLen, steps[k]), true
 		}
+	}
+	if foundLen {
+		parts = append(parts, fmt.Sprintf("%.4g %s", maxLen, lenUnit))
+	}
+	if foundDeg {
+		parts = append(parts, fmt.Sprintf("%.4g deg", maxDeg))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -538,7 +810,7 @@ type fitOutcome struct {
 }
 
 // fitSearch is a compass search from v0, whose score is score0, within [lo, hi]: it visits the parameters in order, tries each one's step up then down, clamped to its range, and takes the first that lowers the cost by more than fitImprove of it; after a sweep that takes none it halves every step. It starts each step at half its DELTA and stops when every step is below its minStep (converged) or the evaluations reach maxEvals. It uses no randomness and evaluates in a fixed order, so the same input gives the same result. After each sweep it calls progress, when not nil, with the sweep's number from 1, the best score so far and the steps the next sweep will use.
-func fitSearch(ev *fitEval, v0 []float64, score0 fitScore, lo, hi, deltas, minStep []float64, maxEvals int, progress func(sweep int, best fitScore, steps []float64)) fitOutcome {
+func fitSearch(ev fitBackend, v0 []float64, score0 fitScore, lo, hi, deltas, minStep []float64, maxEvals int, progress func(sweep int, best fitScore, steps []float64)) fitOutcome {
 	n := len(v0)
 	cur := append([]float64(nil), v0...)
 	steps := make([]float64, n)
@@ -563,16 +835,16 @@ func fitSearch(ev *fitEval, v0 []float64, score0 fitScore, lo, hi, deltas, minSt
 		if !active {
 			return done(true)
 		}
-		if ev.evals >= maxEvals {
+		if ev.evalCount() >= maxEvals {
 			return done(false)
 		}
 		took := false
-		for k := 0; k < n && ev.evals < maxEvals; k++ {
+		for k := 0; k < n && ev.evalCount() < maxEvals; k++ {
 			if steps[k] < minStep[k] {
 				continue
 			}
 			for _, dir := range [2]float64{1, -1} {
-				if ev.evals >= maxEvals {
+				if ev.evalCount() >= maxEvals {
 					break
 				}
 				cand := min(max(cur[k]+dir*steps[k], lo[k]), hi[k])
@@ -608,7 +880,7 @@ func fitSearch(ev *fitEval, v0 []float64, score0 fitScore, lo, hi, deltas, minSt
 // roundFit rounds a fitted value to fitRound, without a negative zero.
 func roundFit(v float64) float64 {
 	r := math.Round(v/fitRound) * fitRound
-	// Rounding through the decimal text gives the value FormatSculptNumber writes and ParseSculpt reads back.
+	// Rounding through the decimal text gives the value FormatSculptNumber/FormatCADNumber writes and parsers read back.
 	r, _ = strconv.ParseFloat(strconv.FormatFloat(r, 'f', 4, 64), 64)
 	if r == 0 {
 		return 0

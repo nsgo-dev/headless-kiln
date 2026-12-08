@@ -30,7 +30,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 - **Headless CPU rendering**: Rasterize with MSAA, FXAA, HDR/OpenEXR AOVs, shading modes, overlays, panoramas and motion blur, or run offline CPU path tracing with denoising.
 - **Line-accurate diagnostics**: Catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Declarative SDF sculpting**: Extract watertight organic or hard-surface meshes from `*.sculpt.yaml` with smooth blends, sharp creases, detail layers, texture baking and auto-skinning.
-- **Reference comparison and fitting**: Measure orthographic silhouettes against `*.reference.yaml` drawings and fit sculpt parameters with bounded deterministic search.
+- **Reference comparison and fitting**: Measure orthographic silhouettes of scenes, sculpts, CAD models, hybrid assemblies and `.glb`/`.obj`/`.stl` assets against `*.reference.yaml` or direct `-ref-front`/`-ref-side` images, and fit sculpt or CAD parameters with bounded deterministic search.
 - **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, preview materials and import or export `.glb`, `.obj` and `.stl`.
 - **Embeddable Go library**: Load scenes or standalone models and render deterministic `*image.RGBA` frames directly from Go via `pkg/kiln`.
 
@@ -67,7 +67,7 @@ Every command accepts `-json` and prints exactly one JSON document to stdout, in
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj` and `.stl`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
-| `compare`, `fit` | Compare silhouettes against `*.reference.yaml` and fit sculpt parameters. |
+| `compare`, `fit` | Compare silhouettes against `*.reference.yaml` or direct `-ref-*` images and fit sculpt or CAD parameters. |
 | `schema` | Print the JSON Schema of the scene format. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
