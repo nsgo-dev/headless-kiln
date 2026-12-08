@@ -166,9 +166,15 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		sub.groups[gi].members = ms
 		sh.member, sh.path = ms[0], f.paths[ms[0]]
 	}
-	// The shell's own members, then every paint in file order, so a paint touching the shell paints it.
-	sub.order = slices.Clone(ms)
+	// The shell's own members and every paint, in the order the fused fold would visit them: the members together at the group's first member, so a paint declared before the group is painted over by it and a later one paints over it, as when the group is fused.
+	first := f.groups[gi].members[0]
+	sub.order = make([]int32, 0, len(ms))
+	placed := false
 	for i := range f.prims {
+		if !placed && int32(i) >= first {
+			sub.order = append(sub.order, ms...)
+			placed = true
+		}
 		if f.prims[i].op == "paint" {
 			sub.order = append(sub.order, int32(i))
 		}

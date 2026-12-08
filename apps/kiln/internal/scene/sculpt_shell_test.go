@@ -489,3 +489,49 @@ func TestSculptShellErrors(t *testing.T) {
 		t.Errorf("got %v, want an error on primitives[1].op", err)
 	}
 }
+
+// TestSculptShellPaintOrder checks that a separate group's shell folds the paints in file order around the group, as the fused fold does: a paint declared before the group is painted over by the group's member, and one declared after it paints over the member, so making a group separate leaves the colours on it as they were.
+func TestSculptShellPaintOrder(t *testing.T) {
+	doc := func(surface string) string {
+		return fmt.Sprintf(`version: 1
+resolution: 48
+smoothness: 0.05
+color: '#c03020'
+groups:
+  - {name: wing%s}
+primitives:
+  - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.3, 0.3, 0.3]}
+  - {shape: sphere, op: paint, pos: [0.4, 0.1, 0], radius: 0.5, color: '#20c040'}
+  - {shape: ellipsoid, pos: [0.4, 0.1, 0], radii: [0.25, 0.015, 0.08], color: '#2050c0', group: wing}
+  - {shape: sphere, op: paint, pos: [0.64, 0.1, 0], radius: 0.04, color: '#e0e020'}
+`, surface)
+	}
+	fused := compileShellDoc(t, doc(""))
+	sep := compileShellDoc(t, doc(", surface: separate"))
+	if !sep.HasShells() {
+		t.Fatal("the separate group made no shell")
+	}
+	shell := sep.surfaceField(1)
+	wf := make([]float64, fused.Primitives())
+	ws := make([]float64, sep.Primitives())
+	for _, c := range []struct {
+		name string
+		p    [3]float64
+		want int
+	}{
+		{"wing tip under the earlier paint", [3]float64{0.5, 0.115, 0}, 2},
+		{"wing tip under the later paint", [3]float64{0.64, 0.115, 0}, 3},
+	} {
+		fused.Blend(c.p[0], c.p[1], c.p[2], 0, wf, nil, false)
+		shell.Blend(c.p[0], c.p[1], c.p[2], 0, ws, nil, false)
+		if wf[c.want] < 0.99 {
+			t.Fatalf("%s: fused weights %v, want primitive %d to own it", c.name, wf, c.want)
+		}
+		for i := range wf {
+			if math.Abs(wf[i]-ws[i]) > 1e-9 {
+				t.Errorf("%s: separate weights %v, want the fused %v", c.name, ws, wf)
+				break
+			}
+		}
+	}
+}
