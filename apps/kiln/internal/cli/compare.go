@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -28,7 +29,7 @@ import (
 // compareCommand compares a model's orthographic silhouettes with reference images framed by the reference's own scale and anchor.
 var compareCommand = &command{
 	name:    "compare",
-	args:    "<scene.yaml | file.sculpt.yaml> <file.reference.yaml>",
+	args:    "<scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.obj|.stl> [file.reference.yaml]",
 	summary: "Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts",
 	define:  defineCompare,
 }
@@ -121,34 +122,265 @@ type referenceView struct {
 	mask  media.Mask
 }
 
+// directRefFlags holds the direct orthographic reference-image flags shared by kiln compare and kiln fit.
+type directRefFlags struct {
+	front  string
+	right  string
+	side   string
+	left   string
+	back   string
+	top    string
+	bottom string
+	height float64
+}
+
+func (f *directRefFlags) register(fs *flag.FlagSet) {
+	fs.StringVar(&f.front, "ref-front", "", "direct front-view orthographic reference PNG/JPEG `file` (alternative to *.reference.yaml)")
+	fs.StringVar(&f.right, "ref-right", "", "direct right-view orthographic reference PNG/JPEG `file` (alternative to *.reference.yaml)")
+	fs.StringVar(&f.side, "ref-side", "", "alias for -ref-right: direct side-view orthographic reference PNG/JPEG `file`")
+	fs.StringVar(&f.left, "ref-left", "", "direct left-view orthographic reference PNG/JPEG `file` (alternative to *.reference.yaml)")
+	fs.StringVar(&f.back, "ref-back", "", "direct back-view orthographic reference PNG/JPEG `file` (alternative to *.reference.yaml)")
+	fs.StringVar(&f.top, "ref-top", "", "direct top-view orthographic reference PNG/JPEG `file` (alternative to *.reference.yaml)")
+	fs.StringVar(&f.bottom, "ref-bottom", "", "direct bottom-view orthographic reference PNG/JPEG `file` (alternative to *.reference.yaml)")
+	fs.Float64Var(&f.height, "ref-height", 0, "optional physical model height in `metres` to pin scale for direct -ref-* images")
+}
+
+func (f *directRefFlags) any() bool {
+	return f.front != "" || f.right != "" || f.side != "" || f.left != "" || f.back != "" || f.top != "" || f.bottom != ""
+}
+
+func (f *directRefFlags) validate() error {
+	if f.right != "" && f.side != "" {
+		return usagef("pass either -ref-right or -ref-side, not both")
+	}
+	if math.IsNaN(f.height) || math.IsInf(f.height, 0) || f.height < 0 {
+		return usagef("-ref-height must be a positive number in metres, got %v", f.height)
+	}
+	if f.height > 0 && !f.any() {
+		return usagef("-ref-height requires at least one direct -ref-* image flag")
+	}
+	return nil
+}
+
+func (f *directRefFlags) entries() []struct{ view, path string } {
+	right := f.right
+	if right == "" {
+		right = f.side
+	}
+	ordered := []struct{ view, path string }{
+		{scene.ViewFront, f.front},
+		{scene.ViewRight, right},
+		{scene.ViewLeft, f.left},
+		{scene.ViewBack, f.back},
+		{scene.ViewTop, f.top},
+		{scene.ViewBottom, f.bottom},
+	}
+	var out []struct{ view, path string }
+	for _, e := range ordered {
+		if e.path != "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// loadViews decodes each direct -ref-* image and derives deterministic orthographic framing
+// from modelBounds (and f.height when specified) and the reference mask's foreground bounds.
+func (f *directRefFlags) loadViews(modelBounds math3d.AABB) ([]referenceView, []diag.Diagnostic) {
+	entries := f.entries()
+	views := make([]referenceView, 0, len(entries))
+	var ds []diag.Diagnostic
+
+	dx := float64(modelBounds.Max.X - modelBounds.Min.X)
+	dy := float64(modelBounds.Max.Y - modelBounds.Min.Y)
+	dz := float64(modelBounds.Max.Z - modelBounds.Min.Z)
+	midX := float64(modelBounds.Min.X+modelBounds.Max.X) * 0.5
+	midY := float64(modelBounds.Min.Y+modelBounds.Max.Y) * 0.5
+	midZ := float64(modelBounds.Min.Z+modelBounds.Max.Z) * 0.5
+
+	for i, e := range entries {
+		img, err := readImage(e.path)
+		if err != nil {
+			ds = append(ds, diag.Diagnostic{
+				Severity: diag.Error, Code: diag.CodeReferenceInvalid, Stage: diag.StageCompare, File: e.path, Field: "ref-" + e.view,
+				Message: fmt.Sprintf("cannot read the %s reference image: %v", e.view, err),
+				Fix:     "point -ref-" + e.view + " at a readable PNG or JPEG file",
+			})
+			continue
+		}
+		rect := img.Bounds()
+		if rect.Dx() > scene.ReferenceMaxSide || rect.Dy() > scene.ReferenceMaxSide {
+			ds = append(ds, diag.Diagnostic{
+				Severity: diag.Error, Code: diag.CodeReferenceInvalid, Stage: diag.StageCompare, File: e.path, Field: "ref-" + e.view,
+				Message: fmt.Sprintf("the image %s is %dx%d, more than %d px a side", e.path, rect.Dx(), rect.Dy(), scene.ReferenceMaxSide),
+				Fix:     fmt.Sprintf("downscale the image to at most %d px a side", scene.ReferenceMaxSide),
+			})
+			continue
+		}
+		mask, _ := media.ReferenceMask(img, rect, nil)
+		minX, minY, maxX, maxY, ok := maskBounds(mask)
+		if !ok {
+			ds = append(ds, diag.Diagnostic{
+				Severity: diag.Error, Code: diag.CodeReferenceInvalid, Stage: diag.StageCompare, File: e.path, Field: "ref-" + e.view,
+				Message: fmt.Sprintf("the %s reference image %s has no foreground silhouette", e.view, e.path),
+				Fix:     "give the image an alpha channel or a uniform background colour around the subject",
+			})
+			continue
+		}
+
+		refW := float64(maxX - minX)
+		refH := float64(maxY - minY)
+		var modelR, modelU float64
+		var anchorPx []float64
+		var anchorPt []float64
+		switch e.view {
+		case scene.ViewFront, scene.ViewBack:
+			modelR, modelU = dx, dy
+			anchorPx = []float64{float64(minX+maxX) * 0.5, float64(maxY)}
+			anchorPt = []float64{midX, float64(modelBounds.Min.Y), midZ}
+		case scene.ViewRight, scene.ViewLeft:
+			modelR, modelU = dz, dy
+			anchorPx = []float64{float64(minX+maxX) * 0.5, float64(maxY)}
+			anchorPt = []float64{midX, float64(modelBounds.Min.Y), midZ}
+		default: // top, bottom
+			modelR, modelU = dx, dz
+			anchorPx = []float64{float64(minX+maxX) * 0.5, float64(minY+maxY) * 0.5}
+			anchorPt = []float64{midX, midY, midZ}
+		}
+
+		var mpp float64
+		if f.height > 0 {
+			if e.view == scene.ViewTop || e.view == scene.ViewBottom {
+				if dy > 1e-9 && modelU > 1e-9 {
+					mpp = (modelU * (f.height / dy)) / refH
+				} else {
+					mpp = f.height / refH
+				}
+			} else {
+				mpp = f.height / refH
+			}
+		} else {
+			var mppR, mppU float64
+			if modelR > 1e-9 {
+				mppR = modelR / refW
+			}
+			if modelU > 1e-9 {
+				mppU = modelU / refH
+			}
+			mpp = max(mppR, mppU)
+			if !(mpp > 0) {
+				mpp = 1.0 / max(refW, refH)
+			}
+		}
+
+		views = append(views, referenceView{
+			index: i,
+			spec: scene.ReferenceView{
+				View:           e.view,
+				Image:          e.path,
+				MetresPerPixel: mpp,
+				Anchor: scene.ReferenceAnchor{
+					Pixel: anchorPx,
+					Point: anchorPt,
+				},
+			},
+			img:  img,
+			rect: rect,
+			mask: mask,
+		})
+	}
+	return views, ds
+}
+
+func maskBounds(m media.Mask) (minX, minY, maxX, maxY int, ok bool) {
+	minX, minY = m.W, m.H
+	for y := range m.H {
+		row := y * m.W
+		for x := range m.W {
+			if m.Bits[row+x] {
+				if x < minX {
+					minX = x
+				}
+				if x+1 > maxX {
+					maxX = x + 1
+				}
+				if y < minY {
+					minY = y
+				}
+				if y+1 > maxY {
+					maxY = y + 1
+				}
+				ok = true
+			}
+		}
+	}
+	return minX, minY, maxX, maxY, ok
+}
+
+func isStandaloneModelPath(p string) bool {
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".glb", ".gltf", ".obj", ".stl":
+		return true
+	}
+	return false
+}
+
+func compareStem(inPath string) string {
+	switch {
+	case isSculptPath(inPath):
+		return strings.TrimSuffix(sceneBase(inPath), ".sculpt")
+	case isCADFile(inPath):
+		return strings.TrimSuffix(sceneBase(inPath), ".cad")
+	case isAssemblyFile(inPath):
+		return strings.TrimSuffix(sceneBase(inPath), ".assembly")
+	case isStandaloneModelPath(inPath):
+		return strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+	default:
+		return sceneBase(inPath)
+	}
+}
+
 func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		target string
 		asJSON bool
+		direct directRefFlags
 	)
 	fs.StringVar(&out, "o", "", "output overlay sheet PNG `file` (default out/<input name>-compare.png)")
-	fs.StringVar(&target, "target", "", "compare only this scene object `id` and its descendants (scenes only); use it when the scene has a ground or backdrop")
+	fs.StringVar(&target, "target", "", "compare only this object or part `id` and its descendants (scenes, CAD, assemblies and models); use it when a scene has a ground or backdrop")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	direct.register(fs)
 	return func(args []string) error {
-		if len(args) != 2 {
-			return usagef("compare takes a scene or sculpt file and a reference file, got %d arguments", len(args))
+		if err := direct.validate(); err != nil {
+			return err
 		}
-		inPath, refPath := args[0], args[1]
+		useDirect := direct.any()
+		var inPath, refPath string
+		switch {
+		case useDirect:
+			if len(args) != 1 {
+				return usagef("compare with -ref-* flags takes one input file, got %d arguments", len(args))
+			}
+			inPath = args[0]
+		case len(args) == 2:
+			inPath, refPath = args[0], args[1]
+		default:
+			return usagef("compare takes an input file and a *.reference.yaml file (or one input file with -ref-front/-ref-side/... flags), got %d arguments", len(args))
+		}
 		lower := strings.ToLower(inPath)
-		isSculpt := strings.HasSuffix(lower, ".sculpt.yaml") || strings.HasSuffix(lower, ".sculpt.yml")
-		if strings.HasSuffix(lower, ".reference.yaml") {
-			return usagef("%q is a reference file: pass the scene or sculpt file first and the reference second", inPath)
+		isSculpt := isSculptPath(inPath)
+		isCAD := isCADFile(inPath)
+		isAssembly := isAssemblyFile(inPath)
+		isModel := isStandaloneModelPath(inPath)
+		if strings.HasSuffix(lower, ".reference.yaml") || strings.HasSuffix(lower, ".reference.yml") {
+			return usagef("%q is a reference file: pass the model, scene, CAD, assembly or sculpt file first and the reference second", inPath)
 		}
 		if isSculpt && target != "" {
 			return usagef("-target picks a scene object; a sculpt is compared whole")
 		}
 		if out == "" {
-			stem := sceneBase(inPath)
-			if isSculpt {
-				stem = strings.TrimSuffix(stem, ".sculpt")
-			}
-			out = filepath.Join("out", stem+"-compare.png")
+			out = filepath.Join("out", compareStem(inPath)+"-compare.png")
 		}
 		doc := compareResult{
 			result:    result{Version: jsonVersion, Command: "compare"},
@@ -157,25 +389,45 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			GOARCH:    runtime.GOARCH,
 			Views:     []compareView{},
 		}
-		refData, err := os.ReadFile(refPath)
-		if err != nil {
-			return err
-		}
-		refDoc, ds := scene.ParseReference(refPath, refData)
-		doc.Diagnostics = append(doc.Diagnostics, ds...)
-		if refDoc == nil {
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		views, ds := loadReferenceViews(refPath, refData, refDoc)
-		doc.Diagnostics = append(doc.Diagnostics, ds...)
-		if diag.HasErrors(doc.Diagnostics) {
-			return a.finish(asJSON, &doc, &doc.result)
+
+		var (
+			refData []byte
+			views   []referenceView
+			ds      []diag.Diagnostic
+		)
+		if !useDirect {
+			var err error
+			refData, err = os.ReadFile(refPath)
+			if err != nil {
+				return err
+			}
+			var refDoc *scene.ReferenceDoc
+			refDoc, ds = scene.ParseReference(refPath, refData)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if refDoc == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			views, ds = loadReferenceViews(refPath, refData, refDoc)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(doc.Diagnostics) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
 		}
 
-		var m compareModel
-		if isSculpt {
+		var (
+			m   compareModel
+			err error
+		)
+		switch {
+		case isSculpt:
 			m, ds, err = loadSculptModel(inPath)
-		} else {
+		case isCAD:
+			m, ds, err = loadCADModel(inPath, target)
+		case isAssembly:
+			m, ds, err = loadAssemblyCompareModel(inPath, target)
+		case isModel:
+			m, ds, err = loadStandaloneCompareModel(inPath, target)
+		default:
 			m, ds, err = loadSceneModel(inPath, target)
 		}
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
@@ -186,6 +438,14 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		defer m.close()
+
+		if useDirect {
+			views, ds = direct.loadViews(m.bounds())
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if diag.HasErrors(doc.Diagnostics) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
 
 		tiles := make([]*image.RGBA, 0, len(views))
 		labels := make([]string, 0, len(views))
@@ -199,18 +459,31 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
+			diagFile := refPath
 			field := fmt.Sprintf("views[%d]", rv.index)
+			imgField := field + ".image"
+			if useDirect {
+				diagFile = rv.spec.Image
+				field = "ref-" + rv.spec.View
+				imgField = field
+			}
 			share := float64(rv.mask.Count()) / float64(w*h)
 			if share < compareMaskMin || share > compareMaskMax {
-				line, col := loaderr.FindField(refData, field+".image")
+				var line, col int
+				if !useDirect {
+					line, col = loaderr.FindField(refData, imgField)
+				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning, Code: diag.CodeReferenceMask, Stage: diag.StageCompare, File: refPath, Line: line, Column: col, Field: field + ".image",
+					Severity: diag.Warning, Code: diag.CodeReferenceMask, Stage: diag.StageCompare, File: diagFile, Line: line, Column: col, Field: imgField,
 					Message: fmt.Sprintf("the %s reference's silhouette covers %.1f%% of its rectangle, so the background was probably not separated from the subject", rv.spec.View, share*100),
 					Fix:     "give the image an alpha channel, set background to the colour around the subject, or close the subject's outline so the background fill cannot leak inside",
 				})
 			}
 			if empty := mask.Count() == 0; empty || mask.TouchesBorder() {
-				line, col := loaderr.FindField(refData, field)
+				var line, col int
+				if !useDirect {
+					line, col = loaderr.FindField(refData, field)
+				}
 				what := "the model"
 				if target != "" {
 					what = fmt.Sprintf("%q", target)
@@ -221,11 +494,11 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 					msg = fmt.Sprintf("none of %s falls inside the %s view, so nothing was compared", what, rv.spec.View)
 					fix = "check that anchor.pixel is inside the rectangle (it counts from rect's top-left corner), that anchor.point lies on the model, and that metresPerPixel is metres, not millimetres or centimetres"
 				}
-				if target == "" && !isSculpt {
+				if target == "" && !isSculpt && !isCAD && !isAssembly && !isModel {
 					fix += "; pass -target with the subject's id when the scene has a ground or backdrop"
 				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning, Code: diag.CodeReferenceClipped, Stage: diag.StageCompare, File: refPath, Line: line, Column: col, Field: field,
+					Severity: diag.Warning, Code: diag.CodeReferenceClipped, Stage: diag.StageCompare, File: diagFile, Line: line, Column: col, Field: field,
 					Message: msg,
 					Fix:     fix,
 				})
@@ -372,6 +645,202 @@ func (s *sculptModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *
 }
 
 func (s *sculptModel) close() {}
+
+// cadModel compares a compiled *.cad.yaml assembly via exact double-precision orthographic triangle rasterization.
+type cadModel struct {
+	asm     *cad.CompiledAssembly
+	depth   []float64
+	partIdx []int32
+}
+
+func loadCADModel(path, target string) (compareModel, []diag.Diagnostic, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	parsed, ds := cad.Parse(path, raw)
+	if diag.HasErrors(ds) || parsed == nil {
+		return nil, ds, nil
+	}
+	asm, compDiags := cad.Compile(parsed)
+	ds = append(ds, compDiags...)
+	if diag.HasErrors(ds) || asm == nil {
+		return nil, ds, nil
+	}
+	if target != "" {
+		var kept []cad.CompiledPart
+		b := cad.EmptyBBox()
+		for _, p := range asm.Parts {
+			if p.Name == target || strings.HasPrefix(p.Name, target+"/") {
+				kept = append(kept, p)
+				b.ExpandBox(p.Bounds)
+			}
+		}
+		if len(kept) == 0 {
+			return nil, ds, usagef("-target: no CAD part named %q", target)
+		}
+		filtered := *asm
+		filtered.Parts = kept
+		filtered.Bounds = b
+		asm = &filtered
+	}
+	if len(asm.Parts) == 0 || asm.Bounds.IsEmpty() {
+		return nil, append(ds, emptyRenderDiag(path, nil, render.Stats{})), nil
+	}
+	return &cadModel{asm: asm}, ds, nil
+}
+
+func (c *cadModel) bounds() math3d.AABB { return c.asm.AABB() }
+
+func (c *cadModel) silhouette(cam *scene3d.Camera, w, h int) (media.Mask, error) {
+	bits, depth, partIdx := c.asm.Silhouette(cam, w, h)
+	c.depth = depth
+	c.partIdx = partIdx
+	return media.Mask{W: w, H: h, Bits: bits}, nil
+}
+
+func (c *cadModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *comparePart {
+	idx := px.Y*w + px.X
+	if idx < 0 || idx >= len(c.partIdx) || c.partIdx[idx] < 0 {
+		return nil
+	}
+	pi := int(c.partIdx[idx])
+	t := c.depth[idx]
+	part := &comparePart{Object: c.asm.Parts[pi].Name}
+	if !math.IsNaN(t) {
+		o, d := scene.OrthoPixelRay(cam, w, h, float64(px.X)+0.5, float64(px.Y)+0.5)
+		p := [3]float64{o[0] + d[0]*t, o[1] + d[1]*t, o[2] + d[2]*t}
+		part.Point = &scene.Vec{r4f(p[0]), r4f(p[1]), r4f(p[2])}
+	}
+	return part
+}
+
+func (c *cadModel) close() {}
+
+// loadAssemblyCompareModel compiles a *.assembly.yaml into a *scene.Scene for silhouette comparison,
+// tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries)
+// without running expensive procedural PBR texture synthesis.
+func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagnostic, error) {
+	raw, err := os.ReadFile(inPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	asmDoc, ds := scene.ParseAssembly(inPath, raw)
+	if diag.HasErrors(ds) || asmDoc == nil {
+		return nil, ds, nil
+	}
+	baseDir := filepath.Dir(inPath)
+	resolvePartPath := func(rel string) string {
+		if filepath.IsAbs(rel) {
+			return rel
+		}
+		return filepath.Join(baseDir, filepath.FromSlash(rel))
+	}
+	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+	for _, part := range asmDoc.Parts {
+		var (
+			sc     *scene.Scene
+			pdiags []diag.Diagnostic
+		)
+		// Strip material/bake flags when loading for silhouette comparison only.
+		geomPart := part
+		geomPart.Material = ""
+		geomPart.BakePBR = false
+		switch {
+		case part.Sculpt != "":
+			sc, pdiags, _, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), geomPart)
+		case part.CAD != "":
+			sc, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD))
+		default:
+			sc, pdiags, _, err = loadBakeInput(resolvePartPath(part.Model))
+		}
+		ds = append(ds, pdiags...)
+		if err != nil {
+			return nil, ds, fmt.Errorf("part %q: %w", part.ID, err)
+		}
+		if diag.HasErrors(pdiags) || sc == nil || sc.Built == nil {
+			return nil, ds, nil
+		}
+		// Attribute drawables cleanly to the assembly part ID.
+		multi := len(sc.Built.Drawables) > 1
+		for _, d := range sc.Built.Drawables {
+			if d == nil {
+				continue
+			}
+			if !multi || d.Object == "" || d.Object == part.ID {
+				d.Object = part.ID
+			} else {
+				d.Object = part.ID + "/" + d.Object
+			}
+		}
+		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
+	}
+	mergedSc, _, err := scene.MergeAssemblyParts(asmDoc.Name, loadedParts)
+	if err != nil {
+		return nil, ds, err
+	}
+	syncBuiltMeshIDs(mergedSc.Built)
+	var nextMat uint32
+	for _, d := range mergedSc.Built.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			d.Parts[pi].MaterialID = nextMat
+			nextMat++
+		}
+	}
+	mergedSc.Built.Materials = int(nextMat)
+	return newSceneCompareModel(inPath, mergedSc, target, ds)
+}
+
+// loadStandaloneCompareModel loads a standalone .glb/.gltf/.obj/.stl model for silhouette comparison,
+// preserving named glTF child nodes as drawable Object IDs so regions attribute to model sub-objects.
+func loadStandaloneCompareModel(inPath, target string) (compareModel, []diag.Diagnostic, error) {
+	sc, ds, _, err := loadBakeInput(inPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		return nil, ds, nil
+	}
+	// If the model contains named child nodes (e.g. a multi-part .glb), attribute drawables to those node names.
+	for _, d := range sc.Built.Drawables {
+		if d == nil || d.Node == nil || d.Node.Name == "" {
+			continue
+		}
+		if d.Node.Name != "main" {
+			d.Object = d.Node.Name
+			if sc.Built.Objects == nil {
+				sc.Built.Objects = map[string]*scene3d.Node{}
+			}
+			if _, exists := sc.Built.Objects[d.Node.Name]; !exists {
+				sc.Built.Objects[d.Node.Name] = d.Node
+			}
+		}
+	}
+	return newSceneCompareModel(inPath, sc, target, ds)
+}
+
+func newSceneCompareModel(path string, sc *scene.Scene, target string, ds []diag.Diagnostic) (compareModel, []diag.Diagnostic, error) {
+	restore := func() {}
+	if target != "" {
+		var err error
+		if restore, err = scene.ApplyVisibility(sc.Built, []string{target}, nil); err != nil {
+			return nil, ds, usagef("-target: %v", err)
+		}
+	}
+	box, ok, err := scene.TargetBounds(sc.Built, target)
+	if err != nil {
+		restore()
+		return nil, ds, usagef("-target: %v", err)
+	}
+	if !ok {
+		restore()
+		return nil, append(ds, emptyRenderDiag(path, nil, render.Stats{})), nil
+	}
+	return &sceneModel{sc: sc, box: box, ids: objectIDColors(sc.Built), restore: restore}, ds, nil
+}
 
 // sceneModel compares a scene through its exact, single-sampled object-ID pass.
 type sceneModel struct {

@@ -30,7 +30,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **无头 CPU 渲染**：支持 MSAA、FXAA、HDR/OpenEXR 多通道 AOV、多种着色与叠加、全景、运动模糊，以及带降噪的离线 CPU 路径追踪。
 - **精确定位诊断**：在渲染前捕获单位错误、零件悬空、IK 越界、循环断口和游戏资产预算超限。
 - **声明式 SDF 雕刻**：从 `*.sculpt.yaml` 提取水密有机或硬表面网格，支持平滑融合、锐利折痕、表面细节层、贴图烘焙与自动蒙皮。
-- **参考图对比与拟合**：按 `*.reference.yaml` 固定比例对比正交轮廓，并通过确定性有界搜索拟合雕刻参数。
+- **参考图对比与拟合**：对照 `*.reference.yaml` 或直接 `-ref-front`/`-ref-side` 参考图衡量场景、雕刻、CAD 模型、混合装配及 `.glb`/`.obj`/`.stl` 资产的正交轮廓，并通过确定性有界搜索拟合雕刻或 CAD 参数。
 - **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、材质球预览，以及 `.glb`/`.obj`/`.stl` 导入导出。
 - **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型，确定性地渲染 `*image.RGBA`。
 
@@ -67,7 +67,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj` 与 `.stl`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
-| `compare`、`fit` | 对照 `*.reference.yaml` 衡量轮廓偏差并拟合雕刻参数。 |
+| `compare`、`fit` | 对照 `*.reference.yaml` 或直接 `-ref-*` 图片衡量轮廓偏差并拟合雕刻或 CAD 参数。 |
 | `schema` | 输出场景格式的 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。

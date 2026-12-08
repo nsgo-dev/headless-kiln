@@ -570,31 +570,47 @@ kiln diff [flags] <a.png> <b.png>
 Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts.
 
 ```sh
-kiln compare [flags] <scene.yaml | file.sculpt.yaml> <file.reference.yaml>
+kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assembly.yaml | model.glb|.obj|.stl> [file.reference.yaml]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output overlay sheet PNG file (default out/\<input name>-compare.png) |
-| `-target id` |  | compare only this scene object id and its descendants (scenes only); use it when the scene has a ground or backdrop |
+| `-ref-back file` |  | direct back-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-bottom file` |  | direct bottom-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-front file` |  | direct front-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-height metres` |  | optional physical model height in metres to pin scale for direct -ref-\* images |
+| `-ref-left file` |  | direct left-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-right file` |  | direct right-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-side file` |  | alias for -ref-right: direct side-view orthographic reference PNG/JPEG file |
+| `-ref-top file` |  | direct top-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-target id` |  | compare only this object or part id and its descendants (scenes, CAD, assemblies and models); use it when a scene has a ground or backdrop |
 
 ## kiln fit
 
-Fit chosen numbers of a sculpt to the silhouettes of a reference file by a deterministic bounded search, and write them back into a copy of the file.
+Fit chosen numbers of a sculpt or CAD file to the silhouettes of reference images by a deterministic bounded search, and write them back into a copy of the file.
 
 ```sh
-kiln fit [flags] <file.sculpt.yaml>
+kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-evals evaluations` | `400` | most evaluations (1-20000) the search may make, its only bound besides convergence |
-| `-o file` |  | output sculpt file (default out/\<name>.fit.sculpt.yaml); it may be the input, which is then rewritten |
-| `-ref file` |  | reference file (\*.reference.yaml) whose views the sculpt is fitted to (required) |
+| `-o file` |  | output file (default out/\<name>.fit.sculpt.yaml or out/\<name>.fit.cad.yaml); it may be the input, which is then rewritten |
+| `-ref file` |  | reference file (\*.reference.yaml) whose views the model is fitted to (alternative to direct -ref-\* flags) |
+| `-ref-back file` |  | direct back-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-bottom file` |  | direct bottom-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-front file` |  | direct front-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-height metres` |  | optional physical model height in metres to pin scale for direct -ref-\* images |
+| `-ref-left file` |  | direct left-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-right file` |  | direct right-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-ref-side file` |  | alias for -ref-right: direct side-view orthographic reference PNG/JPEG file |
+| `-ref-top file` |  | direct top-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-size pixels` | `128` | longest side in pixels (32-512) of the masks the search compares; the reference is downsampled to it |
-| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: its field path and the most it may change, in metres or degrees for rot, such as primitives\[3\].pos:0.05 or primitives\[2\].points\[\*\].radius:0.01; repeatable, at least one, at most 64 numbers in all |
+| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: a sculpt field path (primitives\[3\].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts\[0\].height:5); repeatable, at least one, at most 64 numbers in all |
 
 ## kiln inspect
 
