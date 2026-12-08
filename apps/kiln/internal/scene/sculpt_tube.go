@@ -37,6 +37,9 @@ type tubeSeg struct {
 	sa, sb [3]float64
 	ba, ds [3]float64
 	b2     float64
+	// sec is the cross-section, and qa and qb the edge rounding of a lens or ellipse at each end (0 for a stadium).
+	sec    uint8
+	qa, qb float64
 }
 
 // newTubeSeg is the sub-segment from a to b with those end values.
@@ -60,10 +63,16 @@ type compiledTube struct {
 	rmax   float64
 	tips   [2]float64
 	closed bool
+	// section is the cross-section and edge the fraction of the radius its rim keeps, for a lens or ellipse.
+	section uint8
+	edge    float64
 }
 
 // dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
 func (s *tubeSeg) dist(x, y, z float64) float64 {
+	if s.sec != tubeStadium {
+		return s.distSection(x, y, z)
+	}
 	pax, pay, paz := x-s.a[0], y-s.a[1], z-s.a[2]
 	bax, bay, baz := s.ba[0], s.ba[1], s.ba[2]
 	b2 := s.b2
@@ -130,7 +139,11 @@ func (s *tubeSeg) segDist(x, y, z float64) float64 {
 // interval bounds the sub-segment's distance over the ball of radius r about (x, y, z). The distance lies between the centre-line distance less the radius and half-width and the centre-line distance less the radius, whatever the twist, and the centre-line distance changes by at most 1 per metre.
 func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 	seg := s.segDist(x, y, z)
-	return math.Max(0, seg-r) - (math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb)), seg + r - math.Min(s.ra, s.rb)
+	lo = math.Max(0, seg-r) - (math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb))
+	if s.sec != tubeStadium {
+		return lo, s.sectionHi(x, y, z, r, seg)
+	}
+	return lo, seg + r - math.Min(s.ra, s.rb)
 }
 
 // chunkLower is a lower bound of the distance of every sub-segment of c over the ball of radius r about (x, y, z).
@@ -221,7 +234,7 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		{"pos", p.Pos != [3]float64{}}, {"radius", p.Radius != 0}, {"radiusB", p.RadiusB != 0}, {"tubeRadius", p.TubeRadius != 0},
 		{"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"round", p.Round != 0}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}},
 	} {
-		if p.sets(fv.key, fv.set) {
+		if p.sets(fv.key, fv.set) && !(p.generated && fv.key == "radius") {
 			return nil, sculptFieldErr(field(fv.key), "a tube reads its shape from points (each a pos, radius, width and twist), not %s; move it into the points", fv.key)
 		}
 	}
@@ -260,6 +273,20 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	}
 	if p.Closed && dist3(p.Points[n-1].Pos, p.Points[0].Pos) < sculptTubeMinGap {
 		return nil, sculptFieldErr(field("points", n-1, "pos"), "is within %g m of points[0]; a closed tube joins its last point back to the first, so drop the repeated last point", sculptTubeMinGap)
+	}
+	sec, err := tubeSection(field("section"), p.Section)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkEdge(field("edge"), p.Edge); err != nil {
+		return nil, err
+	}
+	edge := sculptDefaultEdge
+	if p.Edge != nil {
+		if sec == tubeStadium {
+			return nil, sculptFieldErrFix(field("edge"), "set section: lens or ellipse, or drop edge", "a stadium section is rounded by its radius, so it has no edge")
+		}
+		edge = *p.Edge
 	}
 	var up [3]float64
 	if p.Up != nil {
@@ -444,7 +471,10 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		sides[k] = unit3(rotateAboutAxis(sides[k], samples[k].tan, angle))
 	}
 
-	t := &compiledTube{closed: p.Closed}
+	t := &compiledTube{closed: p.Closed, section: sec}
+	if sec != tubeStadium {
+		t.edge = edge
+	}
 	for _, q := range p.Points {
 		t.rmax = math.Max(t.rmax, q.Radius)
 	}
@@ -455,6 +485,9 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	for k := range t.segs {
 		a, b := &samples[k], &samples[k+1]
 		t.segs[k] = newTubeSeg(a.pos, b.pos, a.r, b.r, a.w, b.w, sides[k], sides[k+1])
+		if sec != tubeStadium {
+			t.segs[k].sec, t.segs[k].qa, t.segs[k].qb = sec, edge*a.r, edge*b.r
+		}
 	}
 	for from := 0; from < len(t.segs); from += sculptTubeChunk {
 		to := min(from+sculptTubeChunk, len(t.segs))

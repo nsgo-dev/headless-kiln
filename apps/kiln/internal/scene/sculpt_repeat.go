@@ -202,7 +202,7 @@ func repeatPivot(p *SculptPrimitive) [3]float64 {
 	return p.Pos
 }
 
-// expandSculptPrimitives validates every repeat and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. frameOf gives primitive i's frame transform, which applies after the repeat: a repeat steps in frame coordinates. A tube's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot.
+// expandSculptPrimitives validates every repeat and every tube written with from, and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. frameOf gives primitive i's frame transform, which applies after the repeat: a repeat steps in frame coordinates. A tube's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot.
 func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error)) ([]expandedPrim, error) {
 	total := 0
 	lastRepeat := -1
@@ -216,10 +216,18 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		}
 		total++
 	}
+	profiles, err := compileSculptProfiles(doc)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]expandedPrim, 0, min(total, SculptMaxExpandedPrimitives))
 	for i := range doc.Primitives {
 		p := doc.Primitives[i]
 		path := loaderr.Path("primitives", i)
+		// A tube written with from becomes the tube of the points it generates before anything reads its points: its repeat pivots about their centroid and scales their radii.
+		if err := resolveTubeParams(path, &p, profiles); err != nil {
+			return nil, err
+		}
 		frame, err := frameOf(i, &p)
 		if err != nil {
 			return nil, err

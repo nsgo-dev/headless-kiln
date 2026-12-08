@@ -54,6 +54,8 @@ type SculptDoc struct {
 	// Poses maps a pose name to the frames it changes, each entry replacing the pos or rot it sets.
 	Poses      map[string]map[string]SculptFramePose `yaml:"poses"`
 	Primitives []SculptPrimitive                     `yaml:"primitives"`
+	// Profiles are named radius, width and twist curves with a section and edge that a tube written with from takes with its profile key, replacing the built-in profile of the same name (sculpt_tube_profile.go).
+	Profiles []SculptTubeProfile `yaml:"profiles"`
 	// Pose names the entry of Poses CompileSculpt applies ("" for none), set by kiln sculpt -pose rather than by the file.
 	Pose string `yaml:"-"`
 }
@@ -99,33 +101,50 @@ type SculptPrimitive struct {
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
 	ColorBlend *float64   `yaml:"colorBlend"` // colour and material blend radius (metres); nil uses doc ColorBlend, then K
 	Pos        [3]float64 `yaml:"pos"`        // center for sphere/ellipsoid/box/torus
-	Radius     float64    `yaml:"radius"`     // sphere/capsule/torus major radius
-	RadiusB    float64    `yaml:"radiusB"`    // optional end radius for tapered capsule (0 uses Radius)
-	TubeRadius float64    `yaml:"tubeRadius"` // torus minor radius
-	Radii      [3]float64 `yaml:"radii"`      // ellipsoid half-axes
-	Size       [3]float64 `yaml:"size"`       // box full dimensions
-	Round      float64    `yaml:"round"`      // optional box rounding bevel radius
-	A          [3]float64 `yaml:"a"`          // capsule start point
-	B          [3]float64 `yaml:"b"`          // capsule end point
-	Mirror     *bool      `yaml:"mirror"`     // override doc mirror for this primitive
-	Material   string     `yaml:"material"`   // optional name from SculptDoc.Materials; "" uses the document's material
-	Color      string     `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
-	Bone       string     `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
-	MirrorBone string     `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
-	Group      string     `yaml:"group"`      // optional name from SculptDoc.Groups the primitive folds into; its k and op then blend it within the group
-	Frame      string     `yaml:"frame"`      // optional name from SculptDoc.Frames whose coordinates the primitive is written in; "" uses its group's frame, then sculpt space
+	Radius     float64    `yaml:"-"`          // sphere/capsule/torus major radius, a tube's constant radius; ParseSculpt sets it from the file's radius when that is a number
+	// RadiusIn is the file's radius, a number or, on a tube written with from, [t, value] keys.
+	RadiusIn   SculptCurve `yaml:"radius"`
+	RadiusB    float64     `yaml:"radiusB"`    // optional end radius for tapered capsule (0 uses Radius)
+	TubeRadius float64     `yaml:"tubeRadius"` // torus minor radius
+	Radii      [3]float64  `yaml:"radii"`      // ellipsoid half-axes
+	Size       [3]float64  `yaml:"size"`       // box full dimensions
+	Round      float64     `yaml:"round"`      // optional box rounding bevel radius
+	A          [3]float64  `yaml:"a"`          // capsule start point
+	B          [3]float64  `yaml:"b"`          // capsule end point
+	Mirror     *bool       `yaml:"mirror"`     // override doc mirror for this primitive
+	Material   string      `yaml:"material"`   // optional name from SculptDoc.Materials; "" uses the document's material
+	Color      string      `yaml:"color"`      // optional hex #rrggbb overriding the material colour for this primitive only
+	Bone       string      `yaml:"bone"`       // optional bone from SculptDoc.Bones the primitive's surface follows
+	MirrorBone string      `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
+	Group      string      `yaml:"group"`      // optional name from SculptDoc.Groups the primitive folds into; its k and op then blend it within the group
+	Frame      string      `yaml:"frame"`      // optional name from SculptDoc.Frames whose coordinates the primitive is written in; "" uses its group's frame, then sculpt space
 	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
 	// Points, Up and Closed are a tube's: the control points its centre line passes through, the reference for its cross-section's orientation at the first point, and whether the last point joins back to the first. Every other shape refuses them.
 	Points []SculptTubePoint `yaml:"points"`
 	Up     *[3]float64       `yaml:"up"`
 	Closed bool              `yaml:"closed"`
+	// From, To or Dir and Length, Bend and Segments write a tube without points: kiln places Segments control points (8 when 0) evenly along the curve from From to To (or along Dir for Length metres), its tip moved by Bend's part across that line, and takes their radius, width and twist from the curves RadiusIn, Width and Twist over the fraction t of the length, and from Profile, the name of a profile, for the keys the tube leaves out (sculpt_tube_profile.go).
+	From     *[3]float64 `yaml:"from"`
+	To       *[3]float64 `yaml:"to"`
+	Dir      *[3]float64 `yaml:"dir"`
+	Length   float64     `yaml:"length"`
+	Bend     [3]float64  `yaml:"bend"`
+	Segments int         `yaml:"segments"`
+	Width    SculptCurve `yaml:"width"`
+	Twist    SculptCurve `yaml:"twist"`
+	Profile  string      `yaml:"profile"`
+	// Section is a tube's cross-section, stadium (the default), ellipse or lens, and Edge the half-thickness of a lens's rim, and the rounding of an ellipse's outline and of both one's ends, as a fraction of the radius (sculptDefaultEdge when nil).
+	Section string   `yaml:"section"`
+	Edge    *float64 `yaml:"edge"`
 	// Snap moves the primitive to a set distance from the solid the primitives before it built: its pos, a capsule's a (b following by the same offset), or every point of a tube.
 	Snap *SculptSnap `yaml:"snap"`
 	// Repeat expands the primitive into copies with stepped offset, rotation, scale and colour (sculpt_repeat.go), each taking the primitive's other keys.
 	Repeat *SculptRepeat `yaml:"repeat"`
 	// keys is the set of keys the primitive's mapping in the file sets, which ParseSculpt records so a key set to its zero value (`pos: [0, 0, 0]` on a tube, `closed: false` on a sphere) is refused like any other value; nil for a primitive built in code, which then counts a key as set when its value is not zero.
 	keys map[string]bool
+	// generated is whether resolveTubeParams made the tube's points from its from, to and profile keys rather than the file listing them.
+	generated bool
 }
 
 // sets reports whether the primitive sets key: the file names it, or its value is not zero (nonZero).
@@ -236,6 +255,11 @@ func ParseSculpt(file string, data []byte) (*SculptDoc, []diag.Diagnostic) {
 		return nil, ds
 	}
 	recordSculptKeys(data, &doc)
+	for i := range doc.Primitives {
+		if p := &doc.Primitives[i]; p.RadiusIn.Keys == nil {
+			p.Radius = p.RadiusIn.Num
+		}
+	}
 	if doc.Version != SculptVersion {
 		line, col := loaderr.FindField(data, "version")
 		return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Line: line, Column: col, Field: "version",
@@ -1184,19 +1208,35 @@ func SculptGroupDiagnostics(file string, data []byte, f *SculptField) []diag.Dia
 	return out
 }
 
-// tubeTipDiagnostic is the sculpt-thin-feature info about an open tube that is thick enough but tapers to an end thinner than two voxels: a tip is meant to be thin, so it is not a warning, but the grid rounds it off shorter than written.
+// tubeTipDiagnostic is the sculpt-thin-feature info about a tube that is thick enough but tapers to an open end thinner than two voxels, or whose lens section thins to a rim that fine: a tip or a rim is meant to be thin, so it is not a warning, but the grid rounds it off shorter or blunter than written.
 func (f *SculptField) tubeTipDiagnostic(file, field string, line, col int, cp *compiledPrim) (diag.Diagnostic, bool) {
-	if cp.tube == nil || cp.tube.closed {
+	if cp.tube == nil {
 		return diag.Diagnostic{}, false
 	}
 	var ends []string
-	for k, r := range cp.tube.tips {
-		if 2*r < sculptThinVoxels*f.voxel {
-			ends = append(ends, [2]string{"first", "last"}[k])
+	if !cp.tube.closed {
+		for k, r := range cp.tube.tips {
+			if 2*r < sculptThinVoxels*f.voxel {
+				ends = append(ends, [2]string{"first", "last"}[k])
+			}
 		}
 	}
-	if len(ends) == 0 {
+	rim := 2 * cp.tube.edge * cp.tube.rmax
+	thinRim := cp.tube.section == tubeLens && rim < sculptThinVoxels*f.voxel
+	if len(ends) == 0 && !thinRim {
 		return diag.Diagnostic{}, false
+	}
+	var msg, fix string
+	switch {
+	case len(ends) > 0:
+		msg = fmt.Sprintf("%s (%s tube) tapers at its %s point to less than two voxels of %.3g m at resolution %d, so the tip comes out rounded off and a little shorter than written", field, cp.op, strings.Join(ends, " and "), f.voxel, f.res)
+		if thinRim {
+			msg += fmt.Sprintf(", and its lens rim, at most %.3g m thick, comes out blunter", rim)
+		}
+		fix = "nothing, if the tip is meant to be fine; raise resolution for a sharper one"
+	default:
+		msg = fmt.Sprintf("%s (%s tube) has a lens rim at most %.3g m thick, less than two voxels of %.3g m at resolution %d, so the rim comes out blunter and a little narrower than written", field, cp.op, rim, f.voxel, f.res)
+		fix = "nothing, if the rim is meant to be fine; raise resolution to keep it, or edge to thicken it"
 	}
 	return diag.Diagnostic{
 		Severity: diag.Info,
@@ -1206,8 +1246,8 @@ func (f *SculptField) tubeTipDiagnostic(file, field string, line, col int, cp *c
 		Line:     line,
 		Column:   col,
 		Field:    field,
-		Message:  fmt.Sprintf("%s (%s tube) tapers at its %s point to less than two voxels of %.3g m at resolution %d, so the tip comes out rounded off and a little shorter than written", field, cp.op, strings.Join(ends, " and "), f.voxel, f.res),
-		Fix:      "nothing, if the tip is meant to be fine; raise resolution for a sharper one",
+		Message:  msg,
+		Fix:      fix,
 	}, true
 }
 

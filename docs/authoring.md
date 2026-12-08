@@ -437,6 +437,7 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `groups` | Optional blend groups, each a `name`, an `op` (`union`, the default, `subtract` or `intersect`), a `k` (the document's `smoothness` when absent) and a `colorBlend`, which say how the group as a whole joins the sculpt, and a `frame` for the members that set none; primitives join one with `group`. A union group can instead be a surface of its own with `surface: separate` (`fused`, the default, folds it into the sculpt's surface), as one shell of the whole group or, with `shells: member`, one shell per member, sampled at its own `resolution` (12 to 1024, the document's when absent) and smoothed by its own `smooth` (0 to 50 Taubin iterations, 0 when absent). At most 256; see [Blend groups](#blend-groups) and [Separate shells](#separate-shells). |
 | `frames` | Optional local coordinate systems, each a `name`, a `parent` naming a frame listed before it, a `pos`, a `rot` and a uniform `scale`, that primitives, groups and bones are written in with `frame`. At most 256; see [Frames and poses](#frames-and-poses). |
 | `poses` | Optional named poses, each a map of frame names to the `rot` and `pos` that replace the frame's own while `kiln sculpt -pose <name>` builds the mesh. |
+| `profiles` | Optional named tube profiles, each a `name` and any of `radius`, `width`, `twist`, `section` and `edge`, that a tube written with `from` takes with `profile`; one named `leaf`, `quill`, `horn` or `blade` replaces the built-in profile of that name. At most 256; see [Tubes and ribbons](#tubes-and-ribbons). |
 | `primitives` | The shapes, combined in order into one solid. |
 
 Each primitive has a `shape` and the keys that shape reads:
@@ -448,7 +449,7 @@ Each primitive has a `shape` and the keys that shape reads:
 | `capsule` | `a` and `b` (the segment's ends), `radius` at `a`, and `radiusB` at `b` for a tapered capsule (`radius` when absent) |
 | `box` | `pos`, `size` (full dimensions), `round` (the bevel radius added around it, 0 when absent) |
 | `torus` | `pos`, `radius` (centre of the tube, in the XZ plane before any `rot`), `tubeRadius` |
-| `tube` | `points`, 2 to 256, each a `pos` the centre line passes through, a `radius`, a `width` (0 when absent) and a `twist` in radians (0 when absent); `up` and `closed` are optional; see [Tubes and ribbons](#tubes-and-ribbons) |
+| `tube` | `points`, 2 to 256, each a `pos` the centre line passes through, a `radius`, a `width` (0 when absent) and a `twist` in radians (0 when absent); or instead `from`, then `to` or `dir` and `length`, with `radius`, `width` and `twist` as numbers or `[t, value]` keys, `bend`, `segments` and `profile`; `section`, `edge`, `up` and `closed` are optional; see [Tubes and ribbons](#tubes-and-ribbons) |
 
 - `op` is `union` (the default), `subtract`, `intersect` or `paint`. The primitives fold into the solid in file order, so the first must be a union: it starts the solid, and kiln refuses a first `subtract`, `intersect` or `paint`. A `paint` colours the surface inside its shape without moving it; see [Paint](#paint).
 - `k` blends this primitive into the solid over k metres instead of `smoothness`. A smooth union also swells the surface by up to k/4 where shapes meet, and a smooth subtract rounds the cut's rim.
@@ -697,7 +698,7 @@ primitives:
 
 - A frame's world transform is its parent's, then `pos`, then `rot`, then `scale`: a point p in the frame is at parent(pos + R · scale · p).
 - Every position and direction of a framed primitive is read in its frame: `pos`, `a`, `b`, a tube's points and `up`, a snap's `dir`, and a repeat's `offset`, `pivot` and `rot`. The primitive's own `rot` turns it first, about the same point as without a frame, and the frame turns it after. A tube without `up` takes its default orientation in its frame, so it turns with the frame instead of flipping.
-- Every length is multiplied by the scale of the frame and its parents: `radius`, `radiusB`, `radii`, `size`, `round`, `tubeRadius`, and each tube point's `radius` and `width`. `k`, `colorBlend`, `skinBlend`, `smoothness` and a snap's `gap` and `reach` are blend and search distances in sculpt metres and are not scaled.
+- Every length is multiplied by the scale of the frame and its parents: `radius`, `radiusB`, `radii`, `size`, `round`, `tubeRadius`, each tube point's `radius` and `width`, and a tube's `length`, `bend`, `radius` and `width` when it is written with `from`. `k`, `colorBlend`, `skinBlend`, `smoothness` and a snap's `gap` and `reach` are blend and search distances in sculpt metres and are not scaled.
 - A repeat makes its copies in the frame, and the frame then places them; a snap runs after both, against the solid in sculpt space; and the document's `mirror` reflects the result. So a framed primitive blends, cuts, paints, snaps and mirrors exactly as the same primitive written out in sculpt coordinates would, and one frame per side with `mirror: false` on each side's parts works as well as `mirror` on the frame-bound parts.
 - A group's `frame` places the members that set no `frame` of their own; a member's own `frame` wins.
 - A bone's `head` and `tail` are read in its `frame`, so the skeleton moves with the parts it binds and a pose cannot leave a bone behind.
@@ -745,6 +746,66 @@ primitives:
 - `closed: true` joins the last point back to the first in a smooth loop, for rings and loops of at least 3 points, with no twist jump at the join.
 - A tube is one primitive: `op`, `k`, `material`, `color`, `bone`, `mirror` and `rot` apply to all of it, so it blends into the solid in one piece with no bulges or creases between segments, and a bone bends all of it. `kiln sculpt` divides the curve into straight pieces, one for every 2° the curve turns and 5° it twists, and more where the radius or width curves, at most 128 between two points and 65,536 across the sculpt's tubes.
 - `sculpt-thin-feature` measures a tube at its thickest point, so a ribbon is as thin as twice its largest `radius`. An open tube that tapers to an end thinner than two voxels, like both tubes above, is reported as an info rather than a warning, since a tip is meant to be fine: the grid rounds it off a little short.
+
+#### Tubes from a line
+
+Most blade-like parts (a leaf, petal, feather, fin, ear, horn, claw, tooth or bill) are a straight or gently curved line with a thickness that swells and tapers along it. Instead of listing points, write the line and the profile: `from`, then `to` or `dir` with `length`, and kiln places the points itself. Here a leaf, a petal from a profile the file declares and a horn are one line each:
+
+<!-- kiln: sprig.sculpt.yaml -->
+```yaml
+version: 1
+name: sprig
+resolution: 160
+smoothness: 0.015
+color: '#8a6a4a'
+materials:
+  - name: leaf
+    color: '#5f9a3c'
+    roughness: 0.7
+  - name: horn
+    color: '#d8ccb0'
+profiles:
+  - {name: petal, radius: [[0, 0.02], [0.6, 0.04], [1, 0.01]], width: [[0, 0.02], [0.6, 0.3], [1, 0]], section: lens, edge: 0.3}
+primitives:
+  - {shape: sphere, pos: [0, 0.1, 0], radius: 0.1}
+  - {shape: tube, from: [0.05, 0.15, 0], to: [0.32, 0.3, 0], bend: [0, 0.08, 0], profile: leaf, up: [0, 1, 0], material: leaf}
+  - {shape: tube, from: [-0.05, 0.15, 0], to: [-0.25, 0.32, 0.05], profile: petal, up: [0, 1, 0], twist: [[0, 0], [1, 0.6]], material: leaf}
+  - {shape: tube, from: [0, 0.17, 0.04], dir: [0, 1, 0.3], length: 0.25, bend: [0, 0, -0.12], profile: horn, material: horn}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `from` | Where the tube starts. A tube has `points` or `from`, not both. |
+| `to`, or `dir` and `length` | Where it ends, or the direction it leaves in and its length in metres along it. |
+| `bend` | Moves the tip by this offset, less its part along the line, with the curve between bending as t²: `[0, 0.08, 0]` arches the leaf up 8 cm at its tip. |
+| `segments` | How many points kiln places along the curve, evenly by length, 3 to 64, 8 when absent. Raise it for a profile with more keys or a longer bend; the curve between the points is the usual smooth spline. |
+| `radius`, `width`, `twist` | A number, the same all along, or `[t, value]` keys, t from 0 at `from` to 1 at the tip in increasing order, interpolated without overshoot and held flat beyond the first and last key. `radius` is the half-thickness and is required, unless the profile gives it; `width` and `twist` are 0 when absent. Each point takes the values at its t. |
+| `profile` | A profile's name: the tube takes the profile's `radius`, `width`, `twist`, `section` and `edge` for each of them it leaves out. A profile's `radius` and `width` are fractions of the tube's length, so one profile fits a 3 cm claw and a 30 cm horn; the tube's own are metres. |
+
+Everything else about the tube then works as on one written with `points`: `up`, `rot`, `frame`, `mirror`, `snap` (moving every generated point), `repeat`, `bone` and the rest.
+
+The built-in profiles are these `profiles` entries, which a file can replace by declaring one of the same name:
+
+<!-- kiln: builtin-profiles.yaml -->
+```yaml
+profiles:
+  - {name: leaf, section: lens, edge: 0.15, radius: [[0, 0.008], [0.35, 0.02], [1, 0.002]], width: [[0, 0.01], [0.35, 0.2], [1, 0]]}
+  - {name: quill, section: lens, edge: 0.2, radius: [[0, 0.012], [1, 0.004]], width: [[0, 0.02], [0.2, 0.07], [0.75, 0.06], [1, 0]]}
+  - {name: horn, radius: [[0, 0.14], [0.5, 0.08], [1, 0.008]]}
+  - {name: blade, section: lens, edge: 0.05, radius: [[0, 0.03], [0.8, 0.025], [1, 0.004]], width: [[0, 0.06], [0.8, 0.07], [1, 0]]}
+```
+
+#### Cross-sections
+
+`section` sets the shape across any tube, written with `points` or `from`:
+
+| `section` | Across the tube |
+| --- | --- |
+| `stadium` (default) | The flat segment `width` long on either side of the centre line, rounded by `radius`: round at `width` 0, and a ribbon `2 × radius` thick right out to its rounded edge, which reads as a strap or a sausage. The ends are round. |
+| `lens` | Biconvex: `radius + width` wide on either side and `radius` thick on either side at the centre, thinning along two arcs to a rim `edge × radius` thick on either side. A leaf, feather, fin, blade or bill keeps a crisp silhouette with a soft body, at any resolution that holds its rim. |
+| `ellipse` | `radius + width` wide and `radius` thick on either side, for a flattened limb, a tail or a body segment. |
+
+`edge` (0 to 1, 0.2 when absent) is how thick the lens rim stays as a fraction of the radius; it also rounds an ellipse's outline by that much, and the flat ends of a lens or ellipse tube, which end straight across where a stadium ends in a ball. A stadium has no `edge`. `sculpt-thin-feature` measures a lens at its centre thickness and reports a rim thinner than two voxels as an info: the grid keeps it, but blunter than written.
 
 ### Snapping to the surface
 
