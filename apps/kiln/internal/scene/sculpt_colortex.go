@@ -5,18 +5,21 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"sync"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// SculptColorTexture reports the base-colour texture BakeSculptColors baked from a sculpt's vertex colours.
+// SculptColorTexture reports the base-colour texture BakeSculptColors baked from a sculpt's field.
 type SculptColorTexture struct {
 	// Size is the texture's width and height in texels.
 	Size int `json:"size"`
 	// Coverage is the fraction of the texture's texels whose centres a triangle covers, before the charts are dilated.
 	Coverage float64 `json:"coverage"`
+	// Sampling is how the covered texels got their colours: "field", each from the sculpt's blended colour at the texel's own point on the surface.
+	Sampling string `json:"sampling"`
 }
 
 // colorTextureDilation is how many texels BakeSculptColors grows every chart by, so bilinear and mipmapped sampling near a chart's edge never reaches the fill colour around it.
@@ -28,26 +31,44 @@ func (f *SculptField) ColorsVary() bool {
 	return !uniform
 }
 
-// BakeSculptColors bakes the per-vertex colours PaintSculpt gave the parts of sc, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before it was painted and split (so every part's UVs index one shared atlas), into one size x size sRGB base-colour texture. Every part's material then samples that texture with a white base colour, and the parts lose their vertex colours, which glTF would multiply in a second time. It works around NSGo Game drawing skinned parts without vertex colours (drawsVertexColors in pkg/scenemodel/normalmap.go), so a boned sculpt keeps its blended colours in kiln and in the game. Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3600.
-func BakeSculptColors(sc *Scene, size int) (SculptColorTexture, error) {
+// blendColor is the linear colour the weights w (one per primitive, from Blend's colour pass) mix from the primitives' colours.
+func (f *SculptField) blendColor(w []float64) [3]float64 {
+	var c [3]float64
+	for i, wi := range w {
+		if wi == 0 {
+			continue
+		}
+		pc := f.prims[i].color
+		c[0] += wi * float64(pc.X)
+		c[1] += wi * float64(pc.Y)
+		c[2] += wi * float64(pc.Z)
+	}
+	return c
+}
+
+// BakeSculptColors bakes the colours of f into one size x size sRGB base-colour texture over the UVs of sc's parts, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before PaintSculpt split it (so every part's UVs index one shared atlas), and toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). Every covered texel takes the colour SculptField.Blend gives at its own point: the barycentric interpolation of its triangle's final vertex positions, mapped back into sculpt space. So a colour edge stays as sharp as the field draws it wherever decimation or smoothing put the vertices, where interpolating vertex colours would smear it across every triangle it crosses. Every part's material then samples the texture with a white base colour, and the parts lose their vertex colours, which glTF would multiply in a second time. Baking also works around NSGo Game drawing skinned parts without vertex colours (drawsVertexColors in pkg/scenemodel/normalmap.go), so a boned sculpt keeps its blended colours in kiln and in the game: https://github.com/nsgo-dev/nsgo-game/issues/3600.
+func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) (SculptColorTexture, error) {
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) == 0 {
 		return SculptColorTexture{}, errors.New("sculpt colour texture: expected one drawable with parts")
 	}
 	if size < 1 {
 		return SculptColorTexture{}, fmt.Errorf("sculpt colour texture: size %d is not positive", size)
 	}
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return SculptColorTexture{}, errors.New("sculpt colour texture: the mesh transform is not invertible")
+	}
 	d := sc.Built.Drawables[0]
 	meshes := make([]render3d.Mesh, len(d.Parts))
-	colors := make([][]math3d.Vec4, len(d.Parts))
 	for i := range d.Parts {
 		p := &d.Parts[i]
 		n := len(p.Mesh.Positions)
-		if len(p.VertexColors) != n || len(p.Mesh.UVs) != n || n == 0 {
-			return SculptColorTexture{}, fmt.Errorf("sculpt colour texture: part %d has %d vertex colours and %d UVs for %d vertices", i, len(p.VertexColors), len(p.Mesh.UVs), n)
+		if len(p.Mesh.UVs) != n || n == 0 {
+			return SculptColorTexture{}, fmt.Errorf("sculpt colour texture: part %d has %d UVs for %d vertices", i, len(p.Mesh.UVs), n)
 		}
-		meshes[i], colors[i] = p.Mesh, p.VertexColors
+		meshes[i] = p.Mesh
 	}
-	img, covered := bakeVertexColorAtlas(size, meshes, colors)
+	img, covered := f.bakeFieldAtlas(size, meshes, inv)
 	tex := &scenemodel.Texture{
 		Name:    d.Object + "_baseColor",
 		Image:   img,
@@ -61,86 +82,174 @@ func BakeSculptColors(sc *Scene, size int) (SculptColorTexture, error) {
 		p.VertexColors = nil
 		p.Mesh.Colors = nil
 	}
-	return SculptColorTexture{Size: size, Coverage: math.Round(float64(covered)/float64(size*size)*1e4) / 1e4}, nil
+	return SculptColorTexture{Size: size, Coverage: math.Round(float64(covered)/float64(size*size)*1e4) / 1e4, Sampling: "field"}, nil
 }
 
-// bakeVertexColorAtlas rasterises every triangle of meshes in UV space into a size x size image: each texel whose centre a triangle covers takes the barycentric interpolation of the triangle's linear vertex colours (a triangle covering no texel centre writes its mean colour to the texel holding its centroid, when no other triangle covered it), the covered texels are grown by colorTextureDilation texels, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and the texels left take the mean colour of the covered ones; the colours are then stored as opaque 8-bit sRGB. Texel (x, y) is centred on UV ((x + 0.5) / size, (y + 0.5) / size), glTF's convention with V growing down the image. It also returns how many texels the triangles covered. Every loop runs in a fixed order, so the image depends only on its inputs.
-func bakeVertexColorAtlas(size int, meshes []render3d.Mesh, colors [][]math3d.Vec4) (*image.NRGBA, int) {
-	lin := make([]float32, size*size*3)
-	cov := make([]bool, size*size)
-	fs := float64(size)
-	put := func(x, y int, r, g, b float64) {
-		o := y*size + x
-		lin[3*o], lin[3*o+1], lin[3*o+2] = float32(r), float32(g), float32(b)
-		cov[o] = true
+// bakeFieldAtlas bakes the field's colour into a size x size image over meshes' UVs: each covered texel takes the colour of Blend at its point, the barycentric interpolation of its triangle's vertex positions mapped into sculpt space by inv, and the image is finished by finishAtlas. Each point is evaluated with the primitives that can change its colour in the 8-voxel brick of the sampling grid holding it (colorBound), which gives Blend's weights exactly at a fraction of the cost; a brick's list is computed by the first row that needs it and shared, and as it depends only on the brick, which row computes it does not change the image. Rows run in parallel, each writing only its own texels.
+func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3d.Mat4) (*image.NRGBA, int) {
+	owner, tris := rasterizeAtlas(size, meshes)
+	var m [16]float64
+	for i, v := range inv {
+		m[i] = float64(v)
 	}
-	for mi, m := range meshes {
-		vc := colors[mi]
-		tris := len(m.Positions) / 3
-		if len(m.Indices) > 0 {
-			tris = len(m.Indices) / 3
+	brickSide := sculptBrick * f.voxel
+	reach := (sculptBrickReach*math.Sqrt(3) + 0.01) * f.voxel
+	var keeps sync.Map
+	keepAt := func(key [3]int64) *sculptKeep {
+		if k, ok := keeps.Load(key); ok {
+			return k.(*sculptKeep)
 		}
-		for t := range tris {
-			var idx [3]int
+		var c [3]float64
+		for a := range 3 {
+			c[a] = f.minB[a] + (float64(key[a])+0.5)*brickSide
+		}
+		k := &sculptKeep{}
+		f.colorBound(c[0], c[1], c[2], reach, k)
+		actual, _ := keeps.LoadOrStore(key, k)
+		return actual.(*sculptKeep)
+	}
+	lin := make([]float32, size*size*3)
+	parallel(size, func(y int) {
+		w := make([]float64, len(f.prims))
+		var lastKey [3]int64
+		var keep *sculptKeep
+		for x := range size {
+			o := y*size + x
+			bw, t, ok := atlasTexelBary(size, meshes, tris, owner[o], x, y)
+			if !ok {
+				continue
+			}
+			mesh := &meshes[t.mesh]
+			var wp [3]float64
 			for k := range 3 {
-				idx[k] = 3*t + k
+				p := mesh.Positions[t.idx[k]]
+				wp[0] += bw[k] * float64(p.X)
+				wp[1] += bw[k] * float64(p.Y)
+				wp[2] += bw[k] * float64(p.Z)
+			}
+			sx := m[0]*wp[0] + m[4]*wp[1] + m[8]*wp[2] + float64(m[12])
+			sy := m[1]*wp[0] + m[5]*wp[1] + m[9]*wp[2] + float64(m[13])
+			sz := m[2]*wp[0] + m[6]*wp[1] + m[10]*wp[2] + float64(m[14])
+			key := [3]int64{int64(math.Floor((sx - f.minB[0]) / brickSide)), int64(math.Floor((sy - f.minB[1]) / brickSide)), int64(math.Floor((sz - f.minB[2]) / brickSide))}
+			if keep == nil || key != lastKey {
+				keep, lastKey = keepAt(key), key
+			}
+			f.blendOf(keep, sx, sy, sz, 0, w, nil, false)
+			c := f.blendColor(w)
+			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
+		}
+	})
+	return finishAtlas(size, lin, owner)
+}
+
+// atlasTri is one triangle rasterizeAtlas found: the mesh it belongs to and its three vertex indices.
+type atlasTri struct {
+	mesh int
+	idx  [3]int
+}
+
+// atlasUncovered marks a texel no triangle covers in rasterizeAtlas's owner list.
+const atlasUncovered = -1
+
+// rasterizeAtlas finds, for every texel of a size x size atlas over meshes' UVs, the triangle whose colour it takes, in owner: the index into tris of the last triangle, in mesh and triangle order, whose UV triangle covers the texel's centre; for a triangle that covers no texel centre, -(index+2) on the texel holding its centroid, when no other triangle covered it; or atlasUncovered. Texel (x, y) is centred on UV ((x + 0.5) / size, (y + 0.5) / size), glTF's convention with V growing down the image. It runs in a fixed order, so the owners depend only on the inputs.
+func rasterizeAtlas(size int, meshes []render3d.Mesh) ([]int32, []atlasTri) {
+	owner := make([]int32, size*size)
+	for i := range owner {
+		owner[i] = atlasUncovered
+	}
+	var tris []atlasTri
+	fs := float64(size)
+	for mi, m := range meshes {
+		n := len(m.Positions) / 3
+		if len(m.Indices) > 0 {
+			n = len(m.Indices) / 3
+		}
+		for t := range n {
+			var at atlasTri
+			at.mesh = mi
+			for k := range 3 {
+				at.idx[k] = 3*t + k
 				if len(m.Indices) > 0 {
-					idx[k] = int(m.Indices[3*t+k])
+					at.idx[k] = int(m.Indices[3*t+k])
 				}
 			}
-			var px, py [3]float64
-			var col [3][3]float64
-			for k, vi := range idx {
-				px[k], py[k] = float64(m.UVs[vi].X)*fs, float64(m.UVs[vi].Y)*fs
-				c := vc[vi]
-				col[k] = [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}
-			}
-			area := (px[1]-px[0])*(py[2]-py[0]) - (py[1]-py[0])*(px[2]-px[0])
+			px, py, area := atlasTriUV(fs, &m, at)
 			if math.Abs(area) < 1e-12 {
 				continue
 			}
+			id := int32(len(tris))
+			tris = append(tris, at)
 			x0 := max(int(math.Ceil(min(px[0], px[1], px[2])-0.5)), 0)
 			x1 := min(int(math.Floor(max(px[0], px[1], px[2])-0.5)), size-1)
 			y0 := max(int(math.Ceil(min(py[0], py[1], py[2])-0.5)), 0)
 			y1 := min(int(math.Floor(max(py[0], py[1], py[2])-0.5)), size-1)
-			const eps = 1e-9
 			hit := false
 			for y := y0; y <= y1; y++ {
-				cy := float64(y) + 0.5
 				for x := x0; x <= x1; x++ {
-					cx := float64(x) + 0.5
-					w0 := ((px[1]-cx)*(py[2]-cy) - (py[1]-cy)*(px[2]-cx)) / area
-					w1 := ((px[2]-cx)*(py[0]-cy) - (py[2]-cy)*(px[0]-cx)) / area
-					w2 := 1 - w0 - w1
-					if w0 < -eps || w1 < -eps || w2 < -eps {
-						continue
+					if _, in := atlasBary(px, py, area, x, y); in {
+						owner[y*size+x] = id
+						hit = true
 					}
-					put(x, y,
-						w0*col[0][0]+w1*col[1][0]+w2*col[2][0],
-						w0*col[0][1]+w1*col[1][1]+w2*col[2][1],
-						w0*col[0][2]+w1*col[1][2]+w2*col[2][2])
-					hit = true
 				}
 			}
 			if !hit {
 				cx := min(max(int(math.Floor((px[0]+px[1]+px[2])/3)), 0), size-1)
 				cy := min(max(int(math.Floor((py[0]+py[1]+py[2])/3)), 0), size-1)
-				if !cov[cy*size+cx] {
-					put(cx, cy, (col[0][0]+col[1][0]+col[2][0])/3, (col[0][1]+col[1][1]+col[2][1])/3, (col[0][2]+col[1][2]+col[2][2])/3)
+				if owner[cy*size+cx] == atlasUncovered {
+					owner[cy*size+cx] = -(id + 2)
 				}
 			}
 		}
 	}
+	return owner, tris
+}
 
+// atlasTriUV is triangle t's UV corners in texels and twice its signed area.
+func atlasTriUV(fs float64, m *render3d.Mesh, t atlasTri) (px, py [3]float64, area float64) {
+	for k, vi := range t.idx {
+		px[k], py[k] = float64(m.UVs[vi].X)*fs, float64(m.UVs[vi].Y)*fs
+	}
+	return px, py, (px[1]-px[0])*(py[2]-py[0]) - (py[1]-py[0])*(px[2]-px[0])
+}
+
+// atlasBary is the barycentric coordinates of texel (x, y)'s centre in the UV triangle (px, py) of twice the signed area area, and whether the centre lies in the triangle.
+func atlasBary(px, py [3]float64, area float64, x, y int) ([3]float64, bool) {
+	const eps = 1e-9
+	cx, cy := float64(x)+0.5, float64(y)+0.5
+	w0 := ((px[1]-cx)*(py[2]-cy) - (py[1]-cy)*(px[2]-cx)) / area
+	w1 := ((px[2]-cx)*(py[0]-cy) - (py[2]-cy)*(px[0]-cx)) / area
+	w2 := 1 - w0 - w1
+	return [3]float64{w0, w1, w2}, w0 >= -eps && w1 >= -eps && w2 >= -eps
+}
+
+// atlasTexelBary is the triangle a texel with owner entry own takes its colour from and the barycentric coordinates there: of the texel's centre for a covering triangle, of the centroid for one that covered no texel centre. It reports false for an uncovered texel.
+func atlasTexelBary(size int, meshes []render3d.Mesh, tris []atlasTri, own int32, x, y int) ([3]float64, atlasTri, bool) {
+	switch {
+	case own == atlasUncovered:
+		return [3]float64{}, atlasTri{}, false
+	case own < 0:
+		return [3]float64{1.0 / 3, 1.0 / 3, 1.0 / 3}, tris[-own-2], true
+	}
+	t := tris[own]
+	px, py, area := atlasTriUV(float64(size), &meshes[t.mesh], t)
+	bw, _ := atlasBary(px, py, area, x, y)
+	return bw, t, true
+}
+
+// finishAtlas turns the linear colours lin of the texels owner marks covered into an opaque 8-bit sRGB image: the covered texels are grown by colorTextureDilation texels, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and the texels left take the mean colour of the covered ones. It also returns how many texels were covered. Every loop runs in a fixed order, so the image depends only on its inputs.
+func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
+	cov := make([]bool, size*size)
 	covered := 0
 	var mean [3]float64
-	for o, ok := range cov {
-		if ok {
-			covered++
-			mean[0] += float64(lin[3*o])
-			mean[1] += float64(lin[3*o+1])
-			mean[2] += float64(lin[3*o+2])
+	for o, own := range owner {
+		if own == atlasUncovered {
+			continue
 		}
+		cov[o] = true
+		covered++
+		mean[0] += float64(lin[3*o])
+		mean[1] += float64(lin[3*o+1])
+		mean[2] += float64(lin[3*o+2])
 	}
 	if covered > 0 {
 		for k := range mean {

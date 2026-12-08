@@ -74,7 +74,7 @@ func (f *SculptField) BaseMaterial() scenemodel.Material {
 	return mat
 }
 
-// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is.
+// PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), from the same colorBlend weights as the colours, so a material boundary follows triangle edges, and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is.
 func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (SculptPaint, error) {
 	var out SculptPaint
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != 1 {
@@ -115,17 +115,8 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 			w := make([]float64, len(f.prims))
 			for vi := lo; vi < hi; vi++ {
 				blendAt(p.Mesh.Positions[vi], w)
-				var r, g, bl float64
-				for i, wi := range w {
-					if wi == 0 {
-						continue
-					}
-					c := f.prims[i].color
-					r += wi * float64(c.X)
-					g += wi * float64(c.Y)
-					bl += wi * float64(c.Z)
-				}
-				vc[vi] = math3d.Vec4{X: float32(r), Y: float32(g), Z: float32(bl), W: 1}
+				c := f.blendColor(w)
+				vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 			}
 		})
 		p.VertexColors = vc

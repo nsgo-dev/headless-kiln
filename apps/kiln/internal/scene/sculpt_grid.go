@@ -167,6 +167,16 @@ func sminTerm(k float64) float64 {
 //
 // A kept tube also keeps only its sub-segments that can be nearest in the ball (primDistanceInterval), which gives it exactly its whole distance there.
 func (f *SculptField) bound(x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
+	return f.boundBands(x, y, z, r, keep, false)
+}
+
+// colorBound is bound keeping, besides the primitives that can change the field in the ball, every painting primitive whose operand comes within its colour band of the solid's there, so blendOf's colour weights over the kept primitives equal Blend's exactly at every point of the ball: a dropped primitive's operand loses by at least the wider of its k and its colorBlend, so its blend term and its share of the colour are both exactly 0.
+func (f *SculptField) colorBound(x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
+	return f.boundBands(x, y, z, r, keep, true)
+}
+
+// boundBands is bound, widening the band a painting primitive must lose by to be dropped to its colorBlend when color is set.
+func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color bool) (lo, hi float64) {
 	for i := range f.prims {
 		cp := &f.prims[i]
 		start := int32(len(keep.segs))
@@ -178,6 +188,9 @@ func (f *SculptField) bound(x, y, z, r float64, keep *sculptKeep) (lo, hi float6
 			continue
 		}
 		k := sminTerm(cp.k)
+		if color && cp.paints {
+			k = math.Max(k, sminTerm(cp.cb))
+		}
 		switch cp.op {
 		case "subtract":
 			// smax(d, -dp) is d wherever -dp <= d - k.

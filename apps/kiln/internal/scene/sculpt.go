@@ -46,6 +46,7 @@ type SculptDoc struct {
 	Metallic   *float64          `yaml:"metallic"`   // optional 0..1
 	Materials  []SculptMaterial  `yaml:"materials"`  // optional named materials primitives refer to, in list order
 	SkinBlend  *float64          `yaml:"skinBlend"`  // optional weight blend radius (metres) independent of each primitive's k; nil uses max(smoothness, 2 voxels)
+	ColorBlend *float64          `yaml:"colorBlend"` // optional colour and material blend radius (metres) every primitive uses instead of its k; nil keeps each primitive's k
 	Bones      []SculptBone      `yaml:"bones"`      // optional skeleton, parents before children
 	Primitives []SculptPrimitive `yaml:"primitives"`
 }
@@ -71,6 +72,7 @@ type SculptPrimitive struct {
 	Shape      string     `yaml:"shape"`      // sphere, ellipsoid, capsule, box, torus, tube
 	Op         string     `yaml:"op"`         // union (default), subtract, intersect
 	K          *float64   `yaml:"k"`          // smooth blend radius (metres); nil uses doc Smoothness
+	ColorBlend *float64   `yaml:"colorBlend"` // colour and material blend radius (metres); nil uses doc ColorBlend, then K
 	Pos        [3]float64 `yaml:"pos"`        // center for sphere/ellipsoid/box/torus
 	Radius     float64    `yaml:"radius"`     // sphere/capsule/torus major radius
 	RadiusB    float64    `yaml:"radiusB"`    // optional end radius for tapered capsule (0 uses Radius)
@@ -99,9 +101,11 @@ type SculptPrimitive struct {
 func (p *SculptPrimitive) sets(key string, nonZero bool) bool { return nonZero || p.keys[key] }
 
 type compiledPrim struct {
-	shape      string
-	op         string
-	k          float64
+	shape string
+	op    string
+	k     float64
+	// cb is the band the primitive's colour and material blend over, its colorBlend (the document's when it sets none) or else k; the distance and the bone weights keep k.
+	cb         float64
 	pos        [3]float64
 	a, b       [3]float64
 	r1, r2     float64
@@ -416,6 +420,14 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 	}
 
+	var docCB *float64
+	if doc.ColorBlend != nil {
+		if err := checkColorBlend("colorBlend", *doc.ColorBlend); err != nil {
+			return nil, err
+		}
+		docCB = doc.ColorBlend
+	}
+
 	prims := make([]compiledPrim, 0, len(doc.Primitives))
 	minB := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	maxB := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -486,7 +498,16 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			mAxis = ""
 		}
 
-		cp := compiledPrim{shape: sh, op: op, k: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1}
+		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1}
+		switch {
+		case p.ColorBlend != nil:
+			if err := checkColorBlend(field("colorBlend"), *p.ColorBlend); err != nil {
+				return nil, err
+			}
+			cp.cb = *p.ColorBlend
+		case docCB != nil:
+			cp.cb = *docCB
+		}
 		for _, b := range []struct {
 			key, name string
 			dst       *int
@@ -624,6 +645,17 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		skinBlend = *doc.SkinBlend
 	}
 	return &SculptField{prims: prims, materials: surfaces, minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, mirAx: mirAx, half: half, res: res, span: rawSpan, inflation: inflation, bones: bones, skinBlend: skinBlend}, nil
+}
+
+// checkColorBlend refuses a colorBlend at field that is not finite or is negative.
+func checkColorBlend(field string, v float64) error {
+	if err := checkFinite(field, v); err != nil {
+		return err
+	}
+	if v < 0 {
+		return sculptFieldErr(field, "must be non-negative, got %v", v)
+	}
+	return nil
 }
 
 // sculptPadVoxel is the padding around a sampled box whose longest side is span and the voxel size at resolution res (up to rounding, which CompileSculpt takes from the padded box itself). The bounds are padded by the most a chain of smooth unions can grow the surface (inflation: each polynomial smin adds at most k/4, and a chain of them stays below the largest k), plus 2.5 exterior voxels so the outer grid layer is always outside and the mesh is closed. The voxel size depends on the padded span, so pad >= inflation + 2.5 * (span + 2*pad) / res is solved for pad.
@@ -800,15 +832,27 @@ func (f *SculptField) SDF(x, y, z float64) float64 {
 // Primitives is the number of primitives, the length Blend's weight vector needs.
 func (f *SculptField) Primitives() int { return len(f.prims) }
 
-// Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(k-|a-b|, 0)/k, so the weights change smoothly across the k-wide blend band and always sum to 1. A k of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. With weights set the fold runs for bone weights instead, where a primitive takes its share when it weighs rather than when it paints, so a cut bound to a bone owns the surface it cuts whatever its colour. The distance follows each primitive's own k, while the weights blend over max(k, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
+// Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(band-|a-b|, 0)/band, so the weights change smoothly across the band and always sum to 1. A band of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. The colour and material weights blend over each primitive's colorBlend, which is its k unless the file sets one, so a smooth shape join can carry a crisp colour edge or a hard one a soft gradient. With weights set the fold runs for bone weights instead, over k, where a primitive takes its share when it weighs rather than when it paints, so a cut bound to a bone owns the surface it cuts whatever its colour. The distance always follows each primitive's own k, while the weights blend over max(band, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
 func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
-	for i := range w {
-		w[i] = 0
+	f.blendOf(nil, x, y, z, minK, w, mirrored, weights)
+}
+
+// blendOf is Blend folding only the primitives keep lists, and of each tube only the sub-segments it lists, or every primitive when keep is nil. colorBound returns a keep inside whose ball blendOf's colour weights (minK 0, weights false) equal Blend's exactly; mirrored is written only for the kept primitives.
+func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
+	clear(w)
+	n := len(f.prims)
+	if keep != nil {
+		n = len(keep.prims)
 	}
 	d := 1e9
-	for i := range f.prims {
+	for kn := range n {
+		i := kn
+		var segs []int32
+		if keep != nil {
+			i, segs = int(keep.prims[kn]), keep.tubeSegs(kn)
+		}
 		cp := &f.prims[i]
-		dp, mir := f.primDistance(i, x, y, z)
+		dp, mir := f.primDistanceSegs(i, segs, x, y, z)
 		if mirrored != nil {
 			mirrored[i] = mir
 		}
@@ -824,19 +868,23 @@ func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool,
 			b = -dp
 		}
 		if (weights && cp.weighs) || (!weights && cp.paints) {
-			k := math.Max(cp.k, minK)
+			band := cp.cb
+			if weights {
+				band = cp.k
+			}
+			band = math.Max(band, minK)
 			// own is the weight the primitive's operand takes: it wins the min (or max) outright, loses it, or shares it inside the band.
 			var own float64
 			solidWins := a <= b
 			if isMax {
 				solidWins = a >= b
 			}
-			if k <= 1e-6 {
+			if band <= 1e-6 {
 				if (isMax && b > a) || (!isMax && b < a) {
 					own = 1
 				}
 			} else {
-				h := math.Max(k-math.Abs(a-b), 0) / k
+				h := math.Max(band-math.Abs(a-b), 0) / band
 				m := h * h * 0.5
 				own = m
 				if !solidWins {

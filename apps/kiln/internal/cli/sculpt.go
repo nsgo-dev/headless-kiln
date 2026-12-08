@@ -81,7 +81,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", "auto", "bake blended vertex colours into a base-colour texture of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -226,7 +226,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Materials = paint.Materials
 		doc.VertexColors = paint.VertexColors
 		if bakeSize > 0 {
-			ct, err := scene.BakeSculptColors(sc, rep.UVAtlasSize)
+			ct, err := scene.BakeSculptColors(sc, field, rep.Transform, rep.UVAtlasSize)
 			if err != nil {
 				return err
 			}

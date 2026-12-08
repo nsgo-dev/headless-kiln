@@ -334,3 +334,47 @@ func TestSculptColorTextureUnchanged(t *testing.T) {
 		}
 	}
 }
+
+// crispEyeYAML is a head with a beak and two eyes joined by smooth unions, the colour edges crisp through colorBlend: the document's 0, and the beak's own 3 mm.
+const crispEyeYAML = `version: 1
+name: head
+resolution: 64
+smoothness: 0.04
+colorBlend: 0
+mirror: x
+color: '#f2efe6'
+primitives:
+  - shape: sphere
+    pos: [0, 0.3, 0]
+    radius: 0.2
+  - shape: tube
+    color: '#e8a020'
+    colorBlend: 0.003
+    points:
+      - pos: [0, 0.3, 0.15]
+        radius: 0.05
+      - pos: [0, 0.27, 0.32]
+        radius: 0.01
+  - shape: sphere
+    pos: [0.08, 0.37, 0.15]
+    radius: 0.04
+    color: '#101010'
+`
+
+// TestSculptColorBlendCLI checks kiln sculpt on a sculpt with colorBlend: -json reports the colour texture's field sampling, two runs write the same .glb bytes, and the same file without colorBlend gives the same mesh, since colorBlend changes no geometry.
+func TestSculptColorBlendCLI(t *testing.T) {
+	dir := t.TempDir()
+	a, ab := sculptIn(t, dir, "head", crispEyeYAML, filepath.Join(dir, "a.glb"), "-color-texture", "256", "-target-tris", "1500")
+	_, bb := sculptIn(t, dir, "head", crispEyeYAML, filepath.Join(dir, "b.glb"), "-color-texture", "256", "-target-tris", "1500")
+	if a.ColorTexture == nil || a.ColorTexture.Sampling != "field" || a.ColorTexture.Size != 256 || a.VertexColors {
+		t.Errorf("colorTexture %+v, vertexColors %v; want a 256-texel texture sampled from the field", a.ColorTexture, a.VertexColors)
+	}
+	if !bytes.Equal(ab, bb) {
+		t.Error("two runs of the same sculpt wrote different .glb bytes")
+	}
+	smooth := strings.ReplaceAll(strings.ReplaceAll(crispEyeYAML, "colorBlend: 0\n", ""), "    colorBlend: 0.003\n", "")
+	c, _ := sculptIn(t, dir, "smooth", smooth, filepath.Join(dir, "c.glb"), "-color-texture", "256", "-target-tris", "1500")
+	if c.Triangles != a.Triangles || c.Vertices != a.Vertices || c.SampledTriangles != a.SampledTriangles {
+		t.Errorf("without colorBlend: %d triangles, %d vertices, %d sampled; with: %d, %d, %d; want the same mesh", c.Triangles, c.Vertices, c.SampledTriangles, a.Triangles, a.Vertices, a.SampledTriangles)
+	}
+}

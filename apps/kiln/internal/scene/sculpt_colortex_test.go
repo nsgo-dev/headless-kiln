@@ -33,6 +33,30 @@ func colorQuad() (render3d.Mesh, []math3d.Vec4, func(u, v float64) [3]float64) {
 	return m, vc, lin
 }
 
+// bakeVertexColorAtlas is the vertex-colour bake kiln used before it sampled the field per texel, kept as the reference the field bake is measured against: every covered texel takes the barycentric interpolation of its triangle's linear vertex colours, and finishAtlas dilates, fills and encodes the image.
+func bakeVertexColorAtlas(size int, meshes []render3d.Mesh, colors [][]math3d.Vec4) (*image.NRGBA, int) {
+	owner, tris := rasterizeAtlas(size, meshes)
+	lin := make([]float32, size*size*3)
+	for y := range size {
+		for x := range size {
+			o := y*size + x
+			bw, t, ok := atlasTexelBary(size, meshes, tris, owner[o], x, y)
+			if !ok {
+				continue
+			}
+			for c := range 3 {
+				v := 0.0
+				for k, vi := range t.idx {
+					vc := colors[t.mesh][vi]
+					v += bw[k] * float64([3]float32{vc.X, vc.Y, vc.Z}[c])
+				}
+				lin[3*o+c] = float32(v)
+			}
+		}
+	}
+	return finishAtlas(size, lin, owner)
+}
+
 // TestBakeVertexColorAtlasQuad checks the rasteriser on a two-triangle quad: every texel whose centre the quad covers holds the interpolated colour in sRGB within 1/255, the gutter four texels around the chart is filled with the colours at the chart's edge, the texels beyond it hold the mean colour of the covered texels, and coverage counts the covered texels.
 func TestBakeVertexColorAtlasQuad(t *testing.T) {
 	const size = 32
@@ -93,26 +117,31 @@ func TestBakeVertexColorAtlasQuad(t *testing.T) {
 	}
 }
 
-// TestBakeSculptColorsParts checks that BakeSculptColors gives every part one shared, mipmapped, clamped base-colour texture with a white base colour and drops their vertex colours, and rejects a part without UVs.
+// TestBakeSculptColorsParts checks that BakeSculptColors gives every part of a sculpt split by material one shared, mipmapped, clamped base-colour texture with a white base colour, keeps each part's own roughness, drops their vertex colours, reports field sampling, and rejects a part without UVs.
 func TestBakeSculptColorsParts(t *testing.T) {
-	m, vc, _ := colorQuad()
-	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: 0.5}
-	sc := WrapSculptAsScene("blob", []scenemodel.Part{{Mesh: m, VertexColors: vc, Material: mat}, {Mesh: cloneMesh(m), VertexColors: vc, Material: mat}})
-	rep, err := BakeSculptColors(sc, 64)
+	sc, f, rep := paintForBake(t, paintedSculpt(), MeshProcessOptions{UnwrapAtlasSize: 128, UnwrapAtlasMax: 2048})
+	parts := sc.Built.Drawables[0].Parts
+	if len(parts) < 2 {
+		t.Fatalf("%d parts, want the sculpt split by material", len(parts))
+	}
+	rough := make([]float32, len(parts))
+	for i, p := range parts {
+		rough[i] = p.Material.Roughness
+	}
+	ct, err := BakeSculptColors(sc, f, rep.Transform, rep.UVAtlasSize)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Size != 64 || rep.Coverage <= 0 || rep.Coverage >= 1 {
-		t.Errorf("report = %+v, want size 64 and a coverage in (0, 1)", rep)
+	if ct.Size != rep.UVAtlasSize || ct.Coverage <= 0 || ct.Coverage >= 1 || ct.Sampling != "field" {
+		t.Errorf("report = %+v, want size %d, a coverage in (0, 1) and field sampling", ct, rep.UVAtlasSize)
 	}
-	parts := sc.Built.Drawables[0].Parts
 	tex := parts[0].Material.BaseColorTexture
-	if tex == nil || tex.Image == nil || !tex.Mipmaps || tex.Sampler != render3d.SamplerLinearClamp() || tex.Image.Bounds().Dx() != 64 {
-		t.Fatalf("texture = %+v, want a 64x64 mipmapped image with a linear clamped sampler", tex)
+	if tex == nil || tex.Image == nil || !tex.Mipmaps || tex.Sampler != render3d.SamplerLinearClamp() || tex.Image.Bounds().Dx() != rep.UVAtlasSize {
+		t.Fatalf("texture = %+v, want a %d-texel mipmapped image with a linear clamped sampler", tex, rep.UVAtlasSize)
 	}
 	for i, p := range parts {
-		if p.Material.BaseColorTexture != tex || p.VertexColors != nil || p.Material.BaseColor != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) || p.Material.Roughness != 0.5 {
-			t.Errorf("part %d: texture %p (want %p), %d vertex colours, material %+v", i, p.Material.BaseColorTexture, tex, len(p.VertexColors), p.Material)
+		if p.Material.BaseColorTexture != tex || p.VertexColors != nil || p.Material.BaseColor != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) || p.Material.Roughness != rough[i] {
+			t.Errorf("part %d: texture %p (want %p), %d vertex colours, material %+v (want roughness %v)", i, p.Material.BaseColorTexture, tex, len(p.VertexColors), p.Material, rough[i])
 		}
 	}
 	var buf bytes.Buffer
@@ -120,8 +149,12 @@ func TestBakeSculptColorsParts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bad := WrapSculptAsScene("blob", []scenemodel.Part{{Mesh: render3d.Mesh{Positions: m.Positions, Indices: m.Indices}, VertexColors: vc, Material: mat}})
-	if _, err := BakeSculptColors(bad, 64); err == nil {
+	mesh, _, err := f.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := WrapSculptAsScene("blob", []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial()}})
+	if _, err := BakeSculptColors(bad, f, math3d.Mat4Identity(), 64); err == nil {
 		t.Error("baking a part without UVs succeeded")
 	}
 }
@@ -229,7 +262,7 @@ func TestBakeSculptColorsSmallAtlas(t *testing.T) {
 				}
 			}
 		}
-		if _, err := BakeSculptColors(sc, rep.UVAtlasSize); err != nil {
+		if _, err := BakeSculptColors(sc, field, rep.Transform, rep.UVAtlasSize); err != nil {
 			t.Fatal(err)
 		}
 		img := sc.Built.Drawables[0].Parts[0].Material.BaseColorTexture.Image.(*image.NRGBA)
