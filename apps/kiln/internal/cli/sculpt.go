@@ -74,8 +74,9 @@ type sculptResult struct {
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
 	// Owners lists every primitive (each copy of a repeated one) with the share of the final mesh's vertices it owns, the largest of its shape weights; a primitive owning none is also a sculpt-primitive-buried note.
 	Owners []scene.SculptOwnerUse `json:"owners,omitempty"`
-	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid and triangles; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together.
-	Shells []scene.SculptShellInfo `json:"shells,omitempty"`
+	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid, triangles and area; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together, and MainSurface the main solid's own triangles and area when there are shells.
+	Shells      []scene.SculptShellInfo  `json:"shells,omitempty"`
+	MainSurface *scene.SculptSurfaceInfo `json:"mainSurface,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -272,6 +273,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			doc.Shells = surf.Shells
+			doc.MainSurface = surf.Main
 			extraction = surf.Extraction
 			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
 			sampled = surf.SampledTriangles
