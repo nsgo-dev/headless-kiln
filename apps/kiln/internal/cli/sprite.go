@@ -61,9 +61,17 @@ type spriteAtlas struct {
 	// Trimmed says each frame was cropped to its opaque pixels and packed: x, y, w and h are the packed rectangle and trim its place [x, y, w, h] in the cellWidth x cellHeight cell; without it every frame is a whole cell on the dirs x framesPerDir grid.
 	Trimmed bool `json:"trimmed,omitempty"`
 	// PowerOfTwo says width and height were rounded up to powers of two (-pot).
-	PowerOfTwo bool               `json:"pot,omitempty"`
-	PixelArt   *spritePixelArt    `json:"pixelArt,omitempty"`
-	Frames     []spriteAtlasFrame `json:"frames"`
+	PowerOfTwo bool            `json:"pot,omitempty"`
+	PixelArt   *spritePixelArt `json:"pixelArt,omitempty"`
+	// Fit records the -fit framing: one scale for the whole sheet, with the ground anchor (each frame's pivot) at the same pixel of every cell.
+	Fit    *spriteFitInfo     `json:"fit,omitempty"`
+	Frames []spriteAtlasFrame `json:"frames"`
+}
+
+// spriteFitInfo is the -fit framing in the atlas: the margin in pixels kept clear around the subject in every cell, and the scale, in pixels of a cell per metre, shared by every direction and frame.
+type spriteFitInfo struct {
+	Margin         int     `json:"margin"`
+	PixelsPerMetre float64 `json:"pixelsPerMetre"`
 }
 
 // spritePixelArt records the -pixel-art settings in the atlas: the internal oversampling factor, the downsample filter, the palette the opaque pixels were mapped to (#rrggbb, darkest first when computed), whether they were dithered and the outline colour.
@@ -141,6 +149,8 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		trim        bool
 		pot         bool
 		atlasFormat string
+		fit         bool
+		margin      int
 	)
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png); writes sibling .json atlas")
@@ -169,6 +179,8 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outlineArg, "outline", "", "-pixel-art 1px outline colour `#rrggbb` drawn around each sprite's opaque pixels")
 	fs.BoolVar(&trim, "trim", false, "crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim")
 	fs.BoolVar(&pot, "pot", false, "round the sheet's width and height up to powers of two")
+	fs.BoolVar(&fit, "fit", true, "frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere)")
+	fs.IntVar(&margin, "margin", 1, "-fit: pixels `N` kept clear around the subject on every side of a cell")
 	fs.StringVar(&atlasFormat, "atlas-format", "kiln", "atlas JSON `format`: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -208,6 +220,15 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if msaa != 1 && msaa != 4 {
 			return usagef("-msaa must be 1 or 4, got %d", msaa)
+		}
+		fitSet := false
+		fs.Visit(func(f *flag.Flag) { fitSet = fitSet || f.Name == "fit" || f.Name == "margin" })
+		if !ortho && fit && fitSet {
+			return usagef("-fit and -margin apply to orthographic sprites; with -ortho=false the camera frames the bounding sphere")
+		}
+		fit = fit && ortho
+		if margin < 0 || 2*margin >= min(sz.W, sz.H) {
+			return usagef("-margin must be at least 0 and leave room in the %dx%d cell, got %d", sz.W, sz.H, margin)
 		}
 		shading = strings.ToLower(strings.TrimSpace(shading))
 		if _, err := render.ParseShading(shading); err != nil {
@@ -334,17 +355,35 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		aspect := float32(sz.W) / float32(sz.H)
 		stepDeg := 360.0 / float64(dirs)
+		azimuths := make([]float64, dirs)
+		cams := make([]*scene3d.Camera, dirs)
 		for d := range dirs {
 			azDeg := math.Mod(startAngle+float64(d)*stepDeg, 360.0)
 			if azDeg < 0 {
 				azDeg += 360.0
 			}
-			var cam *scene3d.Camera
+			azimuths[d] = azDeg
 			if ortho {
-				cam = scene.OrbitOrthoCamera(unionBounds, float32(azDeg), float32(elevation), aspect)
+				cams[d] = scene.OrbitOrthoCamera(unionBounds, float32(azDeg), float32(elevation), aspect)
 			} else {
-				cam = scene.OrbitCamera(unionBounds, float32(azDeg), float32(elevation), 0, float32(fov), aspect)
+				cams[d] = scene.OrbitCamera(unionBounds, float32(azDeg), float32(elevation), 0, float32(fov), aspect)
 			}
+		}
+		if fit {
+			sf, ok, ferr := fitSprite(in.sc.Built, target, in.clip, framesPerDir, cams, anchor, sz.W, sz.H, margin)
+			if ferr != nil {
+				return usagef("-target: %v", ferr)
+			}
+			// A subject with no extent on screen keeps the bounding-sphere framing.
+			if ok {
+				for d := range cams {
+					cams[d] = sf.place(cams[d], anchor, sz.W, sz.H)
+				}
+				atlas.Fit = &spriteFitInfo{Margin: margin, PixelsPerMetre: round4(float32(sf.pxPerMetre))}
+			}
+		}
+		for d := range dirs {
+			azDeg, cam := azimuths[d], cams[d]
 			dirName := spriteDirectionName(d, dirs)
 			pivotX, pivotY := projectAnchorPivot(cam, anchor, sz.W, sz.H)
 
