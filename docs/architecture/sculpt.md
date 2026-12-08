@@ -7,7 +7,7 @@
 `CompileSculpt` resolves authoring constructs into a flat `SculptField` before any voxel sampling occurs:
 
 1. Local `frames` compile into world similarity transforms with any active `-pose` applied.
-2. `repeat` directives expand in place inside their primitive's frame, then compose with the frame transform; diagnostics identify copies as `primitives[i]#j`.
+2. `repeat` directives expand in place inside their primitive's frame (copies along a curve take its arc length and rotation-minimising frames, `sculpt_along.go`), then compose with the frame transform; diagnostics identify copies as `primitives[i]#j`.
 3. `snap` anchors resolve in file order against the field built by prior primitives (ignoring surface detail layers via `noDetail`), so each snapped primitive becomes part of the target for later ones.
 4. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
 
