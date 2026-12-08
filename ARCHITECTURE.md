@@ -6,13 +6,14 @@
 | --- | --- |
 | `apps/kiln` | The Kiln command line: a Go module (`github.com/nsgo-dev/kiln-app/apps/kiln`) that depends on NSGo Game (`github.com/nsgo-dev/game`) and NSGo (`github.com/nsgo-dev/nsgo`) at pinned commits, and on `go.yaml.in/yaml/v3` to walk YAML documents for the lints and for placing findings on their keys, and to decode kiln's own `*.sculpt.yaml` format, the one input that is not an NSGo Game file. |
 | `apps/kiln/cmd/kiln` | `main`: `os.Exit(cli.Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))`. |
+| `apps/kiln/pkg/kiln` | Public Go library API wrapping `internal/{diag,scene,anim,render}` for embedding headless 3D scene/model loading, deterministic cutscene seeking, programmatic camera control, and reusable `*image.RGBA` rendering in external Go modules. |
 | `apps/kiln/examples/pelican` | The demo scene, its cutscene, animation files and materials; its tests are in `internal/cli/examples_test.go`. |
 | `docs` | [authoring.md](docs/authoring.md), the generated [cli-reference.md](docs/cli-reference.md) and the README's images. |
 | `.github/workflows` | CI (`ci.yml`): `go vet` and `go test` of `apps/kiln` on macOS, Windows and Linux for every push to `main` and every pull request. |
 
 ## Packages
 
-All under `apps/kiln/internal`. `cli` imports the other five; `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library. There are no cycles, and an interface appears only where a test replaces something (`app.lookPath` for ffmpeg).
+Core implementation packages live under `apps/kiln/internal`, with the importable public facade in `apps/kiln/pkg/kiln`. `cli` imports the five internal packages; `pkg/kiln` wraps `diag`, `scene`, `anim`, and `render` without touching stdout/stderr or calling `os.Exit`; `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library. There are no cycles, and an interface appears only where a test replaces something (`app.lookPath` for ffmpeg).
 
 | Package | What it does |
 | --- | --- |

@@ -1,3 +1,7 @@
 /kiln
 /out/
 *.test
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
