@@ -41,12 +41,14 @@ type sculptResult struct {
 	Triangles int    `json:"triangles"`
 	Vertices  int    `json:"vertices"`
 	// Resolution and Voxel are the grid the surface was sampled on: voxels along the longest side of the sampled box, and one voxel's edge in metres. SampledTriangles is the triangle count of the extracted surface, before -decimate, -target-tris or the file's triangles reduced it.
-	Resolution       int                           `json:"resolution"`
-	Voxel            float64                       `json:"voxel"`
-	SampledTriangles int                           `json:"sampledTriangles"`
-	UVCharts         int                           `json:"uvCharts,omitempty"`
-	Bounds           *scene.Box                    `json:"bounds,omitempty"`
-	Topology         map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	Resolution       int     `json:"resolution"`
+	Voxel            float64 `json:"voxel"`
+	SampledTriangles int     `json:"sampledTriangles"`
+	// FeatureVertices is how many extracted vertices dual contouring placed on a crease or corner of a sharp primitive, counted before decimation; absent without one.
+	FeatureVertices int                           `json:"featureVertices,omitempty"`
+	UVCharts        int                           `json:"uvCharts,omitempty"`
+	Bounds          *scene.Box                    `json:"bounds,omitempty"`
+	Topology        map[string]scene.TopologyInfo `json:"topology,omitempty"`
 	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
@@ -193,6 +195,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			targetTris = sdoc.Triangles
 		}
 		var sc *scene.Scene
+		var extraction scene.SculptExtraction
 		// sampled is the triangles every surface extracted, and the modifiers below smooth and decimate only a sculpt without separate shells, whose shells BuildSculptShellScene has smoothed and decimated one by one.
 		sampled := -1
 		smoothAll, decimateAll, targetAll := smoothIters, decimate, targetTris
@@ -208,13 +211,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			sampled = surf.SampledTriangles
 			smoothAll, decimateAll, targetAll = 0, 0, 0
 		} else {
-			mesh, _, err := field.Polygonize()
+			mesh, _, ext, err := field.PolygonizeStats()
 			if err != nil {
 				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
 				return a.finish(asJSON, &doc, &doc.result)
 			}
+			extraction = ext
 			sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
 		}
+		doc.FeatureVertices = extraction.FeatureVertices
+		doc.Diagnostics = append(doc.Diagnostics, scene.SculptSharpDiagnostics(inPath, raw, field, extraction)...)
 		doc.Resolution = field.Resolution()
 		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
 		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
@@ -244,6 +250,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			TargetTriangles: targetAll,
 			Organic: scene.OrganicDeformOptions{
 				SmoothIterations: smoothAll,
+				// A sharp primitive's creases come out as split normals, which smoothing keeps.
+				KeepCreases: field.HasSharp(),
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
 			UnwrapUV:        unwrapUV || colorTexSize > 0 || bakeSize > 0,

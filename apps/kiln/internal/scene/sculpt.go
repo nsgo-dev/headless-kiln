@@ -120,6 +120,8 @@ type SculptPrimitive struct {
 	MirrorBone string      `yaml:"mirrorBone"` // optional bone the mirrored reflection follows instead of Bone
 	Group      string      `yaml:"group"`      // optional name from SculptDoc.Groups the primitive folds into; its k and op then blend it within the group
 	Frame      string      `yaml:"frame"`      // optional name from SculptDoc.Frames whose coordinates the primitive is written in; "" uses its group's frame, then sculpt space
+	// Sharp keeps the primitive's creases and corners crisp: it joins the solid with k = 0 unless it sets k, and the mesher places the vertices of the cells within 1.5 voxels of its own surface on its creases and corners (dual contouring) and splits the normals along creases sharper than 30 degrees. A paint refuses it.
+	Sharp bool `yaml:"sharp"`
 	// Rot rotates the primitive by these angles in radians about the X, Y and Z axes, applied in that order about fixed axes (Rz * Ry * Rx), the convention of a scene object's rotX, rotY and rotZ. A sphere, ellipsoid, box or torus turns about its pos, a capsule about the midpoint of a and b and a tube about the centroid of its points; a sphere is unchanged by it.
 	Rot [3]float64 `yaml:"rot"`
 	// Points, Up and Closed are a tube's: the control points its centre line passes through, the reference for its cross-section's orientation at the first point, and whether the last point joins back to the first. Every other shape refuses them.
@@ -183,6 +185,8 @@ type compiledPrim struct {
 	tube *compiledTube
 	// group indexes SculptField.groups, -1 for a primitive outside every group.
 	group int32
+	// sharp is the primitive's sharp key: the mesher places the vertices near its surface on creases and corners (sculpt_sharp.go).
+	sharp bool
 }
 
 // compiledGroup is one compiled blend group: its members (indices into SculptField.prims, in file order) fold into the group's own field, which joins the document's fold by op over k. cb is the band its colour and material blend over and ownCB whether the group sets colorBlend itself; paints and weighs are whether any member paints or weighs.
@@ -384,6 +388,8 @@ type SculptField struct {
 	primShell []int32
 	noMain    bool
 	resKey    string
+	// sharp lists the sharp primitives in file order with the boxes their gate tests a cell against (sculpt_sharp.go).
+	sharp []sculptSharpPrim
 }
 
 // sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
@@ -637,6 +643,8 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 			switch {
 			case p.K != nil:
 				return nil, sculptFieldErrFix(field("k"), "drop k: colorBlend sets how wide the paint's edge fades", "a paint primitive does not change the surface, so it has no k")
+			case p.Sharp:
+				return nil, sculptFieldErrFix(field("sharp"), "drop sharp", "sharp has no effect on a paint primitive, which never moves the surface")
 			case strings.TrimSpace(p.Group) != "":
 				return nil, sculptFieldErrFix(field("group"), "drop group: a paint colours whatever surface its shape reaches, whichever primitives made it", "a paint primitive does not change the surface, so it cannot join a blend group's fold")
 			case strings.TrimSpace(p.Color) == "" && strings.TrimSpace(p.Material) == "" && (xf == nil || xf.fade == nil):
@@ -652,6 +660,12 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 				return nil, sculptFieldErr(field("k"), "must be non-negative, got %v", *p.K)
 			}
 			kVal = *p.K
+			if p.Sharp && kVal > 0 {
+				return nil, sculptFieldErrFix(field("k"), "drop k, so the sharp primitive joins with k = 0", "k %v rounds away the crease sharp keeps; a sharp primitive joins the solid with k = 0 when it sets no k", kVal)
+			}
+		} else if p.Sharp {
+			// A sharp primitive joins crisply on its own: the document's smoothness would round the crease it keeps.
+			kVal = 0
 		}
 		if paint {
 			kVal = 0
@@ -662,7 +676,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		}
 
 		// A paint's colour band defaults to the document's colorBlend, then 0, a hard edge where its shape crosses the surface; every other primitive's falls back to its k.
-		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1, group: -1}
+		cp := compiledPrim{shape: sh, op: op, k: kVal, cb: kVal, pos: p.Pos, mirrorAxis: mAxis, bone: -1, mirrorBone: -1, group: -1, sharp: p.Sharp}
 		// groupOp is the op the primitive's surface reaches the sculpt with: its group's, or its own outside a group.
 		groupOp := op
 		if name := strings.TrimSpace(p.Group); name != "" {
@@ -961,9 +975,10 @@ func sizeSculptGrid(minB, maxB [3]float64, maxK float64, res, mirAx int) sculptG
 	return sculptGridDims{minB: minB, voxel: voxel, nx: nx, ny: ny, nz: nz, half: half, span: rawSpan, inflation: inflation}
 }
 
-// setGrid makes d the field's sampling grid.
+// setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel.
 func (f *SculptField) setGrid(d sculptGridDims) {
 	f.minB, f.voxel, f.nx, f.ny, f.nz, f.half, f.span, f.inflation = d.minB, d.voxel, d.nx, d.ny, d.nz, d.half, d.span, d.inflation
+	f.sharp = compileSharpGates(f.prims, d.voxel)
 }
 
 // compileSculptGroups validates doc.Groups, each frame among frames, and returns them compiled, without members yet, with a name-to-index map. A group's k defaults to defaultK and its colour band to docCB, then its k, as a primitive's do.
@@ -1607,6 +1622,8 @@ var (
 //
 // It samples only the 8x8x8-cell bricks whose interval bound (sculptGrid) does not exclude the surface, evaluating each with the primitives that can change the field there, and walks the cells, faces and edges of those bricks in the order a sweep of the whole grid would. Every other cell has corners of one sign and adds nothing, so the mesh is the one the whole grid gives, while the time and memory follow the surface's area.
 //
+// A cell within 1.5 voxels of a sharp primitive's own surface places its vertex by dual contouring instead (sculpt_sharp.go), on the crease or corner its surface makes; the quads at those feature vertices split along the crease, and after the closed-mesh check their normals split per side of each crease, so the mesh is closed by index before the split and by position after it.
+//
 // A surface that would sample more than SculptMaxSampledTriangles is a *SculptFieldError on resolution, found from the sampled corners before any vertex is placed.
 //
 // A sculpt with separate groups gives the main solid followed by every shell (sculpt_shell.go), each extracted on its own grid, as one mesh of separate closed surfaces; the limit counts them all.
@@ -1622,11 +1639,20 @@ func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
 	return m, m.Bounds(), nil
 }
 
+// PolygonizeStats is Polygonize that also reports how many vertices dual contouring placed on creases and corners.
+func (f *SculptField) PolygonizeStats() (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
+	return f.extract(SculptMaxSampledTriangles)
+}
+
 // polygonize is Polygonize refusing a surface of more than maxTris sampled triangles.
 func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error) {
+	m, box, _, err := f.extract(maxTris)
+	return m, box, err
+}
+
+// extract is polygonize with the extraction's feature counts.
+func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
 	nx, ny, nz := f.nx, f.ny, f.nz
-	minB, voxel := f.minB, f.voxel
-	gridCoord := f.gridCoord
 	g := newSculptGrid(f)
 	if tris := g.sampledTriangles(); tris > maxTris {
 		// The surface's triangles grow with the square of the resolution; the margin covers the rounding of the grid.
@@ -1635,7 +1661,7 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 		if key == "" {
 			key = "resolution"
 		}
-		return render3d.Mesh{}, math3d.AABB{}, sculptFieldErr(key, "resolution %d samples about %d triangles, more than the %d kiln sculpt extracts: the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less", f.res, tris, maxTris, fit)
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, sculptFieldErr(key, "resolution %d samples about %d triangles, more than the %d kiln sculpt extracts: the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less", f.res, tris, maxTris, fit)
 	}
 
 	// Eliminate 2x2 checkerboard sign faces so every dual quad edge has manifold incidence == 2 (guaranteeing watertightness). A face is resolved by moving its inside corner closest to the surface just outside. The move only ever turns inside corners outside, never back, so the passes converge: each one that changes anything removes at least one inside corner. A face with corners of both signs lies in a cell with corners of both signs, so only the live bricks hold one; the cells around a moved corner may gain corners of both signs, so their bricks become live, and the sweep reaches them as it would on the whole grid.
@@ -1683,16 +1709,11 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 		}
 	}
 
-	cubeEdges := [12][2][3]int{
-		{{0, 0, 0}, {1, 0, 0}}, {{0, 1, 0}, {1, 1, 0}}, {{0, 0, 1}, {1, 0, 1}}, {{0, 1, 1}, {1, 1, 1}},
-		{{0, 0, 0}, {0, 1, 0}}, {{1, 0, 0}, {1, 1, 0}}, {{0, 0, 1}, {0, 1, 1}}, {{1, 0, 1}, {1, 1, 1}},
-		{{0, 0, 0}, {0, 0, 1}}, {{1, 0, 0}, {1, 0, 1}}, {{0, 1, 0}, {0, 1, 1}}, {{1, 1, 0}, {1, 1, 1}},
-	}
-	gradEps := voxel * 0.25
-
-	// Surface Nets pass 1: place one vertex inside every sign-changing cell and project onto f=0, each live brick on its own core with the primitives its bound keeps. cellVert holds, per active brick and cell, the vertex's index in its brick's list and then in the mesh.
+	// Surface Nets pass 1: place one vertex inside every sign-changing cell (placeCellVertex), each live brick on its own core with the primitives its bound keeps. cellVert holds, per active brick and cell, the vertex's index in its brick's list and then in the mesh. A cell a sharp primitive gates (sharpGate) gets its vertex from dual contouring, and counts toward the feature vertices of every sharp primitive that gates it.
 	type brickVerts struct {
 		pos, nrm []math3d.Vec3
+		feat     []bool
+		sharpHit []int
 	}
 	cellVert := make([]int32, len(g.actives)*sculptBrickCells)
 	verts := make([]brickVerts, len(g.actives))
@@ -1709,6 +1730,7 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 			return
 		}
 		bv := &verts[s]
+		var hits []int32
 		for lz := range sculptBrick {
 			for ly := range sculptBrick {
 				for lx := range sculptBrick {
@@ -1719,79 +1741,33 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 						continue
 					}
 					var cval [2][2][2]float64
-					neg, pos := 0, 0
 					for dz := range 2 {
 						for dy := range 2 {
 							for dx := range 2 {
-								v := *g.at(x+dx, y+dy, z+dz)
-								cval[dx][dy][dz] = v
-								if v < 0 {
-									neg++
-								} else {
-									pos++
-								}
+								cval[dx][dy][dz] = *g.at(x+dx, y+dy, z+dz)
 							}
 						}
 					}
-					if neg == 0 || pos == 0 {
+					if !cellCrosses(&cval) {
 						continue
 					}
-					var sumX, sumY, sumZ float64
-					crossings := 0
-					for _, e := range cubeEdges {
-						a, b := e[0], e[1]
-						va := cval[a[0]][a[1]][a[2]]
-						vb := cval[b[0]][b[1]][b[2]]
-						if (va < 0) == (vb < 0) {
-							continue
-						}
-						t := va / (va - vb)
-						sumX += float64(a[0]) + t*float64(b[0]-a[0])
-						sumY += float64(a[1]) + t*float64(b[1]-a[1])
-						sumZ += float64(a[2]) + t*float64(b[2]-a[2])
-						crossings++
-					}
-					if crossings == 0 {
+					hits = f.sharpGate(x, y, z, hits[:0])
+					pos, nrm, feature, ok := f.placeCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0)
+					if !ok {
 						continue
 					}
-					invC := 1.0 / float64(crossings)
-					px := minB[0] + (float64(x)+sumX*invC)*voxel
-					py := minB[1] + (float64(y)+sumY*invC)*voxel
-					pz := minB[2] + (float64(z)+sumZ*invC)*voxel
-
-					// Project onto exact zero-isosurface with 2 Newton steps, staying strictly inside the cell so adjacent cell vertices never weld and pinch.
-					inset := voxel * 0.05
-					loX, hiX := gridCoord(0, x)+inset, gridCoord(0, x+1)-inset
-					loY, hiY := gridCoord(1, y)+inset, gridCoord(1, y+1)-inset
-					loZ, hiZ := gridCoord(2, z)+inset, gridCoord(2, z+1)-inset
-					var gx, gy, gz float64
-					for range 2 {
-						fv := evalSDF(px, py, pz)
-						gx = (evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)) / (2 * gradEps)
-						gy = (evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)) / (2 * gradEps)
-						gz = (evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)) / (2 * gradEps)
-						g2 := gx*gx + gy*gy + gz*gz
-						if g2 < 1e-12 {
-							break
+					if feature {
+						if bv.sharpHit == nil {
+							bv.sharpHit = make([]int, len(f.sharp))
 						}
-						step := fv / g2
-						px = clampF64(px-gx*step, loX, hiX)
-						py = clampF64(py-gy*step, loY, hiY)
-						pz = clampF64(pz-gz*step, loZ, hiZ)
-					}
-					// Final analytical gradient normal at projected point.
-					gx = evalSDF(px+gradEps, py, pz) - evalSDF(px-gradEps, py, pz)
-					gy = evalSDF(px, py+gradEps, pz) - evalSDF(px, py-gradEps, pz)
-					gz = evalSDF(px, py, pz+gradEps) - evalSDF(px, py, pz-gradEps)
-					n := math3d.Vec3{X: float32(gx), Y: float32(gy), Z: float32(gz)}
-					if n.LenSq() > 1e-12 {
-						n = n.Norm()
-					} else {
-						n = math3d.Vec3{Y: 1}
+						for _, h := range hits {
+							bv.sharpHit[h]++
+						}
 					}
 					cv[li] = int32(len(bv.pos))
-					bv.pos = append(bv.pos, math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)})
-					bv.nrm = append(bv.nrm, n)
+					bv.pos = append(bv.pos, pos)
+					bv.nrm = append(bv.nrm, nrm)
+					bv.feat = append(bv.feat, feature)
 				}
 			}
 		}
@@ -1799,6 +1775,8 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 	// Number the vertices in the z, y, x order of their cells across the whole grid.
 	var positions []math3d.Vec3
 	var normals []math3d.Vec3
+	var feature []bool
+	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
 	for z := range nz {
 		for y := range ny {
 			g.eachLiveCell(y, z, func(x int) {
@@ -1807,12 +1785,26 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 				if *c < 0 {
 					return
 				}
+				ft := verts[s].feat[*c]
+				if ft {
+					ext.FeatureVertices++
+				}
+				feature = append(feature, ft)
 				*c, positions, normals = int32(len(positions)), append(positions, verts[s].pos[*c]), append(normals, verts[s].nrm[*c])
 			})
 		}
 	}
+	// The per-sharp-primitive counts are integers summed brick by brick in brick order.
+	for s := range verts {
+		for h, n := range verts[s].sharpHit {
+			ext.SharpFeatures[h] += n
+		}
+	}
+	if ext.FeatureVertices == 0 {
+		feature = nil
+	}
 	if len(positions) < 4 {
-		return render3d.Mesh{}, math3d.AABB{}, errSculptEmpty
+		return render3d.Mesh{}, math3d.AABB{}, ext, errSculptEmpty
 	}
 	vertAt := func(x, y, z int) int32 {
 		s, li := g.cellSlot(x, y, z)
@@ -1831,14 +1823,7 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 		if flip {
 			v1, v3 = v3, v1
 		}
-		// Split quad along shorter diagonal for better triangle quality.
-		d02 := positions[v0].Sub(positions[v2]).LenSq()
-		d13 := positions[v1].Sub(positions[v3]).LenSq()
-		if d02 <= d13 {
-			indices = append(indices, uint32(v0), uint32(v1), uint32(v2), uint32(v0), uint32(v2), uint32(v3))
-		} else {
-			indices = append(indices, uint32(v0), uint32(v1), uint32(v3), uint32(v1), uint32(v2), uint32(v3))
-		}
+		indices = appendQuad(indices, f.quadDiagonal(positions, feature, v0, v1, v2, v3), v0, v1, v2, v3)
 	}
 	// A sign-changing edge lies in the cell at its lower corner, which therefore has corners of both signs and is in a live brick; edges on the grid's lower faces have no quad of four cells around them.
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
@@ -1889,10 +1874,10 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 	}
 
 	if len(indices) < 3 {
-		return render3d.Mesh{}, math3d.AABB{}, errSculptNoTriangles
+		return render3d.Mesh{}, math3d.AABB{}, ext, errSculptNoTriangles
 	}
 	if boundary, nonManifold := countOpenEdges(indices); boundary > 0 || nonManifold > 0 {
-		return render3d.Mesh{}, math3d.AABB{}, fmt.Errorf("sculpt surface is not closed (%d boundary edges, %d non-manifold edges); raise resolution or simplify the primitives", boundary, nonManifold)
+		return render3d.Mesh{}, math3d.AABB{}, ext, fmt.Errorf("sculpt surface is not closed (%d boundary edges, %d non-manifold edges); raise resolution or simplify the primitives", boundary, nonManifold)
 	}
 
 	mesh := render3d.Mesh{
@@ -1900,7 +1885,10 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 		Normals:   normals,
 		Indices:   indices,
 	}
-	return mesh, mesh.Bounds(), nil
+	if feature != nil {
+		splitCreaseNormals(&mesh, feature)
+	}
+	return mesh, mesh.Bounds(), ext, nil
 }
 
 // WrapSculptAsScene wraps generated sculpt parts as a minimal built *Scene, one drawable whose parts get MeshID and MaterialID 1, 2, ... in order, so kiln's mesh modifiers (smooth, decimate, unwrap-uv, ground, center), topology analyzer, and GLB/OBJ/STL exporters work seamlessly on it.

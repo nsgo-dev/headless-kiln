@@ -1,0 +1,31 @@
+# A machined angle bracket: two bevelled plates, two bolt holes through the base and one through the upright. Every primitive is sharp, so the plates join at a crisp inside corner, the 3 mm bevels stay bevels and the holes keep clean rims.
+version: 1
+name: bracket
+resolution: 128
+color: '#9aa3ad'
+roughness: 0.35
+metallic: 0.8
+primitives:
+  - shape: box
+    pos: [0, 0.02, 0]
+    size: [0.6, 0.04, 0.3]
+    round: 0.003
+    sharp: true
+  - shape: box
+    pos: [-0.28, 0.2, 0]
+    size: [0.04, 0.36, 0.3]
+    round: 0.003
+    sharp: true
+  - shape: capsule
+    op: subtract
+    a: [0.14, -0.1, -0.08]
+    b: [0.14, 0.2, -0.08]
+    radius: 0.025
+    sharp: true
+    repeat: {count: 2, offset: [0, 0, 0.16]}
+  - shape: capsule
+    op: subtract
+    a: [-0.4, 0.24, 0]
+    b: [-0.15, 0.24, 0]
+    radius: 0.045
+    sharp: true

@@ -94,6 +94,9 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 			if !slices.Contains(allowed, field) {
 				return nil, fmt.Errorf("%s.%s cannot be fitted on a %s: kiln fit varies %s", base, field, shape, SculptFitFieldList)
 			}
+			if p.Sharp && field == "k" {
+				return nil, fmt.Errorf("%s.k is on a sharp primitive, which takes only k 0, so there is nothing to fit", base)
+			}
 			if p.Snap != nil && !p.Snap.Off && (field == "pos" || (shape == "capsule" && field == "a")) {
 				return nil, fmt.Errorf("%s.%s is the anchor the primitive's snap moves, so a change to it would be undone; vary the snap's gap, or drop the snap", base, field)
 			}
