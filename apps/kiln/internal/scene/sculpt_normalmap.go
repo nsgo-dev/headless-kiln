@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 	"sync"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -56,10 +57,11 @@ func BakeSculptNormals(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int)
 		}
 		meshes[i] = p.Mesh
 	}
-	full := *f
-	full.normalLayers = true
-	b := newNormalBaker(&full, toWorld, inv)
-	img, rep := b.bake(size, meshes)
+	if f.HasShells() && sc.sculptShellTags == nil {
+		return SculptNormalMap{}, errors.New("sculpt normal map: a sculpt with separate shells must be painted by PaintSculpt first")
+	}
+	b := newNormalBaker(f.withNormalLayers(), toWorld, inv)
+	img, rep := b.bake(size, meshes, sc.sculptShellTags)
 	tex := &scenemodel.Texture{
 		Name:    d.Object + "_normal",
 		Image:   img,
@@ -73,10 +75,31 @@ func BakeSculptNormals(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int)
 	return rep, nil
 }
 
-// normalBaker holds what every texel of a bake reads: the detailed field, the matrices between mesh and sculpt space (m maps mesh to sculpt, w sculpt to mesh, both column-major), the brick keeps shared across rows, the gradient step and the search's step.
+// withNormalLayers is a copy of the field, and of every shell's, that also evaluates the `layer: normal` detail layers: the detailed surface BakeSculptNormals searches for.
+func (f *SculptField) withNormalLayers() *SculptField {
+	full := *f
+	full.normalLayers = true
+	if len(f.shells) > 0 {
+		full.shells = slices.Clone(f.shells)
+		for k := range full.shells {
+			sf := *f.shells[k].field
+			sf.normalLayers = true
+			full.shells[k].field = &sf
+		}
+	}
+	return &full
+}
+
+// normalBaker holds what every texel of a bake reads: the detailed field, one bakeSurface per surface it extracts (the main solid, then each separate shell, indexed by surface tag), and the matrices between mesh and sculpt space (m maps mesh to sculpt, w sculpt to mesh, both column-major).
 type normalBaker struct {
+	f    *SculptField
+	surf []*bakeSurface
+	m, w [16]float64
+}
+
+// bakeSurface is one surface's field and grid as a bake reads them: the brick keeps shared across rows, the brick side and reach, the gradient step and the search's step, all from the surface's own voxel, so a texel of a separate shell searches that shell's field alone, on its grid.
+type bakeSurface struct {
 	f     *SculptField
-	m, w  [16]float64
 	keeps sync.Map
 	side  float64
 	reach float64
@@ -85,48 +108,59 @@ type normalBaker struct {
 }
 
 func newNormalBaker(f *SculptField, toWorld, inv math3d.Mat4) *normalBaker {
-	b := &normalBaker{f: f, side: sculptBrick * f.voxel, reach: (sculptBrickReach*math.Sqrt(3) + 0.01) * f.voxel, step: f.voxel / 2}
+	b := &normalBaker{f: f}
+	finest := f.finestDetail()
+	for tag := range 1 + len(f.shells) {
+		sf := f.surfaceField(int32(tag))
+		b.surf = append(b.surf, &bakeSurface{f: sf, side: sculptBrick * sf.voxel, reach: (sculptBrickReach*math.Sqrt(3) + 0.01) * sf.voxel, step: sf.voxel / 2, eps: min(sf.voxel, finest) / 8})
+	}
 	for i := range 16 {
 		b.m[i], b.w[i] = float64(inv[i]), float64(toWorld[i])
 	}
-	b.eps = min(f.voxel, f.finestDetail()) / 8
 	return b
 }
 
-// sampler evaluates the field with the keep of the 8-voxel brick holding each point, which gives the whole field's value exactly there, remembering the last brick it used.
+// sampler evaluates one surface's field with the keep of the 8-voxel brick holding each point, which gives the whole field's value exactly there, remembering the last brick it used.
 type sampler struct {
-	b    *normalBaker
+	s    *bakeSurface
 	key  [3]int64
 	keep *sculptKeep
 }
 
-func (s *sampler) sdf(p [3]float64) float64 {
-	b := s.b
-	key := [3]int64{int64(math.Floor((p[0] - b.f.minB[0]) / b.side)), int64(math.Floor((p[1] - b.f.minB[1]) / b.side)), int64(math.Floor((p[2] - b.f.minB[2]) / b.side))}
-	if s.keep == nil || key != s.key {
-		s.key, s.keep = key, b.keepAt(key)
+// on points the sampler at the surface tagged tag.
+func (s *sampler) on(b *normalBaker, tag int32) {
+	if bs := b.surf[tag]; bs != s.s {
+		s.s, s.keep = bs, nil
 	}
-	return b.f.sdfOf(s.keep, p[0], p[1], p[2])
+}
+
+func (s *sampler) sdf(p [3]float64) float64 {
+	bs := s.s
+	key := [3]int64{int64(math.Floor((p[0] - bs.f.minB[0]) / bs.side)), int64(math.Floor((p[1] - bs.f.minB[1]) / bs.side)), int64(math.Floor((p[2] - bs.f.minB[2]) / bs.side))}
+	if s.keep == nil || key != s.key {
+		s.key, s.keep = key, bs.keepAt(key)
+	}
+	return bs.f.sdfOf(s.keep, p[0], p[1], p[2])
 }
 
 // keepAt is the keep of brick key, computed by the first caller that needs it and shared; it depends only on the brick, so which row computes it does not change the bake.
-func (b *normalBaker) keepAt(key [3]int64) *sculptKeep {
-	if k, ok := b.keeps.Load(key); ok {
+func (bs *bakeSurface) keepAt(key [3]int64) *sculptKeep {
+	if k, ok := bs.keeps.Load(key); ok {
 		return k.(*sculptKeep)
 	}
 	var c [3]float64
 	for a := range 3 {
-		c[a] = b.f.minB[a] + (float64(key[a])+0.5)*b.side
+		c[a] = bs.f.minB[a] + (float64(key[a])+0.5)*bs.side
 	}
 	k := &sculptKeep{}
-	b.f.bound(c[0], c[1], c[2], b.reach, k)
-	actual, _ := b.keeps.LoadOrStore(key, k)
+	bs.f.bound(c[0], c[1], c[2], bs.reach, k)
+	actual, _ := bs.keeps.LoadOrStore(key, k)
 	return actual.(*sculptKeep)
 }
 
 // grad is the field's central-difference gradient at p.
 func (s *sampler) grad(p [3]float64) [3]float64 {
-	e := s.b.eps
+	e := s.s.eps
 	var g [3]float64
 	for c := range 3 {
 		a, z := p, p
@@ -155,43 +189,60 @@ func (b *normalBaker) normalToMesh(n [3]float64) [3]float64 {
 	return [3]float64{m[0]*n[0] + m[1]*n[1] + m[2]*n[2], m[4]*n[0] + m[5]*n[1] + m[6]*n[2], m[8]*n[0] + m[9]*n[1] + m[10]*n[2]}
 }
 
-// cage is how far each texel searches along its normal: 1.5 times the farthest any low vertex lies from the detailed surface, so decimation and smoothing are measured rather than guessed, plus two voxels.
-func (b *normalBaker) cage(meshes []render3d.Mesh) float64 {
-	var verts [][3]float64
-	for _, m := range meshes {
-		for _, p := range m.Positions {
-			verts = append(verts, b.point([3]float64{float64(p.X), float64(p.Y), float64(p.Z)}))
+// cage is how far each texel searches along its normal: 1.5 times the farthest any low vertex lies from the detailed surface it came from (the main solid's, or its separate shell's, by tags, nil without shells), so decimation and smoothing are measured rather than guessed, plus two voxels of the coarsest surface.
+func (b *normalBaker) cage(meshes []render3d.Mesh, tags [][]int32) float64 {
+	type vert struct {
+		p   [3]float64
+		tag int32
+	}
+	var verts []vert
+	for mi, m := range meshes {
+		for v, p := range m.Positions {
+			tag := int32(0)
+			if tags != nil {
+				tag = tags[mi][v]
+			}
+			verts = append(verts, vert{b.point([3]float64{float64(p.X), float64(p.Y), float64(p.Z)}), tag})
 		}
 	}
 	chunks := (len(verts) + 1023) / 1024
 	far := make([]float64, chunks)
 	parallel(chunks, func(c int) {
-		s := sampler{b: b}
+		var s sampler
 		for _, v := range verts[c*1024 : min(c*1024+1024, len(verts))] {
-			far[c] = max(far[c], math.Abs(s.sdf(v)))
+			s.on(b, v.tag)
+			far[c] = max(far[c], math.Abs(s.sdf(v.p)))
 		}
 	})
-	r := 0.0
+	r, voxel := 0.0, 0.0
 	for _, v := range far {
 		r = max(r, v)
 	}
-	return 1.5*r + 2*b.f.voxel
+	for _, bs := range b.surf {
+		voxel = max(voxel, bs.f.voxel)
+	}
+	return 1.5*r + 2*voxel
 }
 
-// bake bakes the size x size map over meshes' UVs. Rows run in parallel, each writing only its own texels and its own miss count.
-func (b *normalBaker) bake(size int, meshes []render3d.Mesh) (*image.NRGBA, SculptNormalMap) {
+// bake bakes the size x size map over meshes' UVs, each texel on the field of its triangle's surface by tags (each mesh's vertex surface tags, nil without separate shells), so a texel of one shell never finds another shell's surface or the main solid's, however close they lie. Rows run in parallel, each writing only its own texels and its own miss count.
+func (b *normalBaker) bake(size int, meshes []render3d.Mesh, tags [][]int32) (*image.NRGBA, SculptNormalMap) {
 	owner, tris := rasterizeAtlas(size, meshes)
-	cage := b.cage(meshes)
+	cage := b.cage(meshes, tags)
 	lin := make([]float32, size*size*3)
 	misses := make([]int, size)
 	parallel(size, func(y int) {
-		s := sampler{b: b}
+		var s sampler
 		for x := range size {
 			o := y*size + x
 			bw, t, ok := atlasTexelBary(size, meshes, tris, owner[o], x, y)
 			if !ok {
 				continue
 			}
+			tag := int32(0)
+			if tags != nil {
+				tag = tags[t.mesh][t.idx[0]]
+			}
+			s.on(b, tag)
 			m := &meshes[t.mesh]
 			var pos, nrm, tan [3]float64
 			var tw float64
@@ -257,13 +308,14 @@ func (b *normalBaker) search(s *sampler, p0, dir [3]float64, cage float64) ([3]f
 		return p0, true
 	}
 	prev := [2]float64{f0, f0}
-	steps := int(math.Ceil(cage / b.step))
+	step := s.s.step
+	steps := int(math.Ceil(cage / step))
 	for k := 1; k <= steps; k++ {
 		for side, sign := range [2]float64{1, -1} {
-			t := sign * min(float64(k)*b.step, cage)
+			t := sign * min(float64(k)*step, cage)
 			v := s.sdf(at(t))
 			if (v < 0) != (prev[side] < 0) || v == 0 {
-				lo, hi := sign*min(float64(k-1)*b.step, cage), t
+				lo, hi := sign*min(float64(k-1)*step, cage), t
 				flo := prev[side]
 				for range sculptNormalBisections {
 					mid := (lo + hi) / 2

@@ -76,12 +76,16 @@ type compiledDetail struct {
 	allAmp  float64
 }
 
-// local maps the sculpt-space point (x, y, z) into the detail's frame.
+// local maps the sculpt-space point (x, y, z) into the detail's frame. With fold, the point is first folded in sculpt space onto the side of the mirror plane the frame's origin lies on (the positive side for an origin on the plane), so both halves of a mirrored sculpt read the same pattern.
 func (c *compiledDetail) local(x, y, z float64) [3]float64 {
-	d := [3]float64{x - c.origin[0], y - c.origin[1], z - c.origin[2]}
+	p := [3]float64{x, y, z}
 	if c.fold >= 0 {
-		d[c.fold] = math.Abs(d[c.fold])
+		p[c.fold] = math.Abs(p[c.fold])
+		if c.origin[c.fold] < 0 {
+			p[c.fold] = -p[c.fold]
+		}
 	}
+	d := [3]float64{p[0] - c.origin[0], p[1] - c.origin[1], p[2] - c.origin[2]}
 	if c.rotated {
 		r := &c.rot
 		d = [3]float64{r[0][0]*d[0] + r[1][0]*d[1] + r[2][0]*d[2], r[0][1]*d[0] + r[1][1]*d[1] + r[2][1]*d[2], r[0][2]*d[0] + r[1][2]*d[1] + r[2][2]*d[2]}
@@ -532,7 +536,8 @@ func detailNeeds(l *detailLayer, s float64) float64 {
 func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	seen := map[[2]int]bool{}
-	check := func(owner string, key [2]int, c *compiledDetail) {
+	// sf is the grid that samples the detail, the main solid's or a separate shell's, and setRes the key that sets its resolution.
+	check := func(owner string, key [2]int, c *compiledDetail, sf *SculptField, setRes string) {
 		for k := range c.layers {
 			l := &c.layers[k]
 			if l.normal {
@@ -540,21 +545,15 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 				continue
 			}
 			need := detailNeeds(l, c.s)
-			if need >= f.voxel || seen[[2]int{key[0], key[1]*SculptMaxDetailLayers + k}] {
+			if need >= sf.voxel || seen[[2]int{key[0], key[1]*SculptMaxDetailLayers + k}] {
 				continue
 			}
 			seen[[2]int{key[0], key[1]*SculptMaxDetailLayers + k}] = true
 			field := subPath(owner, "detail", k)
 			line, col := sculptFindField(data, field)
-			fix := ""
-			for res := f.res + 1; res <= SculptMaxResolution; res++ {
-				if _, v := sculptPadVoxel(f.span, f.inflation, res); v <= need {
-					fix = fmt.Sprintf("set resolution to %d or more, or raise the layer's scale", res)
-					break
-				}
-			}
-			if fix == "" {
-				fix = fmt.Sprintf("raise the layer's scale: even resolution %d cannot sample it", SculptMaxResolution)
+			fix := fmt.Sprintf("raise the layer's scale: even resolution %d cannot sample it", SculptMaxResolution)
+			if res := sf.resolutionFor(need); res > 0 {
+				fix = fmt.Sprintf("set %s to %d or more, or raise the layer's scale", setRes, res)
 			}
 			kind := [...]string{"fbm", "ridged", "stripes"}[l.kind]
 			out = append(out, diag.Diagnostic{
@@ -565,20 +564,30 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 				Line:     line,
 				Column:   col,
 				Field:    field,
-				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", field, kind, l.scale*c.s, l.octaves, need, f.res, f.voxel),
+				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", f.label(field), kind, l.scale*c.s, l.octaves, need, sf.res, sf.voxel),
 				Fix:      fix,
 			})
 		}
 	}
 	for i := range f.prims {
 		if c := f.prims[i].detail; c != nil {
-			check(f.paths[i], [2]int{0, f.srcs[i]}, c)
+			sf, setRes := f.gridOf(i)
+			check(f.paths[i], [2]int{0, f.srcs[i]}, c, sf, setRes)
 		}
 	}
 	for g := range f.groups {
-		if c := f.groups[g].detail; c != nil {
-			check(fmt.Sprintf("groups[%d]", g), [2]int{1, g}, c)
+		c := f.groups[g].detail
+		if c == nil || len(f.groups[g].members) == 0 {
+			continue
 		}
+		// A separate group's members may be sampled on shells of their own (shells: member); the coarsest of them decides.
+		sf, setRes := f.gridOf(int(f.groups[g].members[0]))
+		for _, m := range f.groups[g].members[1:] {
+			if mf, mr := f.gridOf(int(m)); mf.voxel > sf.voxel {
+				sf, setRes = mf, mr
+			}
+		}
+		check(fmt.Sprintf("groups[%d]", g), [2]int{1, g}, c, sf, setRes)
 	}
 	return out
 }
