@@ -213,7 +213,7 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 				glo, ghi = plo, phi
 			} else {
 				var drop bool
-				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, dropBand(mcp.k, mcp.cb, color && mcp.paints)); drop {
+				if drop, glo, ghi = foldInterval(glo, ghi, plo, phi, mcp.op, mcp.k, dropBand(mcp.k, mcp.cb, color && (mcp.paints || mcp.op == "union"))); drop {
 					keep.segs = keep.segs[:start]
 					continue
 				}

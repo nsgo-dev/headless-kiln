@@ -859,7 +859,7 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 	return out
 }
 
-// SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
+// SculptColorBlendDiagnostics warns, with sculpt-color-blend-ignored on the key's line, about every primitive whose own colorBlend changes nothing: a primitive's colorBlend is the band of its colour edge against the solid the primitives before it built, the way k is for its shape, so the first primitive's has no edge to blend, and a subtract or intersect that sets neither color nor material does not paint, keeping the colour of what it cuts, as does a member of a subtract or intersect group none of whose members paints. The edge between a primitive and a later one that touches it follows the later one's colorBlend.
 func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	for i := range f.prims {
@@ -875,6 +875,14 @@ func SculptColorBlendDiagnostics(file string, data []byte, f *SculptField) []dia
 		case cp.group >= 0 && f.groups[cp.group].members[0] == int32(i):
 			why = fmt.Sprintf("the first member of group %q starts the group's solid, so it has no colour edge of its own: an edge inside the group blends over the colorBlend of the later member that meets it, and the group's edge against the rest of the sculpt over the group's colorBlend", f.groups[cp.group].name)
 			fix = "set colorBlend on the members that meet it, or on the group; or drop this one"
+		case !cp.paints && cp.op == "union" && cp.group >= 0:
+			// A union member of a subtract or intersect group that does not paint still bounds, over its colorBlend, the colour of the members that do, so its colorBlend has no effect only when none of them paints.
+			g := &f.groups[cp.group]
+			if g.paints {
+				continue
+			}
+			why = fmt.Sprintf("no member of the %s group %q sets color or material, so the group does not paint and the surface it cuts keeps the colour of what it cuts", g.op, g.name)
+			fix = "set color or material on a member to paint the cut, or drop colorBlend"
 		case !cp.paints:
 			why = fmt.Sprintf("a %s that sets neither color nor material does not paint, so the surface it cuts keeps the colour of what it cuts", cp.op)
 			fix = "set color or material on it to paint the cut, or drop colorBlend"
@@ -1068,7 +1076,7 @@ func (f *SculptField) Primitives() int { return len(f.prims) }
 
 // Blend writes into w (one entry per primitive) how much each primitive owns the surface at (x, y, z), by running SDF's fold with a weight vector alongside the distance: the first primitive starts with all the weight, and each later primitive that paints takes the share of the weight the smooth minimum or maximum gives its operand, h²/2 for the losing operand with h = max(band-|a-b|, 0)/band, so the weights change smoothly across the band and always sum to 1. A band of 0 is a hard step whose ties keep the existing weights. A subtract or intersect primitive paints only when it sets material or color, so a plain cut leaves the colour of what it cuts. The colour and material weights blend over each primitive's colorBlend, which is its k unless the file sets one, so a smooth shape join can carry a crisp colour edge or a hard one a soft gradient. With weights set the fold runs for bone weights instead, over k, where a primitive takes its share when it weighs rather than when it paints, so a cut bound to a bone owns the surface it cuts whatever its colour. The distance always follows each primitive's own k, while the weights blend over max(band, minK), so a caller can widen the colour or weight transitions without moving the surface. When mirrored is not nil, mirrored[i] reports whether primitive i's reflection rather than the primitive itself was the nearer.
 //
-// A blend group runs the same fold over its members, giving them shares that sum to 1 within the group, and then takes the share own its field wins against the sculpt's by the same rule over the group's colorBlend (or max(k, minK) for bones): the members' shares are scaled by own and the earlier primitives' by 1 - own. A member that does not paint (or weigh) gives up its share, which the earlier primitives keep, so the weights still sum to 1.
+// A blend group runs the same fold over its members, giving them shares that sum to 1 within the group, and then takes the share own its field wins against the sculpt's by the same rule over the group's colorBlend (or max(k, minK) for bones): the members' shares are scaled by own and the earlier primitives' by 1 - own. Within the group every union member takes its share, painting or not, and a subtract or intersect member only when it paints (or weighs); a member that does not paint (or weigh) then gives up its share, which the earlier primitives keep, so where it is the surface that surface keeps the colour (and bones) of the solid before the group, whatever the members' order, and the weights still sum to 1.
 func (f *SculptField) Blend(x, y, z, minK float64, w []float64, mirrored []bool, weights bool) {
 	f.blendOf(nil, x, y, z, minK, w, mirrored, weights)
 }
@@ -1118,7 +1126,8 @@ func (f *SculptField) blendOf(keep *sculptKeep, x, y, z, minK float64, w []float
 				if cp.op == "subtract" {
 					b = -dp
 				}
-				if contributes(cp) {
+				// A union member owns the group's surface where it wins, whether or not it paints, so it takes its share here and joinGroup hands the share of one that does not paint (or weigh) back to the solid before the group; a cut inside the group takes one only when it contributes, keeping the colour of what it cuts as a plain cut does.
+				if cp.op == "union" || contributes(cp) {
 					band := cp.cb
 					if weights {
 						band = cp.k
@@ -1187,7 +1196,7 @@ func (f *SculptField) joinGroup(g *compiledGroup, d, gd float64, top int, minK f
 		held += w[m]
 	}
 	if g.members[0] == 0 {
-		// The group starts the solid and holds all of it; only its first member, a union, can be the one that does not contribute, and a union always does.
+		// The group starts the solid and holds all of it, and it is a union group, whose union members always contribute and whose cuts take a share only when they do.
 		return
 	}
 	own := 0.0

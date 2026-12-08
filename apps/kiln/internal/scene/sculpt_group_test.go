@@ -475,4 +475,67 @@ func TestSculptGroupDiagnostics(t *testing.T) {
 	if len(ds) != 1 || ds[0].Field != "groups[1].colorBlend" || ds[0].Line != 10 {
 		t.Errorf("a cut group that does not paint gives %v, want sculpt-color-blend-ignored on groups[1].colorBlend, line 10", ds)
 	}
+
+	// A union member of a subtract group that sets colorBlend but no colour: ignored, with the group as the reason, when no member paints, and kept when one does, since it then bounds that member's colour.
+	member := groupedSculptSrc + "  - shape: sphere\n    pos: [0, 0.35, 0]\n    radius: 0.03\n    group: cut\n    colorBlend: 0.02\n"
+	for _, paints := range []bool{false, true} {
+		src := member
+		if paints {
+			src = strings.Replace(src, "    radius: 0.05\n    group: cut\n", "    radius: 0.05\n    group: cut\n    color: '#ff0000'\n", 1)
+		}
+		data = []byte(src)
+		doc, diags = ParseSculpt("duo.sculpt.yaml", data)
+		if len(diags) > 0 {
+			t.Fatal(diags)
+		}
+		if f, err = CompileSculpt(doc, 0); err != nil {
+			t.Fatal(err)
+		}
+		ds = SculptColorBlendDiagnostics("duo.sculpt.yaml", data, f)
+		switch {
+		case paints && len(ds) != 0:
+			t.Errorf("a plain member of a painting cut group gives %v, want none", ds)
+		case !paints && (len(ds) != 1 || ds[0].Field != "primitives[3].colorBlend" || !strings.Contains(ds[0].Message, `subtract group "cut"`) || strings.Contains(ds[0].Message, "a union")):
+			t.Errorf("a plain member of a cut group that does not paint gives %v, want one warning on primitives[3].colorBlend naming the subtract group \"cut\"", ds)
+		}
+	}
+}
+
+// TestSculptGroupCutMemberColour checks that inside a subtract group a union member that sets no colour (or bone) gives the surface it cuts the colour (and bone) of the body it cuts, not that of an earlier member that paints, whichever of the two comes first in the file.
+func TestSculptGroupCutMemberColour(t *testing.T) {
+	for _, swap := range []bool{false, true} {
+		red := SculptPrimitive{Shape: "sphere", Pos: [3]float64{0.5, 0.2, 0}, Radius: 0.1, Color: "#ff0000", Group: "mouth", Bone: "jaw"}
+		plain := SculptPrimitive{Shape: "sphere", Pos: [3]float64{0.5, -0.2, 0}, Radius: 0.1, Group: "mouth"}
+		redAt, plainAt := 1, 2
+		members := []SculptPrimitive{red, plain}
+		if swap {
+			members = []SculptPrimitive{plain, red}
+			redAt, plainAt = 2, 1
+		}
+		doc := &SculptDoc{Version: SculptVersion, Resolution: 48,
+			Bones:      []SculptBone{{Name: "body", Head: [3]float64{0, -0.5, 0}, Tail: [3]float64{0, 0.5, 0}}, {Name: "jaw", Parent: "body", Head: [3]float64{0.3, 0, 0}, Tail: [3]float64{0.5, 0, 0}}},
+			Groups:     []SculptGroup{{Name: "mouth", Op: "subtract", K: new(0.0)}},
+			Primitives: append([]SculptPrimitive{{Shape: "sphere", Radius: 0.5, Color: "#00ff00", Bone: "body"}}, members...),
+		}
+		f, err := CompileSculpt(doc, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := make([]float64, f.Primitives())
+		for _, weights := range []bool{false, true} {
+			// On the plain member's cut the body owns the surface; on the red one's the red member does.
+			for _, c := range []struct {
+				p    [3]float64
+				want int
+			}{{[3]float64{0.4, -0.2, 0}, 0}, {[3]float64{0.4, 0.2, 0}, redAt}} {
+				if d := f.SDF(c.p[0], c.p[1], c.p[2]); math.Abs(d) > 1e-9 {
+					t.Fatalf("swap %v: %v is %v off the surface", swap, c.p, d)
+				}
+				f.Blend(c.p[0], c.p[1], c.p[2], 0, w, nil, weights)
+				if w[c.want] != 1 {
+					t.Errorf("swap %v, weights %v: at %v the weights are %v, want all on primitive %d (the plain member is %d)", swap, weights, c.p, w, c.want, plainAt)
+				}
+			}
+		}
+	}
 }
