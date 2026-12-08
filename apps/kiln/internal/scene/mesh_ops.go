@@ -388,7 +388,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
-				m, srcIdx, err := applyUnwrappedUV(p.Mesh, res)
+				m, srcIdx, err := applyUnwrappedUV(p.Mesh, res, opts.UnwrapAtlasSize > 0)
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
@@ -581,15 +581,15 @@ func expandVec4(vs []math3d.Vec4, srcIdx []int, n int) []math3d.Vec4 {
 	return out
 }
 
-// applyUnwrappedUV stores res's UVs on a copy of m as both UV sets. When res is per corner it rebuilds m with one vertex per triangle corner, copying normals and colours, and also returns each new vertex's source vertex in m so the caller can expand per-vertex data kept outside the mesh; otherwise the vertex order is unchanged and srcIdx is nil. Tangents, which follow the UVs, are regenerated when m had them.
-func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) (out render3d.Mesh, srcIdx []int, err error) {
+// applyUnwrappedUV stores res's UVs on a copy of m as both UV sets. When res is per corner it rebuilds m with a vertex per corner, or with weld a vertex per source vertex and chart (see expandUnwrappedCorners), copying normals and colours, and also returns each new vertex's source vertex in m so the caller can expand per-vertex data kept outside the mesh; otherwise the vertex order is unchanged and srcIdx is nil. Tangents, which follow the UVs, are regenerated when m had them.
+func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult, weld bool) (out render3d.Mesh, srcIdx []int, err error) {
 	hadTangents := len(m.Tangents) == len(m.Positions) && len(m.Tangents) > 0
 	if !res.PerCorner && len(res.UV2) == len(m.Positions) {
 		out = cloneMesh(m)
 		out.UVs = append([]math3d.Vec2(nil), res.UV2...)
 		out.UV2s = append([]math3d.Vec2(nil), res.UV2...)
 	} else {
-		out, srcIdx = expandUnwrappedCorners(m, res)
+		out, srcIdx = expandUnwrappedCorners(m, res, weld)
 	}
 	if hadTangents {
 		out.Tangents = nil
@@ -600,8 +600,8 @@ func applyUnwrappedUV(m render3d.Mesh, res lightbake.UnwrapResult) (out render3d
 	return out, srcIdx, nil
 }
 
-// expandUnwrappedCorners rebuilds m with one vertex per triangle corner carrying res's per-corner UV, so chart seams never smear across shared indices, and returns each new vertex's source vertex.
-func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render3d.Mesh, []int) {
+// expandUnwrappedCorners rebuilds m with one vertex per triangle corner carrying res's per-corner UV, so chart seams never smear across shared indices, and returns each new vertex's source vertex. With weld, and when m is indexed and has normals, corners with the same source vertex and UV (one vertex inside one chart) share a vertex instead, which keeps a sculpt baked to a colour texture near its source's vertex count rather than three per triangle; -unwrap-uv alone does not weld, so its output stays byte for byte what it was.
+func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult, weld bool) (render3d.Mesh, []int) {
 	indexed := len(m.Indices) >= 3
 	triCount := len(m.Positions) / 3
 	if indexed {
@@ -623,6 +623,14 @@ func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render
 	if hasColor {
 		out.Colors = make([]core.Color, 0, nVerts)
 	}
+	type cornerKey struct {
+		src int
+		uv  math3d.Vec2
+	}
+	var welded map[cornerKey]uint32
+	if weld && indexed && hasNorm {
+		welded = make(map[cornerKey]uint32, len(m.Positions))
+	}
 	for ti := range triCount {
 		for k := range 3 {
 			corner := ti*3 + k
@@ -633,6 +641,18 @@ func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render
 			if src >= len(m.Positions) {
 				continue
 			}
+			var uv math3d.Vec2
+			if corner < len(res.UV2) {
+				uv = res.UV2[corner]
+			}
+			if welded != nil {
+				key := cornerKey{src, uv}
+				if vi, ok := welded[key]; ok {
+					out.Indices = append(out.Indices, vi)
+					continue
+				}
+				welded[key] = uint32(len(out.Positions))
+			}
 			srcIdx = append(srcIdx, src)
 			out.Positions = append(out.Positions, m.Positions[src])
 			if hasNorm {
@@ -640,10 +660,6 @@ func expandUnwrappedCorners(m render3d.Mesh, res lightbake.UnwrapResult) (render
 			}
 			if hasColor {
 				out.Colors = append(out.Colors, m.Colors[src])
-			}
-			var uv math3d.Vec2
-			if corner < len(res.UV2) {
-				uv = res.UV2[corner]
 			}
 			out.UVs = append(out.UVs, uv)
 			out.UV2s = append(out.UV2s, uv)
