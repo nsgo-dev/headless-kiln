@@ -124,8 +124,8 @@ func TestSculptNormalMapUsage(t *testing.T) {
 	}
 }
 
-// litFrame renders the scene a .glb sculpt is placed in through NSGo Game's lit renderer, after edit changes the loaded scene.
-func litFrame(t *testing.T, dir, glb string, w, h int, edit func(*scene.Scene)) *image.RGBA {
+// litFrame renders the scene a .glb sculpt is placed in through NSGo Game's lit renderer in the given render shading ("" for lit), after edit changes the loaded scene.
+func litFrame(t *testing.T, dir, glb, shading string, w, h int, edit func(*scene.Scene)) *image.RGBA {
 	t.Helper()
 	path := filepath.Join(dir, strings.TrimSuffix(glb, ".glb")+".scene.yaml")
 	writeFile(t, path, `version: 4
@@ -154,7 +154,7 @@ layers:
 	if edit != nil {
 		edit(sc)
 	}
-	sess, err := render.NewSession(sc.Built, render.Options{W: w, H: h})
+	sess, err := render.NewSession(sc.Built, render.Options{W: w, H: h, Shading: shading})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,9 +188,9 @@ func TestSculptNormalMapHandedness(t *testing.T) {
 	meshed := strings.ReplaceAll(strings.ReplaceAll(ribbedBallYAML, "%s", "mesh"), "resolution: 40\ntriangles: 600\n", "resolution: 160\n")
 	sculptIn(t, dir, "meshed", meshed, filepath.Join(dir, "meshed.glb"))
 	const w, h = 160, 90
-	want := litFrame(t, dir, "meshed.glb", w, h, nil)
-	baked := litFrame(t, dir, "baked.glb", w, h, nil)
-	flipped := litFrame(t, dir, "baked.glb", w, h, func(sc *scene.Scene) {
+	want := litFrame(t, dir, "meshed.glb", "", w, h, nil)
+	baked := litFrame(t, dir, "baked.glb", "", w, h, nil)
+	flipped := litFrame(t, dir, "baked.glb", "", w, h, func(sc *scene.Scene) {
 		for _, d := range sc.Built.Drawables {
 			for i := range d.Parts {
 				tex := d.Parts[i].Material.NormalTexture
@@ -216,5 +216,31 @@ func TestSculptNormalMapHandedness(t *testing.T) {
 	t.Logf("mean channel difference from the meshed ribs: baked %.3f, flipped %.3f", good, bad)
 	if good > 0.6*bad {
 		t.Fatalf("the baked ribs differ from the meshed ones by %.3f, the flipped bake by %.3f: the bake's handedness does not match the renderer's", good, bad)
+	}
+}
+
+// TestSculptNormalMapClay renders the ribbed ball with its ribs baked into a normal map under -shading clay: the clay material keeps the map, so the frame shows the ribs, close to the meshed ribs in clay and far from the same baked ball with its map dropped.
+func TestSculptNormalMapClay(t *testing.T) {
+	dir := t.TempDir()
+	sculptIn(t, dir, "baked", strings.ReplaceAll(ribbedBallYAML, "%s", "normal"), filepath.Join(dir, "baked.glb"), "-normal-map", "512")
+	meshed := strings.ReplaceAll(strings.ReplaceAll(ribbedBallYAML, "%s", "mesh"), "resolution: 40\ntriangles: 600\n", "resolution: 160\n")
+	sculptIn(t, dir, "meshed", meshed, filepath.Join(dir, "meshed.glb"))
+	const w, h = 160, 90
+	want := litFrame(t, dir, "meshed.glb", render.ShadingClay, w, h, nil)
+	baked := litFrame(t, dir, "baked.glb", render.ShadingClay, w, h, nil)
+	bare := litFrame(t, dir, "baked.glb", render.ShadingClay, w, h, func(sc *scene.Scene) {
+		for _, d := range sc.Built.Drawables {
+			for i := range d.Parts {
+				if d.Parts[i].Material.NormalTexture == nil {
+					t.Fatal("the loaded .glb part has no normal map")
+				}
+				d.Parts[i].Material.NormalTexture = nil
+			}
+		}
+	})
+	good, bad := meanDiff(baked, want), meanDiff(bare, want)
+	t.Logf("mean channel difference from the meshed ribs in clay: baked %.3f, map dropped %.3f", good, bad)
+	if good > 0.6*bad {
+		t.Fatalf("in clay the baked ribs differ from the meshed ones by %.3f, the ball without its map by %.3f: clay does not draw the normal map", good, bad)
 	}
 }

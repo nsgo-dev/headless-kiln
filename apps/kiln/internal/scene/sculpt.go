@@ -1367,23 +1367,25 @@ func evalPrimSegs(p *compiledPrim, segs []int32, x, y, z float64) float64 {
 // primDistanceSegs is primDistance with a tube evaluated over only the sub-segments segs lists, all of them when nil.
 func (f *SculptField) primDistanceSegs(i int, segs []int32, x, y, z float64) (float64, bool) {
 	cp := &f.prims[i]
-	dp := f.primDetail(cp, evalPrimSegs(cp, segs, x, y, z), x, y, z)
+	dp := evalPrimSegs(cp, segs, x, y, z)
 	if cp.mirrorAxis == "" {
-		return dp, false
+		return f.primDetail(cp, dp, x, y, z), false
 	}
-	mx, my, mz := x, y, z
-	switch cp.mirrorAxis {
-	case "x":
-		mx = -x
-	case "y":
-		my = -y
-	case "z":
-		mz = -z
-	}
+	ax := axisIdx(cp.mirrorAxis)
+	m := [3]float64{x, y, z}
+	m[ax] = -m[ax]
 	// Join a primitive and its reflection with a hard union: a smooth one would inflate every primitive near the plane by up to k/4 and bridge it to its own reflection. The primitive's op blends the pair into the rest of the field.
-	// The reflection's detail is the primitive's evaluated at the reflected point, so the pair stays exactly symmetric.
-	dm := f.primDetail(cp, evalPrimSegs(cp, segs, mx, my, mz), mx, my, mz)
-	return math.Min(dp, dm), dm < dp
+	dm := evalPrimSegs(cp, segs, m[0], m[1], m[2])
+	d := math.Min(dp, dm)
+	// The detail displaces the joined pair once, at the point folded onto the primitive's own side of the plane, so the reflection carries the reflected pattern and a primitive centred on the plane one continuous symmetric pattern; displacing each half before the union would keep only the higher of two patterns there, a surface that only rises.
+	if cp.detail != nil && !f.noDetail {
+		q := [3]float64{x, y, z}
+		if (cp.detail.origin[ax] >= 0) != (q[ax] >= 0) {
+			q = m
+		}
+		d = f.primDetail(cp, d, q[0], q[1], q[2])
+	}
+	return d, dm < dp
 }
 
 // SDF is the sculpt's signed distance at (x, y, z) in sculpt space: the primitives other than paints folded in file order, the first starting the solid, a union as a smooth minimum, a subtract as smax(d, -dp) and an intersect as smax(d, dp). A blend group's members fold the same way into the group's own field, the first starting it, and the group's field enters the sculpt's fold once, at its first member's position, by the group's op over its k.

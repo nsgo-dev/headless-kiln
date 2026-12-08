@@ -244,6 +244,39 @@ primitives:
 	}
 }
 
+// TestSculptDetailMirrorCentred checks that a mirrored primitive centred on the plane takes one pattern, its own side's reflected onto the other, rather than the higher of two patterns: on its own side the field is the unmirrored one's, and the stripes still cut into the surface as far as they raise it.
+func TestSculptDetailMirrorCentred(t *testing.T) {
+	const body = `version: 1
+resolution: 32
+%sprimitives:
+  - shape: sphere
+    pos: [0, 0, 0]
+    radius: 0.1
+    detail:
+      - {type: stripes, amplitude: 0.01, scale: 0.04, dir: [1, 0, 0]}
+`
+	plain := detailSculpt(t, fmt.Sprintf(body, ""), 0)
+	mir := detailSculpt(t, fmt.Sprintf(body, "mirror: x\n"), 0)
+	rng := rand.New(rand.NewPCG(3, 3))
+	var lo, hi float64
+	for range 20000 {
+		x, y, z := rng.Float64()*0.12, rng.Float64()*0.24-0.12, rng.Float64()*0.24-0.12
+		a, b := mir.primDistanceOf(0, nil, x, y, z), plain.primDistanceOf(0, nil, x, y, z)
+		if a != b {
+			t.Fatalf("mirrored field at (%v, %v, %v) is %v, the unmirrored %v", x, y, z, a, b)
+		}
+		if c := mir.primDistanceOf(0, nil, -x, y, z); c != a {
+			t.Fatalf("mirrored field at (%v, %v, %v) is %v, at its reflection %v", x, y, z, a, c)
+		}
+		// The displacement against the bare sphere.
+		dd := math.Sqrt(x*x+y*y+z*z) - 0.1 - a
+		lo, hi = min(lo, dd), max(hi, dd)
+	}
+	if lo > -0.009 || hi < 0.009 {
+		t.Fatalf("the stripes move the mirrored surface by [%v, %v], want both ways by about 0.01", lo, hi)
+	}
+}
+
 // TestSculptDetailFollowsRepeatCopies checks that a repeat copy's detail is the authored primitive's moved, turned and scaled with the copy, region and stripe direction included, and that noise copies differ by their seeds.
 func TestSculptDetailFollowsRepeatCopies(t *testing.T) {
 	src := `version: 1
