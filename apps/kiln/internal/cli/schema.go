@@ -1,14 +1,11 @@
 package cli
 
 import (
-	_ "embed"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/jsonschema"
@@ -143,7 +140,7 @@ transmission: 0.9
 ior: 1.5
 `,
 		schema: func() (*jsonschema.Schema, error) {
-			return resourceSchema(resource.KindMaterial, reflect.TypeFor[resource.Material]())
+			return resource.KindSchema(resource.KindMaterial, jsonschema.Options{})
 		},
 	},
 	"animation": {
@@ -161,7 +158,7 @@ tracks:
     keys: [{time: 0, value: 0}, {time: 2, value: -6.2831855}]
 `,
 		schema: func() (*jsonschema.Schema, error) {
-			return resourceSchema(resource.KindAnimation, reflect.TypeFor[resource.Animation]())
+			return resource.KindSchema(resource.KindAnimation, jsonschema.Options{})
 		},
 	},
 	"cutscene": {
@@ -179,57 +176,10 @@ tracks:
     clips:
       - {start: 0s, duration: 2s, animation: spin.animation.yaml}
 `,
-		schema: cutsceneSchema,
-	},
-}
-
-// gameDocs are the doc comments of NSGo Game's resource and cutscene packages, by package and then by Go type or "Type.Field", for the descriptions of the material, animation and cutscene schemas. TestGameDocs regenerates it from the NSGo Game version go.mod names.
-//
-//go:embed gamedocs.json
-var gameDocsJSON []byte
-
-var gameDocs = sync.OnceValues(func() (map[string]map[string]string, error) {
-	var docs map[string]map[string]string
-	err := json.Unmarshal(gameDocsJSON, &docs)
-	return docs, err
-})
-
-// resourceSchema returns the JSON Schema of one kind of NSGo Game resource file, as resource.Schema writes each of its arms: the kind's struct, with type and version fixed to the kind and the current version.
-func resourceSchema(kind resource.Kind, t reflect.Type) (*jsonschema.Schema, error) {
-	docs, err := gameDocs()
-	if err != nil {
-		return nil, err
-	}
-	s, err := jsonschema.Reflect(t, jsonschema.Options{Docs: docs["resource"]})
-	if err != nil {
-		return nil, err
-	}
-	typ, ver := s.Property("type"), s.Property("version")
-	if typ == nil || ver == nil {
-		return nil, fmt.Errorf("resource %s schema has no type or version", kind)
-	}
-	typ.Const, typ.Types, typ.Minimum, typ.Maximum = string(kind), []jsonschema.Type{jsonschema.TypeString}, nil, nil
-	ver.Const, ver.Minimum, ver.Maximum = int64(resource.CurrentVersion), nil, nil
-	for _, k := range []string{"type", "version"} {
-		if !slices.Contains(s.Required, k) {
-			s.Required = append(s.Required, k)
-		}
-	}
-	return s, nil
-}
-
-// cutsceneSchema returns the JSON Schema of the cutscene files cutscene.Parse reads.
-func cutsceneSchema() (*jsonschema.Schema, error) {
-	docs, err := gameDocs()
-	if err != nil {
-		return nil, err
-	}
-	return jsonschema.Reflect(reflect.TypeFor[cutscene.Cutscene](), jsonschema.Options{
-		Docs: docs["cutscene"],
-		Types: map[reflect.Type]*jsonschema.Schema{
-			reflect.TypeFor[cutscene.Duration](): {Types: []jsonschema.Type{jsonschema.TypeString}, Description: "A Go duration string such as \"1.5s\" or \"250ms\"."},
+		schema: func() (*jsonschema.Schema, error) {
+			return cutscene.Schema(cutscene.CurrentVersion, jsonschema.Options{})
 		},
-	})
+	},
 }
 
 // formatSchema returns the JSON Schema of the format name as indented JSON.

@@ -562,11 +562,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
-			if morphs != nil {
-				if outBytes, err = scene.AppendGLBMorphTargets(outBytes, morphs.Names, morphs.Targets); err != nil {
-					return err
-				}
-			}
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			var eds []diag.Diagnostic
