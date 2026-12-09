@@ -10,6 +10,10 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/nsgo-dev/game/pkg/cutscene"
+	"github.com/nsgo-dev/game/pkg/jsonschema"
+	"github.com/nsgo-dev/game/pkg/resource"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
@@ -28,6 +32,7 @@ var kilnFormats = []struct {
 	{"cad", ".cad.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := cad.Parse(f, d); return ds }},
 	{"sculpt", ".sculpt.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseSculpt(f, d); return ds }},
 	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
+	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseReference(f, d); return ds }},
 }
 
 // TestSpecBudgetAndCoverage checks each of kiln's formats: its reference fits the token budget and names every key, alias and variant, and its description is consistent.
@@ -86,7 +91,7 @@ func formatFiles(t *testing.T) map[string][]formatFile {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tmpl := range []string{"sculpt", "cad"} {
+	for _, tmpl := range []string{"sculpt", "cad", "assembly"} {
 		files, _, _, err := templateFiles(tmpl)
 		if err != nil {
 			t.Fatal(err)
@@ -160,8 +165,8 @@ func TestSpecExamplesBuild(t *testing.T) {
 			t.Errorf("kiln spec %s example: %v", kf.name, ds)
 			continue
 		}
-		if kf.name == "assembly" {
-			continue // its parts name files the example does not include
+		if kf.name == "assembly" || kf.name == "reference" {
+			continue // its parts or images are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)
@@ -185,7 +190,7 @@ func TestSchemaAndSpecCommands(t *testing.T) {
 		if code != ExitOK || json.Unmarshal([]byte(stdout), &s) != nil {
 			t.Fatalf("kiln schema %s: exit %d, %s", name, code, stderr)
 		}
-		if name != "scene" && s["$schema"] != formspec.SchemaDraft {
+		if _, game := gameFormats[name]; !game && s["$schema"] != formspec.SchemaDraft || game && s["$schema"] != jsonschema.Draft07 {
 			t.Errorf("kiln schema %s: $schema %v", name, s["$schema"])
 		}
 		if code, stdout, stderr := runApp(t, nil, "spec", name); code != ExitOK || !strings.HasPrefix(stdout, "kiln "+name+": ") {
@@ -199,5 +204,92 @@ func TestSchemaAndSpecCommands(t *testing.T) {
 		if code, _, _ := runApp(t, nil, args...); code != ExitUsage {
 			t.Errorf("kiln %v: exit %d, want %d", args, code, ExitUsage)
 		}
+	}
+}
+
+// gameFormatParsers are NSGo Game's formats other than the scene, with their file suffix and the upstream parser kiln loads them with.
+var gameFormatParsers = []struct {
+	name, suffix string
+	parse        func(data []byte) error
+}{
+	{"material", ".material.yaml", func(d []byte) error { _, err := resource.ParseAs[*resource.Material](d); return err }},
+	{"animation", ".animation.yaml", func(d []byte) error { _, err := resource.ParseAs[*resource.Animation](d); return err }},
+	{"cutscene", ".cutscene.yaml", func(d []byte) error { _, err := cutscene.Parse(d); return err }},
+}
+
+// TestGameFormatSchemas checks the material, animation and cutscene descriptions against the upstream parsers: each reference's example parses, every such file in the repository and the init templates that the parser accepts matches the schema, the schema refuses a misspelt key, and the material reference names the keys only the raster renderers draw.
+func TestGameFormatSchemas(t *testing.T) {
+	files := map[string][]formatFile{}
+	add := func(name string, data []byte) {
+		for _, g := range gameFormatParsers {
+			if strings.HasSuffix(name, g.suffix) {
+				files[g.name] = append(files[g.name], formatFile{name, data})
+			}
+		}
+	}
+	err := filepath.WalkDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == "node_modules") {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(path, ".yaml") {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			add(path, data)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tmpl := range []string{"character", "prop", "scene", "assembly"} {
+		tf, _, _, err := templateFiles(tmpl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range tf {
+			add("init "+tmpl+": "+name, []byte(body))
+		}
+	}
+	for _, g := range gameFormatParsers {
+		if err := g.parse([]byte(gameFormats[g.name].example)); err != nil {
+			t.Errorf("kiln spec %s example: %v", g.name, err)
+		}
+		add("kiln spec "+g.name+g.suffix, []byte(gameFormats[g.name].example))
+		s, err := gameFormats[g.name].schema()
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked := 0
+		for _, ff := range files[g.name] {
+			if g.parse(ff.data) != nil {
+				continue
+			}
+			if err := s.ValidateYAML(ff.data); err != nil {
+				t.Errorf("%s does not match the %s schema: %v", ff.name, g.name, err)
+			}
+			checked++
+		}
+		if checked < 2 {
+			t.Errorf("only %d %s files validated", checked, g.name)
+		}
+		bad := append([]byte("versoin: 1\n"), gameFormats[g.name].example...)
+		if s.ValidateYAML(bad) == nil {
+			t.Errorf("the %s schema accepts the unknown key versoin", g.name)
+		}
+	}
+	_, spec, _ := runApp(t, nil, "spec", "material")
+	for _, want := range []string{"transmission:n", "ior:n", "clearcoatRoughness:n", "pathtrace"} {
+		if !strings.Contains(spec, want) {
+			t.Errorf("kiln spec material does not mention %s", want)
+		}
+	}
+	_, schema, _ := runApp(t, nil, "schema", "material")
+	if !strings.Contains(schema, "index of refraction") {
+		t.Error("kiln schema material does not describe ior")
 	}
 }

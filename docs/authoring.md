@@ -172,7 +172,7 @@ baseColor: '#c8323c'
 roughness: 0.4
 ```
 
-An object without `material` draws in a plain default material.
+An object without `material` draws in a plain default material. `kiln spec material` lists every material key, such as `transmission`, `ior` and `clearcoat`, and which of them the path tracer draws.
 
 ### Units and axes
 

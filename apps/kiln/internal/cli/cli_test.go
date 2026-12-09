@@ -179,7 +179,7 @@ func TestSchemaIsValidJSON(t *testing.T) {
 	if _, ok := props["layers"]; !ok {
 		t.Errorf("schema has no layers property; top-level keys: %v", keys(doc))
 	}
-	want, err := sceneSchema()
+	want, err := formatSchema("scene")
 	if err != nil {
 		t.Fatal(err)
 	}

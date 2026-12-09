@@ -81,7 +81,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
 | `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render` 和 `assets` 作为 MCP 工具提供。 |
-| `spec`、`schema` | 输出 `cad`、`sculpt`、`assembly` 或 `scene` 文件的精简语言参考或 JSON Schema。 |
+| `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
 
