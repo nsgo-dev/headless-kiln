@@ -3,6 +3,7 @@ package scene
 import (
 	"math"
 	"slices"
+	"strconv"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
@@ -182,13 +183,22 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 			Edges:            len(st.edges),
 			BoundaryEdges:    boundary,
 			NonManifoldEdges: nonManifold,
-			SurfaceArea:      round4Topo(st.area),
-			Volume:           round4Topo(st.signedVol),
+			SurfaceArea:      sig6Topo(st.area),
+			Volume:           sig6Topo(st.signedVol),
 			Watertight:       watertight,
 			InvertedWinding:  inverted,
 		}
 	}
 	return out
+}
+
+// sig6Topo rounds an area or volume to 6 significant digits, so a millimetre part's square and cubic metres keep their precision.
+func sig6Topo(v float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 6, 64), 64)
+	if r == 0 {
+		return 0
+	}
+	return r
 }
 
 func round4Topo(v float64) float64 {

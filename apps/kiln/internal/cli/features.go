@@ -24,19 +24,8 @@ func modelUnits(path string) (string, float64, error) {
 	if doc == nil {
 		return "m", 1, nil
 	}
-	s, ok := cad.UnitScale(doc.Units)
-	if !ok {
-		return "m", 1, nil
-	}
-	switch s {
-	case 0.001:
-		return "mm", s, nil
-	case 0.01:
-		return "cm", s, nil
-	case 0.0254:
-		return "in", s, nil
-	}
-	return "m", 1, nil
+	name, s := cad.CanonicalUnits(doc.Units)
+	return name, s, nil
 }
 
 // featureInputs returns every visible object's world-space triangles in units of metresPerUnit metres.

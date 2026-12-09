@@ -707,18 +707,18 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-look-at x,y,z` |  | re-aim the camera at world point x,y,z in metres |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-measure idA,idB` |  | two comma-separated object idA,idB whose closest world-space surface distance is measured |
-| `-min-clearance metres` |  | with -print, the gap in metres separate parts printed in place need, instead of the process's |
-| `-min-wall metres` |  | count each object's wall thickness samples thinner than metres; implies -thickness |
+| `-min-clearance length` |  | with -print, the gap separate parts printed in place need, a length in metres or with a unit such as 0.4mm, instead of the process's |
+| `-min-wall length` |  | count each object's wall thickness samples thinner than length, in metres or with a unit such as 0.8mm; implies -thickness |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
-| `-near-gap metres` | `0.002` | largest clearance in metres -contacts reports as NEAR\_GAP |
+| `-near-gap length` | `0.002` | largest clearance -contacts reports as NEAR\_GAP, a length in metres or with a unit such as 2mm |
 | `-nodes` |  | add one record per object: world transform, bounds, triangles and where it lands on screen |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees around the scene; excludes -camera and -view |
 | `-pick x,y[;x2,y2...]` |  | semicolon-separated screen pixel coordinates x,y\[;x2,y2...\] in -size to raycast against exact mesh triangles |
 | `-print process` |  | check 3D printability for the process fdm, sla or sls: watertightness, support area, bridges, walls, holes, pins, part clearances and build volume, with the orientation that needs the least support |
-| `-print-bridge metres` |  | with -print, the longest flat span in metres printed between two supports without support, instead of the process's |
+| `-print-bridge length` |  | with -print, the longest flat span printed between two supports without support, a length in metres or with a unit such as 10mm, instead of the process's |
 | `-print-heatmap file` |  | with -print, render the model at its print orientation from above and below to a PNG file, coloured by what each face needs: red support, orange too-long bridge, blue thin wall, magenta thin pin, cyan small hole |
-| `-print-min-hole metres` |  | with -print, the narrowest hole in metres that stays open, instead of the process's |
-| `-print-min-pin metres` |  | with -print, the thinnest pin in metres that prints, instead of the process's |
+| `-print-min-hole length` |  | with -print, the narrowest hole that stays open, a length in metres or with a unit such as 2mm, instead of the process's |
+| `-print-min-pin length` |  | with -print, the thinnest pin that prints, a length in metres or with a unit such as 2mm, instead of the process's |
 | `-print-overhang degrees` |  | with -print, the steepest degrees from vertical a downward face prints at without support, instead of the process's |
 | `-print-up side` | `+y` | with -print, the side of the model that faces up the build direction: +y, -y, +x, -x, +z, -z, a 45-degree tilt such as +x+y, or auto for the one needing the least support |
 | `-print-volume x,y,z` |  | with -print, the build volume x,y,z in metres, y up the build direction, instead of the process's |
@@ -755,13 +755,13 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-max-bones N` |  | fail if total skin bone count exceeds N (overrides -budget) |
 | `-max-materials N` |  | fail if distinct material count exceeds N (overrides -budget) |
 | `-max-tris N` |  | fail if visible triangle count exceeds N (overrides -budget) |
-| `-min-clearance metres` |  | fail on objects whose meshes intersect, or are closer than metres without touching |
-| `-min-wall metres` |  | fail on objects with a wall thinner than metres, measured by inward ray casts |
+| `-min-clearance length` |  | fail on objects whose meshes intersect, or are closer than length without touching, in metres or with a unit such as 0.5mm |
+| `-min-wall length` |  | fail on objects with a wall thinner than length, in metres or with a unit such as 0.8mm, measured by inward ray casts |
 | `-print process` |  | check 3D printability for the process fdm, sla or sls: watertightness, support area, bridges, walls, holes, pins, part clearances and build volume, with the orientation that needs the least support |
-| `-print-bridge metres` |  | with -print, the longest flat span in metres printed between two supports without support, instead of the process's |
+| `-print-bridge length` |  | with -print, the longest flat span printed between two supports without support, a length in metres or with a unit such as 10mm, instead of the process's |
 | `-print-heatmap file` |  | with -print, render the model at its print orientation from above and below to a PNG file, coloured by what each face needs: red support, orange too-long bridge, blue thin wall, magenta thin pin, cyan small hole |
-| `-print-min-hole metres` |  | with -print, the narrowest hole in metres that stays open, instead of the process's |
-| `-print-min-pin metres` |  | with -print, the thinnest pin in metres that prints, instead of the process's |
+| `-print-min-hole length` |  | with -print, the narrowest hole that stays open, a length in metres or with a unit such as 2mm, instead of the process's |
+| `-print-min-pin length` |  | with -print, the thinnest pin that prints, a length in metres or with a unit such as 2mm, instead of the process's |
 | `-print-overhang degrees` |  | with -print, the steepest degrees from vertical a downward face prints at without support, instead of the process's |
 | `-print-up side` | `+y` | with -print, the side of the model that faces up the build direction: +y, -y, +x, -x, +z, -z, a 45-degree tilt such as +x+y, or auto for the one needing the least support |
 | `-print-volume x,y,z` |  | with -print, the build volume x,y,z in metres, y up the build direction, instead of the process's |

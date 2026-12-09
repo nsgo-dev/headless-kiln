@@ -43,9 +43,9 @@ func TestCheckPrintTeeOnPartLine(t *testing.T) {
 		t.Fatalf("check -print fdm: exit %d, want 1\n%s", code, stdout)
 	}
 	for _, want := range []string{
-		path + `:5:5: error print-hole-too-small: "tee" has a hole 0.000981 m across`,
-		path + `:5:5: warning print-needs-support: "tee" needs 0.000307071 m2 of fdm support printed with +y up, in 3 areas`,
-		"fix: print with +z up (-print-up +z), which needs 0 m2 of support",
+		path + `:5:5: error print-hole-too-small: "tee" has a hole 0.981 mm across`,
+		path + `:5:5: warning print-needs-support: "tee" needs 307.071 mm2 of fdm support printed with +y up, in 3 areas`,
+		"fix: print with +z up (-print-up +z), which needs 0 mm2 of support",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Fatalf("check output lacks %q:\n%s", want, stdout)
@@ -120,15 +120,22 @@ parts:
     segments: 64
 `)
 	code, stdout, _ := runCapture(t, "check", path, "-print", "fdm")
-	if code != ExitFailed || !strings.Contains(stdout, path+`:5:5: error wall-too-thin: "sleeve" has a wall 0.0004`) || !strings.Contains(stdout, "under the fdm minimum wall 0.0008 m (override with -min-wall)") {
+	// A millimetre file's findings are in millimetres.
+	if code != ExitFailed || !strings.Contains(stdout, path+`:5:5: error wall-too-thin: "sleeve" has a wall 0.4`) || !strings.Contains(stdout, "under the fdm minimum wall 0.8 mm (override with -min-wall)") {
 		t.Fatalf("check -print fdm: exit %d\n%s", code, stdout)
 	}
 	// -min-wall overrides the process's 0.8 mm, and the message names it.
 	if code, stdout, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", "0.0003"); code != ExitOK {
 		t.Fatalf("check -print fdm -min-wall 0.0003: exit %d\n%s", code, stdout)
 	}
-	if code, stdout, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", "0.0005"); code != ExitFailed || !strings.Contains(stdout, "under -min-wall 0.0005 m;") {
-		t.Fatalf("check -print fdm -min-wall 0.0005: exit %d\n%s", code, stdout)
+	_, metres, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", "0.0005")
+	for _, v := range []string{"0.5mm", "0.05cm", "0.5 mm"} {
+		if code, stdout, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", v); code != ExitFailed || !strings.Contains(stdout, "under -min-wall 0.5 mm;") || stdout != metres {
+			t.Fatalf("check -print fdm -min-wall %s: exit %d\n%s\nwant the output of -min-wall 0.0005:\n%s", v, code, stdout, metres)
+		}
+	}
+	if code, _, stderr := runCapture(t, "check", path, "-min-wall", "0.5ft"); code != ExitUsage || !strings.Contains(stderr, "0.5ft") {
+		t.Fatalf("check -min-wall 0.5ft: exit %d, stderr=%s", code, stderr)
 	}
 
 	stl := filepath.Join(dir, "sleeve.stl")
@@ -158,7 +165,7 @@ func TestCheckPrintOversizeSceneAndClearance(t *testing.T) {
 		t.Fatalf("check -print sls: exit %d\n%s", code, stdout)
 	}
 	for _, want := range []string{
-		path + ": error print-too-large: the model is [3.05, 1, 1] printed with +y up, larger than the sls build volume [0.165, 0.3, 0.165] (override with -print-volume)",
+		path + ": error print-too-large: the model is [3.05, 1, 1] m printed with +y up, larger than the sls build volume [0.165, 0.3, 0.165] m (override with -print-volume)",
 		"fix: scale the model by 0.054098 or less, or split it into parts",
 		`error parts-intersect: "right" and "bar" intersect`,
 	} {

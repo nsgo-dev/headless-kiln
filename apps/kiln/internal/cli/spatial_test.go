@@ -183,7 +183,7 @@ func TestCheckCADMinWallOnPartLine(t *testing.T) {
 		t.Fatalf("check -min-wall 0.003: exit %d, want 1\n%s", code, stdout)
 	}
 	// The tube is declared on line 10; the plate's 4 mm walls pass.
-	if !strings.Contains(stdout, path+":10:5: error wall-too-thin: \"tube\" has a wall 0.001998 m thick") || strings.Contains(stdout, `"plate"`) {
+	if !strings.Contains(stdout, path+":10:5: error wall-too-thin: \"tube\" has a wall 1.998 mm thick") || strings.Contains(stdout, `"plate"`) {
 		t.Fatalf("check output:\n%s", stdout)
 	}
 }

@@ -191,8 +191,8 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Units = asm.Units
 		doc.Triangles = asm.Triangles
 		doc.Vertices = asm.Vertices
-		doc.Volume = round4(float32(asm.Volume))
-		doc.SurfaceArea = round4(float32(asm.SurfaceArea))
+		doc.Volume = sig6(asm.Volume)
+		doc.SurfaceArea = sig6(asm.SurfaceArea)
 		// The exported mesh, welded by position, is the one source of truth for watertightness: the top-level flag, each part's flag and topology always agree, and a part that only breaks once exported fails here.
 		doc.Topology = scene.AnalyzeTopology(sc)
 		doc.Watertight = asm.Watertight
@@ -211,15 +211,15 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		diag.Sort(doc.Diagnostics)
 
 		if asJSON || critique {
-			craftOpts := cad.CraftsmanshipOptions{}
+			craftOpts := cad.CraftsmanshipOptions{Units: asm.Units}
 			craft := cad.AnalyzeCraftsmanship(asm, craftOpts)
 			for i := range craft.Contacts {
-				craft.Contacts[i].Clearance = round4(float32(craft.Contacts[i].Clearance))
+				craft.Contacts[i].Clearance = sig6(craft.Contacts[i].Clearance)
 			}
 			for i := range craft.Parts {
-				craft.Parts[i].WallThickness.Min = round4(float32(craft.Parts[i].WallThickness.Min))
-				craft.Parts[i].WallThickness.Median = round4(float32(craft.Parts[i].WallThickness.Median))
-				craft.Parts[i].MidSectionArea = round4(float32(craft.Parts[i].MidSectionArea))
+				w := &craft.Parts[i].WallThickness
+				w.Min, w.P05, w.Median = sig6(w.Min), sig6(w.P05), sig6(w.Median)
+				craft.Parts[i].MidSectionArea = sig6(craft.Parts[i].MidSectionArea)
 			}
 			doc.Contacts = craft.Contacts
 			doc.Craftsmanship = craft
@@ -236,21 +236,21 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				Material:    p.Material,
 				Triangles:   p.Topology.Triangles,
 				Vertices:    p.Topology.Vertices,
-				Volume:      round4(float32(p.Topology.Volume)),
-				SurfaceArea: round4(float32(p.Topology.SurfaceArea)),
+				Volume:      sig6(p.Topology.Volume),
+				SurfaceArea: sig6(p.Topology.SurfaceArea),
 				Genus:       p.Topology.Genus,
 				Watertight:  exportedWatertight[p.Name],
 				Bounds: scene.Box{
-					Min: scene.Vec{round4(float32(p.Bounds.Min.X)), round4(float32(p.Bounds.Min.Y)), round4(float32(p.Bounds.Min.Z))},
-					Max: scene.Vec{round4(float32(p.Bounds.Max.X)), round4(float32(p.Bounds.Max.Y)), round4(float32(p.Bounds.Max.Z))},
+					Min: v6(p.Bounds.Min),
+					Max: v6(p.Bounds.Max),
 				},
 			}
 		}
 
 		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
 			doc.Bounds = &scene.Box{
-				Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)},
-				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
+				Min: scene.Vec{r6(float64(wb.Min.X)), r6(float64(wb.Min.Y)), r6(float64(wb.Min.Z))},
+				Max: scene.Vec{r6(float64(wb.Max.X)), r6(float64(wb.Max.Y)), r6(float64(wb.Max.Z))},
 			}
 			if preview != "" {
 				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
