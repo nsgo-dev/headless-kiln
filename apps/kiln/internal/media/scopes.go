@@ -295,8 +295,8 @@ func CompositeOverImage(fg image.Image, bg image.Image) {
 		return
 	}
 	sampleBG := func(x, y int) (uint16, uint16, uint16) {
-		u := (float64(x)+0.5)*float64(bw)/float64(fw) - 0.5
-		v := (float64(y)+0.5)*float64(bh)/float64(fh) - 0.5
+		u := (float64(x) + 0.5) * float64(bw) / float64(fw) - 0.5
+		v := (float64(y) + 0.5) * float64(bh) / float64(fh) - 0.5
 		x0 := int(math.Floor(u))
 		y0 := int(math.Floor(v))
 		fx := u - float64(x0)

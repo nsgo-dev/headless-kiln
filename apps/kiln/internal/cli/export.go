@@ -283,9 +283,6 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					gltfAnim.Skipped = nil
 					anims = append(anims, gltfAnim)
-					for _, dr := range lc.clip.GLTFDrops() {
-						doc.Diagnostics = append(doc.Diagnostics, animDropped(lc.file, dr.Object, gltfAnim.Name, dr.What))
-					}
 				}
 				doc.FPS = fps
 			}

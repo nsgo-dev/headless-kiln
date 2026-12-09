@@ -373,3 +373,43 @@ func TestMissingOBJTexture(t *testing.T) {
 		})
 	}
 }
+
+// TestModelMaterialConverted checks that a model whose material is KHR_materials_pbrSpecularGlossiness, which the glTF loader converts to metallic-roughness, gets one info note, and a plain model none.
+func TestModelMaterialConverted(t *testing.T) {
+	dir := t.TempDir()
+	writeMinimalGLTF(t, filepath.Join(dir, "clean.gltf"), 4, false)
+	data, err := os.ReadFile(filepath.Join(dir, "clean.gltf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	doc["extensionsUsed"] = []string{"KHR_materials_pbrSpecularGlossiness"}
+	doc["materials"] = []any{map[string]any{"name": "old", "extensions": map[string]any{"KHR_materials_pbrSpecularGlossiness": map[string]any{"diffuseFactor": []float32{0.8, 0.2, 0.2, 1}, "glossinessFactor": 0.5}}}}
+	doc["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)["material"] = 0
+	if data, err = json.Marshal(doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "specgloss.gltf"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	scenePath := filepath.Join(dir, "m.scene.yaml")
+	if err := os.WriteFile(scenePath, []byte("version: 4\nname: Models\nlayers:\n  - name: main\n    objects:\n      - id: old\n        model: specgloss.gltf\n      - id: plain\n        model: clean.gltf\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, ds, err := Load(scenePath, LoadOptions{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	var got []diag.Diagnostic
+	for _, d := range ds {
+		if d.Code == diag.CodeModelConverted {
+			got = append(got, d)
+		}
+	}
+	if len(got) != 1 || got[0].Object != "old" || got[0].Severity != diag.Info || !strings.Contains(got[0].Message, "1 material from KHR_materials_pbrSpecularGlossiness") {
+		t.Errorf("model-material-converted = %+v, want one info on old naming the extension", got)
+	}
+}

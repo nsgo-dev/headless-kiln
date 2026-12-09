@@ -182,8 +182,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
 		}
 		var (
-			sc *scene.Scene
-			ds []diag.Diagnostic
+			sc  *scene.Scene
+			ds  []diag.Diagnostic
 		)
 		if isModelFile(scenePath) {
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.

@@ -26,7 +26,7 @@ type ClipDrop struct {
 // stepLead is how long before a STEP key the resampled clip still holds the previous value, in seconds.
 const stepLead = 1e-4
 
-// ModelClips resamples the glTF animations of every visible model object in b into clips scenemodel.ExportGLB writes on the scene's nodes, in object ID order. LINEAR translation, rotation and scale channels keep their keys exactly; a clip with STEP or CUBICSPLINE channels is also sampled every 1/fps seconds, and STEP keys gain a sample just before them, since the export writes LINEAR channels only. Morph target weights, and channels on glTF nodes the scene did not build, are returned as drops.
+// ModelClips resamples the glTF animations of every visible model object in b into clips scenemodel.ExportGLB writes on the scene's nodes, in object ID order. LINEAR translation, rotation and scale channels keep their keys exactly; a clip with STEP or CUBICSPLINE channels is also sampled every 1/fps seconds, and STEP keys gain a sample just before them, since the export writes LINEAR channels only. Morph target weights become weights channels, which ExportGLB writes on the node carrying the morphed mesh. Channels on glTF nodes the scene did not build are returned as drops.
 func ModelClips(b *scenemodel.Built, fps int) ([]ModelClip, []ClipDrop) {
 	if b == nil || fps <= 0 {
 		return nil, nil
@@ -61,7 +61,7 @@ func ModelClips(b *scenemodel.Built, fps int) ([]ModelClip, []ClipDrop) {
 	return clips, drops
 }
 
-// sampleModelClip samples the translation, rotation and scale channels of a on the scene nodes of model m at one shared time base.
+// sampleModelClip samples the translation, rotation, scale and morph weights channels of a on the scene nodes of model m at one shared time base.
 func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string, fps int) (scenemodel.GLBAnimation, []ClipDrop) {
 	type key struct {
 		node int
@@ -70,14 +70,11 @@ func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string
 	var drops []ClipDrop
 	var chans []*gltf.AnimationChannel
 	seen := map[key]bool{}
-	morph, missing := false, false
+	missing := false
 	for ci := range a.Channels {
 		ch := &a.Channels[ci]
 		switch ch.Path {
-		case gltf.PathTranslation, gltf.PathRotation, gltf.PathScale:
-		case gltf.PathWeights:
-			morph = true
-			continue
+		case gltf.PathTranslation, gltf.PathRotation, gltf.PathScale, gltf.PathWeights:
 		default:
 			continue
 		}
@@ -91,9 +88,6 @@ func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string
 		}
 		seen[k] = true
 		chans = append(chans, ch)
-	}
-	if morph {
-		drops = append(drops, ClipDrop{Object: object, Clip: name, What: "morph target weights"})
 	}
 	if missing {
 		drops = append(drops, ClipDrop{Object: object, Clip: name, What: "channels on glTF nodes the scene does not build"})
@@ -144,6 +138,9 @@ func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string
 		case gltf.PathScale:
 			gc.Path = scenemodel.GLBPathScale
 			gc.Scales = make([]math3d.Vec3, len(times))
+		case gltf.PathWeights:
+			gc.Path = scenemodel.GLBPathWeights
+			gc.Weights = make([][]float32, len(times))
 		}
 		for i, t := range times {
 			s := ch.Sample(t)
@@ -159,6 +156,8 @@ func sampleModelClip(m *scenemodel.Model, a *gltf.Animation, name, object string
 				gc.Rotations[i] = q
 			case gltf.PathScale:
 				gc.Scales[i] = s.Scale
+			case gltf.PathWeights:
+				gc.Weights[i] = slices.Clone(s.Weights)
 			}
 		}
 		anim.Channels = append(anim.Channels, gc)

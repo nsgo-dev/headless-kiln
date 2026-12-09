@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets/assetstest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/zalando/go-keyring"
 )
 
@@ -466,5 +467,35 @@ func TestAssetsThumb(t *testing.T) {
 	}
 	if q := r.srv.Seen("/asset_img/thumbs/"); len(q) != 1 || q[0].Query.Get("format") != "png" {
 		t.Errorf("thumb requests %+v", q)
+	}
+}
+
+// TestSkyForHDRI checks which downloaded panoramas become an hdr sky: Radiance .hdr and readable OpenEXR, but not an OpenEXR the sky cannot decode or another format.
+func TestSkyForHDRI(t *testing.T) {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.exr")
+	img := &media.LinearImage{Width: 4, Height: 2, Pix: make([]float32, 4*2*4)}
+	if err := media.WriteEXR(good, img); err != nil {
+		t.Fatal(err)
+	}
+	bad := filepath.Join(dir, "bad.exr")
+	if err := os.WriteFile(bad, []byte("not an exr"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		path, warn string
+	}{
+		{filepath.Join(dir, "sky.hdr"), ""},
+		{good, ""},
+		{bad, "cannot read this OpenEXR panorama"},
+		{filepath.Join(dir, "sky.png"), "this HDRI is .png"},
+	} {
+		sky, warn := skyForHDRI(tc.path)
+		if tc.warn == "" && (sky == nil || sky.HDR != filepath.ToSlash(tc.path) || warn != "") {
+			t.Errorf("%s: sky %+v, warning %q; want an hdr sky", filepath.Base(tc.path), sky, warn)
+		}
+		if tc.warn != "" && (sky != nil || !strings.Contains(warn, tc.warn)) {
+			t.Errorf("%s: sky %+v, warning %q; want a warning containing %q", filepath.Base(tc.path), sky, warn, tc.warn)
+		}
 	}
 }

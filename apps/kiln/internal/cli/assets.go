@@ -17,6 +17,9 @@ import (
 
 	_ "golang.org/x/image/webp" // decode Poly Pizza's WebP previews
 
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -397,10 +400,9 @@ func (a *app) finishAssetGet(doc *assetsGetResult, sc *assets.Sidecar, asJSON bo
 	doc.Sidecar = join(assets.SidecarName)
 	doc.Files = sc.Files
 	if doc.HDR != "" {
-		if strings.EqualFold(filepath.Ext(doc.HDR), ".hdr") {
-			doc.Sky = &assetSky{Kind: "hdr", HDR: filepath.ToSlash(doc.HDR)}
-		} else {
-			doc.Warnings = append(doc.Warnings, "NSGo Game's hdr sky reads only Radiance .hdr panoramas; this HDRI is "+filepath.Ext(doc.HDR))
+		var warning string
+		if doc.Sky, warning = skyForHDRI(doc.HDR); warning != "" {
+			doc.Warnings = append(doc.Warnings, warning)
 		}
 	}
 	if !asJSON {
@@ -423,6 +425,24 @@ func (a *app) finishAssetGet(doc *assetsGetResult, sc *assets.Sidecar, asJSON bo
 		}
 	}
 	return a.finish(asJSON, doc, &doc.result)
+}
+
+// skyForHDRI returns the hdr sky that shows the downloaded panorama at path, or a warning saying why NSGo Game's hdr sky cannot read it. An OpenEXR panorama is decoded as the sky would decode it, since the sky rejects tiled, deep and multi-part files and PXR24, B44 and DWA compression.
+func skyForHDRI(path string) (*assetSky, string) {
+	if !sceneformat.IsSkyHDRPath(path) {
+		return nil, "NSGo Game's hdr sky reads Radiance .hdr and OpenEXR .exr panoramas; this HDRI is " + filepath.Ext(path)
+	}
+	if strings.EqualFold(filepath.Ext(path), ".exr") {
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, err.Error()
+		}
+		defer f.Close()
+		if _, err := render3d.DecodeEXR(f); err != nil {
+			return nil, fmt.Sprintf("NSGo Game's hdr sky cannot read this OpenEXR panorama (%v); download the .hdr format instead", err)
+		}
+	}
+	return &assetSky{Kind: "hdr", HDR: filepath.ToSlash(path)}, ""
 }
 
 // convertToGLB loads the model at src through the scene loader kiln import uses and writes it to dst as one .glb with its textures embedded; with dst "" it only loads it.

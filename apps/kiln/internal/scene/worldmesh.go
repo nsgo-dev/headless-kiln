@@ -3,8 +3,8 @@ package scene
 import (
 	"errors"
 	"fmt"
-	"math"
 	"os"
+	"math"
 	"path/filepath"
 
 	"github.com/nsgo-dev/game/pkg/math3d"

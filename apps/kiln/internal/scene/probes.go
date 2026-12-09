@@ -277,10 +277,10 @@ func BakeProbes(s *Scene, opts ProbeBakeOptions) []diag.Diagnostic {
 	}
 
 	var (
-		ds           []diag.Diagnostic
-		reflResults  []reflResult
-		gridResults  []gridResult
-		bakedIDs     []string
+		ds          []diag.Diagnostic
+		reflResults []reflResult
+		gridResults []gridResult
+		bakedIDs    []string
 		hits, misses int
 	)
 
