@@ -70,7 +70,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
-| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy, vertex colors or depth of field) |
+| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy or depth of field) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
@@ -142,7 +142,7 @@ kiln frames [flags] <scene.yaml>
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-range A:B` |  | render frames A:B only, 1-based and inclusive |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
-| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy, vertex colors or depth of field) |
+| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy or depth of field) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
@@ -304,7 +304,7 @@ kiln material [flags] [file.material.yaml]
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
 | `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone) |
-| `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline CPU path tracer; without anisotropy, vertex colors or depth of field) |
+| `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline CPU path tracer; without anisotropy or depth of field) |
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -preset) |
 | `-seed seed` |  | procedural texture random seed (needs -preset) |
