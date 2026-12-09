@@ -280,7 +280,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if scene.NeedsFullGLBExport(sc.Built) {
-				// Neither upstream exporter writes skins and PBR maps together with animations and cameras; see scene.NeedsFullGLBExport.
+				// scenemodel.ExportGLB writes skins and PBR maps with the animations and cameras; see scene.NeedsFullGLBExport.
 				outBytes, err = scene.EncodeGLBFull(sc.Built, exportOpts.Animations)
 			} else {
 				outBytes, err = scenemodel.EncodeGLB(sc.Built, exportOpts)

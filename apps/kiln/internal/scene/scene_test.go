@@ -393,12 +393,12 @@ func TestCameraUnknown(t *testing.T) {
 	}
 }
 
-// TestBuildErrorFormat pins the scenemodel.Build error messages Load takes apart to find the failing object; if upstream changes them, this fails before positions silently disappear.
+// TestBuildErrorFormat checks that Load takes scenemodel.Build errors apart: the failing layer and object from *scenemodel.ObjectError, and the field and asset from the *sceneformat.FieldError inside it, with the detail the message after the object prefix; an error that is not an ObjectError gives only its detail.
 func TestBuildErrorFormat(t *testing.T) {
 	tests := []struct {
 		name   string
 		yaml   string
-		head   string // the object prefix Build writes
+		head   string // the object prefix ObjectError writes
 		detail string // how the wrapped error starts
 		want   buildFailure
 		isNot  bool
