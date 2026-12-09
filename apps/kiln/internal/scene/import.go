@@ -23,7 +23,7 @@ type ImportOptions struct {
 	NormalizeSize float64
 }
 
-// ImportModelYAML probes a standalone .glb/.gltf/.obj/.stl model in fsys and builds a ready-to-render NSGo Game v4 scene YAML document with auto-framing, optional centering/grounding/scale normalization, and default key/fill lighting.
+// ImportModelYAML probes a standalone .glb/.gltf/.obj/.stl model in fsys, read in its format's default frame (see MeshFrame), and builds a ready-to-render NSGo Game v4 scene YAML document with auto-framing, optional centering/grounding/scale normalization, and default key/fill lighting.
 // modelPath must be a valid slash-separated path inside fsys.
 func ImportModelYAML(fsys fs.FS, modelPath string, opts ImportOptions) ([]byte, []diag.Diagnostic, error) {
 	if fsys == nil {
@@ -58,15 +58,9 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts ImportOptions) ([]byte, 
 		}
 	}
 
-	// Probe the raw model in-memory to measure exact bounds.
-	probeYAML := fmt.Sprintf(`version: 4
-name: Probe
-layers:
-  - name: main
-    objects:
-      - id: asset
-        model: %q
-`, base)
+	// Probe the model in-memory, in its format's default frame, to measure exact bounds.
+	frame, _ := MeshFrame(ext, "", "")
+	probeYAML := WrapModelYAML("Probe", "asset", base)
 	probePath := path.Join(dir, "_kiln_import_probe.scene.yaml")
 	sc, ds, err := LoadBytes(probePath, []byte(probeYAML), LoadOptions{FS: subFS})
 	ds = WrappedModelDiagnostics(probePath, clean, ds)
@@ -165,10 +159,7 @@ layers:
 	if math.Abs(offset[2]) > 1e-4 {
 		fmt.Fprintf(&b, "        posZ: %.4g\n", importRound4(offset[2]))
 	}
-	if math.Abs(scale-1.0) > 1e-4 {
-		s4 := importRound4(scale)
-		fmt.Fprintf(&b, "        scaleX: %.4g\n        scaleY: %.4g\n        scaleZ: %.4g\n", s4, s4, s4)
-	}
+	b.WriteString(frame.ObjectYAML("        ", scale))
 	fmt.Fprintf(&b, "        model: %q\n", base)
 	return []byte(b.String()), ds, nil
 }

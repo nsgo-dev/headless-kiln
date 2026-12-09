@@ -33,6 +33,7 @@ type exportResult struct {
 	Anims          []string `json:"anims,omitempty"`
 	Format         string   `json:"format"`
 	File           string   `json:"file,omitempty"`
+	Sidecars       []string `json:"sidecars,omitempty"`
 	Only           []string `json:"only,omitempty"`
 	Bytes          int      `json:"bytes,omitempty"`
 	Triangles      int      `json:"triangles,omitempty"`
@@ -109,6 +110,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		fps      int
 		tSec     float64
 		frameNum int
+		axes     meshAxisFlags
 		asJSON   bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
@@ -117,6 +119,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
+	axes.define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -161,6 +164,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		format, ok := meshFormat(out)
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+		if err := axes.check(format); err != nil {
+			return err
 		}
 		if format != "glb" && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb export, not .%s", format)
@@ -246,6 +252,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var outBytes []byte
+		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
 			var exportOpts scenemodel.GLBExportOptions
@@ -284,8 +291,19 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := poseAt(); err != nil {
 				return err
 			}
+			for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeExportAttributeDropped,
+					Stage:    diag.StageExport,
+					File:     scenePath,
+					Object:   dr.Object,
+					Message:  fmt.Sprintf("%s: the %s output drops %s", dr.Object, format, dr.What),
+					Fix:      "write .glb to keep skins, vertex colours and every PBR map",
+				})
+			}
 			var eds []diag.Diagnostic
-			outBytes, doc.Triangles, eds, err = encodeMeshFile(sc.Built, format, scenePath, scene.SolidOptions{Name: sceneBase(scenePath)})
+			outBytes, doc.Triangles, sidecars, eds, err = encodeMeshFile(sc.Built, format, scenePath, out, axes.set(scene.SolidOptions{Name: sceneBase(scenePath), MaterialNames: scene.MaterialNames(sc)}))
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
@@ -299,6 +317,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if err := os.WriteFile(out, outBytes, 0o644); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
 			return err
 		}
 		doc.File = out

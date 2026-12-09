@@ -31,11 +31,13 @@ var sculptCommand = &command{
 
 type sculptResult struct {
 	result
-	Input   string `json:"input"`
-	File    string `json:"file,omitempty"`
-	Format  string `json:"format,omitempty"`
-	Preview string `json:"preview,omitempty"`
-	Fast    bool   `json:"fast,omitempty"`
+	Input string `json:"input"`
+	File  string `json:"file,omitempty"`
+	// Sidecars are the files an .obj output references, written beside it: its material library and base colour maps.
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Preview  string   `json:"preview,omitempty"`
+	Fast     bool     `json:"fast,omitempty"`
 	// Legend is the legend (the preview's name with .legend.json in place of its extension) written next to a -preview-by preview: the view, and each owner's id, name, line, colour, vertex share and screen centroid.
 	Legend    string `json:"legend,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
@@ -490,6 +492,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Diagnostics = own.Diagnostics(inPath, raw, field, doc.Diagnostics)
 
 		var outBytes []byte
+		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
 			if scene.NeedsFullGLBExport(sc.Built) {
@@ -512,7 +515,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			var eds []diag.Diagnostic
-			outBytes, _, eds, err = encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Name: sdoc.Name})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: sdoc.Name, MaterialNames: sculptMaterialNames(sc, paint)})
 			if err != nil {
 				return err
 			}
@@ -526,6 +529,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
 			return err
 		}
 
@@ -685,6 +691,18 @@ func placeLegend(sc *scene.Scene, cam *scene3d.Camera, sz size, ids [][]int32, l
 	}
 }
 
+// sculptMaterialNames names the materials of a sculpt PaintSculpt split into one part per material after the sculpt's materials, or is nil when it did not split it.
+func sculptMaterialNames(sc *scene.Scene, paint scene.SculptPaint) map[uint32]string {
+	if paint.GLBMaterialNames == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != len(paint.Materials) {
+		return nil
+	}
+	names := map[uint32]string{}
+	for i, p := range sc.Built.Drawables[0].Parts {
+		names[p.MaterialID] = paint.Materials[i].Name
+	}
+	return names
+}
+
 // sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked PBR settings and the skin a sculpt has that an .obj, .stl, .3mf or .step output cannot carry.
 func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string, paint scene.SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
@@ -698,10 +716,10 @@ func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string,
 			Fix:      "write .glb to keep the sculpt's colours, materials, baked maps and bones",
 		})
 	}
-	for _, dr := range scene.MeshFormatDrops(sc.Built) {
+	for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
 		add(dr.Object, dr.What)
 	}
-	if len(paint.Materials) > 1 {
+	if len(paint.Materials) > 1 && (format != "obj" || sculptMaterialNames(sc, paint) == nil) {
 		names := make([]string, len(paint.Materials))
 		for i, m := range paint.Materials {
 			names[i] = m.Name

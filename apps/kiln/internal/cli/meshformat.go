@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"flag"
 	"maps"
 	"math"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -36,8 +38,46 @@ func meshFormat(path string) (string, bool) {
 	return "", false
 }
 
-// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, and returns the bytes and triangle count. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
-func encodeMeshFile(b *scenemodel.Built, format, file string, opts scene.SolidOptions) ([]byte, int, []diag.Diagnostic, error) {
+// meshAxisFlags are the -unit and -up flags of the commands that write mesh files.
+type meshAxisFlags struct{ unit, up string }
+
+func (f *meshAxisFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&f.unit, "unit", "", "length `unit` of an .stl, .obj, .3mf or .step output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj and .step)")
+	fs.StringVar(&f.up, "up", "", "up `axis` of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj)")
+}
+
+// check refuses the flags for a format that fixes them: .glb is metres with Y up, and .3mf and .step are Z-up.
+func (f meshAxisFlags) check(format string) error {
+	if f.unit != "" {
+		if format == "glb" {
+			return usagef("-unit does not apply to .glb, which is always in metres")
+		}
+		if _, err := scene.MeshFrame("", f.unit, ""); err != nil {
+			return usagef("-unit must be m, cm, mm or in, got %q", f.unit)
+		}
+	}
+	if f.up != "" {
+		if format != "stl" && format != "obj" {
+			return usagef("-up applies only to .stl and .obj outputs, got a .%s output", format)
+		}
+		if f.up != "y" && f.up != "z" {
+			return usagef("-up must be y or z, got %q", f.up)
+		}
+	}
+	return nil
+}
+
+// set puts the flags into opts, leaving a unit the caller already chose when -unit is not given.
+func (f meshAxisFlags) set(opts scene.SolidOptions) scene.SolidOptions {
+	if f.unit != "" {
+		opts.Unit = f.unit
+	}
+	opts.Up = f.up
+	return opts
+}
+
+// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps, named after out. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+func encodeMeshFile(b *scenemodel.Built, format, file, out string, opts scene.SolidOptions) ([]byte, int, []scene.MeshFile, []diag.Diagnostic, error) {
 	notSolid := func(severity string, is scene.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
 		if severity == diag.Warning {
@@ -55,18 +95,19 @@ func encodeMeshFile(b *scenemodel.Built, format, file string, opts scene.SolidOp
 	}
 	switch format {
 	case "obj":
-		data, tris, err := scene.EncodeOBJ(b)
-		return data, tris, nil, err
+		opts.MTL = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := scene.EncodeOBJ(b, opts)
+		return data, tris, files, nil, err
 	case "stl":
-		data, tris, err := scene.EncodeSTL(b)
-		return data, tris, nil, err
+		data, tris, err := scene.EncodeSTL(b, opts)
+		return data, tris, nil, nil, err
 	case "3mf":
 		data, tris, issues, err := scene.Encode3MF(b, opts)
 		var ds []diag.Diagnostic
 		for _, is := range issues {
 			ds = append(ds, notSolid(diag.Warning, is))
 		}
-		return data, tris, ds, err
+		return data, tris, nil, ds, err
 	case "step":
 		opts.Surfaces = withFeatureSurfaces(b, opts.Surfaces)
 		data, tris, err := scene.EncodeSTEP(b, opts)
@@ -75,11 +116,24 @@ func encodeMeshFile(b *scenemodel.Built, format, file string, opts scene.SolidOp
 			for _, is := range nse.Issues {
 				ds = append(ds, notSolid(diag.Error, is))
 			}
-			return nil, 0, ds, nil
+			return nil, 0, nil, ds, nil
 		}
-		return data, tris, nil, err
+		return data, tris, nil, nil, err
 	}
-	return nil, 0, nil, errors.New("unsupported mesh format " + format)
+	return nil, 0, nil, nil, errors.New("unsupported mesh format " + format)
+}
+
+// writeMeshFiles writes files beside the mesh file out and returns their paths.
+func writeMeshFiles(out string, files []scene.MeshFile) ([]string, error) {
+	var paths []string
+	for _, f := range files {
+		p := filepath.Join(filepath.Dir(out), f.Name)
+		if err := media.WriteFile(p, f.Data); err != nil {
+			return nil, err
+		}
+		paths = append(paths, p)
+	}
+	return paths, nil
 }
 
 // withFeatureSurfaces adds to hints, for every visible drawable it lacks, the cylinders internal/features recognises on the drawable's meshes, so that STEP export writes them as cylindrical faces where their facets lie exactly on one. Drawables in hints, such as CAD parts, keep the surfaces they were built with.

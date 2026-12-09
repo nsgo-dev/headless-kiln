@@ -5,26 +5,83 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image/png"
 	"math"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// EncodeOBJ serializes every visible drawable in b to Wavefront OBJ format in world space, grouped by object ID with positions, normals and UVs; skinned parts are written at their rest pose.
-// Returns the OBJ bytes and total exported triangle count.
-func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
+// MeshFile is a file an encoder writes beside the file it encodes, named relative to it.
+type MeshFile struct {
+	Name string
+	Data []byte
+}
+
+// filePoint maps a world point (metres, Y up) into the coordinates of a mesh file in frame f, and fileDir a direction.
+func (f ModelFrame) filePoint(p math3d.Vec3) [3]float64 {
+	if f.ZUp {
+		return zUp(p, 1/f.Scale)
+	}
+	return yUp(p, 1/f.Scale)
+}
+
+func (f ModelFrame) fileDir(n math3d.Vec3) [3]float64 {
+	if f.ZUp {
+		return zUp(n, 1)
+	}
+	return yUp(n, 1)
+}
+
+// objMaterial is one material an OBJ's faces use, as its .mtl writes it.
+type objMaterial struct {
+	name string
+	mat  *scenemodel.Material
+}
+
+// EncodeOBJ serializes every visible drawable in b to Wavefront OBJ format in world space, grouped by object ID with positions, normals and UVs, in opts.Unit (metres by default) with opts.Up up (Y by default); skinned parts are written at their rest pose. With opts.MTL set it also writes the material library opts.MTL+".mtl", which the OBJ names in mtllib and its faces in usemtl, with each material's Kd, Ke, d, Pr and Pm and its base colour map as a PNG named after the library and the material; the library and maps are returned as the files to write beside the OBJ.
+// Returns the OBJ bytes, those files and the total exported triangle count.
+func EncodeOBJ(b *scenemodel.Built, opts SolidOptions) ([]byte, []MeshFile, int, error) {
 	if b == nil {
-		return nil, 0, errors.New("scene: nil built scene")
+		return nil, nil, 0, errors.New("scene: nil built scene")
+	}
+	frame, err := MeshFrame(".obj", opts.Unit, opts.Up)
+	if err != nil {
+		return nil, nil, 0, err
 	}
 	var buf bytes.Buffer
 	buf.WriteString("# Exported by kiln\n")
+	if opts.MTL != "" {
+		fmt.Fprintf(&buf, "mtllib %s.mtl\n", opts.MTL)
+	}
+
+	var mats []objMaterial
+	matIndex := map[uint32]int{}
+	usedNames := map[string]bool{}
+	material := func(p *scenemodel.Part) int {
+		if i, ok := matIndex[p.MaterialID]; ok {
+			return i
+		}
+		name := objName(opts.MaterialNames[p.MaterialID])
+		if name == "" {
+			name = fmt.Sprintf("material_%d", len(mats)+1)
+		}
+		for base, n := name, 2; usedNames[name]; n++ {
+			name = fmt.Sprintf("%s_%d", base, n)
+		}
+		usedNames[name] = true
+		matIndex[p.MaterialID] = len(mats)
+		mats = append(mats, objMaterial{name: name, mat: &p.Material})
+		return len(mats) - 1
+	}
 
 	vBase, vtBase, vnBase := 1, 1, 1
 	totalTris := 0
+	current := -1
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -41,13 +98,19 @@ func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 			if len(m.Positions) < 3 {
 				continue
 			}
+			if opts.MTL != "" {
+				if mi := material(&d.Parts[pi]); mi != current {
+					current = mi
+					fmt.Fprintf(&buf, "usemtl %s\n", mats[mi].name)
+				}
+			}
 			wm, nMat, flip := wm, nMat, flip
 			if rm, ok := skinnedRestMesh(d, &d.Parts[pi], jms); ok {
 				m, wm, nMat, flip = rm, math3d.Mat4Identity(), normalMatrix3(math3d.Mat4Identity()), false
 			}
 			for _, p := range m.Positions {
-				wp := wm.TransformPoint(p)
-				fmt.Fprintf(&buf, "v %.6g %.6g %.6g\n", cleanZero(wp.X), cleanZero(wp.Y), cleanZero(wp.Z))
+				c := frame.filePoint(wm.TransformPoint(p))
+				fmt.Fprintf(&buf, "v %.6g %.6g %.6g\n", c[0], c[1], c[2])
 			}
 			hasUV := len(m.UVs) == len(m.Positions)
 			if hasUV {
@@ -62,7 +125,8 @@ func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 					if wn.LenSq() > 1e-12 {
 						wn = wn.Norm()
 					}
-					fmt.Fprintf(&buf, "vn %.6g %.6g %.6g\n", cleanZero(wn.X), cleanZero(wn.Y), cleanZero(wn.Z))
+					c := frame.fileDir(wn)
+					fmt.Fprintf(&buf, "vn %.6g %.6g %.6g\n", c[0], c[1], c[2])
 				}
 			}
 			indexed := len(m.Indices) >= 3
@@ -114,16 +178,64 @@ func EncodeOBJ(b *scenemodel.Built) ([]byte, int, error) {
 		}
 	}
 	if totalTris == 0 {
-		return nil, 0, errors.New("scene has no visible triangles to export")
+		return nil, nil, 0, errors.New("scene has no visible triangles to export")
 	}
-	return buf.Bytes(), totalTris, nil
+	if opts.MTL == "" {
+		return buf.Bytes(), nil, totalTris, nil
+	}
+	files, err := encodeMTL(opts.MTL, mats)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	return buf.Bytes(), files, totalTris, nil
 }
 
-// EncodeSTL serializes every visible drawable in b to Binary STL format in world space (metres); skinned parts are written at their rest pose.
+// encodeMTL writes the material library lib.mtl for mats and the PNG of each base colour map it names, the library first.
+func encodeMTL(lib string, mats []objMaterial) ([]MeshFile, error) {
+	var buf bytes.Buffer
+	buf.WriteString("# Exported by kiln\n")
+	var files []MeshFile
+	for _, om := range mats {
+		m := om.mat
+		fmt.Fprintf(&buf, "\nnewmtl %s\n", om.name)
+		fmt.Fprintf(&buf, "Kd %.6g %.6g %.6g\n", m.BaseColor.X, m.BaseColor.Y, m.BaseColor.Z)
+		if m.Emissive != (math3d.Vec3{}) {
+			fmt.Fprintf(&buf, "Ke %.6g %.6g %.6g\n", m.Emissive.X, m.Emissive.Y, m.Emissive.Z)
+		}
+		fmt.Fprintf(&buf, "d %.6g\n", m.BaseColor.W)
+		fmt.Fprintf(&buf, "Pr %.6g\nPm %.6g\n", m.Roughness, m.Metallic)
+		if t := m.BaseColorTexture; t != nil && t.Image != nil {
+			var img bytes.Buffer
+			if err := png.Encode(&img, t.Image); err != nil {
+				return nil, fmt.Errorf("scene: encode the base colour map of material %s: %w", om.name, err)
+			}
+			name := lib + "_" + om.name + ".png"
+			fmt.Fprintf(&buf, "map_Kd %s\n", name)
+			files = append(files, MeshFile{Name: name, Data: img.Bytes()})
+		}
+	}
+	return append([]MeshFile{{Name: lib + ".mtl", Data: buf.Bytes()}}, files...), nil
+}
+
+// objName makes s a name an OBJ or MTL statement reads whole: no whitespace, and no # starting a comment.
+func objName(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || r == '#' {
+			return '_'
+		}
+		return r
+	}, s)
+}
+
+// EncodeSTL serializes every visible drawable in b to Binary STL format in world space, in opts.Unit (millimetres by default) with opts.Up up (Z by default), as slicers read STL; skinned parts are written at their rest pose.
 // Returns the STL bytes and total exported triangle count.
-func EncodeSTL(b *scenemodel.Built) ([]byte, int, error) {
+func EncodeSTL(b *scenemodel.Built, opts SolidOptions) ([]byte, int, error) {
 	if b == nil {
 		return nil, 0, errors.New("scene: nil built scene")
+	}
+	frame, err := MeshFrame(".stl", opts.Unit, opts.Up)
+	if err != nil {
+		return nil, 0, err
 	}
 	type worldTri struct {
 		n, a, b, c math3d.Vec3
@@ -181,17 +293,17 @@ func EncodeSTL(b *scenemodel.Built) ([]byte, int, error) {
 	out := make([]byte, 84+len(tris)*50)
 	copy(out[:80], "kiln binary STL export")
 	binary.LittleEndian.PutUint32(out[80:84], uint32(len(tris)))
-	putVec := func(dst []byte, v math3d.Vec3) {
-		binary.LittleEndian.PutUint32(dst[0:4], math.Float32bits(cleanZero(v.X)))
-		binary.LittleEndian.PutUint32(dst[4:8], math.Float32bits(cleanZero(v.Y)))
-		binary.LittleEndian.PutUint32(dst[8:12], math.Float32bits(cleanZero(v.Z)))
+	putVec := func(dst []byte, c [3]float64) {
+		for k := range 3 {
+			binary.LittleEndian.PutUint32(dst[k*4:k*4+4], math.Float32bits(cleanZero(float32(c[k]))))
+		}
 	}
 	for i, tr := range tris {
 		off := 84 + i*50
-		putVec(out[off+0:off+12], tr.n)
-		putVec(out[off+12:off+24], tr.a)
-		putVec(out[off+24:off+36], tr.b)
-		putVec(out[off+36:off+48], tr.c)
+		putVec(out[off+0:off+12], frame.fileDir(tr.n))
+		putVec(out[off+12:off+24], frame.filePoint(tr.a))
+		putVec(out[off+24:off+36], frame.filePoint(tr.b))
+		putVec(out[off+36:off+48], frame.filePoint(tr.c))
 	}
 	return out, len(tris), nil
 }
@@ -287,8 +399,8 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what EncodeOBJ, EncodeSTL, Encode3MF and EncodeSTEP leave out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map, the base colour map included, since none writes maps; 3MF and STEP keep only the base colour factor.
-func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, 3mf or step) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor.
+func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 	if b == nil {
 		return nil
 	}
@@ -309,7 +421,9 @@ func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
 			skin = skin || partSkinned(d, p)
 			colours = colours || len(p.VertexColors) > 0 || len(p.Mesh.Colors) > 0
 			m := p.Material
-			addMap("base colour", m.BaseColorTexture)
+			if t := m.BaseColorTexture; format != "obj" || t == nil || t.Image == nil {
+				addMap("base colour", t)
+			}
 			addMap("normal", m.NormalTexture)
 			addMap("metallic-roughness", m.MetallicRoughnessTexture)
 			addMap("roughness", m.RoughnessTexture)

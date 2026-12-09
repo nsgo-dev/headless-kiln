@@ -12,10 +12,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// SolidOptions configures Encode3MF and EncodeSTEP.
+// SolidOptions configures Encode3MF, EncodeSTEP, EncodeSTL and EncodeOBJ.
 type SolidOptions struct {
-	// Unit is the length unit the file declares and writes its coordinates in: m, mm, cm or in. Empty picks the format's default: millimetres for 3MF, which also writes m as millimetres since slicers expect them, and metres for STEP.
+	// Unit is the length unit the file declares and writes its coordinates in: m, mm, cm or in. Empty picks the format's default: millimetres for 3MF, which also writes m as millimetres since slicers expect them, and for STL, and metres for STEP and OBJ.
 	Unit string
+	// Up is the axis STL and OBJ write up, y or z; empty picks Z for STL and Y for OBJ. 3MF and STEP are always Z-up.
+	Up string
+	// MTL names the material library EncodeOBJ writes, without its .mtl extension; empty writes none.
+	MTL string
 	// Name names the STEP file in its header.
 	Name string
 	// MaterialNames names materials by Part.MaterialID; a material without a name is called after its sRGB colour.
@@ -343,4 +347,9 @@ func zUp(p math3d.Vec3, scale float64) [3]float64 {
 	}
 	y := c(-p.Z)
 	return [3]float64{c(p.X), y, c(p.Y)}
+}
+
+// yUp is zUp without the turn: p scaled, in the shortest decimals of its float32 coordinates.
+func yUp(p math3d.Vec3, scale float64) [3]float64 {
+	return zUp(math3d.Vec3{X: p.X, Y: p.Z, Z: -p.Y}, scale)
 }
