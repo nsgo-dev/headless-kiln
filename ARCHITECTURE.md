@@ -18,6 +18,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/internal/anim` | Timeline cutscene loading, glTF node-path binding, pure-time posing and full-clip diagnostic sweeps. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software GPU or, with `-device gpu`/`auto`, its headless hardware renderer, pure-Go multi-core fast preview tile rasterizer (`FastPreview`), AOV passes, shading modes, denoising and pixel hashing. |
 | `apps/kiln/internal/media` | PNG/EXR/HDR/GIF/MP4 encoding, contact sheets, overlays, scopes, pixel diff, silhouette comparison and `manifest.json`. |
+| `apps/kiln/internal/assets` | Open asset library clients behind a small `Source` interface, licence filtering, cached and retried HTTP, checked atomic downloads with `kiln-asset.yaml` sidecars, and API keys in the environment, the OS keychain or a private file. |
 | `apps/kiln/internal/cli` | Command dispatch, shared flags, `-json` contract, `compare`/`fit` orchestration, the spatial queries of `inspect` and `check` (scene meshes handed to the `cad` BVH, since `scene` may not import `cad`), the `kiln mcp` server and documentation tests. |
 | `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) and the 2D scene `hop`, exercised by CLI tests. |
 | `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) rendering assets loaded via `apps/kiln/pkg/kiln` in a GPU viewport with software fallback, and serving the preview endpoint so `kiln preview` reuses its window. |
@@ -26,7 +27,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 ## Boundaries
 
-- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream, `cad` and `scene` also `formspec`; `features` imports `cad`, and `draw` imports `features` and `cad`; `render` imports only upstream; `media` imports only the standard library.
+- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream, `cad` and `scene` also `formspec`; `features` imports `cad`, and `draw` imports `features` and `cad`; `render` imports only upstream; `media` imports only the standard library; `assets` imports no kiln package, and `cli` converts its downloads to `.glb` through `scene`.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; all errors and lints return as Go errors and `[]Diagnostic`.
 - `apps/kiln` stays headless: it imports no NSGo UI or windowing package. `kiln preview` reaches the desktop viewer only through `pkg/previewipc`, which imports only the standard library, and by launching the `kiln-preview` binary; `apps/preview` imports `pkg/kiln` and `pkg/previewipc` through a `replace` of the `apps/kiln` module.
 - Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`. The keys of the first three are declared once, as the Go structs the sculpt and assembly decoders read and as `formspec` tables the CAD parser checks keys and enums against, and `kiln spec` and `kiln schema` are generated from those, never written by hand.
@@ -47,11 +48,14 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 - `<user cache dir>/kiln/probes`: content-addressed disk cache written and read by `scene.BakeProbes` for auto-baked reflection and light probes.
 - Preview endpoint directory (`$KILN_PREVIEW_DIR`, else `$XDG_RUNTIME_DIR/kiln` or `$TMPDIR/kiln-<uid>` on macOS and Linux, `<user cache dir>/kiln/preview` on Windows): the socket or port file, the lock file and the launched `kiln-preview`'s log.
+- `<user cache dir>/kiln/assets`: asset search and metadata responses (24 hours), Objaverse shard indexes and downloaded files reused while their checksums hold. API keys never enter it.
+- `<user config dir>/kiln`: `assets-state.yaml`, the libraries whose key setup the user declined, and `credentials.yaml`, the plain-text key store (mode 0600) used only where the OS keychain (service `kiln`) is unavailable.
 - `<scene>.lightmaps.yaml`: static lightmap and probe sidecar written by `kiln bake` and auto-loaded by `scene.Load`.
 - Rendered images, animations, meshes, atlases and `manifest.json` are written atomically to caller-chosen output paths by `media` and `cli`.
 
 ## Verification
 
+- `kiln assets` tests replay recorded library responses from an `httptest` server (`internal/assets/assetstest`) and use go-keyring's mock keychain; `KILN_LIVE_ASSETS=1` adds a smoke test against the real libraries.
 - `go vet ./...` and `go test ./...` from `apps/kiln` verify builds and tests across macOS, Windows and Linux in CI.
 - Tests enforce format descriptions that match their parsers' switches and accept every format file in the repository, same-run pixel determinism, cross-architecture pose goldens (`1e-4`), tolerant pixel goldens (`<= 64x36`), diagnostic code table coverage, generated [docs/cli-reference.md](docs/cli-reference.md) parity and every runnable snippet in [docs/authoring.md](docs/authoring.md) and the READMEs.
 

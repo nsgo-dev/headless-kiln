@@ -33,6 +33,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **参考图对比与拟合**：对照 `*.reference.yaml` 或直接 `-ref-front`/`-ref-side` 参考图衡量场景、雕刻、CAD 模型、混合装配及 `.glb`/`.obj`/`.stl` 资产的正交轮廓，并通过确定性有界搜索拟合雕刻或 CAD 参数；对雕刻可由轮廓不一致的区域推导需要调整的数值（`compare -suggest`、`fit -auto`）。
 - **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、材质球预览，导入 `.glb`/`.obj`/`.stl`，并导出这些格式，或用于打印的 `.3mf` 与用于 CAD 的多面体 `.step` 实体。
 - **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景（精灵图层、瓦片地图、2D 相机与时间线），诊断精确到行；把 3D 资产烘焙为紧凑取景的精灵表，可选像素风（调色板、抖动、描边）、裁剪装箱或 TexturePacker 图集，并行渲染各格。
+- **免费素材库**：在 Poly Haven、ambientCG、Sketchfab、Poly Pizza、史密森尼学会、NASA、Objaverse 和 Gazebo Fuel 中搜索 CC0、CC-BY 与公有领域的模型、材质和 HDRI，下载时一并记录许可证、署名与文件哈希，可直接导入、指定为材质或用作天空。
 - **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型，确定性地渲染 `*image.RGBA`。
 
 ## 安装
@@ -72,13 +73,14 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `render`、`frames` | 渲染静帧或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
 | `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
+| `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj`、`.stl`、`.3mf` 与 `.step`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `draw` | 输出带尺寸标注的 SVG 工程图：第三角投影视图、虚线隐藏线、孔与凸台标注和标题栏。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
-| `mcp` | 通过 stdio 把 `check`、`inspect`、`build` 和 `render` 作为 MCP 工具提供。 |
+| `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render` 和 `assets` 作为 MCP 工具提供。 |
 | `spec`、`schema` | 输出 `cad`、`sculpt`、`assembly` 或 `scene` 文件的精简语言参考或 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
@@ -89,7 +91,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
 ```
 
-要让智能体以 MCP 工具使用 kiln，把 `kiln mcp` 加进客户端的 MCP 配置。每个工具接受文件路径 `path` 或内联 YAML `text`，以 `dir` 作为解析相对路径的工作目录，命令的其他参数放在 `args` 中，返回该命令的 `-json` 文档；`render` 还能直接返回 PNG 图像。各格式的 `kiln spec` 与 `kiln schema` 以资源 `kiln://spec/<format>` 和 `kiln://schema/<format>` 提供。
+要让智能体以 MCP 工具使用 kiln，把 `kiln mcp` 加进客户端的 MCP 配置。每个工具接受文件路径 `path` 或内联 YAML `text`，以 `dir` 作为解析相对路径的工作目录，命令的其他参数放在 `args` 中，返回该命令的 `-json` 文档；`render` 还能直接返回 PNG 图像，`assets` 只接受 `dir` 和 `args`。各格式的 `kiln spec` 与 `kiln schema` 以资源 `kiln://spec/<format>` 和 `kiln://schema/<format>` 提供。
 
 ```json
 {
@@ -128,6 +130,7 @@ img, stats, err := sess.Render(cam)
 
 - [为 kiln 编写场景](docs/authoring.md)：场景规范、雕刻与参考图格式、动画、确定性与全部诊断代码。
 - [命令参考](docs/cli-reference.md)：自动生成的全部命令与参数说明。
+- [免费 3D 素材](docs/assets.md)：搜索、下载和使用素材库中的素材，以及它们的许可证与 API 密钥。
 - [鹈鹕示例](apps/kiln/examples/pelican/README.md)：演示场景搭建说明。
 - [Hop 示例](apps/kiln/examples/hop/README.md)：带精灵图集与时间线过场动画的小型 2D 场景。
 - [架构](ARCHITECTURE.md)：代码地图、边界、核心流程与设计主题。

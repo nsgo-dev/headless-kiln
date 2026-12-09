@@ -33,6 +33,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 - **Reference comparison and fitting**: Measure orthographic silhouettes of scenes, sculpts, CAD models, hybrid assemblies and `.glb`/`.obj`/`.stl` assets against `*.reference.yaml` or direct `-ref-front`/`-ref-side` images, and fit sculpt or CAD parameters with bounded deterministic search, for a sculpt deriving what to vary from the mismatched regions (`compare -suggest`, `fit -auto`).
 - **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, preview materials, import `.glb`, `.obj` and `.stl`, and export those or `.3mf` for printing and faceted `.step` solids for CAD.
 - **2D scenes and game sprites**: Render NSGo Game 2D scenes (sprite layers, tilemaps, 2D cameras and timelines) with line-accurate diagnostics, and bake 3D assets into tightly framed spritesheets, optionally as pixel art with palettes, dithering and outlines, trimmed or as TexturePacker atlases, rendering cells in parallel.
+- **Free asset libraries**: Search Poly Haven, ambientCG, Sketchfab, Poly Pizza, the Smithsonian, NASA, Objaverse and Gazebo Fuel for CC0, CC-BY and public-domain models, materials and HDRIs, and download them with their licence, credit and file hashes, ready to import, assign or use as a sky.
 - **Embeddable Go library**: Load scenes or standalone models and render deterministic `*image.RGBA` frames directly from Go via `pkg/kiln`.
 
 ## Install
@@ -72,13 +73,14 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
+| `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj`, `.stl`, `.3mf` and `.step`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `draw` | Write a dimensioned SVG engineering drawing: third-angle views with hidden lines, bore and boss callouts and a title block. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
-| `mcp` | Serve `check`, `inspect`, `build` and `render` as MCP tools over stdio. |
+| `mcp` | Serve `check`, `inspect`, `build`, `render` and `assets` as MCP tools over stdio. |
 | `spec`, `schema` | Print a compact language reference or the JSON Schema of `cad`, `sculpt`, `assembly` or `scene` files. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
@@ -89,7 +91,7 @@ For a person to look at what an agent just wrote, `kiln preview` opens it in the
 kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
 ```
 
-To give an agent kiln as MCP tools, add `kiln mcp` to the client's MCP configuration. Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory that relative paths resolve against, plus any other flags of the command in `args`, and returns the command's `-json` document; `render` can also return the PNG itself. Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
+To give an agent kiln as MCP tools, add `kiln mcp` to the client's MCP configuration. Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory that relative paths resolve against, plus any other flags of the command in `args`, and returns the command's `-json` document; `render` can also return the PNG itself, and `assets` takes only `dir` and `args`. Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
 
 ```json
 {
@@ -128,6 +130,7 @@ img, stats, err := sess.Render(cam)
 
 - [Authoring scenes for kiln](docs/authoring.md): conventions, sculpt and reference formats, animation, determinism and diagnostic codes.
 - [Command reference](docs/cli-reference.md): generated reference of every command and flag.
+- [Free 3D assets](docs/assets.md): search, download and use library assets, their licences and API keys.
 - [The pelican example](apps/kiln/examples/pelican/README.md): walkthrough of the demo scene.
 - [The hop example](apps/kiln/examples/hop/README.md): a small 2D scene with a sprite atlas and a timeline cutscene.
 - [Architecture](ARCHITECTURE.md): package map, boundaries, core flows and design subjects.
