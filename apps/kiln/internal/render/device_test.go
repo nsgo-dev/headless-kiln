@@ -7,8 +7,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/gpu"
 
-	// The root nsgo package links NSGo's headless hardware GPU backend, as cmd/kiln does, so gpu.NewHardwareRenderer finds a GPU where the machine has one.
-	_ "github.com/nsgo-dev/nsgo"
+	// Links NSGo's headless hardware GPU backend, as cmd/kiln does, so gpu.NewHardwareRenderer finds a GPU where the machine has one.
+	_ "github.com/nsgo-dev/nsgo/gpu/headless"
 )
 
 // requireHardwareGPU skips t on a machine, such as a CI runner, with no hardware GPU.
@@ -96,17 +96,6 @@ func TestDeviceAutoFallsBackToCPU(t *testing.T) {
 	}
 }
 
-// TestHardwareLinearFormatsFallBack keeps -format png16 and exr on the software GPU, as the hardware renderer reads back only 8-bit textures.
-func TestHardwareLinearFormatsFallBack(t *testing.T) {
-	requireHardwareGPU(t)
-	for _, f := range []string{FormatPNG16, FormatEXR} {
-		s := newSession(t, loadBasic(t), Options{W: 16, H: 9, Format: f, Device: DeviceGPU})
-		if info := s.DeviceInfo(); info.Device != DeviceCPU || info.Fallback == "" {
-			t.Errorf("-format %s DeviceInfo = %+v, want cpu with a reason", f, info)
-		}
-	}
-}
-
 func TestDeviceCPUShadingRecordsReason(t *testing.T) {
 	s := newSession(t, loadBasic(t), Options{W: 16, H: 9, Device: DeviceGPU, Shading: ShadingMatcap})
 	if info := s.DeviceInfo(); info.Device != DeviceCPU || info.Fallback == "" {
@@ -127,12 +116,16 @@ func TestHardwareMatchesSoftware(t *testing.T) {
 		{"ss2", Options{W: 64, H: 36, SS: 2, MSAA: 1}},
 		{"transparent-msaa4", Options{W: 64, H: 36, MSAA: 4, Transparent: true}},
 		{"normal", Options{W: 64, H: 36, Shading: ShadingNormal}},
+		{"png16", Options{W: 64, H: 36, Format: FormatPNG16}},
+		{"exr", Options{W: 64, H: 36, Format: FormatEXR}},
+		{"hdr", Options{W: 64, H: 36, Format: FormatHDR}},
+		{"falsecolor", Options{W: 64, H: 36, ToneMap: ToneMapFalseColor}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			hw := tc.o
 			hw.Device = DeviceGPU
 			hs := newSession(t, b, hw)
-			if info := hs.DeviceInfo(); info.Device != DeviceGPU || info.Backend == BackendSoftware || info.Fallback != "" {
+			if info := hs.DeviceInfo(); info.Device != DeviceGPU || info.Backend == "" || info.Backend == BackendSoftware || info.Fallback != "" {
 				t.Fatalf("DeviceInfo = %+v, want the hardware GPU", info)
 			}
 			ss := newSession(t, b, tc.o)

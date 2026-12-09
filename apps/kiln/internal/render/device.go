@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"runtime"
 
 	"github.com/nsgo-dev/nsgo/gpu"
 )
@@ -19,13 +18,8 @@ const (
 	DeviceAuto = "auto"
 )
 
-// Backend names recorded in DeviceInfo.Backend.
-const (
-	BackendSoftware = "software"
-	BackendMetal    = "metal"
-	BackendD3D11    = "direct3d11"
-	BackendOpenGL   = "opengl"
-)
+// BackendSoftware is DeviceInfo.Backend of a render on the CPU; on the hardware GPU it is the device's gpu.AdapterInfo.API.
+const BackendSoftware = string(gpu.APISoftware)
 
 // ErrNoHardwareGPU means Options.Device was DeviceGPU and the machine, or the program, has no hardware GPU renderer.
 var ErrNoHardwareGPU = errors.New("render: -device gpu: no hardware GPU is available")
@@ -51,7 +45,7 @@ type DeviceInfo struct {
 	Requested string
 	// Device is the device that renders: cpu or gpu. It never changes during a session.
 	Device string
-	// Backend is the graphics API behind Device: software, metal, direct3d11 or opengl.
+	// Backend is the graphics API behind Device: software, or the hardware GPU's gpu.AdapterInfo.API (metal, direct3d11, opengl, ...).
 	Backend string
 	// Adapter describes the hardware GPU, when its backend reports one.
 	Adapter string
@@ -68,18 +62,6 @@ func CPUDeviceInfo(requested, reason string) DeviceInfo {
 		reason = ""
 	}
 	return DeviceInfo{Requested: requested, Device: DeviceCPU, Backend: BackendSoftware, Fallback: reason}
-}
-
-// hardwareBackend names the API NSGo's hardware renderer uses on this operating system; gpu.AdapterInfo does not report it.
-func hardwareBackend() string {
-	switch runtime.GOOS {
-	case "darwin", "ios":
-		return BackendMetal
-	case "windows":
-		return BackendD3D11
-	default:
-		return BackendOpenGL
-	}
 }
 
 // renderTarget is what Session needs from NSGo's software and hardware renderers.
@@ -154,12 +136,8 @@ func hardwareGap(dev *gpu.Device, o Options, w, h, msaa int, depth gpu.TextureFo
 	if depth == gpu.FormatDepth32Float && !caps.Features.Depth32Float {
 		return "the hardware GPU has no Depth32Float target, which SSR, depth of field and fog volumes need"
 	}
-	// NSGo's hardware backends read back only 8-bit textures (Metal refuses others; OpenGL reads 4 bytes a pixel), so the linear RGBA16Float frame of png16, hdr, exr and falsecolor stays on the software GPU.
-	if o.Format == FormatPNG16 || IsLinearFormat(o.Format) {
-		return "NSGo's hardware renderer reads back only 8-bit textures, and -format " + o.Format + " reads a linear RGBA16Float frame"
-	}
-	if o.ToneMap == ToneMapFalseColor {
-		return "NSGo's hardware renderer reads back only 8-bit textures, and -tonemap falsecolor reads a linear RGBA16Float frame"
+	if (o.Format == FormatPNG16 || IsLinearFormat(o.Format) || o.ToneMap == ToneMapFalseColor) && !dev.SupportsFormat(gpu.FormatRGBA16Float) {
+		return "the hardware GPU has no RGBA16Float target, which -format png16, hdr and exr and -tonemap falsecolor render into"
 	}
 	return ""
 }
