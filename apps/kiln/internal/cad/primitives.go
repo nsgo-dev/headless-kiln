@@ -58,6 +58,10 @@ func Cone(rBottom, rTop, h float64, segs int) (*PolyMesh, error) {
 
 	m := NewPolyMesh()
 	hy := 0.5 * h
+	side := &Surface{Kind: SurfaceCone, Axis: Vec3{Y: 1}, Ref: Vec3{X: 1}, Radius: 0.5 * (rBottom + rTop), Slope: (rTop - rBottom) / h}
+	if rBottom == rTop {
+		side.Kind, side.Slope = SurfaceCylinder, 0
+	}
 	var botRing, topRing []int
 	var botApex, topApex int
 
@@ -85,7 +89,8 @@ func Cone(rBottom, rTop, h float64, segs int) (*PolyMesh, error) {
 	case rBottom > 0 && rTop > 0:
 		for i := range segs {
 			ni := (i + 1) % segs
-			m.AddFace([]int{botRing[i], botRing[ni], topRing[ni], topRing[i]}, "sides", true)
+			fi := m.AddFace([]int{botRing[i], botRing[ni], topRing[ni], topRing[i]}, "sides", true)
+			m.Faces[fi].Surface = side
 		}
 		m.AddFace(topRing, "top", false)
 		revBot := make([]int, segs)
@@ -99,7 +104,8 @@ func Cone(rBottom, rTop, h float64, segs int) (*PolyMesh, error) {
 	case rBottom > 0 && rTop == 0:
 		for i := range segs {
 			ni := (i + 1) % segs
-			m.AddFace([]int{botRing[i], botRing[ni], topApex}, "sides", true)
+			fi := m.AddFace([]int{botRing[i], botRing[ni], topApex}, "sides", true)
+			m.Faces[fi].Surface = side
 		}
 		revBot := make([]int, segs)
 		for i := range segs {
@@ -111,7 +117,8 @@ func Cone(rBottom, rTop, h float64, segs int) (*PolyMesh, error) {
 	case rBottom == 0 && rTop > 0:
 		for i := range segs {
 			ni := (i + 1) % segs
-			m.AddFace([]int{botApex, topRing[ni], topRing[i]}, "sides", true)
+			fi := m.AddFace([]int{botApex, topRing[ni], topRing[i]}, "sides", true)
+			m.Faces[fi].Surface = side
 		}
 		m.AddFace(topRing, "top", false)
 		m.MarkSharpLoop(topRing, 1.0)
@@ -133,6 +140,8 @@ func Sphere(r float64, segs, rings int) (*PolyMesh, error) {
 	}
 
 	m := NewPolyMesh()
+	surf := &Surface{Kind: SurfaceSphere, Axis: Vec3{Y: 1}, Ref: Vec3{X: 1}, Radius: r}
+	defer m.setSurface(0, surf)
 	north := m.AddVert(Vec3{0, r, 0})
 
 	latRings := make([][]int, rings-1)
@@ -186,6 +195,7 @@ func Torus(majorR, minorR float64, majorSegs, minorSegs int) (*PolyMesh, error) 
 	}
 
 	m := NewPolyMesh()
+	defer m.setSurface(0, &Surface{Kind: SurfaceTorus, Axis: Vec3{Y: 1}, Ref: Vec3{X: 1}, Radius: majorR, Minor: minorR})
 	grid := make([][]int, majorSegs)
 	for i := range majorSegs {
 		u := 2 * math.Pi * float64(i) / float64(majorSegs)
@@ -224,6 +234,8 @@ func Pipe(outerR, innerR, h float64, segs int) (*PolyMesh, error) {
 
 	m := NewPolyMesh()
 	hy := 0.5 * h
+	outer := &Surface{Kind: SurfaceCylinder, Axis: Vec3{Y: 1}, Ref: Vec3{X: 1}, Radius: outerR}
+	inner := &Surface{Kind: SurfaceCylinder, Axis: Vec3{Y: 1}, Ref: Vec3{X: 1}, Radius: innerR}
 	outBot := make([]int, segs)
 	outTop := make([]int, segs)
 	inBot := make([]int, segs)
@@ -241,9 +253,11 @@ func Pipe(outerR, innerR, h float64, segs int) (*PolyMesh, error) {
 	for i := range segs {
 		ni := (i + 1) % segs
 		// Outer wall (outward normal).
-		m.AddFace([]int{outBot[i], outBot[ni], outTop[ni], outTop[i]}, "outer", true)
+		fi := m.AddFace([]int{outBot[i], outBot[ni], outTop[ni], outTop[i]}, "outer", true)
+		m.Faces[fi].Surface = outer
 		// Inner wall (inward normal toward axis).
-		m.AddFace([]int{inBot[ni], inBot[i], inTop[i], inTop[ni]}, "inner", true)
+		fi = m.AddFace([]int{inBot[ni], inBot[i], inTop[i], inTop[ni]}, "inner", true)
+		m.Faces[fi].Surface = inner
 		// Top annular rim (+Y normal).
 		m.AddFace([]int{outTop[i], outTop[ni], inTop[ni], inTop[i]}, "top", false)
 		// Bottom annular rim (-Y normal).

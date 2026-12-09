@@ -358,6 +358,7 @@ func Revolve(profile []Vec2, segs int, angle float64) (*PolyMesh, error) {
 	for k := range numSteps {
 		a := layers[k]
 		b := layers[(k+1)%len(layers)]
+		first := len(m.Faces)
 		switch {
 		case a.isPole && b.isPole:
 			continue
@@ -376,6 +377,15 @@ func Revolve(profile []Vec2, segs int, angle float64) (*PolyMesh, error) {
 				ni := (i + 1) % segs
 				m.AddFace([]int{a.ring[i], a.ring[ni], b.ring[ni], b.ring[i]}, "sides", true)
 			}
+		}
+		// The segment from pa to pb sweeps a cylinder or cone, or a flat annulus when it is horizontal.
+		pa, pb := pts[k], pts[(k+1)%len(pts)]
+		if dy := pb.Y - pa.Y; math.Abs(dy) > 1e-12 {
+			s := &Surface{Kind: SurfaceCone, Origin: Vec3{Y: pa.Y}, Axis: Vec3{Y: 1}, Ref: Vec3{X: 1}, Radius: pa.X, Slope: (pb.X - pa.X) / dy}
+			if math.Abs(pb.X-pa.X) <= 1e-12 {
+				s.Kind, s.Slope = SurfaceCylinder, 0
+			}
+			m.setSurface(first, s)
 		}
 	}
 

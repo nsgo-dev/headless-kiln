@@ -636,6 +636,7 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 		}
 		idx := out.AddFace(newVerts, f.Tag, f.Smooth)
 		out.Faces[idx].Material = f.Material
+		out.Faces[idx].Surface = f.Surface
 	}
 
 	// Emit bevel ribbon quads along every selected edge.

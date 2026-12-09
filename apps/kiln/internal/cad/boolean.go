@@ -126,6 +126,7 @@ type csgTri struct {
 	Tag       string
 	Material  string
 	Smooth    bool
+	Surface   *Surface
 	Source    int     // 0 = A, 1 = B
 	SharpEdge [3]bool // original sharp edges (v0-v1, v1-v2, v2-v0)
 }
@@ -209,6 +210,7 @@ func meshToCSGTris(m *PolyMesh, src int, w *pointWelder) ([]csgTri, []BVHTri) {
 				Tag:      f.Tag,
 				Material: f.Material,
 				Smooth:   f.Smooth,
+				Surface:  f.Surface,
 				Source:   src,
 				SharpEdge: [3]bool{
 					m.IsEdgeSharp(t[0], t[1]),
@@ -363,6 +365,7 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 		}
 		fi := out.AddFace([]int{v0, v1, v2}, t.Tag, t.Smooth)
 		out.Faces[fi].Material = t.Material
+		out.Faces[fi].Surface = t.Surface
 		vs := [3]int{v0, v1, v2}
 		bit := 1 << t.Source
 		for e := range 3 {
@@ -977,6 +980,7 @@ func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder) []c
 				Tag:      t.Tag,
 				Material: t.Material,
 				Smooth:   t.Smooth,
+				Surface:  t.Surface,
 				Source:   t.Source,
 			}
 			vs := [3]int{v0, v1, v2}
