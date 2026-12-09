@@ -8,8 +8,10 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/project"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
@@ -150,7 +152,22 @@ func (s *Scene) buildDiag2D(f buildFailure, err error) diag.Diagnostic {
 			d.Fix = "name a frame the atlas JSON lists under frames"
 		}
 	}
+	// A failure inside another file the scene names, such as a YAML tileset that does not parse, carries that file's line; the scene's own field would only say which reference led there.
+	if le, ok := loaderr.As(err); ok && le.File != "" && le.Line > 0 {
+		if ld, ok := diag.FromLoadErr(err, diag.StageBuild); ok {
+			ld.Code, ld.Object = d.Code, f.object
+			if !filepath.IsAbs(ld.File) {
+				ld.File = filepath.Join(s.Root2D, filepath.FromSlash(ld.File))
+			}
+			return ld
+		}
+	}
 	if f.object == "" {
+		// Tilemap failures belong to a layer, not an object, so they come as a bare *sceneformat.FieldError.
+		var fe *sceneformat.FieldError
+		if errors.As(err, &fe) && len(fe.Path) > 0 {
+			d.Field = fieldPath(fe.Path)
+		}
 		d.Locate(s.Data)
 		return d
 	}
@@ -159,4 +176,17 @@ func (s *Scene) buildDiag2D(f buildFailure, err error) diag.Diagnostic {
 		d.Field, d.Line, d.Column = s.Locate(f.object, "")
 	}
 	return d
+}
+
+// fieldPath writes a sceneformat.FieldError path the way loaderr.Path does, such as "layers[0].tilemap.tileLayers[0].rows[0]".
+func fieldPath(steps []string) string {
+	parts := make([]any, len(steps))
+	for i, s := range steps {
+		if n, err := strconv.Atoi(s); err == nil {
+			parts[i] = n
+		} else {
+			parts[i] = s
+		}
+	}
+	return loaderr.Path(parts...)
 }

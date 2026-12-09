@@ -333,3 +333,55 @@ func TestSpriteTrimTexturePacker(t *testing.T) {
 		t.Error("the 2D scene drew none of the sprite")
 	}
 }
+
+// TestScene2DTilemapFailuresAreLocated checks that a tile the tileset lacks is reported at its row in the scene, from the layer's bare FieldError, and that a YAML tileset that does not parse is reported at its own line in the tileset file.
+func TestScene2DTilemapFailuresAreLocated(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"tiles.png", "tiles.json"} {
+		data, err := os.ReadFile(filepath.Join("../../examples/hop", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sc := filepath.Join(dir, "map.scene.yaml")
+	scene := "version: 3\nname: Map\nvirtualWidth: 16\nvirtualHeight: 8\nlayers:\n  - name: map\n    space: world\n    tilemap:\n      tileWidth: 8\n      tileHeight: 8\n      width: 2\n      height: 1\n      tilesetFile: t.tileset.yaml\n      tileLayers:\n        - name: floor\n          rows: [\"0 7\"]\n"
+	if err := os.WriteFile(sc, []byte(scene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ts := filepath.Join(dir, "t.tileset.yaml")
+	for _, tt := range []struct {
+		name, tileset, file, field string
+		line                       int
+	}{
+		{"missing tile", "version: 1\ntileWidth: 8\ntileHeight: 8\natlas: tiles\nframes: [block, coin]\n", "map.scene.yaml", "layers[0].tilemap.tileLayers[0].rows[0]", 16},
+		{"tileset parse", "version: 1\ntileWidth: 0\n", "t.tileset.yaml", "tileWidth", 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := os.WriteFile(ts, []byte(tt.tileset), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, stdout, _ := runCapture(t, "check", sc, "-json")
+			if code != ExitFailed {
+				t.Fatalf("exit %d, want %d", code, ExitFailed)
+			}
+			var doc checkResult
+			decodeOne(t, stdout, &doc)
+			var found bool
+			for _, d := range doc.Diagnostics {
+				if d.Severity != diag.Error {
+					continue
+				}
+				found = true
+				if filepath.Base(d.File) != tt.file || d.Field != tt.field || d.Line != tt.line {
+					t.Errorf("error at %s:%d field %q, want %s:%d field %q: %s", filepath.Base(d.File), d.Line, d.Field, tt.file, tt.line, tt.field, d.Message)
+				}
+			}
+			if !found {
+				t.Fatal("no error diagnostic")
+			}
+		})
+	}
+}
