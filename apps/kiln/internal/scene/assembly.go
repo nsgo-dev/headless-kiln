@@ -3,7 +3,9 @@ package scene
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -58,6 +60,8 @@ type AssemblyPart struct {
 	ConformOffset    float64     `yaml:"conformOffset,omitempty"`
 	TransferSkinFrom string      `yaml:"transferSkinFrom,omitempty"`
 	ReferenceOnly    bool        `yaml:"referenceOnly,omitempty"`
+	// Params override the cad file's top-level params, so one file can be placed at several sizes.
+	Params map[string]float64 `yaml:"params,omitempty"`
 }
 
 // ParseAssembly strictly decodes and validates a *.assembly.yaml document.
@@ -173,6 +177,14 @@ func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 				if sv == 0 || math.IsNaN(sv) || math.IsInf(sv, 0) {
 					addErr(fmt.Sprintf("parts[%d] (%s): scale[%d] must be finite and non-zero", i, id, axis), "use positive scale factors")
 				}
+			}
+		}
+		if len(p.Params) > 0 && strings.TrimSpace(p.CAD) == "" {
+			addErr(fmt.Sprintf("parts[%d] (%s): params is only supported on cad parts", i, id), "remove params or set cad:")
+		}
+		for _, k := range slices.Sorted(maps.Keys(p.Params)) {
+			if v := p.Params[k]; math.IsNaN(v) || math.IsInf(v, 0) {
+				addErr(fmt.Sprintf("parts[%d] (%s): params.%s must be finite", i, id, k), "set a number in the cad file's units")
 			}
 		}
 		if len(p.HideMaterials) > 0 && strings.TrimSpace(p.Model) == "" {

@@ -38,6 +38,8 @@ type spatialFlags struct {
 	wallLimit, clearanceLimit string
 	// units are the file's units, which messages give lengths in; empty is metres.
 	units string
+	// params are the -param values of a *.cad.yaml model.
+	params paramFlag
 }
 
 // lengthFlag is a length flag in metres that also takes a unit after the number, as 0.8mm.
@@ -72,11 +74,13 @@ func (f *spatialFlags) defineInspect(fs *flag.FlagSet) {
 	fs.StringVar(&f.sectionSVG, "section-svg", "", "also draw the -section loops to an SVG `file`")
 	fs.BoolVar(&f.thickness, "thickness", false, "measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median")
 	lengthVar(fs, &f.minWall, "min-wall", "count each object's wall thickness samples thinner than `length`, in metres or with a unit such as 0.8mm; implies -thickness")
+	fs.Var(&f.params, "param", paramUsage)
 }
 
 func (f *spatialFlags) defineCheck(fs *flag.FlagSet) {
 	lengthVar(fs, &f.minClearance, "min-clearance", "fail on objects whose meshes intersect, or are closer than `length` without touching, in metres or with a unit such as 0.5mm")
 	lengthVar(fs, &f.minWall, "min-wall", "fail on objects with a wall thinner than `length`, in metres or with a unit such as 0.8mm, measured by inward ray casts")
+	fs.Var(&f.params, "param", paramUsage)
 }
 
 // validate checks the values and parses -section.
@@ -561,8 +565,8 @@ func isModelFile(path string) bool {
 }
 
 // loadModelFile builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a scene of its geometry, and the locator that places findings in it. The scene is nil when a diagnostic is an error.
-func loadModelFile(path string) (*scene.Scene, []diag.Diagnostic, spatialLocator, error) {
-	m, ds, err := loadModelBuild(path)
+func loadModelFile(path string, params paramFlag) (*scene.Scene, []diag.Diagnostic, spatialLocator, error) {
+	m, ds, err := loadModelBuild(path, params)
 	if m == nil {
 		return nil, ds, nil, err
 	}
@@ -578,10 +582,10 @@ type builtModel struct {
 }
 
 // loadModelBuild is loadModelFile with the model's build findings. The model is nil when a diagnostic is an error.
-func loadModelBuild(path string) (*builtModel, []diag.Diagnostic, error) {
+func loadModelBuild(path string, params paramFlag) (*builtModel, []diag.Diagnostic, error) {
 	switch {
 	case isCADFile(path):
-		sc, asm, ds, err := compileCADFile(path)
+		sc, asm, ds, err := compileCADFile(path, cadOverrides{values: params})
 		if sc == nil || err != nil {
 			return nil, ds, err
 		}
@@ -646,7 +650,7 @@ func loadModelBuild(path string) (*builtModel, []diag.Diagnostic, error) {
 }
 
 // compileCADFile parses and compiles a *.cad.yaml file into a scene with one object per part. The scene is nil when a diagnostic is an error.
-func compileCADFile(path string) (*scene.Scene, *cad.CompiledAssembly, []diag.Diagnostic, error) {
+func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cad.CompiledAssembly, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, nil, err
@@ -654,6 +658,9 @@ func compileCADFile(path string) (*scene.Scene, *cad.CompiledAssembly, []diag.Di
 	parsed, ds := cad.Parse(path, raw)
 	if diag.HasErrors(ds) {
 		return nil, nil, ds, nil
+	}
+	if ods := ov.apply(parsed, path); len(ods) > 0 {
+		return nil, nil, append(ds, ods...), nil
 	}
 	if parsed.Name == "" {
 		parsed.Name = sanitizeFilePart(cadStem(path))
@@ -766,7 +773,7 @@ var modelFlags = map[string]bool{
 	"budget": true, "max-tris": true, "max-materials": true, "max-bones": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
-	"print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
+	"param": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
@@ -811,7 +818,7 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	if err != nil {
 		return err
 	}
-	sc, ds, _, err := loadModelFile(path)
+	sc, ds, _, err := loadModelFile(path, sf.params)
 	if err != nil {
 		return err
 	}
@@ -860,7 +867,7 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
-	m, ds, err := loadModelBuild(path)
+	m, ds, err := loadModelBuild(path, sf.params)
 	if err != nil {
 		return err
 	}

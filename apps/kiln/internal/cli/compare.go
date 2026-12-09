@@ -372,6 +372,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&suggest, "suggest", false, "for a sculpt, derive the kiln fit -vary flags that can close the regions: each region's primitive's position and size along the region's direction, with a DELTA of 1.5 times its depth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	direct.register(fs)
+	params := defineParam(fs)
 	return func(args []string) error {
 		if err := direct.validate(); err != nil {
 			return err
@@ -396,6 +397,9 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		isModel := isStandaloneModelPath(inPath)
 		if strings.HasSuffix(lower, ".reference.yaml") || strings.HasSuffix(lower, ".reference.yml") {
 			return usagef("%q is a reference file: pass the model, scene, CAD, assembly or sculpt file first and the reference second", inPath)
+		}
+		if err := requireCADForParams(*params, inPath); err != nil {
+			return err
 		}
 		if isSculpt && target != "" {
 			return usagef("-target picks a scene object; a sculpt is compared whole")
@@ -446,7 +450,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		case isSculpt:
 			m, ds, err = loadSculptModel(inPath)
 		case isCAD:
-			m, ds, err = loadCADModel(inPath, target)
+			m, ds, err = loadCADModel(inPath, target, *params)
 		case isAssembly:
 			m, ds, err = loadAssemblyCompareModel(inPath, target)
 		case isModel:
@@ -771,7 +775,7 @@ type cadModel struct {
 	partIdx []int32
 }
 
-func loadCADModel(path, target string) (compareModel, []diag.Diagnostic, error) {
+func loadCADModel(path, target string, params paramFlag) (compareModel, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
@@ -779,6 +783,9 @@ func loadCADModel(path, target string) (compareModel, []diag.Diagnostic, error) 
 	parsed, ds := cad.Parse(path, raw)
 	if diag.HasErrors(ds) || parsed == nil {
 		return nil, ds, nil
+	}
+	if ods := (cadOverrides{values: params}).apply(parsed, path); len(ods) > 0 {
+		return nil, append(ds, ods...), nil
 	}
 	asm, compDiags := cad.Compile(parsed)
 	ds = append(ds, compDiags...)
@@ -862,7 +869,7 @@ func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []by
 		return filepath.Join(baseDir, filepath.FromSlash(rel))
 	}
 	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
-	for _, part := range asmDoc.Parts {
+	for i, part := range asmDoc.Parts {
 		var (
 			sc     *scene.Scene
 			pdiags []diag.Diagnostic
@@ -875,7 +882,7 @@ func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []by
 		case part.Sculpt != "":
 			sc, pdiags, _, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), geomPart)
 		case part.CAD != "":
-			sc, _, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD))
+			sc, _, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD), partOverrides(inPath, raw, i, part))
 		default:
 			sc, pdiags, _, err = loadBakeInput(resolvePartPath(part.Model))
 		}

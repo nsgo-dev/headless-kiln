@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -149,6 +150,16 @@ func TestMCPBuildCAD(t *testing.T) {
 	assertImageContent(t, res, filepath.Join(dir, "block.png"))
 	if _, err := os.Stat(filepath.Join(dir, "block.cad.yaml")); !os.IsNotExist(err) {
 		t.Errorf("inline text left behind: %v", err)
+	}
+
+	// -param reaches kiln cad through args.
+	res, text = callTool(t, cs, "build", map[string]any{"path": "rod.cad.yaml", "text": "version: 1\nunits: mm\nparams:\n  len: 20\nparts:\n  - name: rod\n    primitive: box\n    size: [2, len, 2]\n", "dir": dir, "args": []string{"-param", "len=40"}})
+	doc = cadResult{}
+	if err := json.Unmarshal([]byte(text), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, text)
+	}
+	if res.IsError || doc.Bounds == nil || math.Abs(doc.Bounds.Max[1]-doc.Bounds.Min[1]-0.040) > 1e-6 {
+		t.Fatalf("isError %v, -param len=40 report %s", res.IsError, text)
 	}
 
 	// check runs kiln check on a model, reporting its build diagnostics on their lines.

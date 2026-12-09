@@ -89,6 +89,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
 	fs.BoolVar(&critique, "critique", false, "emit craftsmanship warnings for intersecting parts, near-gaps and thin walls")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	params := defineParam(fs)
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -112,6 +113,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		parsed, diags := cad.Parse(inPath, raw)
+		if len(diags) == 0 {
+			diags = cadOverrides{values: *params}.apply(parsed, inPath)
+		}
 		if len(diags) > 0 {
 			doc.Diagnostics = diags
 			return a.finish(asJSON, &doc, &doc.result)

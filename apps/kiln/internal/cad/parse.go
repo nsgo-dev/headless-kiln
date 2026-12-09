@@ -2,6 +2,7 @@ package cad
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -420,6 +421,38 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 		return nil, p.diags
 	}
 	return doc, nil
+}
+
+// OverrideParams replaces the values of doc's top-level params named in values, in the document's units, before Compile evaluates them, so params computed from an overridden one follow it. A name doc does not declare is a schema error in file, at field.<name> when field is set (an assembly part's params), else unlocated (a command-line flag).
+func OverrideParams(doc *Doc, values map[string]float64, file, field string) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for _, name := range slices.Sorted(maps.Keys(values)) {
+		i := slices.IndexFunc(doc.Params, func(pd ParamDecl) bool { return pd.Name == name })
+		if i >= 0 {
+			doc.Params[i].Expr.Raw = strconv.FormatFloat(values[name], 'f', -1, 64)
+			continue
+		}
+		d := diag.Diagnostic{
+			Severity: diag.Error,
+			Code:     diag.CodeSchema,
+			Stage:    diag.StageSchema,
+			File:     file,
+			Message:  fmt.Sprintf("unknown CAD parameter %q", name),
+			Fix:      "this CAD file declares no params",
+		}
+		if field != "" {
+			d.Field = loaderr.Join(field, name)
+		}
+		if len(doc.Params) > 0 {
+			names := make([]string, len(doc.Params))
+			for j, pd := range doc.Params {
+				names[j] = pd.Name
+			}
+			d.Fix = "declared params: " + strings.Join(names, ", ")
+		}
+		ds = append(ds, d)
+	}
+	return ds
 }
 
 type yamlParser struct {

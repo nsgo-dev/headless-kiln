@@ -62,7 +62,7 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 	ext := strings.ToLower(filepath.Ext(inPath))
 	switch {
 	case isCADFile(inPath):
-		sc, _, ds, err := compileCADFile(inPath)
+		sc, _, ds, err := compileCADFile(inPath, cadOverrides{})
 		return sc, ds, cadStem(inPath), err
 
 	case isSculptFile(inPath):
