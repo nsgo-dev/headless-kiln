@@ -525,6 +525,7 @@ kiln assemble [flags] <file.assembly.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-exclude ids` |  | comma-separated part ids to omit from exported drawables while keeping them as fit/skin references |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output combined .glb file (default out/\<name>.glb) |
