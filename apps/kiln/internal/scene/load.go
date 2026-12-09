@@ -395,19 +395,13 @@ func splitBuildError(doc *sceneformat.SceneDoc, err error) buildFailure {
 	return locateBuildFailure(doc, err, buildFailure{layer: oe.Layer, object: oe.Object, detail: oe.Err.Error()})
 }
 
-// splitBuildErrorWith is splitBuildError for a builder whose object prefix prefix matches, sceneformat.Build's for a 2D scene.
-func splitBuildErrorWith(prefix *regexp.Regexp, doc *sceneformat.SceneDoc, err error) buildFailure {
-	msg := err.Error()
-	m := prefix.FindStringSubmatch(msg)
-	if m == nil {
-		return buildFailure{detail: msg}
+// splitBuildError2D takes a sceneformat.Build error of a 2D scene doc apart, as splitBuildError does for scenemodel.Build.
+func splitBuildError2D(doc *sceneformat.SceneDoc, err error) buildFailure {
+	var oe *sceneformat.ObjectError
+	if !errors.As(err, &oe) {
+		return buildFailure{detail: err.Error()}
 	}
-	layer, err1 := strconv.Unquote(m[1])
-	object, err2 := strconv.Unquote(m[2])
-	if err1 != nil || err2 != nil {
-		return buildFailure{detail: msg}
-	}
-	return locateBuildFailure(doc, err, buildFailure{layer: layer, object: object, detail: msg[len(m[0]):]})
+	return locateBuildFailure(doc, err, buildFailure{layer: oe.Layer, object: oe.Object, detail: oe.Err.Error()})
 }
 
 // locateBuildFailure fills in f, whose layer, object and detail are set, from err: the object and field a *sceneformat.FieldError in it names, or else the material or model file its detail names.
