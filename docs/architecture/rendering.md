@@ -1,6 +1,15 @@
 # Rendering and determinism
 
-Kiln renders headless on the CPU without a window or GPU, using NSGo's software GPU device (`gpu.NewSoftwareRendererWithConfig`) for rasterization and NSGo Game's `lightbake.RenderCameraImage` for offline path tracing (`-renderer pathtrace`).
+Kiln renders headless on the CPU without a window or GPU, using NSGo's software GPU device (`gpu.NewSoftwareRendererWithConfig`) for rasterization and NSGo Game's `lightbake.RenderCameraImage` for offline path tracing (`-renderer pathtrace`). On request (`-device gpu` or `auto`) it rasterizes on NSGo's headless hardware renderer (`gpu.NewHardwareRenderer`) instead.
+
+## Render devices
+
+- `render.Options.Device` is `cpu` (the default for every output command and every test), `gpu` or `auto`; `render.Session` resolves it once in `NewSession` and reports it in `DeviceInfo` and every frame's `Stats`. Its main renderer, its AOV pass renderer and its offscreen targets all live on that one device.
+- `gpu.NewHardwareRenderer` returns `ErrUnsupported` unless the program links one of NSGo's platform backends, so `cmd/kiln` blank-imports the root `nsgo` package (which opens no window until `nsgo.Run`) and `internal/render`'s tests do too; `internal/cli`'s tests link none, so they always exercise the machine without a GPU. Render tests on the hardware path skip when the constructor fails, as on CI runners without a GPU. The constructor is a package variable that tests replace to simulate a machine without one.
+- With no hardware GPU, `gpu` fails with `render.ErrNoHardwareGPU` and `auto` opens the software GPU, recording the reason in `DeviceInfo.Fallback`. A configuration the hardware renderer cannot draw falls back for both, with the reason: float formats (`png16`, `hdr`, `exr`, `falsecolor`), because NSGo's Metal backend reads back only 8-bit textures and its OpenGL backend reads 4 bytes a pixel; a frame larger than the GPU's largest texture; no 4x MSAA or `Depth32Float`; and the shading modes kiln draws with its own CPU rasterizers. The CLI also records `-fast`, path tracing and 2D scenes as CPU renders.
+- The hardware renderer's surface is single-sampled, so a multisampled frame on the direct path renders into an offscreen `RGBA8` target with a resolve texture that `ReadTexture` reads back; the tone-mapping post path already resolves into the surface. Callbacks of `ReadTexture` arrive in `WaitIdle` on the hardware renderer, which `Session` already calls before reading.
+- One run never mixes devices: the CLI pins the device the first session chose (`common.pinDevice`), every replica, sub-frame replica and later `batch` job opens on that device, and a session that opened elsewhere fails the run (`checkPinned`). On the GPU, `frames` and `sprite` default to one replica, and motion-blur sub-frames stay serial: a 320x180 pelican frame takes about 6 ms on an M4 Pro, replicas would queue on one GPU, and each would still hold a whole copy of the scene.
+- GPU pixels differ from the software GPU's on a few triangle-edge pixels (pelican at 960x540: 31 pixels more than 3 apart in a channel) and depend on the GPU and driver, so goldens and determinism tests stay on `cpu`.
 
 ## Why `render.Session` wraps `scenemodel.Renderer`
 
@@ -34,6 +43,7 @@ Kiln maintains `render.Session` over a single software device and `scenemodel.Re
 
 ## Determinism guarantees
 
+- These guarantees hold for `-device cpu`. A `gpu` run's `manifest.json` names `nsgo-hardware` as its renderer and records the device, backend and adapter, as pixel hashes then compare only on the same GPU and driver.
 - Within one `GOARCH`, identical scene, time and output size produce bit-identical pixels. `manifest.json` and `render -json` record `goarch` alongside frame hashes.
 - Across architectures, arm64 fuses multiply-adds that amd64 rounds separately ([nsgo-dev/nsgo#3103](https://github.com/nsgo-dev/nsgo/pull/3103)), causing slight pixel differences.
 - Cross-architecture tests hold poses to `1e-4` and keep pixel goldens at most `64x36`, compared via `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% off).

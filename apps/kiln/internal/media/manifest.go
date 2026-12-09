@@ -16,13 +16,15 @@ const (
 	ManifestVersion = 1
 	// ManifestName is the file name of the manifest in a frames directory.
 	ManifestName = "manifest.json"
-	// Renderer names the renderer in every manifest: NSGo's software GPU.
+	// Renderer names NSGo's software GPU, the renderer of every manifest that does not name another.
 	Renderer = "nsgo-software"
+	// RendererHardware names NSGo's headless hardware renderer, which renders a -device gpu run.
+	RendererHardware = "nsgo-hardware"
 )
 
 // Manifest is manifest.json in a frames directory: what was rendered, from which inputs, on which architecture, and where each output is.
 //
-// Pixels are exact only within one GOARCH, because the software GPU's floating point differs between architectures (arm64 fuses multiply-adds), so two manifests can be compared pixel hash by pixel hash only when their GOARCH matches.
+// Pixels are exact only within one GOARCH, because the software GPU's floating point differs between architectures (arm64 fuses multiply-adds), so two manifests can be compared pixel hash by pixel hash only when their GOARCH and Device match, and for gpu their DeviceAdapter too.
 type Manifest struct {
 	Version int `json:"version"`
 	// Scene and Anim are the input files as given on the command line: the scene and the timeline cutscene; Anim is empty without an animation. AnimFiles are the animation files the cutscene plays, as paths from the working directory. Every SHA-256 sum is of the file bytes.
@@ -37,19 +39,19 @@ type Manifest struct {
 	Length float64 `json:"length"`
 	Loop   bool    `json:"loop"`
 	// Width and Height are the output size; SS is the supersampling factor the frames were rendered at before the box downsample, MSAA the multisample count, FXAA whether the FXAA pass ran, FogShadowSamples the directional shadow samples per fog-volume ray, Format the PNG format ("png" or "png16"), and Transparent whether the background was left at alpha 0.
-	Width            int    `json:"width"`
-	Height           int    `json:"height"`
-	SS               int    `json:"ss"`
-	MSAA             int    `json:"msaa"`
-	FXAA             bool   `json:"fxaa"`
-	FogShadowSamples int    `json:"fogShadowSamples"`
-	Format           string   `json:"format,omitempty"`
-	Transparent      bool     `json:"transparent,omitempty"`
-	Shading          string   `json:"shading,omitempty"`
-	Panorama         string   `json:"panorama,omitempty"`
-	MotionBlur       int      `json:"motionBlur,omitempty"`
-	Shutter          float64  `json:"shutter,omitempty"`
-	MotionPath       []string  `json:"motionPath,omitempty"`
+	Width            int               `json:"width"`
+	Height           int               `json:"height"`
+	SS               int               `json:"ss"`
+	MSAA             int               `json:"msaa"`
+	FXAA             bool              `json:"fxaa"`
+	FogShadowSamples int               `json:"fogShadowSamples"`
+	Format           string            `json:"format,omitempty"`
+	Transparent      bool              `json:"transparent,omitempty"`
+	Shading          string            `json:"shading,omitempty"`
+	Panorama         string            `json:"panorama,omitempty"`
+	MotionBlur       int               `json:"motionBlur,omitempty"`
+	Shutter          float64           `json:"shutter,omitempty"`
+	MotionPath       []string          `json:"motionPath,omitempty"`
 	Region           []int             `json:"region,omitempty"`
 	DepthRange       []float32         `json:"depthRange,omitempty"`
 	Passes           []string          `json:"passes,omitempty"`
@@ -60,12 +62,16 @@ type Manifest struct {
 	Gamma            float64           `json:"gamma,omitempty"`
 	Stereo           string            `json:"stereo,omitempty"`
 	SPP              int               `json:"spp,omitempty"`
-	Bounces          int      `json:"bounces,omitempty"`
-	Seed             uint64   `json:"seed,omitempty"`
-	// Renderer, GOARCH and GoVersion identify what produced the pixels.
-	Renderer  string `json:"renderer"`
-	GOARCH    string `json:"goarch"`
-	GoVersion string `json:"goVersion"`
+	Bounces          int               `json:"bounces,omitempty"`
+	Seed             uint64            `json:"seed,omitempty"`
+	// Renderer, Device, GOARCH and GoVersion identify what produced the pixels. Device is cpu (NSGo's software GPU, or a CPU renderer Renderer names) or gpu (NSGo's hardware renderer); DeviceBackend is software, metal, direct3d11 or opengl, DeviceAdapter the GPU's name when its backend reports one, and DeviceFallback why a -device gpu or auto run rendered on the cpu. Every frame of a manifest renders on one device.
+	Renderer       string `json:"renderer"`
+	Device         string `json:"device"`
+	DeviceBackend  string `json:"deviceBackend,omitempty"`
+	DeviceAdapter  string `json:"deviceAdapter,omitempty"`
+	DeviceFallback string `json:"deviceFallback,omitempty"`
+	GOARCH         string `json:"goarch"`
+	GoVersion      string `json:"goVersion"`
 	// Rendered lists the frames actually rendered, in frame order; with -range or -only it is a subset of 1..Frames.
 	Rendered []ManifestFrame `json:"rendered"`
 	// GIF, ContactSheet and MP4 are the file names of those outputs in the frames directory, empty when not written.
@@ -99,14 +105,24 @@ type ManifestFrame struct {
 	MS int64 `json:"ms"`
 }
 
-// NewManifest returns a Manifest with the version and the fields that describe this build of kiln filled in: Renderer, GOARCH and GoVersion.
+// NewManifest returns a Manifest with the version and the fields that describe this build of kiln filled in: Renderer, Device (cpu on the software backend), GOARCH and GoVersion.
 func NewManifest() Manifest {
 	return Manifest{
-		Version:   ManifestVersion,
-		Renderer:  Renderer,
-		GOARCH:    runtime.GOARCH,
-		GoVersion: runtime.Version(),
-		Rendered:  []ManifestFrame{},
+		Version:       ManifestVersion,
+		Renderer:      Renderer,
+		Device:        "cpu",
+		DeviceBackend: "software",
+		GOARCH:        runtime.GOARCH,
+		GoVersion:     runtime.Version(),
+		Rendered:      []ManifestFrame{},
+	}
+}
+
+// SetDevice records the device that rendered the manifest's frames; a gpu device also names RendererHardware in place of the software Renderer.
+func (m *Manifest) SetDevice(device, backend, adapter, fallback string) {
+	m.Device, m.DeviceBackend, m.DeviceAdapter, m.DeviceFallback = device, backend, adapter, fallback
+	if device == "gpu" && m.Renderer == Renderer {
+		m.Renderer = RendererHardware
 	}
 }
 

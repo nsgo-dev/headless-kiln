@@ -58,12 +58,13 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		wireframe        bool
 		wireframeColor   string
 		transparent      bool
-		format         string
-		probes         string
-		isolateStr     string
-		hideStr        string
-		studio         bool
-		asJSON         bool
+		format           string
+		probes           string
+		isolateStr       string
+		hideStr          string
+		studio           bool
+		asJSON           bool
+		device           string
 	)
 	fs.Var(&sz, "size", "output size `WxH`")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", maxSS))
@@ -90,9 +91,14 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	addDeviceFlag(fs, &device, render.DeviceCPU)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("turntable takes one scene file, got %d arguments", len(args))
+		}
+		device, err := parseDeviceFlag(device)
+		if err != nil {
+			return err
 		}
 		if ss < 1 || ss > maxSS {
 			return usagef("-ss must be between 1 and %d, got %d", maxSS, ss)
@@ -236,6 +242,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			Shading:          shading,
 			Transparent:      transparent,
 			Format:           format,
+			Device:           device,
 		}
 		sess, err := render.NewSession(sc.Built, opts)
 		if err != nil {
@@ -251,6 +258,9 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		m.FXAA = sess.Options().FXAA == render.FXAAOn
 		m.FogShadowSamples = sess.Options().FogShadowSamples
 		m.Format, m.Transparent, m.Wireframe = format, transparent, wireframe
+		info := sess.DeviceInfo()
+		m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
+		a.warnDevice(info)
 		if shading != render.ShadingLit {
 			m.Shading = shading
 		}

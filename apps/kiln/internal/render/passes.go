@@ -94,9 +94,12 @@ func (s *Session) FramePass(cam *scene3d.Camera, pass string) (*image.RGBA, erro
 	dev.Submit(enc.Finish())
 	s.auxSR.WaitIdle()
 	if err := s.auxSR.LastError(); err != nil {
-		return nil, fmt.Errorf("render: pass %s software gpu: %w", pass, err)
+		return nil, fmt.Errorf("render: pass %s %s gpu: %w", pass, s.deviceLabel(), err)
 	}
-	raw := s.auxSR.Image()
+	raw, err := surfaceImage(s.auxSR)
+	if err != nil {
+		return nil, fmt.Errorf("render: pass %s readback: %w", pass, err)
+	}
 	cp := image.NewRGBA(raw.Bounds())
 	copy(cp.Pix, raw.Pix)
 	return cp, nil
@@ -107,7 +110,10 @@ func (s *Session) ensureAux() error {
 		return nil
 	}
 	w, h := s.outW(), s.outH()
-	sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
+	sr, err := s.newTarget(w, h, gpu.FormatDepth24Plus, 1)
+	if err != nil {
+		return fmt.Errorf("render: aux renderer: %w", err)
+	}
 	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{
 		Label:       "kiln.aux",
 		DepthFormat: gpu.FormatDepth24Plus,

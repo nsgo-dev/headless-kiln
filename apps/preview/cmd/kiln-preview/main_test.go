@@ -5,6 +5,8 @@ import (
 	"errors"
 	"flag"
 	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
 )
 
 func TestParseArgs(t *testing.T) {
@@ -56,6 +58,29 @@ func TestParseArgs(t *testing.T) {
 		var buf bytes.Buffer
 		if _, err := parseArgs(nil, &buf); err == nil {
 			t.Fatal("expected error for missing path")
+		}
+	})
+
+	t.Run("device defaults to auto", func(t *testing.T) {
+		var buf bytes.Buffer
+		opts, err := parseArgs([]string{"model.glb"}, &buf)
+		if err != nil || opts.device != viewport.DeviceAuto {
+			t.Fatalf("got device %q, err %v; want auto", opts.device, err)
+		}
+	})
+
+	t.Run("device after path", func(t *testing.T) {
+		var buf bytes.Buffer
+		opts, err := parseArgs([]string{"model.glb", "-device", "cpu"}, &buf)
+		if err != nil || opts.device != viewport.DeviceCPU || opts.assetPath != "model.glb" {
+			t.Fatalf("got %+v, err %v; want device cpu for model.glb", opts, err)
+		}
+	})
+
+	t.Run("unknown device", func(t *testing.T) {
+		var buf bytes.Buffer
+		if _, err := parseArgs([]string{"-device", "vulkan", "model.glb"}, &buf); err == nil {
+			t.Fatal("parseArgs accepted -device vulkan")
 		}
 	})
 

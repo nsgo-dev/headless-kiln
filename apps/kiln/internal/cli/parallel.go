@@ -101,8 +101,13 @@ func orderedJobs[W, R any](workers []W, n int, work func(w W, k int) R, commit f
 }
 
 // framesWorkers returns how many frames kiln frames renders at once: 1 with -renderer pathtrace or -fast (which already spread one frame over every core), with -panorama (which warns about the camera once per command), and when sc's frames depend on the ones before (see historyFree); otherwise -workers n, or, when n is 0, renderWorkers' choice for frames of at most maxParallelSubframePixels supersampled pixels and 1 for larger ones, whose rasterisation already fills more cores and whose replicas would take more memory.
+//
+// A run on the hardware GPU renders on one replica unless -workers sets more: a frame there takes milliseconds, the replicas would share one GPU and queue on it, and each would still hold a whole copy of the scene (on an M4 Pro, 24 pelican frames at 320x180 took 6 ms each on one replica and 12 ms each on four, for about the same wall time).
 func framesWorkers(n int, sc *scene.Scene, c *common, o *outputFlags, jobs int) int {
 	if o.renderer == rendererPathtrace || o.fast || o.panorama == render.PanoramaEquirect || !historyFree(sc.Built) {
+		return 1
+	}
+	if n == 0 && c.sessionDevice() == render.DeviceGPU {
 		return 1
 	}
 	if outW, outH := o.outputSize(c); n == 0 && outW*outH*c.ss*c.ss > maxParallelSubframePixels {

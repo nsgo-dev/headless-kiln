@@ -68,6 +68,16 @@ type PlaybackSnapshot struct {
 	Duration  time.Duration
 }
 
+// Render devices kiln-preview takes with -device.
+const (
+	// DeviceAuto renders on the hardware GPU view and falls back to the software renderer, saying why in kiln-preview's log.
+	DeviceAuto = "auto"
+	// DeviceGPU renders only on the hardware GPU view and shows an error instead of falling back.
+	DeviceGPU = "gpu"
+	// DeviceCPU renders only on the software renderer.
+	DeviceCPU = "cpu"
+)
+
 // State holds the interactive preview state for a single loaded asset.
 type State struct {
 	mu               sync.Mutex
@@ -88,9 +98,11 @@ type State struct {
 	Width            float32
 	Height           float32
 	SoftwareFallback bool
-	ReloadErrors     []string
-	ErrorDismissed   bool
-	onUpdate         func()
+	// Device is -device: DeviceAuto (when empty), DeviceGPU or DeviceCPU. View reads it once, when it mounts.
+	Device         string
+	ReloadErrors   []string
+	ErrorDismissed bool
+	onUpdate       func()
 }
 
 // NewState initializes preview state with an auto-framed home camera for asset.

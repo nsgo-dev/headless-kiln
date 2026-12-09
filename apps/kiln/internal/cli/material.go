@@ -27,12 +27,13 @@ var materialCommand = &command{
 
 type materialResult struct {
 	result
-	Material    string `json:"material"`
-	Preset      string `json:"preset,omitempty"`
-	Shape       string `json:"shape"`
-	File        string `json:"file,omitempty"`
-	Width       int    `json:"width"`
-	Height      int    `json:"height"`
+	Material string `json:"material"`
+	Preset   string `json:"preset,omitempty"`
+	Shape    string `json:"shape"`
+	File     string `json:"file,omitempty"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+	deviceDoc
 	GOARCH      string `json:"goarch"`
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
 	MS          int64  `json:"ms"`
@@ -60,7 +61,9 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		bounces      int
 		denoise      bool
 		asJSON       bool
+		device       string
 	)
+	addDeviceFlag(fs, &device, render.DeviceCPU)
 	fs.Var(&sz, "size", "output preview size `WxH`")
 	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
 	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
@@ -106,6 +109,10 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if ss < 1 || ss > maxSS {
 			return usagef("-ss must be between 1 and %d, got %d", maxSS, ss)
+		}
+		device, err := parseDeviceFlag(device)
+		if err != nil {
+			return err
 		}
 		if msaa != 1 && msaa != 4 {
 			return usagef("-msaa must be 1 or 4, got %d", msaa)
@@ -269,7 +276,9 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			ExposureSet: set["exposure"],
 			ExposureEV:  float32(exposureEV),
 			ToneMap:     tonemap,
+			Device:      device,
 		}
+		info := render.CPUDeviceInfo(device, reasonPathtrace)
 		if renderer == rendererPathtrace {
 			restoreColor := render.ApplyColorManagementOverride(sc.Built, rOpts)
 			defer restoreColor()
@@ -302,6 +311,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 				return serr
 			}
 			defer sess.Close()
+			info = sess.DeviceInfo()
 			img, _, ferr := sess.Frame(cam)
 			if ferr != nil {
 				return ferr
@@ -312,6 +322,8 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.File = out
 			doc.PixelSHA256 = render.PixelHash(img)
 		}
+		doc.deviceDoc = deviceDocOf(info)
+		a.warnDevice(info)
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {
 			fmt.Fprintln(a.stdout, out)

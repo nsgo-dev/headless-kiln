@@ -91,6 +91,10 @@ func parallelSubframes(pool *subframePool, sc *scene.Scene, c *common, o *output
 	if subframeMode == subframeParallel {
 		return max(2, min(o.motionBlur, maxSubframeReplicas))
 	}
+	// Sub-frames on the hardware GPU stay serial, as its frames do (see framesWorkers).
+	if c.sessionDevice() == render.DeviceGPU {
+		return 0
+	}
 	outW, outH := o.outputSize(c)
 	if outW*outH*c.ss*c.ss > maxParallelSubframePixels {
 		return 0
@@ -123,6 +127,12 @@ func replicaBuilder(scenePath string, c *common, o *outputFlags, main *scene.Sce
 			r.sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
 			if err != nil {
 				return nil, err
+			}
+			if c.pinned != nil {
+				if err := checkPinned(c.pinned.Device, r.sess); err != nil {
+					_ = r.sess.Close()
+					return nil, err
+				}
 			}
 		}
 		return r, nil

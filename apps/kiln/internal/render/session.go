@@ -1,4 +1,4 @@
-// Package render turns a built scene into pixels on the NSGo software GPU: one Session per scene renders frames one after another on one device, with MSAA, integer supersampling and a guard against frames where nothing was drawn.
+// Package render turns a built scene into pixels on the NSGo software GPU, or on request on NSGo's headless hardware renderer: one Session per scene renders frames one after another on one device, with MSAA, integer supersampling and a guard against frames where nothing was drawn.
 package render
 
 import (
@@ -106,6 +106,8 @@ type Options struct {
 	ExposureEV  float32
 	ToneMap     string
 	Gamma       float32
+	// Device selects the render device: DeviceCPU (the default for ""), DeviceGPU or DeviceAuto. Session.DeviceInfo reports the device it chose.
+	Device string
 }
 
 // ValidShadowRes reports whether res is 0 or a shadow-map resolution scenemodel.Renderer accepts: a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution].
@@ -122,6 +124,11 @@ func (o Options) normalized() (Options, error) {
 	if o.SS == 0 {
 		o.SS = 1
 	}
+	dev, err := ParseDevice(o.Device)
+	if err != nil {
+		return o, err
+	}
+	o.Device = dev
 	if o.MSAA != 0 && o.MSAA != 1 && o.MSAA != 4 {
 		return o, fmt.Errorf("render: msaa %d is not 1 or 4", o.MSAA)
 	}
@@ -194,18 +201,22 @@ type Stats struct {
 	Triangles uint64
 	// Elapsed is the wall time of the frame, from prepare to the downsampled image.
 	Elapsed time.Duration
+	// Device and Backend are the session's DeviceInfo.Device and DeviceInfo.Backend.
+	Device, Backend string
 }
 
-// Session renders frames of one built scene on one software device and scene renderer. A Session is not safe for concurrent use.
+// Session renders frames of one built scene on one device and scene renderer: every frame, pass and sub-frame of a session renders on the same device. A Session is not safe for concurrent use.
 type Session struct {
-	built       *scenemodel.Built
-	opts        Options
-	sr          *gpu.SoftwareRenderer
-	post        *scenemodel.PostTarget
-	hdrRT       *gpu.RenderTarget // offscreen RGBA16Float target for FormatPNG16 / HDR / EXR
-	readScratch []byte
-	r           *scenemodel.Renderer
-	auxSR        *gpu.SoftwareRenderer // lazy single-sampled RGBA8 renderer for AOV passes
+	built        *scenemodel.Built
+	opts         Options
+	info         DeviceInfo
+	sr           renderTarget
+	post         *scenemodel.PostTarget
+	hdrRT        *gpu.RenderTarget // offscreen RGBA16Float target for FormatPNG16 / HDR / EXR
+	msaaRT       *gpu.RenderTarget // offscreen multisampled RGBA8 target of a hardware session, whose surface is single-sampled
+	readScratch  []byte
+	r            *scenemodel.Renderer
+	auxSR        renderTarget // lazy single-sampled RGBA8 renderer for AOV passes, on the session's device
 	auxR         *scenemodel.Renderer
 	restoreClay  func()
 	restoreColor func()
@@ -213,7 +224,7 @@ type Session struct {
 	closed       bool
 }
 
-// NewSession validates o and creates the software device and scene renderer for b. The returned Session's Options carry the resolved MSAA.
+// NewSession validates o and creates the device and scene renderer for b. The returned Session's Options carry the resolved MSAA, and DeviceInfo the device: with DeviceGPU and no hardware GPU it fails with ErrNoHardwareGPU; with DeviceAuto, and with DeviceGPU for a configuration the hardware renderer cannot draw, it renders on the software GPU and says why in DeviceInfo.Fallback.
 func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 	if b == nil {
 		return nil, errors.New("render: nil scene")
@@ -222,7 +233,14 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{built: b, opts: o}
+	s := &Session{built: b, opts: o, info: CPUDeviceInfo(o.Device, "")}
+	if o.Device != DeviceCPU {
+		if cpuRasterShading(o.Shading) {
+			s.info = CPUDeviceInfo(o.Device, "-shading "+o.Shading+" is drawn by kiln's CPU rasterizer")
+		} else {
+			s.info = DeviceInfo{Requested: o.Device, Device: DeviceGPU, Backend: hardwareBackend()}
+		}
+	}
 	s.restoreColor = ApplyColorManagementOverride(b, o)
 	if o.Shading == ShadingClay {
 		s.restoreClay = ApplyClayOverride(b)
@@ -235,10 +253,29 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		}
 	}
 	needsSingleSample := len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 || b.Environment.HasSSR || anyCameraHasDOF(b)
-	err = s.open(msaa)
-	if err != nil && fromScene && msaa > 1 && needsSingleSample {
-		msaa = 1
-		err = s.open(msaa)
+	openMSAA := func(msaa int) (int, error) {
+		err := s.open(msaa)
+		if err != nil && fromScene && msaa > 1 && needsSingleSample {
+			msaa = 1
+			err = s.open(msaa)
+		}
+		return msaa, err
+	}
+	firstMSAA := msaa
+	msaa, err = openMSAA(msaa)
+	if err != nil && s.info.Device == DeviceGPU {
+		var noGPU noHardwareGPUError
+		switch {
+		case errors.As(err, &noGPU) && o.Device == DeviceGPU:
+			err = fmt.Errorf("%w: %v", ErrNoHardwareGPU, noGPU.err)
+		case errors.As(err, &noGPU):
+			s.info = CPUDeviceInfo(o.Device, "no hardware GPU: "+noGPU.err.Error())
+		default:
+			s.info = CPUDeviceInfo(o.Device, "the hardware renderer cannot draw this configuration: "+err.Error())
+		}
+		if s.info.Device == DeviceCPU {
+			msaa, err = openMSAA(firstMSAA)
+		}
 	}
 	if err != nil {
 		if s.restoreClay != nil {
@@ -252,6 +289,9 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		return nil, err
 	}
 	s.opts.MSAA = msaa
+	if s.info.Device == DeviceGPU {
+		s.info.Adapter = s.sr.Device().Adapter().Description
+	}
 	if s.opts.FXAA == FXAAAuto {
 		if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay || s.opts.Shading == ShadingUnlit) && b.Environment.Antialiasing.UsesFXAA() {
 			s.opts.FXAA = FXAAOn
@@ -264,6 +304,29 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 
 // Options returns the session's options with defaults applied.
 func (s *Session) Options() Options { return s.opts }
+
+// DeviceInfo returns the device the session renders on.
+func (s *Session) DeviceInfo() DeviceInfo { return s.info }
+
+// noHardwareGPUError is the hardware renderer's constructor failing: the machine or the program has no hardware GPU.
+type noHardwareGPUError struct{ err error }
+
+func (e noHardwareGPUError) Error() string { return e.err.Error() }
+
+// openTarget makes the session's main renderer with a surface of surfaceDepth and surfaceMSAA and, on a hardware device, checks it can draw the session's frames of w x h with msaa and depth; a failing constructor is returned as noHardwareGPUError.
+func (s *Session) openTarget(w, h int, surfaceDepth gpu.TextureFormat, surfaceMSAA, msaa int, depth gpu.TextureFormat) (renderTarget, error) {
+	t, err := s.newTarget(w, h, surfaceDepth, surfaceMSAA)
+	if err != nil {
+		return nil, noHardwareGPUError{err}
+	}
+	if s.info.Device == DeviceGPU {
+		if gap := hardwareGap(t.Device(), s.opts, w, h, msaa, depth); gap != "" {
+			t.Close()
+			return nil, errors.New(gap)
+		}
+	}
+	return t, nil
+}
 
 func anyCameraHasDOF(b *scenemodel.Built) bool {
 	for _, c := range b.Cameras {
@@ -320,7 +383,10 @@ func (s *Session) open(msaa int) error {
 
 	usePost := isLit && !s.opts.Transparent && (s.built.Environment.RequiresToneMapPass() || hasVolumes)
 	if usePost {
-		sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
+		sr, err := s.openTarget(w, h, gpu.FormatDepth24Plus, 1, msaa, depthFmt)
+		if err != nil {
+			return err
+		}
 		dev := sr.Device()
 		post, err := scenemodel.NewPostTarget(nil, dev, s.built, scenemodel.PostTargetOptions{
 			Label:        "kiln.post",
@@ -364,7 +430,36 @@ func (s *Session) open(msaa int) error {
 		return nil
 	}
 
-	sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, depthFmt, msaa)
+	// The hardware renderer's surface is single-sampled, so a multisampled hardware frame renders into msaaRT and resolves there.
+	surfaceDepth, surfaceMSAA := depthFmt, msaa
+	if s.info.Device == DeviceGPU && msaa > 1 {
+		surfaceDepth, surfaceMSAA = gpu.FormatUndefined, 1
+	}
+	sr, err := s.openTarget(w, h, surfaceDepth, surfaceMSAA, msaa, depthFmt)
+	if err != nil {
+		return err
+	}
+	var msaaRT *gpu.RenderTarget
+	if s.info.Device == DeviceGPU && msaa > 1 {
+		msaaRT, err = sr.Device().CreateRenderTarget(nil, gpu.RenderTargetDesc{
+			Label:       "kiln.msaa",
+			Width:       uint32(w),
+			Height:      uint32(h),
+			ColorFormat: sr.Device().SurfaceFormat(),
+			DepthFormat: depthFmt,
+			SampleCount: msaa,
+		})
+		if err != nil {
+			sr.Close()
+			return fmt.Errorf("render: msaa target: %w", err)
+		}
+	}
+	closeAll := func() {
+		if msaaRT != nil {
+			_ = msaaRT.Close()
+		}
+		sr.Close()
+	}
 	r, err := scenemodel.NewRenderer(nil, sr.Device(), s.built, scenemodel.RendererOptions{
 		Label:                  "kiln",
 		DepthFormat:            depthFmt,
@@ -373,19 +468,19 @@ func (s *Session) open(msaa int) error {
 		FogVolumeShadowSamples: s.opts.FogShadowSamples,
 	})
 	if err != nil {
-		sr.Close()
+		closeAll()
 		return fmt.Errorf("render: %w", err)
 	}
 	if got := r.SampleCount(); got != msaa {
 		_ = r.Close()
-		sr.Close()
+		closeAll()
 		return fmt.Errorf("render: the scene renderer resolved msaa %d to %d", msaa, got)
 	}
 	r.SetShading(shading)
 	if s.opts.DepthFar > 0 {
 		r.SetDepthRange(s.opts.DepthNear, s.opts.DepthFar)
 	}
-	s.sr, s.post, s.r = sr, nil, r
+	s.sr, s.post, s.msaaRT, s.r = sr, nil, msaaRT, r
 	return nil
 }
 
@@ -435,7 +530,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		case ShadingAO:
 			img, empty = RenderAO(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
 		}
-		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start)}
+		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend}
 		if empty {
 			return img, st, ErrEmptyRender
 		}
@@ -484,9 +579,17 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	dev.Submit(enc.Finish())
 	s.sr.WaitIdle()
 	if err := s.sr.LastError(); err != nil {
-		return nil, Stats{}, fmt.Errorf("render: software gpu: %w", err)
+		return nil, Stats{}, fmt.Errorf("render: %s gpu: %w", s.deviceLabel(), err)
 	}
-	raw := s.sr.Image()
+	var raw *image.RGBA
+	if s.msaaRT != nil {
+		raw, err = readRGBA8(s.sr, s.msaaRT.Resolve, s.outW()*s.opts.SS, s.outH()*s.opts.SS)
+	} else {
+		raw, err = surfaceImage(s.sr)
+	}
+	if err != nil {
+		return nil, Stats{}, fmt.Errorf("render: %s gpu readback: %w", s.deviceLabel(), err)
+	}
 	checkBg := bg
 	if s.post != nil && s.built.Environment.SkyKind == sceneformat.SkyColor {
 		checkBg = s.built.Environment.SkyClearColor
@@ -511,7 +614,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
 		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
-		Elapsed: time.Since(start),
+		Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend,
 	}
 	if empty {
 		return img, st, ErrEmptyRender
@@ -595,12 +698,31 @@ func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.Dep
 		pass.End()
 		return closers, post.ApplyScene(dev, enc, nil)
 	}
-	s.r.RecordScene(enc, gpu.RenderPassDesc{
-		Label:            "kiln",
+	s.r.RecordScene(enc, s.mainPassDesc("kiln", bg))
+	return nil, nil
+}
+
+// mainPassDesc is the render pass of the main scene draw: the surface, or the offscreen multisampled target of a hardware session.
+func (s *Session) mainPassDesc(label string, bg core.Color) gpu.RenderPassDesc {
+	desc := gpu.RenderPassDesc{
+		Label:            label,
 		ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: bg}},
 		DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
-	})
-	return nil, nil
+	}
+	if s.msaaRT != nil {
+		desc.ColorAttachments[0].Texture = s.msaaRT.Color
+		desc.ColorAttachments[0].ResolveTarget = s.msaaRT.Resolve
+		desc.DepthStencil.Texture = s.msaaRT.Depth
+	}
+	return desc
+}
+
+// deviceLabel names the session's device in errors.
+func (s *Session) deviceLabel() string {
+	if s.info.Device == DeviceGPU {
+		return "hardware"
+	}
+	return "software"
 }
 
 func (s *Session) recordHDR(enc *gpu.Encoder, bg core.Color, dof render3d.DepthOfFieldConfig, hasDOF bool) (closers []func() error, err error) {
@@ -685,11 +807,7 @@ func (s *Session) recordTransparent(enc *gpu.Encoder) (closers []func() error, e
 			return nil, err
 		}
 	}
-	pass := enc.BeginRenderPass(gpu.RenderPassDesc{
-		Label:            "kiln.transparent",
-		ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: core.Color(0)}},
-		DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
-	})
+	pass := enc.BeginRenderPass(s.mainPassDesc("kiln.transparent", core.Color(0)))
 	if pass == nil {
 		return nil, errors.New("failed to begin transparent render pass")
 	}
@@ -698,7 +816,7 @@ func (s *Session) recordTransparent(enc *gpu.Encoder) (closers []func() error, e
 	return nil, nil
 }
 
-// Close releases the scene renderer, post target, offscreen target, then the software device. It is safe to call more than once.
+// Close releases the scene renderer, post target, offscreen targets, then the device. It is safe to call more than once.
 func (s *Session) Close() error {
 	if s.closed {
 		return nil
@@ -717,6 +835,9 @@ func (s *Session) Close() error {
 	if s.hdrRT != nil {
 		err = errors.Join(err, s.hdrRT.Close())
 	}
+	if s.msaaRT != nil {
+		err = errors.Join(err, s.msaaRT.Close())
+	}
 	if s.sr != nil {
 		s.sr.Close()
 	}
@@ -731,7 +852,7 @@ func (s *Session) Close() error {
 		s.restoreColor()
 		s.restoreColor = nil
 	}
-	s.r, s.auxR, s.post, s.hdrRT, s.sr, s.auxSR = nil, nil, nil, nil, nil, nil
+	s.r, s.auxR, s.post, s.hdrRT, s.msaaRT, s.sr, s.auxSR = nil, nil, nil, nil, nil, nil, nil
 	return err
 }
 

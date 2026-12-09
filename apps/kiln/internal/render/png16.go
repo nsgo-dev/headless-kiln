@@ -19,7 +19,10 @@ import (
 )
 
 func (s *Session) openPNG16(w, h, msaa int, depthFmt gpu.TextureFormat) error {
-	sr := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, gpu.FormatDepth24Plus, 1)
+	sr, err := s.openTarget(w, h, gpu.FormatDepth24Plus, 1, msaa, depthFmt)
+	if err != nil {
+		return err
+	}
 	dev := sr.Device()
 	if !dev.SupportsFormat(gpu.FormatRGBA16Float) {
 		sr.Close()
@@ -221,7 +224,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 	})
 	s.sr.WaitIdle()
 	if err := s.sr.LastError(); err != nil {
-		return nil, nil, Stats{}, fmt.Errorf("render: software gpu: %w", err)
+		return nil, nil, Stats{}, fmt.Errorf("render: %s gpu: %w", s.deviceLabel(), err)
 	}
 	if readErr != nil {
 		return nil, nil, Stats{}, fmt.Errorf("render: png16 readback: %w", readErr)
@@ -240,7 +243,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
 		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
-		Elapsed: time.Since(start),
+		Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend,
 	}
 	if empty {
 		return img16, img8, st, ErrEmptyRender
