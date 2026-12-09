@@ -182,6 +182,10 @@ An object without `material` draws in a plain default material.
 - Cameras and lights look down their local -Z. An unrotated camera looks towards -Z with +Y up; `rotX: -0.25` tilts it down, `rotY: 0.6` turns it to the left.
 - `mesh:` names a built-in primitive (`box`, `sphere`, `plane`, `capsule`, `cylinder`) of unit size: scale the object to size it.
 
+### Cameras
+
+A scene renders through its `current: true` camera, or the first camera in document order when none is current. `-camera <id>` on `render`, `frames`, `inspect` and `check`, and `camera` in a `kiln batch` job, pick another one by id. Besides the scene's camera objects, a model's glTF camera nodes are cameras too, named `<object>/<node name>`, or `<object>/#<index>` by glTF node index when the name is empty, starts with `#`, contains `/` or is shared by another camera node of the model. A model camera follows its node, so `frames -camera rig/shot -anim take.cutscene.yaml` with an animation track that plays a `gltfClip` on `rig` renders each frame from where that clip has moved the camera. `render -all-cameras` renders every camera, model cameras included, and an unknown id is a `camera-unknown` error that lists the ids there are.
+
 ### Pivots, joints and scaled leaves
 
 Anything that turns is an **unscaled empty object** at the point it turns about: a pivot. Its geometry hangs below it on **leaf** children that carry the scale. In the scene above, `crank` is a pivot at the axle holding the scaled leaf `crank_arm` and the pivots `pedal_l` and `pedal_r`; `hip` and `knee` are joints, and `thigh` and `shin` are leaves placed halfway along each bone and turned along it.
@@ -1699,7 +1703,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `scaled-parent` | lint | warning | A non-uniform scale on an object with children. |
 | `unrendered-field` | lint | info | A valid field the renderer does not draw. |
 | `extra-shadow-light` | lint | warning | More shadowed lights of a kind than the renderer supports (1 directional, 1 point, 4 spot). |
-| `camera-unknown` | scene | error | `-camera` names no camera object. |
+| `camera-unknown` | scene | error | `-camera` names no camera: neither a camera object nor a model's glTF camera node. The message lists the camera ids. |
 | `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
 | `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
 | `missing-asset` | build or anim | error | A material, model or animation file does not exist. |

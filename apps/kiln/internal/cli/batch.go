@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -406,7 +407,14 @@ func runBatchJob(
 	if c.camera != "" {
 		restoreCam, ok := scene.SetActiveCamera(in.sc.Built, c.camera)
 		if !ok {
-			return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("camera: unknown camera id %q", c.camera)
+			ids := scene.CameraIDs(in.sc.Built)
+			if len(ids) == 0 {
+				return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("camera: unknown camera id %q; the scene has no camera", c.camera)
+			}
+			for i, id := range ids {
+				ids[i] = strconv.Quote(id)
+			}
+			return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("camera: unknown camera id %q; the cameras are %s", c.camera, strings.Join(ids, ", "))
 		}
 		defer restoreCam()
 	}
