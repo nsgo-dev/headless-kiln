@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// pathtraceScene writes a scene with a brushed gold ball, a glass ball, an area light and a depth-of-field camera: -renderer pathtrace draws the metal, the glass and the area light as the rasterizer does, but not the anisotropy or the depth of field.
+// pathtraceScene writes a scene with a brushed gold ball, a glass ball, a vertex-colored floor, an area light and a depth-of-field camera: -renderer pathtrace draws the metal, the glass, the vertex colors and the area light as the rasterizer does, but not the anisotropy or the depth of field.
 func pathtraceScene(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -20,7 +20,7 @@ func pathtraceScene(t *testing.T) string {
 		"materials/glass.material.yaml": "type: material\nversion: 1\nname: Glass\nbaseColor: '#ffffff'\ntransmission: 1\nior: 1.5\nroughness: 0.05\n",
 		"bob.animation.yaml":            "type: animation\nversion: 1\nlength: 1\ntracks:\n  - property: rotY\n    keys: [{time: 0, value: 0}, {time: 1, value: 1}]\n",
 		"pt.cutscene.yaml":              "version: 2\nkind: timeline\nscene: pt.scene.yaml\nlength: 250ms\ntracks:\n  - id: bob\n    kind: animation\n    target: gold\n    clips:\n      - start: 0s\n        duration: 250ms\n        animation: bob.animation.yaml\n",
-		"materials/clay.material.yaml":  "type: material\nversion: 1\nname: Clay\nbaseColor: '#b0b0b0'\nroughness: 0.8\n",
+		"materials/clay.material.yaml":  "type: material\nversion: 1\nname: Clay\nbaseColor: '#b0b0b0'\nroughness: 0.8\nvertexColors: true\n",
 		"pt.scene.yaml": `version: 4
 name: Pathtrace limits
 layers:

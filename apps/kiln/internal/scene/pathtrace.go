@@ -10,7 +10,7 @@ import (
 // pathtraceListMax is how many object ids a path tracer diagnostic names before it counts the rest.
 const pathtraceListMax = 5
 
-// PathtraceDiagnostics warns about what -renderer pathtrace draws differently from the rasterizer in s as it stands (after visibility, -camera and -studio changes): NSGo Game's lightbake.RenderCamera shades the rasterizer's metallic-roughness BSDF with its textures, alpha, area lights and the current skin and morph pose, but not anisotropy or vertex colors, and ignores depth of field. allCameras checks every camera's depth of field instead of only the active camera's. Each finding is one warning naming the objects it affects, in Built order.
+// PathtraceDiagnostics warns about what -renderer pathtrace draws differently from the rasterizer in s as it stands (after visibility, -camera and -studio changes): NSGo Game's lightbake.RenderCamera shades the rasterizer's metallic-roughness BSDF with its textures, alpha, vertex colors, area lights and the current skin and morph pose, but not anisotropy, and ignores depth of field. allCameras checks every camera's depth of field instead of only the active camera's. Each finding is one warning naming the objects it affects, in Built order.
 func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 	if s == nil || s.Built == nil {
 		return nil
@@ -23,12 +23,10 @@ func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 	}
 	findings := []*finding{
 		{field: "anisotropy", message: "anisotropy is not traced under -renderer pathtrace, so anisotropic highlights render isotropic", fix: "use the raster renderer for anisotropic materials"},
-		{field: "vertexColors", message: "vertex colors are not traced under -renderer pathtrace, so these surfaces render with their material's base color alone", fix: "use the raster renderer, or bake the colors into a base color texture"},
 		{field: "dof", message: "depth of field is not modeled under -renderer pathtrace, so the render stays sharp at every distance", fix: "use the raster renderer for depth of field, or remove the camera's dof"},
 	}
 	const (
 		fAnisotropy = iota
-		fVertexColors
 		fDOF
 	)
 	add := func(i int, id string) {
@@ -50,9 +48,6 @@ func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 			p := &d.Parts[pi]
 			if p.Material.Anisotropy.Strength != 0 {
 				add(fAnisotropy, d.Object)
-			}
-			if len(p.VertexColors) > 0 || p.Material.VertexColors {
-				add(fVertexColors, d.Object)
 			}
 		}
 	}
