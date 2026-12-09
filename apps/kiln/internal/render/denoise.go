@@ -3,6 +3,7 @@ package render
 import (
 	"image"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
@@ -174,9 +175,13 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 		}
 	}
 
-	sigmaColor := 0.65
+	// The colour term compares log luminance, so a shadow edge (a brightness ratio) stops the filter however bright the scene is. Its width follows the image's own noise: at low samples per pixel it stays wide enough to smooth, at high samples it narrows and keeps shadow and texture edges that the G-buffer cannot see.
+	sigmaColor := logLumaNoise(src, objBuf, normBuf, w, h) * 3
+	sigmaColor = math.Min(math.Max(sigmaColor, 0.08), 1.5)
 	for level := range 5 {
 		step := 1 << level
+		// The first level compares 3x3 medians, so a lone extreme sample still blends with its surface; later levels read the already smoothed image.
+		guide := logLumaGuide(src, objBuf, normBuf, w, h, level == 0)
 		invTwoSigP := 1.0 / (2.0 * posScale * posScale * float64(step))
 		invTwoSigPlane := 1.0 / (2.0 * (posScale * 0.15) * (posScale * 0.15))
 
@@ -192,9 +197,8 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 				}
 				p0 := posBuf[idx]
 				n0 := normBuf[idx]
-				l0 := vec3Luma(c0)
-				sigC := sigmaColor * (0.35 + l0)
-				invTwoSigC := 1.0 / (2.0 * sigC * sigC)
+				l0 := guide[idx]
+				invTwoSigC := 1.0 / (2.0 * sigmaColor * sigmaColor)
 
 				var sumR, sumG, sumB, wSum float64
 				for ky := -2; ky <= 2; ky++ {
@@ -222,7 +226,7 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 						wP := math.Exp(-distSq*invTwoSigP - planeDist*planeDist*invTwoSigPlane)
 
 						cq := src[nIdx]
-						dl := vec3Luma(cq) - l0
+						dl := guide[nIdx] - l0
 						wC := math.Exp(-(dl * dl) * invTwoSigC)
 
 						wt := kernel[ky+2][kx+2] * wN * wP * wC
@@ -249,6 +253,72 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 	}
 
 	return &lightbake.CameraImage{Width: w, Height: h, Pix: src}
+}
+
+// logLuma is the natural log of c's luminance, floored so black pixels compare as a finite, very dark value.
+func logLuma(c math3d.Vec3) float64 {
+	return math.Log(math.Max(vec3Luma(c), 1e-4))
+}
+
+// logLumaNoise estimates the per-pixel noise of img as a standard deviation of log luminance: the median absolute difference between horizontally and vertically adjacent pixels on the same object facing the same way, scaled to a Gaussian sigma. Real edges inside a surface, such as shadow boundaries, are a small fraction of those pairs, so the median measures the sampling noise rather than the edges.
+func logLumaNoise(img []math3d.Vec3, objBuf []uint32, normBuf []math3d.Vec3, w, h int) float64 {
+	diffs := make([]float64, 0, 2*w*h)
+	pair := func(a, b int) {
+		if objBuf[a] == 0 || objBuf[a] != objBuf[b] || normBuf[a].Dot(normBuf[b]) < 0.99 {
+			return
+		}
+		diffs = append(diffs, math.Abs(logLuma(img[a])-logLuma(img[b])))
+	}
+	for y := range h {
+		for x := range w {
+			i := y*w + x
+			if x+1 < w {
+				pair(i, i+1)
+			}
+			if y+1 < h {
+				pair(i, i+w)
+			}
+		}
+	}
+	if len(diffs) == 0 {
+		return 0
+	}
+	slices.Sort(diffs)
+	// The difference of two independent Gaussian samples has sigma*sqrt(2), and its median absolute value is 0.6745 times that.
+	return diffs[len(diffs)/2] / (0.6745 * math.Sqrt2)
+}
+
+// logLumaGuide returns each pixel's log luminance, or with median set the median over its 3x3 neighbours on the same object facing the same way.
+func logLumaGuide(img []math3d.Vec3, objBuf []uint32, normBuf []math3d.Vec3, w, h int, median bool) []float64 {
+	out := make([]float64, w*h)
+	var win [9]float64
+	for y := range h {
+		for x := range w {
+			i := y*w + x
+			if !median || objBuf[i] == 0 {
+				out[i] = logLuma(img[i])
+				continue
+			}
+			n := 0
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					nx, ny := x+dx, y+dy
+					if nx < 0 || ny < 0 || nx >= w || ny >= h {
+						continue
+					}
+					j := ny*w + nx
+					if objBuf[j] != objBuf[i] || normBuf[j].Dot(normBuf[i]) < 0.99 {
+						continue
+					}
+					win[n] = logLuma(img[j])
+					n++
+				}
+			}
+			slices.Sort(win[:n])
+			out[i] = win[n/2]
+		}
+	}
+	return out
 }
 
 func vec3Luma(c math3d.Vec3) float64 {
