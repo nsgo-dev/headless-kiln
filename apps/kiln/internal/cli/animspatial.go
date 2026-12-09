@@ -1,0 +1,398 @@
+package cli
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// Thresholds of check -anim-contacts. The ground is the plane y = 0, as -require-grounded takes it.
+const (
+	// groundTol is how far below the ground an object may dip, and how far below it an object may rest at rest and still count as above it.
+	groundTol = 1e-3
+	// plantTol is how near the ground, above or below, a vertex is planted on it.
+	plantTol = 5e-3
+	// slideTol is the horizontal drift in metres of a planted vertex that counts as sliding.
+	slideTol = 0.01
+	// popFactor is how many times the median of its neighbouring steps a frame-to-frame step must be to count as a pop, so smooth motion of any speed passes.
+	popFactor = 4
+	// popMoveFrac and popTurnDeg are the smallest pops: a move of this fraction of the object's rest size, or a turn of this many degrees, in one frame.
+	popMoveFrac = 0.25
+	popTurnDeg  = 30
+)
+
+// animContactsInfo is what check -anim-contacts found over every frame of the clip, one entry per finding.
+type animContactsInfo struct {
+	Frames        int             `json:"frames"`
+	Intersections []animIntersect `json:"intersections"`
+	BelowGround   []animDepth     `json:"belowGround"`
+	Slides        []animSlide     `json:"slides"`
+	Pops          []animPop       `json:"pops"`
+}
+
+// animIntersect is a pair of objects whose meshes overlap in some frames though they do not at rest: the frames, and the deepest vertex of either inside the other, with its frame and where it is.
+type animIntersect struct {
+	PartA        string    `json:"partA"`
+	PartB        string    `json:"partB"`
+	Frames       [][2]int  `json:"frames"`
+	Depth        float64   `json:"depth"`
+	DeepestFrame int       `json:"deepestFrame"`
+	Point        scene.Vec `json:"point"`
+}
+
+// animDepth is an object above the ground at rest that dips under it: the frames, its lowest point and that point's frame.
+type animDepth struct {
+	Object       string    `json:"object"`
+	Frames       [][2]int  `json:"frames"`
+	Depth        float64   `json:"depth"`
+	DeepestFrame int       `json:"deepestFrame"`
+	Point        scene.Vec `json:"point"`
+}
+
+// animSlide is an object whose planted vertices drift along the ground: the frames they drift in and the largest drift of one of them in metres.
+type animSlide struct {
+	Object string   `json:"object"`
+	Frames [][2]int `json:"frames"`
+	Drift  float64  `json:"drift"`
+}
+
+// animPop is an object that jumps between frames: the pairs of frames it jumps between, and its largest jump in metres and in degrees, 0 when it only turns or only moves.
+type animPop struct {
+	Object  string   `json:"object"`
+	Frames  [][2]int `json:"frames"`
+	MaxMove float64  `json:"maxMove"`
+	MaxTurn float64  `json:"maxTurn"`
+}
+
+// animFrameMesh is one object's world mesh at one frame, with its bounds and lowest vertex.
+type animFrameMesh struct {
+	id       string
+	m        scene.WorldMesh
+	lo, hi   cad.Vec3
+	low      int // index of the lowest vertex
+	moved    bool
+	spatial  *cad.SpatialMesh
+	restSize float64
+}
+
+func newAnimFrameMesh(m scene.WorldMesh) *animFrameMesh {
+	f := &animFrameMesh{id: m.Object, m: m}
+	inf := math.Inf(1)
+	f.lo, f.hi = cad.Vec3{X: inf, Y: inf, Z: inf}, cad.Vec3{X: -inf, Y: -inf, Z: -inf}
+	for i, v := range m.Verts {
+		f.lo = cad.Vec3{X: min(f.lo.X, v[0]), Y: min(f.lo.Y, v[1]), Z: min(f.lo.Z, v[2])}
+		f.hi = cad.Vec3{X: max(f.hi.X, v[0]), Y: max(f.hi.Y, v[1]), Z: max(f.hi.Z, v[2])}
+		if v[1] < m.Verts[f.low][1] {
+			f.low = i
+		}
+	}
+	return f
+}
+
+func (f *animFrameMesh) mesh() *cad.SpatialMesh {
+	if f.spatial == nil {
+		f.spatial = cad.NewSpatialMesh(toPolyMesh(f.m))
+	}
+	return f.spatial
+}
+
+func (f *animFrameMesh) overlaps(g *animFrameMesh) bool {
+	return f.lo.X <= g.hi.X+contactTol && g.lo.X <= f.hi.X+contactTol &&
+		f.lo.Y <= g.hi.Y+contactTol && g.lo.Y <= f.hi.Y+contactTol &&
+		f.lo.Z <= g.hi.Z+contactTol && g.lo.Z <= f.hi.Z+contactTol
+}
+
+// animPlant is a run of frames in which one vertex of an object stays planted on the ground.
+type animPlant struct {
+	vert, nverts int
+	x, z         float64
+	first, last  int
+	drift        float64
+}
+
+// animContactFindings poses every frame of the clip and reports, as sweep warnings located on the track that moves the object:
+//   - anim-intersect: two objects whose meshes are apart at rest overlap in some frames; an object and one under it are not compared, as a joint and its bone overlap by design.
+//   - anim-below-ground: an object at or above y = 0 at rest dips under it.
+//   - anim-slide: a vertex planted on the ground drifts along it before it lifts, as a foot that slides.
+//   - anim-pop: an object moves or turns between two frames by far more than over the frames around them.
+//
+// It leaves the scene in the pose Load found it in.
+func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []diag.Diagnostic) {
+	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}}
+	if sc == nil || sc.Built == nil || c.Frames < 1 {
+		return info, nil
+	}
+	c.Reset()
+	defer c.Reset()
+
+	type pairKey struct{ a, b string }
+	rest := map[string]*animFrameMesh{}
+	var order []string
+	for _, m := range scene.WorldMeshes(sc) {
+		f := newAnimFrameMesh(m)
+		rest[f.id] = f
+		order = append(order, f.id)
+	}
+	index := map[string]int{}
+	for i, id := range order {
+		index[id] = i
+	}
+	restHit := map[pairKey]bool{}
+	for i, a := range order {
+		for _, b := range order[i+1:] {
+			if fa, fb := rest[a], rest[b]; fa.overlaps(fb) && cad.QueryPair(fa.mesh(), fb.mesh(), contactTol, 0).State == cad.ContactIntersecting {
+				restHit[pairKey{a, b}] = true
+			}
+		}
+	}
+	node := func(id string) *scene3d.Node { return sc.Built.Objects[id] }
+	related := func(a, b string) bool {
+		na, nb := node(a), node(b)
+		if na == nil || nb == nil {
+			return false
+		}
+		for n := na.Parent(); n != nil; n = n.Parent() {
+			if n == nb {
+				return true
+			}
+		}
+		for n := nb.Parent(); n != nil; n = n.Parent() {
+			if n == na {
+				return true
+			}
+		}
+		return false
+	}
+
+	type hit struct {
+		frames []int
+		depth  float64
+		frame  int
+		point  cad.Vec3
+	}
+	hits := map[pairKey]*hit{}
+	var hitOrder []pairKey
+	below := map[string]*hit{}
+	plants := map[string]*animPlant{}
+	slides := map[string]*animSlide{}
+	slideFrames := map[string][]int{}
+	poses := map[string][]math3d.Transform{} // per scene object that draws, its world transform at every frame
+	closePlant := func(id string) {
+		p := plants[id]
+		delete(plants, id)
+		if p == nil || p.last == p.first || p.drift <= slideTol {
+			return
+		}
+		s := slides[id]
+		if s == nil {
+			s = &animSlide{Object: id}
+			slides[id] = s
+		}
+		s.Drift = max(s.Drift, p.drift)
+		for n := p.first; n <= p.last; n++ {
+			slideFrames[id] = append(slideFrames[id], n)
+		}
+	}
+
+	for n := 1; n <= c.Frames; n++ {
+		c.Pose(c.Time(n))
+		frame := map[string]*animFrameMesh{}
+		var ids []string
+		for _, m := range scene.WorldMeshes(sc) {
+			f := newAnimFrameMesh(m)
+			if r := rest[f.id]; r == nil || !slices.Equal(r.m.Verts, f.m.Verts) {
+				f.moved = true
+			}
+			frame[f.id] = f
+			ids = append(ids, f.id)
+		}
+		for _, id := range order {
+			if nd := node(id); nd != nil {
+				poses[id] = append(poses[id], nd.WorldTransform())
+			}
+		}
+		// Intersections, in the rest order of the objects.
+		for i, a := range order {
+			fa := frame[a]
+			if fa == nil {
+				continue
+			}
+			for _, b := range order[i+1:] {
+				fb := frame[b]
+				k := pairKey{a, b}
+				if fb == nil || (!fa.moved && !fb.moved) || restHit[k] || !fa.overlaps(fb) || related(a, b) {
+					continue
+				}
+				q := cad.QueryPair(fa.mesh(), fb.mesh(), contactTol, 0)
+				if q.State != cad.ContactIntersecting {
+					continue
+				}
+				h := hits[k]
+				if h == nil {
+					h = &hit{depth: -1}
+					hits[k] = h
+					hitOrder = append(hitOrder, k)
+				}
+				h.frames = append(h.frames, n)
+				if q.Penetration > h.depth {
+					h.depth, h.frame, h.point = q.Penetration, n, q.PointB
+				}
+			}
+		}
+		for _, id := range ids {
+			f, r := frame[id], rest[id]
+			if r == nil || r.lo.Y < -groundTol {
+				continue
+			}
+			// Below the ground.
+			if low := f.m.Verts[f.low]; low[1] < -groundTol {
+				h := below[id]
+				if h == nil {
+					h = &hit{depth: -1}
+					below[id] = h
+				}
+				h.frames = append(h.frames, n)
+				if -low[1] > h.depth {
+					h.depth, h.frame, h.point = -low[1], n, cad.Vec3{X: low[0], Y: low[1], Z: low[2]}
+				}
+			}
+			// Planted vertices that drift.
+			if p := plants[id]; p != nil {
+				if len(f.m.Verts) == p.nverts && p.last == n-1 && math.Abs(f.m.Verts[p.vert][1]) <= plantTol {
+					v := f.m.Verts[p.vert]
+					p.last = n
+					p.drift = max(p.drift, math.Hypot(v[0]-p.x, v[2]-p.z))
+					continue
+				}
+				closePlant(id)
+			}
+			if low := f.m.Verts[f.low]; math.Abs(low[1]) <= plantTol {
+				plants[id] = &animPlant{vert: f.low, nverts: len(f.m.Verts), x: low[0], z: low[2], first: n, last: n}
+			}
+		}
+	}
+	for _, id := range order {
+		closePlant(id)
+	}
+
+	var ds []diag.Diagnostic
+	// The located object of a pair is the one a track moves, the later one when both or neither are.
+	moved := func(id string) bool { return len(c.AnimatedBy(id)) > 0 }
+	for _, k := range hitOrder {
+		h := hits[k]
+		info.Intersections = append(info.Intersections, animIntersect{PartA: k.a, PartB: k.b, Frames: diag.Ranges(h.frames), Depth: r6(h.depth), DeepestFrame: h.frame, Point: v6(h.point)})
+		obj, other := k.b, k.a
+		if !moved(k.b) && moved(k.a) {
+			obj, other = k.a, k.b
+		}
+		msg := fmt.Sprintf("%q and %q intersect in %d of %d frames, though they are apart at rest", k.a, k.b, len(h.frames), c.Frames)
+		if h.depth > 0 {
+			msg += fmt.Sprintf("; deepest %s m at frame %d, at %s", num(r6(h.depth)), h.frame, fmtVec(v6(h.point)))
+		}
+		ds = append(ds, c.Warning(diag.CodeAnimIntersect, obj, msg,
+			fmt.Sprintf("key %q to pass clear of %q in those frames, or move one of them at rest so their paths do not cross", obj, other), h.frames))
+	}
+	for _, id := range order {
+		h := below[id]
+		if h == nil {
+			continue
+		}
+		info.BelowGround = append(info.BelowGround, animDepth{Object: id, Frames: diag.Ranges(h.frames), Depth: r6(h.depth), DeepestFrame: h.frame, Point: v6(h.point)})
+		ds = append(ds, c.Warning(diag.CodeAnimBelowGround, id,
+			fmt.Sprintf("%q dips under the ground (y = 0) in %d of %d frames, %s m deep at frame %d, at %s", id, len(h.frames), c.Frames, num(r6(h.depth)), h.frame, fmtVec(v6(h.point))),
+			fmt.Sprintf("raise %q by at least %s m in those frames", id, num(r6(h.depth))), h.frames))
+	}
+	for _, id := range order {
+		s := slides[id]
+		if s == nil {
+			continue
+		}
+		s.Drift = r6(s.Drift)
+		s.Frames = diag.Ranges(slideFrames[id])
+		info.Slides = append(info.Slides, *s)
+		ds = append(ds, c.Warning(diag.CodeAnimSlide, id,
+			fmt.Sprintf("%q slides along the ground: a vertex planted on it drifts up to %s m before it lifts", id, num(s.Drift)),
+			fmt.Sprintf("hold %q in place horizontally while it touches the ground, for a foot by keying its ik goal still over those frames", id), slideFrames[id]))
+	}
+	for _, id := range order {
+		if p, frames := popsOf(poses[id], rest[id]); p != nil {
+			p.Object = id
+			info.Pops = append(info.Pops, *p)
+			var jump []string
+			if p.MaxMove > 0 {
+				jump = append(jump, fmt.Sprintf("moves %s m", num(p.MaxMove)))
+			}
+			if p.MaxTurn > 0 {
+				jump = append(jump, fmt.Sprintf("turns %.3g°", p.MaxTurn))
+			}
+			ds = append(ds, c.Warning(diag.CodeAnimPop, id,
+				fmt.Sprintf("%q jumps between frames: it %s in one frame, over %d times as far as in the frames around it", id, strings.Join(jump, " and "), popFactor),
+				fmt.Sprintf("spread the change of %q over several frames: add keys around the jump, or space its keys further apart", id), frames))
+		}
+	}
+	return info, ds
+}
+
+// popsOf finds the steps between consecutive poses that are popFactor times the median of the up to four steps around them, and at least the smallest pop for an object of rest's size. It returns nil when there is none, else the pop and its frames, both frames of each step.
+func popsOf(poses []math3d.Transform, rest *animFrameMesh) (*animPop, []int) {
+	if len(poses) < 2 || rest == nil {
+		return nil, nil
+	}
+	size := math.Sqrt((rest.hi.X-rest.lo.X)*(rest.hi.X-rest.lo.X) + (rest.hi.Y-rest.lo.Y)*(rest.hi.Y-rest.lo.Y) + (rest.hi.Z-rest.lo.Z)*(rest.hi.Z-rest.lo.Z))
+	moves := make([]float64, len(poses)-1)
+	turns := make([]float64, len(poses)-1)
+	for i := range moves {
+		a, b := poses[i], poses[i+1]
+		moves[i] = float64(b.Pos.Sub(a.Pos).Len())
+		dot := math.Abs(float64(a.Rot.X*b.Rot.X + a.Rot.Y*b.Rot.Y + a.Rot.Z*b.Rot.Z + a.Rot.W*b.Rot.W))
+		turns[i] = 2 * math.Acos(min(dot, 1)) * 180 / math.Pi
+	}
+	around := func(v []float64, i int) float64 {
+		var near []float64
+		for j := max(0, i-2); j <= min(len(v)-1, i+2); j++ {
+			if j != i {
+				near = append(near, v[j])
+			}
+		}
+		slices.Sort(near)
+		if len(near) == 0 {
+			return 0
+		}
+		if len(near)%2 == 1 {
+			return near[len(near)/2]
+		}
+		return (near[len(near)/2-1] + near[len(near)/2]) / 2
+	}
+	var p *animPop
+	var frames []int
+	for i := range moves {
+		move := moves[i] > popMoveFrac*size && moves[i] > popFactor*around(moves, i)
+		turn := turns[i] > popTurnDeg && turns[i] > popFactor*around(turns, i)
+		if !move && !turn {
+			continue
+		}
+		if p == nil {
+			p = &animPop{}
+		}
+		if move {
+			p.MaxMove = max(p.MaxMove, r6(moves[i]))
+		}
+		if turn {
+			p.MaxTurn = max(p.MaxTurn, math.Round(turns[i]*1000)/1000)
+		}
+		frames = append(frames, i+1, i+2)
+	}
+	if p != nil {
+		p.Frames = diag.Ranges(frames)
+	}
+	return p, frames
+}

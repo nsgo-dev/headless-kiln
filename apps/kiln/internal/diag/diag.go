@@ -94,6 +94,11 @@ const (
 	CodeIKError       = "ik-error"
 	CodeLoopSeam      = "loop-seam"
 	CodeCycleSeam     = "cycle-seam"
+	// per-frame spatial checks, opt-in through kiln check -anim-contacts
+	CodeAnimIntersect   = "anim-intersect"
+	CodeAnimBelowGround = "anim-below-ground"
+	CodeAnimSlide       = "anim-slide"
+	CodeAnimPop         = "anim-pop"
 
 	// render
 	CodeEmptyRender        = "empty-render"

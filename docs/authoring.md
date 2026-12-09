@@ -16,7 +16,7 @@ kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -only 1,7,13,19 -s
 kiln frames  pedal.scene.yaml -anim pedal.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-1. `check` loads the scene (schema, parse, lint, build), loads the cutscene and its animation files against the built scene, poses every frame, and prints one line per finding: `file:line:col: severity code: message; fix: ...`. It exits 1 on any error. When the cutscene or an animation file has errors, the framing findings (`floating-part`, `outside-view` and the like) are left out, since the parts are not where the animation puts them; fix the animation and run it again.
+1. `check` loads the scene (schema, parse, lint, build), loads the cutscene and its animation files against the built scene, poses every frame, and prints one line per finding: `file:line:col: severity code: message; fix: ...`. It exits 1 on any error. When the cutscene or an animation file has errors, the framing findings (`floating-part`, `outside-view` and the like) are left out, since the parts are not where the animation puts them; fix the animation and run it again. `-anim-contacts` adds checks of the geometry at every frame: objects that are apart at rest but intersect, a part dipping under `y = 0`, a planted vertex sliding along it, and a jump between two frames; each is a warning with its frames.
 2. `inspect -json` reports what was built: counts, bounds, the camera, lights, baked lightmaps, islands of touching parts, and with `-anim` the IK reach and seam of the animation; `-track` adds the world position of the listed objects at every frame, `-nodes` a record per object.
 3. `render -motion-path` draws the world-space trajectory of the listed objects over one frame (per-frame ticks, per-second labels, current-frame ring) to check arcs, spacing and easing in a single render.
 4. `frames -only` renders a few key frames and a contact sheet (`contact.png`) to look at before paying for the whole clip.
@@ -1774,6 +1774,10 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `ik-error` | sweep | warning | Frames where the end is more than 1 mm from its goal after every ik track is solved. |
 | `loop-seam` | sweep | warning | With `-loop`, an object's pose at t = length differs from t = 0, or the camera the view is rendered through at t = length (the cutscene's or the scene's) is not where frame 1's is. |
 | `cycle-seam` | sweep | warning | A track of a looping animation does not end where it starts, so its value jumps each time the animation repeats inside its clip. |
+| `anim-intersect` | sweep | warning | With `-anim-contacts`, two objects whose meshes are apart at rest intersect in some frames, with the deepest point; an object and one under it are not compared. |
+| `anim-below-ground` | sweep | warning | With `-anim-contacts`, an object at or above `y = 0` at rest dips more than 1 mm under it, with the deepest point. |
+| `anim-slide` | sweep | warning | With `-anim-contacts`, a vertex within 5 mm of `y = 0` drifts more than 1 cm along it before it lifts, as a sliding foot. |
+| `anim-pop` | sweep | warning | With `-anim-contacts`, an object moves (a quarter of its size or more) or turns (30° or more) between two frames over 4 times as far as in the frames around them. |
 | `empty-render` | render | error | Nothing was drawn. |
 | `probes-baked` | render | info | Unbaked reflection probes or light probe grids were baked (or loaded from cache) before rendering. |
 | `probe-bake-failed` | render | warning | Baking an unbaked reflection probe or light probe grid failed; that probe renders unbaked. |

@@ -113,6 +113,8 @@ type checkResult struct {
 	Anim  string `json:"anim,omitempty"`
 	// Print is the measurement the -print diagnostics come from; present with -print.
 	Print *printInfo `json:"print,omitempty"`
+	// AnimContacts is what -anim-contacts found over every frame; present with -anim-contacts.
+	AnimContacts *animContactsInfo `json:"animContacts,omitempty"`
 }
 
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -391,6 +393,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&requireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
 	fs.BoolVar(&requireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
 	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
+	var animContacts bool
+	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames")
 	var sf spatialFlags
 	sf.defineCheck(fs)
 	var pf printFlags
@@ -444,6 +448,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if requireGrounded {
 			bOpts.RequireGrounded = true
 		}
+		if animContacts && c.anim == "" {
+			return usagef("-anim-contacts needs -anim, the cutscene to sweep")
+		}
 		scenePath := args[0]
 		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
@@ -455,6 +462,11 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			if in.clip != nil {
 				_, sds := anim.Sweep(in.clip, nil)
 				doc.Diagnostics = append(doc.Diagnostics, sds...)
+				if animContacts {
+					info, cds := animContactFindings(in.clip, in.sc)
+					doc.AnimContacts = info
+					doc.Diagnostics = append(doc.Diagnostics, cds...)
+				}
 				// The framing checks look at the first frame, through the camera it renders through.
 				in.clip.Pose(0)
 				opts.Camera, opts.CameraTrack = cutsceneCamera(in.clip, 0)

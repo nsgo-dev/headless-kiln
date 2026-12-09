@@ -1,0 +1,193 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+const animContactsScene = `version: 4
+name: Drop
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        posZ: 6
+        camera: {fov: 60, current: true}
+      - id: sun
+        rotX: -0.7
+        light: {kind: directional}
+      - id: ground
+        "y": -0.05
+        csg: {shape: box, size: [4, 0.1, 4]}
+      - id: box
+        "y": 2
+        csg: {shape: box, size: [0.3, 0.3, 0.3]}
+      - id: twinA
+        "x": 1.5
+        "y": 1
+        csg: {shape: box, size: [0.3, 0.3, 0.3]}
+      - id: twinB
+        "x": 1.6
+        "y": 1
+        csg: {shape: box, size: [0.3, 0.3, 0.3]}
+      - id: crate
+        "x": -1.5
+        "y": 0.15
+        csg: {shape: box, size: [0.3, 0.3, 0.3]}
+      - id: chest
+        posZ: 1.5
+        "y": 0.5
+        mesh: box
+        scaleX: 0.4
+        scaleY: 0.4
+        scaleZ: 0.4
+        children:
+          - id: lid
+            "y": 1.05
+            mesh: box
+`
+
+// The box sinks through the ground and back up and flips over in one frame; the twins overlap at rest and move together; the crate is pushed along the ground; the lid sinks into the chest it is a child of.
+const animContactsCutscene = `version: 2
+kind: timeline
+scene: drop.scene.yaml
+length: 1s
+tracks:
+  - id: sink
+    kind: animation
+    target: box
+    clips:
+      - {start: 0s, duration: 1s, animation: sink.animation.yaml}
+  - id: twinA
+    kind: animation
+    target: twinA
+    clips:
+      - {start: 0s, duration: 1s, animation: rise.animation.yaml}
+  - id: twinB
+    kind: animation
+    target: twinB
+    clips:
+      - {start: 0s, duration: 1s, animation: rise.animation.yaml}
+  - id: push
+    kind: animation
+    target: crate
+    clips:
+      - {start: 0s, duration: 1s, animation: push.animation.yaml}
+  - id: close
+    kind: animation
+    target: lid
+    clips:
+      - {start: 0s, duration: 1s, animation: close.animation.yaml}
+`
+
+func writeAnimContactsFixture(t *testing.T) (scene, cut string) {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{
+		"drop.scene.yaml":    animContactsScene,
+		"drop.cutscene.yaml": animContactsCutscene,
+		"sink.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "y"
+    keys: [{time: 0, value: 0.4}, {time: 0.5, value: -0.3, interp: linear}, {time: 1, value: 0.4}]
+  - property: rotX
+    keys: [{time: 0, value: 0}, {time: 0.25, value: 0}, {time: 0.26, value: 3.0}, {time: 1, value: 3.0}]
+`,
+		"rise.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "y"
+    keys: [{time: 0, value: 1}, {time: 1, value: 1.5}]
+`,
+		"push.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "x"
+    keys: [{time: 0, value: -1.5}, {time: 1, value: -1.2}]
+`,
+		"close.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "y"
+    keys: [{time: 0, value: 1.05}, {time: 1, value: 0.25}]
+`,
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(dir, "drop.scene.yaml"), filepath.Join(dir, "drop.cutscene.yaml")
+}
+
+func TestCheckAnimContacts(t *testing.T) {
+	sc, cut := writeAnimContactsFixture(t)
+	code, out, errOut := runCLIForTest(t, "check", sc, "-anim", cut, "-anim-contacts", "-json")
+	if code != ExitOK {
+		t.Fatalf("check exit %d: %s %s", code, out, errOut)
+	}
+	var doc checkResult
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, out)
+	}
+	got := map[string][]diag.Diagnostic{}
+	for _, d := range doc.Diagnostics {
+		if strings.HasPrefix(d.Code, "anim-") {
+			got[d.Code+" "+d.Object] = append(got[d.Code+" "+d.Object], d)
+		}
+	}
+	want := []string{"anim-intersect box", "anim-below-ground box", "anim-pop box", "anim-slide crate"}
+	for _, k := range want {
+		if len(got[k]) != 1 {
+			t.Errorf("want one %s, got %v", k, got[k])
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("want only %v, got %v", want, got)
+	}
+	// The box passes through the 0.1 m ground slab on the way down and on the way up, not while it is wholly under it.
+	if d := got["anim-intersect box"]; len(d) == 1 {
+		if len(d[0].Frames) != 2 || d[0].Field != "tracks[0].clips[0].animation" || !strings.Contains(d[0].Message, `"ground" and "box"`) {
+			t.Errorf("anim-intersect: %+v", d[0])
+		}
+	}
+	if d := got["anim-pop box"]; len(d) == 1 && (len(d[0].Frames) != 1 || d[0].Frames[0] != [2]int{4, 5}) {
+		t.Errorf("anim-pop frames: %v", d[0].Frames)
+	}
+	if d := got["anim-slide crate"]; len(d) == 1 && d[0].Field != "tracks[3].clips[0].animation" {
+		t.Errorf("anim-slide field: %s", d[0].Field)
+	}
+	ac := doc.AnimContacts
+	if ac == nil || ac.Frames != 12 || len(ac.Intersections) != 1 || len(ac.BelowGround) != 1 || len(ac.Slides) != 1 || len(ac.Pops) != 1 {
+		t.Fatalf("animContacts: %+v", ac)
+	}
+	if s := ac.Slides[0]; s.Drift < 0.25 || s.Drift > 0.31 {
+		t.Errorf("crate drift %v, want about 0.3 m", s.Drift)
+	}
+	if p := ac.Pops[0]; p.MaxMove != 0 || p.MaxTurn < 170 {
+		t.Errorf("pop %+v, want a turn of about 172° and no move", p)
+	}
+}
+
+func TestCheckAnimContactsOptIn(t *testing.T) {
+	sc, cut := writeAnimContactsFixture(t)
+	code, out, _ := runCLIForTest(t, "check", sc, "-anim", cut, "-json")
+	if code != ExitOK || strings.Contains(out, `"anim-`) || strings.Contains(out, "animContacts") {
+		t.Fatalf("check without -anim-contacts reported per-frame contacts (exit %d): %s", code, out)
+	}
+	code, _, errOut := runCLIForTest(t, "check", sc, "-anim-contacts")
+	if code != ExitUsage || !strings.Contains(errOut, "-anim-contacts needs -anim") {
+		t.Fatalf("-anim-contacts without -anim: exit %d, %s", code, errOut)
+	}
+}
