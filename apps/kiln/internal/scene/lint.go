@@ -50,7 +50,6 @@ func Lint(s *Scene) []diag.Diagnostic {
 			}
 		}
 	})
-	l.environment(s.src.Environment)
 	l.materials()
 	return l.ds
 }
@@ -130,7 +129,6 @@ func (l *linter) object(o *sceneformat.ObjectDoc, path string) {
 				"keep parents and joints unscaled: move the scale to a leaf child that holds the geometry")
 		}
 	}
-	l.unrenderedObject(o)
 }
 
 // drawOrder returns o's z as the file spells it, when it is set and not zero. Parsing truncates z to an integer, so the parsed value would lose the fraction of a depth written there by mistake, such as 2.9.
@@ -223,81 +221,16 @@ func (l *linter) polygon(o *sceneformat.ObjectDoc) {
 	}
 }
 
-// unrenderedObject flags object settings scenemodel's renderer records but does not draw.
-func (l *linter) unrenderedObject(o *sceneformat.ObjectDoc) {
-	if o.Decal != nil && o.Decal.Normal != "" {
-		// nsgo-game pkg/scenemodel/build.go: Decal.Normal is loaded but not sampled by Renderer yet.
-		l.unrendered(o.ID, "decal.normal")
+// blend3D reports whether scenemodel draws a material blend mode as itself in 3D: it draws lighter, multiply and screen, and every other mode as alpha blending (resource.Material.Blend).
+func blend3D(mode string) bool {
+	switch mode {
+	case "", "sourceOver", "lighter", "multiply", "screen":
+		return true
 	}
-	for _, f := range []struct {
-		field string
-		set   bool
-	}{{"label3d", o.Label3D != nil}, {"sprite3d", o.Sprite3D != nil}} {
-		if f.set {
-			l.unrendered(o.ID, f.field)
-		}
-	}
+	return false
 }
 
-func (l *linter) unrendered(id, field string) {
-	l.add(id, field, diag.Info, diag.CodeUnrenderedField,
-		fmt.Sprintf("%s is recorded, but the renderer kiln uses ignores it", field),
-		"remove it, or expect no visible effect")
-}
-
-// unrenderedEnvRules lists environment fields scenemodel resolves but does not draw, each naming the upstream issue so entries are easy to drop once drawn.
-var unrenderedEnvRules = []struct {
-	field string
-	set   func(*sceneformat.EnvironmentDoc) bool
-	msg   string
-	fix   string
-}{
-	{
-		// nsgo-game#1389: Environment.AutoExposure is resolved in scenemodel/environment.go but not read by Renderer or PostTarget.
-		field: "environment.autoExposure",
-		set:   func(e *sceneformat.EnvironmentDoc) bool { return e.AutoExposure != nil && e.AutoExposure.EffectiveEnabled() },
-		fix:   "remove it, or expect no visible effect",
-	},
-}
-
-// unrenderedMaterialRules lists material-file fields resource.Material accepts but scenemodel.MaterialFromFile does not draw in 3D, each naming the upstream issue so entries are easy to drop once drawn.
-var unrenderedMaterialRules = []struct {
-	field string
-	set   func(*resource.Material) bool
-	fix   string
-}{
-	{
-		// nsgo-game#1390: 2D blend mode does not apply in 3D (scenemodel.MaterialFromFile).
-		field: "blend",
-		set:   func(m *resource.Material) bool { return m.Blend != "" },
-		fix:   "remove it, or use alpha.mode in 3D",
-	},
-	{
-		// nsgo-game#3195: MaterialFromFile does not read vertexColors; glTF COLOR_0 draws automatically on unskinned built-in PBR parts.
-		field: "vertexColors",
-		set:   func(m *resource.Material) bool { return m.VertexColors },
-		fix:   "remove it, or expect no visible effect",
-	},
-}
-
-// environment flags environment settings the renderer records but does not draw.
-func (l *linter) environment(env *sceneformat.EnvironmentDoc) {
-	if env == nil {
-		return
-	}
-	for _, r := range unrenderedEnvRules {
-		if !r.set(env) {
-			continue
-		}
-		msg := r.msg
-		if msg == "" {
-			msg = fmt.Sprintf("%s is recorded, but the renderer kiln uses ignores it", r.field)
-		}
-		l.addDoc(r.field, diag.Info, diag.CodeUnrenderedField, msg, r.fix)
-	}
-}
-
-// materials lints each distinct material file referenced by the scene (objects, CSG children, and overrides) for fields the 3D renderer ignores.
+// materials lints each distinct material file referenced by the scene (objects, CSG children, and overrides) for a blend mode the 3D renderer draws as alpha blending.
 func (l *linter) materials() {
 	if l.s.fsys == nil {
 		return
@@ -365,22 +298,20 @@ func (l *linter) materials() {
 		if err != nil {
 			continue
 		}
-		for _, rule := range unrenderedMaterialRules {
-			if !rule.set(mat) {
-				continue
-			}
-			d := diag.Diagnostic{
-				Severity: diag.Info,
-				Code:     diag.CodeUnrenderedField,
-				Stage:    diag.StageLint,
-				File:     clean,
-				Field:    rule.field,
-				Message:  fmt.Sprintf("material %s (used by %q): %s is recorded, but the renderer kiln uses ignores it", clean, r.object, rule.field),
-				Fix:      rule.fix,
-			}
-			d.Line, d.Column = loaderr.FindField(data, rule.field)
-			l.ds = append(l.ds, d)
+		if blend3D(mat.Blend) {
+			continue
 		}
+		d := diag.Diagnostic{
+			Severity: diag.Info,
+			Code:     diag.CodeUnrenderedField,
+			Stage:    diag.StageLint,
+			File:     clean,
+			Field:    "blend",
+			Message:  fmt.Sprintf("material %s (used by %q): blend %q draws as alpha blending in 3D; only lighter, multiply and screen change how a 3D surface mixes", clean, r.object, mat.Blend),
+			Fix:      "use lighter, multiply or screen, or remove blend",
+		}
+		d.Line, d.Column = loaderr.FindField(data, "blend")
+		l.ds = append(l.ds, d)
 	}
 }
 

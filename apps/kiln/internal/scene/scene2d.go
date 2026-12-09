@@ -7,9 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/project"
@@ -127,12 +125,6 @@ func (s *Scene) load2D(resolver *project.Resolver) ([]diag.Diagnostic, error) {
 	return ds, nil
 }
 
-var (
-	// atlasFailed and frameMissing match sceneformat.Build's errors for an atlas the resolver does not load and a frame the atlas lacks (sceneformat build.go).
-	atlasFailed  = regexp.MustCompile(`^sceneformat: resolve atlas ` + quoted + `: `)
-	frameMissing = regexp.MustCompile(`^atlas ` + quoted + ` has no frame ` + quoted)
-)
-
 // buildDiag2D reports a failed 2D build, placed on the object and, for an atlas or frame it cannot find, on the sprite field naming it.
 func (s *Scene) buildDiag2D(f buildFailure, err error) diag.Diagnostic {
 	d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeBuildFailed, Stage: diag.StageBuild, File: s.Path, Object: f.object, Message: strings.TrimPrefix(f.detail, "sceneformat: ")}
@@ -140,18 +132,23 @@ func (s *Scene) buildDiag2D(f buildFailure, err error) diag.Diagnostic {
 		d.Code = diag.CodeMissingAsset
 		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the project root %q", s.Root2D)
 	}
-	if m := atlasFailed.FindStringSubmatch(f.detail); m != nil {
-		name, _ := strconv.Unquote(m[1])
-		inner := strings.TrimPrefix(f.detail[len(m[0]):], "project: ")
-		f.field = "sprite.atlas"
-		d.Message = inner
-		if strings.HasPrefix(inner, fmt.Sprintf("atlas %q not found", name)) {
-			d.Code = diag.CodeMissingAsset
-			d.Fix = fmt.Sprintf("add %s.json, a TexturePacker (JSON hash or array) or Aseprite atlas whose meta.image names its PNG, under the project root %q, or name the atlas by its path from there without .json; kiln sprite -atlas-format texturepacker writes one", path.Base(name), s.Root2D)
+	switch f.field {
+	case "sprite.atlas":
+		// sceneformat wraps the resolver's error in "resolve atlas %q: "; the resolver's own error says what is wrong.
+		var fe *sceneformat.FieldError
+		if errors.As(err, &fe) {
+			if inner := errors.Unwrap(fe.Err); inner != nil {
+				d.Message = strings.TrimPrefix(inner.Error(), "project: ")
+			}
 		}
-	} else if m := frameMissing.FindStringSubmatch(f.detail); m != nil {
-		f.field = "sprite.frame"
-		d.Fix = "name a frame the atlas JSON lists under frames"
+		if errors.Is(err, project.ErrAtlasNotFound) {
+			d.Code = diag.CodeMissingAsset
+			d.Fix = fmt.Sprintf("add %s.json, a TexturePacker (JSON hash or array) or Aseprite atlas whose meta.image names its PNG, under the project root %q, or name the atlas by its path from there without .json; kiln sprite -atlas-format texturepacker writes one", path.Base(f.asset), s.Root2D)
+		}
+	case "sprite.frame":
+		if errors.Is(err, sceneformat.ErrMissingFrame) {
+			d.Fix = "name a frame the atlas JSON lists under frames"
+		}
 	}
 	if f.object == "" {
 		d.Locate(s.Data)

@@ -646,6 +646,10 @@ func (s *Session) recordHDR(enc *gpu.Encoder, bg core.Color, dof render3d.DepthO
 			return closers, err
 		}
 	}
+	// Each kiln frame is rendered on its own, so auto exposure converges on it instead of adapting from the frame before; frames then do not depend on render order or on which replica drew them.
+	if err := s.post.ConvergeAutoExposure(enc, colorTex); err != nil {
+		return closers, err
+	}
 	pass := enc.BeginRenderPass(gpu.RenderPassDesc{ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore}}})
 	if pass == nil {
 		return closers, errors.New("failed to begin post tonemap pass")

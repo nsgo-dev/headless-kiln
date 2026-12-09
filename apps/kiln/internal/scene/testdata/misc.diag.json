@@ -3,17 +3,6 @@
   "skipped": [],
   "diagnostics": [
     {
-      "severity": "info",
-      "code": "unrendered-field",
-      "stage": "lint",
-      "file": "misc.scene.yaml",
-      "line": 4,
-      "column": 3,
-      "field": "environment.autoExposure",
-      "message": "environment.autoExposure is recorded, but the renderer kiln uses ignores it",
-      "fix": "remove it, or expect no visible effect"
-    },
-    {
       "severity": "warning",
       "code": "rotation-is-2d",
       "stage": "lint",
