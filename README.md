@@ -44,6 +44,13 @@ cd apps/kiln
 go install ./cmd/kiln
 ```
 
+`kiln preview` shows models and scenes in `kiln-preview`, a desktop viewer built with NSGo that needs a display. Install it next to `kiln`, from the same clone:
+
+```sh
+cd apps/preview
+go install ./cmd/kiln-preview
+```
+
 ## Usage
 
 From `apps/kiln`, run the pelican example:
@@ -69,9 +76,16 @@ Every command accepts `-json` and prints exactly one JSON document to stdout, in
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
+| `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
 | `schema` | Print the JSON Schema of the scene format. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
+
+For a person to look at what an agent just wrote, `kiln preview` opens it in the `kiln-preview` window, or switches the window that is already open to it and brings that window to the front; the window reloads the asset whenever its files change. `-new-window` opens another window instead.
+
+```sh
+kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
+```
 
 ## Go Library
 
@@ -109,7 +123,7 @@ img, stats, err := sess.Render(cam)
 
 ## Development
 
-The CLI and library live in `apps/kiln`:
+The CLI and library live in `apps/kiln`, and the desktop viewer in `apps/preview`, a module of its own where the same commands apply:
 
 ```sh
 cd apps/kiln

@@ -46,10 +46,15 @@ var (
 	maxAnimStepDelta = 100 * time.Millisecond
 )
 
+// windowTitle names the asset state shows.
+func windowTitle(state *State) string { return state.DisplayName() + " — kiln-preview" }
+
 // View mounts the interactive 3D viewport and minimal inspection controls for state.
 func View(cx *core.Scope, state *State) core.Node {
+	title := ""
 	if state != nil {
-		desktop.SetTitle(cx, state.DisplayName()+" — kiln-preview")
+		title = windowTitle(state)
+		desktop.SetTitle(cx, title)
 	}
 
 	// Keyboard shortcuts.
@@ -96,6 +101,11 @@ func View(cx *core.Scope, state *State) core.Node {
 			_, rev, soft := state.Snapshot()
 			p, ortho, opts, play := state.UISnapshot()
 			errLines, errVisible := state.ReloadErrorSnapshot()
+			// kiln preview can switch the window to another asset.
+			if t := windowTitle(state); t != title {
+				title = t
+				desktop.SetTitle(cx, title)
+			}
 			presetSig.Set(p)
 			orthoSig.Set(ortho)
 			shadingSig.Set(opts.Shading)

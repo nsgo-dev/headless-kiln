@@ -44,6 +44,13 @@ cd apps/kiln
 go install ./cmd/kiln
 ```
 
+`kiln preview` 在 `kiln-preview` 中显示模型与场景。它是基于 NSGo 的桌面查看器，需要显示器。在同一个克隆中把它安装到 `kiln` 旁边：
+
+```sh
+cd apps/preview
+go install ./cmd/kiln-preview
+```
+
 ## 使用
 
 在 `apps/kiln` 目录下运行鹈鹕示例：
@@ -69,9 +76,16 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
+| `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
 | `schema` | 输出场景格式的 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
+
+想让人查看 Agent 刚写好的资产时，`kiln preview` 会在 `kiln-preview` 窗口中打开它；若窗口已打开，则切换到该资产并把窗口提到最前。资产文件一有改动，窗口就会重新加载。`-new-window` 则另开一个窗口。
+
+```sh
+kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
+```
 
 ## Go 库
 
@@ -109,7 +123,7 @@ img, stats, err := sess.Render(cam)
 
 ## 开发
 
-命令行与 Go 库位于 `apps/kiln`：
+命令行与 Go 库位于 `apps/kiln`，桌面查看器位于独立模块 `apps/preview`，同样的命令在两处都适用：
 
 ```sh
 cd apps/kiln

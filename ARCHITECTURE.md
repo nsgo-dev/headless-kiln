@@ -8,6 +8,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | --- | --- |
 | `apps/kiln/cmd/kiln` | CLI entry point forwarding to `internal/cli.Run`. |
 | `apps/kiln/pkg/kiln` | Public Go library facade wrapping `diag`, `scene`, `anim` and `render`. |
+| `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
 | `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, expression evaluator and `*.cad.yaml` compiler. |
 | `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, high-to-low PBR map baking, procedural PBR texture synthesis, hybrid assembly, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL export. |
@@ -16,7 +17,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/internal/media` | PNG/EXR/HDR/GIF/MP4 encoding, contact sheets, overlays, scopes, pixel diff, silhouette comparison and `manifest.json`. |
 | `apps/kiln/internal/cli` | Command dispatch, shared flags, `-json` contract, `compare`/`fit` orchestration and documentation tests. |
 | `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) and the 2D scene `hop`, exercised by CLI tests. |
-| `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) rendering assets loaded via `apps/kiln/pkg/kiln` in a GPU viewport with software fallback. |
+| `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) rendering assets loaded via `apps/kiln/pkg/kiln` in a GPU viewport with software fallback, and serving the preview endpoint so `kiln preview` reuses its window. |
 | `docs` | User authoring guide ([authoring.md](docs/authoring.md)), generated [cli-reference.md](docs/cli-reference.md) and architecture subjects. |
 | `.github/workflows/ci.yml` | Runs `go vet` and `go test` in `apps/kiln` on macOS, Windows and Linux. |
 
@@ -24,6 +25,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 - Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; all errors and lints return as Go errors and `[]Diagnostic`.
+- `apps/kiln` stays headless: it imports no NSGo UI or windowing package. `kiln preview` reaches the desktop viewer only through `pkg/previewipc`, which imports only the standard library, and by launching the `kiln-preview` binary; `apps/preview` imports `pkg/kiln` and `pkg/previewipc` through a `replace` of the `apps/kiln` module.
 - Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`.
 - Interfaces appear only where a test needs substitution (such as `app.lookPath` for `ffmpeg`).
 - `Clip.Pose(t)` is a pure function of time for every track kind except smoke domains (`SmokeDomain.SeekTime`), whose simulation state depends on prior stepped poses.
@@ -36,9 +38,12 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 **Sculpting, CAD and reference fitting:** `scene.ParseSculpt` decodes `*.sculpt.yaml` strictly and `CompileSculpt` resolves local frames, poses, repeats and snaps before field evaluation. Sparse brick extraction polygonizes the main solid and any separate shells, applies modifiers, paints or bakes colour and normal textures, binds skins and exports. `kiln compare` evaluates exact orthographic silhouettes for scenes, sculpts, `*.cad.yaml` assemblies (via double-precision triangle rasterization), `*.assembly.yaml` recipes and standalone `.glb`/`.gltf`/`.obj`/`.stl` models against either `*.reference.yaml` or direct `-ref-*` images; `kiln fit` optimizes chosen `*.sculpt.yaml` or `*.cad.yaml` parameters and splices fitted values back into a copy of the source file; for a sculpt, `compare -suggest` and `fit -auto` derive those parameters from the regions' attributed primitives, and mirror-image regions of a mirrored sculpt share one attribution. `kiln reference` makes the reference file from a concept sheet: `media.KeyMask` keys the background by alpha or colour, column runs split the views, `media.DropSmallParts` drops labels, and one scale comes from a stated real height.
 
+**Interactive preview:** `kiln preview` sends an open request to the per-user endpoint; with no answer (or with `-new-window`) it launches `kiln-preview` from beside the `kiln` binary or from `PATH`. `kiln-preview` claims the endpoint before loading its asset, or forwards its asset to the instance that holds it and exits. See [Interactive preview app](docs/architecture/preview.md).
+
 ## Data and state
 
 - `<user cache dir>/kiln/probes`: content-addressed disk cache written and read by `scene.BakeProbes` for auto-baked reflection and light probes.
+- Preview endpoint directory (`$KILN_PREVIEW_DIR`, else `$XDG_RUNTIME_DIR/kiln` or `$TMPDIR/kiln-<uid>` on macOS and Linux, `<user cache dir>/kiln/preview` on Windows): the socket or port file, the lock file and the launched `kiln-preview`'s log.
 - `<scene>.lightmaps.yaml`: static lightmap and probe sidecar written by `kiln bake` and auto-loaded by `scene.Load`.
 - Rendered images, animations, meshes, atlases and `manifest.json` are written atomically to caller-chosen output paths by `media` and `cli`.
 

@@ -508,3 +508,43 @@ func TestStateReloadErrorFallbackAndAutoClear(t *testing.T) {
 		t.Fatal("expected recovered scene to become active")
 	}
 }
+
+func TestStateOpenFramesNewAssetAndKeepsViewChoices(t *testing.T) {
+	st := NewState(loadTestCADBox(t, 1.0))
+	st.OrbitPixels(55, -25)
+	st.SetOrthographic(true)
+	st.SetShading(ShadingWireframe)
+	st.SetShowGrid(false)
+	st.SetReloadError(errors.New("boom"), nil)
+	_, _, before, _ := st.UISnapshot()
+
+	next := loadPelicanWithAnim(t)
+	if !st.Open(next) {
+		t.Fatal("Open returned false")
+	}
+	cam, _, _ := st.Snapshot()
+	want := camera.FrameBounds(next.Bounds)
+	want.Orthographic = true
+	if cam != want {
+		t.Fatalf("camera after Open:\ngot  %+v\nwant %+v", cam, want)
+	}
+	preset, ortho, opts, play := st.UISnapshot()
+	if preset != camera.PresetThreeQuarter || !ortho {
+		t.Errorf("preset %v ortho %v, want the 3/4 view in orthographic", preset, ortho)
+	}
+	if opts.Shading != ShadingWireframe || opts.ShowGrid {
+		t.Errorf("shading %v grid %v, want the user's wireframe without grid", opts.Shading, opts.ShowGrid)
+	}
+	if opts.Scene != next.Scene || opts.SceneRev <= before.SceneRev {
+		t.Error("Open did not swap in the new scene")
+	}
+	if !play.Available || play.Playing || play.Time != 0 || play.Duration != next.Animation.Duration() {
+		t.Errorf("playback %+v, want the new clip paused at 0", play)
+	}
+	if _, visible := st.ReloadErrorSnapshot(); visible {
+		t.Error("Open left the error banner up")
+	}
+	if st.Open(nil) {
+		t.Error("Open(nil) returned true")
+	}
+}
