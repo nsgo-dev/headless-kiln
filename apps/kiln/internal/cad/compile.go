@@ -536,14 +536,14 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 		mesh, err = Pipe(outR, inR, h, segs)
 
 	case "extrude2d":
-		outer, okP := c.evalVec2Slice(pd.Profile, vars, "profile", obj)
+		outer, okP := c.evalProfile(pd.Profile, true, vars, "profile", obj)
 		h, okH := c.evalOpt(pd.Height, 1.0, vars, "height", obj)
 		if !okP || !okH {
 			return nil, false
 		}
 		var holes [][]Vec2
 		for hi, hExpr := range pd.Holes {
-			hp, ok := c.evalVec2Slice(hExpr, vars, fmt.Sprintf("holes[%d]", hi), obj)
+			hp, ok := c.evalProfile(hExpr, true, vars, fmt.Sprintf("holes[%d]", hi), obj)
 			if !ok {
 				return nil, false
 			}
@@ -552,7 +552,7 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 		mesh, err = Extrude2D(outer, holes, h)
 
 	case "revolve", "lathe":
-		prof, okP := c.evalVec2Slice(pd.Profile, vars, "profile", obj)
+		prof, okP := c.evalProfile(pd.Profile, false, vars, "profile", obj)
 		segs, okS := c.evalIntOpt(pd.Segments, 32, vars, "segments", obj)
 		if !okP || !okS {
 			return nil, false
@@ -588,12 +588,12 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 		mesh, err = Loft(secs, pd.Closed)
 
 	case "sweep":
-		prof, okP := c.evalVec2Slice(pd.Profile, vars, "profile", obj)
+		prof, okP := c.evalProfile(pd.Profile, true, vars, "profile", obj)
 		endSc, okES := c.evalOpt(pd.EndScale, 1.0, vars, "endScale", obj)
 		if !okP || !okES {
 			return nil, false
 		}
-		if len(pd.Profile) == 0 {
+		if !pd.Profile.Set {
 			if !pd.Radius.Set {
 				c.err(diag.CodeCADGeometry, pd.Span, "profile", obj, "sweep needs a profile or a radius", "give profile: [[x, y], ...] or radius: r for a circle")
 				return nil, false
@@ -1566,6 +1566,57 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 				items[i].Mesh = res
 			}
 
+		case "draft":
+			var ang float64
+			okA := true
+			if op.Angle.Set {
+				ang, okA = c.eval(op.Angle, vars, opField+".angle", obj)
+			} else {
+				var deg float64
+				deg, okA = c.eval(op.AngleDeg, vars, opField+".angleDeg", obj)
+				ang = deg * math.Pi / 180
+			}
+			sel, okF := c.evalFaceSelector(op.Faces, "sides", vars, opField+".faces", obj)
+			if !okA || !okF {
+				return false
+			}
+			for i := range items {
+				neutral, okN := c.evalOpt(op.Neutral, items[i].Mesh.Bounds().Min.Y, vars, opField+".neutral", obj)
+				if !okN {
+					return false
+				}
+				res, n, err := Draft(items[i].Mesh, DraftOptions{Faces: sel, Angle: ang, Neutral: neutral})
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "draft vertical faces (faces: sides, inner) with a smaller angle, or move neutral")
+					return false
+				}
+				if n == 0 {
+					c.warn(diag.CodeCADNoEffect, op.Span, opField+".faces", items[i].Name,
+						fmt.Sprintf("draft on part %q matches no face, so it changes nothing", items[i].Name), "select vertical faces, such as sides or inner")
+				}
+				items[i].Mesh = res
+			}
+
+		case "hull":
+			for i := range items {
+				meshes := []*PolyMesh{items[i].Mesh}
+				if len(op.Parts) > 0 {
+					toolParts, ok := c.buildTools(op, items[i], vars, scope, inheritedMat, depth)
+					if !ok {
+						return false
+					}
+					for _, tp := range toolParts {
+						meshes = append(meshes, tp.Mesh)
+					}
+				}
+				res, err := Hull(meshes)
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "lower the segments of curved inputs")
+					return false
+				}
+				items[i].Mesh = res
+			}
+
 		case "union", "subtract", "intersect":
 			var boolOp BooleanOp
 			switch op.Op {
@@ -1576,14 +1627,13 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 			case "intersect":
 				boolOp = BoolIntersect
 			}
+			clearance, okC := c.evalOpt(op.Clearance, 0, vars, opField+".clearance", obj)
+			if !okC {
+				return false
+			}
 			for i := range items {
-				toolScope := make(map[string]BBox, len(scope)+1)
-				for k, v := range scope {
-					toolScope[k] = v
-				}
-				toolScope["self"] = items[i].Mesh.Bounds()
-				toolParts := c.buildPartList(op.Parts, vars, toolScope, items[i].Name+"."+op.Op, inheritedMat, depth+1)
-				if diag.HasErrors(c.diags) {
+				toolParts, ok := c.buildTools(op, items[i], vars, scope, inheritedMat, depth)
+				if !ok {
 					return false
 				}
 				toolMeshes := make([]*PolyMesh, 0, len(toolParts))
@@ -1591,6 +1641,14 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 				missed := false
 				for ti, tp := range toolParts {
 					tp.Mesh.SetDefaultMaterial(tp.Material)
+					if clearance != 0 {
+						grown, err := OffsetSolid(tp.Mesh, clearance)
+						if err != nil {
+							c.err(diag.CodeCADGeometry, op.Clearance.Span, opField+".clearance", items[i].Name, fmt.Sprintf("%s tool %q: %v", op.Op, tp.Name, err), "use a smaller negative clearance")
+							return false
+						}
+						tp.Mesh = grown
+					}
 					toolMeshes = append(toolMeshes, tp.Mesh)
 					if boolOp != BoolUnion && !boxesOverlap(partBounds, tp.Mesh.Bounds(), 0) {
 						missed = true
@@ -1654,6 +1712,17 @@ func selfIntersectFix(op string) string {
 		return "use a narrower width, or leave clamp at true so corners never pass each other"
 	}
 	return "check the op's dimensions against the part's geometry"
+}
+
+// buildTools builds an op's tool parts in item's local space, where self is the item's current bounds.
+func (c *compiler) buildTools(op OpDecl, item CompiledPart, vars map[string]float64, scope map[string]BBox, inheritedMat string, depth int) ([]CompiledPart, bool) {
+	toolScope := make(map[string]BBox, len(scope)+1)
+	for k, v := range scope {
+		toolScope[k] = v
+	}
+	toolScope["self"] = item.Mesh.Bounds()
+	toolParts := c.buildPartList(op.Parts, vars, toolScope, item.Name+"."+op.Op, inheritedMat, depth+1)
+	return toolParts, !diag.HasErrors(c.diags)
 }
 
 // fmtBBox formats b as its min and max corners for a diagnostic.

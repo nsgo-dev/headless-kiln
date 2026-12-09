@@ -149,8 +149,8 @@ type PartDecl struct {
 	Rings            Expr
 	MajorSegments    Expr
 	MinorSegments    Expr
-	Profile          []Vec2Expr
-	Holes            [][]Vec2Expr
+	Profile          ProfileDecl
+	Holes            []ProfileDecl
 	Sections         [][]Vec3Expr
 	Path             []Vec3Expr
 	PathCurve        CurveSpec
@@ -195,6 +195,32 @@ type PartDecl struct {
 
 	// Sequential hard-surface modifiers & manifold booleans.
 	Ops []OpDecl
+}
+
+// ProfileDecl is a 2D profile: a list of points, arcs and fillets, or one shape (rect, circle or slot).
+type ProfileDecl struct {
+	Set     bool
+	Entries []ProfileEntry
+	// Shape is rect, circle or slot when the profile is one shape mapping.
+	Shape     string
+	Size      Vec2Expr // rect [w, h] or slot [length, radius]
+	Radius    Expr     // circle radius, or the rect's corner radius
+	Center    Vec2Expr
+	HasCenter bool
+	Segments  Expr // per full turn
+	Span      Span
+}
+
+// ProfileEntry is one step of a profile list: a point, an arc from the previous point, or a fillet rounding the previous point.
+type ProfileEntry struct {
+	Kind       string   // point, arc or fillet
+	Point      Vec2Expr // the point, or the arc's end
+	Radius     Expr     // arc or fillet radius
+	Through    Vec2Expr
+	HasThrough bool
+	CW         bool
+	Segments   Expr // per full turn
+	Span       Span
 }
 
 // CurveSpec is a sweep path given as a circular or elliptical arc instead of a list of points.
@@ -292,8 +318,14 @@ type OpDecl struct {
 	// remesh
 	Resolution Expr
 
-	// boolean (union, subtract, intersect)
-	Parts []PartDecl
+	// draft
+	Angle    Expr
+	AngleDeg Expr
+	Neutral  Expr
+
+	// boolean (union, subtract, intersect) and hull tools; Clearance grows boolean tools.
+	Parts     []PartDecl
+	Clearance Expr
 }
 
 // Doc is a parsed *.cad.yaml document.
@@ -563,18 +595,134 @@ func (p *yamlParser) parseVec3Expr(n *yaml.Node, field string) (Vec3Expr, bool) 
 	return Vec3Expr{X: x, Y: y, Z: z, Set: true, Span: Span{Line: n.Line, Col: n.Column}}, x.Set && y.Set && z.Set
 }
 
-func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) []Vec2Expr {
-	if n.Kind != yaml.SequenceNode {
-		p.schemaErr(n, field, "expected a sequence of [x, y] points", "")
-		return nil
+func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) ProfileDecl {
+	prof := ProfileDecl{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
+	if n.Kind == yaml.MappingNode {
+		p.parseProfileShape(n, field, &prof)
+		return prof
 	}
-	out := make([]Vec2Expr, 0, len(n.Content))
+	if n.Kind != yaml.SequenceNode {
+		p.schemaErr(n, field, "expected a sequence of [x, y] points, arcs and fillets, or a rect, circle or slot mapping", "")
+		return prof
+	}
+	prof.Entries = make([]ProfileEntry, 0, len(n.Content))
 	for i, elem := range n.Content {
-		if pt, ok := p.parseVec2Expr(elem, loaderr.Join(field, i)); ok {
-			out = append(out, pt)
+		ef := loaderr.Join(field, i)
+		if elem.Kind == yaml.MappingNode {
+			if e, ok := p.parseProfileEntry(elem, ef); ok {
+				prof.Entries = append(prof.Entries, e)
+			}
+			continue
+		}
+		if pt, ok := p.parseVec2Expr(elem, ef); ok {
+			prof.Entries = append(prof.Entries, ProfileEntry{Kind: "point", Point: pt, Span: pt.Span})
 		}
 	}
-	return out
+	return prof
+}
+
+// parseProfileEntry reads {arc: [x, y], radius: r | through: [x, y], cw: b} or {fillet: r} in a profile list.
+func (p *yamlParser) parseProfileEntry(n *yaml.Node, field string) (ProfileEntry, bool) {
+	e := ProfileEntry{Span: Span{Line: n.Line, Col: n.Column}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadSegObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown profile entry key %q", key), formspec.UnknownKeyFix(key, cadSegObj.Keys(), "cad"))
+			continue
+		}
+		switch key {
+		case "arc":
+			if e.Kind != "" {
+				p.schemaErr(kn, kf, "a profile entry is either arc or fillet", "")
+			}
+			e.Kind = "arc"
+			e.Point, _ = p.parseVec2Expr(vn, kf)
+		case "fillet":
+			if e.Kind != "" {
+				p.schemaErr(kn, kf, "a profile entry is either arc or fillet", "")
+			}
+			e.Kind = "fillet"
+			e.Radius = p.parseExpr(vn, kf)
+		case "radius":
+			if e.Kind == "fillet" {
+				p.schemaErr(kn, kf, "fillet takes its radius as fillet: r", "")
+			}
+			e.Radius = p.parseExpr(vn, kf)
+		case "through":
+			e.HasThrough = true
+			e.Through, _ = p.parseVec2Expr(vn, kf)
+		case "cw":
+			e.CW, _ = p.parseBool(vn, kf)
+		case "segments":
+			e.Segments = p.parseExpr(vn, kf)
+		}
+	}
+	switch e.Kind {
+	case "arc":
+		if e.Radius.Set == e.HasThrough {
+			p.schemaErr(n, field, "arc needs exactly one of radius or through", "give radius: r for the short arc to the point, or through: [x, y] for a point on the arc")
+			return e, false
+		}
+		if e.HasThrough && e.CW {
+			p.schemaErr(n, field, "cw only applies to an arc given by radius; through already picks the side", "")
+		}
+	case "fillet":
+		if e.HasThrough || e.CW {
+			p.schemaErr(n, field, "fillet takes only fillet: r and segments", "")
+		}
+	default:
+		p.schemaErr(n, field, "profile entry mapping needs arc: [x, y] or fillet: r", "points are [x, y]; {arc: [x, y], radius: r} draws an arc from the previous point, {fillet: r} rounds the previous point")
+		return e, false
+	}
+	return e, true
+}
+
+// parseProfileShape reads a whole profile given as {rect: [w, h], radius: r}, {circle: r} or {slot: [length, r]}, centred on center.
+func (p *yamlParser) parseProfileShape(n *yaml.Node, field string, prof *ProfileDecl) {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadShapeObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown profile shape key %q", key), formspec.UnknownKeyFix(key, cadShapeObj.Keys(), "cad"))
+			continue
+		}
+		switch key {
+		case "rect", "slot":
+			if prof.Shape != "" {
+				p.schemaErr(kn, kf, "a profile shape is one of rect, circle or slot", "")
+			}
+			prof.Shape = key
+			prof.Size, _ = p.parseVec2Expr(vn, kf)
+		case "circle":
+			if prof.Shape != "" {
+				p.schemaErr(kn, kf, "a profile shape is one of rect, circle or slot", "")
+			}
+			prof.Shape = key
+			prof.Radius = p.parseExpr(vn, kf)
+		case "radius":
+			if prof.Shape == "circle" {
+				p.schemaErr(kn, kf, "circle takes its radius as circle: r", "")
+				continue
+			}
+			prof.Radius = p.parseExpr(vn, kf)
+		case "center":
+			prof.HasCenter = true
+			prof.Center, _ = p.parseVec2Expr(vn, kf)
+		case "segments":
+			prof.Segments = p.parseExpr(vn, kf)
+		}
+	}
+	switch prof.Shape {
+	case "":
+		p.schemaErr(n, field, "profile mapping needs rect: [w, h], circle: r or slot: [length, r]", "or give the profile as a list of [x, y] points")
+	case "slot":
+		if prof.Radius.Set {
+			p.schemaErr(n, loaderr.Join(field, "radius"), "slot takes its radius as slot: [length, r]", "")
+		}
+	}
 }
 
 func (p *yamlParser) parseParamsMap(n *yaml.Node, field string) []ParamDecl {
@@ -1417,6 +1565,14 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 			if b, ok := p.parseBool(vn, kf); ok {
 				op.Smooth = &b
 			}
+		case "angle":
+			op.Angle = p.parseExpr(vn, kf)
+		case "angleDeg":
+			op.AngleDeg = p.parseExpr(vn, kf)
+		case "neutral":
+			op.Neutral = p.parseExpr(vn, kf)
+		case "clearance":
+			op.Clearance = p.parseExpr(vn, kf)
 		case "frame":
 			if f, ok := p.parseString(vn, kf); ok {
 				switch f {
@@ -1455,14 +1611,26 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		}
 	case "subsurf", "remesh":
 		// levels and resolution have defaults
+	case "draft":
+		if op.Angle.Set == op.AngleDeg.Set {
+			p.schemaErr(n, loaderr.Join(field, "angleDeg"), "draft requires one of angle or angleDeg", "")
+		}
+	case "hull":
+		// tools are optional: the part alone is hulled
 	case "union", "subtract", "intersect":
 		if len(op.Parts) == 0 {
 			p.schemaErr(n, loaderr.Join(field, "parts"), op.Op+" requires part: or parts:", "")
 		}
 	case "":
-		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, remesh, union, subtract, intersect)", "")
+		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, hull, union, subtract, intersect)", "")
 	default:
-		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, remesh, union, subtract or intersect")
+		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, remesh, draft, hull, union, subtract or intersect")
+	}
+	if op.Clearance.Set && op.Op != "union" && op.Op != "subtract" && op.Op != "intersect" {
+		p.schemaErr(n, loaderr.Join(field, "clearance"), "clearance grows the tools of union, subtract or intersect", "")
+	}
+	if (op.Angle.Set || op.AngleDeg.Set || op.Neutral.Set) && op.Op != "draft" {
+		p.schemaErr(n, field, "angle, angleDeg and neutral belong to draft", "")
 	}
 	return op, true
 }
