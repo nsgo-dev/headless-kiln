@@ -79,6 +79,9 @@ type sculptResult struct {
 	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid, triangles and area; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together, and MainSurface the main solid's own triangles and area when there are shells.
 	Shells      []scene.SculptShellInfo  `json:"shells,omitempty"`
 	MainSurface *scene.SculptSurfaceInfo `json:"mainSurface,omitempty"`
+	// Shapes lists the file's shapes, in file order, each written as the morph target of its name: the vertices it moves and how far, and what kiln found wrong with it. PreviewShape is the shape the -preview shows at full weight.
+	Shapes       []scene.SculptShapeInfo `json:"shapes,omitempty"`
+	PreviewShape string                  `json:"previewShape,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -105,6 +108,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		aoStrength    float64
 		asJSON        bool
 		pose          string
+		previewShape  string
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
@@ -112,6 +116,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&previewBy, "preview-by", "", "colour the -preview by the `owner` of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image")
 	fs.StringVar(&view, "view", "", "look at the -preview from the `preset` front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.StringVar(&previewShape, "preview-shape", "", "draw the -preview with the shape `name` from the file's shapes at full weight; the file still writes every shape at weight 0")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
 	fs.IntVar(&smoothIters, "smooth", 2, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
@@ -157,6 +162,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if previewBy != "" && preview == "" {
 			return usagef("-preview-by colours the -preview, so it needs -preview <file>")
+		}
+		if previewShape != "" && preview == "" {
+			return usagef("-preview-shape changes the -preview, so it needs -preview <file>")
 		}
 		var viewPreset string
 		var viewAz, viewEl float32
@@ -256,6 +264,27 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
 			return a.finish(asJSON, &doc, &doc.result)
+		}
+		shapes, err := scene.CompileSculptShapes(&sdoc, resolution, field)
+		if err != nil {
+			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		previewShapeIdx := -1
+		if previewShape != "" {
+			var names []string
+			for i, s := range shapes {
+				names = append(names, s.Name)
+				if s.Name == previewShape {
+					previewShapeIdx = i
+				}
+			}
+			if previewShapeIdx < 0 {
+				if len(names) == 0 {
+					return usagef("-preview-shape %q: %s declares no shapes", previewShape, inPath)
+				}
+				return usagef("-preview-shape %q: %s has no such shape; its shapes are %s", previewShape, inPath, strings.Join(names, ", "))
+			}
 		}
 		doc.Snaps = field.Snaps()
 		doc.Frames = field.Frames()
@@ -483,6 +512,27 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, d)
 			}
 		}
+		// The shapes' morph targets follow the final vertices, as the colours and weights do.
+		var morphs *scene.SculptMorphs
+		if len(shapes) > 0 {
+			if morphs, err = scene.MorphSculpt(sc, field, shapes, rep.Transform, raw); err != nil {
+				return err
+			}
+			sculptShapeCrossings(sc, morphs)
+			doc.Shapes = morphs.Shapes
+			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShapeDiagnostics(inPath, raw, morphs.Shapes)...)
+			if format != "glb" {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeSculptShapeDropped,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Object:   sdoc.Name,
+					Message:  fmt.Sprintf("%s: an .%s carries no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, len(shapes)),
+					Fix:      "write a .glb to keep them",
+				})
+			}
+		}
 		// Ownership is read on the final mesh, so a fragment or a buried primitive is what the file holds.
 		own, err := scene.AnalyzeSculptOwners(sc, field, rep.Transform, raw)
 		if err != nil {
@@ -509,6 +559,11 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if paint.GLBMaterialNames != nil {
 				if outBytes, err = scene.RenameGLBMaterials(outBytes, paint.GLBMaterialNames); err != nil {
+					return err
+				}
+			}
+			if morphs != nil {
+				if outBytes, err = scene.AppendGLBMorphTargets(outBytes, morphs.Names, morphs.Targets); err != nil {
 					return err
 				}
 			}
@@ -552,6 +607,19 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
 			}
 			if preview != "" {
+				// Owners are read at rest, where the field the mesh came from has them.
+				var ids [][]int32
+				var legend []scene.SculptLegendEntry
+				if previewBy != "" {
+					if ids, legend, err = own.View(sc, field, rep.Transform, raw, previewBy); err != nil {
+						return err
+					}
+				}
+				if previewShapeIdx >= 0 {
+					// The camera frames the mesh at rest, so previews of different shapes line up.
+					morphs.Apply(sc, previewShapeIdx, 1)
+					doc.PreviewShape = previewShape
+				}
 				aspect := float32(prevSz.W) / float32(prevSz.H)
 				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, aspect)
 				switch {
@@ -576,10 +644,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 						img, _ = render.RenderMatcap(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), render.MatcapClay)
 					}
 				} else {
-					ids, legend, err := own.View(sc, field, rep.Transform, raw, previewBy)
-					if err != nil {
-						return err
-					}
 					img, _ = render.RenderTinted(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H), func(_, p, _ int, idx [3]int) [3]uint8 {
 						return scene.SculptOwnerRGB(int(majorityOwner(ids[p], idx)))
 					})

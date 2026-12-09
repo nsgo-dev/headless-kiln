@@ -148,24 +148,8 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 			if !declared[strings.TrimSpace(fn)] {
 				return nil, sculptFieldErr(loaderr.Path("poses", pn, fn), "pose %q names unknown frame %q (declare it under frames)", pn, fn)
 			}
-			e := entries[fn]
-			for _, kv := range []struct {
-				key string
-				v   *[3]float64
-			}{{"pos", e.Pos}, {"rot", e.Rot}, {"x", e.X}, {"up", e.Up}, {"lookAt", e.LookAt}} {
-				if kv.v == nil {
-					continue
-				}
-				if err := checkFinite(loaderr.Path("poses", pn, fn, kv.key), kv.v[:]...); err != nil {
-					return nil, err
-				}
-			}
-			pf := func(key string) string { return loaderr.Path("poses", pn, fn, key) }
-			switch {
-			case e.Rot != nil && (e.X != nil || e.LookAt != nil):
-				return nil, sculptFieldErrFix(pf("rot"), "keep rot, or x or lookAt with up, not both", "rot and %s both set the frame's orientation", map[bool]string{true: "x", false: "lookAt"}[e.X != nil])
-			case e.Up != nil && e.X == nil && e.LookAt == nil:
-				return nil, sculptFieldErrFix(pf("up"), "add x or lookAt, which up goes with, or drop up", "up fixes the roll of a frame given by x or lookAt, so it needs one of them")
+			if err := checkFramePose(func(key string) string { return loaderr.Path("poses", pn, fn, key) }, entries[fn]); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -182,6 +166,14 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 		for fn, e := range p {
 			pose[strings.TrimSpace(fn)] = e
 		}
+	}
+	// A shape's frame changes apply over the pose, each orientation or position it sets replacing the pose's (sculpt_shape.go).
+	for fn, e := range doc.shapeFrames {
+		fn = strings.TrimSpace(fn)
+		if pose == nil {
+			pose = map[string]SculptFramePose{}
+		}
+		pose[fn] = overlayFramePose(pose[fn], e)
 	}
 
 	for i, f := range doc.Frames {
@@ -227,6 +219,9 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 			if e.X != nil || e.LookAt != nil {
 				rot, x, up, lookAt = [3]float64{}, e.X, e.Up, e.LookAt
 				axesField = func(key string) string { return loaderr.Path("poses", strings.TrimSpace(doc.Pose), name, key) }
+				if se, ok := doc.shapeFrames[name]; ok && (se.X != nil || se.LookAt != nil) {
+					axesField = func(key string) string { return loaderr.Join(doc.shapePath, "frames", name, key) }
+				}
 			}
 		}
 		var axes *[3][3]float64
@@ -267,6 +262,42 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 		fr.list = append(fr.list, sculptFrame{name: name, parent: parent, world: local})
 	}
 	return fr, nil
+}
+
+// checkFramePose checks one frame's entry in a pose or shape, field naming its keys: every vector finite, and an orientation given once.
+func checkFramePose(field func(string) string, e SculptFramePose) error {
+	for _, kv := range []struct {
+		key string
+		v   *[3]float64
+	}{{"pos", e.Pos}, {"rot", e.Rot}, {"x", e.X}, {"up", e.Up}, {"lookAt", e.LookAt}} {
+		if kv.v == nil {
+			continue
+		}
+		if err := checkFinite(field(kv.key), kv.v[:]...); err != nil {
+			return err
+		}
+	}
+	switch {
+	case e.Rot != nil && (e.X != nil || e.LookAt != nil):
+		return sculptFieldErrFix(field("rot"), "keep rot, or x or lookAt with up, not both", "rot and %s both set the frame's orientation", map[bool]string{true: "x", false: "lookAt"}[e.X != nil])
+	case e.Up != nil && e.X == nil && e.LookAt == nil:
+		return sculptFieldErrFix(field("up"), "add x or lookAt, which up goes with, or drop up", "up fixes the roll of a frame given by x or lookAt, so it needs one of them")
+	}
+	return nil
+}
+
+// overlayFramePose is the pose entry e applied over base: its pos replaces base's, and its orientation, a rot or an x or lookAt with up, replaces base's.
+func overlayFramePose(base, e SculptFramePose) SculptFramePose {
+	if e.Pos != nil {
+		base.Pos = e.Pos
+	}
+	switch {
+	case e.Rot != nil:
+		base.Rot, base.X, base.Up, base.LookAt = e.Rot, nil, nil, nil
+	case e.X != nil || e.LookAt != nil:
+		base.Rot, base.X, base.Up, base.LookAt = nil, e.X, e.Up, e.LookAt
+	}
+	return base
 }
 
 // composeXform is the transform outer·inner, a point going through inner and then outer, with inner's colour fade; nil inner is the identity. When outer is the identity it returns inner itself, so a primitive in an identity frame keeps the authored geometry bit for bit.

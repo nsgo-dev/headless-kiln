@@ -406,6 +406,17 @@ func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, 
 		return nil, sdiags, false, err
 	}
 	sc, field := cs.sc, cs.field
+	if cs.shapes > 0 {
+		sdiags = append(sdiags, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeSculptShapeDropped,
+			Stage:    diag.StageExport,
+			File:     srcPath,
+			Object:   part.ID,
+			Message:  fmt.Sprintf("part %q: an assembly merges its parts without morph targets, so it leaves out the sculpt's %d shapes", part.ID, cs.shapes),
+			Fix:      "build the sculpt with kiln sculpt and place its .glb in the scene as an object of its own",
+		})
+	}
 
 	needUV := part.BakePBR || part.Material != ""
 	atlasSize := part.TexSize

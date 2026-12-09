@@ -452,6 +452,7 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `groups` | Optional blend groups, each a `name`, an `op` (`union`, the default, `subtract` or `intersect`), a `k` (the document's `smoothness` when absent) and a `colorBlend`, which say how the group as a whole joins the sculpt, a `frame` for the members that set none, and a `detail` that moves its whole surface ([Surface detail](#surface-detail)); primitives join one with `group`. A union group can instead be a surface of its own with `surface: separate` (`fused`, the default, folds it into the sculpt's surface), as one shell of the whole group or, with `shells: member`, one shell per member, sampled at its own `resolution` (12 to 1024, the document's when absent) and smoothed by its own `smooth` (0 to 50 Taubin iterations, 0 when absent). At most 256; see [Blend groups](#blend-groups) and [Separate shells](#separate-shells). |
 | `frames` | Optional local coordinate systems, each a `name`, a `parent` naming a frame listed before it, a `pos`, a `rot` and a uniform `scale`, that primitives, groups and bones are written in with `frame`. At most 256; see [Frames and poses](#frames-and-poses). |
 | `poses` | Optional named poses, each a map of frame names to the `rot` and `pos` that replace the frame's own while `kiln sculpt -pose <name>` builds the mesh. |
+| `shapes` | Optional shape keys, each a named change to frames and primitives that the `.glb` carries as a morph target. At most 64; see [Shape keys](#shape-keys). |
 | `profiles` | Optional named tube profiles, each a `name` and any of `radius`, `width`, `twist`, `section` and `edge`, that a tube written with `from` takes with `profile`; one named `leaf`, `quill`, `horn` or `blade` replaces the built-in profile of that name. At most 256; see [Tubes and ribbons](#tubes-and-ribbons). |
 | `detail` | Optional document-level surface detail layers (at most 4) that move the whole sculpt's folded surface in sculpt space; see [Surface detail](#surface-detail). |
 | `primitives` | The shapes, combined in order into one solid. |
@@ -1222,6 +1223,98 @@ primitives:
 - When `aoDarken > 0` and AO is baked, `-color-texture auto` automatically bakes a base-colour texture with linear crevice darkening applied before sRGB encoding.
 - `-json` reports `aoMap` (`size`, `coverage`, `radius`, `strength`, `meanAO`, `minAO`, `packedInORM`) and `ormMap` (`size`, `coverage`, `meanRoughness`, `meanMetallic`, `meanCurvature`, `hasAO`). All explicit map sizes across `-color-texture`, `-normal-map`, `-ao-map` and `-orm-map` must agree, and exporting a sculpt with AO/ORM settings to `.obj` or `.stl` reports `export-attribute-dropped`.
 
+### Shape keys
+
+A blink, a smile or an open jaw that an animation dials in by weight is a shape: a named change to the sculpt's frames and primitives, which `kiln sculpt` writes into the `.glb` as a morph target of the same name, at weight 0. Here the lids grow down over the eyes and the jaw frame turns open:
+
+<!-- kiln: face.sculpt.yaml -->
+```yaml
+version: 1
+name: face
+resolution: 64
+smoothness: 0.02
+color: '#d9b89c'
+mirror: x
+frames:
+  - {name: jaw, pos: [0, 0.03, 0.02]}
+primitives:
+  - {name: head, shape: ellipsoid, pos: [0, 0.1, 0], radii: [0.1, 0.12, 0.11]}
+  - {name: eye, shape: sphere, pos: [0.04, 0.13, 0.09], radius: 0.022, color: '#f4f4f0', k: 0.004}
+  - {name: lid, shape: ellipsoid, pos: [0.04, 0.145, 0.088], rot: [-0.5, 0, 0], radii: [0.028, 0.012, 0.026], k: 0.004}
+  - {name: chin, shape: ellipsoid, frame: jaw, pos: [0, -0.01, 0.06], radii: [0.06, 0.03, 0.045]}
+shapes:
+  - name: blink
+    primitives:
+      lid: {radii: [0.028, 0.03, 0.026], move: [0, -0.01, 0.003]}
+  - name: jawOpen
+    frames:
+      jaw: {rot: [0.25, 0, 0]}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `name` | The morph target's name, made of letters, digits, `_`, `.` and `-` and unique among the shapes; required. |
+| `frames` | Frame names mapped to the `pos` and `rot` (or `x`, `up` and `lookAt`) that replace the frame's own, applied over any `-pose` as a pose's entries are over the frame. |
+| `primitives` | Primitive `name`s mapped to the change: `move` is added to the primitive's `pos`, a capsule's `a` and `b`, or a tube's points or `from` and `to`, in the coordinates the primitive is written in; any of `pos`, `rot`, `radius`, `radiusB`, `tubeRadius`, `radii`, `size`, `round`, `a`, `b` and `k` that shape the primitive's surface replace its own (a tube takes `move`, `rot` and `k`). |
+
+The mesh is built once, from the sculpt as written; the shapes never change its vertices, only add targets to them. For each shape kiln compiles the sculpt with the shape applied, so snaps, mirrors and frames follow the change, and carries every final vertex onto that surface: first with the primitives the shape moves or turns, blended by how much each shapes the surface at the vertex over a band at least as wide as the farthest the primitive travels, then onto the shape's surface by Newton steps along its gradient. The offset is the change between the vertex's places on the two surfaces, so smoothing, decimation and the split by material carry over, the normal turns with the surface, and a vertex the shape does not reach keeps an offset of exactly 0. glTF applies morph targets before skinning, so a shape and a bone pose combine.
+
+- A shape moves and reshapes what is there. One that adds or removes a piece, or opens or closes a hole, cannot be followed by the same vertices, and one that pushes a part through another folds the surface; `sculpt-shape-unmatched` and `sculpt-shape-self-intersect` report them, and `sculpt-shape-no-effect` a shape that moves nothing, such as one changing a buried primitive or moving a snapped one, which snaps back.
+- A mirrored primitive changes on both sides; a wink needs `mirror: false` and a primitive for each eye.
+- `-json` lists under `shapes` each shape's `vertices` moved and `maxMove`, and `-preview-shape <name>` draws the preview with that shape at full weight, framed as at rest.
+- Only a `.glb` carries morph targets: another format, or a sculpt merged into an assembly, leaves the shapes out with `sculpt-shape-dropped`.
+- A shape without a name or named twice, one that changes nothing, names a frame or primitive the sculpt lacks, changes a paint primitive or a key the primitive's shape does not read, and a change the sculpt cannot compile (named as the shape's) are each an error on the line at fault.
+
+A scene sets a weight with `morphWeights` on the object, and a cutscene keys it as `morph.<name>`:
+
+<!-- kiln: face.scene.yaml -->
+```yaml
+version: 4
+name: Face
+layers:
+  - name: stage
+    objects:
+      - id: view
+        "y": 0.13
+        posZ: 0.42
+        camera:
+          fov: 30
+          current: true
+      - id: key
+        "y": 2
+        posZ: 2
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: face
+        model: face.glb
+        morphWeights: {jawOpen: 0.3}
+```
+
+<!-- kiln: blink.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 0.4
+tracks:
+  - property: morph.blink
+    keys: [{time: 0, value: 0}, {time: 0.15, value: 1}, {time: 0.4, value: 0}]
+```
+
+<!-- kiln: blink.cutscene.yaml scene=face.scene.yaml -->
+```yaml
+version: 2
+kind: timeline
+scene: face.scene.yaml
+length: 400ms
+tracks:
+  - id: blink
+    kind: animation
+    target: face
+    clips:
+      - {start: 0s, duration: 400ms, animation: blink.animation.yaml}
+```
+
 ### Rigging a sculpt
 
 With `bones`, `kiln sculpt` writes a skinned `.glb`: a joint node per bone, named by the bone, under the mesh's root, and a glTF skin binding every vertex to at most four bones.
@@ -1859,6 +1952,10 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-sharp-unused` | build | info | A sculpt primitive sets `sharp: true`, but no vertex near its surface came out on a crease or corner, so `sharp` changes nothing: it joins the solid with a `k` above 0 (its own, or the document's `smoothness` when it sets none), its surface meets nothing at an angle and has no edge the resolution resolves, a later primitive or group with a `k` above 0 rounds it, or a box `round` wider than about two voxels makes its edges round. The fix is `k: 0` on the primitive for a crisp join, a smaller `round`, a higher resolution, or dropping `sharp` where the shape is meant to be smooth. |
 | `sculpt-detail-undersampled` | build | warning | A sculpt's detail layer is finer than the grid samples: its `scale` spans fewer than 4 voxels, or its finest octave fewer than 2, so the mesh aliases it into blotches or loses it. The fix names the resolution that samples it, or a larger `scale`. |
 | `sculpt-detail-unbaked` | export | warning | A sculpt has `layer: normal` detail layers, but `-normal-map off` or an `.obj` or `.stl` output baked no normal map, so the output shows none of them. The fix is a `.glb` with `-normal-map auto` or a size, or `layer: mesh`. |
+| `sculpt-shape-no-effect` | build | warning | A shape's morph target moves no vertex of the mesh by more than a hundredth of a voxel: it changes a primitive whose surface does not show, a buried or cut-away one, or moves a snapped primitive, which snaps back. |
+| `sculpt-shape-unmatched` | build | warning | Some vertices found no surface of a shape near where its moving primitives carry them, so its target leaves them off that surface: the shape adds, removes, splits or joins pieces, which the same vertices cannot follow. |
+| `sculpt-shape-self-intersect` | build | warning | A shape at full weight makes triangle pairs of the mesh cross that do not cross at rest, folding the surface where a part is pushed through another; the message counts them and gives a point where two cross. |
+| `sculpt-shape-dropped` | export | warning | A sculpt's shapes are left out: the output is not a `.glb`, which alone carries morph targets, or the sculpt is merged into an assembly. |
 | `sculpt-normal-map-coarse` | export | warning | The normal map `kiln sculpt` baked spans a `layer: normal` detail layer's finest octave with fewer than 2 texels on the surface the layer moves, so the map aliases it into noise; a small part gets few texels, as every chart gets the same texels per metre. The fix names the `-normal-map` size that carries it, or is a coarser layer or a mesh layer. |
 | `sculpt-normal-map-miss` | export | warning | More than 1% of the texels of the normal map `kiln sculpt` baked found no surface along the mesh normal within the cage, so they show the nearest surface's normal, which can be the wrong side of a thin part. The fix is to decimate less or raise the resolution, so the mesh stays near the surface. |
 | `sculpt-empty-group` | build | warning | A sculpt declares a blend group no primitive joins with `group`, so the group changes nothing. The fix is `group: <name>` on the primitives that belong to it, or dropping the group. |

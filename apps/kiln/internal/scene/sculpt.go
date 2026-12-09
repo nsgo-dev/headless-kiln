@@ -62,8 +62,13 @@ type SculptDoc struct {
 	Profiles []SculptTubeProfile `yaml:"profiles"`
 	// Detail moves the whole sculpt's folded surface by noise, cellular patterns or stripes evaluated in sculpt space (sculpt_detail.go).
 	Detail []SculptDetail `yaml:"detail"`
+	// Shapes are named shape keys, each a change to frames and primitives that kiln sculpt writes as a morph target of the mesh (sculpt_shape.go).
+	Shapes []SculptShape `yaml:"shapes"`
 	// Pose names the entry of Poses CompileSculpt applies ("" for none), set by kiln sculpt -pose rather than by the file.
 	Pose string `yaml:"-"`
+	// shapeFrames are the frame changes of the shape this document is a copy for, applied over Pose, and shapePath that shape's field path; both empty outside CompileSculptShapes.
+	shapeFrames map[string]SculptFramePose
+	shapePath   string
 }
 
 // SculptMaxGroups is the most blend groups a sculpt declares.

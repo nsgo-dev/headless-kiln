@@ -56,6 +56,10 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptDoc.primitives":         {Required: true, Doc: "folded in order"},
 	"SculptDoc.profiles":           {Doc: "tube profiles"},
 	"SculptDoc.detail":             {Doc: "at most 4 per owner"},
+	"SculptDoc.shapes":             {Doc: "morph targets"},
+	"SculptShape":                  {Doc: "A morph target: frames as in a pose, primitives by name."},
+	"SculptShape.name":             {Required: true},
+	"SculptShapeEdit":              {Doc: "Replaces the keys it sets; move adds to pos, a, b, points."},
 
 	"SculptMaterial":                {Doc: "Unset keys fall back to the file's."},
 	"SculptMaterial.name":           {Required: true},
