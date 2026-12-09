@@ -186,7 +186,7 @@ func init() {
 			"Axes: +Y up, +Z front, +X right; lengths in units; rotations right-handed. revolve, loft and sweep keep coordinates as written; other primitives are centred on the origin, axis Y, first rim vertex on +X. Top-level parts are separate meshes.",
 			"Types: s string, b bool, i integer, n number, e number or expression string over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + strings.Join(exprFuncs, " ") + "), v2 [e,e], v3 [e,e,e]; variant keys are e unless typed. Angles rad, *Deg keys degrees. ! required, =default, a|b alias or choice.",
 			"Part order: ops (unmoved local space; a group's apply per child), scale, mirror, rot, move, on, align, pattern. on/align target earlier siblings. Tools of one boolean are unioned; extend them past faces they cut, never coplanar.",
-			"Selectors: a name, a list (union) or a filter mapping. Faces: top/bottom face +Y/-Y, sides are vertical; edges: top_rim/bottom_rim border a top/bottom face, outer_rim an outer side. openTop opens the +Y face.",
+			"Selectors: a name, a list (union) or a filter mapping. Faces: top/bottom face +Y/-Y, sides are vertical; edges: top_rim/bottom_rim border a top/bottom face, outer_rim an outer side; subtract walls are inner, never outer_rim. openTop opens the +Y face.",
 		},
 		Root: cadDocObj,
 		Example: `version: 1
