@@ -485,6 +485,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-target-tris N` |  | QEM decimation target triangle count N per mesh part (excludes -decimate and -lods) |
 | `-twist axis:degrees` |  | twist geometry smoothly around axis:degrees (e.g. y:90) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts and replace UVs/UV2s; refused on parts whose material samples texture maps through UVs |
+| `-uv-size texels` | `1024` | with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model |
 
 ## kiln sculpt
 
@@ -538,6 +539,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh |
+| `-uv-size texels` | `1024` | with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model |
 
 ## kiln assemble
 
