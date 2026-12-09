@@ -19,7 +19,7 @@ import (
 // viewsCommand renders a Blender-style multi-angle orthographic + isometric turnaround sheet of a scene or target object.
 var viewsCommand = &command{
 	name:    "views",
-	args:    "<scene.yaml>",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
 	summary: "Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso)",
 	define:  defineViews,
 }

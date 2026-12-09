@@ -70,7 +70,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `init` | Scaffold a `character`, `prop`, `scene` or `sculpt` project. |
 | `check` | Validate scenes, animations, game-asset budgets, clearances, wall thickness and 3D printability for FDM, SLA or SLS; exits 1 on errors. |
 | `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, printability, skins, topology and recognised features (planes, bores, bosses, symmetry, genus) of scenes, sculpts, CAD models, assemblies and imported models. |
-| `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
+| `render`, `frames` | Render stills of scenes or model files, or sequences, with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
 | `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |

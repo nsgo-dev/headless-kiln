@@ -763,6 +763,7 @@ func sculptStem(path string) string {
 
 // modelFlags are the flags kiln inspect and check take for a model file; every other flag needs a scene.
 var modelFlags = map[string]bool{
+	"budget": true, "max-tris": true, "max-materials": true, "max-bones": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 	"print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
@@ -855,7 +856,7 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
-func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup) error {
+func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget scene.BudgetOptions) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -878,7 +879,40 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 				return err
 			}
 		}
+		if budget.Active() {
+			if doc.Diagnostics, err = modelBudgetFindings(path, m.sc, budget, doc.Diagnostics); err != nil {
+				return err
+			}
+		}
 	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, nil)
+}
+
+// modelBudgetFindings returns ds with path held to a game-asset budget. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles and the bones its skin; an imported model is measured as loaded, in sc. When that build fails, its errors that ds lacks are added instead.
+func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
+	if name, _ := modelBuilder(path); name != "" {
+		built, bds, err := loadModelGLB(path)
+		if err != nil {
+			return ds, err
+		}
+		if built == nil {
+			have := make(map[string]bool, len(ds))
+			for _, d := range ds {
+				have[d.String()] = true
+			}
+			for _, d := range bds {
+				if d.Severity == diag.Error && !have[d.String()] {
+					ds = append(ds, d)
+				}
+			}
+			return ds, nil
+		}
+		sc = built
+	}
+	for _, d := range scene.CheckBudget(sc, budget) {
+		d.File = path
+		ds = append(ds, d)
+	}
+	return ds, nil
 }

@@ -33,7 +33,7 @@ var inspectCommand = &command{
 var checkCommand = &command{
 	name:    "check",
 	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
-	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances and walls, and print the findings; exit 1 on any error",
+	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances, walls and budget, and print the findings; exit 1 on any error",
 	define:  defineCheck,
 }
 
@@ -416,9 +416,6 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if isModelFile(args[0]) {
-			return checkModel(a, fs, c, args[0], sf, ps)
-		}
 		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
 			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")
 		}
@@ -447,6 +444,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if requireGrounded {
 			bOpts.RequireGrounded = true
+		}
+		if isModelFile(args[0]) {
+			return checkModel(a, fs, c, args[0], sf, ps, bOpts)
 		}
 		if animContacts && c.anim == "" {
 			return usagef("-anim-contacts needs -anim, the cutscene to sweep")

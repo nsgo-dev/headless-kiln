@@ -331,7 +331,7 @@ func TestInspectCameraTrack(t *testing.T) {
 	}
 }
 
-// TestRefusesOtherKilnFiles checks that a cutscene, animation clip, sculpt or material passed where a scene is expected is a usage error that says what the file is and how to pass it, not a schema error for each of its top-level keys. Check and inspect measure a sculpt, so only render refuses it.
+// TestRefusesOtherKilnFiles checks that a cutscene, animation clip or material passed where a scene is expected is a usage error that says what the file is and how to pass it, not a schema error for each of its top-level keys.
 func TestRefusesOtherKilnFiles(t *testing.T) {
 	for _, tt := range []struct {
 		file, want string
@@ -339,8 +339,7 @@ func TestRefusesOtherKilnFiles(t *testing.T) {
 	}{
 		{"ride.cutscene.yaml", "is a cutscene, not a scene: pass it with -anim", []string{"check", "inspect"}},
 		{"spin.animation.yaml", "is an animation clip, not a scene", []string{"check", "inspect"}},
-		{"blob.sculpt.yaml", "is a sculpt, not a scene: run kiln sculpt", []string{"render"}},
-		{"Chrome.Material.yaml", "is a material, not a scene", []string{"check", "inspect"}},
+		{"Chrome.Material.yaml", "is a material, not a scene", []string{"check", "inspect", "render"}},
 	} {
 		path := filepath.Join(t.TempDir(), tt.file)
 		if err := os.WriteFile(path, []byte("version: 1\n"), 0o644); err != nil {
@@ -355,10 +354,3 @@ func TestRefusesOtherKilnFiles(t *testing.T) {
 	}
 }
 
-// TestInspectRefusesModelFile checks that passing a model file to render, which needs a scene, is a usage error that names kiln import, not a YAML parse error; inspect and check measure the model itself.
-func TestInspectRefusesModelFile(t *testing.T) {
-	code, _, stderr := runCapture(t, "render", "rig.glb", "-o", filepath.Join(t.TempDir(), "a.png"))
-	if code != ExitUsage || !strings.Contains(stderr, "kiln import") {
-		t.Errorf("kiln render rig.glb: exit %d, stderr %q; want a usage error naming kiln import", code, stderr)
-	}
-}

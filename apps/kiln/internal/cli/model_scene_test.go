@@ -1,0 +1,99 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gametest"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// TestRenderModelFiles checks that render, views and turntable take a *.cad.yaml, a *.sculpt.yaml and an imported .glb directly, staged under studio lights through a 3/4 camera, and that the CAD render matches testdata/golden/model-cad.png.
+func TestRenderModelFiles(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := writeTestFile(t, filepath.Join(dir, "tube.cad.yaml"), tubeCAD)
+	sculptPath := filepath.Join("..", "..", "examples", "sculpt", "hard-surface.sculpt.yaml")
+	glbPath := filepath.Join("testdata", "assets-tiny.glb")
+	for _, path := range []string{cadPath, sculptPath, glbPath} {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "r.png")
+			code, stdout, stderr := runCapture(t, "render", path, "-size", "64x36", "-o", out, "-json")
+			if code != ExitOK {
+				t.Fatalf("render: exit %d, stderr %s", code, stderr)
+			}
+			var doc renderResult
+			decodeOne(t, stdout, &doc)
+			if hasDiagCode(doc.Diagnostics, diag.CodeNoLights) || hasDiagCode(doc.Diagnostics, diag.CodeEmptyRender) || hasDiagCode(doc.Diagnostics, diag.CodeNoCamera) {
+				t.Errorf("render findings: %+v", doc.Diagnostics)
+			}
+			if path == cadPath {
+				golden := filepath.Join("testdata", "golden", "model-cad.png")
+				got := readPNG(t, out)
+				if *update {
+					if err := gametest.WritePNG(golden, got); err != nil {
+						t.Fatal(err)
+					}
+				}
+				gametest.AssertGoldenTolerant(t, golden, got, pixelTolerance)
+			}
+			sheet := filepath.Join(t.TempDir(), "v.png")
+			if code, _, stderr := runCapture(t, "views", path, "-size", "32x24", "-o", sheet); code != ExitOK {
+				t.Fatalf("views: exit %d, stderr %s", code, stderr)
+			}
+			if _, err := os.Stat(sheet); err != nil {
+				t.Fatal(err)
+			}
+			frames := filepath.Join(t.TempDir(), "tt")
+			if code, _, stderr := runCapture(t, "turntable", path, "-size", "32x24", "-frames", "2", "-o", frames); code != ExitOK {
+				t.Fatalf("turntable: exit %d, stderr %s", code, stderr)
+			}
+		})
+	}
+}
+
+// TestRenderModelBuildErrors checks that a model file that does not build is reported with its own file and line, not as the temporary .glb kiln builds it to.
+func TestRenderModelBuildErrors(t *testing.T) {
+	path := writeTestFile(t, filepath.Join(t.TempDir(), "bad.cad.yaml"), "version: 1\nname: bad\nparts:\n  - name: a\n    primitive: nope\n")
+	code, stdout, _ := runCapture(t, "render", path, "-size", "32x18", "-o", filepath.Join(t.TempDir(), "a.png"), "-json")
+	var doc renderResult
+	decodeOne(t, stdout, &doc)
+	if code != ExitFailed || len(doc.Diagnostics) == 0 || doc.Diagnostics[0].File != path || doc.Diagnostics[0].Line == 0 {
+		t.Errorf("exit %d, diagnostics %+v; want an error at a line of %s", code, doc.Diagnostics, path)
+	}
+}
+
+// TestCheckModelBudget checks that check's asset budgets run on model files: an imported .glb as loaded, and a sculpt as the .glb kiln sculpt writes, whose triangles key decimates it below a limit its sampled surface exceeds.
+func TestCheckModelBudget(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := writeTestFile(t, filepath.Join(dir, "tube.cad.yaml"), tubeCAD)
+	code, stdout, stderr := runCapture(t, "check", cadPath, "-max-tris", "10")
+	if code != ExitFailed || !strings.Contains(stdout, cadPath+": error budget-exceeded: triangle count") {
+		t.Errorf("check -max-tris 10 (exit %d):\n%s%s", code, stdout, stderr)
+	}
+	if code, stdout, stderr := runCapture(t, "check", filepath.Join("testdata", "assets-tiny.glb"), "-budget", "mobile", "-require-watertight"); code != ExitOK {
+		t.Errorf("check assets-tiny.glb -budget mobile (exit %d):\n%s%s", code, stdout, stderr)
+	}
+	sculptPath := writeTestFile(t, filepath.Join(dir, "arm.sculpt.yaml"), budgetSculpt)
+	code, stdout, stderr = runCapture(t, "check", sculptPath, "-max-tris", "4500", "-max-bones", "2", "-max-materials", "2")
+	if code != ExitOK || strings.Contains(stdout, "budget-exceeded") {
+		t.Errorf("check arm.sculpt.yaml within budget (exit %d):\n%s%s", code, stdout, stderr)
+	}
+	code, stdout, _ = runCapture(t, "check", sculptPath, "-max-bones", "1")
+	if code != ExitFailed || !strings.Contains(stdout, "budget-exceeded") {
+		t.Errorf("check arm.sculpt.yaml -max-bones 1 (exit %d):\n%s", code, stdout)
+	}
+}
+
+func TestMCPRenderModel(t *testing.T) {
+	cs := mcpSession(t)
+	path := writeTestFile(t, filepath.Join(t.TempDir(), "tube.cad.yaml"), tubeCAD)
+	out := filepath.Join(t.TempDir(), "tube.png")
+	res, text := callTool(t, cs, "render", map[string]any{"path": path, "out": out, "image": true, "args": []string{"-size", "32x18"}})
+	if res.IsError {
+		t.Fatalf("isError: %s", text)
+	}
+	assertImageContent(t, res, out)
+}

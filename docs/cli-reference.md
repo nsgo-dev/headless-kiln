@@ -20,10 +20,10 @@ kiln init [flags] [dir]
 
 ## kiln render
 
-Render the scene, posed at -t or -frame when -anim is given, to one PNG.
+Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG.
 
 ```sh
-kiln render [flags] <scene.yaml>
+kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
 ```
 
 | Flag | Default | Description |
@@ -166,7 +166,7 @@ kiln frames [flags] <scene.yaml>
 Render a labelled multi-angle turnaround sheet (front, right, back, left, top, iso).
 
 ```sh
-kiln views [flags] <scene.yaml>
+kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
 ```
 
 | Flag | Default | Description |
@@ -205,7 +205,7 @@ kiln views [flags] <scene.yaml>
 Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4.
 
 ```sh
-kiln turntable [flags] <scene.yaml>
+kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
 ```
 
 | Flag | Default | Description |
@@ -788,7 +788,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 
 ## kiln check
 
-Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances and walls, and print the findings; exit 1 on any error.
+Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances, walls and budget, and print the findings; exit 1 on any error.
 
 ```sh
 kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
