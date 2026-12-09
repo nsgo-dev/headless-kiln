@@ -175,6 +175,8 @@ const (
 	csgWeldEps  = 1e-7
 	csgPlaneEps = 1e-7
 	csgCoplEps  = 1e-6
+	// csgCoplCos is the cosine above which two faces' normals count as parallel for coplanarity: a sub-triangle keeps its parent face's normal, so coplanar faces differ only by rounding, while facets of two nearly tangent curved surfaces meet at a degree or two and are told apart by winding.
+	csgCoplCos = 1 - 1e-6
 )
 
 type csgTri struct {
@@ -375,18 +377,21 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 
 	// 4. Conformally split touched triangles using 2D PSLG arrangement, then heal any
 	// residual edge T-junctions created by secondary 2D crossings.
-	splitA := healTJunctions(splitCSGTriangles(trisA, segsA, edgePtsA, welder), welder)
-	splitB := healTJunctions(splitCSGTriangles(trisB, segsB, edgePtsB, welder), welder)
+	seamA, seamB := make(map[EdgeKey]bool), make(map[EdgeKey]bool)
+	splitA := healTJunctions(splitCSGTriangles(trisA, segsA, edgePtsA, welder, seamA), welder, seamA)
+	splitB := healTJunctions(splitCSGTriangles(trisB, segsB, edgePtsB, welder, seamB), welder, seamB)
 
 	// 5. Classify every sub-triangle of A against B and every sub-triangle of B against A.
 	var kept []csgTri
-	for _, t := range splitA {
-		if classifyKeep(t, 0, bvhB, welder, op) {
+	keepA := classifyPatches(splitA, 0, bvhB, welder, op, seamA)
+	keepB := classifyPatches(splitB, 1, bvhA, welder, op, seamB)
+	for i, t := range splitA {
+		if keepA[i] {
 			kept = append(kept, t)
 		}
 	}
-	for _, t := range splitB {
-		if classifyKeep(t, 1, bvhA, welder, op) {
+	for i, t := range splitB {
+		if keepB[i] {
 			if op == BoolSubtract {
 				// Flip winding of inner cutter triangles for subtraction; the walls a cutter leaves are inner faces.
 				t.Tag = "inner"
@@ -501,27 +506,113 @@ func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMes
 	}
 }
 
-func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp) bool {
+// csgSliverDist is the distance, at normalized size, within which a sub-triangle's centroid is too close to the other operand's surface for its winding number to classify it: a sliver along a seam where two faces nearly touch, whose side is decided by rounding.
+const csgSliverDist = 1e-5
+
+// classifyPatches decides which sub-triangles of one operand to keep. Triangles joined by an edge that is not on the intersection seam lie on the same side of the other operand, so a triangle whose centroid is within csgSliverDist of the other surface takes the decision of the clearly classified triangles of its patch when they agree; otherwise, and for every other triangle, its own classification stands.
+func classifyPatches(tris []csgTri, src int, other *TriBVH, w *pointWelder, op BooleanOp, seam map[EdgeKey]bool) []bool {
+	keep := make([]bool, len(tris))
+	clear := make([]bool, len(tris))
+	var cands []int
+	for i, t := range tris {
+		var coplanar bool
+		keep[i], coplanar = classifyKeep(t, src, other, w, op)
+		clear[i] = coplanar
+		if !coplanar {
+			cent := w.pts[t.V[0]].Add(w.pts[t.V[1]]).Add(w.pts[t.V[2]]).Scale(1.0 / 3.0)
+			clear[i] = true
+			cands = other.QueryPoint(cent, csgSliverDist, cands[:0])
+			for _, ti := range cands {
+				ot := &other.tris[ti]
+				if pointTriDistSq(cent, ot.V[0], ot.V[1], ot.V[2]) <= csgSliverDist*csgSliverDist {
+					clear[i] = false
+					break
+				}
+			}
+		}
+	}
+	parent := make([]int, len(tris))
+	for i := range parent {
+		parent[i] = i
+	}
+	find := func(x int) int {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	owner := make(map[EdgeKey]int, len(tris)*3/2)
+	for i, t := range tris {
+		for e := range 3 {
+			k := MakeEdgeKey(t.V[e], t.V[(e+1)%3])
+			if seam[k] {
+				continue
+			}
+			if j, ok := owner[k]; ok {
+				if ri, rj := find(i), find(j); ri != rj {
+					parent[max(ri, rj)] = min(ri, rj)
+				}
+			} else {
+				owner[k] = i
+			}
+		}
+	}
+	// votes[root] has bit 1 when a clear triangle of the patch is kept and bit 2 when one is dropped.
+	votes := make(map[int]int)
+	for i := range tris {
+		if clear[i] {
+			bit := 2
+			if keep[i] {
+				bit = 1
+			}
+			votes[find(i)] |= bit
+		}
+	}
+	for i := range tris {
+		if clear[i] {
+			continue
+		}
+		switch votes[find(i)] {
+		case 1:
+			keep[i] = true
+		case 2:
+			keep[i] = false
+		}
+	}
+	return keep
+}
+
+// classifyKeep reports whether sub-triangle t of operand src is kept by op, and whether that was decided by t lying coplanar on the other operand's surface.
+func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp) (bool, bool) {
 	p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
 	cent := p0.Add(p1).Add(p2).Scale(1.0 / 3.0)
 
-	// Check if centroid lies coplanar on a triangle of the other mesh.
+	// Check if the triangle lies coplanar on a triangle of the other mesh: its centroid on that triangle and every vertex on its plane. The centroid alone is not enough: a sliver along the seam of two nearly tangent faces, such as two 128-sided cylinders of almost equal radius, has its centroid within tolerance of the other face while a vertex stands off it, and must be classified by winding instead.
+	onPlane := func(ot *BVHTri) bool {
+		for _, p := range [3]Vec3{p0, p1, p2} {
+			if math.Abs(p.Sub(ot.V[0]).Dot(ot.Normal)) > csgCoplEps {
+				return false
+			}
+		}
+		return true
+	}
 	cands := otherBVH.QueryPoint(cent, csgCoplEps*2, nil)
 	for _, ti := range cands {
 		ot := &otherBVH.tris[ti]
 		if pointTriDistSq(cent, ot.V[0], ot.V[1], ot.V[2]) <= csgCoplEps*csgCoplEps {
 			dot := t.Normal.Dot(ot.Normal)
-			if math.Abs(dot) > 0.999 {
+			if math.Abs(dot) > csgCoplCos && onPlane(ot) {
 				sameDir := dot > 0
 				if src == 1 {
 					// Coplanar faces are always resolved by A (src == 0) to prevent duplicates.
-					return false
+					return false, true
 				}
 				switch op {
 				case BoolUnion, BoolIntersect:
-					return sameDir
+					return sameDir, true
 				case BoolSubtract:
-					return !sameDir
+					return !sameDir, true
 				}
 			}
 		}
@@ -530,16 +621,16 @@ func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op Boolea
 	inside := otherBVH.WindingNumber(cent) > 0.5
 	switch op {
 	case BoolUnion:
-		return !inside
+		return !inside, false
 	case BoolIntersect:
-		return inside
+		return inside, false
 	case BoolSubtract:
 		if src == 0 {
-			return !inside
+			return !inside, false
 		}
-		return inside
+		return inside, false
 	default:
-		return false
+		return false, false
 	}
 }
 
@@ -759,9 +850,8 @@ func clipSegToTri2D(a, b Vec2, poly [3]Vec2) (Vec2, Vec2, bool) {
 	return ca, cb, true
 }
 
-// splitCSGTriangles conformally splits every triangle that has intersection segments
-// or boundary split points using a 2D PSLG arrangement.
-func splitCSGTriangles(tris []csgTri, segsMap map[int][]csgSeg, edgePtsMap map[int][]int, w *pointWelder) []csgTri {
+// splitCSGTriangles conformally splits every triangle that has intersection segments or boundary split points using a 2D PSLG arrangement, and adds the edges that lie along intersection segments to seam.
+func splitCSGTriangles(tris []csgTri, segsMap map[int][]csgSeg, edgePtsMap map[int][]int, w *pointWelder, seam map[EdgeKey]bool) []csgTri {
 	out := make([]csgTri, 0, len(tris))
 	for ti, t := range tris {
 		segs := segsMap[ti]
@@ -770,13 +860,13 @@ func splitCSGTriangles(tris []csgTri, segsMap map[int][]csgSeg, edgePtsMap map[i
 			out = append(out, t)
 			continue
 		}
-		subs := splitOneTriPSLG(t, segs, edgePts, w)
+		subs := splitOneTriPSLG(t, segs, edgePts, w, seam)
 		out = append(out, subs...)
 	}
 	return out
 }
 
-func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder) []csgTri {
+func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder, seam map[EdgeKey]bool) []csgTri {
 	p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
 	uAxis, vAxis := triFrame2D(p0, p1, t.Normal)
 	proj := func(p Vec3) Vec2 {
@@ -886,6 +976,8 @@ func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder) []c
 			ek := MakeEdgeKey(v0, v1)
 			if s.isEdge >= 0 {
 				origEdgeSegs[ek] = s.isEdge
+			} else {
+				seam[ek] = true
 			}
 			if !edgeMap[ek] {
 				edgeMap[ek] = true
@@ -1314,9 +1406,8 @@ func segsTouchOrCross2D(a0, a1, b0, b1 Vec2) bool {
 	return ok1 || ok2 || ok3 || ok4
 }
 
-// healTJunctions splits any triangle that has another mesh vertex lying strictly
-// on one of its 3 edges so shared edges remain 100% conformal with zero T-junctions.
-func healTJunctions(tris []csgTri, w *pointWelder) []csgTri {
+// healTJunctions splits any triangle edge that has no twin half-edge at a mesh vertex lying strictly on it, so shared edges remain conformal with zero T-junctions. An edge the mesh already pairs is never split: a sliver can leave a real vertex within tolerance of a paired edge, and splitting there would fold the triangles on both sides into zero-area caps that split each other back and forth.
+func healTJunctions(tris []csgTri, w *pointWelder, seam map[EdgeKey]bool) []csgTri {
 	if len(tris) == 0 {
 		return tris
 	}
@@ -1348,6 +1439,16 @@ func healTJunctions(tris []csgTri, w *pointWelder) []csgTri {
 			btris[i] = BVHTri{V: [3]Vec3{p0, p1, p2}, Normal: t.Normal, Bounds: bb, Index: i}
 		}
 		bvh := NewTriBVH(btris)
+		type halfEdge struct{ a, b int }
+		halfEdges := make(map[halfEdge]int, len(tris)*3)
+		for _, t := range tris {
+			for e := range 3 {
+				halfEdges[halfEdge{t.V[e], t.V[(e+1)%3]}]++
+			}
+		}
+		unpaired := func(a, b int) bool {
+			return halfEdges[halfEdge{a, b}] > halfEdges[halfEdge{b, a}]
+		}
 
 		// Find one T-junction vertex per triangle edge (if any).
 		type edgeSplit struct {
@@ -1368,6 +1469,9 @@ func healTJunctions(tris []csgTri, w *pointWelder) []csgTri {
 					continue
 				}
 				for e := range 3 {
+					if !unpaired(t.V[e], t.V[(e+1)%3]) {
+						continue
+					}
 					a := w.pts[t.V[e]]
 					b := w.pts[t.V[(e+1)%3]]
 					ab := b.Sub(a)
@@ -1397,6 +1501,10 @@ func healTJunctions(tris []csgTri, w *pointWelder) []csgTri {
 				continue
 			}
 			v0, v1, v2 := t.V[sp.edge], t.V[(sp.edge+1)%3], t.V[(sp.edge+2)%3]
+			if seam[MakeEdgeKey(v0, v1)] {
+				seam[MakeEdgeKey(v0, sp.vert)] = true
+				seam[MakeEdgeKey(sp.vert, v1)] = true
+			}
 			s0, s1, s2 := t.SharpEdge[sp.edge], t.SharpEdge[(sp.edge+1)%3], t.SharpEdge[(sp.edge+2)%3]
 			t1 := t
 			t1.V = [3]int{v0, sp.vert, v2}
