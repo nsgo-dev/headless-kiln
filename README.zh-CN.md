@@ -68,12 +68,13 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | --- | --- |
 | `init` | 生成 `character`、`prop`、`scene` 或 `sculpt` 起手项目。 |
 | `check` | 校验场景、动画、游戏资产预算、间隙、壁厚以及 FDM、SLA 或 SLS 的 3D 打印可行性；有错误时退出码为 1。 |
-| `inspect` | 以 JSON 输出场景、雕刻件、CAD 模型、组装件与导入模型的统计、包围盒、连通组、拾取、间隙、接触、截面、壁厚、打印可行性、蒙皮和拓扑审计。 |
+| `inspect` | 以 JSON 输出场景、雕刻件、CAD 模型、组装件与导入模型的统计、包围盒、连通组、拾取、间隙、接触、截面、壁厚、打印可行性、蒙皮、拓扑审计和识别出的几何特征（平面、孔、凸台、对称面、亏格）。 |
 | `render`、`frames` | 渲染静帧或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
 | `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj`、`.stl`、`.3mf` 与 `.step`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
+| `draw` | 输出带尺寸标注的 SVG 工程图：第三角投影视图、虚线隐藏线、孔与凸台标注和标题栏。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |

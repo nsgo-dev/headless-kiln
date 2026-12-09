@@ -68,12 +68,13 @@ Every command but `mcp` accepts `-json` and prints exactly one JSON document to 
 | --- | --- |
 | `init` | Scaffold a `character`, `prop`, `scene` or `sculpt` project. |
 | `check` | Validate scenes, animations, game-asset budgets, clearances, wall thickness and 3D printability for FDM, SLA or SLS; exits 1 on errors. |
-| `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, printability, skins and topology of scenes, sculpts, CAD models, assemblies and imported models. |
+| `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, printability, skins, topology and recognised features (planes, bores, bosses, symmetry, genus) of scenes, sculpts, CAD models, assemblies and imported models. |
 | `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj`, `.stl`, `.3mf` and `.step`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
+| `draw` | Write a dimensioned SVG engineering drawing: third-angle views with hidden lines, bore and boss callouts and a title block. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |

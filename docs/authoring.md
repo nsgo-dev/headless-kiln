@@ -1359,6 +1359,7 @@ parts:
   - Modifiers: `bevel` (`edges`, `width`, `segments`, `clamp`), `shell`/`solidify` (`thickness`, `openTop`, `openFaces`, `innerMaterial`), `inset` (`faces`, `amount`, `depth`, `material`, `sideMaterial`), `extrude` (`faces`, `distance`, `scale`, `material`, `sideMaterial`), and crease-aware Catmull-Clark `subsurf` (`levels` 1..4, `crease`, `smooth`).
   - Manifold booleans: `union`, `subtract`, and `intersect` with inline `part:` or `parts:` (including `pattern:` arrays such as bolt-hole rings batched in a single BVH pass, with `self` available for `on`/`align`).
 - `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls.
+- `kiln inspect -features` recognises each part's planar faces, cylindrical bores and bosses (through or blind), mirror symmetry planes and genus in the file's `units`, and `kiln draw` turns the part into a dimensioned third-angle SVG drawing in those units. Recognition needs at least 8 `segments` on a cylinder.
 
 ### Fit and manufacturability
 

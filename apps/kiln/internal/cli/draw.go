@@ -1,0 +1,149 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/draw"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var drawCommand = &command{
+	name:    "draw",
+	args:    "<file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model.glb>",
+	summary: "Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block",
+	define:  defineDraw,
+}
+
+// drawResult is the JSON document kiln draw -json writes.
+type drawResult struct {
+	result
+	Input string `json:"input"`
+	File  string `json:"file,omitempty"`
+	Units string `json:"units,omitempty"`
+	draw.Result
+}
+
+func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out, units, name, isolateStr, hideStr string
+		iso, asJSON                           bool
+	)
+	fs.StringVar(&out, "o", "", "output SVG `file` (default out/<name>.svg)")
+	fs.BoolVar(&iso, "iso", false, "add an isometric view, visible edges only")
+	fs.StringVar(&units, "units", "", "drawing `units`: mm, cm, in or m (default: a CAD file's declared units, else m)")
+	fs.StringVar(&name, "name", "", "`name` in the title block (default: the file's name)")
+	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to draw alone")
+	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to leave out")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("draw takes one file, got %d arguments", len(args))
+		}
+		path := args[0]
+		unitName, metres, err := modelUnits(path)
+		if err != nil {
+			return err
+		}
+		if units != "" {
+			s, ok := cad.UnitScale(units)
+			if !ok {
+				return usagef("-units must be mm, cm, in or m, got %q", units)
+			}
+			unitName, metres = strings.ToLower(strings.TrimSpace(units)), s
+		}
+		isoIDs, err := parseListFlag("-isolate", isolateStr)
+		if err != nil {
+			return err
+		}
+		hideIDs, err := parseListFlag("-hide", hideStr)
+		if err != nil {
+			return err
+		}
+		stem := drawStem(path)
+		if name == "" {
+			name = stem
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+".svg")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".svg") {
+			return usagef("-o %q must end with .svg", out)
+		}
+		sc, ds, err := loadDrawInput(path)
+		if err != nil {
+			return err
+		}
+		doc := drawResult{result: result{Version: jsonVersion, Command: "draw", Diagnostics: ds}, Input: path, Units: unitName}
+		if sc == nil || diag.HasErrors(ds) {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		restore, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restore()
+		inputs := featureInputs(sc, metres)
+		var all [][3]cad.Vec3
+		for _, in := range inputs {
+			all = append(all, in.Tris...)
+		}
+		mesh := features.Weld(all)
+		if len(mesh.Tris) == 0 {
+			doc.Error = "nothing to draw: no visible object has triangles"
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		rep := features.Analyze(unitName, inputs)
+		doc.Result = draw.Drawing(mesh, rep.Parts, draw.Options{Name: name, Units: unitName, Iso: iso})
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, doc.SVG); err != nil {
+			return err
+		}
+		doc.File = out
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (scale %s, %s)\n", out, doc.Scale, unitName)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// loadDrawInput builds any file kiln draws into a scene of its geometry. The scene is nil when a diagnostic is an error.
+func loadDrawInput(path string) (*scene.Scene, []diag.Diagnostic, error) {
+	if isModelFile(path) {
+		sc, ds, _, err := loadModelFile(path)
+		return sc, ds, err
+	}
+	if scene.IsScene2DFile(path) {
+		return nil, nil, usagef("%s is a 2D scene; kiln draw takes 3D scenes and models", path)
+	}
+	sc, ds, err := scene.Load(path, scene.LoadOptions{})
+	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+		return nil, ds, err
+	}
+	if sc == nil || sc.Built == nil {
+		return nil, ds, nil
+	}
+	return sc, ds, nil
+}
+
+// drawStem is the file's name without its directory, extension and kiln kind suffix: bracket.cad.yaml gives bracket.
+func drawStem(path string) string {
+	b := filepath.Base(path)
+	b = strings.TrimSuffix(b, filepath.Ext(b))
+	for _, kind := range []string{".cad", ".sculpt", ".assembly", ".scene"} {
+		if s, ok := strings.CutSuffix(b, kind); ok && s != "" {
+			return s
+		}
+	}
+	return b
+}
