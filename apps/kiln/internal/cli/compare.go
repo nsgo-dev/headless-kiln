@@ -875,7 +875,7 @@ func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []by
 		case part.Sculpt != "":
 			sc, pdiags, _, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), geomPart)
 		case part.CAD != "":
-			sc, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD))
+			sc, _, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD))
 		default:
 			sc, pdiags, _, err = loadBakeInput(resolvePartPath(part.Model))
 		}

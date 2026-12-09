@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -164,6 +165,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
+		surfaces := map[*scenemodel.Drawable]scene.DrawableSurfaces{}
 		partSummaries := make([]assemblePartSummary, 0, len(asmDoc.Parts))
 
 		for _, part := range asmDoc.Parts {
@@ -187,7 +189,9 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				kind = "cad"
 				srcRel = part.CAD
 				srcPath := resolvePartPath(part.CAD)
-				sc, pdiags, err = loadAssemblyCAD(srcPath)
+				var hints map[*scenemodel.Drawable]scene.DrawableSurfaces
+				sc, hints, pdiags, err = loadAssemblyCAD(srcPath)
+				maps.Copy(surfaces, hints)
 			default:
 				kind = "model"
 				srcRel = part.Model
@@ -270,7 +274,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				})
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, scene.SolidOptions{Name: asmDoc.Name})
+			outBytes, _, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, scene.SolidOptions{Name: asmDoc.Name, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}
@@ -448,7 +452,11 @@ func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, 
 	return sc, sdiags, skinned, nil
 }
 
-func loadAssemblyCAD(srcPath string) (*scene.Scene, []diag.Diagnostic, error) {
-	sc, _, ds, err := compileCADFile(srcPath)
-	return sc, ds, err
+func loadAssemblyCAD(srcPath string) (*scene.Scene, map[*scenemodel.Drawable]scene.DrawableSurfaces, []diag.Diagnostic, error) {
+	sc, asm, ds, err := compileCADFile(srcPath)
+	if sc == nil || err != nil {
+		return sc, nil, ds, err
+	}
+	sc, _, surfaces := buildCADSceneNamed(asm)
+	return sc, surfaces, ds, nil
 }
