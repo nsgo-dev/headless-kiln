@@ -73,7 +73,7 @@ func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 	}
 	nodeByName := assertUniqueNodeNames(t, gdoc)
 
-	// Hierarchy: one copy of every node; the roots are the layer, the world-space envelope-skinned body and the cutscene camera.
+	// Hierarchy: one copy of every node; the layer's node has the identity transform and draws nothing, so scenemodel.ExportGLB leaves it out and its objects are roots, beside the world-space envelope-skinned body and the cutscene camera.
 	if len(gdoc.Scenes) != 1 {
 		t.Fatalf("scenes = %d, want 1", len(gdoc.Scenes))
 	}
@@ -81,8 +81,8 @@ func TestSkinnedAndPBRGLBExportCLI(t *testing.T) {
 	for _, r := range gdoc.Scenes[0].Roots {
 		rootNames = append(rootNames, gdoc.Nodes[r].Name)
 	}
-	if !slices.Equal(rootNames, []string{"main", "body", "cutscene_camera"}) {
-		t.Errorf("scene roots = %v, want [main body cutscene_camera]", rootNames)
+	if !slices.Equal(rootNames, []string{"cam", "j_root", "body", "cutscene_camera"}) {
+		t.Errorf("scene roots = %v, want [cam j_root body cutscene_camera]", rootNames)
 	}
 	if len(gdoc.Skins) != 1 {
 		t.Fatalf("expected 1 glTF skin, got %d", len(gdoc.Skins))
@@ -392,11 +392,13 @@ layers:
 	for _, r := range gdoc.Scenes[0].Roots {
 		rootNames = append(rootNames, gdoc.Nodes[r].Name)
 	}
-	if !slices.Equal(rootNames, []string{"main", "second"}) {
-		t.Errorf("scene roots = %v, want the layers [main second] in document order", rootNames)
+	// Identity layer nodes are left out, so the objects are the roots, in document order.
+	if !slices.Equal(rootNames, []string{"box", "flat", "box2", "box3", "box4"}) {
+		t.Errorf("scene roots = %v, want the objects [box flat box2 box3 box4] in document order", rootNames)
 	}
-	if len(gdoc.Meshes) != 5 {
-		t.Errorf("meshes = %d, want one per object (5)", len(gdoc.Meshes))
+	// box and flat share their parts and material, so they share one glTF mesh.
+	if len(gdoc.Meshes) != 4 || gdoc.Nodes[byName["box"]].Mesh != gdoc.Nodes[byName["flat"]].Mesh {
+		t.Errorf("meshes = %d, box mesh %d, flat mesh %d; want 4 with box and flat sharing one", len(gdoc.Meshes), gdoc.Nodes[byName["box"]].Mesh, gdoc.Nodes[byName["flat"]].Mesh)
 	}
 	// A zero scale collapses the object in kiln's render, so it must not export as unit scale.
 	if s := gdoc.Nodes[byName["flat"]].Scale; s != (math3d.Vec3{}) {

@@ -367,7 +367,7 @@ func (s *Scene) selectBuiltCamera(id string) (diag.Diagnostic, bool) {
 	return diag.Diagnostic{}, true
 }
 
-// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. The object comes from the message's pinned prefix; CSG, material and model errors carry a *sceneformat.FieldError with the field's document path; for an error without one, the file a material or model error names is parsed from its message.
+// buildFailure is a scenemodel.Build error taken apart: the object Build was building and, inside it, the object and field the problem is about. The object comes from the *scenemodel.ObjectError Build returns; CSG, material and model errors carry a *sceneformat.FieldError with the field's document path; for an error without one, the file a material or model error names is parsed from its message.
 type buildFailure struct {
 	layer  string // the layer Build named, "" when the message has none
 	object string // the object Build named, which Load leaves out to retry; "" when the message names none
@@ -381,19 +381,21 @@ type buildFailure struct {
 const quoted = `("(?:[^"\\]|\\.)*")`
 
 var (
-	// buildPrefix matches the prefix scenemodel.Build puts on an object's error (scenemodel build.go: "scenemodel: layer %q object %q: %w").
-	buildPrefix = regexp.MustCompile(`^scenemodel: layer ` + quoted + ` object ` + quoted + `: `)
 	// materialPrefix and modelPrefix match the start of the wrapped error for a material or model file that fails (scenemodel build.go).
 	materialPrefix = regexp.MustCompile(`^material ` + quoted + `[: ]`)
 	modelPrefix    = regexp.MustCompile(`^model ` + quoted + `[: ]`)
 )
 
-// splitBuildError takes a scenemodel.Build error of doc apart. When the message does not have the object prefix, only detail is set.
+// splitBuildError takes a scenemodel.Build error of doc apart. When it is not a *scenemodel.ObjectError, only detail is set.
 func splitBuildError(doc *sceneformat.SceneDoc, err error) buildFailure {
-	return splitBuildErrorWith(buildPrefix, doc, err)
+	var oe *scenemodel.ObjectError
+	if !errors.As(err, &oe) {
+		return buildFailure{detail: err.Error()}
+	}
+	return locateBuildFailure(doc, err, buildFailure{layer: oe.Layer, object: oe.Object, detail: oe.Err.Error()})
 }
 
-// splitBuildErrorWith is splitBuildError for a builder whose object prefix prefix matches.
+// splitBuildErrorWith is splitBuildError for a builder whose object prefix prefix matches, sceneformat.Build's for a 2D scene.
 func splitBuildErrorWith(prefix *regexp.Regexp, doc *sceneformat.SceneDoc, err error) buildFailure {
 	msg := err.Error()
 	m := prefix.FindStringSubmatch(msg)
@@ -405,7 +407,12 @@ func splitBuildErrorWith(prefix *regexp.Regexp, doc *sceneformat.SceneDoc, err e
 	if err1 != nil || err2 != nil {
 		return buildFailure{detail: msg}
 	}
-	f := buildFailure{layer: layer, object: object, detail: msg[len(m[0]):]}
+	return locateBuildFailure(doc, err, buildFailure{layer: layer, object: object, detail: msg[len(m[0]):]})
+}
+
+// locateBuildFailure fills in f, whose layer, object and detail are set, from err: the object and field a *sceneformat.FieldError in it names, or else the material or model file its detail names.
+func locateBuildFailure(doc *sceneformat.SceneDoc, err error, f buildFailure) buildFailure {
+	object := f.object
 	var fe *sceneformat.FieldError
 	if errors.As(err, &fe) {
 		o, field := fieldAt(doc, fe.Path)
