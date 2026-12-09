@@ -5,3 +5,6 @@
 ._*
 Thumbs.db
 desktop.ini
+
+# Recorded fixtures, which a global *.gz ignore would otherwise drop.
+!apps/kiln/internal/assets/testdata/*.gz

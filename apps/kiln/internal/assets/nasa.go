@@ -2,8 +2,11 @@ package assets
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strings"
 )
@@ -57,8 +60,9 @@ func (NASA) tree(ctx context.Context, c *Client) ([]*nasaEntry, error) {
 			Size int64  `json:"size"`
 		} `json:"tree"`
 	}
-	if err := c.getJSON(ctx, nasaRepo, nil, true, &t); err != nil {
-		return nil, err
+	auth, env := githubAuth()
+	if err := c.getJSON(ctx, nasaRepo, auth, true, &t); err != nil {
+		return nil, githubError(err, env)
 	}
 	byDir := map[string]*nasaEntry{}
 	var out []*nasaEntry
@@ -87,6 +91,35 @@ func (NASA) tree(ctx context.Context, c *Client) ([]*nasaEntry, error) {
 		}
 	}
 	return out, nil
+}
+
+// githubEnv are the variables GitHub's own tools read a token from, in the order kiln looks.
+var githubEnv = []string{"GITHUB_TOKEN", "GH_TOKEN"}
+
+// githubAuth returns the token in the first githubEnv variable that is set, as the header for GitHub's API, and that variable's name; with none set it returns nil and "". The token raises GitHub's limit of 60 unauthenticated requests an hour; it goes only to the API (getJSON keys its cache by URL alone) and appears in no message.
+func githubAuth() (*Auth, string) {
+	for _, env := range githubEnv {
+		if tok := strings.TrimSpace(os.Getenv(env)); tok != "" {
+			return &Auth{Header: map[string]string{"Authorization": "Bearer " + tok}}, env
+		}
+	}
+	return nil, ""
+}
+
+// githubError explains a GitHub API failure that the user can act on: a spent rate limit, or a token GitHub refuses. GitHub's own message is left out, as it names the caller's IP address.
+func githubError(err error, env string) error {
+	se, ok := errors.AsType[*statusError](err)
+	switch {
+	case !ok:
+		return err
+	case se.RateLimited && env == "":
+		return fmt.Errorf("nasa: GitHub's API rate limit for unauthenticated requests is used up, so NASA's file list could not be read: set GITHUB_TOKEN (or GH_TOKEN) to a GitHub token to raise the limit, or retry later")
+	case se.RateLimited:
+		return fmt.Errorf("nasa: GitHub's API rate limit for the token in %s is used up, so NASA's file list could not be read: retry later", env)
+	case se.Status == http.StatusUnauthorized && env != "":
+		return fmt.Errorf("nasa: GitHub refused the token in %s (HTTP 401): correct or unset it", env)
+	}
+	return err
 }
 
 // escapePath escapes each element of a slash-separated path for a URL.

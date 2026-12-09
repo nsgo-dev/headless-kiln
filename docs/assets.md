@@ -45,7 +45,7 @@ NSGo Game's `hdr` sky reads Radiance `.hdr` files only; ambientCG ships its HDRI
 
 - Poly Haven's API terms ask clients to name themselves and to credit Poly Haven; kiln sends a User-Agent naming kiln, and the attribution line credits it.
 - Sketchfab search works without a token; downloads need one. Only models Sketchfab marks downloadable are listed.
-- NASA's models are public domain, but NASA's insignia and logos on them are restricted by its media usage guidelines.
+- NASA's models are public domain, but NASA's insignia and logos on them are restricted by its media usage guidelines. Its file list comes from GitHub's API, which allows 60 unauthenticated requests an hour; a token in `GITHUB_TOKEN` or `GH_TOKEN` raises that.
 - Objaverse is a dataset (ODC-By) of Sketchfab models, each under its own licence. Its metadata comes in 160 shards; a search indexes a few more each run into the cache and says how much it covered.
 - Gazebo Fuel models are Z-up, so they import lying on their side until rotated.
 

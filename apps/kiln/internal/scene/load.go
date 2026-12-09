@@ -464,6 +464,14 @@ func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f buildFailure, err error) 
 				ref := filepath.ToSlash(pe.Path)
 				d.Message = fmt.Sprintf("%s file %q references %q, which does not exist", what, f.asset, ref)
 				d.Fix = fmt.Sprintf("create %q, or correct the uri in %q that names it", ref, f.asset)
+				// An OBJ names its textures in its .mtl, not in itself, so the finding points at the .mtl line NSGo Game's importer reports (gltf importmodel.go).
+				if m := objTextureRef(err.Error(), pe.Path); m != nil {
+					d.Message = fmt.Sprintf("%s file %q uses material library %q, whose map_Kd on line %s names %q, which does not exist", what, f.asset, m[1], m[2], ref)
+					d.Fix = fmt.Sprintf("create %q, or correct the map_Kd path on line %s of %q: it is relative to the .mtl's directory", ref, m[2], m[1])
+				} else if objMtllibRef(err.Error(), pe.Path) {
+					d.Message = fmt.Sprintf("%s file %q names material library %q in its mtllib line, which does not exist", what, f.asset, ref)
+					d.Fix = fmt.Sprintf("create %q, or correct the mtllib line in %q: it is relative to the .obj's directory", ref, f.asset)
+				}
 			}
 		}
 	}
@@ -485,6 +493,16 @@ func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f buildFailure, err error) 
 		d.Field, d.Line, d.Column = s.Locate(at, "")
 	}
 	return d
+}
+
+// objTextureRef matches the OBJ importer's error for a map_Kd image at ref that fails to load, returning the .mtl path and line as m[1] and m[2], or nil.
+func objTextureRef(msg, ref string) []string {
+	return regexp.MustCompile(`MTL (.+) line (\d+): map_Kd ` + regexp.QuoteMeta(ref) + `: `).FindStringSubmatch(msg)
+}
+
+// objMtllibRef reports whether msg is the OBJ importer's error for the material library at ref failing to load.
+func objMtllibRef(msg, ref string) bool {
+	return strings.Contains(msg, ": mtllib "+ref+": ")
 }
 
 // spells reports whether the file writes field on the object id.

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -323,5 +324,52 @@ func TestMissingLabelFont(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("no missing-asset diagnostic:\n%s", dump(ds))
+	}
+}
+
+// TestMissingOBJTexture checks that an OBJ whose .mtl names a missing texture, or that names a missing .mtl, is reported as missing-asset naming the file that is missing and the file and line that name it.
+func TestMissingOBJTexture(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		files map[string]string
+		want  []string
+	}{
+		{"texture", map[string]string{"models/box.mtl": "newmtl m\nKd 1 1 1\nmap_Kd tex/missing.png\n"}, []string{`material library "models/box.mtl"`, "line 3", `"models/tex/missing.png"`}},
+		{"mtllib", nil, []string{`material library "models/box.mtl"`, "mtllib"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			files := map[string]string{
+				"models/box.obj": "mtllib box.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl m\nf 1/1 2/2 3/3\n",
+				"s.scene.yaml":   "version: 4\nname: S\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        posZ: 4\n        camera:\n          current: true\n      - id: thing\n        model: models/box.obj\n",
+			}
+			maps.Copy(files, tt.files)
+			for name, body := range files {
+				p := filepath.Join(dir, filepath.FromSlash(name))
+				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, ds, err := Load(filepath.Join(dir, "s.scene.yaml"), LoadOptions{})
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			i := slices.IndexFunc(ds, func(d diag.Diagnostic) bool { return d.Code == diag.CodeMissingAsset })
+			if i < 0 {
+				t.Fatalf("no missing-asset diagnostic:\n%s", dump(ds))
+			}
+			d := ds[i]
+			if d.Object != "thing" || d.Line != 11 {
+				t.Errorf("missing-asset at %q line %d, want thing line 11", d.Object, d.Line)
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(d.Message+" "+d.Fix, w) {
+					t.Errorf("missing-asset %q (fix %q) does not contain %q", d.Message, d.Fix, w)
+				}
+			}
+		})
 	}
 }
