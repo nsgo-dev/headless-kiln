@@ -111,7 +111,7 @@ func (s *Scene) load2D(resolver *project.Resolver) ([]diag.Diagnostic, error) {
 			s.Built2D = b
 			break
 		}
-		f := splitBuildErrorWith(buildPrefix2D, built, err)
+		f := splitBuildError2D(built, err)
 		ds = append(ds, s.buildDiag2D(f, err))
 		if f.object == "" || attempt == maxBuildAttempts || !removeObject(built, f.object) {
 			break
@@ -128,8 +128,6 @@ func (s *Scene) load2D(resolver *project.Resolver) ([]diag.Diagnostic, error) {
 }
 
 var (
-	// buildPrefix2D matches the prefix sceneformat.Build puts on an object's error (sceneformat build.go: "sceneformat: layer %q object %q: %w"), which carries no typed error yet (https://github.com/nsgo-dev/nsgo-game/issues/3700).
-	buildPrefix2D = regexp.MustCompile(`^sceneformat: layer ` + quoted + ` object ` + quoted + `: `)
 	// atlasFailed and frameMissing match sceneformat.Build's errors for an atlas the resolver does not load and a frame the atlas lacks (sceneformat build.go).
 	atlasFailed  = regexp.MustCompile(`^sceneformat: resolve atlas ` + quoted + `: `)
 	frameMissing = regexp.MustCompile(`^atlas ` + quoted + ` has no frame ` + quoted)
