@@ -1,0 +1,154 @@
+package formspec
+
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+)
+
+// SchemaDraft is the JSON Schema dialect JSONSchema writes.
+const SchemaDraft = "https://json-schema.org/draft/2020-12/schema"
+
+// JSONSchema returns the format's JSON Schema (draft 2020-12) as indented JSON: the root object inline, every other object under $defs. Arithmetic expressions are strings; the schema checks keys, types and enums, while ranges and cross-key rules stay with kiln's diagnostics.
+func JSONSchema(f *Format) ([]byte, error) {
+	root := objectSchema(f.Root)
+	root["$schema"] = SchemaDraft
+	root["$id"] = "https://kiln.nsgo.dev/schema/" + f.Name + ".json"
+	root["title"] = f.Title
+	defs := map[string]any{}
+	for _, o := range f.Objects()[1:] {
+		defs[o.Name] = objectSchema(o)
+	}
+	if len(defs) > 0 {
+		root["$defs"] = defs
+	}
+	out, err := json.MarshalIndent(root, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(out, '\n'), nil
+}
+
+func objectSchema(o *Object) map[string]any {
+	props := map[string]any{}
+	var req []string
+	for _, fd := range o.Fields {
+		t := fd.Type
+		if fd.Name == o.Tag && len(o.Variants) > 0 && t.Kind == KString && t.Enum == nil {
+			t = Enum(o.VariantNames()...)
+		}
+		s := typeSchema(t)
+		if d := fieldDescription(fd); d != "" {
+			s["description"] = d
+		}
+		if fd.Default != "" {
+			s["default"] = defaultValue(fd.Default)
+		}
+		props[fd.Name] = s
+		for _, a := range fd.Aliases {
+			props[a] = aliasSchema(fd, s)
+		}
+		if fd.Required {
+			req = append(req, fd.Name)
+		}
+	}
+	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
+	if len(req) > 0 {
+		s["required"] = req
+	}
+	if o.Doc != "" {
+		s["description"] = o.Doc
+	}
+	if len(o.Variants) > 0 {
+		var vs []string
+		for _, v := range o.Variants {
+			vs = append(vs, variantText(o, v))
+		}
+		d := o.Doc
+		if d != "" {
+			d += " "
+		}
+		s["description"] = d + o.Tag + ": " + strings.Join(vs, "; ")
+	}
+	return s
+}
+
+// aliasSchema is the schema of an alias key: the same type as the field it names, without repeating its description.
+func aliasSchema(fd Field, s map[string]any) map[string]any {
+	a := map[string]any{}
+	for k, v := range s {
+		if k != "description" && k != "default" {
+			a[k] = v
+		}
+	}
+	a["description"] = "Alias of " + fd.Name + "."
+	return a
+}
+
+func fieldDescription(fd Field) string {
+	var parts []string
+	if fd.Doc != "" {
+		parts = append(parts, fd.Doc)
+	}
+	if fd.Unit != "" {
+		parts = append(parts, "Unit: "+fd.Unit+".")
+	}
+	return strings.Join(parts, " ")
+}
+
+// defaultValue is the JSON value of a default written as YAML: a number or boolean as such, anything else as a string.
+func defaultValue(s string) any {
+	if v, err := strconv.ParseFloat(s, 64); err == nil {
+		return v
+	}
+	if b, err := strconv.ParseBool(s); err == nil {
+		return b
+	}
+	var v any
+	if json.Unmarshal([]byte(s), &v) == nil {
+		return v
+	}
+	return s
+}
+
+func typeSchema(t *Type) map[string]any {
+	switch t.Kind {
+	case KString:
+		s := map[string]any{"type": "string"}
+		if len(t.Enum) > 0 {
+			s["enum"] = t.Enum
+		}
+		return s
+	case KNumber:
+		return map[string]any{"type": "number"}
+	case KInteger:
+		return map[string]any{"type": "integer"}
+	case KBool:
+		return map[string]any{"type": "boolean"}
+	case KExpr:
+		return map[string]any{"type": []string{"number", "string"}}
+	case KList:
+		s := map[string]any{"type": "array", "items": typeSchema(t.Elem)}
+		if t.Len > 0 {
+			s["minItems"], s["maxItems"] = t.Len, t.Len
+		}
+		return s
+	case KTuple:
+		items := make([]any, len(t.Items))
+		for i, it := range t.Items {
+			items[i] = typeSchema(it)
+		}
+		return map[string]any{"type": "array", "prefixItems": items, "items": false, "minItems": len(t.Items)}
+	case KMap:
+		return map[string]any{"type": "object", "additionalProperties": typeSchema(t.Elem)}
+	case KObject:
+		return map[string]any{"$ref": "#/$defs/" + t.Obj.Name}
+	case KAnyOf:
+		alts := make([]any, len(t.Alts))
+		for i, a := range t.Alts {
+			alts[i] = typeSchema(a)
+		}
+		return map[string]any{"anyOf": alts}
+	}
+	panic("formspec: unknown kind")
+}

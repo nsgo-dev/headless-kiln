@@ -144,7 +144,7 @@ func TestHelpOutput(t *testing.T) {
 		t.Errorf("bare kiln writes a different listing to stderr:\n%s", stderr)
 	}
 	_, stdout, _ = runCapture(t, "help", "schema")
-	if !strings.HasPrefix(stdout, "usage: kiln schema\n\n") {
+	if !strings.HasPrefix(stdout, "usage: kiln schema "+formatArgs+"\n\n") {
 		t.Errorf("help schema = %q", stdout)
 	}
 }

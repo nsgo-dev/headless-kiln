@@ -199,3 +199,38 @@ func TestMCPCallErrors(t *testing.T) {
 		t.Errorf("unknown argument: isError %v, %q", res.IsError, text)
 	}
 }
+
+// TestMCPFormatResources reads every format's reference and schema as resources: the same text kiln spec and kiln schema print, while the tool list stays as it was.
+func TestMCPFormatResources(t *testing.T) {
+	cs := mcpSession(t)
+	ctx := context.Background()
+	res, err := cs.ListResources(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Resources) != 2*len(formatNames) {
+		t.Errorf("%d resources, want %d", len(res.Resources), 2*len(formatNames))
+	}
+	if !strings.Contains(cs.InitializeResult().Instructions, "kiln://spec/") {
+		t.Error("the server's instructions do not point at the spec resources")
+	}
+	for _, name := range formatNames {
+		for _, kind := range []string{"spec", "schema"} {
+			r, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: "kiln://" + kind + "/" + name})
+			if err != nil {
+				t.Fatalf("%s %s: %v", kind, name, err)
+			}
+			_, want, _ := runApp(t, nil, kind, name)
+			if kind == "schema" {
+				var b bytes.Buffer
+				if err := json.Compact(&b, []byte(want)); err != nil {
+					t.Fatal(err)
+				}
+				want = b.String()
+			}
+			if len(r.Contents) != 1 || r.Contents[0].Text != want {
+				t.Errorf("kiln://%s/%s differs from kiln %s %s", kind, name, kind, name)
+			}
+		}
+	}
+}

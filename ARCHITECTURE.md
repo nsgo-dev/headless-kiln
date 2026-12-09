@@ -9,6 +9,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/cmd/kiln` | CLI entry point forwarding to `internal/cli.Run`. |
 | `apps/kiln/pkg/kiln` | Public Go library facade wrapping `diag`, `scene`, `anim` and `render`. |
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |
+| `apps/kiln/internal/formspec` | Standard-library-only descriptions of the `*.cad.yaml`, `*.sculpt.yaml` and `*.assembly.yaml` formats, rendered as the JSON Schema of `kiln schema` and the reference of `kiln spec`; `formspectest` holds them to the parsers. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
 | `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, 3D-print process checks, expression evaluator and `*.cad.yaml` compiler. |
 | `apps/kiln/internal/features` | Deterministic feature recognition on welded triangle meshes in the file's units: planar regions, faceted or smooth cylindrical bores and bosses, mirror symmetry, and the CAD kernel's Euler characteristic and genus. |
@@ -25,10 +26,10 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 ## Boundaries
 
-- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `features` imports `cad`, and `draw` imports `features` and `cad`; `render` imports only upstream; `media` imports only the standard library.
+- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream, `cad` and `scene` also `formspec`; `features` imports `cad`, and `draw` imports `features` and `cad`; `render` imports only upstream; `media` imports only the standard library.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; all errors and lints return as Go errors and `[]Diagnostic`.
 - `apps/kiln` stays headless: it imports no NSGo UI or windowing package. `kiln preview` reaches the desktop viewer only through `pkg/previewipc`, which imports only the standard library, and by launching the `kiln-preview` binary; `apps/preview` imports `pkg/kiln` and `pkg/previewipc` through a `replace` of the `apps/kiln` module.
-- Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`.
+- Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`. The keys of the first three are declared once, as the Go structs the sculpt and assembly decoders read and as `formspec` tables the CAD parser checks keys and enums against, and `kiln spec` and `kiln schema` are generated from those, never written by hand.
 - Interfaces appear only where a test needs substitution (such as `app.lookPath` for `ffmpeg`).
 - `Clip.Pose(t)` is a pure function of time for every track kind except smoke domains (`SmokeDomain.SeekTime`), whose simulation state depends on prior stepped poses.
 - Output files are written to temporary files and atomically renamed into place; `-json` always writes exactly one JSON document to stdout, including on failure.
@@ -52,7 +53,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 ## Verification
 
 - `go vet ./...` and `go test ./...` from `apps/kiln` verify builds and tests across macOS, Windows and Linux in CI.
-- Tests enforce same-run pixel determinism, cross-architecture pose goldens (`1e-4`), tolerant pixel goldens (`<= 64x36`), diagnostic code table coverage, generated [docs/cli-reference.md](docs/cli-reference.md) parity and every runnable snippet in [docs/authoring.md](docs/authoring.md) and the READMEs.
+- Tests enforce format descriptions that match their parsers' switches and accept every format file in the repository, same-run pixel determinism, cross-architecture pose goldens (`1e-4`), tolerant pixel goldens (`<= 64x36`), diagnostic code table coverage, generated [docs/cli-reference.md](docs/cli-reference.md) parity and every runnable snippet in [docs/authoring.md](docs/authoring.md) and the READMEs.
 
 ## Subjects
 

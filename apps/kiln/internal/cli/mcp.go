@@ -20,7 +20,7 @@ import (
 
 var mcpCommand = &command{
 	name:    "mcp",
-	summary: "Serve check, inspect, build and render as Model Context Protocol tools over stdin and stdout, running each call as its own kiln process",
+	summary: "Serve check, inspect, build and render as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process",
 	define:  defineMCP,
 }
 
@@ -149,7 +149,8 @@ func newMCPServer(a *app) *mcp.Server {
 	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" {
 		version = bi.Main.Version
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "kiln", Version: version}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "kiln", Version: version}, &mcp.ServerOptions{Instructions: mcpInstructions})
+	addMCPFormatResources(s)
 	for _, t := range mcpTools {
 		props := map[string]any{"path": mcpPath, "text": mcpText, "dir": mcpDir, "args": mcpArgs}
 		for k, v := range t.props {
@@ -347,4 +348,33 @@ func (a *app) runKiln(ctx context.Context, dir string, args []string) (stdout, s
 // mcpError is a tool result reporting err to the agent.
 func mcpError(err error) *mcp.CallToolResult {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}
+}
+
+// mcpInstructions points agents at the format resources, which cost no context until read.
+const mcpInstructions = "Before writing a *.cad.yaml, *.sculpt.yaml, *.assembly.yaml or *.scene.yaml file, read the resource kiln://spec/<cad|sculpt|assembly|scene>, its compact language reference; kiln://schema/<format> is its JSON Schema."
+
+// addMCPFormatResources serves kiln spec and kiln schema of every authoring format as resources rather than tools, so they add nothing to the tool list an agent pays for on every turn; schemas come without indentation.
+func addMCPFormatResources(s *mcp.Server) {
+	for _, name := range formatNames {
+		s.AddResource(&mcp.Resource{URI: "kiln://spec/" + name, Name: "spec-" + name, MIMEType: "text/plain", Description: name + " language reference"},
+			func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				text, err := formatSpec(name)
+				if err != nil {
+					return nil, err
+				}
+				return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: "kiln://spec/" + name, MIMEType: "text/plain", Text: text}}}, nil
+			})
+		s.AddResource(&mcp.Resource{URI: "kiln://schema/" + name, Name: "schema-" + name, MIMEType: "application/schema+json", Description: name + " JSON Schema"},
+			func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				data, err := formatSchema(name)
+				if err != nil {
+					return nil, err
+				}
+				var compact bytes.Buffer
+				if err := json.Compact(&compact, data); err != nil {
+					return nil, err
+				}
+				return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: "kiln://schema/" + name, MIMEType: "application/schema+json", Text: compact.String()}}}, nil
+			})
+	}
 }

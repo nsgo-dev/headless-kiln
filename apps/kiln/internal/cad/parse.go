@@ -3,6 +3,7 @@ package cad
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -324,6 +325,10 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 	for i := 0; i+1 < len(top.Content); i += 2 {
 		kNode, vNode := top.Content[i], top.Content[i+1]
 		key := kNode.Value
+		if !cadDocObj.Has(key) {
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, params, materials, templates, parts")
+			continue
+		}
 		switch key {
 		case "version":
 			v, ok := p.parseInt(vNode, "version")
@@ -353,8 +358,6 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			doc.Templates = p.parseTemplates(vNode, "templates")
 		case "parts":
 			doc.Parts = p.parseParts(vNode, "parts")
-		default:
-			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, params, materials, templates, parts")
 		}
 	}
 
@@ -576,6 +579,10 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadMaterialObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission")
+			continue
+		}
 		switch key {
 		case "name":
 			if mapName != "" {
@@ -627,8 +634,6 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 					m.Transmission = &v
 				}
 			}
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission")
 		}
 	}
 	return m, true
@@ -689,6 +694,10 @@ func (p *yamlParser) parseTemplateBody(n *yaml.Node, field, mapName string) (Tem
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadTemplateObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown template key %q", key), "allowed keys: params, parts")
+			continue
+		}
 		switch key {
 		case "name":
 			if mapName != "" {
@@ -700,8 +709,6 @@ func (p *yamlParser) parseTemplateBody(n *yaml.Node, field, mapName string) (Tem
 			t.Params = p.parseParamsMap(vn, kf)
 		case "parts":
 			t.Parts = p.parseParts(vn, kf)
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown template key %q", key), "allowed keys: params, parts")
 		}
 	}
 	if len(t.Parts) == 0 {
@@ -736,6 +743,10 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadPartObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), "")
+			continue
+		}
 		switch key {
 		case "name":
 			part.Name, _ = p.parseString(vn, kf)
@@ -881,8 +892,6 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Pattern = p.parsePattern(vn, kf)
 		case "ops", "modifiers":
 			part.Ops = p.parseOps(vn, kf)
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), "")
 		}
 	}
 
@@ -983,6 +992,10 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
 			kf := loaderr.Path(field, key)
+			if !cadOnObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown on key %q", key), "allowed keys: target, face, offset")
+				continue
+			}
 			switch key {
 			case "target", "part":
 				spec.Target, _ = p.parseString(vn, kf)
@@ -990,8 +1003,6 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 				spec.Face, _ = p.parseString(vn, kf)
 			case "offset":
 				spec.Offset = p.parseExpr(vn, kf)
-			default:
-				p.schemaErr(kn, kf, fmt.Sprintf("unknown on key %q", key), "allowed keys: target, face, offset")
 			}
 		}
 		if strings.TrimSpace(spec.Target) == "" {
@@ -1006,14 +1017,6 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 	return spec
 }
 
-func validFaceName(f string) bool {
-	switch strings.ToLower(strings.TrimSpace(f)) {
-	case "top", "+y", "bottom", "-y", "right", "+x", "left", "-x", "front", "+z", "back", "-z":
-		return true
-	}
-	return false
-}
-
 func (p *yamlParser) parseAlign(n *yaml.Node, field string) AlignSpec {
 	spec := AlignSpec{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
 	if n.Kind != yaml.MappingNode {
@@ -1024,6 +1027,10 @@ func (p *yamlParser) parseAlign(n *yaml.Node, field string) AlignSpec {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadAlignObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown align key %q", key), "allowed keys: target, x, y, z")
+			continue
+		}
 		switch key {
 		case "target", "part":
 			spec.Target, _ = p.parseString(vn, kf)
@@ -1033,8 +1040,6 @@ func (p *yamlParser) parseAlign(n *yaml.Node, field string) AlignSpec {
 			spec.Y = p.parseAxisAlign(vn, kf)
 		case "z":
 			spec.Z = p.parseAxisAlign(vn, kf)
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown align key %q", key), "allowed keys: target, x, y, z")
 		}
 	}
 	return spec
@@ -1046,7 +1051,7 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 	case yaml.ScalarNode:
 		val := strings.TrimSpace(n.Value)
 		lower := strings.ToLower(val)
-		if lower == "min" || lower == "center" || lower == "max" {
+		if slices.Contains(anchorNames, lower) {
 			ax.Anchor = lower
 			ax.ToKeyword = lower
 		} else {
@@ -1057,6 +1062,10 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
 			kf := loaderr.Path(field, key)
+			if !cadAxisAlignObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown axis align key %q", key), "allowed keys: target, anchor, to, offset")
+				continue
+			}
 			switch key {
 			case "target", "part":
 				ax.Target, _ = p.parseString(vn, kf)
@@ -1064,7 +1073,7 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 				v, ok := p.parseString(vn, kf)
 				if ok {
 					l := strings.ToLower(strings.TrimSpace(v))
-					if l != "min" && l != "center" && l != "max" {
+					if !slices.Contains(anchorNames, l) {
 						p.schemaErr(vn, kf, fmt.Sprintf("anchor must be min, center or max, got %q", v), "")
 					} else {
 						ax.Anchor = l
@@ -1076,15 +1085,13 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 					continue
 				}
 				l := strings.ToLower(strings.TrimSpace(vn.Value))
-				if l == "min" || l == "center" || l == "max" {
+				if slices.Contains(anchorNames, l) {
 					ax.ToKeyword = l
 				} else {
 					ax.ToValue = p.parseExpr(vn, kf)
 				}
 			case "offset":
 				ax.Offset = p.parseExpr(vn, kf)
-			default:
-				p.schemaErr(kn, kf, fmt.Sprintf("unknown axis align key %q", key), "allowed keys: target, anchor, to, offset")
 			}
 		}
 		if ax.ToKeyword == "" && !ax.ToValue.Set {
@@ -1107,6 +1114,10 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadPatternObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
+			continue
+		}
 		switch key {
 		case "kind", "type":
 			spec.Kind, _ = p.parseString(vn, kf)
@@ -1124,7 +1135,7 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 			ax, ok := p.parseString(vn, kf)
 			if ok {
 				l := strings.ToLower(strings.TrimSpace(ax))
-				if l != "x" && l != "y" && l != "z" {
+				if !slices.Contains(axisNames, l) {
 					p.schemaErr(vn, kf, fmt.Sprintf("pattern axis must be x, y or z, got %q", ax), "")
 				} else {
 					spec.Axis = l
@@ -1144,12 +1155,10 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 			if b, ok := p.parseBool(vn, kf); ok {
 				spec.Rotate = &b
 			}
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
 		}
 	}
 	kind := strings.ToLower(strings.TrimSpace(spec.Kind))
-	if kind != "linear" && kind != "radial" {
+	if !slices.Contains(patternKinds, kind) {
 		p.schemaErr(n, loaderr.Path(field, "kind"), fmt.Sprintf("pattern kind must be linear or radial, got %q", spec.Kind), "")
 	} else {
 		spec.Kind = kind
@@ -1190,6 +1199,10 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadOpObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), "")
+			continue
+		}
 		switch key {
 		case "op", "type", "kind":
 			s, ok := p.parseString(vn, kf)
@@ -1244,8 +1257,6 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 			}
 		case "parts", "targets":
 			op.Parts = append(op.Parts, p.parseParts(vn, kf)...)
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), "")
 		}
 	}
 
@@ -1290,6 +1301,10 @@ func (p *yamlParser) parseRegion(n *yaml.Node, field string) RegionSpec {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
 		kf := loaderr.Path(field, key)
+		if !cadRegionObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown region key %q", key), "allowed keys: min, max, minX, maxX, minY, maxY, minZ, maxZ")
+			continue
+		}
 		switch key {
 		case "min":
 			reg.Min, _ = p.parseVec3Expr(vn, kf)
@@ -1307,8 +1322,6 @@ func (p *yamlParser) parseRegion(n *yaml.Node, field string) RegionSpec {
 			reg.MinZ = p.parseExpr(vn, kf)
 		case "maxZ":
 			reg.MaxZ = p.parseExpr(vn, kf)
-		default:
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown region key %q", key), "allowed keys: min, max, minX, maxX, minY, maxY, minZ, maxZ")
 		}
 	}
 	return reg
@@ -1331,6 +1344,10 @@ func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorD
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
 			kf := loaderr.Path(field, key)
+			if !cadEdgeSelObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), "")
+				continue
+			}
 			switch key {
 			case "select", "kind":
 				if s, ok := p.parseString(vn, kf); ok {
@@ -1342,7 +1359,7 @@ func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorD
 			case "axis":
 				if s, ok := p.parseString(vn, kf); ok {
 					l := strings.ToLower(strings.TrimSpace(s))
-					if l != "x" && l != "y" && l != "z" {
+					if !slices.Contains(axisNames, l) {
 						p.schemaErr(vn, kf, fmt.Sprintf("invalid axis %q; expected x, y or z", s), "")
 					} else {
 						sel.Axis = l
@@ -1378,8 +1395,6 @@ func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorD
 				sel.Region.MaxZ = p.parseExpr(vn, kf)
 			case "invert":
 				sel.Invert, _ = p.parseBool(vn, kf)
-			default:
-				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), "")
 			}
 		}
 	default:
@@ -1405,6 +1420,10 @@ func (p *yamlParser) parseFaceSelector(n *yaml.Node, field string) FaceSelectorD
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
 			kf := loaderr.Path(field, key)
+			if !cadFaceSelObj.Has(key) {
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), "")
+				continue
+			}
 			switch key {
 			case "select", "kind":
 				if s, ok := p.parseString(vn, kf); ok {
@@ -1445,8 +1464,6 @@ func (p *yamlParser) parseFaceSelector(n *yaml.Node, field string) FaceSelectorD
 				sel.Region.MaxZ = p.parseExpr(vn, kf)
 			case "invert":
 				sel.Invert, _ = p.parseBool(vn, kf)
-			default:
-				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), "")
 			}
 		}
 	default:

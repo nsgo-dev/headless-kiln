@@ -62,7 +62,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-Every command but `mcp` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help <command>` or see the [Command reference](docs/cli-reference.md) for all flags.
+Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help <command>` or see the [Command reference](docs/cli-reference.md) for all flags.
 
 | Command | Purpose |
 | --- | --- |
@@ -79,7 +79,7 @@ Every command but `mcp` accepts `-json` and prints exactly one JSON document to 
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
 | `mcp` | Serve `check`, `inspect`, `build` and `render` as MCP tools over stdio. |
-| `schema` | Print the JSON Schema of the scene format. |
+| `spec`, `schema` | Print a compact language reference or the JSON Schema of `cad`, `sculpt`, `assembly` or `scene` files. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
 
@@ -89,7 +89,7 @@ For a person to look at what an agent just wrote, `kiln preview` opens it in the
 kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
 ```
 
-To give an agent kiln as MCP tools, add `kiln mcp` to the client's MCP configuration. Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory that relative paths resolve against, plus any other flags of the command in `args`, and returns the command's `-json` document; `render` can also return the PNG itself.
+To give an agent kiln as MCP tools, add `kiln mcp` to the client's MCP configuration. Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory that relative paths resolve against, plus any other flags of the command in `args`, and returns the command's `-json` document; `render` can also return the PNG itself. Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
 
 ```json
 {

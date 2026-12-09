@@ -787,7 +787,7 @@ kiln preview [flags] <path>
 
 ## kiln mcp
 
-Serve check, inspect, build and render as Model Context Protocol tools over stdin and stdout, running each call as its own kiln process.
+Serve check, inspect, build and render as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process.
 
 ```sh
 kiln mcp
@@ -797,10 +797,20 @@ No flags.
 
 ## kiln schema
 
-Write the JSON Schema of the scene format (NSGo Game sceneformat) to stdout.
+Write the JSON Schema of an authoring format to stdout: the scene format (NSGo Game sceneformat, the default) or kiln's \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml.
 
 ```sh
-kiln schema
+kiln schema [cad|sculpt|assembly|scene]
+```
+
+No flags.
+
+## kiln spec
+
+Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
+
+```sh
+kiln spec [cad|sculpt|assembly|scene]
 ```
 
 No flags.

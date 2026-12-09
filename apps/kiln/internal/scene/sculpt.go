@@ -585,7 +585,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		return nil, sculptFieldErr("resolution", "must be between %d and %d, got %d", SculptMinResolution, SculptMaxResolution, res)
 	}
 	docMirror := strings.ToLower(strings.TrimSpace(doc.Mirror))
-	if docMirror != "" && docMirror != "x" && docMirror != "y" && docMirror != "z" {
+	if docMirror != "" && !slices.Contains(sculptAxes, docMirror) {
 		return nil, sculptFieldErr("mirror", "must be x, y or z, got %q", doc.Mirror)
 	}
 	if err := checkFinite("smoothness", doc.Smoothness); err != nil {
@@ -729,7 +729,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 		if op == "" {
 			op = "union"
 		}
-		if op != "union" && op != "subtract" && op != "intersect" && op != "paint" {
+		if !slices.Contains(sculptPrimOps, op) {
 			return nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract, intersect or paint)", p.Op)
 		}
 		if i == 0 && op != "union" {
@@ -1122,7 +1122,7 @@ func compileSculptGroups(doc *SculptDoc, defaultK float64, docCB *float64, frame
 		if op == "" {
 			op = "union"
 		}
-		if op != "union" && op != "subtract" && op != "intersect" {
+		if !slices.Contains(sculptGroupOps, op) {
 			return nil, nil, sculptFieldErr(field("op"), "unknown op %q (want union, subtract or intersect)", g.Op)
 		}
 		gx, err := frames.xform(field("frame"), g.Frame)
