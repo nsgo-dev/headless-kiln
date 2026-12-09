@@ -111,7 +111,7 @@ primitives:
 		{"look at itself", strings.Replace(base, "    x: [1, 0, 0]", "    lookAt: [0, 0.3, 0]", 1), "lookAt:", "gives +X no direction"},
 		{"pose rot and x", strings.Replace(base, "{pos: [0, 0.2, 0]}", "{rot: [0, 1, 0], x: [0, 1, 0]}", 1), "arm: {rot", "rot and x both set"},
 		{"pose up alone", strings.Replace(base, "{pos: [0, 0.2, 0]}", "{up: [0, 0, 1]}", 1), "arm: {up", "needs one of them"},
-		{"frame key", strings.Replace(base, "x: [1, 0, 0]", "lookat: [1, 0, 0]", 1), "lookat:", "field lookat not found"},
+		{"frame key", strings.Replace(base, "x: [1, 0, 0]", "lookat: [1, 0, 0]", 1), "lookat:", `unknown key "lookat"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			line, msg, _ := snapErr(t, tc.src)

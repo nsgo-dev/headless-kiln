@@ -1,7 +1,6 @@
 package scene
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"math"
@@ -267,23 +266,7 @@ var yamlLineRE = regexp.MustCompile(`^line (\d+): (.*)$`)
 // ParseSculpt decodes a *.sculpt.yaml document strictly: an unknown or misspelt key, a value of the wrong type and a version other than SculptVersion are each an error diagnostic on its line.
 func ParseSculpt(file string, data []byte) (*SculptDoc, []diag.Diagnostic) {
 	var doc SculptDoc
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&doc); err != nil {
-		var te *yaml.TypeError
-		if !errors.As(err, &te) {
-			return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeParse, Stage: diag.StageParse, File: file, Line: yamlErrLine(err.Error()), Message: err.Error()}}
-		}
-		var ds []diag.Diagnostic
-		for _, msg := range te.Errors {
-			d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Message: msg,
-				Fix: "use only the keys docs/authoring.md lists for sculpt files, with the types it gives"}
-			if m := yamlLineRE.FindStringSubmatch(msg); m != nil {
-				d.Line, _ = strconv.Atoi(m[1])
-				d.Message = m[2]
-			}
-			ds = append(ds, d)
-		}
+	if ds := decodeStrict(file, "sculpt", data, &doc); ds != nil {
 		return nil, ds
 	}
 	recordSculptKeys(data, &doc)

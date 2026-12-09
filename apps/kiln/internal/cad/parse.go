@@ -11,6 +11,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 )
 
 // Span records a 1-based source location in a *.cad.yaml file.
@@ -744,7 +745,7 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		key := kn.Value
 		kf := loaderr.Path(field, key)
 		if !cadPartObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), "")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), formspec.UnknownKeyFix(key, cadPartObj.Keys(), "cad"))
 			continue
 		}
 		switch key {
@@ -1200,7 +1201,7 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		key := kn.Value
 		kf := loaderr.Path(field, key)
 		if !cadOpObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), "")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), formspec.UnknownKeyFix(key, cadOpObj.Keys(), "cad"))
 			continue
 		}
 		switch key {
@@ -1345,7 +1346,7 @@ func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorD
 			key := kn.Value
 			kf := loaderr.Path(field, key)
 			if !cadEdgeSelObj.Has(key) {
-				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), "")
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), formspec.UnknownKeyFix(key, cadEdgeSelObj.Keys(), "cad"))
 				continue
 			}
 			switch key {
@@ -1421,7 +1422,7 @@ func (p *yamlParser) parseFaceSelector(n *yaml.Node, field string) FaceSelectorD
 			key := kn.Value
 			kf := loaderr.Path(field, key)
 			if !cadFaceSelObj.Has(key) {
-				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), "")
+				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), formspec.UnknownKeyFix(key, cadFaceSelObj.Keys(), "cad"))
 				continue
 			}
 			switch key {

@@ -1,7 +1,6 @@
 package scene
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"math"
@@ -11,7 +10,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -65,16 +63,8 @@ type AssemblyPart struct {
 // ParseAssembly strictly decodes and validates a *.assembly.yaml document.
 func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 	var doc AssemblyDoc
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	dec.KnownFields(true)
-	if err := dec.Decode(&doc); err != nil {
-		return nil, []diag.Diagnostic{{
-			Severity: diag.Error,
-			Code:     diag.CodeParse,
-			Stage:    diag.StageParse,
-			File:     path,
-			Message:  fmt.Sprintf("parse assembly: %v", err),
-		}}
+	if ds := decodeStrict(path, "assembly", raw, &doc); ds != nil {
+		return nil, ds
 	}
 
 	var ds []diag.Diagnostic

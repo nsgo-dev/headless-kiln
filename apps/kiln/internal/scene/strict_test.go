@@ -1,0 +1,56 @@
+package scene
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// TestStrictSchemaErrors holds the schema errors of sculpt, assembly and reference files to one shape: an unknown key on its line and column with the key it likely means and no Go type name, a vector of the wrong length on its line without hiding the file's other errors.
+func TestStrictSchemaErrors(t *testing.T) {
+	type want struct {
+		line, col int
+		msg, fix  string
+	}
+	for _, tc := range []struct {
+		name, src string
+		parse     func(file string, data []byte) []diag.Diagnostic
+		want      []want
+	}{
+		{"sculpt", "version: 1\nprimitives:\n  - shape: sphere\n    pos: [0, 0, 0]\n    radus: 0.1\n  - shape: capsule\n    a: [0, 0]\n    b: [0, 1, 0]\n    radius: big\n",
+			func(f string, d []byte) []diag.Diagnostic { _, ds := ParseSculpt(f, d); return ds },
+			[]want{{5, 5, `unknown key "radus"`, `did you mean "radius"?`}, {7, 8, "a must have 3 values, got 2", "write 3 values"}, {9, 0, "cannot read big", ""}}},
+		{"sculpt long vector", "version: 1\nprimitives:\n  - shape: box\n    pos: [0, 0, 0, 1]\n    size: [1, 1, 1]\n",
+			func(f string, d []byte) []diag.Diagnostic { _, ds := ParseSculpt(f, d); return ds },
+			[]want{{4, 10, "pos must have 3 values, got 4", "write 3 values"}}},
+		{"sculpt alias", "version: 1\nprimitives:\n  - shape: sphere\n    position: [0, 0, 0]\n    radius: 0.1\n",
+			func(f string, d []byte) []diag.Diagnostic { _, ds := ParseSculpt(f, d); return ds },
+			[]want{{4, 5, `unknown key "position"`, "write pos instead"}}},
+		{"sculpt far key", "version: 1\nzzzzzzzz: 1\nprimitives: []\n",
+			func(f string, d []byte) []diag.Diagnostic { _, ds := ParseSculpt(f, d); return ds },
+			[]want{{2, 1, `unknown key "zzzzzzzz"`, "kiln spec sculpt lists the keys"}}},
+		{"assembly", "version: 1\nnmae: x\nparts: []\n",
+			func(f string, d []byte) []diag.Diagnostic { _, ds := ParseAssembly(f, d); return ds },
+			[]want{{2, 1, `unknown key "nmae"`, `did you mean "name"?`}}},
+		{"reference", "version: 1\nviewz: []\n",
+			func(f string, d []byte) []diag.Diagnostic { _, ds := ParseReference(f, d); return ds },
+			[]want{{2, 1, `unknown key "viewz"`, `did you mean "views"?`}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ds := tc.parse("a.yaml", []byte(tc.src))
+			if len(ds) != len(tc.want) {
+				t.Fatalf("got %d diagnostics, want %d: %v", len(ds), len(tc.want), ds)
+			}
+			for i, w := range tc.want {
+				d := ds[i]
+				if d.Severity != diag.Error || d.Code != diag.CodeSchema || d.Line != w.line || d.Column != w.col || !strings.HasPrefix(d.Message, w.msg) || d.Fix != w.fix {
+					t.Errorf("diagnostic %d = %s, want %d:%d %q; fix %q", i, d.String(), w.line, w.col, w.msg, w.fix)
+				}
+				if strings.Contains(d.String(), "scene.") || strings.Contains(d.String(), "authoring.md") {
+					t.Errorf("diagnostic %d names a Go type or a doc a binary install lacks: %s", i, d.String())
+				}
+			}
+		})
+	}
+}

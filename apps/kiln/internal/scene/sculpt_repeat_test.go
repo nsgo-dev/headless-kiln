@@ -340,7 +340,7 @@ primitives:
 		{"negative scale", strings.Replace(base, "scale: 0.5", "scale: -1", 1), "scale: -1", "must be positive, got -1"},
 		{"bad ease", strings.Replace(base, "scale: 0.5", "ease: bounce", 1), "ease: bounce", `unknown ease "bounce"`},
 		{"bad colour", strings.Replace(base, "scale: 0.5", "color: red", 1), "color: red", "must be an sRGB '#rrggbb'"},
-		{"misspelt key", strings.Replace(base, "scale: 0.5", "scael: 0.5", 1), "scael: 0.5", "field scael not found"},
+		{"misspelt key", strings.Replace(base, "scale: 0.5", "scael: 0.5", 1), "scael: 0.5", `unknown key "scael"`},
 		{"cap", many.String(), "pos: [16, 0, 0]", "expands to 4097 primitives"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -233,13 +233,13 @@ primitives:
 		{"empty group", strings.Replace(base, "dir: [1, 0, 0]}", "to: later}", 1), "to: later", `group "later" has no members before this primitive`},
 		{"bad mode", strings.Replace(base, "dir: [1, 0, 0]}", "mode: onn}", 1), "mode: onn", `unknown snap mode "onn"`},
 		{"zero dir", strings.Replace(base, "dir: [1, 0, 0]}", "dir: [0, 0, 0]}", 1), "dir: [0, 0, 0]", "must not be zero length"},
-		{"misspelt key", strings.Replace(base, "dir: [1, 0, 0]}", "gpa: 1}", 1), "gpa: 1", "field gpa not found in type scene.SculptSnap"},
+		{"misspelt key", strings.Replace(base, "dir: [1, 0, 0]}", "gpa: 1}", 1), "gpa: 1", `unknown key "gpa"`},
 		{"false on primitive", strings.Replace(base, "snap: {gap: 0.01, dir: [1, 0, 0]}", "snap: false", 1), "snap: false", "on a primitive it means nothing"},
 		{"true", strings.Replace(base, "snap: {gap: 0.01, dir: [1, 0, 0]}", "snap: true", 1), "snap: true", "snap must be a mapping"},
 		{"duplicate key", strings.Replace(base, "dir: [1, 0, 0]}", "gap: 0.3}", 1), "gap: 0.3}", `mapping key "gap" already defined at line 12`},
 		{"duplicate merge", strings.Replace(base, "{gap: 0.01, dir: [1, 0, 0]}", "{<<: {gap: 0.01}, <<: {dir: [1, 0, 0]}}", 1), "<<: {gap: 0.01}", `mapping key "<<" already defined at line 12`},
 		{"merge of a scalar", strings.Replace(base, "dir: [1, 0, 0]}", "<<: 1}", 1), "<<: 1", "map merge requires map or sequence of maps"},
-		{"misspelt merged key", strings.Replace(base, "dir: [1, 0, 0]}", "<<: {gpa: 1}}", 1), "gpa: 1", "field gpa not found in type scene.SculptSnap"},
+		{"misspelt merged key", strings.Replace(base, "dir: [1, 0, 0]}", "<<: {gpa: 1}}", 1), "gpa: 1", `unknown key "gpa"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			line, msg, _ := snapErr(t, tc.src)

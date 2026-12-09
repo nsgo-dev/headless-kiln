@@ -54,7 +54,7 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 			s.Reach = new(float64)
 			dst = s.Reach
 		default:
-			errs = append(errs, fmt.Sprintf("line %d: field %s not found in type scene.SculptSnap", key.Line, key.Value))
+			// decodeStrict reports the unknown key, on its line and column with a suggestion, from yamlKeys.
 			continue
 		}
 		if err := val.Decode(dst); err != nil {
@@ -71,6 +71,9 @@ func (s *SculptSnap) UnmarshalYAML(n *yaml.Node) error {
 	}
 	return nil
 }
+
+// yamlKeys lists the keys a snap mapping takes, for decodeStrict.
+func (*SculptSnap) yamlKeys() []string { return []string{"gap", "dir", "mode", "to", "reach"} }
 
 // snapResolveAlias follows n through any aliases to the node they name.
 func snapResolveAlias(n *yaml.Node) *yaml.Node {

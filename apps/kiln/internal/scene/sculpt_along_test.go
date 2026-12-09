@@ -232,7 +232,7 @@ primitives:
 		{"color key", strings.Replace(base, "along: rail", "color: [[0, red]]", 1), "color:", "must be an sRGB"},
 		{"every 1", strings.Replace(base, "along: rail", "along: rail\n      alternate: {every: 1}", 1), "alternate:", "every n-th copy, n from 2"},
 		{"first", strings.Replace(base, "along: rail", "along: rail\n      alternate: {first: 4}", 1), "alternate:", "must be a copy's index"},
-		{"alternate key", strings.Replace(base, "along: rail", "along: rail\n      alternate: {evry: 2}", 1), "alternate:", "field evry not found"},
+		{"alternate key", strings.Replace(base, "along: rail", "along: rail\n      alternate: {evry: 2}", 1), "alternate:", `unknown key "evry"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			line, msg, _ := snapErr(t, tc.src)

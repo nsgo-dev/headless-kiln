@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 )
 
 // NodeLookup is what LookupNode found for an id a cutscene names.
@@ -85,7 +86,7 @@ func (s *Scene) nearModelFix(id string) string {
 			continue
 		}
 		obj, rest := id[:i], id[i+1:]
-		near := nearest(obj, models)
+		near := formspec.Nearest(obj, models)
 		if near == "" || s.Built.Models[near].Doc == nil {
 			continue
 		}
@@ -145,7 +146,7 @@ func (s *Scene) lookupModelNode(r *NodeLookup, m *scenemodel.Model, rest string)
 	case len(matches) == 0:
 		r.Problem = fmt.Sprintf("%q's model has no glTF node named %q", r.Model, rest)
 		near := ""
-		if n := nearest(r.Model+"/"+rest, ModelNodeIDs(r.Model, m, false)); n != "" {
+		if n := formspec.Nearest(r.Model+"/"+rest, ModelNodeIDs(r.Model, m, false)); n != "" {
 			near = fmt.Sprintf("the nearest node is %q; ", n)
 		}
 		r.Fix = listFix(near)
