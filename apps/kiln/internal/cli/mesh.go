@@ -82,6 +82,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		twistStr      string
 		bendStr       string
 		unwrapUV      bool
+		uvSize        int
 		center        bool
 		ground        bool
 		normalizeSize float64
@@ -100,6 +101,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&twistStr, "twist", "", "twist geometry smoothly around `axis:degrees` (e.g. y:90)")
 	fs.StringVar(&bendStr, "bend", "", "bend geometry into an arc along `axis:degrees` (e.g. y:45)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts and replace UVs/UV2s; refused on parts whose material samples texture maps through UVs")
+	fs.IntVar(&uvSize, "uv-size", defaultUVSize, uvSizeUsage)
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift world-space geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
@@ -107,6 +109,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("mesh takes one scene or model file, got %d arguments", len(args))
+		}
+		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
+			return err
 		}
 		if subdivide < 0 || subdivide > render3d.MaxSubdivideLevels {
 			return usagef("-subdivide must be between 0 and %d, got %d", render3d.MaxSubdivideLevels, subdivide)
@@ -329,6 +334,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		// refuse turns a modifier ApplyMeshModifiers will not run into a mesh-modifier-unsupported error, which exits 1 with the JSON document.
 		refuse := func(err error) (bool, error) {
+			if d, ok := uvSizeDiagnostic(err, inPath); ok {
+				doc.Diagnostics = append(doc.Diagnostics, d)
+				return true, a.finish(asJSON, &doc, &doc.result)
+			}
 			me, ok := errors.AsType[*scene.MeshModifierError](err)
 			if !ok {
 				return false, err
@@ -360,6 +369,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				SubdivideLevels: subdivide,
 				Organic:         orgOpts,
 				UnwrapUV:        unwrapUV,
+				UnwrapAtlasSize: uvSize,
+				UnwrapAtlasMax:  uvSize,
 				Center:          center,
 				Ground:          ground,
 				NormalizeSize:   float32(normalizeSize),
@@ -444,6 +455,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			MaxError:        float32(maxError),
 			Organic:         orgOpts,
 			UnwrapUV:        unwrapUV,
+			UnwrapAtlasSize: uvSize,
+			UnwrapAtlasMax:  uvSize,
 			Center:          center,
 			Ground:          ground,
 			NormalizeSize:   float32(normalizeSize),
@@ -496,4 +509,39 @@ func parseAxisValue(flagName, s string) (string, float64, error) {
 		return "", 0, usagef("%s value must be finite, got %q", flagName, parts[1])
 	}
 	return ax, v, nil
+}
+
+// defaultUVSize is the texture size -unwrap-uv pads its charts for unless -uv-size says otherwise.
+const defaultUVSize = 1024
+
+const uvSizeUsage = "with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model"
+
+// checkUVSize refuses a -uv-size that is not a power of two from 64 to 4096, or that is given without -unwrap-uv, which it would not change.
+func checkUVSize(fs *flag.FlagSet, n int, unwrapUV bool) error {
+	if n < 64 || n > 4096 || n&(n-1) != 0 {
+		return usagef("-uv-size must be a power of two from 64 to 4096, got %d", n)
+	}
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "uv-size" })
+	if set && !unwrapUV {
+		return usagef("-uv-size needs -unwrap-uv")
+	}
+	return nil
+}
+
+// uvSizeDiagnostic turns the *scene.AtlasTooSmallError of a part whose charts do not fit -uv-size into a mesh-modifier-unsupported error.
+func uvSizeDiagnostic(err error, file string) (diag.Diagnostic, bool) {
+	ae, ok := errors.AsType[*scene.AtlasTooSmallError](err)
+	if !ok {
+		return diag.Diagnostic{}, false
+	}
+	return diag.Diagnostic{
+		Severity: diag.Error,
+		Code:     diag.CodeMeshModifierUnsupported,
+		Stage:    diag.StageMesh,
+		File:     file,
+		Object:   ae.Object,
+		Message:  ae.Error(),
+		Fix:      fmt.Sprintf("raise -uv-size to %d or more, or cut the number of charts with -decimate or -target-tris", min(ae.Size*2, 4096)),
+	}, true
 }

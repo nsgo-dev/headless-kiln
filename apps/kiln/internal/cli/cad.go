@@ -49,6 +49,7 @@ type cadResult struct {
 	Triangles     int                           `json:"triangles"`
 	Vertices      int                           `json:"vertices"`
 	UVCharts      int                           `json:"uvCharts,omitempty"`
+	UVCoverage    float64                       `json:"uvCoverage,omitempty"`
 	Volume        float64                       `json:"volume"`
 	SurfaceArea   float64                       `json:"surfaceArea"`
 	Watertight    bool                          `json:"watertight"`
@@ -71,6 +72,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		preview  string
 		fast     bool
 		unwrapUV bool
+		uvSize   int
 		center   bool
 		ground   bool
 		critique bool
@@ -81,6 +83,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh")
+	fs.IntVar(&uvSize, "uv-size", defaultUVSize, uvSizeUsage)
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
 	fs.BoolVar(&critique, "critique", false, "emit craftsmanship warnings for intersecting parts, near-gaps and thin walls")
@@ -91,6 +94,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("cad takes one *.cad.yaml file, got %d arguments", len(args))
 		}
 		inPath := args[0]
+		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
+			return err
+		}
 		if !isCADFile(inPath) {
 			return usagef("%q is not a CAD file: kiln cad reads *.cad.yaml", inPath)
 		}
@@ -134,14 +140,21 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		sc, matNames, surfaces := buildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
 			rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-				UnwrapUV: unwrapUV,
-				Center:   center,
-				Ground:   ground,
+				UnwrapUV:        unwrapUV,
+				UnwrapAtlasSize: uvSize,
+				UnwrapAtlasMax:  uvSize,
+				Center:          center,
+				Ground:          ground,
 			})
+			if d, ok := uvSizeDiagnostic(err, inPath); ok {
+				doc.Diagnostics = append(doc.Diagnostics, d)
+				return a.finish(asJSON, &doc, &doc.result)
+			}
 			if err != nil {
 				return err
 			}
 			doc.UVCharts = rep.UVCharts
+			doc.UVCoverage = rep.UVCoverage
 			scene.TransformSurfaces(surfaces, rep.Transform)
 		}
 

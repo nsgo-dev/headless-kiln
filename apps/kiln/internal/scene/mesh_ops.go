@@ -39,6 +39,8 @@ type MeshProcessReport struct {
 	UVCharts        int     `json:"uvCharts,omitempty"`
 	ScaleApplied    float64 `json:"scaleApplied,omitempty"`
 	OffsetApplied   *Vec    `json:"offsetApplied,omitempty"`
+	// UVCoverage is the smallest fraction of the [0,1] UV square any unwrapped part's charts cover, so a part packed into a corner of its texture shows here.
+	UVCoverage float64 `json:"uvCoverage,omitempty"`
 	// UVAtlasSize is, with MeshProcessOptions.UnwrapAtlasSize, the largest texture size in texels any part's charts were packed for.
 	UVAtlasSize int `json:"-"`
 	// Transform is the unrounded world-space similarity normalize-size, center and ground applied (the offset times the uniform scale), the identity when none ran, so a caller can map a modified vertex back to where it came from.
@@ -409,6 +411,10 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				if err := mm.set(d, pi, m, vc, skin, "-unwrap-uv"); err != nil {
 					return rep, err
 				}
+				cov := uvCoverage(m)
+				if rep.UVCharts == 0 || cov < rep.UVCoverage {
+					rep.UVCoverage = cov
+				}
 				rep.UVCharts += len(res.Charts)
 			}
 		}
@@ -751,6 +757,29 @@ func atlasDensity(m render3d.Mesh, world math3d.Mat4, res lightbake.UnwrapResult
 		texels += 0.5 * math.Abs(float64((b.X-a.X)*(d.Y-a.Y)-(b.Y-a.Y)*(d.X-a.X)))
 	}
 	return float64(size) * math.Sqrt(texels/area)
+}
+
+// uvCoverage is the fraction of the [0,1] UV square m's UV triangles cover, rounded to 4 decimals; the charts of an unwrap never overlap, so their areas add up.
+func uvCoverage(m render3d.Mesh) float64 {
+	if len(m.UVs) != len(m.Positions) {
+		return 0
+	}
+	n := len(m.Positions) / 3 * 3
+	if len(m.Indices) > 0 {
+		n = len(m.Indices) / 3 * 3
+	}
+	at := func(i int) math3d.Vec2 {
+		if len(m.Indices) > 0 {
+			return m.UVs[m.Indices[i]]
+		}
+		return m.UVs[i]
+	}
+	area := 0.0
+	for i := 0; i < n; i += 3 {
+		a, b, c := at(i), at(i+1), at(i+2)
+		area += 0.5 * math.Abs(float64((b.X-a.X)*(c.Y-a.Y)-(b.Y-a.Y)*(c.X-a.X)))
+	}
+	return round4Topo(area)
 }
 
 // meshSurfaceArea returns the total area of m's triangles positioned by world.
