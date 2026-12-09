@@ -1347,19 +1347,43 @@ parts:
 ```
 
 - `units` defaults to `m` and accepts `mm`, `cm` or `in`, converted cleanly to metres on export.
+- Kiln works +Y up, +Z front, +X right, as glTF does. `up: z` reads the file +Z up, as most CAD tools and Blender write it: every point, size, axis, rotation and selector bound keeps its meaning there (top and bottom are ±Z, front is -Y), and the result is stood up for export. Reports such as `contacts`, `kiln inspect` and drawings measure the exported, +Y-up solid.
 - `.3mf` and `.step` are written Z-up, as slicers and CAD tools expect, in the declared unit (a 3MF of an `m` file is in millimetres), with one named object or product per part and its base colour. A STEP file nests its parts as an assembly, placing each part and `kiln assemble` instance by its rotation and translation. A STEP part is a B-rep solid: faces of a cylinder, cone, sphere or torus, including holes and bosses cut by one, are written on that exact surface bounded by lines, circles and ellipses, coplanar triangles merge into planar faces with holes, and anything else, such as fillets, lofts, sweeps, gears, threads, intersecting curved faces or a non-uniformly scaled primitive, stays faceted. Cylindrical bores and bosses of meshes without CAD history, such as imported files and sculpts, are recognised from their facets. A part that is not closed and manifold is refused with `export-not-solid`.
 - Numeric fields accept arithmetic expressions over `params` (`+`, `-`, `*`, `/`, `%`, `^`, parentheses, `pi`, `tau`, `e`, `sin`, `cos`, `tan`, `sqrt`, `abs`, `min`, `max`, `deg`, `rad`, `clamp`, `hypot`).
-- Primitives and builders: `box`, `cylinder`, `cone`, `sphere`, `torus`, `pipe`, `extrude2d` (2D `profile` with optional inner `holes`), `revolve` (2D `[r, y]` profile around Y, auto-closing at `r=0`), `loft` (3D `sections`), `sweep` (2D `profile` along 3D `path` with rotation-minimizing frame, `endScale` and `twist`/`twistDeg`), `gear` (involute spur gear with optional `boreRadius`), and `thread` (watertight helical screw thread).
+- Primitives and builders: `box`, `cylinder`, `cone`, `sphere`, `torus`, `pipe`, `extrude2d` (2D `profile` with optional inner `holes`), `revolve` (2D `[r, h]` profile around the up axis, auto-closing at `r=0`), `loft` (3D `sections`), `sweep` (2D `profile`, or `radius` for a circle, along a 3D `path` with rotation-minimizing frame, `endScale` and `twist`/`twistDeg`), `gear` (involute spur gear with optional `boreRadius`), and `thread` (watertight helical screw thread). Primitives stand along the up axis; `axis: x|y|z` lays a cylinder, cone or pipe along another, its ends then `cap` faces (`rim` on a pipe) rather than top and bottom.
+- A sweep `path` is a list of points or an arc: `arc: r` or `ellipse: [rx, ry]` around `center` in `plane` `xy`, `xz` or `yz`, from `start`/`startDeg` (0 along the plane's first axis, turning toward its second) through `angle`/`angleDeg` (a full turn by default, which closes the sweep into a ring) in `segments` pieces.
 - Rotations use `rot` in radians (matching Kiln scenes) or `rotDeg` in degrees (mutually exclusive). `mirror` accepts an axis (`x`, `y`, `z`), axis list or `[bool, bool, bool]` and flips face winding automatically.
 - `on` seats a part flush against an earlier part's face (`top`, `bottom`, `left`, `right`, `front`, `back`, with optional `offset`); `align` aligns `min`/`center`/`max` on `x`/`y`/`z` to a target part or constant.
-- `templates` define reusable parameterized part groups instantiated with `use` and `with`; `pattern` expands `linear` (`count`, `step`, `center`) or `radial` (`count`, `axis`, `radius`, `startAngle`/`startAngleDeg`, `angle`/`angleDeg`, `rotate`) arrays.
-- Sequential hard-surface modifiers and manifold CSG booleans run in a part's `ops:` pipeline (local part space, before `rot`/`move`/`on`/`align`/`pattern`) using semantic selectors instead of vertex/edge indices:
+- `templates` define reusable parameterized part groups instantiated with `use` and `with`; `pattern` expands `linear` (`count`, `step`, `center`), `grid` (`count: [nx, ny, nz]` copies `step` apart on each axis, `center`), `points` (one copy moved by each offset in `points`) or `radial` (`count`, `axis`, `radius`, `startAngle`/`startAngleDeg`, `angle`/`angleDeg`, `rotate`) arrays.
+- Sequential hard-surface modifiers and manifold CSG booleans run in a part's `ops:` pipeline (local part space, before `rot`/`move`/`on`/`align`/`pattern`) using semantic selectors instead of vertex/edge indices. `frame: world` on an op places the part first, so that op and every later one, tools included, work where the part ends up (the parent's space, world for a top-level part), before `pattern` repeats it:
   - Edge selectors: `all`, `sharp` (tagged crease or dihedral angle >= `minAngleDeg`), `vertical`, `horizontal`, `top_rim` and `bottom_rim` (every edge of a top or bottom face, hole rims included), `outer_rim` (top and bottom edges of the outer walls, never a hole's), or a list/mapping with `axis`, `material`, `tag`, `region` (`min`/`max`/`minX`..`maxZ`), and `invert`. An edge between coplanar faces is never bevelled.
   - Face selectors: `all`, `top`, `bottom`, `sides`, `rim`, `cap`, `planar`, `front`, `back`, `left`, `right`, `inner`, `outer`, or a list/mapping with `axis`, `normal`, `material`, `tag`, `region`, and `invert`.
   - Modifiers: `bevel` (`edges`, `width`, `segments`, `clamp`), `shell`/`solidify` (`thickness`, `openTop`, `openFaces`, `innerMaterial`), `inset` (`faces`, `amount`, `depth`, `material`, `sideMaterial`), `extrude` (`faces`, `distance`, `scale`, `material`, `sideMaterial`), and crease-aware Catmull-Clark `subsurf` (`levels` 1..4, `crease`, `smooth`).
   - Manifold booleans: `union`, `subtract`, and `intersect` with inline `part:` or `parts:` (including `pattern:` arrays such as bolt-hole rings batched in a single BVH pass, with `self` available for `on`/`align`). The walls a `subtract` cuts are `inner` faces, and coplanar faces come back joined into convex polygons, so selectors and later modifiers see one face per flat region.
 - `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls. Its lengths, areas and volumes are metres to 6 significant digits whatever the file's `units`, while diagnostics give lengths in those units.
 - `kiln inspect -features` recognises each part's planar faces, cylindrical bores and bosses (through or blind), mirror symmetry planes and genus in the file's `units`, and `kiln draw` turns the part into a dimensioned third-angle SVG drawing in those units. Recognition needs at least 8 `segments` on a cylinder.
+
+A mug written +Z up, its handle a circle swept along half an ellipse and its feet a grid placed in the world frame:
+
+<!-- kiln: mug.cad.yaml -->
+```yaml
+version: 1
+up: z
+parts:
+  - name: mug
+    primitive: cylinder
+    radius: 0.6
+    height: 1.4
+    move: [0, 0, 0.7]
+    ops:
+      - op: union
+        part: {primitive: sweep, radius: 0.08, segments: 12, path: {ellipse: [0.42, 0.35], center: [0.55, 0, 0], plane: xz, startDeg: -90, angleDeg: 180, segments: 16}}
+      - op: subtract
+        part: {primitive: cylinder, radius: 0.48, height: 1.4, move: [0, 0, 0.14]}
+      - op: union
+        frame: world
+        part: {primitive: cylinder, radius: 0.08, height: 0.1, move: [0, 0, 0.02], pattern: {kind: grid, count: [2, 2, 1], step: [0.6, 0.6, 0], center: true}}
+```
 
 ### Fit and manufacturability
 

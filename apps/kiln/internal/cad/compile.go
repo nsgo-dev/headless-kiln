@@ -3,6 +3,7 @@ package cad
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -68,6 +69,7 @@ func Compile(doc *Doc) (*CompiledAssembly, []diag.Diagnostic) {
 		templates: make(map[string]TemplateDecl, len(doc.Templates)),
 		matMap:    make(map[string]CompiledMaterial),
 		vars:      make(map[string]float64),
+		zUp:       doc.ZUp,
 	}
 
 	unitScale, ok := UnitScale(doc.Units)
@@ -177,6 +179,8 @@ type compiler struct {
 	vars      map[string]float64
 	diags     []diag.Diagnostic
 	anonSeq   int
+	// zUp reads the file's coordinates with +Z up (frame.go).
+	zUp bool
 }
 
 func (c *compiler) nextAnon(prefix string) string {
@@ -396,9 +400,13 @@ func (c *compiler) buildPart(pd PartDecl, vars map[string]float64, scope map[str
 		return nil
 	}
 
-	// 0. Apply sequential hard-surface modifiers and manifold booleans in local part space.
-	if len(pd.Ops) > 0 {
-		if !c.applyOps(items, pd.Ops, vars, scope, matName, fullName, depth) {
+	// 0. Apply sequential hard-surface modifiers and manifold booleans in local part space, up to the first op in the world frame.
+	localOps, worldOps := pd.Ops, []OpDecl(nil)
+	if k := slices.IndexFunc(pd.Ops, func(o OpDecl) bool { return o.World }); k >= 0 {
+		localOps, worldOps = pd.Ops[:k], pd.Ops[k:]
+	}
+	if len(localOps) > 0 {
+		if !c.applyOps(items, localOps, 0, vars, scope, matName, fullName, depth) {
 			return nil
 		}
 	}
@@ -420,7 +428,14 @@ func (c *compiler) buildPart(pd PartDecl, vars map[string]float64, scope map[str
 		}
 	}
 
-	// 3. Apply pattern expansion (linear / radial).
+	// 3. Ops in the world frame run on the placed part, before it is repeated.
+	if len(worldOps) > 0 {
+		if !c.applyOps(items, worldOps, len(localOps), vars, scope, matName, fullName, depth) {
+			return nil
+		}
+	}
+
+	// 4. Apply pattern expansion.
 	if pd.Pattern.Set {
 		expanded, ok := c.applyPattern(items, pd.Pattern, vars, fullName)
 		if !ok {
@@ -446,6 +461,7 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 			if !ok {
 				return nil, false
 			}
+			sz = c.extent(sz)
 			w, h, d = sz.X, sz.Y, sz.Z
 		} else {
 			var okW, okH, okD bool
@@ -555,16 +571,58 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 			if !ok {
 				return nil, false
 			}
+			for i := range pts {
+				pts[i] = c.pt(pts[i])
+			}
 			secs = append(secs, pts)
 		}
 		mesh, err = Loft(secs, pd.Closed)
 
 	case "sweep":
 		prof, okP := c.evalVec2Slice(pd.Profile, vars, "profile", obj)
-		path, okPa := c.evalVec3Slice(pd.Path, vars, "path", obj)
 		endSc, okES := c.evalOpt(pd.EndScale, 1.0, vars, "endScale", obj)
-		if !okP || !okPa || !okES {
+		if !okP || !okES {
 			return nil, false
+		}
+		if len(pd.Profile) == 0 {
+			if !pd.Radius.Set {
+				c.err(diag.CodeCADGeometry, pd.Span, "profile", obj, "sweep needs a profile or a radius", "give profile: [[x, y], ...] or radius: r for a circle")
+				return nil, false
+			}
+			r, okR := c.eval(pd.Radius, vars, "radius", obj)
+			segs, okS := c.evalIntOpt(pd.Segments, 16, vars, "segments", obj)
+			if !okR || !okS {
+				return nil, false
+			}
+			if r <= 0 || segs < 3 {
+				c.err(diag.CodeCADGeometry, pd.Span, "radius", obj, fmt.Sprintf("a circular sweep profile needs a positive radius and at least 3 segments, got radius %g and %d segments", r, segs), "")
+				return nil, false
+			}
+			for i := range segs {
+				th := 2 * math.Pi * float64(i) / float64(segs)
+				prof = append(prof, Vec2{r * math.Cos(th), r * math.Sin(th)})
+			}
+		} else if pd.Radius.Set {
+			c.err(diag.CodeCADGeometry, pd.Radius.Span, "radius", obj, "sweep takes a profile or a radius, not both", "")
+			return nil, false
+		}
+		closed := pd.Closed
+		var path []Vec3
+		if pd.PathCurve.Set {
+			pts, full, ok := c.curvePoints(pd.PathCurve, vars, obj)
+			if !ok {
+				return nil, false
+			}
+			path, closed = pts, closed || full
+		} else {
+			pts, ok := c.evalVec3Slice(pd.Path, vars, "path", obj)
+			if !ok {
+				return nil, false
+			}
+			for i := range pts {
+				pts[i] = c.pt(pts[i])
+			}
+			path = pts
 		}
 		var twist float64
 		if pd.Twist.Set {
@@ -583,7 +641,7 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 		mesh, err = Sweep(prof, path, SweepOptions{
 			EndScale: endSc,
 			Twist:    twist,
-			Closed:   pd.Closed,
+			Closed:   closed,
 		})
 
 	case "gear":
@@ -650,6 +708,27 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj, err.Error(), "")
 		return nil, false
 	}
+	if pd.Axis != "" {
+		switch kind {
+		case "cylinder", "cone", "frustum", "pipe", "tube":
+		default:
+			c.err(diag.CodeSchema, pd.Span, "axis", obj, fmt.Sprintf("axis applies to cylinder, cone and pipe, not %s", kind), "turn other primitives with rot or rotDeg")
+			return nil, false
+		}
+	}
+	if d := c.axisDir(pd.Axis); d.Y < 0.5 {
+		// Laid on its side, the ends are no longer the top and bottom faces.
+		mesh.Transform(yOnto(d))
+		end := "cap"
+		if kind == "pipe" || kind == "tube" {
+			end = "rim"
+		}
+		for i, f := range mesh.Faces {
+			if f.Tag == "top" || f.Tag == "bottom" {
+				mesh.Faces[i].Tag = end
+			}
+		}
+	}
 	return mesh, true
 }
 
@@ -662,6 +741,7 @@ func (c *compiler) applyTransforms(items []CompiledPart, pd PartDecl, vars map[s
 		if !ok {
 			return false
 		}
+		sc = c.extent(sc)
 		if sc.X == 0 || sc.Y == 0 || sc.Z == 0 {
 			c.err(diag.CodeCADGeometry, pd.Scale.Span, "scale", obj, "scale components must be non-zero", "")
 			return false
@@ -672,14 +752,11 @@ func (c *compiler) applyTransforms(items []CompiledPart, pd PartDecl, vars map[s
 
 	if pd.Mirror[0] || pd.Mirror[1] || pd.Mirror[2] {
 		ms := Vec3{1, 1, 1}
-		if pd.Mirror[0] {
-			ms.X = -1
-		}
-		if pd.Mirror[1] {
-			ms.Y = -1
-		}
-		if pd.Mirror[2] {
-			ms.Z = -1
+		for a, on := range pd.Mirror {
+			if on {
+				k, _ := c.axisIndex(a)
+				ms.SetAxis(k, -1)
+			}
 		}
 		mat = Mat4Scale(ms).Mul(mat)
 		changed = true
@@ -690,7 +767,7 @@ func (c *compiler) applyTransforms(items []CompiledPart, pd PartDecl, vars map[s
 		if !ok {
 			return false
 		}
-		mat = Mat4RotateEuler(r).Mul(mat)
+		mat = c.rotation(Mat4RotateEuler(r)).Mul(mat)
 		changed = true
 	} else if pd.RotDeg.Set {
 		rd, ok := c.evalVec3(pd.RotDeg, vars, "rotDeg", obj)
@@ -698,7 +775,7 @@ func (c *compiler) applyTransforms(items []CompiledPart, pd PartDecl, vars map[s
 			return false
 		}
 		rad := rd.Scale(math.Pi / 180.0)
-		mat = Mat4RotateEuler(rad).Mul(mat)
+		mat = c.rotation(Mat4RotateEuler(rad)).Mul(mat)
 		changed = true
 	}
 
@@ -707,7 +784,7 @@ func (c *compiler) applyTransforms(items []CompiledPart, pd PartDecl, vars map[s
 		if !ok {
 			return false
 		}
-		mat = Mat4Translate(mv).Mul(mat)
+		mat = Mat4Translate(c.pt(mv)).Mul(mat)
 		changed = true
 	}
 
@@ -739,6 +816,7 @@ func (c *compiler) applyOn(items []CompiledPart, on OnSpec, vars map[string]floa
 	}
 	cur := combinedBounds(items)
 	var delta Vec3
+	on.Face = c.axisLabel(strings.ToLower(strings.TrimSpace(on.Face)))
 	switch strings.ToLower(strings.TrimSpace(on.Face)) {
 	case "", "top", "+y":
 		delta.Y = targetBB.Max.Y - cur.Min.Y + off
@@ -777,11 +855,25 @@ func (c *compiler) applyAlign(items []CompiledPart, al AlignSpec, vars map[strin
 		if !ax.spec.Set {
 			continue
 		}
-		curVal := bboxAnchor(cur, ax.idx, ax.spec.Anchor)
+		// An axis that points the other way in kiln's frame swaps min and max and negates coordinates.
+		k, sign := c.axisIndex(ax.idx)
+		flip := func(a string) string {
+			switch {
+			case sign > 0:
+				return a
+			case a == "min":
+				return "max"
+			case a == "max":
+				return "min"
+			}
+			return a
+		}
+		curVal := bboxAnchor(cur, k, flip(ax.spec.Anchor))
 		off, ok := c.evalOpt(ax.spec.Offset, 0, vars, "align."+ax.name+".offset", obj)
 		if !ok {
 			return false
 		}
+		off *= sign
 		var targetVal float64
 		if ax.spec.ToKeyword != "" {
 			tName := ax.spec.Target
@@ -799,15 +891,15 @@ func (c *compiler) applyAlign(items []CompiledPart, al AlignSpec, vars map[strin
 					fmt.Sprintf("align target part %q not found (must be declared earlier in the same scope)", tName), "")
 				return false
 			}
-			targetVal = bboxAnchor(tBB, ax.idx, ax.spec.ToKeyword)
+			targetVal = bboxAnchor(tBB, k, flip(ax.spec.ToKeyword))
 		} else {
 			v, ok := c.eval(ax.spec.ToValue, vars, "align."+ax.name, obj)
 			if !ok {
 				return false
 			}
-			targetVal = v
+			targetVal = sign * v
 		}
-		delta.SetAxis(ax.idx, targetVal-curVal+off)
+		delta.SetAxis(k, targetVal-curVal+off)
 	}
 
 	for i := range items {
@@ -828,104 +920,138 @@ func bboxAnchor(b BBox, axis int, anchor string) float64 {
 }
 
 func (c *compiler) applyPattern(items []CompiledPart, pat PatternSpec, vars map[string]float64, obj string) ([]CompiledPart, bool) {
-	count, ok := c.evalIntOpt(pat.Count, 1, vars, "pattern.count", obj)
-	if !ok {
-		return nil, false
+	// copyAt appends a copy of every item moved by delta.
+	var out []CompiledPart
+	copyAt := func(i int, delta Vec3) {
+		for _, it := range items {
+			cp := it
+			cp.Name = fmt.Sprintf("%s_%d", it.Name, i)
+			cp.Mesh = it.Mesh.Clone()
+			cp.Mesh.Translate(delta)
+			out = append(out, cp)
+		}
 	}
-	if count < 1 {
-		c.err(diag.CodeCADGeometry, pat.Count.Span, "pattern.count", obj, fmt.Sprintf("pattern count must be >= 1, got %d", count), "")
-		return nil, false
+	checkCount := func(n int, sp Span) bool {
+		if n < 1 {
+			c.err(diag.CodeCADGeometry, sp, "pattern.count", obj, fmt.Sprintf("pattern count must be >= 1, got %d", n), "")
+			return false
+		}
+		if n > 4096 {
+			c.err(diag.CodeCADGeometry, sp, "pattern.count", obj, fmt.Sprintf("pattern count %d exceeds limit 4096", n), "")
+			return false
+		}
+		return true
 	}
-	if count > 4096 {
-		c.err(diag.CodeCADGeometry, pat.Count.Span, "pattern.count", obj, fmt.Sprintf("pattern count %d exceeds limit 4096", count), "")
-		return nil, false
+	var step Vec3
+	if pat.Step.Set {
+		v, ok := c.evalVec3(pat.Step, vars, "pattern.step", obj)
+		if !ok {
+			return nil, false
+		}
+		step = c.pt(v)
 	}
 
-	var out []CompiledPart
 	switch pat.Kind {
-	case "linear":
-		var step Vec3
-		if pat.Step.Set {
-			var ok bool
-			step, ok = c.evalVec3(pat.Step, vars, "pattern.step", obj)
-			if !ok {
+	case "points":
+		if !checkCount(len(pat.Points), pat.Span) {
+			return nil, false
+		}
+		pts, ok := c.evalVec3Slice(pat.Points, vars, "pattern.points", obj)
+		if !ok {
+			return nil, false
+		}
+		for i, p := range pts {
+			copyAt(i, c.pt(p))
+		}
+		return out, true
+
+	case "grid":
+		cv, ok := c.evalVec3(pat.Counts, vars, "pattern.count", obj)
+		if !ok {
+			return nil, false
+		}
+		cv = c.extent(cv)
+		var n [3]int
+		for a := range 3 {
+			f := cv.Axis(a)
+			if f != math.Trunc(f) {
+				c.err(diag.CodeCADGeometry, pat.Counts.Span, "pattern.count", obj, fmt.Sprintf("grid counts must be whole numbers, got %g", f), "")
+				return nil, false
+			}
+			n[a] = int(f)
+			if !checkCount(n[a], pat.Counts.Span) {
 				return nil, false
 			}
 		}
+		if !checkCount(n[0]*n[1]*n[2], pat.Counts.Span) {
+			return nil, false
+		}
+		var startOff Vec3
+		if pat.CenterLinear {
+			for a := range 3 {
+				startOff.SetAxis(a, -0.5*float64(n[a]-1)*step.Axis(a))
+			}
+		}
+		i := 0
+		for ix := range n[0] {
+			for iy := range n[1] {
+				for iz := range n[2] {
+					copyAt(i, startOff.Add(Vec3{float64(ix) * step.X, float64(iy) * step.Y, float64(iz) * step.Z}))
+					i++
+				}
+			}
+		}
+		return out, true
+	}
+
+	count, ok := c.evalIntOpt(pat.Count, 1, vars, "pattern.count", obj)
+	if !ok || !checkCount(count, pat.Count.Span) {
+		return nil, false
+	}
+	switch pat.Kind {
+	case "linear":
 		startOff := Vec3{}
 		if pat.CenterLinear && count > 1 {
 			startOff = step.Scale(-0.5 * float64(count-1))
 		}
 		for i := range count {
-			delta := startOff.Add(step.Scale(float64(i)))
-			for _, it := range items {
-				cp := it
-				cp.Name = fmt.Sprintf("%s_%d", it.Name, i)
-				cp.Mesh = it.Mesh.Clone()
-				cp.Mesh.Translate(delta)
-				out = append(out, cp)
-			}
+			copyAt(i, startOff.Add(step.Scale(float64(i))))
 		}
 
 	case "radial":
 		var center Vec3
 		if pat.CenterPoint.Set {
-			var ok bool
-			center, ok = c.evalVec3(pat.CenterPoint, vars, "pattern.center", obj)
+			v, ok := c.evalVec3(pat.CenterPoint, vars, "pattern.center", obj)
 			if !ok {
 				return nil, false
 			}
+			center = c.pt(v)
 		}
 		rad, okR := c.evalOpt(pat.Radius, 0, vars, "pattern.radius", obj)
 		if !okR {
 			return nil, false
 		}
-		var startAng float64
-		if pat.StartAngle.Set {
-			var ok bool
-			startAng, ok = c.eval(pat.StartAngle, vars, "pattern.startAngle", obj)
-			if !ok {
-				return nil, false
-			}
-		} else if pat.StartAngleDeg.Set {
-			d, ok := c.eval(pat.StartAngleDeg, vars, "pattern.startAngleDeg", obj)
-			if !ok {
-				return nil, false
-			}
-			startAng = d * math.Pi / 180.0
+		startAng, ok := c.evalAngle(pat.StartAngle, pat.StartAngleDeg, 0, vars, "pattern.startAngle", obj)
+		if !ok {
+			return nil, false
 		}
-		sweepAng := 2 * math.Pi
-		fullCircle := true
-		if pat.Angle.Set {
-			var ok bool
-			sweepAng, ok = c.eval(pat.Angle, vars, "pattern.angle", obj)
-			if !ok {
-				return nil, false
-			}
-			fullCircle = math.Abs(sweepAng-2*math.Pi) < 1e-9
-		} else if pat.AngleDeg.Set {
-			d, ok := c.eval(pat.AngleDeg, vars, "pattern.angleDeg", obj)
-			if !ok {
-				return nil, false
-			}
-			sweepAng = d * math.Pi / 180.0
-			fullCircle = math.Abs(d-360) < 1e-9
+		sweepAng, ok := c.evalAngle(pat.Angle, pat.AngleDeg, 2*math.Pi, vars, "pattern.angle", obj)
+		if !ok {
+			return nil, false
 		}
+		fullCircle := math.Abs(sweepAng-2*math.Pi) < 1e-9
 		rotate := true
 		if pat.Rotate != nil {
 			rotate = *pat.Rotate
 		}
-		var axisVec, radDir Vec3
-		switch pat.Axis {
-		case "x":
-			axisVec = Vec3{1, 0, 0}
-			radDir = Vec3{0, 1, 0}
-		case "z":
-			axisVec = Vec3{0, 0, 1}
-			radDir = Vec3{1, 0, 0}
-		default: // "y"
-			axisVec = Vec3{0, 1, 0}
-			radDir = Vec3{1, 0, 0}
+		// The first copy sits along +X, or along the up axis when turning about X.
+		axisName := pat.Axis
+		if axisName == "" {
+			axisName = c.upAxis()
+		}
+		axisVec, radDir := c.axisDir(axisName), Vec3{1, 0, 0}
+		if axisName == "x" {
+			radDir = c.axisDir(c.upAxis())
 		}
 
 		denom := float64(count)
@@ -1131,7 +1257,7 @@ func (c *compiler) evalRegion(rs RegionSpec, vars map[string]float64, field, obj
 		rf.Max.Z = v
 		rf.HasMax[2] = true
 	}
-	return rf, true
+	return c.region(rf), true
 }
 
 func (c *compiler) evalEdgeSelector(d EdgeSelectorDecl, defaultKind string, vars map[string]float64, field, obj string) (EdgeSelector, bool) {
@@ -1161,7 +1287,7 @@ func (c *compiler) evalEdgeSelector(d EdgeSelectorDecl, defaultKind string, vars
 	}
 	return EdgeSelector{
 		Kind:        kind,
-		Axis:        d.Axis,
+		Axis:        c.axisLabel(strings.ToLower(strings.TrimSpace(d.Axis))),
 		MinAngleDeg: minAng,
 		MaxAngleDeg: maxAng,
 		Material:    d.Material,
@@ -1193,7 +1319,7 @@ func (c *compiler) evalFaceSelector(d FaceSelectorDecl, defaultKind string, vars
 		if !ok {
 			return FaceSelector{}, false
 		}
-		norm = v
+		norm = c.pt(v)
 		hasNorm = true
 	}
 	reg, ok := c.evalRegion(d.Region, vars, field+".region", obj)
@@ -1206,7 +1332,7 @@ func (c *compiler) evalFaceSelector(d FaceSelectorDecl, defaultKind string, vars
 	}
 	return FaceSelector{
 		Kind:      kind,
-		Axis:      d.Axis,
+		Axis:      c.axisLabel(strings.ToLower(strings.TrimSpace(d.Axis))),
 		HasNormal: hasNorm,
 		Normal:    norm,
 		Material:  d.Material,
@@ -1216,9 +1342,10 @@ func (c *compiler) evalFaceSelector(d FaceSelectorDecl, defaultKind string, vars
 	}, true
 }
 
-func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, vars map[string]float64, scope map[string]BBox, inheritedMat, obj string, depth int) bool {
+// applyOps runs ops in order; first is the index of ops[0] in the part's ops list, for diagnostics.
+func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars map[string]float64, scope map[string]BBox, inheritedMat, obj string, depth int) bool {
 	for oi, op := range ops {
-		opField := fmt.Sprintf("ops[%d]", oi)
+		opField := fmt.Sprintf("ops[%d]", first+oi)
 		switch op.Op {
 		case "bevel":
 			w, okW := c.eval(op.Width, vars, opField+".width", obj)
@@ -1402,8 +1529,8 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, vars map[string]
 					if boolOp != BoolUnion && !boxesOverlap(partBounds, tp.Mesh.Bounds(), 0) {
 						missed = true
 						c.warn(diag.CodeCADNoEffect, tp.Span, fmt.Sprintf("%s.parts[%d]", opField, ti), items[i].Name,
-							fmt.Sprintf("%s tool %q does not reach part %q: the tool spans %s and the part %s", op.Op, tp.Name, items[i].Name, fmtBBox(tp.Mesh.Bounds()), fmtBBox(partBounds)),
-							"tools sit in the part's local space, before the part's own rot, move, on and align: place the tool relative to the part's origin, or align it to self")
+							fmt.Sprintf("%s tool %q does not reach part %q: the tool spans %s and the part %s", op.Op, tp.Name, items[i].Name, c.fmtBBox(tp.Mesh.Bounds()), c.fmtBBox(partBounds)),
+							"tools sit in the part's local space, before the part's own rot, move, on and align: place the tool relative to the part's origin, align it to self, or set frame: world on the op")
 					}
 				}
 				res, err := BooleanBatch(items[i].Mesh, toolMeshes, boolOp)

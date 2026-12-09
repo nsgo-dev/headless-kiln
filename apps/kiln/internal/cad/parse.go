@@ -101,8 +101,10 @@ type AlignSpec struct {
 // PatternSpec describes linear or radial repetition of a part or group.
 type PatternSpec struct {
 	Set           bool
-	Kind          string // "linear" or "radial"
+	Kind          string // linear, radial, grid or points
 	Count         Expr
+	Counts        Vec3Expr // grid: copies along x, y and z
+	Points        []Vec3Expr
 	Step          Vec3Expr
 	CenterLinear  bool
 	CenterPoint   Vec3Expr
@@ -150,6 +152,7 @@ type PartDecl struct {
 	Holes            [][]Vec2Expr
 	Sections         [][]Vec3Expr
 	Path             []Vec3Expr
+	PathCurve        CurveSpec
 	Closed           bool
 	Angle            Expr
 	AngleDeg         Expr
@@ -165,6 +168,8 @@ type PartDecl struct {
 	BoreSegments     Expr
 	Pitch            Expr
 	Turns            Expr
+	// Axis turns a cylinder, cone or pipe from Y onto x or z.
+	Axis string
 
 	// Transforms.
 	Move   Vec3Expr
@@ -180,6 +185,22 @@ type PartDecl struct {
 
 	// Sequential hard-surface modifiers & manifold booleans.
 	Ops []OpDecl
+}
+
+// CurveSpec is a sweep path given as a circular or elliptical arc instead of a list of points.
+type CurveSpec struct {
+	Set      bool
+	Radius   Expr     // arc
+	Radii    Vec2Expr // ellipse
+	Ellipse  bool
+	Center   Vec3Expr
+	Plane    string // xy, xz or yz (default xy)
+	Start    Expr
+	StartDeg Expr
+	Angle    Expr
+	AngleDeg Expr
+	Segments Expr
+	Span     Span
 }
 
 // RegionSpec describes optional coordinate bounds for a semantic selector.
@@ -229,6 +250,8 @@ type FaceSelectorDecl struct {
 type OpDecl struct {
 	Op   string // bevel, shell, solidify, inset, extrude, subsurf, union, subtract, intersect
 	Span Span
+	// World places the part before this op, so this op and every later one run in the space the part is placed in.
+	World bool
 
 	// bevel
 	Edges    EdgeSelectorDecl
@@ -266,6 +289,8 @@ type Doc struct {
 	Version   int
 	Name      string
 	Units     string // "", "m", "mm", "cm", "in"
+	// ZUp reads every coordinate in the file with +Z up; kiln turns the result to its own +Y up.
+	ZUp       bool
 	Params    []ParamDecl
 	Materials []MaterialDecl
 	Templates []TemplateDecl
@@ -327,7 +352,7 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 		kNode, vNode := top.Content[i], top.Content[i+1]
 		key := kNode.Value
 		if !cadDocObj.Has(key) {
-			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, params, materials, templates, parts")
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, params, materials, templates, parts")
 			continue
 		}
 		switch key {
@@ -350,6 +375,15 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 				} else {
 					doc.Units = u
 				}
+			}
+		case "up":
+			u, ok := p.parseString(vNode, "up")
+			switch {
+			case !ok:
+			case u == "z":
+				doc.ZUp = true
+			case u != "y":
+				p.schemaErr(vNode, "up", fmt.Sprintf("up must be y or z, got %q", u), "use up: z for a file written with +Z up")
 			}
 		case "params":
 			doc.Params = p.parseParamsMap(vNode, "params")
@@ -553,11 +587,11 @@ func (p *yamlParser) parseMaterials(n *yaml.Node, field string) []MaterialDecl {
 			mf := loaderr.Join(field, i)
 			if m, ok := p.parseMaterialBody(elem, mf, ""); ok {
 				if m.Name == "" {
-					p.schemaErr(elem, loaderr.Path(mf, "name"), "material needs a name", "")
+					p.schemaErr(elem, loaderr.Join(mf, "name"), "material needs a name", "")
 					continue
 				}
 				if seen[m.Name] {
-					p.schemaErr(elem, loaderr.Path(mf, "name"), fmt.Sprintf("duplicate material %q", m.Name), "")
+					p.schemaErr(elem, loaderr.Join(mf, "name"), fmt.Sprintf("duplicate material %q", m.Name), "")
 					continue
 				}
 				seen[m.Name] = true
@@ -668,11 +702,11 @@ func (p *yamlParser) parseTemplates(n *yaml.Node, field string) []TemplateDecl {
 			tf := loaderr.Join(field, i)
 			if tmpl, ok := p.parseTemplateBody(elem, tf, ""); ok {
 				if tmpl.Name == "" {
-					p.schemaErr(elem, loaderr.Path(tf, "name"), "template needs a name", "")
+					p.schemaErr(elem, loaderr.Join(tf, "name"), "template needs a name", "")
 					continue
 				}
 				if seen[tmpl.Name] {
-					p.schemaErr(elem, loaderr.Path(tf, "name"), fmt.Sprintf("duplicate template %q", tmpl.Name), "")
+					p.schemaErr(elem, loaderr.Join(tf, "name"), fmt.Sprintf("duplicate template %q", tmpl.Name), "")
 					continue
 				}
 				seen[tmpl.Name] = true
@@ -802,7 +836,7 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 				p.schemaErr(vn, kf, "holes must be a sequence of 2D polygons", "")
 			} else {
 				for hi, hn := range vn.Content {
-					part.Holes = append(part.Holes, p.parseProfile2D(hn, loaderr.Path(kf, hi)))
+					part.Holes = append(part.Holes, p.parseProfile2D(hn, loaderr.Join(kf, hi)))
 				}
 			}
 		case "sections":
@@ -810,14 +844,14 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 				p.schemaErr(vn, kf, "sections must be a sequence of 3D point loops", "")
 			} else {
 				for si, sn := range vn.Content {
-					sf := loaderr.Path(kf, si)
+					sf := loaderr.Join(kf, si)
 					if sn.Kind != yaml.SequenceNode {
 						p.schemaErr(sn, sf, "section must be a sequence of [x, y, z] points", "")
 						continue
 					}
 					var sec []Vec3Expr
 					for pi, pn := range sn.Content {
-						if pt, ok := p.parseVec3Expr(pn, loaderr.Path(sf, pi)); ok {
+						if pt, ok := p.parseVec3Expr(pn, loaderr.Join(sf, pi)); ok {
 							sec = append(sec, pt)
 						}
 					}
@@ -825,11 +859,13 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 				}
 			}
 		case "path":
-			if vn.Kind != yaml.SequenceNode {
-				p.schemaErr(vn, kf, "path must be a sequence of [x, y, z] points", "")
+			if vn.Kind == yaml.MappingNode {
+				part.PathCurve = p.parseCurve(vn, kf)
+			} else if vn.Kind != yaml.SequenceNode {
+				p.schemaErr(vn, kf, "path must be a sequence of [x, y, z] points or an arc or ellipse mapping", "")
 			} else {
 				for pi, pn := range vn.Content {
-					if pt, ok := p.parseVec3Expr(pn, loaderr.Path(kf, pi)); ok {
+					if pt, ok := p.parseVec3Expr(pn, loaderr.Join(kf, pi)); ok {
 						part.Path = append(part.Path, pt)
 					}
 				}
@@ -864,6 +900,14 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Pitch = p.parseExpr(vn, kf)
 		case "turns":
 			part.Turns = p.parseExpr(vn, kf)
+		case "axis":
+			if ax, ok := p.parseString(vn, kf); ok {
+				if l := strings.ToLower(strings.TrimSpace(ax)); slices.Contains(axisNames, l) {
+					part.Axis = l
+				} else {
+					p.schemaErr(vn, kf, fmt.Sprintf("axis must be x, y or z, got %q", ax), "")
+				}
+			}
 		case "move":
 			hasMove = true
 			part.Move, _ = p.parseVec3Expr(vn, kf)
@@ -1106,7 +1150,7 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 }
 
 func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
-	spec := PatternSpec{Set: true, Axis: "y", Span: Span{Line: n.Line, Col: n.Column}}
+	spec := PatternSpec{Set: true, Span: Span{Line: n.Line, Col: n.Column}}
 	if n.Kind != yaml.MappingNode {
 		p.schemaErr(n, field, "pattern must be a YAML mapping", "")
 		return spec
@@ -1116,14 +1160,28 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadPatternObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, points, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
 			continue
 		}
 		switch key {
 		case "kind", "type":
 			spec.Kind, _ = p.parseString(vn, kf)
 		case "count":
-			spec.Count = p.parseExpr(vn, kf)
+			if vn.Kind == yaml.SequenceNode {
+				spec.Counts, _ = p.parseVec3Expr(vn, kf)
+			} else {
+				spec.Count = p.parseExpr(vn, kf)
+			}
+		case "points":
+			if vn.Kind != yaml.SequenceNode {
+				p.schemaErr(vn, kf, "pattern points must be a sequence of [x, y, z] offsets", "")
+				continue
+			}
+			for pi, pn := range vn.Content {
+				if pt, ok := p.parseVec3Expr(pn, loaderr.Join(kf, pi)); ok {
+					spec.Points = append(spec.Points, pt)
+				}
+			}
 		case "step", "offset":
 			spec.Step, _ = p.parseVec3Expr(vn, kf)
 		case "center":
@@ -1160,12 +1218,29 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 	}
 	kind := strings.ToLower(strings.TrimSpace(spec.Kind))
 	if !slices.Contains(patternKinds, kind) {
-		p.schemaErr(n, loaderr.Join(field, "kind"), fmt.Sprintf("pattern kind must be linear or radial, got %q", spec.Kind), "")
+		p.schemaErr(n, loaderr.Join(field, "kind"), fmt.Sprintf("pattern kind must be linear, radial, grid or points, got %q", spec.Kind), "")
 	} else {
 		spec.Kind = kind
 	}
-	if !spec.Count.Set {
+	switch {
+	case spec.Kind == "points":
+		if len(spec.Points) == 0 {
+			p.schemaErr(n, loaderr.Join(field, "points"), "pattern kind points requires points: a list of [x, y, z] offsets", "")
+		}
+		if spec.Count.Set || spec.Counts.Set {
+			p.schemaErr(n, loaderr.Join(field, "count"), "pattern kind points takes one copy per point, not count", "remove count")
+		}
+	case spec.Kind == "grid":
+		if !spec.Counts.Set {
+			p.schemaErr(n, loaderr.Join(field, "count"), "pattern kind grid requires count: [nx, ny, nz]", "")
+		}
+	case spec.Counts.Set:
+		p.schemaErr(n, loaderr.Join(field, "count"), "a count list is for kind: grid", "use a single count, or kind: grid")
+	case !spec.Count.Set:
 		p.schemaErr(n, loaderr.Join(field, "count"), "pattern requires count", "")
+	}
+	if len(spec.Points) > 0 && spec.Kind != "points" {
+		p.schemaErr(n, loaderr.Join(field, "points"), "points is for kind: points", "")
 	}
 	if spec.StartAngle.Set && spec.StartAngleDeg.Set {
 		p.schemaErr(n, field, "cannot set both startAngle and startAngleDeg", "")
@@ -1252,6 +1327,16 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 			if b, ok := p.parseBool(vn, kf); ok {
 				op.Smooth = &b
 			}
+		case "frame":
+			if f, ok := p.parseString(vn, kf); ok {
+				switch f {
+				case "world":
+					op.World = true
+				case "local":
+				default:
+					p.schemaErr(vn, kf, fmt.Sprintf("frame must be local or world, got %q", f), "")
+				}
+			}
 		case "part", "target":
 			if pt, ok := p.parsePart(vn, kf); ok {
 				op.Parts = append(op.Parts, pt)
@@ -1290,6 +1375,59 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, union, subtract or intersect")
 	}
 	return op, true
+}
+
+// parseCurve reads a sweep path given as an arc (arc: radius) or an ellipse (ellipse: [rx, ry]).
+func (p *yamlParser) parseCurve(n *yaml.Node, field string) CurveSpec {
+	c := CurveSpec{Set: true, Plane: "xy", Span: Span{Line: n.Line, Col: n.Column}}
+	hasArc := false
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadCurveObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown path key %q", key), "allowed keys: arc, ellipse, center, plane, start, startDeg, angle, angleDeg, segments")
+			continue
+		}
+		switch key {
+		case "arc":
+			hasArc = true
+			c.Radius = p.parseExpr(vn, kf)
+		case "ellipse":
+			c.Ellipse = true
+			c.Radii, _ = p.parseVec2Expr(vn, kf)
+		case "center":
+			c.Center, _ = p.parseVec3Expr(vn, kf)
+		case "plane":
+			if s, ok := p.parseString(vn, kf); ok {
+				if l := strings.ToLower(strings.TrimSpace(s)); slices.Contains(curvePlanes, l) {
+					c.Plane = l
+				} else {
+					p.schemaErr(vn, kf, fmt.Sprintf("plane must be xy, xz or yz, got %q", s), "")
+				}
+			}
+		case "start":
+			c.Start = p.parseExpr(vn, kf)
+		case "startDeg":
+			c.StartDeg = p.parseExpr(vn, kf)
+		case "angle":
+			c.Angle = p.parseExpr(vn, kf)
+		case "angleDeg":
+			c.AngleDeg = p.parseExpr(vn, kf)
+		case "segments":
+			c.Segments = p.parseExpr(vn, kf)
+		}
+	}
+	if hasArc == c.Ellipse {
+		p.schemaErr(n, field, "path mapping needs exactly one of arc: radius or ellipse: [rx, ry]", "")
+	}
+	if c.Start.Set && c.StartDeg.Set {
+		p.schemaErr(n, field, "cannot set both start and startDeg", "")
+	}
+	if c.Angle.Set && c.AngleDeg.Set {
+		p.schemaErr(n, field, "cannot set both angle and angleDeg", "")
+	}
+	return c
 }
 
 func (p *yamlParser) parseRegion(n *yaml.Node, field string) RegionSpec {
