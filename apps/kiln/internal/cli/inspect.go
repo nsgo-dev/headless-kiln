@@ -23,16 +23,16 @@ import (
 // inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.
 var inspectCommand = &command{
 	name:    "inspect",
-	args:    "<scene.yaml>",
-	summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic; CPU only unless -render",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
+	summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render",
 	define:  defineInspect,
 }
 
 // checkCommand runs every check that needs no rendering and reports only the findings.
 var checkCommand = &command{
 	name:    "check",
-	args:    "<scene.yaml>",
-	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame) and print the findings; exit 1 on any error",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
+	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's clearances and walls, and print the findings; exit 1 on any error",
 	define:  defineCheck,
 }
 
@@ -55,7 +55,11 @@ type inspectResult struct {
 	Picks      []scene.PickResult            `json:"picks,omitempty"`
 	Measure    *scene.MeasureResult          `json:"measure,omitempty"`
 	Topology   map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	Render     *inspectRender                `json:"render,omitempty"`
+	Contacts   *contactsInfo                 `json:"contacts,omitempty"`
+	Section    *sectionInfo                  `json:"section,omitempty"`
+	// Thickness is each object's wall thickness, keyed by object id; present with -thickness.
+	Thickness map[string]wallInfo `json:"thickness,omitempty"`
+	Render    *inspectRender      `json:"render,omitempty"`
 }
 
 // trackStatsInfo summarises displacement, root motion and peak velocity over a -track object's path.
@@ -133,15 +137,28 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate during inspection")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide during inspection")
+	var sf spatialFlags
+	sf.defineInspect(fs)
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
 		}
 		if len(args) != 1 {
-			return usagef("inspect takes one scene file, got %d arguments", len(args))
+			return usagef("inspect takes one scene or model file, got %d arguments", len(args))
 		}
 		if scene.IsScene2DFile(args[0]) {
 			return inspect2D(a, fs, c, doRender, track, args[0])
+		}
+		plane, err := sf.validate()
+		if err != nil {
+			return err
+		}
+		measureA, measureB, err := parseMeasurePair(measureStr)
+		if err != nil {
+			return err
+		}
+		if isModelFile(args[0]) {
+			return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, isolateStr, hideStr)
 		}
 		if c.tSet && c.anim == "" {
 			return usagef("-t needs -anim: without an animation nothing moves")
@@ -203,10 +220,6 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-focal-length must be between 4 and 1000 mm, got %v", focalLength)
 		}
 		pickPts, err := parsePickPoints(pickStr, c.size.W, c.size.H)
-		if err != nil {
-			return err
-		}
-		measureA, measureB, err := parseMeasurePair(measureStr)
 		if err != nil {
 			return err
 		}
@@ -278,12 +291,8 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Picks = scene.PickPixels(in.sc, cam, c.size.W, c.size.H, pickPts)
 			}
 		}
-		if measureA != "" {
-			mr, merr := scene.MeasureObjects(in.sc, measureA, measureB)
-			if merr != nil {
-				return usagef("-measure: %v", merr)
-			}
-			doc.Measure = mr
+		if err := runSpatialInspect(&doc, in.sc, sf, plane, measureA, measureB); err != nil {
+			return err
 		}
 		if topology {
 			doc.Topology = scene.AnalyzeTopology(in.sc)
@@ -357,15 +366,23 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&requireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
 	fs.BoolVar(&requireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
 	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
+	var sf spatialFlags
+	sf.defineCheck(fs)
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
 		}
 		if len(args) != 1 {
-			return usagef("check takes one scene file, got %d arguments", len(args))
+			return usagef("check takes one scene or model file, got %d arguments", len(args))
 		}
 		if scene.IsScene2DFile(args[0]) {
 			return check2D(a, fs, c, args[0])
+		}
+		if _, err := sf.validate(); err != nil {
+			return err
+		}
+		if isModelFile(args[0]) {
+			return checkModel(a, fs, c, args[0], sf)
 		}
 		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
 			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")
@@ -415,6 +432,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
 			if bOpts.Active() {
 				doc.Diagnostics = append(doc.Diagnostics, scene.CheckBudget(in.sc, bOpts)...)
+			}
+			if sf.any() {
+				doc.Diagnostics = append(doc.Diagnostics, spatialFindings(scenePath, spatialParts(in.sc), sceneLocator(in.sc), sf)...)
 			}
 			diag.Sort(doc.Diagnostics)
 		}
@@ -468,13 +488,15 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 		}
 		fmt.Fprintln(w, line)
 	}
-	floating := 0
-	for _, is := range doc.Islands {
-		if !is.Grounded {
-			floating++
+	if doc.Scene.Counts != nil {
+		floating := 0
+		for _, is := range doc.Islands {
+			if !is.Grounded {
+				floating++
+			}
 		}
+		fmt.Fprintf(w, "islands: %d, %d not grounded\n", len(doc.Islands), floating)
 	}
-	fmt.Fprintf(w, "islands: %d, %d not grounded\n", len(doc.Islands), floating)
 	if lm := doc.Lightmaps; lm != nil {
 		fmt.Fprintf(w, "lightmaps: %d atlas(es), %d object(s), probe grid %v\n", lm.Atlases, len(lm.LightmappedObjects), lm.ProbeGrid)
 	}
@@ -492,7 +514,14 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 		}
 	}
 	if m := doc.Measure; m != nil {
-		fmt.Fprintf(w, "measure %s -> %s: %g m (touching %v, delta %s)\n", m.A, m.B, m.Distance, m.Touching, fmtVec(m.Delta))
+		switch {
+		case m.Intersecting && m.Penetration > 0:
+			fmt.Fprintf(w, "measure %s -> %s: 0 m (intersecting, %g m deep, at %s)\n", m.A, m.B, m.Penetration, fmtVec(m.PointA))
+		case m.Intersecting:
+			fmt.Fprintf(w, "measure %s -> %s: 0 m (intersecting, at %s)\n", m.A, m.B, fmtVec(m.PointA))
+		default:
+			fmt.Fprintf(w, "measure %s -> %s: %g m (touching %v, delta %s)\n", m.A, m.B, m.Distance, m.Touching, fmtVec(m.Delta))
+		}
 	}
 	for _, id := range sortedKeys(doc.Topology) {
 		tp := doc.Topology[id]
@@ -502,6 +531,7 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 			fmt.Fprintf(w, "  shell %d: %d triangles, bounds %s..%s, centroid %s\n", k, sh.Triangles, fmtVec(sh.Bounds.Min), fmtVec(sh.Bounds.Max), fmtVec(sh.Centroid))
 		}
 	}
+	writeSpatialSummary(w, doc)
 	if an := doc.Animation; an != nil {
 		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)
 	}

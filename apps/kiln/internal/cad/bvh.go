@@ -28,6 +28,8 @@ type TriBVH struct {
 	tris  []BVHTri
 	order []int
 	nodes []bvhNode
+	// closed is set by buildMeshBVH when every edge of the mesh joins exactly two faces, so the mesh has an inside.
+	closed bool
 }
 
 // NewTriBVH builds a deterministic BVH over tris.
@@ -335,13 +337,19 @@ func boxDistSq(a, b BBox) float64 {
 	return dx*dx + dy*dy + dz*dz
 }
 
-// MinDistance returns the exact minimum 3D Euclidean distance between the
-// triangle surfaces of b and other, accelerated by BVH branch-and-bound.
+// MinDistance returns the exact minimum 3D Euclidean distance between the triangle surfaces of b and other, accelerated by BVH branch-and-bound.
 func (b *TriBVH) MinDistance(other *TriBVH) float64 {
+	d, _, _ := b.ClosestPoints(other)
+	return d
+}
+
+// ClosestPoints returns the exact minimum distance between the triangle surfaces of b and other and a point on each surface that realises it; where the surfaces cross, both points are one point of the crossing. The distance is +Inf when either is empty.
+func (b *TriBVH) ClosestPoints(other *TriBVH) (float64, Vec3, Vec3) {
 	if len(b.nodes) == 0 || len(other.nodes) == 0 {
-		return math.Inf(1)
+		return math.Inf(1), Vec3{}, Vec3{}
 	}
 	bestSq := math.Inf(1)
+	var bestA, bestB Vec3
 	type pair struct {
 		a, b int
 		lb   float64
@@ -362,11 +370,11 @@ func (b *TriBVH) MinDistance(other *TriBVH) float64 {
 					if boxDistSq(tA.Bounds, tB.Bounds) >= bestSq {
 						continue
 					}
-					dSq := triTriDistSq(tA.V, tB.V)
+					dSq, pa, pb := triTriClosest(tA.V, tB.V)
 					if dSq < bestSq {
-						bestSq = dSq
+						bestSq, bestA, bestB = dSq, pa, pb
 						if bestSq == 0 {
-							return 0
+							return 0, bestA, bestB
 						}
 					}
 				}
@@ -402,61 +410,65 @@ func (b *TriBVH) MinDistance(other *TriBVH) float64 {
 			}
 		}
 	}
-	return math.Sqrt(bestSq)
+	return math.Sqrt(bestSq), bestA, bestB
 }
 
 // pointTriDistSq returns the squared minimum distance from point p to triangle (a, b, c).
 func pointTriDistSq(p, a, b, c Vec3) float64 {
+	return p.Sub(closestOnTri(p, a, b, c)).LenSq()
+}
+
+// closestOnTri returns the point of triangle (a, b, c) nearest p (Ericson, Real-Time Collision Detection 5.1.5).
+func closestOnTri(p, a, b, c Vec3) Vec3 {
 	ab := b.Sub(a)
 	ac := c.Sub(a)
 	ap := p.Sub(a)
 	d1 := ab.Dot(ap)
 	d2 := ac.Dot(ap)
 	if d1 <= 0 && d2 <= 0 {
-		return ap.LenSq()
+		return a
 	}
 
 	bp := p.Sub(b)
 	d3 := ab.Dot(bp)
 	d4 := ac.Dot(bp)
 	if d3 >= 0 && d4 <= d3 {
-		return bp.LenSq()
+		return b
 	}
 
 	vc := d1*d4 - d3*d2
 	if vc <= 0 && d1 >= 0 && d3 <= 0 {
 		v := d1 / (d1 - d3)
-		return p.Sub(a.Add(ab.Scale(v))).LenSq()
+		return a.Add(ab.Scale(v))
 	}
 
 	cp := p.Sub(c)
 	d5 := ab.Dot(cp)
 	d6 := ac.Dot(cp)
 	if d6 >= 0 && d5 <= d6 {
-		return cp.LenSq()
+		return c
 	}
 
 	vb := d5*d2 - d1*d6
 	if vb <= 0 && d2 >= 0 && d6 <= 0 {
 		w := d2 / (d2 - d6)
-		return p.Sub(a.Add(ac.Scale(w))).LenSq()
+		return a.Add(ac.Scale(w))
 	}
 
 	va := d3*d6 - d5*d4
 	if va <= 0 && (d4-d3) >= 0 && (d5-d6) >= 0 {
 		w := (d4 - d3) / ((d4 - d3) + (d5 - d6))
-		return p.Sub(b.Add(c.Sub(b).Scale(w))).LenSq()
+		return b.Add(c.Sub(b).Scale(w))
 	}
 
 	denom := 1.0 / (va + vb + vc)
 	v := vb * denom
 	w := vc * denom
-	closest := a.Add(ab.Scale(v)).Add(ac.Scale(w))
-	return p.Sub(closest).LenSq()
+	return a.Add(ab.Scale(v)).Add(ac.Scale(w))
 }
 
-// segSegDistSq returns the squared minimum distance between segments [p1,q1] and [p2,q2].
-func segSegDistSq(p1, q1, p2, q2 Vec3) float64 {
+// segSegClosest returns the squared minimum distance between segments [p1,q1] and [p2,q2] and the nearest point on each.
+func segSegClosest(p1, q1, p2, q2 Vec3) (float64, Vec3, Vec3) {
 	d1 := q1.Sub(p1)
 	d2 := q2.Sub(p2)
 	r := p1.Sub(p2)
@@ -466,7 +478,7 @@ func segSegDistSq(p1, q1, p2, q2 Vec3) float64 {
 
 	var s, t float64
 	if a <= 1e-18 && e <= 1e-18 {
-		return r.LenSq()
+		return r.LenSq(), p1, p2
 	}
 	if a <= 1e-18 {
 		s = 0
@@ -496,23 +508,23 @@ func segSegDistSq(p1, q1, p2, q2 Vec3) float64 {
 	}
 	c1 := p1.Add(d1.Scale(s))
 	c2 := p2.Add(d2.Scale(t))
-	return c1.Sub(c2).LenSq()
+	return c1.Sub(c2).LenSq(), c1, c2
 }
 
-// triTriDistSq returns the exact squared minimum distance between two 3D triangles.
-func triTriDistSq(t1, t2 [3]Vec3) float64 {
-	// If the triangles intersect, distance is 0.
-	if trisIntersect3D(t1, t2) {
-		return 0
+// triTriClosest returns the exact squared minimum distance between two 3D triangles and the nearest point on each; for intersecting triangles both points are one point they share.
+func triTriClosest(t1, t2 [3]Vec3) (float64, Vec3, Vec3) {
+	if p, ok := trisIntersectPoint(t1, t2); ok {
+		return 0, p, p
 	}
 	best := math.Inf(1)
+	var bestA, bestB Vec3
 	// Vertex-to-triangle distances (6 pairs).
 	for i := range 3 {
-		if d := pointTriDistSq(t1[i], t2[0], t2[1], t2[2]); d < best {
-			best = d
+		if q := closestOnTri(t1[i], t2[0], t2[1], t2[2]); t1[i].Sub(q).LenSq() < best {
+			best, bestA, bestB = t1[i].Sub(q).LenSq(), t1[i], q
 		}
-		if d := pointTriDistSq(t2[i], t1[0], t1[1], t1[2]); d < best {
-			best = d
+		if q := closestOnTri(t2[i], t1[0], t1[1], t1[2]); t2[i].Sub(q).LenSq() < best {
+			best, bestA, bestB = t2[i].Sub(q).LenSq(), q, t2[i]
 		}
 	}
 	// Edge-to-edge distances (9 pairs).
@@ -520,45 +532,58 @@ func triTriDistSq(t1, t2 [3]Vec3) float64 {
 		a0, a1 := t1[i], t1[(i+1)%3]
 		for j := range 3 {
 			b0, b1 := t2[j], t2[(j+1)%3]
-			if d := segSegDistSq(a0, a1, b0, b1); d < best {
-				best = d
+			if d, ca, cb := segSegClosest(a0, a1, b0, b1); d < best {
+				best, bestA, bestB = d, ca, cb
 			}
 		}
 	}
-	return best
+	return best, bestA, bestB
 }
 
 // trisIntersect3D reports whether two 3D triangles intersect (including touching).
 func trisIntersect3D(t1, t2 [3]Vec3) bool {
+	_, ok := trisIntersectPoint(t1, t2)
+	return ok
+}
+
+// trisIntersectPoint returns a point two 3D triangles share when they intersect (including touching).
+func trisIntersectPoint(t1, t2 [3]Vec3) (Vec3, bool) {
 	// Check if any edge of t1 intersects t2 or vice versa.
 	for i := range 3 {
-		if segIntersectsTri(t1[i], t1[(i+1)%3], t2[0], t2[1], t2[2]) {
-			return true
+		if p, ok := segTriPoint(t1[i], t1[(i+1)%3], t2[0], t2[1], t2[2]); ok {
+			return p, true
 		}
-		if segIntersectsTri(t2[i], t2[(i+1)%3], t1[0], t1[1], t1[2]) {
-			return true
+		if p, ok := segTriPoint(t2[i], t2[(i+1)%3], t1[0], t1[1], t1[2]); ok {
+			return p, true
 		}
 	}
 	// Check coplanar overlap (vertex of t1 inside t2 or vice versa).
 	for i := range 3 {
 		if pointTriDistSq(t1[i], t2[0], t2[1], t2[2]) < 1e-16 {
-			return true
+			return t1[i], true
 		}
 		if pointTriDistSq(t2[i], t1[0], t1[1], t1[2]) < 1e-16 {
-			return true
+			return t2[i], true
 		}
 	}
-	return false
+	return Vec3{}, false
 }
 
 func segIntersectsTri(p0, p1, v0, v1, v2 Vec3) bool {
+	_, ok := segTriPoint(p0, p1, v0, v1, v2)
+	return ok
+}
+
+// segTriPoint returns where segment [p0,p1] meets triangle (v0, v1, v2).
+func segTriPoint(p0, p1, v0, v1, v2 Vec3) (Vec3, bool) {
 	dir := p1.Sub(p0)
 	l := dir.Len()
 	if l < 1e-15 {
-		return pointTriDistSq(p0, v0, v1, v2) < 1e-16
+		return p0, pointTriDistSq(p0, v0, v1, v2) < 1e-16
 	}
-	_, ok := rayIntersectsTri(p0, dir.Scale(1.0/l), v0, v1, v2, -1e-9, l+1e-9)
-	return ok
+	u := dir.Scale(1.0 / l)
+	t, ok := rayIntersectsTri(p0, u, v0, v1, v2, -1e-9, l+1e-9)
+	return p0.Add(u.Scale(t)), ok
 }
 
 // buildMeshBVH triangulates m into a TriBVH for fast geometric queries.
@@ -580,5 +605,27 @@ func buildMeshBVH(m *PolyMesh) *TriBVH {
 			})
 		}
 	}
-	return NewTriBVH(tris)
+	b := NewTriBVH(tris)
+	b.closed = len(tris) >= 4 && m.edgesClosed()
+	return b
+}
+
+// edgesClosed reports whether every edge of m's faces is shared by exactly two faces.
+func (m *PolyMesh) edgesClosed() bool {
+	edges := make(map[[2]int]int, len(m.Faces)*3)
+	for _, f := range m.Faces {
+		for i, a := range f.Verts {
+			b := f.Verts[(i+1)%len(f.Verts)]
+			if a > b {
+				a, b = b, a
+			}
+			edges[[2]int{a, b}]++
+		}
+	}
+	for _, n := range edges {
+		if n != 2 {
+			return false
+		}
+	}
+	return len(edges) > 0
 }

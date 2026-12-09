@@ -15,7 +15,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -63,59 +62,15 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 	ext := strings.ToLower(filepath.Ext(inPath))
 	switch {
 	case isCADFile(inPath):
-		raw, err := os.ReadFile(inPath)
-		if err != nil {
-			return nil, nil, "", err
-		}
-		parsed, diags := cad.Parse(inPath, raw)
-		if len(diags) > 0 && diag.HasErrors(diags) {
-			return nil, diags, "", nil
-		}
-		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
-		stem = strings.TrimSuffix(stem, ".cad")
-		if parsed.Name == "" {
-			parsed.Name = sanitizeFilePart(stem)
-		}
-		asm, compDiags := cad.Compile(parsed)
-		diags = append(diags, compDiags...)
-		if diag.HasErrors(diags) {
-			return nil, diags, stem, nil
-		}
-		return buildCADScene(asm), diags, stem, nil
+		sc, _, ds, err := compileCADFile(inPath)
+		return sc, ds, cadStem(inPath), err
 
 	case isSculptFile(inPath):
-		raw, err := os.ReadFile(inPath)
-		if err != nil {
-			return nil, nil, "", err
+		sc, field, _, ds, err := compileSculptFile(inPath)
+		if sc != nil {
+			_, _ = scene.PaintSculpt(sc, field, math3d.Mat4Identity(), true)
 		}
-		sdoc, sdiags := scene.ParseSculpt(inPath, raw)
-		if len(sdiags) > 0 && diag.HasErrors(sdiags) {
-			return nil, sdiags, "", nil
-		}
-		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
-		stem = strings.TrimSuffix(stem, ".sculpt")
-		if sdoc.Name == "" {
-			sdoc.Name = sanitizeFilePart(stem)
-		}
-		field, err := scene.CompileSculpt(sdoc, 0)
-		if err != nil {
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}, stem, nil
-		}
-		var sc *scene.Scene
-		if field.HasShells() {
-			sc, _, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{})
-			if err != nil {
-				return nil, []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}, stem, nil
-			}
-		} else {
-			mesh, _, _, err := field.PolygonizeStats()
-			if err != nil {
-				return nil, []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}, stem, nil
-			}
-			sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
-		}
-		_, _ = scene.PaintSculpt(sc, field, math3d.Mat4Identity(), true)
-		return sc, sdiags, stem, nil
+		return sc, ds, sculptStem(inPath), err
 
 	case ext == ".glb" || ext == ".gltf" || ext == ".obj" || ext == ".stl":
 		absModel, err := filepath.Abs(inPath)

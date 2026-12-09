@@ -12,7 +12,6 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -365,35 +364,9 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, []diag.Diagnostic, bool, error) {
-	raw, err := os.ReadFile(srcPath)
-	if err != nil {
-		return nil, nil, false, err
-	}
-	sdoc, sdiags := scene.ParseSculpt(srcPath, raw)
-	if len(sdiags) > 0 && diag.HasErrors(sdiags) {
-		return nil, sdiags, false, nil
-	}
-	stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(srcPath), ".yaml"), ".yml")
-	stem = strings.TrimSuffix(stem, ".sculpt")
-	if sdoc.Name == "" {
-		sdoc.Name = sanitizeFilePart(stem)
-	}
-	field, err := scene.CompileSculpt(sdoc, 0)
-	if err != nil {
-		return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, false, nil
-	}
-	var sc *scene.Scene
-	if field.HasShells() {
-		sc, _, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{})
-		if err != nil {
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, false, nil
-		}
-	} else {
-		mesh, _, _, err := field.PolygonizeStats()
-		if err != nil {
-			return nil, []diag.Diagnostic{scene.SculptDiagnostic(srcPath, raw, err)}, false, nil
-		}
-		sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+	sc, field, _, sdiags, err := compileSculptFile(srcPath)
+	if sc == nil || err != nil {
+		return nil, sdiags, false, err
 	}
 
 	needUV := part.BakePBR || part.Material != ""
@@ -448,23 +421,6 @@ func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, 
 }
 
 func loadAssemblyCAD(srcPath string) (*scene.Scene, []diag.Diagnostic, error) {
-	raw, err := os.ReadFile(srcPath)
-	if err != nil {
-		return nil, nil, err
-	}
-	parsed, diags := cad.Parse(srcPath, raw)
-	if len(diags) > 0 && diag.HasErrors(diags) {
-		return nil, diags, nil
-	}
-	stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(srcPath), ".yaml"), ".yml")
-	stem = strings.TrimSuffix(stem, ".cad")
-	if parsed.Name == "" {
-		parsed.Name = sanitizeFilePart(stem)
-	}
-	asm, compDiags := cad.Compile(parsed)
-	diags = append(diags, compDiags...)
-	if diag.HasErrors(diags) {
-		return nil, diags, nil
-	}
-	return buildCADScene(asm), diags, nil
+	sc, _, ds, err := compileCADFile(srcPath)
+	return sc, ds, err
 }

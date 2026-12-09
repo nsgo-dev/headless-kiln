@@ -835,17 +835,24 @@ func (c *cadModel) attribute(cam *scene3d.Camera, w, h int, px image.Point) *com
 
 func (c *cadModel) close() {}
 
-// loadAssemblyCompareModel compiles a *.assembly.yaml into a *scene.Scene for silhouette comparison,
-// tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries)
-// without running expensive procedural PBR texture synthesis.
+// loadAssemblyCompareModel compiles a *.assembly.yaml into a *scene.Scene for silhouette comparison (see loadAssemblyGeometry).
 func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagnostic, error) {
+	sc, _, _, ds, err := loadAssemblyGeometry(inPath)
+	if err != nil || sc == nil {
+		return nil, ds, err
+	}
+	return newSceneCompareModel(inPath, sc, target, ds)
+}
+
+// loadAssemblyGeometry compiles a *.assembly.yaml into a *scene.Scene of its geometry, tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries) without running expensive procedural PBR texture synthesis. The scene is nil when a diagnostic is an error.
+func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []byte, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(inPath)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	asmDoc, ds := scene.ParseAssembly(inPath, raw)
 	if diag.HasErrors(ds) || asmDoc == nil {
-		return nil, ds, nil
+		return nil, nil, raw, ds, nil
 	}
 	baseDir := filepath.Dir(inPath)
 	resolvePartPath := func(rel string) string {
@@ -874,10 +881,10 @@ func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagn
 		}
 		ds = append(ds, pdiags...)
 		if err != nil {
-			return nil, ds, fmt.Errorf("part %q: %w", part.ID, err)
+			return nil, nil, raw, ds, fmt.Errorf("part %q: %w", part.ID, err)
 		}
 		if diag.HasErrors(pdiags) || sc == nil || sc.Built == nil {
-			return nil, ds, nil
+			return nil, nil, raw, ds, nil
 		}
 		// Attribute drawables cleanly to the assembly part ID.
 		multi := len(sc.Built.Drawables) > 1
@@ -895,7 +902,7 @@ func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagn
 	}
 	mergedSc, _, err := scene.MergeAssemblyParts(asmDoc.Name, loadedParts)
 	if err != nil {
-		return nil, ds, err
+		return nil, nil, raw, ds, err
 	}
 	syncBuiltMeshIDs(mergedSc.Built)
 	var nextMat uint32
@@ -909,7 +916,7 @@ func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagn
 		}
 	}
 	mergedSc.Built.Materials = int(nextMat)
-	return newSceneCompareModel(inPath, mergedSc, target, ds)
+	return mergedSc, asmDoc, raw, ds, nil
 }
 
 // loadStandaloneCompareModel loads a standalone .glb/.gltf/.obj/.stl model for silhouette comparison,

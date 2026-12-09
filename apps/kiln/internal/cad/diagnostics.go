@@ -48,8 +48,13 @@ type CrossSectionResult struct {
 // WallThicknessReport summarizes inward ray-sampled wall thickness on a solid part.
 type WallThicknessReport struct {
 	Min     float64 `json:"min"`
+	P05     float64 `json:"p05"`
 	Median  float64 `json:"median"`
 	Samples int     `json:"samples"`
+	// Thin counts the samples thinner than the threshold the report was made with.
+	Thin int `json:"thin,omitempty"`
+	// MinAt is the surface point the thinnest sample starts from.
+	MinAt Vec3 `json:"-"`
 }
 
 // PartCraftsmanship summarizes geometric craftsmanship metrics for one part.
@@ -114,28 +119,9 @@ func ClassifyPair(a, b *PolyMesh, contactTol, nearGapTol float64) (ContactState,
 	return classifyPairBVH(a, b, bvhA, bvhB, contactTol, nearGapTol)
 }
 
-func classifyPairBVH(a, b *PolyMesh, bvhA, bvhB *TriBVH, contactTol, nearGapTol float64) (ContactState, float64) {
-	// Quick BBox lower bound check for clearly disjoint pairs.
-	bbA, bbB := a.Bounds(), b.Bounds()
-	boxDist := math.Sqrt(boxDistSq(bbA, bbB))
-	if boxDist > nearGapTol {
-		// Still compute exact clearance for reporting.
-		return ContactDisjoint, bvhA.MinDistance(bvhB)
-	}
-
-	dist := bvhA.MinDistance(bvhB)
-	if dist > nearGapTol {
-		return ContactDisjoint, dist
-	}
-	if dist > contactTol {
-		return ContactNearGap, dist
-	}
-
-	// dist <= contactTol: distinguish volumetric INTERSECTING from surface-flush CONTACT.
-	if meshesVolumetricallyIntersect(bvhA, bvhB) {
-		return ContactIntersecting, 0
-	}
-	return ContactTouching, dist
+func classifyPairBVH(_, _ *PolyMesh, bvhA, bvhB *TriBVH, contactTol, nearGapTol float64) (ContactState, float64) {
+	q := queryPairBVH(bvhA, bvhB, contactTol, nearGapTol)
+	return q.State, q.Clearance
 }
 
 // meshesVolumetricallyIntersect reports whether two closed meshes strictly
@@ -153,13 +139,17 @@ func meshesVolumetricallyIntersect(bvhA, bvhB *TriBVH) bool {
 
 	// 2. Check if any triangle centroid of A is strictly inside B (or vice versa),
 	// which catches complete containment or interior penetration without edge crossings.
+	// Only a closed mesh has an inside.
 	const insideEps = 1e-5
 	for i := range bvhA.tris {
+		if !bvhB.closed {
+			break
+		}
 		tr := &bvhA.tris[i]
 		c := tr.V[0].Add(tr.V[1]).Add(tr.V[2]).Scale(1.0 / 3.0)
 		// Nudge slightly inward along -normal to test interior volume of A.
 		pIn := c.Sub(tr.Normal.Scale(insideEps))
-		if bvhB.WindingNumber(pIn) > 0.5 {
+		if bvhB.inside(pIn) {
 			// Verify pIn is not on B's boundary.
 			if !pointNearBVH(pIn, bvhB, insideEps*0.5) {
 				return true
@@ -167,10 +157,13 @@ func meshesVolumetricallyIntersect(bvhA, bvhB *TriBVH) bool {
 		}
 	}
 	for i := range bvhB.tris {
+		if !bvhA.closed {
+			break
+		}
 		tr := &bvhB.tris[i]
 		c := tr.V[0].Add(tr.V[1]).Add(tr.V[2]).Scale(1.0 / 3.0)
 		pIn := c.Sub(tr.Normal.Scale(insideEps))
-		if bvhA.WindingNumber(pIn) > 0.5 {
+		if bvhA.inside(pIn) {
 			if !pointNearBVH(pIn, bvhA, insideEps*0.5) {
 				return true
 			}
@@ -234,49 +227,12 @@ func trisStrictlyCross(pA [3]Vec3, nA Vec3, pB [3]Vec3, nB Vec3) bool {
 	return len(sA) > 0
 }
 
-// SampleWallThickness samples inward wall thickness across every triangle of m
-// using BVH ray casting from face centroids along -normal.
+// SampleWallThickness samples inward wall thickness across m by BVH ray casting (see SpatialMesh.WallThickness).
 func SampleWallThickness(m *PolyMesh) WallThicknessReport {
 	if m == nil || len(m.Faces) == 0 {
 		return WallThicknessReport{}
 	}
-	bvh := buildMeshBVH(m)
-	return sampleWallThicknessBVH(bvh)
-}
-
-func sampleWallThicknessBVH(bvh *TriBVH) WallThicknessReport {
-	if len(bvh.tris) == 0 {
-		return WallThicknessReport{}
-	}
-	dists := make([]float64, 0, len(bvh.tris))
-	const eps = 1e-6
-	for i := range bvh.tris {
-		tr := &bvh.tris[i]
-		if tr.Normal.LenSq() < 1e-12 {
-			continue
-		}
-		cent := tr.V[0].Add(tr.V[1]).Add(tr.V[2]).Scale(1.0 / 3.0)
-		dir := tr.Normal.Neg()
-		orig := cent.Add(dir.Scale(eps))
-		hit := bvh.Raycast(orig, dir, eps, math.Inf(1))
-		// Only count true opposing-wall hits (skip grazing hits on adjacent bevel/corner faces).
-		if hit.Hit && hit.Dist > eps && hit.Normal.Dot(tr.Normal) < -0.2 {
-			dists = append(dists, hit.Dist+eps)
-		}
-	}
-	if len(dists) == 0 {
-		return WallThicknessReport{}
-	}
-	slices.Sort(dists)
-	med := dists[len(dists)/2]
-	if len(dists)%2 == 0 {
-		med = 0.5 * (dists[len(dists)/2-1] + dists[len(dists)/2])
-	}
-	return WallThicknessReport{
-		Min:     dists[0],
-		Median:  med,
-		Samples: len(dists),
-	}
+	return wallThicknessBVH(buildMeshBVH(m), 0)
 }
 
 // CrossSection slices m with the axis-aligned plane axis == coord ("x", "y", or "z")
@@ -450,7 +406,7 @@ func AnalyzeCraftsmanship(asm *CompiledAssembly, opts CraftsmanshipOptions) *Cra
 	rep.Parts = make([]PartCraftsmanship, len(asm.Parts))
 	for i, p := range asm.Parts {
 		bvhs[i] = buildMeshBVH(p.Mesh)
-		wt := sampleWallThicknessBVH(bvhs[i])
+		wt := wallThicknessBVH(bvhs[i], o.MinWallThreshold)
 		midY := 0.5 * (p.Bounds.Min.Y + p.Bounds.Max.Y)
 		cs, _ := CrossSection(p.Mesh, "y", midY)
 		rep.Parts[i] = PartCraftsmanship{
