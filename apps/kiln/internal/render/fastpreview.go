@@ -409,8 +409,8 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 							p1 = wm.TransformPoint(m.Positions[i1])
 							p2 = wm.TransformPoint(m.Positions[i2])
 						}
-						fn := p1.Sub(p0).Cross(p2.Sub(p0))
-						if fn.LenSq() <= 1e-12 {
+						fn, ok := triNormal(p0, p1, p2)
+						if !ok {
 							continue
 						}
 						fn = fn.Norm()

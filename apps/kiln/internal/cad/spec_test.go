@@ -104,6 +104,7 @@ func TestCADSpecPrimitiveDefaults(t *testing.T) {
 		"revolve":   "profile: [[0, 0], [1, 0], [1, 1], [0, 1]]",
 		"loft":      "sections: [[[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]]]",
 		"sweep":     "profile: [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]]\n    path: [[0, 0, 0], [0, 1, 0]]",
+		"text":      "text: Hi",
 	}
 	build := func(name, extra string) *CompiledAssembly {
 		t.Helper()

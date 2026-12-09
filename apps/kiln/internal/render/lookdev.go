@@ -174,8 +174,8 @@ func RenderUVChecker(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int,
 						tri[k].uv = m.UVs[idx[k]]
 					}
 				}
-				faceN := wp[1].Sub(wp[0]).Cross(wp[2].Sub(wp[0]))
-				if faceN.LenSq() <= 1e-12 {
+				faceN, ok := triNormal(wp[0], wp[1], wp[2])
+				if !ok {
 					continue
 				}
 				faceN = faceN.Norm()
@@ -360,8 +360,8 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 						tri[k].uv = m.UVs[idx[k]]
 					}
 				}
-				faceN := wp[1].Sub(wp[0]).Cross(wp[2].Sub(wp[0]))
-				if faceN.LenSq() <= 1e-12 {
+				faceN, ok := triNormal(wp[0], wp[1], wp[2])
+				if !ok {
 					continue
 				}
 				faceN = faceN.Norm()
@@ -575,8 +575,8 @@ func RenderAO(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region
 					tri[k].clip = mvp.MulVec4(p.Vec4(1))
 					tri[k].pos = wp[k]
 				}
-				faceN := wp[1].Sub(wp[0]).Cross(wp[2].Sub(wp[0]))
-				if faceN.LenSq() <= 1e-12 {
+				faceN, ok := triNormal(wp[0], wp[1], wp[2])
+				if !ok {
 					continue
 				}
 				faceN = faceN.Norm()
@@ -974,4 +974,12 @@ func (m *lookdevNormalMap) perturb(n math3d.Vec3, tan math3d.Vec4, uv math3d.Vec
 		return n
 	}
 	return p.Norm()
+}
+
+// triNormal is the unnormalized normal of triangle a, b, c and whether the triangle has one. Degenerate means nearly collinear relative to its edges, not small: an absolute bound on the cross product would drop every triangle of a part a few millimetres across.
+func triNormal(a, b, c math3d.Vec3) (math3d.Vec3, bool) {
+	e1, e2 := b.Sub(a), c.Sub(a)
+	n := e1.Cross(e2)
+	n2 := n.LenSq()
+	return n, n2 > 0 && n2 > 1e-12*e1.LenSq()*e2.LenSq()
 }

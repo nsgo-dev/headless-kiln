@@ -73,8 +73,8 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 						tri[k].clip = mvp.MulVec4(p.Vec4(1))
 						tri[k].pos = wp[k]
 					}
-					faceN := wp[1].Sub(wp[0]).Cross(wp[2].Sub(wp[0]))
-					if faceN.LenSq() <= 1e-12 {
+					faceN, ok := triNormal(wp[0], wp[1], wp[2])
+					if !ok {
 						continue
 					}
 					faceN = faceN.Norm()

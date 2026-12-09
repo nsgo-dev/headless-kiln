@@ -1,0 +1,218 @@
+package cad
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/gofont/gobolditalic"
+	"golang.org/x/image/font/gofont/goitalic"
+	"golang.org/x/image/font/gofont/gomono"
+	"golang.org/x/image/font/gofont/gomonobold"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/sfnt"
+	"golang.org/x/image/math/fixed"
+)
+
+// Typefaces and alignments a text primitive accepts. The fonts are the Go fonts (BSD licence), embedded so a file builds the same everywhere.
+var (
+	fontNames  = []string{"regular", "bold", "italic", "bolditalic", "mono", "monobold"}
+	textAligns = []string{"left", "center", "right"}
+	fontTTFs   = map[string][]byte{"regular": goregular.TTF, "bold": gobold.TTF, "italic": goitalic.TTF, "bolditalic": gobolditalic.TTF, "mono": gomono.TTF, "monobold": gomonobold.TTF}
+)
+
+// TextOptions describes one line of extruded text.
+type TextOptions struct {
+	Text  string
+	Font  string  // one of fontNames, "" for regular
+	Size  float64 // em size
+	Depth float64 // extrusion
+	Align string  // left, center or right of the origin, "" for center
+	// Segs is how many straight pieces approximate each curve of a glyph outline.
+	Segs int
+}
+
+// Text builds a line of text as a solid: the glyph outlines lie in the XZ plane, reading from above with the baseline along +X and letters rising toward -Z, extruded along Y and centred on Y=0 like extrude2d. The line sits on the origin by textAlign along X and by half its cap height along Z. Each outline with its counters is one watertight shell, and touching letters are unioned.
+func Text(o TextOptions) (*PolyMesh, error) {
+	if strings.TrimSpace(o.Text) == "" {
+		return nil, fmt.Errorf("text is empty")
+	}
+	if strings.ContainsAny(o.Text, "\n\r") {
+		return nil, fmt.Errorf("text is one line; use one part per line")
+	}
+	if !(o.Size > 0) || !(o.Depth > 0) {
+		return nil, fmt.Errorf("text size and depth must be positive, got size %g and depth %g", o.Size, o.Depth)
+	}
+	if o.Segs < 1 || o.Segs > 64 {
+		return nil, fmt.Errorf("text segments must be 1 to 64, got %d", o.Segs)
+	}
+	name := o.Font
+	if name == "" {
+		name = "regular"
+	}
+	ttf, ok := fontTTFs[name]
+	if !ok {
+		return nil, fmt.Errorf("unknown font %q", o.Font)
+	}
+	f, err := sfnt.Parse(ttf)
+	if err != nil {
+		return nil, fmt.Errorf("font %s: %w", name, err)
+	}
+	var buf sfnt.Buffer
+	upem := fixed.I(int(f.UnitsPerEm()))
+	// One pixel per font unit, so outlines come back in font units; s scales them to the em size.
+	s := o.Size / float64(f.UnitsPerEm())
+	met, err := f.Metrics(&buf, upem, font.HintingNone)
+	if err != nil {
+		return nil, fmt.Errorf("font %s: %w", name, err)
+	}
+	capH := float64(met.CapHeight) / 64 * s
+	if capH <= 0 {
+		capH = 0.7 * o.Size
+	}
+
+	// Lay out the glyph outlines as closed loops in font units scaled to size, y up.
+	var loops [][]Vec2
+	pen := 0.0
+	var prev sfnt.GlyphIndex
+	for i, r := range o.Text {
+		gi, err := f.GlyphIndex(&buf, r)
+		if err != nil || gi == 0 {
+			return nil, fmt.Errorf("font %s has no glyph for %q", name, r)
+		}
+		if i > 0 {
+			if k, err := f.Kern(&buf, prev, gi, upem, font.HintingNone); err == nil {
+				pen += float64(k) / 64 * s
+			}
+		}
+		segs, err := f.LoadGlyph(&buf, gi, upem, nil)
+		if err != nil {
+			return nil, fmt.Errorf("font %s, glyph %q: %w", name, r, err)
+		}
+		pt := func(p fixed.Point26_6) Vec2 { return Vec2{pen + float64(p.X)/64*s, -float64(p.Y) / 64 * s} }
+		var cur []Vec2
+		flush := func() {
+			if n := len(cur); n > 1 && cur[0] == cur[n-1] {
+				cur = cur[:n-1]
+			}
+			if len(cur) >= 3 {
+				loops = append(loops, cur)
+			}
+			cur = nil
+		}
+		for _, sg := range segs {
+			switch sg.Op {
+			case sfnt.SegmentOpMoveTo:
+				flush()
+				cur = append(cur, pt(sg.Args[0]))
+			case sfnt.SegmentOpLineTo:
+				cur = append(cur, pt(sg.Args[0]))
+			case sfnt.SegmentOpQuadTo:
+				p0, c, p1 := cur[len(cur)-1], pt(sg.Args[0]), pt(sg.Args[1])
+				for k := 1; k <= o.Segs; k++ {
+					t := float64(k) / float64(o.Segs)
+					u := 1 - t
+					cur = append(cur, p0.Scale(u*u).Add(c.Scale(2*u*t)).Add(p1.Scale(t*t)))
+				}
+			case sfnt.SegmentOpCubeTo:
+				p0, c0, c1, p1 := cur[len(cur)-1], pt(sg.Args[0]), pt(sg.Args[1]), pt(sg.Args[2])
+				for k := 1; k <= o.Segs; k++ {
+					t := float64(k) / float64(o.Segs)
+					u := 1 - t
+					cur = append(cur, p0.Scale(u*u*u).Add(c0.Scale(3*u*u*t)).Add(c1.Scale(3*u*t*t)).Add(p1.Scale(t*t*t)))
+				}
+			}
+		}
+		flush()
+		adv, err := f.GlyphAdvance(&buf, gi, upem, font.HintingNone)
+		if err != nil {
+			return nil, fmt.Errorf("font %s, glyph %q: %w", name, r, err)
+		}
+		pen += float64(adv) / 64 * s
+		prev = gi
+	}
+	if len(loops) == 0 {
+		return nil, fmt.Errorf("text %q has no visible glyphs", o.Text)
+	}
+
+	var dx float64
+	switch o.Align {
+	case "left":
+	case "right":
+		dx = -pen
+	default:
+		dx = -pen / 2
+	}
+	for _, l := range loops {
+		for i := range l {
+			l[i] = l[i].Add(Vec2{dx, -capH / 2})
+		}
+	}
+
+	// A loop inside an odd number of others is a counter (the hole of an o); it belongs to the smallest outline around it.
+	depthOf := make([]int, len(loops))
+	areas := make([]float64, len(loops))
+	for i, l := range loops {
+		areas[i] = math.Abs(signedArea2D(l))
+		for j, o := range loops {
+			if i != j && pointInPoly2D(l[0], o) {
+				depthOf[i]++
+			}
+		}
+	}
+	holes := make(map[int][][]Vec2)
+	for i, l := range loops {
+		if depthOf[i]%2 == 0 {
+			continue
+		}
+		parent := -1
+		for j, o := range loops {
+			if depthOf[j] == depthOf[i]-1 && pointInPoly2D(l[0], o) && (parent < 0 || areas[j] < areas[parent]) {
+				parent = j
+			}
+		}
+		if parent >= 0 {
+			holes[parent] = append(holes[parent], l)
+		}
+	}
+	out := NewPolyMesh()
+	for i, l := range loops {
+		if depthOf[i]%2 != 0 {
+			continue
+		}
+		g, err := Extrude2D(l, holes[i], o.Depth)
+		if err != nil {
+			return nil, fmt.Errorf("text %q: %w", o.Text, err)
+		}
+		for fi := range g.Faces {
+			if g.Faces[fi].Tag == "sides" {
+				g.Faces[fi].Smooth = false
+			}
+		}
+		if len(out.Faces) > 0 && boxesOverlap(out.Bounds(), g.Bounds(), 0) {
+			// Kerned or slanted letters can touch, which two merged shells would leave non-manifold.
+			u, err := Boolean(out, g, BoolUnion)
+			if err != nil {
+				return nil, fmt.Errorf("text %q: joining letters: %w", o.Text, err)
+			}
+			out = u
+			continue
+		}
+		out.Merge(g)
+	}
+	return out, nil
+}
+
+// pointInPoly2D reports whether p lies inside the closed polygon poly, by ray crossing.
+func pointInPoly2D(p Vec2, poly []Vec2) bool {
+	in := false
+	for i, j := 0, len(poly)-1; i < len(poly); j, i = i, i+1 {
+		a, b := poly[i], poly[j]
+		if (a.Y > p.Y) != (b.Y > p.Y) && p.X < (b.X-a.X)*(p.Y-a.Y)/(b.Y-a.Y)+a.X {
+			in = !in
+		}
+	}
+	return in
+}

@@ -170,6 +170,15 @@ type PartDecl struct {
 	Turns            Expr
 	// Axis turns a cylinder, cone or pipe from Y onto x or z.
 	Axis string
+	// Text is a text primitive's string, Font its typeface and TextAlign where the line sits on the origin.
+	Text      string
+	Font      string
+	TextAlign string
+	// Length, Internal, LeftHand and Chamfer shape an ISO thread.
+	Length   Expr
+	Internal bool
+	LeftHand bool
+	Chamfer  *bool
 
 	// Transforms.
 	Move   Vec3Expr
@@ -279,16 +288,19 @@ type OpDecl struct {
 	Crease *bool
 	Smooth *bool
 
+	// remesh
+	Resolution Expr
+
 	// boolean (union, subtract, intersect)
 	Parts []PartDecl
 }
 
 // Doc is a parsed *.cad.yaml document.
 type Doc struct {
-	File      string
-	Version   int
-	Name      string
-	Units     string // "", "m", "mm", "cm", "in"
+	File    string
+	Version int
+	Name    string
+	Units   string // "", "m", "mm", "cm", "in"
 	// ZUp reads every coordinate in the file with +Z up; kiln turns the result to its own +Y up.
 	ZUp       bool
 	Params    []ParamDecl
@@ -800,7 +812,14 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		case "parts", "children":
 			part.Parts = p.parseParts(vn, kf)
 		case "size":
-			part.Size, _ = p.parseVec3Expr(vn, kf)
+			if vn.Kind == yaml.ScalarNode {
+				// One size for every axis: a cube, a text's em or a thread's nominal diameter.
+				if e := p.parseExpr(vn, kf); e.Set {
+					part.Size = Vec3Expr{X: e, Y: e, Z: e, Set: true, Span: e.Span}
+				}
+			} else {
+				part.Size, _ = p.parseVec3Expr(vn, kf)
+			}
 		case "width":
 			part.Width = p.parseExpr(vn, kf)
 		case "height":
@@ -900,6 +919,42 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Pitch = p.parseExpr(vn, kf)
 		case "turns":
 			part.Turns = p.parseExpr(vn, kf)
+		case "text":
+			part.Text, _ = p.parseString(vn, kf)
+		case "font":
+			if f, ok := p.parseString(vn, kf); ok {
+				if slices.Contains(fontNames, f) {
+					part.Font = f
+				} else {
+					p.schemaErr(vn, kf, fmt.Sprintf("unknown font %q", f), "use "+strings.Join(fontNames, ", "))
+				}
+			}
+		case "textAlign":
+			if a, ok := p.parseString(vn, kf); ok {
+				if slices.Contains(textAligns, a) {
+					part.TextAlign = a
+				} else {
+					p.schemaErr(vn, kf, fmt.Sprintf("textAlign must be left, center or right, got %q", a), "")
+				}
+			}
+		case "length":
+			part.Length = p.parseExpr(vn, kf)
+		case "internal":
+			part.Internal, _ = p.parseBool(vn, kf)
+		case "hand":
+			if h, ok := p.parseString(vn, kf); ok {
+				switch h {
+				case "left":
+					part.LeftHand = true
+				case "right":
+				default:
+					p.schemaErr(vn, kf, fmt.Sprintf("hand must be right or left, got %q", h), "")
+				}
+			}
+		case "chamfer":
+			if b, ok := p.parseBool(vn, kf); ok {
+				part.Chamfer = &b
+			}
 		case "axis":
 			if ax, ok := p.parseString(vn, kf); ok {
 				if l := strings.ToLower(strings.TrimSpace(ax)); slices.Contains(axisNames, l) {
@@ -1319,6 +1374,8 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 			op.SideMaterial, _ = p.parseString(vn, kf)
 		case "levels":
 			op.Levels = p.parseExpr(vn, kf)
+		case "resolution":
+			op.Resolution = p.parseExpr(vn, kf)
 		case "crease":
 			if b, ok := p.parseBool(vn, kf); ok {
 				op.Crease = &b
@@ -1363,16 +1420,16 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 		if !op.Distance.Set {
 			p.schemaErr(n, loaderr.Join(field, "distance"), "extrude requires distance", "")
 		}
-	case "subsurf":
-		// levels defaults to 1 if omitted
+	case "subsurf", "remesh":
+		// levels and resolution have defaults
 	case "union", "subtract", "intersect":
 		if len(op.Parts) == 0 {
 			p.schemaErr(n, loaderr.Join(field, "parts"), op.Op+" requires part: or parts:", "")
 		}
 	case "":
-		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, union, subtract, intersect)", "")
+		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, remesh, union, subtract, intersect)", "")
 	default:
-		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, union, subtract or intersect")
+		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, remesh, union, subtract or intersect")
 	}
 	return op, true
 }
