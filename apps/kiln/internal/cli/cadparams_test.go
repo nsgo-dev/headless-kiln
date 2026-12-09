@@ -83,6 +83,24 @@ func TestCADParamChangesBounds(t *testing.T) {
 	}
 }
 
+func TestCADParamRender(t *testing.T) {
+	dir, path := writeBolt(t)
+	for _, cmd := range [][]string{
+		{"render", path, "-size", "32x18", "-o", filepath.Join(dir, "bolt.png")},
+		{"views", path, "-size", "32x18", "-views", "front", "-o", filepath.Join(dir, "views.png")},
+		{"check", path, "-max-tris", "100000"},
+	} {
+		code, out, stderr := runCapture(t, append(cmd, "-json", "-param", "len=40")...)
+		if code != 0 {
+			t.Errorf("%s -param len=40: exit %d: %s %s", cmd[0], code, out, stderr)
+		}
+		code, out, _ = runCapture(t, append(cmd, "-json", "-param", "lenght=40")...)
+		if code == 0 || !strings.Contains(out, `unknown CAD parameter \"lenght\"`) {
+			t.Errorf("%s -param lenght=40: exit %d, want the unknown param reported: %s", cmd[0], code, out)
+		}
+	}
+}
+
 func TestCADParamErrors(t *testing.T) {
 	_, path := writeBolt(t)
 	code, out, _ := runCapture(t, "cad", path, "-json", "-param", "lenght=40")
@@ -105,6 +123,8 @@ func TestCADParamErrors(t *testing.T) {
 		{[]string{"cad", path, "-param", "len=long"}, "finite number"},
 		{[]string{"cad", path, "-param", "len=1", "-param", "len=2"}, "set twice"},
 		{[]string{"inspect", "../../examples/pelican/pelican.scene.yaml", "-param", "len=1"}, "is not one"},
+		{[]string{"render", "../../examples/pelican/pelican.scene.yaml", "-param", "len=1"}, "is not one"},
+		{[]string{"turntable", "../../examples/pelican/pelican.scene.yaml", "-param", "len=1"}, "is not one"},
 	} {
 		code, _, stderr := runCapture(t, tc.args...)
 		if code != 2 || !strings.Contains(stderr, tc.want) {

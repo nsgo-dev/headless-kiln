@@ -39,6 +39,7 @@ type turntableResult struct {
 
 func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	sz := size{W: 480, H: 270}
+	params := defineParam(fs)
 	var (
 		out              string
 		frameCount       int
@@ -174,6 +175,9 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		scenePath := args[0]
+		if err := requireCADForParams(*params, scenePath); err != nil {
+			return err
+		}
 		if out == "" {
 			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
 		}
@@ -183,7 +187,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		)
 		if isModelFile(scenePath) {
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.
-			if sc, ds, err = loadModelScene(scenePath, "", 1); err != nil {
+			if sc, ds, err = loadModelScene(scenePath, "", 1, *params); err != nil {
 				return err
 			}
 		} else {
