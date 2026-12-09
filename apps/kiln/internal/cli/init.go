@@ -12,11 +12,11 @@ import (
 var initCommand = &command{
 	name:    "init",
 	args:    "[dir]",
-	summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (*.sculpt.yaml), a cad template (*.cad.yaml), or an assembly template (*.assembly.yaml) of a sculpt and a CAD part",
+	summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (*.sculpt.yaml), a skinned template (a boned sculpt, its scene and a walk cutscene posing its joints), a cad template (*.cad.yaml), or an assembly template (*.assembly.yaml) of a sculpt and a CAD part",
 	define:  defineInit,
 }
 
-// initResult is the JSON document of kiln init. Scene is the main scene file; Sculpt, CAD and Assembly are the non-scene authoring files written by the sculpt, cad and assembly templates (feeding kiln sculpt, kiln cad and kiln assemble respectively).
+// initResult is the JSON document of kiln init. Scene is the main scene file; Sculpt, CAD and Assembly are the non-scene authoring files written by the sculpt and skinned, cad and assembly templates (feeding kiln sculpt, kiln cad and kiln assemble respectively). The skinned template writes both a Sculpt and the Scene that loads the model kiln sculpt builds from it.
 type initResult struct {
 	result
 	Dir      string   `json:"dir"`
@@ -35,7 +35,7 @@ func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
 		force  bool
 		asJSON bool
 	)
-	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble)")
+	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), skinned (boned sculpt with a scene and a walk cutscene: build rig.glb with kiln sculpt rig.sculpt.yaml -o rig.glb, then check -anim walk.cutscene.yaml), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble)")
 	fs.BoolVar(&force, "force", false, "overwrite existing files in the target directory")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -92,6 +92,11 @@ func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch {
 		case strings.HasSuffix(mainScene, ".sculpt.yaml"):
 			doc.Sculpt = filepath.Join(dir, mainScene)
+			for _, rel := range keys {
+				if strings.HasSuffix(rel, ".scene.yaml") {
+					doc.Scene = filepath.Join(dir, rel)
+				}
+			}
 		case strings.HasSuffix(mainScene, ".cad.yaml"):
 			doc.CAD = filepath.Join(dir, mainScene)
 		case strings.HasSuffix(mainScene, ".assembly.yaml"):
@@ -485,6 +490,109 @@ primitives:
 `,
 		}, "creature.sculpt.yaml", nil, nil
 
+	case "skinned":
+		return map[string]string{
+			// The joints are the sculpt's bones; orient: bone turns each so a positive rotX swings the limb forward.
+			"rig.sculpt.yaml": `version: 1
+name: rig
+resolution: 64
+smoothness: 0.04
+skinBlend: 0.06
+mirror: x
+color: '#7c9cb8'
+roughness: 0.55
+bones:
+  - {name: pelvis, head: [0, 0.92, 0], tail: [0, 1.12, 0], orient: bone}
+  - {name: spine, parent: pelvis, head: [0, 1.12, 0], tail: [0, 1.46, 0], orient: bone}
+  - {name: head, parent: spine, head: [0, 1.46, 0], tail: [0, 1.74, 0], orient: bone}
+  - {name: upperarm_l, parent: spine, head: [0.2, 1.4, 0], tail: [0.26, 1.06, 0], orient: bone}
+  - {name: upperarm_r, parent: spine, head: [-0.2, 1.4, 0], tail: [-0.26, 1.06, 0], orient: bone}
+  - {name: thigh_l, parent: pelvis, head: [0.1, 0.9, 0], tail: [0.1, 0.5, 0.02], orient: bone}
+  - {name: shin_l, parent: thigh_l, head: [0.1, 0.5, 0.02], tail: [0.1, 0.09, 0], orient: bone}
+  - {name: foot_l, parent: shin_l, head: [0.1, 0.09, 0], tail: [0.1, 0.03, 0.16], orient: bone}
+  - {name: thigh_r, parent: pelvis, head: [-0.1, 0.9, 0], tail: [-0.1, 0.5, 0.02], orient: bone}
+  - {name: shin_r, parent: thigh_r, head: [-0.1, 0.5, 0.02], tail: [-0.1, 0.09, 0], orient: bone}
+  - {name: foot_r, parent: shin_r, head: [-0.1, 0.09, 0], tail: [-0.1, 0.03, 0.16], orient: bone}
+primitives:
+  - {shape: ellipsoid, pos: [0, 0.98, 0], radii: [0.17, 0.12, 0.12], bone: pelvis}
+  - {shape: capsule, a: [0, 1.1, 0], b: [0, 1.38, 0], radius: 0.15, radiusB: 0.17, k: 0.06, bone: spine}
+  - {shape: sphere, pos: [0, 1.6, 0.01], radius: 0.13, k: 0.04, bone: head}
+  - {shape: capsule, a: [0.2, 1.38, 0], b: [0.26, 1.06, 0], radius: 0.055, radiusB: 0.045, k: 0.03, bone: upperarm_l, mirrorBone: upperarm_r}
+  - {shape: capsule, a: [0.1, 0.9, 0], b: [0.1, 0.5, 0.02], radius: 0.075, radiusB: 0.06, k: 0.04, bone: thigh_l, mirrorBone: thigh_r}
+  - {shape: capsule, a: [0.1, 0.5, 0.02], b: [0.1, 0.09, 0], radius: 0.06, radiusB: 0.045, k: 0.03, bone: shin_l, mirrorBone: shin_r}
+  - {shape: ellipsoid, pos: [0.1, 0.04, 0.05], radii: [0.05, 0.04, 0.11], k: 0.02, bone: foot_l, mirrorBone: foot_r}
+`,
+			"skinned.scene.yaml": `version: 4
+name: Skinned
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.35
+layers:
+  - name: main
+    objects:
+      - id: cam
+        x: 1.6
+        "y": 1.1
+        posZ: 2.6
+        rotX: -0.1
+        rotY: 0.55
+        camera:
+          fov: 40
+          current: true
+      - id: key_light
+        "y": 5
+        rotX: -0.75
+        rotY: 0.55
+        light:
+          kind: directional
+          color: '#fff4e6'
+          intensity: 2.2
+          shadows: true
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+      - id: hero
+        model: rig.glb
+`,
+			// Tracks name the model's joints by node path, <object>/<bone>; the ik pole is a world point in front of the knee.
+			"walk.cutscene.yaml": `version: 2
+kind: timeline
+scene: skinned.scene.yaml
+length: 1s
+tracks:
+  - id: thigh_l_swing
+    kind: animation
+    target: hero/thigh_l
+    clips:
+      - {start: 0s, duration: 1s, animation: swing.animation.yaml}
+  - id: arm_r_swing
+    kind: animation
+    target: hero/upperarm_r
+    clips:
+      - {start: 0s, duration: 1s, animation: swing.animation.yaml}
+  - id: leg_r
+    kind: ik
+    upper: hero/thigh_r
+    lower: hero/shin_r
+    end: hero/foot_r
+    clips:
+      - {start: 0s, duration: 1s, targetPos: [-0.1, 0.22, 0.18], pole: [-0.1, 0.6, 1]}
+`,
+			"swing.animation.yaml": `type: animation
+version: 1
+length: 1
+tracks:
+  - property: rotX
+    keys:
+      - {time: 0, value: 0}
+      - {time: 0.25, value: 0.5}
+      - {time: 0.75, value: -0.5}
+      - {time: 1, value: 0}
+`,
+		}, "rig.sculpt.yaml", []string{"walk.cutscene.yaml"}, nil
+
 	case "cad":
 		return map[string]string{
 			"part.cad.yaml": `version: 1
@@ -621,6 +729,6 @@ parts:
 		}, "robot.assembly.yaml", nil, nil
 
 	default:
-		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop, scene, sculpt, cad or assembly)", tmpl)
+		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop, scene, sculpt, skinned, cad or assembly)", tmpl)
 	}
 }

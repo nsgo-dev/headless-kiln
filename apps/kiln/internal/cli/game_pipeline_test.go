@@ -261,3 +261,30 @@ func TestInitAssemblyPipeline(t *testing.T) {
 		t.Fatalf("kiln check of the assembled scene: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 }
+
+// TestInitSkinnedPipeline scaffolds the skinned template, builds its boned sculpt into the model the scene loads, and checks and renders the walk cutscene that poses the model's joints, with no finding.
+func TestInitSkinnedPipeline(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := runApp(t, nil, "init", dir, "-template", "skinned", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln init -template skinned: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var doc initResult
+	decodeOne(t, stdout, &doc)
+	walk := filepath.Join(dir, "walk.cutscene.yaml")
+	if doc.Sculpt != filepath.Join(dir, "rig.sculpt.yaml") || doc.Scene != filepath.Join(dir, "skinned.scene.yaml") || len(doc.Anims) != 1 || doc.Anims[0] != walk {
+		t.Fatalf("init result: %+v", doc)
+	}
+	if code, stdout, stderr := runApp(t, nil, "sculpt", doc.Sculpt, "-o", filepath.Join(dir, "rig.glb"), "-json"); code != ExitOK {
+		t.Fatalf("kiln sculpt: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	code, stdout, stderr = runApp(t, nil, "check", doc.Scene, "-anim", walk, "-json")
+	var res checkResult
+	decodeOne(t, stdout, &res)
+	if code != ExitOK || len(res.Diagnostics) != 0 {
+		t.Fatalf("kiln check -anim: exit %d, diagnostics %+v\n%s", code, res.Diagnostics, stderr)
+	}
+	if code, stdout, stderr := runApp(t, nil, "render", doc.Scene, "-anim", walk, "-t", "0.25", "-size", "64x36", "-o", filepath.Join(dir, "walk.png"), "-json"); code != ExitOK {
+		t.Fatalf("kiln render -anim: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+}
