@@ -15,7 +15,7 @@ type ShellOptions struct {
 	InnerMaterial string       // optional material for inner wall faces
 }
 
-// ShellFoldError reports a shell whose inner wall passes through itself or the outer wall: each vertex moves inward along its own miter, so a rounded or bevelled corner narrower than the wall turns inside out. MaxThickness is the thickest wall of the same sign, found by bisection, whose surface does not cross itself, or 0 when none does.
+// ShellFoldError reports a shell whose inner wall passes through itself or the outer wall even after Shell resolved the folds of narrow corners, as when the wall is thicker than half the part. MaxThickness is the thickest wall of the same sign, found by bisection, that Shell builds, or 0 when none does.
 type ShellFoldError struct {
 	Thickness    float64
 	Crossings    int
@@ -27,20 +27,248 @@ func (e *ShellFoldError) Error() string {
 	return fmt.Sprintf("shell: thickness %g passes through itself near [%.4g, %.4g, %.4g] (%d crossing triangle pairs)", e.Thickness, e.At.X, e.At.Y, e.At.Z, e.Crossings)
 }
 
-// Shell hollows a solid PolyMesh to a constant wall thickness, optionally opening selected faces (such as the top face) and bridging the boundary rims. A wall that folds through itself is a *ShellFoldError.
+// Shell hollows a solid PolyMesh to a constant wall thickness, optionally opening selected faces (such as the top face) and bridging the boundary rims. Each vertex moves along its miter; where that folds the wall through itself, as a rounded or bevelled corner narrower than the wall does, the shell is rebuilt by shellWithoutFolds instead. A wall that cannot be built, as one thicker than the part, is a *ShellFoldError.
 func Shell(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
+	out, err := buildShell(m, opts)
+	if fold, ok := err.(*ShellFoldError); ok {
+		fold.MaxThickness = maxShellThickness(m, opts)
+	}
+	return out, err
+}
+
+// buildShell is Shell without the search for a wall that works.
+func buildShell(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 	out, err := shellOffset(m, opts)
+	var n int
+	var at Vec3
+	if err == nil {
+		if n, at = out.SelfIntersections(); n == 0 {
+			return out, nil
+		}
+	}
+	if res, ferr := shellWithoutFolds(m, opts); ferr == nil {
+		return res, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-	n, at := out.SelfIntersections()
-	if n == 0 {
-		return out, nil
-	}
-	return nil, &ShellFoldError{Thickness: opts.Thickness, Crossings: n, At: at, MaxThickness: maxShellThickness(m, opts)}
+	return nil, &ShellFoldError{Thickness: opts.Thickness, Crossings: n, At: at}
 }
 
-// maxShellThickness bisects between 0 and opts.Thickness for the thickest wall whose shell is valid and does not cross itself, rounded down to three significant digits; the fold only grows with the wall, so the rounded value is valid too.
+// shellWithoutFolds builds the shell as a boolean between the part and its offset, so a corner narrower than the wall comes out with the sharp inner corner a constant wall needs instead of turning inside out. Each face of the offset moves by the wall along its normal, each vertex to where its faces' offset planes meet, and resolveSelfCrossings cuts away the loops this turns inside out at narrow corners; an open face moves the other way, so the offset pierces it. An inward shell is the part minus its inward offset, an outward one its outward offset minus the part extended through the openings.
+func shellWithoutFolds(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
+	open, err := shellOpenFaces(m, opts)
+	if err != nil {
+		return nil, err
+	}
+	// The open faces are the rims the opening leaves. The offset is built from triangles, since a face whose outline the offset turns through itself has no triangulation of its own.
+	tagged := NewPolyMesh()
+	tagged.Verts = slices.Clone(m.Verts)
+	var triOpen []bool
+	for fi, f := range m.Faces {
+		tris := m.triangulateFace(f.Verts)
+		if len(f.Verts) > 4 {
+			// A cap is fanned from its centre, so where the offset turns a corner of its outline inside out only the small triangles at that corner turn, not slivers spanning the face.
+			c := tagged.AddVert(m.faceCentroid(fi))
+			tris = tris[:0]
+			for i := range f.Verts {
+				tris = append(tris, [3]int{c, f.Verts[i], f.Verts[(i+1)%len(f.Verts)]})
+			}
+		}
+		for _, tr := range tris {
+			ti := tagged.AddFace(tr[:], f.Tag, f.Smooth)
+			tagged.Faces[ti].Material = f.Material
+			if open[fi] {
+				tagged.Faces[ti].Tag = "rim"
+			}
+			triOpen = append(triOpen, open[fi])
+		}
+	}
+	for k, w := range m.SharpEdges {
+		tagged.SetEdgeSharp(k.A, k.B, w)
+	}
+	t := math.Abs(opts.Thickness)
+	wall := NewPolyMesh()
+	wall.Verts = tagged.Verts
+	for fi, f := range tagged.Faces {
+		if !triOpen[fi] {
+			wall.AddFace(f.Verts, f.Tag, f.Smooth)
+		}
+	}
+	// grow returns the part with its kept faces moved kept*t and its open faces opened*t along their normals, and the loops this folds cut away.
+	grow := func(kept, opened float64) (*PolyMesh, error) {
+		dist := make([]float64, len(tagged.Faces))
+		for fi := range tagged.Faces {
+			dist[fi] = kept * t
+			if triOpen[fi] {
+				dist[fi] = opened * t
+			}
+		}
+		res, err := resolveSelfCrossings(offsetFaces(tagged, dist))
+		if err != nil || kept == 0 {
+			return res, err
+		}
+		if res = dropStrayComponents(res, wall, math.Abs(kept)*t); len(res.Faces) == 0 {
+			return nil, fmt.Errorf("shell: the wall is thicker than the part")
+		}
+		return res, nil
+	}
+	body, tool := tagged, (*PolyMesh)(nil)
+	if opts.Thickness > 0 {
+		tool, err = grow(-1, 1)
+	} else if body, err = grow(1, 0); err == nil {
+		tool, err = grow(0, 1)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if opts.InnerMaterial != "" {
+		for fi := range tool.Faces {
+			tool.Faces[fi].Material = opts.InnerMaterial
+		}
+	}
+	out, err := Boolean(body, tool, BoolSubtract)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := out.SelfIntersections(); n > 0 {
+		return nil, fmt.Errorf("shell: the wall still crosses itself")
+	}
+	return out, nil
+}
+
+// shellOpenFaces returns the faces of m that opts opens.
+func shellOpenFaces(m *PolyMesh, opts ShellOptions) (map[int]bool, error) {
+	open := make(map[int]bool)
+	if opts.OpenTop {
+		for _, fi := range m.SelectFaces(FaceSelector{Kind: "top"}) {
+			open[fi] = true
+		}
+	}
+	if opts.HasOpenFaces {
+		for _, fi := range m.SelectFaces(opts.OpenFaces) {
+			open[fi] = true
+		}
+	}
+	if len(open) == len(m.Faces) {
+		return nil, fmt.Errorf("shell: openFaces removed all faces of the mesh")
+	}
+	return open, nil
+}
+
+// faceOffsetMoves returns, for each canonical vertex of m (canon from weldedVerts), where it moves when every face fi moves dist[fi] along its outward normal: where its faces' offset planes meet, solved in the least-squares sense and clamped as planeOffsetDirection does.
+func faceOffsetMoves(m *PolyMesh, canon []int, dist []float64) []Vec3 {
+	moved := make([]Vec3, len(m.Verts))
+	type plane struct {
+		n Vec3
+		d float64
+	}
+	vertPlanes := make(map[int][]plane)
+	// A face of negligible area, such as one an offset has nearly collapsed, has no reliable normal and steers none of its vertices.
+	b := m.Bounds()
+	minArea := 1e-12 * b.Max.Sub(b.Min).LenSq()
+	for fi, f := range m.Faces {
+		na := m.faceNormalArea(f.Verts)
+		if na.Len() <= minArea {
+			continue
+		}
+		n := na.Norm()
+		seen := make(map[int]bool, len(f.Verts))
+		for _, vi := range f.Verts {
+			if cv := canon[vi]; !seen[cv] {
+				seen[cv] = true
+				vertPlanes[cv] = append(vertPlanes[cv], plane{n, dist[fi]})
+			}
+		}
+	}
+	for cv, ps := range vertPlanes {
+		// Merge nearly parallel planes, averaging their offsets, as planeOffsetDirection merges normals.
+		var uniq []plane
+		var count []float64
+		for _, p := range ps {
+			merged := false
+			for i := range uniq {
+				if p.n.Dot(uniq[i].n) > 0.9995 {
+					uniq[i].d = (uniq[i].d*count[i] + p.d) / (count[i] + 1)
+					count[i]++
+					merged = true
+					break
+				}
+			}
+			if !merged {
+				uniq = append(uniq, p)
+				count = append(count, 1)
+			}
+		}
+		maxD := 0.0
+		for _, p := range uniq {
+			maxD = math.Max(maxD, math.Abs(p.d))
+		}
+		var x Vec3
+		switch len(uniq) {
+		case 1:
+			x = uniq[0].n.Scale(uniq[0].d)
+		case 2:
+			n1, n2, c := uniq[0].n, uniq[1].n, uniq[0].n.Dot(uniq[1].n)
+			if det := 1 - c*c; det > 1e-8 {
+				a := (uniq[0].d - c*uniq[1].d) / det
+				b := (uniq[1].d - c*uniq[0].d) / det
+				x = n1.Scale(a).Add(n2.Scale(b))
+			} else {
+				x = n1.Add(n2).Norm().Scale((uniq[0].d + uniq[1].d) / 2)
+			}
+		default:
+			var A [3][3]float64
+			var b [3]float64
+			for _, p := range uniq {
+				v := [3]float64{p.n.X, p.n.Y, p.n.Z}
+				for r := range 3 {
+					b[r] += p.d * v[r]
+					for c := range 3 {
+						A[r][c] += v[r] * v[c]
+					}
+				}
+			}
+			var ok bool
+			if x, ok = solve3x3(A, b); !ok {
+				for i := range 3 {
+					A[i][i] += 1e-6
+				}
+				if x, ok = solve3x3(A, b); !ok {
+					var avg Vec3
+					for _, p := range uniq {
+						avg = avg.Add(p.n.Scale(p.d))
+					}
+					x = avg.Scale(1 / float64(len(uniq)))
+				}
+			}
+		}
+		moved[cv] = clampVecLen(x, 3*maxD)
+	}
+	return moved
+}
+
+// offsetFaces returns a copy of m with every face fi moved dist[fi] along its outward normal, each vertex by faceOffsetMoves. It crosses itself where a face is narrower than the offset.
+func offsetFaces(m *PolyMesh, dist []float64) *PolyMesh {
+	out := m.Clone()
+	canon := m.weldedVerts()
+	moved := faceOffsetMoves(m, canon, dist)
+	maxD := 0.0
+	for _, d := range dist {
+		maxD = math.Max(maxD, math.Abs(d))
+	}
+	// Vertices the offset brings within a thousandth of it of one another, as those of a round almost exactly as tight as the offset, are snapped together, so the faces between them collapse instead of leaving slivers no crossing can be cut along.
+	snap := newPointWelder(1e-3 * maxD)
+	for vi := range out.Verts {
+		out.Verts[vi] = snap.pts[snap.Add(out.Verts[vi].Add(moved[canon[vi]]))]
+	}
+	for fi := range out.Faces {
+		out.Faces[fi].Surface = nil
+	}
+	return out
+}
+
+// maxShellThickness bisects between 0 and opts.Thickness for the thickest wall buildShell builds, rounded down to three significant digits.
 func maxShellThickness(m *PolyMesh, opts ShellOptions) float64 {
 	lo, hi := 0.0, math.Abs(opts.Thickness)
 	sign := math.Copysign(1, opts.Thickness)
@@ -48,13 +276,11 @@ func maxShellThickness(m *PolyMesh, opts ShellOptions) float64 {
 		mid := (lo + hi) / 2
 		o := opts
 		o.Thickness = sign * mid
-		if out, err := shellOffset(m, o); err == nil {
-			if n, _ := out.SelfIntersections(); n == 0 {
-				lo = mid
-				continue
-			}
+		if _, err := buildShell(m, o); err == nil {
+			lo = mid
+		} else {
+			hi = mid
 		}
-		hi = mid
 	}
 	if lo <= 0 {
 		return 0
@@ -612,4 +838,61 @@ func Extrude(m *PolyMesh, opts ExtrudeOptions) (*PolyMesh, error) {
 
 	out.EnsureOutwardWinding()
 	return out, nil
+}
+
+// dropStrayComponents removes the closed pieces of res, an offset of a part by t resolved by resolveSelfCrossings, whose faces other than the moved openings (tagged rim) come nearer than t to wall, the part's faces that were offset. Every point of a true offset is at least t from them, less the thousandth offsetFaces may snap a vertex by, but where folds meet at a compound corner, such as a tight vertical round meeting a bevelled bottom, the winding number can also leave a small piece inside that band, which would otherwise come out as a void in the wall, and a wall thicker than the part leaves only such pieces.
+func dropStrayComponents(res, wall *PolyMesh, t float64) *PolyMesh {
+	parent := make([]int, len(res.Verts))
+	for i := range parent {
+		parent[i] = i
+	}
+	find := func(x int) int {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	for _, f := range res.Faces {
+		for _, v := range f.Verts[1:] {
+			if a, b := find(f.Verts[0]), find(v); a != b {
+				parent[max(a, b)] = min(a, b)
+			}
+		}
+	}
+	comps := make(map[int][]int)
+	var roots []int
+	for fi, f := range res.Faces {
+		r := find(f.Verts[0])
+		if _, ok := comps[r]; !ok {
+			roots = append(roots, r)
+		}
+		comps[r] = append(comps[r], fi)
+	}
+	wallBVH := buildMeshBVH(wall)
+	drop := make(map[int]bool)
+	for _, r := range roots {
+		piece := NewPolyMesh()
+		piece.Verts = res.Verts
+		for _, fi := range comps[r] {
+			if res.Faces[fi].Tag != "rim" {
+				piece.AddFace(res.Faces[fi].Verts, "", false)
+			}
+		}
+		d := wallBVH.MinDistance(buildMeshBVH(piece))
+		if d < (1-2e-3)*t {
+			drop[r] = true
+		}
+	}
+	if len(drop) == 0 {
+		return res
+	}
+	out := res.Clone()
+	out.Faces = out.Faces[:0]
+	for _, f := range res.Faces {
+		if !drop[find(f.Verts[0])] {
+			out.Faces = append(out.Faces, f)
+		}
+	}
+	return weldCollapsed(out)
 }
