@@ -1359,6 +1359,21 @@ parts:
   - Manifold booleans: `union`, `subtract`, and `intersect` with inline `part:` or `parts:` (including `pattern:` arrays such as bolt-hole rings batched in a single BVH pass, with `self` available for `on`/`align`).
 - `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls.
 
+### Fit and manufacturability
+
+`kiln inspect` and `kiln check` measure the built geometry of a scene, sculpt, CAD model or assembly without rendering, at the pose being inspected:
+
+```sh
+kiln inspect bracket.cad.yaml -measure base,hub -contacts -section y=0.004 -section-svg out/bracket.svg -thickness -json
+kiln check   bracket.cad.yaml -min-clearance 0.0005 -min-wall 0.002
+```
+
+- `-measure a,b` is the exact distance between the two objects' meshes, with the nearest point on each; meshes that overlap, including one wholly inside the other, report `intersecting` and `penetration`, how deep the deepest vertex of either lies in the other. Volumes count only for closed meshes; an open mesh such as a ground plane intersects only where surfaces cross.
+- `-contacts` classifies every pair of objects as `kiln cad` does, with `-near-gap` setting the `NEAR_GAP` limit.
+- `-section axis=value` cuts the model with an axis-aligned plane and lists its closed loops by object, holes with negative area; `-section-svg` draws them.
+- `-thickness` casts rays inward along vertex normals, split at creases, and from face centres, and gives each object's thinnest wall with its location, 5th percentile and median. Rays that escape an open mesh are skipped, and on a coarse mesh corner rays inflate the median, so judge walls by `min` and `p05`.
+- `check -min-clearance` fails on intersecting objects and on gaps under the limit, and `check -min-wall` on thinner walls, each on the line of the object, CAD part, assembly part or nearest sculpt primitive to change. Touching objects pass, as deliberate contact.
+
 ### Baking high-poly detail to low-poly PBR maps
 
 `kiln bakemaps` projects any high-poly mesh (`*.cad.yaml`, `*.sculpt.yaml`, `*.scene.yaml`, `.glb`, `.gltf`, `.obj`, or `.stl`) onto a low-poly target mesh via a BVH-accelerated cage ray tracer, embedding the baked PBR textures into `.glb` (preserving glTF skins when `-low` is skinned):
@@ -1749,6 +1764,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
 | `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
+| `parts-intersect` | scene | error | With `-min-clearance`, two objects' closed meshes overlap; the message gives how deep and the fix how far to move the later one. |
+| `clearance-too-small` | scene | error | With `-min-clearance`, two objects are closer than the limit without touching; the fix gives the move that opens the gap. |
+| `wall-too-thin` | scene | error | With `-min-wall`, an object has a wall thinner than the limit; the message gives where. |
 | `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-mirror` on a skinned part (its joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular. Nothing is written; the fix names the flag to drop. |
 | `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` or `-normal-map` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours or normals; nothing is written. The fix is a larger `-color-texture` or `-normal-map`, or `-decimate` or `-target-tris` to cut the number of charts. |
 | `sculpt-thin-feature` | build | warning or info | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, a torus's tube, or twice a tube's largest radius), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. An info when only an open tube's tapered end or lens rim is that thin, unless that tube owns a `sculpt-fragment`, and, once the surface is extracted, when the primitive came out in one piece (it owns vertices and no `sculpt-fragment`). |

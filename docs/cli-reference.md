@@ -664,10 +664,10 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 
 ## kiln inspect
 
-Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic; CPU only unless -render.
+Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render.
 
 ```sh
-kiln inspect [flags] <scene.yaml>
+kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
 ```
 
 | Flag | Default | Description |
@@ -675,6 +675,7 @@ kiln inspect [flags] <scene.yaml>
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-contacts` |  | classify every pair of objects as INTERSECTING, CONTACT (within 0.0001 m), NEAR\_GAP (within -near-gap) or DISJOINT, with the exact clearance between their meshes and the nearest points |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
@@ -687,26 +688,31 @@ kiln inspect [flags] <scene.yaml>
 | `-look-at x,y,z` |  | re-aim the camera at world point x,y,z in metres |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-measure idA,idB` |  | two comma-separated object idA,idB whose closest world-space surface distance is measured |
+| `-min-wall metres` |  | count each object's wall thickness samples thinner than metres; implies -thickness |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
+| `-near-gap metres` | `0.002` | largest clearance in metres -contacts reports as NEAR\_GAP |
 | `-nodes` |  | add one record per object: world transform, bounds, triangles and where it lands on screen |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees around the scene; excludes -camera and -view |
 | `-pick x,y[;x2,y2...]` |  | semicolon-separated screen pixel coordinates x,y\[;x2,y2...\] in -size to raycast against exact mesh triangles |
 | `-render` |  | also render one frame at -size and -ss: adds the render stats, each node's visibleAfterRender and the empty-render check. It costs as much as kiln render |
+| `-section axis=value` |  | cut the model with the axis-aligned plane axis=value (for example y=0.2) and report its closed loops with their area, perimeter and bounds |
+| `-section-svg file` |  | also draw the -section loops to an SVG file |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skins` |  | add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
+| `-thickness` |  | measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median |
 | `-topology` |  | audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
 | `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
 | `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera |
 
 ## kiln check
 
-Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame) and print the findings; exit 1 on any error.
+Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's clearances and walls, and print the findings; exit 1 on any error.
 
 ```sh
-kiln check [flags] <scene.yaml>
+kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
 ```
 
 | Flag | Default | Description |
@@ -720,6 +726,8 @@ kiln check [flags] <scene.yaml>
 | `-max-bones N` |  | fail if total skin bone count exceeds N (overrides -budget) |
 | `-max-materials N` |  | fail if distinct material count exceeds N (overrides -budget) |
 | `-max-tris N` |  | fail if visible triangle count exceeds N (overrides -budget) |
+| `-min-clearance metres` |  | fail on objects whose meshes intersect, or are closer than metres without touching |
+| `-min-wall metres` |  | fail on objects with a wall thinner than metres, measured by inward ray casts |
 | `-require-grounded` |  | fail if asset bottom minY deviates from y=0 by more than 0.01 m |
 | `-require-uv` |  | fail if any visible mesh part lacks UV coordinates |
 | `-require-watertight` |  | fail if any visible mesh is non-watertight or has inverted winding |

@@ -67,8 +67,8 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | 命令 | 用途 |
 | --- | --- |
 | `init` | 生成 `character`、`prop`、`scene` 或 `sculpt` 起手项目。 |
-| `check` | 校验场景、动画与游戏资产预算；有错误时退出码为 1。 |
-| `inspect` | 以 JSON 输出统计、包围盒、连通组、拾取、测距、蒙皮和拓扑审计。 |
+| `check` | 校验场景、动画、游戏资产预算、间隙与壁厚；有错误时退出码为 1。 |
+| `inspect` | 以 JSON 输出场景、雕刻件、CAD 模型与组装件的统计、包围盒、连通组、拾取、间隙、接触、截面、壁厚、蒙皮和拓扑审计。 |
 | `render`、`frames` | 渲染静帧或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
 | `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |

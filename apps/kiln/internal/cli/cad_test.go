@@ -153,12 +153,12 @@ func TestCADFileRejection(t *testing.T) {
 		t.Fatalf("expected usage error for non-cad file, got code=%d stderr=%q", code, stderr)
 	}
 
-	// Scene commands reject *.cad.yaml clearly.
+	// Rendering commands reject *.cad.yaml clearly; check and inspect measure it.
 	cadPath := filepath.Join(dir, "part.cad.yaml")
 	if err := os.WriteFile(cadPath, []byte("version: 1\nparts:\n  - primitive: box\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, _, stderr = runApp(t, nil, "check", cadPath)
+	code, _, stderr = runApp(t, nil, "render", cadPath)
 	if code != ExitUsage || !strings.Contains(stderr, "kiln cad") {
 		t.Fatalf("expected usage error pointing to kiln cad, got code=%d stderr=%q", code, stderr)
 	}

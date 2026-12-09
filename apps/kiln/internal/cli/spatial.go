@@ -1,0 +1,704 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// contactTol is the surface distance at or under which two parts touch, as kiln cad classifies them.
+const contactTol = 1e-4
+
+// spatialFlags are the geometric queries kiln inspect and kiln check run on the built model at the pose being inspected.
+type spatialFlags struct {
+	contacts     bool
+	nearGap      float64
+	section      string
+	sectionSVG   string
+	thickness    bool
+	minWall      float64
+	minClearance float64
+}
+
+func (f *spatialFlags) defineInspect(fs *flag.FlagSet) {
+	fs.BoolVar(&f.contacts, "contacts", false, "classify every pair of objects as INTERSECTING, CONTACT (within 0.0001 m), NEAR_GAP (within -near-gap) or DISJOINT, with the exact clearance between their meshes and the nearest points")
+	fs.Float64Var(&f.nearGap, "near-gap", 0.002, "largest clearance in `metres` -contacts reports as NEAR_GAP")
+	fs.StringVar(&f.section, "section", "", "cut the model with the axis-aligned plane `axis=value` (for example y=0.2) and report its closed loops with their area, perimeter and bounds")
+	fs.StringVar(&f.sectionSVG, "section-svg", "", "also draw the -section loops to an SVG `file`")
+	fs.BoolVar(&f.thickness, "thickness", false, "measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median")
+	fs.Float64Var(&f.minWall, "min-wall", 0, "count each object's wall thickness samples thinner than `metres`; implies -thickness")
+}
+
+func (f *spatialFlags) defineCheck(fs *flag.FlagSet) {
+	fs.Float64Var(&f.minClearance, "min-clearance", 0, "fail on objects whose meshes intersect, or are closer than `metres` without touching")
+	fs.Float64Var(&f.minWall, "min-wall", 0, "fail on objects with a wall thinner than `metres`, measured by inward ray casts")
+}
+
+// validate checks the values and parses -section.
+func (f *spatialFlags) validate() (sectionPlane, error) {
+	for _, v := range []struct {
+		name string
+		v    float64
+	}{{"-near-gap", f.nearGap}, {"-min-wall", f.minWall}, {"-min-clearance", f.minClearance}} {
+		if math.IsNaN(v.v) || math.IsInf(v.v, 0) || v.v < 0 {
+			return sectionPlane{}, usagef("%s must be a non-negative number of metres, got %v", v.name, v.v)
+		}
+	}
+	if f.minWall > 0 {
+		f.thickness = true
+	}
+	if f.sectionSVG != "" && f.section == "" {
+		return sectionPlane{}, usagef("-section-svg needs -section, the plane to draw")
+	}
+	return parseSectionPlane(f.section)
+}
+
+func (f *spatialFlags) any() bool {
+	return f.contacts || f.section != "" || f.thickness || f.minClearance > 0
+}
+
+// sectionPlane is a parsed -section: the plane axis = coord.
+type sectionPlane struct {
+	axis  string
+	coord float64
+}
+
+func parseSectionPlane(s string) (sectionPlane, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return sectionPlane{}, nil
+	}
+	axis, val, ok := strings.Cut(s, "=")
+	axis = strings.ToLower(strings.TrimSpace(axis))
+	v, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
+	if !ok || (axis != "x" && axis != "y" && axis != "z") || err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return sectionPlane{}, usagef("-section expects axis=value with axis x, y or z, got %q", s)
+	}
+	return sectionPlane{axis: axis, coord: v}, nil
+}
+
+// spatialPart is one object's mesh prepared for spatial queries.
+type spatialPart struct {
+	id   string
+	poly *cad.PolyMesh
+	mesh *cad.SpatialMesh
+}
+
+func toPolyMesh(m scene.WorldMesh) *cad.PolyMesh {
+	p := cad.NewPolyMesh()
+	p.Verts = make([]cad.Vec3, len(m.Verts))
+	for i, v := range m.Verts {
+		p.Verts[i] = cad.Vec3{X: v[0], Y: v[1], Z: v[2]}
+	}
+	p.Faces = make([]cad.Face, len(m.Tris))
+	for i, t := range m.Tris {
+		p.Faces[i] = cad.Face{Verts: []int{int(t[0]), int(t[1]), int(t[2])}}
+	}
+	return p
+}
+
+// spatialParts prepares every visible object that draws triangles, in the order the scene draws them.
+func spatialParts(sc *scene.Scene) []spatialPart {
+	meshes := scene.WorldMeshes(sc)
+	out := make([]spatialPart, len(meshes))
+	for i, m := range meshes {
+		p := toPolyMesh(m)
+		out[i] = spatialPart{id: m.Object, poly: p, mesh: cad.NewSpatialMesh(p)}
+	}
+	return out
+}
+
+// r6 rounds a spatial length to the micrometre, enough for fits and walls of small parts.
+func r6(v float64) float64 {
+	r := math.Round(v*1e6) / 1e6
+	if r == 0 {
+		return 0
+	}
+	return r
+}
+
+// sig6 rounds an area to 6 significant digits, so square millimetres of a small part keep their precision.
+func sig6(v float64) float64 {
+	r, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 6, 64), 64)
+	if r == 0 {
+		return 0
+	}
+	return r
+}
+
+func v6(v cad.Vec3) scene.Vec { return scene.Vec{r6(v.X), r6(v.Y), r6(v.Z)} }
+
+// measureObjects measures the exact closest distance between the surfaces of object a and object b, each with every object under it; an object that draws nothing measures from its pivot.
+func measureObjects(sc *scene.Scene, a, b string) (*scene.MeasureResult, error) {
+	ma, pa, err := scene.SubtreeMesh(sc, a)
+	if err != nil {
+		return nil, err
+	}
+	mb, pb, err := scene.SubtreeMesh(sc, b)
+	if err != nil {
+		return nil, err
+	}
+	centre := func(m scene.WorldMesh, pivot scene.Vec) cad.Vec3 {
+		if len(m.Tris) == 0 {
+			return cad.Vec3{X: pivot[0], Y: pivot[1], Z: pivot[2]}
+		}
+		box := cad.EmptyBBox()
+		for _, v := range m.Verts {
+			box.Expand(cad.Vec3{X: v[0], Y: v[1], Z: v[2]})
+		}
+		return box.Center()
+	}
+	ca, cb := centre(ma, pa), centre(mb, pb)
+	var q cad.PairQuery
+	switch {
+	case len(ma.Tris) > 0 && len(mb.Tris) > 0:
+		q = cad.QueryPair(cad.NewSpatialMesh(toPolyMesh(ma)), cad.NewSpatialMesh(toPolyMesh(mb)), contactTol, 0)
+	case len(ma.Tris) > 0:
+		q.PointA, q.PointB = cad.NewSpatialMesh(toPolyMesh(ma)).ClosestPoint(cb), cb
+	case len(mb.Tris) > 0:
+		q.PointA, q.PointB = ca, cad.NewSpatialMesh(toPolyMesh(mb)).ClosestPoint(ca)
+	default:
+		q.PointA, q.PointB = ca, cb
+	}
+	if q.State != cad.ContactIntersecting {
+		q.Clearance = q.PointB.Sub(q.PointA).Len()
+	}
+	return &scene.MeasureResult{
+		A:            a,
+		B:            b,
+		Distance:     r6(q.Clearance),
+		Touching:     q.Clearance <= 2*scene.IslandGap,
+		Intersecting: q.State == cad.ContactIntersecting,
+		Penetration:  r6(q.Penetration),
+		PointA:       v6(q.PointA),
+		PointB:       v6(q.PointB),
+		Delta:        v6(q.PointB.Sub(q.PointA)),
+		CenterDelta:  v6(cb.Sub(ca)),
+	}, nil
+}
+
+// contactsInfo classifies every pair of objects, as kiln cad -json classifies a CAD assembly's parts.
+type contactsInfo struct {
+	ContactTol        float64       `json:"contactTol"`
+	NearGap           float64       `json:"nearGap"`
+	IntersectingPairs int           `json:"intersectingPairs"`
+	ContactPairs      int           `json:"contactPairs"`
+	NearGapPairs      int           `json:"nearGapPairs"`
+	DisjointPairs     int           `json:"disjointPairs"`
+	Pairs             []contactPair `json:"pairs"`
+}
+
+// contactPair is one pair of objects: its state, the exact clearance between their meshes (0 when they intersect) and the nearest point of each.
+type contactPair struct {
+	PartA       string           `json:"partA"`
+	PartB       string           `json:"partB"`
+	State       cad.ContactState `json:"state"`
+	Clearance   float64          `json:"clearance"`
+	PointA      scene.Vec        `json:"pointA"`
+	PointB      scene.Vec        `json:"pointB"`
+	Penetration float64          `json:"penetration,omitempty"`
+	// query keeps the unrounded measurement for the check diagnostics.
+	query cad.PairQuery
+}
+
+func contactsOf(parts []spatialPart, nearGap float64) *contactsInfo {
+	out := &contactsInfo{ContactTol: contactTol, NearGap: nearGap, Pairs: []contactPair{}}
+	for i := range parts {
+		for j := i + 1; j < len(parts); j++ {
+			q := cad.QueryPair(parts[i].mesh, parts[j].mesh, contactTol, nearGap)
+			switch q.State {
+			case cad.ContactIntersecting:
+				out.IntersectingPairs++
+			case cad.ContactTouching:
+				out.ContactPairs++
+			case cad.ContactNearGap:
+				out.NearGapPairs++
+			default:
+				out.DisjointPairs++
+			}
+			out.Pairs = append(out.Pairs, contactPair{
+				PartA: parts[i].id, PartB: parts[j].id, State: q.State, Clearance: r6(q.Clearance),
+				PointA: v6(q.PointA), PointB: v6(q.PointB), Penetration: r6(q.Penetration), query: q,
+			})
+		}
+	}
+	return out
+}
+
+// sectionInfo is the cut of the model by one axis-aligned plane: its closed loops, their summed area (holes subtract) and perimeter, and the bounds of every loop.
+type sectionInfo struct {
+	Axis      string        `json:"axis"`
+	Coord     float64       `json:"coord"`
+	LoopCount int           `json:"loopCount"`
+	Area      float64       `json:"area"`
+	Perimeter float64       `json:"perimeter"`
+	Bounds    *scene.Box    `json:"bounds,omitempty"`
+	Loops     []sectionLoop `json:"loops"`
+	SVG       string        `json:"svg,omitempty"`
+}
+
+// sectionLoop is one closed loop of a section: the object it cuts, its signed area (negative for a hole), perimeter, world bounds and point count.
+type sectionLoop struct {
+	Object    string    `json:"object"`
+	Area      float64   `json:"area"`
+	Perimeter float64   `json:"perimeter"`
+	Bounds    scene.Box `json:"bounds"`
+	Points    int       `json:"points"`
+	world     []cad.Vec3
+}
+
+// unproject turns a point of cad.CrossSection's plane coordinates back into world space.
+func (p sectionPlane) unproject(v cad.Vec2) cad.Vec3 {
+	switch p.axis {
+	case "x":
+		return cad.Vec3{X: p.coord, Y: v.X, Z: v.Y}
+	case "y":
+		return cad.Vec3{X: v.X, Y: p.coord, Z: -v.Y}
+	}
+	return cad.Vec3{X: v.X, Y: v.Y, Z: p.coord}
+}
+
+func sectionOf(parts []spatialPart, plane sectionPlane) (*sectionInfo, error) {
+	out := &sectionInfo{Axis: plane.axis, Coord: plane.coord, Loops: []sectionLoop{}}
+	all := cad.EmptyBBox()
+	var area, perim float64
+	for _, p := range parts {
+		cs, err := cad.CrossSection(p.poly, plane.axis, plane.coord)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range cs.Loops {
+			box := cad.EmptyBBox()
+			world := make([]cad.Vec3, len(l.Points))
+			for i, pt := range l.Points {
+				world[i] = plane.unproject(pt)
+				box.Expand(world[i])
+			}
+			all.ExpandBox(box)
+			area += l.Area
+			perim += l.Perimeter
+			out.Loops = append(out.Loops, sectionLoop{
+				Object: p.id, Area: sig6(l.Area), Perimeter: r6(l.Perimeter),
+				Bounds: scene.Box{Min: v6(box.Min), Max: v6(box.Max)}, Points: len(l.Points), world: world,
+			})
+		}
+	}
+	out.LoopCount, out.Area, out.Perimeter = len(out.Loops), sig6(area), r6(perim)
+	if !all.IsEmpty() {
+		out.Bounds = &scene.Box{Min: v6(all.Min), Max: v6(all.Max)}
+	}
+	return out, nil
+}
+
+// sectionSVG draws the loops of s seen from the positive side of the cut axis: x to the right and z down for a y cut, x right and y up for a z cut, -z right and y up for an x cut. Outer loops fill, holes cut out of them.
+func sectionSVG(s *sectionInfo) []byte {
+	view := func(p cad.Vec3) (float64, float64) {
+		switch s.Axis {
+		case "x":
+			return -p.Z, -p.Y
+		case "y":
+			return p.X, p.Z
+		}
+		return p.X, -p.Y
+	}
+	minX, minY, maxX, maxY := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	for _, l := range s.Loops {
+		for _, p := range l.world {
+			x, y := view(p)
+			minX, minY, maxX, maxY = math.Min(minX, x), math.Min(minY, y), math.Max(maxX, x), math.Max(maxY, y)
+		}
+	}
+	if len(s.Loops) == 0 {
+		minX, minY, maxX, maxY = 0, 0, 1, 1
+	}
+	span := math.Max(maxX-minX, maxY-minY)
+	if span <= 0 {
+		span = 1
+	}
+	pad := span * 0.05
+	scale := 512 / (span + 2*pad)
+	w, h := (maxX-minX+2*pad)*scale, (maxY-minY+2*pad)*scale
+	num := func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s" viewBox="0 0 %s %s">`+"\n", num(w), num(h), num(w), num(h))
+	fmt.Fprintf(&b, "<title>section %s=%g: %d loops, area %g, perimeter %g</title>\n", s.Axis, s.Coord, s.LoopCount, s.Area, s.Perimeter)
+	b.WriteString(`<rect width="100%" height="100%" fill="#ffffff"/>` + "\n")
+	// One path per object so its holes cut out of its outer loops under the even-odd rule.
+	var objects []string
+	for _, l := range s.Loops {
+		if !slices.Contains(objects, l.Object) {
+			objects = append(objects, l.Object)
+		}
+	}
+	for _, id := range objects {
+		var d strings.Builder
+		for _, l := range s.Loops {
+			if l.Object != id {
+				continue
+			}
+			for i, p := range l.world {
+				x, y := view(p)
+				if i == 0 {
+					d.WriteString("M")
+				} else {
+					d.WriteString(" L")
+				}
+				d.WriteString(num((x-minX+pad)*scale) + " " + num((y-minY+pad)*scale))
+			}
+			d.WriteString(" Z ")
+		}
+		fmt.Fprintf(&b, `<path data-object="%s" d="%s" fill="#9db4c8" fill-rule="evenodd" stroke="#1f3a52" stroke-width="1.5"/>`+"\n", svgEscape(id), strings.TrimSpace(d.String()))
+	}
+	b.WriteString("</svg>\n")
+	return []byte(b.String())
+}
+
+func svgEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
+}
+
+// wallInfo is one object's wall thickness: the thinnest sample and where it starts, the 5th percentile, the median, how many rays found the far side of a wall and, with -min-wall, how many of them were thinner.
+type wallInfo struct {
+	Min     float64   `json:"min"`
+	P05     float64   `json:"p05"`
+	Median  float64   `json:"median"`
+	Samples int       `json:"samples"`
+	Thin    int       `json:"thin,omitempty"`
+	MinAt   scene.Vec `json:"minAt"`
+	report  cad.WallThicknessReport
+}
+
+func thicknessOf(parts []spatialPart, minWall float64) map[string]wallInfo {
+	out := make(map[string]wallInfo, len(parts))
+	for _, p := range parts {
+		r := p.mesh.WallThickness(minWall)
+		out[p.id] = wallInfo{Min: r6(r.Min), P05: r6(r.P05), Median: r6(r.Median), Samples: r.Samples, Thin: r.Thin, MinAt: v6(r.MinAt), report: r}
+	}
+	return out
+}
+
+// spatialLocator places a finding about object, near world point at, in its file: the line of the scene object, CAD part, assembly part or nearest sculpt primitive.
+type spatialLocator func(object string, at cad.Vec3) (field string, line, col int)
+
+func sceneLocator(sc *scene.Scene) spatialLocator {
+	return func(object string, _ cad.Vec3) (string, int, int) { return sc.Locate(object, "") }
+}
+
+// spatialFindings turns the -min-clearance and -min-wall thresholds into error diagnostics on the line of the object to change.
+func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spatialFlags) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	add := func(code, object string, at cad.Vec3, msg, fix string) {
+		d := diag.Diagnostic{Severity: diag.Error, Code: code, Stage: diag.StageScene, File: file, Object: object, Message: msg, Fix: fix}
+		if loc != nil {
+			d.Field, d.Line, d.Column = loc(object, at)
+		}
+		ds = append(ds, d)
+	}
+	if f.minClearance > 0 {
+		for _, c := range contactsOf(parts, f.minClearance).Pairs {
+			q := c.query
+			switch {
+			case q.State == cad.ContactIntersecting:
+				msg := fmt.Sprintf("%q and %q intersect", c.PartA, c.PartB)
+				fix := fmt.Sprintf("move %q out of %q to leave at least %s m between them, or join them into one part", c.PartB, c.PartA, num(f.minClearance))
+				if q.Penetration > 0 {
+					msg += fmt.Sprintf(": a vertex lies %s m deep", num(r6(q.Penetration)))
+					fix = fmt.Sprintf("move %q out of %q by at least %s m to leave %s m between them, or join them into one part", c.PartB, c.PartA, num(r6(q.Penetration+f.minClearance)), num(f.minClearance))
+				}
+				add(diag.CodePartsIntersect, c.PartB, q.PointB, msg, fix)
+			case q.State == cad.ContactNearGap && q.Clearance < f.minClearance:
+				away := q.PointB.Sub(q.PointA).Norm().Scale(f.minClearance - q.Clearance)
+				add(diag.CodeClearanceTooSmall, c.PartB, q.PointB,
+					fmt.Sprintf("%q is %s m from %q at %s, under -min-clearance %s m", c.PartB, num(r6(q.Clearance)), c.PartA, fmtVec(v6(q.PointB)), num(f.minClearance)),
+					fmt.Sprintf("move %q by %s m, away from %q, or bring them into contact", c.PartB, fmtVec(v6(away)), c.PartA))
+			}
+		}
+	}
+	if f.minWall > 0 {
+		for _, p := range parts {
+			r := p.mesh.WallThickness(f.minWall)
+			if r.Samples == 0 || r.Min >= f.minWall {
+				continue
+			}
+			add(diag.CodeWallTooThin, p.id, r.MinAt,
+				fmt.Sprintf("%q has a wall %s m thick at %s, under -min-wall %s m (%d of %d samples)", p.id, num(r6(r.Min)), fmtVec(v6(r.MinAt)), num(f.minWall), r.Thin, r.Samples),
+				fmt.Sprintf("thicken %q there to at least %s m", p.id, num(f.minWall)))
+		}
+	}
+	return ds
+}
+
+func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
+
+// runSpatialInspect adds the -measure, -contacts, -section and -thickness results to doc.
+func runSpatialInspect(doc *inspectResult, sc *scene.Scene, f spatialFlags, plane sectionPlane, measureA, measureB string) error {
+	if measureA != "" {
+		mr, err := measureObjects(sc, measureA, measureB)
+		if err != nil {
+			return usagef("-measure: %v", err)
+		}
+		doc.Measure = mr
+	}
+	if !f.contacts && plane.axis == "" && !f.thickness {
+		return nil
+	}
+	parts := spatialParts(sc)
+	if f.contacts {
+		doc.Contacts = contactsOf(parts, f.nearGap)
+	}
+	if plane.axis != "" {
+		s, err := sectionOf(parts, plane)
+		if err != nil {
+			return err
+		}
+		if f.sectionSVG != "" {
+			if err := os.MkdirAll(filepath.Dir(f.sectionSVG), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(f.sectionSVG, sectionSVG(s)); err != nil {
+				return err
+			}
+			s.SVG = f.sectionSVG
+		}
+		doc.Section = s
+	}
+	if f.thickness {
+		doc.Thickness = thicknessOf(parts, f.minWall)
+	}
+	return nil
+}
+
+// writeSpatialSummary writes the text form of the spatial results.
+func writeSpatialSummary(w io.Writer, doc *inspectResult) {
+	if c := doc.Contacts; c != nil {
+		fmt.Fprintf(w, "contacts: %d intersecting, %d touching, %d near gap, %d disjoint\n", c.IntersectingPairs, c.ContactPairs, c.NearGapPairs, c.DisjointPairs)
+		for _, p := range c.Pairs {
+			if p.State == cad.ContactDisjoint {
+				continue
+			}
+			fmt.Fprintf(w, "  %s %s - %s: clearance %g m at %s\n", p.State, p.PartA, p.PartB, p.Clearance, fmtVec(p.PointB))
+		}
+	}
+	if s := doc.Section; s != nil {
+		fmt.Fprintf(w, "section %s=%g: %d loops, area %g m2, perimeter %g m\n", s.Axis, s.Coord, s.LoopCount, s.Area, s.Perimeter)
+		for _, l := range s.Loops {
+			fmt.Fprintf(w, "  %s: area %g m2, perimeter %g m, bounds %s..%s\n", l.Object, l.Area, l.Perimeter, fmtVec(l.Bounds.Min), fmtVec(l.Bounds.Max))
+		}
+	}
+	for _, id := range sortedKeys(doc.Thickness) {
+		t := doc.Thickness[id]
+		fmt.Fprintf(w, "thickness %s: min %g m at %s, p05 %g m, median %g m, %d samples", id, t.Min, fmtVec(t.MinAt), t.P05, t.Median, t.Samples)
+		if t.Thin > 0 {
+			fmt.Fprintf(w, ", %d thinner than -min-wall", t.Thin)
+		}
+		fmt.Fprintln(w)
+	}
+}
+
+// isModelFile reports whether path is a kiln model file kiln inspect and check measure without a scene: *.cad.yaml, *.sculpt.yaml or *.assembly.yaml.
+func isModelFile(path string) bool {
+	l := strings.ToLower(path)
+	return isCADFile(path) || isSculptFile(path) || strings.HasSuffix(l, ".assembly.yaml") || strings.HasSuffix(l, ".assembly.yml")
+}
+
+// loadModelFile builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a scene of its geometry, and the locator that places findings in it. The scene is nil when a diagnostic is an error.
+func loadModelFile(path string) (*scene.Scene, []diag.Diagnostic, spatialLocator, error) {
+	switch {
+	case isCADFile(path):
+		sc, asm, ds, err := compileCADFile(path)
+		if sc == nil || err != nil {
+			return nil, ds, nil, err
+		}
+		return sc, ds, func(object string, _ cad.Vec3) (string, int, int) {
+			for _, p := range asm.Parts {
+				if p.Name == object {
+					return "", p.Span.Line, p.Span.Col
+				}
+			}
+			return "", 0, 0
+		}, nil
+	case isSculptFile(path):
+		sc, field, raw, ds, err := compileSculptFile(path)
+		if sc == nil || err != nil {
+			return nil, ds, nil, err
+		}
+		return sc, ds, func(_ string, at cad.Vec3) (string, int, int) {
+			near := field.NearestPrimitives([3]float64{at.X, at.Y, at.Z}, 1)
+			if len(near) == 0 {
+				return "", 0, 0
+			}
+			line, col := scene.SculptFieldLine(raw, near[0].Path)
+			return near[0].Path, line, col
+		}, nil
+	}
+	sc, doc, raw, ds, err := loadAssemblyGeometry(path)
+	if sc == nil || err != nil {
+		return nil, ds, nil, err
+	}
+	return sc, ds, func(object string, _ cad.Vec3) (string, int, int) {
+		id, _, _ := strings.Cut(object, "/")
+		for i, p := range doc.Parts {
+			if p.ID == id {
+				field := fmt.Sprintf("parts[%d]", i)
+				line, col := loaderr.FindField(raw, field)
+				return field, line, col
+			}
+		}
+		return "", 0, 0
+	}, nil
+}
+
+// compileCADFile parses and compiles a *.cad.yaml file into a scene with one object per part. The scene is nil when a diagnostic is an error.
+func compileCADFile(path string) (*scene.Scene, *cad.CompiledAssembly, []diag.Diagnostic, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	parsed, ds := cad.Parse(path, raw)
+	if diag.HasErrors(ds) {
+		return nil, nil, ds, nil
+	}
+	if parsed.Name == "" {
+		parsed.Name = sanitizeFilePart(cadStem(path))
+	}
+	asm, compDiags := cad.Compile(parsed)
+	ds = append(ds, compDiags...)
+	if diag.HasErrors(ds) {
+		return nil, nil, ds, nil
+	}
+	return buildCADScene(asm), asm, ds, nil
+}
+
+// compileSculptFile parses and compiles a *.sculpt.yaml file and extracts its surface, unpainted, into a scene. The scene is nil when a diagnostic is an error.
+func compileSculptFile(path string) (*scene.Scene, *scene.SculptField, []byte, []diag.Diagnostic, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	sdoc, ds := scene.ParseSculpt(path, raw)
+	if diag.HasErrors(ds) {
+		return nil, nil, raw, ds, nil
+	}
+	if sdoc.Name == "" {
+		sdoc.Name = sanitizeFilePart(sculptStem(path))
+	}
+	field, err := scene.CompileSculpt(sdoc, 0)
+	if err != nil {
+		return nil, nil, raw, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+	}
+	var sc *scene.Scene
+	if field.HasShells() {
+		if sc, _, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{}); err != nil {
+			return nil, nil, raw, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		}
+	} else {
+		mesh, _, _, err := field.PolygonizeStats()
+		if err != nil {
+			return nil, nil, raw, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		}
+		sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+	}
+	return sc, field, raw, ds, nil
+}
+
+func cadStem(path string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), ".yaml"), ".yml"), ".cad")
+}
+
+func sculptStem(path string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), ".yaml"), ".yml"), ".sculpt")
+}
+
+// modelFlags are the flags kiln inspect and check take for a model file; every other flag needs a scene.
+var modelFlags = map[string]bool{
+	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
+	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "isolate": true, "hide": true,
+}
+
+func rejectSceneFlags(fs *flag.FlagSet, path string) error {
+	var bad []string
+	fs.Visit(func(f *flag.Flag) {
+		if !modelFlags[f.Name] {
+			bad = append(bad, "-"+f.Name)
+		}
+	})
+	if len(bad) > 0 {
+		return usagef("%s need a scene, and %s is a model: load the model in a scene to use them", strings.Join(bad, ", "), path)
+	}
+	return nil
+}
+
+// inspectModel measures a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model as built, with no camera, lights or animation.
+func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, plane sectionPlane, measureA, measureB string, topology bool, isolateStr, hideStr string) error {
+	if err := rejectSceneFlags(fs, path); err != nil {
+		return err
+	}
+	isoIDs, err := parseListFlag("-isolate", isolateStr)
+	if err != nil {
+		return err
+	}
+	hideIDs, err := parseListFlag("-hide", hideStr)
+	if err != nil {
+		return err
+	}
+	sc, ds, _, err := loadModelFile(path)
+	if err != nil {
+		return err
+	}
+	doc := inspectResult{
+		result: result{Version: jsonVersion, Command: "inspect", Diagnostics: ds},
+		Scene:  inspectScene{File: path, GOARCH: runtime.GOARCH},
+		Lights: []scene.LightInfo{}, Islands: []scene.Island{},
+	}
+	if sc == nil {
+		return a.finishReport(c.json, &doc, &doc.result, nil)
+	}
+	restoreVis, err := scene.ApplyVisibility(sc.Built, isoIDs, hideIDs)
+	if err != nil {
+		return usagef("%v", err)
+	}
+	defer restoreVis()
+	if b, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
+		doc.Scene.WorldBounds = &scene.Box{Min: scene.Vec{round4(b.Min.X), round4(b.Min.Y), round4(b.Min.Z)}, Max: scene.Vec{round4(b.Max.X), round4(b.Max.Y), round4(b.Max.Z)}}
+	}
+	if err := runSpatialInspect(&doc, sc, sf, plane, measureA, measureB); err != nil {
+		return err
+	}
+	if topology {
+		doc.Topology = scene.AnalyzeTopology(sc)
+	}
+	diag.Sort(doc.Diagnostics)
+	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeInspectSummary(w, &doc) })
+}
+
+// checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
+func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags) error {
+	if err := rejectSceneFlags(fs, path); err != nil {
+		return err
+	}
+	sc, ds, loc, err := loadModelFile(path)
+	if err != nil {
+		return err
+	}
+	doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: ds}, Scene: path}
+	if sc != nil && sf.any() {
+		doc.Diagnostics = append(doc.Diagnostics, spatialFindings(path, spatialParts(sc), loc, sf)...)
+	}
+	diag.Sort(doc.Diagnostics)
+	return a.finishReport(c.json, &doc, &doc.result, nil)
+}
