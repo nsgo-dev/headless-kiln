@@ -3,8 +3,8 @@ package render
 import (
 	"image"
 
-	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/softraster"
 	"github.com/nsgo-dev/nsgo/core"
 )
 
@@ -16,7 +16,7 @@ type Options2D struct {
 	Transparent bool
 }
 
-// Frame2D draws the built 2D scene b at its current pose into a core.Drawing and rasterizes it with NSGo Game's deterministic software canvas rasterizer, gametest.RenderOps, which needs no window or GPU. (`game capture` draws a scene the same way and rasterizes with mcp.RenderRGBA, but package mcp needs modules kiln does not require, such as quic-go; https://github.com/nsgo-dev/nsgo-game/issues/3655.) The scene's virtual viewport (virtualWidth x virtualHeight) is scaled uniformly to fit the output and centred, letterboxed in the background color, as `game capture` frames a shot; a scene without a virtual size draws in output pixels. The background is the scene's backgroundColor, else ClearColor, or alpha 0 with Transparent. The second result is the background the frame was cleared to, which an empty frame consists of.
+// Frame2D draws the built 2D scene b at its current pose into a core.Drawing and rasterizes it with softraster.RenderOps, NSGo Game's deterministic software canvas rasterizer (the one behind its golden tests), which needs no window or GPU. It does not use sceneformat.RenderBuilt, which rasterizes with softraster.Rasterize, the screenshot rasterizer that skips vertices and so polygon2d and line2d objects. The scene's virtual viewport (virtualWidth x virtualHeight) is scaled uniformly to fit the output and centred, letterboxed in the background color, as `game capture` frames a shot; a scene without a virtual size draws in output pixels. The background is the scene's backgroundColor, else ClearColor, or alpha 0 with Transparent. The second result is the background the frame was cleared to, which an empty frame consists of.
 func Frame2D(b *sceneformat.BuiltScene, o Options2D) (*image.RGBA, core.Color) {
 	ss := max(o.SS, 1)
 	w, h := o.W*ss, o.H*ss
@@ -46,7 +46,7 @@ func Frame2D(b *sceneformat.BuiltScene, o Options2D) (*image.RGBA, core.Color) {
 	} else {
 		b.Draw(&d)
 	}
-	img := gametest.RenderOps(w, h, &d, gametest.RenderOptions{Background: rgba8(bg)})
+	img := softraster.RenderOps(w, h, &d, softraster.Options{Background: rgba8(bg)})
 	return downsample(img, ss), bg
 }
 

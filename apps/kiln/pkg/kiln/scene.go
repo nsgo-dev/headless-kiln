@@ -177,7 +177,7 @@ func (s *Scene) ObjectIDs() []string {
 	return slices.Clone(s.inner.Order)
 }
 
-// CameraIDs returns the object IDs (or model node paths) of all cameras in the built scene.
+// CameraIDs returns the IDs of all cameras in the built scene: a scene camera's object ID, and for a camera on a glTF node of a model the "<object>/<name>" or "<object>/#<index>" ID NSGo Game gives it (scenemodel.Camera.Object).
 func (s *Scene) CameraIDs() []string {
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return nil
@@ -187,9 +187,7 @@ func (s *Scene) CameraIDs() []string {
 		if c == nil {
 			continue
 		}
-		if c.Object != "" && c.ModelNode != "" {
-			out = append(out, c.Object+"/"+c.ModelNode)
-		} else if c.Object != "" {
+		if c.Object != "" {
 			out = append(out, c.Object)
 		}
 	}

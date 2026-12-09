@@ -178,10 +178,9 @@ func modelHasJoints(m *scenemodel.Model) bool {
 	return false
 }
 
-// ModelNodeID returns the id a cutscene names built glTF node ni of model m of object obj by: upstream's scenemodel.Model.NodeID ("<obj>/<name>" for a trimmed name no other built node has, "<obj>/#<ni>" otherwise), except that a name starting with '#' or containing '/' is named by its index, so the id cannot read as another node's index or as a longer object id.
+// ModelNodeID returns the id a cutscene names glTF node ni of model m of object obj by: scenemodel.Model.NodeID ("<obj>/<name>" when the trimmed name reads back as ni, "<obj>/#<ni>" otherwise), or "<obj>/#<ni>" for a node the build did not create, such as a skin joint outside a node selection.
 func ModelNodeID(m *scenemodel.Model, obj string, ni int) string {
-	name := strings.TrimSpace(m.Doc.Nodes[ni].Name)
-	if id := m.NodeID(obj, ni); id != "" && !strings.HasPrefix(name, "#") && !strings.Contains(name, "/") {
+	if id := m.NodeID(obj, ni); id != "" {
 		return id
 	}
 	return fmt.Sprintf("%s/#%d", obj, ni)

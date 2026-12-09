@@ -3,7 +3,11 @@ package cli
 import (
 	"image/color"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
 func TestColorOverlaysVisibilityCLI(t *testing.T) {
@@ -118,5 +122,45 @@ func TestColorOverlaysVisibilityCLI(t *testing.T) {
 	// In spin.scene.yaml, hiding ground leaves only crate, so pixels must match -isolate crate!
 	if dHide.PixelSHA256 != dIso.PixelSHA256 {
 		t.Errorf("-hide ground (%s) != -isolate crate (%s)", dHide.PixelSHA256, dIso.PixelSHA256)
+	}
+}
+
+// TestModelCameraIDs loads a model carrying two cameras: kiln.Scene.CameraIDs lists the IDs NSGo Game gives them ("<object>/<node name>"), and scene.SetActiveCamera selects each by that ID and by no longer path.
+func TestModelCameraIDs(t *testing.T) {
+	dir := t.TempDir()
+	if code, _, stderr := runCapture(t, "export", filepath.Join("testdata", "spin.scene.yaml"), "-o", filepath.Join(dir, "cams.glb")); code != ExitOK {
+		t.Fatalf("export: exit %d, stderr %s", code, stderr)
+	}
+	scenePath := filepath.Join(dir, "cams.scene.yaml")
+	writeFile(t, scenePath, `version: 4
+name: Model cameras
+layers:
+  - name: main
+    objects:
+      - id: rig
+        model: cams.glb
+`)
+	sc, _, err := kiln.LoadScene(scenePath, kiln.SceneOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := sc.CameraIDs()
+	if want := []string{"rig/cam", "rig/cam_up"}; !slices.Equal(ids, want) {
+		t.Fatalf("CameraIDs = %v, want %v", ids, want)
+	}
+	in, err := loadRenderInputs(scenePath, &common{size: size{W: 32, H: 18}, ss: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		restore, ok := scene.SetActiveCamera(in.sc.Built, id)
+		if !ok {
+			t.Errorf("SetActiveCamera(%q) found no camera", id)
+			continue
+		}
+		restore()
+	}
+	if _, ok := scene.SetActiveCamera(in.sc.Built, "rig/cam_up/cam_up"); ok {
+		t.Error("SetActiveCamera accepted the object and node name joined onto the camera ID")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -14,6 +15,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
 // TestOrderedJobs commits every job once and in order whatever order the workers finish in, and stops committing after a commit returns false, with no job after it committed and none started once the stop is seen.
@@ -52,21 +55,138 @@ func TestOrderedJobs(t *testing.T) {
 	}
 }
 
-// TestHistoryFree refuses parallel rendering for the scene state NSGo Game's renderer carries from frame to frame.
+// TestHistoryFree refuses parallel rendering only for smoke domains, the one scene state that carries from frame to frame now that render.Session clears LOD and visibility-range hysteresis before every frame.
 func TestHistoryFree(t *testing.T) {
 	if !historyFree(&scenemodel.Built{Drawables: []*scenemodel.Drawable{{Node: scene3d.NewNode("a")}}}) {
 		t.Error("a plain scene is not history free")
 	}
-	if historyFree(&scenemodel.Built{LODHysteresis: 0.1}) {
-		t.Error("LOD hysteresis is history free")
+	if !historyFree(&scenemodel.Built{LODHysteresis: 0.1}) {
+		t.Error("LOD hysteresis, which the session resets every frame, is not history free")
 	}
 	margin := &scenemodel.Drawable{VisibilityRange: render3d.VisibilityRange{End: 10, EndMargin: 1}}
-	if historyFree(&scenemodel.Built{Drawables: []*scenemodel.Drawable{margin}}) {
-		t.Error("a visibility range with hysteresis margins is history free")
+	if !historyFree(&scenemodel.Built{Drawables: []*scenemodel.Drawable{margin}}) {
+		t.Error("a visibility range with hysteresis margins, which the session resets every frame, is not history free")
 	}
-	fading := &scenemodel.Drawable{VisibilityRange: render3d.VisibilityRange{End: 10, EndMargin: 1, Fade: render3d.VisibilityFadeSelf}}
-	if !historyFree(&scenemodel.Built{Drawables: []*scenemodel.Drawable{fading}}) {
-		t.Error("a fading visibility range, which has no hysteresis, is not history free")
+	if historyFree(&scenemodel.Built{SmokeDomains: []*scenemodel.SmokeDomain{{}}}) {
+		t.Error("a smoke domain is history free")
+	}
+}
+
+// lodHysteresisFixture writes, into a new directory, a scene whose ball model has two levels of detail (finest within 4 units, a 2% simplification beyond) with the largest LOD hysteresis, 0.5, and a cutscene that steps the ball to 3, 7 and 3.5 units from the camera at 1 fps. A renderer that kept its LOD history would draw frame 3 at the coarse level, held there by the deadband after frame 2, and frame 3 alone at the fine one. It returns the scene and cutscene paths.
+func lodHysteresisFixture(t *testing.T) (string, string) {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "ball.scene.yaml"), `version: 4
+name: Ball
+layers:
+  - name: main
+    objects:
+      - id: ball
+        csg:
+          shape: sphere
+          radius: 0.5
+`)
+	if code, _, stderr := runCapture(t, "export", filepath.Join(dir, "ball.scene.yaml"), "-o", filepath.Join(dir, "ball.glb")); code != ExitOK {
+		t.Fatalf("export: exit %d, stderr %s", code, stderr)
+	}
+	writeFile(t, filepath.Join(dir, "ball.glb.import.yaml"), `version: 1
+model:
+  lodHysteresis: 0.5
+  lods:
+    - maxDistance: 4
+    - ratio: 0.02
+`)
+	writeFile(t, filepath.Join(dir, "lod.scene.yaml"), `version: 4
+name: LOD hysteresis
+environment:
+  ambientIntensity: 0.4
+layers:
+  - name: main
+    objects:
+      - id: cam
+        camera:
+          fov: 20
+          current: true
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        rotY: 0.6
+        light:
+          kind: directional
+      - id: ball
+        posZ: -3
+        model: ball.glb
+`)
+	writeFile(t, filepath.Join(dir, "dolly.animation.yaml"), `type: animation
+version: 1
+length: 3
+tracks:
+  - property: posZ
+    keys: [{time: 0, value: -3, interp: step}, {time: 1, value: -7, interp: step}, {time: 2, value: -3.5, interp: step}, {time: 3, value: -3.5}]
+`)
+	writeFile(t, filepath.Join(dir, "dolly.cutscene.yaml"), `version: 2
+kind: timeline
+scene: lod.scene.yaml
+length: 3s
+tracks:
+  - id: dolly
+    kind: animation
+    target: ball
+    clips:
+      - start: 0s
+        duration: 3s
+        animation: dolly.animation.yaml
+`)
+	return filepath.Join(dir, "lod.scene.yaml"), filepath.Join(dir, "dolly.cutscene.yaml")
+}
+
+// TestFramesLODHysteresisSameFrames renders a scene with LOD hysteresis serially, on three replicas and one frame at a time: every frame is the same bytes each way, because the session picks each frame's LOD from its own camera, so such scenes render in parallel.
+func TestFramesLODHysteresisSameFrames(t *testing.T) {
+	scenePath, cutPath := lodHysteresisFixture(t)
+	in, err := loadRenderInputs(scenePath, &common{size: size{W: 32, H: 32}, ss: 1, anim: cutPath, fps: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in.sc.Built.LODHysteresis != 0.5 || !historyFree(in.sc.Built) {
+		t.Fatalf("LOD hysteresis %v, history free %v; want 0.5 and true", in.sc.Built.LODHysteresis, historyFree(in.sc.Built))
+	}
+	frames := func(extra ...string) (string, media.Manifest) {
+		t.Helper()
+		dir := filepath.Join(t.TempDir(), "out")
+		args := append([]string{"frames", scenePath, "-anim", cutPath, "-fps", "1", "-size", "32x32", "-o", dir}, extra...)
+		if code, _, stderr := runCapture(t, args...); code != ExitOK {
+			t.Fatalf("kiln %v: exit %d, stderr %s", args, code, stderr)
+		}
+		m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dir, m
+	}
+	serialDir, serial := frames("-workers", "1")
+	parallelDir, parallel := frames("-workers", "3")
+	want := hashes(serial)
+	if len(want) != 3 {
+		t.Fatalf("rendered %d frames, want 3", len(want))
+	}
+	if got := hashes(parallel); !reflect.DeepEqual(got, want) {
+		t.Fatalf("frame hashes differ between -workers 1 and 3:\n%v\nvs\n%v", want, got)
+	}
+	for _, name := range frameFiles(t, serialDir) {
+		a, errA := os.ReadFile(filepath.Join(serialDir, name))
+		b, errB := os.ReadFile(filepath.Join(parallelDir, name))
+		if errA != nil || errB != nil {
+			t.Fatal(errA, errB)
+		}
+		if !bytes.Equal(a, b) {
+			t.Errorf("%s differs between -workers 1 and 3", name)
+		}
+	}
+	for n := 1; n <= 3; n++ {
+		_, alone := frames("-only", strconv.Itoa(n))
+		if got := hashes(alone)[n]; got != want[n] {
+			t.Errorf("frame %d alone hashes %s, in the sequence %s", n, got, want[n])
+		}
 	}
 }
 

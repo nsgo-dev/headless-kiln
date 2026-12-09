@@ -80,7 +80,7 @@ func (s *Session) FramePass(cam *scene3d.Camera, pass string) (*image.RGBA, erro
 		s.auxR.SetDepthRange(s.opts.DepthNear, s.opts.DepthFar)
 	}
 	rcam := s.regionCamera(cam)
-	if _, err := s.auxR.PrepareScene(rcam); err != nil {
+	if _, err := prepareFresh(s.auxR, rcam); err != nil {
 		return nil, fmt.Errorf("render: pass %s: %w", pass, err)
 	}
 	bg := s.auxR.ClearColor(ClearColor)

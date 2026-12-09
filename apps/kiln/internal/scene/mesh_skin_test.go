@@ -211,11 +211,7 @@ func TestSubdivideSkinBlendsParentCorners(t *testing.T) {
 		Joints:  [][4]uint16{{3, 0, 0, 0}, {1, 0, 0, 0}, {2, 5, 0, 0}},
 		Weights: []math3d.Vec4{{X: 1}, {X: 1}, {X: 0.5, Y: 0.5}},
 	}
-	sm, err := m.Subdivide(1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := subdivideSkin(m, 1, sm, ps)
+	sm, _, out, err := subdivideSkinnedPart(m, 1, ps, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

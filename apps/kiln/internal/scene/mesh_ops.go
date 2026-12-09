@@ -240,17 +240,21 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
+				if p.Skin != nil {
+					sm, vc, skin, err := subdivideSkinnedPart(p.Mesh, opts.SubdivideLevels, p.Skin, p.VertexColors)
+					if err != nil {
+						return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
+					}
+					if err := mm.set(d, pi, sm, vc, skin, "-subdivide"); err != nil {
+						return rep, err
+					}
+					continue
+				}
 				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
-				skin := p.Skin
-				if skin != nil {
-					if skin, err = subdivideSkin(p.Mesh, opts.SubdivideLevels, sm, p.Skin); err != nil {
-						return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
-					}
-				}
-				if err := mm.set(d, pi, sm, ex.Colors, skin, "-subdivide"); err != nil {
+				if err := mm.set(d, pi, sm, ex.Colors, nil, "-subdivide"); err != nil {
 					return rep, err
 				}
 			}
