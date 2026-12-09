@@ -681,6 +681,17 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 		})
 
 	case "thread":
+		if pd.Size.Set {
+			mesh, err = c.buildISOThread(pd, vars, obj)
+			if mesh == nil && err == nil {
+				return nil, false
+			}
+			break
+		}
+		if pd.Length.Set || pd.Internal || pd.LeftHand || pd.Chamfer != nil {
+			c.err(diag.CodeSchema, pd.Span, "size", obj, "length, internal, hand and chamfer shape an ISO thread, which needs size", "give size: the nominal diameter, such as 8 for M8 in mm")
+			return nil, false
+		}
 		r, okR := c.evalOpt(pd.Radius, 0.05, vars, "radius", obj)
 		pitch, okPi := c.evalOpt(pd.Pitch, 0.015, vars, "pitch", obj)
 		turns, okTu := c.evalIntOpt(pd.Turns, 4, vars, "turns", obj)
@@ -697,10 +708,30 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 			Segs:   segs,
 		})
 
+	case "text":
+		if pd.Text == "" {
+			c.err(diag.CodeSchema, pd.Span, "text", obj, "text needs text: the string to write", "")
+			return nil, false
+		}
+		size := 1.0
+		if pd.Size.Set {
+			v, ok := c.eval(pd.Size.X, vars, "size", obj)
+			if !ok {
+				return nil, false
+			}
+			size = v
+		}
+		depth, okD := c.evalOpt(pd.Depth, size/5, vars, "depth", obj)
+		segs, okS := c.evalIntOpt(pd.Segments, 4, vars, "segments", obj)
+		if !okD || !okS {
+			return nil, false
+		}
+		mesh, err = Text(TextOptions{Text: pd.Text, Font: pd.Font, Size: size, Depth: depth, Align: pd.TextAlign, Segs: segs})
+
 	default:
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj,
 			fmt.Sprintf("unknown primitive %q", pd.Primitive),
-			"supported primitives: box, cylinder, cone, sphere, torus, pipe, extrude2d, revolve, loft, sweep, gear, thread")
+			"supported primitives: box, cylinder, cone, sphere, torus, pipe, extrude2d, revolve, loft, sweep, gear, thread, text")
 		return nil, false
 	}
 
@@ -710,7 +741,7 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 	}
 	if pd.Axis != "" {
 		switch kind {
-		case "cylinder", "cone", "frustum", "pipe", "tube":
+		case "cylinder", "cone", "frustum", "pipe", "tube", "thread":
 		default:
 			c.err(diag.CodeSchema, pd.Span, "axis", obj, fmt.Sprintf("axis applies to cylinder, cone and pipe, not %s", kind), "turn other primitives with rot or rotDeg")
 			return nil, false
@@ -1474,6 +1505,20 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 				items[i].Mesh = res
 			}
 
+		case "remesh":
+			res, ok := c.evalIntOpt(op.Resolution, 64, vars, opField+".resolution", obj)
+			if !ok {
+				return false
+			}
+			for i := range items {
+				out, err := Remesh(items[i].Mesh, res)
+				if err != nil {
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "use a resolution of 12 to 1024 on a closed part")
+					return false
+				}
+				items[i].Mesh = out
+			}
+
 		case "subsurf":
 			lv, okL := c.evalIntOpt(op.Levels, 1, vars, opField+".levels", obj)
 			if !okL {
@@ -1570,4 +1615,38 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 // fmtBBox formats b as its min and max corners for a diagnostic.
 func fmtBBox(b BBox) string {
 	return fmt.Sprintf("[%.4g, %.4g, %.4g]..[%.4g, %.4g, %.4g]", b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z)
+}
+
+// buildISOThread builds a thread given by its nominal diameter, size, as an ISO metric thread; it returns nil and no error after reporting a diagnostic.
+func (c *compiler) buildISOThread(pd PartDecl, vars map[string]float64, obj string) (*PolyMesh, error) {
+	if pd.Radius.Set || pd.Turns.Set || pd.Depth.Set {
+		c.err(diag.CodeSchema, pd.Span, "size", obj, "an ISO thread (size) takes length and pitch, not radius, turns or depth", "drop radius, turns and depth, or size for the plain helical thread")
+		return nil, nil
+	}
+	d, ok := c.eval(pd.Size.X, vars, "size", obj)
+	if !ok {
+		return nil, nil
+	}
+	var pitch float64
+	if pd.Pitch.Set {
+		if pitch, ok = c.eval(pd.Pitch, vars, "pitch", obj); !ok {
+			return nil, nil
+		}
+	} else {
+		us, _ := UnitScale(c.doc.Units)
+		mm := d * us * 1000
+		p, listed := ISOCoarsePitch(mm)
+		if !listed {
+			c.err(diag.CodeSchema, pd.Size.Span, "pitch", obj, fmt.Sprintf("M%g has no ISO coarse pitch to default to", mm), "give pitch")
+			return nil, nil
+		}
+		pitch = p / (us * 1000)
+	}
+	length, okL := c.evalOpt(pd.Length, 2*d, vars, "length", obj)
+	segs, okS := c.evalIntOpt(pd.Segments, 48, vars, "segments", obj)
+	if !okL || !okS {
+		return nil, nil
+	}
+	chamfer := pd.Chamfer == nil || *pd.Chamfer
+	return ISOThread(ISOThreadOptions{Diameter: d, Pitch: pitch, Length: length, Internal: pd.Internal, LeftHand: pd.LeftHand, Chamfer: chamfer, Segs: segs})
 }

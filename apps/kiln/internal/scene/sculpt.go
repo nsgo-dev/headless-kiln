@@ -209,6 +209,8 @@ type compiledPrim struct {
 	// pairs are the primitives its sharpWith names (every copy of a repeated one), which it joins with a hard seam (joinK), and seamOnly whether sharpWith rather than sharp made it sharp, so only the cells near one of their surfaces too are creased.
 	pairs    []int32
 	seamOnly bool
+	// sdf replaces the shape's distance with an outside signed distance field (PolygonizeSDF), the shape then only bounding it.
+	sdf func(x, y, z float64) float64
 }
 
 // compiledGroup is one compiled blend group: its members (indices into SculptField.prims, in file order) fold into the group's own field, which joins the document's fold by op over k. cb is the band its colour and material blend over and ownCB whether the group sets colorBlend itself; paints and weighs are whether any member paints or weighs.
@@ -2246,6 +2248,9 @@ func (p *compiledPrim) local(x, y, z float64) (float64, float64, float64) {
 }
 
 func evalPrim(p *compiledPrim, x, y, z float64) float64 {
+	if p.sdf != nil {
+		return p.sdf(x, y, z)
+	}
 	switch p.shape {
 	case "sphere":
 		dx, dy, dz := x-p.pos[0], y-p.pos[1], z-p.pos[2]

@@ -75,8 +75,8 @@ func RenderFaceOrientation(b *scenemodel.Built, cam *scene3d.Camera, fullW, full
 				wp0 := wm.TransformPoint(m.Positions[i0])
 				wp1 := wm.TransformPoint(m.Positions[i1])
 				wp2 := wm.TransformPoint(m.Positions[i2])
-				faceN := wp1.Sub(wp0).Cross(wp2.Sub(wp0))
-				if faceN.LenSq() <= 1e-12 {
+				faceN, ok := triNormal(wp0, wp1, wp2)
+				if !ok {
 					continue
 				}
 				faceN = faceN.Norm()
