@@ -680,6 +680,25 @@ func (w *sweeper) seamTrack(id string) (field, fix string) {
 	return "length", "make every track end the loop where it starts"
 }
 
+// Warning returns a sweep warning about object id over frames, placed in the cutscene as a loop-seam finding on id is (see seamTrack), on the track that moves id or else the nearest ancestor a track moves. kiln check's per-frame spatial checks, which need the CAD kernel anim may not import, report through it.
+func (c *Clip) Warning(code, id, msg, fix string, frames []int) diag.Diagnostic {
+	w := &sweeper{c: c}
+	field := "length"
+	ids := []string{id}
+	for n := c.node(id); n != nil; n = n.Parent() {
+		if o, ok := n.UserData.(*sceneformat.ObjectDoc); ok && o != nil && o.ID != id {
+			ids = append(ids, o.ID)
+		}
+	}
+	for _, a := range ids {
+		if f, _ := w.seamTrack(a); f != "length" {
+			field = f
+			break
+		}
+	}
+	return newDiag(diag.Warning, code, diag.StageSweep, c.File, c.Data, field, id, msg, fix, frames)
+}
+
 // seamChange describes the parts of a seam jump that exceed their tolerance.
 func seamChange(pos, rotDeg, scale float64) string {
 	var parts []string
