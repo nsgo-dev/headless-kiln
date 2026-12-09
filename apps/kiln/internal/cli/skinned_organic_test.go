@@ -1091,7 +1091,7 @@ func TestSculptMaterialsCLI(t *testing.T) {
 	}
 }
 
-// TestSculptLegacyOutputUnchanged pins the bytes kiln sculpt writes for a sculpt without materials or primitive colours to what it wrote before they existed: one primitive and no COLOR_0. The software float paths differ across architectures (arm64 fuses multiply-adds), so the hashes are per GOARCH.
+// TestSculptLegacyOutputUnchanged pins the bytes kiln sculpt writes for a sculpt without materials or primitive colours to what it wrote before they existed: one primitive and no COLOR_0. The -unwrap-uv hash also carries the TEXCOORD_1 lightmap unwrap that NSGo Game has exported from Mesh.UV2s since nsgo-dev/nsgo-game@da962a3. The software float paths differ across architectures (arm64 fuses multiply-adds), so the hashes are per GOARCH.
 func TestSculptLegacyOutputUnchanged(t *testing.T) {
 	const legacy = `version: 1
 resolution: 20
@@ -1114,8 +1114,8 @@ primitives:
     k: 0.05
 `
 	want := map[string][2]string{
-		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "71e931df97e95d1eb70f736dc86b81c954de8ce1a95d3f96a5abd81998388a37"},
-		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "7aaebf082a2953432b27f4845d73a171999cbc8f7891d47c5d150e76ab49832b"},
+		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "c076455712dc2381ab887075a027057bb3d1fcb693c54c9f43012c00a5e2f10d"},
+		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "99e13e303aeccf34cfbdb8aa37af5939b89220ed0f7b0b2485564ad6dd556eae"},
 	}
 	dir := t.TempDir()
 	in := filepath.Join(dir, "legacy.sculpt.yaml")
@@ -1146,7 +1146,7 @@ primitives:
 		}
 		sum := sha256.Sum256(data)
 		if h, ok := want[runtime.GOARCH]; ok && hex.EncodeToString(sum[:]) != h[i] {
-			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed)", args, sum, h[i])
+			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed, plus TEXCOORD_1 for -unwrap-uv)", args, sum, h[i])
 		}
 	}
 }
