@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// mcpSchemaTokenBudget bounds the tool list an agent pays for in context, at about 4 characters a token. It was 800 for the four file tools, which use about 785; the assets tool adds about 95.
-const mcpSchemaTokenBudget = 900
+// mcpSchemaTokenBudget bounds the tool list an agent pays for in context, at about 4 characters a token. It was 800 for the four file tools, which use about 785; the assets tool adds about 95, and views, compare, fit and export, which take no inline text, about 485.
+const mcpSchemaTokenBudget = 1400
 
 // mcpSession connects a client to kiln mcp's server over the SDK's in-memory transport; each tool call runs the test binary as kiln.
 func mcpSession(t *testing.T) *mcp.ClientSession {
@@ -64,7 +64,7 @@ func TestMCPListTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	if want := []string{"assets", "build", "check", "inspect", "render"}; !slices.Equal(names, want) {
+	if want := []string{"assets", "build", "check", "compare", "export", "fit", "inspect", "render", "views"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
 	data, err := json.Marshal(res.Tools)
@@ -146,6 +146,7 @@ func TestMCPBuildCAD(t *testing.T) {
 			t.Error(err)
 		}
 	}
+	assertImageContent(t, res, filepath.Join(dir, "block.png"))
 	if _, err := os.Stat(filepath.Join(dir, "block.cad.yaml")); !os.IsNotExist(err) {
 		t.Errorf("inline text left behind: %v", err)
 	}
@@ -158,6 +159,10 @@ func TestMCPBuildCAD(t *testing.T) {
 	}
 	if !res.IsError || check.OK || check.Command != "check" || len(check.Diagnostics) == 0 || check.Diagnostics[0].Line == 0 {
 		t.Errorf("isError %v, report %s", res.IsError, text)
+	}
+	// The report holds the failure, so stderr's restatement of it is left out.
+	if len(res.Content) != 1 {
+		t.Errorf("%d contents beside the report", len(res.Content)-1)
 	}
 
 	// -print reaches a model: a 0.5 mm plate is under the FDM wall, named on the part's line.
@@ -184,13 +189,79 @@ func TestMCPRenderImage(t *testing.T) {
 	}
 	out := filepath.Join(t.TempDir(), "spin.png")
 	res, text := callTool(t, cs, "render", map[string]any{"path": scene, "out": out, "image": true, "args": []string{"-size", "32x18"}})
-	if res.IsError || len(res.Content) != 2 {
-		t.Fatalf("isError %v, %d contents: %s", res.IsError, len(res.Content), text)
+	if res.IsError {
+		t.Fatalf("isError: %s", text)
+	}
+	assertImageContent(t, res, out)
+}
+
+// assertImageContent checks that res is a report followed by the PNG at path as an image.
+func assertImageContent(t *testing.T, res *mcp.CallToolResult, path string) {
+	t.Helper()
+	if len(res.Content) != 2 {
+		t.Fatalf("%d contents, want the report and an image", len(res.Content))
 	}
 	img, ok := res.Content[1].(*mcp.ImageContent)
-	want, err := os.ReadFile(out)
+	want, err := os.ReadFile(path)
 	if !ok || err != nil || img.MIMEType != "image/png" || !bytes.Equal(img.Data, want) {
-		t.Errorf("image content %T does not hold %s: %v", res.Content[1], out, err)
+		t.Errorf("image content %T does not hold %s: %v", res.Content[1], path, err)
+	}
+}
+
+// TestMCPReferenceLoop compares a sculpt with a reference it is too small for, fits it, and compares the fitted copy, all through the MCP tools.
+func TestMCPReferenceLoop(t *testing.T) {
+	cs := mcpSession(t)
+	sculpt, _ := fitFixture(t, "front")
+	dir := filepath.Dir(sculpt)
+	res, text := callTool(t, cs, "compare", map[string]any{"path": "ball.sculpt.yaml", "dir": dir, "image": true, "args": []string{"ball.reference.yaml"}})
+	var before compareResult
+	if err := json.Unmarshal([]byte(text), &before); err != nil || res.IsError || len(before.Views) != 1 {
+		t.Fatalf("isError %v, %v: %s", res.IsError, err, text)
+	}
+	if v := before.Views[0]; v.IoU <= 0 || v.IoU >= 0.9 || len(v.Regions) == 0 {
+		t.Errorf("iou %v, %d regions, want a poor match with regions", v.IoU, len(v.Regions))
+	}
+	assertImageContent(t, res, filepath.Join(dir, before.File))
+
+	res, text = callTool(t, cs, "fit", map[string]any{"path": "ball.sculpt.yaml", "dir": dir, "args": []string{"-ref", "ball.reference.yaml", "-vary", "primitives[0].pos:0.2", "-vary", "primitives[0].radius:0.1", "-o", "fitted.sculpt.yaml"}})
+	var fit fitResult
+	if err := json.Unmarshal([]byte(text), &fit); err != nil || res.IsError || !fit.OK || fit.Output != "fitted.sculpt.yaml" {
+		t.Fatalf("isError %v, %v: %s", res.IsError, err, text)
+	}
+	res, text = callTool(t, cs, "compare", map[string]any{"path": "fitted.sculpt.yaml", "dir": dir, "args": []string{"ball.reference.yaml"}})
+	var after compareResult
+	if err := json.Unmarshal([]byte(text), &after); err != nil || res.IsError || len(after.Views) != 1 || len(res.Content) != 1 {
+		t.Fatalf("isError %v, %v, %d contents: %s", res.IsError, err, len(res.Content), text)
+	}
+	if after.Views[0].IoU < 0.9 {
+		t.Errorf("fitted iou %v, want at least 0.9", after.Views[0].IoU)
+	}
+	if res, text := callTool(t, cs, "fit", map[string]any{"path": "x.sculpt.yaml", "text": "version: 1\n"}); !res.IsError || !strings.Contains(text, "takes a path, not text") {
+		t.Errorf("fit with text: isError %v, %q", res.IsError, text)
+	}
+}
+
+// TestMCPViewsExport renders a scene's views sheet back as an image and exports the scene as a GLB.
+func TestMCPViewsExport(t *testing.T) {
+	cs := mcpSession(t)
+	scene, err := filepath.Abs(spinScene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	res, text := callTool(t, cs, "views", map[string]any{"path": scene, "dir": dir, "image": true, "args": []string{"-size", "32x18", "-views", "front,top"}})
+	var views viewsResult
+	if err := json.Unmarshal([]byte(text), &views); err != nil || res.IsError {
+		t.Fatalf("isError %v, %v: %s", res.IsError, err, text)
+	}
+	assertImageContent(t, res, filepath.Join(dir, views.File))
+
+	res, text = callTool(t, cs, "export", map[string]any{"path": scene, "dir": dir, "args": []string{"-o", "spin.glb"}})
+	if res.IsError || !strings.Contains(text, `"ok":true`) {
+		t.Fatalf("isError %v: %s", res.IsError, text)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "spin.glb")); err != nil {
+		t.Error(err)
 	}
 }
 

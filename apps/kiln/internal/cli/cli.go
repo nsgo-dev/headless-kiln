@@ -108,12 +108,17 @@ func run(args []string, a *app) int {
 	ca.stdout = out
 	fs := newFlagSet(c, a.stderr)
 	exec := c.define(&ca, fs)
+	// The flag package calls Usage on every parse error; the full flag list is kept for -h, and a mistake gets only a pointer to it.
+	fullUsage := fs.Usage
+	fs.Usage = func() {}
 	positional, err := parseInterspersed(fs, rest)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
+			fullUsage()
 			return ExitOK
 		}
 		failJSON(c, fs, rest, false, out, err)
+		shortUsage(c, fs, rest, false, err, a.stderr)
 		return ExitUsage
 	}
 	if err := exec(positional); err != nil {
@@ -124,13 +129,40 @@ func run(args []string, a *app) int {
 		fmt.Fprintf(a.stderr, "kiln %s: %v\n", c.name, err)
 		failJSON(c, fs, rest, true, out, err)
 		if _, ok := errors.AsType[*usageError](err); ok {
-			fs.Usage()
+			shortUsage(c, fs, rest, true, err, a.stderr)
 			return ExitUsage
 		}
 		return ExitFailed
 	}
 	return ExitOK
 }
+
+// shortUsage follows a usage error on stderr: the usage line, the description of the flag the error names, if any, and where the full flag list is. With -json the error is already in the JSON document and on the line before, so nothing is added: the full list would cost a calling agent kilobytes of context on every mistake.
+func shortUsage(c *command, fs *flag.FlagSet, rest []string, parsed bool, err error, w io.Writer) {
+	if jsonRequested(fs, rest, parsed) {
+		return
+	}
+	fmt.Fprintf(w, "usage: %s\n", c.usage(fs))
+	if f := fs.Lookup(flagNamed(err.Error())); f != nil {
+		name, usage := flag.UnquoteUsage(f)
+		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, usage)
+	}
+	fmt.Fprintf(w, "Run 'kiln help %s' for all its flags.\n", c.name)
+}
+
+// flagNamed returns the name of the flag an error message from the flag package is about, such as size in `invalid value "big" for flag -size: ...`, or "" when it names none.
+func flagNamed(msg string) string {
+	for _, marker := range []string{" for flag -", " for -", "flag needs an argument: -"} {
+		if _, after, ok := strings.Cut(msg, marker); ok {
+			name, _, _ := strings.Cut(after, ":")
+			return name
+		}
+	}
+	return ""
+}
+
+// errSeeStderr is the error of the -json failure envelope of a command that reported why it failed on stderr only.
+const errSeeStderr = "the command failed; see stderr"
 
 // failJSON keeps the -json promise that stdout carries exactly one JSON document, also on failure: when the command has a -json flag that was asked for and the command wrote nothing to stdout, it writes a failure envelope there.
 func failJSON(c *command, fs *flag.FlagSet, rest []string, parsed bool, out *countingWriter, err error) {
@@ -139,7 +171,7 @@ func failJSON(c *command, fs *flag.FlagSet, rest []string, parsed bool, out *cou
 	}
 	msg := err.Error()
 	if errors.Is(err, errReported) {
-		msg = "the command failed; see stderr"
+		msg = errSeeStderr
 	}
 	_ = writeJSON(out, result{Version: jsonVersion, Command: c.name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}})
 }

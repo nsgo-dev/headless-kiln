@@ -21,7 +21,7 @@ import (
 
 var mcpCommand = &command{
 	name:    "mcp",
-	summary: "Serve check, inspect, build and render as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process",
+	summary: "Serve check, inspect, build, render, views, compare, fit, export and assets as Model Context Protocol tools, and each format's spec and schema as resources, over stdin and stdout, running each call as its own kiln process",
 	define:  defineMCP,
 }
 
@@ -62,15 +62,37 @@ type mcpTool struct {
 	argv func(in *mcpInput, file string) (args []string, tmp string, err error)
 	// fileless tools take no path or text, only dir and args.
 	fileless bool
+	// fileOnly tools take a path but no inline text, which would cost every turn its schema for files that are already written by then.
+	fileOnly bool
+	// image is the report field naming the PNG returned as an image content when the call sets image; build returns its preview whenever one is asked for.
+	image string
 }
 
 // Shared schema properties. Every token of a tool schema costs the calling agent context, so the descriptions say only what the name does not.
 var (
-	mcpPath = map[string]any{"type": "string", "description": "File, relative to dir"}
-	mcpText = map[string]any{"type": "string", "description": "YAML used as path's content without touching path; its relative paths resolve from path's directory"}
-	mcpDir  = map[string]any{"type": "string", "description": "Working directory (default: the server's, or a temp dir for text)"}
-	mcpArgs = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Extra kiln flags, e.g. [\"-anim\",\"a.cutscene.yaml\"]"}
+	mcpPath    = map[string]any{"type": "string", "description": "File, relative to dir"}
+	mcpText    = map[string]any{"type": "string", "description": "YAML used as path's content without touching path; its relative paths resolve from path's directory"}
+	mcpDir     = map[string]any{"type": "string", "description": "Working directory (default: the server's, or a temp dir for text)"}
+	mcpDirFile = map[string]any{"type": "string", "description": "Working directory"}
+	mcpArgs    = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Extra kiln flags, e.g. [\"-anim\",\"a.cutscene.yaml\"]"}
+	mcpImage   = map[string]any{"type": "boolean", "description": "Also return the PNG as an image"}
 )
+
+// mcpOut is the schema of a tool's out property.
+func mcpOut(desc string) map[string]any {
+	return map[string]any{"type": "string", "description": desc}
+}
+
+// mcpCommandArgv returns an argv function running the kiln command name on the input file with -json, and -o when the call sets out.
+func mcpCommandArgv(name string) func(in *mcpInput, file string) ([]string, string, error) {
+	return func(in *mcpInput, file string) ([]string, string, error) {
+		args := []string{name, file, "-json"}
+		if in.Out != "" {
+			args = append(args, "-o", in.Out)
+		}
+		return append(args, in.Args...), "", nil
+	}
+}
 
 // mcpTools are the tools kiln mcp serves, in the order it lists them.
 var mcpTools = []mcpTool{
@@ -91,7 +113,8 @@ var mcpTools = []mcpTool{
 	{
 		name:  "build",
 		desc:  "Build a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a mesh. Returns kiln's JSON report.",
-		props: map[string]any{"out": map[string]any{"type": "string", "description": meshFormatExts + " (default: under out/)"}, "preview": map[string]any{"type": "string", "description": "Preview PNG to render"}},
+		props: map[string]any{"out": mcpOut(meshFormatExts + " (default: under out/)"), "preview": mcpOut("Preview PNG to render and return")},
+		image: "preview",
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
 			kind := mcpKind(file)
 			if kind == "check" {
@@ -110,14 +133,37 @@ var mcpTools = []mcpTool{
 	{
 		name:  "render",
 		desc:  "Render a scene still (args: -size, -anim, -t, -frame, -camera, -view). Returns kiln's JSON report.",
-		props: map[string]any{"out": map[string]any{"type": "string", "description": "PNG (default: under out/)"}, "image": map[string]any{"type": "boolean", "description": "Also return the PNG as an image"}},
-		argv: func(in *mcpInput, file string) ([]string, string, error) {
-			args := []string{"render", file, "-json"}
-			if in.Out != "" {
-				args = append(args, "-o", in.Out)
-			}
-			return append(args, in.Args...), "", nil
-		},
+		props: map[string]any{"out": mcpOut("PNG (default: under out/)"), "image": mcpImage},
+		image: "file",
+		argv:  mcpCommandArgv("render"),
+	},
+	{
+		name:     "views",
+		desc:     "Render a scene's front, right, back, left, top and iso views as one sheet (args: -o, -views, -target, -anim, -t).",
+		fileOnly: true,
+		props:    map[string]any{"image": mcpImage},
+		image:    "file",
+		argv:     mcpCommandArgv("views"),
+	},
+	{
+		name:     "compare",
+		desc:     "Compare a model's silhouettes with references (args: a *.reference.yaml or -ref-front etc., -o overlay PNG, -target, -suggest). JSON per view: iou, regions over or under by part.",
+		fileOnly: true,
+		props:    map[string]any{"image": mcpImage},
+		image:    "file",
+		argv:     mcpCommandArgv("compare"),
+	},
+	{
+		name:     "fit",
+		desc:     "Fit numbers of a *.sculpt.yaml or *.cad.yaml to references (args: -ref, -vary PATH:DELTA, -auto, -o) into a copy.",
+		fileOnly: true,
+		argv:     mcpCommandArgv("fit"),
+	},
+	{
+		name:     "export",
+		desc:     "Export a scene to .glb, .obj, .stl, .3mf or .step (args: -o, -anim, -only, -t).",
+		fileOnly: true,
+		argv:     mcpCommandArgv("export"),
 	},
 	{
 		name: "assets",
@@ -159,8 +205,11 @@ func newMCPServer(a *app) *mcp.Server {
 	addMCPFormatResources(s)
 	for _, t := range mcpTools {
 		props := map[string]any{"path": mcpPath, "text": mcpText, "dir": mcpDir, "args": mcpArgs}
-		if t.fileless {
+		switch {
+		case t.fileless:
 			props = map[string]any{}
+		case t.fileOnly:
+			props = map[string]any{"path": mcpPath, "dir": mcpDirFile, "args": mcpArgs}
 		}
 		for k, v := range t.props {
 			props[k] = v
@@ -209,6 +258,8 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 		if file != "" || in.Text != "" {
 			return nil, errors.New("takes no path or text")
 		}
+	} else if t.fileOnly && in.Text != "" {
+		return nil, errors.New("takes a path, not text")
 	} else if in.Text != "" {
 		if file == "" {
 			if t.name == "build" {
@@ -267,11 +318,12 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 		}
 		res.Content = append(res.Content, &mcp.TextContent{Text: string(stdout)})
 	}
-	if code != ExitOK && len(stderr) > 0 || len(stdout) == 0 {
+	// A JSON report already holds the failure, which stderr repeats in other words; stderr is kept only when there is no report or the report points at it.
+	if len(stdout) == 0 || code != ExitOK && bytes.Contains(stdout, []byte(errSeeStderr)) {
 		res.Content = append(res.Content, &mcp.TextContent{Text: string(stderr)})
 	}
-	if t.name == "render" && in.Image && code == ExitOK {
-		img, err := renderedPNG(dir, stdout)
+	if t.image != "" && code == ExitOK && (in.Image || t.name == "build" && in.Preview != "") {
+		img, err := reportPNG(dir, stdout, t.image)
 		if err != nil {
 			return nil, err
 		}
@@ -317,18 +369,16 @@ func jsonString(s string) []byte {
 	return b[1 : len(b)-1]
 }
 
-// renderedPNG reads the PNG a kiln render -json report names, relative to dir.
-func renderedPNG(dir string, report []byte) ([]byte, error) {
-	var doc struct {
-		File string `json:"file"`
-	}
+// reportPNG reads the PNG that field of a kiln -json report names, relative to dir.
+func reportPNG(dir string, report []byte, field string) ([]byte, error) {
+	var doc map[string]any
 	if err := json.Unmarshal(report, &doc); err != nil {
 		return nil, err
 	}
-	if !strings.EqualFold(filepath.Ext(doc.File), ".png") {
-		return nil, fmt.Errorf("image needs a PNG output, got %q", doc.File)
+	p, _ := doc[field].(string)
+	if !strings.EqualFold(filepath.Ext(p), ".png") {
+		return nil, fmt.Errorf("image needs a PNG output, got %q", p)
 	}
-	p := doc.File
 	if !filepath.IsAbs(p) && dir != "" {
 		p = filepath.Join(dir, p)
 	}

@@ -129,6 +129,29 @@ func TestErrorsGoToStderr(t *testing.T) {
 	}
 }
 
+// TestUsageErrorsAreShort keeps a mistake from printing the full flag list, which costs a calling agent kilobytes per error: the usage line, the flag the error names and a pointer to kiln help, and with -json only the error line.
+func TestUsageErrorsAreShort(t *testing.T) {
+	withProbe(t)
+	_, _, stderr := runCapture(t, "probe", "-size", "big", "ok")
+	want := "invalid value \"big\" for flag -size: want WxH, such as 960x540\nusage: kiln probe [flags] <mode> [args]\n  -size WxH\n"
+	if !strings.HasPrefix(stderr, want) || !strings.HasSuffix(stderr, "Run 'kiln help probe' for all its flags.\n") || strings.Contains(stderr, "Flags:") {
+		t.Errorf("bad flag value stderr = %q", stderr)
+	}
+	_, _, stderr = runCapture(t, "probe", "-bogus", "ok")
+	if stderr != "flag provided but not defined: -bogus\nusage: kiln probe [flags] <mode> [args]\nRun 'kiln help probe' for all its flags.\n" {
+		t.Errorf("unknown flag stderr = %q", stderr)
+	}
+	for _, args := range [][]string{{"render", "-json", "-bogus"}, {"render", "-bogus", "-json"}, {"probe", "-json", "what"}} {
+		_, _, stderr = runCapture(t, args...)
+		if len(stderr) > 200 || strings.Contains(stderr, "usage:") {
+			t.Errorf("kiln %s: %d bytes of stderr: %q", strings.Join(args, " "), len(stderr), stderr)
+		}
+	}
+	if code, _, stderr := runCapture(t, "probe", "-h"); code != ExitOK || !strings.Contains(stderr, "Flags:\n") {
+		t.Errorf("probe -h lost its flag list: exit %d, %q", code, stderr)
+	}
+}
+
 func TestHelpOutput(t *testing.T) {
 	code, stdout, _ := runCapture(t, "help")
 	if code != ExitOK {
