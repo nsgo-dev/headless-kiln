@@ -1,0 +1,82 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+)
+
+// Why a render that could take -device gpu runs on the cpu.
+const (
+	reasonPathtrace = "-renderer pathtrace is kiln's CPU path tracer"
+	reasonFast      = "-fast is kiln's CPU tile rasterizer"
+	reason2D        = "2D scenes render with NSGo Game's CPU canvas rasterizer"
+)
+
+// deviceDoc records the device that rendered in render -json, inspect -render and the frames manifest.
+type deviceDoc struct {
+	// Device is cpu (NSGo's software GPU, bit-exact per GOARCH) or gpu (the hardware renderer); DeviceBackend is software, metal, direct3d11 or opengl, and DeviceAdapter the GPU's name when its backend reports one.
+	Device        string `json:"device,omitempty"`
+	DeviceBackend string `json:"deviceBackend,omitempty"`
+	DeviceAdapter string `json:"deviceAdapter,omitempty"`
+	// DeviceFallback says why a -device gpu or auto render ran on the cpu.
+	DeviceFallback string `json:"deviceFallback,omitempty"`
+}
+
+func deviceDocOf(info render.DeviceInfo) deviceDoc {
+	return deviceDoc{Device: info.Device, DeviceBackend: info.Backend, DeviceAdapter: info.Adapter, DeviceFallback: info.Fallback}
+}
+
+// addDeviceFlag defines -device on fs with default def: cpu for every command that writes output, auto for kiln preview.
+func addDeviceFlag(fs *flag.FlagSet, p *string, def string) {
+	fs.StringVar(p, "device", def, "render `device`: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device")
+}
+
+// parseDeviceFlag validates a -device value.
+func parseDeviceFlag(s string) (string, error) {
+	d, err := render.ParseDevice(strings.ToLower(strings.TrimSpace(s)))
+	if err != nil {
+		return "", usagef("-device must be auto, gpu or cpu, got %q", s)
+	}
+	return d, nil
+}
+
+// sessionDevice is the device sessions open on: -device until pinDevice fixes it to the device the first session chose, so replicas, sub-frames and later jobs of one run never mix devices.
+func (c *common) sessionDevice() string {
+	if c.pinned != nil {
+		return c.pinned.Device
+	}
+	return c.device
+}
+
+// pinDevice records the device the run's first session chose; every later session of the run opens on it.
+func (c *common) pinDevice(info render.DeviceInfo) {
+	if c.pinned == nil {
+		c.pinned = &info
+	}
+}
+
+// cpuDevice is the DeviceInfo of a render kiln draws on the CPU without a device, for reason.
+func (c *common) cpuDevice(reason string) render.DeviceInfo {
+	return render.CPUDeviceInfo(c.device, reason)
+}
+
+// checkPinned fails when a replica's session opened on another device than the run's first session.
+func checkPinned(want string, sess *render.Session) error {
+	if want == "" || sess == nil {
+		return nil
+	}
+	if got := sess.DeviceInfo(); got.Device != want {
+		return fmt.Errorf("a session opened on the %s, not the %s every frame of the run renders on: %s", got.Device, want, got.Fallback)
+	}
+	return nil
+}
+
+// warnDevice tells the user, on stderr, that a -device gpu render runs on the cpu; auto falls back silently and only records why.
+func (a *app) warnDevice(info render.DeviceInfo) {
+	if info.Requested == render.DeviceGPU && info.Device == render.DeviceCPU {
+		fmt.Fprintf(a.stderr, "kiln: -device gpu renders on the cpu: %s\n", info.Fallback)
+	}
+}

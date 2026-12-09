@@ -76,10 +76,12 @@ type batchJob struct {
 
 type batchResult struct {
 	result
-	Manifest string           `json:"manifest"`
-	GOARCH   string           `json:"goarch"`
-	Jobs     []batchJobResult `json:"jobs"`
-	MS       int64            `json:"ms"`
+	Manifest string `json:"manifest"`
+	// deviceDoc is the device the run's jobs render on, which the first job that opened a session chose.
+	deviceDoc
+	GOARCH string           `json:"goarch"`
+	Jobs   []batchJobResult `json:"jobs"`
+	MS     int64            `json:"ms"`
 }
 
 type batchJobResult struct {
@@ -90,21 +92,30 @@ type batchJobResult struct {
 	Height      int               `json:"height,omitempty"`
 	PixelSHA256 string            `json:"pixelSha256,omitempty"`
 	Passes      map[string]string `json:"passes,omitempty"`
-	MS          int64             `json:"ms"`
-	Error       string            `json:"error,omitempty"`
+	deviceDoc
+	MS    int64  `json:"ms"`
+	Error string `json:"error,omitempty"`
 }
 
 func defineBatch(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		asJSON  bool
 		contErr bool
+		device  string
 	)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.BoolVar(&contErr, "continue", false, "continue running remaining jobs after a job fails")
+	addDeviceFlag(fs, &device, render.DeviceCPU)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("batch takes one YAML job manifest file, got %d arguments", len(args))
 		}
+		device, err := parseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
+		// Every job renders on the device the first job's session chose; a later job that would render elsewhere fails.
+		runDevice := &common{device: device}
 		manifestPath := args[0]
 		raw, err := os.ReadFile(manifestPath)
 		if err != nil {
@@ -170,7 +181,7 @@ func defineBatch(a *app, fs *flag.FlagSet) func(args []string) error {
 			if name == "" {
 				name = fmt.Sprintf("job-%d", idx+1)
 			}
-			res, jerr := runBatchJob(a, name, jb, &man, resolvePath, loadCached)
+			res, jerr := runBatchJob(a, name, jb, &man, resolvePath, loadCached, runDevice)
 			if jerr != nil {
 				anyFailed = true
 				res.Error = jerr.Error()
@@ -196,6 +207,9 @@ func defineBatch(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		if runDevice.pinned != nil {
+			doc.deviceDoc = deviceDocOf(*runDevice.pinned)
+		}
 		doc.MS = time.Since(startAll).Milliseconds()
 		if anyFailed {
 			doc.OK = false
@@ -211,6 +225,7 @@ func runBatchJob(
 	man *batchManifest,
 	resolvePath func(string) string,
 	loadCached func(scenePath, animPath string, fps int) (*renderInputs, error),
+	runDevice *common,
 ) (batchJobResult, error) {
 	t0 := time.Now()
 	sceneRaw := jb.Scene
@@ -236,6 +251,8 @@ func runBatchJob(
 		anim:             animPath,
 		camera:           strings.TrimSpace(jb.Camera),
 		fps:              anim.DefaultFPS,
+		device:           runDevice.device,
+		pinned:           runDevice.pinned,
 	}
 	if man.FPS > 0 {
 		c.fps = man.FPS
@@ -437,12 +454,22 @@ func runBatchJob(
 	}
 
 	var sess *render.Session
+	info := c.cpuDevice(reasonPathtrace)
 	if o.renderer != rendererPathtrace {
 		sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
 		if err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}
 		defer sess.Close()
+		info = sess.DeviceInfo()
+		if runDevice.pinned != nil {
+			if err := checkPinned(runDevice.pinned.Device, sess); err != nil {
+				return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("the batch renders on the %s: %w", runDevice.pinned.Device, err)
+			}
+		} else {
+			runDevice.pinDevice(info)
+			a.warnDevice(info)
+		}
 	}
 
 	warnedFOV := false
@@ -484,11 +511,12 @@ func runBatchJob(
 
 	outW, outH := o.outputSize(c)
 	res := batchJobResult{
-		Name:   name,
-		Scene:  scenePath,
-		File:   out,
-		Width:  outW,
-		Height: outH,
+		Name:      name,
+		Scene:     scenePath,
+		File:      out,
+		Width:     outW,
+		Height:    outH,
+		deviceDoc: deviceDocOf(info),
 	}
 	if len(o.passes) > 0 {
 		res.Passes = make(map[string]string, len(o.passes))

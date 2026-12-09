@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
+	"github.com/nsgo-dev/nsgo/gpu"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
@@ -26,6 +27,7 @@ type cliOptions struct {
 	assetPath string
 	animPath  string
 	newWindow bool
+	device    string
 }
 
 func main() {
@@ -41,6 +43,12 @@ func main() {
 	if err := absPaths(&opts); err != nil {
 		fmt.Fprintf(os.Stderr, "kiln-preview: %v\n", err)
 		os.Exit(1)
+	}
+	if opts.device == viewport.DeviceGPU {
+		if err := requireHardwareGPU(); err != nil {
+			fmt.Fprintf(os.Stderr, "kiln-preview: -device gpu: %v\n", err)
+			os.Exit(1)
+		}
 	}
 
 	// Claim the endpoint before loading, so a second launch while this one loads hands its asset here instead of opening another window.
@@ -63,6 +71,7 @@ func main() {
 	}
 
 	state := viewport.NewState(asset)
+	state.Device = opts.device
 	sess := session.New(watcher.ReloaderOptions{})
 	sess.Attach(state, opts.assetPath, opts.animPath)
 	defer sess.Close()
@@ -131,15 +140,22 @@ func parseArgs(args []string, errOut io.Writer) (cliOptions, error) {
 	fs := flag.NewFlagSet("kiln-preview", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: kiln-preview [-anim <cutscene.yaml>] [-new-window] <path>")
+		fmt.Fprintln(errOut, "usage: kiln-preview [-anim <cutscene.yaml>] [-device auto|gpu|cpu] [-new-window] <path>")
 		fs.PrintDefaults()
 	}
 	fs.StringVar(&opts.animPath, "anim", "", "optional cutscene YAML path")
 	fs.BoolVar(&opts.newWindow, "new-window", false, "open a window of its own even when kiln-preview is already running")
+	fs.StringVar(&opts.device, "device", viewport.DeviceAuto, "render `device`: auto (the hardware GPU, else the software renderer), gpu (fail without a hardware GPU) or cpu (the software renderer)")
 
 	reordered := reorderArgs(args)
 	if err := fs.Parse(reordered); err != nil {
 		return cliOptions{}, err
+	}
+	switch opts.device {
+	case viewport.DeviceAuto, viewport.DeviceGPU, viewport.DeviceCPU:
+	default:
+		fs.Usage()
+		return cliOptions{}, fmt.Errorf("-device must be auto, gpu or cpu, got %q", opts.device)
 	}
 	if fs.NArg() == 0 {
 		fs.Usage()
@@ -151,6 +167,16 @@ func parseArgs(args []string, errOut io.Writer) (cliOptions, error) {
 	}
 	opts.assetPath = fs.Arg(0)
 	return opts, nil
+}
+
+// requireHardwareGPU reports why this machine has no hardware GPU, or nil when it has one.
+func requireHardwareGPU() error {
+	r, err := gpu.NewHardwareRenderer(1, 1, gpu.FormatUndefined)
+	if err != nil {
+		return err
+	}
+	r.Close()
+	return nil
 }
 
 // reorderArgs moves flag tokens before positional arguments so both
@@ -165,7 +191,7 @@ func reorderArgs(args []string) []string {
 		}
 		if strings.HasPrefix(arg, "-") && len(arg) > 1 {
 			flags = append(flags, arg)
-			if (arg == "-anim" || arg == "--anim") && i+1 < len(args) {
+			if (arg == "-anim" || arg == "--anim" || arg == "-device" || arg == "--device") && i+1 < len(args) {
 				i++
 				flags = append(flags, args[i])
 			}

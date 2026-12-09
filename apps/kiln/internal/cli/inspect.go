@@ -93,6 +93,7 @@ type inspectRender struct {
 	FogShadowSamples int    `json:"fogShadowSamples"`
 	PixelSHA256      string `json:"pixelSha256"`
 	MS               int64  `json:"ms"`
+	deviceDoc
 	renderStats
 }
 
@@ -306,6 +307,7 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *sc
 	if err != nil {
 		return err
 	}
+	info := sess.DeviceInfo()
 	cam := overrideCam
 	if cam == nil {
 		var ok bool
@@ -331,6 +333,7 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *sc
 	doc.Render = &inspectRender{
 		Width: c.size.W, Height: c.size.H, SS: c.ss, MSAA: st.MSAA, FXAA: st.FXAA, FogShadowSamples: st.FogShadowSamples,
 		PixelSHA256: render.PixelHash(img), MS: st.Elapsed.Milliseconds(),
+		deviceDoc:   deviceDocOf(info),
 		renderStats: *statsOf(st),
 	}
 	return nil

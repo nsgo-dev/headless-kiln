@@ -1,7 +1,9 @@
 package viewport
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -85,8 +87,19 @@ func View(cx *core.Scope, state *State) core.Node {
 	errVisibleSig := core.NewSignal(cx, initErrVisible)
 
 	softRev := core.NewSignal(cx, uint64(0))
-	softMode := core.NewSignal(cx, !cx.Env().SupportsGPU())
-	if !cx.Env().SupportsGPU() {
+	device := DeviceAuto
+	if state != nil && state.Device != "" {
+		device = state.Device
+	}
+	noGPU := !cx.Env().SupportsGPU()
+	softMode := core.NewSignal(cx, device == DeviceCPU || (noGPU && device != DeviceGPU))
+	switch {
+	case device == DeviceCPU:
+		state.SetSoftwareFallback(true)
+	case noGPU && device == DeviceGPU:
+		state.SetReloadError(errors.New("-device gpu: this window has no hardware GPU view"), nil)
+	case noGPU:
+		fmt.Fprintln(os.Stderr, "kiln-preview: rendering on the software GPU: this window has no hardware GPU view")
 		state.SetSoftwareFallback(true)
 	}
 
@@ -179,6 +192,16 @@ func View(cx *core.Scope, state *State) core.Node {
 		if fallback {
 			state.SetSoftwareFallback(true)
 		}
+	}
+	// fallBack leaves the hardware GPU for reason: -device auto renders on the software GPU and says so in kiln-preview's log; -device gpu shows the reason in the error banner instead.
+	fallBack := func(reason string) {
+		if device == DeviceGPU {
+			dropGPU(false)
+			state.SetReloadError(fmt.Errorf("-device gpu: the hardware GPU stopped rendering: %s", reason), nil)
+			return
+		}
+		fmt.Fprintf(os.Stderr, "kiln-preview: rendering on the software GPU: %s\n", reason)
+		dropGPU(true)
 	}
 
 	cx.Cleanup(func() {
@@ -314,7 +337,7 @@ func View(cx *core.Scope, state *State) core.Node {
 			_ = gpuR.Close()
 			gpuR = nil
 			gpuSceneRev = 0
-			if state == nil {
+			if state == nil || device == DeviceCPU {
 				return
 			}
 			_, _, opts := state.RenderSnapshot(1, 1)
@@ -323,7 +346,7 @@ func View(cx *core.Scope, state *State) core.Node {
 			}
 			r, err := NewGPURenderer(dev, opts.Scene.Built())
 			if err != nil {
-				dropGPU(true)
+				fallBack(err.Error())
 				return
 			}
 			gpuR = r
@@ -341,21 +364,21 @@ func View(cx *core.Scope, state *State) core.Node {
 			cam, rev, opts := state.RenderSnapshot(float32(w), float32(h))
 			if opts.Scene != nil && opts.Scene.Built() != nil && opts.SceneRev != gpuSceneRev {
 				if err := gpuR.SetBuilt(opts.Scene.Built(), opts.LightingRev); err != nil {
-					dropGPU(true)
+					fallBack(err.Error())
 					return
 				}
 				gpuSceneRev = opts.SceneRev
 			}
 			if _, err := gpuR.Render(f, cam, rev, w, h, opts); err != nil {
-				dropGPU(true)
+				fallBack(err.Error())
 			}
 		},
-		OnDeviceLost: func(gpu.DeviceLostEvent) {
-			dropGPU(true)
+		OnDeviceLost: func(ev gpu.DeviceLostEvent) {
+			fallBack(fmt.Sprintf("the GPU device was lost: %v", ev))
 		},
 		OnError: func(err gpu.Error) {
 			if err.Code == gpu.ErrUnsupported || gpuR == nil {
-				dropGPU(true)
+				fallBack(err.Error())
 			}
 		},
 	})

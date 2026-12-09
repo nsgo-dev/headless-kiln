@@ -188,20 +188,26 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sess *render.Session
 		if o.renderer == rendererPathtrace {
 			m.Renderer, m.SPP, m.Bounces, m.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
+			c.pinDevice(c.cpuDevice(reasonPathtrace))
 		} else if o.fast {
 			m.Renderer = "fast"
 			m.MSAA = 1
+			c.pinDevice(c.cpuDevice(reasonFast))
 		} else {
 			sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
 			if err != nil {
 				return err
 			}
+			// Replicas and sub-frame replicas open on the device this first session chose, so every frame of the run renders on it.
+			c.pinDevice(sess.DeviceInfo())
 			m.MSAA = sess.Options().MSAA
 			m.FXAA = sess.Options().FXAA == render.FXAAOn
 			m.FogShadowSamples = sess.Options().FogShadowSamples
 			// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.
 			defer sess.Close()
 		}
+		m.SetDevice(c.pinned.Device, c.pinned.Backend, c.pinned.Adapter, c.pinned.Fallback)
+		a.warnDevice(*c.pinned)
 		build := replicaBuilder(scenePath, c, o, in.sc, sceneOverrides(o))
 		pool := newSubframePool(build)
 		// Close is idempotent: this covers the early returns, and the explicit Close after the loop reports its error.

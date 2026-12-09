@@ -1,0 +1,150 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"io"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+)
+
+// The cli test binary links no NSGo GPU backend (only cmd/kiln does), so gpu.NewHardwareRenderer fails here as on a machine without a GPU, and every test below sees that machine on every CI runner.
+
+func TestDeviceFlagDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		command string
+		want    string
+	}{
+		{"render", render.DeviceCPU},
+		{"frames", render.DeviceCPU},
+		{"views", render.DeviceCPU},
+		{"inspect", render.DeviceCPU},
+		{"sprite", render.DeviceCPU},
+		{"turntable", render.DeviceCPU},
+		{"batch", render.DeviceCPU},
+		{"material", render.DeviceCPU},
+		{"preview", render.DeviceAuto},
+	} {
+		cmd := lookup(tc.command)
+		if cmd == nil {
+			t.Fatalf("no command %q", tc.command)
+		}
+		fs := flag.NewFlagSet(tc.command, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		cmd.define(&app{}, fs)
+		f := fs.Lookup("device")
+		if f == nil {
+			t.Errorf("kiln %s has no -device", tc.command)
+			continue
+		}
+		if f.DefValue != tc.want {
+			t.Errorf("kiln %s -device defaults to %q, want %q", tc.command, f.DefValue, tc.want)
+		}
+	}
+}
+
+func TestDeviceFlagRejectsUnknown(t *testing.T) {
+	code, _, stderr := runCapture(t, "render", spinScene, "-device", "vulkan", "-o", filepath.Join(t.TempDir(), "r.png"))
+	if code != ExitUsage || !strings.Contains(stderr, "-device must be auto, gpu or cpu") {
+		t.Errorf("exit %d, stderr %q; want a usage error for -device vulkan", code, stderr)
+	}
+}
+
+func TestRenderDeviceGPUFailsWithoutGPU(t *testing.T) {
+	code, stdout, _ := runCapture(t, "render", spinScene, "-size", "32x18", "-device", "gpu", "-json", "-o", filepath.Join(t.TempDir(), "r.png"))
+	if code != ExitFailed {
+		t.Fatalf("exit %d, want %d", code, ExitFailed)
+	}
+	var doc struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("decode %q: %v", stdout, err)
+	}
+	if !strings.Contains(doc.Error, "-device gpu: no hardware GPU is available") {
+		t.Errorf("error %q does not say there is no hardware GPU", doc.Error)
+	}
+}
+
+func TestRenderRecordsDevice(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		device   string
+		fallback bool
+	}{
+		{"default cpu", nil, render.DeviceCPU, false},
+		{"auto without a GPU", []string{"-device", "auto"}, render.DeviceCPU, true},
+		{"gpu with -fast", []string{"-device", "gpu", "-fast"}, render.DeviceCPU, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"render", spinScene, "-size", "32x18", "-json", "-o", filepath.Join(t.TempDir(), "r.png")}, tc.args...)
+			code, stdout, stderr := runCapture(t, args...)
+			if code != ExitOK {
+				t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+			}
+			var doc renderResult
+			if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if doc.Device != tc.device || doc.DeviceBackend != render.BackendSoftware || (doc.DeviceFallback != "") != tc.fallback {
+				t.Errorf("device %q backend %q fallback %q; want %s, software, fallback %v", doc.Device, doc.DeviceBackend, doc.DeviceFallback, tc.device, tc.fallback)
+			}
+			// auto falls back silently; an explicit gpu that renders on the cpu says so.
+			if warned := strings.Contains(stderr, "-device gpu renders on the cpu"); warned != (tc.args != nil && tc.args[1] == "gpu") {
+				t.Errorf("stderr %q", stderr)
+			}
+		})
+	}
+}
+
+func TestFramesManifestRecordsDevice(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := runCapture(t, "frames", spinScene, "-anim", spinAnim, "-size", "32x18", "-device", "auto", "-workers", "2", "-o", dir)
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	m, err := media.ReadManifest(filepath.Join(dir, media.ManifestName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Device != render.DeviceCPU || m.DeviceBackend != render.BackendSoftware || m.DeviceFallback == "" || m.Renderer != media.Renderer {
+		t.Errorf("manifest renderer %q device %q backend %q fallback %q; want nsgo-software on the cpu with a reason", m.Renderer, m.Device, m.DeviceBackend, m.DeviceFallback)
+	}
+}
+
+func TestPinnedDeviceKeepsRunOnOneDevice(t *testing.T) {
+	c := &common{device: render.DeviceAuto}
+	if got := c.sessionDevice(); got != render.DeviceAuto {
+		t.Fatalf("sessionDevice before pinning = %q, want auto", got)
+	}
+	c.pinDevice(render.CPUDeviceInfo(render.DeviceAuto, "no hardware GPU"))
+	c.pinDevice(render.DeviceInfo{Requested: render.DeviceAuto, Device: render.DeviceGPU})
+	if got := c.sessionDevice(); got != render.DeviceCPU {
+		t.Errorf("sessionDevice after pinning = %q, want the first pinned device, cpu", got)
+	}
+	o := &outputFlags{}
+	if got := o.sessionOptions(c).Device; got != render.DeviceCPU {
+		t.Errorf("replica session device = %q, want cpu", got)
+	}
+}
+
+func TestGPUFramesUseOneReplica(t *testing.T) {
+	in, err := loadRenderInputs(spinScene, &common{size: size{W: 32, H: 18}, ss: 1, fps: 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := &outputFlags{renderer: rendererRaster}
+	c := &common{size: size{W: 32, H: 18}, ss: 1}
+	c.pinDevice(render.DeviceInfo{Requested: render.DeviceGPU, Device: render.DeviceGPU})
+	if n := framesWorkers(0, in.sc, c, o, 24); n != 1 {
+		t.Errorf("framesWorkers on the gpu = %d, want 1", n)
+	}
+	if n := framesWorkers(3, in.sc, c, o, 24); n != 3 {
+		t.Errorf("framesWorkers on the gpu with -workers 3 = %d, want 3", n)
+	}
+}

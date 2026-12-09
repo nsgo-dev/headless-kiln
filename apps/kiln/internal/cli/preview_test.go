@@ -233,7 +233,7 @@ func TestPreviewLaunchesSibling(t *testing.T) {
 		t.Errorf("log = %q", doc.Log)
 	}
 	l := e.launched(t)
-	if want := []string{"-anim", anim, "--", scene}; !slices.Equal(l.Args, want) {
+	if want := []string{"-anim", anim, "-device", "auto", "--", scene}; !slices.Equal(l.Args, want) {
 		t.Errorf("kiln-preview args %q, want %q", l.Args, want)
 	}
 	if l.Dir != e.dir {

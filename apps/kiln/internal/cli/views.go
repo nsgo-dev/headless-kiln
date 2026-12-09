@@ -33,15 +33,16 @@ type viewTileResult struct {
 
 type viewsResult struct {
 	result
-	Scene       string           `json:"scene"`
-	Target      string           `json:"target,omitempty"`
-	File        string           `json:"file,omitempty"`
-	TileWidth   int              `json:"tileWidth"`
-	TileHeight  int              `json:"tileHeight"`
-	Cols        int              `json:"cols"`
-	Shading     string           `json:"shading,omitempty"`
-	Fast        bool             `json:"fast,omitempty"`
-	Wireframe   bool             `json:"wireframe,omitempty"`
+	Scene      string `json:"scene"`
+	Target     string `json:"target,omitempty"`
+	File       string `json:"file,omitempty"`
+	TileWidth  int    `json:"tileWidth"`
+	TileHeight int    `json:"tileHeight"`
+	Cols       int    `json:"cols"`
+	Shading    string `json:"shading,omitempty"`
+	Fast       bool   `json:"fast,omitempty"`
+	Wireframe  bool   `json:"wireframe,omitempty"`
+	deviceDoc
 	GOARCH      string           `json:"goarch"`
 	PixelSHA256 string           `json:"pixelSha256,omitempty"`
 	Views       []viewTileResult `json:"views,omitempty"`
@@ -210,7 +211,12 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			defer sess.Close()
+			c.pinDevice(sess.DeviceInfo())
+		} else {
+			c.pinDevice(c.cpuDevice(reasonFast))
 		}
+		doc.deviceDoc = deviceDocOf(*c.pinned)
+		a.warnDevice(*c.pinned)
 
 		aspect := float32(c.size.W) / float32(c.size.H)
 		tiles := make([]*image.RGBA, 0, len(viewList))

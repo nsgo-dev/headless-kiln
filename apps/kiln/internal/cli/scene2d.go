@@ -29,9 +29,9 @@ const renderer2D = "nsgo-game-canvas"
 
 // The flags each command accepts for a 2D scene; the rest drive the 3D renderer and the 3D checks.
 var (
-	render2DFlags  = []string{"size", "ss", "anim", "fps", "loop", "t", "frame", "json", "o", "transparent"}
-	frames2DFlags  = []string{"size", "ss", "anim", "fps", "loop", "json", "o", "transparent", "range", "only", "gif", "mp4", "sheet"}
-	inspect2DFlags = []string{"size", "ss", "anim", "fps", "loop", "t", "frame", "json", "render", "track"}
+	render2DFlags  = []string{"size", "ss", "anim", "fps", "loop", "t", "frame", "json", "o", "transparent", "device"}
+	frames2DFlags  = []string{"size", "ss", "anim", "fps", "loop", "json", "o", "transparent", "range", "only", "gif", "mp4", "sheet", "device"}
+	inspect2DFlags = []string{"size", "ss", "anim", "fps", "loop", "t", "frame", "json", "render", "track", "device"}
 	check2DFlags   = []string{"size", "anim", "fps", "loop", "json"}
 )
 
@@ -127,9 +127,11 @@ func render2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, out, scenePat
 		Scene:  scenePath, Anim: c.anim, T: c.t,
 		Width: c.size.W, Height: c.size.H, SS: c.ss,
 		Format: render.FormatPNG, Transparent: o.transparent,
-		Renderer: renderer2D,
-		GOARCH:   runtime.GOARCH,
+		Renderer:  renderer2D,
+		deviceDoc: deviceDocOf(c.cpuDevice(reason2D)),
+		GOARCH:    runtime.GOARCH,
 	}
+	a.warnDevice(c.cpuDevice(reason2D))
 	if diag.HasErrors(in.ds) {
 		return a.finish(c.json, &doc, &doc.result)
 	}
@@ -191,6 +193,9 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 	}
 	m := media.NewManifest()
 	m.Renderer = renderer2D
+	info := c.cpuDevice(reason2D)
+	m.SetDevice(info.Device, info.Backend, info.Adapter, info.Fallback)
+	a.warnDevice(info)
 	m.Scene, m.SceneSHA256 = scenePath, media.SHA256(in.sc.Data)
 	m.Anim, m.AnimSHA256 = c.anim, media.SHA256(clip.Data)
 	m.FPS, m.Frames, m.Loop, m.Length = clip.FPS, clip.Frames, clip.Loop, clip.Length().Seconds()
@@ -373,7 +378,7 @@ func inspect2D(a *app, fs *flag.FlagSet, c *common, doRender bool, track, sceneP
 	if doRender {
 		t0 := time.Now()
 		img, blank := in.frame2D(c, false, t)
-		doc.Render = &inspectRender{Width: c.size.W, Height: c.size.H, SS: c.ss, PixelSHA256: render.PixelHash(img), MS: time.Since(t0).Milliseconds()}
+		doc.Render = &inspectRender{Width: c.size.W, Height: c.size.H, SS: c.ss, PixelSHA256: render.PixelHash(img), MS: time.Since(t0).Milliseconds(), deviceDoc: deviceDocOf(c.cpuDevice(reason2D))}
 		if blank {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRender2DDiag(scenePath, nil))
 		}

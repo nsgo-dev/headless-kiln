@@ -314,6 +314,9 @@ type common struct {
 	loop             bool
 	camera           string
 	json             bool
+	// device is -device as given; pinned is the device the run's first session chose (see pinDevice).
+	device string
+	pinned *render.DeviceInfo
 
 	// renders is whether rendering flags (-ss, -msaa, -fxaa, -fog-shadow-samples) are defined.
 	renders bool
@@ -333,6 +336,7 @@ func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 		fs.IntVar(&c.msaa, "msaa", 0, "multisample count `N`, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1")
 		fs.StringVar(&c.fxaa, "fxaa", "auto", "FXAA post-process `mode` (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss")
 		fs.IntVar(&c.fogShadowSamples, "fog-shadow-samples", 4, fmt.Sprintf("directional shadow samples `N` per local fog volume ray (0-%d, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light", render3d.MaxFogVolumeShadowSamples))
+		addDeviceFlag(fs, &c.device, render.DeviceCPU)
 	} else {
 		fs.Var(&c.size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
 	}
@@ -371,6 +375,11 @@ func (c *common) validate(fs *flag.FlagSet) error {
 		if c.fogShadowSamples < 0 || c.fogShadowSamples > render3d.MaxFogVolumeShadowSamples {
 			return usagef("-fog-shadow-samples must be between 0 and %d, got %d", render3d.MaxFogVolumeShadowSamples, c.fogShadowSamples)
 		}
+		d, err := parseDeviceFlag(c.device)
+		if err != nil {
+			return err
+		}
+		c.device = d
 	}
 	if c.fps < 1 || c.fps > anim.MaxFPS {
 		return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, c.fps)

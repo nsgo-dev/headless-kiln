@@ -87,6 +87,8 @@ type renderResult struct {
 	SPP      int    `json:"spp,omitempty"`
 	Bounces  int    `json:"bounces,omitempty"`
 	Seed     uint64 `json:"seed,omitempty"`
+	// deviceDoc records the device the frame rendered on.
+	deviceDoc
 	// GOARCH is recorded because pixels are exact only within one architecture.
 	GOARCH      string               `json:"goarch"`
 	PixelSHA256 string               `json:"pixelSha256,omitempty"`
@@ -230,12 +232,18 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
+			c.pinDevice(sess.DeviceInfo())
 			doc.MSAA = sess.Options().MSAA
 			doc.FXAA = sess.Options().FXAA == render.FXAAOn
 			doc.FogShadowSamples = sess.Options().FogShadowSamples
 		} else if o.fast {
 			doc.MSAA = 1
+			c.pinDevice(c.cpuDevice(reasonFast))
+		} else {
+			c.pinDevice(c.cpuDevice(reasonPathtrace))
 		}
+		doc.deviceDoc = deviceDocOf(*c.pinned)
+		a.warnDevice(*c.pinned)
 		warnedFOV := false
 		var (
 			sf   *sampledFrame
@@ -705,7 +713,7 @@ func clearRGBA() color.RGBA {
 
 // renderOptions returns the render.Options the shared flags ask for.
 func (c *common) renderOptions() render.Options {
-	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, FXAA: c.fxaaMode, ShadowRes: c.shadow, FogShadowSamples: c.fogShadowSamples}
+	return render.Options{W: c.size.W, H: c.size.H, SS: c.ss, MSAA: c.msaa, FXAA: c.fxaaMode, ShadowRes: c.shadow, FogShadowSamples: c.fogShadowSamples, Device: c.sessionDevice()}
 }
 
 func sanitizeFilePart(name string) string {

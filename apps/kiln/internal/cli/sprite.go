@@ -95,8 +95,9 @@ type spriteResult struct {
 	CellHeight   int    `json:"cellHeight"`
 	Directions   int    `json:"directions"`
 	FramesPerDir int    `json:"framesPerDir"`
-	GOARCH       string `json:"goarch"`
-	PixelSHA256  string `json:"pixelSha256,omitempty"`
+	deviceDoc
+	GOARCH      string `json:"goarch"`
+	PixelSHA256 string `json:"pixelSha256,omitempty"`
 	// AtlasFormat is the atlas JSON's format: kiln, or texturepacker (JSON Hash with Aseprite frame tags).
 	AtlasFormat string `json:"atlasFormat"`
 	// Palette is the -pixel-art palette, #rrggbb.
@@ -160,6 +161,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		fit         bool
 		margin      int
 		workers     int
+		device      string
 	)
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png); writes sibling .json atlas")
@@ -190,6 +192,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&pot, "pot", false, "round the sheet's width and height up to powers of two")
 	fs.BoolVar(&fit, "fit", true, "frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere)")
 	fs.IntVar(&margin, "margin", 1, "-fit: pixels `N` kept clear around the subject on every side of a cell")
+	addDeviceFlag(fs, &device, render.DeviceCPU)
 	fs.IntVar(&workers, "workers", 0, fmt.Sprintf("cells rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d; 1 renders them one after another); the sheet is the same for every N", maxRenderReplicas))
 	fs.StringVar(&atlasFormat, "atlas-format", "kiln", "atlas JSON `format`: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read")
 	return func(args []string) error {
@@ -239,6 +242,9 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		fit = fit && ortho
 		if workers < 0 {
 			return usagef("-workers must be 0 (automatic) or more, got %d", workers)
+		}
+		if device, err = parseDeviceFlag(device); err != nil {
+			return err
 		}
 		if margin < 0 || 2*margin >= min(sz.W, sz.H) {
 			return usagef("-margin must be at least 0 and leave room in the %dx%d cell, got %d", sz.W, sz.H, margin)
@@ -339,12 +345,18 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			MSAA:        msaa,
 			Transparent: transparent,
 			Shading:     shading,
+			Device:      device,
 		}
 		sess, err := render.NewSession(in.sc.Built, rOpts)
 		if err != nil {
 			return err
 		}
 		defer sess.Close()
+		// Replicas open on the device the first session chose, so every cell renders on it.
+		info := sess.DeviceInfo()
+		rOpts.Device = info.Device
+		doc.deviceDoc = deviceDocOf(info)
+		a.warnDevice(info)
 
 		// Every cell is rendered onto a dirs x framesPerDir grid first; the pixel-art passes and the layout work on that grid.
 		grid := image.NewRGBA(image.Rect(0, 0, framesPerDir*sz.W, dirs*sz.H))
@@ -418,7 +430,8 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		// The cells are independent, so they render side by side on replicas of the scene, each posing its own copy, and land on the grid in order.
 		cells := len(atlas.Frames)
 		nw := 1
-		if historyFree(in.sc.Built) {
+		// On the hardware GPU cells render on one replica unless -workers sets more, as kiln frames' do (see framesWorkers).
+		if historyFree(in.sc.Built) && (workers > 0 || info.Device != render.DeviceGPU) {
 			nw = renderWorkers(workers, cells)
 		}
 		ws, err := buildReplicas(spriteWorker{in.clip, sess}, nw, func() (spriteWorker, error) {
@@ -437,6 +450,10 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			rs, err := render.NewSession(rin.sc.Built, rOpts)
 			if err != nil {
+				return spriteWorker{}, err
+			}
+			if err := checkPinned(info.Device, rs); err != nil {
+				_ = rs.Close()
 				return spriteWorker{}, err
 			}
 			return spriteWorker{rin.clip, rs}, nil

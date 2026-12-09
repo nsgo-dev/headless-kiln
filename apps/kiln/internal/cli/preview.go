@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
 )
 
@@ -55,6 +56,8 @@ type previewResult struct {
 	Binary string `json:"binary,omitempty"`
 	// Log is the file the launched kiln-preview writes its errors to.
 	Log string `json:"log,omitempty"`
+	// Device is the -device the launched kiln-preview renders with; a reused window keeps the device it was launched with.
+	Device string `json:"device,omitempty"`
 }
 
 func definePreview(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -62,14 +65,22 @@ func definePreview(a *app, fs *flag.FlagSet) func(args []string) error {
 		anim      string
 		newWindow bool
 		asJSON    bool
+		device    string
 	)
 	fs.StringVar(&anim, "anim", "", "timeline cutscene `file` (*.cutscene.yaml) that animates the asset in the window")
 	fs.BoolVar(&newWindow, "new-window", false, "launch another kiln-preview window instead of reusing the running one")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	addDeviceFlag(fs, &device, render.DeviceAuto)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("preview takes one model or scene file, got %d arguments", len(args))
 		}
+		device, err := parseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
+		deviceSet := false
+		fs.Visit(func(f *flag.Flag) { deviceSet = deviceSet || f.Name == "device" })
 		path, err := previewInput(args[0])
 		if err != nil {
 			return err
@@ -91,6 +102,9 @@ func definePreview(a *app, fs *flag.FlagSet) func(args []string) error {
 				if !asJSON {
 					fmt.Fprintf(a.stdout, "opened %s in the running kiln-preview (pid %d)\n", path, resp.PID)
 				}
+				if deviceSet {
+					fmt.Fprintf(a.stderr, "kiln preview: the running kiln-preview keeps the device it was launched with; pass -new-window to open a window with -device %s\n", device)
+				}
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			if !errors.Is(err, previewipc.ErrNoInstance) {
@@ -103,8 +117,8 @@ func definePreview(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		doc.Binary = bin
-		pid, logPath, err := launchPreview(bin, dir, path, anim, newWindow)
-		doc.Log = logPath
+		pid, logPath, err := launchPreview(bin, dir, path, anim, device, newWindow)
+		doc.Log, doc.Device = logPath, device
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
@@ -176,7 +190,7 @@ func (a *app) findPreviewBinary() (string, error) {
 }
 
 // launchPreview starts bin detached from kiln's terminal on path, with its stderr in a log file in the endpoint directory, and returns its process ID and the log's path. A kiln-preview that exits within previewLaunchWait with a failure is reported with the end of its log.
-func launchPreview(bin, dir, path, anim string, newWindow bool) (int, string, error) {
+func launchPreview(bin, dir, path, anim, device string, newWindow bool) (int, string, error) {
 	if err := previewipc.PrepareDir(dir); err != nil {
 		return 0, "", err
 	}
@@ -190,6 +204,7 @@ func launchPreview(bin, dir, path, anim string, newWindow bool) (int, string, er
 	if anim != "" {
 		args = append(args, "-anim", anim)
 	}
+	args = append(args, "-device", device)
 	if newWindow {
 		args = append(args, "-new-window")
 	}

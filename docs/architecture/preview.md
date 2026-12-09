@@ -16,6 +16,7 @@
 - **Minimal controls**: shading mode switch (`Lit`, `Clay`, `Wireframe`, `Normal`), ground grid and studio lighting toggles, and a playback bar shown only when an animation is loaded.
 - **Live reload**: debounced file watching that reloads in the background, preserves the current camera pose, and keeps the last valid frame visible with a concise error banner when a save fails to compile.
 - **Single-instance reuse**: repeated `kiln preview` invocations reuse the active window by default.
+- **Render device**: `-device auto` (the default of both `kiln preview` and `kiln-preview`) renders in the GPU view and falls back to the software renderer, writing why to `kiln-preview.log`; `-device gpu` exits at launch when `gpu.NewHardwareRenderer` finds no GPU and later shows a GPU failure in the error banner instead of falling back; `-device cpu` renders only in software. `kiln preview` passes its `-device` to the `kiln-preview` it launches; a reused window keeps the device it was launched with.
 
 ## Single-instance endpoint
 
