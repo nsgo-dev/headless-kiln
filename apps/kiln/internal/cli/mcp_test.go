@@ -1,0 +1,201 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// mcpSchemaTokenBudget bounds the tool list an agent pays for in context, at about 4 characters a token.
+const mcpSchemaTokenBudget = 800
+
+// mcpSession connects a client to kiln mcp's server over the SDK's in-memory transport; each tool call runs the test binary as kiln.
+func mcpSession(t *testing.T) *mcp.ClientSession {
+	t.Helper()
+	t.Setenv(runAsKiln, "1")
+	ctx := context.Background()
+	st, ct := mcp.NewInMemoryTransports()
+	ss, err := newMCPServer(&app{}).Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ss.Close() })
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
+}
+
+// callTool calls the tool name with args and returns its result and its first text content.
+func callTool(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) (*mcp.CallToolResult, string) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	if len(res.Content) == 0 {
+		t.Fatalf("%s: no content", name)
+	}
+	text, ok := res.Content[0].(*mcp.TextContent)
+	if !ok {
+		t.Fatalf("%s: first content is %T", name, res.Content[0])
+	}
+	return res, text.Text
+}
+
+func TestMCPListTools(t *testing.T) {
+	cs := mcpSession(t)
+	res, err := cs.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+	}
+	if want := []string{"build", "check", "inspect", "render"}; !slices.Equal(names, want) {
+		t.Errorf("tools %v, want %v", names, want)
+	}
+	data, err := json.Marshal(res.Tools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens := len(data) / 4
+	t.Logf("tool list: %d characters, about %d tokens", len(data), tokens)
+	if tokens > mcpSchemaTokenBudget {
+		t.Errorf("tool list is about %d tokens, over the budget of %d", tokens, mcpSchemaTokenBudget)
+	}
+}
+
+// TestMCPCheckScene checks a scene file with an error on a known line and the same scene given inline, which must report under the path the call named.
+func TestMCPCheckScene(t *testing.T) {
+	cs := mcpSession(t)
+	dir := t.TempDir()
+	scene := "version: 4\nname: Bad\nlayers:\n  - name: main\n    objects:\n      - id: box\n        mesh: box\n        colour: red\n"
+	if err := os.WriteFile(filepath.Join(dir, "bad.scene.yaml"), []byte(scene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range []map[string]any{
+		{"path": "bad.scene.yaml", "dir": dir},
+		{"path": "inline/bad.scene.yaml", "text": scene},
+	} {
+		res, text := callTool(t, cs, "check", args)
+		var doc checkResult
+		if err := json.Unmarshal([]byte(text), &doc); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, text)
+		}
+		if !res.IsError || doc.OK || doc.Command != "check" {
+			t.Errorf("%v: isError %v, ok %v", args, res.IsError, doc.OK)
+		}
+		i := slices.IndexFunc(doc.Diagnostics, func(d diag.Diagnostic) bool { return d.Severity == diag.Error && d.Line == 8 })
+		if i < 0 {
+			t.Fatalf("%v: no error on line 8: %+v", args, doc.Diagnostics)
+		}
+		if d := doc.Diagnostics[i]; d.File != args["path"] || d.Fix == "" {
+			t.Errorf("%v: diagnostic %+v", args, d)
+		}
+	}
+}
+
+// TestMCPInlineBesideFile checks that inline text next to an existing file of the same name leaves the file alone, reports under the name the call gave and cleans up after itself.
+func TestMCPInlineBesideFile(t *testing.T) {
+	cs := mcpSession(t)
+	dir := t.TempDir()
+	keep := []byte("version: 4\nname: Keep\nlayers: []\n")
+	if err := os.WriteFile(filepath.Join(dir, "a.scene.yaml"), keep, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, text := callTool(t, cs, "check", map[string]any{"path": "a.scene.yaml", "dir": dir, "text": "version: 4\nname: A\nlayers:\n  - name: main\n    objects:\n      - id: x\n        bogus: 1\n"})
+	if strings.Contains(text, ".kiln-mcp-") || !strings.Contains(text, `"file":"a.scene.yaml"`) {
+		t.Errorf("report names the temporary file:\n%s", text)
+	}
+	got, err := os.ReadFile(filepath.Join(dir, "a.scene.yaml"))
+	if err != nil || !bytes.Equal(got, keep) {
+		t.Errorf("a.scene.yaml changed: %q, %v", got, err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("left behind %v", entries)
+	}
+}
+
+func TestMCPBuildCAD(t *testing.T) {
+	cs := mcpSession(t)
+	dir := t.TempDir()
+	cadText := "version: 1\nname: block\nunits: mm\nparts:\n  - name: body\n    primitive: box\n    size: [20, 10, 30]\n"
+	res, text := callTool(t, cs, "build", map[string]any{"path": "block.cad.yaml", "text": cadText, "dir": dir, "preview": "block.png", "args": []string{"-size", "32x32"}})
+	var doc cadResult
+	if err := json.Unmarshal([]byte(text), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, text)
+	}
+	if res.IsError || !doc.OK || !doc.Watertight || doc.Triangles != 12 || doc.Input != "block.cad.yaml" {
+		t.Fatalf("isError %v, report %s", res.IsError, text)
+	}
+	for _, f := range []string{filepath.Join("out", "block.glb"), "block.png"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "block.cad.yaml")); !os.IsNotExist(err) {
+		t.Errorf("inline text left behind: %v", err)
+	}
+
+	// check builds the same file to a discarded mesh and reports the CAD diagnostics.
+	res, text = callTool(t, cs, "check", map[string]any{"path": "broken.cad.yaml", "text": "version: 1\nparts:\n  - name: body\n    primitive: blob\n"})
+	if err := json.Unmarshal([]byte(text), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, text)
+	}
+	if !res.IsError || doc.OK || len(doc.Diagnostics) == 0 || doc.Diagnostics[0].Line == 0 {
+		t.Errorf("isError %v, report %s", res.IsError, text)
+	}
+}
+
+func TestMCPRenderImage(t *testing.T) {
+	cs := mcpSession(t)
+	scene, err := filepath.Abs(spinScene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "spin.png")
+	res, text := callTool(t, cs, "render", map[string]any{"path": scene, "out": out, "image": true, "args": []string{"-size", "32x18"}})
+	if res.IsError || len(res.Content) != 2 {
+		t.Fatalf("isError %v, %d contents: %s", res.IsError, len(res.Content), text)
+	}
+	img, ok := res.Content[1].(*mcp.ImageContent)
+	want, err := os.ReadFile(out)
+	if !ok || err != nil || img.MIMEType != "image/png" || !bytes.Equal(img.Data, want) {
+		t.Errorf("image content %T does not hold %s: %v", res.Content[1], out, err)
+	}
+}
+
+func TestMCPCallErrors(t *testing.T) {
+	cs := mcpSession(t)
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"check", map[string]any{}, "give path or text"},
+		{"build", map[string]any{"text": "version: 1\n"}, "path must name"},
+		{"build", map[string]any{"path": "a.scene.yaml", "text": "version: 4\n"}, "build takes"},
+		{"inspect", map[string]any{"path": "x.scene.yaml", "dir": filepath.Join(t.TempDir(), "missing")}, "missing"},
+	} {
+		res, text := callTool(t, cs, c.tool, c.args)
+		if !res.IsError || !strings.Contains(text, c.want) {
+			t.Errorf("%s %v: isError %v, %q", c.tool, c.args, res.IsError, text)
+		}
+	}
+	if res, text := callTool(t, cs, "check", map[string]any{"pathx": "a"}); !res.IsError || !strings.Contains(text, "pathx") {
+		t.Errorf("unknown argument: isError %v, %q", res.IsError, text)
+	}
+}
