@@ -93,7 +93,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 	}
 	start := time.Now()
 	rcam := s.regionCamera(cam)
-	ps, err := prepareFresh(s.r, rcam)
+	ps, err := s.prepareFresh(s.r, rcam)
 	if err != nil {
 		return nil, nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
@@ -234,7 +234,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 	}
 
 	img16, img8, allClear := s.resolvePNG16(s.readScratch, rw, rh)
-	empty := ps.VisibleItems == 0 || allClear
+	empty := ps.VisibleItems == 0 && ps.Particles == 0 || allClear
 	if s.opts.FXAA == FXAAOn {
 		img8 = render3d.ApplyFXAA(img8, render3d.DefaultFXAAOptions())
 	}
@@ -242,7 +242,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 		Width: s.outW(), Height: s.outH(), SS: s.opts.SS, MSAA: s.opts.MSAA,
 		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
-		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
+		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles, Particles: ps.Particles, Emitters: s.emitters(),
 		Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend,
 	}
 	if empty {

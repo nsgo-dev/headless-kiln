@@ -9,6 +9,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
@@ -108,6 +109,8 @@ type Options struct {
 	Gamma       float32
 	// Device selects the render device: DeviceCPU (the default for ""), DeviceGPU or DeviceAuto. Session.DeviceInfo reports the device it chose.
 	Device string
+	// Particles3D, when non-nil, returns before every frame the particle emitters to draw besides the scene's own, such as a cutscene's control-track particles3d clips (anim.Clip.ActiveParticles3D).
+	Particles3D func() []*particles.Emitter3D
 }
 
 // ValidShadowRes reports whether res is 0 or a shadow-map resolution scenemodel.Renderer accepts: a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution].
@@ -197,8 +200,10 @@ type Stats struct {
 	TotalItems, VisibleItems, CulledItems int
 	// DrawCalls is the number of draw calls of the main pass plan.
 	DrawCalls int
-	// Triangles is the number of triangles submitted by the visible items.
+	// Triangles is the number of triangles submitted by the visible items and particles.
 	Triangles uint64
+	// Particles counts the live 3D particles drawn, and Emitters the particles3d emitters that could have drawn them: the scene's and those of Options.Particles3D.
+	Particles, Emitters int
 	// Elapsed is the wall time of the frame, from prepare to the downsampled image.
 	Elapsed time.Duration
 	// Device and Backend are the session's DeviceInfo.Device and DeviceInfo.Backend.
@@ -543,7 +548,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	}
 	start := time.Now()
 	rcam := s.regionCamera(cam)
-	ps, err := prepareFresh(s.r, rcam)
+	ps, err := s.prepareFresh(s.r, rcam)
 	if err != nil {
 		return nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
@@ -595,7 +600,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	if s.post != nil && s.built.Environment.SkyKind == sceneformat.SkyColor {
 		checkBg = s.built.Environment.SkyClearColor
 	}
-	empty := ps.VisibleItems == 0 || uniform(raw, rgba8(checkBg))
+	empty := ps.VisibleItems == 0 && ps.Particles == 0 || uniform(raw, rgba8(checkBg))
 	img := downsample(raw, s.opts.SS)
 	if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) && s.built.Environment.ScreenEffects != nil && s.built.Environment.ScreenEffects.Len() > 0 {
 		if img == raw {
@@ -614,7 +619,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		Width: s.outW(), Height: s.outH(), SS: s.opts.SS, MSAA: s.opts.MSAA,
 		FXAA: s.opts.FXAA == FXAAOn, FogShadowSamples: s.opts.FogShadowSamples,
 		TotalItems: ps.TotalItems, VisibleItems: ps.VisibleItems, CulledItems: ps.CulledItems,
-		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles,
+		DrawCalls: ps.TotalDrawCalls, Triangles: ps.Triangles, Particles: ps.Particles, Emitters: s.emitters(),
 		Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend,
 	}
 	if empty {
@@ -772,8 +777,20 @@ func (s *Session) Visible(objectID string) bool {
 	return s.r != nil && s.r.Visible(objectID)
 }
 
-// prepareFresh prepares r to draw the scene's current pose through cam after clearing what r kept from its earlier frames: the level each object drew at, which LOD hysteresis holds inside its deadband, and the visibility and visibility-range hysteresis history. A frame so depends only on the pose, the camera and the session options, never on the frames before it, so frames render the same alone, in any order, or on separate replicas of the scene.
-func prepareFresh(r *scenemodel.Renderer, cam *scene3d.Camera) (render3d.RenderStats, error) {
+// prepareFresh prepares r to draw the scene's current pose, with the emitters of Options.Particles3D, through cam after clearing what r kept from its earlier frames: the level each object drew at, which LOD hysteresis holds inside its deadband, and the visibility and visibility-range hysteresis history. A frame so depends only on the pose, the camera and the session options, never on the frames before it, so frames render the same alone, in any order, or on separate replicas of the scene.
+// emitters counts the particles3d emitters a frame draws from: the scene's and those Options.Particles3D returns.
+func (s *Session) emitters() int {
+	n := len(s.built.Emitters3D)
+	if s.opts.Particles3D != nil {
+		n += len(s.opts.Particles3D())
+	}
+	return n
+}
+
+func (s *Session) prepareFresh(r *scenemodel.Renderer, cam *scene3d.Camera) (render3d.RenderStats, error) {
+	if s.opts.Particles3D != nil {
+		r.SetParticles3D(s.opts.Particles3D()...)
+	}
 	r.ResetLODHistory()
 	r.ResetVisibility()
 	return r.PrepareScene(cam)

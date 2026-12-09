@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/particles"
 	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -245,11 +246,15 @@ func (c *Clip) Time(n int) time.Duration {
 	return time.Duration(math.Round(float64(n-1) * float64(time.Second) / float64(c.FPS)))
 }
 
-// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains.
+// ParticleStep is the fixed step Pose replays the scene's particles3d emitters with, the 60 Hz NSGo Game's player steps a control track's particles3d clips with.
+const ParticleStep = time.Second / 60
+
+// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains and Built.SeekParticles, which replays every particles3d emitter from t = 0, so the pose stays a function of t alone. The emitters of control tracks are the player's; ActiveParticles3D returns them.
 func (c *Clip) Pose(t time.Duration) {
 	c.player.Seek(t)
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(t)
+		c.sc.Built.SeekParticles(min(max(t, 0), c.Length()), ParticleStep)
 	}
 }
 
@@ -258,7 +263,13 @@ func (c *Clip) Reset() {
 	c.player.Reset()
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(0)
+		c.sc.Built.SeekParticles(0, ParticleStep)
 	}
+}
+
+// ActiveParticles3D returns the particles3d emitters of the control-track clips active at the current pose, for render.Options.Particles3D to draw beside the scene's own emitters.
+func (c *Clip) ActiveParticles3D() []*particles.Emitter3D {
+	return c.player.ActiveParticleEmitters3D()
 }
 
 // Camera returns the cutscene camera to render the current pose through, as NSGo Game's timeline player places it: from the start of the first camera clip on, the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, and blendOut blends from there into the scene's current camera at the end. Before any camera clip has started, and in a cutscene without one, kiln renders through the scene's current camera instead (ok is false). Call it after Pose(t).
@@ -488,8 +499,14 @@ func (l *loader) check() {
 		tp := loaderr.Path("tracks", ti)
 		for ci, cl := range tr.Clips {
 			if cl.Action.Is2DOnly() {
-				l.errorf(diag.CodeAnimRejected, loaderr.Join(tp, "clips", ci, "action"), tr.Target, "use the 3D actions: shot, move, orbit, dolly or useCamera on camera tracks, move3d or state on actor tracks",
+				l.errorf(diag.CodeAnimRejected, loaderr.Join(tp, "clips", ci, "action"), tr.Target, "use the 3D actions: shot, move, orbit, dolly or useCamera on camera tracks, move3d on actor tracks",
 					"action %q is a 2D action; kiln plays cutscenes on 3D scenes", cl.Action)
+			}
+			if tr.Kind == cutscene.TrackActor {
+				l.actorState(tp, ci, tr.Target, cl)
+			}
+			if (tr.Kind == cutscene.TrackSound || tr.Kind == cutscene.TrackMusic) && cl.Source != "" {
+				l.audio(cl.Source, loaderr.Join(tp, "clips", ci, "source"))
 			}
 			if cl.Path != "" {
 				l.object(cl.Path, loaderr.Join(tp, "clips", ci, "path"), nil)
@@ -540,7 +557,9 @@ func (l *loader) check() {
 				}
 			}
 		case cutscene.TrackSimulation:
-			// Simulation tracks drive every dynamic rigid body in the scene; TimelinePlayer validates them.
+			// NSGo Game's player replays a physics3d world the game supplies; a scene file cannot declare dynamic bodies, so kiln has none to give it.
+			l.errorf(diag.CodeAnimUnsupported, tp, "", "remove the simulation track, or key the falling objects with an animation track; a scene file cannot declare dynamic rigid bodies",
+				"simulation track %q replays a physics world the game supplies; kiln has none, so nothing would move", trackLabel(*tr, ti))
 		case cutscene.TrackAnimation:
 			l.animationTrack(ti, tr)
 		case cutscene.TrackControl:
@@ -556,6 +575,41 @@ func (l *loader) check() {
 		case cutscene.TrackIK:
 			l.ikTrack(ti, tr)
 		}
+	}
+}
+
+// actorState reports the state an actor clip asks of an anim3d state machine or animation graph: a game attaches those in code, never in a scene file, so NSGo Game's player has none to drive and the clip changes nothing.
+func (l *loader) actorState(tp string, ci int, target string, cl cutscene.Clip) {
+	cp := loaderr.Join(tp, "clips", ci)
+	switch {
+	case cl.Action == cutscene.ActionState:
+		l.add(diag.Warning, diag.CodeAnimUnsupported, loaderr.Join(cp, "action"), target, "key the pose with an animation track (an animation file, or gltfClip on a glTF model), or remove the clip",
+			"state clip %q plays an animation state machine, which a scene file cannot attach; kiln leaves %q as it is", cl.State, target)
+	case cl.State != "":
+		l.add(diag.Warning, diag.CodeAnimUnsupported, loaderr.Join(cp, "state"), target, "key the pose with an animation track, or remove state; the move itself plays",
+			"state %q plays an animation state machine, which a scene file cannot attach; kiln moves %q without it", cl.State, target)
+	}
+}
+
+// audio reports missing-asset, as a warning since kiln renders no sound, when the sound or music file src names, relative to the root, does not exist. A URI, such as an asset: path, is the game's to resolve.
+func (l *loader) audio(src, field string) {
+	if strings.Contains(src, ":") {
+		return
+	}
+	clean := path.Clean(filepath.ToSlash(src))
+	if strings.HasPrefix(clean, "/") || !fs.ValidPath(clean) || clean == "." {
+		l.add(diag.Warning, diag.CodeMissingAsset, field, "", fmt.Sprintf("write the path relative to %s, with / between directories and no ..", l.root), "audio source %q is not a relative path inside %s", src, l.root)
+		return
+	}
+	file := path.Join(l.root, clean)
+	var err error
+	if l.fsys != nil {
+		_, err = fs.Stat(l.fsys, file)
+	} else {
+		_, err = os.Stat(file)
+	}
+	if err != nil {
+		l.add(diag.Warning, diag.CodeMissingAsset, field, "", fmt.Sprintf("add %s, or name an existing audio file relative to %s", file, l.root), "cannot read audio %s: %v", file, unwrapPathError(err))
 	}
 }
 

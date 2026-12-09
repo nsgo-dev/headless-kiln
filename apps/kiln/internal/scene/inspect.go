@@ -84,8 +84,10 @@ type Counts struct {
 	Triangles           int `json:"triangles"`
 	DegenerateTriangles int `json:"degenerateTriangles,omitempty"`
 	SkinnedObjects      int `json:"skinnedObjects,omitempty"`
-	Meshes              int `json:"meshes"`
-	Materials           int `json:"materials"`
+	// Emitters counts the scene's particles3d emitters, which are not drawables.
+	Emitters  int `json:"emitters,omitempty"`
+	Meshes    int `json:"meshes"`
+	Materials int `json:"materials"`
 }
 
 // Vec is a 3D vector rounded to 4 decimals.
@@ -483,6 +485,7 @@ func (in *inspector) counts() Counts {
 		Drawables: len(in.s.Built.Drawables),
 		Lights:    len(in.s.Built.Lights),
 		Cameras:   len(in.s.Built.Cameras),
+		Emitters:  len(in.s.Built.Emitters3D),
 		Meshes:    in.s.Built.Meshes,
 		Materials: in.s.Built.Materials,
 	}

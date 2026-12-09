@@ -208,7 +208,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts := c.renderOptions()
 			opts.Shading = shading
 			opts.Matcap = matcap
-			sess, err = render.NewSession(in.sc.Built, opts)
+			sess, err = render.NewSession(in.sc.Built, withParticles(opts, in.clip))
 			if err != nil {
 				return err
 			}

@@ -1,0 +1,13 @@
+version: 2
+kind: timeline
+scene: particles.scene.yaml
+length: 1s
+tracks:
+  # A control-track clip plays an emitter of its own on nozzle; the scene's fountain runs from t = 0 by autostart.
+  - id: burst
+    kind: control
+    target: nozzle
+    clips:
+      - start: 0.2s
+        duration: 0.8s
+        particles3d: fountain.particles3d.yaml

@@ -52,6 +52,7 @@ const (
 	CodeScaledParent      = "scaled-parent"
 	CodeUnrenderedField   = "unrendered-field"
 	CodeExtraShadowLight  = "extra-shadow-light"
+	CodeParticlesIdle     = "particles-idle"
 	CodeCameraUnknown     = "camera-unknown" // -camera names no camera object
 
 	// build
@@ -81,6 +82,7 @@ const (
 	CodeAnimNodeMissing   = "anim-node-missing"
 	CodeAnimBadProp       = "anim-bad-prop"
 	CodeAnimRejected      = "anim-rejected"
+	CodeAnimUnsupported   = "anim-unsupported"
 	CodeKeysInvalid       = "keys-invalid"
 	CodeIKChainBroken     = "ik-chain-broken"
 	CodeIKTargetInChain   = "ik-target-in-chain"

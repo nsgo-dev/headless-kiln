@@ -339,7 +339,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 
 // renderOnce renders the scene's current pose, at t of the cutscene when there is one, for kiln inspect -render and records the stats and which nodes survived culling.
 func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *scene3d.Camera, scenePath string, t time.Duration) error {
-	sess, err := render.NewSession(in.sc.Built, c.renderOptions())
+	sess, err := render.NewSession(in.sc.Built, withParticles(c.renderOptions(), in.clip))
 	if err != nil {
 		return err
 	}
@@ -515,7 +515,11 @@ func (a *app) finishReport(asJSON bool, doc any, r *result, summary func(io.Writ
 // writeInspectSummary writes the text form of an inspect report: a few lines of facts before the diagnostics.
 func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	if n := doc.Scene.Counts; n != nil {
-		fmt.Fprintf(w, "scene: %d objects, %d drawables, %d triangles, %d lights, %d cameras\n", n.Objects, n.Drawables, n.Triangles, n.Lights, n.Cameras)
+		fmt.Fprintf(w, "scene: %d objects, %d drawables, %d triangles, %d lights, %d cameras", n.Objects, n.Drawables, n.Triangles, n.Lights, n.Cameras)
+		if n.Emitters > 0 {
+			fmt.Fprintf(w, ", %d particles3d emitters", n.Emitters)
+		}
+		fmt.Fprintln(w)
 	}
 	if b := doc.Scene.WorldBounds; b != nil {
 		fmt.Fprintf(w, "bounds: %s to %s\n", fmtVec(b.Min), fmtVec(b.Max))

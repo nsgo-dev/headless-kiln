@@ -113,10 +113,19 @@ type renderStats struct {
 	CulledItems  int    `json:"culledItems"`
 	DrawCalls    int    `json:"drawCalls"`
 	Triangles    uint64 `json:"triangles"`
+	Particles    int    `json:"particles,omitempty"`
 }
 
 func statsOf(st render.Stats) *renderStats {
-	return &renderStats{TotalItems: st.TotalItems, VisibleItems: st.VisibleItems, CulledItems: st.CulledItems, DrawCalls: st.DrawCalls, Triangles: st.Triangles}
+	return &renderStats{TotalItems: st.TotalItems, VisibleItems: st.VisibleItems, CulledItems: st.CulledItems, DrawCalls: st.DrawCalls, Triangles: st.Triangles, Particles: st.Particles}
+}
+
+// withParticles has the session draw the particles3d emitters of clip's active control-track clips; o is unchanged without a clip.
+func withParticles(o render.Options, clip *anim.Clip) render.Options {
+	if clip != nil {
+		o.Particles3D = clip.ActiveParticles3D
+	}
+	return o
 }
 
 func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -233,7 +242,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, scene.BakeProbes(in.sc, pOpts)...)
 				diag.Sort(doc.Diagnostics)
 			}
-			sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
+			sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 			if err != nil {
 				return err
 			}
@@ -682,14 +691,19 @@ func noCameraDiag(file string) diag.Diagnostic {
 // emptyRenderDiag reports a frame, or the frames listed, in which nothing was drawn; st is the last such frame's stats.
 func emptyRenderDiag(file string, frames []int, st render.Stats) diag.Diagnostic {
 	msg := fmt.Sprintf("nothing was drawn: %d of %d draw items survived culling", st.VisibleItems, st.TotalItems)
-	if st.VisibleItems > 0 {
+	fix := "aim the camera at the scene; kiln inspect reports which objects are outside the view"
+	switch {
+	case st.VisibleItems > 0:
 		msg = "nothing was drawn: every pixel is the clear color although some items survived culling"
+	case st.TotalItems == 0 && st.Emitters > 0 && st.Particles == 0:
+		msg = fmt.Sprintf("nothing was drawn: the scene draws only %d particles3d emitter(s), which hold no particles at this pose", st.Emitters)
+		fix = "pose a time after the emitters start, with -anim and -t (an emitter is empty at t = 0), and give the scene's emitters autostart: true"
 	}
 	return diag.Diagnostic{
 		Severity: diag.Error, Code: diag.CodeEmptyRender, Stage: diag.StageRender, File: file,
 		Frames:  diag.Ranges(frames),
 		Message: msg,
-		Fix:     "aim the camera at the scene; kiln inspect reports which objects are outside the view",
+		Fix:     fix,
 	}
 }
 

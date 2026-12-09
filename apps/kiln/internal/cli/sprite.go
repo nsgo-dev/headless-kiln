@@ -347,7 +347,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			Shading:     shading,
 			Device:      device,
 		}
-		sess, err := render.NewSession(in.sc.Built, rOpts)
+		sess, err := render.NewSession(in.sc.Built, withParticles(rOpts, in.clip))
 		if err != nil {
 			return err
 		}
@@ -448,7 +448,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			if studio {
 				scene.ApplyStudioLighting(rin.sc.Built)
 			}
-			rs, err := render.NewSession(rin.sc.Built, rOpts)
+			rs, err := render.NewSession(rin.sc.Built, withParticles(rOpts, rin.clip))
 			if err != nil {
 				return spriteWorker{}, err
 			}

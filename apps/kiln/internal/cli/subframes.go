@@ -124,7 +124,7 @@ func replicaBuilder(scenePath string, c *common, o *outputFlags, main *scene.Sce
 		shareBakedProbes(main, in.sc)
 		r := &subframeReplica{sc: in.sc, clip: in.clip}
 		if o.renderer != rendererPathtrace {
-			r.sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
+			r.sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 			if err != nil {
 				return nil, err
 			}

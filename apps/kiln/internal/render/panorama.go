@@ -179,6 +179,8 @@ func (s *Session) PanoramaFrame(cam *scene3d.Camera, outW, outH int) (image.Imag
 		totalSt.CulledItems += st.CulledItems
 		totalSt.DrawCalls += st.DrawCalls
 		totalSt.Triangles += st.Triangles
+		totalSt.Particles += st.Particles
+		totalSt.Emitters = max(totalSt.Emitters, st.Emitters)
 
 		// Always copy each face because the software renderer's surface buffer is reused on the next face.
 		cp8 := image.NewRGBA(preview.Bounds())
