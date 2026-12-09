@@ -1,0 +1,12 @@
+version: 4
+name: Shadow edge
+environment:
+  ambientIntensity: 0.3
+  tonemapping: none
+layers:
+  - name: main
+    objects:
+      - {id: cam, "y": 6, rotX: -1.5708, camera: {fov: 50, current: true}}
+      - {id: sun, "y": 4, rotX: -0.9, rotY: 0.3, light: {kind: directional, color: '#ffffff', intensity: 1, shadows: true}}
+      - {id: ground, scaleX: 8, scaleZ: 8, mesh: plane}
+      - {id: box, "y": 0.75, mesh: box, scaleX: 1.5, scaleY: 1.5, scaleZ: 1.5}
