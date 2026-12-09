@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
@@ -316,7 +317,7 @@ type SkinJoint struct {
 	// Vertices counts the vertices the joint influences with a weight above zero; WeightShare is its share of all the skin's weight, its weights' sum over the vertex count.
 	Vertices    int     `json:"vertices"`
 	WeightShare float64 `json:"weightShare"`
-	// DroppedVertices counts the vertices the glTF file weights to the joint through JOINTS_1/WEIGHTS_1 or a later set, influences past the fourth that NSGo Game drops.
+	// DroppedVertices counts the vertices whose glTF weight on the joint NSGo Game drops: the vertex has more than four influences across its JOINTS_n/WEIGHTS_n sets and the joint is not among its four largest.
 	DroppedVertices int `json:"droppedVertices,omitempty"`
 }
 
@@ -329,8 +330,9 @@ type SkinWeightLog struct {
 	JointOutOfRange int `json:"jointOutOfRange"`
 	// LengthMismatch counts the skinned primitives or parts whose JOINTS_0 or WEIGHTS_0 does not give every vertex an entry; NSGo Game draws such a glTF primitive rigid.
 	LengthMismatch int `json:"lengthMismatch"`
-	// Dropped counts the vertices of a glTF skin with a weight above zero in JOINTS_1/WEIGHTS_1 or a later set (or a set kiln cannot read): glTF sums a vertex's weights over every set, but NSGo Game reads only the first and renormalises it, dropping the influences past the fourth.
-	Dropped int `json:"dropped"`
+	// Dropped counts the vertices of a glTF skin with more than four influences across their JOINTS_n/WEIGHTS_n sets, of which NSGo Game keeps the four largest and renormalises them (render3d.GLTFSkinInfluences). MaxDroppedShare is the largest share of one vertex's weight dropped that way.
+	Dropped         int     `json:"dropped"`
+	MaxDroppedShare float64 `json:"maxDroppedShare,omitempty"`
 	// First names the first problem found, empty when there is none.
 	First string `json:"first,omitempty"`
 }
@@ -518,15 +520,15 @@ func (s *Scene) skinInfo(r *skinRec) SkinInfo {
 type weightChecker struct {
 	log    SkinWeightLog
 	joints int
-	// dropped counts, per joint, the vertices that weight it in a set past the first; nil until one does.
+	// dropped counts, per joint, the vertices whose weight on it NSGo Game drops; nil until one does.
 	dropped []int
 }
 
-// vertex checks one vertex's influences: joint js[k] weighted by ws[k], four per JOINTS_n/WEIGHTS_n set, the first set first. A weight above zero past the first set counts the vertex as Dropped. With sumKnown false a set of the vertex's primitive could not be read, so the vertex counts as Dropped and its sum is not checked.
-func (c *weightChecker) vertex(where string, js []uint16, ws []float32, sumKnown bool) {
+// vertex checks one vertex's influences: joint js[k] weighted by ws[k], four per JOINTS_n/WEIGHTS_n set, the first set first.
+func (c *weightChecker) vertex(where string, js []uint16, ws []float32) {
 	bad := false
 	var sum float64
-	nonFinite, negative, outOfRange, dropped := false, false, false, false
+	nonFinite, negative, outOfRange := false, false, false
 	for k := range ws {
 		f := float64(ws[k])
 		if math.IsNaN(f) || math.IsInf(f, 0) {
@@ -539,20 +541,7 @@ func (c *weightChecker) vertex(where string, js []uint16, ws []float32, sumKnown
 		if f != 0 && int(js[k]) >= c.joints {
 			outOfRange = true
 		}
-		if f > 0 && k >= 4 {
-			dropped = true
-			// A vertex that names a joint twice past the first set counts once toward that joint.
-			if ji := int(js[k]); ji < c.joints && !slices.Contains(js[4:k], js[k]) {
-				if c.dropped == nil {
-					c.dropped = make([]int, c.joints)
-				}
-				c.dropped[ji]++
-			}
-		}
 		sum += f
-	}
-	if dropped || !sumKnown {
-		c.log.Dropped++
 	}
 	if nonFinite {
 		c.log.NonFinite++
@@ -566,7 +555,7 @@ func (c *weightChecker) vertex(where string, js []uint16, ws []float32, sumKnown
 		c.log.JointOutOfRange++
 		bad = true
 	}
-	notNorm := sumKnown && !nonFinite && math.Abs(sum-1) > WeightSumTol
+	notNorm := !nonFinite && math.Abs(sum-1) > WeightSumTol
 	if notNorm {
 		c.log.NotNormalized++
 		bad = true
@@ -600,30 +589,26 @@ func (c *weightChecker) mismatch(where string, joints, weights, verts int) {
 	}
 }
 
-// extraInfluences reads a primitive's JOINTS_n/WEIGHTS_n sets past the first, in order, up to the first n with neither attribute. NSGo Game's glTF loader decodes only JOINTS_0 and WEIGHTS_0 into the primitive, so kiln decodes the rest through the document's accessors. ok is false when a present set cannot be read whole: one attribute of the pair is missing, an accessor fails to decode, or it does not give each of the n vertices an entry.
-func extraInfluences(doc *gltf.Document, prim *gltf.Primitive, n int) (joints [][][4]uint16, weights [][]math3d.Vec4, ok bool) {
-	ok = true
-	for set := 1; ; set++ {
-		ja, hasJ := prim.Attributes[fmt.Sprintf("JOINTS_%d", set)]
-		wa, hasW := prim.Attributes[fmt.Sprintf("WEIGHTS_%d", set)]
-		if !hasJ && !hasW {
-			return joints, weights, ok
-		}
-		if !hasJ || !hasW {
-			ok = false
+// drop records a vertex of which NSGo Game keeps only the influences kept, weighted keptW, dropping share of its weight. Its file influences are joint js[k] weighted by ws[k]; every joint with a positive file weight that is not kept counts the vertex once.
+func (c *weightChecker) drop(js []uint16, ws []float32, kept [4]uint16, keptW math3d.Vec4, share float32) {
+	c.log.Dropped++
+	c.log.MaxDroppedShare = max(c.log.MaxDroppedShare, float64(r4(share)))
+	kw := [4]float32{keptW.X, keptW.Y, keptW.Z, keptW.W}
+	for k, j := range js {
+		if !(ws[k] > 0) || int(j) >= c.joints || slices.Contains(js[:k], j) {
 			continue
 		}
-		js, errJ := doc.ReadJoints(ja)
-		ws, errW := doc.ReadWeights(wa)
-		if errJ != nil || errW != nil || len(js) != n || len(ws) != n {
-			ok = false
+		if i := slices.Index(kept[:], j); i >= 0 && kw[i] > 0 {
 			continue
 		}
-		joints, weights = append(joints, js), append(weights, ws)
+		if c.dropped == nil {
+			c.dropped = make([]int, c.joints)
+		}
+		c.dropped[j]++
 	}
 }
 
-// gltfSkinWeights checks the weights the glTF file gives the primitives drawn with skin si: every built node with that skin and a mesh. A vertex's weights are summed over every JOINTS_n/WEIGHTS_n set, as glTF defines them. dropped counts, per joint, the vertices weighted to it past the first set, which NSGo Game ignores; it is nil when no vertex is.
+// gltfSkinWeights checks the weights the glTF file gives the primitives drawn with skin si: every built node with that skin and a mesh. A vertex's weights are summed over every complete JOINTS_n/WEIGHTS_n set, as glTF defines them. dropped counts, per joint, the vertices whose weight on it NSGo Game drops because they have more than four influences; it is nil when no vertex has.
 func gltfSkinWeights(doc *gltf.Document, si int, m *scenemodel.Model, joints int) (log SkinWeightLog, dropped []int) {
 	c := weightChecker{joints: joints}
 	seen := map[int]bool{}
@@ -644,19 +629,31 @@ func gltfSkinWeights(doc *gltf.Document, si int, m *scenemodel.Model, joints int
 				c.mismatch(where, len(prim.Joints0), len(prim.Weights0), n)
 				continue
 			}
-			ej, ew, ok := extraInfluences(doc, prim, n)
-			js := make([]uint16, 4*(1+len(ej)))
-			ws := make([]float32, len(js))
-			put := func(set int, j [4]uint16, w math3d.Vec4) {
-				copy(js[4*set:], j[:])
-				ws[4*set], ws[4*set+1], ws[4*set+2], ws[4*set+3] = w.X, w.Y, w.Z, w.W
-			}
-			for v := range n {
-				put(0, prim.Joints0[v], prim.Weights0[v])
-				for set := range ej {
-					put(set+1, ej[set][v], ew[set][v])
+			// The complete sets, which render3d.GLTFSkinInfluences merges; the loader decodes JOINTS_0/WEIGHTS_0 into both Joints0 and Joints[0].
+			var sets []int
+			for set := range min(len(prim.Joints), len(prim.Weights)) {
+				if len(prim.Joints[set]) == n && len(prim.Weights[set]) == n {
+					sets = append(sets, set)
 				}
-				c.vertex(fmt.Sprintf("%s vertex %d", where, v), js, ws, ok)
+			}
+			if len(sets) == 0 {
+				sets = []int{-1}
+			}
+			js := make([]uint16, 4*len(sets))
+			ws := make([]float32, len(js))
+			for v := range n {
+				for i, set := range sets {
+					j, w := prim.Joints0[v], prim.Weights0[v]
+					if set >= 0 {
+						j, w = prim.Joints[set][v], prim.Weights[set][v]
+					}
+					copy(js[4*i:], j[:])
+					ws[4*i], ws[4*i+1], ws[4*i+2], ws[4*i+3] = w.X, w.Y, w.Z, w.W
+				}
+				c.vertex(fmt.Sprintf("%s vertex %d", where, v), js, ws)
+				if kept, keptW, share := render3d.GLTFSkinInfluences(prim, v); share > 0 {
+					c.drop(js, ws, kept, keptW, share)
+				}
 			}
 		}
 	}
@@ -680,14 +677,14 @@ func builtSkinWeights(r *skinRec, joints int) SkinWeightLog {
 			}
 			for v := range n {
 				w := p.Skin.Weights[v]
-				c.vertex(fmt.Sprintf("%s vertex %d", where, v), p.Skin.Joints[v][:], []float32{w.X, w.Y, w.Z, w.W}, true)
+				c.vertex(fmt.Sprintf("%s vertex %d", where, v), p.Skin.Joints[v][:], []float32{w.X, w.Y, w.Z, w.W})
 			}
 		}
 	}
 	return c.log
 }
 
-// skinChecks reports skin-weights-invalid for every skin whose weights are broken, skin-influences-dropped for every glTF skin with influences past the fourth, which NSGo Game drops, and skin-joint-unweighted for every skin with joints that carry no weight in the file.
+// skinChecks reports skin-weights-invalid for every skin whose weights are broken, skin-influences-dropped for every glTF skin with vertices of more than four influences, whose smallest NSGo Game drops, and skin-joint-unweighted for every skin with joints that carry no weight in the file.
 func (in *inspector) skinChecks() {
 	for _, r := range sceneSkins(in.s.Built) {
 		info := in.s.skinInfo(r)
@@ -702,20 +699,19 @@ func (in *inspector) skinChecks() {
 				"re-export the model so every skinned vertex has four non-negative weights summing to 1 on joints of its skin, and every skinned primitive has one JOINTS_0 and one WEIGHTS_0 entry per vertex")
 		}
 		if w := info.Weights; w.Dropped > 0 {
-			// NSGo Game's glTF loader decodes only JOINTS_0/WEIGHTS_0 and scenemodel renormalises them, so these vertices render without the rest of their influences.
 			var only []string
 			for _, j := range info.Joints {
 				if j.Vertices == 0 && j.DroppedVertices > 0 {
 					only = append(only, j.ID)
 				}
 			}
-			msg := fmt.Sprintf("skin %q of %q gives %d vertices influences past the fourth (JOINTS_1/WEIGHTS_1 or a later set); NSGo Game reads only JOINTS_0/WEIGHTS_0 and renormalises them, so kiln and the game draw these vertices without the rest", info.Name, r.object, w.Dropped)
+			msg := fmt.Sprintf("skin %q of %q gives %d vertices more than four influences across its JOINTS_n/WEIGHTS_n sets; NSGo Game keeps each vertex's four largest and renormalises them, so kiln and the game drop up to %.3g%% of a vertex's weight", info.Name, r.object, w.Dropped, 100*w.MaxDroppedShare)
 			if len(only) > 0 {
 				verb := "carries"
 				if len(only) > 1 {
 					verb = "carry"
 				}
-				msg += fmt.Sprintf(", and %s %s weight only there, so nothing follows them", strings.Join(only, ", "), verb)
+				msg += fmt.Sprintf(", and %s %s only dropped weight, so nothing follows them", strings.Join(only, ", "), verb)
 			}
 			in.add(r.object, field, diag.Warning, diag.CodeSkinInfluencesDropped, msg,
 				"re-export the model with at most four influences per vertex (limit bone influences to 4 in the exporter) so the game draws what the file describes")

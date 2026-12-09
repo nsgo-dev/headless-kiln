@@ -596,8 +596,7 @@ func (in *inspector) shadowRes() int {
 
 // dirShadowRegion returns the world box the directional shadow map of l covers, as scenemodel.Renderer fits it, and the light's direction: scenemodel.DirectionalShadowRegion of the posed bounds of the visible drawables, clipped by light.shadow.maxDistance around the camera when there is a camera. Without a camera there is no eye to clip around, so the region is the whole bounds. The caster padding it also returns moves only the map's near plane, not its width, so it is not needed here. It reports false when the renderer would draw no map: the scene has no bounds, nothing lies within maxDistance, or the map cannot be fitted along the light.
 func (in *inspector) dirShadowRegion(l *scenemodel.Light) (region math3d.AABB, dir math3d.Vec3, ok bool) {
-	// The renderer fits the map to the posed bounds of the visible drawables, glTF skins included, which Built.WorldBounds does not give for glTF skins (https://github.com/nsgo-dev/nsgo-game/issues/3675).
-	bounds, ok, _ := TargetBounds(in.s.Built, "")
+	bounds, ok := in.s.Built.WorldBounds()
 	if !ok {
 		return bounds, dir, false
 	}
