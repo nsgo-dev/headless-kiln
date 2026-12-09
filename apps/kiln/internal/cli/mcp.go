@@ -92,7 +92,7 @@ var mcpTools = []mcpTool{
 	},
 	{
 		name: "inspect",
-		desc: "Inspect a scene: JSON counts, bounds, camera, lights, islands, diagnostics; args add -nodes, -skins, -topology, -anim, -pick, -measure.",
+		desc: "Inspect a scene: JSON counts, bounds, camera, lights, islands, diagnostics; args add -nodes, -skins, -topology, -anim, -pick, -measure, -contacts, -section, -thickness. A *.cad.yaml, *.sculpt.yaml or *.assembly.yaml takes only -measure, -contacts, -section, -thickness, -topology.",
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
 			return append([]string{"inspect", file, "-json"}, in.Args...), "", nil
 		},

@@ -512,8 +512,7 @@ func writeSpatialSummary(w io.Writer, doc *inspectResult) {
 
 // isModelFile reports whether path is a kiln model file kiln inspect and check measure without a scene: *.cad.yaml, *.sculpt.yaml or *.assembly.yaml.
 func isModelFile(path string) bool {
-	l := strings.ToLower(path)
-	return isCADFile(path) || isSculptFile(path) || strings.HasSuffix(l, ".assembly.yaml") || strings.HasSuffix(l, ".assembly.yml")
+	return isCADFile(path) || isSculptFile(path) || isAssemblyFile(path)
 }
 
 // loadModelFile builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a scene of its geometry, and the locator that places findings in it. The scene is nil when a diagnostic is an error.
