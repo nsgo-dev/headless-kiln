@@ -394,7 +394,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&requireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
 	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	var animContacts bool
-	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames")
+	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself")
 	var sf spatialFlags
 	sf.defineCheck(fs)
 	var pf printFlags

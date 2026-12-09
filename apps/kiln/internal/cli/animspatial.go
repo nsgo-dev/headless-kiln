@@ -37,6 +37,9 @@ type animContactsInfo struct {
 	BelowGround   []animDepth     `json:"belowGround"`
 	Slides        []animSlide     `json:"slides"`
 	Pops          []animPop       `json:"pops"`
+	// SkinCollapses and SkinIntersections are the skin-collapse and skin-self-intersect findings.
+	SkinCollapses     []animSkinCollapse  `json:"skinCollapses"`
+	SkinIntersections []animSkinIntersect `json:"skinIntersections"`
 }
 
 // animIntersect is a pair of objects whose meshes overlap in some frames though they do not at rest: the frames, and the deepest vertex of either inside the other, with its frame and where it is.
@@ -124,10 +127,12 @@ type animPlant struct {
 //   - anim-below-ground: an object at or above y = 0 at rest dips under it.
 //   - anim-slide: a vertex planted on the ground drifts along it before it lifts, as a foot that slides.
 //   - anim-pop: an object moves or turns between two frames by far more than over the frames around them.
+//   - skin-collapse: the skin around a joint shrinks under 40% of its rest cross-section, as linear blend skinning pinches a joint twisted far about its length.
+//   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
 func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []diag.Diagnostic) {
-	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}}
+	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
 		return info, nil
 	}
@@ -146,6 +151,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 	for i, id := range order {
 		index[id] = i
 	}
+	skins := newSkinChecks(sc)
 	restHit := map[pairKey]bool{}
 	for i, a := range order {
 		for _, b := range order[i+1:] {
@@ -205,6 +211,9 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 
 	for n := 1; n <= c.Frames; n++ {
 		c.Pose(c.Time(n))
+		for _, k := range skins {
+			k.frame(n)
+		}
 		frame := map[string]*animFrameMesh{}
 		var ids []string
 		for _, m := range scene.WorldMeshes(sc) {
@@ -339,6 +348,9 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 				fmt.Sprintf("spread the change of %q over several frames: add keys around the jump, or space its keys further apart", id), frames))
 		}
 	}
+	var sds []diag.Diagnostic
+	info.SkinCollapses, info.SkinIntersections, sds = skinFindings(c, skins)
+	ds = append(ds, sds...)
 	return info, ds
 }
 

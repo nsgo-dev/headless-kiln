@@ -546,6 +546,9 @@ func trisIntersect3D(t1, t2 [3]Vec3) bool {
 	return ok
 }
 
+// TrisIntersect returns a point two 3D triangles share when they intersect, touching included.
+func TrisIntersect(t1, t2 [3]Vec3) (Vec3, bool) { return trisIntersectPoint(t1, t2) }
+
 // trisIntersectPoint returns a point two 3D triangles share when they intersect (including touching).
 func trisIntersectPoint(t1, t2 [3]Vec3) (Vec3, bool) {
 	// Check if any edge of t1 intersects t2 or vice versa.
