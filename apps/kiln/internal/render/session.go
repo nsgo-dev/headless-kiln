@@ -629,23 +629,29 @@ func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.Dep
 	if err := s.r.RecordDepthPrepass(enc); err != nil {
 		return nil, err
 	}
+	if !s.r.HasSSR() && !hasDOF {
+		s.r.RecordScene(enc, s.mainPassDesc("kiln", bg))
+		return nil, nil
+	}
+	// SSR and DOF read the scene's colour and depth, so the scene draws offscreen in the surface format the renderer was built for, and the last pass writes the surface.
+	sceneRT, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{
+		Label:       "kiln.scene",
+		Width:       w,
+		Height:      h,
+		ColorFormat: dev.SurfaceFormat(),
+		DepthFormat: s.depthFormat,
+	})
+	if err != nil {
+		return closers, err
+	}
+	closers = append(closers, sceneRT.Close)
+	s.r.RecordScene(enc, gpu.RenderPassDesc{
+		Label:            "kiln",
+		ColorAttachments: []gpu.ColorAttachment{{Texture: sceneRT.Color, LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: bg}},
+		DepthStencil:     &gpu.DepthStencilAttachment{Texture: sceneRT.Depth, DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreStore, ClearDepth: 1},
+	})
+	colorTex := sceneRT.Color
 	if s.r.HasSSR() {
-		sceneRT, err := dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{
-			Label:       "kiln.ssr.scene",
-			Width:       w,
-			Height:      h,
-			ColorFormat: gpu.FormatUndefined,
-			DepthFormat: s.depthFormat,
-		})
-		if err != nil {
-			return closers, err
-		}
-		closers = append(closers, sceneRT.Close)
-		s.r.RecordScene(enc, gpu.RenderPassDesc{
-			Label:            "kiln",
-			ColorAttachments: []gpu.ColorAttachment{{Texture: sceneRT.Color, LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: bg}},
-			DepthStencil:     &gpu.DepthStencilAttachment{Texture: sceneRT.Depth, DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreStore, ClearDepth: 1},
-		})
 		if !hasDOF {
 			return closers, s.r.RecordPost(enc, sceneRT.Color, sceneRT.Depth, nil)
 		}
@@ -653,7 +659,7 @@ func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.Dep
 			Label:       "kiln.ssr.out",
 			Width:       w,
 			Height:      h,
-			ColorFormat: gpu.FormatUndefined,
+			ColorFormat: dev.SurfaceFormat(),
 		})
 		if err != nil {
 			return closers, err
@@ -662,45 +668,21 @@ func (s *Session) recordDirect(enc *gpu.Encoder, bg core.Color, dof render3d.Dep
 		if err := s.r.RecordPost(enc, sceneRT.Color, sceneRT.Depth, ssrRT.Color); err != nil {
 			return closers, err
 		}
-		dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
-			Label:        "kiln.dof",
-			Width:        w,
-			Height:       h,
-			ColorFormat:  gpu.FormatUndefined,
-			OutputFormat: gpu.FormatUndefined,
-			Config:       dof,
-		})
-		if err != nil {
-			return closers, err
-		}
-		closers = append(closers, dofPass.Close)
-		return closers, dofPass.Apply(dev, enc, ssrRT.Color, sceneRT.Depth, nil)
+		colorTex = ssrRT.Color
 	}
-	if hasDOF {
-		post, err := render3d.NewPostStack3D(nil, dev, render3d.PostStack3DOptions{
-			Width: w, Height: h,
-			ColorFormat: gpu.FormatUndefined, DepthFormat: gpu.FormatDepth32Float,
-			OutputFormat: gpu.FormatUndefined, EnableDoF: true, DoF: dof,
-		})
-		if err != nil {
-			return closers, err
-		}
-		closers = append(closers, post.Close)
-		s.r.RecordShadows(enc)
-		if err := s.r.RecordTransmissionBackground(enc, bg, nil); err != nil {
-			return closers, err
-		}
-		pass := post.BeginScenePass(enc, bg)
-		if pass == nil {
-			return closers, errors.New("failed to begin DOF scene pass")
-		}
-		s.r.DrawSky(pass)
-		s.r.Draw(pass)
-		pass.End()
-		return closers, post.ApplyScene(dev, enc, nil)
+	dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
+		Label:        "kiln.dof",
+		Width:        w,
+		Height:       h,
+		ColorFormat:  gpu.FormatUndefined,
+		OutputFormat: gpu.FormatUndefined,
+		Config:       dof,
+	})
+	if err != nil {
+		return closers, err
 	}
-	s.r.RecordScene(enc, s.mainPassDesc("kiln", bg))
-	return nil, nil
+	closers = append(closers, dofPass.Close)
+	return closers, dofPass.Apply(dev, enc, colorTex, sceneRT.Depth, nil)
 }
 
 // mainPassDesc is the render pass of the main scene draw: the surface, or the offscreen multisampled target of a hardware session.
