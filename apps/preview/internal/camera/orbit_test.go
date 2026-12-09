@@ -169,6 +169,16 @@ func TestFrameBounds(t *testing.T) {
 		t.Fatalf("invalid clip range: near=%v dist=%v far=%v", cam.Near, cam.Distance, cam.Far)
 	}
 
+	// A 2 mm part is framed as closely as a 2 m one, with its near plane in front of it.
+	tiny := FrameBounds(math3d.AABB{Max: math3d.Vec3{X: 0.002, Y: 0.002, Z: 0.002}})
+	tinyRadius := 0.5 * math.Sqrt(3*0.002*0.002)
+	if want := tinyRadius / math.Sin(float64(tiny.FOV)*0.5) * 1.15; !almostEqual(float64(tiny.Distance), want, want*1e-4) {
+		t.Fatalf("2 mm part framed at %v, want %v", tiny.Distance, want)
+	}
+	if _, _, near, far := tiny.effectiveParams(); !(near > 0 && near < float64(tiny.Distance)-tinyRadius && far > float64(tiny.Distance)+tinyRadius) {
+		t.Fatalf("2 mm part clip range near=%v far=%v at distance %v", near, far, tiny.Distance)
+	}
+
 	// Degenerate zero-size bounds should still produce a valid finite camera.
 	zeroCam := FrameBounds(math3d.AABB{})
 	if zeroCam.Distance <= 0 || math.IsNaN(float64(zeroCam.Distance)) {

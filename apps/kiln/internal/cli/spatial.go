@@ -33,6 +33,8 @@ type spatialFlags struct {
 	thickness    bool
 	minWall      float64
 	minClearance float64
+	// wallLimit and clearanceLimit name where minWall and minClearance came from in messages; empty names the flag.
+	wallLimit, clearanceLimit string
 }
 
 func (f *spatialFlags) defineInspect(fs *flag.FlagSet) {
@@ -399,7 +401,7 @@ func sceneLocator(sc *scene.Scene) spatialLocator {
 	return func(object string, _ cad.Vec3) (string, int, int) { return sc.Locate(object, "") }
 }
 
-// spatialFindings turns the -min-clearance and -min-wall thresholds into error diagnostics on the line of the object to change.
+// spatialFindings turns the clearance and wall thresholds into error diagnostics on the line of the object to change.
 func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spatialFlags) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	add := func(code, object string, at cad.Vec3, msg, fix string) {
@@ -408,6 +410,13 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 			d.Field, d.Line, d.Column = loc(object, at)
 		}
 		ds = append(ds, d)
+	}
+	clearanceLimit, wallLimit := f.clearanceLimit, f.wallLimit
+	if clearanceLimit == "" {
+		clearanceLimit = "-min-clearance " + num(f.minClearance) + " m"
+	}
+	if wallLimit == "" {
+		wallLimit = "-min-wall " + num(f.minWall) + " m"
 	}
 	if f.minClearance > 0 {
 		for _, c := range contactsOf(parts, f.minClearance).Pairs {
@@ -424,7 +433,7 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 			case q.State == cad.ContactNearGap && q.Clearance < f.minClearance:
 				away := q.PointB.Sub(q.PointA).Norm().Scale(f.minClearance - q.Clearance)
 				add(diag.CodeClearanceTooSmall, c.PartB, q.PointB,
-					fmt.Sprintf("%q is %s m from %q at %s, under -min-clearance %s m", c.PartB, num(r6(q.Clearance)), c.PartA, fmtVec(v6(q.PointB)), num(f.minClearance)),
+					fmt.Sprintf("%q is %s m from %q at %s, under %s", c.PartB, num(r6(q.Clearance)), c.PartA, fmtVec(v6(q.PointB)), clearanceLimit),
 					fmt.Sprintf("move %q by %s m, away from %q, or bring them into contact", c.PartB, fmtVec(v6(away)), c.PartA))
 			}
 		}
@@ -436,7 +445,7 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 				continue
 			}
 			add(diag.CodeWallTooThin, p.id, r.MinAt,
-				fmt.Sprintf("%q has a wall %s m thick at %s, under -min-wall %s m (%d of %d samples)", p.id, num(r6(r.Min)), fmtVec(v6(r.MinAt)), num(f.minWall), r.Thin, r.Samples),
+				fmt.Sprintf("%q has a wall %s m thick at %s in %d of %d samples, under %s", p.id, num(r6(r.Min)), fmtVec(v6(r.MinAt)), r.Thin, r.Samples, wallLimit),
 				fmt.Sprintf("thicken %q there to at least %s m", p.id, num(f.minWall)))
 		}
 	}

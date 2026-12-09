@@ -150,13 +150,29 @@ func TestMCPBuildCAD(t *testing.T) {
 		t.Errorf("inline text left behind: %v", err)
 	}
 
-	// check builds the same file to a discarded mesh and reports the CAD diagnostics.
+	// check runs kiln check on a model, reporting its build diagnostics on their lines.
 	res, text = callTool(t, cs, "check", map[string]any{"path": "broken.cad.yaml", "text": "version: 1\nparts:\n  - name: body\n    primitive: blob\n"})
-	if err := json.Unmarshal([]byte(text), &doc); err != nil {
+	var check checkResult
+	if err := json.Unmarshal([]byte(text), &check); err != nil {
 		t.Fatalf("%v\n%s", err, text)
 	}
-	if !res.IsError || doc.OK || len(doc.Diagnostics) == 0 || doc.Diagnostics[0].Line == 0 {
+	if !res.IsError || check.OK || check.Command != "check" || len(check.Diagnostics) == 0 || check.Diagnostics[0].Line == 0 {
 		t.Errorf("isError %v, report %s", res.IsError, text)
+	}
+
+	// -print reaches a model: a 0.5 mm plate is under the FDM wall, named on the part's line.
+	plate := "version: 1\nname: plate\nunits: mm\nparts:\n  - name: plate\n    primitive: box\n    size: [20, 0.5, 20]\n"
+	res, text = callTool(t, cs, "check", map[string]any{"path": "plate.cad.yaml", "text": plate, "args": []string{"-print", "fdm"}})
+	check = checkResult{}
+	if err := json.Unmarshal([]byte(text), &check); err != nil {
+		t.Fatalf("%v\n%s", err, text)
+	}
+	if !res.IsError || check.Print == nil || check.Print.Process.Name != "fdm" {
+		t.Fatalf("isError %v, report %s", res.IsError, text)
+	}
+	i := slices.IndexFunc(check.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeWallTooThin })
+	if i < 0 || check.Diagnostics[i].Line != 5 || !strings.Contains(check.Diagnostics[i].Message, "the fdm minimum wall 0.0008 m (override with -min-wall)") {
+		t.Errorf("no wall-too-thin on line 5 naming the fdm wall: %s", text)
 	}
 }
 

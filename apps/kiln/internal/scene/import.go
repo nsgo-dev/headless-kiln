@@ -117,6 +117,7 @@ layers:
 	var camPos [3]float64
 	var camPitch, camYaw float64
 	var floorSize float64 = 6
+	var camNear *float32
 	if hasBounds {
 		cx := (finalMin[0] + finalMax[0]) * 0.5
 		cy := (finalMin[1] + finalMax[1]) * 0.5
@@ -124,7 +125,7 @@ layers:
 		dx := finalMax[0] - finalMin[0]
 		dy := finalMax[1] - finalMin[1]
 		dz := finalMax[2] - finalMin[2]
-		rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, 0.25)
+		rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, MinFrameRadius)
 		dist := rad * 3.1
 		dirX, dirY, dirZ := 0.58, 0.42, 0.70
 		nLen := math.Sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ)
@@ -135,6 +136,7 @@ layers:
 		horiz := math.Sqrt(toX*toX + toZ*toZ)
 		camPitch = math.Atan2(toY, horiz)
 		floorSize = math.Max(4, math.Ceil(rad*6))
+		camNear = ImportCameraNear(dist)
 	} else {
 		camPos = [3]float64{2.2, 1.6, 2.8}
 		camPitch, camYaw = -0.35, 0.65
@@ -144,9 +146,9 @@ layers:
 	var b strings.Builder
 	fmt.Fprintf(&b, "version: 4\nname: %s\n", id)
 	b.WriteString("environment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.3\nlayers:\n  - name: main\n    objects:\n")
-	fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n          current: true\n",
+	fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
 		importRound4(camPos[0]), importRound4(camPos[1]), importRound4(camPos[2]),
-		importRound4(camPitch), importRound4(camYaw))
+		importRound4(camPitch), importRound4(camYaw), ImportCameraNearYAML(camNear))
 	b.WriteString("      - id: key_light\n        \"y\": 6\n        rotX: -0.65\n        rotY: 0.6\n        light:\n          kind: directional\n          color: \"#fff4e6\"\n          intensity: 2.4\n          shadows: true\n")
 	b.WriteString("      - id: fill_light\n        \"y\": 4\n        rotX: -0.35\n        rotY: -0.85\n        light:\n          kind: directional\n          color: \"#c8dcff\"\n          intensity: 0.8\n")
 	if opts.Floor {
@@ -189,6 +191,23 @@ func LoadModelFS(fsys fs.FS, modelPath string, opts ImportOptions) (*Scene, []di
 	}
 	scenePath := path.Join(dir, stem+".scene.yaml")
 	return LoadBytes(scenePath, yamlBytes, LoadOptions{FS: subFS})
+}
+
+// ImportCameraNear is the near plane of an imported scene's camera at dist from the model's centre, nil for a camera over a metre away, where NSGo Game's default of 0.1 m stays well in front of the model; a camera framing a smaller part stands too close for that.
+func ImportCameraNear(dist float64) *float32 {
+	if dist > 1 {
+		return nil
+	}
+	near := nearPlane(float32(dist))
+	return &near
+}
+
+// ImportCameraNearYAML is the camera's near line for ImportCameraNear, empty for the default.
+func ImportCameraNearYAML(near *float32) string {
+	if near == nil {
+		return ""
+	}
+	return fmt.Sprintf("          near: %.4g\n", *near)
 }
 
 func importRound4(v float64) float64 {

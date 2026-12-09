@@ -158,7 +158,7 @@ func ViewCamera(bounds math3d.AABB, view string, aspect float32) (*scene3d.Camer
 	}
 	center := bounds.Center()
 	size := bounds.Size()
-	radius := max(size.Len()*0.5, 0.25)
+	radius := frameRadius(size)
 
 	dir, up, ortho, err := viewBasis(view)
 	if err != nil {
@@ -210,7 +210,7 @@ func FrameCameraOn(cam *scene3d.Camera, bounds math3d.AABB, aspect float32) *sce
 	cp.Projection.Aspect = aspect
 	center := bounds.Center()
 	size := bounds.Size()
-	radius := max(size.Len()*0.5, 0.25)
+	radius := frameRadius(size)
 	fwd := cp.Forward()
 	if cp.Projection.Kind == scene3d.ProjectionOrthographic {
 		dist := radius*2.5 + 1.0
@@ -229,7 +229,7 @@ func FrameCameraOn(cam *scene3d.Camera, bounds math3d.AABB, aspect float32) *sce
 	halfMin := math.Min(halfV, halfH)
 	dist := float32((float64(radius) / math.Sin(halfMin)) * 1.15)
 	cp.Pos = center.Sub(fwd.Scale(dist))
-	cp.Projection.Near = max(float32(0.05), dist*0.01)
+	cp.Projection.Near = nearPlane(dist)
 	cp.Projection.Far = max(cp.Projection.Far, dist+radius*4+20)
 	return &cp
 }
@@ -250,17 +250,30 @@ func TurntableCamera(bounds math3d.AABB, angleRad, elevRad, fovDeg, aspect float
 	return perspectiveFramingCamera(bounds, dir, math3d.Vec3{Y: 1}, fovDeg, aspect, 1.15)
 }
 
+// MinFrameRadius, in metres, keeps a camera framing a point or an empty box somewhere to stand. It is far below any printable part, so framing scales with the bounds and a 5 mm part fills the frame as a 5 m one does.
+const MinFrameRadius = 1e-4
+
+// frameRadius is the radius of the sphere around a box of size that a framing camera keeps in view.
+func frameRadius(size math3d.Vec3) float32 {
+	return max(size.Len()*0.5, MinFrameRadius)
+}
+
+// nearPlane is a perspective camera's near plane at dist from what it looks at: a fixed fraction of the distance, so a millimetre part stays in front of it and the depth range keeps the same precision at every scale.
+func nearPlane(dist float32) float32 {
+	return dist * 0.01
+}
+
 func perspectiveFramingCamera(bounds math3d.AABB, dir, up math3d.Vec3, fovDeg, aspect, margin float32) *scene3d.Camera {
 	center := bounds.Center()
 	size := bounds.Size()
-	radius := max(size.Len()*0.5, 0.25)
+	radius := frameRadius(size)
 	fovY := math3d.DegToRad(fovDeg)
 	halfV := float64(fovY) * 0.5
 	halfH := math.Atan(math.Tan(halfV) * float64(aspect))
 	halfMin := math.Min(halfV, halfH)
 	dist := float32((float64(radius) / math.Sin(halfMin)) * float64(margin))
 	pos := center.Add(dir.Scale(dist))
-	near := max(float32(0.05), dist*0.01)
+	near := nearPlane(dist)
 	far := dist + radius*4 + 20
 	cam := scene3d.NewPerspectiveCamera(pos, fovY, aspect, near, far)
 	cam.LookAt(center, up)
@@ -286,8 +299,8 @@ func framedOrthoHeight(bounds math3d.AABB, right, up math3d.Vec3, aspect, margin
 		minR, maxR = min(minR, pr), max(maxR, pr)
 		minU, maxU = min(minU, pu), max(maxU, pu)
 	}
-	projW := max(maxR-minR, 0.1)
-	projH := max(maxU-minU, 0.1)
+	projW := max(maxR-minR, 2*MinFrameRadius)
+	projH := max(maxU-minU, 2*MinFrameRadius)
 	return max(projH, projW/aspect) * margin
 }
 
@@ -330,9 +343,9 @@ func OrbitCamera(bounds math3d.AABB, azDeg, elDeg, dist, fovDeg, aspect float32)
 		return perspectiveFramingCamera(bounds, dir, up, fovDeg, aspect, 1.15)
 	}
 	center := bounds.Center()
-	radius := max(bounds.Size().Len()*0.5, 0.25)
+	radius := frameRadius(bounds.Size())
 	pos := center.Add(dir.Scale(dist))
-	near := max(float32(0.05), dist*0.01)
+	near := nearPlane(dist)
 	far := max(dist+radius*4+20, dist*4+50)
 	cam := scene3d.NewPerspectiveCamera(pos, math3d.DegToRad(fovDeg), aspect, near, far)
 	cam.LookAt(center, up)
@@ -354,7 +367,7 @@ func FreeCamera(pos, target math3d.Vec3, fovDeg, aspect float32) *scene3d.Camera
 		dist = 1
 	}
 	dir := delta.Scale(1 / dist)
-	near := max(float32(0.05), dist*0.01)
+	near := nearPlane(dist)
 	far := max(dist*10+100, 500)
 	cam := scene3d.NewPerspectiveCamera(pos, math3d.DegToRad(fovDeg), aspect, near, far)
 	cam.LookAt(target, safeUp(dir))
@@ -401,7 +414,7 @@ func OrbitOrthoCamera(bounds math3d.AABB, azDeg, elDeg, aspect float32) *scene3d
 	up := safeUp(dir)
 
 	center := bounds.Center()
-	radius := max(bounds.Size().Len()*0.5, 0.25)
+	radius := frameRadius(bounds.Size())
 	dist := radius*2.5 + 1.0
 	pos := center.Add(dir.Scale(dist))
 	// Constant sphere-based ortho height so rotating azimuth never changes sprite pixel scale.
