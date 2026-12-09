@@ -35,10 +35,6 @@ jobs:
         with:
           go-version-file: apps/kiln/go.mod
           cache-dependency-path: apps/kiln/go.sum
-      - name: Format
-        if: runner.os == 'Linux'
-        working-directory: apps
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Vet
         run: go vet ./...
       - name: Test

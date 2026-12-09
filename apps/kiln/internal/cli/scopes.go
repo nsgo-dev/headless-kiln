@@ -49,7 +49,7 @@ func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		ext := strings.ToLower(filepath.Ext(imgPath))
 		var (
-			rep                        media.ScopesReport
+			rep                      media.ScopesReport
 			lHist, rHist, gHist, bHist [256]int
 		)
 		switch ext {

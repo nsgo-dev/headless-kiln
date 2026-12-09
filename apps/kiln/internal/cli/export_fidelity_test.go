@@ -1,7 +1,11 @@
 package cli
 
 import (
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -226,5 +230,78 @@ tracks:
 	}
 	if len(res.Diagnostics) != 0 {
 		t.Errorf("-only box diagnostics = %+v, want none", res.Diagnostics)
+	}
+}
+
+// writeMorphTriangleGLTF writes a glTF triangle with one morph target that lifts it 1 m along +Z, and the animation "Wave" whose LINEAR weights channel ramps the target from 0 to 1 over 1 s.
+func writeMorphTriangleGLTF(t *testing.T, path string) {
+	t.Helper()
+	var buf []byte
+	put := func(vs ...float32) {
+		for _, v := range vs {
+			buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(v))
+		}
+	}
+	put(0, 0, 0, 1, 0, 0, 0, 1, 0) // positions, 0..36
+	put(0, 0, 1, 0, 0, 1, 0, 0, 1) // morph target, 36..72
+	put(0, 1)                      // times, 72..80
+	put(0, 1)                      // weights, 80..88
+	view := func(off, n int) map[string]any {
+		return map[string]any{"buffer": 0, "byteOffset": off, "byteLength": n}
+	}
+	acc := func(v, count int, typ string, mn, mx []float32) map[string]any {
+		return map[string]any{"bufferView": v, "componentType": 5126, "count": count, "type": typ, "min": mn, "max": mx}
+	}
+	doc := map[string]any{
+		"asset":  map[string]any{"version": "2.0"},
+		"scene":  0,
+		"scenes": []any{map[string]any{"nodes": []int{0}}},
+		"nodes":  []any{map[string]any{"name": "part", "mesh": 0}},
+		"meshes": []any{map[string]any{"weights": []float32{0}, "primitives": []any{map[string]any{
+			"attributes": map[string]int{"POSITION": 0},
+			"targets":    []any{map[string]int{"POSITION": 1}},
+		}}}},
+		"accessors": []any{
+			acc(0, 3, "VEC3", []float32{0, 0, 0}, []float32{1, 1, 0}),
+			acc(1, 3, "VEC3", []float32{0, 0, 1}, []float32{0, 0, 1}),
+			acc(2, 2, "SCALAR", []float32{0}, []float32{1}),
+			acc(3, 2, "SCALAR", []float32{0}, []float32{1}),
+		},
+		"bufferViews": []any{view(0, 36), view(36, 36), view(72, 8), view(80, 8)},
+		"buffers":     []any{map[string]any{"byteLength": len(buf), "uri": "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(buf)}},
+		"animations": []any{map[string]any{
+			"name":     "Wave",
+			"samplers": []any{map[string]any{"input": 2, "output": 3}},
+			"channels": []any{map[string]any{"sampler": 0, "target": map[string]any{"node": 0, "path": "weights"}}},
+		}},
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestExportGLBKeepsModelMorphClips exports a scene whose model animates morph target weights and checks the file carries the targets and the weights channel, with nothing reported dropped.
+func TestExportGLBKeepsModelMorphClips(t *testing.T) {
+	dir := t.TempDir()
+	writeMorphTriangleGLTF(t, filepath.Join(dir, "wave.gltf"))
+	if err := os.WriteFile(filepath.Join(dir, "wave.scene.yaml"), []byte("version: 4\nname: Wave\nlayers:\n  - name: main\n    objects:\n      - id: flag\n        model: wave.gltf\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, gdoc := exportGLB(t, dir, "wave.glb", filepath.Join(dir, "wave.scene.yaml"))
+	if n := codesOf(res.Diagnostics)[diag.CodeExportAnimDropped]; n != 0 {
+		t.Errorf("export-anim-dropped = %d, diagnostics %+v; want none", n, res.Diagnostics)
+	}
+	targets := slices.ContainsFunc(gdoc.Meshes, func(m gltf.Mesh) bool {
+		return slices.ContainsFunc(m.Primitives, func(p gltf.Primitive) bool { return len(p.Targets) == 1 })
+	})
+	if !targets {
+		t.Errorf("no primitive carries the morph target")
+	}
+	if len(gdoc.Animations) != 1 || !slices.ContainsFunc(gdoc.Animations[0].Channels, func(ch gltf.AnimationChannel) bool { return ch.Path == gltf.PathWeights }) {
+		t.Fatalf("animations = %+v, want Wave with a weights channel", gdoc.Animations)
 	}
 }

@@ -26,8 +26,47 @@ func (s *Scene) checkModels() []diag.Diagnostic {
 		if d, ok := s.checkModelObject(o); ok {
 			ds = append(ds, d)
 		}
+		if d, ok := s.checkModelConverted(o); ok {
+			ds = append(ds, d)
+		}
 	})
 	return ds
+}
+
+// checkModelConverted notes the materials of o's model that the glTF loader converted to metallic-roughness from another material model, such as KHR_materials_pbrSpecularGlossiness, since they render as an approximation of the original.
+func (s *Scene) checkModelConverted(o *sceneformat.ObjectDoc) (diag.Diagnostic, bool) {
+	doc, err := s.Assets.Model(o.Model)
+	if err != nil || doc == nil {
+		return diag.Diagnostic{}, false
+	}
+	counts := map[string]int{}
+	var from []string
+	for i := range doc.Materials {
+		if f := doc.Materials[i].ConvertedFrom; f != "" {
+			if counts[f] == 0 {
+				from = append(from, f)
+			}
+			counts[f]++
+		}
+	}
+	if len(from) == 0 {
+		return diag.Diagnostic{}, false
+	}
+	items := make([]string, len(from))
+	for i, f := range from {
+		items[i] = plural(counts[f], "material", "materials") + " from " + f
+	}
+	d := diag.Diagnostic{
+		Severity: diag.Info,
+		Code:     diag.CodeModelConverted,
+		Stage:    diag.StageBuild,
+		File:     s.Path,
+		Object:   o.ID,
+		Message:  fmt.Sprintf("model %q converts %s to metallic-roughness, so its look approximates the original", o.Model, joinEnglish(items)),
+		Fix:      "re-export the model with metallic-roughness materials to control the result",
+	}
+	d.Field, d.Line, d.Column = s.Locate(o.ID, "model")
+	return d, true
 }
 
 type droppedModelSummary struct {

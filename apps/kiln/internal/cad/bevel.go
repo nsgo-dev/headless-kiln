@@ -930,6 +930,7 @@ func emitQuadCornerPatch(out *PolyMesh, s0, s1, s2, s3 []int, pV Vec3, segs int,
 	}
 }
 
+
 // splitDeadEndProfile hands the profile prof, which cuts off corner v of a flat
 // region made of the coplanar faces (CCW around v, faces[0] holding the
 // profile's last vertex and the last face its first), to those faces: each

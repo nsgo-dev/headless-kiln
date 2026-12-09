@@ -61,6 +61,7 @@ const (
 	CodeMissingAsset        = "missing-asset"
 	CodeObjectSkipped       = "object-skipped"
 	CodeModelDroppedContent = "model-dropped-content"
+	CodeModelConverted      = "model-material-converted"
 
 	// scene, checked on the built scene
 	CodeNoCamera     = "no-camera"

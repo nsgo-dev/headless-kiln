@@ -76,7 +76,7 @@ func writeAnimatedMorphGLTF(t *testing.T, path string) {
 	}
 }
 
-func TestModelClipsResampleAndReportMorphs(t *testing.T) {
+func TestModelClipsResampleTransformsAndMorphs(t *testing.T) {
 	dir := t.TempDir()
 	writeAnimatedMorphGLTF(t, filepath.Join(dir, "wave.gltf"))
 	scenePath := filepath.Join(dir, "wave.scene.yaml")
@@ -97,14 +97,20 @@ func TestModelClipsResampleAndReportMorphs(t *testing.T) {
 	if !slices.Equal(a.Times, want) {
 		t.Errorf("times = %v, want %v", a.Times, want)
 	}
-	if len(a.Channels) != 1 || a.Channels[0].Path != scenemodel.GLBPathTranslation || a.Channels[0].Node != sc.Built.Models["flag"].Nodes[0] {
-		t.Fatalf("channels = %+v, want one translation channel on the part node", a.Channels)
+	part := sc.Built.Models["flag"].Nodes[0]
+	if len(a.Channels) != 2 || a.Channels[0].Path != scenemodel.GLBPathTranslation || a.Channels[0].Node != part || a.Channels[1].Path != scenemodel.GLBPathWeights || a.Channels[1].Node != part {
+		t.Fatalf("channels = %+v, want translation and weights channels on the part node", a.Channels)
 	}
 	tr := a.Channels[0].Translations
 	if tr[4].Y != 0 || tr[5].Y != 2 {
 		t.Errorf("translations = %v, want y 0 just before 1 s and 2 at 1 s", tr)
 	}
-	if len(drops) != 1 || drops[0].Object != "flag" || drops[0].Clip != "Wave" || drops[0].What != "morph target weights" {
-		t.Errorf("drops = %+v, want flag's Wave morph weights", drops)
+	// The LINEAR weights channel is sampled at the shared times.
+	ws := a.Channels[1].Weights
+	if len(ws) != len(want) || len(ws[2]) != 1 || ws[0][0] != 0 || ws[2][0] != 0.5 || ws[5][0] != 1 {
+		t.Errorf("weights = %v, want one target ramping 0 to 1", ws)
+	}
+	if len(drops) != 0 {
+		t.Errorf("drops = %+v, want none", drops)
 	}
 }

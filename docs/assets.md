@@ -1,6 +1,6 @@
 # Free 3D assets
 
-`kiln assets` searches open model, material and HDRI libraries and downloads an asset into a directory of its own, with its licence, credit and the SHA-256 of every file, in the forms kiln's other commands read: models as `.glb`, materials as `*.material.yaml` and Radiance HDRIs ready for an `hdr` sky.
+`kiln assets` searches open model, material and HDRI libraries and downloads an asset into a directory of its own, with its licence, credit and the SHA-256 of every file, in the forms kiln's other commands read: models as `.glb`, materials as `*.material.yaml` and HDRIs ready for an `hdr` sky.
 
 ## Search, get, import, render
 
@@ -26,7 +26,7 @@ environment:
     hdr: assets/polyhaven-abandoned_bakery/abandoned_bakery_1k.hdr
 ```
 
-NSGo Game's `hdr` sky reads Radiance `.hdr` files only; ambientCG ships its HDRIs as OpenEXR, which `get` downloads with a warning that they cannot be a sky.
+The `hdr` sky reads Radiance `.hdr` and scanline OpenEXR `.exr`, so ambientCG's EXR panoramas work too; `get` test-decodes an EXR and warns instead of printing a sky when it is tiled, deep, multi-part or PXR24, B44 or DWA compressed.
 
 ## Libraries
 
