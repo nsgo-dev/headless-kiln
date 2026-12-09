@@ -1483,12 +1483,12 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 				var fold *ShellFoldError
 				if errors.As(err, &fold) {
 					units := cmp.Or(c.doc.Units, "m")
-					fix := "thin the wall, or bevel the corners wider than it"
+					fix := "thin the wall"
 					if fold.MaxThickness != 0 {
-						fix = fmt.Sprintf("use thickness: %.3g or less, or bevel the corners wider than the wall", fold.MaxThickness)
+						fix = fmt.Sprintf("use thickness: %.3g or less", fold.MaxThickness)
 					}
 					c.err(diag.CodeCADGeometry, op.Thickness.Span, opField+".thickness", items[i].Name,
-						fmt.Sprintf("shell on part %q with thickness %g %s passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs): a rounded or bevelled corner narrower than the wall turns inside out", items[i].Name, th, units, fold.At.X, fold.At.Y, fold.At.Z, units, fold.Crossings),
+						fmt.Sprintf("shell on part %q with thickness %g %s passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs): the wall is thicker than the part there", items[i].Name, th, units, fold.At.X, fold.At.Y, fold.At.Z, units, fold.Crossings),
 						fix)
 					return false
 				}
