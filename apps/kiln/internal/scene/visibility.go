@@ -113,7 +113,7 @@ func SetActiveCamera(b *scenemodel.Built, objectID string) (func(), bool) {
 		return func() {}, false
 	}
 	for _, c := range b.Cameras {
-		if c != nil && (c.Object == objectID || (c.Object != "" && c.ModelNode != "" && c.Object+"/"+c.ModelNode == objectID)) {
+		if c != nil && c.Object == objectID {
 			return SetActiveCameraPtr(b, c), true
 		}
 	}

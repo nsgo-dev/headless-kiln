@@ -447,7 +447,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	}
 	start := time.Now()
 	rcam := s.regionCamera(cam)
-	ps, err := s.r.PrepareScene(rcam)
+	ps, err := prepareFresh(s.r, rcam)
 	if err != nil {
 		return nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
@@ -661,6 +661,13 @@ func (s *Session) recordHDR(enc *gpu.Encoder, bg core.Color, dof render3d.DepthO
 // Visible reports whether any part of the scene object objectID survived culling in the most recent frame.
 func (s *Session) Visible(objectID string) bool {
 	return s.r != nil && s.r.Visible(objectID)
+}
+
+// prepareFresh prepares r to draw the scene's current pose through cam after clearing what r kept from its earlier frames: the level each object drew at, which LOD hysteresis holds inside its deadband, and the visibility and visibility-range hysteresis history. A frame so depends only on the pose, the camera and the session options, never on the frames before it, so frames render the same alone, in any order, or on separate replicas of the scene.
+func prepareFresh(r *scenemodel.Renderer, cam *scene3d.Camera) (render3d.RenderStats, error) {
+	r.ResetLODHistory()
+	r.ResetVisibility()
+	return r.PrepareScene(cam)
 }
 
 // recordTransparent draws the scene over transparent black without the skybox so background pixels stay alpha 0 while sky IBL still lights surfaces.

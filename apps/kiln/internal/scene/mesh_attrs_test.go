@@ -2,7 +2,6 @@ package scene
 
 import (
 	"math"
-	"math/rand/v2"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -239,47 +238,6 @@ func TestDecimateKeepsVertexColorWedges(t *testing.T) {
 			if n := mixedTriangles(p.Mesh, p.VertexColors); n != 0 {
 				t.Errorf("smooth=%v ratio=%v: %d of %d triangles mix face colours", smooth, ratio, n, len(p.Mesh.Indices)/3)
 			}
-		}
-	}
-}
-
-func TestGridCellSizeFollowsThinParts(t *testing.T) {
-	const n = 1 << 18
-	for _, ext := range [][3]float64{{1, 1, 1}, {20, 0.1, 0.1}, {5, 5, 0}, {3, 0, 0}, {0, 0, 0}} {
-		cell := gridCellSize(ext, n)
-		cells := 1.0
-		for _, e := range ext {
-			cells *= math.Floor(e/cell) + 1
-		}
-		if cells < n/8 && ext != ([3]float64{}) || cells > 8*n {
-			t.Errorf("extent %v: cell %g gives %g cells for %d points", ext, cell, cells, n)
-		}
-	}
-}
-
-func TestNearestSourceVerticesMatchesBruteForce(t *testing.T) {
-	rng := rand.New(rand.NewPCG(1, 2))
-	src := make([]math3d.Vec3, 500)
-	for i := range src {
-		src[i] = math3d.Vec3{X: rng.Float32()*4 - 2, Y: rng.Float32(), Z: rng.Float32() * 0.1}
-	}
-	// Duplicates test the lowest-index tie break, and points outside the source bounds test the shell limit.
-	src[400], src[450] = src[10], src[10]
-	dst := append([]math3d.Vec3{src[450], {X: 9, Y: -3}, {X: -5, Z: 7}}, src[:50]...)
-	for range 200 {
-		dst = append(dst, math3d.Vec3{X: rng.Float32()*5 - 2.5, Y: rng.Float32()*2 - 0.5, Z: rng.Float32() - 0.5})
-	}
-	got := nearestSourceVertices(src, dst)
-	for di, q := range dst {
-		best, bestD := -1, math.Inf(1)
-		for si, p := range src {
-			dx, dy, dz := float64(q.X-p.X), float64(q.Y-p.Y), float64(q.Z-p.Z)
-			if d := dx*dx + dy*dy + dz*dz; d < bestD {
-				best, bestD = si, d
-			}
-		}
-		if got[di] != best {
-			t.Errorf("dst %d %v: nearest = %d, want %d", di, q, got[di], best)
 		}
 	}
 }

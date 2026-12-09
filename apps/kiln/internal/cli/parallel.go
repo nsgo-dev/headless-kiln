@@ -7,7 +7,6 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
@@ -29,17 +28,9 @@ func renderWorkers(n, jobs int) int {
 	return max(1, min(n, jobs))
 }
 
-// historyFree reports whether a frame of b renders the same whatever the renderer drew before it, so frames can render on separate replicas in any order. It is false when LOD selection has hysteresis or a drawable's visibility range has hysteresis margins, both of which NSGo Game's render queue decides from the previous frame, and when b has smoke domains, whose grids step forward from wherever they were last posed. NSGo Game offers no way to reset a Renderer's LOD history (https://github.com/nsgo-dev/nsgo-game/issues/3656).
+// historyFree reports whether a frame of b renders the same whatever was rendered before it, so frames can render on separate replicas in any order. It is false only when b has smoke domains, whose grids step forward from wherever they were last posed. LOD and visibility-range hysteresis do not count: render.Session clears that history before every frame, so each frame picks its levels and visibility ranges from its own camera.
 func historyFree(b *scenemodel.Built) bool {
-	if b.LODHysteresis > 0 || len(b.SmokeDomains) > 0 {
-		return false
-	}
-	for _, d := range b.Drawables {
-		if v := d.VisibilityRange; v.Fade == render3d.VisibilityFadeDisabled && (v.BeginMargin > 0 || v.EndMargin > 0) {
-			return false
-		}
-	}
-	return true
+	return len(b.SmokeDomains) == 0
 }
 
 // buildReplicas returns workers[0] = main followed by n-1 replicas made by build, built side by side. On error it closes the replicas it built with closeRep and returns the first error in replica order.

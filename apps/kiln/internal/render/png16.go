@@ -90,7 +90,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 	}
 	start := time.Now()
 	rcam := s.regionCamera(cam)
-	ps, err := s.r.PrepareScene(rcam)
+	ps, err := prepareFresh(s.r, rcam)
 	if err != nil {
 		return nil, nil, Stats{}, fmt.Errorf("render: %w", err)
 	}

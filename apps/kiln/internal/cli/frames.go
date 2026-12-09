@@ -63,7 +63,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&f.gif, "gif", false, "also write "+gifName+" from the rendered frames")
 	fs.BoolVar(&f.mp4, "mp4", false, "also write "+mp4Name+" with ffmpeg, which must be on PATH; the frames must be consecutive")
 	fs.BoolVar(&f.sheet, "sheet", true, "write "+contactName+", every rendered frame in a grid labelled with its number")
-	fs.IntVar(&f.workers, "workers", 0, fmt.Sprintf("frames rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d, for frames of at most %d supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (LOD or visibility-range hysteresis, smoke domains), -renderer pathtrace, -fast and -panorama render one after another", maxRenderReplicas, maxParallelSubframePixels))
+	fs.IntVar(&f.workers, "workers", 0, fmt.Sprintf("frames rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d, for frames of at most %d supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (smoke domains), -renderer pathtrace, -fast and -panorama render one after another", maxRenderReplicas, maxParallelSubframePixels))
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err

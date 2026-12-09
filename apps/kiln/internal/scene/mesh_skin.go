@@ -506,56 +506,51 @@ func bakeRigidWorldTransforms(b *scenemodel.Built, mm *meshMutator, modifier str
 	return nil
 }
 
-// subdivideSkin returns the joint influences of res, the result of m.Subdivide(levels), from ps, m's influences, through render3d.SubdivideSkinned: it smooths the influences with the Loop stencils that move the positions and gives every vertex at one welded position the same influences, so a seam stays closed when posed. Both subdivisions weld the same positions and put triangle i of the result in triangle i / 4^levels of the input, and the skin belongs to the welded vertex, so corner k of a result triangle takes the influences at corner k of the skinned result's triangle, whatever wedges the colours or UV2s of m split it into.
-func subdivideSkin(m render3d.Mesh, levels int, res render3d.Mesh, ps *scenemodel.PartSkin) (*scenemodel.PartSkin, error) {
-	sk, err := render3d.SubdivideSkinned(render3d.SkinnedMesh{
-		Positions: m.Positions,
-		Normals:   m.Normals,
-		UVs:       m.UVs,
-		Joints:    ps.Joints,
-		Weights:   ps.Weights,
-		Indices:   m.Indices,
-	}, levels)
-	if err != nil {
-		return nil, err
+// skinnedMesh returns m with the joint influences ps as a render3d.SkinnedMesh, carrying every per-vertex attribute upstream's skinned mesh operations keep: colours, linear colours, tangents and UV2s.
+func skinnedMesh(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount int) render3d.SkinnedMesh {
+	return render3d.SkinnedMesh{
+		Positions:    m.Positions,
+		Normals:      m.Normals,
+		UVs:          m.UVs,
+		Joints:       ps.Joints,
+		Weights:      ps.Weights,
+		Indices:      m.Indices,
+		JointCount:   jointCount,
+		Colors:       m.Colors,
+		LinearColors: m.LinearColors,
+		Tangents:     m.Tangents,
+		UV2s:         m.UV2s,
 	}
-	if len(sk.Indices) != len(res.Indices) {
-		return nil, fmt.Errorf("subdivided skin: %d skinned corners for %d mesh corners", len(sk.Indices), len(res.Indices))
-	}
-	out := &scenemodel.PartSkin{Joints: make([][4]uint16, len(res.Positions)), Weights: make([]math3d.Vec4, len(res.Positions))}
-	for i, v := range res.Indices {
-		s := sk.Indices[i]
-		out.Joints[v], out.Weights[v] = sk.Joints[s], sk.Weights[s]
-	}
-	return out, nil
 }
 
-// simplifySkinnedPart QEM-simplifies the skinned mesh m with render3d.SimplifySkinnedMesh, which keeps each surviving vertex's joints and weights and interpolates Mesh.Colors and UV2s and regenerates tangents as SimplifyMesh does. The part's vertex colours vc, which render3d.SkinnedMesh has no linear field for, are copied from the nearest source wedge.
-func simplifySkinnedPart(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount int, opts render3d.SimplifyOptions, vc []math3d.Vec4) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin, error) {
-	sm, err := render3d.SimplifySkinnedMesh(render3d.SkinnedMesh{
-		Positions:  m.Positions,
-		Normals:    m.Normals,
-		UVs:        m.UVs,
-		Joints:     ps.Joints,
-		Weights:    ps.Weights,
-		Indices:    m.Indices,
-		JointCount: jointCount,
-		Colors:     m.Colors,
-		Tangents:   m.Tangents,
-		UV2s:       m.UV2s,
-	}, opts)
+// splitSkinnedMesh returns the mesh and the joint influences of sk.
+func splitSkinnedMesh(sk render3d.SkinnedMesh) (render3d.Mesh, *scenemodel.PartSkin) {
+	m := render3d.Mesh{Positions: sk.Positions, Normals: sk.Normals, UVs: sk.UVs, Indices: sk.Indices, Colors: sk.Colors, LinearColors: sk.LinearColors, Tangents: sk.Tangents, UV2s: sk.UV2s}
+	return m, &scenemodel.PartSkin{Joints: sk.Joints, Weights: sk.Weights}
+}
+
+// subdivideSkinnedPart Loop-subdivides the skinned mesh m with render3d.SubdivideSkinned, which subdivides the mesh as Mesh.Subdivide does, keeping its colours, UV2s and tangents, and smooths the joint influences ps with the stencils that move the positions, giving every vertex at one welded position the same influences so a seam stays closed when posed. The part's vertex colours vc ride through as the skinned mesh's LinearColors.
+func subdivideSkinnedPart(m render3d.Mesh, levels int, ps *scenemodel.PartSkin, vc []math3d.Vec4) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin, error) {
+	in, carry := withLinearColors(m, vertexExtras{Colors: vc})
+	sk, err := render3d.SubdivideSkinned(skinnedMesh(in, ps, 0), levels)
 	if err != nil {
 		return render3d.Mesh{}, nil, nil, err
 	}
-	out := render3d.Mesh{Positions: sm.Positions, Normals: sm.Normals, UVs: sm.UVs, Indices: sm.Indices, Colors: sm.Colors, Tangents: sm.Tangents, UV2s: sm.UV2s}
-	var outVC []math3d.Vec4
-	if n := len(m.Positions); n > 0 && len(vc) == n {
-		outVC = make([]math3d.Vec4, len(out.Positions))
-		for i, s := range nearestWedges(m, out) {
-			outVC[i] = vc[s]
-		}
+	res, skin := splitSkinnedMesh(sk)
+	res, ex, err := takeLinearColors(m, res, carry)
+	return res, ex.Colors, skin, err
+}
+
+// simplifySkinnedPart QEM-simplifies the skinned mesh m with render3d.SimplifySkinnedMesh, which keeps each surviving vertex's joints and weights, interpolates Mesh.Colors, UV2s and the part's vertex colours vc (carried as LinearColors) along collapsed edges and regenerates tangents as SimplifyMesh does.
+func simplifySkinnedPart(m render3d.Mesh, ps *scenemodel.PartSkin, jointCount int, opts render3d.SimplifyOptions, vc []math3d.Vec4) (render3d.Mesh, []math3d.Vec4, *scenemodel.PartSkin, error) {
+	in, carry := withLinearColors(m, vertexExtras{Colors: vc})
+	sk, err := render3d.SimplifySkinnedMesh(skinnedMesh(in, ps, jointCount), opts)
+	if err != nil {
+		return render3d.Mesh{}, nil, nil, err
 	}
-	return out, outVC, &scenemodel.PartSkin{Joints: sm.Joints, Weights: sm.Weights}, nil
+	res, skin := splitSkinnedMesh(sk)
+	res, ex, err := takeLinearColors(m, res, carry)
+	return res, ex.Colors, skin, err
 }
 
 // expandSkin returns ps re-indexed by srcIdx (one entry per new vertex naming its source vertex).

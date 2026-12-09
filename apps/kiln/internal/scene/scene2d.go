@@ -18,28 +18,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// Has3D reports whether doc holds 3D content: an environment, or an object with a camera, light, mesh, model, grid map, terrain, CSG shape, 3D path, Z position, 3D rotation or Z scale. It is the rule NSGo Game's sceneformat uses to tell a 3D scene from a 2D one (sceneDocHas3D in pkg/sceneformat/vcam.go), which it does not export, so kiln keeps a copy (https://github.com/nsgo-dev/nsgo-game/issues/3655); scenes older than version 4 are always 2D.
-func Has3D(doc *sceneformat.SceneDoc) bool {
-	if doc == nil || doc.Version < 4 {
-		return false
-	}
-	if doc.Environment != nil {
-		return true
-	}
-	found := false
-	walkDoc(doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
-		if o.Camera != nil || o.Light != nil || o.Mesh != "" || o.Model != "" ||
-			o.GridMap != "" || o.Terrain != "" || o.CSG != nil || o.Path3D != nil ||
-			o.PosZ != 0 || o.RotX != 0 || o.RotY != 0 || o.RotZ != 0 || o.ScaleZ != nil {
-			found = true
-		}
-	})
-	return found
-}
-
-// Is2D reports whether doc is a 2D scene: one with no 3D content (Has3D) that draws something 2D, a sprite, particle emitter or tilemap, or sets a virtual viewport. A document with neither stays on the 3D path, which reports what it lacks.
+// Is2D reports whether doc is a 2D scene: one with no 3D content (sceneformat.SceneDoc.Has3D, the rule NSGo Game uses to choose its 3D path) that draws something 2D, a sprite, particle emitter or tilemap, or sets a virtual viewport. A document with neither stays on the 3D path, which reports what it lacks.
 func Is2D(doc *sceneformat.SceneDoc) bool {
-	if doc == nil || Has3D(doc) {
+	if doc == nil || doc.Has3D() {
 		return false
 	}
 	if doc.VirtualWidth > 0 || doc.VirtualHeight > 0 || len(doc.Tilemaps) > 0 {
