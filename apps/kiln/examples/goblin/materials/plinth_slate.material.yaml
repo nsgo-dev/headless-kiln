@@ -1,0 +1,6 @@
+type: material
+version: 1
+name: PlinthSlate
+baseColor: '#2c3038'
+roughness: 0.72
+metallic: 0.12
