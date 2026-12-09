@@ -1,0 +1,203 @@
+package cli
+
+import (
+	"encoding/json"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// specTokenBudget is the most tokens (characters / 4) kiln spec may print for one of kiln's own formats, so an agent can learn a format in one cheap call.
+const specTokenBudget = 1500
+
+// kilnFormats are the formats kiln describes itself, with their file suffix and parser.
+var kilnFormats = []struct {
+	name, suffix string
+	parse        func(file string, data []byte) []diag.Diagnostic
+}{
+	{"cad", ".cad.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := cad.Parse(f, d); return ds }},
+	{"sculpt", ".sculpt.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseSculpt(f, d); return ds }},
+	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
+}
+
+// TestSpecBudgetAndCoverage checks each of kiln's formats: its reference fits the token budget and names every key, alias and variant, and its description is consistent.
+func TestSpecBudgetAndCoverage(t *testing.T) {
+	for _, kf := range kilnFormats {
+		f, err := kilnFormat(kf.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := formspec.Spec(f)
+		if n := formspec.Tokens(text); n > specTokenBudget {
+			t.Errorf("kiln spec %s is about %d tokens, over the budget of %d", kf.name, n, specTokenBudget)
+		}
+		if m := formspectest.MissingFromSpec(f); len(m) > 0 {
+			t.Errorf("kiln spec %s never mentions %v", kf.name, m)
+		}
+		if errs := formspectest.CheckFormat(f); len(errs) > 0 {
+			t.Errorf("%s: %s", kf.name, strings.Join(errs, "; "))
+		}
+	}
+}
+
+// formatFile is one authoring file the schema tests validate.
+type formatFile struct {
+	name string
+	data []byte
+}
+
+// formatFiles collects every file of kiln's own formats the repository holds: files under the repository, the init templates, the authoring guide's snippets and each reference's example.
+func formatFiles(t *testing.T) map[string][]formatFile {
+	t.Helper()
+	out := map[string][]formatFile{}
+	add := func(name string, data []byte) {
+		for _, kf := range kilnFormats {
+			if strings.HasSuffix(name, kf.suffix) {
+				out[kf.name] = append(out[kf.name], formatFile{name, data})
+			}
+		}
+	}
+	err := filepath.WalkDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == "node_modules") {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && strings.HasSuffix(path, ".yaml") {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			add(path, data)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tmpl := range []string{"sculpt", "cad"} {
+		files, _, _, err := templateFiles(tmpl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range files {
+			add("init "+tmpl+": "+name, []byte(body))
+		}
+	}
+	for _, b := range parseBlocks(t, authoringDoc) {
+		if b.lang == "yaml" {
+			add("authoring.md:"+strings.Fields(b.marker)[0], []byte(b.body))
+		}
+	}
+	for _, kf := range kilnFormats {
+		f, err := kilnFormat(kf.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		add("kiln spec "+kf.name+kf.suffix, []byte(f.Example))
+	}
+	return out
+}
+
+// TestSchemaValidatesFormatFiles validates every file of kiln's formats in the repository that its parser accepts against the format's JSON Schema, with a small checker for the subset the schemas use, and checks the schema refuses a misspelt key.
+func TestSchemaValidatesFormatFiles(t *testing.T) {
+	files := formatFiles(t)
+	for _, kf := range kilnFormats {
+		schema, err := formatSchema(kf.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checked := 0
+		for _, ff := range files[kf.name] {
+			if ds := kf.parse(ff.name, ff.data); diag.HasErrors(ds) {
+				continue
+			}
+			var doc any
+			if err := yaml.Unmarshal(ff.data, &doc); err != nil {
+				t.Fatalf("%s: %v", ff.name, err)
+			}
+			if errs := formspectest.Validate(schema, doc); len(errs) > 0 {
+				t.Errorf("%s does not match the %s schema:\n%s", ff.name, kf.name, strings.Join(errs, "\n"))
+			}
+			checked++
+		}
+		if checked == 0 {
+			t.Errorf("no %s file was validated", kf.name)
+		}
+		t.Logf("%s: %d files validated", kf.name, checked)
+		var doc any
+		if err := yaml.Unmarshal(files[kf.name][0].data, &doc); err != nil {
+			t.Fatal(err)
+		}
+		doc.(map[string]any)["versoin"] = 1
+		if errs := formspectest.Validate(schema, doc); len(errs) == 0 {
+			t.Errorf("the %s schema accepts the unknown key versoin", kf.name)
+		}
+	}
+}
+
+// TestSpecExamplesBuild builds each reference's example, so the one example an agent sees is a file kiln accepts.
+func TestSpecExamplesBuild(t *testing.T) {
+	t.Chdir(t.TempDir())
+	for _, kf := range kilnFormats {
+		f, err := kilnFormat(kf.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := "example" + kf.suffix
+		if ds := kf.parse(file, []byte(f.Example)); len(ds) > 0 {
+			t.Errorf("kiln spec %s example: %v", kf.name, ds)
+			continue
+		}
+		if kf.name == "assembly" {
+			continue // its parts name files the example does not include
+		}
+		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if code, stdout, stderr := runApp(t, nil, kf.name, file, "-o", kf.name+".glb", "-json"); code != ExitOK {
+			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)
+		}
+	}
+}
+
+// TestSchemaAndSpecCommands checks the commands' arguments: kiln schema still writes the scene schema by default, each format's schema is draft 2020-12 JSON, every spec prints, and an unknown format is a usage error.
+func TestSchemaAndSpecCommands(t *testing.T) {
+	_, def, _ := runApp(t, nil, "schema")
+	_, sc, _ := runApp(t, nil, "schema", "scene")
+	if def == "" || def != sc {
+		t.Error("kiln schema no longer writes the scene schema by default")
+	}
+	for _, name := range formatNames {
+		code, stdout, stderr := runApp(t, nil, "schema", name)
+		var s map[string]any
+		if code != ExitOK || json.Unmarshal([]byte(stdout), &s) != nil {
+			t.Fatalf("kiln schema %s: exit %d, %s", name, code, stderr)
+		}
+		if name != "scene" && s["$schema"] != formspec.SchemaDraft {
+			t.Errorf("kiln schema %s: $schema %v", name, s["$schema"])
+		}
+		if code, stdout, stderr := runApp(t, nil, "spec", name); code != ExitOK || !strings.HasPrefix(stdout, "kiln "+name+": ") {
+			t.Errorf("kiln spec %s: exit %d, %q, %s", name, code, stdout, stderr)
+		}
+	}
+	if code, stdout, _ := runApp(t, nil, "spec"); code != ExitOK || strings.Count(stdout, "\n") != len(formatNames)+1 {
+		t.Errorf("kiln spec: exit %d\n%s", code, stdout)
+	}
+	for _, args := range [][]string{{"spec", "mesh"}, {"schema", "cad", "sculpt"}} {
+		if code, _, _ := runApp(t, nil, args...); code != ExitUsage {
+			t.Errorf("kiln %v: exit %d, want %d", args, code, ExitUsage)
+		}
+	}
+}

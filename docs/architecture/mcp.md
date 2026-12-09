@@ -5,6 +5,7 @@
 ## Tool surface
 
 - Every token of a tool list costs the calling agent context on every turn, so the server exposes four tools with one hand-written schema each instead of one tool per command: `check` (scenes, and `*.cad.yaml`, `*.sculpt.yaml` and `*.assembly.yaml` files, built to a discarded mesh), `inspect`, `build` (the `cad`, `sculpt` and `assemble` commands, chosen by the file's suffix) and `render`. `TestMCPListTools` holds the list under a token budget.
+- Each format's `kiln spec` and `kiln schema` are resources (`kiln://spec/<format>`, `kiln://schema/<format>`) named in the server's instructions rather than tools, so they cost an agent nothing until it reads one.
 - The schemas name only the inputs that change what a tool does: `path`, `text`, `dir`, the outputs and `image`. Every other flag of the underlying command passes through `args`, so new flags need no schema change and cost no tokens until used.
 - Results are the commands' `-json` documents with the indentation removed, so diagnostics keep their file, line, column, field and fix. A nonzero exit sets `isError`; `stderr` is added only then. `render` with `image` also returns the PNG.
 

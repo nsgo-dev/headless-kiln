@@ -582,20 +582,12 @@ func isFacePlanar(m *PolyMesh, f Face, unitNorm Vec3) bool {
 
 // ValidEdgeSelectorKind reports whether kind is a recognized semantic edge selector.
 func ValidEdgeSelectorKind(kind string) bool {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "", "all", "sharp", "vertical", "horizontal", "top_rim", "bottom_rim", "outer_rim":
-		return true
-	default:
-		return false
-	}
+	k := strings.ToLower(strings.TrimSpace(kind))
+	return k == "" || slices.Contains(edgeSelectorKinds, k)
 }
 
 // ValidFaceSelectorKind reports whether kind is a recognized semantic face selector.
 func ValidFaceSelectorKind(kind string) bool {
-	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "", "all", "top", "bottom", "sides", "rim", "cap", "planar", "front", "back", "left", "right", "inner", "outer":
-		return true
-	default:
-		return false
-	}
+	k := strings.ToLower(strings.TrimSpace(kind))
+	return k == "" || slices.Contains(faceSelectorKinds, k)
 }
