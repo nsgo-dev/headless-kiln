@@ -1,0 +1,50 @@
+version: 4
+name: Spin DOF
+environment:
+  sky:
+    kind: gradient
+  ambientIntensity: 0.3
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.6
+        posZ: 3.2
+        rotX: -0.35
+        camera:
+          fov: 45
+          current: true
+          dof:
+            focusDistance: 3
+            maxBlur: 8
+      - id: cam_up
+        "y": 1.6
+        posZ: 3.2
+        rotX: 1.5
+        camera:
+          fov: 45
+      - id: sun
+        "y": 5
+        rotX: -0.9
+        rotY: 0.6
+        light:
+          kind: directional
+          shadows: true
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+        material: materials/ground.material.yaml
+      - id: spinner
+        "y": 0.3
+        children:
+          - id: crate
+            x: 0.7
+            material: materials/red.material.yaml
+            csg:
+              op: union
+            children:
+              - id: crate_box
+                csg:
+                  shape: box
+                  size: [0.5, 0.5, 0.5]
