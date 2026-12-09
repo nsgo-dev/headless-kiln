@@ -155,10 +155,12 @@ const (
 	CodeFitNoImprovement   = "fit-no-improvement"
 
 	// cad
-	CodeCADExpr        = "cad-expr"
-	CodeCADRef         = "cad-ref"
-	CodeCADGeometry    = "cad-geometry"
-	CodeCADNonManifold = "cad-non-manifold"
+	CodeCADExpr         = "cad-expr"
+	CodeCADRef          = "cad-ref"
+	CodeCADGeometry     = "cad-geometry"
+	CodeCADNonManifold  = "cad-non-manifold"
+	CodeCADNoEffect     = "cad-no-effect"
+	CodeCADBevelClamped = "cad-bevel-clamped"
 )
 
 // Diagnostic is one finding. Its JSON form is part of kiln's machine output: fields are only added, never renamed.

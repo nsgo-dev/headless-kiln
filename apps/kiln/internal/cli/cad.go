@@ -192,8 +192,33 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Vertices = asm.Vertices
 		doc.Volume = round4(float32(asm.Volume))
 		doc.SurfaceArea = round4(float32(asm.SurfaceArea))
-		doc.Watertight = asm.Watertight
+		// The exported mesh, welded by position, is the one source of truth for watertightness: the top-level flag, each part's flag and topology always agree, and a part that only breaks once exported fails here.
 		doc.Topology = scene.AnalyzeTopology(sc)
+		doc.Watertight = asm.Watertight
+		exportedWatertight := make(map[string]bool, len(asm.Parts))
+		for _, p := range asm.Parts {
+			wt := p.Topology.Watertight
+			if t, ok := doc.Topology[p.Name]; ok && !t.Watertight {
+				wt = false
+				if p.Topology.Watertight {
+					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+						Severity: diag.Error,
+						Code:     diag.CodeCADNonManifold,
+						Stage:    diag.StageCAD,
+						File:     inPath,
+						Line:     p.Span.Line,
+						Column:   p.Span.Col,
+						Object:   p.Name,
+						Message: fmt.Sprintf("part %q is not watertight once exported (boundary=%d, nonManifold=%d): vertices closer than 0.01 mm merge in the exported mesh",
+							p.Name, t.BoundaryEdges, t.NonManifoldEdges),
+						Fix: "remove features thinner than 0.01 mm, or check the units",
+					})
+				}
+			}
+			exportedWatertight[p.Name] = wt
+			doc.Watertight = doc.Watertight && wt
+		}
+		diag.Sort(doc.Diagnostics)
 
 		if asJSON || critique {
 			craftOpts := cad.CraftsmanshipOptions{}
@@ -224,7 +249,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				Volume:      round4(float32(p.Topology.Volume)),
 				SurfaceArea: round4(float32(p.Topology.SurfaceArea)),
 				Genus:       p.Topology.Genus,
-				Watertight:  p.Topology.Watertight,
+				Watertight:  exportedWatertight[p.Name],
 				Bounds: scene.Box{
 					Min: scene.Vec{round4(float32(p.Bounds.Min.X)), round4(float32(p.Bounds.Min.Y)), round4(float32(p.Bounds.Min.Z))},
 					Max: scene.Vec{round4(float32(p.Bounds.Max.X)), round4(float32(p.Bounds.Max.Y)), round4(float32(p.Bounds.Max.Z))},

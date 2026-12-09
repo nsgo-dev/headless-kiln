@@ -329,7 +329,8 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	for _, t := range splitB {
 		if classifyKeep(t, 1, bvhA, welder, op) {
 			if op == BoolSubtract {
-				// Flip winding of inner cutter triangles for subtraction.
+				// Flip winding of inner cutter triangles for subtraction; the walls a cutter leaves are inner faces.
+				t.Tag = "inner"
 				t.V[1], t.V[2] = t.V[2], t.V[1]
 				t.Normal = t.Normal.Neg()
 				t.SharpEdge[0], t.SharpEdge[2] = t.SharpEdge[2], t.SharpEdge[0]
@@ -387,7 +388,12 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	if rep.Volume <= 0 {
 		return nil, fmt.Errorf("boolean %s produced non-positive volume (%g)", op, rep.Volume)
 	}
-	return out, nil
+	merged := mergeCoplanarTriangles(out)
+	if mrep := merged.CheckTopology(); !mrep.Watertight {
+		return nil, fmt.Errorf("boolean %s: merging coplanar faces broke the mesh (boundary=%d, nonManifold=%d, orientErr=%d)",
+			op, mrep.BoundaryEdges, mrep.NonManifoldEdges, mrep.OrientationErrors)
+	}
+	return merged, nil
 }
 
 func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMesh, error) {
@@ -415,6 +421,9 @@ func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMes
 			out := a.Clone()
 			cav := b.Clone()
 			cav.FlipWinding()
+			for i := range cav.Faces {
+				cav.Faces[i].Tag = "inner"
+			}
 			out.Merge(cav)
 			return out, nil
 		}

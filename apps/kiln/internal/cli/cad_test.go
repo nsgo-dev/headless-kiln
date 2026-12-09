@@ -505,3 +505,57 @@ parts:
 		t.Fatalf("expected line-accurate subtract diagnostic, got %+v", degenRes.Diagnostics)
 	}
 }
+
+// The top-level watertight flag, each part's flag and the welded topology must agree, and a part that only breaks once exported must fail.
+func TestCADWatertightAgreesWithExportedTopology(t *testing.T) {
+	dir := t.TempDir()
+	cases := []struct {
+		name, src string
+		ok        bool
+	}{
+		{"bevel_after_subtract", `version: 1
+parts:
+  - name: block
+    primitive: box
+    size: [2, 1, 2]
+    ops:
+      - op: subtract
+        part: {primitive: cylinder, radius: 0.4, height: 2, segments: 16}
+      - {op: bevel, edges: top_rim, width: 0.1}
+`, true},
+		// A 4 micrometre sheet: closed in millimetres, but its faces merge once welded at 0.01 mm in the exported mesh.
+		{"too_thin", `version: 1
+units: mm
+parts:
+  - name: sheet
+    primitive: box
+    size: [10, 0.004, 10]
+`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(dir, tc.name+".cad.yaml")
+			if err := os.WriteFile(path, []byte(tc.src), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, stdout, _ := runApp(t, nil, "cad", path, "-o", filepath.Join(dir, tc.name+".glb"), "-json")
+			var res cadResult
+			decodeOne(t, stdout, &res)
+			if res.OK != tc.ok || (code == ExitOK) != tc.ok || res.Watertight != tc.ok {
+				t.Fatalf("ok=%v exit=%d watertight=%v, want ok=%v: %+v", res.OK, code, res.Watertight, tc.ok, res.Diagnostics)
+			}
+			for _, p := range res.Parts {
+				topo := res.Topology[p.Name]
+				if p.Watertight != topo.Watertight || topo.Watertight != (topo.BoundaryEdges == 0 && topo.NonManifoldEdges == 0) {
+					t.Fatalf("part %q: watertight %v but topology %+v", p.Name, p.Watertight, topo)
+				}
+				if p.Watertight && !res.Watertight || !p.Watertight && res.Watertight {
+					t.Fatalf("part %q watertight %v contradicts top-level %v", p.Name, p.Watertight, res.Watertight)
+				}
+			}
+			if !tc.ok && (len(res.Diagnostics) == 0 || res.Diagnostics[0].Object == "" || res.Diagnostics[0].Line == 0) {
+				t.Fatalf("want a diagnostic naming the part, got %+v", res.Diagnostics)
+			}
+		})
+	}
+}

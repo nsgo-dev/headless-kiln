@@ -157,7 +157,7 @@ func TestBevelOperators(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			out, err := Bevel(tc.mesh, tc.opts)
+			out, _, err := Bevel(tc.mesh, tc.opts)
 			if err != nil {
 				t.Fatalf("Bevel failed: %v", err)
 			}
@@ -556,7 +556,7 @@ func TestBeveledFlange8Bolts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flange, err := Bevel(box, BevelOptions{
+	flange, _, err := Bevel(box, BevelOptions{
 		Edges:    EdgeSelector{Kind: "vertical"},
 		Width:    5,
 		Segments: 3,
