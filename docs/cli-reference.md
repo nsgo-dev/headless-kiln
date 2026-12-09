@@ -465,7 +465,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln mesh
 
-Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop.
+Run geometry modifiers (repair, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop.
 
 ```sh
 kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -484,6 +484,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
+| `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts |
 | `-smooth N` |  | Taubin volume-preserving smoothing iterations N (0-50) for organic rounding |
 | `-subdivide N` |  | Loop subdivision levels N (1-3) |
 | `-taper axis:factor` |  | linearly taper cross-section along axis:factor (e.g. y:-0.4 narrows top to 60%, y:0.5 flares top to 150%) |

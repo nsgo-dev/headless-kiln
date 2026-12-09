@@ -180,6 +180,9 @@ type PartDecl struct {
 	Internal bool
 	LeftHand bool
 	Chamfer  *bool
+	// File and Repair are a mesh part's model file, relative to the CAD file, and whether to repair it first.
+	File   string
+	Repair bool
 
 	// Transforms.
 	Move   Vec3Expr
@@ -1144,6 +1147,10 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 					p.schemaErr(vn, kf, fmt.Sprintf("axis must be x, y or z, got %q", ax), "")
 				}
 			}
+		case "file":
+			part.File, _ = p.parseString(vn, kf)
+		case "repair":
+			part.Repair, _ = p.parseBool(vn, kf)
 		case "move":
 			hasMove = true
 			part.Move, _ = p.parseVec3Expr(vn, kf)

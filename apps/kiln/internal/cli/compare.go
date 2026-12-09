@@ -787,7 +787,7 @@ func loadCADModel(path, target string, params paramFlag) (compareModel, []diag.D
 	if ods := (cadOverrides{values: params}).apply(parsed, path); len(ods) > 0 {
 		return nil, append(ds, ods...), nil
 	}
-	asm, compDiags := cad.Compile(parsed)
+	asm, compDiags := compileCAD(parsed)
 	ds = append(ds, compDiags...)
 	if diag.HasErrors(ds) || asm == nil {
 		return nil, ds, nil

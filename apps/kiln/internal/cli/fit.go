@@ -367,7 +367,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(cadParams) > fitMaxParams {
 				return usagef("the -vary flags name %d numbers, more than %d; fit a few parameters at a time", len(cadParams), fitMaxParams)
 			}
-			asm, compDiags := cad.Compile(cadDoc)
+			asm, compDiags := compileCAD(cadDoc)
 			doc.Diagnostics = append(doc.Diagnostics, compDiags...)
 			if asm == nil || diag.HasErrors(compDiags) {
 				return a.finish(asJSON, &doc, &doc.result)
@@ -728,7 +728,7 @@ func (e *cadFitEval) eval(values []float64) fitScore {
 	for k, p := range e.params {
 		p.Set(e.doc, values[k])
 	}
-	asm, ds := cad.Compile(e.doc)
+	asm, ds := compileCAD(e.doc)
 	if asm == nil || diag.HasErrors(ds) || asm.Bounds.IsEmpty() {
 		return fitScore{total: math.Inf(1)}
 	}
@@ -751,7 +751,7 @@ func (e *cadFitEval) fullIoU(values []float64) ([]float64, error) {
 	for k, p := range e.params {
 		p.Set(e.doc, values[k])
 	}
-	asm, ds := cad.Compile(e.doc)
+	asm, ds := compileCAD(e.doc)
 	if asm == nil || diag.HasErrors(ds) {
 		return nil, fmt.Errorf("CAD compile failed: %v", ds)
 	}

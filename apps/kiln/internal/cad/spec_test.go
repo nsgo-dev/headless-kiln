@@ -106,6 +106,7 @@ func TestCADSpecPrimitiveDefaults(t *testing.T) {
 		"loft":      "sections: [[[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1]]]",
 		"sweep":     "profile: [[0, 0], [0.1, 0], [0.1, 0.1], [0, 0.1]]\n    path: [[0, 0, 0], [0, 1, 0]]",
 		"text":      "text: Hi",
+		"mesh":      "file: block.stl",
 	}
 	build := func(name, extra string) *CompiledAssembly {
 		t.Helper()
@@ -118,7 +119,7 @@ func TestCADSpecPrimitiveDefaults(t *testing.T) {
 		if len(ds) > 0 {
 			t.Fatalf("%s: %v\n%s", name, ds, src)
 		}
-		asm, ds := Compile(doc)
+		asm, ds := CompileWith(doc, CompileOptions{LoadMesh: meshTestLoader})
 		if len(ds) > 0 || asm == nil {
 			t.Fatalf("%s: %v\n%s", name, ds, src)
 		}

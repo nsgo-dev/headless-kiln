@@ -134,7 +134,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
 
-		asm, compDiags := cad.Compile(parsed)
+		asm, compDiags := compileCAD(parsed)
 		if len(compDiags) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, compDiags...)
 			if diag.HasErrors(compDiags) {
@@ -438,4 +438,9 @@ func cadExportLeakDiagnostic(inPath string, p cad.CompiledPart, topo map[string]
 			p.Name, t.BoundaryEdges, t.NonManifoldEdges),
 		Fix: "remove features thinner than 0.01 mm, or check the units",
 	}, true
+}
+
+// compileCAD compiles doc, reading the files of its mesh parts with scene's model loader.
+func compileCAD(doc *cad.Doc) (*cad.CompiledAssembly, []diag.Diagnostic) {
+	return cad.CompileWith(doc, cad.CompileOptions{LoadMesh: scene.LoadMeshTriangles})
 }

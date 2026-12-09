@@ -23,7 +23,7 @@ import (
 var meshCommand = &command{
 	name:    "mesh",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
+	summary: "Run geometry modifiers (repair, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
 	define:  defineMesh,
 }
 
@@ -75,6 +75,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out           string
 		onlyStr       string
+		repair        bool
 		subdivide     int
 		decimate      float64
 		targetTris    int
@@ -95,6 +96,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to process from a scene file")
+	fs.BoolVar(&repair, "repair", false, "before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts")
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
@@ -378,6 +380,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if len(lodRatios) > 0 {
 			baseRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+				Repair:          repair,
 				SubdivideLevels: subdivide,
 				Organic:         orgOpts,
 				UnwrapUV:        unwrapUV,
@@ -467,6 +470,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		procRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+			Repair:          repair,
 			SubdivideLevels: subdivide,
 			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
