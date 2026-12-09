@@ -468,8 +468,8 @@ func (p *yamlParser) parseVec2Expr(n *yaml.Node, field string) (Vec2Expr, bool) 
 		p.schemaErr(n, field, "expected a 2-element sequence [x, y]", "")
 		return Vec2Expr{}, false
 	}
-	x := p.parseExpr(n.Content[0], loaderr.Path(field, 0))
-	y := p.parseExpr(n.Content[1], loaderr.Path(field, 1))
+	x := p.parseExpr(n.Content[0], loaderr.Join(field, 0))
+	y := p.parseExpr(n.Content[1], loaderr.Join(field, 1))
 	return Vec2Expr{X: x, Y: y, Span: Span{Line: n.Line, Col: n.Column}}, x.Set && y.Set
 }
 
@@ -478,9 +478,9 @@ func (p *yamlParser) parseVec3Expr(n *yaml.Node, field string) (Vec3Expr, bool) 
 		p.schemaErr(n, field, "expected a 3-element sequence [x, y, z]", "")
 		return Vec3Expr{}, false
 	}
-	x := p.parseExpr(n.Content[0], loaderr.Path(field, 0))
-	y := p.parseExpr(n.Content[1], loaderr.Path(field, 1))
-	z := p.parseExpr(n.Content[2], loaderr.Path(field, 2))
+	x := p.parseExpr(n.Content[0], loaderr.Join(field, 0))
+	y := p.parseExpr(n.Content[1], loaderr.Join(field, 1))
+	z := p.parseExpr(n.Content[2], loaderr.Join(field, 2))
 	return Vec3Expr{X: x, Y: y, Z: z, Set: true, Span: Span{Line: n.Line, Col: n.Column}}, x.Set && y.Set && z.Set
 }
 
@@ -491,7 +491,7 @@ func (p *yamlParser) parseProfile2D(n *yaml.Node, field string) []Vec2Expr {
 	}
 	out := make([]Vec2Expr, 0, len(n.Content))
 	for i, elem := range n.Content {
-		if pt, ok := p.parseVec2Expr(elem, loaderr.Path(field, i)); ok {
+		if pt, ok := p.parseVec2Expr(elem, loaderr.Join(field, i)); ok {
 			out = append(out, pt)
 		}
 	}
@@ -513,11 +513,11 @@ func (p *yamlParser) parseParamsMap(n *yaml.Node, field string) []ParamDecl {
 			continue
 		}
 		if seen[name] {
-			p.schemaErr(kn, loaderr.Path(field, name), fmt.Sprintf("duplicate parameter %q", name), "")
+			p.schemaErr(kn, loaderr.Join(field, name), fmt.Sprintf("duplicate parameter %q", name), "")
 			continue
 		}
 		seen[name] = true
-		e := p.parseExpr(vn, loaderr.Path(field, name))
+		e := p.parseExpr(vn, loaderr.Join(field, name))
 		if e.Set {
 			out = append(out, ParamDecl{Name: name, Expr: e, Span: Span{Line: kn.Line, Col: kn.Column}})
 		}
@@ -534,7 +534,7 @@ func (p *yamlParser) parseMaterials(n *yaml.Node, field string) []MaterialDecl {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			kn, vn := n.Content[i], n.Content[i+1]
 			name := strings.TrimSpace(kn.Value)
-			mf := loaderr.Path(field, name)
+			mf := loaderr.Join(field, name)
 			if name == "" {
 				p.schemaErr(kn, field, "material name cannot be empty", "")
 				continue
@@ -550,7 +550,7 @@ func (p *yamlParser) parseMaterials(n *yaml.Node, field string) []MaterialDecl {
 		}
 	case yaml.SequenceNode:
 		for i, elem := range n.Content {
-			mf := loaderr.Path(field, i)
+			mf := loaderr.Join(field, i)
 			if m, ok := p.parseMaterialBody(elem, mf, ""); ok {
 				if m.Name == "" {
 					p.schemaErr(elem, loaderr.Path(mf, "name"), "material needs a name", "")
@@ -579,7 +579,7 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadMaterialObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission")
 			continue
@@ -649,7 +649,7 @@ func (p *yamlParser) parseTemplates(n *yaml.Node, field string) []TemplateDecl {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			kn, vn := n.Content[i], n.Content[i+1]
 			name := strings.TrimSpace(kn.Value)
-			tf := loaderr.Path(field, name)
+			tf := loaderr.Join(field, name)
 			if name == "" {
 				p.schemaErr(kn, field, "template name cannot be empty", "")
 				continue
@@ -665,7 +665,7 @@ func (p *yamlParser) parseTemplates(n *yaml.Node, field string) []TemplateDecl {
 		}
 	case yaml.SequenceNode:
 		for i, elem := range n.Content {
-			tf := loaderr.Path(field, i)
+			tf := loaderr.Join(field, i)
 			if tmpl, ok := p.parseTemplateBody(elem, tf, ""); ok {
 				if tmpl.Name == "" {
 					p.schemaErr(elem, loaderr.Path(tf, "name"), "template needs a name", "")
@@ -694,7 +694,7 @@ func (p *yamlParser) parseTemplateBody(n *yaml.Node, field, mapName string) (Tem
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadTemplateObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown template key %q", key), "allowed keys: params, parts")
 			continue
@@ -713,7 +713,7 @@ func (p *yamlParser) parseTemplateBody(n *yaml.Node, field, mapName string) (Tem
 		}
 	}
 	if len(t.Parts) == 0 {
-		p.schemaErr(n, loaderr.Path(field, "parts"), "template must declare at least one part", "")
+		p.schemaErr(n, loaderr.Join(field, "parts"), "template must declare at least one part", "")
 	}
 	return t, true
 }
@@ -725,7 +725,7 @@ func (p *yamlParser) parseParts(n *yaml.Node, field string) []PartDecl {
 	}
 	out := make([]PartDecl, 0, len(n.Content))
 	for i, elem := range n.Content {
-		if part, ok := p.parsePart(elem, loaderr.Path(field, i)); ok {
+		if part, ok := p.parsePart(elem, loaderr.Join(field, i)); ok {
 			out = append(out, part)
 		}
 	}
@@ -743,7 +743,7 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadPartObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown part key %q", key), formspec.UnknownKeyFix(key, cadPartObj.Keys(), "cad"))
 			continue
@@ -992,7 +992,7 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
-			kf := loaderr.Path(field, key)
+			kf := loaderr.Join(field, key)
 			if !cadOnObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown on key %q", key), "allowed keys: target, face, offset")
 				continue
@@ -1007,10 +1007,10 @@ func (p *yamlParser) parseOn(n *yaml.Node, field string) OnSpec {
 			}
 		}
 		if strings.TrimSpace(spec.Target) == "" {
-			p.schemaErr(n, loaderr.Path(field, "target"), "on placement requires target", "")
+			p.schemaErr(n, loaderr.Join(field, "target"), "on placement requires target", "")
 		}
 		if !validFaceName(spec.Face) {
-			p.schemaErr(n, loaderr.Path(field, "face"), fmt.Sprintf("unknown face %q", spec.Face), "use top, bottom, left, right, front, back, +x, -x, +y, -y, +z or -z")
+			p.schemaErr(n, loaderr.Join(field, "face"), fmt.Sprintf("unknown face %q", spec.Face), "use top, bottom, left, right, front, back, +x, -x, +y, -y, +z or -z")
 		}
 	default:
 		p.schemaErr(n, field, "on must be a target part name or mapping {target, face, offset}", "")
@@ -1027,7 +1027,7 @@ func (p *yamlParser) parseAlign(n *yaml.Node, field string) AlignSpec {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadAlignObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown align key %q", key), "allowed keys: target, x, y, z")
 			continue
@@ -1062,7 +1062,7 @@ func (p *yamlParser) parseAxisAlign(n *yaml.Node, field string) AxisAlignSpec {
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
-			kf := loaderr.Path(field, key)
+			kf := loaderr.Join(field, key)
 			if !cadAxisAlignObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown axis align key %q", key), "allowed keys: target, anchor, to, offset")
 				continue
@@ -1114,7 +1114,7 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadPatternObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown pattern key %q", key), "allowed keys: kind, count, step, center, axis, radius, startAngle, startAngleDeg, angle, angleDeg, rotate")
 			continue
@@ -1160,12 +1160,12 @@ func (p *yamlParser) parsePattern(n *yaml.Node, field string) PatternSpec {
 	}
 	kind := strings.ToLower(strings.TrimSpace(spec.Kind))
 	if !slices.Contains(patternKinds, kind) {
-		p.schemaErr(n, loaderr.Path(field, "kind"), fmt.Sprintf("pattern kind must be linear or radial, got %q", spec.Kind), "")
+		p.schemaErr(n, loaderr.Join(field, "kind"), fmt.Sprintf("pattern kind must be linear or radial, got %q", spec.Kind), "")
 	} else {
 		spec.Kind = kind
 	}
 	if !spec.Count.Set {
-		p.schemaErr(n, loaderr.Path(field, "count"), "pattern requires count", "")
+		p.schemaErr(n, loaderr.Join(field, "count"), "pattern requires count", "")
 	}
 	if spec.StartAngle.Set && spec.StartAngleDeg.Set {
 		p.schemaErr(n, field, "cannot set both startAngle and startAngleDeg", "")
@@ -1183,7 +1183,7 @@ func (p *yamlParser) parseOps(n *yaml.Node, field string) []OpDecl {
 	}
 	out := make([]OpDecl, 0, len(n.Content))
 	for i, elem := range n.Content {
-		if op, ok := p.parseOp(elem, loaderr.Path(field, i)); ok {
+		if op, ok := p.parseOp(elem, loaderr.Join(field, i)); ok {
 			out = append(out, op)
 		}
 	}
@@ -1199,7 +1199,7 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadOpObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown op key %q", key), formspec.UnknownKeyFix(key, cadOpObj.Keys(), "cad"))
 			continue
@@ -1264,30 +1264,30 @@ func (p *yamlParser) parseOp(n *yaml.Node, field string) (OpDecl, bool) {
 	switch op.Op {
 	case "bevel":
 		if !op.Width.Set {
-			p.schemaErr(n, loaderr.Path(field, "width"), "bevel requires width", "")
+			p.schemaErr(n, loaderr.Join(field, "width"), "bevel requires width", "")
 		}
 	case "shell", "solidify":
 		if !op.Thickness.Set {
-			p.schemaErr(n, loaderr.Path(field, "thickness"), op.Op+" requires thickness", "")
+			p.schemaErr(n, loaderr.Join(field, "thickness"), op.Op+" requires thickness", "")
 		}
 	case "inset":
 		if !op.Amount.Set {
-			p.schemaErr(n, loaderr.Path(field, "amount"), "inset requires amount", "")
+			p.schemaErr(n, loaderr.Join(field, "amount"), "inset requires amount", "")
 		}
 	case "extrude":
 		if !op.Distance.Set {
-			p.schemaErr(n, loaderr.Path(field, "distance"), "extrude requires distance", "")
+			p.schemaErr(n, loaderr.Join(field, "distance"), "extrude requires distance", "")
 		}
 	case "subsurf":
 		// levels defaults to 1 if omitted
 	case "union", "subtract", "intersect":
 		if len(op.Parts) == 0 {
-			p.schemaErr(n, loaderr.Path(field, "parts"), op.Op+" requires part: or parts:", "")
+			p.schemaErr(n, loaderr.Join(field, "parts"), op.Op+" requires part: or parts:", "")
 		}
 	case "":
-		p.schemaErr(n, loaderr.Path(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, union, subtract, intersect)", "")
+		p.schemaErr(n, loaderr.Join(field, "op"), "op entry requires op: (bevel, shell, solidify, inset, extrude, subsurf, union, subtract, intersect)", "")
 	default:
-		p.schemaErr(n, loaderr.Path(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, union, subtract or intersect")
+		p.schemaErr(n, loaderr.Join(field, "op"), fmt.Sprintf("unknown op %q", op.Op), "use bevel, shell, solidify, inset, extrude, subsurf, union, subtract or intersect")
 	}
 	return op, true
 }
@@ -1301,7 +1301,7 @@ func (p *yamlParser) parseRegion(n *yaml.Node, field string) RegionSpec {
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		key := kn.Value
-		kf := loaderr.Path(field, key)
+		kf := loaderr.Join(field, key)
 		if !cadRegionObj.Has(key) {
 			p.schemaErr(kn, kf, fmt.Sprintf("unknown region key %q", key), "allowed keys: min, max, minX, maxX, minY, maxY, minZ, maxZ")
 			continue
@@ -1338,13 +1338,13 @@ func (p *yamlParser) parseEdgeSelector(n *yaml.Node, field string) EdgeSelectorD
 		}
 	case yaml.SequenceNode:
 		for i, elem := range n.Content {
-			sel.Union = append(sel.Union, p.parseEdgeSelector(elem, loaderr.Path(field, i)))
+			sel.Union = append(sel.Union, p.parseEdgeSelector(elem, loaderr.Join(field, i)))
 		}
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
-			kf := loaderr.Path(field, key)
+			kf := loaderr.Join(field, key)
 			if !cadEdgeSelObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown edge selector key %q", key), formspec.UnknownKeyFix(key, cadEdgeSelObj.Keys(), "cad"))
 				continue
@@ -1414,13 +1414,13 @@ func (p *yamlParser) parseFaceSelector(n *yaml.Node, field string) FaceSelectorD
 		}
 	case yaml.SequenceNode:
 		for i, elem := range n.Content {
-			sel.Union = append(sel.Union, p.parseFaceSelector(elem, loaderr.Path(field, i)))
+			sel.Union = append(sel.Union, p.parseFaceSelector(elem, loaderr.Join(field, i)))
 		}
 	case yaml.MappingNode:
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			kn, vn := n.Content[i], n.Content[i+1]
 			key := kn.Value
-			kf := loaderr.Path(field, key)
+			kf := loaderr.Join(field, key)
 			if !cadFaceSelObj.Has(key) {
 				p.schemaErr(kn, kf, fmt.Sprintf("unknown face selector key %q", key), formspec.UnknownKeyFix(key, cadFaceSelObj.Keys(), "cad"))
 				continue

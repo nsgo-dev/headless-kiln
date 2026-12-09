@@ -149,7 +149,7 @@ func TestCADSpecPrimitiveDefaults(t *testing.T) {
 func TestUnknownPartKeyFix(t *testing.T) {
 	src := "version: 1\nparts:\n  - name: a\n    primitive: box\n    width: 1\n    heigth: 1\n    depth: 1\n"
 	_, ds := Parse("a.cad.yaml", []byte(src))
-	if len(ds) == 0 || ds[0].Line != 6 || ds[0].Column != 5 || ds[0].Message != `unknown part key "heigth"` || ds[0].Fix != `did you mean "height"?` {
+	if len(ds) == 0 || ds[0].Line != 6 || ds[0].Column != 5 || ds[0].Message != `unknown part key "heigth"` || ds[0].Fix != `did you mean "height"?` || ds[0].Field != "parts[0].heigth" {
 		t.Fatalf("got %v", ds)
 	}
 }

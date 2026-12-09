@@ -98,7 +98,7 @@ func (w *strictWalker) walk(n *yaml.Node, t reflect.Type, field string) {
 	case reflect.Slice:
 		if n.Kind == yaml.SequenceNode {
 			for i, e := range n.Content {
-				w.walk(e, t.Elem(), loaderr.Path(field, i))
+				w.walk(e, t.Elem(), loaderr.Join(field, i))
 			}
 		}
 	case reflect.Array:
@@ -118,7 +118,7 @@ func (w *strictWalker) walk(n *yaml.Node, t reflect.Type, field string) {
 			}
 		}
 		for i, e := range n.Content {
-			w.walk(e, t.Elem(), loaderr.Path(field, i))
+			w.walk(e, t.Elem(), loaderr.Join(field, i))
 		}
 	}
 }
@@ -140,7 +140,7 @@ func (w *strictWalker) mapping(n *yaml.Node, field string, lookup func(string) (
 			}
 			continue
 		}
-		kf := loaderr.Path(field, kn.Value)
+		kf := loaderr.Join(field, kn.Value)
 		t, ok := lookup(kn.Value)
 		if !ok {
 			w.schemaErr(kn, kf, fmt.Sprintf("unknown key %q", kn.Value), formspec.UnknownKeyFix(kn.Value, known, w.format))
