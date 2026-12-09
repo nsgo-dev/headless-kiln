@@ -64,7 +64,7 @@ kiln assets setup
 
 `key set` prints where to get the key and, at a terminal, offers to open that page (`-open` opens it without asking, `-no-open` never asks); it then reads the key without echoing it, or one line of stdin when stdin is not a terminal. It never takes the key as an argument. The key is checked with the library before it is saved, to the system keychain, or, where there is none, to `credentials.yaml` in kiln's user config directory as plain text readable only by you. `key list` shows at most a key's last four characters and where it came from. `setup` walks through every library that takes a key.
 
-An environment variable wins over the keychain, and the keychain over the file. When a search or `get` at a terminal needs a key that is not set, kiln offers to set it up on the spot; declining is remembered in `assets-state.yaml` and not asked again. `-json` runs, CI and `kiln mcp` never prompt: they report the missing key in `needsKey`, with its page and the command a person runs.
+An environment variable wins over the keychain, and the keychain over the file. When a search or `get` at a terminal needs a key that is not set, kiln offers to set it up on the spot; declining is remembered in `assets-state.yaml` and not asked again. `-json` runs and CI never prompt: they report the missing key in `needsKey`, with its page and the command a person runs.
 
 ## Cache
 

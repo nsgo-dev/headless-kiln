@@ -80,7 +80,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
-| `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views`、`compare`、`fit`、`export` 和 `assets` 作为 MCP 工具提供。 |
+| `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views` 和 `compare` 作为 MCP 工具提供。 |
 | `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
@@ -91,7 +91,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
 ```
 
-要让智能体以 MCP 工具使用 kiln，把 `kiln mcp` 加进客户端的 MCP 配置。每个工具接受文件路径 `path` 或内联 YAML `text`，以 `dir` 作为解析相对路径的工作目录，命令的其他参数放在 `args` 中，返回该命令的 `-json` 文档；`render`、`views` 和 `compare` 还能直接返回 PNG 图像，`build` 能返回预览图，`views`、`compare`、`fit` 和 `export` 只接受 `path` 不接受 `text`，`assets` 只接受 `dir` 和 `args`。各格式的 `kiln spec` 与 `kiln schema` 以资源 `kiln://spec/<format>` 和 `kiln://schema/<format>` 提供。
+没有 shell 的智能体可把 `kiln mcp` 加进客户端的 MCP 配置；它只提供编写、查看和与参考图比对的循环，其余命令只在 CLI 中提供。每个工具接受文件路径 `path` 或内联 YAML `text`，以 `dir` 作为解析相对路径的工作目录，命令的其他参数放在 `args` 中，返回该命令的 `-json` 文档；`render`、`views` 和 `compare` 还能直接返回 PNG 图像，`build` 能返回预览图，`views` 和 `compare` 只接受 `path` 不接受 `text`。各格式的 `kiln spec` 与 `kiln schema` 以资源 `kiln://spec/<format>` 和 `kiln://schema/<format>` 提供。
 
 ```json
 {

@@ -1,6 +1,6 @@
 ### Added
 
-- Serve `views`, `compare`, `fit` and `export` as `kiln mcp` tools, with the views sheet and compare overlay returned as images on `image` (#109 by @houko).
+- Serve `views` and `compare` as `kiln mcp` tools, with the views sheet and compare overlay returned as images on `image` (#109 by @houko).
 - Return the `build` tool's `preview` PNG as an image (#109 by @houko).
 
 ### Changed

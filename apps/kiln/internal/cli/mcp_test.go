@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// mcpSchemaTokenBudget bounds the tool list an agent pays for in context, at about 4 characters a token. It was 800 for the four file tools, which use about 785; the assets tool adds about 95, and views, compare, fit and export, which take no inline text, about 485.
-const mcpSchemaTokenBudget = 1400
+// mcpSchemaTokenBudget bounds the tool list, at about 4 characters a token, which every MCP session pays for in context. kiln mcp serves only the author, look and compare-to-reference loop for clients without a shell; every other command stays CLI-only, so a new tool or schema property has to be part of that loop and fit under this budget rather than raise it.
+const mcpSchemaTokenBudget = 900
 
 // mcpSession connects a client to kiln mcp's server over the SDK's in-memory transport; each tool call runs the test binary as kiln.
 func mcpSession(t *testing.T) *mcp.ClientSession {
@@ -64,7 +64,7 @@ func TestMCPListTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	if want := []string{"assets", "build", "check", "compare", "export", "fit", "inspect", "render", "views"}; !slices.Equal(names, want) {
+	if want := []string{"build", "check", "compare", "inspect", "render", "views"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
 	data, err := json.Marshal(res.Tools)
@@ -208,7 +208,7 @@ func assertImageContent(t *testing.T, res *mcp.CallToolResult, path string) {
 	}
 }
 
-// TestMCPReferenceLoop compares a sculpt with a reference it is too small for, fits it, and compares the fitted copy, all through the MCP tools.
+// TestMCPReferenceLoop compares a sculpt with a reference it is too small for, edits it as the regions point, and compares the edited copy, closing the loop through compare alone.
 func TestMCPReferenceLoop(t *testing.T) {
 	cs := mcpSession(t)
 	sculpt, _ := fitFixture(t, "front")
@@ -223,26 +223,22 @@ func TestMCPReferenceLoop(t *testing.T) {
 	}
 	assertImageContent(t, res, filepath.Join(dir, before.File))
 
-	res, text = callTool(t, cs, "fit", map[string]any{"path": "ball.sculpt.yaml", "dir": dir, "args": []string{"-ref", "ball.reference.yaml", "-vary", "primitives[0].pos:0.2", "-vary", "primitives[0].radius:0.1", "-o", "fitted.sculpt.yaml"}})
-	var fit fitResult
-	if err := json.Unmarshal([]byte(text), &fit); err != nil || res.IsError || !fit.OK || fit.Output != "fitted.sculpt.yaml" {
-		t.Fatalf("isError %v, %v: %s", res.IsError, err, text)
-	}
-	res, text = callTool(t, cs, "compare", map[string]any{"path": "fitted.sculpt.yaml", "dir": dir, "args": []string{"ball.reference.yaml"}})
+	writeTestFile(t, filepath.Join(dir, "edited.sculpt.yaml"), "version: 1\nresolution: 48\nprimitives:\n  - {shape: sphere, pos: [0.1, 0, 0], radius: 0.3}\n")
+	res, text = callTool(t, cs, "compare", map[string]any{"path": "edited.sculpt.yaml", "dir": dir, "args": []string{"ball.reference.yaml"}})
 	var after compareResult
 	if err := json.Unmarshal([]byte(text), &after); err != nil || res.IsError || len(after.Views) != 1 || len(res.Content) != 1 {
 		t.Fatalf("isError %v, %v, %d contents: %s", res.IsError, err, len(res.Content), text)
 	}
 	if after.Views[0].IoU < 0.9 {
-		t.Errorf("fitted iou %v, want at least 0.9", after.Views[0].IoU)
+		t.Errorf("edited iou %v, want at least 0.9", after.Views[0].IoU)
 	}
-	if res, text := callTool(t, cs, "fit", map[string]any{"path": "x.sculpt.yaml", "text": "version: 1\n"}); !res.IsError || !strings.Contains(text, "takes a path, not text") {
-		t.Errorf("fit with text: isError %v, %q", res.IsError, text)
+	if res, text := callTool(t, cs, "compare", map[string]any{"path": "x.sculpt.yaml", "text": "version: 1\n"}); !res.IsError || !strings.Contains(text, "takes a path, not text") {
+		t.Errorf("compare with text: isError %v, %q", res.IsError, text)
 	}
 }
 
-// TestMCPViewsExport renders a scene's views sheet back as an image and exports the scene as a GLB.
-func TestMCPViewsExport(t *testing.T) {
+// TestMCPViews renders a scene's views sheet back as an image.
+func TestMCPViews(t *testing.T) {
 	cs := mcpSession(t)
 	scene, err := filepath.Abs(spinScene)
 	if err != nil {
@@ -255,14 +251,6 @@ func TestMCPViewsExport(t *testing.T) {
 		t.Fatalf("isError %v, %v: %s", res.IsError, err, text)
 	}
 	assertImageContent(t, res, filepath.Join(dir, views.File))
-
-	res, text = callTool(t, cs, "export", map[string]any{"path": scene, "dir": dir, "args": []string{"-o", "spin.glb"}})
-	if res.IsError || !strings.Contains(text, `"ok":true`) {
-		t.Fatalf("isError %v: %s", res.IsError, text)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "spin.glb")); err != nil {
-		t.Error(err)
-	}
 }
 
 func TestMCPCallErrors(t *testing.T) {

@@ -468,27 +468,3 @@ func TestAssetsThumb(t *testing.T) {
 		t.Errorf("thumb requests %+v", q)
 	}
 }
-
-func TestMCPAssets(t *testing.T) {
-	home := t.TempDir()
-	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "AppData", "POLYPIZZA_API_KEY", "CI"} {
-		t.Setenv(k, "")
-	}
-	t.Setenv("HOME", home)
-	cs := mcpSession(t)
-	res, text := callTool(t, cs, "assets", map[string]any{"args": []string{"sources"}})
-	var doc sourcesResult
-	if err := json.Unmarshal([]byte(text), &doc); err != nil || res.IsError || len(doc.Sources) != len(assets.Sources()) {
-		t.Fatalf("sources: %v %s", err, text)
-	}
-	res, text = callTool(t, cs, "assets", map[string]any{"args": []string{"search", "dog", "-source", "polypizza"}})
-	var found assetsSearchResult
-	if err := json.Unmarshal([]byte(text), &found); err != nil || !res.IsError || len(found.NeedsKey) != 1 || found.NeedsKey[0].Command != "kiln assets key set polypizza" {
-		t.Errorf("search without a key: %v %s", err, text)
-	}
-	for _, args := range []map[string]any{{"args": []string{"key", "list"}}, {"args": []string{"key", "set", "polypizza"}}, {"args": []string{"setup"}}, {"args": []string{"sources"}, "path": "x"}} {
-		if res, text := callTool(t, cs, "assets", args); !res.IsError {
-			t.Errorf("%v was served: %s", args, text)
-		}
-	}
-}
