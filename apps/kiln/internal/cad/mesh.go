@@ -239,12 +239,12 @@ type TopologyReport struct {
 	Shells            int     `json:"shells"`
 }
 
-// topoWeldEps is the distance within which CheckTopology treats two vertices as one point.
+// topoWeldEps is the distance within which CheckTopology treats two vertices as one point, for a mesh at the normalized size of normScale; it scales with the mesh, as the boolean engine's tolerances do.
 const topoWeldEps = 1e-7
 
-// weldedVerts maps every vertex of m to the lowest-indexed vertex within topoWeldEps of it, so two vertices at one position count as one.
+// weldedVerts maps every vertex of m to the lowest-indexed vertex within topoWeldEps of it, scaled to m's size, so two vertices at one position count as one.
 func (m *PolyMesh) weldedVerts() []int {
-	w := newPointWelder(topoWeldEps)
+	w := newPointWelder(topoWeldEps / normScale(m.Bounds()))
 	firstOf := make(map[int]int, len(m.Verts))
 	canon := make([]int, len(m.Verts))
 	for i, p := range m.Verts {

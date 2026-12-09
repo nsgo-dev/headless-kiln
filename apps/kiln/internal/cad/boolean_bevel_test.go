@@ -1,7 +1,9 @@
 package cad
 
 import (
+	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -382,5 +384,64 @@ parts:
 				t.Fatalf("volume %.9g, want %.9g", rep.Volume, want)
 			}
 		})
+	}
+}
+
+// TestBooleanToleranceFollowsScale cuts four holes in a plate modelled in metres, one subtract at a time and in one batch, and again in millimetres. The engine's tolerances once were absolute, so the metre plate came out non-manifold while the millimetre one was fine; both must now be watertight with the same volume, and a power-of-two rescale must give exactly the rescaled solid.
+func TestBooleanToleranceFollowsScale(t *testing.T) {
+	plate := func(units string, s float64, batch bool) string {
+		f := func(x float64) string { return strconv.FormatFloat(x*s, 'g', -1, 64) }
+		var b strings.Builder
+		fmt.Fprintf(&b, "version: 1\nunits: %s\nparts:\n  - name: plate\n    primitive: box\n    size: [%s, %s, %s]\n    ops:\n", units, f(0.08), f(0.002), f(0.05))
+		holes := [][2]float64{{-0.03, -0.02}, {0.03, -0.02}, {-0.03, 0.02}, {0.03, 0.02}}
+		if batch {
+			b.WriteString("      - op: subtract\n        parts:\n")
+		}
+		for _, h := range holes {
+			tool := fmt.Sprintf("{primitive: cylinder, radius: %s, height: %s, move: [%s, 0, %s]}", f(0.004), f(0.02), f(h[0]), f(h[1]))
+			if batch {
+				fmt.Fprintf(&b, "          - %s\n", tool)
+			} else {
+				fmt.Fprintf(&b, "      - op: subtract\n        part: %s\n", tool)
+			}
+		}
+		return b.String()
+	}
+	want := 0.08*0.002*0.05 - 4*0.002*regularPolygonArea(32, 0.004)
+	for _, batch := range []bool{false, true} {
+		for _, u := range []struct {
+			units string
+			scale float64
+		}{{"m", 1}, {"mm", 1000}} {
+			asm, ds := compileSrc(t, plate(u.units, u.scale, batch))
+			if diag.HasErrors(ds) || asm == nil {
+				t.Fatalf("batch %v, %s: %+v", batch, u.units, ds)
+			}
+			if got := asm.Volume; math.Abs(got-want) > 1e-9*want {
+				t.Errorf("batch %v, %s: volume %.12g m³, want %.12g", batch, u.units, got, want)
+			}
+		}
+	}
+
+	a, _ := Box(0.08, 0.002, 0.05)
+	b, _ := Cylinder(0.004, 0.02, 32)
+	b.Translate(Vec3{0.03, 0, 0.02})
+	small, err := Boolean(a, b, BoolSubtract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Transform(Mat4Scale(Vec3{1024, 1024, 1024}))
+	b.Transform(Mat4Scale(Vec3{1024, 1024, 1024}))
+	big, err := Boolean(a, b, BoolSubtract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(small.Verts) != len(big.Verts) {
+		t.Fatalf("rescaled operands give %d vertices, not %d", len(big.Verts), len(small.Verts))
+	}
+	for i, v := range small.Verts {
+		if v.Scale(1024) != big.Verts[i] {
+			t.Fatalf("vertex %d: %v scaled by 1024 is not %v", i, v, big.Verts[i])
+		}
 	}
 }

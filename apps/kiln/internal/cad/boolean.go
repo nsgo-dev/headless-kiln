@@ -18,6 +18,66 @@ const (
 
 // Boolean performs a BVH-accelerated watertight manifold CSG boolean between a and b.
 func Boolean(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
+	return normalizedBoolean(a, []*PolyMesh{b}, op, booleanPair)
+}
+
+// BooleanBatch applies op between a and a slice of tool meshes bs.
+// Mutually disjoint tool meshes (such as bolt-hole rings or vent arrays) are
+// batched into a single BVH-accelerated boolean pass to avoid repeated
+// re-triangulation and keep topology clean.
+func BooleanBatch(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) {
+	return normalizedBoolean(a, bs, op, booleanBatch)
+}
+
+// normalizedBoolean runs run on copies of a and bs scaled by the power of two that brings their combined bounds to normalized size, and scales the result back. The engine's tolerances are absolute, so this makes them relative to the operands: a part modelled in metres gets the same result as in millimetres. A power of two scales exactly, so vertices come back where they would be without it.
+func normalizedBoolean(a *PolyMesh, bs []*PolyMesh, op BooleanOp, run func(*PolyMesh, []*PolyMesh, BooleanOp) (*PolyMesh, error)) (*PolyMesh, error) {
+	if a == nil || len(a.Faces) == 0 {
+		return run(a, bs, op)
+	}
+	bb := a.Bounds()
+	for _, b := range bs {
+		if b != nil && len(b.Faces) > 0 {
+			bb.ExpandBox(b.Bounds())
+		}
+	}
+	s := normScale(bb)
+	if s == 1 {
+		return run(a, bs, op)
+	}
+	scale := func(m *PolyMesh, f float64) *PolyMesh {
+		if m == nil {
+			return nil
+		}
+		c := m.Clone()
+		c.Transform(Mat4Scale(Vec3{f, f, f}))
+		return c
+	}
+	sb := make([]*PolyMesh, len(bs))
+	for i, b := range bs {
+		sb[i] = scale(b, s)
+	}
+	out, err := run(scale(a, s), sb, op)
+	if err != nil {
+		return nil, err
+	}
+	out.Transform(Mat4Scale(Vec3{1 / s, 1 / s, 1 / s}))
+	return out, nil
+}
+
+// normScale is the power of two that scales bounds b to a largest extent in [32, 64), the size the boolean engine's and CheckTopology's absolute tolerances are set for, or 1 for empty or degenerate bounds.
+func normScale(b BBox) float64 {
+	sz := b.Size()
+	e := max(sz.X, sz.Y, sz.Z)
+	if b.IsEmpty() || !(e > 0) || math.IsInf(e, 0) {
+		return 1
+	}
+	_, exp := math.Frexp(e)
+	return math.Ldexp(1, 6-exp)
+}
+
+// booleanPair is Boolean on operands already at normalized size.
+func booleanPair(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) {
+	b := bs[0]
 	if a == nil || len(a.Faces) == 0 {
 		return nil, fmt.Errorf("boolean %s: left mesh is empty", op)
 	}
@@ -30,11 +90,8 @@ func Boolean(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	return booleanCore(a, b, op)
 }
 
-// BooleanBatch applies op between a and a slice of tool meshes bs.
-// Mutually disjoint tool meshes (such as bolt-hole rings or vent arrays) are
-// batched into a single BVH-accelerated boolean pass to avoid repeated
-// re-triangulation and keep topology clean.
-func BooleanBatch(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) {
+// booleanBatch is BooleanBatch on operands already at normalized size.
+func booleanBatch(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	if a == nil || len(a.Faces) == 0 {
 		return nil, fmt.Errorf("boolean %s: target mesh is empty", op)
 	}
@@ -51,13 +108,13 @@ func BooleanBatch(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) 
 		return nil, fmt.Errorf("boolean %s: tool mesh list is empty", op)
 	}
 	if len(nonEmpty) == 1 {
-		return Boolean(a, nonEmpty[0], op)
+		return booleanPair(a, nonEmpty[:1], op)
 	}
 
 	if op == BoolIntersect {
 		cur := a.Clone()
 		for i, b := range nonEmpty {
-			next, err := Boolean(cur, b, BoolIntersect)
+			next, err := booleanPair(cur, []*PolyMesh{b}, BoolIntersect)
 			if err != nil {
 				return nil, fmt.Errorf("intersect[%d]: %w", i, err)
 			}
@@ -103,7 +160,7 @@ func BooleanBatch(a *PolyMesh, bs []*PolyMesh, op BooleanOp) (*PolyMesh, error) 
 		for _, idx := range bt.indices {
 			combined.Merge(nonEmpty[idx])
 		}
-		next, err := Boolean(cur, combined, op)
+		next, err := booleanPair(cur, []*PolyMesh{combined}, op)
 		if err != nil {
 			return nil, fmt.Errorf("boolean %s batch %d: %w", op, bi, err)
 		}
