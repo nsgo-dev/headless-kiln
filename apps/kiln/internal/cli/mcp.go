@@ -73,7 +73,7 @@ var (
 var mcpTools = []mcpTool{
 	{
 		name: "check",
-		desc: "Check a scene (args: -anim, -budget), *.cad.yaml, *.sculpt.yaml or *.assembly.yaml. Returns kiln's JSON: ok, diagnostics with file, line, message, fix.",
+		desc: "Check a scene (args: -anim, -budget, -print fdm|sla|sls), *.cad.yaml, *.sculpt.yaml or *.assembly.yaml. Returns kiln's JSON: ok, diagnostics with file, line, message, fix.",
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
 			kind := mcpKind(file)
 			if kind == "check" {
@@ -92,7 +92,7 @@ var mcpTools = []mcpTool{
 	},
 	{
 		name: "inspect",
-		desc: "Inspect a scene: JSON counts, bounds, camera, lights, islands, diagnostics; args add -nodes, -skins, -topology, -anim, -pick, -measure, -contacts, -section, -thickness. A *.cad.yaml, *.sculpt.yaml or *.assembly.yaml takes only -measure, -contacts, -section, -thickness, -topology.",
+		desc: "Inspect a scene: JSON counts, bounds, camera, lights, islands, diagnostics; args add -nodes, -skins, -topology, -anim, -pick, -measure, -contacts, -section, -thickness, -print fdm|sla|sls. A *.cad.yaml, *.sculpt.yaml, *.assembly.yaml, .glb, .obj or .stl takes only -measure, -contacts, -section, -thickness, -print, -topology.",
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
 			return append([]string{"inspect", file, "-json"}, in.Args...), "", nil
 		},

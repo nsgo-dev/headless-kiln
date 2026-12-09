@@ -929,7 +929,12 @@ func loadStandaloneCompareModel(inPath, target string) (compareModel, []diag.Dia
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return nil, ds, nil
 	}
-	// If the model contains named child nodes (e.g. a multi-part .glb), attribute drawables to those node names.
+	nameModelNodes(sc)
+	return newSceneCompareModel(inPath, sc, target, ds)
+}
+
+// nameModelNodes attributes the drawables of an imported model to their named child nodes, so a multi-part .glb has one object per part.
+func nameModelNodes(sc *scene.Scene) {
 	for _, d := range sc.Built.Drawables {
 		if d == nil || d.Node == nil || d.Node.Name == "" {
 			continue
@@ -944,7 +949,6 @@ func loadStandaloneCompareModel(inPath, target string) (compareModel, []diag.Dia
 			}
 		}
 	}
-	return newSceneCompareModel(inPath, sc, target, ds)
 }
 
 func newSceneCompareModel(path string, sc *scene.Scene, target string, ds []diag.Diagnostic) (compareModel, []diag.Diagnostic, error) {

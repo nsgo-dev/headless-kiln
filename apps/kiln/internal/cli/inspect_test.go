@@ -355,15 +355,10 @@ func TestRefusesOtherKilnFiles(t *testing.T) {
 	}
 }
 
-// TestInspectRefusesModelFile checks that passing a model file where a scene is expected is a usage error that names kiln import, not a YAML parse error.
+// TestInspectRefusesModelFile checks that passing a model file to render, which needs a scene, is a usage error that names kiln import, not a YAML parse error; inspect and check measure the model itself.
 func TestInspectRefusesModelFile(t *testing.T) {
-	for _, cmd := range []string{"inspect", "check", "render"} {
-		code, _, stderr := runCapture(t, cmd, "rig.glb", "-o", filepath.Join(t.TempDir(), "a.png"))
-		if cmd != "render" {
-			code, _, stderr = runCapture(t, cmd, "rig.glb")
-		}
-		if code != ExitUsage || !strings.Contains(stderr, "kiln import") {
-			t.Errorf("kiln %s rig.glb: exit %d, stderr %q; want a usage error naming kiln import", cmd, code, stderr)
-		}
+	code, _, stderr := runCapture(t, "render", "rig.glb", "-o", filepath.Join(t.TempDir(), "a.png"))
+	if code != ExitUsage || !strings.Contains(stderr, "kiln import") {
+		t.Errorf("kiln render rig.glb: exit %d, stderr %q; want a usage error naming kiln import", code, stderr)
 	}
 }

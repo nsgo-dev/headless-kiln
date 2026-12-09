@@ -67,8 +67,8 @@ Every command but `mcp` accepts `-json` and prints exactly one JSON document to 
 | Command | Purpose |
 | --- | --- |
 | `init` | Scaffold a `character`, `prop`, `scene` or `sculpt` project. |
-| `check` | Validate scenes, animations, game-asset budgets, clearances and wall thickness; exits 1 on errors. |
-| `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, skins and topology of scenes, sculpts, CAD models and assemblies. |
+| `check` | Validate scenes, animations, game-asset budgets, clearances, wall thickness and 3D printability for FDM, SLA or SLS; exits 1 on errors. |
+| `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, printability, skins and topology of scenes, sculpts, CAD models, assemblies and imported models. |
 | `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |

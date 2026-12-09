@@ -1,0 +1,196 @@
+package cli
+
+import (
+	"image/png"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// teeCAD is a 40 mm T, its bar 10 mm thick on a 10 mm stem, with a 1 mm hole across one arm.
+const teeCAD = `version: 1
+name: tee
+units: mm
+parts:
+  - name: tee
+    primitive: box
+    size: [10, 30, 10]
+    align:
+      y: {anchor: min, to: 0}
+    ops:
+      - op: union
+        part:
+          primitive: box
+          size: [40, 10, 10]
+          move: [0, 18, 0]
+      - op: subtract
+        part:
+          primitive: cylinder
+          radius: 0.5
+          height: 12
+          segments: 16
+          rot: [90, 0, 0]
+          move: [12, 18, 0]
+`
+
+func TestCheckPrintTeeOnPartLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tee.cad.yaml")
+	writeFile(t, path, teeCAD)
+	code, stdout, _ := runCapture(t, "check", path, "-print", "fdm")
+	if code != ExitFailed {
+		t.Fatalf("check -print fdm: exit %d, want 1\n%s", code, stdout)
+	}
+	for _, want := range []string{
+		path + `:5:5: error print-hole-too-small: "tee" has a hole 0.000981 m across`,
+		path + `:5:5: warning print-needs-support: "tee" needs 0.000307071 m2 of fdm support printed with +y up, in 3 areas`,
+		"fix: print with +z up (-print-up +z), which needs 0 m2 of support",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("check output lacks %q:\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "print-not-watertight") || strings.Contains(stdout, "print-too-large") {
+		t.Fatalf("closed T within the build volume reported:\n%s", stdout)
+	}
+	// SLA keeps a 1 mm hole open; only supports remain, a warning.
+	if code, stdout, _ := runCapture(t, "check", path, "-print", "sla"); code != ExitOK || !strings.Contains(stdout, "print-needs-support") {
+		t.Fatalf("check -print sla: exit %d\n%s", code, stdout)
+	}
+}
+
+func TestInspectPrintTeeAutoOrientation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "tee.cad.yaml")
+	writeFile(t, path, teeCAD)
+	heat := filepath.Join(dir, "out", "tee-print.png")
+	code, stdout, stderr := runCapture(t, "inspect", path, "-print", "fdm", "-print-up", "auto", "-print-heatmap", heat, "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect: exit %d, stderr=%s", code, stderr)
+	}
+	var doc inspectResult
+	decodeOne(t, stdout, &doc)
+	p := doc.Print
+	if p == nil || p.Up != "+z" || p.SupportArea != 0 || !p.Fits || p.Rotate == nil || p.Rotate.Degrees != 90 {
+		t.Fatalf("print = %+v, want the T laid flat with +z up", p)
+	}
+	if p.Process.Name != "fdm" || p.Process.MaxOverhang != 45 || len(p.Orientations) != 18 || p.Orientations[0].Up != "+z" {
+		t.Fatalf("process %+v, %d orientations", p.Process, len(p.Orientations))
+	}
+	var upright *printOrientationInfo
+	for i := range p.Orientations {
+		if p.Orientations[i].Up == "+y" {
+			upright = &p.Orientations[i]
+		}
+	}
+	if upright == nil || math.Abs(upright.SupportArea-0.000307071) > 1e-9 {
+		t.Fatalf("upright T orientation %+v", upright)
+	}
+	part := p.Parts[0]
+	if !part.Watertight || part.Hole == nil || math.Abs(part.Hole.Size-0.001) > 5e-5 || part.Pin != nil || part.Wall.Samples == 0 {
+		t.Fatalf("part = %+v", part)
+	}
+	f, err := os.Open(heat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 960 || b.Dy() != 480 || p.Heatmap != heat {
+		t.Fatalf("heatmap %v at %q", b, p.Heatmap)
+	}
+}
+
+func TestCheckPrintThinTubeAndImportedModel(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sleeve.cad.yaml")
+	writeFile(t, path, `version: 1
+name: sleeve
+units: mm
+parts:
+  - name: sleeve
+    primitive: pipe
+    outerRadius: 10
+    innerRadius: 9.6
+    height: 30
+    segments: 64
+`)
+	code, stdout, _ := runCapture(t, "check", path, "-print", "fdm")
+	if code != ExitFailed || !strings.Contains(stdout, path+`:5:5: error wall-too-thin: "sleeve" has a wall 0.0004`) {
+		t.Fatalf("check -print fdm: exit %d\n%s", code, stdout)
+	}
+	// -min-wall overrides the process's 0.8 mm.
+	if code, stdout, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", "0.0003"); code != ExitOK {
+		t.Fatalf("check -print fdm -min-wall 0.0003: exit %d\n%s", code, stdout)
+	}
+
+	stl := filepath.Join(dir, "sleeve.stl")
+	if code, _, stderr := runCapture(t, "cad", path, "-o", stl); code != ExitOK {
+		t.Fatalf("cad: exit %d, stderr=%s", code, stderr)
+	}
+	code, stdout, _ = runCapture(t, "check", stl, "-print", "fdm")
+	if code != ExitFailed || !strings.Contains(stdout, stl+`: error wall-too-thin:`) {
+		t.Fatalf("check sleeve.stl -print fdm: exit %d\n%s", code, stdout)
+	}
+	code, stdout, stderr := runCapture(t, "inspect", stl, "-print", "fdm", "-json")
+	if code != ExitOK {
+		t.Fatalf("inspect sleeve.stl: exit %d, stderr=%s", code, stderr)
+	}
+	var doc inspectResult
+	decodeOne(t, stdout, &doc)
+	if doc.Print == nil || len(doc.Print.Parts) != 1 || !doc.Print.Parts[0].Watertight || doc.Print.Parts[0].Wall.Min > 0.00041 {
+		t.Fatalf("print = %+v", doc.Print)
+	}
+}
+
+func TestCheckPrintOversizeSceneAndClearance(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "spatial.scene.yaml")
+	writeFile(t, path, spatialScene)
+	code, stdout, _ := runCapture(t, "check", path, "-print", "sls")
+	if code != ExitFailed {
+		t.Fatalf("check -print sls: exit %d\n%s", code, stdout)
+	}
+	for _, want := range []string{
+		path + ": error print-too-large: the model is [3.05, 1, 1] printed with +y up, larger than the sls build volume [0.165, 0.3, 0.165]",
+		"fix: scale the model by 0.054098 or less, or split it into parts",
+		`error parts-intersect: "right" and "bar" intersect`,
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("check output lacks %q:\n%s", want, stdout)
+		}
+	}
+	// SLS needs no support.
+	if strings.Contains(stdout, "print-needs-support") {
+		t.Fatalf("SLS needs support:\n%s", stdout)
+	}
+	_, stdout, _ = runCapture(t, "check", path, "-print", "sls", "-print-volume", "4,2,2")
+	if strings.Contains(stdout, "print-too-large") || !strings.Contains(stdout, "parts-intersect") {
+		t.Fatalf("check in a 4 m volume:\n%s", stdout)
+	}
+}
+
+func TestPrintFlagValidation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tee.cad.yaml")
+	writeFile(t, path, teeCAD)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-print-up", "auto"}, "-print-up needs -print"},
+		{[]string{"-print", "dlp"}, "-print must be fdm, sla or sls"},
+		{[]string{"-print", "fdm", "-print-up", "up"}, "-print-up must be auto"},
+		{[]string{"-print", "fdm", "-print-overhang", "120"}, "-print-overhang must be between 0 and 90"},
+		{[]string{"-print", "fdm", "-print-volume", "0.2,0,0.2"}, "-print-volume must be three positive lengths"},
+	} {
+		for _, cmd := range []string{"check", "inspect"} {
+			code, _, stderr := runCapture(t, append([]string{cmd, path}, tc.args...)...)
+			if code != ExitUsage || !strings.Contains(stderr, tc.want) {
+				t.Errorf("%s %v: exit %d, stderr %q, want %q", cmd, tc.args, code, stderr, tc.want)
+			}
+		}
+	}
+}

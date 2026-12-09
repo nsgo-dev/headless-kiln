@@ -10,7 +10,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/pkg/kiln` | Public Go library facade wrapping `diag`, `scene`, `anim` and `render`. |
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
-| `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, expression evaluator and `*.cad.yaml` compiler. |
+| `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, 3D-print process checks, expression evaluator and `*.cad.yaml` compiler. |
 | `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, high-to-low PBR map baking, procedural PBR texture synthesis, hybrid assembly, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL/3MF/faceted STEP export. |
 | `apps/kiln/internal/anim` | Timeline cutscene loading, glTF node-path binding, pure-time posing and full-clip diagnostic sweeps. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software GPU or, with `-device gpu`/`auto`, its headless hardware renderer, pure-Go multi-core fast preview tile rasterizer (`FastPreview`), AOV passes, shading modes, denoising and pixel hashing. |

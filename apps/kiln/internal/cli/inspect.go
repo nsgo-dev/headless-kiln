@@ -59,7 +59,9 @@ type inspectResult struct {
 	Section    *sectionInfo                  `json:"section,omitempty"`
 	// Thickness is each object's wall thickness, keyed by object id; present with -thickness.
 	Thickness map[string]wallInfo `json:"thickness,omitempty"`
-	Render    *inspectRender      `json:"render,omitempty"`
+	// Print is the model's 3D printability against a process; present with -print.
+	Print  *printInfo     `json:"print,omitempty"`
+	Render *inspectRender `json:"render,omitempty"`
 }
 
 // trackStatsInfo summarises displacement, root motion and peak velocity over a -track object's path.
@@ -106,6 +108,8 @@ type checkResult struct {
 	result
 	Scene string `json:"scene"`
 	Anim  string `json:"anim,omitempty"`
+	// Print is the measurement the -print diagnostics come from; present with -print.
+	Print *printInfo `json:"print,omitempty"`
 }
 
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -139,6 +143,8 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide during inspection")
 	var sf spatialFlags
 	sf.defineInspect(fs)
+	var pf printFlags
+	pf.define(fs, &sf)
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
@@ -153,12 +159,16 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		ps, err := pf.resolve(fs, &sf)
+		if err != nil {
+			return err
+		}
 		measureA, measureB, err := parseMeasurePair(measureStr)
 		if err != nil {
 			return err
 		}
 		if isModelFile(args[0]) {
-			return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, isolateStr, hideStr)
+			return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, isolateStr, hideStr, ps)
 		}
 		if c.tSet && c.anim == "" {
 			return usagef("-t needs -anim: without an animation nothing moves")
@@ -297,6 +307,13 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if topology {
 			doc.Topology = scene.AnalyzeTopology(in.sc)
 		}
+		if ps != nil {
+			run, err := runPrint(in.sc, ps)
+			if err != nil {
+				return err
+			}
+			doc.Print = run.info
+		}
 		if skins {
 			doc.Skins = scene.Skins(in.sc)
 		}
@@ -368,6 +385,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	var sf spatialFlags
 	sf.defineCheck(fs)
+	var pf printFlags
+	pf.define(fs, &sf)
 	return func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
@@ -381,8 +400,12 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if _, err := sf.validate(); err != nil {
 			return err
 		}
+		ps, err := pf.resolve(fs, &sf)
+		if err != nil {
+			return err
+		}
 		if isModelFile(args[0]) {
-			return checkModel(a, fs, c, args[0], sf)
+			return checkModel(a, fs, c, args[0], sf, ps)
 		}
 		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
 			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")
@@ -433,9 +456,11 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			if bOpts.Active() {
 				doc.Diagnostics = append(doc.Diagnostics, scene.CheckBudget(in.sc, bOpts)...)
 			}
-			if sf.any() {
-				doc.Diagnostics = append(doc.Diagnostics, spatialFindings(scenePath, spatialParts(in.sc), sceneLocator(in.sc), sf)...)
+			ds, info, err := modelFindings(scenePath, in.sc, sceneLocator(in.sc), sf, ps)
+			if err != nil {
+				return err
 			}
+			doc.Diagnostics, doc.Print = append(doc.Diagnostics, ds...), info
 			diag.Sort(doc.Diagnostics)
 		}
 		return a.finishReport(c.json, &doc, &doc.result, nil)
@@ -532,6 +557,7 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 		}
 	}
 	writeSpatialSummary(w, doc)
+	writePrintSummary(w, doc.Print)
 	if an := doc.Animation; an != nil {
 		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)
 	}

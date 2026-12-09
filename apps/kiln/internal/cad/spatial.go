@@ -208,6 +208,8 @@ func (s *SpatialMesh) WallThickness(thin float64) WallThicknessReport {
 
 type wallSample struct {
 	p, n Vec3
+	// tri is the face a face-centre sample starts from, -1 for a vertex sample.
+	tri int
 }
 
 // wallSamples lists the points and outward normals wall thickness rays start from, in a fixed order.
@@ -258,7 +260,7 @@ func wallSamples(b *TriBVH) []wallSample {
 			}
 		}
 		for _, n := range normals {
-			samples = append(samples, wallSample{v, n})
+			samples = append(samples, wallSample{v, n, -1})
 		}
 	}
 	for ti := range b.tris {
@@ -266,35 +268,41 @@ func wallSamples(b *TriBVH) []wallSample {
 		if tr.Normal.LenSq() < 1e-12 {
 			continue
 		}
-		samples = append(samples, wallSample{tr.V[0].Add(tr.V[1]).Add(tr.V[2]).Scale(1.0 / 3.0), tr.Normal})
+		samples = append(samples, wallSample{tr.V[0].Add(tr.V[1]).Add(tr.V[2]).Scale(1.0 / 3.0), tr.Normal, ti})
 	}
 	return samples
+}
+
+// wallHit is a wall sample whose ray found the far side of the wall, d away.
+type wallHit struct {
+	s wallSample
+	d float64
+}
+
+// wallAcross casts from surface point p along dir to the far side: with facing 1, through the material until it leaves by a face turned along dir; with facing -1, through the air until it reaches a face turned back against dir. Only such a face counts as the far side, not a grazing hit on a neighbouring bevel or corner face.
+func (b *TriBVH) wallAcross(p, dir Vec3, facing float64) (float64, bool) {
+	eps := math.Max(b.nodes[0].bounds.Size().Len()*1e-7, 1e-9)
+	h := b.Raycast(p.Add(dir.Scale(eps)), dir, eps, math.Inf(1))
+	if !h.Hit || h.Normal.Dot(dir)*facing <= 0.2 {
+		return 0, false
+	}
+	return h.Dist + eps, true
 }
 
 func wallThicknessBVH(b *TriBVH, thin float64) WallThicknessReport {
 	if len(b.tris) == 0 {
 		return WallThicknessReport{}
 	}
-	box := b.nodes[0].bounds
-	eps := math.Max(box.Size().Len()*1e-7, 1e-9)
-	type hit struct {
-		d float64
-		p Vec3
-	}
-	var hits []hit
+	var hits []wallHit
 	for _, s := range wallSamples(b) {
-		dir := s.n.Neg()
-		orig := s.p.Add(dir.Scale(eps))
-		h := b.Raycast(orig, dir, eps, math.Inf(1))
-		// Only a hit on a face turned away from the start counts as the far side of the wall, not a grazing hit on a neighbouring bevel or corner face.
-		if h.Hit && h.Normal.Dot(s.n) < -0.2 {
-			hits = append(hits, hit{h.Dist + eps, s.p})
+		if d, ok := b.wallAcross(s.p, s.n.Neg(), 1); ok {
+			hits = append(hits, wallHit{s, d})
 		}
 	}
 	if len(hits) == 0 {
 		return WallThicknessReport{}
 	}
-	slices.SortStableFunc(hits, func(x, y hit) int { return cmp.Compare(x.d, y.d) })
+	slices.SortStableFunc(hits, func(x, y wallHit) int { return cmp.Compare(x.d, y.d) })
 	n := len(hits)
 	med := hits[n/2].d
 	if n%2 == 0 {
@@ -305,10 +313,10 @@ func wallThicknessBVH(b *TriBVH, thin float64) WallThicknessReport {
 		P05:     hits[(n-1)*5/100].d,
 		Median:  med,
 		Samples: n,
-		MinAt:   hits[0].p,
+		MinAt:   hits[0].s.p,
 	}
 	if thin > 0 {
-		rep.Thin, _ = slices.BinarySearchFunc(hits, thin, func(x hit, t float64) int { return cmp.Compare(x.d, t) })
+		rep.Thin, _ = slices.BinarySearchFunc(hits, thin, func(x wallHit, t float64) int { return cmp.Compare(x.d, t) })
 	}
 	return rep
 }
