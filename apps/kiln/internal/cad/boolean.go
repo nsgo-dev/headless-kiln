@@ -388,7 +388,7 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	if rep.Volume <= 0 {
 		return nil, fmt.Errorf("boolean %s produced non-positive volume (%g)", op, rep.Volume)
 	}
-	merged := mergeCoplanarTriangles(out)
+	merged := mergeCoplanarTriangles(weldCollapsed(out))
 	if mrep := merged.CheckTopology(); !mrep.Watertight {
 		return nil, fmt.Errorf("boolean %s: merging coplanar faces broke the mesh (boundary=%d, nonManifold=%d, orientErr=%d)",
 			op, mrep.BoundaryEdges, mrep.NonManifoldEdges, mrep.OrientationErrors)
@@ -664,8 +664,10 @@ func clipSegToTri2D(a, b Vec2, poly [3]Vec2) (Vec2, Vec2, bool) {
 		// Signed distance = edge.Cross(p - e0) >= 0 inside.
 		num := edge.Cross(a.Sub(e0))
 		den := -edge.Cross(d)
-		if math.Abs(den) < 1e-14 {
-			if num < -1e-9 {
+		// Parallel is judged by angle, not by the cross product's size: along an edge 10 units long, rounding alone can lift the cross product above a fixed threshold, and the bogus crossing then cuts the segment short.
+		edgeLen := edge.Len()
+		if math.Abs(den) <= 1e-10*edgeLen*d.Len() {
+			if num < -1e-9*edgeLen {
 				return Vec2{}, Vec2{}, false
 			}
 			continue
@@ -752,9 +754,10 @@ func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder) []c
 	for i := range rawSegs {
 		splits[i] = []float64{0, 1}
 	}
+	// A boundary point also splits any cut lying along that boundary, or the cut and the edge it overlaps end on different vertices.
 	for _, vi := range edgePts {
 		q := proj(w.pts[vi])
-		for e := range 3 {
+		for e := range rawSegs {
 			if param, ok := pointOnSeg2DParam(q, rawSegs[e].a, rawSegs[e].b, csgWeldEps*2); ok {
 				splits[e] = append(splits[e], param)
 			}
@@ -1020,7 +1023,7 @@ func segSegIsectParams2D(a0, a1, b0, b1 Vec2, eps float64) ([]float64, []float64
 	db := b1.Sub(b0)
 	denom := da.Cross(db)
 	diff := b0.Sub(a0)
-	if math.Abs(denom) > 1e-12 {
+	if math.Abs(denom) > 1e-10*da.Len()*db.Len() {
 		t := diff.Cross(db) / denom
 		u := diff.Cross(da) / denom
 		if t >= -1e-6 && t <= 1.0+1e-6 && u >= -1e-6 && u <= 1.0+1e-6 {
@@ -1234,7 +1237,7 @@ func segsTouchOrCross2D(a0, a1, b0, b1 Vec2) bool {
 	db := b1.Sub(b0)
 	denom := da.Cross(db)
 	diff := b0.Sub(a0)
-	if math.Abs(denom) > 1e-12 {
+	if math.Abs(denom) > 1e-10*da.Len()*db.Len() {
 		t := diff.Cross(db) / denom
 		u := diff.Cross(da) / denom
 		return t >= -1e-7 && t <= 1.0+1e-7 && u >= -1e-7 && u <= 1.0+1e-7
