@@ -225,15 +225,6 @@ func (l *linter) polygon(o *sceneformat.ObjectDoc) {
 
 // unrenderedObject flags object settings scenemodel's renderer records but does not draw.
 func (l *linter) unrenderedObject(o *sceneformat.ObjectDoc) {
-	if lt := o.Light; lt != nil {
-		// nsgo-game#3084: shadow.softness and shadow.cascades are not read by scenemodel.Renderer.
-		if lt.Shadow.Softness != 0 {
-			l.unrendered(o.ID, "light.shadow.softness")
-		}
-		if lt.Shadow.Cascades != 0 {
-			l.unrendered(o.ID, "light.shadow.cascades")
-		}
-	}
 	if o.Decal != nil && o.Decal.Normal != "" {
 		// nsgo-game pkg/scenemodel/build.go: Decal.Normal is loaded but not sampled by Renderer yet.
 		l.unrendered(o.ID, "decal.normal")

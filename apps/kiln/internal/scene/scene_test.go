@@ -149,7 +149,6 @@ func TestLoadFindings(t *testing.T) {
 		}},
 		{"misc", true, []want{
 			{diag.CodeUnrenderedField, diag.Info, "", "autoExposure:", true},
-			{diag.CodeUnrenderedField, diag.Info, "sun", "softness: 0.5", true},
 			{diag.CodeRotationIs2D, diag.Warning, "puck", "rotation: 0.5", true},
 			{diag.CodeScaledParent, diag.Warning, "stretch", "scaleX: 2", true},
 		}},

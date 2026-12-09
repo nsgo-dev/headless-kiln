@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -526,8 +527,8 @@ func TestModelJointMisspeltModel(t *testing.T) {
 	}
 }
 
-// writeEightInfluenceGLTF writes dir/eight.gltf: one triangle skinned to the joints a and its child b, each vertex weighted 0.5 to a in JOINTS_0/WEIGHTS_0 and 0.5 to b in JOINTS_1/WEIGHTS_1, a valid glTF skin whose weights sum to 1 over both sets.
-func writeEightInfluenceGLTF(t *testing.T, dir string) {
+// writeInfluenceSetsGLTF writes dir/sets.gltf: one triangle skinned to a chain of joints j0, j1, ... (each the child of the one before), every vertex weighted w0 to joints j0 in JOINTS_0/WEIGHTS_0 and w1 to joints j1 in JOINTS_1/WEIGHTS_1.
+func writeInfluenceSetsGLTF(t *testing.T, dir string, joints int, j0 [4]uint16, w0 [4]float32, j1 [4]uint16, w1 [4]float32) {
 	t.Helper()
 	var bin []byte
 	f32 := func(fs ...float32) {
@@ -540,47 +541,54 @@ func writeEightInfluenceGLTF(t *testing.T, dir string) {
 			bin = binary.LittleEndian.AppendUint16(bin, u)
 		}
 	}
-	f32(0, 0, 0, 1, 0, 0, 0, 1, 0) // positions, 36 bytes
-	for range 3 {
-		u16(0, 0, 0, 0) // JOINTS_0, 24 bytes
-	}
-	for range 3 {
-		f32(0.5, 0, 0, 0) // WEIGHTS_0, 48 bytes
-	}
-	for range 3 {
-		u16(1, 0, 0, 0) // JOINTS_1, 24 bytes
-	}
-	for range 3 {
-		f32(0.5, 0, 0, 0) // WEIGHTS_1, 48 bytes
-	}
-	for range 2 {
-		f32(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) // inverse bind matrices, 128 bytes
-	}
-	views, accessors := []map[string]any{}, []map[string]any{}
-	add := func(offset, length, count int, ctype int, typ string) {
-		views = append(views, map[string]any{"buffer": 0, "byteOffset": offset, "byteLength": length})
+	var views, accessors []map[string]any
+	add := func(count, ctype int, typ string, write func()) {
+		offset := len(bin)
+		write()
+		views = append(views, map[string]any{"buffer": 0, "byteOffset": offset, "byteLength": len(bin) - offset})
 		acc := map[string]any{"bufferView": len(views) - 1, "componentType": ctype, "count": count, "type": typ}
 		if len(accessors) == 0 {
 			acc["min"], acc["max"] = []float32{0, 0, 0}, []float32{1, 1, 0}
 		}
 		accessors = append(accessors, acc)
 	}
-	add(0, 36, 3, 5126, "VEC3")
-	add(36, 24, 3, 5123, "VEC4")
-	add(60, 48, 3, 5126, "VEC4")
-	add(108, 24, 3, 5123, "VEC4")
-	add(132, 48, 3, 5126, "VEC4")
-	add(180, 128, 2, 5126, "MAT4")
+	add(3, 5126, "VEC3", func() { f32(0, 0, 0, 1, 0, 0, 0, 1, 0) })
+	for _, set := range []struct {
+		j [4]uint16
+		w [4]float32
+	}{{j0, w0}, {j1, w1}} {
+		add(3, 5123, "VEC4", func() {
+			for range 3 {
+				u16(set.j[:]...)
+			}
+		})
+		add(3, 5126, "VEC4", func() {
+			for range 3 {
+				f32(set.w[:]...)
+			}
+		})
+	}
+	add(joints, 5126, "MAT4", func() {
+		for range joints {
+			f32(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+		}
+	})
+	nodes := []any{map[string]any{"name": "skinned", "mesh": 0, "skin": 0}}
+	var skinJoints []int
+	for i := range joints {
+		n := map[string]any{"name": fmt.Sprintf("j%d", i), "translation": []float32{0, float32(min(i, 1)), 0}}
+		if i+1 < joints {
+			n["children"] = []int{i + 2}
+		}
+		nodes = append(nodes, n)
+		skinJoints = append(skinJoints, i+1)
+	}
 	doc := map[string]any{
-		"asset":  map[string]any{"version": "2.0"},
-		"scene":  0,
-		"scenes": []any{map[string]any{"nodes": []int{0, 1}}},
-		"nodes": []any{
-			map[string]any{"name": "skinned", "mesh": 0, "skin": 0},
-			map[string]any{"name": "a", "children": []int{2}},
-			map[string]any{"name": "b", "translation": []float32{0, 1, 0}},
-		},
-		"skins":       []any{map[string]any{"joints": []int{1, 2}, "inverseBindMatrices": 5}},
+		"asset":       map[string]any{"version": "2.0"},
+		"scene":       0,
+		"scenes":      []any{map[string]any{"nodes": []int{0, 1}}},
+		"nodes":       nodes,
+		"skins":       []any{map[string]any{"joints": skinJoints, "inverseBindMatrices": 5}},
 		"meshes":      []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2, "JOINTS_1": 3, "WEIGHTS_1": 4}}}}},
 		"accessors":   accessors,
 		"bufferViews": views,
@@ -590,42 +598,82 @@ func writeEightInfluenceGLTF(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "eight.gltf"), data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "sets.gltf"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// TestSkinMoreThanFourInfluences holds a valid glTF skin with a second influence set to what it is: not invalid weights, since glTF sums them over every set, but influences NSGo Game drops, reported as skin-influences-dropped naming the joint weighted only there, which skin-joint-unweighted no longer lists.
-func TestSkinMoreThanFourInfluences(t *testing.T) {
-	dir := t.TempDir()
-	writeEightInfluenceGLTF(t, dir)
-	sc := "version: 4\nname: Eight\nlayers:\n  - name: l\n    objects:\n      - id: cam\n        posZ: 4\n        camera:\n          fov: 45\n          current: true\n      - id: sun\n        \"y\": 5\n        rotX: -0.7\n        light:\n          kind: directional\n      - id: m\n        model: eight.gltf\n"
-	scenePath := filepath.Join(dir, "s.scene.yaml")
-	if err := os.WriteFile(scenePath, []byte(sc), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, stdout, _ := runCapture(t, "check", scenePath, "-json")
-	var doc checkResult
-	decodeOne(t, stdout, &doc)
-	if code != ExitOK {
-		t.Fatalf("check: exit %d, diagnostics %+v", code, doc.Diagnostics)
-	}
-	codes := codesOf(doc.Diagnostics)
-	if codes[diag.CodeSkinWeightsInvalid] != 0 || codes[diag.CodeSkinJointUnweighted] != 0 || codes[diag.CodeSkinInfluencesDropped] != 1 {
-		t.Errorf("codes = %v, want one skin-influences-dropped and no skin-weights-invalid or skin-joint-unweighted", codes)
-	}
-	for _, d := range doc.Diagnostics {
-		if d.Code == diag.CodeSkinInfluencesDropped && (d.Severity != diag.Warning || d.Object != "m" || !strings.Contains(d.Message, "3 vertices") || !strings.Contains(d.Message, "m/b carries weight only there")) {
-			t.Errorf("skin-influences-dropped = %+v", d)
-		}
-	}
-	code, stdout, stderr := runCapture(t, "inspect", scenePath, "-skins", "-json")
-	if code != ExitOK {
-		t.Fatalf("inspect -skins: exit %d\n%s\n%s", code, stdout, stderr)
-	}
-	var ins inspectResult
-	decodeOne(t, stdout, &ins)
-	if len(ins.Skins) != 1 || ins.Skins[0].Weights != (scene.SkinWeightLog{Dropped: 3}) || len(ins.Skins[0].Joints) != 2 || ins.Skins[0].Joints[1].DroppedVertices != 3 || ins.Skins[0].Joints[0].DroppedVertices != 0 {
-		t.Errorf("skins = %+v, want 3 dropped vertices, all on joint b", ins.Skins)
+// TestSkinInfluenceSets holds a valid glTF skin with a second influence set to what NSGo Game draws: it merges every set and keeps each vertex's four largest influences. Two influences split over two sets lose nothing, so neither skin-influences-dropped nor skin-joint-unweighted is reported; five lose the smallest, reported as skin-influences-dropped with the dropped share and the joint weighted only there.
+func TestSkinInfluenceSets(t *testing.T) {
+	sc := "version: 4\nname: Sets\nlayers:\n  - name: l\n    objects:\n      - id: cam\n        posZ: 4\n        camera:\n          fov: 45\n          current: true\n      - id: sun\n        \"y\": 5\n        rotX: -0.7\n        light:\n          kind: directional\n      - id: m\n        model: sets.gltf\n"
+	for _, tt := range []struct {
+		name         string
+		joints       int
+		j0, j1       [4]uint16
+		w0, w1       [4]float32
+		dropped      int
+		message      []string
+		droppedJoint int
+	}{
+		{name: "two", joints: 2, j0: [4]uint16{0}, w0: [4]float32{0.5}, j1: [4]uint16{1}, w1: [4]float32{0.5}, droppedJoint: -1},
+		{name: "five", joints: 5, j0: [4]uint16{0, 1, 2, 3}, w0: [4]float32{0.25, 0.25, 0.25, 0.125}, j1: [4]uint16{4}, w1: [4]float32{0.125}, dropped: 3, message: []string{"3 vertices", "12.5%", "m/j4 carries only dropped weight"}, droppedJoint: 4},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeInfluenceSetsGLTF(t, dir, tt.joints, tt.j0, tt.w0, tt.j1, tt.w1)
+			scenePath := filepath.Join(dir, "s.scene.yaml")
+			if err := os.WriteFile(scenePath, []byte(sc), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			code, stdout, _ := runCapture(t, "check", scenePath, "-json")
+			var doc checkResult
+			decodeOne(t, stdout, &doc)
+			if code != ExitOK {
+				t.Fatalf("check: exit %d, diagnostics %+v", code, doc.Diagnostics)
+			}
+			codes := codesOf(doc.Diagnostics)
+			if codes[diag.CodeSkinWeightsInvalid] != 0 || codes[diag.CodeSkinJointUnweighted] != 0 || codes[diag.CodeSkinInfluencesDropped] != min(tt.dropped, 1) {
+				t.Errorf("codes = %v, want %d skin-influences-dropped and no skin-weights-invalid or skin-joint-unweighted", codes, min(tt.dropped, 1))
+			}
+			for _, d := range doc.Diagnostics {
+				if d.Code != diag.CodeSkinInfluencesDropped {
+					continue
+				}
+				if d.Severity != diag.Warning || d.Object != "m" {
+					t.Errorf("skin-influences-dropped = %+v", d)
+				}
+				for _, m := range tt.message {
+					if !strings.Contains(d.Message, m) {
+						t.Errorf("skin-influences-dropped message %q lacks %q", d.Message, m)
+					}
+				}
+			}
+			code, stdout, stderr := runCapture(t, "inspect", scenePath, "-skins", "-json")
+			if code != ExitOK {
+				t.Fatalf("inspect -skins: exit %d\n%s\n%s", code, stdout, stderr)
+			}
+			var ins inspectResult
+			decodeOne(t, stdout, &ins)
+			if len(ins.Skins) != 1 || len(ins.Skins[0].Joints) != tt.joints {
+				t.Fatalf("skins = %+v, want one with %d joints", ins.Skins, tt.joints)
+			}
+			sk := ins.Skins[0]
+			want := scene.SkinWeightLog{Dropped: tt.dropped}
+			if tt.dropped > 0 {
+				want.MaxDroppedShare = 0.125
+			}
+			if sk.Weights != want {
+				t.Errorf("weights = %+v, want %+v", sk.Weights, want)
+			}
+			for i, j := range sk.Joints {
+				wantDropped := 0
+				if i == tt.droppedJoint {
+					wantDropped = tt.dropped
+				}
+				if j.DroppedVertices != wantDropped || (i != tt.droppedJoint) != (j.Vertices == 3) {
+					t.Errorf("joint %d = %+v, want %d dropped vertices and weighting all 3 vertices unless dropped", i, j, wantDropped)
+				}
+			}
+		})
 	}
 }

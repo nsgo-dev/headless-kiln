@@ -14,18 +14,6 @@
       "fix": "remove it, or expect no visible effect"
     },
     {
-      "severity": "info",
-      "code": "unrendered-field",
-      "stage": "lint",
-      "file": "misc.scene.yaml",
-      "line": 26,
-      "column": 13,
-      "field": "layers[0].objects[1].light.shadow.softness",
-      "object": "sun",
-      "message": "light.shadow.softness is recorded, but the renderer kiln uses ignores it",
-      "fix": "remove it, or expect no visible effect"
-    },
-    {
       "severity": "warning",
       "code": "rotation-is-2d",
       "stage": "lint",

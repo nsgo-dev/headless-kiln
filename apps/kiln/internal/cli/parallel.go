@@ -20,7 +20,7 @@ const maxRenderReplicas = 8
 
 // renderWorkers returns how many workers render jobs independent cells or frames: n when -workers set it (n > 0), else min(GOMAXPROCS, maxRenderReplicas); never more than jobs, never less than 1.
 //
-// One small frame keeps about one core busy, because NSGo's software GPU shades vertices serially and once per triangle corner (https://github.com/nsgo-dev/nsgo/issues/3387, https://github.com/nsgo-dev/nsgo/issues/3553), so frames render side by side on replicas.
+// One small frame keeps about one core busy: NSGo's software GPU splits rasterization across cores only for targets of 128x128 pixels or more, and vertex shading in chunks of 256 triangles whose hand-offs cost about as much as the work on a small frame, so frames render side by side on replicas.
 func renderWorkers(n, jobs int) int {
 	if n <= 0 {
 		n = min(runtime.GOMAXPROCS(0), maxRenderReplicas)
