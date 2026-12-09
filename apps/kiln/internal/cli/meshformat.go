@@ -2,12 +2,17 @@ package cli
 
 import (
 	"errors"
+	"maps"
+	"math"
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -63,6 +68,7 @@ func encodeMeshFile(b *scenemodel.Built, format, file string, opts scene.SolidOp
 		}
 		return data, tris, ds, err
 	case "step":
+		opts.Surfaces = withFeatureSurfaces(b, opts.Surfaces)
 		data, tris, err := scene.EncodeSTEP(b, opts)
 		if nse, ok := errors.AsType[*scene.NotSolidError](err); ok {
 			var ds []diag.Diagnostic
@@ -74,4 +80,225 @@ func encodeMeshFile(b *scenemodel.Built, format, file string, opts scene.SolidOp
 		return data, tris, nil, err
 	}
 	return nil, 0, nil, errors.New("unsupported mesh format " + format)
+}
+
+// withFeatureSurfaces adds to hints, for every visible drawable it lacks, the cylinders internal/features recognises on the drawable's meshes, so that STEP export writes them as cylindrical faces where their facets lie exactly on one. Drawables in hints, such as CAD parts, keep the surfaces they were built with.
+func withFeatureSurfaces(b *scenemodel.Built, hints map[*scenemodel.Drawable]scene.DrawableSurfaces) map[*scenemodel.Drawable]scene.DrawableSurfaces {
+	out := maps.Clone(hints)
+	if out == nil {
+		out = map[*scenemodel.Drawable]scene.DrawableSurfaces{}
+	}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || d.Skin != nil {
+			continue
+		}
+		if _, ok := out[d]; ok {
+			continue
+		}
+		if ds, ok := drawableCylinders(d); ok {
+			out[d] = ds
+		}
+	}
+	return out
+}
+
+// drawableCylinders recognises cylinders on d's parts in mesh coordinates and refits each exactly to the triangles that face away from or toward its axis within one facet's turn of it.
+func drawableCylinders(d *scenemodel.Drawable) (scene.DrawableSurfaces, bool) {
+	var all [][3]cad.Vec3
+	tri := func(m render3d.Mesh, t int) ([3]cad.Vec3, bool) {
+		var out [3]cad.Vec3
+		for k := range 3 {
+			i := t*3 + k
+			if len(m.Indices) >= 3 {
+				i = int(m.Indices[i])
+			}
+			if i >= len(m.Positions) {
+				return out, false
+			}
+			p := m.Positions[i]
+			out[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+		}
+		return out, true
+	}
+	count := func(m render3d.Mesh) int {
+		if len(m.Indices) >= 3 {
+			return len(m.Indices) / 3
+		}
+		return len(m.Positions) / 3
+	}
+	for _, p := range d.Parts {
+		if p.Skin != nil {
+			return scene.DrawableSurfaces{}, false
+		}
+		for t := range count(p.Mesh) {
+			if tr, ok := tri(p.Mesh, t); ok {
+				all = append(all, tr)
+			}
+		}
+	}
+	m := features.Weld(all)
+	if len(m.Tris) == 0 {
+		return scene.DrawableSurfaces{}, false
+	}
+	found := features.AnalyzeMesh("", "m", m).Cylinders
+	if len(found) == 0 {
+		return scene.DrawableSurfaces{}, false
+	}
+	ds := scene.DrawableSurfaces{Parts: make([][]int32, len(d.Parts))}
+	for pi := range d.Parts {
+		ids := make([]int32, count(d.Parts[pi].Mesh))
+		for i := range ids {
+			ids[i] = -1
+		}
+		ds.Parts[pi] = ids
+	}
+	hasAny := false
+	for _, c := range found {
+		axis := cad.Vec3{X: c.Axis[0], Y: c.Axis[1], Z: c.Axis[2]}.Norm()
+		centre := cad.Vec3{X: c.Center[0], Y: c.Center[1], Z: c.Center[2]}
+		facets := max(c.Facets, 8)
+		span := 1.5 * 2 * math.Pi / float64(facets)
+		loose := max(0.02*c.Radius, 1e-9)
+		type ref struct{ part, tri int }
+		var claimed []ref
+		var pts []cad.Vec3
+		var dirSum cad.Vec3
+		for pi, p := range d.Parts {
+			for t := range count(p.Mesh) {
+				tr, ok := tri(p.Mesh, t)
+				if !ok || ds.Parts[pi][t] >= 0 {
+					continue
+				}
+				n := tr[1].Sub(tr[0]).Cross(tr[2].Sub(tr[0]))
+				if n.LenSq() == 0 || math.Abs(n.Norm().Dot(axis)) > 0.02 {
+					continue
+				}
+				on := true
+				var angles [3]float64
+				u, v := perpendicular(axis)
+				for k, q := range tr {
+					r := q.Sub(centre)
+					r = r.Sub(axis.Scale(r.Dot(axis)))
+					if math.Abs(r.Len()-c.Radius) > loose {
+						on = false
+						break
+					}
+					angles[k] = math.Atan2(r.Dot(v), r.Dot(u))
+				}
+				if !on || angularSpan(angles) > span {
+					continue
+				}
+				claimed = append(claimed, ref{pi, t})
+				// The facets' edges along the axis are the cylinder's own lines, so they give its exact direction and their ends lie exactly on it.
+				for k := range 3 {
+					e := tr[(k+1)%3].Sub(tr[k])
+					if l := e.Len(); l > 0 && 1-math.Abs(e.Dot(axis))/l < 1e-6 {
+						if e.Dot(axis) < 0 {
+							e = e.Neg()
+						}
+						dirSum = dirSum.Add(e)
+						pts = append(pts, tr[k], tr[(k+1)%3])
+					}
+				}
+			}
+		}
+		if len(claimed) == 0 {
+			continue
+		}
+		if dirSum.LenSq() > 0 {
+			axis = dirSum.Norm()
+		}
+		s, ok := fitCylinderExact(pts, axis, centre)
+		if !ok {
+			continue
+		}
+		id := int32(len(ds.Surfaces))
+		ds.Surfaces = append(ds.Surfaces, s)
+		for _, r := range claimed {
+			ds.Parts[r.part][r.tri] = id
+		}
+		hasAny = true
+	}
+	return ds, hasAny
+}
+
+// fitCylinderExact fits a circle to pts projected along axis, dropping the worst points until every one left is within a ten-millionth of the radius of it.
+func fitCylinderExact(pts []cad.Vec3, axis, near cad.Vec3) (scene.Surface, bool) {
+	u, v := perpendicular(axis)
+	var cx, cy, r float64
+	use := pts
+	for round := 0; ; round++ {
+		if len(use) < 3 || round == 16 {
+			return scene.Surface{}, false
+		}
+		var mx, my float64
+		for _, p := range use {
+			mx += p.Dot(u)
+			my += p.Dot(v)
+		}
+		mx /= float64(len(use))
+		my /= float64(len(use))
+		var sxx, sxy, syy, sxz, syz, sz float64
+		for _, p := range use {
+			x, y := p.Dot(u)-mx, p.Dot(v)-my
+			z := x*x + y*y
+			sxx, sxy, syy = sxx+x*x, sxy+x*y, syy+y*y
+			sxz, syz, sz = sxz+x*z, syz+y*z, sz+z
+		}
+		det := sxx*syy - sxy*sxy
+		if det == 0 {
+			return scene.Surface{}, false
+		}
+		dd := (-sxz*syy + syz*sxy) / det
+		ee := (-syz*sxx + sxz*sxy) / det
+		r2 := (dd*dd+ee*ee)/4 + sz/float64(len(use))
+		if r2 <= 0 {
+			return scene.Surface{}, false
+		}
+		cx, cy, r = mx-dd/2, my-ee/2, math.Sqrt(r2)
+		worst := 0.0
+		res := make([]float64, len(use))
+		for i, p := range use {
+			res[i] = math.Abs(math.Hypot(p.Dot(u)-cx, p.Dot(v)-cy) - r)
+			worst = max(worst, res[i])
+		}
+		if worst <= 1e-7*r {
+			break
+		}
+		var kept []cad.Vec3
+		for i, p := range use {
+			if res[i] <= worst/2 {
+				kept = append(kept, p)
+			}
+		}
+		use = kept
+	}
+	h := near.Dot(axis)
+	origin := u.Scale(cx).Add(v.Scale(cy)).Add(axis.Scale(h))
+	vec := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
+	return scene.Surface{Kind: scene.SurfaceCylinder, Origin: vec(origin), Axis: vec(axis), Ref: vec(u), Radius: r}, true
+}
+
+// perpendicular returns two unit vectors perpendicular to a and to each other.
+func perpendicular(a cad.Vec3) (u, v cad.Vec3) {
+	helper := cad.Vec3{X: 1}
+	if math.Abs(a.X) > 0.9 {
+		helper = cad.Vec3{Y: 1}
+	}
+	u = a.Cross(helper).Norm()
+	return u, a.Cross(u).Norm()
+}
+
+// angularSpan is the smallest arc holding all three angles.
+func angularSpan(a [3]float64) float64 {
+	best := 2 * math.Pi
+	for i := range 3 {
+		far := 0.0
+		for j := range 3 {
+			d := math.Mod(a[j]-a[i]+4*math.Pi, 2*math.Pi)
+			far = max(far, d)
+		}
+		best = min(best, far)
+	}
+	return best
 }

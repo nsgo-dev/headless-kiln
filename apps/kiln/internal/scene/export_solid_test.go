@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -329,26 +330,37 @@ func TestEncodeSTEPAssemblyAndUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 	es := parseStep(t, data)
-	var products, solids, styled int
+	var products, solids, styled, usages, placed []string
 	inch := false
 	for _, en := range es {
 		switch en.types[0] {
 		case "PRODUCT":
-			products++
+			products = append(products, en.args)
 		case "MANIFOLD_SOLID_BREP":
-			solids++
+			solids = append(solids, en.args)
 		case "STYLED_ITEM":
-			styled++
+			styled = append(styled, en.args)
+		case "NEXT_ASSEMBLY_USAGE_OCCURRENCE":
+			usages = append(usages, en.args)
+		case "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION":
+			placed = append(placed, en.args)
 		case "CONVERSION_BASED_UNIT":
 			inch = strings.HasPrefix(en.args, "'INCH'")
 		}
 	}
-	if products != 2 || solids != 2 || styled != 2 || !inch {
-		t.Errorf("got %d products, %d solids, %d styled items, inch %v; want 2, 2, 2, true", products, solids, styled, inch)
+	if len(products) != 3 || len(solids) != 2 || len(styled) != 2 || len(usages) != 2 || len(placed) != 2 || !inch {
+		t.Errorf("got %d products, %d solids, %d styled items, %d usages, %d placements, inch %v; want 3, 2, 2, 2, 2, true", len(products), len(solids), len(styled), len(usages), len(placed), inch)
 	}
-	// The base, centred on the origin, has its top face Z-up at 0.004 m = 0.15748... in.
+	// The parts are the components of one assembly, named after the file.
+	if !slices.ContainsFunc(products, func(p string) bool { return strings.HasPrefix(p, "'kiln','kiln'") }) {
+		t.Errorf("products = %v, want an assembly named kiln", products)
+	}
+	// The base, centred on the origin, has its top face Z-up at 0.004 m = 0.15748... in; the lid is written about its own origin and placed 0.05 m = 1.9685... in up.
 	if !bytes.Contains(data, []byte(",0.15748031496063))")) {
 		t.Errorf("no vertex at z = 0.004 m in inches")
+	}
+	if !bytes.Contains(data, []byte("CARTESIAN_POINT('',(0.,0.,1.96850393700787))")) || bytes.Contains(data, []byte(",2.15")) {
+		t.Errorf("lid is not placed 0.05 m up with its geometry about its own origin")
 	}
 }
 
@@ -422,5 +434,136 @@ func TestStepRealAndString(t *testing.T) {
 		if got := stepString(s); got != want {
 			t.Errorf("stepString(%q) = %s, want %s", s, got, want)
 		}
+	}
+}
+
+// surfacedBuilt is solidBuilt that also passes each part's curved CAD surfaces on, as kiln cad does.
+func surfacedBuilt(t *testing.T, parts ...solidPart) (*scenemodel.Built, map[*scenemodel.Drawable]DrawableSurfaces) {
+	t.Helper()
+	b := solidBuilt(t, parts...)
+	hints := map[*scenemodel.Drawable]DrawableSurfaces{}
+	for i, p := range parts {
+		var ds DrawableSurfaces
+		index := map[*cad.Surface]int32{}
+		for _, tp := range p.mesh.Triangulate("") {
+			ids := make([]int32, len(tp.Surfaces))
+			for k, s := range tp.Surfaces {
+				ids[k] = -1
+				if s == nil {
+					continue
+				}
+				id, ok := index[s]
+				if !ok {
+					id = int32(len(ds.Surfaces))
+					index[s] = id
+					v := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
+					ds.Surfaces = append(ds.Surfaces, Surface{Kind: SurfaceKind(s.Kind), Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope})
+				}
+				ids[k] = id
+			}
+			ds.Parts = append(ds.Parts, ids)
+		}
+		hints[b.Drawables[i]] = ds
+	}
+	return b, hints
+}
+
+// boredPlate is an 80 x 8 x 50 plate with four through holes of diameter 8 and 32 sides.
+func boredPlate() *cad.PolyMesh {
+	plate := mustMesh(cad.Box(80, 8, 50))
+	for _, at := range [][2]float64{{-30, -15}, {30, -15}, {-30, 15}, {30, 15}} {
+		h := mustMesh(cad.Cylinder(4, 20, 32))
+		h.Translate(cad.Vec3{X: at[0], Z: at[1]})
+		plate = mustMesh(cad.Boolean(plate, h, cad.BoolSubtract))
+	}
+	return plate
+}
+
+func TestEncodeSTEPAnalyticFaces(t *testing.T) {
+	slanted := mustMesh(cad.Cylinder(0.004, 0.04, 32))
+	slanted.Transform(cad.Mat4RotateX(math.Pi / 6))
+	chamfered, _, err := cad.Bevel(mustMesh(cad.Cylinder(0.01, 0.02, 32)), cad.BevelOptions{Edges: cad.EdgeSelector{Kind: "top_rim"}, Width: 0.001})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		mesh  *cad.PolyMesh
+		want  map[string]int
+		genus int
+	}{
+		{"cylinder", mustMesh(cad.Cylinder(0.01, 0.02, 32)), map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 2, "CIRCLE": 2, "LINE": 1}, 0},
+		{"plate", boredPlate(), map[string]int{"CYLINDRICAL_SURFACE": 4, "PLANE": 6, "CIRCLE": 8}, 4},
+		{"frustum", mustMesh(cad.Cone(0.01, 0.004, 0.02, 32)), map[string]int{"CONICAL_SURFACE": 1, "PLANE": 2, "CIRCLE": 2}, 0},
+		{"spike", mustMesh(cad.Cone(0.008, 0, 0.02, 32)), map[string]int{"CONICAL_SURFACE": 1, "PLANE": 1, "CIRCLE": 1}, 0},
+		{"ball", mustMesh(cad.Sphere(0.01, 32, 16)), map[string]int{"SPHERICAL_SURFACE": 1, "PLANE": 0, "CIRCLE": 1}, 0},
+		{"ring", mustMesh(cad.Torus(0.012, 0.003, 48, 24)), map[string]int{"TOROIDAL_SURFACE": 1, "CIRCLE": 2}, 1},
+		{"tube", mustMesh(cad.Pipe(0.008, 0.005, 0.015, 32)), map[string]int{"CYLINDRICAL_SURFACE": 2, "PLANE": 2, "CIRCLE": 4}, 1},
+		{"slanted", mustMesh(cad.Boolean(mustMesh(cad.Box(0.03, 0.01, 0.03)), slanted, cad.BoolSubtract)), map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 6, "ELLIPSE": 2}, 1},
+		// A flat chamfer stays planar facets, which cut the exact cylinder in elliptic arcs.
+		{"chamfer", chamfered, map[string]int{"CYLINDRICAL_SURFACE": 1, "PLANE": 34, "ELLIPSE": 32}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b, hints := surfacedBuilt(t, solidPart{name: tt.name, mesh: tt.mesh, color: math3d.Vec4{X: 0.5, Y: 0.5, Z: 0.5, W: 1}})
+			opts := SolidOptions{Unit: "mm", Surfaces: hints}
+			data, _, err := EncodeSTEP(b, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if again, _, _ := EncodeSTEP(b, opts); !bytes.Equal(data, again) {
+				t.Fatal("EncodeSTEP is not deterministic")
+			}
+			es := parseStep(t, data)
+			counts := map[string]int{}
+			for _, en := range es {
+				counts[en.types[0]]++
+			}
+			for k, n := range tt.want {
+				if counts[k] != n {
+					t.Errorf("%d %s, want %d", counts[k], k, n)
+				}
+			}
+			v, e, f, holes, solids := stepTopology(t, es)
+			if chi := v - e + f - holes; chi != 2*(1-tt.genus) || solids != 1 {
+				t.Errorf("%d solids, V - E + F - H = %d - %d + %d - %d = %d, want 1 solid and %d", solids, v, e, f, holes, chi, 2*(1-tt.genus))
+			}
+			// The exact file is smaller than the faceted one.
+			faceted, _, err := EncodeSTEP(b, SolidOptions{Unit: "mm"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(data) >= len(faceted) {
+				t.Errorf("analytic file has %d bytes, faceted %d", len(data), len(faceted))
+			}
+		})
+	}
+}
+
+func TestEncodeSTEPAnalyticFallsBackToFacets(t *testing.T) {
+	// Two crossing cylinders meet in a curve that is no line, circle or ellipse, so both stay faceted.
+	cross := mustMesh(cad.Cylinder(0.004, 0.03, 32))
+	cross.Transform(cad.Mat4RotateZ(math.Pi / 2))
+	tee := mustMesh(cad.Boolean(mustMesh(cad.Cylinder(0.006, 0.04, 32)), cross, cad.BoolUnion))
+	// A non-uniform scale makes an ellipsoid of a sphere, which drops its surface.
+	squashed := mustMesh(cad.Sphere(0.01, 16, 8))
+	squashed.Transform(cad.Mat4Scale(cad.Vec3{X: 1, Y: 0.5, Z: 1}))
+	for name, m := range map[string]*cad.PolyMesh{"tee": tee, "squashed": squashed} {
+		t.Run(name, func(t *testing.T) {
+			b, hints := surfacedBuilt(t, solidPart{name: name, mesh: m, color: math3d.Vec4{W: 1}})
+			data, _, err := EncodeSTEP(b, SolidOptions{Surfaces: hints})
+			if err != nil {
+				t.Fatal(err)
+			}
+			es := parseStep(t, data)
+			for _, en := range es {
+				if strings.HasSuffix(en.types[0], "_SURFACE") || en.types[0] == "CIRCLE" || en.types[0] == "ELLIPSE" {
+					t.Errorf("faceted fallback has %s", en.types[0])
+				}
+			}
+			if _, _, _, _, solids := stepTopology(t, es); solids != 1 {
+				t.Errorf("%d solids, want 1", solids)
+			}
+		})
 	}
 }

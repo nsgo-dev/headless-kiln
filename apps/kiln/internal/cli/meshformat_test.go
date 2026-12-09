@@ -86,6 +86,29 @@ func TestCADSolidFormats(t *testing.T) {
 				t.Errorf("%s lacks %s", ext, want)
 			}
 		}
+		// The hub's pipe walls are exact cylinders, and both parts are components of the bracket.
+		if n := strings.Count(s, "CYLINDRICAL_SURFACE("); n != 2 {
+			t.Errorf("%s has %d cylindrical surfaces, want the hub's 2", ext, n)
+		}
+		if n := strings.Count(s, "NEXT_ASSEMBLY_USAGE_OCCURRENCE("); n != 2 {
+			t.Errorf("%s has %d assembly occurrences, want 2", ext, n)
+		}
+	}
+	// A mesh without CAD history gets its cylinders back from feature recognition.
+	glb := filepath.Join(dir, "bracket.glb")
+	if code, stdout, stderr := runCapture(t, "cad", in, "-o", glb); code != ExitOK {
+		t.Fatalf("kiln cad -o bracket.glb: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	out := filepath.Join(dir, "imported.step")
+	if code, stdout, stderr := runCapture(t, "mesh", glb, "-o", out); code != ExitOK {
+		t.Fatalf("kiln mesh -o imported.step: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), "CYLINDRICAL_SURFACE("); n != 2 {
+		t.Errorf("imported mesh has %d cylindrical surfaces, want the hub's 2", n)
 	}
 }
 

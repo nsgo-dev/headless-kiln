@@ -4,15 +4,17 @@ import (
 	"bytes"
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
 
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// EncodeSTEP serializes every visible drawable in b to an ISO 10303-21 file in the AP214 AUTOMOTIVE_DESIGN schema: one product per scene object, named after it, holding one faceted MANIFOLD_SOLID_BREP per shell, Z-up as CAD tools expect. Adjacent coplanar triangles of one material become one planar ADVANCED_FACE, holes included, and vertices left in the middle of a straight edge are dropped; each solid and each face of a different material is styled with its sRGB base colour. Skinned parts are written at their rest pose.
+// EncodeSTEP serializes every visible drawable in b to an ISO 10303-21 file in the AP214 AUTOMOTIVE_DESIGN schema, Z-up as CAD tools expect. Each scene object is a product, named after it, holding one MANIFOLD_SOLID_BREP per shell in the object's own frame; objects nested in other objects are their components, and several top-level objects are the components of one assembly named opts.Name, each placed by the rotation and translation of its node.
+// Triangles that opts.Surfaces places on a cylinder, cone, sphere or torus become faces on that surface, bounded by exact lines, circles and ellipses, where their vertices lie on it and every edge with a neighbouring face is such a curve; the rest are faceted, with adjacent coplanar triangles of one material merged into one planar face, holes included. Each solid and each face of a different material is styled with its sRGB base colour. Skinned parts are written at their rest pose.
 // A STEP solid must be closed and manifold, so EncodeSTEP returns a *NotSolidError naming the open, non-manifold or inconsistently wound edges when any object is not; it returns the file bytes and the triangle count otherwise.
 func EncodeSTEP(b *scenemodel.Built, opts SolidOptions) ([]byte, int, error) {
 	unit := opts.Unit
@@ -23,73 +25,229 @@ func EncodeSTEP(b *scenemodel.Built, opts SolidOptions) ([]byte, int, error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	s, err := collectSolids(b, opts.MaterialNames)
+	world, err := collectSolids(b, opts.MaterialNames)
 	if err != nil {
 		return nil, 0, err
 	}
-	if issues := s.issues(); len(issues) > 0 {
+	if issues := world.issues(); len(issues) > 0 {
 		return nil, 0, &NotSolidError{Issues: issues}
 	}
-	w := &stepWriter{scale: scale}
+	root, s, err := stepProducts(b, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	w := &stepWriter{scale: scale, s: s, colours: map[int]string{}}
 	w.header(opts.Name)
-	ctx := w.context(unit, s)
+	w.ctx = w.context(unit, s)
 	ac := w.add("APPLICATION_CONTEXT('core data for automotive mechanical design processes')")
 	w.add("APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,%s)", ac)
-	pc := w.add("PRODUCT_CONTEXT('',%s,'mechanical')", ac)
-	pdc := w.add("PRODUCT_DEFINITION_CONTEXT('part definition',%s,'design')", ac)
-	colours := map[int]string{}
-	colour := func(mi int) string {
-		if id, ok := colours[mi]; ok {
-			return id
-		}
-		c := s.materials[mi].rgba
-		rgb := w.add("COLOUR_RGB(%s,%s,%s,%s)", stepString(s.materials[mi].name), stepReal(float64(c[0])/255), stepReal(float64(c[1])/255), stepReal(float64(c[2])/255))
-		fill := w.add("FILL_AREA_STYLE_COLOUR('',%s)", rgb)
-		area := w.add("FILL_AREA_STYLE('',(%s))", fill)
-		sfa := w.add("SURFACE_STYLE_FILL_AREA(%s)", area)
-		side := w.add("SURFACE_SIDE_STYLE('',(%s))", sfa)
-		usage := w.add("SURFACE_STYLE_USAGE(.BOTH.,%s)", side)
-		psa := w.add("PRESENTATION_STYLE_ASSIGNMENT((%s))", usage)
-		colours[mi] = psa
-		return psa
+	w.pc = w.add("PRODUCT_CONTEXT('',%s,'mechanical')", ac)
+	w.pdc = w.add("PRODUCT_DEFINITION_CONTEXT('part definition',%s,'design')", ac)
+	if _, err := w.product(root); err != nil {
+		return nil, 0, err
 	}
-	var products, styled []string
-	for _, o := range s.objects {
-		items := []string{w.axis([3]float64{}, [3]float64{0, 0, 1}, [3]float64{1, 0, 0})}
-		shells, err := w.solids(o)
-		if err != nil {
-			return nil, 0, err
-		}
-		for _, sh := range shells {
-			brep := w.add("MANIFOLD_SOLID_BREP(%s,%s)", stepString(o.name), sh.shell)
-			items = append(items, brep)
-			styled = append(styled, w.add("STYLED_ITEM('color',(%s),%s)", colour(sh.material), brep))
-			for _, f := range sh.faces {
-				if f.material != sh.material {
-					styled = append(styled, w.add("STYLED_ITEM('color',(%s),%s)", colour(f.material), f.id))
-				}
-			}
-		}
-		name := stepString(o.name)
-		p := w.add("PRODUCT(%s,%s,'',(%s))", name, name, pc)
-		products = append(products, p)
-		pdf := w.add("PRODUCT_DEFINITION_FORMATION('','',%s)", p)
-		pd := w.add("PRODUCT_DEFINITION('design','',%s,%s)", pdf, pdc)
-		pds := w.add("PRODUCT_DEFINITION_SHAPE('','',%s)", pd)
-		rep := w.add("ADVANCED_BREP_SHAPE_REPRESENTATION(%s,(%s),%s)", name, strings.Join(items, ","), ctx)
-		w.add("SHAPE_DEFINITION_REPRESENTATION(%s,%s)", pds, rep)
-	}
-	w.add("PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(%s))", strings.Join(products, ","))
-	w.add("MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(%s),%s)", strings.Join(styled, ","), ctx)
+	w.add("PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(%s))", strings.Join(w.products, ","))
+	w.add("MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(%s),%s)", strings.Join(w.styled, ","), w.ctx)
 	w.buf.WriteString("ENDSEC;\nEND-ISO-10303-21;\n")
 	return w.buf.Bytes(), s.triangles(), nil
 }
 
-// stepWriter numbers entities in the order they are written, so the same scene always gives the same file.
+// stepProduct is one product of the file: a part whose solids are object obj of the collected solids, or an assembly of children, placed in its parent by the rigid part of its node's world matrix.
+type stepProduct struct {
+	name     string
+	frame    rigidFrame
+	obj      int
+	children []*stepProduct
+}
+
+// rigidFrame is a rotation r and translation t taking a product's frame to the world.
+type rigidFrame struct {
+	r [3][3]float64
+	t [3]float64
+}
+
+var identityFrame = rigidFrame{r: [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}
+
+// rigidOf is the rotation and translation of m, dropping its scale; a matrix whose axes are sheared or mirrored keeps only its translation, so all of its linear part is written into the geometry.
+func rigidOf(m math3d.Mat4) rigidFrame {
+	f := identityFrame
+	f.t = [3]float64{float64(m.At(0, 3)), float64(m.At(1, 3)), float64(m.At(2, 3))}
+	var cols [3][3]float64
+	for c := range 3 {
+		col := [3]float64{float64(m.At(0, c)), float64(m.At(1, c)), float64(m.At(2, c))}
+		l := norm3(col)
+		if l == 0 {
+			return f
+		}
+		cols[c] = scale3(col, 1/l)
+	}
+	for c := range 3 {
+		if math.Abs(dot3(cols[c], cols[(c+1)%3])) > 1e-5 {
+			return f
+		}
+	}
+	if dot3(cross3(cols[0], cols[1]), cols[2]) <= 0 {
+		return f
+	}
+	for r := range 3 {
+		for c := range 3 {
+			f.r[r][c] = cols[c][r]
+		}
+	}
+	return f
+}
+
+// inverse is the matrix taking the world into the frame, exactly the identity for the identity frame.
+func (f rigidFrame) inverse() math3d.Mat4 {
+	if f == identityFrame {
+		return math3d.Mat4Identity()
+	}
+	var m math3d.Mat4
+	for r := range 3 {
+		t := 0.0
+		for c := range 3 {
+			m[c*4+r] = float32(f.r[c][r])
+			t -= f.r[c][r] * f.t[c]
+		}
+		m[12+r] = float32(t)
+	}
+	m[15] = 1
+	return m
+}
+
+// in expresses frame g in frame f, exactly the identity when they differ only by rounding.
+func (f rigidFrame) in(g rigidFrame) rigidFrame {
+	if f.near(g) {
+		return identityFrame
+	}
+	var out rigidFrame
+	d := sub3(g.t, f.t)
+	for r := range 3 {
+		for c := range 3 {
+			for k := range 3 {
+				out.r[r][c] += f.r[k][r] * g.r[k][c]
+			}
+		}
+		for k := range 3 {
+			out.t[r] += f.r[k][r] * d[k]
+		}
+	}
+	return out
+}
+
+// near reports whether f and g differ by less than float32 rounding: 1e-6 in rotation and 1e-6 m in translation.
+func (f rigidFrame) near(g rigidFrame) bool {
+	for r := range 3 {
+		for c := range 3 {
+			if math.Abs(f.r[r][c]-g.r[r][c]) > 1e-6 {
+				return false
+			}
+		}
+		if math.Abs(f.t[r]-g.t[r]) > 1e-6 {
+			return false
+		}
+	}
+	return true
+}
+
+// stepProducts arranges the visible objects of b into products and collects each part's solids in its own frame. An object is a node of b.Objects or a drawable's node named after the drawable's object; a drawable belongs to the nearest object at or above its node, or else to an object of its own named as collectSolids names it. An object holding both triangles and other objects becomes an assembly whose first component, of the same name, holds the triangles. One top-level product is the root; several are the components of a root named opts.Name.
+func stepProducts(b *scenemodel.Built, opts SolidOptions) (*stepProduct, *solids, error) {
+	objName := map[*scene3d.Node]string{}
+	for name, n := range b.Objects {
+		if cur, ok := objName[n]; n != nil && (!ok || name < cur) {
+			objName[n] = name
+		}
+	}
+	// A drawable's own node named after its object is an object too, as for the second copy of a part whose name b.Objects already gives the first.
+	for _, d := range b.Drawables {
+		if d != nil && d.Node != nil && d.Object != "" && d.Node.Name == d.Object {
+			if _, ok := objName[d.Node]; !ok {
+				objName[d.Node] = d.Object
+			}
+		}
+	}
+	owner := func(n *scene3d.Node) *scene3d.Node {
+		for ; n != nil; n = n.Parent() {
+			if _, ok := objName[n]; ok {
+				return n
+			}
+		}
+		return nil
+	}
+	var roots []*stepProduct
+	byKey := map[any]*stepProduct{}
+	var get func(n *scene3d.Node) *stepProduct
+	get = func(n *scene3d.Node) *stepProduct {
+		if p, ok := byKey[n]; ok {
+			return p
+		}
+		p := &stepProduct{name: objName[n], frame: rigidOf(n.WorldMatrix()), obj: -1}
+		byKey[n] = p
+		if parent := owner(n.Parent()); parent != nil {
+			pp := get(parent)
+			pp.children = append(pp.children, p)
+		} else {
+			roots = append(roots, p)
+		}
+		return p
+	}
+	s, err := collectSolidsBy(b, opts.MaterialNames, opts.Surfaces, func(d *scenemodel.Drawable, n int) (any, string, math3d.Mat4) {
+		if on := owner(d.Node); on != nil {
+			p := get(on)
+			return on, p.name, p.frame.inverse()
+		}
+		id := drawableID(d, n)
+		if byKey[id] == nil {
+			p := &stepProduct{name: id, frame: identityFrame, obj: -1}
+			byKey[id] = p
+			roots = append(roots, p)
+		}
+		return id, id, math3d.Mat4Identity()
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, o := range s.objects {
+		byKey[o.key].obj = i
+	}
+	var prune func(ps []*stepProduct) []*stepProduct
+	prune = func(ps []*stepProduct) []*stepProduct {
+		var out []*stepProduct
+		for _, p := range ps {
+			p.children = prune(p.children)
+			if p.obj < 0 && len(p.children) == 0 {
+				continue
+			}
+			if p.obj >= 0 && len(p.children) > 0 {
+				part := &stepProduct{name: p.name, frame: p.frame, obj: p.obj}
+				p.obj = -1
+				p.children = append([]*stepProduct{part}, p.children...)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	roots = prune(roots)
+	if len(roots) == 1 {
+		return roots[0], s, nil
+	}
+	name := opts.Name
+	if name == "" {
+		name = "kiln"
+	}
+	return &stepProduct{name: name, frame: identityFrame, obj: -1, children: roots}, s, nil
+}
+
 type stepWriter struct {
 	buf   bytes.Buffer
 	next  int
 	scale float64
+	s     *solids
+	// ctx, pc and pdc are the geometric, product and product definition contexts every product shares.
+	ctx, pc, pdc string
+	colours      map[int]string
+	products     []string
+	styled       []string
 }
 
 func (w *stepWriter) add(format string, args ...any) string {
@@ -106,7 +264,7 @@ func (w *stepWriter) header(name string) {
 		name = "kiln"
 	}
 	// The time stamp is fixed so the output is deterministic.
-	fmt.Fprintf(&w.buf, "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('kiln faceted B-rep'),'2;1');\nFILE_NAME(%s,'1970-01-01T00:00:00',(''),(''),'kiln','kiln','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n", stepString(name))
+	fmt.Fprintf(&w.buf, "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('kiln B-rep'),'2;1');\nFILE_NAME(%s,'1970-01-01T00:00:00',(''),(''),'kiln','kiln','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n", stepString(name))
 }
 
 // context writes the geometric context with its length, angle and solid angle units and an uncertainty a millionth of the largest object's size in the file unit.
@@ -170,6 +328,91 @@ func (w *stepWriter) axis(origin, z, x [3]float64) string {
 }
 
 // stepShell is one written CLOSED_SHELL, the material most of its area has, and its faces.
+
+// colour returns the presentation style of material mi, writing it the first time.
+func (w *stepWriter) colour(mi int) string {
+	if id, ok := w.colours[mi]; ok {
+		return id
+	}
+	m := w.s.materials[mi]
+	c := m.rgba
+	rgb := w.add("COLOUR_RGB(%s,%s,%s,%s)", stepString(m.name), stepReal(float64(c[0])/255), stepReal(float64(c[1])/255), stepReal(float64(c[2])/255))
+	fill := w.add("FILL_AREA_STYLE_COLOUR('',%s)", rgb)
+	area := w.add("FILL_AREA_STYLE('',(%s))", fill)
+	sfa := w.add("SURFACE_STYLE_FILL_AREA(%s)", area)
+	side := w.add("SURFACE_SIDE_STYLE('',(%s))", sfa)
+	usage := w.add("SURFACE_STYLE_USAGE(.BOTH.,%s)", side)
+	psa := w.add("PRESENTATION_STYLE_ASSIGNMENT((%s))", usage)
+	w.colours[mi] = psa
+	return psa
+}
+
+// stepProductRef is what a parent needs of a written product: its definition, its shape representation and the origin placement in that representation.
+type stepProductRef struct {
+	pd, rep, origin string
+}
+
+// product writes p after its components, with a NEXT_ASSEMBLY_USAGE_OCCURRENCE placing each component in it.
+func (w *stepWriter) product(p *stepProduct) (stepProductRef, error) {
+	kids := make([]stepProductRef, len(p.children))
+	for i, c := range p.children {
+		r, err := w.product(c)
+		if err != nil {
+			return stepProductRef{}, err
+		}
+		kids[i] = r
+	}
+	origin := w.axis([3]float64{}, [3]float64{0, 0, 1}, [3]float64{1, 0, 0})
+	items := []string{origin}
+	name := stepString(p.name)
+	if p.obj >= 0 {
+		o := w.s.objects[p.obj]
+		shells, err := w.solids(o)
+		if err != nil {
+			return stepProductRef{}, err
+		}
+		for _, sh := range shells {
+			brep := w.add("MANIFOLD_SOLID_BREP(%s,%s)", name, sh.shell)
+			items = append(items, brep)
+			w.styled = append(w.styled, w.add("STYLED_ITEM('color',(%s),%s)", w.colour(sh.material), brep))
+			for _, f := range sh.faces {
+				if f.material != sh.material {
+					w.styled = append(w.styled, w.add("STYLED_ITEM('color',(%s),%s)", w.colour(f.material), f.id))
+				}
+			}
+		}
+	}
+	places := make([]string, len(p.children))
+	for i, c := range p.children {
+		rel := p.frame.in(c.frame)
+		// The translation comes from float32 node matrices, so it is written as zUp writes vertices.
+		at := zUp(math3d.Vec3{X: float32(rel.t[0]), Y: float32(rel.t[1]), Z: float32(rel.t[2])}, w.scale)
+		places[i] = w.axis(at, zUpDir([3]float64{rel.r[0][1], rel.r[1][1], rel.r[2][1]}), zUpDir([3]float64{rel.r[0][0], rel.r[1][0], rel.r[2][0]}))
+		items = append(items, places[i])
+	}
+	prod := w.add("PRODUCT(%s,%s,'',(%s))", name, name, w.pc)
+	w.products = append(w.products, prod)
+	pdf := w.add("PRODUCT_DEFINITION_FORMATION('','',%s)", prod)
+	pd := w.add("PRODUCT_DEFINITION('design','',%s,%s)", pdf, w.pdc)
+	pds := w.add("PRODUCT_DEFINITION_SHAPE('','',%s)", pd)
+	kind := "ADVANCED_BREP_SHAPE_REPRESENTATION"
+	if p.obj < 0 {
+		kind = "SHAPE_REPRESENTATION"
+	}
+	rep := w.add("%s(%s,(%s),%s)", kind, name, strings.Join(items, ","), w.ctx)
+	w.add("SHAPE_DEFINITION_REPRESENTATION(%s,%s)", pds, rep)
+	for i, c := range p.children {
+		cn := stepString(c.name)
+		nauo := w.add("NEXT_ASSEMBLY_USAGE_OCCURRENCE(%s,%s,'',%s,%s,$)", stepString(strconv.Itoa(i+1)), cn, pd, kids[i].pd)
+		npds := w.add("PRODUCT_DEFINITION_SHAPE(%s,'',%s)", cn, nauo)
+		idt := w.add("ITEM_DEFINED_TRANSFORMATION('','',%s,%s)", kids[i].origin, places[i])
+		rr := w.add("(REPRESENTATION_RELATIONSHIP('','',%s,%s)REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(%s)SHAPE_REPRESENTATION_RELATIONSHIP())", kids[i].rep, rep, idt)
+		w.add("CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(%s,%s)", rr, npds)
+	}
+	return stepProductRef{pd: pd, rep: rep, origin: origin}, nil
+}
+
+// stepShell is one written CLOSED_SHELL, the material most of its area has, and its faces.
 type stepShell struct {
 	shell    string
 	material int
@@ -183,61 +426,76 @@ type stepFace struct {
 
 // solids writes the faces of every shell of o, which issues has checked is closed and manifold, and returns their closed shells in shell order.
 func (w *stepWriter) solids(o solidObject) ([]stepShell, error) {
-	faces, err := planarFaces(o)
+	b, err := newBrep(o, w.scale)
 	if err != nil {
 		return nil, err
 	}
-	pos := make([][3]float64, len(o.pos))
-	for i, p := range o.pos {
-		pos[i] = [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
-	}
-	shells, shellOf := weldShells(pos, o.tris)
-	// A vertex's point also locates the line of every edge that starts at it.
-	type vertexRec struct{ point, vertex string }
-	vertex := map[int32]vertexRec{}
-	vertexID := func(v int32) vertexRec {
-		if r, ok := vertex[v]; ok {
-			return r
+	shells, shellOf := weldShells(b.p, o.tris)
+	vertex := map[int32]string{}
+	point := map[int32]string{}
+	pointID := func(v int32) string {
+		if id, ok := point[v]; ok {
+			return id
 		}
-		pt := w.point(zUp(o.pos[v], w.scale))
-		r := vertexRec{point: pt, vertex: w.add("VERTEX_POINT('',%s)", pt)}
-		vertex[v] = r
-		return r
+		point[v] = w.point(b.p[v])
+		return point[v]
 	}
-	type edgeRec struct {
-		id   string
-		from int32
+	vertexID := func(v int32) string {
+		if id, ok := vertex[v]; ok {
+			return id
+		}
+		vertex[v] = w.add("VERTEX_POINT('',%s)", pointID(v))
+		return vertex[v]
 	}
-	edges := map[topoEdge]edgeRec{}
+	edgeIDs := make([]string, len(b.edges))
+	edgeID := func(i int) string {
+		if edgeIDs[i] != "" {
+			return edgeIDs[i]
+		}
+		e := b.edges[i]
+		va, vb := vertexID(e.from), vertexID(e.to)
+		var curve string
+		if c := e.curve; c.line {
+			pa, pb := b.p[e.from], b.p[e.to]
+			d := sub3(pb, pa)
+			l := norm3(d)
+			vec := w.add("VECTOR('',%s,%s)", w.direction(scale3(d, 1/l)), stepReal(l))
+			curve = w.add("LINE('',%s,%s)", pointID(e.from), vec)
+		} else if c.r1 == c.r2 {
+			curve = w.add("CIRCLE('',%s,%s)", w.axis(c.c, c.n, c.x), stepReal(c.r1))
+		} else {
+			curve = w.add("ELLIPSE('',%s,%s,%s)", w.axis(c.c, c.n, c.x), stepReal(c.r1), stepReal(c.r2))
+		}
+		edgeIDs[i] = w.add("EDGE_CURVE('',%s,%s,%s,.T.)", va, vb, curve)
+		return edgeIDs[i]
+	}
 	out := make([]stepShell, len(shells))
 	area := make([]map[int]float64, len(shells))
 	for i := range out {
 		area[i] = map[int]float64{}
 	}
-	for _, f := range faces {
+	for _, f := range b.faces {
 		var bounds []string
 		for li, loop := range f.loops {
-			oes := make([]string, len(loop))
+			start := 0
 			for k, a := range loop {
-				b := loop[(k+1)%len(loop)]
-				key := makeTopoEdge(int(a), int(b))
-				e, ok := edges[key]
-				if !ok {
-					pa, pb := zUp(o.pos[a], w.scale), zUp(o.pos[b], w.scale)
-					d := [3]float64{pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]}
-					l := math.Sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2])
-					va, vb := vertexID(a), vertexID(b)
-					dir := w.direction([3]float64{d[0] / l, d[1] / l, d[2] / l})
-					vec := w.add("VECTOR('',%s,%s)", dir, stepReal(l))
-					line := w.add("LINE('',%s,%s)", va.point, vec)
-					e = edgeRec{id: w.add("EDGE_CURVE('',%s,%s,%s,.T.)", va.vertex, vb.vertex, line), from: a}
-					edges[key] = e
+				if b.seg[[2]int32{a, loop[(k+1)%len(loop)]}].first {
+					start = k
+					break
 				}
-				sense := ".T."
-				if e.from != a {
-					sense = ".F."
+			}
+			var oes []string
+			for i := range loop {
+				k := (start + i) % len(loop)
+				u := b.seg[[2]int32{loop[k], loop[(k+1)%len(loop)]}]
+				if !u.first {
+					continue
 				}
-				oes[k] = w.add("ORIENTED_EDGE('',*,*,%s,%s)", e.id, sense)
+				sense := ".F."
+				if u.forward {
+					sense = ".T."
+				}
+				oes = append(oes, w.add("ORIENTED_EDGE('',*,*,%s,%s)", edgeID(u.edge), sense))
 			}
 			loopID := w.add("EDGE_LOOP('',(%s))", strings.Join(oes, ","))
 			kind := "FACE_BOUND"
@@ -246,17 +504,12 @@ func (w *stepWriter) solids(o solidObject) ([]stepShell, error) {
 			}
 			bounds = append(bounds, w.add("%s('',%s,.T.)", kind, loopID))
 		}
-		n := zUpDir(f.normal)
-		origin := zUp(o.pos[f.loops[0][0]], w.scale)
-		e0 := zUp(o.pos[f.loops[0][1]], w.scale)
-		ref := [3]float64{e0[0] - origin[0], e0[1] - origin[1], e0[2] - origin[2]}
-		// The reference direction is the first edge made exactly perpendicular to the normal.
-		dot := ref[0]*n[0] + ref[1]*n[1] + ref[2]*n[2]
-		ref = [3]float64{ref[0] - dot*n[0], ref[1] - dot*n[1], ref[2] - dot*n[2]}
-		rl := math.Sqrt(ref[0]*ref[0] + ref[1]*ref[1] + ref[2]*ref[2])
-		ref = [3]float64{ref[0] / rl, ref[1] / rl, ref[2] / rl}
-		plane := w.add("PLANE('',%s)", w.axis(origin, n, ref))
-		id := w.add("ADVANCED_FACE('',(%s),%s,.T.)", strings.Join(bounds, ","), plane)
+		surface := w.surface(f, b)
+		sense := ".T."
+		if !f.sense {
+			sense = ".F."
+		}
+		id := w.add("ADVANCED_FACE('',(%s),%s,%s)", strings.Join(bounds, ","), surface, sense)
 		sh := shellOf[f.tris[0]]
 		out[sh].faces = append(out[sh].faces, stepFace{id: id, material: f.material})
 		area[sh][f.material] += f.area
@@ -277,265 +530,33 @@ func (w *stepWriter) solids(o solidObject) ([]stepShell, error) {
 	return out, nil
 }
 
+// surface writes the surface face f lies on.
+func (w *stepWriter) surface(f brepFace, b *brep) string {
+	s := f.surf
+	if s.planar {
+		origin := b.p[f.loops[0][0]]
+		n := s.a
+		e0 := b.p[f.loops[0][1]]
+		ref := sub3(e0, origin)
+		// The reference direction is the first edge made exactly perpendicular to the normal.
+		ref = unit3(sub3(ref, scale3(n, dot3(ref, n))))
+		return w.add("PLANE('',%s)", w.axis(origin, n, ref))
+	}
+	ax := w.axis(s.o, s.a, s.ref)
+	switch s.kind {
+	case SurfaceCylinder:
+		return w.add("CYLINDRICAL_SURFACE('',%s,%s)", ax, stepReal(s.r))
+	case SurfaceCone:
+		return w.add("CONICAL_SURFACE('',%s,%s,%s)", ax, stepReal(s.r), stepReal(math.Atan(s.slope)))
+	case SurfaceSphere:
+		return w.add("SPHERICAL_SURFACE('',%s,%s)", ax, stepReal(s.r))
+	}
+	return w.add("TOROIDAL_SURFACE('',%s,%s,%s)", ax, stepReal(s.r), stepReal(s.minor))
+}
+
 // zUpDir maps a direction of kiln's Y-up world to the Z-up frame zUp writes.
 func zUpDir(d [3]float64) [3]float64 {
 	return [3]float64{d[0], -d[2], d[1]}
-}
-
-// planarFace is one face of a solid: triangles of one material in one plane joined across their shared edges, bounded by an outer loop running counter-clockwise about the outward normal and any number of hole loops running clockwise.
-type planarFace struct {
-	tris     []int
-	loops    [][]int32
-	normal   [3]float64
-	area     float64
-	material int
-}
-
-// planarFaces groups o's triangles into planar faces. A face grows from its largest triangle over neighbours of the same material whose vertices all lie within a millionth of the object's size of the seed's plane and whose normals agree; a zero-area triangle joins the first face whose plane holds it, whatever its material. A group whose boundary touches itself at a vertex, or does not have exactly one outer loop, is split back into its triangles. Vertices that end up in the middle of a straight edge between two faces are then dropped.
-func planarFaces(o solidObject) ([]planarFace, error) {
-	pos := make([][3]float64, len(o.pos))
-	for i, p := range o.pos {
-		pos[i] = [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
-	}
-	tol := objectSize(o) * 1e-6
-	n := len(o.tris)
-	normal := make([][3]float64, n)
-	area := make([]float64, n)
-	for i, t := range o.tris {
-		c := cross3(sub3(pos[t[1]], pos[t[0]]), sub3(pos[t[2]], pos[t[0]]))
-		l := math.Sqrt(dot3(c, c))
-		area[i] = l / 2
-		if l > 0 {
-			normal[i] = [3]float64{c[0] / l, c[1] / l, c[2] / l}
-		}
-	}
-	// adj[3*t+k] is the triangle across edge k of t, from vertex k to k+1; the mesh is closed and manifold, so there is exactly one.
-	adj := make([]int, 3*n)
-	half := make(map[[2]int32]int, 3*n)
-	for i, t := range o.tris {
-		for k := range 3 {
-			half[[2]int32{t[k], t[(k+1)%3]}] = i
-		}
-	}
-	for i, t := range o.tris {
-		for k := range 3 {
-			adj[3*i+k] = half[[2]int32{t[(k+1)%3], t[k]}]
-		}
-	}
-	order := make([]int, n)
-	for i := range order {
-		order[i] = i
-	}
-	slices.SortStableFunc(order, func(a, b int) int {
-		switch {
-		case area[a] > area[b]:
-			return -1
-		case area[a] < area[b]:
-			return 1
-		}
-		return 0
-	})
-	region := make([]int, n)
-	for i := range region {
-		region[i] = -1
-	}
-	var faces []planarFace
-	for _, seed := range order {
-		if region[seed] >= 0 {
-			continue
-		}
-		if area[seed] == 0 {
-			t := o.tris[seed]
-			p := o.pos[t[0]]
-			return nil, fmt.Errorf("scene: step: object %q has a zero-area triangle at (%g, %g, %g) that no planar face holds", o.name, p.X, p.Y, p.Z)
-		}
-		rid := len(faces)
-		nrm := normal[seed]
-		d := dot3(nrm, pos[o.tris[seed][0]])
-		onPlane := func(t int) bool {
-			if area[t] > 0 && (o.mat[t] != o.mat[seed] || dot3(normal[t], nrm) < 1-1e-6) {
-				return false
-			}
-			for _, v := range o.tris[t] {
-				if math.Abs(dot3(nrm, pos[v])-d) > tol {
-					return false
-				}
-			}
-			return true
-		}
-		group := []int{seed}
-		region[seed] = rid
-		for q := 0; q < len(group); q++ {
-			t := group[q]
-			for k := range 3 {
-				if u := adj[3*t+k]; region[u] < 0 && onPlane(u) {
-					region[u] = rid
-					group = append(group, u)
-				}
-			}
-		}
-		slices.Sort(group)
-		if f, ok := faceLoops(o, pos, adj, region, group); ok {
-			faces = append(faces, f)
-			continue
-		}
-		// Split the group back into its triangles, each its own face; a zero-area one is left for another face to take.
-		kept := group[:0]
-		for _, t := range group {
-			if area[t] == 0 {
-				region[t] = -1
-				continue
-			}
-			kept = append(kept, t)
-		}
-		for i, t := range kept {
-			region[t] = len(faces) + i
-		}
-		for _, t := range kept {
-			f, _ := faceLoops(o, pos, adj, region, []int{t})
-			faces = append(faces, f)
-		}
-	}
-	dropCollinear(pos, faces, tol*0.1)
-	return faces, nil
-}
-
-// faceLoops traces the boundary of the triangles group, which region marks as one face, into an outer loop followed by hole loops; it reports false when the boundary touches itself at a vertex or does not make exactly one outer loop.
-func faceLoops(o solidObject, pos [][3]float64, adj, region []int, group []int) (planarFace, bool) {
-	f := planarFace{tris: group, material: o.mat[group[0]]}
-	rid := region[group[0]]
-	var nsum [3]float64
-	next := map[int32]int32{}
-	var starts []int32
-	for _, t := range group {
-		tr := o.tris[t]
-		nsum = add3(nsum, cross3(sub3(pos[tr[1]], pos[tr[0]]), sub3(pos[tr[2]], pos[tr[0]])))
-		for k := range 3 {
-			if region[adj[3*t+k]] == rid {
-				continue
-			}
-			a := tr[k]
-			if _, dup := next[a]; dup {
-				return f, false
-			}
-			next[a] = tr[(k+1)%3]
-			starts = append(starts, a)
-		}
-	}
-	l := math.Sqrt(dot3(nsum, nsum))
-	f.area = l / 2
-	f.normal = [3]float64{nsum[0] / l, nsum[1] / l, nsum[2] / l}
-	used := map[int32]bool{}
-	var outer []int32
-	var holes [][]int32
-	for _, s := range starts {
-		if used[s] {
-			continue
-		}
-		var loop []int32
-		v := s
-		for !used[v] {
-			used[v] = true
-			loop = append(loop, v)
-			nv, ok := next[v]
-			if !ok {
-				return f, false
-			}
-			v = nv
-		}
-		if v != s || len(loop) < 3 {
-			return f, false
-		}
-		// Newell's area about the face normal: positive for the outer loop, negative for a hole.
-		var a [3]float64
-		for k, v := range loop {
-			a = add3(a, cross3(pos[v], pos[loop[(k+1)%len(loop)]]))
-		}
-		if dot3(a, f.normal) > 0 {
-			if outer != nil {
-				return f, false
-			}
-			outer = loop
-		} else {
-			holes = append(holes, loop)
-		}
-	}
-	if outer == nil {
-		return f, false
-	}
-	f.loops = append([][]int32{outer}, holes...)
-	return f, true
-}
-
-// dropCollinear removes from every loop each vertex that joins exactly two edges in the whole solid, both on one straight line within tol, unless that leaves a loop with fewer than three vertices or duplicates an edge; such a vertex sits in the middle of a straight edge between two faces.
-func dropCollinear(pos [][3]float64, faces []planarFace, tol float64) {
-	type loopRef struct{ face, loop int }
-	nbr := map[int32]map[int32]bool{}
-	refs := map[int32][]loopRef{}
-	link := func(a, b int32) {
-		if nbr[a] == nil {
-			nbr[a] = map[int32]bool{}
-		}
-		nbr[a][b] = true
-	}
-	for fi, f := range faces {
-		for li, loop := range f.loops {
-			for k, a := range loop {
-				b := loop[(k+1)%len(loop)]
-				link(a, b)
-				link(b, a)
-				refs[a] = append(refs[a], loopRef{fi, li})
-			}
-		}
-	}
-	verts := make([]int32, 0, len(nbr))
-	for v := range nbr {
-		verts = append(verts, v)
-	}
-	slices.Sort(verts)
-	for changed := true; changed; {
-		changed = false
-		for _, v := range verts {
-			if len(nbr[v]) != 2 {
-				continue
-			}
-			var ab []int32
-			for u := range nbr[v] {
-				ab = append(ab, u)
-			}
-			a, b := ab[0], ab[1]
-			if nbr[a][b] {
-				continue
-			}
-			ba := sub3(pos[b], pos[a])
-			lab := math.Sqrt(dot3(ba, ba))
-			if lab == 0 || dot3(sub3(pos[a], pos[v]), sub3(pos[b], pos[v])) >= 0 {
-				continue
-			}
-			c := cross3(ba, sub3(pos[v], pos[a]))
-			if math.Sqrt(dot3(c, c))/lab > tol {
-				continue
-			}
-			short := false
-			for _, r := range refs[v] {
-				short = short || len(faces[r.face].loops[r.loop]) <= 3
-			}
-			if short {
-				continue
-			}
-			for _, r := range refs[v] {
-				loop := faces[r.face].loops[r.loop]
-				i := slices.Index(loop, v)
-				faces[r.face].loops[r.loop] = slices.Delete(loop, i, i+1)
-			}
-			delete(nbr[a], v)
-			delete(nbr[b], v)
-			link(a, b)
-			link(b, a)
-			nbr[v] = nil
-			changed = true
-		}
-	}
 }
 
 func add3(a, b [3]float64) [3]float64 { return [3]float64{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }

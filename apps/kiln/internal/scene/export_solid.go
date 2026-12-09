@@ -20,6 +20,8 @@ type SolidOptions struct {
 	Name string
 	// MaterialNames names materials by Part.MaterialID; a material without a name is called after its sRGB colour.
 	MaterialNames map[uint32]string
+	// Surfaces gives the exact curved surfaces under the triangles of some drawables, which EncodeSTEP writes as analytic faces where it can.
+	Surfaces map[*scenemodel.Drawable]DrawableSurfaces
 }
 
 // unitScale converts metres to unit u.
@@ -43,12 +45,15 @@ type solidMaterial struct {
 	rgba [4]uint8
 }
 
-// solidObject is one object's visible triangles in world space over vertices welded by position, the way AnalyzeTopology welds them, with each triangle's index into solids.materials.
+// solidObject is one object's visible triangles in its frame over vertices welded by position, the way AnalyzeTopology welds them, with each triangle's index into solids.materials and, when some triangles have one, into surfaces.
 type solidObject struct {
-	name string
-	pos  []math3d.Vec3
-	tris [][3]int32
-	mat  []int
+	name     string
+	key      any
+	pos      []math3d.Vec3
+	tris     [][3]int32
+	mat      []int
+	surf     []int32
+	surfaces []Surface
 }
 
 // solids are the visible objects of a built scene in document order and the materials they use.
@@ -57,14 +62,34 @@ type solids struct {
 	materials []solidMaterial
 }
 
+// drawableID names the object drawable d belongs to: its object, else its node, else its place in the scene.
+func drawableID(d *scenemodel.Drawable, n int) string {
+	id := d.Object
+	if id == "" {
+		id = d.Node.Name
+	}
+	if id == "" {
+		id = "object" + strconv.Itoa(n+1)
+	}
+	return id
+}
+
 // collectSolids gathers every visible drawable of b by object, in world space; skinned parts are taken at their rest pose, as EncodeSTL does, and triangles a weld collapses are dropped.
 func collectSolids(b *scenemodel.Built, names map[uint32]string) (*solids, error) {
+	return collectSolidsBy(b, names, nil, func(d *scenemodel.Drawable, n int) (any, string, math3d.Mat4) {
+		id := drawableID(d, n)
+		return id, id, math3d.Mat4Identity()
+	})
+}
+
+// collectSolidsBy is collectSolids with place choosing, for each visible drawable, the key of the object it joins, that object's name and the matrix taking the world into the object's frame; n is the number of objects so far. Triangles of drawables in hints keep their surfaces.
+func collectSolidsBy(b *scenemodel.Built, names map[uint32]string, hints map[*scenemodel.Drawable]DrawableSurfaces, place func(d *scenemodel.Drawable, n int) (any, string, math3d.Mat4)) (*solids, error) {
 	if b == nil {
 		return nil, errors.New("scene: nil built scene")
 	}
 	s := &solids{}
 	matIndex := map[solidMaterial]int{}
-	objIndex := map[string]int{}
+	objIndex := map[any]int{}
 	type weld struct{ verts map[quantVert]int32 }
 	welds := []weld{}
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
@@ -72,23 +97,28 @@ func collectSolids(b *scenemodel.Built, names map[uint32]string) (*solids, error
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
-		id := d.Object
-		if id == "" {
-			id = d.Node.Name
-		}
-		if id == "" {
-			id = "object" + strconv.Itoa(len(s.objects)+1)
-		}
-		oi, ok := objIndex[id]
+		key, name, frame := place(d, len(s.objects))
+		oi, ok := objIndex[key]
 		if !ok {
 			oi = len(s.objects)
-			objIndex[id] = oi
-			s.objects = append(s.objects, solidObject{name: id})
+			objIndex[key] = oi
+			s.objects = append(s.objects, solidObject{name: name, key: key})
 			welds = append(welds, weld{verts: map[quantVert]int32{}})
 		}
 		o, w := &s.objects[oi], welds[oi]
-		wm := d.Node.WorldMatrix()
+		wm := frame.Mul(d.Node.WorldMatrix())
+		if wm.ApproxEqual(math3d.Mat4Identity(), 1e-6) {
+			// A part placed by its own node's rotation and translation keeps its mesh coordinates, without rounding noise.
+			wm = math3d.Mat4Identity()
+		}
 		flip := mat3Det(wm) < 0
+		hint, hinted := hints[d]
+		surfBase := int32(len(o.surfaces))
+		if hinted {
+			for _, sf := range hint.Surfaces {
+				o.surfaces = append(o.surfaces, sf.transformed(wm))
+			}
+		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := p.Mesh
@@ -96,8 +126,9 @@ func collectSolids(b *scenemodel.Built, names map[uint32]string) (*solids, error
 				continue
 			}
 			wm, flip := wm, flip
+			skinned := false
 			if rm, ok := skinnedRestMesh(d, p, jms); ok {
-				m, wm, flip = rm, math3d.Mat4Identity(), false
+				m, wm, flip, skinned = rm, frame, mat3Det(frame) < 0, true
 			}
 			mi := s.material(matIndex, p, names)
 			intern := func(v math3d.Vec3) int32 {
@@ -116,6 +147,10 @@ func collectSolids(b *scenemodel.Built, names map[uint32]string) (*solids, error
 			if indexed {
 				triCount = len(m.Indices) / 3
 			}
+			var partSurf []int32
+			if hinted && !skinned && pi < len(hint.Parts) && len(hint.Parts[pi]) == triCount {
+				partSurf = hint.Parts[pi]
+			}
 			for ti := range triCount {
 				i0, i1, i2 := ti*3, ti*3+1, ti*3+2
 				if indexed {
@@ -133,6 +168,19 @@ func collectSolids(b *scenemodel.Built, names map[uint32]string) (*solids, error
 				}
 				o.tris = append(o.tris, [3]int32{v0, v1, v2})
 				o.mat = append(o.mat, mi)
+				si := int32(-1)
+				if partSurf != nil && partSurf[ti] >= 0 && int(partSurf[ti]) < len(hint.Surfaces) {
+					si = surfBase + partSurf[ti]
+				}
+				if si >= 0 && o.surf == nil {
+					o.surf = make([]int32, len(o.tris)-1, len(o.tris))
+					for i := range o.surf {
+						o.surf[i] = -1
+					}
+				}
+				if o.surf != nil {
+					o.surf = append(o.surf, si)
+				}
 			}
 		}
 	}

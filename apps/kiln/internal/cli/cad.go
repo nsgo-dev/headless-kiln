@@ -131,7 +131,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		sc, matNames := buildCADSceneNamed(asm)
+		sc, matNames, surfaces := buildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
 			rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 				UnwrapUV: unwrapUV,
@@ -142,6 +142,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.UVCharts = rep.UVCharts
+			scene.TransformSurfaces(surfaces, rep.Transform)
 		}
 
 		var outBytes []byte
@@ -166,7 +167,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				})
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, eds, err = encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Unit: asm.Units, Name: parsed.Name, MaterialNames: matNames})
+			outBytes, _, eds, err = encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Unit: asm.Units, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}
@@ -296,12 +297,12 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 // buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene
 // with one Drawable per part and deterministic MeshID/MaterialID numbering.
 func buildCADScene(asm *cad.CompiledAssembly) *scene.Scene {
-	sc, _ := buildCADSceneNamed(asm)
+	sc, _, _ := buildCADSceneNamed(asm)
 	return sc
 }
 
-// buildCADSceneNamed is buildCADScene that also returns the CAD material names by MaterialID.
-func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]string) {
+// buildCADSceneNamed is buildCADScene that also returns the CAD material names by MaterialID and the curved surfaces under each part's triangles.
+func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]string, map[*scenemodel.Drawable]scene.DrawableSurfaces) {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -312,6 +313,7 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 	matByName := make(map[string]scenemodel.Material, len(asm.Materials))
 	var matNames []string
 	var nextMeshID uint32 = 1
+	surfaces := map[*scenemodel.Drawable]scene.DrawableSurfaces{}
 
 	for _, cp := range asm.Parts {
 		tris := cp.Mesh.Triangulate(cp.Material)
@@ -327,6 +329,7 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 			Object: cp.Name,
 			Parts:  make([]scenemodel.Part, 0, len(tris)),
 		}
+		surfaces[d] = cadDrawableSurfaces(tris)
 		for _, tp := range tris {
 			mName := tp.Material
 			if mName == "" {
@@ -359,5 +362,44 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 	for i, n := range matNames {
 		names[uint32(i+1)] = n
 	}
-	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b}, names
+	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b}, names, surfaces
+}
+
+// cadDrawableSurfaces lists the distinct curved surfaces of one part's triangulated material groups and which one each triangle lies on. Every CAD part gets an entry, so that STEP export takes its provenance, even of no curved surface, over recognising features on its facets.
+func cadDrawableSurfaces(tris []cad.TriangulatedPart) scene.DrawableSurfaces {
+	var ds scene.DrawableSurfaces
+	index := map[*cad.Surface]int32{}
+	for _, tp := range tris {
+		var ids []int32
+		if tp.Surfaces != nil {
+			ids = make([]int32, len(tp.Surfaces))
+			for i, s := range tp.Surfaces {
+				ids[i] = -1
+				if s == nil {
+					continue
+				}
+				id, ok := index[s]
+				if !ok {
+					id = int32(len(ds.Surfaces))
+					index[s] = id
+					ds.Surfaces = append(ds.Surfaces, sceneSurface(s))
+				}
+				ids[i] = id
+			}
+		}
+		ds.Parts = append(ds.Parts, ids)
+	}
+	return ds
+}
+
+// sceneSurface converts a CAD surface to the scene's.
+func sceneSurface(s *cad.Surface) scene.Surface {
+	kind := map[cad.SurfaceKind]scene.SurfaceKind{
+		cad.SurfaceCylinder: scene.SurfaceCylinder,
+		cad.SurfaceCone:     scene.SurfaceCone,
+		cad.SurfaceSphere:   scene.SurfaceSphere,
+		cad.SurfaceTorus:    scene.SurfaceTorus,
+	}[s.Kind]
+	v := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
+	return scene.Surface{Kind: kind, Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope}
 }
