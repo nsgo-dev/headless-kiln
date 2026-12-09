@@ -36,20 +36,47 @@ type spatialFlags struct {
 	minClearance float64
 	// wallLimit and clearanceLimit name where minWall and minClearance came from in messages; empty names the flag.
 	wallLimit, clearanceLimit string
+	// units are the file's units, which messages give lengths in; empty is metres.
+	units string
+}
+
+// lengthFlag is a length flag in metres that also takes a unit after the number, as 0.8mm.
+type lengthFlag float64
+
+func (l *lengthFlag) String() string {
+	if l == nil {
+		return "0"
+	}
+	return num(float64(*l))
+}
+
+func (l *lengthFlag) Set(s string) error {
+	v, err := cad.ParseLength(s)
+	if err != nil {
+		return err
+	}
+	*l = lengthFlag(v)
+	return nil
+}
+
+// lengthVar defines a length flag on p with its value as the default.
+func lengthVar(fs *flag.FlagSet, p *float64, name, usage string) {
+	fs.Var((*lengthFlag)(p), name, usage)
 }
 
 func (f *spatialFlags) defineInspect(fs *flag.FlagSet) {
 	fs.BoolVar(&f.contacts, "contacts", false, "classify every pair of objects as INTERSECTING, CONTACT (within 0.0001 m), NEAR_GAP (within -near-gap) or DISJOINT, with the exact clearance between their meshes and the nearest points")
-	fs.Float64Var(&f.nearGap, "near-gap", 0.002, "largest clearance in `metres` -contacts reports as NEAR_GAP")
+	f.nearGap = 0.002
+	lengthVar(fs, &f.nearGap, "near-gap", "largest clearance -contacts reports as NEAR_GAP, a `length` in metres or with a unit such as 2mm")
 	fs.StringVar(&f.section, "section", "", "cut the model with the axis-aligned plane `axis=value` (for example y=0.2) and report its closed loops with their area, perimeter and bounds")
 	fs.StringVar(&f.sectionSVG, "section-svg", "", "also draw the -section loops to an SVG `file`")
 	fs.BoolVar(&f.thickness, "thickness", false, "measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median")
-	fs.Float64Var(&f.minWall, "min-wall", 0, "count each object's wall thickness samples thinner than `metres`; implies -thickness")
+	lengthVar(fs, &f.minWall, "min-wall", "count each object's wall thickness samples thinner than `length`, in metres or with a unit such as 0.8mm; implies -thickness")
 }
 
 func (f *spatialFlags) defineCheck(fs *flag.FlagSet) {
-	fs.Float64Var(&f.minClearance, "min-clearance", 0, "fail on objects whose meshes intersect, or are closer than `metres` without touching")
-	fs.Float64Var(&f.minWall, "min-wall", 0, "fail on objects with a wall thinner than `metres`, measured by inward ray casts")
+	lengthVar(fs, &f.minClearance, "min-clearance", "fail on objects whose meshes intersect, or are closer than `length` without touching, in metres or with a unit such as 0.5mm")
+	lengthVar(fs, &f.minWall, "min-wall", "fail on objects with a wall thinner than `length`, in metres or with a unit such as 0.8mm, measured by inward ray casts")
 }
 
 // validate checks the values and parses -section.
@@ -412,12 +439,14 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 		}
 		ds = append(ds, d)
 	}
+	u := f.units
+	length, point := func(v float64) string { return cad.FormatLength(v, u) }, func(p cad.Vec3) string { return cad.FormatPoint(p, u) }
 	clearanceLimit, wallLimit := f.clearanceLimit, f.wallLimit
 	if clearanceLimit == "" {
-		clearanceLimit = "-min-clearance " + num(f.minClearance) + " m"
+		clearanceLimit = "-min-clearance " + length(f.minClearance)
 	}
 	if wallLimit == "" {
-		wallLimit = "-min-wall " + num(f.minWall) + " m"
+		wallLimit = "-min-wall " + length(f.minWall)
 	}
 	if f.minClearance > 0 {
 		for _, c := range contactsOf(parts, f.minClearance).Pairs {
@@ -425,17 +454,17 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 			switch {
 			case q.State == cad.ContactIntersecting:
 				msg := fmt.Sprintf("%q and %q intersect", c.PartA, c.PartB)
-				fix := fmt.Sprintf("move %q out of %q to leave at least %s m between them, or join them into one part", c.PartB, c.PartA, num(f.minClearance))
+				fix := fmt.Sprintf("move %q out of %q to leave at least %s between them, or join them into one part", c.PartB, c.PartA, length(f.minClearance))
 				if q.Penetration > 0 {
-					msg += fmt.Sprintf(": a vertex lies %s m deep", num(r6(q.Penetration)))
-					fix = fmt.Sprintf("move %q out of %q by at least %s m to leave %s m between them, or join them into one part", c.PartB, c.PartA, num(r6(q.Penetration+f.minClearance)), num(f.minClearance))
+					msg += fmt.Sprintf(": a vertex lies %s deep", length(q.Penetration))
+					fix = fmt.Sprintf("move %q out of %q by at least %s to leave %s between them, or join them into one part", c.PartB, c.PartA, length(q.Penetration+f.minClearance), length(f.minClearance))
 				}
 				add(diag.CodePartsIntersect, c.PartB, q.PointB, msg, fix)
 			case q.State == cad.ContactNearGap && q.Clearance < f.minClearance:
 				away := q.PointB.Sub(q.PointA).Norm().Scale(f.minClearance - q.Clearance)
 				add(diag.CodeClearanceTooSmall, c.PartB, q.PointB,
-					fmt.Sprintf("%q is %s m from %q at %s, under %s", c.PartB, num(r6(q.Clearance)), c.PartA, fmtVec(v6(q.PointB)), clearanceLimit),
-					fmt.Sprintf("move %q by %s m, away from %q, or bring them into contact", c.PartB, fmtVec(v6(away)), c.PartA))
+					fmt.Sprintf("%q is %s from %q at %s, under %s", c.PartB, length(q.Clearance), c.PartA, point(q.PointB), clearanceLimit),
+					fmt.Sprintf("move %q by %s %s, away from %q, or bring them into contact", c.PartB, point(away), unitsName(u), c.PartA))
 			}
 		}
 	}
@@ -446,14 +475,20 @@ func spatialFindings(file string, parts []spatialPart, loc spatialLocator, f spa
 				continue
 			}
 			add(diag.CodeWallTooThin, p.id, r.MinAt,
-				fmt.Sprintf("%q has a wall %s m thick at %s in %d of %d samples, under %s", p.id, num(r6(r.Min)), fmtVec(v6(r.MinAt)), r.Thin, r.Samples, wallLimit),
-				fmt.Sprintf("thicken %q there to at least %s m", p.id, num(f.minWall)))
+				fmt.Sprintf("%q has a wall %s thick at %s in %d of %d samples, under %s", p.id, length(r.Min), point(r.MinAt), r.Thin, r.Samples, wallLimit),
+				fmt.Sprintf("thicken %q there to at least %s", p.id, length(f.minWall)))
 		}
 	}
 	return ds
 }
 
 func num(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
+
+// unitsName is the short name of the units messages give lengths in.
+func unitsName(units string) string {
+	name, _ := cad.CanonicalUnits(units)
+	return name
+}
 
 // runSpatialInspect adds the -measure, -contacts, -section and -thickness results to doc.
 func runSpatialInspect(doc *inspectResult, sc *scene.Scene, f spatialFlags, plane sectionPlane, measureA, measureB string) error {
@@ -640,7 +675,7 @@ func cadBuildFindings(path string, sc *scene.Scene, asm *cad.CompiledAssembly) [
 			ds = append(ds, d)
 		}
 	}
-	opts := cad.CraftsmanshipOptions{}
+	opts := cad.CraftsmanshipOptions{Units: asm.Units}
 	return append(ds, cad.CritiqueDiagnostics(path, cad.AnalyzeCraftsmanship(asm, opts), opts)...)
 }
 
@@ -746,7 +781,7 @@ func modelFindings(file string, sc *scene.Scene, loc spatialLocator, sf spatialF
 		return nil, nil, err
 	}
 	ds := spatialFindings(file, run.parts, loc, ps.spatialFlags(sf))
-	return append(ds, run.findings(file, loc)...), run.info, nil
+	return append(ds, run.findings(file, loc, sf.units)...), run.info, nil
 }
 
 func rejectSceneFlags(fs *flag.FlagSet, path string) error {
@@ -826,6 +861,9 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 	}
 	m, ds, err := loadModelBuild(path)
 	if err != nil {
+		return err
+	}
+	if sf.units, _, err = modelUnits(path); err != nil {
 		return err
 	}
 	doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: ds}, Scene: path}

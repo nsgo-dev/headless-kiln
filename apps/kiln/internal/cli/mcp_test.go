@@ -171,7 +171,7 @@ func TestMCPBuildCAD(t *testing.T) {
 		t.Fatalf("isError %v, report %s", res.IsError, text)
 	}
 	i := slices.IndexFunc(check.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeWallTooThin })
-	if i < 0 || check.Diagnostics[i].Line != 5 || !strings.Contains(check.Diagnostics[i].Message, "the fdm minimum wall 0.0008 m (override with -min-wall)") {
+	if i < 0 || check.Diagnostics[i].Line != 5 || !strings.Contains(check.Diagnostics[i].Message, "the fdm minimum wall 0.8 mm (override with -min-wall)") {
 		t.Errorf("no wall-too-thin on line 5 naming the fdm wall: %s", text)
 	}
 }

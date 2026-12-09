@@ -1358,7 +1358,7 @@ parts:
   - Face selectors: `all`, `top`, `bottom`, `sides`, `rim`, `cap`, `planar`, `front`, `back`, `left`, `right`, `inner`, `outer`, or a list/mapping with `axis`, `normal`, `material`, `tag`, `region`, and `invert`.
   - Modifiers: `bevel` (`edges`, `width`, `segments`, `clamp`), `shell`/`solidify` (`thickness`, `openTop`, `openFaces`, `innerMaterial`), `inset` (`faces`, `amount`, `depth`, `material`, `sideMaterial`), `extrude` (`faces`, `distance`, `scale`, `material`, `sideMaterial`), and crease-aware Catmull-Clark `subsurf` (`levels` 1..4, `crease`, `smooth`).
   - Manifold booleans: `union`, `subtract`, and `intersect` with inline `part:` or `parts:` (including `pattern:` arrays such as bolt-hole rings batched in a single BVH pass, with `self` available for `on`/`align`). The walls a `subtract` cuts are `inner` faces, and coplanar faces come back joined into convex polygons, so selectors and later modifiers see one face per flat region.
-- `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls.
+- `kiln cad -json` reports pairwise assembly `contacts` (`INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`) with exact 3D `clearance` and per-part `craftsmanship` (inward ray-sampled `wallThickness` and mid-plane cross-section area/loops); pass `-critique` to emit warning diagnostics for overlaps, near-gaps, and thin walls. Its lengths, areas and volumes are metres to 6 significant digits whatever the file's `units`, while diagnostics give lengths in those units.
 - `kiln inspect -features` recognises each part's planar faces, cylindrical bores and bosses (through or blind), mirror symmetry planes and genus in the file's `units`, and `kiln draw` turns the part into a dimensioned third-angle SVG drawing in those units. Recognition needs at least 8 `segments` on a cylinder.
 
 ### Fit and manufacturability
@@ -1367,7 +1367,7 @@ parts:
 
 ```sh
 kiln inspect bracket.cad.yaml -measure base,hub -contacts -section y=0.004 -section-svg out/bracket.svg -thickness -json
-kiln check   bracket.cad.yaml -min-clearance 0.0005 -min-wall 0.002
+kiln check   bracket.cad.yaml -min-clearance 0.5mm -min-wall 2mm
 ```
 
 - `-measure a,b` is the exact distance between the two objects' meshes, with the nearest point on each; meshes that overlap, including one wholly inside the other, report `intersecting` and `penetration`, how deep the deepest vertex of either lies in the other. Volumes count only for closed meshes; an open mesh such as a ground plane intersects only where surfaces cross.
@@ -1375,7 +1375,7 @@ kiln check   bracket.cad.yaml -min-clearance 0.0005 -min-wall 0.002
 - `-section axis=value` cuts the model with an axis-aligned plane and lists its closed loops by object, holes with negative area; `-section-svg` draws them.
 - `-thickness` casts rays inward along vertex normals, split at creases, and from face centres, and gives each object's thinnest wall with its location, 5th percentile and median. Rays that escape an open mesh are skipped, and on a coarse mesh corner rays inflate the median, so judge walls by `min` and `p05`.
 - `check` on a model also reports what its build command would: `kiln cad`'s critique and parts that leak once exported, and `kiln sculpt`'s findings, measured on the surface before its smoothing and `triangles` budget. A model that fails to load is reported on the model file, and a glTF missing a file it references names that file.
-- `check -min-clearance` fails on intersecting objects and on gaps under the limit, and `check -min-wall` on thinner walls, each on the line of the object, CAD part, assembly part or nearest sculpt primitive to change. Touching objects pass, as deliberate contact. An imported model has no lines, so its findings name the file and the glTF node.
+- `check -min-clearance` fails on intersecting objects and on gaps under the limit, and `check -min-wall` on thinner walls, each on the line of the object, CAD part, assembly part or nearest sculpt primitive to change. Touching objects pass, as deliberate contact. Length flags take metres or a unit after the number (`0.8mm`), and a CAD file's findings give lengths in its `units`. An imported model has no lines, so its findings name the file and the glTF node.
 
 `-print fdm|sla|sls` checks the model for 3D printing, each visible object a separately printed part, with +Y up the build direction unless `-print-up` names the side to put up, or `auto`:
 

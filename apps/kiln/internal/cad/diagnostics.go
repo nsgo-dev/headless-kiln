@@ -81,6 +81,8 @@ type CraftsmanshipOptions struct {
 	NearGapTol       float64 // max distance (m) treated as NEAR_GAP (default 2e-3 = 2 mm)
 	MinWallThreshold float64 // wall thickness (m) below which critique warns (default 5e-4 = 0.5 mm)
 	IncludeDisjoint  bool    // include DISJOINT pairs in Contacts slice
+	// Units are the file's units, which critique messages give lengths in; empty is metres.
+	Units string
 }
 
 func (o *CraftsmanshipOptions) withDefaults() CraftsmanshipOptions {
@@ -471,7 +473,7 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 				Stage:    diag.StageCAD,
 				File:     file,
 				Object:   c.PartA,
-				Message:  fmt.Sprintf("near-gap of %.4fm between parts %q and %q", c.Clearance, c.PartA, c.PartB),
+				Message:  fmt.Sprintf("near-gap of %s between parts %q and %q", FormatLength(c.Clearance, o.Units), c.PartA, c.PartB),
 				Fix:      "snap the parts flush with on/align or widen the intended clearance",
 			})
 		}
@@ -484,7 +486,7 @@ func CritiqueDiagnostics(file string, rep *CraftsmanshipReport, opts Craftsmansh
 				Stage:    diag.StageCAD,
 				File:     file,
 				Object:   p.Name,
-				Message:  fmt.Sprintf("part %q has thin wall (min=%.4fm, median=%.4fm, threshold=%.4fm)", p.Name, p.WallThickness.Min, p.WallThickness.Median, o.MinWallThreshold),
+				Message:  fmt.Sprintf("part %q has thin wall (min=%s, median=%s, threshold=%s)", p.Name, FormatLength(p.WallThickness.Min, o.Units), FormatLength(p.WallThickness.Median, o.Units), FormatLength(o.MinWallThreshold, o.Units)),
 				Fix:      "increase shell thickness or part dimensions",
 			})
 		}

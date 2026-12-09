@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -557,5 +558,49 @@ parts:
 				t.Fatalf("want a diagnostic naming the part, got %+v", res.Diagnostics)
 			}
 		})
+	}
+}
+
+// A millimetre part's report keeps its precision in metres, and its critique speaks millimetres.
+func TestCADMillimetreReportPrecision(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "cup.cad.yaml")
+	writeFile(t, path, `version: 1
+name: cup
+units: mm
+parts:
+  - name: cup
+    primitive: box
+    size: [12, 10, 8]
+  - name: lid
+    primitive: box
+    size: [10, 0.3, 10]
+    move: [0, 20, 0]
+`)
+	code, stdout, stderr := runApp(t, nil, "cad", path, "-o", filepath.Join(dir, "cup.glb"), "-critique", "-json")
+	if code != ExitOK {
+		t.Fatalf("cad: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var res cadResult
+	decodeOne(t, stdout, &res)
+	near := func(got, want float64) bool { return math.Abs(got-want) <= want*1e-4 }
+	if !near(res.Volume, 990e-9) || !near(res.Parts[0].Volume, 960e-9) || !near(res.Topology["cup"].Volume, 960e-9) {
+		t.Fatalf("volume %v, part %v, topology %v, want 990e-9, 960e-9", res.Volume, res.Parts[0].Volume, res.Topology["cup"].Volume)
+	}
+	if res.SurfaceArea == 0 || res.SurfaceArea != sig6(res.SurfaceArea) || res.Topology["cup"].SurfaceArea != sig6(res.Topology["cup"].SurfaceArea) {
+		t.Fatalf("surface area %v, topology %v: want 6 significant digits", res.SurfaceArea, res.Topology["cup"].SurfaceArea)
+	}
+	w := res.Craftsmanship.Parts[1].WallThickness
+	if w.P05 == 0 || w.P05 != sig6(w.P05) || w.Min != sig6(w.Min) || w.Median != sig6(w.Median) {
+		t.Fatalf("wall thickness %+v: want every statistic to 6 significant digits", w)
+	}
+	var thin string
+	for _, d := range res.Diagnostics {
+		if strings.Contains(d.Message, "thin wall") {
+			thin = d.Message
+		}
+	}
+	if !strings.Contains(thin, "min=0.3 mm") || !strings.Contains(thin, "threshold=0.5 mm") {
+		t.Fatalf("thin wall diagnostic %q, want millimetres", thin)
 	}
 }
