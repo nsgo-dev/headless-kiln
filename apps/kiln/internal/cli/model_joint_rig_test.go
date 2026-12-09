@@ -527,6 +527,31 @@ func TestModelJointMisspeltModel(t *testing.T) {
 	}
 }
 
+// TestModelJointWrongModelPrefix holds the fix for a node path whose object prefix is no near misspelling of a model object to the model that has a node of that name, not the nearest scene object id.
+func TestModelJointWrongModelPrefix(t *testing.T) {
+	dir := writeHero(t)
+	typo := strings.Replace(heroCutscene, "end: hero/j_tip", "end: outfit/j_tip", 1)
+	cut := filepath.Join(dir, "typo.cutscene.yaml")
+	if err := os.WriteFile(cut, []byte(typo), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, stdout, _ := runCapture(t, "check", filepath.Join(dir, "hero.scene.yaml"), "-anim", cut, "-json")
+	var doc checkResult
+	decodeOne(t, stdout, &doc)
+	found := false
+	for _, d := range doc.Diagnostics {
+		if d.Code == diag.CodeAnimNodeMissing && d.Object == "outfit/j_tip" {
+			found = true
+			if !strings.Contains(d.Fix, `"hero/j_tip"`) {
+				t.Errorf("fix %q does not name hero/j_tip", d.Fix)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("no anim-node-missing in %+v", doc.Diagnostics)
+	}
+}
+
 // writeInfluenceSetsGLTF writes dir/sets.gltf: one triangle skinned to a chain of joints j0, j1, ... (each the child of the one before), every vertex weighted w0 to joints j0 in JOINTS_0/WEIGHTS_0 and w1 to joints j1 in JOINTS_1/WEIGHTS_1.
 func writeInfluenceSetsGLTF(t *testing.T, dir string, joints int, j0 [4]uint16, w0 [4]float32, j1 [4]uint16, w1 [4]float32) {
 	t.Helper()

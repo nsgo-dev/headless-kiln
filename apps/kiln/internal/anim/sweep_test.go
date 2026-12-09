@@ -257,6 +257,17 @@ func TestSweepIKFlipAcrossSeam(t *testing.T) {
 	}
 }
 
+func TestSweepIKFlipWalkPastPole(t *testing.T) {
+	// The pelican slides 2 m while the pole sits about 1.4 m from the hip, so the hip passes the world-space pole: moving it farther out along the walk does not help, and the fix says so.
+	slide := animation("2", false, `{property: "x", keys: [{time: 0, value: -1}, {time: 2, value: 1}]}`)
+	text := header + animTrack("slide", "pelican", "slide.animation.yaml") + ikTrack("leg", "hip", "knee", "ankle", "targetPos: [0, 0.6, 0.1], pole: [0, 0, 0.1]")
+	_, _, _, ds := sweep(t, text, map[string]string{"slide.animation.yaml": slide}, Options{})
+	d := only(t, ds, diag.CodeIKFlip)
+	if !strings.Contains(d.Fix, "world space") || !strings.Contains(d.Fix, `"hip" joint travels 1.9`) {
+		t.Errorf("fix %q does not say the pole is in world space", d.Fix)
+	}
+}
+
 func TestSweepIKScaledAncestor(t *testing.T) {
 	// Stretching the pelican along y shears the rotated hip's children: WorldTransform no longer gives where they are drawn, while the player solves in the hip's parent space and the drawn ankle reaches the goal.
 	stretch := animation("2", false, `{property: scaleY, keys: [{time: 0, value: 2}]}`)

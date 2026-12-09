@@ -325,6 +325,9 @@ type chain struct {
 	overshoot, margin   float64 // the worst clamped overshoot and the smallest unclamped margin, metres
 	firstSide, lastSide int     // the sign of the bend at the first and at the latest frame with a knee side, 0 before one
 	frames              int
+	// upperStart is the upper joint's world position at the first measured frame; travel is the farthest it moves from there and poleDist how far the pole is from it, both in world metres, because the pole is a world-space point that stays behind when the character walks.
+	upperStart       vec
+	travel, poleDist float64
 }
 
 // chains returns one chain per clip of every ik track, in file order, with its hinge taken from the rest pose the scene is in.
@@ -426,7 +429,10 @@ func (k *chain) frame(n int, t, length time.Duration) {
 	if k.frames == 0 {
 		k.dist = Span{float32(d), float32(d)}
 		k.margin = math.Inf(1)
+		k.upperStart = pos(k.upper)
+		k.poleDist = k.pole.sub(k.upperStart).len()
 	}
+	k.travel = max(k.travel, pos(k.upper).sub(k.upperStart).len())
 	k.frames++
 	k.reach = reach
 	k.dist.Min, k.dist.Max = min(k.dist.Min, float32(d)), max(k.dist.Max, float32(d))
@@ -501,10 +507,14 @@ func (w *sweeper) ikDiags(k *chain) {
 			k.near)
 	}
 	if len(k.flips) > 0 {
+		fix := "move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the goal"
+		if k.travel > k.poleDist {
+			// The pole is a world-space point (NSGo Game has no parent-space pole), so a character that walks past it bends its knee the other way however far out it is moved along the walk.
+			fix = fmt.Sprintf("the pole is a point in world space and the %q joint travels %.3g m during the clip, farther than the pole is from it (%.3g m), so the leg passes the pole; split the clip where the joint passes it and give each clip a pole ahead of the joint, or place the pole beyond the whole path on the side the knee bends to", k.upperID, k.travel, k.poleDist)
+		}
 		w.warn(diag.CodeIKFlip, loaderr.Join(k.field, "pole"), k.endID,
 			fmt.Sprintf("ik %q: the knee flips to the other side of the leg %d times", k.label, len(k.flips)),
-			"move the pole farther out on the side the knee should bend to, so it never crosses the line from the upper joint to the goal",
-			k.flips)
+			fix, k.flips)
 	}
 	if len(k.errs) > 0 {
 		w.warn(diag.CodeIKError, k.field, k.endID,

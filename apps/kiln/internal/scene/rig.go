@@ -78,7 +78,7 @@ func (s *Scene) LookupNode(id string) NodeLookup {
 	return r
 }
 
-// nearModelFix returns, for an id that names no scene object and whose prefixes before each '/' name no model object, what to name instead when one of those prefixes is a likely misspelling of a model object's id: the node path with that object, or that model's joints when the rest names none of its nodes. It is "" when no prefix is close to a model object's id.
+// nearModelFix returns, for an id that names no scene object and whose prefixes before each '/' name no model object, what to name instead when one of those prefixes is a likely misspelling of a model object's id: the node path with that object, or that model's joints when the rest names none of its nodes. When no prefix is close, it names the node path of the first model, in id order, with a node named by the part after a '/' (the longest such part first). It is "" when neither finds one.
 func (s *Scene) nearModelFix(id string) string {
 	models := slices.Sorted(maps.Keys(s.Built.Models))
 	for i := 0; i < len(id); i++ {
@@ -96,6 +96,22 @@ func (s *Scene) nearModelFix(id string) string {
 			return fmt.Sprintf("%q is not an object with model:; the nearest node path is %q", obj, near+"/"+rest)
 		}
 		return fmt.Sprintf("%q is not an object with model:; the nearest one is %q, and %s", obj, near, r.Fix)
+	}
+	// No prefix is close to a model object's id: a model with a node of the name after a '/' is the likely target, the longest such name first.
+	for i := 0; i < len(id); i++ {
+		if id[i] != '/' || strings.HasPrefix(id[i+1:], "#") {
+			continue
+		}
+		obj, rest := id[:i], id[i+1:]
+		for _, mo := range models {
+			m := s.Built.Models[mo]
+			if m.Doc == nil {
+				continue
+			}
+			if ni, ok := m.NodeIndex(rest); ok && ni < len(m.Nodes) && m.Nodes[ni] != nil {
+				return fmt.Sprintf("%q is not an object with model:; the node path with that node is %q", obj, mo+"/"+rest)
+			}
+		}
 	}
 	return ""
 }
