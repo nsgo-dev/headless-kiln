@@ -93,6 +93,7 @@ func Shell(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 		}
 		idx := out.AddFace(vs, f.Tag, f.Smooth)
 		out.Faces[idx].Material = f.Material
+		out.Faces[idx].Surface = f.Surface
 
 		nv := len(f.Verts)
 		for i := range nv {
@@ -283,6 +284,7 @@ func Inset(m *PolyMesh, opts InsetOptions) (*PolyMesh, error) {
 		if !selSet[fi] {
 			idx := out.AddFace(f.Verts, f.Tag, f.Smooth)
 			out.Faces[idx].Material = f.Material
+			out.Faces[idx].Surface = f.Surface
 			continue
 		}
 
@@ -291,6 +293,7 @@ func Inset(m *PolyMesh, opts InsetOptions) (*PolyMesh, error) {
 		if fn.LenSq() == 0 {
 			idx := out.AddFace(f.Verts, f.Tag, f.Smooth)
 			out.Faces[idx].Material = f.Material
+			out.Faces[idx].Surface = f.Surface
 			continue
 		}
 
@@ -519,6 +522,7 @@ func Extrude(m *PolyMesh, opts ExtrudeOptions) (*PolyMesh, error) {
 		if !selSet[fi] {
 			idx := out.AddFace(f.Verts, f.Tag, f.Smooth)
 			out.Faces[idx].Material = f.Material
+			out.Faces[idx].Surface = f.Surface
 			continue
 		}
 		vs := make([]int, len(f.Verts))

@@ -24,9 +24,10 @@ func MakeEdgeKey(a, b int) EdgeKey {
 // Face is one oriented polygon of a PolyMesh with outward CCW winding.
 type Face struct {
 	Verts    []int
-	Tag      string // semantic tag: "top", "bottom", "sides", "rim", "cap", "inner", etc.
-	Material string // per-face material name; empty inherits the part default
-	Smooth   bool   // whether smooth shading averages across non-sharp edges
+	Tag      string   // semantic tag: "top", "bottom", "sides", "rim", "cap", "inner", etc.
+	Material string   // per-face material name; empty inherits the part default
+	Smooth   bool     // whether smooth shading averages across non-sharp edges
+	Surface  *Surface // exact analytic surface the face lies on, or nil for a plane or free-form facet
 }
 
 // PolyMesh is a double-precision polygonal B-Rep mesh designed for exact
@@ -129,6 +130,7 @@ func (m *PolyMesh) Clone() *PolyMesh {
 			Tag:      f.Tag,
 			Material: f.Material,
 			Smooth:   f.Smooth,
+			Surface:  f.Surface,
 		}
 	}
 	for k, w := range m.SharpEdges {
@@ -151,6 +153,7 @@ func (m *PolyMesh) Translate(delta Vec3) {
 	for i := range m.Verts {
 		m.Verts[i] = m.Verts[i].Add(delta)
 	}
+	m.transformSurfaces(Mat4Translate(delta))
 }
 
 // Transform applies affine matrix mat to every vertex in m.
@@ -160,6 +163,7 @@ func (m *PolyMesh) Transform(mat Mat4) {
 	for i := range m.Verts {
 		m.Verts[i] = mat.TransformPoint(m.Verts[i])
 	}
+	m.transformSurfaces(mat)
 	if mat.Det3() < 0 {
 		m.FlipWinding()
 	}
@@ -209,6 +213,7 @@ func (m *PolyMesh) Merge(other *PolyMesh) {
 			Tag:      f.Tag,
 			Material: f.Material,
 			Smooth:   f.Smooth,
+			Surface:  f.Surface,
 		})
 	}
 	for k, w := range other.SharpEdges {
@@ -605,6 +610,8 @@ func earClip2D(pts []Vec2) [][3]int {
 type TriangulatedPart struct {
 	Material string
 	Mesh     render3d.Mesh
+	// Surfaces holds the analytic surface of the face each triangle of Mesh came from, nil for none; it is nil when no face has one.
+	Surfaces []*Surface
 }
 
 // Triangulate converts m into deterministic material-grouped render3d.Meshes
@@ -704,6 +711,8 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 		positions []math3d.Vec3
 		normals   []math3d.Vec3
 		indices   []uint32
+		surfaces  []*Surface
+		curved    bool
 		dedup     map[cornerKey]uint32
 	}
 	var buckets []*matBucket
@@ -725,6 +734,8 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 		}
 		tris := m.triangulateFace(f.Verts)
 		for _, t := range tris {
+			b.surfaces = append(b.surfaces, f.Surface)
+			b.curved = b.curved || f.Surface != nil
 			for k := range 3 {
 				vi := t[k]
 				n := cornerNormal[fi][vi]
@@ -750,14 +761,18 @@ func (m *PolyMesh) Triangulate(defaultMaterial string) []TriangulatedPart {
 		if len(b.indices) == 0 {
 			continue
 		}
-		out = append(out, TriangulatedPart{
+		tp := TriangulatedPart{
 			Material: b.name,
 			Mesh: render3d.Mesh{
 				Positions: b.positions,
 				Normals:   b.normals,
 				Indices:   b.indices,
 			},
-		})
+		}
+		if b.curved {
+			tp.Surfaces = b.surfaces
+		}
+		out = append(out, tp)
 	}
 	return out
 }
