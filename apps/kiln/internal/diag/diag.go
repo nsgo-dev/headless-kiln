@@ -115,6 +115,13 @@ const (
 	CodePartsIntersect    = "parts-intersect"
 	CodeClearanceTooSmall = "clearance-too-small"
 	CodeWallTooThin       = "wall-too-thin"
+	// 3D-printability checks against a process, through kiln check -print
+	CodePrintNotWatertight = "print-not-watertight"
+	CodePrintNeedsSupport  = "print-needs-support"
+	CodePrintBridgeTooLong = "print-bridge-too-long"
+	CodePrintHoleTooSmall  = "print-hole-too-small"
+	CodePrintPinTooThin    = "print-pin-too-thin"
+	CodePrintTooLarge      = "print-too-large"
 
 	// mesh modifiers and mesh export
 	CodeMeshModifierUnsupported = "mesh-modifier-unsupported"

@@ -1362,7 +1362,7 @@ parts:
 
 ### Fit and manufacturability
 
-`kiln inspect` and `kiln check` measure the built geometry of a scene, sculpt, CAD model or assembly without rendering, at the pose being inspected:
+`kiln inspect` and `kiln check` measure the built geometry of a scene, sculpt, CAD model, assembly or imported `.glb`, `.gltf`, `.obj` or `.stl` model without rendering, at the pose being inspected:
 
 ```sh
 kiln inspect bracket.cad.yaml -measure base,hub -contacts -section y=0.004 -section-svg out/bracket.svg -thickness -json
@@ -1373,7 +1373,26 @@ kiln check   bracket.cad.yaml -min-clearance 0.0005 -min-wall 0.002
 - `-contacts` classifies every pair of objects as `kiln cad` does, with `-near-gap` setting the `NEAR_GAP` limit.
 - `-section axis=value` cuts the model with an axis-aligned plane and lists its closed loops by object, holes with negative area; `-section-svg` draws them.
 - `-thickness` casts rays inward along vertex normals, split at creases, and from face centres, and gives each object's thinnest wall with its location, 5th percentile and median. Rays that escape an open mesh are skipped, and on a coarse mesh corner rays inflate the median, so judge walls by `min` and `p05`.
-- `check -min-clearance` fails on intersecting objects and on gaps under the limit, and `check -min-wall` on thinner walls, each on the line of the object, CAD part, assembly part or nearest sculpt primitive to change. Touching objects pass, as deliberate contact.
+- `check -min-clearance` fails on intersecting objects and on gaps under the limit, and `check -min-wall` on thinner walls, each on the line of the object, CAD part, assembly part or nearest sculpt primitive to change. Touching objects pass, as deliberate contact. An imported model has no lines, so its findings name the file and the glTF node.
+
+`-print fdm|sla|sls` checks the model for 3D printing, each visible object a separately printed part, with +Y up the build direction unless `-print-up` names the side to put up, or `auto`:
+
+```sh
+kiln check   bracket.cad.yaml -print fdm -print-up auto
+kiln inspect bracket.cad.yaml -print fdm -print-heatmap out/bracket-print.png -json
+```
+
+| Process | Wall | Pin | Hole | Overhang from vertical | Bridge | Clearance | Build volume (x, y up, z) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `fdm` (0.4 mm nozzle) | 0.8 mm | 2 mm | 2 mm | 45° | 10 mm | 0.4 mm | 250 x 220 x 210 mm |
+| `sla` | 0.5 mm | 0.5 mm | 0.5 mm | 45° | none | 0.5 mm | 145 x 185 x 145 mm |
+| `sls` | 0.7 mm | 0.8 mm | 1.5 mm | no support | none | 0.3 mm | 165 x 300 x 165 mm |
+
+- These are typical design-guide limits for a common machine of each kind; `-min-wall`, `-min-clearance`, `-print-overhang`, `-print-bridge`, `-print-min-hole`, `-print-min-pin` and `-print-volume` replace them for a particular printer.
+- Watertightness is the topology check of `kiln cad`. Support area is the area of downward faces leaning past the overhang limit, projected on the plate, leaving out faces on the plate and flat undersides whose every line ends on walls going down within the bridge span. Walls and clearances are `-thickness` and `-min-clearance` held to the process's limits. A hole or pin is a gap or a solid narrow in two directions, so slots and fins count as walls.
+- Automatic orientation tries the six axes and the twelve 45° tilts between them, and picks the one that fits the build volume, then needs the least support, then is lowest, the earlier in that list on ties. `inspect -json` lists every candidate under `print.orientations` and gives the rotation from the model as authored to the chosen one.
+- `check` makes an error of an open mesh, a too-small hole, a too-thin pin or wall, a clearance under the limit and a model larger than the build volume, and a warning of supports and too-long bridges, whose fix names the orientation that needs less support.
+- `-print-heatmap` renders the model at its print orientation from above and below, red where it needs support, orange on too-long bridges, blue on thin walls, magenta on thin pins and cyan in small holes.
 
 ### Baking high-poly detail to low-poly PBR maps
 
@@ -1768,6 +1787,12 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `parts-intersect` | scene | error | With `-min-clearance`, two objects' closed meshes overlap; the message gives how deep and the fix how far to move the later one. |
 | `clearance-too-small` | scene | error | With `-min-clearance`, two objects are closer than the limit without touching; the fix gives the move that opens the gap. |
 | `wall-too-thin` | scene | error | With `-min-wall`, an object has a wall thinner than the limit; the message gives where. |
+| `print-not-watertight` | scene | error | With `-print`, an object has open, non-manifold or inconsistently wound edges, so a slicer cannot tell its inside from its outside. |
+| `print-needs-support` | scene | warning | With `-print`, an object has downward faces leaning past the process's overhang limit; the message gives the support area and the largest area, the fix a better orientation when there is one. |
+| `print-bridge-too-long` | scene | warning | With `-print`, a flat underside spans walls farther apart than the process bridges. |
+| `print-hole-too-small` | scene | error | With `-print`, an object has a hole narrower than the process keeps open. |
+| `print-pin-too-thin` | scene | error | With `-print`, an object has a pin thinner than the process prints. |
+| `print-too-large` | scene | error | With `-print`, the model is larger than the build volume at its print orientation; the fix gives an orientation that fits or the scale that does. |
 | `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-mirror` on a skinned part (its joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular. Nothing is written; the fix names the flag to drop. |
 | `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` or `-normal-map` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours or normals; nothing is written. The fix is a larger `-color-texture` or `-normal-map`, or `-decimate` or `-target-tris` to cut the number of charts. |
 | `sculpt-thin-feature` | build | warning or info | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, a torus's tube, or twice a tube's largest radius), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. An info when only an open tube's tapered end or lens rim is that thin, unless that tube owns a `sculpt-fragment`, and, once the surface is extracted, when the primitive came out in one piece (it owns vertices and no `sculpt-fragment`). |

@@ -510,9 +510,9 @@ func writeSpatialSummary(w io.Writer, doc *inspectResult) {
 	}
 }
 
-// isModelFile reports whether path is a kiln model file kiln inspect and check measure without a scene: *.cad.yaml, *.sculpt.yaml or *.assembly.yaml.
+// isModelFile reports whether path is a model kiln inspect and check measure without a scene: *.cad.yaml, *.sculpt.yaml, *.assembly.yaml or an imported .glb, .gltf, .obj or .stl.
 func isModelFile(path string) bool {
-	return isCADFile(path) || isSculptFile(path) || isAssemblyFile(path)
+	return isCADFile(path) || isSculptFile(path) || isAssemblyFile(path) || isStandaloneModelPath(path)
 }
 
 // loadModelFile builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a scene of its geometry, and the locator that places findings in it. The scene is nil when a diagnostic is an error.
@@ -544,6 +544,15 @@ func loadModelFile(path string) (*scene.Scene, []diag.Diagnostic, spatialLocator
 			line, col := scene.SculptFieldLine(raw, near[0].Path)
 			return near[0].Path, line, col
 		}, nil
+	}
+	if isStandaloneModelPath(path) {
+		// An imported model has no lines to point at: findings name the file and the glTF node.
+		sc, ds, _, err := loadBakeInput(path)
+		if sc == nil || sc.Built == nil || err != nil || diag.HasErrors(ds) {
+			return nil, ds, nil, err
+		}
+		nameModelNodes(sc)
+		return sc, ds, nil, nil
 	}
 	sc, doc, raw, ds, err := loadAssemblyGeometry(path)
 	if sc == nil || err != nil {
@@ -627,6 +636,23 @@ func sculptStem(path string) string {
 var modelFlags = map[string]bool{
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "isolate": true, "hide": true,
+	"print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
+}
+
+// modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
+func modelFindings(file string, sc *scene.Scene, loc spatialLocator, sf spatialFlags, ps *printSetup) ([]diag.Diagnostic, *printInfo, error) {
+	if ps == nil {
+		if !sf.any() {
+			return nil, nil, nil
+		}
+		return spatialFindings(file, spatialParts(sc), loc, sf), nil, nil
+	}
+	run, err := runPrint(sc, ps)
+	if err != nil {
+		return nil, nil, err
+	}
+	ds := spatialFindings(file, run.parts, loc, ps.spatialFlags(sf))
+	return append(ds, run.findings(file, loc)...), run.info, nil
 }
 
 func rejectSceneFlags(fs *flag.FlagSet, path string) error {
@@ -643,7 +669,7 @@ func rejectSceneFlags(fs *flag.FlagSet, path string) error {
 }
 
 // inspectModel measures a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model as built, with no camera, lights or animation.
-func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, plane sectionPlane, measureA, measureB string, topology bool, isolateStr, hideStr string) error {
+func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, plane sectionPlane, measureA, measureB string, topology bool, isolateStr, hideStr string, ps *printSetup) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -681,12 +707,19 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	if topology {
 		doc.Topology = scene.AnalyzeTopology(sc)
 	}
+	if ps != nil {
+		run, err := runPrint(sc, ps)
+		if err != nil {
+			return err
+		}
+		doc.Print = run.info
+	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeInspectSummary(w, &doc) })
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
-func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags) error {
+func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -695,8 +728,12 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 		return err
 	}
 	doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: ds}, Scene: path}
-	if sc != nil && sf.any() {
-		doc.Diagnostics = append(doc.Diagnostics, spatialFindings(path, spatialParts(sc), loc, sf)...)
+	if sc != nil {
+		mds, info, err := modelFindings(path, sc, loc, sf, ps)
+		if err != nil {
+			return err
+		}
+		doc.Diagnostics, doc.Print = append(doc.Diagnostics, mds...), info
 	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, nil)
