@@ -138,6 +138,7 @@ const (
 	CodeMeshModifierUnsupported = "mesh-modifier-unsupported"
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 	CodeExportNotSolid          = "export-not-solid"
+	CodeExportAnimDropped       = "export-anim-dropped"
 
 	// sculpt
 	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"

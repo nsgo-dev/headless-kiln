@@ -481,6 +481,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-lods ratios` |  | comma-separated triangle ratios in (0, 1\] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
 | `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map |
+| `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
@@ -600,6 +601,7 @@ kiln export [flags] <scene.yaml>
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb, drop leaves them out |
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf or .step (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |

@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map), which kiln export, mesh and sculpt write with EncodeGLBFull rather than the flattened or node-per-object exporters, so a skinned or mapped asset keeps its hierarchy, skin and maps.
+// NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map), which kiln mesh and sculpt write with EncodeGLBFull rather than flattened, so a skinned or mapped asset keeps its hierarchy, skin and maps.
 func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	if b == nil {
 		return false
@@ -42,20 +42,26 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 
 // EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit and transmissive materials, a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
+	out, _, err := ExportGLB(b, anims)
+	return out, err
+}
+
+// ExportGLB is EncodeGLBFull that also returns what the exporter wrote and what it left out, so a caller can report the counts it wrote and every dropped attribute.
+func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, scenemodel.ExportReport, error) {
+	var report scenemodel.ExportReport
 	if b == nil {
-		return nil, errors.New("scene: nil built scene")
+		return nil, report, errors.New("scene: nil built scene")
 	}
 	var buf bytes.Buffer
-	var report scenemodel.ExportReport
 	if err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Report: &report}); err != nil {
-		return nil, err
+		return nil, report, err
 	}
 	for _, sk := range report.Skipped {
 		if sk.Kind == "ktx2_texture" {
-			return nil, fmt.Errorf("scene: material %q: %s carries only KTX2 data, which a GLB export cannot embed", sk.Target, sk.Detail)
+			return nil, report, fmt.Errorf("scene: material %q: %s carries only KTX2 data, which a GLB export cannot embed", sk.Target, sk.Detail)
 		}
 	}
-	return buf.Bytes(), nil
+	return buf.Bytes(), report, nil
 }
 
 func packGLB(jsonBytes, binBytes []byte) []byte {

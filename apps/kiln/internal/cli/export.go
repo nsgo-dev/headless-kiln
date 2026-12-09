@@ -112,6 +112,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		frameNum int
 		axes     meshAxisFlags
 		asJSON   bool
+		clipMode string
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, or single clip posed via -t/-frame")
@@ -120,8 +121,12 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.define(fs)
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, drop leaves them out")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
+		if clipMode != "keep" && clipMode != "drop" {
+			return usagef("-model-clips must be keep or drop, got %q", clipMode)
+		}
 		if len(args) != 1 {
 			return usagef("export takes one scene file, got %d arguments", len(args))
 		}
@@ -200,6 +205,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-only: %v", strings.TrimPrefix(err.Error(), "-isolate: "))
 		}
 		defer restoreVis()
+		defer scene.IsolateCameras(sc.Built, onlyIDs)()
 
 		type loadedClip struct {
 			name string
@@ -255,38 +261,59 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
-			var exportOpts scenemodel.GLBExportOptions
-			if len(clips) > 0 {
-				if set["t"] || set["frame"] {
-					if err := poseAt(); err != nil {
-						return err
-					}
-				} else {
-					exportOpts.Animations = make([]scenemodel.GLBAnimation, 0, len(clips))
-					for _, lc := range clips {
-						gltfAnim, serr := lc.clip.SampleGLTFAnimation(fps)
-						if serr != nil {
-							return fmt.Errorf("export %s: %w", lc.name, serr)
-						}
-						if lc.name != "" {
-							gltfAnim.Name = lc.name
-						}
-						exportOpts.Animations = append(exportOpts.Animations, gltfAnim)
-						doc.AnimationNames = append(doc.AnimationNames, gltfAnim.Name)
-					}
-					doc.Animations = len(exportOpts.Animations)
-					doc.FPS = fps
+			var anims []scenemodel.GLBAnimation
+			posed := set["t"] || set["frame"]
+			if posed {
+				if err := poseAt(); err != nil {
+					return err
 				}
 			}
-			if scene.NeedsFullGLBExport(sc.Built) {
-				// scenemodel.ExportGLB writes skins and PBR maps with the animations and cameras; see scene.NeedsFullGLBExport.
-				outBytes, err = scene.EncodeGLBFull(sc.Built, exportOpts.Animations)
-			} else {
-				outBytes, err = scenemodel.EncodeGLB(sc.Built, exportOpts)
+			if len(clips) > 0 && !posed {
+				for _, lc := range clips {
+					gltfAnim, serr := lc.clip.SampleGLTFAnimation(fps)
+					if serr != nil {
+						return fmt.Errorf("export %s: %w", lc.name, serr)
+					}
+					if lc.name != "" {
+						gltfAnim.Name = lc.name
+					}
+					// Report the tracks the sampler skipped as export-anim-dropped here and clear them, so ExportGLB does not copy them into its report and repeat them as export-attribute-dropped.
+					for _, sk := range gltfAnim.Skipped {
+						doc.Diagnostics = append(doc.Diagnostics, animDropped(lc.file, sk.Target, gltfAnim.Name, sk.Detail))
+					}
+					gltfAnim.Skipped = nil
+					anims = append(anims, gltfAnim)
+					for _, dr := range lc.clip.GLTFDrops() {
+						doc.Diagnostics = append(doc.Diagnostics, animDropped(lc.file, dr.Object, gltfAnim.Name, dr.What))
+					}
+				}
+				doc.FPS = fps
 			}
+			if !posed && clipMode == "keep" {
+				modelClips, drops := scene.ModelClips(sc.Built, fps)
+				for _, dr := range drops {
+					doc.Diagnostics = append(doc.Diagnostics, animDropped(scenePath, dr.Object, dr.Clip, dr.What))
+				}
+				for _, mc := range modelClips {
+					a := mc.Animation
+					if usedNames[a.Name] {
+						a.Name = mc.Object + "/" + a.Name
+					}
+					usedNames[a.Name] = true
+					anims = append(anims, a)
+				}
+			}
+			var report scenemodel.ExportReport
+			outBytes, report, err = scene.ExportGLB(sc.Built, anims)
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
+			for _, a := range anims {
+				doc.AnimationNames = append(doc.AnimationNames, a.Name)
+			}
+			doc.Animations = report.Animations
+			doc.Diagnostics = append(doc.Diagnostics, glbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scene.WithinObjects(sc.Built, id, onlyIDs) })...)
+			diag.Sort(doc.Diagnostics)
 		default:
 			if err := poseAt(); err != nil {
 				return err
@@ -333,4 +360,60 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// animDropped is the export-anim-dropped warning for what of clip a .glb leaves out.
+func animDropped(file, object, clip, what string) diag.Diagnostic {
+	msg := fmt.Sprintf("the .glb clip %q drops %s", clip, what)
+	if object != "" {
+		msg = object + ": " + msg
+	}
+	return diag.Diagnostic{
+		Severity: diag.Warning,
+		Code:     diag.CodeExportAnimDropped,
+		Stage:    diag.StageExport,
+		File:     file,
+		Object:   object,
+		Message:  msg,
+		Fix:      "a glTF clip keys node translation, rotation and scale only: key the effect as a transform, bake it into the meshes, or render the cutscene with kiln frames to see it",
+	}
+}
+
+// glbSkipDiagnostics turns what scenemodel.ExportGLB reports it skipped into export-attribute-dropped diagnostics: a warning for each object's mesh or material data, and one info per kind of scene object a .glb has no place for, such as lights, among the objects selected reports in.
+func glbSkipDiagnostics(file string, skipped []scenemodel.ExportSkipped, selected func(id string) bool) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	objects := map[string][]string{}
+	var kinds []string
+	for _, sk := range skipped {
+		what := strings.ReplaceAll(sk.Kind, "_", " ")
+		if meshSceneObjectKinds[sk.Kind] {
+			if !selected(sk.Target) {
+				continue
+			}
+			if _, ok := objects[what]; !ok {
+				kinds = append(kinds, what)
+			}
+			objects[what] = append(objects[what], sk.Target)
+			continue
+		}
+		if sk.Detail != "" {
+			what += " (" + sk.Detail + ")"
+		}
+		msg := "the .glb output drops " + what
+		if sk.Target != "" {
+			msg = sk.Target + ": " + msg
+		}
+		ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: file, Object: sk.Target, Message: msg, Fix: meshSkipFix[sk.Kind]})
+	}
+	for _, kind := range kinds {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Info,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageExport,
+			File:     file,
+			Message:  fmt.Sprintf("the .glb output has no %s: %s", kind, strings.Join(objects[kind], ", ")),
+			Fix:      "recreate them in the engine that loads the .glb",
+		})
+	}
+	return ds
 }
