@@ -156,6 +156,10 @@ const (
 	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
 	CodeSculptNormalMapMiss       = "sculpt-normal-map-miss"
 	CodeSculptNormalMapCoarse     = "sculpt-normal-map-coarse"
+	CodeSculptShapeNoEffect       = "sculpt-shape-no-effect"
+	CodeSculptShapeUnmatched      = "sculpt-shape-unmatched"
+	CodeSculptShapeSelfIntersect  = "sculpt-shape-self-intersect"
+	CodeSculptShapeDropped        = "sculpt-shape-dropped"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"

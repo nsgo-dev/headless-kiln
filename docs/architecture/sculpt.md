@@ -29,3 +29,9 @@
 
 - `ReferenceCamera` fixes orthographic framing strictly by the reference's scale and anchor rather than fitting the model, keeping proportion errors visible.
 - `SculptField.Silhouette` traces exact first-hit depth per pixel using hierarchical tile and depth-slab interval pruning with parallel disjoint tile writes, which both `kiln compare` and `kiln fit` share. Leaves are sampled every half voxel; where detail makes the field steeper than 1, `SculptField.Lipschitz` bounds its slope from the layers (amplitude, scale, octaves, lacunarity, gain, flow, region, `sharpWith` seams) and the tracer halves each stretch that bound cannot rule a crossing out of, down to a quarter of the half voxel over the bound, so narrow crests are not stepped over.
+
+## Shape keys
+
+- `CompileSculptShapes` compiles one field per shape from a copy of the document with the shape's primitive edits applied and its frame entries laid over the pose, so snaps, repeats and mirrors follow the change.
+- `MorphSculpt` runs after every mesh modifier, paint split and skin, on the vertices the file will hold, rather than carrying target attributes through extraction and QEM: projecting the final vertices keeps targets aligned whatever smoothing, decimation, shells or material splits did. Each vertex is carried by the moved primitives' rigid motions, blended by shape weight over a band at least as wide as their travel, then Newton-projected onto the shape's surface; the target is the difference of the two surface points, exactly zero where the shape does not reach.
+- NSGo Game's exporter writes targets only for drawables built from glTF models, so `AppendGLBMorphTargets` adds them to the encoded `.glb`, primitive by primitive in part order, the way `RenameGLBMaterials` names materials.
