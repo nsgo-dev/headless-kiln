@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,7 +56,11 @@ layers:
 		decodeOne(t, st, &mr)
 		return mr
 	}
-	for _, out := range []string{"out.obj", "out.stl"} {
+	// The .obj keeps the base colour map in its .mtl; the .stl writes no materials.
+	if mr := run("out.obj"); slices.ContainsFunc(mr.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeExportAttributeDropped }) {
+		t.Errorf("out.obj: unexpected dropped warnings %+v", mr.Diagnostics)
+	}
+	for _, out := range []string{"out.stl"} {
 		mr := run(out)
 		var got []string
 		for _, d := range mr.Diagnostics {

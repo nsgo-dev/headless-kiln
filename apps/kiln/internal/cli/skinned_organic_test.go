@@ -537,10 +537,10 @@ func TestOrganicMeshModifiersCLI(t *testing.T) {
 	assertClosed("mirrored lod base", lodRes, 0)
 
 	// Taubin smoothing is deterministic: two runs write the same bytes.
-	runMesh(sphere, "smooth1.obj", "-subdivide", "1", "-smooth", "10")
-	runMesh(sphere, "smooth2.obj", "-subdivide", "1", "-smooth", "10")
-	s1, err1 := os.ReadFile(filepath.Join(dir, "smooth1.obj"))
-	s2, err2 := os.ReadFile(filepath.Join(dir, "smooth2.obj"))
+	runMesh(sphere, filepath.Join("run1", "smooth.obj"), "-subdivide", "1", "-smooth", "10")
+	runMesh(sphere, filepath.Join("run2", "smooth.obj"), "-subdivide", "1", "-smooth", "10")
+	s1, err1 := os.ReadFile(filepath.Join(dir, "run1", "smooth.obj"))
+	s2, err2 := os.ReadFile(filepath.Join(dir, "run2", "smooth.obj"))
 	if err1 != nil || err2 != nil || !bytes.Equal(s1, s2) {
 		t.Errorf("-smooth output differs between runs (errors %v, %v)", err1, err2)
 	}
