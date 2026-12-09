@@ -1,6 +1,4 @@
-// Package kiln exposes Kiln's headless 3D scene/model loading, deterministic
-// timeline animation, programmatic camera control, and reusable software GPU
-// rendering as an importable Go library.
+// Package kiln exposes Kiln's headless 3D scene/model loading, deterministic timeline animation, programmatic camera control, and reusable headless rendering as an importable Go library.
 //
 // Callers can load any Kiln-supported asset through LoadAsset (.glb, .gltf,
 // .obj, .stl, *.scene.yaml, *.sculpt.yaml, *.cad.yaml, *.assembly.yaml), load
@@ -23,6 +21,5 @@
 //
 // # Determinism
 //
-// For a given scene, pose, camera, size, and CPU architecture (GOARCH),
-// rendering is deterministic across repeated or out-of-order seeks.
+// Poses are deterministic across repeated or out-of-order seeks. Sessions render on DeviceAuto by default: the hardware GPU when the program links an NSGo GPU backend and there is one, the CPU otherwise. Set SessionOptions.Device to DeviceCPU for pixels that are bit-exact for a given scene, pose, camera, size, and CPU architecture (GOARCH).
 package kiln

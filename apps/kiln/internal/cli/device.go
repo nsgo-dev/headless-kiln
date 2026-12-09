@@ -29,9 +29,9 @@ func deviceDocOf(info render.DeviceInfo) deviceDoc {
 	return deviceDoc{Device: info.Device, DeviceBackend: info.Backend, DeviceAdapter: info.Adapter, DeviceFallback: info.Fallback}
 }
 
-// addDeviceFlag defines -device on fs with default def: cpu for every command that writes output, auto for kiln preview.
-func addDeviceFlag(fs *flag.FlagSet, p *string, def string) {
-	fs.StringVar(p, "device", def, "render `device`: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device")
+// addDeviceFlag defines -device on fs. Every command defaults to auto, which takes the hardware GPU where there is one; only cpu is bit-exact.
+func addDeviceFlag(fs *flag.FlagSet, p *string) {
+	fs.StringVar(p, "device", render.DeviceAuto, "render `device`: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device")
 }
 
 // parseDeviceFlag validates a -device value.

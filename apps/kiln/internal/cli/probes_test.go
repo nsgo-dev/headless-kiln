@@ -103,7 +103,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	// 1. Render with -probes off.
 	outOff := filepath.Join(t.TempDir(), "off.png")
 	code, stdout, stderr := runWithProbeOpts(t, &scene.ProbeBakeOptions{CacheDir: cacheDir},
-		"render", scenePath, "-size", "64x36", "-probes", "off", "-o", outOff, "-json")
+		"render", scenePath, "-size", "64x36", "-probes", "off", "-device", "cpu", "-o", outOff, "-json")
 	if code != ExitOK {
 		t.Fatalf("probes off: exit %d, stderr=%s", code, stderr)
 	}
@@ -125,7 +125,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	}
 	outAuto1 := filepath.Join(t.TempDir(), "auto1.png")
 	code, stdout, stderr = runWithProbeOpts(t, pOpts,
-		"render", scenePath, "-size", "64x36", "-o", outAuto1, "-json")
+		"render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outAuto1, "-json")
 	if code != ExitOK {
 		t.Fatalf("probes auto 1: exit %d, stderr=%s", code, stderr)
 	}
@@ -163,7 +163,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	// 3. Second run: cache hit, identical pixel hash, zero new bake calls, diagnostic reports cache hit.
 	outAuto2 := filepath.Join(t.TempDir(), "auto2.png")
 	code, stdout, stderr = runWithProbeOpts(t, pOpts,
-		"render", scenePath, "-size", "64x36", "-o", outAuto2, "-json")
+		"render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outAuto2, "-json")
 	if code != ExitOK {
 		t.Fatalf("probes auto 2: exit %d, stderr=%s", code, stderr)
 	}
@@ -196,7 +196,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	}
 	outCorrupt := filepath.Join(t.TempDir(), "corrupt.png")
 	code, stdout, stderr = runWithProbeOpts(t, pOpts,
-		"render", scenePath, "-size", "64x36", "-o", outCorrupt, "-json")
+		"render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outCorrupt, "-json")
 	if code != ExitOK {
 		t.Fatalf("corrupt cache recovery failed: exit %d, stderr=%s", code, stderr)
 	}
@@ -226,7 +226,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	reflCalls, gridCalls = 0, 0
 	outFileBacked := filepath.Join(t.TempDir(), "filebacked.png")
 	code, stdout, stderr = runWithProbeOpts(t, pOpts,
-		"render", fileBackedPath, "-size", "64x36", "-o", outFileBacked, "-json")
+		"render", fileBackedPath, "-size", "64x36", "-device", "cpu", "-o", outFileBacked, "-json")
 	if code != ExitOK {
 		t.Fatalf("file-backed probes: exit %d, stderr=%s", code, stderr)
 	}
@@ -248,7 +248,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	}
 	outFail := filepath.Join(t.TempDir(), "fail.png")
 	code, stdout, stderr = runWithProbeOpts(t, failOpts,
-		"render", scenePath, "-size", "32x18", "-o", outFail, "-json")
+		"render", scenePath, "-size", "32x18", "-device", "cpu", "-o", outFail, "-json")
 	if code != ExitOK {
 		t.Fatalf("forced bake failure should still complete: exit %d, stderr=%s", code, stderr)
 	}
@@ -278,7 +278,7 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	pOpts.CacheDir = "-" // force real bake to count calls
 	framesDir := filepath.Join(t.TempDir(), "frames")
 	code, _, stderr = runWithProbeOpts(t, pOpts,
-		"frames", scenePath, "-anim", csPath, "-size", "32x18", "-sheet=false", "-o", framesDir)
+		"frames", scenePath, "-anim", csPath, "-size", "32x18", "-sheet=false", "-device", "cpu", "-o", framesDir)
 	if code != ExitOK {
 		t.Fatalf("frames with probes: exit %d, stderr=%s", code, stderr)
 	}
@@ -290,11 +290,11 @@ func TestProbesAutoBakeCacheAndEquivalence(t *testing.T) {
 	animCache := t.TempDir()
 	reflCalls, gridCalls = 0, 0
 	pOpts.CacheDir = animCache
-	code, _, stderr = runWithProbeOpts(t, pOpts, "render", scenePath, "-anim", csPath, "-t", "0", "-size", "32x18", "-o", filepath.Join(t.TempDir(), "t0.png"))
+	code, _, stderr = runWithProbeOpts(t, pOpts, "render", scenePath, "-anim", csPath, "-t", "0", "-size", "32x18", "-device", "cpu", "-o", filepath.Join(t.TempDir(), "t0.png"))
 	if code != ExitOK {
 		t.Fatalf("render -t 0: %s", stderr)
 	}
-	code, _, stderr = runWithProbeOpts(t, pOpts, "render", scenePath, "-anim", csPath, "-t", "0.2", "-size", "32x18", "-o", filepath.Join(t.TempDir(), "t2.png"))
+	code, _, stderr = runWithProbeOpts(t, pOpts, "render", scenePath, "-anim", csPath, "-t", "0.2", "-size", "32x18", "-device", "cpu", "-o", filepath.Join(t.TempDir(), "t2.png"))
 	if code != ExitOK {
 		t.Fatalf("render -t 0.2: %s", stderr)
 	}

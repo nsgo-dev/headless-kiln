@@ -37,7 +37,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 - Interfaces appear only where a test needs substitution (such as `app.lookPath` for `ffmpeg`).
 - `Clip.Pose(t)` is a pure function of time for every track kind except smoke domains (`SmokeDomain.SeekTime`), whose simulation state depends on prior stepped poses.
 - Output files are written to temporary files and atomically renamed into place; `-json` always writes exactly one JSON document to stdout, including on failure.
-- Pixels are bit-exact within one `GOARCH` (recorded in `manifest.json`) and bounded by tolerant goldens across architectures.
+- Pixels rendered with `-device cpu` are bit-exact within one `GOARCH` (recorded in `manifest.json`) and bounded by tolerant goldens across architectures.
 
 ## Core flows
 

@@ -78,6 +78,31 @@ const (
 	ToneMapFalseColor = render.ToneMapFalseColor
 )
 
+// Render devices for SessionOptions.Device.
+const (
+	// DeviceAuto, the default, renders on the hardware GPU when the program links one and on the CPU otherwise; Session.Device says which and why.
+	DeviceAuto = render.DeviceAuto
+	// DeviceGPU renders on the hardware GPU, and NewSession fails with ErrNoHardwareGPU where there is none.
+	DeviceGPU = render.DeviceGPU
+	// DeviceCPU renders on NSGo's software GPU, the only device whose pixels are bit-exact within one GOARCH.
+	DeviceCPU = render.DeviceCPU
+)
+
+// ErrNoHardwareGPU means SessionOptions.Device was DeviceGPU and the program has no hardware GPU renderer.
+var ErrNoHardwareGPU = render.ErrNoHardwareGPU
+
+// DeviceInfo records which device renders a Session's frames.
+type DeviceInfo struct {
+	// Device is DeviceCPU or DeviceGPU; it never changes during a session.
+	Device string
+	// Backend is the graphics API behind Device: software, or the hardware GPU's (metal, direct3d11, opengl, ...).
+	Backend string
+	// Adapter describes the hardware GPU, when its backend reports one.
+	Adapter string
+	// Fallback says why a DeviceAuto or DeviceGPU session renders on the CPU; empty otherwise.
+	Fallback string
+}
+
 // SessionOptions configures a headless rendering Session.
 type SessionOptions struct {
 	// Width and Height are the output frame dimensions in pixels (must be positive).
@@ -110,6 +135,8 @@ type SessionOptions struct {
 	ToneMap string
 	// Gamma overrides output display gamma when > 0.
 	Gamma float32
+	// Device selects the render device: DeviceAuto (when empty), DeviceGPU or DeviceCPU. The hardware GPU needs an NSGo GPU backend linked into the program: NSGo apps link one, other programs import _ "github.com/nsgo-dev/nsgo/gpu/headless".
+	Device string
 }
 
 // FrameStats reports metrics for a single rendered frame.
@@ -125,7 +152,7 @@ type FrameStats struct {
 	Elapsed                 time.Duration
 }
 
-// Session is a reusable headless software-GPU renderer bound to one Scene.
+// Session is a reusable headless renderer bound to one Scene.
 // A Session is not safe for concurrent use; call Close when finished.
 type Session struct {
 	sc    *Scene
@@ -161,6 +188,10 @@ func NewSession(sc *Scene, opts SessionOptions) (*Session, error) {
 		ExposureEV:       opts.ExposureEV,
 		ToneMap:          opts.ToneMap,
 		Gamma:            opts.Gamma,
+		Device:           opts.Device,
+	}
+	if rOpts.Device == "" {
+		rOpts.Device = DeviceAuto
 	}
 	rs, err := render.NewSession(sc.inner.Built, rOpts)
 	if err != nil {
@@ -193,7 +224,17 @@ func (s *Session) Options() SessionOptions {
 		ExposureEV:       o.ExposureEV,
 		ToneMap:          o.ToneMap,
 		Gamma:            o.Gamma,
+		Device:           o.Device,
 	}
+}
+
+// Device reports the device that renders the session's frames.
+func (s *Session) Device() DeviceInfo {
+	if s == nil || s.inner == nil {
+		return DeviceInfo{}
+	}
+	d := s.inner.DeviceInfo()
+	return DeviceInfo{Device: d.Device, Backend: d.Backend, Adapter: d.Adapter, Fallback: d.Fallback}
 }
 
 // Camera returns the scene's active camera configured for the session's aspect ratio.
@@ -213,7 +254,7 @@ func (s *Session) Render(cam *Camera) (*image.RGBA, FrameStats, error) {
 	}
 	img, st, err := s.inner.Frame(cam)
 	if img != nil {
-		// Always return an owned copy so callers can keep frames across subsequent Render calls without aliasing the software GPU framebuffer.
+		// Always return an owned copy so callers can keep frames across subsequent Render calls without aliasing the renderer's framebuffer.
 		cp := image.NewRGBA(img.Bounds())
 		copy(cp.Pix, img.Pix)
 		img = cp
@@ -250,7 +291,7 @@ func (s *Session) Visible(objectID string) bool {
 	return s.inner.Visible(objectID)
 }
 
-// Close releases the underlying software GPU device and renderer resources. Safe to call multiple times.
+// Close releases the underlying render device and renderer resources. Safe to call multiple times.
 func (s *Session) Close() error {
 	if s == nil || s.inner == nil {
 		return nil

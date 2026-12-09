@@ -63,7 +63,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 		device       string
 	)
-	addDeviceFlag(fs, &device, render.DeviceCPU)
+	addDeviceFlag(fs, &device)
 	fs.Var(&sz, "size", "output preview size `WxH`")
 	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
 	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")

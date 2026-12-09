@@ -37,6 +37,7 @@ func TestMain(m *testing.M) {
 	if rec := os.Getenv(fakePreviewRecord); rec != "" {
 		os.Exit(runFakePreview(rec))
 	}
+	requireNoGPUBackend()
 	os.Exit(m.Run())
 }
 

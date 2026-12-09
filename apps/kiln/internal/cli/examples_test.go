@@ -269,7 +269,7 @@ func TestPelicanRenderGoldens(t *testing.T) {
 		name := fmt.Sprintf("pelican-f%d", frame)
 		t.Run(name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), name+".png")
-			code, _, stderr := runApp(t, nil, "render", pelicanScene, "-anim", pelicanAnim, "-frame", fmt.Sprint(frame), "-size", "64x36", "-o", out)
+			code, _, stderr := runApp(t, nil, "render", pelicanScene, "-anim", pelicanAnim, "-frame", fmt.Sprint(frame), "-size", "64x36", "-device", "cpu", "-o", out)
 			if code != ExitOK {
 				t.Fatalf("kiln render exit %d: %s", code, stderr)
 			}

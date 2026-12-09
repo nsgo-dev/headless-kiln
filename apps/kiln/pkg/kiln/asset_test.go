@@ -264,7 +264,7 @@ parts:
 			}
 
 			// Verify the built scene renders cleanly through NewSession (which uses scenemodel.NewRenderer).
-			sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 32, Height: 24, MSAA: 1})
+			sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 32, Height: 24, MSAA: 1, Device: kiln.DeviceCPU})
 			if err != nil {
 				t.Fatalf("LoadAsset(%s): NewSession failed: %v", tc.name, err)
 			}

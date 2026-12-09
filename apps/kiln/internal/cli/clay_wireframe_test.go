@@ -23,10 +23,10 @@ func TestClayAndWireframeCLI(t *testing.T) {
 	outLit := filepath.Join(t.TempDir(), "lit.png")
 	outClay := filepath.Join(t.TempDir(), "clay.png")
 	outClayWire := filepath.Join(t.TempDir(), "clay_wire.png")
-	if code, _, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-o", outLit); code != ExitOK {
+	if code, _, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-device", "cpu", "-o", outLit); code != ExitOK {
 		t.Fatalf("lit: exit %d, stderr=%s", code, stderr)
 	}
-	code, stClay, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-shading", "clay", "-o", outClay, "-json")
+	code, stClay, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-shading", "clay", "-device", "cpu", "-o", outClay, "-json")
 	if code != ExitOK {
 		t.Fatalf("clay: exit %d, stderr=%s", code, stderr)
 	}
@@ -59,7 +59,7 @@ func TestClayAndWireframeCLI(t *testing.T) {
 	}
 
 	// Clay + wireframe with custom colour paints crisp wireframe pixels and matches golden.
-	code, stCW, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-shading", "clay", "-wireframe", "-wireframe-color", "#00ff88", "-o", outClayWire, "-json")
+	code, stCW, stderr := runCapture(t, "render", spinScene, "-size", "64x36", "-shading", "clay", "-wireframe", "-wireframe-color", "#00ff88", "-device", "cpu", "-o", outClayWire, "-json")
 	if code != ExitOK {
 		t.Fatalf("clay+wireframe: exit %d, stderr=%s", code, stderr)
 	}
@@ -115,7 +115,7 @@ layers:
         mesh: sphere
 `)
 	outOcc := filepath.Join(t.TempDir(), "occ.png")
-	if code, _, stderr := runCapture(t, "render", occScene, "-size", "64x64", "-wireframe", "-wireframe-color", "#ff00ff", "-o", outOcc); code != ExitOK {
+	if code, _, stderr := runCapture(t, "render", occScene, "-size", "64x64", "-wireframe", "-wireframe-color", "#ff00ff", "-device", "cpu", "-o", outOcc); code != ExitOK {
 		t.Fatalf("occ wireframe: exit %d, stderr=%s", code, stderr)
 	}
 	imgOcc := decodePNGFile(t, outOcc)

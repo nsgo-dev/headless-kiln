@@ -20,7 +20,7 @@ func TestRenderModelFiles(t *testing.T) {
 	for _, path := range []string{cadPath, sculptPath, glbPath} {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "r.png")
-			code, stdout, stderr := runCapture(t, "render", path, "-size", "64x36", "-o", out, "-json")
+			code, stdout, stderr := runCapture(t, "render", path, "-size", "64x36", "-device", "cpu", "-o", out, "-json")
 			if code != ExitOK {
 				t.Fatalf("render: exit %d, stderr %s", code, stderr)
 			}
@@ -40,14 +40,14 @@ func TestRenderModelFiles(t *testing.T) {
 				gametest.AssertGoldenTolerant(t, golden, got, pixelTolerance)
 			}
 			sheet := filepath.Join(t.TempDir(), "v.png")
-			if code, _, stderr := runCapture(t, "views", path, "-size", "32x24", "-o", sheet); code != ExitOK {
+			if code, _, stderr := runCapture(t, "views", path, "-size", "32x24", "-device", "cpu", "-o", sheet); code != ExitOK {
 				t.Fatalf("views: exit %d, stderr %s", code, stderr)
 			}
 			if _, err := os.Stat(sheet); err != nil {
 				t.Fatal(err)
 			}
 			frames := filepath.Join(t.TempDir(), "tt")
-			if code, _, stderr := runCapture(t, "turntable", path, "-size", "32x24", "-frames", "2", "-o", frames); code != ExitOK {
+			if code, _, stderr := runCapture(t, "turntable", path, "-size", "32x24", "-frames", "2", "-device", "cpu", "-o", frames); code != ExitOK {
 				t.Fatalf("turntable: exit %d, stderr %s", code, stderr)
 			}
 		})

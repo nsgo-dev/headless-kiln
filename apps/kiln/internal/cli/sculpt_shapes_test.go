@@ -163,7 +163,7 @@ func TestSculptShapes(t *testing.T) {
 	render := func(name, weights string) string {
 		writeFile(t, filepath.Join(dir, name+".scene.yaml"), sceneYAML(weights))
 		out := filepath.Join(dir, name+".png")
-		if code, stdout, stderr := runCapture(t, "render", filepath.Join(dir, name+".scene.yaml"), "-size", "64x36", "-o", out); code != ExitOK {
+		if code, stdout, stderr := runCapture(t, "render", filepath.Join(dir, name+".scene.yaml"), "-size", "64x36", "-device", "cpu", "-o", out); code != ExitOK {
 			t.Fatalf("kiln render %s: exit %d\n%s\n%s", name, code, stdout, stderr)
 		}
 		return out
