@@ -95,6 +95,8 @@ type batchJobResult struct {
 	deviceDoc
 	MS    int64  `json:"ms"`
 	Error string `json:"error,omitempty"`
+	// ds are the job's findings, which batch reports in its diagnostics with the job's name.
+	ds []diag.Diagnostic
 }
 
 func defineBatch(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -202,6 +204,10 @@ func defineBatch(a *app, fs *flag.FlagSet) func(args []string) error {
 				continue
 			}
 			doc.Jobs = append(doc.Jobs, res)
+			for _, d := range res.ds {
+				d.Message = name + ": " + d.Message
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
 			if !asJSON && res.File != "" {
 				fmt.Fprintln(a.stdout, res.File)
 			}
@@ -517,6 +523,9 @@ func runBatchJob(
 		Width:     outW,
 		Height:    outH,
 		deviceDoc: deviceDocOf(info),
+	}
+	if o.renderer == rendererPathtrace {
+		res.ds = scene.PathtraceDiagnostics(in.sc, false)
 	}
 	if len(o.passes) > 0 {
 		res.Passes = make(map[string]string, len(o.passes))

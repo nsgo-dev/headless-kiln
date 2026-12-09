@@ -123,6 +123,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if blank.lit {
 			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.studio)...)
 		}
+		if o.renderer == rendererPathtrace {
+			doc.Diagnostics = append(doc.Diagnostics, scene.PathtraceDiagnostics(in.sc, in.clip != nil)...)
+		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
 			return err
