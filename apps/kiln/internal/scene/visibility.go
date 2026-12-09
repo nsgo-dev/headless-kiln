@@ -133,3 +133,39 @@ func CameraIDs(b *scenemodel.Built) []string {
 	}
 	return out
 }
+
+// IsolateCameras drops from b.Cameras every camera outside the objects ids and their descendants, which ApplyVisibility keeps for framing, so an export of a selection carries only the cameras inside it. It returns a function that restores b.Cameras.
+func IsolateCameras(b *scenemodel.Built, ids []string) func() {
+	if b == nil || len(ids) == 0 {
+		return func() {}
+	}
+	orig := b.Cameras
+	var kept []*scenemodel.Camera
+	for _, c := range orig {
+		if c == nil || c.Node == nil {
+			continue
+		}
+		for _, id := range ids {
+			if n := b.Objects[id]; n != nil && isDescendantOrSelf(c.Node, n) {
+				kept = append(kept, c)
+				break
+			}
+		}
+	}
+	b.Cameras = kept
+	return func() { b.Cameras = orig }
+}
+
+// WithinObjects reports whether object id is one of ids or a descendant of one; every id is within an empty ids.
+func WithinObjects(b *scenemodel.Built, id string, ids []string) bool {
+	if len(ids) == 0 {
+		return true
+	}
+	n := b.Objects[id]
+	for _, root := range ids {
+		if r := b.Objects[root]; n != nil && r != nil && isDescendantOrSelf(n, r) {
+			return true
+		}
+	}
+	return false
+}

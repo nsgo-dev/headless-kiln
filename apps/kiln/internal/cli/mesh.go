@@ -92,6 +92,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		ground        bool
 		normalizeSize float64
 		axes          meshAxisFlags
+		clipMode      string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
@@ -113,8 +114,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ground, "ground", false, "shift world-space geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
 	axes.define(fs)
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
+		if clipMode != "keep" && clipMode != "drop" {
+			return usagef("-model-clips must be keep or drop, got %q", clipMode)
+		}
 		if len(args) != 1 {
 			return usagef("mesh takes one scene or model file, got %d arguments", len(args))
 		}
@@ -290,6 +295,23 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		defer restoreVis()
 
+		// The models' clips key their nodes' local transforms, which -center, -ground and -normalize-size bake into the vertices, so those leave the clips out.
+		var modelAnims []scenemodel.GLBAnimation
+		if format == "glb" && clipMode == "keep" {
+			modelClips, drops := scene.ModelClips(sc.Built, 30)
+			baked := center || ground || normalizeSize > 0
+			for _, dr := range drops {
+				doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, dr.Object, dr.Clip, dr.What))
+			}
+			for _, mc := range modelClips {
+				if baked {
+					doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, mc.Object, mc.Animation.Name, "every channel, since -center, -ground and -normalize-size bake the nodes it moves into the vertices"))
+					continue
+				}
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+		}
+
 		// dropped records each export-attribute-dropped warning once, however many LOD files repeat it.
 		dropped := map[string]bool{}
 		warnDropped := func(object, what, fix string) {
@@ -316,9 +338,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
-				if scene.NeedsFullGLBExport(sc.Built) {
-					// The same exporter as kiln export for skins and PBR maps; see scene.NeedsFullGLBExport.
-					return scene.EncodeGLBFull(sc.Built, nil)
+				if len(modelAnims) > 0 || scene.NeedsFullGLBExport(sc.Built) {
+					// The same exporter as kiln export for skins, PBR maps and the models' clips, whose channels hold local transforms a flattened file has no nodes for; see scene.NeedsFullGLBExport.
+					return scene.EncodeGLBFull(sc.Built, modelAnims)
 				}
 				var buf bytes.Buffer
 				var report scenemodel.ExportReport
