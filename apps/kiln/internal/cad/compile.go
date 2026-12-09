@@ -199,6 +199,11 @@ func (c *compiler) err(code string, sp Span, field, obj, msg, fix string) {
 	})
 }
 
+func (c *compiler) warn(code string, sp Span, field, obj, msg, fix string) {
+	c.err(code, sp, field, obj, msg, fix)
+	c.diags[len(c.diags)-1].Severity = diag.Warning
+}
+
 func (c *compiler) sortedDiags() []diag.Diagnostic {
 	if len(c.diags) == 0 {
 		return nil
@@ -1227,15 +1232,33 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, vars map[string]
 				clamp = *op.Clamp
 			}
 			for i := range items {
-				res, err := Bevel(items[i].Mesh, BevelOptions{
+				res, br, err := Bevel(items[i].Mesh, BevelOptions{
 					Edges:    sel,
 					Width:    w,
 					Segments: segs,
 					Clamp:    clamp,
 				})
 				if err != nil {
-					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check bevel width, segments, and edge selector")
+					code := diag.CodeCADGeometry
+					if strings.Contains(err.Error(), "non-manifold") {
+						code = diag.CodeCADNonManifold
+					}
+					c.err(code, op.Span, opField, items[i].Name, err.Error(), "check bevel width, segments, and edge selector")
 					return false
+				}
+				switch {
+				case br.Edges == 0:
+					sp := op.Edges.Span
+					if !op.Edges.Set {
+						sp = op.Span
+					}
+					c.warn(diag.CodeCADNoEffect, sp, opField+".edges", items[i].Name,
+						fmt.Sprintf("bevel on part %q matches no edge, so it changes nothing", items[i].Name),
+						"widen the edge selector or its region; edges between coplanar faces are never bevelled")
+				case br.Width < w*(1-1e-9):
+					c.warn(diag.CodeCADBevelClamped, op.Width.Span, opField+".width", items[i].Name,
+						fmt.Sprintf("bevel on part %q asked for width %.6g but applied %.6g, the most its %d edges allow before a face folds", items[i].Name, w, br.Width, br.Edges),
+						fmt.Sprintf("use width: %.4g or less, or select fewer short edges; clamp: false applies the full width and may fold faces", br.Width))
 				}
 				items[i].Mesh = res
 			}
@@ -1371,9 +1394,17 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, vars map[string]
 					return false
 				}
 				toolMeshes := make([]*PolyMesh, 0, len(toolParts))
-				for _, tp := range toolParts {
+				partBounds := items[i].Mesh.Bounds()
+				missed := false
+				for ti, tp := range toolParts {
 					tp.Mesh.SetDefaultMaterial(tp.Material)
 					toolMeshes = append(toolMeshes, tp.Mesh)
+					if boolOp != BoolUnion && !boxesOverlap(partBounds, tp.Mesh.Bounds(), 0) {
+						missed = true
+						c.warn(diag.CodeCADNoEffect, tp.Span, fmt.Sprintf("%s.parts[%d]", opField, ti), items[i].Name,
+							fmt.Sprintf("%s tool %q does not reach part %q: the tool spans %s and the part %s", op.Op, tp.Name, items[i].Name, fmtBBox(tp.Mesh.Bounds()), fmtBBox(partBounds)),
+							"tools sit in the part's local space, before the part's own rot, move, on and align: place the tool relative to the part's origin, or align it to self")
+					}
 				}
 				res, err := BooleanBatch(items[i].Mesh, toolMeshes, boolOp)
 				if err != nil {
@@ -1384,9 +1415,32 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, vars map[string]
 					c.err(code, op.Span, opField, items[i].Name, err.Error(), "ensure boolean operands are valid watertight solids with non-degenerate overlap")
 					return false
 				}
+				if boolOp == BoolSubtract && !missed {
+					before, after := items[i].Mesh.CheckTopology().Volume, res.CheckTopology().Volume
+					if math.Abs(before-after) <= 1e-9*math.Max(1, math.Abs(before)) {
+						c.warn(diag.CodeCADNoEffect, op.Span, opField, items[i].Name,
+							fmt.Sprintf("subtract removed nothing from part %q: its tools touch the part without cutting into it", items[i].Name),
+							"tools sit in the part's local space, before its rot, move, on and align: make each tool overlap the part")
+					}
+				}
 				items[i].Mesh = res
+			}
+		}
+		// Every op must leave a closed manifold, so a break is reported where it happens rather than at export.
+		for i := range items {
+			if rep := items[i].Mesh.CheckTopology(); !rep.Watertight {
+				c.err(diag.CodeCADNonManifold, op.Span, opField, items[i].Name,
+					fmt.Sprintf("%s on part %q left it open or non-manifold (boundary=%d, nonManifold=%d, orientErr=%d)",
+						op.Op, items[i].Name, rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors),
+					"check the op's selector and dimensions against the part's geometry")
+				return false
 			}
 		}
 	}
 	return true
+}
+
+// fmtBBox formats b as its min and max corners for a diagnostic.
+func fmtBBox(b BBox) string {
+	return fmt.Sprintf("[%.4g, %.4g, %.4g]..[%.4g, %.4g, %.4g]", b.Min.X, b.Min.Y, b.Min.Z, b.Max.X, b.Max.Y, b.Max.Z)
 }

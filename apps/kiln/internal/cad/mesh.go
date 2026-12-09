@@ -234,13 +234,36 @@ type TopologyReport struct {
 	Shells            int     `json:"shells"`
 }
 
+// topoWeldEps is the distance within which CheckTopology treats two vertices as one point.
+const topoWeldEps = 1e-7
+
+// weldedVerts maps every vertex of m to the lowest-indexed vertex within topoWeldEps of it, so two vertices at one position count as one.
+func (m *PolyMesh) weldedVerts() []int {
+	w := newPointWelder(topoWeldEps)
+	firstOf := make(map[int]int, len(m.Verts))
+	canon := make([]int, len(m.Verts))
+	for i, p := range m.Verts {
+		wi := w.Add(p)
+		if f, ok := firstOf[wi]; ok {
+			canon[i] = f
+		} else {
+			firstOf[wi] = i
+			canon[i] = i
+		}
+	}
+	return canon
+}
+
 // CheckTopology inspects edge manifoldness, consistent half-edge orientation,
 // watertightness, signed volume, surface area, connected shells, Euler
-// characteristic (V - E + F), and Euler genus.
+// characteristic (V - E + F), and Euler genus. Vertices are welded by position
+// first, so a mesh that only looks closed because two faces end on different
+// vertices at one point reports the open or non-manifold edges it really has.
 func (m *PolyMesh) CheckTopology() TopologyReport {
 	type halfEdge struct{ a, b int }
 	undirected := make(map[EdgeKey]int, len(m.Faces)*3)
 	directed := make(map[halfEdge]int, len(m.Faces)*4)
+	canon := m.weldedVerts()
 
 	usedVerts := make([]bool, len(m.Verts))
 	parent := make([]int, len(m.Verts))
@@ -267,22 +290,10 @@ func (m *PolyMesh) CheckTopology() TopologyReport {
 	}
 
 	var area, vol float64
-	triCount := 0
+	triCount, eulerFaces := 0, 0
 	for _, f := range m.Faces {
-		n := len(f.Verts)
-		if n < 3 {
+		if len(f.Verts) < 3 {
 			continue
-		}
-		for i := range n {
-			a, b := f.Verts[i], f.Verts[(i+1)%n]
-			if a < 0 || a >= len(m.Verts) || b < 0 || b >= len(m.Verts) || a == b {
-				continue
-			}
-			usedVerts[a] = true
-			usedVerts[b] = true
-			union(a, b)
-			undirected[MakeEdgeKey(a, b)]++
-			directed[halfEdge{a, b}]++
 		}
 		tris := m.triangulateFace(f.Verts)
 		triCount += len(tris)
@@ -291,6 +302,19 @@ func (m *PolyMesh) CheckTopology() TopologyReport {
 			cr := p1.Sub(p0).Cross(p2.Sub(p0))
 			area += 0.5 * cr.Len()
 			vol += p0.Dot(p1.Cross(p2)) / 6.0
+			// Edges are counted on the triangles a face exports as, so a polygon whose triangulation folds over a neighbour fails here as it does in the exported mesh.
+			c := [3]int{canon[t[0]], canon[t[1]], canon[t[2]]}
+			if c[0] == c[1] || c[1] == c[2] || c[2] == c[0] {
+				continue
+			}
+			eulerFaces++
+			for i := range 3 {
+				a, b := c[i], c[(i+1)%3]
+				usedVerts[a] = true
+				union(a, b)
+				undirected[MakeEdgeKey(a, b)]++
+				directed[halfEdge{a, b}]++
+			}
 		}
 	}
 
@@ -323,8 +347,8 @@ func (m *PolyMesh) CheckTopology() TopologyReport {
 	eCount := len(undirected)
 	fCount := len(m.Faces)
 	shells := len(roots)
-	euler := vCount - eCount + fCount
-	watertight := fCount >= 4 && boundary == 0 && nonManifold == 0 && orientErr == 0
+	euler := vCount - eCount + eulerFaces
+	watertight := eulerFaces >= 4 && boundary == 0 && nonManifold == 0 && orientErr == 0
 	genus := 0
 	if watertight && shells > 0 {
 		// For a closed orientable 2-manifold with S connected components:

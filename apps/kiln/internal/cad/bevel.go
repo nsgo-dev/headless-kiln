@@ -24,34 +24,50 @@ type bevelProfileKey struct {
 	vert int
 }
 
+// bevelFanItem is one face, or one run of coplanar faces, around a bevelled vertex v.
+type bevelFanItem struct {
+	face     int
+	prevVert int // vertex before v in face (edgePrev = (v, prevVert) lies between fan[j] and fan[j+1])
+	nextVert int // vertex after v in face  (edgeNext = (v, nextVert) lies between fan[j-1] and fan[j])
+	edgePrev EdgeKey
+	edgeNext EdgeKey
+	// faces lists the coplanar faces this item stands for in CCW order: faces[0] owns edgeNext and the last owns edgePrev.
+	faces []int
+}
+
 type bevelPatchFace struct {
 	verts    []int
 	material string
 	smooth   bool
 }
 
+// BevelResult says what a bevel did: how many edges it bevelled and the width
+// it applied, which clamping can make narrower than the one asked for.
+type BevelResult struct {
+	Edges int
+	Width float64
+}
+
+// bevelFlatCos is the cosine above which two faces sharing an edge count as
+// one plane: the edge between them has nothing to bevel.
+const bevelFlatCos = 1 - 1e-9
+
 // Bevel bevels the selected edges of m with a multi-segment chamfer or
 // circular-arc fillet, preserving watertightness, outward CCW winding,
-// per-face tags/materials, and shading continuity.
-func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
+// per-face tags/materials, and shading continuity. Edges between coplanar
+// faces are never bevelled, and coplanar faces meeting at a bevelled corner
+// move together as one face. A selection with no edge to bevel returns a copy
+// of m and a zero BevelResult.
+func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	if m == nil || len(m.Faces) == 0 {
-		return nil, fmt.Errorf("bevel: empty mesh")
+		return nil, BevelResult{}, fmt.Errorf("bevel: empty mesh")
 	}
 	if opts.Width <= 0 {
-		return nil, fmt.Errorf("bevel: width must be positive, got %g", opts.Width)
+		return nil, BevelResult{}, fmt.Errorf("bevel: width must be positive, got %g", opts.Width)
 	}
 	segs := opts.Segments
 	if segs <= 0 {
 		segs = 1
-	}
-
-	selEdges := m.SelectEdges(opts.Edges)
-	if len(selEdges) == 0 {
-		return m.Clone(), nil
-	}
-	isSel := make(map[EdgeKey]bool, len(selEdges))
-	for _, ek := range selEdges {
-		isSel[ek] = true
 	}
 
 	// Build half-edge adjacency and verify closed manifold input.
@@ -75,53 +91,38 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		}
 	}
 
-	// Clamp bevel width so no affected edge collapses or inverts.
-	effWidth := opts.Width
-	if opts.Clamp {
-		maxW := math.Inf(1)
-		for _, f := range m.Faces {
-			nv := len(f.Verts)
-			for i := range nv {
-				vPrev := f.Verts[(i+nv-1)%nv]
-				vCurr := f.Verts[i]
-				vNext := f.Verts[(i+1)%nv]
-				ePrev := MakeEdgeKey(vPrev, vCurr)
-				eNext := MakeEdgeKey(vCurr, vNext)
-				if isSel[ePrev] || isSel[eNext] {
-					lPrev := m.Verts[vCurr].Sub(m.Verts[vPrev]).Len()
-					lNext := m.Verts[vNext].Sub(m.Verts[vCurr]).Len()
-					if !isSel[ePrev] && 0.45*lPrev < maxW {
-						maxW = 0.45 * lPrev
-					}
-					if !isSel[eNext] && 0.45*lNext < maxW {
-						maxW = 0.45 * lNext
-					}
-					if isSel[ePrev] && 0.45*lPrev < maxW {
-						maxW = 0.45 * lPrev
-					}
-					if isSel[eNext] && 0.45*lNext < maxW {
-						maxW = 0.45 * lNext
-					}
-				}
-			}
+	// An edge between two coplanar faces is flat: it is not bevelled, and the
+	// corner code treats the faces on either side as one.
+	faceNorm := make([]Vec3, len(m.Faces))
+	for fi, f := range m.Faces {
+		faceNorm[fi] = m.faceNormalArea(f.Verts).Norm()
+	}
+	flat := make(map[EdgeKey]bool)
+	for he, fi := range heFace {
+		if he.a > he.b {
+			continue
 		}
-		if effWidth > maxW {
-			effWidth = maxW
+		if fj, ok := heFace[halfEdge{he.b, he.a}]; ok && faceNorm[fi].Dot(faceNorm[fj]) > bevelFlatCos {
+			flat[MakeEdgeKey(he.a, he.b)] = true
 		}
 	}
-	if effWidth < 1e-9 || math.IsInf(effWidth, 0) {
-		return nil, fmt.Errorf("bevel: effective width %g is too small after clamping", effWidth)
+
+	var selEdges []EdgeKey
+	for _, ek := range m.SelectEdges(opts.Edges) {
+		if !flat[ek] {
+			selEdges = append(selEdges, ek)
+		}
+	}
+	if len(selEdges) == 0 {
+		return m.Clone(), BevelResult{}, nil
+	}
+	isSel := make(map[EdgeKey]bool, len(selEdges))
+	for _, ek := range selEdges {
+		isSel[ek] = true
 	}
 
 	// Walk outward CCW cyclic fan of incident faces around each vertex.
-	type fanItem struct {
-		face     int
-		prevVert int // vertex before v in face (edgePrev = (v, prevVert) lies between fan[j] and fan[j+1])
-		nextVert int // vertex after v in face  (edgeNext = (v, nextVert) lies between fan[j-1] and fan[j])
-		edgePrev EdgeKey
-		edgeNext EdgeKey
-	}
-	vertFans := make([][]fanItem, len(m.Verts))
+	vertFans := make([][]bevelFanItem, len(m.Verts))
 	vertSelCount := make([]int, len(m.Verts))
 
 	for v := range m.Verts {
@@ -129,7 +130,7 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		if startF < 0 {
 			continue
 		}
-		var fan []fanItem
+		var fan []bevelFanItem
 		curF := startF
 		visited := make(map[int]bool)
 		for !visited[curF] {
@@ -139,12 +140,13 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 			pos := faceVertPos[curF][v]
 			prevV := f.Verts[(pos+nv-1)%nv]
 			nextV := f.Verts[(pos+1)%nv]
-			item := fanItem{
+			item := bevelFanItem{
 				face:     curF,
 				prevVert: prevV,
 				nextVert: nextV,
 				edgePrev: MakeEdgeKey(v, prevV),
 				edgeNext: MakeEdgeKey(v, nextV),
+				faces:    []int{curF},
 			}
 			fan = append(fan, item)
 			if isSel[item.edgeNext] {
@@ -153,11 +155,74 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 			// Next face CCW around v shares edge (prevV -> v) in reverse as (v -> prevV).
 			nextF, ok := heFace[halfEdge{v, prevV}]
 			if !ok {
-				return nil, fmt.Errorf("bevel: input mesh is not a closed manifold at vertex %d", v)
+				return nil, BevelResult{}, fmt.Errorf("bevel: input mesh is not a closed manifold at vertex %d", v)
 			}
 			curF = nextF
 		}
 		vertFans[v] = fan
+	}
+
+	// Clamp bevel width so no affected edge collapses or inverts: a corner may
+	// travel at most 0.45 of any edge it moves along, so the two ends of an edge
+	// never meet. A corner between two bevelled edges travels along each by
+	// width*cot(angle/2), and not at all at a reflex corner; a corner sliding
+	// down an unbevelled edge travels along it by about the width, and along the
+	// bevelled edge by width*cot(angle).
+	effWidth := opts.Width
+	if opts.Clamp {
+		maxW := math.Inf(1)
+		limit := func(edgeLen, travel float64) {
+			if travel > 1e-12 {
+				maxW = math.Min(maxW, 0.45*edgeLen/travel)
+			}
+		}
+		for v := range m.Verts {
+			if vertSelCount[v] == 0 {
+				continue
+			}
+			fan, _ := bevelSectors(vertFans[v], flat)
+			pV := m.Verts[v]
+			for _, it := range fan {
+				sNext, sPrev := isSel[it.edgeNext], isSel[it.edgePrev]
+				if !sNext && !sPrev {
+					continue
+				}
+				uIn, uOut := m.Verts[it.prevVert].Sub(pV), m.Verts[it.nextVert].Sub(pV)
+				lIn, lOut := uIn.Len(), uOut.Len()
+				if !sPrev {
+					limit(lIn, 1)
+				}
+				if !sNext {
+					limit(lOut, 1)
+				}
+				if lIn < 1e-12 || lOut < 1e-12 {
+					continue
+				}
+				dIn, dOut := uIn.Scale(1/lIn), uOut.Scale(1/lOut)
+				cr := dOut.Cross(dIn)
+				sinT, cosT := cr.Len(), dIn.Dot(dOut)
+				if sinT < 1e-9 {
+					continue
+				}
+				switch {
+				case sNext && sPrev:
+					if cr.Dot(faceNorm[it.face]) >= 0 {
+						limit(lIn, (1+cosT)/sinT)
+						limit(lOut, (1+cosT)/sinT)
+					}
+				case sNext:
+					limit(lOut, cosT/sinT)
+				default:
+					limit(lIn, cosT/sinT)
+				}
+			}
+		}
+		if effWidth > maxW {
+			effWidth = maxW
+		}
+	}
+	if effWidth < 1e-9 || math.IsInf(effWidth, 0) {
+		return nil, BevelResult{}, fmt.Errorf("bevel: effective width %g is too small after clamping", effWidth)
 	}
 
 	out := NewPolyMesh()
@@ -179,6 +244,10 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 	// ordered in outward CCW direction around v (from fan[j-1] to fan[j], where
 	// edge == fan[j].edgeNext == fan[j-1].edgePrev).
 	edgeProfile := make(map[bevelProfileKey][]int, len(selEdges)*2)
+	// chordExtra holds, for a profile ending inside a flat region split into
+	// several faces, the vertices where the flat edges cross each chord
+	// profile[i] -> profile[i+1], in that order.
+	chordExtra := make(map[bevelProfileKey][][]int)
 
 	// Store extra corner patch faces to emit after building all vertices.
 	var cornerPatches []bevelPatchFace
@@ -217,13 +286,20 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		cr := dOut.Cross(dIn)
 		sinT := cr.Len()
 		if sinT > 1e-4 {
-			a := math.Min(effWidth/sinT, 0.45*lIn)
-			b := math.Min(effWidth/sinT, 0.45*lOut)
 			sign := 1.0
 			if cr.Dot(fn) < 0 {
 				sign = -1.0
 			}
-			return m.Verts[v].Add(dIn.Scale(sign * a)).Add(dOut.Scale(sign * b))
+			// The corner where the two offset edges meet, pulled straight back toward v when it would travel more than 0.45 of either edge.
+			d := dIn.Add(dOut).Scale(sign * effWidth / sinT)
+			scale := 1.0
+			if t := d.Dot(dIn); t > 0.45*lIn {
+				scale = math.Min(scale, 0.45*lIn/t)
+			}
+			if t := d.Dot(dOut); t > 0.45*lOut {
+				scale = math.Min(scale, 0.45*lOut/t)
+			}
+			return m.Verts[v].Add(d.Scale(scale))
 		}
 		inward := fn.Cross(dOut).Norm()
 		return m.Verts[v].Add(inward.Scale(effWidth))
@@ -235,7 +311,10 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		if k == 0 {
 			continue
 		}
-		fan := vertFans[v]
+		fan, merged := bevelSectors(vertFans[v], flat)
+		if len(fan) < 2 {
+			return nil, BevelResult{}, fmt.Errorf("bevel: vertex %d at %v has no corner to bevel", v, m.Verts[v])
+		}
 		deg := len(fan)
 		pV := m.Verts[v]
 
@@ -243,7 +322,7 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		patchMat := m.Faces[fan[0].face].Material
 
 		// Case A: k == 1 (dead-end of a single selected edge).
-		if k == 1 {
+		if k == 1 && (!merged || deg == 3) {
 			// Find j such that fan[j].edgeNext is the single selected edge.
 			selJ := -1
 			for j := range deg {
@@ -266,8 +345,12 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 			pCurr := pV.Add(m.Verts[fCurr.prevVert].Sub(pV).Norm().Scale(dCurr))
 			vCurrIdx := out.AddVert(pCurr)
 
-			cornerRepl[bevelCornerKey{fPrev.face, v}] = []int{vPrevIdx}
-			cornerRepl[bevelCornerKey{fCurr.face, v}] = []int{vCurrIdx}
+			for _, fi := range fPrev.faces {
+				cornerRepl[bevelCornerKey{fi, v}] = []int{vPrevIdx}
+			}
+			for _, fi := range fCurr.faces {
+				cornerRepl[bevelCornerKey{fi, v}] = []int{vCurrIdx}
+			}
 
 			// Build circular arc profile from pPrev to pCurr with control point pV.
 			prof := buildArcProfile(out, vPrevIdx, vCurrIdx, pPrev, pV, pCurr, segs)
@@ -278,7 +361,19 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 				// which matches prof (vPrevIdx -> ... -> vCurrIdx) directly.
 				jOther := (selJ + 1) % deg
 				fOther := fan[jOther]
-				cornerRepl[bevelCornerKey{fOther.face, v}] = slices.Clone(prof)
+				if len(fOther.faces) == 1 {
+					cornerRepl[bevelCornerKey{fOther.face, v}] = slices.Clone(prof)
+				} else {
+					// The profile cuts across the flat edges between the coplanar faces: each face takes the stretch between the edges on its sides.
+					extra, patch, err := splitDeadEndProfile(m, out, v, fOther.faces, prof, cornerRepl)
+					if err != nil {
+						return nil, BevelResult{}, err
+					}
+					chordExtra[bevelProfileKey{ek, v}] = extra
+					if patch != nil {
+						cornerPatches = append(cornerPatches, bevelPatchFace{verts: patch, material: patchMat, smooth: false})
+					}
+				}
 			} else {
 				// Keep original vertex v for unselected faces, insert vCurrIdx on fCurr's neighbor
 				// and vPrevIdx on fPrev's neighbor, and close the bevel end with a triangle fan from v.
@@ -337,9 +432,12 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 				pOut := pV.Add(m.Verts[unVert].Sub(pV).Norm().Scale(dUn))
 				vOut := out.AddVert(pOut)
 
-				cornerRepl[bevelCornerKey{fBoth.face, v}] = []int{vIn}
-				cornerRepl[bevelCornerKey{fLeft.face, v}] = []int{vOut}
-				cornerRepl[bevelCornerKey{fRight.face, v}] = []int{vOut}
+				for _, fi := range fBoth.faces {
+					cornerRepl[bevelCornerKey{fi, v}] = []int{vIn}
+				}
+				for _, fi := range slices.Concat(fLeft.faces, fRight.faces) {
+					cornerRepl[bevelCornerKey{fi, v}] = []int{vOut}
+				}
 
 				// Profile from vOut (fLeft) -> vIn (fBoth) for fBoth.edgeNext:
 				profOutToIn := buildArcProfile(out, vOut, vIn, pOut, pV, pIn, segs)
@@ -354,7 +452,9 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		}
 
 		// Case C: General corner (k >= 2, including k == 3 box corners, k == 4 quad corners,
-		// k >= 5 pole corners, and k == 2 on valence >= 4 vertices like cylinder/grid rims).
+		// k >= 5 pole corners, and k == 2 on valence >= 4 vertices like cylinder/grid rims),
+		// and every corner whose faces include coplanar neighbours, such as the triangles a
+		// boolean leaves: each run of coplanar faces acts as one face here.
 		// Step C1: Compute corner vertex index for each face fan[j], sharing across any
 		// unselected edge whose two incident faces both slide along it.
 		faceCornerIdx := make([]int, deg)
@@ -424,21 +524,21 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		for j := range deg {
 			fj := fan[j]
 			cCurr := faceCornerIdx[j]
+			for _, fi := range fj.faces {
+				cornerRepl[bevelCornerKey{fi, v}] = []int{cCurr}
+			}
 			if !isSel[fj.edgeNext] && !isSel[fj.edgePrev] {
 				// Unselected face: may need to insert neighbor slid vertices on edgeNext/edgePrev.
-				cPrevFace := faceCornerIdx[(j+deg-1)%deg]
-				cNextFace := faceCornerIdx[(j+1)%deg]
-				var repl []int
-				if cNextFace != cCurr {
-					repl = append(repl, cNextFace)
+				// The face owning edgePrev takes the next corner and the one owning edgeNext the previous.
+				first, last := fj.faces[0], fj.faces[len(fj.faces)-1]
+				if cNextFace := faceCornerIdx[(j+1)%deg]; cNextFace != cCurr {
+					key := bevelCornerKey{last, v}
+					cornerRepl[key] = append([]int{cNextFace}, cornerRepl[key]...)
 				}
-				repl = append(repl, cCurr)
-				if cPrevFace != cCurr {
-					repl = append(repl, cPrevFace)
+				if cPrevFace := faceCornerIdx[(j+deg-1)%deg]; cPrevFace != cCurr {
+					key := bevelCornerKey{first, v}
+					cornerRepl[key] = append(cornerRepl[key], cPrevFace)
 				}
-				cornerRepl[bevelCornerKey{fj.face, v}] = repl
-			} else {
-				cornerRepl[bevelCornerKey{fj.face, v}] = []int{cCurr}
 			}
 		}
 
@@ -557,10 +657,29 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		// Reverse it so profA ALSO goes from fL -> fR!
 		profARaw := edgeProfile[bevelProfileKey{ek, ek.A}]
 		if len(profB) != segs+1 || len(profARaw) != segs+1 {
-			return nil, fmt.Errorf("bevel: missing profile for edge (%d, %d)", ek.A, ek.B)
+			return nil, BevelResult{}, fmt.Errorf("bevel: missing profile for edge (%d, %d)", ek.A, ek.B)
 		}
 		profA := slices.Clone(profARaw)
 		slices.Reverse(profA)
+		// Vertices inserted on a chord of a profile, ordered along the ribbon quad's edge at that end.
+		extraA := func(i int) []int {
+			ex := chordExtra[bevelProfileKey{ek, ek.A}]
+			if ex == nil {
+				return nil
+			}
+			out := slices.Clone(ex[segs-1-i])
+			slices.Reverse(out)
+			return out
+		}
+		extraB := func(i int) []int {
+			ex := chordExtra[bevelProfileKey{ek, ek.B}]
+			if ex == nil {
+				return nil
+			}
+			out := slices.Clone(ex[i])
+			slices.Reverse(out)
+			return out
+		}
 
 		mat := m.Faces[fL].Material
 		if mat == "" {
@@ -570,7 +689,8 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 		for i := range segs {
 			// fL has profA[0] -> profB[0], so quad must have profB[0] -> profA[0]:
 			// [profB[i], profA[i], profA[i+1], profB[i+1]]
-			qIdx := out.AddFace([]int{profB[i], profA[i], profA[i+1], profB[i+1]}, "bevel", isSmooth)
+			quad := slices.Concat([]int{profB[i], profA[i]}, extraA(i), []int{profA[i+1], profB[i+1]}, extraB(i))
+			qIdx := out.AddFace(quad, "bevel", isSmooth)
 			out.Faces[qIdx].Material = mat
 		}
 		if segs == 1 {
@@ -598,10 +718,41 @@ func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, error) {
 
 	rep := out.CheckTopology()
 	if !rep.Watertight || rep.NonManifoldEdges > 0 || rep.BoundaryEdges > 0 || rep.OrientationErrors > 0 {
-		return nil, fmt.Errorf("bevel: produced non-manifold mesh (boundary=%d, nonManifold=%d, orientErr=%d)",
+		return nil, BevelResult{}, fmt.Errorf("bevel: produced non-manifold mesh (boundary=%d, nonManifold=%d, orientErr=%d)",
 			rep.BoundaryEdges, rep.NonManifoldEdges, rep.OrientationErrors)
 	}
-	return out, nil
+	return out, BevelResult{Edges: len(selEdges), Width: effWidth}, nil
+}
+
+// bevelSectors joins each run of fan items separated by flat edges into one
+// item spanning their faces, reporting whether any were joined.
+func bevelSectors(fan []bevelFanItem, flat map[EdgeKey]bool) ([]bevelFanItem, bool) {
+	deg := len(fan)
+	start := -1
+	for j := range deg {
+		if !flat[fan[j].edgeNext] {
+			start = j
+			break
+		}
+	}
+	if start < 0 {
+		return fan, false
+	}
+	var out []bevelFanItem
+	for step := 0; step < deg; {
+		first := fan[(start+step)%deg]
+		item := first
+		item.faces = []int{first.face}
+		step++
+		for flat[item.edgePrev] && step < deg {
+			next := fan[(start+step)%deg]
+			item.faces = append(item.faces, next.face)
+			item.prevVert, item.edgePrev = next.prevVert, next.edgePrev
+			step++
+		}
+		out = append(out, item)
+	}
+	return out, len(out) < deg
 }
 
 // buildArcProfile creates segs-1 intermediate vertices along the rational
@@ -776,4 +927,80 @@ func emitQuadCornerPatch(out *PolyMesh, s0, s1, s2, s3 []int, pV Vec3, segs int,
 			})
 		}
 	}
+}
+
+
+// splitDeadEndProfile hands the profile prof, which cuts off corner v of a flat
+// region made of the coplanar faces (CCW around v, faces[0] holding the
+// profile's last vertex and the last face its first), to those faces: each
+// face's corner v becomes the stretch of the profile between the flat edges on
+// its sides, and a vertex is added where a flat edge crosses a chord. It
+// returns those vertices per chord of prof. At a reflex corner the profile runs
+// outside the faces instead, so they keep v and the returned patch fills the
+// gap between v and the profile.
+func splitDeadEndProfile(m, out *PolyMesh, v int, faces, prof []int, cornerRepl map[bevelCornerKey][]int) ([][]int, []int, error) {
+	pV := m.Verts[v]
+	n := m.faceNormalArea(m.Faces[faces[0]].Verts).Norm()
+	extra := make([][]int, len(prof)-1)
+	// The flat edge between faces[i] and faces[i+1] runs from v to the vertex before v in faces[i].
+	flatEnd := func(i int) int {
+		f := m.Faces[faces[i]].Verts
+		k := slices.Index(f, v)
+		return f[(k+len(f)-1)%len(f)]
+	}
+	fi := len(faces) - 1
+	seq := []int{prof[0]}
+	for k := 0; k+1 < len(prof); k++ {
+		a, b := out.Verts[prof[k]], out.Verts[prof[k+1]]
+		e := b.Sub(a)
+		for fi > 0 {
+			u := flatEnd(fi - 1)
+			d := m.Verts[u].Sub(pV)
+			den := d.Cross(e).Dot(n)
+			if math.Abs(den) < 1e-15 {
+				break
+			}
+			w := a.Sub(pV)
+			s := w.Cross(d).Dot(n) / den
+			t := w.Cross(e).Dot(n) / den
+			if s <= 1e-9 || s > 1+1e-9 || t <= 0 {
+				break
+			}
+			if t >= 1-1e-9 {
+				return nil, nil, fmt.Errorf("bevel: the end of a bevel at %v reaches past the flat edge to %v; use a narrower width", pV, m.Verts[u])
+			}
+			q := prof[k+1]
+			if s < 1-1e-9 {
+				q = out.AddVert(a.Add(e.Scale(s)))
+				extra[k] = append(extra[k], q)
+				seq = append(seq, q)
+			} else {
+				seq = append(seq, q)
+			}
+			cornerRepl[bevelCornerKey{faces[fi], v}] = seq
+			seq = []int{q}
+			fi--
+			if q == prof[k+1] {
+				break
+			}
+		}
+		if seq[len(seq)-1] != prof[k+1] {
+			seq = append(seq, prof[k+1])
+		}
+	}
+	last := len(faces) - 1
+	if fi == last {
+		vc := out.AddVert(pV)
+		for _, f := range faces {
+			cornerRepl[bevelCornerKey{f, v}] = []int{vc}
+		}
+		cornerRepl[bevelCornerKey{faces[last], v}] = []int{prof[0], vc}
+		cornerRepl[bevelCornerKey{faces[0], v}] = []int{vc, prof[len(prof)-1]}
+		return extra, append(slices.Clone(prof), vc), nil
+	}
+	if fi != 0 {
+		return nil, nil, fmt.Errorf("bevel: the end of a bevel at %v does not cross every flat edge around it", pV)
+	}
+	cornerRepl[bevelCornerKey{faces[0], v}] = seq
+	return extra, nil, nil
 }
