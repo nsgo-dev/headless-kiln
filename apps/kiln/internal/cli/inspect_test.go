@@ -353,4 +353,3 @@ func TestRefusesOtherKilnFiles(t *testing.T) {
 		}
 	}
 }
-
