@@ -417,9 +417,9 @@ func Skins(s *Scene) []SkinInfo {
 	return out
 }
 
-func (s *Scene) skinInfo(r *skinRec) SkinInfo {
+// skinJoints returns the joints of r with their index, name, id and parent filled in.
+func (s *Scene) skinJoints(r *skinRec) []SkinJoint {
 	sk := r.skin
-	info := SkinInfo{Object: r.object, Name: sk.Name, WorldSpace: sk.WorldSpace, Joints: make([]SkinJoint, len(sk.Joints))}
 	var doc *gltf.Document
 	model := s.Built.Models[r.object]
 	if model != nil && !sk.WorldSpace {
@@ -433,7 +433,7 @@ func (s *Scene) skinInfo(r *skinRec) SkinInfo {
 			}
 		}
 	}
-	sums := make([]float64, len(sk.Joints))
+	out := make([]SkinJoint, len(sk.Joints))
 	for i, j := range sk.Joints {
 		sj := SkinJoint{Index: i, Parent: -1}
 		switch {
@@ -452,6 +452,25 @@ func (s *Scene) skinInfo(r *skinRec) SkinInfo {
 					break
 				}
 			}
+		}
+		out[i] = sj
+	}
+	return out
+}
+
+func (s *Scene) skinInfo(r *skinRec) SkinInfo {
+	sk := r.skin
+	info := SkinInfo{Object: r.object, Name: sk.Name, WorldSpace: sk.WorldSpace}
+	var doc *gltf.Document
+	model := s.Built.Models[r.object]
+	if model != nil && !sk.WorldSpace {
+		doc = model.Doc
+	}
+	info.Joints = s.skinJoints(r)
+	sums := make([]float64, len(sk.Joints))
+	for i, j := range sk.Joints {
+		sj := info.Joints[i]
+		if j != nil {
 			rest := j.WorldTransform().Pos
 			if i < len(sk.InverseBind) {
 				if m, ok := sk.InverseBind[i].Inverse(); ok {
