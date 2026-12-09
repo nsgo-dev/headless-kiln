@@ -44,11 +44,15 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to draw alone")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to leave out")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	params := defineParam(fs)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("draw takes one file, got %d arguments", len(args))
 		}
 		path := args[0]
+		if err := requireCADForParams(*params, path); err != nil {
+			return err
+		}
 		unitName, metres, err := modelUnits(path)
 		if err != nil {
 			return err
@@ -78,7 +82,7 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".svg") {
 			return usagef("-o %q must end with .svg", out)
 		}
-		sc, ds, err := loadDrawInput(path)
+		sc, ds, err := loadDrawInput(path, *params)
 		if err != nil {
 			return err
 		}
@@ -118,9 +122,9 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // loadDrawInput builds any file kiln draws into a scene of its geometry. The scene is nil when a diagnostic is an error.
-func loadDrawInput(path string) (*scene.Scene, []diag.Diagnostic, error) {
+func loadDrawInput(path string, params paramFlag) (*scene.Scene, []diag.Diagnostic, error) {
 	if isModelFile(path) {
-		sc, ds, _, err := loadModelFile(path)
+		sc, ds, _, err := loadModelFile(path, params)
 		return sc, ds, err
 	}
 	if scene.IsScene2DFile(path) {

@@ -159,6 +159,9 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("inspect takes one scene or model file, got %d arguments", len(args))
 		}
+		if err := requireCADForParams(sf.params, args[0]); err != nil {
+			return err
+		}
 		if scene.IsScene2DFile(args[0]) {
 			return inspect2D(a, fs, c, doRender, track, args[0])
 		}
@@ -405,6 +408,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if len(args) != 1 {
 			return usagef("check takes one scene or model file, got %d arguments", len(args))
+		}
+		if err := requireCADForParams(sf.params, args[0]); err != nil {
+			return err
 		}
 		if scene.IsScene2DFile(args[0]) {
 			return check2D(a, fs, c, args[0])

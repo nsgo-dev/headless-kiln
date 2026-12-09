@@ -153,7 +153,7 @@ func LoadAsset(assetPath string, opts AssetOptions) (*Scene, []Diagnostic, error
 		})
 
 	case AssetCAD:
-		sc, ds, err := loadCADAsset(assetPath)
+		sc, ds, err := loadCADAsset(assetPath, nil, "", "")
 		if err != nil {
 			diag.Sort(ds)
 			return nil, fromInternalDiags(ds), err
@@ -279,7 +279,8 @@ func loadSculptAsset(srcPath string, part scene.AssemblyPart) (*scene.Scene, []d
 	return sc, sdiags, nil
 }
 
-func loadCADAsset(srcPath string) (*scene.Scene, []diag.Diagnostic, error) {
+// loadCADAsset builds the CAD file at srcPath with params overriding its own, as field of the assembly asmPath sets them.
+func loadCADAsset(srcPath string, params map[string]float64, asmPath, field string) (*scene.Scene, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(srcPath)
 	if err != nil {
 		return nil, nil, err
@@ -287,6 +288,9 @@ func loadCADAsset(srcPath string) (*scene.Scene, []diag.Diagnostic, error) {
 	parsed, diags := cad.Parse(srcPath, raw)
 	if len(diags) > 0 && diag.HasErrors(diags) {
 		return nil, diags, nil
+	}
+	if ods := cad.OverrideParams(parsed, params, asmPath, field); len(ods) > 0 {
+		return nil, append(diags, ods...), nil
 	}
 	stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(srcPath), ".yaml"), ".yml")
 	stem = strings.TrimSuffix(stem, ".cad")
@@ -409,7 +413,7 @@ func loadAssemblyAsset(inPath string) (*scene.Scene, []diag.Diagnostic, error) {
 	}
 
 	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
-	for _, part := range asmDoc.Parts {
+	for i, part := range asmDoc.Parts {
 		var (
 			sc     *scene.Scene
 			pdiags []diag.Diagnostic
@@ -421,7 +425,7 @@ func loadAssemblyAsset(inPath string) (*scene.Scene, []diag.Diagnostic, error) {
 			sc, pdiags, err = loadSculptAsset(resolvePartPath(part.Sculpt), part)
 		case part.CAD != "":
 			srcRel = part.CAD
-			sc, pdiags, err = loadCADAsset(resolvePartPath(part.CAD))
+			sc, pdiags, err = loadCADAsset(resolvePartPath(part.CAD), part.Params, inPath, fmt.Sprintf("parts[%d].params", i))
 		default:
 			srcRel = part.Model
 			sc, pdiags, err = loadRawModelAsset(resolvePartPath(part.Model))

@@ -540,6 +540,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>.glb) |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh |
@@ -578,6 +579,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | name in the title block (default: the file's name) |
 | `-o file` |  | output SVG file (default out/\<name>.svg) |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-units units` |  | drawing units: mm, cm, in or m (default: a CAD file's declared units, else m) |
 
 ## kiln export
@@ -694,6 +696,7 @@ kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assem
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output overlay sheet PNG file (default out/\<input name>-compare.png) |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-ref-back file` |  | direct back-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-ref-bottom file` |  | direct bottom-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-ref-front file` |  | direct front-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
@@ -764,6 +767,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-near-gap length` | `0.002` | largest clearance -contacts reports as NEAR\_GAP, a length in metres or with a unit such as 2mm |
 | `-nodes` |  | add one record per object: world transform, bounds, triangles and where it lands on screen |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees around the scene; excludes -camera and -view |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-pick x,y[;x2,y2...]` |  | semicolon-separated screen pixel coordinates x,y\[;x2,y2...\] in -size to raycast against exact mesh triangles |
 | `-print process` |  | check 3D printability for the process fdm, sla or sls: watertightness, support area, bridges, walls, holes, pins, part clearances and build volume, with the orientation that needs the least support |
 | `-print-bridge length` |  | with -print, the longest flat span printed between two supports without support, a length in metres or with a unit such as 10mm, instead of the process's |
@@ -808,6 +812,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-max-tris N` |  | fail if visible triangle count exceeds N (overrides -budget) |
 | `-min-clearance length` |  | fail on objects whose meshes intersect, or are closer than length without touching, in metres or with a unit such as 0.5mm |
 | `-min-wall length` |  | fail on objects with a wall thinner than length, in metres or with a unit such as 0.8mm, measured by inward ray casts |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-print process` |  | check 3D printability for the process fdm, sla or sls: watertightness, support area, bridges, walls, holes, pins, part clearances and build volume, with the orientation that needs the least support |
 | `-print-bridge length` |  | with -print, the longest flat span printed between two supports without support, a length in metres or with a unit such as 10mm, instead of the process's |
 | `-print-heatmap file` |  | with -print, render the model at its print orientation from above and below to a PNG file, coloured by what each face needs: red support, orange too-long bridge, blue thin wall, magenta thin pin, cyan small hole |

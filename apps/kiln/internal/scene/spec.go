@@ -198,6 +198,7 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyPart.conformOffset":    {Doc: ">=0 clearance; needs conformTo"},
 	"AssemblyPart.transferSkinFrom": {Doc: "earlier rigged part to copy skin weights from; not with attachTo"},
 	"AssemblyPart.referenceOnly":    {Doc: "use for conformTo/transferSkinFrom only, not exported"},
+	"AssemblyPart.params":           {Doc: "cad only: values for the file's top-level params, in its units"},
 	"AssemblyMaterial.preset":       {Required: true},
 	"SculptPrimitive.repeat":        {Doc: "expand into copies"},
 	"SculptPrimitive.points":        {Doc: "tube control points, >= 2"},

@@ -169,7 +169,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		surfaces := map[*scenemodel.Drawable]scene.DrawableSurfaces{}
 		partSummaries := make([]assemblePartSummary, 0, len(asmDoc.Parts))
 
-		for _, part := range asmDoc.Parts {
+		for i, part := range asmDoc.Parts {
 			if excludeSet[part.ID] {
 				part.ReferenceOnly = true
 			}
@@ -191,7 +191,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				srcRel = part.CAD
 				srcPath := resolvePartPath(part.CAD)
 				var hints map[*scenemodel.Drawable]scene.DrawableSurfaces
-				sc, hints, pdiags, err = loadAssemblyCAD(srcPath)
+				sc, hints, pdiags, err = loadAssemblyCAD(srcPath, partOverrides(inPath, raw, i, part))
 				maps.Copy(surfaces, hints)
 			default:
 				kind = "model"
@@ -458,8 +458,8 @@ func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, 
 	return sc, sdiags, skinned, nil
 }
 
-func loadAssemblyCAD(srcPath string) (*scene.Scene, map[*scenemodel.Drawable]scene.DrawableSurfaces, []diag.Diagnostic, error) {
-	sc, asm, ds, err := compileCADFile(srcPath)
+func loadAssemblyCAD(srcPath string, ov cadOverrides) (*scene.Scene, map[*scenemodel.Drawable]scene.DrawableSurfaces, []diag.Diagnostic, error) {
+	sc, asm, ds, err := compileCADFile(srcPath, ov)
 	if sc == nil || err != nil {
 		return sc, nil, ds, err
 	}
