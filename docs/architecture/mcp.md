@@ -1,0 +1,15 @@
+# MCP server
+
+`kiln mcp` serves kiln to agents as Model Context Protocol tools over stdin and stdout, using the official Go SDK (`github.com/modelcontextprotocol/go-sdk`). It adds no modeling or rendering logic of its own: each tool is a kiln command line, and its result is the JSON document that command writes with `-json`.
+
+## Tool surface
+
+- Every token of a tool list costs the calling agent context on every turn, so the server exposes four tools with one hand-written schema each instead of one tool per command: `check` (scenes, and `*.cad.yaml`, `*.sculpt.yaml` and `*.assembly.yaml` files, built to a discarded mesh), `inspect`, `build` (the `cad`, `sculpt` and `assemble` commands, chosen by the file's suffix) and `render`. `TestMCPListTools` holds the list under a token budget.
+- The schemas name only the inputs that change what a tool does: `path`, `text`, `dir`, the outputs and `image`. Every other flag of the underlying command passes through `args`, so new flags need no schema change and cost no tokens until used.
+- Results are the commands' `-json` documents with the indentation removed, so diagnostics keep their file, line, column, field and fix. A nonzero exit sets `isError`; `stderr` is added only then. `render` with `image` also returns the PNG.
+
+## Isolation
+
+- Each call runs the kiln executable as a process of its own, with `dir` as its working directory. No call can change another's working directory, flags, caches in memory or crash state, a cancelled call kills its process, and memory a large sculpt or render took goes back to the system when the call ends. A process start is small next to the work of any of these commands.
+- Inline `text` is written next to where `path` points, so relative asset paths inside it resolve as they would from that file, and removed after the call. It takes `path`'s own name when no file has it, so default output names follow `path`, and otherwise a hidden temporary name that the server rewrites to `path` in the result. Without `dir` it goes into a new temporary directory, which stays only when outputs were written there.
+- Tests run the server over the SDK's in-memory transport, with the test binary standing in for the kiln executable.

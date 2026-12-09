@@ -62,7 +62,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help <命令>` 或查看[命令参考](docs/cli-reference.md)获取完整参数。
+除 `mcp` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help <命令>` 或查看[命令参考](docs/cli-reference.md)获取完整参数。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -77,6 +77,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
+| `mcp` | 通过 stdio 把 `check`、`inspect`、`build` 和 `render` 作为 MCP 工具提供。 |
 | `schema` | 输出场景格式的 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
@@ -85,6 +86,16 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 
 ```sh
 kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml
+```
+
+要让智能体以 MCP 工具使用 kiln，把 `kiln mcp` 加进客户端的 MCP 配置。每个工具接受文件路径 `path` 或内联 YAML `text`，以 `dir` 作为解析相对路径的工作目录，命令的其他参数放在 `args` 中，返回该命令的 `-json` 文档；`render` 还能直接返回 PNG 图像。
+
+```json
+{
+  "mcpServers": {
+    "kiln": { "command": "kiln", "args": ["mcp"] }
+  }
+}
 ```
 
 ## Go 库

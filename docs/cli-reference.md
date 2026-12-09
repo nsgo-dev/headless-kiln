@@ -741,6 +741,16 @@ kiln preview [flags] <path>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-new-window` |  | launch another kiln-preview window instead of reusing the running one |
 
+## kiln mcp
+
+Serve check, inspect, build and render as Model Context Protocol tools over stdin and stdout, running each call as its own kiln process.
+
+```sh
+kiln mcp
+```
+
+No flags.
+
 ## kiln schema
 
 Write the JSON Schema of the scene format (NSGo Game sceneformat) to stdout.
