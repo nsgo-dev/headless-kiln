@@ -436,7 +436,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln mesh
 
-Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj or .stl, which warn about what they drop.
+Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop.
 
 ```sh
 kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -453,7 +453,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
 | `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
 | `-smooth N` |  | Taubin volume-preserving smoothing iterations N (0-50) for organic rounding |
 | `-subdivide N` |  | Loop subdivision levels N (1-3) |
@@ -464,7 +464,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 
 ## kiln sculpt
 
-Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl.
+Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf or .step.
 
 ```sh
 kiln sculpt [flags] <file.sculpt.yaml>
@@ -483,7 +483,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>.glb) |
 | `-orm-map size` | `auto` | bake a packed occlusion/roughness/metallic (ORM) map of size texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
 | `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
@@ -497,7 +497,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 
 ## kiln cad
 
-Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj or .stl.
+Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj, .stl, .3mf or .step.
 
 ```sh
 kiln cad [flags] <file.cad.yaml>
@@ -510,14 +510,14 @@ kiln cad [flags] <file.cad.yaml>
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift assembly vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>.glb) |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh |
 
 ## kiln assemble
 
-Compile and combine organic \*.sculpt.yaml parts (with skins), hard-surface \*.cad.yaml parts and procedural PBR materials into a standard .glb and/or \*.scene.yaml.
+Compile and combine organic \*.sculpt.yaml parts (with skins), hard-surface \*.cad.yaml parts and procedural PBR materials into a standard .glb and/or \*.scene.yaml, or into .obj, .stl, .3mf or .step.
 
 ```sh
 kiln assemble [flags] <file.assembly.yaml>
@@ -528,13 +528,13 @@ kiln assemble [flags] <file.assembly.yaml>
 | `-exclude ids` |  | comma-separated part ids to omit from exported drawables while keeping them as fit/skin references |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output combined .glb file (default out/\<name>.glb) |
+| `-o file` |  | output combined mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>.glb) |
 | `-preview file` |  | optional studio PBR preview PNG file |
-| `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb |
+| `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb (needs a .glb -o) |
 
 ## kiln export
 
-Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj or .stl.
+Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf or .step.
 
 ```sh
 kiln export [flags] <scene.yaml>
@@ -546,7 +546,7 @@ kiln export [flags] <scene.yaml>
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file ending in .glb, .obj or .stl (default out/\<scene name>.glb) |
+| `-o file` |  | output file ending in .glb, .obj, .stl, .3mf or .step (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 

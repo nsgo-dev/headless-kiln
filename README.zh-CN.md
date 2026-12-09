@@ -31,7 +31,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **精确定位诊断**：在渲染前捕获单位错误、零件悬空、IK 越界、循环断口和游戏资产预算超限。
 - **声明式 SDF 雕刻**：从 `*.sculpt.yaml` 提取水密有机或硬表面网格，支持平滑融合、锐利折痕、表面细节层、贴图烘焙与自动蒙皮。
 - **参考图对比与拟合**：对照 `*.reference.yaml` 或直接 `-ref-front`/`-ref-side` 参考图衡量场景、雕刻、CAD 模型、混合装配及 `.glb`/`.obj`/`.stl` 资产的正交轮廓，并通过确定性有界搜索拟合雕刻或 CAD 参数；对雕刻可由轮廓不一致的区域推导需要调整的数值（`compare -suggest`、`fit -auto`）。
-- **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、材质球预览，以及 `.glb`/`.obj`/`.stl` 导入导出。
+- **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、材质球预览，导入 `.glb`/`.obj`/`.stl`，并导出这些格式，或用于打印的 `.3mf` 与用于 CAD 的多面体 `.step` 实体。
 - **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景（精灵图层、瓦片地图、2D 相机与时间线），诊断精确到行；把 3D 资产烘焙为紧凑取景的精灵表，可选像素风（调色板、抖动、描边）、裁剪装箱或 TexturePacker 图集，并行渲染各格。
 - **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型，确定性地渲染 `*image.RGBA`。
 
@@ -72,7 +72,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `render`、`frames` | 渲染静帧或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
 | `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
-| `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj` 与 `.stl`。 |
+| `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj`、`.stl`、`.3mf` 与 `.step`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |

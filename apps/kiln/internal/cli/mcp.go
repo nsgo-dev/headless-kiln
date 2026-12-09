@@ -100,7 +100,7 @@ var mcpTools = []mcpTool{
 	{
 		name:  "build",
 		desc:  "Build a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a mesh. Returns kiln's JSON report.",
-		props: map[string]any{"out": map[string]any{"type": "string", "description": ".glb, .obj or .stl (default: under out/)"}, "preview": map[string]any{"type": "string", "description": "Preview PNG to render"}},
+		props: map[string]any{"out": map[string]any{"type": "string", "description": meshFormatExts + " (default: under out/)"}, "preview": map[string]any{"type": "string", "description": "Preview PNG to render"}},
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
 			kind := mcpKind(file)
 			if kind == "check" {

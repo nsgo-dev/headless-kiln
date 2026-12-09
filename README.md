@@ -31,7 +31,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 - **Line-accurate diagnostics**: Catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Declarative SDF sculpting**: Extract watertight organic or hard-surface meshes from `*.sculpt.yaml` with smooth blends, sharp creases, detail layers, texture baking and auto-skinning.
 - **Reference comparison and fitting**: Measure orthographic silhouettes of scenes, sculpts, CAD models, hybrid assemblies and `.glb`/`.obj`/`.stl` assets against `*.reference.yaml` or direct `-ref-front`/`-ref-side` images, and fit sculpt or CAD parameters with bounded deterministic search, for a sculpt deriving what to vary from the mismatched regions (`compare -suggest`, `fit -auto`).
-- **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, preview materials and import or export `.glb`, `.obj` and `.stl`.
+- **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, preview materials, import `.glb`, `.obj` and `.stl`, and export those or `.3mf` for printing and faceted `.step` solids for CAD.
 - **2D scenes and game sprites**: Render NSGo Game 2D scenes (sprite layers, tilemaps, 2D cameras and timelines) with line-accurate diagnostics, and bake 3D assets into tightly framed spritesheets, optionally as pixel art with palettes, dithering and outlines, trimmed or as TexturePacker atlases, rendering cells in parallel.
 - **Embeddable Go library**: Load scenes or standalone models and render deterministic `*image.RGBA` frames directly from Go via `pkg/kiln`.
 
@@ -72,7 +72,7 @@ Every command but `mcp` accepts `-json` and prints exactly one JSON document to 
 | `render`, `frames` | Render stills or sequences with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
-| `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj` and `.stl`. |
+| `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj`, `.stl`, `.3mf` and `.step`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |

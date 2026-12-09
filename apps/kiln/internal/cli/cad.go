@@ -21,7 +21,7 @@ import (
 var cadCommand = &command{
 	name:    "cad",
 	args:    "<file.cad.yaml>",
-	summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj or .stl",
+	summary: "Build a watertight parametric polyhedral hard-surface assembly from a *.cad.yaml file and export to .glb, .obj, .stl, .3mf or .step",
 	define:  defineCAD,
 }
 
@@ -76,7 +76,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		critique bool
 		asJSON   bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
@@ -118,17 +118,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			out = filepath.Join("out", stem+".glb")
 		}
-		ext := strings.ToLower(filepath.Ext(out))
-		var format string
-		switch ext {
-		case ".glb":
-			format = "glb"
-		case ".obj":
-			format = "obj"
-		case ".stl":
-			format = "stl"
-		default:
-			return usagef("-o %q must end with .glb, .obj or .stl", out)
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
 
 		asm, compDiags := cad.Compile(parsed)
@@ -139,7 +131,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		sc := buildCADScene(asm)
+		sc, matNames := buildCADSceneNamed(asm)
 		if unwrapUV || center || ground {
 			rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 				UnwrapUV: unwrapUV,
@@ -158,35 +150,30 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
 				return err
 			}
-		case "obj":
+		default:
 			if len(asm.Materials) > 1 {
+				what := "PBR materials"
+				if format == "3mf" || format == "step" {
+					what = "the roughness and metallic of its materials, keeping their base colours"
+				}
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 					Severity: diag.Warning,
 					Code:     diag.CodeExportAttributeDropped,
 					Stage:    diag.StageExport,
 					File:     inPath,
-					Message:  fmt.Sprintf("%s: the obj output drops PBR materials", parsed.Name),
+					Message:  fmt.Sprintf("%s: the %s output drops %s", parsed.Name, format, what),
 					Fix:      "write .glb to keep per-part PBR materials",
 				})
 			}
-			outBytes, _, err = scene.EncodeOBJ(sc.Built)
+			var eds []diag.Diagnostic
+			outBytes, _, eds, err = encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Unit: asm.Units, Name: parsed.Name, MaterialNames: matNames})
 			if err != nil {
 				return err
 			}
-		case "stl":
-			if len(asm.Materials) > 1 {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning,
-					Code:     diag.CodeExportAttributeDropped,
-					Stage:    diag.StageExport,
-					File:     inPath,
-					Message:  fmt.Sprintf("%s: the stl output drops PBR materials", parsed.Name),
-					Fix:      "write .glb to keep per-part PBR materials",
-				})
-			}
-			outBytes, _, err = scene.EncodeSTL(sc.Built)
-			if err != nil {
-				return err
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
 
@@ -284,6 +271,12 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 // buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene
 // with one Drawable per part and deterministic MeshID/MaterialID numbering.
 func buildCADScene(asm *cad.CompiledAssembly) *scene.Scene {
+	sc, _ := buildCADSceneNamed(asm)
+	return sc
+}
+
+// buildCADSceneNamed is buildCADScene that also returns the CAD material names by MaterialID.
+func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]string) {
 	root := scene3d.NewNode("main")
 	b := &scenemodel.Built{
 		Layers:  map[string]*scene3d.Node{"main": root},
@@ -337,5 +330,9 @@ func buildCADScene(asm *cad.CompiledAssembly) *scene.Scene {
 	}
 	b.Meshes = int(nextMeshID - 1)
 	b.Materials = len(matNames)
-	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b}
+	names := make(map[uint32]string, len(matNames))
+	for i, n := range matNames {
+		names[uint32(i+1)] = n
+	}
+	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b}, names
 }

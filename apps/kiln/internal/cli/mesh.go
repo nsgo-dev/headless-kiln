@@ -23,7 +23,7 @@ import (
 var meshCommand = &command{
 	name:    "mesh",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj or .stl, which warn about what they drop",
+	summary: "Run geometry modifiers (Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, QEM decimation, LOD chains, auto-UV unwrap, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
 	define:  defineMesh,
 }
 
@@ -87,7 +87,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalizeSize float64
 		asJSON        bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to process from a scene file")
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
@@ -197,36 +197,31 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				format = "glb"
 			} else {
 				ext := strings.ToLower(filepath.Ext(out))
-				switch ext {
-				case ".glb", ".obj", ".stl":
+				f, ok := meshFormat(out)
+				switch {
+				case ok:
 					lodDir = filepath.Dir(out)
 					lodStem = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 					lodExt = ext
-					format = strings.TrimPrefix(ext, ".")
-				case "":
+					format = f
+				case ext == "":
 					lodDir = out
 					lodStem = stem
 					lodExt = ".glb"
 					format = "glb"
 				default:
-					return usagef("-o %q with -lods must be a directory or end with .glb, .obj or .stl", out)
+					return usagef("-o %q with -lods must be a directory or end with %s", out, meshFormatExts)
 				}
 			}
 		} else {
 			if out == "" {
 				out = filepath.Join("out", stem+"-processed.glb")
 			}
-			outExt := strings.ToLower(filepath.Ext(out))
-			switch outExt {
-			case ".glb":
-				format = "glb"
-			case ".obj":
-				format = "obj"
-			case ".stl":
-				format = "stl"
-			default:
-				return usagef("-o %q must end with .glb, .obj or .stl", out)
+			f, ok := meshFormat(out)
+			if !ok {
+				return usagef("-o %q must end with %s", out, meshFormatExts)
 			}
+			format = f
 		}
 
 		var (
@@ -321,20 +316,13 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					warnDropped(sk.Target, what, meshSkipFix[sk.Kind])
 				}
 				return buf.Bytes(), nil
-			case "obj":
-				for _, dr := range scene.MeshFormatDrops(sc.Built) {
-					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
-				}
-				b, _, err := scene.EncodeOBJ(sc.Built)
-				return b, err
-			case "stl":
-				for _, dr := range scene.MeshFormatDrops(sc.Built) {
-					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
-				}
-				b, _, err := scene.EncodeSTL(sc.Built)
-				return b, err
 			default:
-				return nil, fmt.Errorf("unsupported format %q", format)
+				for _, dr := range scene.MeshFormatDrops(sc.Built) {
+					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
+				}
+				b, _, eds, err := encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Name: stem})
+				doc.Diagnostics = append(doc.Diagnostics, eds...)
+				return b, err
 			}
 		}
 		// refuse turns a modifier ApplyMeshModifiers will not run into a mesh-modifier-unsupported error, which exits 1 with the JSON document.
@@ -408,6 +396,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				if eerr != nil {
 					return fmt.Errorf("lod %d: %w", i, eerr)
 				}
+				if diag.HasErrors(doc.Diagnostics) {
+					diag.Sort(doc.Diagnostics)
+					return a.finish(asJSON, &doc, &doc.result)
+				}
 				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d%s", lodStem, i, lodExt))
 				if err := media.WriteFile(lodPath, outBytes); err != nil {
 					return err
@@ -465,6 +457,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		outBytes, err := encodeCurrent()
 		if err != nil {
 			return err
+		}
+		if diag.HasErrors(doc.Diagnostics) {
+			diag.Sort(doc.Diagnostics)
+			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
