@@ -24,6 +24,7 @@ var (
 	sculptAligns      = []string{"tangent", "none"}
 	sculptSections    = []string{"stadium", "ellipse", "lens"}
 	sculptSnapModes   = []string{"onto", "outside", "inside"}
+	sculptOrients     = []string{"world", "bone"}
 )
 
 var sculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos (capsule a, tube points) to gap from the solid built so far.", Fields: []formspec.Field{
@@ -63,6 +64,7 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptBone.parent":             {Doc: "earlier bone; empty is a root"},
 	"SculptBone.head":               {Unit: "m"},
 	"SculptBone.tail":               {Unit: "m"},
+	"SculptBone.orient":             {Enum: sculptOrients, Default: "world", Doc: "bone: joint +Y along it, +Z to the front"},
 	"SculptGroup":                   {Doc: "Members fold first, then join the sculpt at the first member. No nesting."},
 	"SculptGroup.name":              {Required: true},
 	"SculptGroup.op":                {Enum: sculptGroupOps, Default: "union"},

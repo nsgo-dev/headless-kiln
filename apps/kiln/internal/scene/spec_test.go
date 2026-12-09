@@ -30,6 +30,7 @@ func TestSculptSpecEnums(t *testing.T) {
 		{"sculpt_snap.go", "compileSnap", "rs.mode", sculptSnapModes},
 		{"sculpt_shell.go", "compileGroupSurface", "strings.ToLower(strings.TrimSpace(g.Surface))", sculptSurfaces},
 		{"sculpt_shell.go", "compileGroupSurface", "strings.ToLower(strings.TrimSpace(g.Shells))", sculptShells},
+		{"sculpt_skin.go", "compileSculptBones", "strings.ToLower(strings.TrimSpace(b.Orient))", sculptOrients},
 	} {
 		got, err := formspectest.SwitchCases(e.file, e.fn, e.tag)
 		if err != nil {

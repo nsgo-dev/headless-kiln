@@ -85,13 +85,14 @@ type SculptGroup struct {
 	Detail []SculptDetail `yaml:"detail"`
 }
 
-// SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set.
+// SculptBone is one bone of a SculptDoc's skeleton: a joint at Head, pointing at Tail, under the bone Parent names (a root when empty), both in the coordinates of Frame when set. Orient "bone" turns the joint's rest axes to the bone (see boneRestRotation); the default, "world", leaves them on the sculpt's axes.
 type SculptBone struct {
 	Name   string     `yaml:"name"`
 	Parent string     `yaml:"parent"`
 	Head   [3]float64 `yaml:"head"`
 	Tail   [3]float64 `yaml:"tail"`
 	Frame  string     `yaml:"frame"`
+	Orient string     `yaml:"orient"`
 }
 
 // SculptMaterial is one named material of a SculptDoc; a key it leaves out falls back to the document's color, roughness, metallic, aoDarken or curvatureRoughness.
@@ -421,6 +422,8 @@ type sculptBone struct {
 	name       string
 	parent     int
 	head, tail [3]float64
+	// alongBone turns the joint's rest axes to the bone (orient: bone).
+	alongBone bool
 }
 
 // sculptSurface is one material a sculpt can assign: index 0 is the document's own material (color, roughness and metallic at the top level), followed by SculptDoc.Materials in list order.
