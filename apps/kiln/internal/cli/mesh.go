@@ -28,20 +28,24 @@ var meshCommand = &command{
 }
 
 type lodLevelResult struct {
-	Level     int     `json:"level"`
-	Ratio     float64 `json:"ratio"`
-	File      string  `json:"file"`
-	Triangles int     `json:"triangles"`
-	Vertices  int     `json:"vertices"`
-	Bytes     int     `json:"bytes"`
+	Level int     `json:"level"`
+	Ratio float64 `json:"ratio"`
+	File  string  `json:"file"`
+	// Sidecars are the files an .obj level references, written beside it: its material library and base colour maps.
+	Sidecars  []string `json:"sidecars,omitempty"`
+	Triangles int      `json:"triangles"`
+	Vertices  int      `json:"vertices"`
+	Bytes     int      `json:"bytes"`
 }
 
 type meshResult struct {
 	result
-	Input  string `json:"input"`
-	File   string `json:"file,omitempty"`
-	Format string `json:"format,omitempty"`
-	Bytes  int    `json:"bytes,omitempty"`
+	Input string `json:"input"`
+	File  string `json:"file,omitempty"`
+	// Sidecars are the files an .obj output references, written beside it: its material library and base colour maps.
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
 	scene.MeshProcessReport
 	LODManifest string                        `json:"lodManifest,omitempty"`
 	LODs        []lodLevelResult              `json:"lods,omitempty"`
@@ -86,6 +90,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		center        bool
 		ground        bool
 		normalizeSize float64
+		axes          meshAxisFlags
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
@@ -105,6 +110,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift world-space geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
+	axes.define(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -228,6 +234,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			format = f
 		}
+		if err := axes.check(format); err != nil {
+			return err
+		}
 
 		var (
 			sc  *scene.Scene
@@ -250,9 +259,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			mDir := filepath.Dir(absModel)
 			mStem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
-			wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", mStem, mStem, filepath.Base(absModel))
 			wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
-			sc, ds, err = scene.LoadBytes(wrapper, []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+			sc, ds, err = scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
 			ds = scene.WrappedModelDiagnostics(wrapper, inPath, ds)
 		default:
 			sc, ds, err = scene.Load(inPath, scene.LoadOptions{})
@@ -300,6 +308,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				Fix:      fix,
 			})
 		}
+		// encodeCurrent encodes the meshes for the output file encodePath, leaving in encodedFiles the files to write beside it.
+		var encodePath string
+		var encodedFiles []scene.MeshFile
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
@@ -324,11 +335,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				return buf.Bytes(), nil
 			default:
-				for _, dr := range scene.MeshFormatDrops(sc.Built) {
+				for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
 					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")
 				}
-				b, _, eds, err := encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Name: stem})
+				b, _, files, eds, err := encodeMeshFile(sc.Built, format, inPath, encodePath, axes.set(scene.SolidOptions{Name: stem, MaterialNames: scene.MaterialNames(sc)}))
 				doc.Diagnostics = append(doc.Diagnostics, eds...)
+				encodedFiles = files
 				return b, err
 			}
 		}
@@ -405,6 +417,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					tris, verts = lrep.AfterTriangles, lrep.AfterVertices
 				}
+				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d%s", lodStem, i, lodExt))
+				encodePath, encodedFiles = lodPath, nil
 				outBytes, eerr := encodeCurrent()
 				if eerr != nil {
 					return fmt.Errorf("lod %d: %w", i, eerr)
@@ -413,14 +427,18 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					diag.Sort(doc.Diagnostics)
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d%s", lodStem, i, lodExt))
 				if err := media.WriteFile(lodPath, outBytes); err != nil {
+					return err
+				}
+				sidecars, err := writeMeshFiles(lodPath, encodedFiles)
+				if err != nil {
 					return err
 				}
 				doc.LODs = append(doc.LODs, lodLevelResult{
 					Level:     i,
 					Ratio:     ratio,
 					File:      lodPath,
+					Sidecars:  sidecars,
 					Triangles: tris,
 					Vertices:  verts,
 					Bytes:     len(outBytes),
@@ -469,6 +487,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc.MeshProcessReport = procRep
 
+		encodePath = out
 		outBytes, err := encodeCurrent()
 		if err != nil {
 			return err
@@ -481,6 +500,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, encodedFiles); err != nil {
 			return err
 		}
 		doc.File = out

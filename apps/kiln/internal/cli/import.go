@@ -44,6 +44,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		ground        bool
 		floor         bool
 		normalizeSize float64
+		unit, up      string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
@@ -53,6 +54,8 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0")
 	fs.BoolVar(&floor, "floor", true, "add a neutral ground plane under the imported model")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
+	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others)")
+	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -64,6 +67,10 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		case ".glb", ".gltf", ".obj", ".stl":
 		default:
 			return usagef("model %q must end with .glb, .gltf, .obj or .stl", modelPath)
+		}
+		frame, err := scene.MeshFrame(ext, unit, up)
+		if err != nil {
+			return usagef("-unit must be m, cm, mm or in and -up y or z, got -unit %q -up %q", unit, up)
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative metres, got %v", normalizeSize)
@@ -98,8 +105,8 @@ layers:
   - name: main
     objects:
       - id: asset
-        model: %q
-`, filepath.Base(absModel))
+%s        model: %q
+`, frame.ObjectYAML("        ", 1), filepath.Base(absModel))
 		probe := filepath.Join(modelDir, "_kiln_import_probe.scene.yaml")
 		sc, ds, err := scene.LoadBytes(probe, []byte(probeYAML), scene.LoadOptions{FS: os.DirFS(modelDir)})
 		ds = scene.WrappedModelDiagnostics(probe, modelPath, ds)
@@ -172,7 +179,7 @@ layers:
 			}
 		}
 		doc.Bounds = finalBounds
-		doc.Scale = round4(float32(scale))
+		doc.Scale = sig6(frame.Scale * scale)
 		doc.Offset = scene.Vec{round4(float32(offset[0])), round4(float32(offset[1])), round4(float32(offset[2]))}
 
 		// Compute an auto-framed 3/4 camera position for the imported scene.
@@ -227,10 +234,7 @@ layers:
 		if math.Abs(offset[2]) > 1e-4 {
 			fmt.Fprintf(&b, "        posZ: %.4g\n", round4(float32(offset[2])))
 		}
-		if math.Abs(scale-1.0) > 1e-4 {
-			s4 := round4(float32(scale))
-			fmt.Fprintf(&b, "        scaleX: %.4g\n        scaleY: %.4g\n        scaleZ: %.4g\n", s4, s4, s4)
-		}
+		b.WriteString(frame.ObjectYAML("        ", scale))
 		fmt.Fprintf(&b, "        model: %q\n", relModel)
 
 		if err := os.MkdirAll(outDir, 0o755); err != nil {

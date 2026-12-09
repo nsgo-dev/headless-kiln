@@ -41,6 +41,7 @@ type assembleResult struct {
 	result
 	Input       string                     `json:"input"`
 	File        string                     `json:"file,omitempty"`
+	Sidecars    []string                   `json:"sidecars,omitempty"`
 	SceneFile   string                     `json:"sceneFile,omitempty"`
 	Bytes       int                        `json:"bytes,omitempty"`
 	Triangles   int                        `json:"triangles"`
@@ -257,12 +258,13 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var outBytes []byte
+		var sidecars []scene.MeshFile
 		if format == "glb" {
 			if outBytes, err = scene.EncodeGLBFull(mergedSc.Built, nil); err != nil {
 				return err
 			}
 		} else {
-			for _, dr := range scene.MeshFormatDrops(mergedSc.Built) {
+			for _, dr := range scene.MeshFormatDrops(mergedSc.Built, format) {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
 					Severity: diag.Warning,
 					Code:     diag.CodeExportAttributeDropped,
@@ -274,7 +276,7 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				})
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, scene.SolidOptions{Name: asmDoc.Name, Surfaces: surfaces})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, out, scene.SolidOptions{Name: asmDoc.Name, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}
@@ -288,6 +290,9 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
 			return err
 		}
 

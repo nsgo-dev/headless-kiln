@@ -41,6 +41,7 @@ type cadResult struct {
 	result
 	Input         string                        `json:"input"`
 	File          string                        `json:"file,omitempty"`
+	Sidecars      []string                      `json:"sidecars,omitempty"`
 	Format        string                        `json:"format,omitempty"`
 	Preview       string                        `json:"preview,omitempty"`
 	Fast          bool                          `json:"fast,omitempty"`
@@ -159,13 +160,14 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var outBytes []byte
+		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
 			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
 				return err
 			}
 		default:
-			if len(asm.Materials) > 1 {
+			if len(asm.Materials) > 1 && format != "obj" {
 				what := "PBR materials"
 				if format == "3mf" || format == "step" {
 					what = "the roughness and metallic of its materials, keeping their base colours"
@@ -180,7 +182,12 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				})
 			}
 			var eds []diag.Diagnostic
-			outBytes, _, eds, err = encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Unit: asm.Units, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
+			// STL and OBJ declare no unit, so they keep the one kiln reads them back in (millimetres and metres) whatever the file's units.
+			unit := asm.Units
+			if format == "stl" || format == "obj" {
+				unit = ""
+			}
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Unit: unit, Name: parsed.Name, MaterialNames: matNames, Surfaces: surfaces})
 			if err != nil {
 				return err
 			}
@@ -195,6 +202,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
 			return err
 		}
 

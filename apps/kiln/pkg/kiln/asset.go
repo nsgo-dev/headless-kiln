@@ -480,9 +480,8 @@ func loadRawModelAsset(modelPath string) (*scene.Scene, []diag.Diagnostic, error
 	mDir := filepath.Dir(absModel)
 	stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 	id := sanitizeAssetID(stem)
-	wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", id, id, filepath.Base(absModel))
 	wrapper := filepath.Join(mDir, "_kiln_asset_model.scene.yaml")
-	sc, ds, err := scene.LoadBytes(wrapper, []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(id, id, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
 	return sc, scene.WrappedModelDiagnostics(wrapper, modelPath, ds), err
 }
 

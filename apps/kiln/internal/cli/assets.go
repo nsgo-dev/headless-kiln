@@ -432,8 +432,7 @@ func convertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 		return nil, err
 	}
 	dir := filepath.Dir(src)
-	probe := fmt.Sprintf("version: 4\nname: Probe\nlayers:\n  - name: main\n    objects:\n      - id: asset\n        model: %q\n", filepath.Base(src))
-	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), []byte(probe), scene.LoadOptions{FS: os.DirFS(dir)})
+	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scene.WrapModelYAML("Probe", "asset", filepath.Base(src)), scene.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil {
 		return ds, err
 	}

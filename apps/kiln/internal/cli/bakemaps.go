@@ -84,9 +84,8 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 		mDir := filepath.Dir(absModel)
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 		mStem := sanitizeFilePart(stem)
-		wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", mStem, mStem, filepath.Base(absModel))
 		wrapper := filepath.Join(mDir, "_kiln_bakemaps_wrapper.scene.yaml")
-		sc, ds, err := scene.LoadBytes(wrapper, []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+		sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
 		return sc, scene.WrappedModelDiagnostics(wrapper, inPath, ds), stem, err
 
 	default:
