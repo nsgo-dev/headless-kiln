@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -60,8 +61,10 @@ type inspectResult struct {
 	// Thickness is each object's wall thickness, keyed by object id; present with -thickness.
 	Thickness map[string]wallInfo `json:"thickness,omitempty"`
 	// Print is the model's 3D printability against a process; present with -print.
-	Print  *printInfo     `json:"print,omitempty"`
-	Render *inspectRender `json:"render,omitempty"`
+	Print *printInfo `json:"print,omitempty"`
+	// Features is each object's recognised geometry in the file's units; present with -features.
+	Features *features.Report `json:"features,omitempty"`
+	Render   *inspectRender   `json:"render,omitempty"`
 }
 
 // trackStatsInfo summarises displacement, root motion and peak velocity over a -track object's path.
@@ -116,6 +119,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	var (
 		doRender, nodes, topology, skins bool
+		featuresOn                       bool
 		track                            string
 		pickStr                          string
 		measureStr                       string
@@ -141,6 +145,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate during inspection")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide during inspection")
+	fs.BoolVar(&featuresOn, "features", false, "recognise each object's planar regions, cylindrical bores and bosses (axis, diameter, depth, through or blind), mirror symmetry planes, Euler characteristic, genus and bounds, in the file's declared units")
 	var sf spatialFlags
 	sf.defineInspect(fs)
 	var pf printFlags
@@ -168,7 +173,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		if isModelFile(args[0]) {
-			return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, isolateStr, hideStr, ps)
+			return inspectModel(a, fs, c, args[0], sf, plane, measureA, measureB, topology, featuresOn, isolateStr, hideStr, ps)
 		}
 		if c.tSet && c.anim == "" {
 			return usagef("-t needs -anim: without an animation nothing moves")
@@ -313,6 +318,9 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Print = run.info
+		}
+		if featuresOn {
+			doc.Features = featuresOf(in.sc, "m", 1)
 		}
 		if skins {
 			doc.Skins = scene.Skins(in.sc)
@@ -558,6 +566,7 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	}
 	writeSpatialSummary(w, doc)
 	writePrintSummary(w, doc.Print)
+	writeFeaturesSummary(w, doc.Features)
 	if an := doc.Animation; an != nil {
 		fmt.Fprintf(w, "animation: %g s, %d frames at %d fps, loop %v\n", an.Length, an.Frames, an.FPS, an.Loop)
 	}

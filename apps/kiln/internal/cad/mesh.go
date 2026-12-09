@@ -354,6 +354,17 @@ func (m *PolyMesh) CheckTopology() TopologyReport {
 	}
 }
 
+// Triangles returns m's faces as double-precision triangles in face order, triangulated as CheckTopology and Triangulate triangulate them.
+func (m *PolyMesh) Triangles() [][3]Vec3 {
+	out := make([][3]Vec3, 0, len(m.Faces)*2)
+	for _, f := range m.Faces {
+		for _, t := range m.triangulateFace(f.Verts) {
+			out = append(out, [3]Vec3{m.Verts[t[0]], m.Verts[t[1]], m.Verts[t[2]]})
+		}
+	}
+	return out
+}
+
 // faceNormalArea computes the unnormalized Newell normal (magnitude = 2 * area) of a polygon face.
 func (m *PolyMesh) faceNormalArea(verts []int) Vec3 {
 	n := len(verts)

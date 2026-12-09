@@ -11,6 +11,8 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
 | `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, 3D-print process checks, expression evaluator and `*.cad.yaml` compiler. |
+| `apps/kiln/internal/features` | Deterministic feature recognition on welded triangle meshes in the file's units: planar regions, faceted or smooth cylindrical bores and bosses, mirror symmetry, and the CAD kernel's Euler characteristic and genus. |
+| `apps/kiln/internal/draw` | Dimensioned SVG engineering drawings: third-angle views with silhouette and feature edges, ray-tested hidden lines, overall and feature dimensions and a title block. |
 | `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, high-to-low PBR map baking, procedural PBR texture synthesis, hybrid assembly, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL/3MF/faceted STEP export. |
 | `apps/kiln/internal/anim` | Timeline cutscene loading, glTF node-path binding, pure-time posing and full-clip diagnostic sweeps. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software GPU or, with `-device gpu`/`auto`, its headless hardware renderer, pure-Go multi-core fast preview tile rasterizer (`FastPreview`), AOV passes, shading modes, denoising and pixel hashing. |
@@ -23,7 +25,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 ## Boundaries
 
-- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library.
+- Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `features` imports `cad`, and `draw` imports `features` and `cad`; `render` imports only upstream; `media` imports only the standard library.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; all errors and lints return as Go errors and `[]Diagnostic`.
 - `apps/kiln` stays headless: it imports no NSGo UI or windowing package. `kiln preview` reaches the desktop viewer only through `pkg/previewipc`, which imports only the standard library, and by launching the `kiln-preview` binary; `apps/preview` imports `pkg/kiln` and `pkg/previewipc` through a `replace` of the `apps/kiln` module.
 - Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`.

@@ -532,6 +532,24 @@ kiln assemble [flags] <file.assembly.yaml>
 | `-preview file` |  | optional studio PBR preview PNG file |
 | `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb (needs a .glb -o) |
 
+## kiln draw
+
+Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
+
+```sh
+kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene.yaml | model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-hide ids` |  | comma-separated object ids to leave out |
+| `-iso` |  | add an isometric view, visible edges only |
+| `-isolate ids` |  | comma-separated object ids to draw alone |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` |  | name in the title block (default: the file's name) |
+| `-o file` |  | output SVG file (default out/\<name>.svg) |
+| `-units units` |  | drawing units: mm, cm, in or m (default: a CAD file's declared units, else m) |
+
 ## kiln export
 
 Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf or .step.
@@ -677,6 +695,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-contacts` |  | classify every pair of objects as INTERSECTING, CONTACT (within 0.0001 m), NEAR\_GAP (within -near-gap) or DISJOINT, with the exact clearance between their meshes and the nearest points |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-features` |  | recognise each object's planar regions, cylindrical bores and bosses (axis, diameter, depth, through or blind), mirror symmetry planes, Euler characteristic, genus and bounds, in the file's declared units |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |

@@ -635,7 +635,7 @@ func sculptStem(path string) string {
 // modelFlags are the flags kiln inspect and check take for a model file; every other flag needs a scene.
 var modelFlags = map[string]bool{
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
-	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "isolate": true, "hide": true,
+	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 	"print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
 }
 
@@ -669,7 +669,7 @@ func rejectSceneFlags(fs *flag.FlagSet, path string) error {
 }
 
 // inspectModel measures a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model as built, with no camera, lights or animation.
-func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, plane sectionPlane, measureA, measureB string, topology bool, isolateStr, hideStr string, ps *printSetup) error {
+func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, plane sectionPlane, measureA, measureB string, topology, featuresOn bool, isolateStr, hideStr string, ps *printSetup) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -713,6 +713,13 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 			return err
 		}
 		doc.Print = run.info
+	}
+	if featuresOn {
+		units, scale, err := modelUnits(path)
+		if err != nil {
+			return err
+		}
+		doc.Features = featuresOf(sc, units, scale)
 	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeInspectSummary(w, &doc) })
