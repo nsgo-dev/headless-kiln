@@ -1,0 +1,50 @@
+{
+ "faceCount": 100142,
+ "isDownloadable": true,
+ "license": {
+  "fullName": "CC0 Public Domain",
+  "label": "CC0 Public Domain",
+  "requirements": "Credit is not mandatory. Commercial use is allowed.",
+  "slug": "cc0",
+  "uri": "https://api.sketchfab.com/v3/licenses/7c23a1ba438d4306920229c12afcb5f9",
+  "url": "http://creativecommons.org/publicdomain/zero/1.0/"
+ },
+ "name": "Side Chair",
+ "tags": [
+  {
+   "name": "decorative",
+   "slug": "decorative",
+   "uri": "https://api.sketchfab.com/v3/tags/decorative"
+  },
+  {
+   "name": "furniture",
+   "slug": "furniture",
+   "uri": "https://api.sketchfab.com/v3/tags/furniture"
+  }
+ ],
+ "thumbnails": {
+  "images": [
+   {
+    "height": 144,
+    "size": 2300,
+    "uid": "a32a5c85beda4bbb941c776e932d2b7b",
+    "url": "{{base}}/models/9c7f1f712edc4b3196e8dcca39a9a537/thumbnails/756cb17b97b14d7ebc139ab730e6abc8/c68845534ff64e14ac2b50fdb303be57.jpeg",
+    "width": 256
+   },
+   {
+    "height": 576,
+    "size": 23732,
+    "uid": "cc7698e1ca094ff6bb5a34deaaa5c2fc",
+    "url": "{{base}}/models/9c7f1f712edc4b3196e8dcca39a9a537/thumbnails/756cb17b97b14d7ebc139ab730e6abc8/787880f8c11743fc9c06e12048c04015.jpeg",
+    "width": 1024
+   }
+  ]
+ },
+ "uid": "9c7f1f712edc4b3196e8dcca39a9a537",
+ "user": {
+  "displayName": "The Smithsonian Institution",
+  "profileUrl": "https://sketchfab.com/Smithsonian",
+  "username": "Smithsonian"
+ },
+ "viewerUrl": "https://sketchfab.com/3d-models/side-chair-9c7f1f712edc4b3196e8dcca39a9a537"
+}

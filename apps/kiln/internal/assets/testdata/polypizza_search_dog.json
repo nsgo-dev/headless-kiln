@@ -1,0 +1,54 @@
+{
+ "results": [
+  {
+   "Attribution": "\"Shiba Inu\" by Quaternius, https://poly.pizza/m/y4wdQpg767. Licence at https://creativecommons.org/publicdomain/zero/1.0/",
+   "Category": "Animals",
+   "Creator": {
+    "Username": "Quaternius"
+   },
+   "Download": "{{base}}/ba6d0ee3-bcc0-4ef0-9d3c-a3e245b41c77.glb",
+   "ID": "y4wdQpg767",
+   "Licence": "CC0 1.0",
+   "Tags": [
+    "Animal",
+    "dog"
+   ],
+   "Thumbnail": "{{base}}/ba6d0ee3-bcc0-4ef0-9d3c-a3e245b41c77.webp",
+   "Title": "Shiba Inu",
+   "Tri Count": 1812
+  },
+  {
+   "Attribution": "\"Husky\" by Quaternius, https://poly.pizza/m/wcWiuEqwzq. Licence at https://creativecommons.org/publicdomain/zero/1.0/",
+   "Category": "Animals",
+   "Creator": {
+    "Username": "Quaternius"
+   },
+   "Download": "{{base}}/611d25c7-430f-4bb5-ab2c-d8f5f3cb9712.glb",
+   "ID": "wcWiuEqwzq",
+   "Licence": "CC0 1.0",
+   "Tags": [
+    "Wolf",
+    "Animal",
+    "Coyote",
+    "Dog"
+   ],
+   "Thumbnail": "{{base}}/611d25c7-430f-4bb5-ab2c-d8f5f3cb9712.webp",
+   "Title": "Husky",
+   "Tri Count": 1822
+  },
+  {
+   "Attribution": "Fish by jeremy, https://poly.pizza/m/52s3JpUSjmX. Licence at https://creativecommons.org/licenses/by/3.0",
+   "Category": "Animals",
+   "Creator": {
+    "Username": "jeremy"
+   },
+   "Download": "{{base}}/2e6df40d-305c-4ebe-b61a-dcb2df03fb03.glb",
+   "ID": "52s3JpUSjmX",
+   "Licence": "CC-BY 3.0",
+   "Thumbnail": "{{base}}/2e6df40d-305c-4ebe-b61a-dcb2df03fb03.webp",
+   "Title": "Fish",
+   "Tri Count": 274
+  }
+ ],
+ "total": 3
+}

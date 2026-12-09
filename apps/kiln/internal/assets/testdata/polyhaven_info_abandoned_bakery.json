@@ -1,0 +1,31 @@
+{
+ "authors": {
+  "Sergej Majboroda": "All"
+ },
+ "categories": [
+  "natural light",
+  "artificial light",
+  "urban",
+  "indoor",
+  "high contrast"
+ ],
+ "download_count": 18607,
+ "max_resolution": [
+  16384,
+  8192
+ ],
+ "name": "Abandoned Bakery",
+ "tags": [
+  "abandoned",
+  "empty",
+  "industrial",
+  "windows",
+  "bare",
+  "rubble",
+  "brick",
+  "concrete",
+  "backplates"
+ ],
+ "thumbnail_url": "{{base}}/asset_img/thumbs/abandoned_bakery.png?width=256&height=256&format=webp&v=4f2e912d",
+ "type": 0
+}

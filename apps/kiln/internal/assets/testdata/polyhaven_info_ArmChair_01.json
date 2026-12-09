@@ -1,0 +1,29 @@
+{
+ "authors": {
+  "Kirill Sannikov": "All"
+ },
+ "categories": [
+  "furniture",
+  "seating"
+ ],
+ "download_count": 33661,
+ "max_resolution": [
+  4096,
+  4096
+ ],
+ "name": "Arm Chair 01",
+ "polycount": 5626,
+ "tags": [
+  "gothic",
+  "vintage",
+  "chair",
+  "furniture",
+  "victorian",
+  "couch",
+  "wood",
+  "varnished",
+  "classic"
+ ],
+ "thumbnail_url": "{{base}}/asset_img/thumbs/ArmChair_01.png?width=256&height=256&format=webp&v=abbc4732",
+ "type": 2
+}

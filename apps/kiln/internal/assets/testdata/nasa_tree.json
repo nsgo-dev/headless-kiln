@@ -1,0 +1,40 @@
+{
+ "tree": [
+  {
+   "path": "3D Models/1999 RQ36 asteroid/1999 RQ36 asteroid.glb",
+   "size": 329596,
+   "type": "blob"
+  },
+  {
+   "path": "3D Models/1999 RQ36 asteroid/1999 RQ36 asteroid.png",
+   "size": 1290172,
+   "type": "blob"
+  },
+  {
+   "path": "3D Models/70-meter Dish/70 meter dish.glb",
+   "size": 2216584,
+   "type": "blob"
+  },
+  {
+   "path": "3D Models/70-meter Dish/70 meter dish.png",
+   "size": 966919,
+   "type": "blob"
+  },
+  {
+   "path": "3D Printing/Apollo 11 - Landing Site/Apollo 11 - Landing Site.png",
+   "size": 1169854,
+   "type": "blob"
+  },
+  {
+   "path": "3D Printing/Apollo 11 - Landing Site/Apollo 11 - Landing Site.stl",
+   "size": 7138484,
+   "type": "blob"
+  },
+  {
+   "path": "README.md",
+   "size": 10,
+   "type": "blob"
+  }
+ ],
+ "truncated": false
+}
