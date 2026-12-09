@@ -24,7 +24,13 @@ const (
 	fakePreviewStderr = "KILN_TEST_FAKE_PREVIEW_STDERR"
 )
 
+// runAsKiln, set in the environment, makes the test binary run as kiln itself, which is how kiln mcp's tests run each tool call as a process of its own.
+const runAsKiln = "KILN_TEST_RUN_AS_KILN"
+
 func TestMain(m *testing.M) {
+	if os.Getenv(runAsKiln) != "" {
+		os.Exit(Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+	}
 	if rec := os.Getenv(fakePreviewRecord); rec != "" {
 		os.Exit(runFakePreview(rec))
 	}
