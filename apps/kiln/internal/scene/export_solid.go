@@ -1,0 +1,298 @@
+package scene
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// SolidOptions configures Encode3MF and EncodeSTEP.
+type SolidOptions struct {
+	// Unit is the length unit the file declares and writes its coordinates in: m, mm, cm or in. Empty picks the format's default: millimetres for 3MF, which also writes m as millimetres since slicers expect them, and metres for STEP.
+	Unit string
+	// Name names the STEP file in its header.
+	Name string
+	// MaterialNames names materials by Part.MaterialID; a material without a name is called after its sRGB colour.
+	MaterialNames map[uint32]string
+}
+
+// unitScale converts metres to unit u.
+func unitScale(u string) (float64, error) {
+	switch u {
+	case "m":
+		return 1, nil
+	case "mm":
+		return 1000, nil
+	case "cm":
+		return 100, nil
+	case "in":
+		return 1 / 0.0254, nil
+	}
+	return 0, fmt.Errorf("scene: unknown export unit %q (want m, mm, cm or in)", u)
+}
+
+// solidMaterial is one base colour an exported solid uses: its name and sRGB colour with alpha.
+type solidMaterial struct {
+	name string
+	rgba [4]uint8
+}
+
+// solidObject is one object's visible triangles in world space over vertices welded by position, the way AnalyzeTopology welds them, with each triangle's index into solids.materials.
+type solidObject struct {
+	name string
+	pos  []math3d.Vec3
+	tris [][3]int32
+	mat  []int
+}
+
+// solids are the visible objects of a built scene in document order and the materials they use.
+type solids struct {
+	objects   []solidObject
+	materials []solidMaterial
+}
+
+// collectSolids gathers every visible drawable of b by object, in world space; skinned parts are taken at their rest pose, as EncodeSTL does, and triangles a weld collapses are dropped.
+func collectSolids(b *scenemodel.Built, names map[uint32]string) (*solids, error) {
+	if b == nil {
+		return nil, errors.New("scene: nil built scene")
+	}
+	s := &solids{}
+	matIndex := map[solidMaterial]int{}
+	objIndex := map[string]int{}
+	type weld struct{ verts map[quantVert]int32 }
+	welds := []weld{}
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		id := d.Object
+		if id == "" {
+			id = d.Node.Name
+		}
+		if id == "" {
+			id = "object" + strconv.Itoa(len(s.objects)+1)
+		}
+		oi, ok := objIndex[id]
+		if !ok {
+			oi = len(s.objects)
+			objIndex[id] = oi
+			s.objects = append(s.objects, solidObject{name: id})
+			welds = append(welds, weld{verts: map[quantVert]int32{}})
+		}
+		o, w := &s.objects[oi], welds[oi]
+		wm := d.Node.WorldMatrix()
+		flip := mat3Det(wm) < 0
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			m := p.Mesh
+			if len(m.Positions) < 3 {
+				continue
+			}
+			wm, flip := wm, flip
+			if rm, ok := skinnedRestMesh(d, p, jms); ok {
+				m, wm, flip = rm, math3d.Mat4Identity(), false
+			}
+			mi := s.material(matIndex, p, names)
+			intern := func(v math3d.Vec3) int32 {
+				wp := wm.TransformPoint(v)
+				k := quantizeWorld(wp)
+				if i, ok := w.verts[k]; ok {
+					return i
+				}
+				i := int32(len(o.pos))
+				w.verts[k] = i
+				o.pos = append(o.pos, wp)
+				return i
+			}
+			indexed := len(m.Indices) >= 3
+			triCount := len(m.Positions) / 3
+			if indexed {
+				triCount = len(m.Indices) / 3
+			}
+			for ti := range triCount {
+				i0, i1, i2 := ti*3, ti*3+1, ti*3+2
+				if indexed {
+					i0, i1, i2 = int(m.Indices[ti*3]), int(m.Indices[ti*3+1]), int(m.Indices[ti*3+2])
+				}
+				if i0 >= len(m.Positions) || i1 >= len(m.Positions) || i2 >= len(m.Positions) {
+					continue
+				}
+				if flip {
+					i1, i2 = i2, i1
+				}
+				v0, v1, v2 := intern(m.Positions[i0]), intern(m.Positions[i1]), intern(m.Positions[i2])
+				if v0 == v1 || v1 == v2 || v2 == v0 {
+					continue
+				}
+				o.tris = append(o.tris, [3]int32{v0, v1, v2})
+				o.mat = append(o.mat, mi)
+			}
+		}
+	}
+	s.objects = slices.DeleteFunc(s.objects, func(o solidObject) bool { return len(o.tris) == 0 })
+	if len(s.objects) == 0 {
+		return nil, errors.New("scene has no visible triangles to export")
+	}
+	return s, nil
+}
+
+// material interns part p's base colour, named by names or else by its colour, and returns its index.
+func (s *solids) material(index map[solidMaterial]int, p *scenemodel.Part, names map[uint32]string) int {
+	c := p.Material.BaseColor
+	m := solidMaterial{rgba: [4]uint8{
+		linearToSRGBByte(float64(c.X)), linearToSRGBByte(float64(c.Y)), linearToSRGBByte(float64(c.Z)),
+		uint8(math.Round(math.Max(0, math.Min(1, float64(c.W))) * 255)),
+	}}
+	m.name = names[p.MaterialID]
+	if m.name == "" {
+		m.name = fmt.Sprintf("#%02x%02x%02x", m.rgba[0], m.rgba[1], m.rgba[2])
+	}
+	if i, ok := index[m]; ok {
+		return i
+	}
+	index[m] = len(s.materials)
+	s.materials = append(s.materials, m)
+	return len(s.materials) - 1
+}
+
+// triangles is the number of triangles over every object.
+func (s *solids) triangles() int {
+	n := 0
+	for _, o := range s.objects {
+		n += len(o.tris)
+	}
+	return n
+}
+
+// SolidIssue says why one object is not a closed, consistently oriented manifold solid, with up to maxIssueEdges of its open or non-manifold edges in world space.
+type SolidIssue struct {
+	Object            string
+	BoundaryEdges     int
+	NonManifoldEdges  int
+	OrientationErrors int
+	InvertedShells    int
+	Edges             [][2]Vec
+}
+
+const maxIssueEdges = 4
+
+func (i SolidIssue) String() string {
+	var parts []string
+	add := func(n int, what string) {
+		if n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n, what))
+		}
+	}
+	add(i.BoundaryEdges, "open (boundary) edges")
+	add(i.NonManifoldEdges, "non-manifold edges")
+	add(i.OrientationErrors, "edges with inconsistent winding")
+	add(i.InvertedShells, "inside-out shells")
+	msg := fmt.Sprintf("object %q is not a closed manifold solid: %s", i.Object, strings.Join(parts, ", "))
+	if len(i.Edges) > 0 {
+		es := make([]string, len(i.Edges))
+		for k, e := range i.Edges {
+			es[k] = fmt.Sprintf("(%g, %g, %g)-(%g, %g, %g)", e[0][0], e[0][1], e[0][2], e[1][0], e[1][1], e[1][2])
+		}
+		msg += "; first at " + strings.Join(es, ", ") + " (world metres)"
+	}
+	return msg
+}
+
+// NotSolidError reports the objects EncodeSTEP refused because a STEP solid must be a closed, consistently oriented manifold.
+type NotSolidError struct {
+	Issues []SolidIssue
+}
+
+func (e *NotSolidError) Error() string {
+	msgs := make([]string, len(e.Issues))
+	for i, is := range e.Issues {
+		msgs[i] = is.String()
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// issues checks every object with the edge counts AnalyzeTopology uses: each welded edge must join exactly two triangles that run it in opposite directions, and no shell may enclose negative volume.
+func (s *solids) issues() []SolidIssue {
+	var out []SolidIssue
+	for _, o := range s.objects {
+		is := SolidIssue{Object: o.name}
+		edges := make(map[topoEdge]int, len(o.tris)*3/2)
+		directed := make(map[[2]int32]int, len(o.tris)*3)
+		for _, t := range o.tris {
+			for k := range 3 {
+				a, b := t[k], t[(k+1)%3]
+				edges[makeTopoEdge(int(a), int(b))]++
+				directed[[2]int32{a, b}]++
+			}
+		}
+		var bad []topoEdge
+		for e, n := range edges {
+			switch {
+			case n == 1:
+				is.BoundaryEdges++
+				bad = append(bad, e)
+			case n > 2:
+				is.NonManifoldEdges++
+				bad = append(bad, e)
+			case directed[[2]int32{int32(e.a), int32(e.b)}] != 1:
+				is.OrientationErrors++
+				bad = append(bad, e)
+			}
+		}
+		if len(bad) == 0 {
+			pos := make([][3]float64, len(o.pos))
+			for i, p := range o.pos {
+				pos[i] = [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+			}
+			shells, shellOf := weldShells(pos, o.tris)
+			vol := make([]float64, len(shells))
+			for ti, t := range o.tris {
+				a, b, c := pos[t[0]], pos[t[1]], pos[t[2]]
+				vol[shellOf[ti]] += (a[0]*(b[1]*c[2]-b[2]*c[1]) + a[1]*(b[2]*c[0]-b[0]*c[2]) + a[2]*(b[0]*c[1]-b[1]*c[0])) / 6
+			}
+			for _, v := range vol {
+				if v <= 0 {
+					is.InvertedShells++
+				}
+			}
+			if is.InvertedShells == 0 {
+				continue
+			}
+		}
+		slices.SortFunc(bad, func(x, y topoEdge) int {
+			if x.a != y.a {
+				return x.a - y.a
+			}
+			return x.b - y.b
+		})
+		for _, e := range bad[:min(len(bad), maxIssueEdges)] {
+			pa, pb := o.pos[e.a], o.pos[e.b]
+			is.Edges = append(is.Edges, [2]Vec{
+				{round4Topo(float64(pa.X)), round4Topo(float64(pa.Y)), round4Topo(float64(pa.Z))},
+				{round4Topo(float64(pb.X)), round4Topo(float64(pb.Y)), round4Topo(float64(pb.Z))},
+			})
+		}
+		out = append(out, is)
+	}
+	return out
+}
+
+// zUp maps kiln's Y-up world point p to the Z-up frame CAD tools and slicers use, (x, -z, y), and scales it to the file unit; each coordinate is first rounded to the shortest decimal that names its float32 value, so 0.08 m is written as 80 mm and not 79.99999821.
+func zUp(p math3d.Vec3, scale float64) [3]float64 {
+	c := func(v float32) float64 {
+		if v == 0 {
+			return 0
+		}
+		f, _ := strconv.ParseFloat(strconv.FormatFloat(float64(v), 'g', -1, 32), 64)
+		return f * scale
+	}
+	y := c(-p.Z)
+	return [3]float64{c(p.X), y, c(p.Y)}
+}

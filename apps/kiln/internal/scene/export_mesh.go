@@ -287,7 +287,7 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what EncodeOBJ and EncodeSTL leave out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map, the base colour map included, since neither writes materials.
+// MeshFormatDrops lists, per visible object in document order, what EncodeOBJ, EncodeSTL, Encode3MF and EncodeSTEP leave out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map, the base colour map included, since none writes maps; 3MF and STEP keep only the base colour factor.
 func MeshFormatDrops(b *scenemodel.Built) []MeshDrop {
 	if b == nil {
 		return nil

@@ -21,7 +21,7 @@ import (
 var assembleCommand = &command{
 	name:    "assemble",
 	args:    "<file.assembly.yaml>",
-	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml",
+	summary: "Compile and combine organic *.sculpt.yaml parts (with skins), hard-surface *.cad.yaml parts and procedural PBR materials into a standard .glb and/or *.scene.yaml, or into .obj, .stl, .3mf or .step",
 	define:  defineAssemble,
 }
 
@@ -67,8 +67,8 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		fast         bool
 		asJSON       bool
 	)
-	fs.StringVar(&out, "o", "", "output combined .glb `file` (default out/<name>.glb)")
-	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb")
+	fs.StringVar(&out, "o", "", "output combined mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
+	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb (needs a .glb -o)")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
 	fs.StringVar(&excludeParts, "exclude", "", "comma-separated part `ids` to omit from exported drawables while keeping them as fit/skin references")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
@@ -106,8 +106,12 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			out = filepath.Join("out", stem+".glb")
 		}
-		if strings.ToLower(filepath.Ext(out)) != ".glb" {
-			return usagef("-o %q must end with .glb", out)
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+		if sceneOut != "" && format != "glb" {
+			return usagef("-scene needs a .glb -o for the scene to reference, got %q", out)
 		}
 		if sceneOut != "" {
 			sl := strings.ToLower(sceneOut)
@@ -248,9 +252,33 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		outBytes, err := scene.EncodeGLBFull(mergedSc.Built, nil)
-		if err != nil {
-			return err
+		var outBytes []byte
+		if format == "glb" {
+			if outBytes, err = scene.EncodeGLBFull(mergedSc.Built, nil); err != nil {
+				return err
+			}
+		} else {
+			for _, dr := range scene.MeshFormatDrops(mergedSc.Built) {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeExportAttributeDropped,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Object:   dr.Object,
+					Message:  fmt.Sprintf("%s: the %s output drops %s", dr.Object, format, dr.What),
+					Fix:      "write .glb to keep skins, vertex colours and every PBR map",
+				})
+			}
+			var eds []diag.Diagnostic
+			outBytes, _, eds, err = encodeMeshFile(mergedSc.Built, format, inPath, scene.SolidOptions{Name: asmDoc.Name})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err

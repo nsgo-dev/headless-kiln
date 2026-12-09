@@ -25,7 +25,7 @@ import (
 var sculptCommand = &command{
 	name:    "sculpt",
 	args:    "<file.sculpt.yaml>",
-	summary: "Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj or .stl",
+	summary: "Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf or .step",
 	define:  defineSculpt,
 }
 
@@ -50,7 +50,7 @@ type sculptResult struct {
 	UVCharts        int                           `json:"uvCharts,omitempty"`
 	Bounds          *scene.Box                    `json:"bounds,omitempty"`
 	Topology        map[string]scene.TopologyInfo `json:"topology,omitempty"`
-	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while an .obj or .stl stays one mesh.
+	// Materials lists the materials the mesh uses, with the triangles each covers: one per part in a .glb, while the other formats stay one mesh.
 	Materials []scene.SculptMaterialUse `json:"materials,omitempty"`
 	// Paints lists every paint primitive (op: paint) with the final vertices it colours.
 	Paints []scene.SculptPaintUse `json:"paints,omitempty"`
@@ -104,7 +104,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 		pose          string
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in .glb, .obj or .stl (default out/<name>.glb)")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.StringVar(&previewBy, "preview-by", "", "colour the -preview by the `owner` of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image")
@@ -231,17 +231,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			out = filepath.Join("out", stem+".glb")
 		}
-		ext := strings.ToLower(filepath.Ext(out))
-		var format string
-		switch ext {
-		case ".glb":
-			format = "glb"
-		case ".obj":
-			format = "obj"
-		case ".stl":
-			format = "stl"
-		default:
-			return usagef("-o %q must end with .glb, .obj or .stl", out)
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
 		if colorTexSize > 0 && format != "glb" {
 			return usagef("-color-texture %s needs a .glb output; an .%s carries no materials", colorTexture, format)
@@ -379,7 +371,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Only .glb carries materials; .obj and .stl stay one welded mesh so the file is watertight by index.
+		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Only .glb carries materials; the other formats stay one welded mesh so the file is watertight by index.
 		paint, err := scene.PaintSculpt(sc, field, rep.Transform, format == "glb")
 		if err != nil {
 			return err
@@ -517,17 +509,17 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
-		case "obj":
+		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
-			outBytes, _, err = scene.EncodeOBJ(sc.Built)
+			var eds []diag.Diagnostic
+			outBytes, _, eds, err = encodeMeshFile(sc.Built, format, inPath, scene.SolidOptions{Name: sdoc.Name})
 			if err != nil {
 				return err
 			}
-		case "stl":
-			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
-			outBytes, _, err = scene.EncodeSTL(sc.Built)
-			if err != nil {
-				return err
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			if diag.HasErrors(eds) {
+				diag.Sort(doc.Diagnostics)
+				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
@@ -693,7 +685,7 @@ func placeLegend(sc *scene.Scene, cam *scene3d.Camera, sz size, ids [][]int32, l
 	}
 }
 
-// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked PBR settings and the skin a sculpt has that an .obj or .stl output cannot carry.
+// sculptFormatDrops warns, with export-attribute-dropped, about the blended vertex colours, the several materials, the baked PBR settings and the skin a sculpt has that an .obj, .stl, .3mf or .step output cannot carry.
 func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string, paint scene.SculptPaint) []diag.Diagnostic {
 	var out []diag.Diagnostic
 	add := func(object, what string) {

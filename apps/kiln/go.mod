@@ -3,6 +3,7 @@ module github.com/nsgo-dev/kiln-app/apps/kiln
 go 1.27.5
 
 require (
+	github.com/hpinc/go3mf v0.24.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nsgo-dev/game v0.5.1-0.20261209121405-5537fa84467c
 	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209102352-81128a998b76
@@ -16,6 +17,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/hschendel/stl v1.0.5 // indirect
 	github.com/makiuchi-d/gozxing v0.1.1 // indirect
+	github.com/qmuntal/opc v0.7.10 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/udhos/gwob v1.1.0 // indirect

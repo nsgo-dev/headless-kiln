@@ -11,7 +11,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
 | `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, expression evaluator and `*.cad.yaml` compiler. |
-| `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, high-to-low PBR map baking, procedural PBR texture synthesis, hybrid assembly, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL export. |
+| `apps/kiln/internal/scene` | Scene/model loading, lints, probe baking, high-to-low PBR map baking, procedural PBR texture synthesis, hybrid assembly, inspection, mesh modifiers, SDF sculpts, reference silhouettes and glTF/OBJ/STL/3MF/faceted STEP export. |
 | `apps/kiln/internal/anim` | Timeline cutscene loading, glTF node-path binding, pure-time posing and full-clip diagnostic sweeps. |
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software GPU or, with `-device gpu`/`auto`, its headless hardware renderer, pure-Go multi-core fast preview tile rasterizer (`FastPreview`), AOV passes, shading modes, denoising and pixel hashing. |
 | `apps/kiln/internal/media` | PNG/EXR/HDR/GIF/MP4 encoding, contact sheets, overlays, scopes, pixel diff, silhouette comparison and `manifest.json`. |

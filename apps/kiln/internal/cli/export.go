@@ -18,11 +18,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj or .stl.
+// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf or .step.
 var exportCommand = &command{
 	name:    "export",
 	args:    "<scene.yaml>",
-	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj or .stl",
+	summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf or .step",
 	define:  defineExport,
 }
 
@@ -111,7 +111,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		frameNum int
 		asJSON   bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` ending in .glb, .obj or .stl (default out/<scene name>.glb)")
+	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
@@ -158,17 +158,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			out = filepath.Join("out", sceneBase(scenePath)+".glb")
 		}
-		ext := strings.ToLower(filepath.Ext(out))
-		var format string
-		switch ext {
-		case ".glb":
-			format = "glb"
-		case ".obj":
-			format = "obj"
-		case ".stl":
-			format = "stl"
-		default:
-			return usagef("-o %q must end with .glb, .obj or .stl", out)
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
 		if format != "glb" && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb export, not .%s", format)
@@ -288,21 +280,19 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
-		case "obj":
+		default:
 			if err := poseAt(); err != nil {
 				return err
 			}
-			outBytes, doc.Triangles, err = scene.EncodeOBJ(sc.Built)
+			var eds []diag.Diagnostic
+			outBytes, doc.Triangles, eds, err = encodeMeshFile(sc.Built, format, scenePath, scene.SolidOptions{Name: sceneBase(scenePath)})
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
-		case "stl":
-			if err := poseAt(); err != nil {
-				return err
-			}
-			outBytes, doc.Triangles, err = scene.EncodeSTL(sc.Built)
-			if err != nil {
-				return fmt.Errorf("export: %w", err)
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
