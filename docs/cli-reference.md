@@ -39,7 +39,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace) |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
 | `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading) |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait) |
@@ -75,10 +75,10 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
-| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
@@ -109,7 +109,7 @@ kiln frames [flags] <scene.yaml>
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace) |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
 | `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading) |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait) |
@@ -148,10 +148,10 @@ kiln frames [flags] <scene.yaml>
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
-| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-stamp` |  | burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame |
 | `-stereo mode` |  | stereoscopic 3D mode: sbs (side-by-side 2WxH), tb (top-bottom Wx2H) or anaglyph (red-cyan WxH) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop |
@@ -175,7 +175,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-cols N` | `3` | number of grid columns N in the sheet |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dir directory` |  | optional directory to also save each individual \<view>.png tile |
 | `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
@@ -193,8 +193,8 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
-| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
@@ -212,7 +212,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-elevation degrees` | `20` | camera elevation angle in degrees (-85 to 85) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8) |
 | `-format format` | `png` | output image format: png, png16, hdr or exr |
@@ -252,7 +252,7 @@ kiln sprite [flags] <scene.yaml>
 | --- | --- | --- |
 | `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml) to bake every frame per direction |
 | `-atlas-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
 | `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
@@ -297,7 +297,7 @@ kiln material [flags] [file.material.yaml]
 | `-color #rrggbb` |  | optional hex base color override #rrggbb (needs -preset) |
 | `-crevice-grime float` | `-1` | optional crevice grime intensity in \[0, 1\] (needs -preset) |
 | `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -358,7 +358,7 @@ kiln batch [flags] <jobs.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-continue` |  | continue running remaining jobs after a job fails |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-json` |  | write one JSON document to stdout, also on failure |
 
 ## kiln bake
@@ -755,7 +755,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-contacts` |  | classify every pair of objects as INTERSECTING, CONTACT (within 0.0001 m), NEAR\_GAP (within -near-gap) or DISJOINT, with the exact clearance between their meshes and the nearest points |
-| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-features` |  | recognise each object's planar regions, cylindrical bores and bosses (axis, diameter, depth, through or blind), mirror symmetry planes, Euler characteristic, genus and bounds, in the file's declared units |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
@@ -788,9 +788,9 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-section axis=value` |  | cut the model with the axis-aligned plane axis=value (for example y=0.2) and report its closed loops with their area, perimeter and bounds |
 | `-section-svg file` |  | also draw the -section loops to an SVG file |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `960x540` | output size WxH. The software GPU uses every core; a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skins` |  | add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems |
-| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-thickness` |  | measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median |
 | `-topology` |  | audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
@@ -845,7 +845,7 @@ kiln preview [flags] <path>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml) that animates the asset in the window |
-| `-device device` | `auto` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-new-window` |  | launch another kiln-preview window instead of reusing the running one |
 

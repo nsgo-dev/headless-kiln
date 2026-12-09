@@ -118,13 +118,13 @@ func TestTransparentRender(t *testing.T) {
 		t.Fatalf("unexpected error diagnostics: %v", ds)
 	}
 
-	sOpaque, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 36, MSAA: 1})
+	sOpaque, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 36, MSAA: 1, Device: kiln.DeviceCPU})
 	if err != nil {
 		t.Fatalf("NewSession opaque: %v", err)
 	}
 	defer sOpaque.Close()
 
-	sTrans, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 36, MSAA: 4, Transparent: true})
+	sTrans, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 36, MSAA: 4, Transparent: true, Device: kiln.DeviceCPU})
 	if err != nil {
 		t.Fatalf("NewSession transparent: %v", err)
 	}
@@ -226,7 +226,7 @@ func TestCutsceneSeekDeterminism(t *testing.T) {
 		t.Errorf("expected mover to be animated")
 	}
 
-	sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 36, MSAA: 1})
+	sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 36, MSAA: 1, Device: kiln.DeviceCPU})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
@@ -304,6 +304,7 @@ func TestProgrammaticCamerasAndOrbit(t *testing.T) {
 		Height:      36,
 		MSAA:        1,
 		Transparent: true,
+		Device:      kiln.DeviceCPU,
 	})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
@@ -400,7 +401,7 @@ func TestLoadModel(t *testing.T) {
 		t.Errorf("centered XZ = (%v, %v), want ~(0, 0)", center.X, center.Z)
 	}
 
-	sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 48, Transparent: true, MSAA: 1})
+	sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 64, Height: 48, Transparent: true, MSAA: 1, Device: kiln.DeviceCPU})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
@@ -442,7 +443,7 @@ func TestSceneOptionsAndErrors(t *testing.T) {
 	if err != nil || kiln.HasErrors(ds) {
 		t.Fatalf("LoadSceneBytes with Hide: err=%v ds=%v", err, ds)
 	}
-	sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 32, Height: 32, Transparent: true})
+	sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 32, Height: 32, Transparent: true, Device: kiln.DeviceCPU})
 	if err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
@@ -465,5 +466,35 @@ func TestSceneOptionsAndErrors(t *testing.T) {
 	}
 	if pcs.Length() <= 0 {
 		t.Errorf("expected positive pelican cutscene length, got %v", pcs.Length())
+	}
+}
+
+// TestSessionDevice checks that sessions default to DeviceAuto and record why it fell back: this test binary links no NSGo GPU backend, so auto renders on the CPU here on every machine.
+func TestSessionDevice(t *testing.T) {
+	sc, ds, err := kiln.LoadSceneFS(fstest.MapFS{"s.scene.yaml": {Data: []byte(testSphereSceneYAML)}}, "s.scene.yaml", kiln.SceneOptions{})
+	if err != nil || kiln.HasErrors(ds) {
+		t.Fatalf("LoadSceneFS: %v %v", err, ds)
+	}
+	for _, tc := range []struct {
+		device, want string
+		fallback     bool
+	}{
+		{"", kiln.DeviceAuto, true},
+		{kiln.DeviceCPU, kiln.DeviceCPU, false},
+	} {
+		sess, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 16, Height: 9, Device: tc.device})
+		if err != nil {
+			t.Fatalf("NewSession(Device %q): %v", tc.device, err)
+		}
+		if got := sess.Options().Device; got != tc.want {
+			t.Errorf("Device %q: Options().Device = %q, want %q", tc.device, got, tc.want)
+		}
+		if d := sess.Device(); d.Device != kiln.DeviceCPU || (d.Fallback != "") != tc.fallback {
+			t.Errorf("Device %q: Device() = %+v, want the cpu with fallback %v", tc.device, d, tc.fallback)
+		}
+		sess.Close()
+	}
+	if _, err := kiln.NewSession(sc, kiln.SessionOptions{Width: 16, Height: 9, Device: kiln.DeviceGPU}); !errors.Is(err, kiln.ErrNoHardwareGPU) {
+		t.Errorf("Device gpu without a backend: err %v, want ErrNoHardwareGPU", err)
 	}
 }

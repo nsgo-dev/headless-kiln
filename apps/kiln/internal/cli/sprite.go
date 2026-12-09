@@ -192,7 +192,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&pot, "pot", false, "round the sheet's width and height up to powers of two")
 	fs.BoolVar(&fit, "fit", true, "frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere)")
 	fs.IntVar(&margin, "margin", 1, "-fit: pixels `N` kept clear around the subject on every side of a cell")
-	addDeviceFlag(fs, &device, render.DeviceCPU)
+	addDeviceFlag(fs, &device)
 	fs.IntVar(&workers, "workers", 0, fmt.Sprintf("cells rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d; 1 renders them one after another); the sheet is the same for every N", maxRenderReplicas))
 	fs.StringVar(&atlasFormat, "atlas-format", "kiln", "atlas JSON `format`: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read")
 	return func(args []string) error {

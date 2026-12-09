@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
 )
 
@@ -70,7 +69,7 @@ func definePreview(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&anim, "anim", "", "timeline cutscene `file` (*.cutscene.yaml) that animates the asset in the window")
 	fs.BoolVar(&newWindow, "new-window", false, "launch another kiln-preview window instead of reusing the running one")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	addDeviceFlag(fs, &device, render.DeviceAuto)
+	addDeviceFlag(fs, &device)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("preview takes one model or scene file, got %d arguments", len(args))

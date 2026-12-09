@@ -107,7 +107,7 @@ func defineBatch(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.BoolVar(&contErr, "continue", false, "continue running remaining jobs after a job fails")
-	addDeviceFlag(fs, &device, render.DeviceCPU)
+	addDeviceFlag(fs, &device)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("batch takes one YAML job manifest file, got %d arguments", len(args))

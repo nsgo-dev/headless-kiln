@@ -92,7 +92,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	addDeviceFlag(fs, &device, render.DeviceCPU)
+	addDeviceFlag(fs, &device)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("turntable takes one scene file, got %d arguments", len(args))

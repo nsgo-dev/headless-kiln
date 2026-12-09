@@ -20,7 +20,7 @@ const (
 // TestParticlesRender renders the particles fixture at t = 0.8: the scene's autostart fountain on the left, replayed from t = 0, and the control-track burst on the right, which the cutscene's player simulates. Both used to draw nothing.
 func TestParticlesRender(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "p.png")
-	code, stdout, stderr := runCapture(t, "render", particlesScene, "-anim", particlesCut, "-t", "0.8", "-size", "64x36", "-o", out, "-json")
+	code, stdout, stderr := runCapture(t, "render", particlesScene, "-anim", particlesCut, "-t", "0.8", "-size", "64x36", "-device", "cpu", "-o", out, "-json")
 	if code != ExitOK {
 		t.Fatalf("exit %d, stderr=%s", code, stderr)
 	}
@@ -32,7 +32,7 @@ func TestParticlesRender(t *testing.T) {
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "particles.png"), readPNG(t, out), pixelTolerance)
 
 	// Before the burst starts only the fountain draws, so fewer particles.
-	code, stdout, stderr = runCapture(t, "render", particlesScene, "-anim", particlesCut, "-t", "0.1", "-size", "64x36", "-o", filepath.Join(t.TempDir(), "early.png"), "-json")
+	code, stdout, stderr = runCapture(t, "render", particlesScene, "-anim", particlesCut, "-t", "0.1", "-size", "64x36", "-device", "cpu", "-o", filepath.Join(t.TempDir(), "early.png"), "-json")
 	if code != ExitOK {
 		t.Fatalf("t=0.1: exit %d, stderr=%s", code, stderr)
 	}
@@ -47,7 +47,7 @@ func TestParticlesRender(t *testing.T) {
 func TestParticlesFramesDeterministic(t *testing.T) {
 	dirs := [2]string{t.TempDir(), t.TempDir()}
 	for i, workers := range []string{"1", "4"} {
-		if code, _, stderr := runCapture(t, "frames", particlesScene, "-anim", particlesCut, "-size", tinySize, "-workers", workers, "-o", dirs[i]); code != ExitOK {
+		if code, _, stderr := runCapture(t, "frames", particlesScene, "-anim", particlesCut, "-size", tinySize, "-workers", workers, "-device", "cpu", "-o", dirs[i]); code != ExitOK {
 			t.Fatalf("-workers %s: exit %d, stderr=%s", workers, code, stderr)
 		}
 	}

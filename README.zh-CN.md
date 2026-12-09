@@ -27,14 +27,14 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 
 ## 特性
 
-- **无头 CPU 渲染**：支持 MSAA、FXAA、HDR/OpenEXR 多通道 AOV、多种着色与叠加、全景、运动模糊，支持通过多核 `-fast` 瓦片光栅化快速预览 200k–1M 三角形高模，以及带降噪的离线 CPU 路径追踪（按光栅化器的材质、贴图、透明度、面光源和动画姿态着色，遇到画不出的各向异性和景深会给出警告）。传入 `-device gpu` 或 `auto` 可改用本机 GPU 渲染；`kiln preview` 默认使用 GPU。
+- **无头 CPU 渲染**：支持 MSAA、FXAA、HDR/OpenEXR 多通道 AOV、多种着色与叠加、全景、运动模糊，支持通过多核 `-fast` 瓦片光栅化快速预览 200k–1M 三角形高模，以及带降噪的离线 CPU 路径追踪（按光栅化器的材质、贴图、透明度、面光源和动画姿态着色，遇到画不出的各向异性和景深会给出警告）。所有渲染命令默认 `-device auto`，有 GPU 时用本机 GPU 渲染；需要逐位一致的输出时传入 `-device cpu`。
 - **精确定位诊断**：在渲染前捕获单位错误、零件悬空、IK 越界、循环断口和游戏资产预算超限。
 - **声明式 SDF 雕刻**：从 `*.sculpt.yaml` 提取水密有机或硬表面网格，支持平滑融合、锐利折痕、表面细节层、贴图烘焙、自动蒙皮，以及写成具名变形目标的形态键。
 - **参考图对比与拟合**：对照 `*.reference.yaml` 或直接 `-ref-front`/`-ref-side` 参考图衡量场景、雕刻、CAD 模型、混合装配及 `.glb`/`.obj`/`.stl` 资产的正交轮廓，并通过确定性有界搜索拟合雕刻或 CAD 参数；对雕刻可由轮廓不一致的区域推导需要调整的数值（`compare -suggest`、`fit -auto`）。
 - **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、人形动画片段在骨架间重定向、材质球预览，导入 `.glb`/`.obj`/`.stl`，并导出这些格式，或用于打印的 `.3mf` 与用于 CAD 的 `.step` 装配体，其 B-rep 实体带精确的圆柱、圆锥、球面与圆环面。
 - **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景（精灵图层、瓦片地图、2D 相机与时间线），诊断精确到行；把 3D 资产烘焙为紧凑取景的精灵表，可选像素风（调色板、抖动、描边）、裁剪装箱或 TexturePacker 图集，并行渲染各格。
 - **免费素材库**：在 Poly Haven、ambientCG、Sketchfab、Poly Pizza、史密森尼学会、NASA、Objaverse 和 Gazebo Fuel 中搜索 CC0、CC-BY 与公有领域的模型、材质和 HDRI，下载时一并记录许可证、署名与文件哈希，可直接导入、指定为材质或用作天空。
-- **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型，确定性地渲染 `*image.RGBA`。
+- **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型并渲染 `*image.RGBA`。
 
 ## 安装
 
@@ -83,7 +83,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views` 和 `compare` 作为 MCP 工具提供。 |
 | `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
 
-`check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
+`check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。使用 `-device cpu` 时，同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
 
 想让人查看 Agent 刚写好的资产时，`kiln preview` 会在 `kiln-preview` 窗口中打开它；若窗口已打开，则切换到该资产并把窗口提到最前。资产文件一有改动，窗口就会重新加载。`-new-window` 则另开一个窗口。
 
@@ -124,7 +124,7 @@ cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
 img, stats, err := sess.Render(cam)
 ```
 
-`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持确定性渲染。
+`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持姿态确定。会话默认使用 `kiln.DeviceAuto`：程序链接了 NSGo GPU 后端（`import _ "github.com/nsgo-dev/nsgo/gpu/headless"`）且机器有 GPU 时在 GPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
 
 ## 文档
 

@@ -27,14 +27,14 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 
 ## Features
 
-- **Headless CPU rendering**: Rasterize with MSAA, FXAA, HDR/OpenEXR AOVs, shading modes, overlays, panoramas and motion blur, preview 200k–1M triangle models rapidly with the multi-core `-fast` tile rasterizer, or run offline CPU path tracing with denoising, which shades the rasterizer's materials, textures, alpha, area lights and animated poses, and warns about the anisotropy and depth of field it cannot draw. Pass `-device gpu` or `auto` to render on the machine's GPU instead; `kiln preview` uses it by default.
+- **Headless CPU rendering**: Rasterize with MSAA, FXAA, HDR/OpenEXR AOVs, shading modes, overlays, panoramas and motion blur, preview 200k–1M triangle models rapidly with the multi-core `-fast` tile rasterizer, or run offline CPU path tracing with denoising, which shades the rasterizer's materials, textures, alpha, area lights and animated poses, and warns about the anisotropy and depth of field it cannot draw. Every render command defaults to `-device auto`, which renders on the machine's GPU when there is one; pass `-device cpu` for bit-exact output.
 - **Line-accurate diagnostics**: Catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Declarative SDF sculpting**: Extract watertight organic or hard-surface meshes from `*.sculpt.yaml` with smooth blends, sharp creases, detail layers, texture baking, auto-skinning and shape keys written as named morph targets.
 - **Reference comparison and fitting**: Measure orthographic silhouettes of scenes, sculpts, CAD models, hybrid assemblies and `.glb`/`.obj`/`.stl` assets against `*.reference.yaml` or direct `-ref-front`/`-ref-side` images, and fit sculpt or CAD parameters with bounded deterministic search, for a sculpt deriving what to vary from the mismatched regions (`compare -suggest`, `fit -auto`).
 - **Asset pipeline**: Scaffold projects, bake lightmaps, high-to-low PBR maps and spritesheets, synthesize procedural PBR textures, assemble hybrid sculpt + CAD assets, run mesh modifiers and LOD chains, retarget humanoid animation clips between rigs, preview materials, import `.glb`, `.obj` and `.stl`, and export those or `.3mf` for printing and `.step` assemblies of B-rep solids with exact cylinders, cones, spheres and tori for CAD.
 - **2D scenes and game sprites**: Render NSGo Game 2D scenes (sprite layers, tilemaps, 2D cameras and timelines) with line-accurate diagnostics, and bake 3D assets into tightly framed spritesheets, optionally as pixel art with palettes, dithering and outlines, trimmed or as TexturePacker atlases, rendering cells in parallel.
 - **Free asset libraries**: Search Poly Haven, ambientCG, Sketchfab, Poly Pizza, the Smithsonian, NASA, Objaverse and Gazebo Fuel for CC0, CC-BY and public-domain models, materials and HDRIs, and download them with their licence, credit and file hashes, ready to import, assign or use as a sky.
-- **Embeddable Go library**: Load scenes or standalone models and render deterministic `*image.RGBA` frames directly from Go via `pkg/kiln`.
+- **Embeddable Go library**: Load scenes or standalone models and render `*image.RGBA` frames directly from Go via `pkg/kiln`.
 
 ## Install
 
@@ -83,7 +83,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `mcp` | Serve `check`, `inspect`, `build`, `render`, `views` and `compare` as MCP tools over stdio. |
 | `spec`, `schema` | Print a compact language reference or the JSON Schema of kiln's `cad`, `sculpt`, `assembly` and `reference` files or NSGo Game's `scene`, `material`, `animation` and `cutscene` files. |
 
-`check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
+`check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. With `-device cpu`, output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
 
 For a person to look at what an agent just wrote, `kiln preview` opens it in the `kiln-preview` window, or switches the window that is already open to it and brings that window to the front; the window reloads the asset whenever its files change. `-new-window` opens another window instead.
 
@@ -124,7 +124,7 @@ cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
 img, stats, err := sess.Render(cam)
 ```
 
-`pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps rendering deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls.
+`pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps poses deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls. Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the program links an NSGo GPU backend (`import _ "github.com/nsgo-dev/nsgo/gpu/headless"`) and the machine has one; set `Device: kiln.DeviceCPU` for bit-exact pixels.
 
 ## Documentation
 

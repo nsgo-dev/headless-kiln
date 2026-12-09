@@ -38,7 +38,7 @@ func TestMotionBlurCLI(t *testing.T) {
 
 	// Render spinning crate at t=0.1s with -motion-blur 1 vs -motion-blur 8 -shutter 1.0.
 	out1 := filepath.Join(t.TempDir(), "mb1.png")
-	code, stdout1, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-t", "0.1", "-fps", "12", "-size", "64x36", "-motion-blur", "1", "-o", out1, "-json")
+	code, stdout1, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-t", "0.1", "-fps", "12", "-size", "64x36", "-motion-blur", "1", "-device", "cpu", "-o", out1, "-json")
 	if code != ExitOK {
 		t.Fatalf("mb1: exit %d, stderr=%s", code, stderr)
 	}
@@ -49,7 +49,7 @@ func TestMotionBlurCLI(t *testing.T) {
 	}
 
 	out8 := filepath.Join(t.TempDir(), "mb8.png")
-	code, stdout8, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-t", "0.1", "-fps", "12", "-size", "64x36", "-motion-blur", "8", "-shutter", "1.0", "-o", out8, "-json")
+	code, stdout8, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-t", "0.1", "-fps", "12", "-size", "64x36", "-motion-blur", "8", "-shutter", "1.0", "-device", "cpu", "-o", out8, "-json")
 	if code != ExitOK {
 		t.Fatalf("mb8: exit %d, stderr=%s", code, stderr)
 	}
@@ -64,7 +64,7 @@ func TestMotionBlurCLI(t *testing.T) {
 
 	// Determinism check across two runs.
 	out8b := filepath.Join(t.TempDir(), "mb8b.png")
-	code, stdout8b, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-t", "0.1", "-fps", "12", "-size", "64x36", "-motion-blur", "8", "-shutter", "1.0", "-o", out8b, "-json")
+	code, stdout8b, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-t", "0.1", "-fps", "12", "-size", "64x36", "-motion-blur", "8", "-shutter", "1.0", "-device", "cpu", "-o", out8b, "-json")
 	if code != ExitOK {
 		t.Fatalf("mb8b: exit %d, stderr=%s", code, stderr)
 	}
@@ -88,7 +88,7 @@ func TestMotionBlurCLI(t *testing.T) {
 
 	// Frames with -motion-blur records motionBlur and shutter in manifest.json.
 	fdir := t.TempDir()
-	code, _, stderr = runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "8", "-size", "32x18", "-motion-blur", "4", "-shutter", "0.75", "-o", fdir)
+	code, _, stderr = runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "8", "-size", "32x18", "-motion-blur", "4", "-shutter", "0.75", "-device", "cpu", "-o", fdir)
 	if code != ExitOK {
 		t.Fatalf("frames mb: exit %d, stderr=%s", code, stderr)
 	}
@@ -150,11 +150,11 @@ tracks:
 `)
 	outS1 := filepath.Join(t.TempDir(), "s1.png")
 	outS8 := filepath.Join(t.TempDir(), "s8.png")
-	code, st1, stderr := runCapture(t, "render", staticScene, "-anim", staticCut, "-t", "0.25", "-fps", "10", "-size", "32x18", "-motion-blur", "1", "-o", outS1, "-json")
+	code, st1, stderr := runCapture(t, "render", staticScene, "-anim", staticCut, "-t", "0.25", "-fps", "10", "-size", "32x18", "-motion-blur", "1", "-device", "cpu", "-o", outS1, "-json")
 	if code != ExitOK {
 		t.Fatalf("static mb1: exit %d, stderr=%s", code, stderr)
 	}
-	code, st8, stderr := runCapture(t, "render", staticScene, "-anim", staticCut, "-t", "0.25", "-fps", "10", "-size", "32x18", "-motion-blur", "8", "-o", outS8, "-json")
+	code, st8, stderr := runCapture(t, "render", staticScene, "-anim", staticCut, "-t", "0.25", "-fps", "10", "-size", "32x18", "-motion-blur", "8", "-device", "cpu", "-o", outS8, "-json")
 	if code != ExitOK {
 		t.Fatalf("static mb8: exit %d, stderr=%s", code, stderr)
 	}
@@ -186,11 +186,11 @@ tracks:
 `)
 	outP1 := filepath.Join(t.TempDir(), "p1.png")
 	outP6 := filepath.Join(t.TempDir(), "p6.png")
-	code, sp1, stderr := runCapture(t, "render", staticScene, "-anim", panCut, "-t", "0.25", "-fps", "6", "-size", "32x18", "-motion-blur", "1", "-o", outP1, "-json")
+	code, sp1, stderr := runCapture(t, "render", staticScene, "-anim", panCut, "-t", "0.25", "-fps", "6", "-size", "32x18", "-motion-blur", "1", "-device", "cpu", "-o", outP1, "-json")
 	if code != ExitOK {
 		t.Fatalf("pan mb1: exit %d, stderr=%s", code, stderr)
 	}
-	code, sp6, stderr := runCapture(t, "render", staticScene, "-anim", panCut, "-t", "0.25", "-fps", "6", "-size", "32x18", "-motion-blur", "6", "-shutter", "1.0", "-o", outP6, "-json")
+	code, sp6, stderr := runCapture(t, "render", staticScene, "-anim", panCut, "-t", "0.25", "-fps", "6", "-size", "32x18", "-motion-blur", "6", "-shutter", "1.0", "-device", "cpu", "-o", outP6, "-json")
 	if code != ExitOK {
 		t.Fatalf("pan mb6: exit %d, stderr=%s", code, stderr)
 	}
@@ -243,7 +243,7 @@ layers:
 	// Explicit fov emits panorama-fov-ignored warning and renders deterministically.
 	out1 := filepath.Join(t.TempDir(), "p1.png")
 	out2 := filepath.Join(t.TempDir(), "p2.png")
-	code, stdout1, stderr := runCapture(t, "render", scenePath, "-panorama", "equirect", "-size", "64x32", "-o", out1, "-json")
+	code, stdout1, stderr := runCapture(t, "render", scenePath, "-panorama", "equirect", "-size", "64x32", "-device", "cpu", "-o", out1, "-json")
 	if code != ExitOK {
 		t.Fatalf("pano render: exit %d, stderr=%s", code, stderr)
 	}
@@ -255,7 +255,7 @@ layers:
 	if !hasDiagCode(doc1.Diagnostics, diag.CodePanoramaFOVIgnored) {
 		t.Errorf("expected %s warning, got %+v", diag.CodePanoramaFOVIgnored, doc1.Diagnostics)
 	}
-	code, stdout2, _ := runCapture(t, "render", scenePath, "-panorama", "equirect", "-size", "64x32", "-o", out2, "-json")
+	code, stdout2, _ := runCapture(t, "render", scenePath, "-panorama", "equirect", "-size", "64x32", "-device", "cpu", "-o", out2, "-json")
 	if code != ExitOK {
 		t.Fatalf("pano render 2: exit %d", code)
 	}
@@ -283,7 +283,7 @@ layers:
         mesh: box
 `)
 	orthoOut := filepath.Join(t.TempDir(), "ortho.png")
-	code, stdoutO, _ := runCapture(t, "render", orthoScene, "-panorama", "equirect", "-size", "64x32", "-o", orthoOut, "-json")
+	code, stdoutO, _ := runCapture(t, "render", orthoScene, "-panorama", "equirect", "-size", "64x32", "-device", "cpu", "-o", orthoOut, "-json")
 	if code != ExitFailed {
 		t.Fatalf("ortho panorama exit %d, want ExitFailed", code)
 	}
@@ -298,7 +298,7 @@ layers:
 
 	// frames -anim -panorama equirect records panorama in manifest.json.
 	fdir := t.TempDir()
-	code, _, stderr = runCapture(t, "frames", filepath.Join("testdata", "spin.scene.yaml"), "-anim", filepath.Join("testdata", "spin.cutscene.yaml"), "-fps", "4", "-size", "64x32", "-panorama", "equirect", "-o", fdir)
+	code, _, stderr = runCapture(t, "frames", filepath.Join("testdata", "spin.scene.yaml"), "-anim", filepath.Join("testdata", "spin.cutscene.yaml"), "-fps", "4", "-size", "64x32", "-panorama", "equirect", "-device", "cpu", "-o", fdir)
 	if code != ExitOK {
 		t.Fatalf("frames panorama: exit %d, stderr=%s", code, stderr)
 	}
@@ -336,7 +336,7 @@ func TestRenderFlagsCLI(t *testing.T) {
 		t.Errorf("-fxaa yes: exit %d, want ExitUsage", code)
 	}
 	outFX := filepath.Join(t.TempDir(), "fx.png")
-	code, stdoutFX, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-fxaa", "on", "-fog-shadow-samples", "6", "-transparent", "-o", outFX, "-json")
+	code, stdoutFX, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-fxaa", "on", "-fog-shadow-samples", "6", "-transparent", "-device", "cpu", "-o", outFX, "-json")
 	if code != ExitOK {
 		t.Fatalf("render fx+transparent: exit %d, stderr=%s", code, stderr)
 	}
@@ -381,7 +381,7 @@ layers:
 
 	// #25: frames -format png16 -gif writes 16-bit PNGs and GIF, recording format: png16 in manifest.json.
 	p16dir := t.TempDir()
-	code, _, stderr = runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "4", "-size", "32x18", "-format", "png16", "-gif", "-o", p16dir)
+	code, _, stderr = runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "4", "-size", "32x18", "-format", "png16", "-gif", "-device", "cpu", "-o", p16dir)
 	if code != ExitOK {
 		t.Fatalf("frames png16 -gif: exit %d, stderr=%s", code, stderr)
 	}

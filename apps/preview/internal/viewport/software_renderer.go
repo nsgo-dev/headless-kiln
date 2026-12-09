@@ -96,6 +96,7 @@ func (r *SoftwareRenderer) Render(cam *scene3d.Camera, rev uint64, w, h int, opt
 			MSAA:    1,
 			FXAA:    kiln.FXAAOff,
 			Shading: wantShading,
+			Device:  kiln.DeviceCPU,
 		})
 		if err != nil {
 			return nil, 0, err

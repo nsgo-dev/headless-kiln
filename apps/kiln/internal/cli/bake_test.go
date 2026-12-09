@@ -66,7 +66,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 
 	// Render before bake.
 	outBefore := filepath.Join(t.TempDir(), "before.png")
-	code, stdout, stderr := runCapture(t, "render", scenePath, "-size", "64x36", "-o", outBefore, "-json")
+	code, stdout, stderr := runCapture(t, "render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outBefore, "-json")
 	if code != ExitOK {
 		t.Fatalf("render before bake: exit %d, stderr=%s", code, stderr)
 	}
@@ -122,7 +122,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 
 	// Render after bake: auto-loads room.lightmaps.yaml beside room.scene.yaml without lightmaps: field!
 	outAfter := filepath.Join(t.TempDir(), "after.png")
-	code, stdout, stderr = runCapture(t, "render", scenePath, "-size", "64x36", "-o", outAfter, "-json")
+	code, stdout, stderr = runCapture(t, "render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outAfter, "-json")
 	if code != ExitOK {
 		t.Fatalf("render after bake: exit %d, stderr=%s", code, stderr)
 	}
@@ -263,7 +263,7 @@ layers:
 	}
 
 	outBefore := filepath.Join(t.TempDir(), "before.png")
-	code, _, stderr := runCapture(t, "render", scenePath, "-size", "64x36", "-o", outBefore)
+	code, _, stderr := runCapture(t, "render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outBefore)
 	if code != ExitOK {
 		t.Fatalf("render before: %s", stderr)
 	}
@@ -275,7 +275,7 @@ layers:
 	}
 
 	outAfter := filepath.Join(t.TempDir(), "after.png")
-	code, _, stderr = runCapture(t, "render", scenePath, "-size", "64x36", "-o", outAfter)
+	code, _, stderr = runCapture(t, "render", scenePath, "-size", "64x36", "-device", "cpu", "-o", outAfter)
 	if code != ExitOK {
 		t.Fatalf("render after: %s", stderr)
 	}

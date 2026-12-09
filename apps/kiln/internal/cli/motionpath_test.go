@@ -39,15 +39,15 @@ func TestMotionPathCLI(t *testing.T) {
 	outPlain := filepath.Join(t.TempDir(), "plain.png")
 	outPath1 := filepath.Join(t.TempDir(), "path1.png")
 	outPath2 := filepath.Join(t.TempDir(), "path2.png")
-	code, stPlain, stderr := runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-size", "240x135", "-o", outPlain, "-json")
+	code, stPlain, stderr := runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-size", "240x135", "-device", "cpu", "-o", outPlain, "-json")
 	if code != ExitOK {
 		t.Fatalf("pedal plain: exit %d, stderr=%s", code, stderr)
 	}
-	code, stPath1, stderr := runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-motion-path", "pedal_r_foot", "-size", "240x135", "-o", outPath1, "-json")
+	code, stPath1, stderr := runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-motion-path", "pedal_r_foot", "-size", "240x135", "-device", "cpu", "-o", outPath1, "-json")
 	if code != ExitOK {
 		t.Fatalf("pedal path1: exit %d, stderr=%s", code, stderr)
 	}
-	code, stPath2, stderr := runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-motion-path", "pedal_r_foot", "-size", "240x135", "-o", outPath2, "-json")
+	code, stPath2, stderr := runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-motion-path", "pedal_r_foot", "-size", "240x135", "-device", "cpu", "-o", outPath2, "-json")
 	if code != ExitOK {
 		t.Fatalf("pedal path2: exit %d, stderr=%s", code, stderr)
 	}
@@ -67,7 +67,7 @@ func TestMotionPathCLI(t *testing.T) {
 
 	// Tiny golden at 64x36 for cross-arch regression check.
 	outGold := filepath.Join(t.TempDir(), "gold.png")
-	code, _, stderr = runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-motion-path", "pedal_r_foot", "-size", "64x36", "-o", outGold)
+	code, _, stderr = runCapture(t, "render", pedalScene, "-anim", pedalCut, "-loop", "-frame", "7", "-motion-path", "pedal_r_foot", "-size", "64x36", "-device", "cpu", "-o", outGold)
 	if code != ExitOK {
 		t.Fatalf("pedal gold: exit %d, stderr=%s", code, stderr)
 	}
@@ -130,10 +130,10 @@ tracks:
 	// At fps=4 on 1s: frames 1..4 are at t=0, 0.25, 0.5, 0.75.
 	outOpen := filepath.Join(t.TempDir(), "open.png")
 	outClosed := filepath.Join(t.TempDir(), "closed.png")
-	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", slideCut, "-fps", "4", "-frame", "2", "-motion-path", "mover", "-size", "120x90", "-o", outOpen); code != ExitOK {
+	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", slideCut, "-fps", "4", "-frame", "2", "-motion-path", "mover", "-size", "120x90", "-device", "cpu", "-o", outOpen); code != ExitOK {
 		t.Fatalf("slide open: exit %d, stderr=%s", code, stderr)
 	}
-	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", slideCut, "-fps", "4", "-loop", "-frame", "2", "-motion-path", "mover", "-size", "120x90", "-o", outClosed); code != ExitOK {
+	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", slideCut, "-fps", "4", "-loop", "-frame", "2", "-motion-path", "mover", "-size", "120x90", "-device", "cpu", "-o", outClosed); code != ExitOK {
 		t.Fatalf("slide closed: exit %d, stderr=%s", code, stderr)
 	}
 	imgOpen := decodePNGFile(t, outOpen)
@@ -166,7 +166,7 @@ tracks:
 
 	// -ss 2 vs -ss 1: identical overlay line width (same count of col0 pixels on the closing segment strip).
 	outSS2 := filepath.Join(t.TempDir(), "closed_ss2.png")
-	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", slideCut, "-fps", "4", "-loop", "-frame", "2", "-motion-path", "mover", "-size", "120x90", "-ss", "2", "-o", outSS2); code != ExitOK {
+	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", slideCut, "-fps", "4", "-loop", "-frame", "2", "-motion-path", "mover", "-size", "120x90", "-ss", "2", "-device", "cpu", "-o", outSS2); code != ExitOK {
 		t.Fatalf("slide ss2: exit %d, stderr=%s", code, stderr)
 	}
 	imgSS2 := decodePNGFile(t, outSS2)
@@ -212,7 +212,7 @@ tracks:
         toLookAt: [0, 0, 0]
 `)
 	fdir := t.TempDir()
-	if code, _, stderr := runCapture(t, "frames", slideScene, "-anim", camCut, "-fps", "6", "-motion-path", "mover", "-size", "80x60", "-o", fdir); code != ExitOK {
+	if code, _, stderr := runCapture(t, "frames", slideScene, "-anim", camCut, "-fps", "6", "-motion-path", "mover", "-size", "80x60", "-device", "cpu", "-o", fdir); code != ExitOK {
 		t.Fatalf("frames moving cam: exit %d, stderr=%s", code, stderr)
 	}
 	mdata, err := os.ReadFile(filepath.Join(fdir, "manifest.json"))
@@ -264,7 +264,7 @@ tracks:
         animation: behind.animation.yaml
 `)
 	outBehind := filepath.Join(t.TempDir(), "behind.png")
-	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", behindCut, "-fps", "6", "-frame", "1", "-motion-path", "mover", "-size", "32x18", "-o", outBehind); code != ExitOK {
+	if code, _, stderr := runCapture(t, "render", slideScene, "-anim", behindCut, "-fps", "6", "-frame", "1", "-motion-path", "mover", "-size", "32x18", "-device", "cpu", "-o", outBehind); code != ExitOK {
 		t.Fatalf("behind camera: exit %d, stderr=%s", code, stderr)
 	}
 	imgBehind := decodePNGFile(t, outBehind)
