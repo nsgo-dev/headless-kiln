@@ -481,7 +481,9 @@ func loadRawModelAsset(modelPath string) (*scene.Scene, []diag.Diagnostic, error
 	stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 	id := sanitizeAssetID(stem)
 	wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", id, id, filepath.Base(absModel))
-	return scene.LoadBytes(filepath.Join(mDir, "_kiln_asset_model.scene.yaml"), []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+	wrapper := filepath.Join(mDir, "_kiln_asset_model.scene.yaml")
+	sc, ds, err := scene.LoadBytes(wrapper, []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+	return sc, scene.WrappedModelDiagnostics(wrapper, modelPath, ds), err
 }
 
 // prepareAssetScene equips a compiled sculpt, CAD, or assembly scene with a

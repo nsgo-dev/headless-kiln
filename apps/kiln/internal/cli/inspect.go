@@ -24,7 +24,7 @@ import (
 // inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.
 var inspectCommand = &command{
 	name:    "inspect",
-	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
 	summary: "Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render",
 	define:  defineInspect,
 }
@@ -32,8 +32,8 @@ var inspectCommand = &command{
 // checkCommand runs every check that needs no rendering and reports only the findings.
 var checkCommand = &command{
 	name:    "check",
-	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>",
-	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's clearances and walls, and print the findings; exit 1 on any error",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances and walls, and print the findings; exit 1 on any error",
 	define:  defineCheck,
 }
 

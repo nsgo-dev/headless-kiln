@@ -396,10 +396,11 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, []diag.Diagnostic, bool, error) {
-	sc, field, _, sdiags, err := compileSculptFile(srcPath)
-	if sc == nil || err != nil {
+	cs, sdiags, err := compileSculptFile(srcPath)
+	if cs == nil || err != nil {
 		return nil, sdiags, false, err
 	}
+	sc, field := cs.sc, cs.field
 
 	needUV := part.BakePBR || part.Material != ""
 	atlasSize := part.TexSize

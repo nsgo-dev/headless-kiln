@@ -201,20 +201,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			wt := p.Topology.Watertight
 			if t, ok := doc.Topology[p.Name]; ok && !t.Watertight {
 				wt = false
-				if p.Topology.Watertight {
-					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-						Severity: diag.Error,
-						Code:     diag.CodeCADNonManifold,
-						Stage:    diag.StageCAD,
-						File:     inPath,
-						Line:     p.Span.Line,
-						Column:   p.Span.Col,
-						Object:   p.Name,
-						Message: fmt.Sprintf("part %q is not watertight once exported (boundary=%d, nonManifold=%d): vertices closer than 0.01 mm merge in the exported mesh",
-							p.Name, t.BoundaryEdges, t.NonManifoldEdges),
-						Fix: "remove features thinner than 0.01 mm, or check the units",
-					})
-				}
+			}
+			if d, ok := cadExportLeakDiagnostic(inPath, p, doc.Topology); ok {
+				doc.Diagnostics = append(doc.Diagnostics, d)
 			}
 			exportedWatertight[p.Name] = wt
 			doc.Watertight = doc.Watertight && wt
@@ -402,4 +391,24 @@ func sceneSurface(s *cad.Surface) scene.Surface {
 	}[s.Kind]
 	v := func(p cad.Vec3) [3]float64 { return [3]float64{p.X, p.Y, p.Z} }
 	return scene.Surface{Kind: kind, Origin: v(s.Origin), Axis: v(s.Axis), Ref: v(s.Ref), Radius: s.Radius, Minor: s.Minor, Slope: s.Slope}
+}
+
+// cadExportLeakDiagnostic reports a part that compiled watertight but is not once exported, with topo the exported mesh's topology.
+func cadExportLeakDiagnostic(inPath string, p cad.CompiledPart, topo map[string]scene.TopologyInfo) (diag.Diagnostic, bool) {
+	t, ok := topo[p.Name]
+	if !ok || t.Watertight || !p.Topology.Watertight {
+		return diag.Diagnostic{}, false
+	}
+	return diag.Diagnostic{
+		Severity: diag.Error,
+		Code:     diag.CodeCADNonManifold,
+		Stage:    diag.StageCAD,
+		File:     inPath,
+		Line:     p.Span.Line,
+		Column:   p.Span.Col,
+		Object:   p.Name,
+		Message: fmt.Sprintf("part %q is not watertight once exported (boundary=%d, nonManifold=%d): vertices closer than 0.01 mm merge in the exported mesh",
+			p.Name, t.BoundaryEdges, t.NonManifoldEdges),
+		Fix: "remove features thinner than 0.01 mm, or check the units",
+	}, true
 }

@@ -178,6 +178,8 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		if studio {
 			defer scene.ApplyStudioLighting(in.sc.Built)()
 		}
+		blank := blankRenders{lit: litShading(shading)}
+		doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, shading, studio)...)
 		if in.clip != nil {
 			t, err := c.poseTime(in.clip)
 			if err != nil {
@@ -246,6 +248,9 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			cp := image.NewRGBA(img.Bounds())
 			copy(cp.Pix, img.Pix)
+			if ferr == nil {
+				blank.add(0, v, cp)
+			}
 			if wireframe {
 				render.DrawWireframe(cp, in.sc.Built, cam, render.WireframeOptions{Color: wireCol})
 			}
@@ -274,6 +279,8 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
+		doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
+		diag.Sort(doc.Diagnostics)
 		sheet := media.LabeledSheet(tiles, labels, cols)
 		if err := writePNGFile(out, sheet); err != nil {
 			return err
