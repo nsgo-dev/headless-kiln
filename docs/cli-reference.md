@@ -685,7 +685,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 Report the built scene's counts, bounds, camera, lights, islands and, with -anim, its animation over every frame, with every diagnostic, and measure clearances, sections and wall thickness of a scene or model; CPU only unless -render.
 
 ```sh
-kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
 ```
 
 | Flag | Default | Description |
@@ -737,10 +737,10 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 
 ## kiln check
 
-Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's clearances and walls, and print the findings; exit 1 on any error.
+Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances and walls, and print the findings; exit 1 on any error.
 
 ```sh
-kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml>
+kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
 ```
 
 | Flag | Default | Description |
