@@ -62,6 +62,14 @@ func compileSculptBones(doc *SculptDoc, frames *sculptFrames) ([]sculptBone, map
 			}
 			parent = pi
 		}
+		alongBone := false
+		switch strings.ToLower(strings.TrimSpace(b.Orient)) {
+		case "", "world":
+		case "bone":
+			alongBone = true
+		default:
+			return nil, nil, sculptFieldErr(field("orient"), "unknown orient %q (want world or bone)", b.Orient)
+		}
 		head, tail := b.Head, b.Tail
 		xf, err := frames.xform(field("frame"), b.Frame)
 		if err != nil {
@@ -71,7 +79,7 @@ func compileSculptBones(doc *SculptDoc, frames *sculptFrames) ([]sculptBone, map
 			head, tail = xf.point(head), xf.point(tail)
 		}
 		byName[name] = len(bones)
-		bones = append(bones, sculptBone{name: name, parent: parent, head: head, tail: tail})
+		bones = append(bones, sculptBone{name: name, parent: parent, head: head, tail: tail, alongBone: alongBone})
 	}
 	return bones, byName, nil
 }
@@ -94,7 +102,7 @@ type SculptSkin struct {
 	MaxInfluences int
 }
 
-// SkinSculpt binds sc, a sculpt wrapped by WrapSculptAsScene and painted by PaintSculpt (so its parts are final), to the bones of f, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). It adds one joint node per bone under the root node, in the bones' hierarchy, each at toWorld applied to its head with identity rotation and unit scale (so IK, which needs uniform scale, can turn it), builds a glTF-style skin whose inverse bind matrices invert the joints' rest world matrices (the mesh stays in the root's identity space, so every joint matrix is the identity at rest), and gives every part one set of four influences per vertex, evaluated at the vertex's sculpt-space position (see SculptField.boneWeights).
+// SkinSculpt binds sc, a sculpt wrapped by WrapSculptAsScene and painted by PaintSculpt (so its parts are final), to the bones of f, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). It adds one joint node per bone under the root node, in the bones' hierarchy, each at toWorld applied to its head with unit scale (so IK, which needs uniform scale, can turn it) and a rest rotation that is the identity, or boneRestRotation for a bone with orient: bone, builds a glTF-style skin whose inverse bind matrices invert the joints' rest world matrices (the mesh stays in the root's identity space, so every joint matrix is the identity at rest), and gives every part one set of four influences per vertex, evaluated at the vertex's sculpt-space position (see SculptField.boneWeights).
 func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, error) {
 	var out SculptSkin
 	if !f.HasBones() {
@@ -116,14 +124,21 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 
 	joints := make([]*scene3d.Node, len(f.bones))
 	world := make([]math3d.Vec3, len(f.bones))
+	rest := make([]math3d.Quat, len(f.bones))
 	for i, bn := range f.bones {
 		world[i] = toWorld.TransformPoint(vec3f(bn.head))
+		rest[i] = math3d.QuatIdentity()
+		if bn.alongBone {
+			rest[i] = boneRestRotation(toWorld.TransformPoint(vec3f(bn.tail)).Sub(world[i]))
+		}
 		n := scene3d.NewNode(bn.name)
-		parent, local := root, world[i]
+		parent, local, rot := root, world[i], rest[i]
 		if bn.parent >= 0 {
-			parent, local = joints[bn.parent], world[i].Sub(world[bn.parent])
+			inv := rest[bn.parent].Conj()
+			parent, local, rot = joints[bn.parent], inv.RotateVec3(world[i].Sub(world[bn.parent])), inv.Mul(rest[i]).Norm()
 		}
 		n.SetPosition(local)
+		n.SetRotation(rot)
 		if err := parent.AddChild(n); err != nil {
 			return out, err
 		}
@@ -173,6 +188,22 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 		p.Skin = ps
 	}
 	return out, nil
+}
+
+// boneRestRotation is the rest rotation of a joint with orient: bone pointing along dir: its +Y runs along the bone and its +Z faces the sculpt's +Z (its front) as nearly as the bone allows, or +Y for a bone within about 8 degrees of the Z axis, so a positive rotX swings a limb toward the front rather than twisting it about its length, whichever way it points.
+func boneRestRotation(dir math3d.Vec3) math3d.Quat {
+	y := dir.Norm()
+	ref := math3d.Vec3{Z: 1}
+	if math.Abs(float64(y.Z)) > 0.99 {
+		ref = math3d.Vec3{Y: 1}
+	}
+	z := ref.Sub(y.Scale(ref.Dot(y))).Norm()
+	x := y.Cross(z)
+	var m math3d.Mat3
+	m[0], m[1], m[2] = x.X, x.Y, x.Z
+	m[3], m[4], m[5] = y.X, y.Y, y.Z
+	m[6], m[7], m[8] = z.X, z.Y, z.Z
+	return math3d.QuatFromMat3(m).Norm()
 }
 
 func vec3f(v [3]float64) math3d.Vec3 {
