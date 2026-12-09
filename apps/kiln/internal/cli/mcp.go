@@ -194,7 +194,7 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 			return nil, fmt.Errorf("dir %q is not a directory", dir)
 		}
 	}
-	file := in.Path
+	file, renamed := in.Path, false
 	if in.Text != "" {
 		if file == "" {
 			if t.name == "build" {
@@ -219,7 +219,12 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 		if err != nil {
 			return nil, err
 		}
-		defer os.Remove(filepath.Join(dir, written))
+		if filepath.IsAbs(written) {
+			defer os.Remove(written)
+		} else {
+			defer os.Remove(filepath.Join(dir, written))
+		}
+		renamed = filepath.Base(written) != filepath.Base(file)
 		file, in.Path = written, file
 	} else if file == "" {
 		return nil, errors.New("give path or text")
@@ -235,7 +240,7 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 	if err != nil {
 		return nil, err
 	}
-	if file != in.Path {
+	if renamed {
 		// The inline text sat under another name; report it under the name the call gave.
 		stdout = bytes.ReplaceAll(stdout, jsonString(file), jsonString(in.Path))
 	}
