@@ -25,6 +25,16 @@ type SculptDetail struct {
 	Layer      string        `yaml:"layer"`      // mesh (default, or both): the meshed surface moves; normal: only the baked normal map carries it
 	Region     *SculptRegion `yaml:"region"`     // optional mask, 1 inside the shape
 	Falloff    *float64      `yaml:"falloff"`    // metres, the region's edge width; defaults to Scale, and needs Region
+	// Flow aligns the pattern with a direction field instead of the frame's axes: noise and cellular patterns stretch Stretch times along it, and stripes change along it.
+	Flow    *SculptFlow `yaml:"flow"`
+	Stretch *float64    `yaml:"stretch"` // fbm, ridged, voronoi and cracks with flow only: 1..16, default 4
+}
+
+// SculptFlow is the direction field a detail layer follows, exactly one of: Tube, the centre line of the tube primitive the layer belongs to; Axis, a fixed direction; Toward, the direction toward a point. Axis and Toward are in the frame the layer is evaluated in.
+type SculptFlow struct {
+	Tube   bool        `yaml:"tube"`
+	Axis   *[3]float64 `yaml:"axis"`
+	Toward *[3]float64 `yaml:"toward"`
 }
 
 // SculptRegion is the shape a detail layer is masked to: a sphere, ellipsoid, capsule or box with the keys a primitive of that shape takes, in the frame the layer is evaluated in.
@@ -53,6 +63,20 @@ const (
 	detailCracks
 )
 
+// Flow kinds of a detail layer.
+const (
+	flowNone = iota
+	flowAxis
+	flowToward
+	flowTube
+)
+
+// Limits and defaults of a flow's stretch.
+const (
+	sculptFlowMaxStretch     = 16
+	sculptFlowDefaultStretch = 4
+)
+
 // sculptDetailMaxOctaves is the most octaves an fbm, ridged, voronoi or cracks layer sums.
 const sculptDetailMaxOctaves = 6
 
@@ -73,6 +97,13 @@ type detailLayer struct {
 	falloff    float64
 	// normal marks a layer: normal, which only the baked normal map carries (BakeSculptNormals).
 	normal bool
+	// flow is the direction field the pattern follows (flowNone for the frame's axes): fdir is a flowAxis's unit direction or a flowToward's point, fr a flowToward's reference radius, squash the inverse of the stretch along the flow, and tube a flowTube's centre line with arc, the length along it at each sub-segment's start, in sculpt units.
+	flow   uint8
+	fdir   [3]float64
+	fr     float64
+	squash float64
+	tube   *compiledTube
+	arc    []float64
 }
 
 // compiledDetail is the detail layers of one primitive or group and the frame they are evaluated in: a sculpt-space point p is at R^T (p - origin) / s in the frame, so a primitive's detail moves, turns and scales with it (and with its repeat copy); a mirrored primitive is displaced once after the hard union with its reflection, at the point folded onto its own side of the plane (primDistanceSegs), so the reflection carries exactly the reflected detail. A group's frame is sculpt space itself, with the noise point folded to |p| on fold, the document's mirror axis (-1 for none), so a mirrored sculpt keeps a symmetric surface. amp is the most the mesh layers can move the surface in sculpt units, s times the sum of their amplitudes, and allAmp the same over every layer, the normal layers included.
@@ -130,7 +161,7 @@ func (c *compiledDetail) displace(d, x, y, z float64, normals bool) float64 {
 				m = 1 - t*t*(3-2*t)
 			}
 		}
-		sum += l.amp * m * l.value(lp)
+		sum += l.amp * m * l.at(lp, x, y, z, c.s)
 	}
 	return d - c.s*sum
 }
@@ -158,12 +189,24 @@ func (c *compiledDetail) reach(x, y, z, r float64, normals bool) float64 {
 	return a * c.s
 }
 
-// value is the layer's pattern at the frame point p, clamped to [-1, 1].
-func (l *detailLayer) value(p [3]float64) float64 {
+// value is the layer's pattern at the frame point p without a flow, clamped to [-1, 1].
+func (l *detailLayer) value(p [3]float64) float64 { return l.pattern(p, dot3(p, l.dir)) }
+
+// at is the layer's pattern at the frame point lp, which is (x, y, z) in sculpt space and s the frame's scale, through its flow when it has one.
+func (l *detailLayer) at(lp [3]float64, x, y, z, s float64) float64 {
+	if l.flow == flowNone {
+		return l.value(lp)
+	}
+	q, along := l.flowMap(lp, x, y, z, s)
+	return l.pattern(q, along)
+}
+
+// pattern is the layer's pattern at the noise point p, or for stripes at the position along their direction, clamped to [-1, 1].
+func (l *detailLayer) pattern(p [3]float64, along float64) float64 {
 	var n float64
 	switch l.kind {
 	case detailStripes:
-		n = math.Sin(2 * math.Pi * dot3(p, l.dir) * l.inv)
+		n = math.Sin(2 * math.Pi * along * l.inv)
 		if l.ridge {
 			n = 1 - 2*math.Abs(n)
 		}
@@ -184,6 +227,45 @@ func (l *detailLayer) value(p [3]float64) float64 {
 		n = -n
 	}
 	return n
+}
+
+// flowMap maps the frame point lp, (x, y, z) in sculpt space, into the coordinates the layer's flow gives it: the noise point q, whose distance along the flow is squashed by the stretch so the pattern stretches along it, and along, the position along the flow that stripes change with, both in frame units. An axis keeps the frame's coordinates and squashes the one along it. Toward a point, along is the distance to the point and q the direction to it scaled to the reference radius fr, plus the distance's change from fr squashed, so the pattern runs out from the point; within fr/4 of the point q stops at 4 times the distance, which keeps the map's slope at most 4. Along a tube, along is the length along its centre line to the point's projection on the nearest sub-segment, and q the point's offset from the centre line on the side vector and the binormal there, with along squashed.
+func (l *detailLayer) flowMap(lp [3]float64, x, y, z, s float64) ([3]float64, float64) {
+	switch l.flow {
+	case flowAxis:
+		u := dot3(lp, l.fdir)
+		return vec3Add(lp, scale3(l.fdir, (l.squash-1)*u)), u
+	case flowToward:
+		v := sub3(lp, l.fdir)
+		r := norm3(v)
+		if r < 1e-12 {
+			return l.fdir, 0
+		}
+		rho := min(l.fr+(r-l.fr)*l.squash, 4*r)
+		return vec3Add(l.fdir, scale3(v, rho/r)), r
+	}
+	t := l.tube
+	j := t.nearestSeg(x, y, z)
+	sg := &t.segs[j]
+	pa := [3]float64{x - sg.a[0], y - sg.a[1], z - sg.a[2]}
+	length := math.Sqrt(sg.b2)
+	var h float64
+	tan := [3]float64{1, 0, 0}
+	if length > 1e-12 {
+		tan = scale3(sg.ba, 1/length)
+		h = clampF64(dot3(pa, tan)/length, 0, 1)
+	}
+	o := sub3(pa, scale3(sg.ba, h))
+	side := vec3Add(sg.sa, scale3(sg.ds, h))
+	side = sub3(side, scale3(tan, dot3(side, tan)))
+	if n := norm3(side); n > 1e-12 {
+		side = scale3(side, 1/n)
+	} else {
+		side = defaultTubeUp(tan)
+	}
+	bin := cross3(tan, side)
+	u := (l.arc[j] + h*length) / s
+	return [3]float64{dot3(o, side) / s, dot3(o, bin) / s, u * l.squash}, u
 }
 
 // fbm is the sum over the octaves i of gain^i * perlin(lacunarity^i * p / scale), each octave on its own lattice seed, divided by the sum of gain^i.
@@ -346,8 +428,8 @@ type detailFrame struct {
 	fold    int
 }
 
-// compileDetail validates the detail layers ds written at base ("", "primitives[i]" or "groups[g]", a repeat copy's "primitives[i]#j") and compiles them into frame, offsetting every seed by seedOffset (a repeat copy's index, so the copies differ). It returns nil for no layers.
-func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset int64) (*compiledDetail, error) {
+// compileDetail validates the detail layers ds written at base ("", "primitives[i]" or "groups[g]", a repeat copy's "primitives[i]#j") and compiles them into frame, offsetting every seed by seedOffset (a repeat copy's index, so the copies differ); tube is the primitive's centre line when it is a tube, which a flow: {tube: true} follows, and nil otherwise. It returns nil for no layers.
+func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset int64, tube *compiledTube) (*compiledDetail, error) {
 	if len(ds) == 0 {
 		return nil, nil
 	}
@@ -425,12 +507,15 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 			if d.Gain != nil {
 				return nil, sculptFieldErrFix(field("gain"), "drop gain", "stripes have one wavelength, so they take no gain")
 			}
-			if d.Dir == nil {
-				return nil, sculptFieldErrFix(subPath(base, "detail", k), "set dir: [x, y, z], the direction the stripes vary along", "a stripes layer needs dir")
+			if d.Dir == nil && d.Flow == nil {
+				return nil, sculptFieldErrFix(subPath(base, "detail", k), "set dir: [x, y, z], the direction the stripes vary along, or a flow they change along", "a stripes layer needs dir or flow")
+			}
+			if d.Dir != nil && d.Flow != nil {
+				return nil, sculptFieldErrFix(field("dir"), "drop dir: with a flow, the stripes change along the flow", "a stripes layer takes dir or flow, not both")
 			}
 		} else {
 			if d.Dir != nil {
-				return nil, sculptFieldErrFix(field("dir"), "drop dir", "only stripes have a direction, not %s", strings.ToLower(strings.TrimSpace(d.Type)))
+				return nil, sculptFieldErrFix(field("dir"), "drop dir, or use flow to stretch the pattern along a direction", "only stripes have a direction, not %s", strings.ToLower(strings.TrimSpace(d.Type)))
 			}
 			if l.kind == detailFBM || l.kind == detailRidged {
 				l.octaves = 3
@@ -473,6 +558,9 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 		for i := range l.octaves {
 			l.seeds[i] = detailSeed(d.Seed+seedOffset, i)
 		}
+		if err := compileFlow(&l, d, field, tube); err != nil {
+			return nil, err
+		}
 		if d.Falloff != nil {
 			if err := checkFinite(field("falloff"), *d.Falloff); err != nil {
 				return nil, err
@@ -504,6 +592,87 @@ func compileDetail(base string, ds []SculptDetail, frame detailFrame, seedOffset
 	c.amp *= c.s
 	c.allAmp *= c.s
 	return c, nil
+}
+
+// compileFlow validates layer d's flow and stretch, written under field, and sets them on l; tube is the primitive's centre line when it is a tube.
+func compileFlow(l *detailLayer, d *SculptDetail, field func(string) string, tube *compiledTube) error {
+	if d.Stretch != nil {
+		if err := checkFinite(field("stretch"), *d.Stretch); err != nil {
+			return err
+		}
+		switch {
+		case d.Flow == nil:
+			return sculptFieldErrFix(field("stretch"), "drop stretch, or add the flow it stretches the pattern along", "stretch needs a flow to stretch along")
+		case l.kind == detailStripes:
+			return sculptFieldErrFix(field("stretch"), "drop stretch", "stripes along a flow change along it and have nothing to stretch")
+		case *d.Stretch < 1 || *d.Stretch > sculptFlowMaxStretch:
+			return sculptFieldErr(field("stretch"), "must be between 1 and %d, got %v", sculptFlowMaxStretch, *d.Stretch)
+		}
+	}
+	if d.Flow == nil {
+		return nil
+	}
+	fl := d.Flow
+	set := 0
+	for _, b := range []bool{fl.Tube, fl.Axis != nil, fl.Toward != nil} {
+		if b {
+			set++
+		}
+	}
+	if set != 1 {
+		return sculptFieldErrFix(field("flow"), "set one of tube: true, axis: [x, y, z] or toward: [x, y, z]", "a flow is exactly one of tube, axis and toward, got %d", set)
+	}
+	l.squash = 1.0 / sculptFlowDefaultStretch
+	if d.Stretch != nil {
+		l.squash = 1 / *d.Stretch
+	}
+	switch {
+	case fl.Tube:
+		if tube == nil {
+			return sculptFieldErrFix(field("flow")+".tube", "use axis or toward, or move the layer onto a tube primitive", "only a tube primitive's own detail can follow a tube's centre line")
+		}
+		l.flow, l.tube = flowTube, tube
+		l.arc = make([]float64, len(tube.segs))
+		acc := 0.0
+		for j := range tube.segs {
+			l.arc[j] = acc
+			acc += math.Sqrt(tube.segs[j].b2)
+		}
+	case fl.Axis != nil:
+		if err := checkFinite(field("flow")+".axis", fl.Axis[:]...); err != nil {
+			return err
+		}
+		n := norm3(*fl.Axis)
+		if n < 1e-12 {
+			return sculptFieldErr(field("flow")+".axis", "must not be zero length")
+		}
+		l.flow, l.fdir = flowAxis, scale3(*fl.Axis, 1/n)
+	default:
+		if err := checkFinite(field("flow")+".toward", fl.Toward[:]...); err != nil {
+			return err
+		}
+		// The point is written like the frame's positions: about the origin of the frame the layer is evaluated in for a group, and relative to the primitive's centre for a primitive, as a region is.
+		l.flow, l.fdir = flowToward, *fl.Toward
+		l.fr = max(norm3(*fl.Toward), l.scale)
+	}
+	return nil
+}
+
+// nearestSeg is the index of the sub-segment whose centre line is nearest (x, y, z), the first on a tie; a chunk whose sphere lies farther than the nearest found so far is skipped, which cannot change the result.
+func (t *compiledTube) nearestSeg(x, y, z float64) int {
+	best, bd := 0, math.Inf(1)
+	for ci := range t.chunks {
+		c := &t.chunks[ci]
+		if math.Sqrt(sq(x-c.c[0])+sq(y-c.c[1])+sq(z-c.c[2]))-c.rad > bd {
+			continue
+		}
+		for j := c.from; j < c.to; j++ {
+			if v := t.segs[j].segDist(x, y, z); v < bd {
+				best, bd = int(j), v
+			}
+		}
+	}
+	return best
 }
 
 // compileRegion validates a detail layer's region at field and compiles it as a primitive in the layer's frame.
@@ -609,6 +778,23 @@ func primDetailFrame(p *SculptPrimitive, cp *compiledPrim, xf *repeatXform) deta
 		fr.origin = repeatPivot(p)
 		if xf != nil {
 			fr.origin = xf.point(fr.origin)
+		}
+		if p.pointFrames != nil {
+			// Points written in different frames have their centroid where the frames place them.
+			pts := make([][3]float64, len(p.Points))
+			for j, q := range p.Points {
+				pts[j] = q.Pos
+				if xf != nil {
+					pts[j] = xf.point(pts[j])
+				}
+			}
+			p.placeOwnFramePoints(pts)
+			fr.origin = [3]float64{}
+			for _, q := range pts {
+				for k := range 3 {
+					fr.origin[k] += q[k] / float64(len(pts))
+				}
+			}
 		}
 	default:
 		fr.origin = cp.pos
@@ -717,7 +903,7 @@ func SculptDetailDiagnostics(file string, data []byte, f *SculptField) []diag.Di
 				Line:     line,
 				Column:   col,
 				Field:    field,
-				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", f.label(field), kind, l.scale*c.s, l.octaves, need, sf.res, sf.voxel),
+				Message:  fmt.Sprintf("%s (%s, scale %.3g m, %d octaves) needs voxels of %.3g m or less, 4 across its wavelength and 2 across its finest octave, but resolution %d samples %.3g m, so the mesh aliases it into blotches or loses it", f.tag(field), kind, l.scale*c.s, l.octaves, need, sf.res, sf.voxel),
 				Fix:      fix,
 			})
 		}
@@ -807,4 +993,113 @@ func (f *SculptField) finestDetail() float64 {
 		}
 	})
 	return m
+}
+
+// perlinSlope bounds improved Perlin noise's slope per lattice unit: along each axis at most 1 + 7.5 (the gradients' share is at most 1, and the fade's slope, at most 15/8, times a corner difference of at most 4), so at most 8.5·√3 in all, though 3.2 is the most seen. A Worley distance F1 or F2 changes by at most 1 per lattice unit, so F2 - F1 by at most 2.
+const perlinSlope = 8.5 * 1.7320508075688772
+
+// slope bounds how fast the layer's displacement amp·mask·n changes per unit of its frame: the pattern's slope through its flow's map (at most 4 toward a point, 1 + the side vectors' turn per unit length times the tube's reach along a tube), plus amp times the mask's slope, 1.5 / falloff times the region's own.
+func (l *detailLayer) slope() float64 {
+	// octaves is the multi-octave sum's slope over its first octave's: octave i weighs gain^i at lacunarity^i times the frequency, and the sum is divided by the weights' sum.
+	lac, gain := l.lacunarity, l.gain
+	if lac == 0 {
+		lac = 2
+	}
+	if gain == 0 {
+		gain = 0.5
+	}
+	var num, den float64
+	w, f := 1.0, 1.0
+	for range l.octaves {
+		num += w * f
+		den += w
+		w *= gain
+		f *= lac
+	}
+	octaves := num / den
+	var g float64
+	switch l.kind {
+	case detailStripes:
+		g = 2 * math.Pi * l.inv
+	case detailVoronoi:
+		// 1 - 2·min(1, F1), or the cracks pattern with ridge.
+		g = 2 * l.inv * octaves
+		if l.ridge {
+			g = 8 * l.inv * octaves
+		}
+	case detailCracks:
+		// 2·min(1, 2·(F2 - F1)) - 1.
+		g = 8 * l.inv * octaves
+	default:
+		g = perlinSlope * l.inv * octaves
+	}
+	// A ridge folds the pattern with 1 - 2·abs(n), doubling its slope.
+	if l.kind == detailRidged || (l.ridge && l.kind != detailVoronoi) {
+		g *= 2
+	}
+	switch l.flow {
+	case flowToward:
+		if l.kind != detailStripes {
+			g *= 4
+		}
+	case flowTube:
+		turn := 0.0
+		for j := range l.tube.segs {
+			sg := &l.tube.segs[j]
+			if sg.b2 > 1e-24 {
+				turn = max(turn, norm3(sg.ds)/math.Sqrt(sg.b2))
+			}
+		}
+		// The offsets reach the tube's largest radius plus half-width, plus the layer's own amplitude; the side vector's turn moves them by that much per unit turn, and normalising it can double that.
+		g *= 1 + 2*turn*(l.tube.all.pad+l.amp)
+	}
+	s := l.amp * g
+	if l.region != nil {
+		lr := l.region.lipschitz()
+		if l.region.shape == "ellipsoid" {
+			r := l.region.radii
+			lr = max(r[0], r[1], r[2]) / min(r[0], r[1], r[2])
+		}
+		s += l.amp * 1.5 / l.falloff * lr
+	}
+	return s
+}
+
+// slope bounds how fast the detail's mesh layers, and its normal layers too with normals, change the distance per metre: their slopes added, unchanged by the frame's scale, which scales the amplitudes and the wavelengths alike.
+func (c *compiledDetail) slope(normals bool) float64 {
+	var s float64
+	for i := range c.layers {
+		if !c.layers[i].normal || normals {
+			s += c.layers[i].slope()
+		}
+	}
+	return s
+}
+
+// Lipschitz bounds how fast the field's distance changes per metre, taking every primitive's own distance to change by at most 1 as the samplers do: 1 plus the steepest primitive's detail, the steepest group's detail and the document's detail, which a smooth or hard union, subtraction or intersection of operands never exceeds; a sharpWith seam, whose blend radius follows its neighbours' distances, can add up to 3/4 of that. It is 1 for a field without detail or seams.
+func (f *SculptField) Lipschitz() float64 {
+	if f.noDetail {
+		return 1
+	}
+	var ps, gs float64
+	pairs := false
+	for i := range f.prims {
+		if c := f.prims[i].detail; c != nil {
+			ps = max(ps, c.slope(f.normalLayers))
+		}
+		pairs = pairs || len(f.prims[i].pairs) > 0
+	}
+	for g := range f.groups {
+		if c := f.groups[g].detail; c != nil {
+			gs = max(gs, c.slope(f.normalLayers))
+		}
+	}
+	l := 1 + ps + gs
+	if f.detail != nil {
+		l += f.detail.slope(f.normalLayers)
+	}
+	if pairs {
+		l *= 1.75
+	}
+	return l
 }

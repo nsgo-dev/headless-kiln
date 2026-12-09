@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 
@@ -38,6 +40,8 @@ type sculptSharpPrim struct {
 	lo, hi [3]float64
 	mirror int
 	live   bool
+	// seam lists, for a primitive sharp only through sharpWith, the primitives it names: a cell must lie near one of their surfaces too.
+	seam []int32
 }
 
 // SculptExtraction reports what dual contouring did during an extraction: FeatureVertices is how many vertices it placed on a crease or corner, counted before the normals split and before any decimation, and SharpFeatures how many of them each sharp primitive's gate held, in file order of the sharp primitives.
@@ -85,7 +89,11 @@ func compileSharpGates(prims []compiledPrim, order []int32, voxel float64) []scu
 		if cp.mirrorAxis != "" {
 			m = axisIdx(cp.mirrorAxis)
 		}
-		out = append(out, sculptSharpPrim{prim: int32(i), lo: lo, hi: hi, mirror: m, live: slices.Contains(order, int32(i))})
+		sp := sculptSharpPrim{prim: int32(i), lo: lo, hi: hi, mirror: m, live: slices.Contains(order, int32(i))}
+		if cp.seamOnly {
+			sp.seam = cp.pairs
+		}
+		out = append(out, sp)
 	}
 	return out
 }
@@ -118,9 +126,22 @@ func (f *SculptField) sharpGate(x, y, z int, hits []int32) []int32 {
 		if !sp.live || !sp.near(c) {
 			continue
 		}
-		if d, _ := f.primDistance(int(sp.prim), c[0], c[1], c[2]); math.Abs(d) <= r {
-			hits = append(hits, int32(si))
+		if d, _ := f.primDistance(int(sp.prim), c[0], c[1], c[2]); math.Abs(d) > r {
+			continue
 		}
+		if sp.seam != nil {
+			near := false
+			for _, j := range sp.seam {
+				if d, _ := f.primDistance(int(j), c[0], c[1], c[2]); math.Abs(d) <= r {
+					near = true
+					break
+				}
+			}
+			if !near {
+				continue
+			}
+		}
+		hits = append(hits, int32(si))
 	}
 	return hits
 }
@@ -698,10 +719,16 @@ func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext Sculpt
 		// A primitive in a separate group is sampled on its shell's grid, at that grid's voxel, and joins the shell's solid rather than the main one.
 		sf, setRes := f.gridOf(pi)
 		field := f.paths[pi] + ".sharp"
-		line, col := sculptFindField(data, field)
 		why := "its surface meets no other at an angle and has no edge of its own the grid resolves at this resolution, or a later primitive or group with k above 0 rounds it"
 		fix := "raise " + setRes + ", or drop sharp where the shape is meant to be smooth"
+		if cp.seamOnly {
+			field = f.paths[pi] + ".sharpWith"
+			why = "its seam with the primitives sharpWith names meets at no angle the grid resolves at this resolution, they do not touch it, or a later primitive or group with k above 0 rounds it"
+			fix = "raise " + setRes + ", or check that the primitives sharpWith names meet this one"
+		}
+		line, col := sculptFindField(data, field)
 		switch {
+		case cp.seamOnly:
 		case !sf.startsFold(pi) && cp.k > 0:
 			// sharp does not change k: a primitive that blends into the solid rounds the crease it makes there.
 			why = fmt.Sprintf("it joins the solid with k %.3g m (its own k, or the document's smoothness when it sets none), which rounds the crease where it meets it", cp.k)
@@ -718,7 +745,7 @@ func SculptSharpDiagnostics(file string, data []byte, f *SculptField, ext Sculpt
 			Line:     line,
 			Column:   col,
 			Field:    field,
-			Message:  fmt.Sprintf("%s (%s %s) is sharp, but no vertex near it came out on a crease or corner: %s", f.label(f.paths[pi]), cp.op, cp.shape, why),
+			Message:  fmt.Sprintf("%s (%s %s) is sharp, but no vertex near it came out on a crease or corner: %s", f.tag(f.paths[pi]), cp.op, cp.shape, why),
 			Fix:      fix,
 		})
 	}
@@ -737,3 +764,59 @@ func (f *SculptField) startsFold(i int) bool {
 
 // vec64 widens a float32 vector to float64.
 func vec64(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
+
+// sharpPairs resolves the sharpWith of the primitive written at primitives[src], in group (-1 for none), into the primitives compiled before it, prims with their authored indices srcs: every copy of each primitive it names. It refuses a name that is unknown, the primitive itself, a paint, or one that does not fold before it in the same fold: both outside groups, or both in one group, and written before it, since a primitive joins only the solid the primitives before it built.
+func sharpPairs(doc *SculptDoc, prims []compiledPrim, srcs []int, src int, group int32) ([]int32, error) {
+	names := doc.Primitives[src].SharpWith
+	if len(names) == 0 {
+		return nil, nil
+	}
+	var pairs []int32
+	for k, name := range names {
+		field := subPath(loaderr.Path("primitives", src), "sharpWith", k)
+		name = strings.TrimSpace(name)
+		other := -1
+		for i := range doc.Primitives {
+			if doc.Primitives[i].Name == name && name != "" {
+				other = i
+				break
+			}
+		}
+		switch {
+		case other < 0:
+			return nil, sculptFieldErrFix(field, "name a primitive by its name key", "no primitive is named %q", name)
+		case other == src:
+			return nil, sculptFieldErr(field, "a primitive cannot join itself with a seam")
+		case other > src:
+			return nil, sculptFieldErrFix(field, "set sharpWith on the later primitive, naming this one", "%q is written after this primitive, so this primitive's join does not meet it", name)
+		}
+		for j := range prims {
+			if srcs[j] != other {
+				continue
+			}
+			switch q := &prims[j]; {
+			case q.op == "paint":
+				return nil, sculptFieldErrFix(field, "name a primitive that shapes the surface", "%q is a paint, which never joins the surface", name)
+			case q.group != group:
+				return nil, sculptFieldErrFix(field, "name a primitive of the same blend group, or put both outside groups; a group's own k sets how it joins the sculpt", "%q folds in another blend group than this primitive, so they never join directly", name)
+			}
+			pairs = append(pairs, int32(j))
+		}
+	}
+	return pairs, nil
+}
+
+// joinK is the blend radius primitive cp joins the solid d with at (x, y, z): its k, faded to 0 where d is the surface of one of the primitives its sharpWith names. t, how far the nearest of them lies outside d, is 0 where the solid there is theirs (a smooth union lies at most k/4 inside each operand), and the radius is k times smoothstep(t/k), so it is 0 on their surface, k where they are k or more away, and changes continuously between, which keeps the field continuous. A radius below k keeps the field within the interval the bounds give for k.
+func (f *SculptField) joinK(cp *compiledPrim, d, x, y, z float64) float64 {
+	if len(cp.pairs) == 0 || cp.k == 0 {
+		return cp.k
+	}
+	dn := math.Inf(1)
+	for _, j := range cp.pairs {
+		if v, _ := f.primDistance(int(j), x, y, z); v < dn {
+			dn = v
+		}
+	}
+	u := clampF64((dn-d)/cp.k, 0, 1)
+	return cp.k * u * u * (3 - 2*u)
+}

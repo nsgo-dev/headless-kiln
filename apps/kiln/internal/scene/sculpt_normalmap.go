@@ -25,6 +25,34 @@ type SculptNormalMap struct {
 	Misses int `json:"misses"`
 	// Covered is how many texels a triangle covers.
 	Covered int `json:"-"`
+	// Layers is how finely the map samples each `layer: normal` detail layer on the surface it moves, in file order of its owner.
+	Layers []SculptNormalLayer `json:"layers,omitempty"`
+}
+
+// SculptNormalLayer is how finely a baked normal map samples one `layer: normal` detail layer on the triangles it moves.
+type SculptNormalLayer struct {
+	// Path is the layer's field path, "primitives[i].detail[k]" or "groups[g].detail[k]"; a repeat's copies are measured together under the repeated primitive's path.
+	Path string `json:"path"`
+	// Finest is the wavelength of the layer's finest octave in metres of sculpt space, the smallest over a repeat's copies.
+	Finest float64 `json:"finest"`
+	// Texels is how many texels span Finest on the triangles the layer moves: the square root of their texel area over their area, times Finest. Below SculptNormalMinTexels the map aliases the layer into noise.
+	Texels float64 `json:"texels"`
+}
+
+// SculptNormalMinTexels is how many texels a normal map needs across a normal layer's finest octave to carry it.
+const SculptNormalMinTexels = 2
+
+// NormalLayerDensity is the most texels per metre of sculpt space any `layer: normal` detail layer needs, SculptNormalMinTexels across its finest octave, or 0 without one: the density -normal-map auto asks of the UV atlas.
+func (f *SculptField) NormalLayerDensity() float64 {
+	need := 0.0
+	f.eachDetail(func(c *compiledDetail) {
+		for i := range c.layers {
+			if l := &c.layers[i]; l.normal {
+				need = max(need, SculptNormalMinTexels/(l.scale*c.s/math.Pow(2, float64(l.octaves-1))))
+			}
+		}
+	})
+	return need
 }
 
 // sculptNormalBisections is how many times a texel's bracket around the surface is halved: 24 halvings of half a voxel place the hit far below any texel's size.
@@ -62,6 +90,7 @@ func BakeSculptNormals(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int)
 	}
 	b := newNormalBaker(f.withNormalLayers(), toWorld, inv)
 	img, rep := b.bake(size, meshes, sc.sculptShellTags)
+	rep.Layers = f.normalLayerTexels(meshes, inv, size)
 	tex := &scenemodel.Texture{
 		Name:    d.Object + "_normal",
 		Image:   img,
@@ -340,4 +369,110 @@ func (b *normalBaker) search(s *sampler, p0, dir [3]float64, cage float64) ([3]f
 		p = sub3(p, scale3(g, s.sdf(p)/g2))
 	}
 	return p, false
+}
+
+// normalLayerTexels measures, for every `layer: normal` detail layer, how many texels of a size x size map over the meshes' UVs (positioned in sculpt space by inv) span its finest octave on the triangles it moves: those whose centroid lies within the band of its owner's own surface, max(k, 2 voxels) of the primitive or of any member of the group, and inside its region and falloff. A repeat's copies add up under the repeated primitive's path, with the finest wavelength among them. A layer that moves no triangle is left out.
+func (f *SculptField) normalLayerTexels(meshes []render3d.Mesh, inv math3d.Mat4, size int) []SculptNormalLayer {
+	type acc struct {
+		path          string
+		finest        float64
+		area, texArea float64
+		owners        []int
+		c             *compiledDetail
+		layer         int
+		band          float64
+	}
+	var accs []*acc
+	byPath := map[string]*acc{}
+	add := func(path string, c *compiledDetail, k int, owners []int, band float64) {
+		l := &c.layers[k]
+		fin := l.scale * c.s / math.Pow(2, float64(l.octaves-1))
+		if a := byPath[path]; a != nil {
+			// A repeat's later copy: its own owner and frame are measured as one more source of the same entry.
+			a.finest = min(a.finest, fin)
+			accs = append(accs, &acc{path: path, owners: owners, c: c, layer: k, band: band})
+			return
+		}
+		a := &acc{path: path, finest: fin, owners: owners, c: c, layer: k, band: band}
+		byPath[path] = a
+		accs = append(accs, a)
+	}
+	for i := range f.prims {
+		c := f.prims[i].detail
+		if c == nil {
+			continue
+		}
+		for k := range c.layers {
+			if c.layers[k].normal {
+				add(fmt.Sprintf("primitives[%d].detail[%d]", f.srcs[i], k), c, k, []int{i}, max(f.prims[i].k, 2*f.voxel))
+			}
+		}
+	}
+	for g := range f.groups {
+		c := f.groups[g].detail
+		if c == nil {
+			continue
+		}
+		var owners []int
+		for _, m := range f.groups[g].members {
+			owners = append(owners, int(m))
+		}
+		for k := range c.layers {
+			if c.layers[k].normal {
+				add(fmt.Sprintf("groups[%d].detail[%d]", g, k), c, k, owners, max(f.groups[g].k, 2*f.voxel))
+			}
+		}
+	}
+	if len(accs) == 0 {
+		return nil
+	}
+	fs := float64(size)
+	for mi := range meshes {
+		m := &meshes[mi]
+		for t := 0; t+2 < len(m.Indices); t += 3 {
+			var p [3][3]float64
+			var uv [3]math3d.Vec2
+			for c := range 3 {
+				v := m.Indices[t+c]
+				p[c] = v64(inv.TransformPoint(m.Positions[v]))
+				uv[c] = m.UVs[v]
+			}
+			area := 0.5 * norm3(cross3(sub3(p[1], p[0]), sub3(p[2], p[0])))
+			texArea := 0.5 * math.Abs(float64((uv[1].X-uv[0].X)*(uv[2].Y-uv[0].Y)-(uv[1].Y-uv[0].Y)*(uv[2].X-uv[0].X))) * fs * fs
+			cen := scale3(vec3Add(vec3Add(p[0], p[1]), p[2]), 1.0/3)
+			for _, a := range accs {
+				near := false
+				for _, i := range a.owners {
+					if f.prims[i].op == "paint" {
+						continue
+					}
+					if d, _ := f.primDistance(i, cen[0], cen[1], cen[2]); math.Abs(d) <= a.band {
+						near = true
+						break
+					}
+				}
+				if !near {
+					continue
+				}
+				l := &a.c.layers[a.layer]
+				if l.region != nil {
+					lp := a.c.local(cen[0], cen[1], cen[2])
+					if evalPrim(l.region, lp[0], lp[1], lp[2]) >= l.falloff {
+						continue
+					}
+				}
+				dst := byPath[a.path]
+				dst.area += area
+				dst.texArea += texArea
+			}
+		}
+	}
+	var out []SculptNormalLayer
+	for _, a := range accs {
+		if byPath[a.path] != a || a.area <= 0 {
+			continue
+		}
+		out = append(out, SculptNormalLayer{Path: a.path, Finest: math.Round(a.finest*1e6) / 1e6, Texels: math.Round(a.finest*math.Sqrt(a.texArea/a.area)*1e3) / 1e3})
+	}
+	return out
 }

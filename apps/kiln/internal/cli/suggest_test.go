@@ -1,0 +1,156 @@
+package cli
+
+import (
+	"math"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// TestCompareSuggest checks that kiln compare -suggest derives, from the ball's regions, its position along x (where the reference sits) and its radius, with a DELTA of at least 2 pixels and enough to close the gap, and prints the kiln fit command; and that it is refused for a scene.
+func TestCompareSuggest(t *testing.T) {
+	sculpt, ref := fitFixture(t)
+	code, doc, stderr := runCompare(t, sculpt, ref, "-suggest", "-o", filepath.Join(t.TempDir(), "c.png"))
+	if code != ExitOK || doc.Suggest == nil {
+		t.Fatalf("exit %d, suggest %v: %s", code, doc.Suggest, stderr)
+	}
+	deltas := map[string]float64{}
+	for _, v := range doc.Suggest.Vary {
+		k := strings.LastIndex(v, ":")
+		d, err := strconv.ParseFloat(v[k+1:], 64)
+		if err != nil {
+			t.Fatalf("%q: %v", v, err)
+		}
+		deltas[v[:k]] = d
+	}
+	for _, path := range []string{"primitives[0].pos[0]", "primitives[0].radius"} {
+		// The ball is 0.1 m off and 0.05 m short; 2 pixels are 0.06 m.
+		if d, ok := deltas[path]; !ok || d < 0.06 || d > 0.3 {
+			t.Errorf("%s suggested with DELTA %v (present %v), want 0.06 to 0.3: %v", path, d, ok, doc.Suggest.Vary)
+		}
+	}
+	t.Logf("SUG %v", doc.Suggest.Vary)
+	if len(doc.Suggest.Skipped) != 0 {
+		t.Errorf("skipped %+v", doc.Suggest.Skipped)
+	}
+	// Without -suggest the report has no suggestion; the text output ends with the kiln fit command.
+	if _, plain, _ := runCompare(t, sculpt, ref, "-o", filepath.Join(t.TempDir(), "c.png")); plain.Suggest != nil {
+		t.Errorf("suggest without -suggest: %+v", plain.Suggest)
+	}
+	_, stdout, _ := runApp(t, nil, "compare", sculpt, ref, "-suggest", "-o", filepath.Join(t.TempDir(), "c.png"))
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	want := "kiln fit " + shellQuote(sculpt) + " -ref " + shellQuote(ref) + " -vary '" + doc.Suggest.Vary[0] + "'"
+	if last := lines[len(lines)-1]; !strings.HasPrefix(last, want) {
+		t.Errorf("last line %q, want it to start %q", last, want)
+	}
+	scenePath := writeTestFile(t, filepath.Join(t.TempDir(), "s.yaml"), "version: 1\nobjects: []\n")
+	if code, _, stderr := runCompare(t, scenePath, ref, "-suggest"); code != ExitUsage || !strings.Contains(stderr, "-suggest") {
+		t.Errorf("scene: exit %d %q", code, stderr)
+	}
+}
+
+// TestCompareSuggestSkips checks that a number kiln fit cannot vary is skipped with kiln fit's reason: the ball's pos, which the file leaves out.
+func TestCompareSuggestSkips(t *testing.T) {
+	sculpt, ref := fitFixture(t)
+	bare := writeTestFile(t, filepath.Join(filepath.Dir(sculpt), "bare.sculpt.yaml"), "version: 1\nresolution: 48\nprimitives:\n  - {shape: sphere, radius: 0.25}\n")
+	_, doc, stderr := runCompare(t, bare, ref, "-suggest", "-o", filepath.Join(t.TempDir(), "c.png"))
+	if doc.Suggest == nil || !slices.ContainsFunc(doc.Suggest.Vary, func(v string) bool { return strings.HasPrefix(v, "primitives[0].radius:") }) {
+		t.Fatalf("suggest %+v: %s", doc.Suggest, stderr)
+	}
+	if len(doc.Suggest.Skipped) == 0 || doc.Suggest.Skipped[0].Path != "primitives[0].pos[0]" || !strings.Contains(doc.Suggest.Skipped[0].Reason, "write") {
+		t.Errorf("skipped %+v", doc.Suggest.Skipped)
+	}
+}
+
+// TestFitAuto checks that kiln fit -auto, with no -vary, fits the ball as closely as the explicit -vary flags do and reports what it varied, and that an explicit -vary keeps its own range.
+func TestFitAuto(t *testing.T) {
+	sculpt, ref := fitFixture(t)
+	code, doc, stdout, stderr := runFit(t, sculpt, "-ref", ref, "-auto", "-o", filepath.Join(t.TempDir(), "a.sculpt.yaml"))
+	if code != ExitOK || doc.Auto == nil || len(doc.Auto.Vary) == 0 {
+		t.Fatalf("exit %d auto %+v: %s\n%s", code, doc.Auto, stderr, stdout)
+	}
+	const px = 0.03
+	for path, want := range map[string]float64{"primitives[0].pos[0]": 0.1, "primitives[0].radius": 0.3} {
+		p := fitParamByPath(t, doc, path)
+		if math.Abs(p.After-want) > px {
+			t.Errorf("%s fitted to %v, want %v within %v", path, p.After, want, px)
+		}
+	}
+	t.Logf("AUTO evals %d %v", doc.Evals, doc.Auto.Vary)
+	code, doc, _, stderr = runFit(t, sculpt, "-ref", ref, "-auto", "-vary", "primitives[0].radius:0.01", "-o", filepath.Join(t.TempDir(), "b.sculpt.yaml"))
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if p := fitParamByPath(t, doc, "primitives[0].radius"); p.Hi != 0.26 {
+		t.Errorf("radius searched up to %v, want the -vary range's 0.26", p.Hi)
+	}
+	for _, v := range doc.Auto.Vary {
+		if strings.HasPrefix(v, "primitives[0].radius:") {
+			t.Errorf("-auto added %s, which -vary names", v)
+		}
+	}
+}
+
+// TestSuggestLimits checks that -suggest and -auto are refused where no region names a sculpt primitive (a CAD model, a scene, an asset), and that with direct -ref-* images the suggested command repeats them.
+func TestSuggestLimits(t *testing.T) {
+	sculpt, ref := fitFixture(t)
+	dir := filepath.Dir(ref)
+	for _, args := range [][]string{{"compare", "part.cad.yaml", ref, "-suggest"}, {"compare", "s.scene.yaml", ref, "-suggest"}, {"compare", "m.glb", ref, "-suggest"}, {"fit", "part.cad.yaml", "-ref", ref, "-auto"}} {
+		code, _, stderr := runApp(t, nil, append(args, "-json")...)
+		if code != ExitUsage || !strings.Contains(stderr, "sculpt primitives") {
+			t.Errorf("%v: exit %d, stderr %q", args, code, stderr)
+		}
+	}
+	front := filepath.Join(dir, "front.png")
+	code, stdout, stderr := runApp(t, nil, "compare", sculpt, "-ref-front", front, "-ref-height", "0.6", "-suggest", "-o", filepath.Join(t.TempDir(), "c.png"))
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	if want := "kiln fit " + shellQuote(sculpt) + " -ref-front " + shellQuote(front) + " -ref-height 0.6 -vary "; code != ExitOK || !strings.HasPrefix(lines[len(lines)-1], want) {
+		t.Errorf("exit %d, last line %q, want it to start %q: %s", code, lines[len(lines)-1], want, stderr)
+	}
+}
+
+// TestCompareMirrorPairs checks that a mirrored sculpt's mirror-image regions name the same authored primitive, the one on the reflected side with mirrored set, each part marked with its side of the plane and each region with its partner's id, while a region the reference has on one side only stays unpaired.
+func TestCompareMirrorPairs(t *testing.T) {
+	dir := t.TempDir()
+	// Ears too small and too low on both sides, and a tail on the left only.
+	writeDiscReference(t, dir, "front.png", 64, 64, 32, 32, 0.02, disc{0, 0, 0.3}, disc{0.36, 0.34, 0.13}, disc{-0.36, 0.34, 0.13}, disc{-0.38, -0.3, 0.08})
+	ref := writeTestFile(t, filepath.Join(dir, "m.reference.yaml"), "version: 1\nviews:\n  - view: front\n    image: front.png\n    metresPerPixel: 0.02\n    anchor: {pixel: [32, 32]}\n")
+	sculpt := writeTestFile(t, filepath.Join(dir, "m.sculpt.yaml"), "version: 1\nresolution: 64\nmirror: x\nprimitives:\n  - {name: body, shape: sphere, pos: [0, 0, 0], radius: 0.3}\n  - {name: ear, shape: sphere, pos: [0.3, 0.3, 0], radius: 0.09, k: 0}\n")
+	code, doc, stderr := runCompare(t, sculpt, ref, "-suggest", "-o", filepath.Join(dir, "c.png"))
+	if code != ExitOK || len(doc.Views) != 1 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	regs := doc.Views[0].Regions
+	byID := map[int]compareRegion{}
+	for _, r := range regs {
+		byID[r.ID] = r
+	}
+	pairs := 0
+	for _, r := range regs {
+		if r.Part == nil || (r.Part.Side != "+x" && r.Part.Side != "-x") || (r.Part.Side == "-x") != (r.Part.Point[0] < 0) {
+			t.Fatalf("region %d part %+v", r.ID, r.Part)
+		}
+		if r.Mirror == 0 {
+			continue
+		}
+		m, ok := byID[r.Mirror]
+		if !ok || m.Mirror != r.ID || m.Part.Side == r.Part.Side {
+			t.Fatalf("region %d pairs with %d: %+v", r.ID, r.Mirror, m)
+		}
+		pairs++
+		a, b := r.Part.Primitives[0], m.Part.Primitives[0]
+		if a.Path != "primitives[1]" || a.Path != b.Path || a.Mirrored == b.Mirrored || a.Mirrored != (r.Part.Side == "-x") {
+			t.Errorf("region %d names %+v on %s, its mirror %d names %+v on %s", r.ID, a, r.Part.Side, m.ID, b, m.Part.Side)
+		}
+	}
+	if pairs != 4 {
+		t.Errorf("%d paired regions, want the ears' two under and two over regions: %+v", pairs, regs)
+	}
+	for _, r := range regs {
+		if r.Mirror == 0 && r.Part.Side != "-x" {
+			t.Errorf("unpaired region %d on %s, want only the left tail unpaired", r.ID, r.Part.Side)
+		}
+	}
+}

@@ -10,15 +10,20 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
-// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set.
+// SculptRepeat is a primitive's repeat: Count copies of it, copy j at t = ease(j/(Count-1)) scaled uniformly by lerp(1, Scale, t) about Pivot, turned by t·Rot about Pivot and moved by t·Offset, with its colour faded towards Color by t when set. Offset, Rot, Scale and Color may instead be keys of t. With Along the copies are placed along a curve at arc-length fractions between T's two ends, turned with its rotation-minimising frame when Align is tangent, and Alternate changes every n-th copy.
 type SculptRepeat struct {
-	Count  int         `yaml:"count"`
-	Offset [3]float64  `yaml:"offset"`
-	Rot    [3]float64  `yaml:"rot"`
-	Scale  *float64    `yaml:"scale"`
-	Pivot  *[3]float64 `yaml:"pivot"`
-	Color  string      `yaml:"color"`
-	Ease   string      `yaml:"ease"`
+	Count     int                    `yaml:"count"`
+	Offset    SculptRepeatVec        `yaml:"offset"`
+	Rot       SculptRepeatVec        `yaml:"rot"`
+	Scale     SculptCurve            `yaml:"scale"`
+	Pivot     *[3]float64            `yaml:"pivot"`
+	Color     SculptRepeatColor      `yaml:"color"`
+	Ease      string                 `yaml:"ease"`
+	Along     *SculptRepeatAlong     `yaml:"along"`
+	T         *[2]float64            `yaml:"t"`
+	Align     string                 `yaml:"align"`
+	Closed    *bool                  `yaml:"closed"`
+	Alternate *SculptRepeatAlternate `yaml:"alternate"`
 }
 
 // Repeat limits: the copies one repeat makes, and the primitives a sculpt may have once every repeat is expanded.
@@ -31,6 +36,7 @@ const (
 // repeatXform is the transform of one repeated copy: a point p goes to pivot + s·R·(p - pivot) + off. geom is false for the first copy (t = 0), which keeps the authored geometry bit for bit; rotated is false when R is the identity. fade, when set, is the linear end colour the copy's colour moves towards by t.
 type repeatXform struct {
 	t          float64
+	mix        float64
 	geom       bool
 	s          float64
 	rotated    bool
@@ -49,6 +55,19 @@ func (x *repeatXform) point(p [3]float64) [3]float64 {
 		d = rotateAbout(x.r, [3]float64{}, d)
 	}
 	return [3]float64{x.pivot[0] + d[0] + x.off[0], x.pivot[1] + d[1] + x.off[1], x.pivot[2] + d[2] + x.off[2]}
+}
+
+// unpoint maps a point of the copy back to the authored primitive.
+func (x *repeatXform) unpoint(p [3]float64) [3]float64 {
+	if !x.geom {
+		return p
+	}
+	d := [3]float64{p[0] - x.pivot[0] - x.off[0], p[1] - x.pivot[1] - x.off[1], p[2] - x.pivot[2] - x.off[2]}
+	if x.rotated {
+		d = rotateAbout(transpose3(x.r), [3]float64{}, d)
+	}
+	d = scale3(d, 1/x.s)
+	return [3]float64{x.pivot[0] + d[0], x.pivot[1] + d[1], x.pivot[2] + d[2]}
 }
 
 // dir turns a direction of the authored primitive into the copy's, and undir turns it back.
@@ -74,12 +93,15 @@ func (x *repeatXform) length(v float64) float64 {
 	return v * x.s
 }
 
-// color fades the copy's linear colour c towards the end colour.
+// color fades the copy's linear colour c towards the end colour by mix.
 func (x *repeatXform) color(c math3d.Vec4) math3d.Vec4 {
 	if x.fade == nil {
 		return c
 	}
-	l := func(a, b float32) float32 { return float32((1-x.t)*float64(a) + x.t*float64(b)) }
+	if x.mix == 1 {
+		return math3d.Vec4{X: x.fade.X, Y: x.fade.Y, Z: x.fade.Z, W: c.W}
+	}
+	l := func(a, b float32) float32 { return float32((1-x.mix)*float64(a) + x.mix*float64(b)) }
 	return math3d.Vec4{X: l(c.X, x.fade.X), Y: l(c.Y, x.fade.Y), Z: l(c.Z, x.fade.Z), W: c.W}
 }
 
@@ -159,14 +181,21 @@ func (e *expandedPrim) frameDir(s *resolvedSnap) {
 	}
 }
 
-// scalePoints gives the primitive's tube points their own copy with radii and widths scaled by xf, and a generated tube's radius and width curves with them.
+// scalePoints gives the primitive's tube points their own copy with radii and widths scaled by xf, or by the frame a point names, and a generated tube's radius and width curves with them.
 func (e *expandedPrim) scalePoints() {
-	if len(e.p.Points) == 0 || e.xf == nil || !e.xf.geom {
+	if len(e.p.Points) == 0 || ((e.xf == nil || !e.xf.geom) && e.p.pointFrames == nil) {
 		return
 	}
 	pts := make([]SculptTubePoint, len(e.p.Points))
 	for k, q := range e.p.Points {
-		q.Radius, q.Width = e.xf.length(q.Radius), e.xf.length(q.Width)
+		switch {
+		case e.p.pointFrames != nil && e.p.pointFrames[k].own:
+			if fx := e.p.pointFrames[k].xf; fx != nil {
+				q.Radius, q.Width = fx.length(q.Radius), fx.length(q.Width)
+			}
+		case e.xf != nil:
+			q.Radius, q.Width = e.xf.length(q.Radius), e.xf.length(q.Width)
+		}
 		pts[k] = q
 	}
 	e.p.Points = pts
@@ -212,7 +241,7 @@ func repeatPivot(p *SculptPrimitive) [3]float64 {
 }
 
 // expandSculptPrimitives validates every repeat and every tube written with from, and expands doc.Primitives into the list CompileSculpt folds: each repeated primitive becomes its copies, in index order at its own position, so groups, order rules and snaps see them as if written out by hand. frameOf gives primitive i's frame transform, which applies after the repeat: a repeat steps in frame coordinates. A tube's point radii and widths are scaled here; every other length and position is mapped as the primitive compiles, after its own rot.
-func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error)) ([]expandedPrim, error) {
+func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimitive) (*repeatXform, error), frameByName func(field, name string) (*repeatXform, error)) ([]expandedPrim, error) {
 	total := 0
 	lastRepeat := -1
 	for i := range doc.Primitives {
@@ -229,9 +258,16 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 	if err != nil {
 		return nil, err
 	}
+	x := &expandContext{doc: doc, frameOf: frameOf, profiles: profiles, pointFrames: make([][]tubePointFrame, len(doc.Primitives))}
+	for i := range doc.Primitives {
+		if x.pointFrames[i], err = resolvePointFrames(i, &doc.Primitives[i], frameByName); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]expandedPrim, 0, min(total, SculptMaxExpandedPrimitives))
 	for i := range doc.Primitives {
 		p := doc.Primitives[i]
+		p.pointFrames = x.pointFrames[i]
 		path := loaderr.Path("primitives", i)
 		// A tube written with from becomes the tube of the points it generates before anything reads its points: its repeat pivots about their centroid and scales their radii.
 		if err := resolveTubeParams(path, &p, profiles); err != nil {
@@ -255,54 +291,12 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		if len(out)+r.Count > SculptMaxExpandedPrimitives || (i == lastRepeat && total > SculptMaxExpandedPrimitives) {
 			return nil, sculptFieldErrFix(field("count"), "use fewer copies, or fewer primitives", "the sculpt expands to %d primitives with its repeats, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
 		}
-		for _, fv := range []struct {
-			key string
-			vs  []float64
-		}{{"offset", r.Offset[:]}, {"rot", r.Rot[:]}} {
-			if err := checkFinite(field(fv.key), fv.vs...); err != nil {
-				return nil, err
-			}
-		}
-		scale := 1.0
-		if r.Scale != nil {
-			if err := checkFinite(field("scale"), *r.Scale); err != nil {
-				return nil, err
-			}
-			if *r.Scale <= 0 {
-				return nil, sculptFieldErr(field("scale"), "must be positive, got %v", *r.Scale)
-			}
-			scale = *r.Scale
-		}
-		pivot := repeatPivot(&p)
-		if r.Pivot != nil {
-			if err := checkFinite(field("pivot"), r.Pivot[:]...); err != nil {
-				return nil, err
-			}
-			pivot = *r.Pivot
-		}
-		ease := strings.ToLower(strings.TrimSpace(r.Ease))
-		switch ease {
-		case "":
-			ease = "linear"
-		case "linear", "in", "out", "inout":
-		default:
-			return nil, sculptFieldErr(field("ease"), "unknown ease %q (want linear, in, out or inOut)", r.Ease)
-		}
-		var fade *math3d.Vec4
-		if strings.TrimSpace(r.Color) != "" {
-			c, err := parseSculptColor(field("color"), r.Color)
-			if err != nil {
-				return nil, err
-			}
-			fade = &c
+		copyXform, err := compileRepeat(x, i, &p, frame)
+		if err != nil {
+			return nil, err
 		}
 		for j := range r.Count {
-			// Every copy is computed in float64 from its own index, never from the copy before it, so copy j is the same whatever the count of copies before it adds up to.
-			t := sculptEase(ease, float64(j)/float64(r.Count-1))
-			xf := &repeatXform{t: t, geom: t != 0, s: (1 - t) + t*scale, pivot: pivot, off: scale3(r.Offset, t), fade: fade}
-			if rot := scale3(r.Rot, t); rot != [3]float64{} {
-				xf.rotated, xf.r = true, sculptRotation(rot)
-			}
+			xf := copyXform(j)
 			cp := p
 			cp.Repeat = nil
 			e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, j: j, xf: composeXform(frame, xf), frame: frame}
@@ -366,6 +360,41 @@ func labelSculptPath(path string, names []string) string {
 // label is field path p with its primitive's name, as labelSculptPath prints it.
 func (f *SculptField) label(p string) string { return labelSculptPath(p, f.names) }
 
+// tag is field path p with its primitive's tag, the name or the label sculptTag derives for a primitive without one, as diagnostics and -preview-by legends print it.
+func (f *SculptField) tag(p string) string { return labelSculptPath(p, f.tags) }
+
+// sculptTagRE matches what sculptTag keeps of a group's or frame's name.
+var sculptTagRE = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
+
+// sculptTag is how diagnostics and legends name a primitive: its name, or for one without, its group's name, else its frame's, and its shape, joined by a dot, such as crest.ellipsoid, or the shape alone, so an unnamed primitive still says what it is. Characters a name could not hold become _, so the tag reads back off a path as a name does.
+func sculptTag(name, shape, group, frame string) string {
+	if name != "" {
+		return name
+	}
+	shape = strings.ToLower(strings.TrimSpace(shape))
+	if !sculptNameRE.MatchString(shape) {
+		shape = "primitive"
+	}
+	owner := strings.TrimSpace(group)
+	if owner == "" {
+		owner = strings.TrimSpace(frame)
+	}
+	if owner == "" {
+		return shape
+	}
+	return sculptTagRE.ReplaceAllString(owner, "_") + "." + shape
+}
+
+// sculptPrimitiveTags is sculptTag of each of doc's primitives, names their validated names.
+func sculptPrimitiveTags(doc *SculptDoc, names []string) []string {
+	tags := make([]string, len(doc.Primitives))
+	for i := range doc.Primitives {
+		p := &doc.Primitives[i]
+		tags[i] = sculptTag(names[i], p.Shape, p.Group, p.Frame)
+	}
+	return tags
+}
+
 // sculptLabelRE matches the name labelSculptPath adds to a path.
 var sculptLabelRE = regexp.MustCompile(`\([A-Za-z0-9_.#-]*\)`)
 
@@ -381,4 +410,58 @@ func sculptFindField(data []byte, field string) (line, col int) {
 		return loaderr.FindField(data, head+".repeat")
 	}
 	return loaderr.FindField(data, head+rest[k:])
+}
+
+// expandContext is what expanding a sculpt's primitives reads besides the primitive at hand: the document, each primitive's frame, the tube profiles, and each primitive's tube points' own frames, indexed like the file's primitives.
+type expandContext struct {
+	doc         *SculptDoc
+	frameOf     func(i int, p *SculptPrimitive) (*repeatXform, error)
+	profiles    map[string]*SculptTubeProfile
+	pointFrames [][]tubePointFrame
+}
+
+// tubePointFrame is the frame one tube point is written in: own is whether the point names a frame of its own, and xf that frame's transform, nil for an identity frame; a point that names none follows its tube.
+type tubePointFrame struct {
+	own bool
+	xf  *repeatXform
+}
+
+// resolvePointFrames resolves the frames primitive i's tube points name with frameByName, nil when none names one. A tube whose points name frames has no rot or repeat, which would turn points of different frames about one centroid.
+func resolvePointFrames(i int, p *SculptPrimitive, frameByName func(field, name string) (*repeatXform, error)) ([]tubePointFrame, error) {
+	var out []tubePointFrame
+	for j, q := range p.Points {
+		name := strings.TrimSpace(q.Frame)
+		if name == "" {
+			continue
+		}
+		field := loaderr.Path("primitives", i, "points", j, "frame")
+		switch {
+		case p.Rot != [3]float64{}:
+			return nil, sculptFieldErrFix(field, "drop the tube's rot and turn the frames instead", "the point is placed by frame %q, so its tube cannot turn all its points by rot", name)
+		case p.Repeat != nil:
+			return nil, sculptFieldErrFix(field, "drop the repeat, or write each copy as a tube of its own", "the point is placed by frame %q, so its tube cannot repeat", name)
+		}
+		xf, err := frameByName(field, name)
+		if err != nil {
+			return nil, err
+		}
+		if out == nil {
+			out = make([]tubePointFrame, len(p.Points))
+		}
+		out[j] = tubePointFrame{own: true, xf: xf}
+	}
+	return out, nil
+}
+
+// placeOwnFramePoints moves the points of pts that name a frame of their own to where that frame puts them, from their written positions.
+func (p *SculptPrimitive) placeOwnFramePoints(pts [][3]float64) {
+	for j, pf := range p.pointFrames {
+		if !pf.own {
+			continue
+		}
+		pts[j] = p.Points[j].Pos
+		if pf.xf != nil {
+			pts[j] = pf.xf.point(pts[j])
+		}
+	}
 }

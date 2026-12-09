@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -50,10 +51,12 @@ type fitResult struct {
 	Output    string `json:"output,omitempty"`
 	GOARCH    string `json:"goarch"`
 	// Size is the longest side, in pixels, of the masks the search compares.
-	Size      int  `json:"size"`
-	MaxEvals  int  `json:"maxEvals"`
-	Evals     int  `json:"evals"`
-	Converged bool `json:"converged"`
+	Size     int `json:"size"`
+	MaxEvals int `json:"maxEvals"`
+	Evals    int `json:"evals"`
+	// EvalsPerSecond is the evaluations the search made over the time it took, which tells how long a larger -max-evals or -size would take on this machine.
+	EvalsPerSecond float64 `json:"evalsPerSecond"`
+	Converged      bool    `json:"converged"`
 	// StopReason is "converged" when every step fell below its smallest, or "budget" when the evaluations ran out first.
 	StopReason string     `json:"stopReason,omitempty"`
 	MS         int64      `json:"ms"`
@@ -61,6 +64,8 @@ type fitResult struct {
 	CostAfter  float64    `json:"costAfter"`
 	Views      []fitView  `json:"views"`
 	Params     []fitParam `json:"params"`
+	// Auto is the -vary flags -auto added, and the numbers it left out, when it was given.
+	Auto *fitSuggestion `json:"auto,omitempty"`
 }
 
 // fitView is one reference view: the size and scale of the masks the search compared, its cost there before and after, and its IoU measured at the reference's own resolution, as kiln compare reports it.
@@ -153,14 +158,16 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		size     int
 		maxEvals int
+		auto     bool
 		asJSON   bool
 		direct   directRefFlags
 	)
 	fs.StringVar(&refPath, "ref", "", "reference `file` (*.reference.yaml) whose views the model is fitted to (alternative to direct -ref-* flags)")
-	fs.Var(&vary, "vary", "number to fit, as `PATH:DELTA`: a sculpt field path (primitives[3].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts[0].height:5); repeatable, at least one, at most 64 numbers in all")
+	fs.Var(&vary, "vary", "number to fit, as `PATH:DELTA`: a sculpt field path (primitives[3].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts[0].height:5); repeatable, at most 64 numbers in all, and at least one unless -auto is given (sculpts)")
 	fs.StringVar(&out, "o", "", "output `file` (default out/<name>.fit.sculpt.yaml or out/<name>.fit.cad.yaml); it may be the input, which is then rewritten")
 	fs.IntVar(&size, "size", fitDefaultSize, "longest side in `pixels` (32-512) of the masks the search compares; the reference is downsampled to it")
 	fs.IntVar(&maxEvals, "max-evals", fitDefaultEvals, "most `evaluations` (1-20000) the search may make, its only bound besides convergence")
+	fs.BoolVar(&auto, "auto", false, "for a sculpt, also vary what kiln compare -suggest derives from the regions where the silhouettes disagree, besides any -vary")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	direct.register(fs)
 	return func(args []string) error {
@@ -184,11 +191,14 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 		if refPath == "" && !useDirect {
 			return usagef("-ref is required (or pass at least one direct -ref-front/-ref-side/... image flag)")
 		}
-		if len(vary) == 0 {
+		if auto && !isSculpt {
+			return usagef("-auto derives -vary flags from the sculpt primitives kiln compare attributes regions to; a CAD model's parameters are not tied to regions, so name them with -vary")
+		}
+		if len(vary) == 0 && !auto {
 			if isCAD {
 				return usagef("-vary is required: name at least one parameter to fit, such as -vary params.width:10")
 			}
-			return usagef("-vary is required: name at least one number to fit, such as -vary primitives[0].pos:0.05")
+			return usagef("-vary or -auto is required: name at least one number to fit, such as -vary primitives[0].pos:0.05")
 		}
 		if size < fitMinSize || size > fitMaxSize {
 			return usagef("-size must be between %d and %d, got %d", fitMinSize, fitMaxSize, size)
@@ -238,7 +248,31 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			sculptParams []scene.SculptParam
 			cadDoc       *cad.Doc
 			cadParams    []cad.CADParam
+			views        []referenceView
+			viewsLoaded  bool
 		)
+		// loadViews reads the reference views, framed for a model of bounds box when they are direct -ref-* images; stop reports errors the caller finishes with.
+		loadViews := func(box math3d.AABB) (stop bool, err error) {
+			viewsLoaded = true
+			if useDirect {
+				var ds []diag.Diagnostic
+				views, ds = direct.loadViews(box)
+				doc.Diagnostics = append(doc.Diagnostics, ds...)
+				return diag.HasErrors(doc.Diagnostics), nil
+			}
+			refData, err := os.ReadFile(refPath)
+			if err != nil {
+				return false, err
+			}
+			refDoc, ds := scene.ParseReference(refPath, refData)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			if refDoc == nil {
+				return true, nil
+			}
+			views, ds = loadReferenceViews(refPath, refData, refDoc)
+			doc.Diagnostics = append(doc.Diagnostics, ds...)
+			return diag.HasErrors(doc.Diagnostics), nil
+		}
 
 		if isSculpt {
 			var ds []diag.Diagnostic
@@ -250,6 +284,23 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			specs, err := parseFitSpecs(sculptDoc, data, vary)
 			if err != nil {
 				return err
+			}
+			field, err := scene.CompileSculpt(sculptDoc, 0)
+			if err != nil {
+				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, data, err))
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			initBox = field.Bounds()
+			if auto {
+				if stop, err := loadViews(initBox); err != nil || stop {
+					if err != nil {
+						return err
+					}
+					return a.finish(asJSON, &doc, &doc.result)
+				}
+				if specs, err = autoFitSpecs(&doc, sculptDoc, field, data, views, specs); err != nil {
+					return err
+				}
 			}
 			var owner []int
 			for si, s := range specs {
@@ -269,12 +320,6 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			if len(sculptParams) > fitMaxParams {
 				return usagef("the -vary flags name %d numbers, more than %d; fit a few parts at a time", len(sculptParams), fitMaxParams)
 			}
-			field, err := scene.CompileSculpt(sculptDoc, 0)
-			if err != nil {
-				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, data, err))
-				return a.finish(asJSON, &doc, &doc.result)
-			}
-			initBox = field.Bounds()
 			meta = make([]fitParamMeta, len(sculptParams))
 			v0 = make([]float64, len(sculptParams))
 			for k, p := range sculptParams {
@@ -357,27 +402,11 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		var views []referenceView
-		if useDirect {
-			var ds []diag.Diagnostic
-			views, ds = direct.loadViews(initBox)
-			doc.Diagnostics = append(doc.Diagnostics, ds...)
-			if diag.HasErrors(doc.Diagnostics) {
-				return a.finish(asJSON, &doc, &doc.result)
-			}
-		} else {
-			refData, err := os.ReadFile(refPath)
-			if err != nil {
-				return err
-			}
-			refDoc, ds := scene.ParseReference(refPath, refData)
-			doc.Diagnostics = append(doc.Diagnostics, ds...)
-			if refDoc == nil {
-				return a.finish(asJSON, &doc, &doc.result)
-			}
-			views, ds = loadReferenceViews(refPath, refData, refDoc)
-			doc.Diagnostics = append(doc.Diagnostics, ds...)
-			if diag.HasErrors(doc.Diagnostics) {
+		if !viewsLoaded {
+			if stop, err := loadViews(initBox); err != nil || stop {
+				if err != nil {
+					return err
+				}
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 		}
@@ -423,6 +452,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			ev = &cadFitEval{file: inPath, data: data, doc: cadDoc, params: cadParams, targets: targets}
 		}
 
+		searchStart := time.Now()
 		before := ev.eval(v0)
 		if !before.ok {
 			return fmt.Errorf("the %s does not compile with its own values", ev.label())
@@ -432,6 +462,9 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintf(a.stderr, "kiln fit: sweep %d  evals %d/%d  cost %.4f  iou %.3f  max step %s\n", sweep, ev.evalCount(), maxEvals, s.total, s.iou, fitStepText(meta, steps))
 		}
 		search := fitSearch(ev, v0, before, lo, hi, deltas, minStep, maxEvals, progress)
+		if secs := time.Since(searchStart).Seconds(); secs > 0 {
+			doc.EvalsPerSecond = math.Round(float64(ev.evalCount())/secs*10) / 10
+		}
 		// Only the numbers the search moved are rounded; the others keep their value, and so their text in the file.
 		after := make([]float64, n)
 		moved := false
@@ -529,7 +562,7 @@ func defineFit(a *app, fs *flag.FlagSet) func(args []string) error {
 					fmt.Fprintf(a.stdout, "%s: %s -> %s (line %d)\n", p.Path, ev.formatNum(p.Before), ev.formatNum(p.After), p.Line)
 				}
 			}
-			fmt.Fprintf(a.stdout, "%d evaluations, %s\n", doc.Evals, doc.StopReason)
+			fmt.Fprintf(a.stdout, "%d evaluations (%.1f/s), %s\n", doc.Evals, doc.EvalsPerSecond, doc.StopReason)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
@@ -886,4 +919,46 @@ func roundFit(v float64) float64 {
 		return 0
 	}
 	return r
+}
+
+// autoFitSpecs adds to specs the -vary flags kiln compare -suggest derives from the sculpt's comparison with views at the reference's own resolution, less the numbers specs already names, which keep their own range, and records them in doc.Auto. With nothing to vary at all it fails.
+func autoFitSpecs(doc *fitResult, sculpt *scene.SculptDoc, field *scene.SculptField, data []byte, views []referenceView, specs []fitSpec) ([]fitSpec, error) {
+	m := &sculptModel{doc: sculpt, field: field, data: data}
+	named := map[string]bool{}
+	count := 0
+	for _, sp := range specs {
+		for _, p := range sp.params {
+			named[p.Path] = true
+			count++
+		}
+	}
+	var cviews []compareView
+	for _, rv := range views {
+		w, h := rv.rect.Dx(), rv.rect.Dy()
+		cam, err := scene.ReferenceCamera(rv.spec.View, w, h, rv.spec.MetresPerPixel, rv.spec.Anchor.AnchorPixel(), rv.spec.Anchor.AnchorPoint(), field.Bounds())
+		if err != nil {
+			return nil, err
+		}
+		mask, _ := m.silhouette(cam, w, h)
+		_, v := compareView1(m, rv, cam, mask)
+		cviews = append(cviews, v)
+	}
+	sg := suggestVary(sculpt, data, cviews, fitMaxParams-count)
+	doc.Auto = &fitSuggestion{Vary: []string{}, Skipped: sg.Skipped}
+	for _, raw := range sg.Vary {
+		sp, err := parseFitSpecs(sculpt, data, []string{raw})
+		if err != nil {
+			return nil, err
+		}
+		// A number -vary names keeps the range -vary gives it.
+		sp[0].params = slices.DeleteFunc(sp[0].params, func(p scene.SculptParam) bool { return named[p.Path] })
+		if len(sp[0].params) > 0 {
+			specs = append(specs, sp[0])
+			doc.Auto.Vary = append(doc.Auto.Vary, raw)
+		}
+	}
+	if len(specs) == 0 {
+		return nil, fmt.Errorf("-auto found no region a primitive's position or size could close, so there is nothing to fit; the silhouettes agree to within 2 pixels, or the regions' primitives cannot be varied (see kiln compare -suggest)")
+	}
+	return specs, nil
 }

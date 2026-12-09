@@ -280,7 +280,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if scene.NeedsFullGLBExport(sc.Built) {
-				// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: export glTF skins and full PBR maps.
+				// Neither upstream exporter writes skins and PBR maps together with animations and cameras; see scene.NeedsFullGLBExport.
 				outBytes, err = scene.EncodeGLBFull(sc.Built, exportOpts.Animations)
 			} else {
 				outBytes, err = scenemodel.EncodeGLB(sc.Built, exportOpts)

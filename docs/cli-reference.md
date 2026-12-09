@@ -157,6 +157,7 @@ kiln frames [flags] <scene.yaml>
 | `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+| `-workers N` |  | frames rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8, for frames of at most 500000 supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (LOD or visibility-range hysteresis, smoke domains), -renderer pathtrace, -fast and -panorama render one after another |
 
 ## kiln views
 
@@ -243,17 +244,27 @@ kiln sprite [flags] <scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml) to bake every frame per direction |
+| `-atlas-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read |
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
+| `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
+| `-filter filter` | `area` | -pixel-art downsample filter: area (mean of each NxN block) or nearest (its centre pixel) |
+| `-fit` | `true` | frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere) |
 | `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
 | `-fps N` | `12` | frames per second N of -anim (1-240) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | mark the sprite animation as looping in the atlas JSON |
+| `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png); writes sibling .json atlas |
 | `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |
+| `-outline #rrggbb` |  | -pixel-art 1px outline colour #rrggbb drawn around each sprite's opaque pixels |
+| `-oversample N` | `4` | internal render factor N (1-8) of -pixel-art |
+| `-palette N` |  | -pixel-art palette: a colour count N (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, or .png of its colours) |
+| `-pixel-art` |  | pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline |
+| `-pot` |  | round the sheet's width and height up to powers of two |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-size WxH` | `64x64` | per-frame sprite cell size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
@@ -261,6 +272,8 @@ kiln sprite [flags] <scene.yaml>
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-transparent` | `true` | write background as alpha 0 in the spritesheet PNG |
+| `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
+| `-workers N` |  | cells rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8; 1 renders them one after another); the sheet is the same for every N |
 
 ## kiln material
 
@@ -456,12 +469,12 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-ao-radius metres` |  | override SDF ambient-occlusion marching radius in metres (0 uses the file's aoRadius or an automatic radius from the sculpt's size) |
 | `-ao-strength strength` | `-1` | override glTF occlusionTexture strength in \[0, 1\] (-1 uses the file's aoStrength or 1) |
 | `-center` |  | center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground) |
-| `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ) |
+| `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ) |
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
+| `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj or .stl (default out/\<name>.glb) |
 | `-orm-map size` | `auto` | bake a packed occlusion/roughness/metallic (ORM) map of size texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
@@ -473,6 +486,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
+| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22 |
 
 ## kiln cad
 
@@ -573,6 +587,24 @@ kiln diff [flags] <a.png> <b.png>
 | `-o file` |  | optional output PNG file for a labelled A \| B \| DIFF visual comparison image |
 | `-threshold N` |  | per-channel tolerance N (0-255): pixels within N on every channel count as identical |
 
+## kiln reference
+
+Turn a concept image or turnaround sheet into reference masks and a \*.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height.
+
+```sh
+kiln reference [flags] <image.png | image.jpg>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg auto` | `auto` | how the background is keyed: auto (alpha when any pixel is not opaque, else the top-left pixel's colour), alpha, corner (the top-left pixel's colour), or a '#rrggbb' colour |
+| `-height metres` |  | the subject's real height in metres, measured as the tallest front, back, right or left view's subject (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output reference file (default out/\<image name>.reference.yaml); each view's mask is written beside it as \<name>-\<view>.png |
+| `-rect VIEW=X,Y,W,H` |  | a view's rectangle in the image, as VIEW=X,Y,W,H in pixels from the top-left corner, instead of finding it; repeatable, for every view or none |
+| `-tol int` | `32` | largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour |
+| `-views views` | `front` | the views the image shows, comma-separated, left to right: front, back, right, left, top or bottom |
+
 ## kiln compare
 
 Compare a model's silhouettes with orthographic reference images at the reference's own scale: IoU, extents and over/under regions attributed to parts.
@@ -593,6 +625,7 @@ kiln compare [flags] <scene.yaml | file.sculpt.yaml | file.cad.yaml | file.assem
 | `-ref-right file` |  | direct right-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-ref-side file` |  | alias for -ref-right: direct side-view orthographic reference PNG/JPEG file |
 | `-ref-top file` |  | direct top-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
+| `-suggest` |  | for a sculpt, derive the kiln fit -vary flags that can close the regions: each region's primitive's position and size along the region's direction, with a DELTA of 1.5 times its depth |
 | `-target id` |  | compare only this object or part id and its descendants (scenes, CAD, assemblies and models); use it when a scene has a ground or backdrop |
 
 ## kiln fit
@@ -605,6 +638,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-auto` |  | for a sculpt, also vary what kiln compare -suggest derives from the regions where the silhouettes disagree, besides any -vary |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-evals evaluations` | `400` | most evaluations (1-20000) the search may make, its only bound besides convergence |
 | `-o file` |  | output file (default out/\<name>.fit.sculpt.yaml or out/\<name>.fit.cad.yaml); it may be the input, which is then rewritten |
@@ -618,7 +652,7 @@ kiln fit [flags] <file.sculpt.yaml | file.cad.yaml>
 | `-ref-side file` |  | alias for -ref-right: direct side-view orthographic reference PNG/JPEG file |
 | `-ref-top file` |  | direct top-view orthographic reference PNG/JPEG file (alternative to \*.reference.yaml) |
 | `-size pixels` | `128` | longest side in pixels (32-512) of the masks the search compares; the reference is downsampled to it |
-| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: a sculpt field path (primitives\[3\].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts\[0\].height:5); repeatable, at least one, at most 64 numbers in all |
+| `-vary PATH:DELTA` |  | number to fit, as PATH:DELTA: a sculpt field path (primitives\[3\].pos:0.05) or CAD parameter/field (params.width:10, width:10, parts\[0\].height:5); repeatable, at most 64 numbers in all, and at least one unless -auto is given (sculpts) |
 
 ## kiln inspect
 

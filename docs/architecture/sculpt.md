@@ -7,7 +7,7 @@
 `CompileSculpt` resolves authoring constructs into a flat `SculptField` before any voxel sampling occurs:
 
 1. Local `frames` compile into world similarity transforms with any active `-pose` applied.
-2. `repeat` directives expand in place inside their primitive's frame, then compose with the frame transform; diagnostics identify copies as `primitives[i]#j`.
+2. `repeat` directives expand in place inside their primitive's frame (copies along a curve take its arc length and rotation-minimising frames, `sculpt_along.go`), then compose with the frame transform; diagnostics identify copies as `primitives[i]#j`.
 3. `snap` anchors resolve in file order against the field built by prior primitives (ignoring surface detail layers via `noDetail`), so each snapped primitive becomes part of the target for later ones.
 4. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
 
@@ -15,7 +15,7 @@
 
 - `Polygonize` evaluates only 8-voxel bricks whose interval bounds (`sculptGrid`) do not exclude the surface, retaining only primitives (and swept `tube` sub-segments) that can affect each brick.
 - Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
-- Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), then smoothed and decimated independently so thin layered parts never weld.
+- Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), in parallel with the main surface but budgeted in serial order so meshes and errors match a serial run, then smoothed and decimated independently so thin layered parts never weld; `shareTriangles` splits the `triangles` budget among the surfaces by area.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
 
 ## Sharp features, detail layers and texture baking
@@ -28,4 +28,4 @@
 ## Reference silhouettes and fitting
 
 - `ReferenceCamera` fixes orthographic framing strictly by the reference's scale and anchor rather than fitting the model, keeping proportion errors visible.
-- `SculptField.Silhouette` traces exact first-hit depth per pixel using hierarchical tile and depth-slab interval pruning with parallel disjoint tile writes, which both `kiln compare` and `kiln fit` share.
+- `SculptField.Silhouette` traces exact first-hit depth per pixel using hierarchical tile and depth-slab interval pruning with parallel disjoint tile writes, which both `kiln compare` and `kiln fit` share. Leaves are sampled every half voxel; where detail makes the field steeper than 1, `SculptField.Lipschitz` bounds its slope from the layers (amplitude, scale, octaves, lacunarity, gain, flow, region, `sharpWith` seams) and the tracer halves each stretch that bound cannot rule a crossing out of, down to a quarter of the half voxel over the bound, so narrow crests are not stepped over.

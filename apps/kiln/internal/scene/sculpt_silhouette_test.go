@@ -149,3 +149,44 @@ func BenchmarkSculptSilhouette(b *testing.B) {
 		f.Silhouette(cam, 128, 128)
 	}
 }
+
+// TestSculptSilhouetteSteepDetail checks the silhouette of a field whose detail changes faster than 1 per metre, steep cracks along a tube: crests narrower than the half voxel the tracer samples poke out of the surface at its outline, and sampling every half voxel alone (a Lipschitz bound of 1) misses several of them, while the tracer, halving each stretch the field's Lipschitz bound cannot clear, misses none deeper than a thousandth of a voxel.
+func TestSculptSilhouetteSteepDetail(t *testing.T) {
+	for _, c := range []struct{ name, src string }{
+		{"cracks along a tube", "resolution: 24\nprimitives:\n  - shape: tube\n    from: [-0.4, -0.2, 0]\n    to: [0.4, 0.2, 0]\n    bend: [0, 0.15, 0.1]\n    radius: 0.15\n    detail:\n      - {type: cracks, amplitude: 0.012, scale: 0.03, flow: {tube: true}, stretch: 2}\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := compileTestSculpt(t, "version: 1\n"+c.src)
+			if l := f.Lipschitz(); l < 2 {
+				t.Fatalf("Lipschitz bound %v, want the steep detail's", l)
+			}
+			const w, h = 64, 64
+			cam, err := ReferenceCamera(ViewFront, w, h, 0.016, [2]float64{32, 32}, math3d.Vec3{}, f.Bounds())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, graze := bruteSilhouette(f, cam, w, h, f.Voxel()/200)
+			got, _ := f.Silhouette(cam, w, h)
+			old, _ := f.silhouette(cam, w, h, 1)
+			// A ray whose deepest sample lies within a thousandth of a voxel of the surface only grazes it, which neither tracer promises to see.
+			tol := f.Voxel() / 1000
+			missed, oldMissed := 0, 0
+			for i := range want {
+				if got[i] && !want[i] && graze[i] > tol {
+					t.Fatalf("pixel %d is in the silhouette, but the field is positive along its whole ray", i)
+				}
+				if want[i] && graze[i] > tol {
+					if !got[i] {
+						missed++
+					}
+					if !old[i] {
+						oldMissed++
+					}
+				}
+			}
+			if oldMissed < 5 || missed > 0 {
+				t.Fatalf("sampling every half voxel misses %d crests, the tracer %d; want several and none", oldMissed, missed)
+			}
+		})
+	}
+}

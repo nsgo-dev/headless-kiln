@@ -142,6 +142,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("render takes one scene file, got %d arguments", len(args))
 		}
+		if scene.IsScene2DFile(args[0]) {
+			return render2D(a, fs, c, o, out, args[0])
+		}
 		if c.tSet && c.anim == "" {
 			return usagef("-t needs -anim: without an animation nothing moves")
 		}
@@ -554,6 +557,9 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 		if strings.HasSuffix(strings.ToLower(scenePath), f.suffix) {
 			return nil, usagef("%q is %s, not a scene: %s", scenePath, f.what, f.fix)
 		}
+	}
+	if scene.IsScene2DFile(scenePath) {
+		return nil, usagef("%s is a 2D scene; kiln render, frames, inspect and check take 2D scenes, and the other commands 3D ones", scenePath)
 	}
 	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
 	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {

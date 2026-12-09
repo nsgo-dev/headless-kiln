@@ -200,7 +200,7 @@ func TestSkinnedRefusals(t *testing.T) {
 	}
 }
 
-// TestSubdivideSkinBlendsParentCorners checks that a subdivided vertex blends its parent triangle's corner influences by its barycentric coordinates and that corners keep their own.
+// TestSubdivideSkinBlendsParentCorners checks a lone triangle, whose corners Loop subdivision keeps and whose edges are open borders: each edge vertex takes the even blend of its edge's corner influences and the corners keep their own.
 func TestSubdivideSkinBlendsParentCorners(t *testing.T) {
 	m := render3d.Mesh{
 		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}},
@@ -316,8 +316,8 @@ func skinnedSeamBuilt() *scenemodel.Built {
 	}
 }
 
-// TestSubdivideSkinKeepsSeam checks that subdividing a skinned part without UVs or colours keeps co-located vertices bound to different joints apart, so no triangle of one piece is weighted to the other piece's joint.
-func TestSubdivideSkinKeepsSeam(t *testing.T) {
+// TestSubdivideSkinWeldsSeam checks that subdividing a skinned part without UVs or colours gives co-located vertices bound to different joints the same influences, as render3d.SubdivideSkinned welds them, so the seam stays closed when posed, while the outer edges keep their own joint.
+func TestSubdivideSkinWeldsSeam(t *testing.T) {
 	b := skinnedSeamBuilt()
 	if _, err := ApplyMeshModifiers(b, MeshProcessOptions{SubdivideLevels: 1}); err != nil {
 		t.Fatal(err)
@@ -327,24 +327,25 @@ func TestSubdivideSkinKeepsSeam(t *testing.T) {
 	if len(m.UVs) != 0 {
 		t.Errorf("subdivision added %d UVs", len(m.UVs))
 	}
-	for i := 0; i+2 < len(m.Indices); i += 3 {
-		var cy float32
-		for k := range 3 {
-			cy += m.Positions[m.Indices[i+k]].Y / 3
+	at := map[math3d.Vec3]int{}
+	for v, pos := range m.Positions {
+		w := p.Skin.Weights[v]
+		if s := w.X + w.Y + w.Z + w.W; math.Abs(float64(s)-1) > 1e-4 {
+			t.Fatalf("vertex %d weights sum %v", v, s)
 		}
-		other := uint16(1)
-		if cy > 1 {
-			other = 0
+		if o, ok := at[pos]; ok && (p.Skin.Joints[o] != p.Skin.Joints[v] || p.Skin.Weights[o] != w) {
+			t.Errorf("vertices %d and %d at %v have influences %v %v and %v %v", o, v, pos, p.Skin.Joints[o], p.Skin.Weights[o], p.Skin.Joints[v], w)
 		}
-		for k := range 3 {
-			v := m.Indices[i+k]
-			w := p.Skin.Weights[v]
-			ws := [4]float32{w.X, w.Y, w.Z, w.W}
-			for s, j := range p.Skin.Joints[v] {
-				if j == other && ws[s] > 0 {
-					t.Fatalf("triangle %d (centroid y %v) corner %d is weighted %v to joint %d", i/3, cy, k, ws[s], other)
-				}
-			}
+		at[pos] = v
+		want := -1
+		switch pos.Y {
+		case 0:
+			want = 0
+		case 2:
+			want = 1
+		}
+		if want >= 0 && (p.Skin.Joints[v][0] != uint16(want) || w.X != 1) {
+			t.Errorf("vertex %d at %v has influences %v %v, want joint %d only", v, pos, p.Skin.Joints[v], w, want)
 		}
 	}
 }

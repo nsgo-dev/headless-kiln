@@ -34,7 +34,6 @@ type droppedModelSummary struct {
 	pointLinePrims int
 	trianglePrims  int
 	droppedSkins   int
-	skinnedColors  int
 	unimportedLts  int
 }
 
@@ -51,7 +50,7 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 		if mi < 0 || mi >= len(doc.Meshes) {
 			return diag.Diagnostic{}, false
 		}
-		inspectMeshPrims(&doc.Meshes[mi], false, &sum)
+		inspectMeshPrims(&doc.Meshes[mi], &sum)
 	default:
 		nodes := modelBuiltNodes(doc, o.ModelNode)
 		nodeSet := make(map[int]bool, len(nodes))
@@ -61,7 +60,6 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 		for _, ni := range nodes {
 			gn := &doc.Nodes[ni]
 			hasSkin := gn.Skin >= 0 && gn.Skin < len(doc.Skins)
-			skinBound := false
 			if hasSkin {
 				skin := &doc.Skins[gn.Skin]
 				allInside := len(skin.Joints) > 0
@@ -71,14 +69,12 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 						break
 					}
 				}
-				if allInside {
-					skinBound = true
-				} else if gn.Mesh >= 0 && gn.Mesh < len(doc.Meshes) {
+				if !allInside && gn.Mesh >= 0 && gn.Mesh < len(doc.Meshes) {
 					sum.droppedSkins++
 				}
 			}
 			if gn.Mesh >= 0 && gn.Mesh < len(doc.Meshes) {
-				inspectMeshPrims(&doc.Meshes[gn.Mesh], skinBound, &sum)
+				inspectMeshPrims(&doc.Meshes[gn.Mesh], &sum)
 			}
 			if !o.ModelLights && (gn.Light >= 0 || hasPunctualLightExt(gn)) {
 				sum.unimportedLts++
@@ -104,11 +100,6 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 		severity = diag.Warning
 		items = append(items, plural(sum.droppedSkins, "skin with joints outside the built subtree", "skins with joints outside the built subtree"))
 		fixes = append(fixes, "omit modelNode or select an ancestor node that includes the skin's skeleton")
-	}
-	if sum.skinnedColors > 0 {
-		severity = diag.Warning
-		items = append(items, plural(sum.skinnedColors, "skinned COLOR_0 primitive", "skinned COLOR_0 primitives"))
-		fixes = append(fixes, "bake vertex colors into a base color texture on skinned meshes")
 	}
 	if sum.unimportedLts > 0 {
 		items = append(items, plural(sum.unimportedLts, "KHR_lights_punctual light", "KHR_lights_punctual lights"))
@@ -139,7 +130,7 @@ func (s *Scene) checkModelObject(o *sceneformat.ObjectDoc) (diag.Diagnostic, boo
 	return d, true
 }
 
-func inspectMeshPrims(m *gltf.Mesh, skinBound bool, sum *droppedModelSummary) {
+func inspectMeshPrims(m *gltf.Mesh, sum *droppedModelSummary) {
 	for i := range m.Primitives {
 		p := &m.Primitives[i]
 		switch p.Mode {
@@ -147,9 +138,6 @@ func inspectMeshPrims(m *gltf.Mesh, skinBound bool, sum *droppedModelSummary) {
 			sum.pointLinePrims++
 		default:
 			sum.trianglePrims++
-			if skinBound && len(p.Colors0) > 0 && len(p.Joints0) > 0 && len(p.Weights0) > 0 {
-				sum.skinnedColors++
-			}
 		}
 	}
 }

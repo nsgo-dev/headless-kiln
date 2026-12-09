@@ -86,7 +86,6 @@ const (
 	CodeIKTargetInChain   = "ik-target-in-chain"
 	CodeScaledJoint       = "scaled-joint"
 	CodePivotOffAxis      = "pivot-off-axis"
-	CodeAnimModelJoint    = "anim-model-joint"
 
 	// sweep over every frame
 	CodeIKUnreachable = "ik-unreachable"
@@ -118,7 +117,6 @@ const (
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 
 	// sculpt
-	CodeSculptSkinColors          = "sculpt-skin-colors"
 	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"
 	CodeSculptColorTextureSize    = "sculpt-color-texture-size"
 	CodeSculptThinFeature         = "sculpt-thin-feature"
@@ -132,6 +130,7 @@ const (
 	CodeSculptDetailUndersampled  = "sculpt-detail-undersampled"
 	CodeSculptDetailUnbaked       = "sculpt-detail-unbaked"
 	CodeSculptNormalMapMiss       = "sculpt-normal-map-miss"
+	CodeSculptNormalMapCoarse     = "sculpt-normal-map-coarse"
 
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"

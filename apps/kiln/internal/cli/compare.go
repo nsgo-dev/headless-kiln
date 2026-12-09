@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
@@ -51,6 +52,8 @@ type compareResult struct {
 	GOARCH      string        `json:"goarch"`
 	PixelSHA256 string        `json:"pixelSha256,omitempty"`
 	Views       []compareView `json:"views"`
+	// Suggest is the kiln fit -vary flags -suggest derived, when it was given.
+	Suggest *fitSuggestion `json:"suggest,omitempty"`
 }
 
 // compareView is one view's comparison; every length is in metres and every area in square metres, keyed by world axis.
@@ -101,6 +104,8 @@ type compareRegion struct {
 	// Direction is a unit in-plane world vector from the nearest pixel of the other mask to the deepest pixel: where the model sticks out for an over region, where it must grow for an under one.
 	Direction map[string]float64 `json:"direction,omitempty"`
 	Part      *comparePart       `json:"part,omitempty"`
+	// Mirror is the id of the region that is this one's mirror image across a mirrored sculpt's plane, which names the same primitives.
+	Mirror int `json:"mirror,omitempty"`
 }
 
 // comparePart is what a region is attributed to, read at a model pixel: the scene object, or the sculpt primitives nearest the surface point.
@@ -111,6 +116,8 @@ type comparePart struct {
 	Primitives []scene.SculptNearest `json:"primitives,omitempty"`
 	// Point is the surface point the attribution was read at.
 	Point *scene.Vec `json:"point,omitempty"`
+	// Side is the side of a mirrored sculpt's mirror plane the point is on, such as "+x" or "-x".
+	Side string `json:"side,omitempty"`
 }
 
 // referenceView is one decoded view of the reference file, ready to compare.
@@ -160,6 +167,18 @@ func (f *directRefFlags) validate() error {
 		return usagef("-ref-height requires at least one direct -ref-* image flag")
 	}
 	return nil
+}
+
+// args is the direct reference flags as kiln fit takes them, in entries order, with -ref-height when set.
+func (f *directRefFlags) args() []string {
+	var out []string
+	for _, e := range f.entries() {
+		out = append(out, "-ref-"+e.view, e.path)
+	}
+	if f.height > 0 {
+		out = append(out, "-ref-height", strconv.FormatFloat(f.height, 'f', -1, 64))
+	}
+	return out
 }
 
 func (f *directRefFlags) entries() []struct{ view, path string } {
@@ -342,13 +361,15 @@ func compareStem(inPath string) string {
 
 func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out    string
-		target string
-		asJSON bool
-		direct directRefFlags
+		out     string
+		target  string
+		suggest bool
+		asJSON  bool
+		direct  directRefFlags
 	)
 	fs.StringVar(&out, "o", "", "output overlay sheet PNG `file` (default out/<input name>-compare.png)")
 	fs.StringVar(&target, "target", "", "compare only this object or part `id` and its descendants (scenes, CAD, assemblies and models); use it when a scene has a ground or backdrop")
+	fs.BoolVar(&suggest, "suggest", false, "for a sculpt, derive the kiln fit -vary flags that can close the regions: each region's primitive's position and size along the region's direction, with a DELTA of 1.5 times its depth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	direct.register(fs)
 	return func(args []string) error {
@@ -378,6 +399,9 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if isSculpt && target != "" {
 			return usagef("-target picks a scene object; a sculpt is compared whole")
+		}
+		if suggest && !isSculpt {
+			return usagef("-suggest derives kiln fit flags from the sculpt primitives compare attributes regions to; a scene, CAD model, assembly or asset has none, so name a CAD model's params with kiln fit -vary")
 		}
 		if out == "" {
 			out = filepath.Join("out", compareStem(inPath)+"-compare.png")
@@ -503,14 +527,15 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 					Fix:     fix,
 				})
 			}
-			c := media.CompareMasks(mask, rv.mask, compareMaxRegions)
-			v := newCompareView(rv, cam, c)
-			for k, r := range c.Regions {
-				v.Regions[k].Part = m.attribute(cam, w, h, r.Attribution)
-			}
+			c, v := compareView1(m, rv, cam, mask)
 			doc.Views = append(doc.Views, v)
 			tiles = append(tiles, media.DrawSilhouetteOverlay(rv.img, rv.rect, mask, rv.mask, c))
 			labels = append(labels, fmt.Sprintf("%s IOU %.2f", strings.ToUpper(rv.spec.View), c.IoU))
+		}
+		if suggest {
+			sm := m.(*sculptModel)
+			sg := suggestVary(sm.doc, sm.data, doc.Views, fitMaxParams)
+			doc.Suggest = &sg
 		}
 		sheet := media.LabeledSheet(padTiles(tiles), labels, min(3, len(tiles)))
 		if err := writePNGFile(out, sheet); err != nil {
@@ -524,9 +549,101 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 			for _, v := range doc.Views {
 				fmt.Fprintln(a.stdout, compareLine(v))
 			}
+			if doc.Suggest != nil && len(doc.Suggest.Vary) > 0 {
+				refArgs := []string{"-ref", refPath}
+				if useDirect {
+					refArgs = direct.args()
+				}
+				fmt.Fprintln(a.stdout, fitCommandLine(inPath, refArgs, doc.Suggest.Vary))
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// compareView1 compares the model's mask in rv's view, rendered by cam, with the reference's and attributes each region to the model's part there.
+func compareView1(m compareModel, rv referenceView, cam *scene3d.Camera, mask media.Mask) (*media.MaskComparison, compareView) {
+	c := media.CompareMasks(mask, rv.mask, compareMaxRegions)
+	v := newCompareView(rv, cam, c)
+	for k, r := range c.Regions {
+		v.Regions[k].Part = m.attribute(cam, mask.W, mask.H, r.Attribution)
+	}
+	if sm, ok := m.(*sculptModel); ok {
+		sm.pairMirrors(&v)
+	}
+	return c, v
+}
+
+// pairMirrors, for a sculpt that mirrors on one of the view's axes, marks each region's part with the side of the mirror plane its point is on, and pairs each region with its mirror image: the region of the same kind whose centroid mirrors its own within 2 pixels and whose area is within a fifth of its own. The smaller of a pair (the later in the list) then takes the larger's attribution, reflected: the same primitives, each with mirrored flipped, and the reflected point. So both halves of a symmetric mismatch name the same authored primitive, rather than whichever primitive a tie at two deepest pixels that do not quite mirror happened to favour. A pair is left as attributed when the larger's primitives include one that does not mirror, whose reflection is not part of the sculpt.
+func (s *sculptModel) pairMirrors(v *compareView) {
+	axis := strings.ToLower(strings.TrimSpace(s.doc.Mirror))
+	if axis == "" || (axis != v.Axes.Right[1:] && axis != v.Axes.Up[1:]) {
+		return
+	}
+	c := int(axis[0] - 'x')
+	other := v.Axes.Up[1:]
+	if axis == other {
+		other = v.Axes.Right[1:]
+	}
+	for i := range v.Regions {
+		if p := v.Regions[i].Part; p != nil && p.Point != nil {
+			p.Side = "+" + axis
+			if p.Point[c] < 0 {
+				p.Side = "-" + axis
+			}
+		}
+	}
+	tol := 2 * v.MetresPerPixel
+	paired := make([]bool, len(v.Regions))
+	for i := range v.Regions {
+		a := &v.Regions[i]
+		if paired[i] || math.Abs(a.Centroid[axis]) <= tol {
+			continue
+		}
+		best, bestErr := -1, 0.0
+		for j := i + 1; j < len(v.Regions); j++ {
+			b := &v.Regions[j]
+			if paired[j] || b.Kind != a.Kind || math.Abs(b.Area-a.Area) > 0.2*max(a.Area, b.Area) {
+				continue
+			}
+			e := math.Hypot(a.Centroid[axis]+b.Centroid[axis], a.Centroid[other]-b.Centroid[other])
+			if e <= tol && (best < 0 || e < bestErr) {
+				best, bestErr = j, e
+			}
+		}
+		if best < 0 {
+			continue
+		}
+		paired[i], paired[best] = true, true
+		a.Mirror, v.Regions[best].Mirror = v.Regions[best].ID, a.ID
+		if part := s.reflectPart(a.Part, c, axis); part != nil {
+			v.Regions[best].Part = part
+		}
+	}
+}
+
+// reflectPart is part reflected across the mirror plane on axis c: its point reflected and each primitive's mirrored flipped, or nil when part names a primitive that does not mirror.
+func (s *sculptModel) reflectPart(part *comparePart, c int, axis string) *comparePart {
+	if part == nil || part.Point == nil {
+		return nil
+	}
+	out := &comparePart{Primitives: make([]scene.SculptNearest, len(part.Primitives))}
+	for k, n := range part.Primitives {
+		i, ok := suggestPrimIndex(n.Path)
+		if !ok || i >= len(s.doc.Primitives) || (s.doc.Primitives[i].Mirror != nil && !*s.doc.Primitives[i].Mirror) {
+			return nil
+		}
+		n.Mirrored = !n.Mirrored
+		out.Primitives[k] = n
+	}
+	pt := *part.Point
+	pt[c] = -pt[c]
+	out.Point = &pt
+	out.Side = "+" + axis
+	if pt[c] < 0 {
+		out.Side = "-" + axis
+	}
+	return out
 }
 
 // loadReferenceViews reads every view's image, checks its rectangle and background, and takes its mask. A problem with an image is a reference-invalid error on its line.
@@ -597,6 +714,7 @@ type compareModel interface {
 
 // sculptModel compares a sculpt through its exact field silhouette, in sculpt space.
 type sculptModel struct {
+	doc   *scene.SculptDoc
 	field *scene.SculptField
 	data  []byte
 	depth []float64
@@ -618,7 +736,7 @@ func loadSculptModel(path string) (compareModel, []diag.Diagnostic, error) {
 	ds = append(ds, scene.SculptThinDiagnostics(path, raw, field)...)
 	ds = append(ds, scene.SculptColorBlendDiagnostics(path, raw, field)...)
 	ds = append(ds, scene.SculptGroupDiagnostics(path, raw, field)...)
-	return &sculptModel{field: field, data: raw}, ds, nil
+	return &sculptModel{doc: parsed, field: field, data: raw}, ds, nil
 }
 
 func (s *sculptModel) bounds() math3d.AABB { return s.field.Bounds() }

@@ -74,8 +74,9 @@ type sculptResult struct {
 	MaxInfluences int                    `json:"maxInfluences,omitempty"`
 	// Owners lists every primitive (each copy of a repeated one) with the share of the final mesh's vertices it owns, the largest of its shape weights; a primitive owning none is also a sculpt-primitive-buried note.
 	Owners []scene.SculptOwnerUse `json:"owners,omitempty"`
-	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid and triangles; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together.
-	Shells []scene.SculptShellInfo `json:"shells,omitempty"`
+	// Shells lists the separate shells (groups with surface: separate), in group declaration order and then member order, each with its own grid, triangles and area; Resolution, Voxel and SampledTriangles above are the main solid's grid and every surface's triangles together, and MainSurface the main solid's own triangles and area when there are shells.
+	Shells      []scene.SculptShellInfo  `json:"shells,omitempty"`
+	MainSurface *scene.SculptSurfaceInfo `json:"mainSurface,omitempty"`
 }
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -85,6 +86,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		preview       string
 		previewBy     string
 		fast          bool
+		view          string
 		resolution    int
 		smoothIters   int
 		decimate      float64
@@ -106,6 +108,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.StringVar(&previewBy, "preview-by", "", "colour the -preview by the `owner` of each vertex, primitive, group, material or bone, from a fixed palette, and write a legend next to it, its name ending .legend.json in place of .png, naming each colour with its source line, vertex share and place in the image")
+	fs.StringVar(&view, "view", "", "look at the -preview from the `preset` front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
@@ -116,8 +119,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, for a boned .glb sculpt whose colours differ, which NSGo Game cannot draw as vertex colours), off, or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
-	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 while the UV charts do not fit, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
 	fs.StringVar(&aoMap, "ao-map", "auto", "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.StringVar(&ormMap, "orm-map", "auto", "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
@@ -152,6 +155,17 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if previewBy != "" && preview == "" {
 			return usagef("-preview-by colours the -preview, so it needs -preview <file>")
+		}
+		var viewPreset string
+		var viewAz, viewEl float32
+		if view != "" {
+			if preview == "" {
+				return usagef("-view turns the -preview, so it needs -preview <file>")
+			}
+			var err error
+			if viewPreset, viewAz, viewEl, err = parseSculptView(view); err != nil {
+				return err
+			}
 		}
 		colorTexSize, err := parseTextureSize("-color-texture", colorTexture)
 		if err != nil {
@@ -272,6 +286,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			doc.Shells = surf.Shells
+			doc.MainSurface = surf.Main
 			extraction = surf.Extraction
 			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
 			sampled = surf.SampledTriangles
@@ -296,11 +311,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		bakeAO := format == "glb" && (aoMapSize > 0 || (aoMap == "auto" && (field.HasAOSettings() || bakeORM)))
 		aoDarkenColors := format == "glb" && (bakeAO || bakeORM) && field.HasAODarken() && colorTexture != "off"
 
-		// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them for a skinned .glb, on whose parts NSGo Game draws no vertex colours.
-		skinColors := format == "glb" && field.HasBones() && field.ColorsVary()
+		// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them only for aoDarken, since NSGo Game draws vertex colours on every part, skinned ones included.
 		bakeColors := false
 		switch {
-		case colorTexture == "auto" && (skinColors || aoDarkenColors):
+		case colorTexture == "auto" && aoDarkenColors:
 			bakeColors = true
 		case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors):
 			bakeColors = true
@@ -319,12 +333,15 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
 		bakeSize, bakeMax := 0, 0
+		// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
+		minDensity := 0.0
 		if bakeColors || bakeNormals || bakeAO || bakeORM {
 			switch {
 			case explicitSize > 0:
 				bakeSize, bakeMax = explicitSize, explicitSize
 			case bakeNormals:
 				bakeSize, bakeMax = 1024, 2048
+				minDensity = field.NormalLayerDensity()
 			default:
 				bakeSize, bakeMax = 512, 2048
 			}
@@ -339,12 +356,13 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				KeepCreases: field.HasSharp(),
 			},
 			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
-			UnwrapUV:        unwrapUV || explicitSize > 0 || bakeSize > 0,
-			UnwrapAtlasSize: bakeSize,
-			UnwrapAtlasMax:  bakeMax,
-			Center:          center,
-			Ground:          ground,
-			NormalizeSize:   float32(normalizeSize),
+			UnwrapUV:               unwrapUV || explicitSize > 0 || bakeSize > 0,
+			UnwrapAtlasSize:        bakeSize,
+			UnwrapAtlasMax:         bakeMax,
+			UnwrapMinTexelsPerUnit: minDensity,
+			Center:                 center,
+			Ground:                 ground,
+			NormalizeSize:          float32(normalizeSize),
 		})
 		if ae, ok := errors.AsType[*scene.AtlasTooSmallError](err); ok {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
@@ -378,16 +396,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.ColorTexture = &ct
 			doc.VertexColors = false
-		} else if !bakeColors && skinColors {
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Warning,
-				Code:     diag.CodeSculptSkinColors,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the mesh is skinned and its colours differ, but NSGo Game draws skinned meshes without vertex colours, so kiln and the game draw it in its white base colour", sdoc.Name),
-				Fix:      "use -color-texture auto or a size to bake the colours into a base-colour texture",
-			})
 		}
 		if bakeAO || bakeORM || modulateBase {
 			pbrRes, err := scene.BakeSculptPBR(sc, field, rep.Transform, scene.SculptPBRBakeOptions{
@@ -425,6 +433,32 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					Object:   sdoc.Name,
 					Message:  fmt.Sprintf("%s: %d of the normal map's %d covered texels (%.1f%%) found no detailed surface within %.3g m along the mesh normal, so they show the nearest surface's normal instead, which can be the wrong side of a thin part", sdoc.Name, nm.Misses, nm.Covered, 100*float64(nm.Misses)/float64(nm.Covered), nm.Cage),
 					Fix:      "decimate less (a larger triangles budget or -target-tris), or raise resolution, so the mesh stays closer to the detailed surface",
+				})
+			}
+			for _, l := range nm.Layers {
+				if l.Texels >= scene.SculptNormalMinTexels {
+					continue
+				}
+				line, col := scene.SculptFieldLine(raw, l.Path)
+				// The texels across a layer grow with the map's size, so the fix names the smallest size up to 2048 that carries it.
+				fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a 2048-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scene.SculptNormalMinTexels)
+				for size := nm.Size * 2; size <= 2048; size *= 2 {
+					if l.Texels*float64(size)/float64(nm.Size) >= scene.SculptNormalMinTexels {
+						fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale or lower its octaves", size)
+						break
+					}
+				}
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeSculptNormalMapCoarse,
+					Stage:    diag.StageExport,
+					File:     inPath,
+					Line:     line,
+					Column:   col,
+					Field:    l.Path,
+					Object:   sdoc.Name,
+					Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %d it needs, so the map aliases the layer into noise", l.Path, nm.Size, l.Finest, l.Texels, scene.SculptNormalMinTexels),
+					Fix:      fix,
 				})
 			}
 		case field.HasNormalLayers():
@@ -467,7 +501,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch format {
 		case "glb":
 			if scene.NeedsFullGLBExport(sc.Built) {
-				// Workaround for https://github.com/nsgo-dev/nsgo-game/issues/3594: upstream's exporter writes no glTF skins.
+				// The same exporter as kiln export for skins and PBR maps; see scene.NeedsFullGLBExport.
 				if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
 					return err
 				}
@@ -520,7 +554,16 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)},
 			}
 			if preview != "" {
-				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, float32(prevSz.W)/float32(prevSz.H))
+				aspect := float32(prevSz.W) / float32(prevSz.H)
+				cam := scene.OrbitCamera(wb, 32, 22, 0, 38, aspect)
+				switch {
+				case viewPreset != "":
+					if cam, err = scene.ViewCamera(wb, viewPreset, aspect); err != nil {
+						return err
+					}
+				case view != "":
+					cam = scene.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+				}
 				var img *image.RGBA
 				if previewBy == "" {
 					if fast {
@@ -544,7 +587,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					})
 					placeLegend(sc, cam, prevSz, ids, legend)
 					doc.Legend = strings.TrimSuffix(preview, filepath.Ext(preview)) + ".legend.json"
-					lb, err := json.MarshalIndent(sculptLegend{By: previewBy, Preview: preview, Width: prevSz.W, Height: prevSz.H, Owners: legend}, "", "  ")
+					lb, err := json.MarshalIndent(sculptLegend{By: previewBy, View: view, Preview: preview, Width: prevSz.W, Height: prevSz.H, Owners: legend}, "", "  ")
 					if err != nil {
 						return err
 					}
@@ -572,9 +615,36 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
+// parseSculptView reads a sculpt -view: a viewpoint preset, side naming the right view, or az,el in degrees for the studio camera's orbit.
+func parseSculptView(s string) (preset string, az, el float32, err error) {
+	if !strings.Contains(s, ",") {
+		if s == "side" {
+			return scene.ViewRight, 0, 0, nil
+		}
+		if !scene.ValidView(s) {
+			return "", 0, 0, usagef("-view must be front, back, right, side, left, top, bottom, iso or az,el in degrees, got %q", s)
+		}
+		return s, 0, 0, nil
+	}
+	parts := strings.Split(s, ",")
+	if len(parts) != 2 {
+		return "", 0, 0, usagef("-view expects a preset or az,el in degrees, got %q", s)
+	}
+	a, e1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	e, e2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if e1 != nil || e2 != nil || math.IsNaN(a) || math.IsInf(a, 0) || math.IsNaN(e) || math.IsInf(e, 0) {
+		return "", 0, 0, usagef("-view angles must be finite numbers, got %q", s)
+	}
+	if e < -89 || e > 89 {
+		return "", 0, 0, usagef("-view elevation must be between -89 and 89 degrees, got %v", e)
+	}
+	return "", float32(a), float32(e), nil
+}
+
 // sculptLegend is the <preview>.legend.json of a -preview-by preview.
 type sculptLegend struct {
 	By      string                    `json:"by"`
+	View    string                    `json:"view,omitempty"`
 	Preview string                    `json:"preview"`
 	Width   int                       `json:"width"`
 	Height  int                       `json:"height"`

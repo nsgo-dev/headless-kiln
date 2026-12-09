@@ -335,7 +335,7 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 			if int32(i) == g.members[0] {
 				gd = dp
 			} else {
-				gd = sculptCombine(gd, dp, cp.op, cp.k)
+				gd = sculptCombine(gd, dp, cp.op, f.joinK(cp, gd, x, y, z))
 			}
 			if !f.groupEnds(keep, kn) {
 				continue
@@ -352,7 +352,7 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 			d = dp
 			continue
 		}
-		d = sculptCombine(d, dp, cp.op, cp.k)
+		d = sculptCombine(d, dp, cp.op, f.joinK(cp, d, x, y, z))
 	}
 	return f.docDetail(d, x, y, z)
 }

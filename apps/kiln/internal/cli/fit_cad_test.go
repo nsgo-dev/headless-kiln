@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -126,9 +127,17 @@ parts:
 		t.Fatalf("recompile fitted CAD: %v", ds)
 	}
 
-	// Determinism: a second run produces byte-identical output.
+	if doc1.EvalsPerSecond <= 0 {
+		t.Errorf("%v evaluations per second", doc1.EvalsPerSecond)
+	}
+	// Determinism: a second run, on one core, produces byte-identical output and the same search.
 	out2 := filepath.Join(dir, "housing.fit2.cad.yaml")
+	procs := runtime.GOMAXPROCS(1)
 	code, doc2, _, stderr := runFit(t, inPath, "-ref", refPath, "-vary", "params.width:35", "-vary", "height:30", "-vary", "depth:25", "-o", out2)
+	runtime.GOMAXPROCS(procs)
+	if doc2.Evals != doc1.Evals || doc2.CostAfter != doc1.CostAfter {
+		t.Errorf("one core: %d evaluations to cost %v, every core: %d to %v", doc2.Evals, doc2.CostAfter, doc1.Evals, doc1.CostAfter)
+	}
 	if code != ExitOK || !doc2.OK {
 		t.Fatalf("second fit cad: exit %d stderr=%s", code, stderr)
 	}

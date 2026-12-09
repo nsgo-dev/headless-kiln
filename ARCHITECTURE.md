@@ -15,7 +15,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/internal/render` | Headless `Session` over NSGo's software GPU, pure-Go multi-core fast preview tile rasterizer (`FastPreview`), AOV passes, shading modes, denoising and pixel hashing. |
 | `apps/kiln/internal/media` | PNG/EXR/HDR/GIF/MP4 encoding, contact sheets, overlays, scopes, pixel diff, silhouette comparison and `manifest.json`. |
 | `apps/kiln/internal/cli` | Command dispatch, shared flags, `-json` contract, `compare`/`fit` orchestration and documentation tests. |
-| `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) exercised by CLI tests. |
+| `apps/kiln/examples` | Reference scenes and sculpts (`pelican`, `sculpt`) and the 2D scene `hop`, exercised by CLI tests. |
 | `apps/preview` | Independent NSGo desktop viewer (`kiln-preview`) rendering assets loaded via `apps/kiln/pkg/kiln` in a GPU viewport with software fallback. |
 | `docs` | User authoring guide ([authoring.md](docs/authoring.md)), generated [cli-reference.md](docs/cli-reference.md) and architecture subjects. |
 | `.github/workflows/ci.yml` | Runs `go vet` and `go test` in `apps/kiln` on macOS, Windows and Linux. |
@@ -34,7 +34,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 **Scene rendering and animation:** `scene.Load` validates, parses, lints and builds the scene once, auto-loading any `<scene>.lightmaps.yaml` sidecar. `anim.Load` binds cutscenes and glTF node paths to the built scene, `anim.Sweep` optionally checks every frame or collects `-motion-path` trajectories, and `scene.BakeProbes` bakes unbaked probes at rest pose. Each frame calls `Clip.Pose(t)` on the single built scene, renders via `render.Session` (or `lightbake.RenderCameraImage` for path tracing), applies overlays and writes outputs via `media`.
 
-**Sculpting, CAD and reference fitting:** `scene.ParseSculpt` decodes `*.sculpt.yaml` strictly and `CompileSculpt` resolves local frames, poses, repeats and snaps before field evaluation. Sparse brick extraction polygonizes the main solid and any separate shells, applies modifiers, paints or bakes colour and normal textures, binds skins and exports. `kiln compare` evaluates exact orthographic silhouettes for scenes, sculpts, `*.cad.yaml` assemblies (via double-precision triangle rasterization), `*.assembly.yaml` recipes and standalone `.glb`/`.gltf`/`.obj`/`.stl` models against either `*.reference.yaml` or direct `-ref-*` images; `kiln fit` optimizes chosen `*.sculpt.yaml` or `*.cad.yaml` parameters and splices fitted values back into a copy of the source file.
+**Sculpting, CAD and reference fitting:** `scene.ParseSculpt` decodes `*.sculpt.yaml` strictly and `CompileSculpt` resolves local frames, poses, repeats and snaps before field evaluation. Sparse brick extraction polygonizes the main solid and any separate shells, applies modifiers, paints or bakes colour and normal textures, binds skins and exports. `kiln compare` evaluates exact orthographic silhouettes for scenes, sculpts, `*.cad.yaml` assemblies (via double-precision triangle rasterization), `*.assembly.yaml` recipes and standalone `.glb`/`.gltf`/`.obj`/`.stl` models against either `*.reference.yaml` or direct `-ref-*` images; `kiln fit` optimizes chosen `*.sculpt.yaml` or `*.cad.yaml` parameters and splices fitted values back into a copy of the source file; for a sculpt, `compare -suggest` and `fit -auto` derive those parameters from the regions' attributed primitives, and mirror-image regions of a mirrored sculpt share one attribution. `kiln reference` makes the reference file from a concept sheet: `media.KeyMask` keys the background by alpha or colour, column runs split the views, `media.DropSmallParts` drops labels, and one scale comes from a stated real height.
 
 ## Data and state
 
@@ -51,7 +51,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 | Document | When to read |
 | --- | --- |
-| [Rendering and determinism](docs/architecture/rendering.md) | Changing `render.Session`, software GPU usage, parallel motion-blur sub-frames or golden tests. |
+| [Rendering and determinism](docs/architecture/rendering.md) | Changing `render.Session`, software GPU usage, NSGo Game 2D scenes, sprite sheets, parallel motion-blur sub-frames or golden tests. |
 | [Sculpt pipeline](docs/architecture/sculpt.md) | Changing SDF compilation, sparse extraction, separate shells, sharp features, detail layers or texture baking. |
 | [Interactive preview app](docs/architecture/preview.md) | Building or changing `apps/preview`, `kiln preview`, or live-reloading 3D desktop preview. |
 | [Upstream workarounds](docs/architecture/upstream-workarounds.md) | Updating NSGo or NSGo Game dependencies, or changing GLB export, glTF skinning or build error mapping. |

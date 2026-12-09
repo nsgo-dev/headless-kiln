@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -125,9 +126,14 @@ func TestFitConverges(t *testing.T) {
 		t.Errorf("compare: exit %d %s, iou %v and %v, fit reported %+v", code, stderr, cmp.Views[0].IoU, cmp.Views[1].IoU, doc.Views)
 	}
 
-	// A second run gives the same report, apart from its time, and the same file.
+	if doc.EvalsPerSecond <= 0 {
+		t.Errorf("%v evaluations per second", doc.EvalsPerSecond)
+	}
+	// A second run, on one core where the first traced each silhouette on every core, gives the same report, apart from its time, and the same file.
+	procs := runtime.GOMAXPROCS(1)
 	_, doc2, _, _ := runFit(t, args...)
-	doc.MS, doc2.MS = 0, 0
+	runtime.GOMAXPROCS(procs)
+	doc.MS, doc2.MS, doc.EvalsPerSecond, doc2.EvalsPerSecond = 0, 0, 0, 0
 	a, _ := json.Marshal(doc)
 	b, _ := json.Marshal(doc2)
 	if !bytes.Equal(a, b) {
@@ -207,7 +213,7 @@ func TestFitUsage(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"no vary", []string{sculpt, "-ref", ref}, "-vary is required"},
+		{"no vary", []string{sculpt, "-ref", ref}, "-vary or -auto is required"},
 		{"no ref", []string{sculpt, "-vary", "primitives[0].radius:0.1"}, "-ref is required"},
 		{"not a sculpt", []string{ref, "-ref", ref, "-vary", "primitives[0].radius:0.1"}, "not a sculpt file"},
 		{"unfittable", []string{sculpt, "-ref", ref, "-vary", "primitives[0].color:0.1"}, "cannot be fitted"},

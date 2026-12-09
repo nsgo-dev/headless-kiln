@@ -115,7 +115,7 @@ func TestSubdivideExtrasBlendsParentCorners(t *testing.T) {
 		Indices:   []uint32{0, 1, 2, 0, 2, 3},
 	}
 	vc := []math3d.Vec4{{X: 1, W: 1}, {Y: 1, W: 1}, {Z: 1, W: 1}, {X: 1, Y: 1, W: 0}}
-	sm, ex, err := subdivideWithExtras(m, 1, vertexExtras{Colors: vc}, false)
+	sm, ex, err := subdivideWithExtras(m, 1, vertexExtras{Colors: vc})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,53 +211,12 @@ func TestSubdivideKeepsVertexColorSeams(t *testing.T) {
 			if len(p.VertexColors) != len(p.Mesh.Positions) {
 				t.Fatalf("%d vertex colors for %d positions", len(p.VertexColors), len(p.Mesh.Positions))
 			}
-			if len(p.Mesh.UVs) != 0 || len(p.Mesh.UV2s) != 0 || len(p.Mesh.Colors) != 0 {
-				t.Errorf("subdivide left carrier attributes on the mesh: %d UVs, %d UV2s, %d colors", len(p.Mesh.UVs), len(p.Mesh.UV2s), len(p.Mesh.Colors))
-			}
-			// Upstream splits the same seams when it sees them in Mesh.Colors, so the vertex counts agree.
-			withColors := cloneMesh(m)
-			for _, c := range vc {
-				withColors.Colors = append(withColors.Colors, quantizeColor(c))
-			}
-			ref, err := withColors.Subdivide(levels)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(ref.Positions) != len(p.Mesh.Positions) {
-				t.Errorf("smooth=%v levels=%d: %d vertices, upstream with Mesh.Colors has %d", smooth, levels, len(p.Mesh.Positions), len(ref.Positions))
+			if len(p.Mesh.UVs) != 0 || len(p.Mesh.UV2s) != 0 || len(p.Mesh.Colors) != 0 || len(p.Mesh.LinearColors) != 0 {
+				t.Errorf("subdivide left attributes the source mesh did not have: %d UVs, %d UV2s, %d colors, %d linear colors", len(p.Mesh.UVs), len(p.Mesh.UV2s), len(p.Mesh.Colors), len(p.Mesh.LinearColors))
 			}
 			if n := mixedTriangles(p.Mesh, p.VertexColors); n != 0 {
 				t.Errorf("smooth=%v levels=%d: %d of %d triangles mix face colours", smooth, levels, n, len(p.Mesh.Indices)/3)
 			}
-		}
-	}
-}
-
-func TestSubdivideVertexColorsMatchUpstreamColors(t *testing.T) {
-	// Both colour kinds start equal, so upstream's interpolation of Mesh.Colors is the reference for VertexColors, up to its 8-bit rounding at each level.
-	for levels := 1; levels <= 2; levels++ {
-		m, vc := coloredSphere(math3d.Vec3{}, 0.5, 12, 8)
-		for i := range vc {
-			vc[i] = math3d.Vec4{X: float32((i/3)%2) * 1, Y: float32(i % 2), Z: 0.25, W: 1}
-			m.Colors[i] = quantizeColor(vc[i])
-		}
-		sm, ex, err := subdivideWithExtras(m, levels, vertexExtras{Colors: vc}, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(ex.Colors) != len(sm.Positions) || len(sm.Colors) != len(sm.Positions) {
-			t.Fatalf("%d vertex colors and %d mesh colors for %d positions", len(ex.Colors), len(sm.Colors), len(sm.Positions))
-		}
-		worst := 0
-		for i, c := range ex.Colors {
-			got, want := quantizeColor(c), sm.Colors[i]
-			for shift := 0; shift < 32; shift += 8 {
-				d := int((got>>shift)&0xFF) - int((want>>shift)&0xFF)
-				worst = max(worst, d, -d)
-			}
-		}
-		if worst > levels {
-			t.Errorf("levels=%d: vertex colours differ from upstream's Mesh.Colors by up to %d/255", levels, worst)
 		}
 	}
 }

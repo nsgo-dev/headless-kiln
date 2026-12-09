@@ -26,6 +26,8 @@ type MeshProcessOptions struct {
 	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
 	UnwrapAtlasSize int
 	UnwrapAtlasMax  int
+	// UnwrapMinTexelsPerUnit, with UnwrapAtlasSize, keeps doubling the texture up to UnwrapAtlasMax while the charts fit but cover each unit of the mesh's surface, in the units of the mesh before NormalizeSize scales it, with fewer texels than this along a side; 0 keeps the smallest size that fits.
+	UnwrapMinTexelsPerUnit float64
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -182,7 +184,7 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 
 // ApplyMeshModifiers applies, in this order, subdivision, the organic modifiers (mirror, smooth, taper, twist, bend), QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
 //
-// Skinned parts keep their skins: subdivision blends the parent triangle's joint influences, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
+// Skinned parts keep their skins: subdivision smooths the joint influences with the Loop stencils of the positions, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
 func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
 	if b == nil {
 		return MeshProcessReport{}, fmt.Errorf("scene is not built")
@@ -238,7 +240,7 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			for pi := range d.Parts {
 				p := &d.Parts[pi]
-				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors}, p.Skin != nil)
+				sm, ex, err := subdivideWithExtras(p.Mesh, opts.SubdivideLevels, vertexExtras{Colors: p.VertexColors})
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d subdivide: %w", d.Object, pi, err)
 				}
@@ -374,7 +376,8 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				var err error
 				if opts.UnwrapAtlasSize > 0 {
 					var size int
-					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize))
+					// The density is asked of the mesh before the similarity of step 2, whose uniform scale is the transform's first entry.
+					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]))
 					if err != nil {
 						if ae, ok := errors.AsType[*AtlasTooSmallError](err); ok {
 							ae.Object, ae.Part = d.Object, pi
@@ -695,8 +698,8 @@ func (e *AtlasTooSmallError) Error() string {
 // atlasPadding is the number of empty texels unwrapForAtlas keeps between charts and around the texture's border: twice colorTextureDilation, so two neighbouring charts grown by the bake never reach each other.
 const atlasPadding = 2 * colorTextureDilation
 
-// unwrapForAtlas unwraps m, positioned by world, so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, and returns the result and the size it fits. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
-func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int) (lightbake.UnwrapResult, int, error) {
+// unwrapForAtlas unwraps m, positioned by world, so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, or while they cover a unit of world length with fewer than minDensity texels (0 for no minimum), and returns the result and the size it stops at. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
+func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDensity float64) (lightbake.UnwrapResult, int, error) {
 	area := meshSurfaceArea(m, world)
 	charts := 0
 	for ; size <= maxSize; size *= 2 {
@@ -709,11 +712,41 @@ func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int) (ligh
 			return lightbake.UnwrapResult{}, 0, err
 		}
 		if res.Width <= size && res.Height <= size {
+			if minDensity > 0 && size < maxSize && atlasDensity(m, world, res, size) < minDensity {
+				continue
+			}
 			return res, size, nil
 		}
 		charts = len(res.Charts)
 	}
 	return lightbake.UnwrapResult{}, 0, &AtlasTooSmallError{Size: maxSize, Charts: charts}
+}
+
+// atlasDensity is how many texels of a size x size texture the unwrapped charts res give a unit of m's surface, positioned by world, along a side: the square root of their texel area over their world area. The grid stretches to the whole texture as applyUnwrappedUV stretches it.
+func atlasDensity(m render3d.Mesh, world math3d.Mat4, res lightbake.UnwrapResult, size int) float64 {
+	area := meshSurfaceArea(m, world)
+	if area <= 0 {
+		return 0
+	}
+	n := len(m.Positions) / 3 * 3
+	if len(m.Indices) > 0 {
+		n = len(m.Indices) / 3 * 3
+	}
+	uv := func(c int) math3d.Vec2 {
+		switch {
+		case res.PerCorner:
+			return res.UV2[c]
+		case len(m.Indices) > 0:
+			return res.UV2[m.Indices[c]]
+		}
+		return res.UV2[c]
+	}
+	texels := 0.0
+	for c := 0; c+2 < n && (!res.PerCorner || c+2 < len(res.UV2)); c += 3 {
+		a, b, d := uv(c), uv(c+1), uv(c+2)
+		texels += 0.5 * math.Abs(float64((b.X-a.X)*(d.Y-a.Y)-(b.Y-a.Y)*(d.X-a.X)))
+	}
+	return float64(size) * math.Sqrt(texels/area)
 }
 
 // meshSurfaceArea returns the total area of m's triangles positioned by world.

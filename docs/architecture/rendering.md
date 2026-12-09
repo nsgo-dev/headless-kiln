@@ -13,11 +13,23 @@ Although NSGo Game provides `scenemodel.NewImageRenderer`, Kiln maintains `rende
 
 ## Concurrency and performance model
 
-- NSGo's software device rasterizes each draw across all CPU cores ([nsgo-dev/nsgo#3076](https://github.com/nsgo-dev/nsgo/pull/3076), fixing [nsgo-dev/nsgo#3067](https://github.com/nsgo-dev/nsgo/issues/3067)). Because a single frame already saturates the machine, `kiln frames` renders frames sequentially on one built scene.
+- NSGo's software device rasterizes each draw across all CPU cores ([nsgo-dev/nsgo#3076](https://github.com/nsgo-dev/nsgo/pull/3076), fixing [nsgo-dev/nsgo#3067](https://github.com/nsgo-dev/nsgo/issues/3067)). Vertex shading still runs serially per draw, though ([nsgo-dev/nsgo#3387](https://github.com/nsgo-dev/nsgo/issues/3387)), so a small frame of a dense mesh keeps about one core busy: one 64x64 cell of the 540,000-triangle pelican spends over 80% of its time in the vertex stage, and costs the same at 256x256.
+- `kiln sprite` cells and `kiln frames` frames therefore render side by side (`cli/parallel.go`): up to `-workers` replicas of the scene, cutscene and `Session` (eight by default; `frames` only for frames up to 0.5 megapixels unless `-workers` is set) each render the next job and wait their turn to commit it, so writes, manifest entries, diagnostics and early stops happen in order exactly as in the serial loop, and each replica holds at most one result. Each replica holds the whole scene in memory (about 1.3 GB for the pelican). Scenes whose rendering depends on the previous frame (`historyFree`: LOD hysteresis and visibility-range margins, which NSGo Game's render queue keeps per renderer, and smoke domains), the path tracer, `-fast` (whose tile rasterizer already uses every core) and `-panorama` stay serial, and `-motion-blur` sub-frames run serially on each replica.
 - Frame time scales with both triangle count and pixel count. High-poly sculpts should set a `triangles` budget before repeated full-quality rendering, or pass `-fast` during iterative modeling loops.
 - `render.FastPreview` (`-fast`) bypasses the software GPU device, shadow maps, probe baking and post-processing with a pure-Go multi-core deferred visibility-buffer `32×32` tile rasterizer. It transforms each vertex once (including `Skin.JointMatrices` skinning), performs frustum, near-plane and backface culling, bins triangles in deterministic scene order across tiles, shades each visible pixel at most once (supporting `lit`, `clay`, `matcap`, `normal`, `silhouette`, `unlit`, `depth`, tangent-space normal maps and `-transparent`), and applies a lightweight screen-space ridge/valley cavity and depth-silhouette pass so 200k–1M triangle meshes preview in sub-second time while remaining bit-identical within each `GOARCH` regardless of worker scheduling.
 - For `-motion-blur` on small raster frames (`render` and `frames`), `cli` keeps up to four scene/cutscene/`Session` replicas sharing baked probes, renders sub-frames in parallel and accumulates strictly in sub-frame index order so pixels match serial execution.
 - Parallel sub-frames are disabled for `-all-cameras`, `-panorama`, path tracing and scenes with smoke domains. `SmokeDomain.SeekTime` advances simulation state incrementally from its prior pose, so out-of-order sub-frames on replicas would diverge.
+
+## 2D scenes
+
+- `scene.IsScene2DFile` routes a version 3 scene, or any scene with no 3D content that draws sprites, particles or tilemaps, to the 2D path; `render`, `frames`, `inspect` and `check` take it, and the other commands refuse it.
+- `scene.Load2D` builds it with `sceneformat.Build` and NSGo Game's project resolver rooted at the nearest `game.yaml`, with the same skip-and-retry as 3D so each failing object becomes a diagnostic on its line; `anim` binds 2D timeline cutscenes through `cutscene.NewTimelinePlayer`.
+- `render.Frame2D` scales the virtual viewport to fit `-size` (times `-ss`) and rasterizes `BuiltScene.Draw` with NSGo Game's deterministic canvas rasterizer (`gametest.RenderOps`), which samples sprites nearest.
+
+## Sprite sheets
+
+- `kiln sprite -fit` (the default for orthographic sprites) measures the posed vertices of every frame along each direction's screen axes and places every direction's camera with `scene.PlaceOrthoCamera`, so the sheet shares one scale and one anchor pixel.
+- `-pixel-art` shrinks, thresholds alpha, quantizes, dithers and outlines in `media` with integer arithmetic only, so its output depends only on the rendered cells.
 
 ## Determinism guarantees
 

@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -11,18 +12,76 @@ import (
 const SculptMaxFrames = 256
 
 // SculptFrame is one local frame of a SculptDoc: a coordinate system at Pos, turned by Rot (radians, Rz·Ry·Rx like a primitive's rot) and scaled uniformly by Scale (1 when nil), inside the frame Parent names (sculpt space when empty). Its world transform is parent·T(pos)·R(rot)·S(scale), and a primitive, group or bone bound to it is written in its coordinates.
+//
+// Instead of Rot, the frame's axes can be given: its +X along X, or towards the point LookAt (in the parent's coordinates), and its +Y towards Up made perpendicular to +X.
 type SculptFrame struct {
-	Name   string     `yaml:"name"`
-	Parent string     `yaml:"parent"`
-	Pos    [3]float64 `yaml:"pos"`
-	Rot    [3]float64 `yaml:"rot"`
-	Scale  *float64   `yaml:"scale"`
+	Name   string      `yaml:"name"`
+	Parent string      `yaml:"parent"`
+	Pos    [3]float64  `yaml:"pos"`
+	Rot    [3]float64  `yaml:"rot"`
+	X      *[3]float64 `yaml:"x"`
+	Up     *[3]float64 `yaml:"up"`
+	LookAt *[3]float64 `yaml:"lookAt"`
+	Scale  *float64    `yaml:"scale"`
 }
 
-// SculptFramePose is one frame's entry in a pose: each key it sets replaces the frame's own value.
+// SculptFramePose is one frame's entry in a pose: each key it sets replaces the frame's own value, and any of rot, x and lookAt replaces the frame's orientation.
 type SculptFramePose struct {
-	Pos *[3]float64 `yaml:"pos"`
-	Rot *[3]float64 `yaml:"rot"`
+	Pos    *[3]float64 `yaml:"pos"`
+	Rot    *[3]float64 `yaml:"rot"`
+	X      *[3]float64 `yaml:"x"`
+	Up     *[3]float64 `yaml:"up"`
+	LookAt *[3]float64 `yaml:"lookAt"`
+}
+
+// frameAxes is the rotation whose columns are a frame's axes: +X along x, or from pos towards lookAt, and +Y towards up (when nil, whichever of +Y, +Z and +X is least parallel to +X) made perpendicular to it. field names the keys' owner for errors.
+func frameAxes(field func(string) string, pos [3]float64, x, up, lookAt *[3]float64) ([3][3]float64, error) {
+	var r [3][3]float64
+	for _, kv := range []struct {
+		key string
+		v   *[3]float64
+	}{{"x", x}, {"up", up}, {"lookAt", lookAt}} {
+		if kv.v == nil {
+			continue
+		}
+		if err := checkFinite(field(kv.key), kv.v[:]...); err != nil {
+			return r, err
+		}
+	}
+	var ax [3]float64
+	switch {
+	case x != nil && lookAt != nil:
+		return r, sculptFieldErrFix(field("lookAt"), "keep x or lookAt, not both", "x and lookAt both set the frame's +X")
+	case x != nil:
+		ax = *x
+		if norm3(ax) < 1e-12 {
+			return r, sculptFieldErr(field("x"), "must not be zero length")
+		}
+	default:
+		ax = sub3(*lookAt, pos)
+		if norm3(ax) < 1e-12 {
+			return r, sculptFieldErrFix(field("lookAt"), "aim at a point away from the frame's pos", "is the frame's own pos, so it gives +X no direction")
+		}
+	}
+	ax = unit3(ax)
+	u := defaultTubeUp(ax)
+	if up != nil {
+		u = *up
+		if norm3(u) < 1e-12 {
+			return r, sculptFieldErr(field("up"), "must not be zero length")
+		}
+	}
+	u = unit3(u)
+	ay := sub3(u, scale3(ax, dot3(u, ax)))
+	if norm3(ay) < 1e-6 {
+		return r, sculptFieldErrFix(field("up"), fmt.Sprintf("give an up perpendicular to +X, such as %v", fmtVec3(unit3(cross3(cross3(ax, defaultTubeUp(ax)), ax)))), "is parallel to the frame's +X, so it cannot fix the frame's roll")
+	}
+	ay = unit3(ay)
+	az := cross3(ax, ay)
+	for row := range 3 {
+		r[row] = [3]float64{ax[row], ay[row], az[row]}
+	}
+	return r, nil
 }
 
 // SculptFrameInfo reports one frame of a compiled sculpt: World is its world transform in sculpt space, pose applied, as a column-major 4x4 matrix.
@@ -93,13 +152,20 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 			for _, kv := range []struct {
 				key string
 				v   *[3]float64
-			}{{"pos", e.Pos}, {"rot", e.Rot}} {
+			}{{"pos", e.Pos}, {"rot", e.Rot}, {"x", e.X}, {"up", e.Up}, {"lookAt", e.LookAt}} {
 				if kv.v == nil {
 					continue
 				}
 				if err := checkFinite(loaderr.Path("poses", pn, fn, kv.key), kv.v[:]...); err != nil {
 					return nil, err
 				}
+			}
+			pf := func(key string) string { return loaderr.Path("poses", pn, fn, key) }
+			switch {
+			case e.Rot != nil && (e.X != nil || e.LookAt != nil):
+				return nil, sculptFieldErrFix(pf("rot"), "keep rot, or x or lookAt with up, not both", "rot and %s both set the frame's orientation", map[bool]string{true: "x", false: "lookAt"}[e.X != nil])
+			case e.Up != nil && e.X == nil && e.LookAt == nil:
+				return nil, sculptFieldErrFix(pf("up"), "add x or lookAt, which up goes with, or drop up", "up fixes the roll of a frame given by x or lookAt, so it needs one of them")
 			}
 		}
 	}
@@ -136,14 +202,40 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 		if err := checkFinite(field("rot"), f.Rot[:]...); err != nil {
 			return nil, err
 		}
+		for _, kv := range []struct {
+			key string
+			set bool
+		}{{"x", f.X != nil}, {"lookAt", f.LookAt != nil}} {
+			if kv.set && f.Rot != [3]float64{} {
+				return nil, sculptFieldErrFix(field(kv.key), "keep rot, or "+kv.key+" with up, not both", "rot and %s both set the frame's orientation", kv.key)
+			}
+		}
+		if f.Up != nil && f.X == nil && f.LookAt == nil {
+			return nil, sculptFieldErrFix(field("up"), "add x or lookAt, which up goes with, or drop up", "up fixes the roll of a frame given by x or lookAt, so it needs one of them")
+		}
 		pos, rot := f.Pos, f.Rot
+		// axes holds the orientation given by x or lookAt, which a pose's rot replaces, as its x or lookAt replace a rot.
+		x, up, lookAt := f.X, f.Up, f.LookAt
+		axesField := field
 		if e, ok := pose[name]; ok {
 			if e.Pos != nil {
 				pos = *e.Pos
 			}
 			if e.Rot != nil {
-				rot = *e.Rot
+				rot, x, up, lookAt = *e.Rot, nil, nil, nil
 			}
+			if e.X != nil || e.LookAt != nil {
+				rot, x, up, lookAt = [3]float64{}, e.X, e.Up, e.LookAt
+				axesField = func(key string) string { return loaderr.Path("poses", strings.TrimSpace(doc.Pose), name, key) }
+			}
+		}
+		var axes *[3][3]float64
+		if x != nil || lookAt != nil {
+			r, err := frameAxes(axesField, pos, x, up, lookAt)
+			if err != nil {
+				return nil, err
+			}
+			axes = &r
 		}
 		s := 1.0
 		if f.Scale != nil {
@@ -155,8 +247,11 @@ func compileSculptFrames(doc *SculptDoc) (*sculptFrames, error) {
 			}
 			s = *f.Scale
 		}
-		local := repeatXform{geom: pos != [3]float64{} || rot != [3]float64{} || s != 1, s: s, off: pos}
-		if rot != [3]float64{} {
+		local := repeatXform{geom: pos != [3]float64{} || rot != [3]float64{} || axes != nil || s != 1, s: s, off: pos}
+		switch {
+		case axes != nil:
+			local.rotated, local.r = true, *axes
+		case rot != [3]float64{}:
 			local.rotated, local.r = true, sculptRotation(rot)
 		}
 		parent := -1
@@ -182,7 +277,7 @@ func composeXform(outer, inner *repeatXform) *repeatXform {
 	if inner == nil || !inner.geom {
 		c := *outer
 		if inner != nil {
-			c.t, c.fade = inner.t, inner.fade
+			c.t, c.mix, c.fade = inner.t, inner.mix, inner.fade
 		}
 		return &c
 	}

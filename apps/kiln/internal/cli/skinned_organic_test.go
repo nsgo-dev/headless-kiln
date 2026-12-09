@@ -1397,7 +1397,7 @@ tracks:
       - {start: 0s, duration: 1s, easeIn: 500ms, target: goal, pole: [0, 0.6, -1]}
 `
 
-// TestSculptBonesPoseCLI checks the whole path from a boned sculpt to a posed scene: a scene loads the skinned GLB with model:, a cutscene ik track bends the sculpt's bones by their node paths, kiln check passes with only the anim-model-joint warnings, inspect -track shows the ankle reaching the goal, and inspect -skins lists the three joints, each weighting vertices.
+// TestSculptBonesPoseCLI checks the whole path from a boned sculpt to a posed scene: a scene loads the skinned GLB with model:, a cutscene ik track bends the sculpt's bones by their node paths, kiln check passes without warnings, inspect -track shows the ankle reaching the goal, and inspect -skins lists the three joints, each weighting vertices.
 func TestSculptBonesPoseCLI(t *testing.T) {
 	dir := t.TempDir()
 	sculptLeg(t, dir, filepath.Join(dir, "leg.glb"))
@@ -1411,18 +1411,10 @@ func TestSculptBonesPoseCLI(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("check: exit %d, stderr %s, diagnostics %+v", code, stderr, cr.Diagnostics)
 	}
-	var warned []string
 	for _, d := range cr.Diagnostics {
-		switch {
-		case d.Code == diag.CodeAnimModelJoint && d.Severity == diag.Warning:
-			warned = append(warned, d.Object)
-		case d.Severity != diag.Info:
+		if d.Severity != diag.Info {
 			t.Errorf("unexpected %s", d.String())
 		}
-	}
-	slices.Sort(warned)
-	if want := []string{"hero/ankle", "hero/hip", "hero/knee"}; !slices.Equal(warned, want) {
-		t.Errorf("anim-model-joint objects = %v, want %v", warned, want)
 	}
 
 	code, stdout, stderr = runCapture(t, "inspect", scenePath, "-anim", cut, "-frame", "12", "-track", "hero/ankle", "-json")

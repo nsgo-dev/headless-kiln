@@ -40,8 +40,12 @@ type Scene struct {
 	Doc *sceneformat.SceneDoc
 	// World holds the built node tree under its root; nil when nothing was built.
 	World *scene3d.Scene
-	// Built is the scene as scenemodel built it, without the skipped objects; nil when nothing was built.
+	// Built is the scene as scenemodel built it, without the skipped objects; nil when nothing was built, and for a 2D scene.
 	Built *scenemodel.Built
+	// Built2D is a 2D scene (Is2D) as sceneformat.Build built it, without the skipped objects; set only by Load2D.
+	Built2D *sceneformat.BuiltScene
+	// Root2D is the slash-separated project root a 2D scene's assets resolve from; set only by Load2D.
+	Root2D string
 	// Assets resolves the scene's materials, models and instanced scenes from Dir.
 	Assets *scenemodel.Assets
 	// Order holds the object ids of Doc in document order, depth first.
@@ -356,8 +360,13 @@ var (
 
 // splitBuildError takes a scenemodel.Build error of doc apart. When the message does not have the object prefix, only detail is set.
 func splitBuildError(doc *sceneformat.SceneDoc, err error) buildFailure {
+	return splitBuildErrorWith(buildPrefix, doc, err)
+}
+
+// splitBuildErrorWith is splitBuildError for a builder whose object prefix prefix matches.
+func splitBuildErrorWith(prefix *regexp.Regexp, doc *sceneformat.SceneDoc, err error) buildFailure {
 	msg := err.Error()
-	m := buildPrefix.FindStringSubmatch(msg)
+	m := prefix.FindStringSubmatch(msg)
 	if m == nil {
 		return buildFailure{detail: msg}
 	}
