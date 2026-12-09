@@ -120,12 +120,15 @@ parts:
     segments: 64
 `)
 	code, stdout, _ := runCapture(t, "check", path, "-print", "fdm")
-	if code != ExitFailed || !strings.Contains(stdout, path+`:5:5: error wall-too-thin: "sleeve" has a wall 0.0004`) {
+	if code != ExitFailed || !strings.Contains(stdout, path+`:5:5: error wall-too-thin: "sleeve" has a wall 0.0004`) || !strings.Contains(stdout, "under the fdm minimum wall 0.0008 m (override with -min-wall)") {
 		t.Fatalf("check -print fdm: exit %d\n%s", code, stdout)
 	}
-	// -min-wall overrides the process's 0.8 mm.
+	// -min-wall overrides the process's 0.8 mm, and the message names it.
 	if code, stdout, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", "0.0003"); code != ExitOK {
 		t.Fatalf("check -print fdm -min-wall 0.0003: exit %d\n%s", code, stdout)
+	}
+	if code, stdout, _ := runCapture(t, "check", path, "-print", "fdm", "-min-wall", "0.0005"); code != ExitFailed || !strings.Contains(stdout, "under -min-wall 0.0005 m;") {
+		t.Fatalf("check -print fdm -min-wall 0.0005: exit %d\n%s", code, stdout)
 	}
 
 	stl := filepath.Join(dir, "sleeve.stl")
@@ -155,7 +158,7 @@ func TestCheckPrintOversizeSceneAndClearance(t *testing.T) {
 		t.Fatalf("check -print sls: exit %d\n%s", code, stdout)
 	}
 	for _, want := range []string{
-		path + ": error print-too-large: the model is [3.05, 1, 1] printed with +y up, larger than the sls build volume [0.165, 0.3, 0.165]",
+		path + ": error print-too-large: the model is [3.05, 1, 1] printed with +y up, larger than the sls build volume [0.165, 0.3, 0.165] (override with -print-volume)",
 		"fix: scale the model by 0.054098 or less, or split it into parts",
 		`error parts-intersect: "right" and "bar" intersect`,
 	} {

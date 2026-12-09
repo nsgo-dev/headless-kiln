@@ -1785,9 +1785,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
 | `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
-| `parts-intersect` | scene | error | With `-min-clearance`, two objects' closed meshes overlap; the message gives how deep and the fix how far to move the later one. |
-| `clearance-too-small` | scene | error | With `-min-clearance`, two objects are closer than the limit without touching; the fix gives the move that opens the gap. |
-| `wall-too-thin` | scene | error | With `-min-wall`, an object has a wall thinner than the limit; the message gives where. |
+| `parts-intersect` | scene | error | With `-min-clearance` or `-print`, two objects' closed meshes overlap; the message gives how deep and the fix how far to move the later one. |
+| `clearance-too-small` | scene | error | With `-min-clearance` or `-print`, two objects are closer than the limit without touching; the fix gives the move that opens the gap. |
+| `wall-too-thin` | scene | error | With `-min-wall` or `-print`, an object has a wall thinner than the limit; the message gives where. |
 | `print-not-watertight` | scene | error | With `-print`, an object has open, non-manifold or inconsistently wound edges, so a slicer cannot tell its inside from its outside. |
 | `print-needs-support` | scene | warning | With `-print`, an object has downward faces leaning past the process's overhang limit; the message gives the support area and the largest area, the fix a better orientation when there is one. |
 | `print-bridge-too-long` | scene | warning | With `-print`, a flat underside spans walls farther apart than the process bridges. |

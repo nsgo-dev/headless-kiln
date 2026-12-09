@@ -73,21 +73,9 @@ var (
 var mcpTools = []mcpTool{
 	{
 		name: "check",
-		desc: "Check a scene (args: -anim, -budget, -print fdm|sla|sls), *.cad.yaml, *.sculpt.yaml or *.assembly.yaml. Returns kiln's JSON: ok, diagnostics with file, line, message, fix.",
+		desc: "Check a scene (args: -anim, -budget), or build and check a *.cad.yaml, *.sculpt.yaml, *.assembly.yaml, .glb, .obj or .stl; args -print fdm|sla|sls, -min-wall, -min-clearance. Returns kiln's JSON: ok, diagnostics with file, line, message, fix.",
 		argv: func(in *mcpInput, file string) ([]string, string, error) {
-			kind := mcpKind(file)
-			if kind == "check" {
-				return append([]string{"check", file, "-json"}, in.Args...), "", nil
-			}
-			tmp, err := os.MkdirTemp("", "kiln-mcp-check-")
-			if err != nil {
-				return nil, "", err
-			}
-			args := []string{kind, file, "-json", "-o", filepath.Join(tmp, "check.glb")}
-			if kind == "cad" {
-				args = append(args, "-critique")
-			}
-			return append(args, in.Args...), tmp, nil
+			return append([]string{"check", file, "-json"}, in.Args...), "", nil
 		},
 	},
 	{
@@ -130,7 +118,7 @@ var mcpTools = []mcpTool{
 	},
 }
 
-// mcpKind returns the kiln command that builds file: cad, sculpt or assemble, or check for a scene.
+// mcpKind returns the kiln command that builds file: cad, sculpt or assemble, or check for anything else.
 func mcpKind(file string) string {
 	switch {
 	case isCADFile(file):

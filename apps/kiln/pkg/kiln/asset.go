@@ -574,11 +574,12 @@ func prepareAssetScene(sc *scene.Scene, assetPath string, opts AssetOptions) err
 		camPitch  float32
 		camYaw    float32
 		floorSize float32 = 6
+		camNear   *float32
 	)
 	if hasBounds {
 		c := bounds.Center()
 		sz := bounds.Size()
-		rad := math.Max(math.Sqrt(float64(sz.X*sz.X+sz.Y*sz.Y+sz.Z*sz.Z))*0.5, 0.25)
+		rad := math.Max(math.Sqrt(float64(sz.X*sz.X+sz.Y*sz.Y+sz.Z*sz.Z))*0.5, scene.MinFrameRadius)
 		dist := rad * 3.1
 		dirX, dirY, dirZ := 0.58, 0.42, 0.70
 		nLen := math.Sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ)
@@ -595,6 +596,7 @@ func prepareAssetScene(sc *scene.Scene, assetPath string, opts AssetOptions) err
 		horiz := math.Sqrt(toX*toX + toZ*toZ)
 		camPitch = float32(math.Atan2(toY, horiz))
 		floorSize = float32(math.Max(4, math.Ceil(rad*6)))
+		camNear = scene.ImportCameraNear(dist)
 	} else {
 		camPos = math3d.Vec3{X: 2.2, Y: 1.6, Z: 2.8}
 		camPitch, camYaw = -0.35, 0.65
@@ -636,6 +638,7 @@ func prepareAssetScene(sc *scene.Scene, assetPath string, opts AssetOptions) err
 			Object: "cam",
 			Doc: sceneformat.Camera3DDoc{
 				FOV:     &fov,
+				Near:    camNear,
 				Current: true,
 			},
 		})

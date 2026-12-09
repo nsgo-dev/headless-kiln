@@ -48,6 +48,8 @@ type printSetup struct {
 	proc    cad.PrintProcess
 	up      *cad.PrintUp
 	heatmap string
+	// explicit holds the flags that overrode a process limit, so messages name them rather than the process.
+	explicit map[string]bool
 }
 
 // resolve applies the overrides to the chosen process; it is nil without -print.
@@ -66,7 +68,7 @@ func (f *printFlags) resolve(fs *flag.FlagSet, sf *spatialFlags) (*printSetup, e
 	if !ok {
 		return nil, usagef("-print must be fdm, sla or sls, got %q", f.process)
 	}
-	ps := &printSetup{heatmap: f.heatmap}
+	ps := &printSetup{heatmap: f.heatmap, explicit: set}
 	if u := strings.TrimSpace(f.up); !strings.EqualFold(u, "auto") {
 		up, ok := cad.ParsePrintUp(u)
 		if !ok {
@@ -113,7 +115,17 @@ func (f *printFlags) resolve(fs *flag.FlagSet, sf *spatialFlags) (*printSetup, e
 // spatialFlags returns the spatial thresholds check applies along with -print: the process's wall and clearance.
 func (ps *printSetup) spatialFlags(sf spatialFlags) spatialFlags {
 	sf.minWall, sf.minClearance = ps.proc.MinWall, ps.proc.MinClearance
+	sf.wallLimit = ps.limit("min-wall", "minimum wall", num(sf.minWall)+" m")
+	sf.clearanceLimit = ps.limit("min-clearance", "minimum clearance", num(sf.minClearance)+" m")
 	return sf
+}
+
+// limit names a threshold in a message: the flag that set it, or else the process with the flag that overrides it.
+func (ps *printSetup) limit(flag, what, value string) string {
+	if ps.explicit[flag] {
+		return "-" + flag + " " + value
+	}
+	return fmt.Sprintf("the %s %s %s (override with -%s)", ps.proc.Name, what, value, flag)
 }
 
 // printInfo is the printability of the model as kiln inspect -print -json reports it.
@@ -274,7 +286,7 @@ func (r *printRun) findings(file string, loc spatialLocator) []diag.Diagnostic {
 		}
 		ds = append(ds, d)
 	}
-	rep, proc, info := r.rep, r.rep.Process, r.info
+	rep, proc, info, ps := r.rep, r.rep.Process, r.info, r.setup
 	up := rep.Orientation.Up.Label
 	best := rep.Orientations[0]
 	for _, p := range rep.Parts {
@@ -295,22 +307,22 @@ func (r *printRun) findings(file string, loc spatialLocator) []diag.Diagnostic {
 				fix = fmt.Sprintf("print with %s up (-print-up %s), which needs %s m2 of support, or lean the underside at %s within %s degrees of vertical", best.Up.Label, best.Up.Label, num(sig6(best.SupportArea)), fmtVec(v6(big.Center)), num(proc.MaxOverhang))
 			}
 			add(diag.Warning, diag.CodePrintNeedsSupport, p.Name, big.Center,
-				fmt.Sprintf("%q needs %s m2 of %s support printed with %s up, in %s leaning more than %s degrees from vertical; the largest, %s m2, is at %s", p.Name, num(sig6(p.SupportArea)), proc.Name, up, plural(len(p.Supports), "area"), num(proc.MaxOverhang), num(sig6(big.Area)), fmtVec(v6(big.Center))),
+				fmt.Sprintf("%q needs %s m2 of %s support printed with %s up, in %s leaning further from vertical than %s; the largest, %s m2, is at %s", p.Name, num(sig6(p.SupportArea)), proc.Name, up, plural(len(p.Supports), "area"), ps.limit("print-overhang", "overhang", num(proc.MaxOverhang)+" degrees"), num(sig6(big.Area)), fmtVec(v6(big.Center))),
 				fix)
 		}
 		for _, b := range p.LongBridges {
 			add(diag.Warning, diag.CodePrintBridgeTooLong, p.Name, b.Center,
-				fmt.Sprintf("%q bridges %s m at %s, longer than the %s m %s spans without support", p.Name, num(r6(b.Span)), fmtVec(v6(b.Center)), num(proc.MaxBridge), proc.Name),
+				fmt.Sprintf("%q bridges %s m at %s, longer than %s", p.Name, num(r6(b.Span)), fmtVec(v6(b.Center)), ps.limit("print-bridge", "longest bridge", num(proc.MaxBridge)+" m")),
 				fmt.Sprintf("add a pillar or a wall under it to cut the span to %s m, or arch it", num(proc.MaxBridge)))
 		}
 		if h := p.Hole; h != nil {
 			add(diag.Error, diag.CodePrintHoleTooSmall, p.Name, h.At,
-				fmt.Sprintf("%q has a hole %s m across at %s, narrower than the %s m %s keeps open (%d samples)", p.Name, num(r6(h.Size)), fmtVec(v6(h.At)), num(proc.MinHole), proc.Name, h.Samples),
+				fmt.Sprintf("%q has a hole %s m across at %s in %d samples, narrower than %s", p.Name, num(r6(h.Size)), fmtVec(v6(h.At)), h.Samples, ps.limit("print-min-hole", "minimum hole", num(proc.MinHole)+" m")),
 				fmt.Sprintf("widen it to at least %s m, or drill it after printing", num(proc.MinHole)))
 		}
 		if pin := p.Pin; pin != nil {
 			add(diag.Error, diag.CodePrintPinTooThin, p.Name, pin.At,
-				fmt.Sprintf("%q has a pin %s m thick at %s, thinner than the %s m %s prints (%d samples)", p.Name, num(r6(pin.Size)), fmtVec(v6(pin.At)), num(proc.MinPin), proc.Name, pin.Samples),
+				fmt.Sprintf("%q has a pin %s m thick at %s in %d samples, thinner than %s", p.Name, num(r6(pin.Size)), fmtVec(v6(pin.At)), pin.Samples, ps.limit("print-min-pin", "minimum pin", num(proc.MinPin)+" m")),
 				fmt.Sprintf("thicken it to at least %s m", num(proc.MinPin)))
 		}
 	}
@@ -324,7 +336,7 @@ func (r *printRun) findings(file string, loc spatialLocator) []diag.Diagnostic {
 			}
 		}
 		add(diag.Error, diag.CodePrintTooLarge, "", cad.Vec3{},
-			fmt.Sprintf("the model is %s printed with %s up, larger than the %s build volume %s", fmtVec(info.Size), up, proc.Name, fmtVec(v6(v))),
+			fmt.Sprintf("the model is %s printed with %s up, larger than %s", fmtVec(info.Size), up, ps.limit("print-volume", "build volume", fmtVec(v6(v)))),
 			fix)
 	}
 	return ds

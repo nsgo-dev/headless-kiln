@@ -16,8 +16,8 @@ const (
 	DefaultPitch float32 = 0.42
 	// MaxPitch limits orbit pitch slightly short of straight up/down to prevent flipping.
 	MaxPitch float32 = float32(math.Pi/2) - 0.01
-	// MinDistance is the closest allowed orbit distance.
-	MinDistance float32 = 0.01
+	// MinDistance is the closest allowed orbit distance, far enough below a millimetre part's framing distance that framing and zoom scale with the asset.
+	MinDistance float32 = 1e-4
 	// MaxDistance is the farthest allowed orbit distance.
 	MaxDistance float32 = 50000
 
@@ -179,7 +179,7 @@ func FrameBounds(bounds math3d.AABB) OrbitCamera {
 
 	cam.Target = [3]float32{c.X, c.Y, c.Z}
 	cam.Distance = float32(dist)
-	cam.Near = float32(math.Max(dist*0.002, 0.001))
+	cam.Near = float32(dist * 0.002)
 	cam.Far = float32(math.Max(dist*50, math.Max(radius*100, 100)))
 	return cam
 }
@@ -195,11 +195,11 @@ func (c OrbitCamera) effectiveParams() (dist, fov, near, far float64) {
 	}
 	near = float64(c.Near)
 	if near <= 0 || math.IsNaN(near) || math.IsInf(near, 0) {
-		near = math.Max(dist*0.002, 0.001)
+		near = dist * 0.002
 	}
 	// Ensure near plane stays safely in front of Target when zoomed in closely.
 	if maxNear := dist * 0.1; near > maxNear {
-		near = math.Max(maxNear, 0.0005)
+		near = maxNear
 	}
 	far = float64(c.Far)
 	if far <= near || math.IsNaN(far) || math.IsInf(far, 0) {

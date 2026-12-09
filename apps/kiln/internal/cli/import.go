@@ -177,6 +177,7 @@ layers:
 		var camPos [3]float64
 		var camPitch, camYaw float64
 		var floorSize float64 = 6
+		var camNear *float32
 		if finalBounds != nil {
 			cx := (finalBounds.Min[0] + finalBounds.Max[0]) * 0.5
 			cy := (finalBounds.Min[1] + finalBounds.Max[1]) * 0.5
@@ -184,7 +185,7 @@ layers:
 			dx := finalBounds.Max[0] - finalBounds.Min[0]
 			dy := finalBounds.Max[1] - finalBounds.Min[1]
 			dz := finalBounds.Max[2] - finalBounds.Min[2]
-			rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, 0.25)
+			rad := math.Max(math.Sqrt(dx*dx+dy*dy+dz*dz)*0.5, scene.MinFrameRadius)
 			dist := rad * 3.1
 			dirX, dirY, dirZ := 0.58, 0.42, 0.70
 			nLen := math.Sqrt(dirX*dirX + dirY*dirY + dirZ*dirZ)
@@ -196,6 +197,7 @@ layers:
 			horiz := math.Sqrt(toX*toX + toZ*toZ)
 			camPitch = math.Atan2(toY, horiz)
 			floorSize = math.Max(4, math.Ceil(rad*6))
+			camNear = scene.ImportCameraNear(dist)
 		} else {
 			camPos = [3]float64{2.2, 1.6, 2.8}
 			camPitch, camYaw = -0.35, 0.65
@@ -205,9 +207,9 @@ layers:
 		var b strings.Builder
 		fmt.Fprintf(&b, "version: 4\nname: %s\n", sanitizeFilePart(stem))
 		b.WriteString("environment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.3\nlayers:\n  - name: main\n    objects:\n")
-		fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n          current: true\n",
+		fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
 			round4(float32(camPos[0])), round4(float32(camPos[1])), round4(float32(camPos[2])),
-			round4(float32(camPitch)), round4(float32(camYaw)))
+			round4(float32(camPitch)), round4(float32(camYaw)), scene.ImportCameraNearYAML(camNear))
 		b.WriteString("      - id: key_light\n        \"y\": 6\n        rotX: -0.65\n        rotY: 0.6\n        light:\n          kind: directional\n          color: \"#fff4e6\"\n          intensity: 2.4\n          shadows: true\n")
 		b.WriteString("      - id: fill_light\n        \"y\": 4\n        rotX: -0.35\n        rotY: -0.85\n        light:\n          kind: directional\n          color: \"#c8dcff\"\n          intensity: 0.8\n")
 		if floor {
