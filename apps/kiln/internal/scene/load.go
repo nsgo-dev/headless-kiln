@@ -67,7 +67,7 @@ type Scene struct {
 
 // LoadOptions configures Load.
 type LoadOptions struct {
-	// Camera, when set, names the camera object to look through: it becomes the only current camera.
+	// Camera, when set, names the camera to look through: a camera object of the scene, or a camera on a glTF node of a model by the ID NSGo Game gives it ("<object>/<name>" or "<object>/#<index>", see CameraIDs). It becomes the only current camera.
 	Camera string
 	// FS, when non-nil, replaces os.DirFS(filepath.Dir(path)) as the asset filesystem for resolving materials, models, lightmaps and instanced scenes.
 	FS fs.FS
@@ -135,11 +135,8 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 	} else {
 		built = doc.Clone()
 	}
-	if o.Camera != "" {
-		if d, ok := s.selectCamera(built, o.Camera); !ok {
-			ds = append(ds, d)
-		}
-	}
+	// A camera on a glTF node of a model exists only once the model is built, so an id that names no camera object of the document is looked up again among the built cameras.
+	modelCamera := o.Camera != "" && !selectDocCamera(built, o.Camera)
 
 	world := scene3d.NewScene()
 	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path)}
@@ -159,6 +156,11 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 	}
 	s.Doc = built
 	s.Order, _ = objectPaths(built)
+	if modelCamera {
+		if d, ok := s.selectBuiltCamera(o.Camera); !ok {
+			ds = append(ds, d)
+		}
+	}
 	if s.Built == nil {
 		return ds, ErrNotBuilt
 	}
@@ -305,8 +307,8 @@ func (s *Scene) resolveDiag(err error) diag.Diagnostic {
 	return d
 }
 
-// selectCamera makes the camera object id the only current camera of doc. It reports false, with a camera-unknown diagnostic, when doc has no camera object id; doc is then unchanged.
-func (s *Scene) selectCamera(doc *sceneformat.SceneDoc, id string) (diag.Diagnostic, bool) {
+// selectDocCamera makes the camera object id the only current camera of doc. It reports false when doc has no camera object id; doc is then unchanged.
+func selectDocCamera(doc *sceneformat.SceneDoc, id string) bool {
 	var cams []*sceneformat.ObjectDoc
 	found := false
 	walkDoc(doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
@@ -316,24 +318,52 @@ func (s *Scene) selectCamera(doc *sceneformat.SceneDoc, id string) (diag.Diagnos
 		}
 	})
 	if !found {
-		ids := make([]string, len(cams))
-		for i, c := range cams {
-			ids[i] = strconv.Quote(c.ID)
-		}
-		d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeCameraUnknown, Stage: diag.StageScene, File: s.Path, Object: id}
-		switch {
-		case len(cams) == 0:
-			d.Message = fmt.Sprintf("-camera %q: the scene has no camera object", id)
-			d.Fix = "add an object with a camera block, or leave out -camera"
-		default:
-			d.Message = fmt.Sprintf("-camera %q names no camera object; the cameras are %s", id, strings.Join(ids, ", "))
-			d.Fix = "pass one of the camera ids"
-		}
-		return d, false
+		return false
 	}
 	for _, c := range cams {
 		c.Camera.Current = c.ID == id
 	}
+	return true
+}
+
+// selectBuiltCamera makes the built camera id, such as a model camera "<object>/<name>" or "<object>/#<index>", the only current camera of s.Built, and clears current on the camera objects of s.Doc to match. It reports false, with a camera-unknown diagnostic listing every camera id, when there is no such camera or the scene did not build; the scene is then unchanged.
+func (s *Scene) selectBuiltCamera(id string) (diag.Diagnostic, bool) {
+	var ids []string
+	if s.Built != nil {
+		ids = CameraIDs(s.Built)
+	} else {
+		walkDoc(s.Doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
+			if o.Camera != nil {
+				ids = append(ids, o.ID)
+			}
+		})
+	}
+	if s.Built == nil || !slices.Contains(ids, id) {
+		quoted := make([]string, len(ids))
+		for i, c := range ids {
+			quoted[i] = strconv.Quote(c)
+		}
+		d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeCameraUnknown, Stage: diag.StageScene, File: s.Path, Object: id}
+		switch {
+		case len(ids) == 0:
+			d.Message = fmt.Sprintf("-camera %q: the scene has no camera", id)
+			d.Fix = "add an object with a camera block or a model with a camera node, or leave out -camera"
+		default:
+			d.Message = fmt.Sprintf("-camera %q names no camera; the cameras are %s", id, strings.Join(quoted, ", "))
+			d.Fix = "pass one of the camera ids"
+		}
+		return d, false
+	}
+	for _, c := range s.Built.Cameras {
+		if c != nil {
+			c.Doc.Current = c.Object == id
+		}
+	}
+	walkDoc(s.Doc, func(o, _ *sceneformat.ObjectDoc, _ string) {
+		if o.Camera != nil {
+			o.Camera.Current = false
+		}
+	})
 	return diag.Diagnostic{}, true
 }
 

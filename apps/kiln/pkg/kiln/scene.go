@@ -18,7 +18,7 @@ import (
 
 // SceneOptions configures LoadScene, LoadSceneFS, and LoadSceneBytes.
 type SceneOptions struct {
-	// Camera, when non-empty, selects the named camera object as the only current camera.
+	// Camera, when non-empty, selects the camera with this ID (CameraIDs) as the only current camera: a scene camera object, or a camera on a glTF node of a model as "<object>/<name>" or "<object>/#<index>".
 	Camera string
 	// StudioLighting replaces scene lights with Kiln's calibrated 3-point studio lookdev rig and ensures ambient fill and backdrop sky when missing.
 	StudioLighting bool
@@ -182,16 +182,7 @@ func (s *Scene) CameraIDs() []string {
 	if s == nil || s.inner == nil || s.inner.Built == nil {
 		return nil
 	}
-	out := make([]string, 0, len(s.inner.Built.Cameras))
-	for _, c := range s.inner.Built.Cameras {
-		if c == nil {
-			continue
-		}
-		if c.Object != "" {
-			out = append(out, c.Object)
-		}
-	}
-	return out
+	return scene.CameraIDs(s.inner.Built)
 }
 
 // Bounds computes the world-space AABB of objectID (including descendant drawables and current skinned pose), or of all visible drawables when objectID is "".
