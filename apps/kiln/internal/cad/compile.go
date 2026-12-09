@@ -1686,8 +1686,8 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 					"check the op's selector and dimensions against the part's geometry")
 				return false
 			}
-			// Shell checks its own folds, and booleans of solids that do not cross themselves return one that does not.
-			if op.Op == "shell" || op.Op == "solidify" || op.Op == "union" || op.Op == "subtract" || op.Op == "intersect" {
+			// Shell checks its own folds, a hull is convex, and booleans of solids that do not cross themselves return one that does not.
+			if op.Op == "shell" || op.Op == "solidify" || op.Op == "hull" || op.Op == "union" || op.Op == "subtract" || op.Op == "intersect" {
 				continue
 			}
 			if n, at := items[i].Mesh.SelfIntersections(); n > 0 {
@@ -1710,6 +1710,8 @@ func selfIntersectFix(op string) string {
 		return "use a shorter distance or a scale nearer 1, or select faces whose extrusions do not meet"
 	case "bevel":
 		return "use a narrower width, or leave clamp at true so corners never pass each other"
+	case "draft":
+		return "use a smaller angle, or move neutral nearer the faces' middle"
 	}
 	return "check the op's dimensions against the part's geometry"
 }
