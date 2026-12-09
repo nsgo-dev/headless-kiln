@@ -12,11 +12,11 @@ import (
 var initCommand = &command{
 	name:    "init",
 	args:    "[dir]",
-	summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (*.sculpt.yaml), or a cad template (*.cad.yaml)",
+	summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (*.sculpt.yaml), a cad template (*.cad.yaml), or an assembly template (*.assembly.yaml) of a sculpt and a CAD part",
 	define:  defineInit,
 }
 
-// initResult is the JSON document of kiln init. Scene is the main scene file; Sculpt and CAD are the non-scene authoring files written by the sculpt and cad templates (feeding kiln sculpt and kiln cad respectively).
+// initResult is the JSON document of kiln init. Scene is the main scene file; Sculpt, CAD and Assembly are the non-scene authoring files written by the sculpt, cad and assembly templates (feeding kiln sculpt, kiln cad and kiln assemble respectively).
 type initResult struct {
 	result
 	Dir      string   `json:"dir"`
@@ -24,6 +24,7 @@ type initResult struct {
 	Scene    string   `json:"scene,omitempty"`
 	Sculpt   string   `json:"sculpt,omitempty"`
 	CAD      string   `json:"cad,omitempty"`
+	Assembly string   `json:"assembly,omitempty"`
 	Anims    []string `json:"anims,omitempty"`
 	Files    []string `json:"files"`
 }
@@ -34,7 +35,7 @@ func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
 		force  bool
 		asJSON bool
 	)
-	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template) or cad (parametric polyhedral hard-surface template)")
+	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble)")
 	fs.BoolVar(&force, "force", false, "overwrite existing files in the target directory")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -93,6 +94,8 @@ func defineInit(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Sculpt = filepath.Join(dir, mainScene)
 		case strings.HasSuffix(mainScene, ".cad.yaml"):
 			doc.CAD = filepath.Join(dir, mainScene)
+		case strings.HasSuffix(mainScene, ".assembly.yaml"):
+			doc.Assembly = filepath.Join(dir, mainScene)
 		default:
 			doc.Scene = filepath.Join(dir, mainScene)
 		}
@@ -561,7 +564,63 @@ parts:
 `,
 		}, "part.cad.yaml", nil, nil
 
+	case "assembly":
+		return map[string]string{
+			"robot.assembly.yaml": `version: 1
+name: robot
+materials:
+  shell: {preset: painted-metal, color: '#d9822b', edgeWear: 0.5, size: 256}
+  steel: {preset: brushed-metal, size: 256}
+parts:
+  - {id: body, sculpt: body.sculpt.yaml, material: shell}
+  - {id: antenna, cad: antenna.cad.yaml, pos: [0, 1.1, 0], material: steel}
+`,
+			"body.sculpt.yaml": `version: 1
+name: body
+resolution: 40
+smoothness: 0.06
+mirror: x
+color: '#d9822b'
+roughness: 0.5
+primitives:
+  - shape: box
+    pos: [0, 0.55, 0]
+    size: [0.5, 0.6, 0.36]
+    round: 0.08
+  - shape: sphere
+    pos: [0, 0.98, 0]
+    radius: 0.16
+    k: 0.05
+  - shape: capsule
+    a: [0.3, 0.7, 0]
+    b: [0.36, 0.38, 0.04]
+    radius: 0.07
+    k: 0.04
+  - shape: capsule
+    a: [0.13, 0.28, 0]
+    b: [0.14, 0.02, 0]
+    radius: 0.08
+    k: 0.04
+`,
+			"antenna.cad.yaml": `version: 1
+name: antenna
+units: mm
+parts:
+  - name: mast
+    primitive: cylinder
+    radius: 8
+    height: 180
+    segments: 16
+    align:
+      y: {anchor: min, to: 0}
+  - name: tip
+    primitive: sphere
+    radius: 24
+    on: mast
+`,
+		}, "robot.assembly.yaml", nil, nil
+
 	default:
-		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop, scene, sculpt or cad)", tmpl)
+		return nil, "", nil, fmt.Errorf("unknown template %q (want character, prop, scene, sculpt, cad or assembly)", tmpl)
 	}
 }

@@ -240,3 +240,24 @@ layers:
 		t.Errorf("expected non-empty trim box in atlas frame 0, got %+v", atlas.Frames[0].Trim)
 	}
 }
+
+// TestInitAssemblyPipeline scaffolds the assembly template, assembles it into a .glb and a scene, and checks the scene.
+func TestInitAssemblyPipeline(t *testing.T) {
+	dir := t.TempDir()
+	code, stdout, stderr := runApp(t, nil, "init", dir, "-template", "assembly", "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln init -template assembly: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var doc initResult
+	decodeOne(t, stdout, &doc)
+	if doc.Assembly != filepath.Join(dir, "robot.assembly.yaml") || len(doc.Files) != 3 {
+		t.Fatalf("init result: %+v", doc)
+	}
+	sceneFile := filepath.Join(dir, "robot.scene.yaml")
+	if code, stdout, stderr := runApp(t, nil, "assemble", doc.Assembly, "-o", filepath.Join(dir, "robot.glb"), "-scene", sceneFile, "-json"); code != ExitOK {
+		t.Fatalf("kiln assemble: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	if code, stdout, stderr := runApp(t, nil, "check", sceneFile, "-json"); code != ExitOK {
+		t.Fatalf("kiln check of the assembled scene: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+}

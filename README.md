@@ -81,7 +81,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
 | `mcp` | Serve `check`, `inspect`, `build`, `render` and `assets` as MCP tools over stdio. |
-| `spec`, `schema` | Print a compact language reference or the JSON Schema of `cad`, `sculpt`, `assembly` or `scene` files. |
+| `spec`, `schema` | Print a compact language reference or the JSON Schema of kiln's `cad`, `sculpt`, `assembly` and `reference` files or NSGo Game's `scene`, `material`, `animation` and `cutscene` files. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. Output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
 

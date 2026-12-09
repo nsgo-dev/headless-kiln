@@ -6,7 +6,7 @@ Every command of `kiln`, with its usage line and flags, generated from the comma
 
 ## kiln init
 
-Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (\*.sculpt.yaml), or a cad template (\*.cad.yaml).
+Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (\*.sculpt.yaml), a cad template (\*.cad.yaml), or an assembly template (\*.assembly.yaml) of a sculpt and a CAD part.
 
 ```sh
 kiln init [flags] [dir]
@@ -16,7 +16,7 @@ kiln init [flags] [dir]
 | --- | --- | --- |
 | `-force` |  | overwrite existing files in the target directory |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template) or cad (parametric polyhedral hard-surface template) |
+| `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble) |
 
 ## kiln render
 
@@ -822,10 +822,10 @@ No flags.
 
 ## kiln schema
 
-Write the JSON Schema of an authoring format to stdout: the scene format (NSGo Game sceneformat, the default) or kiln's \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml.
+Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml or \*.reference.yaml.
 
 ```sh
-kiln schema [cad|sculpt|assembly|scene]
+kiln schema [cad|sculpt|assembly|reference|scene|material|animation|cutscene]
 ```
 
 No flags.
@@ -835,7 +835,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|scene]
+kiln spec [cad|sculpt|assembly|reference|scene|material|animation|cutscene]
 ```
 
 No flags.
