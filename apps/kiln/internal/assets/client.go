@@ -114,6 +114,8 @@ type statusError struct {
 	URL    string
 	Status int
 	Body   string
+	// RateLimited is a 429, or a 403 that GitHub sends for a spent limit: X-RateLimit-Remaining 0, or a body naming a secondary rate limit.
+	RateLimited bool
 }
 
 func (e *statusError) Error() string {
@@ -186,7 +188,8 @@ func (c *Client) do(ctx context.Context, rawURL string, auth *Auth) (*http.Respo
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 			resp.Body.Close()
 			<-c.sem
-			last = &statusError{URL: redactQuery(u), Status: resp.StatusCode, Body: strings.TrimSpace(string(body))}
+			limited := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden && (resp.Header.Get("X-RateLimit-Remaining") == "0" || strings.Contains(strings.ToLower(string(body)), "rate limit"))
+			last = &statusError{URL: redactQuery(u), Status: resp.StatusCode, Body: strings.TrimSpace(string(body)), RateLimited: limited}
 			if resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode < 500 {
 				return nil, last
 			}
