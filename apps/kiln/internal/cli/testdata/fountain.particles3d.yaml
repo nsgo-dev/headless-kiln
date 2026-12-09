@@ -1,0 +1,26 @@
+version: 1
+direction:
+  y: 1
+space: world
+shape:
+  kind: cone
+  radius: 0.1
+  angle: 0.3
+billboard: spherical
+blend: alpha
+rate: 60
+maxParticles: 256
+lifetimeMin: 1s
+lifetimeMax: 1s
+speedMin: 2
+speedMax: 2
+gravity:
+  y: -2
+sizeMin: 0.15
+sizeMax: 0.15
+colorCurve:
+  - t: 0
+    color: "#ffaa33ff"
+  - t: 1
+    color: "#ff3300ff"
+seed: 7

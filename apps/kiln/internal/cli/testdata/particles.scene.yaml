@@ -1,0 +1,26 @@
+version: 4
+name: Particles
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        posZ: 4
+        camera:
+          fov: 50
+          current: true
+      - id: sun
+        rotX: -0.7
+        light:
+          kind: directional
+      - id: ground
+        scaleX: 4
+        scaleZ: 4
+        mesh: plane
+      - id: fountain
+        x: -0.6
+        particles3d:
+          file: fountain.particles3d.yaml
+          autostart: true
+      - id: nozzle
+        x: 0.6

@@ -1,0 +1,19 @@
+version: 4
+name: Particles only
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1
+        posZ: 4
+        camera:
+          fov: 50
+          current: true
+      - id: fountain
+        particles3d:
+          file: fountain.particles3d.yaml
+          autostart: true
+      - id: idle
+        x: 1
+        particles3d:
+          file: fountain.particles3d.yaml

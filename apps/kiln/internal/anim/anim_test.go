@@ -260,6 +260,7 @@ func TestLoadDiagnostics(t *testing.T) {
 		{"ik chain broken", header + ikTrack("leg", "hip", "ankle", "toe", "targetPos: [0, 0.4, 0.1], pole: [0.6, 0.8, 0.1]"), nil, diag.CodeIKChainBroken, "", "tracks[0].lower", "ankle", "lower: ankle", "child"},
 		{"ik target in chain", header + ikTrack("leg", "hip", "knee", "ankle", "target: toe, pole: [0.6, 0.8, 0.1]"), nil, diag.CodeIKTargetInChain, "", "tracks[0].clips[0].target", "toe", "target: toe", "outside"},
 		{"scaled joint", header + ikTrack("leg", "stretch", "shin2", "foot2", "targetPos: [2, 0.4, 0], pole: [2, 1, 1]"), nil, diag.CodeScaledJoint, "", "tracks[0].upper", "stretch", "upper: stretch", "uniformly"},
+		{"simulation", header + "  - id: fall\n    kind: simulation\n    clips:\n      - {start: 0s, duration: 1s}\n", nil, diag.CodeAnimUnsupported, "", "tracks[0]", "", "id: fall", "rigid bodies"},
 		{"rejected by the player", header + "  - id: cam\n    kind: camera\n    clips:\n      - {start: 0s, duration: 1s, action: useCamera, target: bike}\n", nil, diag.CodeAnimRejected, "", "tracks[0].clips[0]", "", "useCamera", "timeline player"},
 	}
 	for _, tc := range tests {
@@ -293,6 +294,39 @@ func TestLoadDiagnostics(t *testing.T) {
 				t.Errorf("fix %q does not contain %q", d.Fix, tc.fixWants)
 			}
 		})
+	}
+}
+
+// TestSilentFeatures holds the warnings for what a cutscene asks that kiln cannot play or find, which the timeline player would let pass in silence: a state clip, the state of a move3d clip, and sound and music files that do not exist. The clip still plays.
+func TestSilentFeatures(t *testing.T) {
+	text := header +
+		"  - id: idle\n    kind: actor\n    target: bike\n    clips:\n      - {start: 0s, duration: 1s, action: state, state: idle}\n" +
+		"      - {start: 1s, duration: 1s, action: move3d, state: walk, toPos: [0, 0, 1]}\n" +
+		"  - id: sfx\n    kind: sound\n    clips:\n      - {start: 0s, duration: 1s, source: audio/bell.wav}\n      - {start: 1s, duration: 1s, source: audio/here.wav}\n      - {start: 1s, duration: 1s, source: \"asset:audio/packed.wav\"}\n" +
+		"  - id: bgm\n    kind: music\n    clips:\n      - {start: 0s, duration: 2s, source: audio/theme.ogg}\n"
+	_, c, ds := loadCutscene(t, text, map[string]string{"audio/here.wav": "RIFF"}, Options{})
+	if c == nil {
+		t.Fatalf("warnings keep the clip: %v", ds)
+	}
+	want := []struct{ code, field, marker string }{
+		{diag.CodeAnimUnsupported, "tracks[0].clips[0].action", "action: state"},
+		{diag.CodeAnimUnsupported, "tracks[0].clips[1].state", "state: walk"},
+		{diag.CodeMissingAsset, "tracks[1].clips[0].source", "bell.wav"},
+		{diag.CodeMissingAsset, "tracks[2].clips[0].source", "theme.ogg"},
+	}
+	if len(ds) != len(want) {
+		t.Fatalf("diagnostics %v, want %d", ds, len(want))
+	}
+	for _, w := range want {
+		i := slices.IndexFunc(ds, func(d diag.Diagnostic) bool { return d.Field == w.field })
+		if i < 0 {
+			t.Errorf("no diagnostic on %s in %v", w.field, ds)
+			continue
+		}
+		d := ds[i]
+		if d.Code != w.code || d.Severity != diag.Warning || d.Line != lineOf(t, text, w.marker) || d.Fix == "" {
+			t.Errorf("%s: want a %s warning on the line of %q", d.String(), w.code, w.marker)
+		}
 	}
 }
 

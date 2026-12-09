@@ -198,6 +198,8 @@ func (s *Session) PanoramaFrameLinear(cam *scene3d.Camera, outW, outH int) (*Lin
 		totalSt.CulledItems += st.CulledItems
 		totalSt.DrawCalls += st.DrawCalls
 		totalSt.Triangles += st.Triangles
+		totalSt.Particles += st.Particles
+		totalSt.Emitters = max(totalSt.Emitters, st.Emitters)
 		cp8 := image.NewRGBA(preview.Bounds())
 		copy(cp8.Pix, preview.Pix)
 		faces8[i] = cp8

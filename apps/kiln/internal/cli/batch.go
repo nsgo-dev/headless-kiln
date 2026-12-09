@@ -456,7 +456,7 @@ func runBatchJob(
 	var sess *render.Session
 	info := c.cpuDevice(reasonPathtrace)
 	if o.renderer != rendererPathtrace {
-		sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
+		sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 		if err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err
 		}

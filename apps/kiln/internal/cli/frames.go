@@ -198,7 +198,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			m.MSAA = 1
 			c.pinDevice(c.cpuDevice(reasonFast))
 		} else {
-			sess, err = render.NewSession(in.sc.Built, o.sessionOptions(c))
+			sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 			if err != nil {
 				return err
 			}

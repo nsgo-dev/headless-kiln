@@ -98,6 +98,12 @@ func (l *linter) addDoc(field, severity, code, msg, fix string) {
 // object lints o, found at path in the document.
 func (l *linter) object(o *sceneformat.ObjectDoc, path string) {
 	l.rotations(o)
+	if o.Particles3D != nil && !o.Particles3D.Autostart {
+		// Only game code starts a scene emitter (Built.StartEmitter); a cutscene's control-track particles3d clip plays an emitter of its own.
+		l.add(o.ID, "particles3d", diag.Warning, diag.CodeParticlesIdle,
+			"the particles3d emitter has no autostart, and only game code starts a scene emitter, so kiln never draws it",
+			"set autostart: true, or play the file from a cutscene control-track clip with particles3d")
+	}
 	if has3DPayload(o) {
 		if z, ok := l.drawOrder(o, path); ok {
 			l.add(o.ID, "z", diag.Warning, diag.CodeZIsDrawOrder,

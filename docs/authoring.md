@@ -267,7 +267,8 @@ tracks:
 - `scene` names the scene file from the cutscene's directory, or from a directory above it, as in an NSGo Game project whose paths start at its root; the `animation` paths start from the same directory. A cutscene whose `scene` does not name the scene being rendered still plays, with a warning (`anim-scene-mismatch`).
 - An `animation` track plays its clips' animation files (or `gltfClip` names on a glTF model) on `target`, and an animation track that names its own `target` moves that object instead. Keys are the values of the scene file's transform fields (`x`, `y`, `posZ`, `rotX`, `rotY`, `rotZ`, `scaleX`, `scaleY`, `scaleZ`) or 3D property paths (`light.*`, `camera.*`, `material.*`, `morph.*`), not offsets from them, with `time`, `value` and `interp` (`linear`, `step`, `smooth`, `bezier`, `sine_in_out` and the other easings). A spin is a linear rotation over whole turns. An animation with `loop: true` repeats inside a longer clip, so it must end where it starts (`cycle-seam`).
 - An `ik` track solves a two-bone chain (`upper`, `lower`, `end`) or a multi-joint `chain`: each clip aims the end joint at its `target` object or `targetPos` world point. For two-bone IK, the knee bends towards `pole`, a world point; put it in the plane of the leg, in front of the knee, so the knee cannot flip. `easeIn` and `easeOut` blend the solve in and out; kiln measures a two-bone chain only where its clip holds at full weight.
-- `actor` (`move3d`, `state`), `activation`, `aim`, `splineik`, `copy`, `driver`, `parent`, `spring`, `stretch`, `ragdoll` and `simulation` tracks play as in NSGo Game. 2D actions are refused (`anim-rejected`).
+- `actor` (`move3d`), `activation`, `aim`, `splineik`, `copy`, `driver`, `parent`, `spring`, `stretch` and `ragdoll` tracks play as in NSGo Game. 2D actions are refused (`anim-rejected`). A `state` clip, or a `move3d` clip's `state`, drives an animation state machine that only game code attaches, and a `simulation` track a physics world it supplies, so kiln reports them (`anim-unsupported`) instead of playing them; `sound` and `music` clips are not heard, but a `source` file that does not exist is `missing-asset`.
+- `particles3d` emitters play from t = 0: a scene emitter with `autostart: true`, replayed at 60 Hz to the pose time (one without autostart never emits, `particles-idle`), and a `control` track's `particles3d` clip, an emitter of its own placed on the clip's `target`. An emitter holds no particles at t = 0, so render a scene of particles with `-anim` and a later `-t`.
 - A `camera` track (`shot`, `move`, `orbit`, `dolly` and `useCamera`) takes over the view once its first clip starts, as NSGo Game's timeline player places it: the latest clip to have started holds the view, kept at its last pose after it ends until another clip starts, a later camera track wins over an earlier one, and `blendOut` blends from that shot into the scene's current camera over the end of the cutscene. Before the first camera clip starts, kiln renders through the scene's current camera, or the one `-camera` picks. `render -json`, `inspect -json` (in `camera`) and each frame of `manifest.json` name the camera track a frame was framed through as `cameraTrack`; while a camera track holds the view, `inspect`'s `camera` has no `object`.
 
 ### Posing a glTF model's joints
@@ -1766,10 +1767,11 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `scaled-parent` | lint | warning | A non-uniform scale on an object with children. |
 | `unrendered-field` | lint | info | A valid field the renderer does not draw. |
 | `extra-shadow-light` | lint | warning | More shadowed lights of a kind than the renderer supports (1 directional, 1 point, 4 spot). |
+| `particles-idle` | lint | warning | A `particles3d` emitter without `autostart`: only game code starts one, so kiln never draws it. |
 | `camera-unknown` | scene | error | `-camera` names no camera: neither a camera object nor a model's glTF camera node. The message lists the camera ids. |
 | `build-failed` | build | error | Building an object failed; it is left out and the rest is built. |
 | `csg-failed` | build | error | A CSG boolean failed, on invalid input or over the complexity limit. |
-| `missing-asset` | build or anim | error | A material, model or animation file does not exist. |
+| `missing-asset` | build or anim | error or warning | A material, model or animation file does not exist, or, as a warning, a cutscene's sound or music `source`. |
 | `object-skipped` | build | info | An object left out of the build because of the error before it. |
 | `model-dropped-content` | build | info or warning | A glTF model contains content the renderer ignores (such as point/line primitives, a skin with joints outside `modelNode`, or `KHR_lights_punctual` lights without `modelLights: true`). |
 | `no-camera` | scene | error | The scene has no camera. |
@@ -1792,6 +1794,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `ik-target-in-chain` | anim | error | The IK target moves with the chain it is the target of. |
 | `scaled-joint` | anim | error | An ik track's upper joint has a non-uniform scale. |
 | `anim-rejected` | anim | error | NSGo Game's timeline player refuses a track, such as a 2D action or a `useCamera` target that is not a camera; the message is the player's. |
+| `anim-unsupported` | anim | warning or error | A clip that needs what only game code supplies: a `state` clip or a `move3d` clip's `state` (warning; the clip changes nothing else), or a `simulation` track, which needs a physics world (error). |
 | `pivot-off-axis` | anim | warning | An object an animation spins (one rotation keyed over at least a full turn) is off the centre of what it turns, so it wobbles; comes with `suggest`. |
 | `ik-unreachable` | sweep | warning | Frames where the target is out of the chain's reach, with the largest overshoot. |
 | `ik-near-limit` | sweep | warning | Frames where the chain is within 2% of its reach of fully stretched or fully folded. |
