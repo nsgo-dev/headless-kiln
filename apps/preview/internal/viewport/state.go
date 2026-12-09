@@ -247,6 +247,44 @@ func (s *State) ApplyReload(asset *loader.Asset) bool {
 	return true
 }
 
+// Open switches the viewport to a different asset as if the window had opened on it: the camera is framed on the new bounds from the 3/4 view, lighting follows the asset's default and playback starts paused at 0, while the projection mode, shading and grid the user chose stay. Any reload error overlay is cleared.
+func (s *State) Open(asset *loader.Asset) bool {
+	if s == nil || asset == nil || asset.Scene == nil {
+		return false
+	}
+	home := camera.Default()
+	if asset.HasBounds {
+		home = camera.FrameBounds(asset.Bounds)
+	}
+	s.mu.Lock()
+	ortho := s.Camera.Orthographic
+	s.Home = home
+	s.Camera = home
+	s.Camera.Orthographic = ortho
+	s.ActivePreset = camera.PresetThreeQuarter
+	s.StudioLighting = asset.StudioLighting
+	s.LightingRev++
+	s.AnimPlaying = false
+	s.AnimTime = 0
+	s.AnimDuration = 0
+	if asset.Animation != nil {
+		s.AnimDuration = asset.Animation.Duration()
+		asset.Animation.Seek(0)
+	}
+	s.AnimRev++
+	s.Asset = asset
+	s.ReloadErrors = nil
+	s.ErrorDismissed = false
+	s.SceneRev++
+	s.Revision++
+	cb := s.onUpdate
+	s.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+	return true
+}
+
 // SetReloadError records concise diagnostic messages from a failed reload while
 // keeping the last valid asset rendered in the viewport.
 func (s *State) SetReloadError(err error, diags []kiln.Diagnostic) {

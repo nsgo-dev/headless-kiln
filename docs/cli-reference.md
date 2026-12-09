@@ -717,6 +717,20 @@ kiln check [flags] <scene.yaml>
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | viewport WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
 
+## kiln preview
+
+Show a model or scene in the kiln-preview desktop window, reusing the running window or launching kiln-preview.
+
+```sh
+kiln preview [flags] <path>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml) that animates the asset in the window |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-new-window` |  | launch another kiln-preview window instead of reusing the running one |
+
 ## kiln schema
 
 Write the JSON Schema of the scene format (NSGo Game sceneformat) to stdout.

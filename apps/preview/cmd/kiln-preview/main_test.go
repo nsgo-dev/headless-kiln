@@ -41,6 +41,17 @@ func TestParseArgs(t *testing.T) {
 		}
 	})
 
+	t.Run("new window and separator", func(t *testing.T) {
+		var buf bytes.Buffer
+		opts, err := parseArgs([]string{"-anim", "clip.cutscene.yaml", "-new-window", "--", "scene.scene.yaml"}, &buf)
+		if err != nil {
+			t.Fatalf("parseArgs error = %v", err)
+		}
+		if !opts.newWindow || opts.assetPath != "scene.scene.yaml" || opts.animPath != "clip.cutscene.yaml" {
+			t.Fatalf("got %+v", opts)
+		}
+	})
+
 	t.Run("missing path", func(t *testing.T) {
 		var buf bytes.Buffer
 		if _, err := parseArgs(nil, &buf); err == nil {

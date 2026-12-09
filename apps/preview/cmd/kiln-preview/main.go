@@ -6,13 +6,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/previewipc"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
+	"github.com/nsgo-dev/kiln-app/apps/preview/internal/session"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/viewport"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/watcher"
 )
@@ -20,6 +25,7 @@ import (
 type cliOptions struct {
 	assetPath string
 	animPath  string
+	newWindow bool
 }
 
 func main() {
@@ -32,6 +38,14 @@ func main() {
 		os.Exit(2)
 	}
 
+	if err := absPaths(&opts); err != nil {
+		fmt.Fprintf(os.Stderr, "kiln-preview: %v\n", err)
+		os.Exit(1)
+	}
+
+	// Claim the endpoint before loading, so a second launch while this one loads hands its asset here instead of opening another window.
+	srv := claimEndpoint(opts)
+
 	asset, err := loader.Load(opts.assetPath, opts.animPath)
 	if asset != nil {
 		for _, d := range asset.Diagnostics {
@@ -41,27 +55,75 @@ func main() {
 		}
 	}
 	if err != nil {
+		if srv != nil {
+			srv.Close()
+		}
 		fmt.Fprintf(os.Stderr, "kiln-preview: %v\n", err)
 		os.Exit(1)
 	}
 
 	state := viewport.NewState(asset)
-	reloader := watcher.NewReloader(opts.assetPath, opts.animPath, watcher.ReloaderOptions{}, func(res watcher.ReloadResult) {
-		if res.Err != nil {
-			state.SetReloadError(res.Err, res.Diagnostics)
-			return
-		}
-		state.ApplyReload(res.Asset)
-	})
-	defer reloader.Close()
+	sess := session.New(watcher.ReloaderOptions{})
+	sess.Attach(state, opts.assetPath, opts.animPath)
+	defer sess.Close()
+	if srv != nil {
+		go func() {
+			if err := srv.Serve(sess.Handle); err != nil {
+				fmt.Fprintf(os.Stderr, "kiln-preview: preview endpoint stopped: %v\n", err)
+			}
+		}()
+		defer srv.Close()
+	}
 
 	nsgo.Run(
 		func(cx *core.Scope) core.Node {
+			sess.SetFront(func() {
+				cx.Post(func() {
+					if !cx.Disposed() {
+						desktop.OrderFront(cx)
+					}
+				})
+			})
 			return viewport.View(cx, state)
 		},
 		nsgo.WindowSize(1080, 720),
 		nsgo.LaunchFiles(nil),
+		// The preview endpoint decides which process shows an asset. A build with an app ID would otherwise also get NSGo's own single-instance handoff on Windows and Linux, which carries no -anim and would swallow -new-window, so every process gets a key of its own.
+		nsgo.InstanceKey(strconv.Itoa(os.Getpid())),
 	)
+}
+
+// absPaths makes the asset and cutscene paths absolute, as the endpoint carries them to a process with another working directory.
+func absPaths(opts *cliOptions) error {
+	var err error
+	if opts.assetPath, err = filepath.Abs(opts.assetPath); err != nil {
+		return err
+	}
+	if opts.animPath != "" {
+		if opts.animPath, err = filepath.Abs(opts.animPath); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// claimEndpoint makes this process the single kiln-preview instance and returns its server. When another instance owns the endpoint, the asset goes to its window and this process exits; with -new-window, or when the endpoint cannot be used, it opens a window of its own and returns nil.
+func claimEndpoint(opts cliOptions) *previewipc.Server {
+	dir, err := previewipc.DefaultDir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "kiln-preview: no preview endpoint, so kiln preview opens a new window each time: %v\n", err)
+		return nil
+	}
+	req := previewipc.Request{Action: previewipc.ActionOpen, Path: opts.assetPath, Anim: opts.animPath}
+	srv, resp, err := session.Claim(dir, req, opts.newWindow, session.ForwardWait)
+	switch {
+	case resp != nil:
+		fmt.Fprintf(os.Stderr, "kiln-preview: opened %s in the running kiln-preview (pid %d)\n", opts.assetPath, resp.PID)
+		os.Exit(0)
+	case err != nil:
+		fmt.Fprintf(os.Stderr, "kiln-preview: opening a separate window: %v\n", err)
+	}
+	return srv
 }
 
 func parseArgs(args []string, errOut io.Writer) (cliOptions, error) {
@@ -69,10 +131,11 @@ func parseArgs(args []string, errOut io.Writer) (cliOptions, error) {
 	fs := flag.NewFlagSet("kiln-preview", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	fs.Usage = func() {
-		fmt.Fprintln(errOut, "usage: kiln-preview [-anim <cutscene.yaml>] <path>")
+		fmt.Fprintln(errOut, "usage: kiln-preview [-anim <cutscene.yaml>] [-new-window] <path>")
 		fs.PrintDefaults()
 	}
 	fs.StringVar(&opts.animPath, "anim", "", "optional cutscene YAML path")
+	fs.BoolVar(&opts.newWindow, "new-window", false, "open a window of its own even when kiln-preview is already running")
 
 	reordered := reorderArgs(args)
 	if err := fs.Parse(reordered); err != nil {
