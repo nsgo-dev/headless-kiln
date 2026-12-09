@@ -178,3 +178,40 @@ func mergeCoplanarTriangles(m *PolyMesh) *PolyMesh {
 	}
 	return out
 }
+
+// weldCollapsed merges vertices CheckTopology would weld and drops the faces
+// that collapse, such as slivers the boolean engine leaves where a cut grazes
+// an edge, so later modifiers never see a face that is not there.
+func weldCollapsed(m *PolyMesh) *PolyMesh {
+	canon := m.weldedVerts()
+	out := NewPolyMesh()
+	remap := make([]int, len(m.Verts))
+	for i := range remap {
+		remap[i] = -1
+	}
+	vert := func(v int) int {
+		c := canon[v]
+		if remap[c] < 0 {
+			remap[c] = out.AddVert(m.Verts[c])
+		}
+		return remap[c]
+	}
+	for _, f := range m.Faces {
+		vs := make([]int, 0, len(f.Verts))
+		for _, v := range f.Verts {
+			vs = append(vs, vert(v))
+		}
+		vs = dedupRing(vs)
+		if len(vs) < 3 {
+			continue
+		}
+		fi := out.AddFace(vs, f.Tag, f.Smooth)
+		out.Faces[fi].Material = f.Material
+	}
+	for k, w := range m.SharpEdges {
+		if a, b := remap[canon[k.A]], remap[canon[k.B]]; a >= 0 && b >= 0 {
+			out.SetEdgeSharp(a, b, w)
+		}
+	}
+	return out
+}

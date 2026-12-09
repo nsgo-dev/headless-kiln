@@ -311,3 +311,76 @@ parts:
 		})
 	}
 }
+
+// Solids that touch along a shared face, or whose faces lie in one plane, must union into one clean solid.
+func TestBooleanTouchingAndCoplanarContacts(t *testing.T) {
+	cases := []struct {
+		name, src string
+		want      float64
+	}{
+		{
+			// A bar resting on a post of the same depth: the post's top lies in the bar's bottom, and their front and back faces share planes.
+			name: "tee_on_shared_face",
+			src: `version: 1
+units: mm
+parts:
+  - name: tee
+    primitive: box
+    size: [10, 30, 10]
+    ops:
+      - op: union
+        part: {primitive: box, size: [40, 10, 10], move: [0, 20, 0]}
+`,
+			want: 10*30*10 + 40*10*10,
+		},
+		{
+			name: "side_by_side_offset",
+			src: `version: 1
+parts:
+  - name: pair
+    primitive: box
+    size: [1, 1, 1]
+    ops:
+      - op: union
+        part: {primitive: box, size: [1, 1, 1], move: [1, 0.3, 0.2]}
+`,
+			want: 2,
+		},
+		{
+			// A branch bore whose end face lies on the main bore's axis plane.
+			name: "pipe_tee_64",
+			src: `version: 1
+parts:
+  - name: tee
+    primitive: cylinder
+    radius: 0.6
+    height: 4
+    segments: 64
+    rotDeg: [0, 0, 90]
+    ops:
+      - op: union
+        part: {primitive: cylinder, radius: 0.5, height: 2, segments: 64, rotDeg: [0, 0, -90], move: [1, 0, 0]}
+      - op: subtract
+        parts:
+          - {primitive: cylinder, radius: 0.4, height: 4.4, segments: 64}
+          - {primitive: cylinder, radius: 0.32, height: 2.4, segments: 64, rotDeg: [0, 0, -90], move: [1.2, 0, 0]}
+`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			asm, ds := compileSrc(t, tc.src)
+			if len(ds) != 0 {
+				t.Fatalf("diagnostics: %+v", ds)
+			}
+			rep := assertWatertight(t, tc.name, asm.Parts[0].Mesh, -1)
+			if rep.Shells != 1 {
+				t.Fatalf("%d shells, want 1", rep.Shells)
+			}
+			want := tc.want * math.Pow(asm.UnitScale, 3)
+			if want > 0 && math.Abs(rep.Volume-want) > 1e-9*want {
+				t.Fatalf("volume %.9g, want %.9g", rep.Volume, want)
+			}
+		})
+	}
+}
