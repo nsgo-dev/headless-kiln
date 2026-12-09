@@ -53,10 +53,24 @@ type CompiledAssembly struct {
 
 const maxTemplateDepth = 16
 
-// Compile evaluates parameters, expands templates/groups/patterns, resolves
+// MeshLoader reads the model file at path and returns its triangles in metres in kiln's +Y-up frame.
+type MeshLoader func(path string) (verts [][3]float64, tris [][3]int32, err error)
+
+// CompileOptions supplies what compiling needs from outside the CAD kernel.
+type CompileOptions struct {
+	// LoadMesh reads the file of every mesh part; without it a mesh part is an error.
+	LoadMesh MeshLoader
+}
+
+// Compile compiles doc without a mesh loader; see CompileWith.
+func Compile(doc *Doc) (*CompiledAssembly, []diag.Diagnostic) {
+	return CompileWith(doc, CompileOptions{})
+}
+
+// CompileWith evaluates parameters, expands templates/groups/patterns, resolves
 // relational placement (on/align), converts units to metres, and validates
 // watertight manifold topology on every part.
-func Compile(doc *Doc) (*CompiledAssembly, []diag.Diagnostic) {
+func CompileWith(doc *Doc, opts CompileOptions) (*CompiledAssembly, []diag.Diagnostic) {
 	if doc == nil {
 		return nil, []diag.Diagnostic{{
 			Severity: diag.Error,
@@ -72,6 +86,7 @@ func Compile(doc *Doc) (*CompiledAssembly, []diag.Diagnostic) {
 		matMap:    make(map[string]CompiledMaterial),
 		vars:      make(map[string]float64),
 		zUp:       doc.ZUp,
+		opts:      opts,
 	}
 
 	unitScale, ok := UnitScale(doc.Units)
@@ -189,7 +204,8 @@ type compiler struct {
 	diags     []diag.Diagnostic
 	anonSeq   int
 	// zUp reads the file's coordinates with +Z up (frame.go).
-	zUp bool
+	zUp  bool
+	opts CompileOptions
 }
 
 func (c *compiler) nextAnon(prefix string) string {
@@ -689,6 +705,11 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 			BoreSegs:      boreSegs,
 		})
 
+	case "mesh":
+		if mesh = c.buildMesh(pd, obj); mesh == nil {
+			return nil, false
+		}
+
 	case "thread":
 		if pd.Size.Set {
 			mesh, err = c.buildISOThread(pd, vars, obj)
@@ -740,12 +761,16 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 	default:
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj,
 			fmt.Sprintf("unknown primitive %q", pd.Primitive),
-			"supported primitives: box, cylinder, cone, sphere, torus, pipe, extrude2d, revolve, loft, sweep, gear, thread, text")
+			"supported primitives: box, cylinder, cone, sphere, torus, pipe, extrude2d, revolve, loft, sweep, gear, thread, text, mesh")
 		return nil, false
 	}
 
 	if err != nil {
 		c.err(diag.CodeCADGeometry, pd.Span, "primitive", obj, err.Error(), "")
+		return nil, false
+	}
+	if kind != "mesh" && (pd.File != "" || pd.Repair) {
+		c.err(diag.CodeSchema, pd.Span, "file", obj, fmt.Sprintf("file and repair apply to mesh, not %s", kind), "")
 		return nil, false
 	}
 	if pd.Axis != "" {

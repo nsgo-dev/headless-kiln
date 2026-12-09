@@ -10,10 +10,14 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
 )
 
 // MeshProcessOptions configures ApplyMeshModifiers.
 type MeshProcessOptions struct {
+	// Repair welds, cleans, orients and closes each object's surface (repairMeshes) before any other modifier runs.
+	Repair          bool
 	SubdivideLevels int     // 0 disables; 1..3 runs Loop subdivision
 	DecimateRatio   float32 // (0, 1) fraction of triangles to keep
 	TargetTriangles int     // explicit per-part target triangles (>0 overrides DecimateRatio)
@@ -45,6 +49,8 @@ type MeshProcessReport struct {
 	UVAtlasSize int `json:"-"`
 	// Transform is the unrounded world-space similarity normalize-size, center and ground applied (the offset times the uniform scale), the identity when none ran, so a caller can map a modified vertex back to where it came from.
 	Transform math3d.Mat4 `json:"-"`
+	// Repair counts what MeshProcessOptions.Repair changed and the open and non-manifold edges it left.
+	Repair *meshrepair.Report `json:"repair,omitempty"`
 }
 
 // SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
@@ -130,6 +136,8 @@ func (mm *meshMutator) set(d *scenemodel.Drawable, pi int, m render3d.Mesh, vc [
 // firstModifier names the first modifier opts runs, for refusals that apply to any of them.
 func (opts MeshProcessOptions) firstModifier() string {
 	switch {
+	case opts.Repair:
+		return "-repair"
 	case opts.SubdivideLevels > 0:
 		return "-subdivide"
 	case opts.Organic.MirrorAxis != "":
@@ -158,7 +166,7 @@ func (opts MeshProcessOptions) firstModifier() string {
 	return ""
 }
 
-// checkMeshModifiers refuses, before anything changes, a modifier that would lose data a visible part carries: -mirror on a skinned part (its joints cannot be mirrored without a left/right joint map), -unwrap-uv on a part whose material samples a texture map through its UVs, and any modifier on a part whose skin does not give every vertex its influences.
+// checkMeshModifiers refuses, before anything changes, a modifier that would lose data a visible part carries: -repair or -mirror on a skinned part (its joints cannot be mirrored without a left/right joint map), -unwrap-uv on a part whose material samples a texture map through its UVs, and any modifier on a part whose skin does not give every vertex its influences.
 func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 	first := opts.firstModifier()
 	if first == "" {
@@ -173,6 +181,9 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			if p.Skin != nil && !skinLengthsMatch(p) {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: first, Msg: fmt.Sprintf("its skin has %d joint and %d weight entries for %d vertices", len(p.Skin.Joints), len(p.Skin.Weights), len(p.Mesh.Positions))}
 			}
+			if p.Skin != nil && opts.Repair {
+				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-repair", Msg: "the part is skinned, and repair welds and fills its rest pose without joint influences for the new vertices"}
+			}
 			if p.Skin != nil && opts.Organic.MirrorAxis != "" {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-mirror", Msg: "the part is skinned, and its joint influences cannot be mirrored without a map from left to right joints"}
 			}
@@ -184,7 +195,7 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 	return nil
 }
 
-// ApplyMeshModifiers applies, in this order, subdivision, the organic modifiers (mirror, smooth, taper, twist, bend), QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
+// ApplyMeshModifiers applies, in this order, repair, subdivision, the organic modifiers (mirror, smooth, taper, twist, bend), QEM decimation, world-space centering/grounding/normalization, and automatic UV unwrapping to every visible drawable in b, assigning fresh unique MeshIDs to mutated parts.
 //
 // Skinned parts keep their skins: subdivision smooths the joint influences with the Loop stencils of the positions, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
 func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
@@ -232,6 +243,15 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			tangents[p] = tangentNeed{meshID: p.MeshID, need: len(p.Mesh.Tangents) > 0 || p.Material.NormalTexture != nil}
 		}
+	}
+
+	// 0. Repair each object's surface before anything works on it.
+	if opts.Repair {
+		r, err := repairMeshes(b, mm)
+		if err != nil {
+			return rep, err
+		}
+		rep.Repair = &r
 	}
 
 	// 1. Subdivide each visible part in local space.

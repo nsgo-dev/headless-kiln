@@ -297,7 +297,7 @@ func loadCADAsset(srcPath string, params map[string]float64, asmPath, field stri
 	if parsed.Name == "" {
 		parsed.Name = sanitizeAssetID(stem)
 	}
-	asm, compDiags := cad.Compile(parsed)
+	asm, compDiags := cad.CompileWith(parsed, cad.CompileOptions{LoadMesh: scene.LoadMeshTriangles})
 	diags = append(diags, compDiags...)
 	if diag.HasErrors(diags) {
 		return nil, diags, nil

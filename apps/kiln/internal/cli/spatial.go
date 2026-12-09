@@ -665,7 +665,7 @@ func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cad.CompiledAs
 	if parsed.Name == "" {
 		parsed.Name = sanitizeFilePart(cadStem(path))
 	}
-	asm, compDiags := cad.Compile(parsed)
+	asm, compDiags := compileCAD(parsed)
 	ds = append(ds, compDiags...)
 	if diag.HasErrors(ds) {
 		return nil, nil, ds, nil
