@@ -1,6 +1,8 @@
 package cad
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -159,6 +161,13 @@ func Compile(doc *Doc) (*CompiledAssembly, []diag.Diagnostic) {
 				fmt.Sprintf("part %q is not watertight/manifold (boundary=%d, nonManifold=%d, orientErr=%d)",
 					bp.Name, bp.Topology.BoundaryEdges, bp.Topology.NonManifoldEdges, bp.Topology.OrientationErrors),
 				"check profile orientation, non-zero dimensions, and non-self-intersecting geometry")
+		} else if n, at := bp.Mesh.SelfIntersections(); n > 0 {
+			// A watertight mesh that crosses itself bounds no solid: slicers, STEP readers and volume all misread it.
+			asm.Watertight = false
+			at = at.Scale(1 / unitScale)
+			c.err(diag.CodeCADGeometry, bp.Span, "parts", bp.Name,
+				fmt.Sprintf("part %q passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs), so it bounds no solid", bp.Name, at.X, at.Y, at.Z, cmp.Or(doc.Units, "m"), n),
+				"check the primitive's dimensions, such as a sweep whose radius is wider than its path's bend")
 		}
 		asm.Parts = append(asm.Parts, bp)
 		asm.Bounds.ExpandBox(bp.Bounds)
@@ -1446,6 +1455,18 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 					OpenFaces:     openSel,
 					InnerMaterial: op.InnerMaterial,
 				})
+				var fold *ShellFoldError
+				if errors.As(err, &fold) {
+					units := cmp.Or(c.doc.Units, "m")
+					fix := "thin the wall, or bevel the corners wider than it"
+					if fold.MaxThickness != 0 {
+						fix = fmt.Sprintf("use thickness: %.3g or less, or bevel the corners wider than the wall", fold.MaxThickness)
+					}
+					c.err(diag.CodeCADGeometry, op.Thickness.Span, opField+".thickness", items[i].Name,
+						fmt.Sprintf("shell on part %q with thickness %g %s passes through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs): a rounded or bevelled corner narrower than the wall turns inside out", items[i].Name, th, units, fold.At.X, fold.At.Y, fold.At.Z, units, fold.Crossings),
+						fix)
+					return false
+				}
 				if err != nil {
 					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "check shell thickness and openFaces")
 					return false
@@ -1607,9 +1628,32 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 					"check the op's selector and dimensions against the part's geometry")
 				return false
 			}
+			// Shell checks its own folds, and booleans of solids that do not cross themselves return one that does not.
+			if op.Op == "shell" || op.Op == "solidify" || op.Op == "union" || op.Op == "subtract" || op.Op == "intersect" {
+				continue
+			}
+			if n, at := items[i].Mesh.SelfIntersections(); n > 0 {
+				c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name,
+					fmt.Sprintf("%s on part %q made it pass through itself near [%.4g, %.4g, %.4g] %s (%d crossing triangle pairs), so it bounds no solid", op.Op, items[i].Name, at.X, at.Y, at.Z, cmp.Or(c.doc.Units, "m"), n),
+					selfIntersectFix(op.Op))
+				return false
+			}
 		}
 	}
 	return true
+}
+
+// selfIntersectFix names the usual cause of a fold for the op that made it.
+func selfIntersectFix(op string) string {
+	switch op {
+	case "inset":
+		return "use a smaller amount or select fewer faces: an inset wider than a face, such as a bevel's strip that top or sides also selects, turns it inside out; a region narrows the selector"
+	case "extrude":
+		return "use a shorter distance or a scale nearer 1, or select faces whose extrusions do not meet"
+	case "bevel":
+		return "use a narrower width, or leave clamp at true so corners never pass each other"
+	}
+	return "check the op's dimensions against the part's geometry"
 }
 
 // fmtBBox formats b as its min and max corners for a diagnostic.

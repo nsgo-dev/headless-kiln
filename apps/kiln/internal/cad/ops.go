@@ -15,9 +15,56 @@ type ShellOptions struct {
 	InnerMaterial string       // optional material for inner wall faces
 }
 
-// Shell hollows a solid PolyMesh to a constant wall thickness, optionally
-// opening selected faces (such as the top face) and bridging the boundary rims.
+// ShellFoldError reports a shell whose inner wall passes through itself or the outer wall: each vertex moves inward along its own miter, so a rounded or bevelled corner narrower than the wall turns inside out. MaxThickness is the thickest wall of the same sign, found by bisection, whose surface does not cross itself, or 0 when none does.
+type ShellFoldError struct {
+	Thickness    float64
+	Crossings    int
+	At           Vec3
+	MaxThickness float64
+}
+
+func (e *ShellFoldError) Error() string {
+	return fmt.Sprintf("shell: thickness %g passes through itself near [%.4g, %.4g, %.4g] (%d crossing triangle pairs)", e.Thickness, e.At.X, e.At.Y, e.At.Z, e.Crossings)
+}
+
+// Shell hollows a solid PolyMesh to a constant wall thickness, optionally opening selected faces (such as the top face) and bridging the boundary rims. A wall that folds through itself is a *ShellFoldError.
 func Shell(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
+	out, err := shellOffset(m, opts)
+	if err != nil {
+		return nil, err
+	}
+	n, at := out.SelfIntersections()
+	if n == 0 {
+		return out, nil
+	}
+	return nil, &ShellFoldError{Thickness: opts.Thickness, Crossings: n, At: at, MaxThickness: maxShellThickness(m, opts)}
+}
+
+// maxShellThickness bisects between 0 and opts.Thickness for the thickest wall whose shell is valid and does not cross itself, rounded down to three significant digits; the fold only grows with the wall, so the rounded value is valid too.
+func maxShellThickness(m *PolyMesh, opts ShellOptions) float64 {
+	lo, hi := 0.0, math.Abs(opts.Thickness)
+	sign := math.Copysign(1, opts.Thickness)
+	for range 12 {
+		mid := (lo + hi) / 2
+		o := opts
+		o.Thickness = sign * mid
+		if out, err := shellOffset(m, o); err == nil {
+			if n, _ := out.SelfIntersections(); n == 0 {
+				lo = mid
+				continue
+			}
+		}
+		hi = mid
+	}
+	if lo <= 0 {
+		return 0
+	}
+	f := math.Pow(10, math.Floor(math.Log10(lo))-2)
+	return sign * math.Floor(lo/f) * f
+}
+
+// shellOffset builds the shell by moving each vertex of the kept faces inward along its miter, without checking the inner wall for folds.
+func shellOffset(m *PolyMesh, opts ShellOptions) (*PolyMesh, error) {
 	if m == nil || len(m.Faces) == 0 {
 		return nil, fmt.Errorf("shell: empty mesh")
 	}

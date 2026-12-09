@@ -34,7 +34,7 @@ parts:
         width: 0.03
         segments: 2
       - op: inset
-        faces: top
+        faces: {kind: top, region: {minX: -0.3, maxX: 0.3, minZ: -0.3, maxZ: 0.3}}
         amount: 0.14
         depth: -0.04
       - op: subsurf
