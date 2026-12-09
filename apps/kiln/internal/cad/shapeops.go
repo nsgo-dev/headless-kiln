@@ -1,11 +1,8 @@
 package cad
 
 import (
-	"errors"
 	"fmt"
 	"math"
-
-	"github.com/nsgo-dev/game/pkg/physics3d"
 )
 
 // DraftOptions tilts vertical faces for release from a mould pulled along +Y.
@@ -157,42 +154,30 @@ func OffsetSolid(m *PolyMesh, d float64) (*PolyMesh, error) {
 // hullSharpCos is the cosine of the dihedral angle past which a hull edge stays sharp under smooth shading.
 var hullSharpCos = math.Cos(30 * math.Pi / 180)
 
-// Hull returns the convex hull of every vertex of meshes as one watertight solid. Faces are tagged top, bottom or sides by their normal, shaded smooth across edges flatter than 30 degrees.
+// Hull returns the convex hull of every vertex of meshes as one watertight solid, its corners the input points themselves in double precision, however many there are. Faces are tagged top, bottom or sides by their normal, shaded smooth across edges flatter than 30 degrees.
 func Hull(meshes []*PolyMesh) (*PolyMesh, error) {
 	var pts []Vec3
 	for _, m := range meshes {
 		pts = append(pts, m.Verts...)
 	}
-	in := make([]physics3d.Vec3, len(pts))
-	// physics3d works in float32: keep the first float64 point behind each float32 one, so the hull's corners stay exact.
-	exact := make(map[physics3d.Vec3]Vec3, len(pts))
-	for i, p := range pts {
-		q := physics3d.Vec3{X: float32(p.X), Y: float32(p.Y), Z: float32(p.Z)}
-		in[i] = q
-		if _, ok := exact[q]; !ok {
-			exact[q] = p
-		}
-	}
-	h, err := physics3d.NewConvexHull(in, physics3d.MaxHullVertices)
-	if errors.Is(err, physics3d.ErrDegenerateHull) {
-		return nil, fmt.Errorf("hull: the points span no volume")
-	}
+	tris, err := quickHull(pts)
 	if err != nil {
 		return nil, fmt.Errorf("hull: %v", err)
 	}
-	out := NewPolyMesh()
-	for _, v := range h.Vertices() {
-		p, ok := exact[v]
-		if !ok {
-			p = Vec3{float64(v.X), float64(v.Y), float64(v.Z)}
+	tri := NewPolyMesh()
+	ids := make(map[int]int)
+	vert := func(i int) int {
+		if id, ok := ids[i]; ok {
+			return id
 		}
-		out.AddVert(p)
+		id := tri.AddVert(pts[i])
+		ids[i] = id
+		return id
 	}
-	for _, f := range h.Faces() {
-		out.AddFace(f, "", true)
+	for _, t := range tris {
+		tri.AddFace([]int{vert(t[0]), vert(t[1]), vert(t[2])}, "", true)
 	}
-	b := out.Bounds()
-	tol := 1e-6 * math.Max(b.Max.Sub(b.Min).Len(), 1e-12)
+	out := mergeCoplanarTriangles(tri)
 	for fi, f := range out.Faces {
 		n := out.faceNormalArea(f.Verts).Norm()
 		switch {
@@ -202,15 +187,6 @@ func Hull(meshes []*PolyMesh) (*PolyMesh, error) {
 			out.Faces[fi].Tag = "bottom"
 		default:
 			out.Faces[fi].Tag = "sides"
-		}
-		// A hull cut short by physics3d's vertex limit leaves input points outside its faces.
-		if h.NumVertices() >= physics3d.MaxHullVertices {
-			off := n.Dot(out.Verts[f.Verts[0]])
-			for _, p := range pts {
-				if n.Dot(p)-off > tol {
-					return nil, fmt.Errorf("hull: the inputs need more than %d hull corners, the most NSGo's convex hull keeps", physics3d.MaxHullVertices)
-				}
-			}
 		}
 	}
 	adj := buildAdjacency(out)

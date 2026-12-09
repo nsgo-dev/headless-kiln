@@ -1636,7 +1636,7 @@ func (c *compiler) applyOps(items []CompiledPart, ops []OpDecl, first int, vars 
 				}
 				res, err := Hull(meshes)
 				if err != nil {
-					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "lower the segments of curved inputs")
+					c.err(diag.CodeCADGeometry, op.Span, opField, items[i].Name, err.Error(), "hull parts that span a volume, not points on one plane or line")
 					return false
 				}
 				items[i].Mesh = res
