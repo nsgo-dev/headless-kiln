@@ -933,7 +933,7 @@ func TestSculptFileErrorsCLI(t *testing.T) {
 		name, body, code, field string
 		line                    int
 	}{
-		{"unknown key", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    radius: 0.3\n    opp: subtract\n", diag.CodeSchema, "", 7},
+		{"unknown key", "version: 1\nprimitives:\n  - shape: sphere\n    radius: 0.5\n  - shape: sphere\n    radius: 0.3\n    opp: subtract\n", diag.CodeSchema, "primitives[1].opp", 7},
 		{"version", "version: 7\nprimitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeSchema, "version", 1},
 		{"missing version", "primitives:\n  - shape: sphere\n    radius: 0.5\n", diag.CodeSchema, "version", 0},
 		{"leading subtract", "version: 1\nprimitives:\n  - shape: sphere\n    op: subtract\n    radius: 2\n  - shape: sphere\n    radius: 0.3\n", diag.CodeBuildFailed, "primitives[0].op", 4},
