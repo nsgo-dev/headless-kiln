@@ -3,7 +3,7 @@ module github.com/nsgo-dev/kiln-app/apps/kiln
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/game v0.5.1-0.20261209113825-510ea434b13c
+	github.com/nsgo-dev/game v0.5.1-0.20261209121405-5537fa84467c
 	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209102352-81128a998b76
 	go.yaml.in/yaml/v3 v3.0.6
 )
