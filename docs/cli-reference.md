@@ -592,6 +592,25 @@ kiln export [flags] <scene.yaml>
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
 
+## kiln retarget
+
+Carry a humanoid model's animation clips onto another humanoid rig, as named glTF animations a cutscene's gltfClip plays.
+
+```sh
+kiln retarget [flags] -from <clips.glb|.gltf> -to <rig.glb> -o <out.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip names` |  | comma-separated source clip names (default every named clip) |
+| `-fps second` | `30` | keyframes per second of the written clips |
+| `-from file` |  | source model file (.glb or .gltf) whose animations to carry over |
+| `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` | `auto` | target bone map: auto, or a boneMap YAML file mapping humanoid roles to the target's bones |
+| `-o file` |  | output file (.glb): the target with the retargeted clips added (default \<target stem>.retargeted.glb) |
+| `-to file` |  | target rigged model file (.glb) |
+
 ## kiln uv
 
 Export a 2D \[0,1\] UV wireframe layout PNG and audit UV coverage, overlaps, out-of-bounds and zero-area UV triangles.
