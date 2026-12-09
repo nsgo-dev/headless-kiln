@@ -15,8 +15,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// mcpSchemaTokenBudget bounds the tool list an agent pays for in context, at about 4 characters a token.
-const mcpSchemaTokenBudget = 800
+// mcpSchemaTokenBudget bounds the tool list an agent pays for in context, at about 4 characters a token. It was 800 for the four file tools, which use about 785; the assets tool adds about 95.
+const mcpSchemaTokenBudget = 900
 
 // mcpSession connects a client to kiln mcp's server over the SDK's in-memory transport; each tool call runs the test binary as kiln.
 func mcpSession(t *testing.T) *mcp.ClientSession {
@@ -64,7 +64,7 @@ func TestMCPListTools(t *testing.T) {
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
 	}
-	if want := []string{"build", "check", "inspect", "render"}; !slices.Equal(names, want) {
+	if want := []string{"assets", "build", "check", "inspect", "render"}; !slices.Equal(names, want) {
 		t.Errorf("tools %v, want %v", names, want)
 	}
 	data, err := json.Marshal(res.Tools)

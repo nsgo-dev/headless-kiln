@@ -22,6 +22,7 @@ var (
 	repoRoot     = filepath.Join("..", "..", "..", "..")
 	moduleRoot   = filepath.Join("..", "..")
 	authoringDoc = filepath.Join(repoRoot, "docs", "authoring.md")
+	assetsDoc    = filepath.Join(repoRoot, "docs", "assets.md")
 	readmeEN     = filepath.Join(repoRoot, "README.md")
 	readmeZH     = filepath.Join(repoRoot, "README.zh-CN.md")
 	pelicanDoc   = filepath.Join(moduleRoot, "examples", "pelican", "README.md")
@@ -330,6 +331,7 @@ func TestDocCommands(t *testing.T) {
 		{pelicanDoc, moduleRoot},
 		{hopDoc, moduleRoot},
 		{authoringDoc, ""},
+		{assetsDoc, ""},
 	}
 	total := 0
 	for _, d := range docs {

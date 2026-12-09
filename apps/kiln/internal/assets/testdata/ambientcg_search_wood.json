@@ -1,0 +1,90 @@
+{
+ "assets": [
+  {
+   "dimensions": {
+    "depth": 0,
+    "height": 0,
+    "width": 0
+   },
+   "downloads": [
+    {
+     "attributes": "1K-JPG",
+     "extension": "zip",
+     "size": 2906408,
+     "url": "{{base}}/get?file=Wood099_1K-JPG.zip"
+    },
+    {
+     "attributes": "2K-JPG",
+     "extension": "zip",
+     "size": 7562357,
+     "url": "{{base}}/get?file=Wood099_2K-JPG.zip"
+    }
+   ],
+   "id": "Wood099",
+   "maps": [
+    "color",
+    "displacement",
+    "normal",
+    "roughness"
+   ],
+   "tags": [
+    "099",
+    "99",
+    "pattern",
+    "wood",
+    "wood099"
+   ],
+   "thumbnails": {
+    "256-PNG": "{{base}}/file/ambientCG-Web/media/thumbnail/256-PNG/Wood099.png",
+    "512-PNG": "{{base}}/file/ambientCG-Web/media/thumbnail/512-PNG/Wood099.png"
+   },
+   "title": "Wood 099",
+   "type": "material",
+   "url": "https://ambientcg.com/a/Wood099"
+  },
+  {
+   "dimensions": {
+    "depth": 0,
+    "height": 0,
+    "width": 0
+   },
+   "downloads": [
+    {
+     "attributes": "1K-JPG",
+     "extension": "zip",
+     "size": 4392599,
+     "url": "{{base}}/get?file=Wood098_1K-JPG.zip"
+    },
+    {
+     "attributes": "2K-JPG",
+     "extension": "zip",
+     "size": 16844071,
+     "url": "{{base}}/get?file=Wood098_2K-JPG.zip"
+    }
+   ],
+   "id": "Wood098",
+   "maps": [
+    "color",
+    "displacement",
+    "normal",
+    "roughness"
+   ],
+   "tags": [
+    "098",
+    "98",
+    "knots",
+    "rough",
+    "wood",
+    "wood098"
+   ],
+   "thumbnails": {
+    "256-PNG": "{{base}}/file/ambientCG-Web/media/thumbnail/256-PNG/Wood098.png",
+    "512-PNG": "{{base}}/file/ambientCG-Web/media/thumbnail/512-PNG/Wood098.png"
+   },
+   "title": "Wood 098",
+   "type": "material",
+   "url": "https://ambientcg.com/a/Wood098"
+  }
+ ],
+ "totalResults": 298
+}

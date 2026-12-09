@@ -1,0 +1,97 @@
+{
+ "ArmChair_01": {
+  "authors": {
+   "Kirill Sannikov": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "download_count": 33660,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Arm Chair 01",
+  "polycount": 5626,
+  "tags": [
+   "gothic",
+   "vintage",
+   "chair",
+   "furniture",
+   "victorian",
+   "couch",
+   "wood",
+   "varnished",
+   "classic"
+  ],
+  "thumbnail_url": "{{base}}/asset_img/thumbs/ArmChair_01.png?width=256&height=256&format=webp&v=abbc4732",
+  "type": 2
+ },
+ "Lantern_01": {
+  "authors": {
+   "Rajil Jose Macatangay": "All"
+  },
+  "categories": [
+   "props",
+   "lighting"
+  ],
+  "download_count": 67534,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Lantern 01",
+  "polycount": 33902,
+  "tags": [
+   "prop",
+   "metal",
+   "glass",
+   "lantern",
+   "antique",
+   "vintage",
+   "hurricane",
+   "lamp",
+   "bronze",
+   "oldfashioned",
+   "brass",
+   "copper"
+  ],
+  "thumbnail_url": "{{base}}/asset_img/thumbs/Lantern_01.png?width=256&height=256&format=webp&v=0b1827f5",
+  "type": 2
+ },
+ "Rockingchair_01": {
+  "authors": {
+   "Jorge Camacho": "All"
+  },
+  "categories": [
+   "furniture",
+   "seating"
+  ],
+  "download_count": 32163,
+  "max_resolution": [
+   4096,
+   4096
+  ],
+  "name": "Rockingchair 01",
+  "polycount": 11866,
+  "tags": [
+   "chair",
+   "vintage",
+   "prop",
+   "wood",
+   "furniture",
+   "rocking chair",
+   "rocking",
+   "decorative",
+   "curved legs",
+   "traditional",
+   "solid wood",
+   "armrest",
+   "slatted backrest",
+   "antique style"
+  ],
+  "thumbnail_url": "{{base}}/asset_img/thumbs/Rockingchair_01.png?width=256&height=256&format=webp&v=738ac8ea",
+  "type": 2
+ }
+}

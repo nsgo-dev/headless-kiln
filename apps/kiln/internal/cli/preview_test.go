@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/zalando/go-keyring"
 	"io"
 	"os"
 	"path/filepath"
@@ -28,6 +29,8 @@ const (
 const runAsKiln = "KILN_TEST_RUN_AS_KILN"
 
 func TestMain(m *testing.M) {
+	// Tests, and the kiln processes kiln mcp's tests start, never touch the real keychain.
+	keyring.MockInit()
 	if os.Getenv(runAsKiln) != "" {
 		os.Exit(Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}

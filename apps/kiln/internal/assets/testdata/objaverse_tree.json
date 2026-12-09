@@ -1,0 +1,12 @@
+[
+ {
+  "path": "metadata/000-000.json.gz",
+  "size": 3621001,
+  "type": "file"
+ },
+ {
+  "path": "metadata/000-001.json.gz",
+  "size": 3607285,
+  "type": "file"
+ }
+]

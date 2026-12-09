@@ -1,0 +1,38 @@
+{
+ "Diffuse": {
+  "1k": {
+   "jpg": {
+    "md5": "d75a5bea1a06474902c3af8cbfd5960b",
+    "size": 768570,
+    "url": "{{base}}/file/ph-assets/Textures/jpg/1k/rock_wall_08/rock_wall_08_diff_1k.jpg"
+   }
+  }
+ },
+ "Rough": {
+  "1k": {
+   "jpg": {
+    "md5": "73692fe27411ae16688f7db7e0dc3281",
+    "size": 435510,
+    "url": "{{base}}/file/ph-assets/Textures/jpg/1k/rock_wall_08/rock_wall_08_rough_1k.jpg"
+   }
+  }
+ },
+ "arm": {
+  "1k": {
+   "jpg": {
+    "md5": "3fe2ca4b52bd8182dabe749f2799dc91",
+    "size": 641390,
+    "url": "{{base}}/file/ph-assets/Textures/jpg/1k/rock_wall_08/rock_wall_08_arm_1k.jpg"
+   }
+  }
+ },
+ "nor_gl": {
+  "1k": {
+   "jpg": {
+    "md5": "9c969040b794c63238577cf770001d8d",
+    "size": 1236281,
+    "url": "{{base}}/file/ph-assets/Textures/jpg/1k/rock_wall_08/rock_wall_08_nor_gl_1k.jpg"
+   }
+  }
+ }
+}

@@ -1,0 +1,143 @@
+{
+ "response": {
+  "rowCount": 1,
+  "rows": [
+   {
+    "content": {
+     "descriptiveNonRepeating": {
+      "data_source": "NMNH - Paleobiology Dept.",
+      "metadata_usage": {
+       "access": "CC0"
+      },
+      "online_media": {
+       "media": [
+        {
+         "content": "{{base}}/voyager/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c",
+         "id": "3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c",
+         "resources": [
+          {
+           "attributes": [
+            {
+             "DRACO_COMPRESSED": false,
+             "FILE_TYPE": "glb",
+             "GLTF_STANDARDIZED": true,
+             "MODEL_FILE_TYPE": "glb",
+             "UNITS": "m"
+            }
+           ],
+           "category": "Low resolution",
+           "filename": "Hesperocyon_sp-150k-4096_std.glb",
+           "name": "Hesperocyon sp: Hesperocyon sp: skull",
+           "title": "Hesperocyon sp: Hesperocyon sp: skull (Low resolution 3D mesh, glb, scale in m)",
+           "type": "3D mesh",
+           "url": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/resources/Hesperocyon_sp-150k-4096_std.glb"
+          },
+          {
+           "attributes": [
+            {
+             "DRACO_COMPRESSED": true,
+             "FILE_TYPE": "glb",
+             "GLTF_STANDARDIZED": true,
+             "MODEL_FILE_TYPE": "glb",
+             "UNITS": "m"
+            }
+           ],
+           "category": "Low resolution",
+           "filename": "Hesperocyon_sp-100k-2048_std_draco.glb",
+           "name": "Hesperocyon sp: Hesperocyon sp: skull",
+           "title": "Hesperocyon sp: Hesperocyon sp: skull (Low resolution 3D mesh, glb, scale in m)",
+           "type": "3D mesh",
+           "url": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/resources/Hesperocyon_sp-100k-2048_std_draco.glb"
+          },
+          {
+           "attributes": [
+            {
+             "DRACO_COMPRESSED": false,
+             "FILE_TYPE": "usdz",
+             "GLTF_STANDARDIZED": true,
+             "MODEL_FILE_TYPE": "usdz",
+             "UNITS": "m"
+            }
+           ],
+           "category": "iOS AR model",
+           "filename": "Hesperocyon_sp-100k-2048_std.usdz",
+           "name": "Hesperocyon sp: Hesperocyon sp: skull",
+           "title": "Hesperocyon sp: Hesperocyon sp: skull (iOS AR model 3D mesh, usdz, scale in m)",
+           "type": "3D mesh",
+           "url": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/resources/Hesperocyon_sp-100k-2048_std.usdz"
+          },
+          {
+           "attributes": [
+            {
+             "DRACO_COMPRESSED": false,
+             "FILE_TYPE": "zip",
+             "GLTF_STANDARDIZED": true,
+             "MODEL_FILE_TYPE": "obj",
+             "UNITS": "m"
+            }
+           ],
+           "category": "Full resolution",
+           "filename": "Hesperocyon_sp-full_resolution-obj_std.zip",
+           "name": "Hesperocyon sp: Hesperocyon sp: skull",
+           "title": "Hesperocyon sp: Hesperocyon sp: skull (Full resolution 3D mesh, obj, scale in m)",
+           "type": "3D mesh",
+           "url": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/resources/Hesperocyon_sp-full_resolution-obj_std.zip"
+          },
+          {
+           "attributes": [
+            {
+             "DRACO_COMPRESSED": false,
+             "FILE_TYPE": "zip",
+             "GLTF_STANDARDIZED": true,
+             "MODEL_FILE_TYPE": "gltf",
+             "UNITS": "m"
+            }
+           ],
+           "category": "Low resolution",
+           "filename": "Hesperocyon_sp-150k-4096-gltf_std.zip",
+           "name": "Hesperocyon sp: Hesperocyon sp: skull",
+           "title": "Hesperocyon sp: Hesperocyon sp: skull (Low resolution 3D mesh, gltf, scale in m)",
+           "type": "3D mesh",
+           "url": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/resources/Hesperocyon_sp-150k-4096-gltf_std.zip"
+          },
+          {
+           "attributes": [
+            {
+             "DRACO_COMPRESSED": false,
+             "FILE_TYPE": "zip",
+             "GLTF_STANDARDIZED": true,
+             "MODEL_FILE_TYPE": "obj",
+             "UNITS": "m"
+            }
+           ],
+           "category": "Low resolution",
+           "filename": "Hesperocyon_sp-150k-4096-obj_std.zip",
+           "name": "Hesperocyon sp: Hesperocyon sp: skull",
+           "title": "Hesperocyon sp: Hesperocyon sp: skull (Low resolution 3D mesh, obj, scale in m)",
+           "type": "3D mesh",
+           "url": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/resources/Hesperocyon_sp-150k-4096-obj_std.zip"
+          }
+         ],
+         "thumbnail": "{{base}}/content/document/3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c/Hesperocyon_sp-image-thumb.jpg",
+         "type": "3d_voyager",
+         "usage": {
+          "access": "CC0",
+          "codes": "",
+          "text": ""
+         },
+         "voyagerId": "3d_package:0b46b532-888e-419b-bb18-c6b8dd1cec6c"
+        }
+       ],
+       "mediaCount": 1
+      },
+      "record_link": "http://n2t.net/ark:/65665/3c6da70bf-20aa-4906-9593-6b7e7f162f9c"
+     }
+    },
+    "id": "ld1-1643414915206-1643414943973-1",
+    "title": "Hesperocyon sp",
+    "unitCode": "NMNHPALEO"
+   }
+  ]
+ },
+ "status": 200
+}

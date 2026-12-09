@@ -11,10 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -40,6 +42,14 @@ type app struct {
 	executable func() (string, error)
 	// previewDir is the preview endpoint directory; empty means previewipc.DefaultDir.
 	previewDir string
+	// assetsClient reaches the asset libraries; nil means assets.NewClient, and tests point it at recorded responses.
+	assetsClient *assets.Client
+	// assetsCreds finds and stores asset source keys; nil means assets.DefaultCredentials.
+	assetsCreds *assets.Credentials
+	// assetsTerm is the terminal kiln assets prompts through; nil means the real one.
+	assetsTerm *assetsTerm
+	// clock is the time kiln assets get records; nil means time.Now.
+	clock func() time.Time
 }
 
 // command is one subcommand of kiln.
@@ -55,7 +65,7 @@ type command struct {
 }
 
 // commands are kiln's subcommands in the order kiln help lists them, help itself last. A command joins the table only once it is implemented.
-var commands = []*command{initCommand, renderCommand, framesCommand, viewsCommand, turntableCommand, spriteCommand, materialCommand, textureCommand, batchCommand, bakeCommand, bakemapsCommand, importCommand, meshCommand, sculptCommand, cadCommand, assembleCommand, drawCommand, exportCommand, uvCommand, scopesCommand, diffCommand, referenceCommand, compareCommand, fitCommand, inspectCommand, checkCommand, previewCommand, mcpCommand, schemaCommand, specCommand}
+var commands = []*command{initCommand, renderCommand, framesCommand, viewsCommand, turntableCommand, spriteCommand, materialCommand, textureCommand, batchCommand, bakeCommand, bakemapsCommand, assetsCommand, importCommand, meshCommand, sculptCommand, cadCommand, assembleCommand, drawCommand, exportCommand, uvCommand, scopesCommand, diffCommand, referenceCommand, compareCommand, fitCommand, inspectCommand, checkCommand, previewCommand, mcpCommand, schemaCommand, specCommand}
 
 // helpSummary is the help subcommand's line in the listing.
 const helpSummary = "Show the commands, or one command's flags"

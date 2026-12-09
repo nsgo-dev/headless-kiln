@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -59,6 +60,8 @@ type mcpTool struct {
 	props      map[string]any
 	// argv returns the kiln arguments for the input file, which is already relative to the working directory, and a temporary directory to remove afterwards, if any.
 	argv func(in *mcpInput, file string) (args []string, tmp string, err error)
+	// fileless tools take no path or text, only dir and args.
+	fileless bool
 }
 
 // Shared schema properties. Every token of a tool schema costs the calling agent context, so the descriptions say only what the name does not.
@@ -116,6 +119,21 @@ var mcpTools = []mcpTool{
 			return append(args, in.Args...), "", nil
 		},
 	},
+	{
+		name: "assets",
+		desc: "CC0/CC-BY models, materials, HDRIs. needsKey: keys a person must set.",
+		props: map[string]any{
+			"dir":  map[string]any{"type": "string", "description": "Working directory"},
+			"args": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "kiln assets args: [\"search\",\"sky\",\"-type\",\"hdri\"], [\"get\",\"polyhaven:Lantern_01\"], thumb, sources"},
+		},
+		fileless: true,
+		argv: func(in *mcpInput, _ string) ([]string, string, error) {
+			if len(in.Args) == 0 || !slices.Contains([]string{"search", "get", "thumb", "sources"}, in.Args[0]) {
+				return nil, "", errors.New("args must start with search, get, thumb or sources")
+			}
+			return append([]string{"assets", "-json"}, in.Args...), "", nil
+		},
+	},
 }
 
 // mcpKind returns the kiln command that builds file: cad, sculpt or assemble, or check for anything else.
@@ -141,6 +159,9 @@ func newMCPServer(a *app) *mcp.Server {
 	addMCPFormatResources(s)
 	for _, t := range mcpTools {
 		props := map[string]any{"path": mcpPath, "text": mcpText, "dir": mcpDir, "args": mcpArgs}
+		if t.fileless {
+			props = map[string]any{}
+		}
 		for k, v := range t.props {
 			props[k] = v
 		}
@@ -184,7 +205,11 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 		}
 	}
 	file, renamed := in.Path, false
-	if in.Text != "" {
+	if t.fileless {
+		if file != "" || in.Text != "" {
+			return nil, errors.New("takes no path or text")
+		}
+	} else if in.Text != "" {
 		if file == "" {
 			if t.name == "build" {
 				return nil, errors.New("path must name the inline text's format, such as part.cad.yaml")
@@ -323,6 +348,8 @@ func (a *app) runKiln(ctx context.Context, dir string, args []string) (stdout, s
 	var out, errOut bytes.Buffer
 	cmd := exec.CommandContext(ctx, self, args...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &errOut
+	// The call never prompts, and kiln assets refuses its key commands.
+	cmd.Env = append(os.Environ(), mcpEnv+"=1")
 	err = cmd.Run()
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok && ctx.Err() == nil {
 		return out.Bytes(), errOut.Bytes(), exit.ExitCode(), nil

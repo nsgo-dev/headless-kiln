@@ -415,6 +415,30 @@ kiln bakemaps [flags] <high-poly-file>
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
+## kiln assets
+
+Search free model, material and HDRI libraries, download an asset with its licence and hashes, fetch its preview, and manage the API keys some libraries need.
+
+```sh
+kiln assets [flags] search <words...> | get <source>:<id> | thumb <source>:<id> | sources | setup | key set|list|remove [source]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-format format` | `glb` | model format: glb converts the download through kiln's model loader, gltf keeps the source's own files |
+| `-include-nc-nd` |  | also search and download NonCommercial and NoDerivatives licences, which forbid commercial use or modified copies |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-license families` |  | search only these comma-separated licence families: cc0, public-domain, cc-by, cc-by-sa, cc-by-nd, cc-by-nc, cc-by-nc-sa, cc-by-nc-nd (default the first four) |
+| `-limit N` | `10` | search results N to list, 1-100 |
+| `-max-mb MiB` | `512` | largest download in MiB, also for what archives expand to |
+| `-no-open` |  | key set: never offer to open the key page |
+| `-o dir` |  | get: asset dir (default assets/\<source>-\<id>); thumb: PNG file (default out/\<source>-\<id>.png) |
+| `-open` |  | key set: open the key page in the browser without asking |
+| `-refresh` |  | ignore cached search and metadata responses (cached for 24 hours under \<user cache dir>/kiln/assets) |
+| `-res resolution` | `1k` | texture and HDRI resolution: 1k, 2k or 4k |
+| `-source source` | `all` | search source: polyhaven, ambientcg, sketchfab, polypizza, smithsonian, nasa, objaverse, fuel, or all: every source that needs no key and those whose key is set |
+| `-type type` |  | search only this asset type: model, material or hdri |
+
 ## kiln import
 
 Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game \*.scene.yaml with auto-framed camera and studio lighting.

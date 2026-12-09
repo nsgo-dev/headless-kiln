@@ -1,0 +1,189 @@
+{
+ "next": null,
+ "results": [
+  {
+   "faceCount": 100142,
+   "isDownloadable": true,
+   "license": {
+    "label": "CC0 Public Domain",
+    "uid": "7c23a1ba438d4306920229c12afcb5f9"
+   },
+   "name": "Side Chair",
+   "tags": [
+    {
+     "name": "decorative",
+     "slug": "decorative",
+     "uri": "https://api.sketchfab.com/v3/tags/decorative"
+    },
+    {
+     "name": "furniture",
+     "slug": "furniture",
+     "uri": "https://api.sketchfab.com/v3/tags/furniture"
+    }
+   ],
+   "thumbnails": {
+    "images": [
+     {
+      "height": 144,
+      "size": 2300,
+      "uid": "a32a5c85beda4bbb941c776e932d2b7b",
+      "url": "{{base}}/models/9c7f1f712edc4b3196e8dcca39a9a537/thumbnails/756cb17b97b14d7ebc139ab730e6abc8/c68845534ff64e14ac2b50fdb303be57.jpeg",
+      "width": 256
+     },
+     {
+      "height": 576,
+      "size": 23732,
+      "uid": "cc7698e1ca094ff6bb5a34deaaa5c2fc",
+      "url": "{{base}}/models/9c7f1f712edc4b3196e8dcca39a9a537/thumbnails/756cb17b97b14d7ebc139ab730e6abc8/787880f8c11743fc9c06e12048c04015.jpeg",
+      "width": 1024
+     }
+    ]
+   },
+   "uid": "9c7f1f712edc4b3196e8dcca39a9a537",
+   "user": {
+    "displayName": "The Smithsonian Institution",
+    "profileUrl": "https://sketchfab.com/Smithsonian",
+    "username": "Smithsonian"
+   },
+   "viewerUrl": "https://sketchfab.com/3d-models/none-9c7f1f712edc4b3196e8dcca39a9a537"
+  },
+  {
+   "faceCount": 150000,
+   "isDownloadable": true,
+   "license": {
+    "label": "CC0 Public Domain",
+    "uid": "7c23a1ba438d4306920229c12afcb5f9"
+   },
+   "name": "Chair (England) 1750-60",
+   "tags": [
+    {
+     "name": "decorative",
+     "slug": "decorative",
+     "uri": "https://api.sketchfab.com/v3/tags/decorative"
+    },
+    {
+     "name": "furniture",
+     "slug": "furniture",
+     "uri": "https://api.sketchfab.com/v3/tags/furniture"
+    }
+   ],
+   "thumbnails": {
+    "images": [
+     {
+      "height": 144,
+      "size": 2870,
+      "uid": "b371c619085447f380f46375cf372e6d",
+      "url": "{{base}}/models/40688b848b6044f6af306ecdf2b8b105/thumbnails/df3a1f5165134aa5a7988339b68191ce/e8f7a74ad30d403bbc5e43b2d2a7c5e0.jpeg",
+      "width": 256
+     },
+     {
+      "height": 576,
+      "size": 21841,
+      "uid": "adeba9f243984901a45a81a64200fd17",
+      "url": "{{base}}/models/40688b848b6044f6af306ecdf2b8b105/thumbnails/df3a1f5165134aa5a7988339b68191ce/ccb0bae212b743b3b3a759b869e3b71c.jpeg",
+      "width": 1024
+     }
+    ]
+   },
+   "uid": "40688b848b6044f6af306ecdf2b8b105",
+   "user": {
+    "displayName": "The Smithsonian Institution",
+    "profileUrl": "https://sketchfab.com/Smithsonian",
+    "username": "Smithsonian"
+   },
+   "viewerUrl": "https://sketchfab.com/3d-models/none-40688b848b6044f6af306ecdf2b8b105"
+  },
+  {
+   "faceCount": 999786,
+   "isDownloadable": true,
+   "license": {
+    "label": "CC Attribution-NonCommercial-NoDerivs",
+    "uid": "34b725081a6a4184957efaec2cb84ed3"
+   },
+   "name": "The Wizard's Chair",
+   "tags": [
+    {
+     "name": "dae",
+     "slug": "dae",
+     "uri": "https://api.sketchfab.com/v3/tags/dae"
+    },
+    {
+     "name": "sculpt",
+     "slug": "sculpt",
+     "uri": "https://api.sketchfab.com/v3/tags/sculpt"
+    }
+   ],
+   "thumbnails": {
+    "images": [
+     {
+      "height": 144,
+      "size": 4813,
+      "uid": "6a998d01761c43b4bc3cc51e5a30ba90",
+      "url": "{{base}}/models/9aea3b516d3e4e169710049b32282670/thumbnails/0d1323875aea4916af4533b6c634b720/b487d6582b824280ae9e9e4945b9f7f4.jpeg",
+      "width": 256
+     },
+     {
+      "height": 576,
+      "size": 40146,
+      "uid": "56493e8207a047e59d756360a1405c14",
+      "url": "{{base}}/models/9aea3b516d3e4e169710049b32282670/thumbnails/0d1323875aea4916af4533b6c634b720/33496399439944519081eedd1632b0fd.jpeg",
+      "width": 1024
+     }
+    ]
+   },
+   "uid": "9aea3b516d3e4e169710049b32282670",
+   "user": {
+    "displayName": "SilkevdSmissen",
+    "profileUrl": "https://sketchfab.com/SilkevdSmissen",
+    "username": "SilkevdSmissen"
+   },
+   "viewerUrl": "https://sketchfab.com/3d-models/none-9aea3b516d3e4e169710049b32282670"
+  },
+  {
+   "faceCount": 256383,
+   "isDownloadable": true,
+   "license": {
+    "label": "CC Attribution",
+    "uid": "322a749bcfa841b29dff1e8a1bb74b0b"
+   },
+   "name": "Scifi Chair Concept",
+   "tags": [
+    {
+     "name": "kit",
+     "slug": "kit",
+     "uri": "https://api.sketchfab.com/v3/tags/kit"
+    },
+    {
+     "name": "lab",
+     "slug": "lab",
+     "uri": "https://api.sketchfab.com/v3/tags/lab"
+    }
+   ],
+   "thumbnails": {
+    "images": [
+     {
+      "height": 144,
+      "size": 4459,
+      "uid": "c73dd4d51de647fa82c88bc7451966b3",
+      "url": "{{base}}/models/c741dcd8720f4a629de8681bdcd4529b/thumbnails/efa67debbcde46e6abcd200a98e1b44d/3904d601f9c54cfcab18f06efbf89d17.jpeg",
+      "width": 256
+     },
+     {
+      "height": 576,
+      "size": 39137,
+      "uid": "38608ca2927944bd9c5bcf59db601fc0",
+      "url": "{{base}}/models/c741dcd8720f4a629de8681bdcd4529b/thumbnails/efa67debbcde46e6abcd200a98e1b44d/a3b8817e014f49f4bfaf45e176963cde.jpeg",
+      "width": 1024
+     }
+    ]
+   },
+   "uid": "c741dcd8720f4a629de8681bdcd4529b",
+   "user": {
+    "displayName": "Seesha",
+    "profileUrl": "https://sketchfab.com/Seesha",
+    "username": "Seesha"
+   },
+   "viewerUrl": "https://sketchfab.com/3d-models/none-c741dcd8720f4a629de8681bdcd4529b"
+  }
+ ]
+}
