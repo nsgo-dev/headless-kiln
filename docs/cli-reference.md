@@ -66,6 +66,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-o file` |  | output PNG file (default out/\<scene name>.png), or output directory when -all-cameras is set |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) around the scene or -frame-object; excludes -camera and -view |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap when id is included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
@@ -188,6 +189,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-matcap preset` |  | MatCap preset for -shading matcap: clay (default), pearl, chrome or normal |
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o file` |  | output labelled sheet PNG file (default out/\<scene name>-views.png) |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
@@ -225,6 +227,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH |
 | `-msaa N` |  | multisample count N, 1 or 4 (0 follows the scene) |
 | `-o dir` |  | output dir (default out/\<scene name>-turntable) |
+| `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |

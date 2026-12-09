@@ -130,6 +130,7 @@ func withParticles(o render.Options, clip *anim.Clip) render.Options {
 
 func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
+	fs.Var(&c.params, "param", paramUsage)
 	o := addOutputFlags(fs)
 	var (
 		out        string
@@ -160,6 +161,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-t needs -anim: without an animation nothing moves")
 		}
 		scenePath := args[0]
+		if err := requireCADForParams(c.params, scenePath); err != nil {
+			return err
+		}
 		if out == "" {
 			if allCameras {
 				out = filepath.Join("out", sceneBase(scenePath)+"-cameras")
@@ -592,7 +596,7 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 		err error
 	)
 	if isModelFile(scenePath) {
-		if sc, ds, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H)); err != nil {
+		if sc, ds, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H), c.params); err != nil {
 			return nil, err
 		}
 	} else {

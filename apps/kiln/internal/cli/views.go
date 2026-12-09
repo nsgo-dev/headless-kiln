@@ -51,6 +51,7 @@ type viewsResult struct {
 func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	c.size = size{W: 320, H: 240}
+	fs.Var(&c.params, "param", paramUsage)
 	var (
 		out            string
 		dir            string
@@ -138,6 +139,9 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		scenePath := args[0]
+		if err := requireCADForParams(c.params, scenePath); err != nil {
+			return err
+		}
 		if out == "" {
 			out = filepath.Join("out", sceneBase(scenePath)+"-views.png")
 		}

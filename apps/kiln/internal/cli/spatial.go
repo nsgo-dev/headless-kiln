@@ -887,7 +887,7 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 			}
 		}
 		if budget.Active() {
-			if doc.Diagnostics, err = modelBudgetFindings(path, m.sc, budget, doc.Diagnostics); err != nil {
+			if doc.Diagnostics, err = modelBudgetFindings(path, m.sc, budget, sf.params, doc.Diagnostics); err != nil {
 				return err
 			}
 		}
@@ -897,9 +897,9 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 }
 
 // modelBudgetFindings returns ds with path held to a game-asset budget. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles and the bones its skin; an imported model is measured as loaded, in sc. When that build fails, its errors that ds lacks are added instead.
-func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
+func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, params paramFlag, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
 	if name, _ := modelBuilder(path); name != "" {
-		built, bds, err := loadModelGLB(path)
+		built, bds, err := loadModelGLB(path, params)
 		if err != nil {
 			return ds, err
 		}
