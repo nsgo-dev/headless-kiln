@@ -25,7 +25,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 - Dependencies are acyclic: `cli` imports all internal packages; `pkg/kiln` imports `diag`, `cad`, `scene`, `anim` and `render`; `cad`, `scene` and `anim` import `diag` and upstream; `render` imports only upstream; `media` imports only the standard library.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; all errors and lints return as Go errors and `[]Diagnostic`.
-- `apps/kiln` stays headless: it imports no NSGo UI or windowing package, except that `cmd/kiln` blank-imports the root `nsgo` package to link the platform backend `gpu.NewHardwareRenderer` needs; kiln never calls `nsgo.Run` or opens a window. `kiln preview` reaches the desktop viewer only through `pkg/previewipc`, which imports only the standard library, and by launching the `kiln-preview` binary; `apps/preview` imports `pkg/kiln` and `pkg/previewipc` through a `replace` of the `apps/kiln` module.
+- `apps/kiln` stays headless: it imports no NSGo UI or windowing package. `kiln preview` reaches the desktop viewer only through `pkg/previewipc`, which imports only the standard library, and by launching the `kiln-preview` binary; `apps/preview` imports `pkg/kiln` and `pkg/previewipc` through a `replace` of the `apps/kiln` module.
 - Scenes remain standard NSGo Game YAML files. Only `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` and `*.reference.yaml` are Kiln-specific formats, decoded strictly via `go.yaml.in/yaml/v3`.
 - Interfaces appear only where a test needs substitution (such as `app.lookPath` for `ffmpeg`).
 - `Clip.Pose(t)` is a pure function of time for every track kind except smoke domains (`SmokeDomain.SeekTime`), whose simulation state depends on prior stepped poses.

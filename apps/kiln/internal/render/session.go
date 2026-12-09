@@ -238,7 +238,7 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		if cpuRasterShading(o.Shading) {
 			s.info = CPUDeviceInfo(o.Device, "-shading "+o.Shading+" is drawn by kiln's CPU rasterizer")
 		} else {
-			s.info = DeviceInfo{Requested: o.Device, Device: DeviceGPU, Backend: hardwareBackend()}
+			s.info = DeviceInfo{Requested: o.Device, Device: DeviceGPU}
 		}
 	}
 	s.restoreColor = ApplyColorManagementOverride(b, o)
@@ -290,7 +290,8 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 	}
 	s.opts.MSAA = msaa
 	if s.info.Device == DeviceGPU {
-		s.info.Adapter = s.sr.Device().Adapter().Description
+		adapter := s.sr.Device().Adapter()
+		s.info.Backend, s.info.Adapter = string(adapter.API), adapter.Description
 	}
 	if s.opts.FXAA == FXAAAuto {
 		if (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay || s.opts.Shading == ShadingUnlit) && b.Environment.Antialiasing.UsesFXAA() {
