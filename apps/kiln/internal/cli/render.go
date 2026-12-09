@@ -26,8 +26,8 @@ import (
 // renderCommand renders one still of a scene, optionally posed by a timeline cutscene.
 var renderCommand = &command{
 	name:    "render",
-	args:    "<scene.yaml>",
-	summary: "Render the scene, posed at -t or -frame when -anim is given, to one PNG",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
+	summary: "Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG",
 	define:  defineRender,
 }
 
@@ -571,19 +571,12 @@ func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
 	})
 }
 
-// loadRenderInputs loads the scene at scenePath through -camera and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
+// loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
 func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
-	switch strings.ToLower(filepath.Ext(scenePath)) {
-	case ".glb", ".gltf", ".obj", ".stl":
-		return nil, usagef("%q is a model, not a scene: run kiln import on it and pass the *.scene.yaml it writes", scenePath)
-	}
 	// kiln's other YAML files would only fail the scene schema with every top-level key unknown, which hides the mistake.
 	for _, f := range []struct{ suffix, what, fix string }{
 		{".cutscene.yaml", "a cutscene", "pass it with -anim and the scene its scene field names as the argument"},
 		{".animation.yaml", "an animation clip", "play it from an animation track of a cutscene passed with -anim, and pass the scene as the argument"},
-		{".sculpt.yaml", "a sculpt", "run kiln sculpt on it and load the .glb it writes with model: in a scene"},
-		{".cad.yaml", "a CAD model", "run kiln cad on it and load the .glb it writes with model: in a scene"},
-		{".cad.yml", "a CAD model", "run kiln cad on it and load the .glb it writes with model: in a scene"},
 		{".material.yaml", "a material", "name it in an object's material: in a scene and pass the scene"},
 	} {
 		if strings.HasSuffix(strings.ToLower(scenePath), f.suffix) {
@@ -593,15 +586,26 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 	if scene.IsScene2DFile(scenePath) {
 		return nil, usagef("%s is a 2D scene; kiln render, frames, inspect and check take 2D scenes, and the other commands 3D ones", scenePath)
 	}
-	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
-	if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
-		return nil, err
-	}
-	if err != nil && !diag.HasErrors(ds) {
-		return nil, err
+	var (
+		sc  *scene.Scene
+		ds  []diag.Diagnostic
+		err error
+	)
+	if isModelFile(scenePath) {
+		if sc, ds, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H)); err != nil {
+			return nil, err
+		}
+	} else {
+		sc, ds, err = scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
+		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+			return nil, err
+		}
+		if err != nil && !diag.HasErrors(ds) {
+			return nil, err
+		}
 	}
 	in := &renderInputs{sc: sc, ds: ds}
-	if c.anim == "" {
+	if c.anim == "" || sc == nil {
 		return in, nil
 	}
 	clip, ads, err := anim.Load(c.anim, sc, anim.Options{FPS: c.fps, Loop: c.loop, Aspect: float32(c.size.W) / float32(c.size.H)})
@@ -719,17 +723,22 @@ func writePNGFile(path string, img image.Image) error {
 	return media.WritePNG(path, img)
 }
 
-// sceneBase is the scene file's name without its .yaml (or .yml) and .scene extensions, which names default outputs: pelican.scene.yaml gives pelican.
+// sceneBase is the scene or model file's name without its .yaml (or .yml) and .scene, .cad, .sculpt or .assembly extensions, or a model's .glb, .gltf, .obj or .stl, which names default outputs: pelican.scene.yaml gives pelican, bracket.cad.yaml bracket.
 func sceneBase(path string) string {
 	b := filepath.Base(path)
+	if isStandaloneModelPath(b) {
+		return strings.TrimSuffix(b, filepath.Ext(b))
+	}
 	for _, ext := range []string{".yaml", ".yml"} {
 		if s, ok := strings.CutSuffix(b, ext); ok {
 			b = s
 			break
 		}
 	}
-	if s := strings.TrimSuffix(b, ".scene"); s != "" {
-		b = s
+	for _, kind := range []string{".scene", ".cad", ".sculpt", ".assembly"} {
+		if s, ok := strings.CutSuffix(b, kind); ok && s != "" {
+			return s
+		}
 	}
 	return b
 }

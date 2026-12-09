@@ -247,7 +247,7 @@ func TestSpatialFlagValidation(t *testing.T) {
 	for _, args := range [][]string{
 		{"inspect", cadPath, "-render"},
 		{"inspect", cadPath, "-nodes"},
-		{"check", cadPath, "-max-tris", "10"},
+		{"check", cadPath, "-anim-contacts"},
 		{"inspect", scenePath, "-section", "w=1"},
 		{"inspect", scenePath, "-section", "y"},
 		{"inspect", scenePath, "-section-svg", "a.svg"},

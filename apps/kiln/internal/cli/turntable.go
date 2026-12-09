@@ -25,7 +25,7 @@ import (
 // turntableCommand orbits a perspective camera 360 degrees around a scene or target object, writing numbered frames, a contact sheet, manifest.json and optional GIF/MP4 without requiring a cutscene.
 var turntableCommand = &command{
 	name:    "turntable",
-	args:    "<scene.yaml>",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
 	summary: "Orbit a camera 360 degrees around the scene (or -target) to numbered frames, sheet, GIF or MP4",
 	define:  defineTurntable,
 }
@@ -177,19 +177,30 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if out == "" {
 			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
 		}
-		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
-		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
-			return err
-		}
-		if err != nil && !diag.HasErrors(ds) {
-			return err
+		var (
+			sc  *scene.Scene
+			ds  []diag.Diagnostic
+		)
+		if isModelFile(scenePath) {
+			// The orbit frames the model itself, so the staged camera's aspect does not matter.
+			if sc, ds, err = loadModelScene(scenePath, "", 1); err != nil {
+				return err
+			}
+		} else {
+			sc, ds, err = scene.Load(scenePath, scene.LoadOptions{})
+			if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
+				return err
+			}
+			if err != nil && !diag.HasErrors(ds) {
+				return err
+			}
 		}
 		doc := turntableResult{
 			result: result{Version: jsonVersion, Command: "turntable", Diagnostics: ds},
 			Dir:    out,
 			Target: target,
 		}
-		if diag.HasErrors(ds) || sc.Built == nil {
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		isoIDs, err := parseListFlag("-isolate", isolateStr)

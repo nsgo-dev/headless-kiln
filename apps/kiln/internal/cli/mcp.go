@@ -129,14 +129,14 @@ var mcpTools = []mcpTool{
 	},
 	{
 		name:  "render",
-		desc:  "Render a scene still (args -size, -anim, -t, -frame, -camera, -view).",
+		desc:  "Render a scene or model file still (args -size, -anim, -t, -frame, -camera, -view).",
 		props: map[string]any{"out": mcpOut("PNG (default: under out/)"), "image": mcpImage},
 		image: "file",
 		argv:  mcpCommandArgv("render"),
 	},
 	{
 		name:     "views",
-		desc:     "Render a scene's front, right, back, left, top and iso views as one sheet (args -o, -views, -target, -anim, -t).",
+		desc:     "Render a scene or model file's front, right, back, left, top and iso views as one sheet (args -o, -views, -target, -anim, -t).",
 		fileOnly: true,
 		props:    map[string]any{"image": mcpImage},
 		image:    "file",
