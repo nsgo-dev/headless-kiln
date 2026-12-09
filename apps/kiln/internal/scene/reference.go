@@ -1,14 +1,9 @@
 package scene
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"math"
 	"regexp"
-	"strconv"
-
-	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -66,23 +61,7 @@ var referenceHexRE = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // ParseReference decodes a *.reference.yaml document strictly: an unknown or misspelt key, a value of the wrong type and a version other than ReferenceVersion are schema errors, and a view that is not orthographic, a scale that is not positive, a rectangle or anchor of the wrong length, a missing image and a view listed twice are reference-invalid errors, each on its line. Whether the image exists and the rectangle lies inside it is checked when the image is read (ReferenceDiagnostic).
 func ParseReference(file string, data []byte) (*ReferenceDoc, []diag.Diagnostic) {
 	var doc ReferenceDoc
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	if err := dec.Decode(&doc); err != nil {
-		var te *yaml.TypeError
-		if !errors.As(err, &te) {
-			return nil, []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeParse, Stage: diag.StageParse, File: file, Line: yamlErrLine(err.Error()), Message: err.Error()}}
-		}
-		var ds []diag.Diagnostic
-		for _, msg := range te.Errors {
-			d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: file, Message: msg,
-				Fix: "use only the keys docs/authoring.md lists for reference files, with the types it gives"}
-			if m := yamlLineRE.FindStringSubmatch(msg); m != nil {
-				d.Line, _ = strconv.Atoi(m[1])
-				d.Message = m[2]
-			}
-			ds = append(ds, d)
-		}
+	if ds := decodeStrict(file, "", data, &doc); ds != nil {
 		return nil, ds
 	}
 	if doc.Version != ReferenceVersion {

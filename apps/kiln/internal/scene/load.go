@@ -23,6 +23,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 )
 
 // ErrNotBuilt is returned by Load when the scene could not be built at all; the diagnostics say why.
@@ -219,46 +220,7 @@ func schemaMessage(msg string) (string, string) {
 	if err != nil {
 		return m[1], "remove the key"
 	}
-	if near := nearest(key, strings.Split(m[3], ", ")); near != "" {
-		return m[1], fmt.Sprintf("did you mean %q?", near)
-	}
-	return m[1], "remove the key"
-}
-
-// nearest returns the candidate closest to s by edit distance, when it is close enough to be a likely typo, or "".
-func nearest(s string, candidates []string) string {
-	best, bestD := "", 0
-	for _, c := range candidates {
-		d := editDistance(strings.ToLower(s), strings.ToLower(c))
-		if best == "" || d < bestD {
-			best, bestD = c, d
-		}
-	}
-	if best == "" || bestD > max(2, len(s)/3) {
-		return ""
-	}
-	return best
-}
-
-// editDistance is the Levenshtein distance between a and b, in bytes.
-func editDistance(a, b string) int {
-	prev := make([]int, len(b)+1)
-	cur := make([]int, len(b)+1)
-	for j := range prev {
-		prev[j] = j
-	}
-	for i := 1; i <= len(a); i++ {
-		cur[0] = i
-		for j := 1; j <= len(b); j++ {
-			cost := 1
-			if a[i-1] == b[j-1] {
-				cost = 0
-			}
-			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
-		}
-		prev, cur = cur, prev
-	}
-	return prev[len(b)]
+	return m[1], formspec.UnknownKeyFix(key, strings.Split(m[3], ", "), "scene")
 }
 
 // parseDiag turns a ParseWith error into a diagnostic with the best position the error carries.
