@@ -224,6 +224,8 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 			}
 			return nil, fmt.Errorf("animation %q was not loaded", p)
 		},
+		// A scene file attaches no state machine, so the player would refuse every state clip; actorState already warns about each, and the rest of the clip plays.
+		OnActorState: func(string, string) {},
 	})
 	if err != nil {
 		l.rejected(err)

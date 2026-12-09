@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -431,7 +432,7 @@ type SculptMorphs struct {
 	Shapes  []SculptShapeInfo
 }
 
-// MorphSculpt computes the morph target of every shape for the final mesh of sc, a sculpt built by WrapSculptAsScene or BuildSculptShellScene whose modifiers applied toWorld. Each vertex is first moved onto the sculpt's own surface (smoothing and decimation leave it a little off) and then carried towards the shape: by the rigid motions of the primitives the shape moves, blended by their shape weights there as bone weights blend a skin, and onto the shape's surface by Newton steps along the field's gradient. Its offset is the difference of the two surface points, so a vertex keeps the place smoothing gave it, and its normal turns by the rotation between the two surfaces' normals, so split and smoothed normals stay as they are. A vertex the shape does not reach keeps an offset of exactly zero. data is the sculpt file, for the shapes' lines.
+// MorphSculpt computes the morph target of every shape for the final mesh of sc, a sculpt built by WrapSculptAsScene or BuildSculptShellScene whose modifiers applied toWorld. Each vertex is first moved onto the sculpt's own surface (smoothing and decimation leave it a little off) and then carried towards the shape: by the rigid motions of the primitives the shape moves, blended by their shape weights there as bone weights blend a skin, and onto the shape's surface by Newton steps along the field's gradient. Its offset is the difference of the two surface points, so a vertex keeps the place smoothing gave it, and its normal turns by the rotation between the two surfaces' normals, so split and smoothed normals stay as they are. A vertex the shape does not reach keeps an offset of exactly zero. The drawable's parts get the targets through Drawable.SetMorphTargets, named after the shapes. data is the sculpt file, for the shapes' lines.
 func MorphSculpt(sc *Scene, base *SculptField, shapes []*SculptShapeField, toWorld math3d.Mat4, data []byte) (*SculptMorphs, error) {
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 {
 		return nil, errors.New("sculpt shapes: expected one drawable")
@@ -518,6 +519,17 @@ func MorphSculpt(sc *Scene, base *SculptField, shapes []*SculptShapeField, toWor
 		}
 		info.MaxMove = roundSig(info.MaxMove)
 		out.Shapes = append(out.Shapes, info)
+	}
+	// The drawable carries the targets, so the exporter writes them and morph.<name> poses the drawable.
+	d := sc.Built.Drawables[0]
+	for pi := range parts {
+		ts := make([]scenemodel.MorphTarget, len(shapes))
+		for si, t := range out.Targets[pi] {
+			ts[si] = scenemodel.MorphTarget{Name: out.Names[si], Positions: t.Positions, Normals: t.Normals}
+		}
+		if err := d.SetMorphTargets(pi, ts); err != nil {
+			return nil, fmt.Errorf("sculpt shapes: %w", err)
+		}
 	}
 	return out, nil
 }

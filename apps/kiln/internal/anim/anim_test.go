@@ -297,16 +297,20 @@ func TestLoadDiagnostics(t *testing.T) {
 	}
 }
 
-// TestSilentFeatures holds the warnings for what a cutscene asks that kiln cannot play or find, which the timeline player would let pass in silence: a state clip, the state of a move3d clip, and sound and music files that do not exist. The clip still plays.
+// TestSilentFeatures holds the warnings for what a cutscene asks that kiln cannot play or find: a state clip, the state of a move3d clip, and sound and music files that do not exist. The clip still plays, though NSGo Game's player refuses a 3D state clip nothing would play, so the move3d still moves the bike.
 func TestSilentFeatures(t *testing.T) {
 	text := header +
 		"  - id: idle\n    kind: actor\n    target: bike\n    clips:\n      - {start: 0s, duration: 1s, action: state, state: idle}\n" +
 		"      - {start: 1s, duration: 1s, action: move3d, state: walk, toPos: [0, 0, 1]}\n" +
 		"  - id: sfx\n    kind: sound\n    clips:\n      - {start: 0s, duration: 1s, source: audio/bell.wav}\n      - {start: 1s, duration: 1s, source: audio/here.wav}\n      - {start: 1s, duration: 1s, source: \"asset:audio/packed.wav\"}\n" +
 		"  - id: bgm\n    kind: music\n    clips:\n      - {start: 0s, duration: 2s, source: audio/theme.ogg}\n"
-	_, c, ds := loadCutscene(t, text, map[string]string{"audio/here.wav": "RIFF"}, Options{})
+	sc, c, ds := loadCutscene(t, text, map[string]string{"audio/here.wav": "RIFF"}, Options{})
 	if c == nil {
 		t.Fatalf("warnings keep the clip: %v", ds)
+	}
+	c.Pose(2 * time.Second)
+	if z := sc.Built.Objects["bike"].WorldTransform().Pos.Z; math.Abs(float64(z)-1) > 1e-4 {
+		t.Errorf("bike at z %g after the move3d, want 1", z)
 	}
 	want := []struct{ code, field, marker string }{
 		{diag.CodeAnimUnsupported, "tracks[0].clips[0].action", "action: state"},

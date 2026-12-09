@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/hpinc/go3mf v0.24.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/nsgo-dev/game v0.5.1-0.20261209152553-2e7f017e38f5
+	github.com/nsgo-dev/game v0.5.1-0.20261209161523-806784515648
 	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261209102352-81128a998b76
 	github.com/zalando/go-keyring v0.2.8
 	go.yaml.in/yaml/v3 v3.0.6

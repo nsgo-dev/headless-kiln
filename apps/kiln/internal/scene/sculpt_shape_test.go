@@ -1,0 +1,56 @@
+package scene
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// TestMorphSculptPosesDrawable checks MorphSculpt gives the sculpt's drawable its shapes as named morph targets, so a weight set on the drawable, as a morph.<name> track sets it, moves the mesh by the target.
+func TestMorphSculptPosesDrawable(t *testing.T) {
+	data := []byte("version: 1\nresolution: 16\nprimitives:\n  - {name: head, shape: sphere, radius: 0.1}\nshapes:\n  - {name: puff, primitives: {head: {radius: 0.12}}}\n")
+	doc, ds := ParseSculpt("puff.sculpt.yaml", data)
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shapes, err := CompileSculptShapes(doc, 0, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mesh, _, err := f.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc := WrapSculptAsScene(doc.Name, []scenemodel.Part{{Mesh: mesh, Material: f.BaseMaterial()}})
+	m, err := MorphSculpt(sc, f, shapes, math3d.Mat4Identity(), data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := sc.Built.Drawables[0]
+	if got := d.MorphTargetNames(); !slices.Equal(got, []string{"puff"}) {
+		t.Fatalf("drawable morph targets %q, want [puff]", got)
+	}
+	if err := d.SetMorphWeights([]float32{1}); err != nil {
+		t.Fatal(err)
+	}
+	posed, _ := d.PosedMesh(0)
+	moved := 0
+	for v, p := range mesh.Positions {
+		want := p.Add(m.Targets[0][0].Positions[v])
+		if posed.Positions[v].Sub(want).Len() > 1e-6 {
+			t.Fatalf("vertex %d posed at %v, want %v", v, posed.Positions[v], want)
+		}
+		if posed.Positions[v] != p {
+			moved++
+		}
+	}
+	if moved == 0 {
+		t.Fatal("the puff shape at weight 1 moves no vertex")
+	}
+}
