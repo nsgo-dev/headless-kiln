@@ -66,11 +66,12 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 		return sc, ds, cadStem(inPath), err
 
 	case isSculptFile(inPath):
-		sc, field, _, ds, err := compileSculptFile(inPath)
-		if sc != nil {
-			_, _ = scene.PaintSculpt(sc, field, math3d.Mat4Identity(), true)
+		cs, ds, err := compileSculptFile(inPath)
+		if cs == nil {
+			return nil, ds, sculptStem(inPath), err
 		}
-		return sc, ds, sculptStem(inPath), err
+		_, _ = scene.PaintSculpt(cs.sc, cs.field, math3d.Mat4Identity(), true)
+		return cs.sc, ds, sculptStem(inPath), err
 
 	case ext == ".glb" || ext == ".gltf" || ext == ".obj" || ext == ".stl":
 		absModel, err := filepath.Abs(inPath)
@@ -84,8 +85,9 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
 		mStem := sanitizeFilePart(stem)
 		wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", mStem, mStem, filepath.Base(absModel))
-		sc, ds, err := scene.LoadBytes(filepath.Join(mDir, "_kiln_bakemaps_wrapper.scene.yaml"), []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
-		return sc, ds, stem, err
+		wrapper := filepath.Join(mDir, "_kiln_bakemaps_wrapper.scene.yaml")
+		sc, ds, err := scene.LoadBytes(wrapper, []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+		return sc, scene.WrappedModelDiagnostics(wrapper, inPath, ds), stem, err
 
 	default:
 		stem := sceneBase(inPath)

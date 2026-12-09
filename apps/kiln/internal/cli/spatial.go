@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
+	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
@@ -526,48 +527,77 @@ func isModelFile(path string) bool {
 
 // loadModelFile builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml into a scene of its geometry, and the locator that places findings in it. The scene is nil when a diagnostic is an error.
 func loadModelFile(path string) (*scene.Scene, []diag.Diagnostic, spatialLocator, error) {
+	m, ds, err := loadModelBuild(path)
+	if m == nil {
+		return nil, ds, nil, err
+	}
+	return m.sc, ds, m.loc, nil
+}
+
+// builtModel is a model file built into a scene of its geometry.
+type builtModel struct {
+	sc  *scene.Scene
+	loc spatialLocator
+	// buildFindings returns ds with what the model's own build command reports beyond loading it, so kiln check agrees with kiln cad and kiln sculpt. It may change the scene, so it runs last; nil adds nothing.
+	buildFindings func(ds []diag.Diagnostic) ([]diag.Diagnostic, error)
+}
+
+// loadModelBuild is loadModelFile with the model's build findings. The model is nil when a diagnostic is an error.
+func loadModelBuild(path string) (*builtModel, []diag.Diagnostic, error) {
 	switch {
 	case isCADFile(path):
 		sc, asm, ds, err := compileCADFile(path)
 		if sc == nil || err != nil {
-			return nil, ds, nil, err
+			return nil, ds, err
 		}
-		return sc, ds, func(object string, _ cad.Vec3) (string, int, int) {
-			for _, p := range asm.Parts {
-				if p.Name == object {
-					return "", p.Span.Line, p.Span.Col
+		return &builtModel{
+			sc: sc,
+			loc: func(object string, _ cad.Vec3) (string, int, int) {
+				for _, p := range asm.Parts {
+					if p.Name == object {
+						return "", p.Span.Line, p.Span.Col
+					}
 				}
-			}
-			return "", 0, 0
-		}, nil
-	case isSculptFile(path):
-		sc, field, raw, ds, err := compileSculptFile(path)
-		if sc == nil || err != nil {
-			return nil, ds, nil, err
-		}
-		return sc, ds, func(_ string, at cad.Vec3) (string, int, int) {
-			near := field.NearestPrimitives([3]float64{at.X, at.Y, at.Z}, 1)
-			if len(near) == 0 {
 				return "", 0, 0
-			}
-			line, col := scene.SculptFieldLine(raw, near[0].Path)
-			return near[0].Path, line, col
-		}, nil
+			},
+			buildFindings: func(ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
+				return append(ds, cadBuildFindings(path, sc, asm)...), nil
+			},
+		}, ds, nil
+	case isSculptFile(path):
+		cs, ds, err := compileSculptFile(path)
+		if cs == nil || err != nil {
+			return nil, ds, err
+		}
+		return &builtModel{
+			sc: cs.sc,
+			loc: func(_ string, at cad.Vec3) (string, int, int) {
+				near := cs.field.NearestPrimitives([3]float64{at.X, at.Y, at.Z}, 1)
+				if len(near) == 0 {
+					return "", 0, 0
+				}
+				line, col := scene.SculptFieldLine(cs.raw, near[0].Path)
+				return near[0].Path, line, col
+			},
+			buildFindings: func(ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
+				return sculptBuildFindings(path, cs, ds)
+			},
+		}, ds, nil
 	}
 	if isStandaloneModelPath(path) {
 		// An imported model has no lines to point at: findings name the file and the glTF node.
 		sc, ds, _, err := loadBakeInput(path)
 		if sc == nil || sc.Built == nil || err != nil || diag.HasErrors(ds) {
-			return nil, ds, nil, err
+			return nil, ds, err
 		}
 		nameModelNodes(sc)
-		return sc, ds, nil, nil
+		return &builtModel{sc: sc}, ds, nil
 	}
 	sc, doc, raw, ds, err := loadAssemblyGeometry(path)
 	if sc == nil || err != nil {
-		return nil, ds, nil, err
+		return nil, ds, err
 	}
-	return sc, ds, func(object string, _ cad.Vec3) (string, int, int) {
+	return &builtModel{sc: sc, loc: func(object string, _ cad.Vec3) (string, int, int) {
 		id, _, _ := strings.Cut(object, "/")
 		for i, p := range doc.Parts {
 			if p.ID == id {
@@ -577,7 +607,7 @@ func loadModelFile(path string) (*scene.Scene, []diag.Diagnostic, spatialLocator
 			}
 		}
 		return "", 0, 0
-	}, nil
+	}}, ds, nil
 }
 
 // compileCADFile parses and compiles a *.cad.yaml file into a scene with one object per part. The scene is nil when a diagnostic is an error.
@@ -601,36 +631,91 @@ func compileCADFile(path string) (*scene.Scene, *cad.CompiledAssembly, []diag.Di
 	return buildCADScene(asm), asm, ds, nil
 }
 
-// compileSculptFile parses and compiles a *.sculpt.yaml file and extracts its surface, unpainted, into a scene. The scene is nil when a diagnostic is an error.
-func compileSculptFile(path string) (*scene.Scene, *scene.SculptField, []byte, []diag.Diagnostic, error) {
+// cadBuildFindings is what kiln cad reports on a compiled model beyond compiling it: parts that are not watertight once exported, and the critique of intersecting parts, near-gaps and thin walls, which kiln check always runs.
+func cadBuildFindings(path string, sc *scene.Scene, asm *cad.CompiledAssembly) []diag.Diagnostic {
+	topo := scene.AnalyzeTopology(sc)
+	var ds []diag.Diagnostic
+	for _, p := range asm.Parts {
+		if d, ok := cadExportLeakDiagnostic(path, p, topo); ok {
+			ds = append(ds, d)
+		}
+	}
+	opts := cad.CraftsmanshipOptions{}
+	return append(ds, cad.CritiqueDiagnostics(path, cad.AnalyzeCraftsmanship(asm, opts), opts)...)
+}
+
+// compiledSculpt is a *.sculpt.yaml file built as kiln check and inspect measure it: its surface, unpainted, with what kiln sculpt's findings read.
+type compiledSculpt struct {
+	sc         *scene.Scene
+	field      *scene.SculptField
+	raw        []byte
+	shells     []scene.SculptShellInfo
+	extraction scene.SculptExtraction
+}
+
+// compileSculptFile parses and compiles a *.sculpt.yaml file and extracts its surface, unpainted, into a scene. The result is nil when a diagnostic is an error.
+func compileSculptFile(path string) (*compiledSculpt, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, err
 	}
 	sdoc, ds := scene.ParseSculpt(path, raw)
 	if diag.HasErrors(ds) {
-		return nil, nil, raw, ds, nil
+		return nil, ds, nil
 	}
 	if sdoc.Name == "" {
 		sdoc.Name = sanitizeFilePart(sculptStem(path))
 	}
 	field, err := scene.CompileSculpt(sdoc, 0)
 	if err != nil {
-		return nil, nil, raw, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
 	}
-	var sc *scene.Scene
+	cs := &compiledSculpt{field: field, raw: raw}
 	if field.HasShells() {
-		if sc, _, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{}); err != nil {
-			return nil, nil, raw, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+		var surf scene.SculptSurfaces
+		if cs.sc, surf, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{}); err != nil {
+			return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
 		}
+		cs.shells, cs.extraction = surf.Shells, surf.Extraction
 	} else {
-		mesh, _, _, err := field.PolygonizeStats()
+		mesh, _, ext, err := field.PolygonizeStats()
 		if err != nil {
-			return nil, nil, raw, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
+			return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
 		}
-		sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
+		cs.sc, cs.extraction = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}}), ext
 	}
-	return sc, field, raw, ds, nil
+	return cs, ds, nil
+}
+
+// sculptBuildFindings returns ds with what kiln sculpt reports on the field and its surface, in kiln sculpt's order: thin features, colour blends, groups, detail layers, shells, sharp edges, paint, skin and the ownership that settles fragments and buried primitives. It paints and skins the scene as a .glb export does.
+func sculptBuildFindings(path string, cs *compiledSculpt, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
+	f, raw := cs.field, cs.raw
+	ds = append(ds, scene.SculptThinDiagnostics(path, raw, f)...)
+	ds = append(ds, scene.SculptColorBlendDiagnostics(path, raw, f)...)
+	ds = append(ds, scene.SculptGroupDiagnostics(path, raw, f)...)
+	ds = append(ds, scene.SculptDetailDiagnostics(path, raw, f)...)
+	ds = append(ds, scene.SculptShellDiagnostics(path, raw, cs.shells)...)
+	ds = append(ds, scene.SculptSharpDiagnostics(path, raw, f, cs.extraction)...)
+	toWorld := math3d.Mat4Identity()
+	paint, err := scene.PaintSculpt(cs.sc, f, toWorld, true)
+	if err != nil {
+		return ds, err
+	}
+	ds = append(ds, scene.SculptPaintDiagnostics(path, raw, paint)...)
+	if f.HasBones() {
+		if _, err := scene.SkinSculpt(cs.sc, f, toWorld); err != nil {
+			return ds, err
+		}
+		for _, d := range scene.SkinCheckDiagnostics(cs.sc) {
+			d.File = path
+			ds = append(ds, d)
+		}
+	}
+	own, err := scene.AnalyzeSculptOwners(cs.sc, f, toWorld, raw)
+	if err != nil {
+		return ds, err
+	}
+	return own.Diagnostics(path, raw, f, ds), nil
 }
 
 func cadStem(path string) string {
@@ -739,17 +824,22 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
-	sc, ds, loc, err := loadModelFile(path)
+	m, ds, err := loadModelBuild(path)
 	if err != nil {
 		return err
 	}
 	doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: ds}, Scene: path}
-	if sc != nil {
-		mds, info, err := modelFindings(path, sc, loc, sf, ps)
+	if m != nil {
+		mds, info, err := modelFindings(path, m.sc, m.loc, sf, ps)
 		if err != nil {
 			return err
 		}
 		doc.Diagnostics, doc.Print = append(doc.Diagnostics, mds...), info
+		if m.buildFindings != nil {
+			if doc.Diagnostics, err = m.buildFindings(doc.Diagnostics); err != nil {
+				return err
+			}
+		}
 	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, nil)

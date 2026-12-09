@@ -246,7 +246,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			mDir := filepath.Dir(absModel)
 			mStem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
 			wrapperYAML := fmt.Sprintf("version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n        model: %q\n", mStem, mStem, filepath.Base(absModel))
-			sc, ds, err = scene.LoadBytes(filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml"), []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+			wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
+			sc, ds, err = scene.LoadBytes(wrapper, []byte(wrapperYAML), scene.LoadOptions{FS: os.DirFS(mDir)})
+			ds = scene.WrappedModelDiagnostics(wrapper, inPath, ds)
 		default:
 			sc, ds, err = scene.Load(inPath, scene.LoadOptions{})
 		}

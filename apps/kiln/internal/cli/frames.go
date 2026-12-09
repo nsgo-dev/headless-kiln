@@ -119,6 +119,10 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.studio {
 			defer scene.ApplyStudioLighting(in.sc.Built)()
 		}
+		blank := blankRenders{lit: o.wantsBeauty() && litShading(o.shading)}
+		if blank.lit {
+			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.studio)...)
+		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
 			return err
@@ -270,6 +274,8 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			case out.err != nil:
 				loopErr = fmt.Errorf("frame %d: %w", n, out.err)
 				return false
+			default:
+				blank.add(n, "", sf.preview)
 			}
 			baseName := media.FrameName(n)
 			name := strings.TrimSuffix(baseName, ".png") + ext
@@ -356,6 +362,8 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(empty) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, empty, emptyStats))
 		}
+		doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
+		diag.Sort(doc.Diagnostics)
 
 		if f.sheet {
 			sheet, err := media.ContactSheet(imgs, frames, sheetMaxEdge)

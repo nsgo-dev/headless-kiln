@@ -208,6 +208,11 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.studio {
 			defer scene.ApplyStudioLighting(in.sc.Built)()
 		}
+		blank := blankRenders{lit: o.wantsBeauty() && litShading(o.shading)}
+		if blank.lit {
+			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.studio)...)
+			diag.Sort(doc.Diagnostics)
+		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
 			return err
@@ -316,6 +321,8 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				if errors.Is(ferr, render.ErrEmptyRender) {
 					doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, sf.stats))
+				} else {
+					blank.add(0, camName, sf.preview)
 				}
 				var auxImgs map[string]*image.RGBA
 				if len(auxList) > 0 {
@@ -398,6 +405,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 			}
+			doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
 			diag.Sort(doc.Diagnostics)
 			return a.finish(c.json, &doc, &doc.result)
 		}
@@ -445,6 +453,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if errors.Is(ferr, render.ErrEmptyRender) {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, sf.stats))
+		} else {
+			blank.add(0, "", sf.preview)
+			doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
 		}
 		// Render any auxiliary AOV passes on the same session before closing it.
 		auxList := o.auxPasses()

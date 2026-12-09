@@ -208,6 +208,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if studio {
 			defer scene.ApplyStudioLighting(sc.Built)()
 		}
+		blank := blankRenders{lit: litShading(shading)}
+		doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(sc, shading, studio)...)
 		if transparent && (len(sc.Built.FogVolumes) > 0 || len(sc.Built.SmokeDomains) > 0) {
 			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
 		}
@@ -292,6 +294,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 				empty, emptyStats = append(empty, n), sf.stats
 			case ferr != nil:
 				return fmt.Errorf("frame %d: %w", n, ferr)
+			default:
+				blank.add(n, "", sf.preview)
 			}
 			if wireframe && !isLinear {
 				sf.img, sf.preview = applyWireframeOverlay(sf.img, sf.preview, sc, cam, sz.W, sz.H, image.Rectangle{}, wireCol)
@@ -322,6 +326,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(empty) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, empty, emptyStats))
 		}
+		doc.Diagnostics = append(doc.Diagnostics, blank.diags(scenePath)...)
+		diag.Sort(doc.Diagnostics)
 		if sheet {
 			cs, err := media.ContactSheet(imgs, frameNums, sheetMaxEdge)
 			if err != nil {

@@ -100,7 +100,9 @@ layers:
       - id: asset
         model: %q
 `, filepath.Base(absModel))
-		sc, ds, err := scene.LoadBytes(filepath.Join(modelDir, "_kiln_import_probe.scene.yaml"), []byte(probeYAML), scene.LoadOptions{FS: os.DirFS(modelDir)})
+		probe := filepath.Join(modelDir, "_kiln_import_probe.scene.yaml")
+		sc, ds, err := scene.LoadBytes(probe, []byte(probeYAML), scene.LoadOptions{FS: os.DirFS(modelDir)})
+		ds = scene.WrappedModelDiagnostics(probe, modelPath, ds)
 		if err != nil && sc == nil {
 			return err
 		}

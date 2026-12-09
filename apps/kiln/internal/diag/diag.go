@@ -102,6 +102,7 @@ const (
 
 	// render
 	CodeEmptyRender        = "empty-render"
+	CodeBlankRender        = "blank-render"
 	CodeProbesBaked        = "probes-baked"
 	CodeProbeBakeFailed    = "probe-bake-failed"
 	CodePanoramaOrtho      = "panorama-ortho"

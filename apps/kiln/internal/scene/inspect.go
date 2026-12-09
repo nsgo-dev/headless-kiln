@@ -184,10 +184,8 @@ func Inspect(s *Scene, o InspectOptions) (*Report, []diag.Diagnostic) {
 		rep.WorldBounds = box(b)
 	}
 	rep.Camera = in.camera()
-	if !s.Built.HasSceneLighting() {
-		in.add("", "", diag.Warning, diag.CodeNoLights,
-			"the scene has no light objects and no environment section, so nothing lights it",
-			"add an object with light: {kind: directional}, or an environment section with an ambient intensity")
+	if d, ok := NoLightsDiagnostic(s); ok {
+		in.ds = append(in.ds, d)
 	}
 	in.framing()
 	in.floating()
@@ -198,6 +196,18 @@ func Inspect(s *Scene, o InspectOptions) (*Report, []diag.Diagnostic) {
 	}
 	diag.Sort(in.ds)
 	return rep, in.ds
+}
+
+// NoLightsDiagnostic is the no-lights warning for a built scene that has nothing to light it, as kiln check reports it and kiln render repeats it for lit shading.
+func NoLightsDiagnostic(s *Scene) (diag.Diagnostic, bool) {
+	if s == nil || s.Built == nil || s.Built.HasSceneLighting() {
+		return diag.Diagnostic{}, false
+	}
+	return diag.Diagnostic{
+		Severity: diag.Warning, Code: diag.CodeNoLights, Stage: diag.StageScene, File: s.Path,
+		Message: "the scene has no light objects and no environment section, so nothing lights it",
+		Fix:     "add an object with light: {kind: directional}, or an environment section with an ambient intensity",
+	}, true
 }
 
 // inspector holds the scene's objects and drawables with the measurements the checks share.

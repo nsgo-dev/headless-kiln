@@ -69,6 +69,7 @@ layers:
 `, base)
 	probePath := path.Join(dir, "_kiln_import_probe.scene.yaml")
 	sc, ds, err := LoadBytes(probePath, []byte(probeYAML), LoadOptions{FS: subFS})
+	ds = WrappedModelDiagnostics(probePath, clean, ds)
 	if err != nil {
 		return nil, ds, err
 	}

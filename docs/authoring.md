@@ -1374,6 +1374,7 @@ kiln check   bracket.cad.yaml -min-clearance 0.0005 -min-wall 0.002
 - `-contacts` classifies every pair of objects as `kiln cad` does, with `-near-gap` setting the `NEAR_GAP` limit.
 - `-section axis=value` cuts the model with an axis-aligned plane and lists its closed loops by object, holes with negative area; `-section-svg` draws them.
 - `-thickness` casts rays inward along vertex normals, split at creases, and from face centres, and gives each object's thinnest wall with its location, 5th percentile and median. Rays that escape an open mesh are skipped, and on a coarse mesh corner rays inflate the median, so judge walls by `min` and `p05`.
+- `check` on a model also reports what its build command would: `kiln cad`'s critique and parts that leak once exported, and `kiln sculpt`'s findings, measured on the surface before its smoothing and `triangles` budget. A model that fails to load is reported on the model file, and a glTF missing a file it references names that file.
 - `check -min-clearance` fails on intersecting objects and on gaps under the limit, and `check -min-wall` on thinner walls, each on the line of the object, CAD part, assembly part or nearest sculpt primitive to change. Touching objects pass, as deliberate contact. An imported model has no lines, so its findings name the file and the glTF node.
 
 `-print fdm|sla|sls` checks the model for 3D printing, each visible object a separately printed part, with +Y up the build direction unless `-print-up` names the side to put up, or `auto`:
@@ -1713,7 +1714,7 @@ kiln renders on NSGo's software GPU, on the CPU, with no window (or through NSGo
 - `-view front|back|right|left|top|bottom|iso` and `-frame-object <id>` auto-frame Blender-style orthographic or isometric viewpoints without editing the scene camera; `kiln views` writes a labelled multi-angle turnaround sheet, `kiln turntable` orbits 360° into frames/sheet/GIF/MP4 without a cutscene, `kiln inspect -pick` / `-measure` raycast screen pixels and measure closest surface distances, and `kiln diff` compares two PNGs with metrics and a visual diff.
 - `-motion-blur N` (1–64) and `-shutter F` (`(0, 1]`, default 0.5) average N sub-frame poses per frame around the frame time; each sub-frame is a full render, so CPU time grows with N, but frames up to 0.5 megapixels (output size times `-ss` squared) render up to four sub-frames at once on copies of the scene, with the same pixels; `-panorama equirect` renders 6 90° cube faces of `ceil(W/pi)` px into a 2:1 equirectangular image (perspective cameras only).
 - Unbaked `reflectionProbe` and `lightProbeGrid` objects are baked automatically at the authored pose when `-probes auto` (default) is active and cached under `<user cache dir>/kiln/probes` by content hash (`-probes off` skips baking). Static lightmaps are baked offline with `kiln bake <scene.yaml>`, writing `<scene>.lightmaps.yaml` beside the scene, which `render`, `frames`, `inspect` and `check` load automatically. `kiln export <scene.yaml> -o <out.glb>` exports a built scene (and optional `-anim` cutscene sampled at `-fps`) to a binary glTF 2.0 file.
-- A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene.
+- A render where nothing was drawn is an error (`empty-render`), so a camera pointed at nothing is not mistaken for a dark scene. A lit or clay render of a scene with nothing to light it warns `no-lights`, as `check` does, unless `-studio` lights it, and one that drew something but came out black or a single colour warns `blank-render`.
 
 ## Determinism
 
@@ -1779,6 +1780,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `anim-slide` | sweep | warning | With `-anim-contacts`, a vertex within 5 mm of `y = 0` drifts more than 1 cm along it before it lifts, as a sliding foot. |
 | `anim-pop` | sweep | warning | With `-anim-contacts`, an object moves (a quarter of its size or more) or turns (30° or more) between two frames over 4 times as far as in the frames around them. |
 | `empty-render` | render | error | Nothing was drawn. |
+| `blank-render` | render | warning | A lit or clay render drew something but came out nearly black (99% of its opaque pixels at most 8 of 255) or a single colour. |
 | `probes-baked` | render | info | Unbaked reflection probes or light probe grids were baked (or loaded from cache) before rendering. |
 | `probe-bake-failed` | render | warning | Baking an unbaked reflection probe or light probe grid failed; that probe renders unbaked. |
 | `panorama-ortho` | scene | error | `-panorama equirect` cannot render through an orthographic camera. |

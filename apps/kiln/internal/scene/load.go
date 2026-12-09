@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -491,10 +492,18 @@ func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f buildFailure, err error) 
 		d.Fix = "correct the CSG shape's parameters"
 	case errors.Is(err, fs.ErrNotExist):
 		d.Code = diag.CodeMissingAsset
-		if f.asset != "" {
-			d.Message = fmt.Sprintf("%s file %q does not exist", strings.ReplaceAll(f.field, ".", " "), f.asset)
-		}
 		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the scene's directory %q", filepath.ToSlash(s.Dir))
+		if f.asset != "" {
+			what := strings.ReplaceAll(f.field, ".", " ")
+			d.Message = fmt.Sprintf("%s file %q does not exist", what, f.asset)
+			// A model that loads its own textures or buffers fails on the file it references, not on itself.
+			var pe *fs.PathError
+			if errors.As(err, &pe) && path.Base(filepath.ToSlash(pe.Path)) != path.Base(filepath.ToSlash(f.asset)) {
+				ref := filepath.ToSlash(pe.Path)
+				d.Message = fmt.Sprintf("%s file %q references %q, which does not exist", what, f.asset, ref)
+				d.Fix = fmt.Sprintf("create %q, or correct the uri in %q that names it", ref, f.asset)
+			}
+		}
 	}
 	if f.object == "" {
 		return d
