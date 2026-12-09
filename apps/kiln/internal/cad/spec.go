@@ -27,8 +27,8 @@ var (
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadMaterialObj, cadTemplateObj, cadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj *formspec.Object
-	cadFormat                                                                                                                                                                       *formspec.Format
+	cadDocObj, cadMaterialObj, cadTemplateObj, cadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                               *formspec.Format
 )
 
 func init() {
@@ -88,6 +88,15 @@ func init() {
 		key("angle", e()).Def("2pi").Note("2pi closes"), key("angleDeg", e()),
 		key("segments", e()).Def("32"),
 	}}
+	cadSegObj = &formspec.Object{Name: "Seg", Doc: "Arc from the previous point, or fillet rounding it.", Fields: []formspec.Field{
+		key("arc", v2).Note("end"), key("radius", e()).Note("short way"), key("through", v2), key("cw", formspec.Bool()).Def("false"),
+		key("fillet", e()), key("segments", e()).Def("48").Note("per turn"),
+	}}
+	cadShapeObj = &formspec.Object{Name: "Shape", Fields: []formspec.Field{
+		key("rect", v2), key("circle", e()), key("slot", v2).Note("[length, r]"),
+		key("radius", e()).Note("rect corners"), key("center", v2).Def("[0,0]"), key("segments", e()).Def("48"),
+	}}
+	profile := formspec.AnyOf(formspec.List(formspec.AnyOf(v2, formspec.Ref(cadSegObj))), formspec.Ref(cadShapeObj))
 	cadRegionObj = &formspec.Object{Name: "Region", Doc: "Bounds on element centers.", Fields: []formspec.Field{
 		key("min", v3), key("max", v3),
 		key("minX", e()), key("maxX", e()), key("minY", e()), key("maxY", e()), key("minZ", e()), key("maxZ", e()),
@@ -112,7 +121,7 @@ func init() {
 	}}
 	edges := formspec.AnyOf(edgeSel, formspec.List(formspec.AnyOf(edgeSel, formspec.Ref(cadEdgeSelObj))), formspec.Ref(cadEdgeSelObj)).Labeled("EdgeSel")
 	faces := formspec.AnyOf(faceSel, formspec.List(formspec.AnyOf(faceSel, formspec.Ref(cadFaceSelObj))), formspec.Ref(cadFaceSelObj)).Labeled("FaceSel")
-	toolParams := []formspec.Param{formspec.PDoc("part", "or"), formspec.P("parts", "")}
+	toolParams := []formspec.Param{formspec.PDoc("part", "or"), formspec.P("parts", ""), formspec.PDoc("clearance", "grows tools")}
 	cadOpObj = &formspec.Object{Name: "Op", Tag: "op", Fields: []formspec.Field{
 		key("op", s()).Alias("type", "kind").Req(),
 		key("frame", formspec.Enum("local", "world")).Def("local"),
@@ -121,6 +130,7 @@ func init() {
 		key("faces", faces), key("amount", e()), key("depth", e()), key("distance", e()), key("scale", e()),
 		key("material", s()), key("sideMaterial", s()),
 		key("levels", e()), key("crease", formspec.Bool()), key("smooth", formspec.Bool()), key("resolution", e()),
+		key("angle", e()), key("angleDeg", e()), key("neutral", e()), key("clearance", e()),
 		key("part", formspec.Ref(cadPartObj)).Alias("target"),
 		key("parts", formspec.List(formspec.Ref(cadPartObj))).Alias("targets"),
 	}, Variants: []formspec.Variant{
@@ -130,6 +140,8 @@ func init() {
 		{Name: "extrude", Params: []formspec.Param{formspec.P("faces", "top"), {Name: "distance", Required: true, Doc: "along face normal"}, formspec.P("scale", "1"), formspec.P("material", ""), formspec.P("sideMaterial", "")}},
 		{Name: "subsurf", Params: []formspec.Param{{Name: "levels", Default: "1", Doc: "1..4"}, formspec.Param{Name: "crease", Default: "true", Doc: "keep sharp edges"}, formspec.P("smooth", "true")}, Doc: "Catmull-Clark"},
 		{Name: "remesh", Params: []formspec.Param{{Name: "resolution", Default: "64", Doc: "cells, longest side"}}},
+		{Name: "draft", Params: []formspec.Param{formspec.P("faces", "sides"), {Name: "angleDeg", Required: true, Doc: "or angle; >0 narrows up"}, {Name: "neutral", Default: "bottom", Doc: "up height"}}},
+		{Name: "hull", Params: toolParams[:2], Doc: "with tools"},
 		{Name: "union", Aliases: []string{"subtract", "intersect"}, Params: toolParams},
 	}}
 	cadPartObj.Fields = []formspec.Field{
@@ -144,8 +156,8 @@ func init() {
 		key("radius", e()), key("radiusBottom", e()), key("radiusTop", e()),
 		key("majorRadius", e()), key("minorRadius", e()), key("outerRadius", e()), key("innerRadius", e()),
 		key("segments", e()), key("rings", e()), key("majorSegments", e()), key("minorSegments", e()),
-		key("profile", formspec.List(v2)).Alias("points"),
-		key("holes", formspec.List(formspec.List(v2))),
+		key("profile", profile).Alias("points"),
+		key("holes", formspec.List(profile)),
 		key("sections", formspec.List(formspec.List(v3))),
 		key("path", formspec.AnyOf(formspec.List(v3), formspec.Ref(cadCurveObj))),
 		key("closed", formspec.Bool()),

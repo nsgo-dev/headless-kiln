@@ -20,6 +20,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		{"Parse", cadDocObj}, {"parseMaterialBody", cadMaterialObj}, {"parseTemplateBody", cadTemplateObj}, {"parsePart", cadPartObj},
 		{"parseOn", cadOnObj}, {"parseAlign", cadAlignObj}, {"parseAxisAlign", cadAxisAlignObj}, {"parsePattern", cadPatternObj}, {"parseCurve", cadCurveObj},
 		{"parseOp", cadOpObj}, {"parseRegion", cadRegionObj}, {"parseEdgeSelector", cadEdgeSelObj}, {"parseFaceSelector", cadFaceSelObj},
+		{"parseProfileEntry", cadSegObj}, {"parseProfileShape", cadShapeObj},
 	}
 	for _, k := range keyed {
 		got, err := formspectest.SwitchCases("parse.go", k.fn, "key")
@@ -66,7 +67,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 
 // TestCADSpecRequiredOpKeys parses each op with its required keys, then without each of them in turn: the first parses cleanly and each of the others is refused, so the ! marks match the parser.
 func TestCADSpecRequiredOpKeys(t *testing.T) {
-	sample := map[string]string{"width": "0.1", "thickness": "0.1", "amount": "0.1", "distance": "0.1"}
+	sample := map[string]string{"width": "0.1", "thickness": "0.1", "amount": "0.1", "distance": "0.1", "angleDeg": "5"}
 	for _, v := range cadOpObj.Variants {
 		var req []string
 		for _, p := range v.Params {
