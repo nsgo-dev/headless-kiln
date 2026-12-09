@@ -222,6 +222,10 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.studio)...)
 			diag.Sort(doc.Diagnostics)
 		}
+		if o.renderer == rendererPathtrace {
+			doc.Diagnostics = append(doc.Diagnostics, scene.PathtraceDiagnostics(in.sc, allCameras || in.clip != nil)...)
+			diag.Sort(doc.Diagnostics)
+		}
 		tracks, err := prepareMotionPaths(in.sc, in.clip, o.motionPathIDs)
 		if err != nil {
 			return err
