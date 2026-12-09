@@ -163,6 +163,16 @@ func TestScene2DDiagnostics(t *testing.T) {
 		if d.Severity == diag.Error {
 			got = append(got, want{d.Code, filepath.Base(d.File), d.Field, d.Line})
 		}
+		switch {
+		case strings.HasSuffix(d.Field, "sprite.atlas"):
+			if !strings.HasPrefix(d.Message, `atlas "tile" not found`) || !strings.Contains(d.Fix, "add tile.json") {
+				t.Errorf("atlas diagnostic message %q, fix %q; want the resolver's not-found message and a fix naming tile.json", d.Message, d.Fix)
+			}
+		case strings.HasSuffix(d.Field, "sprite.frame"):
+			if !strings.Contains(d.Message, `"coins"`) || d.Fix != "name a frame the atlas JSON lists under frames" {
+				t.Errorf("frame diagnostic message %q, fix %q; want the missing frame named and the frame fix", d.Message, d.Fix)
+			}
+		}
 	}
 	exp := []want{
 		{diag.CodeAnimNodeMissing, "hop.cutscene.yaml", "tracks[0].target", 9},

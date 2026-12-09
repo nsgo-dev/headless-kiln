@@ -424,6 +424,8 @@ func locateBuildFailure(doc *sceneformat.SceneDoc, err error, f buildFailure) bu
 			f.asset = o.Material
 		case "model":
 			f.asset = o.Model
+		case "sprite.atlas":
+			f.asset = o.Sprite.Atlas
 		}
 		return f
 	}

@@ -148,7 +148,6 @@ func TestLoadFindings(t *testing.T) {
 			{diag.CodeObjectSkipped, diag.Info, "widget/knob", "id: widget", true},
 		}},
 		{"misc", true, []want{
-			{diag.CodeUnrenderedField, diag.Info, "", "autoExposure:", true},
 			{diag.CodeRotationIs2D, diag.Warning, "puck", "rotation: 0.5", true},
 			{diag.CodeScaledParent, diag.Warning, "stretch", "scaleX: 2", true},
 		}},

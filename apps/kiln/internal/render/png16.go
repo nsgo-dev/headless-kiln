@@ -248,6 +248,38 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 	return img16, img8, st, nil
 }
 
+// autoExposureEV meters the n linear pixels in raw the way render3d.AutoExposurePass does, by the geometric mean of their Rec. 709 luminance clamped to [2^-14, 2^14], and returns environment.autoExposure's target exposure in stops. A headless frame has no history, so it is fully adapted, as PostTarget.ConvergeAutoExposure makes it on the 8-bit path. Pixels the scene left empty are the background composited after tone mapping, so they are not metered; a color sky is metered where it shows, as the display pass sees it.
+func (s *Session) autoExposureEV(raw []byte, n int) float32 {
+	env := s.built.Environment
+	isColorSky := env.SkyKind == sceneformat.SkyColor
+	const logMin, logMax = -14.0, 14.0
+	var sum float64
+	var count int
+	for i := range n {
+		off := i * 8
+		r := sanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+0:])))
+		g := sanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+2:])))
+		b := sanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+4:])))
+		a := clamp01f32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+6:])))
+		switch {
+		case isColorSky && !s.opts.Transparent:
+			inv := 1 - a
+			r, g, b = r+inv*env.SkyColor.X, g+inv*env.SkyColor.Y, b+inv*env.SkyColor.Z
+		case a <= 0:
+			continue
+		case a < 1:
+			r, g, b = r/a, g/a, b/a
+		}
+		lum := 0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)
+		sum += min(max(math.Log2(max(lum, 0)), logMin), logMax)
+		count++
+	}
+	if count == 0 {
+		return env.AutoExposure.TargetEV(1)
+	}
+	return env.AutoExposure.TargetEV(float32(math.Exp2(sum / float64(count))))
+}
+
 // resolvePNG16 decodes the rw x rh RGBA16Float buffer, applies CPU tone mapping, composites the background when not transparent, averages each SS x SS block in display-referred float space, and quantises to RGBA64 and RGBA8.
 func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RGBA, bool) {
 	tm := s.built.Environment.ToneMap
@@ -255,6 +287,9 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		tm.Adjust = render3d.ColorAdjust{}
 	}
 	isFalseColor := s.opts.ToneMap == ToneMapFalseColor
+	if env := s.built.Environment; env.HasAutoExposure && !isFalseColor {
+		tm.Exposure *= float32(math.Exp2(float64(s.autoExposureEV(raw, rw*rh))))
+	}
 	mapColor := func(lin math3d.Vec3) math3d.Vec3 {
 		if isFalseColor {
 			return ApplyFalseColor(lin, tm.Exposure)

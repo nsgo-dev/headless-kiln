@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// TestUnrenderedMaterialAndEnvLint covers #20: unrendered environment fields, material-file fields, deduplication across objects, disabled flags, drawn-only materials, and broken material files.
+// TestUnrenderedMaterialAndEnvLint covers #20: a 3D blend mode drawn as alpha blending is flagged once across objects, while drawn environment and material fields (autoExposure, multiply, vertexColors) and missing material files are not.
 func TestUnrenderedMaterialAndEnvLint(t *testing.T) {
 	dir := t.TempDir()
 	matDir := filepath.Join(dir, "materials")
@@ -26,7 +26,7 @@ func TestUnrenderedMaterialAndEnvLint(t *testing.T) {
 version: 1
 name: Unrendered
 baseColor: '#c8323c'
-blend: multiply
+blend: overlay
 vertexColors: true
 `
 	drawnMat := `type: material
@@ -35,6 +35,8 @@ name: Drawn
 baseColor: '#4080c0'
 roughness: 0.4
 metallic: 0.2
+blend: multiply
+vertexColors: true
 shading: toon
 toon:
   bands: 3
@@ -106,47 +108,20 @@ layers:
 			unrendered = append(unrendered, d)
 		}
 	}
-	// Expect exactly 3 unrendered-field findings: autoExposure, blend (once), vertexColors (once).
-	// Drawn fields (sky.rotation, adjustments, ssr, shading/toon/cull/uv) and missing material must NOT trigger unrendered-field.
-	if len(unrendered) != 3 {
-		t.Fatalf("got %d unrendered-field diagnostics, want 3:\n%s", len(unrendered), dump(unrendered))
+	// Expect exactly one unrendered-field finding: blend: overlay, once across box_a and box_b.
+	// Drawn fields (sky.rotation, adjustments, autoExposure, ssr, blend: multiply, vertexColors, shading/toon/cull/uv) and the missing material must not trigger it.
+	if len(unrendered) != 1 {
+		t.Fatalf("got %d unrendered-field diagnostics, want 1:\n%s", len(unrendered), dump(unrendered))
 	}
-	var gotKeys []string
-	for _, d := range unrendered {
-		gotKeys = append(gotKeys, filepath.Base(d.File)+":"+d.Field)
-		if d.Line == 0 || d.Column == 0 {
-			t.Errorf("%s missing line/col: %+v", d.Field, d)
-		}
-		if strings.HasSuffix(d.File, "unrendered.material.yaml") {
-			if d.File != "materials/unrendered.material.yaml" {
-				t.Errorf("material File = %q, want materials/unrendered.material.yaml", d.File)
-			}
-			if !strings.Contains(d.Message, `used by "box_a"`) {
-				t.Errorf("material message %q does not name first user box_a", d.Message)
-			}
-		}
+	d := unrendered[0]
+	if d.File != "materials/unrendered.material.yaml" || d.Field != "blend" {
+		t.Errorf("finding at %s:%s, want materials/unrendered.material.yaml:blend", d.File, d.Field)
 	}
-	wantKeys := []string{"scene.yaml:environment.autoExposure", "unrendered.material.yaml:blend", "unrendered.material.yaml:vertexColors"}
-	slices.Sort(gotKeys)
-	slices.Sort(wantKeys)
-	if !slices.Equal(gotKeys, wantKeys) {
-		t.Errorf("unrendered keys = %v, want %v", gotKeys, wantKeys)
+	if d.Line == 0 || d.Column == 0 {
+		t.Errorf("blend missing line/col: %+v", d)
 	}
-
-	// Disabled autoExposure must produce no finding.
-	disabledYAML := strings.Replace(sceneYAML, "  autoExposure:\n    minEV: -2\n    maxEV: 2", "  autoExposure:\n    enabled: false\n    minEV: -2\n    maxEV: 2", 1)
-	disabledPath := filepath.Join(dir, "disabled.scene.yaml")
-	if err := os.WriteFile(disabledPath, []byte(disabledYAML), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, dds, err := Load(disabledPath, LoadOptions{})
-	if err != nil {
-		t.Fatalf("Load disabled: %v", err)
-	}
-	for _, d := range dds {
-		if d.Code == diag.CodeUnrenderedField && d.Field == "environment.autoExposure" {
-			t.Errorf("disabled autoExposure reported: %s", d)
-		}
+	if !strings.Contains(d.Message, `used by "box_a"`) || !strings.Contains(d.Message, `"overlay"`) {
+		t.Errorf("material message %q does not name first user box_a and mode overlay", d.Message)
 	}
 }
 
@@ -319,5 +294,34 @@ layers:
 		if after := cfs.opens["clean.gltf"]; after != before {
 			t.Errorf("checkModels reopened clean.gltf (%d -> %d)", before, after)
 		}
+	}
+}
+
+// TestMissingLabelFont checks that a label3d whose font file is missing is reported as missing-asset at its font field, and only that object is left out.
+func TestMissingLabelFont(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "font.scene.yaml")
+	src := "version: 4\nname: Font\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        posZ: 4\n        camera:\n          current: true\n      - id: box\n        mesh: box\n      - id: sign\n        label3d:\n          text: Hello\n          font: fonts/missing.ttf\n"
+	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, ds, err := Load(p, LoadOptions{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if s.Built == nil {
+		t.Fatal("scene was not built without the label")
+	}
+	var found bool
+	for _, d := range ds {
+		if d.Code == diag.CodeMissingAsset {
+			found = true
+			if d.Object != "sign" || d.Line != 15 || !strings.Contains(d.Message, "fonts/missing.ttf") {
+				t.Errorf("missing-asset = %+v, want object sign at line 15 naming fonts/missing.ttf", d)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no missing-asset diagnostic:\n%s", dump(ds))
 	}
 }
