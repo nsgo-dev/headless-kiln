@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 )
 
 // BevelOptions configures multi-segment chamfer/fillet edge beveling.
@@ -59,6 +60,19 @@ const bevelFlatCos = 1 - 1e-9
 // move together as one face. A selection with no edge to bevel returns a copy
 // of m and a zero BevelResult.
 func Bevel(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
+	out, res, err := bevelEdges(m, opts)
+	if err == nil || opts.Segments < 2 || !strings.Contains(err.Error(), "non-manifold") {
+		return out, res, err
+	}
+	// A curved seam, such as one a boolean left between two cylinders, borders face fragments of all sizes: the setbacks clamp to the smallest and the corners degenerate. Rolling a ball along the seam rounds it instead.
+	if f, n, ferr := filletSweep(m, m.SelectEdges(opts.Edges), opts.Width, opts.Segments); ferr == nil {
+		return f, BevelResult{Edges: n, Width: opts.Width}, nil
+	}
+	return out, res, err
+}
+
+// bevelEdges is Bevel without the fallback to filletSweep.
+func bevelEdges(m *PolyMesh, opts BevelOptions) (*PolyMesh, BevelResult, error) {
 	if m == nil || len(m.Faces) == 0 {
 		return nil, BevelResult{}, fmt.Errorf("bevel: empty mesh")
 	}
