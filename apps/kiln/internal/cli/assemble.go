@@ -61,15 +61,17 @@ func isAssemblyFile(path string) bool {
 
 func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out      string
-		sceneOut string
-		preview  string
-		fast     bool
-		asJSON   bool
+		out          string
+		sceneOut     string
+		preview      string
+		excludeParts string
+		fast         bool
+		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output combined .glb `file` (default out/<name>.glb)")
 	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
+	fs.StringVar(&excludeParts, "exclude", "", "comma-separated part `ids` to omit from exported drawables while keeping them as fit/skin references")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -151,10 +153,20 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			return res, nil
 		}
 
+		excludeSet := make(map[string]bool)
+		for _, rawID := range strings.Split(excludeParts, ",") {
+			if id := strings.TrimSpace(rawID); id != "" {
+				excludeSet[id] = true
+			}
+		}
+
 		loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
 		partSummaries := make([]assemblePartSummary, 0, len(asmDoc.Parts))
 
 		for _, part := range asmDoc.Parts {
+			if excludeSet[part.ID] {
+				part.ReferenceOnly = true
+			}
 			var (
 				sc      *scene.Scene
 				pdiags  []diag.Diagnostic
@@ -178,6 +190,11 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				srcRel = part.Model
 				srcPath := resolvePartPath(part.Model)
 				sc, pdiags, _, err = loadBakeInput(srcPath)
+				if err == nil && !diag.HasErrors(pdiags) && len(part.HideMaterials) > 0 {
+					if _, herr := scene.FilterModelMaterials(sc, srcPath, part.HideMaterials); herr != nil {
+						return fmt.Errorf("part %q (%s): %w", part.ID, srcRel, herr)
+					}
+				}
 			}
 			if len(pdiags) > 0 {
 				doc.Diagnostics = append(doc.Diagnostics, pdiags...)
@@ -212,16 +229,18 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 
-			partSummaries = append(partSummaries, assemblePartSummary{
-				ID:        part.ID,
-				Kind:      kind,
-				Source:    srcRel,
-				AttachTo:  part.AttachTo,
-				Material:  part.Material,
-				Triangles: scene.CountVisibleTriangles(sc.Built),
-				Vertices:  countVisibleVertices(sc.Built),
-				Skinned:   skinned || len(sc.Built.Skins) > 0,
-			})
+			if !part.ReferenceOnly {
+				partSummaries = append(partSummaries, assemblePartSummary{
+					ID:        part.ID,
+					Kind:      kind,
+					Source:    srcRel,
+					AttachTo:  part.AttachTo,
+					Material:  part.Material,
+					Triangles: scene.CountVisibleTriangles(sc.Built),
+					Vertices:  countVisibleVertices(sc.Built),
+					Skinned:   skinned || len(sc.Built.Skins) > 0 || part.TransferSkinFrom != "",
+				})
+			}
 			loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
 		}
 

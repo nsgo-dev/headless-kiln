@@ -44,17 +44,22 @@ type AssemblyMaterial struct {
 
 // AssemblyPart is one organic sculpt, hard-surface CAD assembly, or 3D model placed into the hybrid scene.
 type AssemblyPart struct {
-	ID       string      `yaml:"id"`
-	Sculpt   string      `yaml:"sculpt,omitempty"`
-	CAD      string      `yaml:"cad,omitempty"`
-	Model    string      `yaml:"model,omitempty"`
-	AttachTo string      `yaml:"attachTo,omitempty"`
-	Pos      [3]float64  `yaml:"pos,omitempty"`
-	Rot      [3]float64  `yaml:"rot,omitempty"` // pitch (X), yaw (Y), roll (Z) in radians
-	Scale    *[3]float64 `yaml:"scale,omitempty"`
-	Material string      `yaml:"material,omitempty"`
-	BakePBR  bool        `yaml:"bakePBR,omitempty"`
-	TexSize  int         `yaml:"texSize,omitempty"`
+	ID               string      `yaml:"id"`
+	Sculpt           string      `yaml:"sculpt,omitempty"`
+	CAD              string      `yaml:"cad,omitempty"`
+	Model            string      `yaml:"model,omitempty"`
+	AttachTo         string      `yaml:"attachTo,omitempty"`
+	Pos              [3]float64  `yaml:"pos,omitempty"`
+	Rot              [3]float64  `yaml:"rot,omitempty"` // pitch (X), yaw (Y), roll (Z) in radians
+	Scale            *[3]float64 `yaml:"scale,omitempty"`
+	Material         string      `yaml:"material,omitempty"`
+	BakePBR          bool        `yaml:"bakePBR,omitempty"`
+	TexSize          int         `yaml:"texSize,omitempty"`
+	HideMaterials    []string    `yaml:"hideMaterials,omitempty"`
+	ConformTo        string      `yaml:"conformTo,omitempty"`
+	ConformOffset    float64     `yaml:"conformOffset,omitempty"`
+	TransferSkinFrom string      `yaml:"transferSkinFrom,omitempty"`
+	ReferenceOnly    bool        `yaml:"referenceOnly,omitempty"`
 }
 
 // ParseAssembly strictly decodes and validates a *.assembly.yaml document.
@@ -180,6 +185,28 @@ func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 				}
 			}
 		}
+		if len(p.HideMaterials) > 0 && strings.TrimSpace(p.Model) == "" {
+			addErr(fmt.Sprintf("parts[%d] (%s): hideMaterials is only supported on model parts", i, id), "remove hideMaterials or set model:")
+		}
+		if math.IsNaN(p.ConformOffset) || math.IsInf(p.ConformOffset, 0) || p.ConformOffset < 0 {
+			addErr(fmt.Sprintf("parts[%d] (%s): conformOffset must be finite and >= 0", i, id), "set a non-negative clearance in metres (e.g. 0.008)")
+		}
+		if p.ConformOffset > 0 && strings.TrimSpace(p.ConformTo) == "" {
+			addErr(fmt.Sprintf("parts[%d] (%s): conformOffset requires conformTo", i, id), "set conformTo: <earlierPartID>")
+		}
+		if ct := strings.TrimSpace(p.ConformTo); ct != "" {
+			if ct == id || !seenIDs[ct] {
+				addErr(fmt.Sprintf("parts[%d] (%s): conformTo target %q must reference an earlier part id", i, id, ct), "declare the reference part before this part")
+			}
+		}
+		if ts := strings.TrimSpace(p.TransferSkinFrom); ts != "" {
+			if ts == id || !seenIDs[ts] {
+				addErr(fmt.Sprintf("parts[%d] (%s): transferSkinFrom target %q must reference an earlier part id", i, id, ts), "declare the rigged source part before this part")
+			}
+			if strings.TrimSpace(p.AttachTo) != "" {
+				addErr(fmt.Sprintf("parts[%d] (%s): cannot combine transferSkinFrom with attachTo", i, id), "use attachTo for rigid single-bone attachments or transferSkinFrom for multi-bone skinned garments")
+			}
+		}
 	}
 
 	if len(ds) > 0 {
@@ -256,6 +283,17 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 	}
 
 	nodesByName := map[string]*scene3d.Node{"main": root}
+	partDrawables := make(map[string][]*scenemodel.Drawable, len(parts))
+	partSkins := make(map[string]*scenemodel.Skin, len(parts))
+	partBVHs := make(map[string]*garmentSurfaceBVH)
+	getPartBVH := func(id string) *garmentSurfaceBVH {
+		if bvh, ok := partBVHs[id]; ok {
+			return bvh
+		}
+		bvh := buildGarmentSurfaceBVH(partDrawables[id])
+		partBVHs[id] = bvh
+		return bvh
+	}
 	var attachments []AssemblyAttachment
 
 	indexTree := func(n *scene3d.Node) {
@@ -347,11 +385,57 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 		}
 
 		// Copy drawables and skins.
+		var curDrawables []*scenemodel.Drawable
 		for _, d := range sb.Drawables {
 			if d == nil {
 				continue
 			}
-			merged.Drawables = append(merged.Drawables, d)
+			curDrawables = append(curDrawables, d)
+		}
+		partDrawables[lp.Spec.ID] = curDrawables
+		var primarySkin *scenemodel.Skin
+		for _, sk := range sb.Skins {
+			if sk != nil {
+				primarySkin = sk
+				break
+			}
+		}
+		if primarySkin == nil {
+			for _, d := range curDrawables {
+				if d.Skin != nil {
+					primarySkin = d.Skin
+					break
+				}
+			}
+		}
+		if primarySkin != nil {
+			partSkins[lp.Spec.ID] = primarySkin
+		}
+
+		// Optional surface-conform clearance pass against an earlier reference part.
+		if ct := strings.TrimSpace(lp.Spec.ConformTo); ct != "" {
+			targetBVH := getPartBVH(ct)
+			if targetBVH == nil || len(targetBVH.tris) == 0 {
+				return nil, nil, fmt.Errorf("assembly part %q: conformTo target %q has no triangle geometry", lp.Spec.ID, ct)
+			}
+			conformDrawablesToSurface(curDrawables, targetBVH, lp.Spec.ConformOffset)
+		}
+
+		// Optional BVH nearest-surface skin weight transfer from an earlier rigged part.
+		if ts := strings.TrimSpace(lp.Spec.TransferSkinFrom); ts != "" {
+			targetSkin := partSkins[ts]
+			targetBVH := getPartBVH(ts)
+			if targetSkin == nil || targetBVH == nil || !targetBVH.hasSkin {
+				return nil, nil, fmt.Errorf("assembly part %q: transferSkinFrom target %q has no rigged skin", lp.Spec.ID, ts)
+			}
+			if err := transferSkinToDrawables(root, curDrawables, targetSkin, targetBVH); err != nil {
+				return nil, nil, fmt.Errorf("assembly part %q: %w", lp.Spec.ID, err)
+			}
+			partSkins[lp.Spec.ID] = targetSkin
+		}
+
+		if !lp.Spec.ReferenceOnly {
+			merged.Drawables = append(merged.Drawables, curDrawables...)
 		}
 		for _, sk := range sb.Skins {
 			if sk == nil {
