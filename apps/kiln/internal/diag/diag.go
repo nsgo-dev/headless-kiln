@@ -88,6 +88,7 @@ const (
 	CodeIKTargetInChain   = "ik-target-in-chain"
 	CodeScaledJoint       = "scaled-joint"
 	CodePivotOffAxis      = "pivot-off-axis"
+	CodeRetargetUnmapped  = "retarget-unmapped"
 
 	// sweep over every frame
 	CodeIKUnreachable = "ik-unreachable"

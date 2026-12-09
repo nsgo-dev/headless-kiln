@@ -383,6 +383,16 @@ skin puppet "sleeve": 3 joints, 1 parts, 1122 vertices, up to 3 influences per v
   joint 2 puppet/wrist: parent 1, rest [0, 1.1, 0], 462 vertices, weight share 0.1752
 ```
 
+### Retargeting clips
+
+`kiln retarget` carries the clips of one humanoid model onto another rig and writes them into a copy of the target as named glTF animations, so a `gltfClip` plays them there:
+
+```sh
+kiln retarget -from knight.gltf -clip Walk -to human.glb -o human-walk.glb
+```
+
+Bones pair up by humanoid role (`Hips`, `Spine`, `LeftUpperArm` and so on), guessed from names such as `mixamorig:LeftArm`, `upperarm_l` or `Hand.R`, or read from a `boneMap` file passed with `-map` for the target and `-from-map` for the source. Each target bone turns as its source bone turns, after a rest correction that points it where the source bone points at rest, so a T-pose rig takes an A-pose rig's motion and the arms come down. The hips also travel as the source's do, scaled by the ratio of rest hip heights, and target bones without a role keep their rest pose. Both rigs are taken to stand on Y = 0 facing the same way. A role only one rig maps is a `retarget-unmapped` warning, and a clip of the same name already in the target is replaced. BVH motion capture is not read.
+
 ### Composition order
 
 Every frame starts from the rest pose the scene file gives, so a frame never depends on the frames before it, and `-only` or `-range` render the same pixels as the whole clip. At each t the timeline player sets the actor tracks, then the animation tracks, then the activation tracks; it then solves the ik tracks in file order, turning the upper and lower joints from wherever the other tracks left them, and last places the cutscene camera. A rotation is Rz·Ry·Rx of `rotX`, `rotY` and `rotZ`, as in the scene file; a property no track keys keeps its rest value. To orbit a camera, turn an empty parent of it, or use a camera track's `orbit`.
@@ -435,7 +445,7 @@ Lengths are metres, +Y is up, and positions are in the mesh's own space.
 | `color`, `roughness`, `metallic` | The document's material, which primitives without a `material` use: an sRGB `'#rrggbb'` (light grey when absent), and 0 to 1 (0.55 and 0 when absent). |
 | `aoRadius`, `aoStrength`, `aoDarken`, `curvatureRoughness` | Optional SDF ambient-occlusion and ORM bake controls: `aoRadius` (positive metres, automatic when absent), `aoStrength` (0 to 1, 1 when absent), `aoDarken` (0 to 1, darkens baked base colour in occluded crevices), and `curvatureRoughness` (−1 to 1, shifts baked roughness by SDF curvature — positive makes convex edges smoother and concave crevices rougher). Setting `aoRadius`, `aoStrength` or `aoDarken` enables `-ao-map auto`; setting `curvatureRoughness` enables `-orm-map auto`. |
 | `materials` | Optional named materials, each a `name` and its own `color`, `roughness`, `metallic`, `aoDarken` and `curvatureRoughness`; a key it leaves out falls back to the document's. The name `default` is reserved for the document's material. |
-| `bones` | Optional skeleton, each bone a `name`, a `head` and a `tail` (where the joint sits and where the bone points), a `parent` naming a bone listed before it (a root without), and a `frame` whose coordinates `head` and `tail` are written in (sculpt space without). At most 128 bones; see [Rigging a sculpt](#rigging-a-sculpt). |
+| `bones` | Optional skeleton, each bone a `name`, a `head` and a `tail` (where the joint sits and where the bone points), a `parent` naming a bone listed before it (a root without), a `frame` whose coordinates `head` and `tail` are written in (sculpt space without), and an `orient`. At most 128 bones; see [Rigging a sculpt](#rigging-a-sculpt). |
 | `skinBlend` | The radius in metres over which bone weights blend between primitives, independent of their `k`; the larger of `smoothness` and two voxels when absent. |
 | `groups` | Optional blend groups, each a `name`, an `op` (`union`, the default, `subtract` or `intersect`), a `k` (the document's `smoothness` when absent) and a `colorBlend`, which say how the group as a whole joins the sculpt, a `frame` for the members that set none, and a `detail` that moves its whole surface ([Surface detail](#surface-detail)); primitives join one with `group`. A union group can instead be a surface of its own with `surface: separate` (`fused`, the default, folds it into the sculpt's surface), as one shell of the whole group or, with `shells: member`, one shell per member, sampled at its own `resolution` (12 to 1024, the document's when absent) and smoothed by its own `smooth` (0 to 50 Taubin iterations, 0 when absent). At most 256; see [Blend groups](#blend-groups) and [Separate shells](#separate-shells). |
 | `frames` | Optional local coordinate systems, each a `name`, a `parent` naming a frame listed before it, a `pos`, a `rot` and a uniform `scale`, that primitives, groups and bones are written in with `frame`. At most 256; see [Frames and poses](#frames-and-poses). |
@@ -1255,6 +1265,8 @@ primitives:
 
 A vertex's weights follow the same blend as its colour: each primitive's share of the surface goes to its bone, a `subtract` or `intersect` with a `bone` owning the surface it cuts (a mouth bound to a jaw) whether or not it sets `color` or `material`, and a cut without one leaving the weights of what it cuts, so the thigh follows `hip` alone and the knee blends `hip` into `knee` across the band. The band is `skinBlend` wide wherever that is wider than the primitives' `k`, so a hard joint still bends smoothly without changing the surface. The share of a primitive without a `bone` is spread over the bones nearest it, by distance to each bone's segment from `head` to `tail`, mostly to bones within four `skinBlend` of the vertex and smoothly to the rest by inverse-square distance, and a sculpt whose primitives bind no bone is weighted that way throughout. Each vertex keeps its four strongest bones. Weights and joints are evaluated after the modifiers, so `-center`, `-ground` and `-normalize-size` move the joints with the vertices, and `-json` reports `bones`, each with the vertices it influences, and `maxInfluences`; the skin checks of `kiln inspect -skins` run on the result, and an `.obj` or `.stl` keeps only the rest pose.
 
+A joint's rest axes are the sculpt's, so `rotX` on a bone lying along X twists the arm about its length. With `orient: bone` the joint's +Y runs along the bone and its +Z faces the front (+Z, or +Y for a bone along Z), so a positive `rotX` swings any limb forward and `rotZ` swings it sideways, whichever way it points; the mesh, the weights and the rest pose stay the same, and `kiln retarget` takes either.
+
 A scene loads the file with `model:`, and a cutscene poses the bones by their node paths, `<object>/<bone>`, as it poses any glTF model's joints:
 
 <!-- kiln: runner.scene.yaml -->
@@ -1796,6 +1808,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `anim-rejected` | anim | error | NSGo Game's timeline player refuses a track, such as a 2D action or a `useCamera` target that is not a camera; the message is the player's. |
 | `anim-unsupported` | anim | warning or error | A clip that needs what only game code supplies: a `state` clip or a `move3d` clip's `state` (warning; the clip changes nothing else), or a `simulation` track, which needs a physics world (error). |
 | `pivot-off-axis` | anim | warning | An object an animation spins (one rotation keyed over at least a full turn) is off the centre of what it turns, so it wobbles; comes with `suggest`. |
+| `retarget-unmapped` | anim | warning | `kiln retarget`: a humanoid role maps to a bone on only one of the two models, so its motion is not carried over. |
 | `ik-unreachable` | sweep | warning | Frames where the target is out of the chain's reach, with the largest overshoot. |
 | `ik-near-limit` | sweep | warning | Frames where the chain is within 2% of its reach of fully stretched or fully folded. |
 | `ik-flip` | sweep | warning | Frames where the knee changes side. |
