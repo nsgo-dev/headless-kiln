@@ -1,0 +1,5 @@
+build/
+renders/
+refs/goblin.reference.yaml
+refs/goblin-front.png
+refs/goblin-left.png

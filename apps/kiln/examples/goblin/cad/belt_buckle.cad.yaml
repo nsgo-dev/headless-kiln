@@ -1,0 +1,96 @@
+version: 1
+name: goblin_belt_buckle
+units: mm
+params:
+  outer_r: 44
+  mid_r: 30
+  bore_r: 18
+  thick: 14
+materials:
+  brass:
+    color: '#d4a23e'
+    roughness: 0.28
+    metallic: 0.88
+  brass_dark:
+    color: '#7d561c'
+    roughness: 0.45
+    metallic: 0.80
+  leather_back:
+    color: '#3a2214'
+    roughness: 0.72
+    metallic: 0.04
+
+parts:
+  # Chunky 8-tooth involute brass gear body (lying in XY facing +Z via rotDeg)
+  - name: gear_ring
+    material: brass
+    primitive: gear
+    teeth: 8
+    module: 10.6
+    thickness: thick
+    pressureAngleDeg: 22
+    boreRadius: bore_r
+    boreSegments: 28
+    rotDeg: [90, 0, 0]
+
+  # Raised bevelled outer brass rim ring
+  - name: outer_bezel
+    material: brass
+    primitive: pipe
+    outerRadius: outer_r - 2
+    innerRadius: mid_r + 1
+    height: thick + 4
+    segments: 32
+    ops:
+      - {op: bevel, edges: outer_rim, width: 2.2, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 1]
+
+  # Recessed dark bronze middle ring groove
+  - name: inner_groove
+    material: brass_dark
+    primitive: pipe
+    outerRadius: mid_r + 2
+    innerRadius: bore_r
+    height: thick - 2
+    segments: 32
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 0]
+
+  # Raised inner brass center collar
+  - name: center_collar
+    material: brass
+    primitive: pipe
+    outerRadius: bore_r + 5.5
+    innerRadius: bore_r - 1
+    height: thick + 5
+    segments: 28
+    ops:
+      - {op: bevel, edges: outer_rim, width: 1.8, segments: 2}
+    rotDeg: [90, 0, 0]
+    move: [0, 0, 2]
+
+  # Dark leather backing disk visible through the center bore
+  - name: leather_core
+    material: leather_back
+    primitive: cylinder
+    radius: bore_r + 2
+    height: 8
+    segments: 24
+    rotDeg: [90, 0, 0]
+    move: [0, 0, -4]
+
+  # 4 radial brass dome rivets on outer face
+  - name: rivets
+    material: brass
+    primitive: sphere
+    radius: 3.2
+    segments: 12
+    rings: 8
+    move: [35.5, 0, thick / 2 + 3]
+    pattern:
+      kind: radial
+      count: 4
+      axis: z
+      startAngleDeg: 45
+      center: [0, 0, thick / 2 + 3]

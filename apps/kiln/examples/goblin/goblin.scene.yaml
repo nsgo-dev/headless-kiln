@@ -1,0 +1,105 @@
+version: 4
+name: Goblin Tinker Showcase
+environment:
+  sky:
+    kind: gradient
+    zenith: '#202836'
+    horizon: '#3a4454'
+    ground: '#181c24'
+  ambientIntensity: 0.42
+  tonemapping: aces
+  exposure: 1.08
+  antialiasing: msaa4x
+layers:
+  - name: main
+    objects:
+      # Hero 3/4 portrait camera (generous framing including full display plinth)
+      - id: cam_hero
+        x: 0.80
+        "y": 0.66
+        posZ: 1.92
+        rotX: -0.065
+        rotY: 0.395
+        camera:
+          fov: 36
+          current: true
+
+      # Dramatic face & tinker goggles close-up bust camera
+      - id: cam_closeup
+        x: 0.24
+        "y": 0.90
+        posZ: 0.72
+        rotX: -0.04
+        rotY: 0.31
+        camera:
+          fov: 34
+
+      # Clean front showcase camera
+      - id: cam_front
+        x: 0.0
+        "y": 0.60
+        posZ: 1.75
+        rotX: -0.025
+        camera:
+          fov: 36
+
+      # Clean left-side profile showcase camera
+      - id: cam_left
+        x: -1.75
+        "y": 0.60
+        posZ: 0.0
+        rotX: -0.025
+        rotY: -1.5708
+        camera:
+          fov: 36
+
+      # Calibrated 3-point studio lighting: warm key, cool fill, crisp teal-gold rim
+      - id: key_light
+        x: 1.8
+        "y": 2.6
+        posZ: 2.2
+        rotX: -0.72
+        rotY: 0.62
+        light:
+          kind: directional
+          color: '#fff2dc'
+          intensity: 3.1
+          shadows: true
+
+      - id: fill_light
+        x: -2.0
+        "y": 1.4
+        posZ: 1.6
+        rotX: -0.35
+        rotY: -0.82
+        light:
+          kind: directional
+          color: '#bcd4f2'
+          intensity: 1.15
+
+      - id: rim_light
+        x: -1.1
+        "y": 2.2
+        posZ: -2.2
+        rotX: -0.58
+        rotY: -2.68
+        light:
+          kind: directional
+          color: '#9ee8e4'
+          intensity: 1.65
+
+      # Collectible display plinth flush under y = 0.000
+      - id: plinth
+        children:
+          - id: plinth_base
+            "y": -0.032
+            material: materials/plinth_slate.material.yaml
+            csg: {shape: cylinder, radius: 0.44, height: 0.064, segments: 48}
+          - id: plinth_ring
+            "y": -0.006
+            material: materials/plinth_brass.material.yaml
+            csg: {shape: torus, radius: 0.442, tubeRadius: 0.010, segments: 48, rings: 12}
+
+      # Hybrid organic + CAD Goblin Tinker character
+      - id: goblin
+        model: build/goblin.glb

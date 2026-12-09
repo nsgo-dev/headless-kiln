@@ -1,0 +1,31 @@
+version: 1
+name: goblin_tinker
+parts:
+  # Pre-baked decimated organic sculpt (68k tris with Color, Normal, AO, ORM & 19-bone skeleton)
+  - id: body
+    model: build/goblin_body.glb
+
+  # Forehead brass tinker goggles attached to head bone (head.head = [0, 0.76, 0])
+  - id: goggles
+    cad: cad/goggles.cad.yaml
+    attachTo: head
+    pos: [0, 0.214, 0.128]
+    rot: [-0.40, 0, 0]
+
+  # Chunky brass hoop earrings attached to head bone (y = 0.802 -> local 0.042, z = -0.012)
+  - id: earrings
+    cad: cad/earrings.cad.yaml
+    attachTo: head
+    pos: [0, 0.042, -0.012]
+
+  # 8-tooth ornate brass gear belt buckle attached to pelvis bone (pelvis.head = [0, 0.41, -0.01])
+  - id: belt_buckle
+    cad: cad/belt_buckle.cad.yaml
+    attachTo: pelvis
+    pos: [0, 0.026, 0.124]
+
+  # Front leather vest brass clasps attached to chest bone (chest.head = [0, 0.62, -0.015])
+  - id: vest_clasps
+    cad: cad/vest_clasps.cad.yaml
+    attachTo: chest
+    pos: [0, -0.032, 0.126]

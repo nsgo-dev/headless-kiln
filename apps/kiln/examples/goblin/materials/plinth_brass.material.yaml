@@ -1,0 +1,6 @@
+type: material
+version: 1
+name: PlinthBrass
+baseColor: '#b88d3a'
+roughness: 0.34
+metallic: 0.84

@@ -1,0 +1,1481 @@
+version: 1
+name: goblin_body
+resolution: 180
+triangles: 78000
+smoothness: 0.018
+colorBlend: 0.008
+mirror: x
+color: '#829c3e'
+roughness: 0.60
+metallic: 0.0
+aoRadius: 0.075
+aoStrength: 0.85
+aoDarken: 0.40
+curvatureRoughness: 0.22
+
+materials:
+  - name: skin
+    color: '#829c3e'
+    roughness: 0.56
+    metallic: 0.0
+    aoDarken: 0.42
+    curvatureRoughness: 0.20
+  - name: skin_warm
+    color: '#b59845'
+    roughness: 0.50
+    metallic: 0.0
+    aoDarken: 0.32
+  - name: mouth_dark
+    color: '#281812'
+    roughness: 0.85
+    metallic: 0.0
+  - name: tooth
+    color: '#f2ead0'
+    roughness: 0.20
+    metallic: 0.0
+  - name: eye_amber
+    color: '#f7ad14'
+    roughness: 0.06
+    metallic: 0.0
+    aoDarken: 0.03
+  - name: eye_dark
+    color: '#160d07'
+    roughness: 0.06
+    metallic: 0.0
+  - name: hair
+    color: '#4a3120'
+    roughness: 0.68
+    metallic: 0.0
+    aoDarken: 0.42
+  - name: brow
+    color: '#2c1b10'
+    roughness: 0.74
+    metallic: 0.0
+  - name: tunic
+    color: '#a84a37'
+    roughness: 0.76
+    metallic: 0.0
+    aoDarken: 0.42
+  - name: leather
+    color: '#6b4026'
+    roughness: 0.50
+    metallic: 0.05
+    aoDarken: 0.44
+    curvatureRoughness: 0.24
+  - name: leather_dark
+    color: '#462918'
+    roughness: 0.48
+    metallic: 0.06
+    aoDarken: 0.44
+  - name: trousers
+    color: '#615636'
+    roughness: 0.80
+    metallic: 0.0
+    aoDarken: 0.44
+  - name: boot_leather
+    color: '#4a2e1e'
+    roughness: 0.46
+    metallic: 0.06
+    aoDarken: 0.44
+  - name: sole
+    color: '#261f1b'
+    roughness: 0.74
+    metallic: 0.0
+  - name: brass
+    color: '#d8a642'
+    roughness: 0.24
+    metallic: 0.88
+    aoDarken: 0.20
+    curvatureRoughness: 0.18
+  - name: claw
+    color: '#5c4728'
+    roughness: 0.34
+    metallic: 0.0
+
+bones:
+  - name: pelvis
+    head: [0, 0.41, -0.01]
+    tail: [0, 0.50, -0.01]
+  - name: spine
+    parent: pelvis
+    head: [0, 0.50, -0.01]
+    tail: [0, 0.62, -0.015]
+  - name: chest
+    parent: spine
+    head: [0, 0.62, -0.015]
+    tail: [0, 0.70, -0.01]
+  - name: neck
+    parent: chest
+    head: [0, 0.70, -0.01]
+    tail: [0, 0.76, 0.0]
+  - name: head
+    parent: neck
+    head: [0, 0.76, 0.0]
+    tail: [0, 0.98, 0.01]
+  - name: ear.L
+    parent: head
+    head: [0.105, 0.86, 0.0]
+    tail: [0.295, 0.975, -0.195]
+  - name: ear.R
+    parent: head
+    head: [-0.105, 0.86, 0.0]
+    tail: [-0.295, 0.975, -0.195]
+  - name: upperArm.L
+    parent: chest
+    head: [0.155, 0.64, -0.025]
+    tail: [0.252, 0.525, -0.062]
+  - name: forearm.L
+    parent: upperArm.L
+    head: [0.252, 0.525, -0.062]
+    tail: [0.318, 0.432, -0.032]
+  - name: hand.L
+    parent: forearm.L
+    head: [0.318, 0.432, -0.032]
+    tail: [0.362, 0.30, -0.02]
+  - name: upperArm.R
+    parent: chest
+    head: [-0.155, 0.64, -0.025]
+    tail: [-0.252, 0.525, -0.062]
+  - name: forearm.R
+    parent: upperArm.R
+    head: [-0.252, 0.525, -0.062]
+    tail: [-0.318, 0.432, -0.032]
+  - name: hand.R
+    parent: forearm.R
+    head: [-0.318, 0.432, -0.032]
+    tail: [-0.362, 0.30, -0.02]
+  - name: thigh.L
+    parent: pelvis
+    head: [0.088, 0.37, -0.01]
+    tail: [0.108, 0.23, -0.01]
+  - name: shin.L
+    parent: thigh.L
+    head: [0.108, 0.23, -0.01]
+    tail: [0.122, 0.11, -0.015]
+  - name: foot.L
+    parent: shin.L
+    head: [0.122, 0.11, -0.015]
+    tail: [0.156, 0.04, 0.14]
+  - name: thigh.R
+    parent: pelvis
+    head: [-0.088, 0.37, -0.01]
+    tail: [-0.108, 0.23, -0.01]
+  - name: shin.R
+    parent: thigh.R
+    head: [-0.108, 0.23, -0.01]
+    tail: [-0.122, 0.11, -0.015]
+  - name: foot.R
+    parent: shin.R
+    head: [-0.122, 0.11, -0.015]
+    tail: [-0.156, 0.04, 0.14]
+
+groups:
+  - name: eyes
+    surface: separate
+    resolution: 96
+    smooth: 2
+  - name: eyebrows
+    surface: separate
+    resolution: 96
+    smooth: 2
+  - name: teeth
+    surface: separate
+    resolution: 64
+    smooth: 1
+  - name: hair
+    surface: separate
+    shells: member
+    resolution: 96
+    smooth: 2
+  - name: vest_collar
+    surface: separate
+    resolution: 112
+    smooth: 2
+  - name: vest_hem
+    surface: separate
+    resolution: 96
+    smooth: 2
+  - name: pouches
+    surface: separate
+    resolution: 96
+    smooth: 2
+  - name: bracers
+    surface: separate
+    resolution: 112
+    smooth: 2
+  - name: boot_cuffs
+    surface: separate
+    resolution: 112
+    smooth: 2
+  - name: boot_soles
+    surface: separate
+    resolution: 112
+    smooth: 1
+  - name: toe_caps
+    surface: separate
+    resolution: 112
+    smooth: 2
+
+primitives:
+  # ========================
+  # TORSO, CRIMSON TUNIC & CONTOURED LEATHER VEST
+  # ========================
+  - name: torso_core
+    shape: ellipsoid
+    pos: [0, 0.560, -0.008]
+    radii: [0.130, 0.162, 0.114]
+    mirror: false
+    material: tunic
+    bone: spine
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0007
+        scale: 0.022
+        octaves: 2
+        seed: 11
+
+  - name: chest_upper
+    shape: ellipsoid
+    pos: [0, 0.642, -0.008]
+    radii: [0.134, 0.082, 0.104]
+    mirror: false
+    k: 0.022
+    material: tunic
+    bone: chest
+
+  # Subtle goblin upper-back hunch
+  - name: upper_back_hunch
+    shape: ellipsoid
+    pos: [0, 0.645, -0.060]
+    radii: [0.110, 0.078, 0.065]
+    mirror: false
+    k: 0.024
+    material: leather
+    bone: chest
+
+  # Contoured leather vest side-front panels (open wide in center to show crimson tunic!)
+  - name: vest_front_panel
+    shape: ellipsoid
+    pos: [0.095, 0.562, 0.030]
+    radii: [0.056, 0.116, 0.094]
+    rot: [0.04, -0.30, -0.05]
+    k: 0.010
+    colorBlend: 0.003
+    material: leather
+    bone: spine
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.028
+        octaves: 2
+        seed: 21
+
+  # Tailored leather vest back panel
+  - name: vest_back_panel
+    shape: ellipsoid
+    pos: [0, 0.560, -0.050]
+    radii: [0.138, 0.138, 0.084]
+    mirror: false
+    k: 0.014
+    colorBlend: 0.003
+    material: leather
+    bone: spine
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.028
+        octaves: 2
+        seed: 22
+
+  # Short crimson tunic sleeves
+  - name: tunic_sleeve
+    shape: capsule
+    a: [0.136, 0.650, -0.020]
+    b: [0.206, 0.576, -0.042]
+    radius: 0.058
+    radiusB: 0.050
+    k: 0.012
+    colorBlend: 0.003
+    material: tunic
+    bone: upperArm.L
+    mirrorBone: upperArm.R
+
+  - name: tunic_sleeve_cuff
+    shape: torus
+    pos: [0.204, 0.574, -0.042]
+    radius: 0.046
+    tubeRadius: 0.010
+    rot: [0.26, 0.0, -0.82]
+    k: 0.005
+    colorBlend: 0.003
+    material: tunic
+    color: '#8a3b2c'
+    bone: upperArm.L
+    mirrorBone: upperArm.R
+
+  # ========================
+  # UTILITY BELT (CLEAN CONTOURED WAIST BAND)
+  # ========================
+  - name: waist_belt
+    shape: ellipsoid
+    pos: [0, 0.436, -0.006]
+    radii: [0.144, 0.039, 0.120]
+    mirror: false
+    k: 0.007
+    colorBlend: 0.003
+    material: leather_dark
+    bone: pelvis
+
+  # Subtle vertical belt loops flanking the gear buckle
+  - name: belt_loop_front
+    shape: box
+    pos: [0.068, 0.436, 0.104]
+    size: [0.016, 0.068, 0.022]
+    round: 0.004
+    rot: [0, -0.35, 0]
+    k: 0.004
+    material: leather
+    bone: pelvis
+
+  # ========================
+  # PELVIS, TROUSERS & BOOTS (MAIN BODY)
+  # ========================
+  - name: pelvis_trousers
+    shape: ellipsoid
+    pos: [0, 0.372, -0.008]
+    radii: [0.132, 0.064, 0.104]
+    mirror: false
+    k: 0.014
+    colorBlend: 0.004
+    material: trousers
+    bone: pelvis
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0008
+        scale: 0.025
+        octaves: 2
+        seed: 31
+
+  - name: thigh
+    shape: capsule
+    a: [0.086, 0.368, -0.006]
+    b: [0.108, 0.225, -0.006]
+    radius: 0.070
+    radiusB: 0.062
+    k: 0.016
+    colorBlend: 0.004
+    material: trousers
+    bone: thigh.L
+    mirrorBone: thigh.R
+    detail:
+      - type: stripes
+        layer: normal
+        amplitude: 0.0014
+        scale: 0.048
+        dir: [0, 1, 0.15]
+
+  # Boot ankle & lower leather shaft (fuller in Z to match Left silhouette!)
+  - name: boot_shaft
+    shape: capsule
+    a: [0.114, 0.215, -0.006]
+    b: [0.124, 0.088, -0.006]
+    radius: 0.062
+    radiusB: 0.064
+    k: 0.012
+    colorBlend: 0.004
+    material: boot_leather
+    bone: shin.L
+    mirrorBone: shin.R
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.024
+        octaves: 2
+        seed: 41
+
+  # Boot heel & vamp (seated firmly INTO the top of the sole y=0.022..0.036, zero air gap!)
+  - name: boot_heel
+    shape: ellipsoid
+    pos: [0.128, 0.064, -0.038]
+    radii: [0.066, 0.044, 0.074]
+    k: 0.014
+    material: boot_leather
+    bone: foot.L
+    mirrorBone: foot.R
+
+  - name: boot_vamp
+    shape: capsule
+    a: [0.128, 0.078, -0.005]
+    b: [0.158, 0.060, 0.092]
+    radius: 0.062
+    radiusB: 0.064
+    k: 0.014
+    material: boot_leather
+    bone: foot.L
+    mirrorBone: foot.R
+
+  # ========================
+  # ARMS & 4-FINGERED CLAWED HANDS
+  # ========================
+  - name: upper_arm
+    shape: capsule
+    a: [0.165, 0.610, -0.028]
+    b: [0.250, 0.525, -0.062]
+    radius: 0.046
+    radiusB: 0.041
+    k: 0.012
+    colorBlend: 0.004
+    material: skin
+    bone: upperArm.L
+    mirrorBone: upperArm.R
+
+  - name: forearm
+    shape: capsule
+    a: [0.250, 0.525, -0.062]
+    b: [0.318, 0.432, -0.032]
+    radius: 0.042
+    radiusB: 0.038
+    k: 0.012
+    material: skin
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: hand_palm
+    shape: ellipsoid
+    pos: [0.332, 0.394, -0.022]
+    radii: [0.044, 0.050, 0.044]
+    rot: [0.1, 0.15, -0.22]
+    k: 0.012
+    material: skin
+    bone: hand.L
+    mirrorBone: hand.R
+
+  # Thumb pointing inward & down
+  - name: finger_thumb
+    shape: tube
+    k: 0.008
+    material: skin
+    bone: hand.L
+    mirrorBone: hand.R
+    points:
+      - {pos: [0.304, 0.406, 0.006], radius: 0.020}
+      - {pos: [0.290, 0.360, 0.022], radius: 0.018}
+      - {pos: [0.294, 0.318, 0.028], radius: 0.014}
+
+  - name: claw_thumb
+    shape: capsule
+    a: [0.294, 0.318, 0.028]
+    b: [0.298, 0.300, 0.026]
+    radius: 0.011
+    radiusB: 0.004
+    k: 0.003
+    colorBlend: 0.002
+    material: claw
+    bone: hand.L
+    mirrorBone: hand.R
+
+  # Index finger (front-most)
+  - name: finger_index
+    shape: tube
+    k: 0.008
+    material: skin
+    bone: hand.L
+    mirrorBone: hand.R
+    points:
+      - {pos: [0.340, 0.372, 0.012], radius: 0.017}
+      - {pos: [0.366, 0.328, 0.018], radius: 0.015}
+      - {pos: [0.354, 0.282, 0.012], radius: 0.012}
+
+  - name: claw_index
+    shape: capsule
+    a: [0.354, 0.282, 0.012]
+    b: [0.346, 0.266, 0.008]
+    radius: 0.010
+    radiusB: 0.004
+    k: 0.003
+    colorBlend: 0.002
+    material: claw
+    bone: hand.L
+    mirrorBone: hand.R
+
+  # Middle finger (longest, reaches x=0.388 exact!)
+  - name: finger_middle
+    shape: tube
+    k: 0.008
+    material: skin
+    bone: hand.L
+    mirrorBone: hand.R
+    points:
+      - {pos: [0.352, 0.372, -0.018], radius: 0.018}
+      - {pos: [0.382, 0.326, -0.020], radius: 0.016}
+      - {pos: [0.372, 0.278, -0.020], radius: 0.013}
+
+  - name: claw_middle
+    shape: capsule
+    a: [0.372, 0.278, -0.020]
+    b: [0.362, 0.262, -0.020]
+    radius: 0.010
+    radiusB: 0.004
+    k: 0.003
+    colorBlend: 0.002
+    material: claw
+    bone: hand.L
+    mirrorBone: hand.R
+
+  # Ring/outer finger (rear-most)
+  - name: finger_ring
+    shape: tube
+    k: 0.008
+    material: skin
+    bone: hand.L
+    mirrorBone: hand.R
+    points:
+      - {pos: [0.342, 0.370, -0.044], radius: 0.016}
+      - {pos: [0.368, 0.330, -0.050], radius: 0.014}
+      - {pos: [0.356, 0.290, -0.046], radius: 0.011}
+
+  - name: claw_ring
+    shape: capsule
+    a: [0.356, 0.290, -0.046]
+    b: [0.348, 0.274, -0.042]
+    radius: 0.009
+    radiusB: 0.004
+    k: 0.003
+    colorBlend: 0.002
+    material: claw
+    bone: hand.L
+    mirrorBone: hand.R
+
+  # ========================
+  # NECK & ICONIC GOBLIN HEAD
+  # ========================
+  - name: neck
+    shape: capsule
+    a: [0, 0.650, -0.010]
+    b: [0, 0.790, 0.005]
+    radius: 0.072
+    radiusB: 0.062
+    mirror: false
+    k: 0.020
+    material: skin
+    bone: neck
+
+  # Main cranium (large expressive stylized head)
+  - name: head_cranium
+    shape: ellipsoid
+    pos: [0, 0.905, 0.008]
+    radii: [0.112, 0.122, 0.126]
+    mirror: false
+    k: 0.020
+    material: skin
+    bone: head
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0008
+        scale: 0.018
+        octaves: 2
+        seed: 7
+
+  # Forehead & strong brow ridge
+  - name: brow_ridge
+    shape: ellipsoid
+    pos: [0, 0.908, 0.098]
+    radii: [0.098, 0.036, 0.048]
+    mirror: false
+    k: 0.016
+    material: skin
+    bone: head
+    detail:
+      - type: stripes
+        layer: normal
+        amplitude: 0.0014
+        scale: 0.018
+        dir: [0, 1, 0.2]
+
+  # Wide mischievous cheekbones
+  - name: cheekbone
+    shape: ellipsoid
+    pos: [0.072, 0.842, 0.078]
+    radii: [0.048, 0.042, 0.052]
+    rot: [0, 0.25, -0.15]
+    k: 0.020
+    material: skin
+    bone: head
+
+  # Jawline & tapering cheeks
+  - name: jaw_side
+    shape: capsule
+    a: [0.078, 0.825, 0.045]
+    b: [0.028, 0.748, 0.105]
+    radius: 0.044
+    radiusB: 0.032
+    k: 0.022
+    material: skin
+    bone: head
+
+  # Prominent pointed goblin chin jutting forward
+  - name: chin
+    shape: ellipsoid
+    pos: [0, 0.742, 0.106]
+    radii: [0.046, 0.036, 0.050]
+    rot: [0.22, 0, 0]
+    mirror: false
+    k: 0.018
+    material: skin
+    bone: head
+
+  # Upper lip / muzzle mass supporting the wide grin
+  - name: upper_lip
+    shape: ellipsoid
+    pos: [0, 0.808, 0.106]
+    radii: [0.068, 0.028, 0.042]
+    mirror: false
+    k: 0.014
+    material: skin
+    bone: head
+
+  # Lower lip bulge below the sly grin
+  - name: lower_lip
+    shape: ellipsoid
+    pos: [0, 0.772, 0.118]
+    radii: [0.048, 0.018, 0.032]
+    mirror: false
+    k: 0.010
+    material: skin
+    bone: head
+
+  # Deep eye sockets carved under brow ridge
+  - name: eye_socket_cut
+    shape: ellipsoid
+    op: subtract
+    pos: [0.048, 0.870, 0.116]
+    radii: [0.034, 0.024, 0.032]
+    rot: [0, -0.22, 0.12]
+    k: 0.010
+    colorBlend: 0.005
+    color: '#4e6322'
+
+  # Upper & lower eyelid folds framing the amber eyes
+  - name: eyelid_upper
+    shape: tube
+    k: 0.006
+    material: skin
+    color: '#5a7228'
+    bone: head
+    points:
+      - {pos: [0.022, 0.870, 0.129], radius: 0.008}
+      - {pos: [0.050, 0.884, 0.126], radius: 0.009}
+      - {pos: [0.078, 0.878, 0.113], radius: 0.008}
+
+  - name: eyelid_lower
+    shape: tube
+    k: 0.006
+    material: skin
+    color: '#6b8332'
+    bone: head
+    points:
+      - {pos: [0.024, 0.862, 0.127], radius: 0.008}
+      - {pos: [0.050, 0.856, 0.125], radius: 0.008}
+      - {pos: [0.076, 0.864, 0.113], radius: 0.008}
+
+  # Wide mischievous sly grin mouth groove
+  - name: mouth_grin_cut
+    shape: tube
+    op: subtract
+    k: 0.004
+    colorBlend: 0.002
+    material: mouth_dark
+    points:
+      - {pos: [0.0, 0.785, 0.146], radius: 0.008}
+      - {pos: [0.035, 0.789, 0.141], radius: 0.008}
+      - {pos: [0.068, 0.806, 0.121], radius: 0.007}
+
+  # ICONIC HOOKED GOBLIN NOSE!
+  - name: nose_bridge_hook
+    shape: tube
+    mirror: false
+    k: 0.010
+    material: skin
+    bone: head
+    points:
+      - {pos: [0, 0.892, 0.116], radius: 0.021}
+      - {pos: [0, 0.868, 0.152], radius: 0.020}
+      - {pos: [0, 0.840, 0.178], radius: 0.020}
+      - {pos: [0, 0.818, 0.186], radius: 0.017}
+      - {pos: [0, 0.815, 0.160], radius: 0.015}
+      - {pos: [0, 0.816, 0.134], radius: 0.015}
+
+  # Bulbous nose tip & flared nostrils
+  - name: nose_tip_bulb
+    shape: ellipsoid
+    pos: [0, 0.821, 0.180]
+    radii: [0.021, 0.019, 0.020]
+    mirror: false
+    k: 0.010
+    colorBlend: 0.018
+    material: skin_warm
+    bone: head
+
+  - name: nostril_wing
+    shape: ellipsoid
+    pos: [0.024, 0.826, 0.146]
+    radii: [0.018, 0.014, 0.018]
+    k: 0.008
+    material: skin
+    bone: head
+
+  - name: nostril_hole
+    shape: sphere
+    op: subtract
+    pos: [0.018, 0.814, 0.152]
+    radius: 0.008
+    k: 0.003
+    material: mouth_dark
+
+  # HUGE LONG POINTED SWEPT-BACK GOBLIN EARS!
+  - name: ear_blade
+    shape: tube
+    section: lens
+    edge: 0.22
+    up: [0.35, -0.45, 0.82]
+    k: 0.015
+    material: skin
+    bone: ear.L
+    mirrorBone: ear.R
+    points:
+      - {pos: [0.095, 0.860, 0.005], radius: 0.020, width: 0.030}
+      - {pos: [0.155, 0.884, -0.055], radius: 0.016, width: 0.034}
+      - {pos: [0.225, 0.922, -0.125], radius: 0.012, width: 0.024}
+      - {pos: [0.292, 0.972, -0.194], radius: 0.006, width: 0.004}
+
+  # Thickened earlobe (supports brass hoop earring!)
+  - name: ear_lobe
+    shape: ellipsoid
+    pos: [0.118, 0.822, -0.012]
+    radii: [0.024, 0.026, 0.020]
+    rot: [0, 0.35, 0.25]
+    k: 0.012
+    material: skin
+    bone: ear.L
+    mirrorBone: ear.R
+
+  # Upper ear helix rim
+  - name: ear_upper_rim
+    shape: tube
+    k: 0.008
+    material: skin
+    bone: ear.L
+    mirrorBone: ear.R
+    points:
+      - {pos: [0.102, 0.892, 0.005], radius: 0.011}
+      - {pos: [0.175, 0.924, -0.068], radius: 0.010}
+      - {pos: [0.285, 0.972, -0.188], radius: 0.006}
+
+  # Concave inner ear hollow carved on front surface
+  - name: ear_inner_hollow
+    shape: tube
+    op: subtract
+    k: 0.008
+    colorBlend: 0.012
+    color: '#5a6e28'
+    points:
+      - {pos: [0.122, 0.868, 0.010], radius: 0.014}
+      - {pos: [0.185, 0.898, -0.048], radius: 0.012}
+      - {pos: [0.242, 0.936, -0.110], radius: 0.008}
+
+  # Characteristic lower ear notch on the outer bottom edge
+  - name: ear_notch_cut
+    shape: sphere
+    op: subtract
+    pos: [0.214, 0.864, -0.120]
+    radius: 0.016
+    k: 0.003
+
+  # ========================
+  # HAND-PAINTED COLOR ACCENTS (op: paint on main body)
+  # ========================
+  - name: paint_ear_tip
+    shape: sphere
+    op: paint
+    pos: [0.268, 0.958, -0.168]
+    radius: 0.072
+    colorBlend: 0.045
+    material: skin_warm
+
+  - name: paint_cheek_highlight
+    shape: ellipsoid
+    op: paint
+    pos: [0.068, 0.845, 0.116]
+    radii: [0.040, 0.032, 0.035]
+    colorBlend: 0.025
+    color: '#a4b648'
+
+  - name: paint_knuckles
+    shape: sphere
+    op: paint
+    pos: [0.358, 0.336, -0.015]
+    radius: 0.055
+    colorBlend: 0.030
+    color: '#9eb044'
+
+  - name: paint_neck_shadow
+    shape: ellipsoid
+    op: paint
+    pos: [0, 0.72, 0.04]
+    radii: [0.08, 0.04, 0.07]
+    mirror: false
+    colorBlend: 0.025
+    color: '#587028'
+
+  # Crimson tunic V-neck skin inset & criss-cross brown lacing on chest surface!
+  - name: paint_vneck_skin
+    shape: ellipsoid
+    op: paint
+    pos: [0, 0.692, 0.095]
+    radii: [0.028, 0.032, 0.045]
+    mirror: false
+    colorBlend: 0.003
+    material: skin
+
+  - name: paint_tunic_lace_a
+    shape: capsule
+    op: paint
+    a: [-0.018, 0.642, 0.098]
+    b: [0.018, 0.664, 0.098]
+    radius: 0.0085
+    mirror: false
+    colorBlend: 0.002
+    material: leather_dark
+
+  - name: paint_tunic_lace_b
+    shape: capsule
+    op: paint
+    a: [0.018, 0.642, 0.098]
+    b: [-0.018, 0.664, 0.098]
+    radius: 0.0085
+    mirror: false
+    colorBlend: 0.002
+    material: leather_dark
+
+  # Dark leather stitched piping along inner front edge of vest
+  - name: paint_vest_trim
+    shape: capsule
+    op: paint
+    a: [0.052, 0.675, 0.105]
+    b: [0.050, 0.455, 0.108]
+    radius: 0.012
+    colorBlend: 0.003
+    material: leather_dark
+
+  # ========================
+  # SEPARATE SHELL: GLOWING AMBER EYES
+  # ========================
+  - name: eyeball
+    shape: sphere
+    group: eyes
+    pos: [0.050, 0.870, 0.115]
+    radius: 0.020
+    material: eye_amber
+    bone: head
+
+  - name: eye_pupil
+    shape: sphere
+    group: eyes
+    pos: [0.050, 0.870, 0.131]
+    radius: 0.0085
+    k: 0.001
+    colorBlend: 0.0015
+    material: eye_dark
+    bone: head
+
+  - name: eye_ring_dark
+    shape: torus
+    group: eyes
+    pos: [0.050, 0.870, 0.126]
+    radius: 0.0145
+    tubeRadius: 0.0035
+    rot: [1.5708, 0, 0]
+    k: 0.001
+    colorBlend: 0.0015
+    material: eye_dark
+    bone: head
+
+  # ========================
+  # SEPARATE SHELL: HEAVY FURROWED EYEBROWS
+  # ========================
+  - name: eyebrow_tuft
+    shape: tube
+    group: eyebrows
+    section: lens
+    edge: 0.25
+    up: [0, 0.35, 0.94]
+    material: brow
+    bone: head
+    points:
+      - {pos: [0.016, 0.882, 0.139], radius: 0.008, width: 0.006}
+      - {pos: [0.048, 0.895, 0.137], radius: 0.010, width: 0.009}
+      - {pos: [0.088, 0.908, 0.117], radius: 0.009, width: 0.007}
+      - {pos: [0.104, 0.902, 0.099], radius: 0.004, width: 0.002}
+
+  # ========================
+  # SEPARATE SHELL: SHARP BOTTOM FANGS
+  # ========================
+  - name: fang
+    shape: tube
+    group: teeth
+    material: tooth
+    bone: head
+    points:
+      - {pos: [0.040, 0.783, 0.137], radius: 0.007}
+      - {pos: [0.041, 0.793, 0.140], radius: 0.0055}
+      - {pos: [0.041, 0.802, 0.141], radius: 0.0025}
+
+  # ========================
+  # SEPARATE SHELLS (shells: member): LUSH SPIKY SWEPT-BACK HAIR
+  # ========================
+  - name: hair_cap
+    shape: ellipsoid
+    group: hair
+    pos: [0, 0.942, -0.020]
+    radii: [0.114, 0.106, 0.120]
+    mirror: false
+    material: hair
+    bone: head
+    detail:
+      - type: stripes
+        layer: normal
+        amplitude: 0.0014
+        scale: 0.018
+        dir: [1, 0.1, 0.2]
+
+  - name: hair_back_fill
+    shape: ellipsoid
+    group: hair
+    pos: [0, 0.862, -0.056]
+    radii: [0.088, 0.068, 0.066]
+    mirror: false
+    material: hair
+    bone: head
+
+  # Iconic tall asymmetric swept front crest lock (tuned cleanly to y=1.092, forward z!)
+  - name: hair_spike_crest_main
+    shape: tube
+    group: hair
+    mirror: false
+    section: lens
+    edge: 0.24
+    up: [0.35, 0.88, 0.30]
+    material: hair
+    bone: head
+    points:
+      - {pos: [0.008, 1.012, 0.072], radius: 0.022, width: 0.026}
+      - {pos: [-0.018, 1.048, 0.060], radius: 0.016, width: 0.022}
+      - {pos: [-0.045, 1.092, 0.036], radius: 0.006, width: 0.005}
+
+  - name: hair_spike_crest_r
+    shape: tube
+    group: hair
+    mirror: false
+    section: lens
+    edge: 0.24
+    up: [-0.25, 0.90, 0.35]
+    material: hair
+    color: '#5a3c28'
+    bone: head
+    points:
+      - {pos: [0.018, 1.010, 0.066], radius: 0.020, width: 0.024}
+      - {pos: [0.028, 1.042, 0.038], radius: 0.015, width: 0.020}
+      - {pos: [0.022, 1.068, 0.002], radius: 0.006, width: 0.004}
+
+  # Swept-back crown locks (tucked cleanly onto Left silhouette!)
+  - name: hair_spike_back_top
+    shape: tube
+    group: hair
+    mirror: false
+    section: lens
+    edge: 0.26
+    up: [0, 0.95, 0.30]
+    material: hair
+    bone: head
+    points:
+      - {pos: [0, 1.022, 0.032], radius: 0.021, width: 0.032}
+      - {pos: [0, 1.032, -0.028], radius: 0.015, width: 0.026}
+      - {pos: [0, 1.030, -0.086], radius: 0.006, width: 0.006}
+
+  - name: hair_spike_back_mid
+    shape: tube
+    group: hair
+    mirror: false
+    section: lens
+    edge: 0.26
+    up: [0, 0.85, 0.52]
+    material: hair
+    color: '#543724'
+    bone: head
+    points:
+      - {pos: [0, 0.980, -0.022], radius: 0.022, width: 0.042}
+      - {pos: [0, 0.980, -0.082], radius: 0.015, width: 0.030}
+      - {pos: [0, 0.976, -0.118], radius: 0.006, width: 0.006}
+
+  - name: hair_spike_back_low
+    shape: tube
+    group: hair
+    mirror: false
+    section: lens
+    edge: 0.26
+    up: [0, 0.72, 0.69]
+    material: hair
+    bone: head
+    points:
+      - {pos: [0, 0.916, -0.055], radius: 0.020, width: 0.044}
+      - {pos: [0, 0.892, -0.098], radius: 0.014, width: 0.032}
+      - {pos: [0, 0.868, -0.120], radius: 0.006, width: 0.006}
+
+  # Side temple & mid-back hair tufts (mirrored!)
+  - name: hair_spike_side_upper
+    shape: tube
+    group: hair
+    section: lens
+    edge: 0.24
+    up: [0.35, 0.85, 0.38]
+    material: hair
+    bone: head
+    points:
+      - {pos: [0.068, 1.002, 0.036], radius: 0.019, width: 0.024}
+      - {pos: [0.104, 1.010, -0.012], radius: 0.014, width: 0.020}
+      - {pos: [0.122, 1.004, -0.058], radius: 0.006, width: 0.005}
+
+  - name: hair_spike_side_mid
+    shape: tube
+    group: hair
+    section: lens
+    edge: 0.24
+    up: [0.45, 0.72, 0.52]
+    material: hair
+    color: '#543724'
+    bone: head
+    points:
+      - {pos: [0.086, 0.958, 0.010], radius: 0.019, width: 0.024}
+      - {pos: [0.118, 0.958, -0.042], radius: 0.014, width: 0.018}
+      - {pos: [0.130, 0.948, -0.084], radius: 0.006, width: 0.005}
+
+  - name: hair_spike_nape
+    shape: tube
+    group: hair
+    section: lens
+    edge: 0.24
+    up: [0.3, 0.45, 0.84]
+    material: hair
+    bone: head
+    points:
+      - {pos: [0.046, 0.845, -0.066], radius: 0.018, width: 0.024}
+      - {pos: [0.062, 0.812, -0.092], radius: 0.013, width: 0.018}
+      - {pos: [0.066, 0.788, -0.104], radius: 0.006, width: 0.005}
+
+  - name: hair_spike_nape_center
+    shape: tube
+    group: hair
+    mirror: false
+    section: lens
+    edge: 0.24
+    up: [0, 0.35, 0.94]
+    material: hair
+    bone: head
+    points:
+      - {pos: [0, 0.838, -0.072], radius: 0.018, width: 0.034}
+      - {pos: [0, 0.804, -0.094], radius: 0.012, width: 0.022}
+      - {pos: [0, 0.782, -0.102], radius: 0.005, width: 0.006}
+
+  # ========================
+  # SEPARATE SHELL: FOLDED LEATHER VEST COLLAR & LAPELS
+  # ========================
+  - name: collar_back
+    shape: tube
+    group: vest_collar
+    mirror: false
+    up: [0, 0.45, 0.89]
+    material: leather
+    bone: chest
+    points:
+      - {pos: [-0.086, 0.706, 0.034], radius: 0.015, width: 0.018}
+      - {pos: [-0.082, 0.712, -0.040], radius: 0.016, width: 0.020}
+      - {pos: [0.0, 0.714, -0.072], radius: 0.016, width: 0.022}
+      - {pos: [0.082, 0.712, -0.040], radius: 0.016, width: 0.020}
+      - {pos: [0.086, 0.706, 0.034], radius: 0.015, width: 0.018}
+
+  - name: collar_lapel_front
+    shape: box
+    group: vest_collar
+    pos: [0.094, 0.678, 0.066]
+    size: [0.078, 0.068, 0.024]
+    round: 0.008
+    rot: [-0.30, -0.28, 0.36]
+    k: 0.010
+    material: leather
+    bone: chest
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.025
+        octaves: 2
+        seed: 51
+
+  - name: vest_shoulder_pad
+    shape: tube
+    group: vest_collar
+    up: [0, 1, 0]
+    k: 0.010
+    material: leather_dark
+    bone: chest
+    points:
+      - {pos: [0.120, 0.690, 0.040], radius: 0.013, width: 0.018}
+      - {pos: [0.140, 0.694, -0.016], radius: 0.014, width: 0.020}
+      - {pos: [0.128, 0.680, -0.064], radius: 0.013, width: 0.018}
+
+  # ========================
+  # SEPARATE SHELL: FLARED VEST HEM FLAPS (BELOW BELT)
+  # ========================
+  - name: vest_hem_front
+    shape: box
+    group: vest_hem
+    pos: [0.088, 0.376, 0.048]
+    size: [0.086, 0.074, 0.080]
+    round: 0.010
+    rot: [-0.14, -0.22, 0.14]
+    material: leather
+    bone: pelvis
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.025
+        octaves: 2
+        seed: 55
+
+  - name: vest_hem_back
+    shape: ellipsoid
+    group: vest_hem
+    pos: [0, 0.378, -0.066]
+    radii: [0.132, 0.048, 0.062]
+    mirror: false
+    k: 0.012
+    material: leather
+    bone: pelvis
+
+  # ========================
+  # SEPARATE SHELL: HIP UTILITY POUCHES (LEFT & RIGHT)
+  # ========================
+  - name: pouch_body
+    shape: box
+    group: pouches
+    pos: [0.134, 0.436, 0.044]
+    size: [0.052, 0.076, 0.066]
+    round: 0.010
+    rot: [0, -0.25, -0.06]
+    material: leather
+    bone: pelvis
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.024
+        octaves: 2
+        seed: 61
+
+  - name: pouch_flap
+    shape: box
+    group: pouches
+    pos: [0.138, 0.458, 0.052]
+    size: [0.054, 0.034, 0.064]
+    round: 0.008
+    rot: [0.14, -0.25, -0.06]
+    k: 0.004
+    material: leather_dark
+    bone: pelvis
+
+  - name: pouch_stud
+    shape: sphere
+    group: pouches
+    pos: [0.152, 0.444, 0.084]
+    radius: 0.009
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: pelvis
+
+  - name: pouch_rear
+    shape: box
+    group: pouches
+    pos: [0.114, 0.438, -0.066]
+    size: [0.046, 0.068, 0.048]
+    round: 0.009
+    rot: [0, 0.45, 0]
+    k: 0.005
+    material: leather_dark
+    bone: pelvis
+
+  # ========================
+  # SEPARATE SHELL: STUDDED LEATHER BRACERS
+  # ========================
+  - name: bracer_body
+    shape: capsule
+    group: bracers
+    a: [0.254, 0.522, -0.058]
+    b: [0.312, 0.440, -0.032]
+    radius: 0.061
+    radiusB: 0.047
+    material: leather
+    bone: forearm.L
+    mirrorBone: forearm.R
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.024
+        octaves: 2
+        seed: 71
+
+  - name: bracer_trim_top
+    shape: torus
+    group: bracers
+    pos: [0.260, 0.514, -0.055]
+    radius: 0.057
+    tubeRadius: 0.010
+    rot: [0.30, 0.0, -0.62]
+    k: 0.004
+    material: leather_dark
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: bracer_trim_bot
+    shape: torus
+    group: bracers
+    pos: [0.308, 0.446, -0.034]
+    radius: 0.044
+    tubeRadius: 0.009
+    rot: [0.30, 0.0, -0.62]
+    k: 0.004
+    material: leather_dark
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  # Brass dome studs positioned cleanly proud around bracer outer surface!
+  - name: bracer_stud_1
+    shape: sphere
+    group: bracers
+    pos: [0.290, 0.506, -0.002]
+    radius: 0.0095
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: bracer_stud_2
+    shape: sphere
+    group: bracers
+    pos: [0.318, 0.470, 0.008]
+    radius: 0.0095
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: bracer_stud_3
+    shape: sphere
+    group: bracers
+    pos: [0.326, 0.510, -0.054]
+    radius: 0.0095
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: bracer_stud_4
+    shape: sphere
+    group: bracers
+    pos: [0.348, 0.472, -0.038]
+    radius: 0.0095
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: bracer_stud_5
+    shape: sphere
+    group: bracers
+    pos: [0.286, 0.502, -0.112]
+    radius: 0.0095
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  - name: bracer_stud_6
+    shape: sphere
+    group: bracers
+    pos: [0.316, 0.464, -0.088]
+    radius: 0.0095
+    k: 0.001
+    colorBlend: 0.0015
+    material: brass
+    bone: forearm.L
+    mirrorBone: forearm.R
+
+  # ========================
+  # SEPARATE SHELL: PLUSH FLARED LEATHER BOOT CUFFS (NO SQUARE HOLE!)
+  # ========================
+  - name: boot_cuff_body
+    shape: ellipsoid
+    group: boot_cuffs
+    pos: [0.114, 0.208, -0.006]
+    radii: [0.075, 0.056, 0.088]
+    material: boot_leather
+    bone: shin.L
+    mirrorBone: shin.R
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0005
+        scale: 0.024
+        octaves: 2
+        seed: 81
+
+  - name: boot_cuff_flare_rim
+    shape: torus
+    group: boot_cuffs
+    pos: [0.114, 0.244, -0.006]
+    radius: 0.072
+    tubeRadius: 0.015
+    k: 0.014
+    material: boot_leather
+    color: '#573724'
+    bone: shin.L
+    mirrorBone: shin.R
+
+  # Shallow clean V-notch on the upper front cuff lip (never punches through!)
+  - name: boot_cuff_notch
+    shape: box
+    group: boot_cuffs
+    op: subtract
+    pos: [0.114, 0.264, 0.072]
+    size: [0.020, 0.024, 0.032]
+    rot: [0.35, 0, 0.785]
+    k: 0.004
+
+  # ========================
+  # SEPARATE SHELL: RIVETED BRASS TOE CAPS (FLUSH ON SOLE!)
+  # ========================
+  - name: toe_cap_dome
+    shape: ellipsoid
+    group: toe_caps
+    pos: [0.160, 0.056, 0.118]
+    radii: [0.072, 0.046, 0.076]
+    rot: [0, 0.20, 0]
+    material: brass
+    bone: foot.L
+    mirrorBone: foot.R
+    detail:
+      - type: fbm
+        layer: normal
+        amplitude: 0.0004
+        scale: 0.026
+        octaves: 2
+        seed: 91
+
+  # Crisp flat bottom cut flush at sole line y=0.024 (overlaps sole top y=0.034 -> ZERO air gap!)
+  - name: toe_cap_bottom_cut
+    shape: box
+    group: toe_caps
+    op: subtract
+    pos: [0.160, 0.000, 0.115]
+    size: [0.20, 0.048, 0.22]
+    k: 0
+    sharp: true
+
+  # Gleaming brass rivets proud along the upper toe-cap rim
+  - name: toe_cap_rivet_1
+    shape: sphere
+    group: toe_caps
+    pos: [0.108, 0.066, 0.086]
+    radius: 0.0085
+    k: 0.001
+    material: brass
+    bone: foot.L
+    mirrorBone: foot.R
+
+  - name: toe_cap_rivet_2
+    shape: sphere
+    group: toe_caps
+    pos: [0.156, 0.095, 0.082]
+    radius: 0.0085
+    k: 0.001
+    material: brass
+    bone: foot.L
+    mirrorBone: foot.R
+
+  - name: toe_cap_rivet_3
+    shape: sphere
+    group: toe_caps
+    pos: [0.208, 0.070, 0.092]
+    radius: 0.0085
+    k: 0.001
+    material: brass
+    bone: foot.L
+    mirrorBone: foot.R
+
+  # ========================
+  # SEPARATE SHELL: THICK LUGGED BOOT SOLES (SEAMLESS CONTACT + FLAT y=0.000!)
+  # ========================
+  - name: boot_sole_base
+    shape: capsule
+    group: boot_soles
+    a: [0.130, 0.020, -0.044]
+    b: [0.160, 0.020, 0.118]
+    radius: 0.070
+    radiusB: 0.074
+    material: sole
+    bone: foot.L
+    mirrorBone: foot.R
+
+  # Flatten bottom cleanly at y=0.002 and top at y=0.036 (firmly fuses into leather boot & brass toe cap!)
+  - name: boot_sole_floor_cut
+    shape: box
+    group: boot_soles
+    op: subtract
+    pos: [0.148, -0.048, 0.038]
+    size: [0.28, 0.100, 0.40]
+    k: 0
+    sharp: true
+
+  - name: boot_sole_top_cut
+    shape: box
+    group: boot_soles
+    op: subtract
+    pos: [0.148, 0.086, 0.038]
+    size: [0.28, 0.100, 0.40]
+    k: 0
+    sharp: true
+
+  # Tread lug grooves carved cleanly along sole underside
+  - name: boot_sole_tread_cut
+    shape: box
+    group: boot_soles
+    op: subtract
+    pos: [0.148, 0.006, -0.060]
+    size: [0.20, 0.012, 0.014]
+    k: 0
+    repeat:
+      count: 7
+      offset: [0.024, 0, 0.21]

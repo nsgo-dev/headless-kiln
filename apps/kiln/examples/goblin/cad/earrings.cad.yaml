@@ -1,0 +1,35 @@
+version: 1
+name: goblin_earrings
+units: mm
+params:
+  ear_x: 124
+  hoop_r: 17.5
+  tube_r: 5.5
+materials:
+  brass:
+    color: '#d4a23e'
+    roughness: 0.26
+    metallic: 0.90
+
+parts:
+  # Left brass hoop earring (oriented slightly angled with earlobe)
+  - name: hoop_left
+    material: brass
+    primitive: torus
+    majorRadius: hoop_r
+    minorRadius: tube_r
+    majorSegments: 28
+    minorSegments: 14
+    rotDeg: [90, 35, 0]
+    move: [ear_x, 0, 0]
+
+  # Right brass hoop earring
+  - name: hoop_right
+    material: brass
+    primitive: torus
+    majorRadius: hoop_r
+    minorRadius: tube_r
+    majorSegments: 28
+    minorSegments: 14
+    rotDeg: [90, -35, 0]
+    move: [-ear_x, 0, 0]

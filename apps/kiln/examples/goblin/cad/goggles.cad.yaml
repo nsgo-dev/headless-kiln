@@ -1,0 +1,188 @@
+version: 1
+name: goblin_goggles
+units: mm
+params:
+  sep: 58
+  cup_r: 42
+  inner_r: 31
+  cup_d: 34
+  rivet_r: 36.5
+materials:
+  brass:
+    color: '#d4a23e'
+    roughness: 0.28
+    metallic: 0.88
+  brass_dark:
+    color: '#8c6222'
+    roughness: 0.42
+    metallic: 0.82
+  lens_cyan:
+    color: '#46d8ce'
+    roughness: 0.08
+    metallic: 0.05
+    emissive: '#1c8a88'
+    emissiveIntensity: 0.45
+  strap_leather:
+    color: '#4a2b18'
+    roughness: 0.62
+    metallic: 0.04
+
+templates:
+  lens_cup:
+    parts:
+      # Outer brass cylindrical housing (aligned along +Z via rotDeg)
+      - name: housing
+        material: brass
+        primitive: pipe
+        outerRadius: cup_r
+        innerRadius: inner_r
+        height: cup_d
+        segments: 32
+        ops:
+          - {op: bevel, edges: outer_rim, width: 2.5, segments: 2}
+        rotDeg: [90, 0, 0]
+
+      # Front stepped brass bezel ring
+      - name: front_bezel
+        material: brass
+        primitive: pipe
+        outerRadius: cup_r + 2.5
+        innerRadius: inner_r + 1
+        height: 8
+        segments: 32
+        ops:
+          - {op: bevel, edges: outer_rim, width: 2.0, segments: 2}
+        rotDeg: [90, 0, 0]
+        move: [0, 0, cup_d / 2 - 2]
+
+      # Recessed dark bronze inner liner ring
+      - name: inner_liner
+        material: brass_dark
+        primitive: pipe
+        outerRadius: inner_r + 2
+        innerRadius: inner_r - 2
+        height: 10
+        segments: 32
+        rotDeg: [90, 0, 0]
+        move: [0, 0, cup_d / 2 - 4]
+
+      # Domed convex glowing cyan-teal glass lens
+      - name: glass_lens
+        material: lens_cyan
+        primitive: sphere
+        radius: inner_r + 1
+        segments: 32
+        rings: 16
+        scale: [1.0, 1.0, 0.38]
+        move: [0, 0, cup_d / 2 - 3]
+
+      # Radial ring of 8 brass dome rivets around bezel
+      - name: bezel_rivets
+        material: brass
+        primitive: sphere
+        radius: 3.0
+        segments: 12
+        rings: 8
+        move: [rivet_r, 0, cup_d / 2 + 2.5]
+        pattern:
+          kind: radial
+          count: 8
+          axis: z
+          center: [0, 0, cup_d / 2 + 2.5]
+
+      # Rear leather cushion gasket
+      - name: cushion
+        material: strap_leather
+        primitive: torus
+        majorRadius: cup_r - 3
+        minorRadius: 6.5
+        majorSegments: 28
+        minorSegments: 12
+        rotDeg: [90, 0, 0]
+        move: [0, 0, -cup_d / 2 + 1]
+
+parts:
+  # Left & right lens assemblies slightly splayed to hug the forehead curve
+  - name: cup_left
+    use: lens_cup
+    rotDeg: [0, 14, 0]
+    move: [sep, 0, -6]
+
+  - name: cup_right
+    use: lens_cup
+    rotDeg: [0, -14, 0]
+    move: [-sep, 0, -6]
+
+  # Central leather & brass nose bridge
+  - name: bridge_strap
+    material: strap_leather
+    primitive: box
+    size: [44, 16, 12]
+    ops:
+      - {op: bevel, edges: sharp, width: 2.5, segments: 2}
+    move: [0, 2, 2]
+
+  - name: bridge_plate
+    material: brass
+    primitive: box
+    size: [28, 22, 10]
+    ops:
+      - {op: bevel, edges: sharp, width: 2.0, segments: 2}
+    move: [0, 2, 6]
+
+  - name: bridge_rivet_top
+    material: brass_dark
+    primitive: sphere
+    radius: 3.2
+    segments: 12
+    rings: 8
+    move: [0, 7, 11]
+
+  - name: bridge_rivet_bot
+    material: brass_dark
+    primitive: sphere
+    radius: 3.2
+    segments: 12
+    rings: 8
+    move: [0, -3, 11]
+
+  # Side brass strap buckles (mirrored left/right)
+  - name: side_hinge_l
+    material: brass
+    primitive: box
+    size: [14, 24, 18]
+    ops:
+      - {op: bevel, edges: sharp, width: 2.0, segments: 1}
+    rotDeg: [0, 25, 0]
+    move: [sep + cup_r - 2, 0, -20]
+
+  - name: side_hinge_r
+    material: brass
+    primitive: box
+    size: [14, 24, 18]
+    ops:
+      - {op: bevel, edges: sharp, width: 2.0, segments: 1}
+    rotDeg: [0, -25, 0]
+    move: [-(sep + cup_r - 2), 0, -20]
+
+  # Curved dark leather headband strap wrapping cleanly outside the hair cap
+  - name: headband_strap
+    material: strap_leather
+    primitive: sweep
+    profile:
+      - [-4.5, -13]
+      - [4.5, -13]
+      - [4.5, 13]
+      - [-4.5, 13]
+    path:
+      - [98, 0, -22]
+      - [122, -16, -72]
+      - [122, -38, -138]
+      - [96, -58, -200]
+      - [42, -68, -236]
+      - [0, -70, -242]
+      - [-42, -68, -236]
+      - [-96, -58, -200]
+      - [-122, -38, -138]
+      - [-122, -16, -72]
+      - [-98, 0, -22]

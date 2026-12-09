@@ -1,0 +1,74 @@
+version: 1
+name: goblin_vest_clasps
+units: mm
+materials:
+  brass:
+    color: '#d4a23e'
+    roughness: 0.28
+    metallic: 0.88
+  strap_leather:
+    color: '#462817'
+    roughness: 0.58
+    metallic: 0.04
+
+templates:
+  clasp_unit:
+    parts:
+      # Horizontal leather strap tab
+      - name: strap
+        material: strap_leather
+        primitive: box
+        size: [36, 14, 8]
+        ops:
+          - {op: bevel, edges: sharp, width: 1.5, segments: 1}
+      # Rectangular brass buckle frame
+      - name: buckle_frame
+        material: brass
+        primitive: box
+        size: [18, 22, 10]
+        ops:
+          - op: subtract
+            part:
+              primitive: box
+              size: [10, 12, 16]
+          - {op: bevel, edges: sharp, width: 1.4, segments: 1}
+        move: [-8, 0, 1.5]
+      # Brass prong pin across buckle
+      - name: buckle_pin
+        material: brass
+        primitive: box
+        size: [12, 3.5, 4]
+        move: [-8, 0, 5.5]
+      # End leather rivet stud
+      - name: stud
+        material: brass
+        primitive: sphere
+        radius: 3.5
+        segments: 12
+        rings: 8
+        move: [11, 0, 4.5]
+
+parts:
+  # Upper left vest clasp (proud on front vest edge)
+  - name: clasp_ul
+    use: clasp_unit
+    rotDeg: [0, 22, 0]
+    move: [62, 18, 4]
+
+  # Lower left vest clasp
+  - name: clasp_ll
+    use: clasp_unit
+    rotDeg: [0, 22, 0]
+    move: [60, -34, 8]
+
+  # Upper right vest clasp (mirrored orientation)
+  - name: clasp_ur
+    use: clasp_unit
+    rotDeg: [0, -22, 180]
+    move: [-62, 18, 4]
+
+  # Lower right vest clasp
+  - name: clasp_lr
+    use: clasp_unit
+    rotDeg: [0, -22, 180]
+    move: [-60, -34, 8]
