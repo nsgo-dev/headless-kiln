@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,38 +27,36 @@ const (
 	PresetWood         ProcTexPreset = "wood"
 	PresetFabric       ProcTexPreset = "fabric"
 	PresetStone        ProcTexPreset = "stone"
+	PresetBrick        ProcTexPreset = "brick"
+	PresetTiles        ProcTexPreset = "tiles"
+	PresetPlanks       ProcTexPreset = "planks"
+	PresetCobblestone  ProcTexPreset = "cobblestone"
+	PresetMetalPlate   ProcTexPreset = "metal-plate"
+	PresetStylizedFlat ProcTexPreset = "stylized-flat"
+	PresetStylizedToon ProcTexPreset = "stylized-toon"
 )
+
+var procTexPresets = []ProcTexPreset{
+	PresetBrushedMetal, PresetPaintedMetal, PresetLeather, PresetWood, PresetFabric, PresetStone,
+	PresetBrick, PresetTiles, PresetPlanks, PresetCobblestone, PresetMetalPlate, PresetStylizedFlat, PresetStylizedToon,
+}
 
 // ProcTexPresets returns the canonical ordered list of built-in procedural PBR preset names.
 func ProcTexPresets() []string {
-	return []string{
-		string(PresetBrushedMetal),
-		string(PresetPaintedMetal),
-		string(PresetLeather),
-		string(PresetWood),
-		string(PresetFabric),
-		string(PresetStone),
+	out := make([]string, len(procTexPresets))
+	for i, p := range procTexPresets {
+		out[i] = string(p)
 	}
+	return out
 }
 
 // ParseProcTexPreset validates and normalizes a procedural PBR preset name.
 func ParseProcTexPreset(name string) (ProcTexPreset, error) {
-	switch ProcTexPreset(strings.ToLower(strings.TrimSpace(name))) {
-	case PresetBrushedMetal:
-		return PresetBrushedMetal, nil
-	case PresetPaintedMetal:
-		return PresetPaintedMetal, nil
-	case PresetLeather:
-		return PresetLeather, nil
-	case PresetWood:
-		return PresetWood, nil
-	case PresetFabric:
-		return PresetFabric, nil
-	case PresetStone:
-		return PresetStone, nil
-	default:
-		return "", fmt.Errorf("unknown procedural material preset %q (valid: %s)", name, strings.Join(ProcTexPresets(), ", "))
+	p := ProcTexPreset(strings.ToLower(strings.TrimSpace(name)))
+	if slices.Contains(procTexPresets, p) {
+		return p, nil
 	}
+	return "", fmt.Errorf("unknown procedural material preset %q (valid: %s)", name, strings.Join(ProcTexPresets(), ", "))
 }
 
 // ParseHexColorRGB parses a CSS hex color (#rgb or #rrggbb) into sRGB components in [0, 1].
@@ -90,7 +89,9 @@ func ParseHexColorRGB(s string) ([3]float64, error) {
 type ProcTexOptions struct {
 	// Preset selects one of the built-in procedural PBR surface definitions.
 	Preset ProcTexPreset
-	// Size is the output width and height in texels (power of two in 64..2048; default 512, or input mask size if 0).
+	// Stack, when set, is synthesized instead of Preset; BaseColor, Roughness and Metallic apply to presets only.
+	Stack *TextureStack
+	// Size is the output width and height in texels (power of two in 64..2048; default the stack's size, else the input mask size, else 512).
 	Size int
 	// Seed offsets all deterministic procedural hashes.
 	Seed int64
@@ -126,12 +127,18 @@ type ProcTexOptions struct {
 
 // ProcTexResult holds the synthesized deterministic PBR maps and summary statistics.
 type ProcTexResult struct {
-	Preset        ProcTexPreset
-	Size          int
-	Seed          int64
-	BaseColor     *image.NRGBA // sRGB albedo
-	Normal        *image.NRGBA // glTF +Y tangent-space normal map (RNM-blended with BaseNormalMap if provided)
-	ORM           *image.NRGBA // Linear packed R=AO, G=Roughness, B=Metallic
+	Preset ProcTexPreset
+	// Name is the preset's name or the stack's.
+	Name      string
+	Size      int
+	Seed      int64
+	BaseColor *image.NRGBA // sRGB albedo
+	Normal    *image.NRGBA // glTF +Y tangent-space normal map (RNM-blended with BaseNormalMap if provided)
+	ORM       *image.NRGBA // Linear packed R=AO, G=Roughness, B=Metallic
+	// Height is the stack's height field, normalized to its full 16-bit range.
+	Height *image.Gray16
+	// Emissive is the sRGB emission map, nil when the stack gives off no light.
+	Emissive      *image.NRGBA
 	MeanRoughness float64
 	MeanMetallic  float64
 	MeanAO        float64
@@ -151,6 +158,7 @@ type presetSpec struct {
 	bumpStrength   float64
 	edgeWear       float64
 	creviceGrime   float64
+	chip           bool // edge wear chips through to a recessed substrate instead of polishing
 }
 
 func defaultPresetSpec(p ProcTexPreset) (presetSpec, error) {
@@ -182,6 +190,7 @@ func defaultPresetSpec(p ProcTexPreset) (presetSpec, error) {
 			bumpStrength:   0.45,
 			edgeWear:       0.75,
 			creviceGrime:   0.50,
+			chip:           true,
 		}, nil
 	case PresetLeather:
 		return presetSpec{
@@ -239,6 +248,88 @@ func defaultPresetSpec(p ProcTexPreset) (presetSpec, error) {
 			edgeWear:       0.35,
 			creviceGrime:   0.50,
 		}, nil
+	case PresetBrick:
+		return presetSpec{
+			baseColor:      [3]float64{0.55, 0.24, 0.16},
+			secondaryColor: [3]float64{0.72, 0.69, 0.63},
+			grimeColor:     [3]float64{0.16, 0.13, 0.11},
+			roughMin:       0.72,
+			roughMax:       0.95,
+			wearRoughness:  0.80,
+			bumpStrength:   1.0,
+			edgeWear:       0.30,
+			creviceGrime:   0.50,
+		}, nil
+	case PresetTiles:
+		return presetSpec{
+			baseColor:      [3]float64{0.86, 0.85, 0.82},
+			secondaryColor: [3]float64{0.42, 0.41, 0.39},
+			grimeColor:     [3]float64{0.18, 0.17, 0.16},
+			roughMin:       0.12,
+			roughMax:       0.90,
+			wearRoughness:  0.30,
+			bumpStrength:   0.8,
+			edgeWear:       0.20,
+			creviceGrime:   0.45,
+		}, nil
+	case PresetPlanks:
+		return presetSpec{
+			baseColor:      [3]float64{0.60, 0.42, 0.26},
+			secondaryColor: [3]float64{0.36, 0.23, 0.13},
+			grimeColor:     [3]float64{0.12, 0.09, 0.06},
+			roughMin:       0.45,
+			roughMax:       0.75,
+			wearRoughness:  0.38,
+			bumpStrength:   0.8,
+			edgeWear:       0.30,
+			creviceGrime:   0.40,
+		}, nil
+	case PresetCobblestone:
+		return presetSpec{
+			baseColor:      [3]float64{0.50, 0.49, 0.46},
+			secondaryColor: [3]float64{0.30, 0.26, 0.21},
+			grimeColor:     [3]float64{0.14, 0.12, 0.10},
+			roughMin:       0.70,
+			roughMax:       0.95,
+			wearRoughness:  0.60,
+			bumpStrength:   1.2,
+			edgeWear:       0.30,
+			creviceGrime:   0.55,
+		}, nil
+	case PresetMetalPlate:
+		return presetSpec{
+			baseColor:      [3]float64{0.55, 0.57, 0.60},
+			secondaryColor: [3]float64{0.82, 0.84, 0.86},
+			grimeColor:     [3]float64{0.14, 0.14, 0.15},
+			roughMin:       0.30,
+			roughMax:       0.55,
+			metallic:       0.90,
+			wearRoughness:  0.20,
+			wearMetallic:   0.95,
+			bumpStrength:   0.7,
+			edgeWear:       0.40,
+			creviceGrime:   0.45,
+		}, nil
+	case PresetStylizedFlat:
+		return presetSpec{
+			baseColor:      [3]float64{0.36, 0.55, 0.42},
+			secondaryColor: [3]float64{0.62, 0.80, 0.60},
+			grimeColor:     [3]float64{0.16, 0.25, 0.20},
+			roughMin:       0.90,
+			roughMax:       0.90,
+			wearRoughness:  0.90,
+			bumpStrength:   0.5,
+		}, nil
+	case PresetStylizedToon:
+		return presetSpec{
+			baseColor:      [3]float64{0.85, 0.45, 0.30},
+			secondaryColor: [3]float64{0.98, 0.80, 0.55},
+			grimeColor:     [3]float64{0.35, 0.12, 0.10},
+			roughMin:       0.85,
+			roughMax:       0.85,
+			wearRoughness:  0.85,
+			bumpStrength:   0.3,
+		}, nil
 	default:
 		return presetSpec{}, fmt.Errorf("unknown procedural material preset %q", p)
 	}
@@ -268,16 +359,24 @@ func BlendNormalsRNM(base, detail [3]float64) [3]float64 {
 // (BaseColor sRGB PNG, glTF +Y tangent-space Normal PNG, and packed linear ORM PNG)
 // optionally modulated by baked AO, Curvature, Normal, and BaseColor input maps.
 func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
-	preset, err := ParseProcTexPreset(string(opts.Preset))
-	if err != nil {
-		return nil, err
-	}
-	spec, err := defaultPresetSpec(preset)
-	if err != nil {
-		return nil, err
+	var preset ProcTexPreset
+	var spec presetSpec
+	if opts.Stack != nil {
+		spec = opts.Stack.spec
+	} else {
+		var err error
+		if preset, err = ParseProcTexPreset(string(opts.Preset)); err != nil {
+			return nil, err
+		}
+		if spec, err = defaultPresetSpec(preset); err != nil {
+			return nil, err
+		}
 	}
 
 	size := opts.Size
+	if size == 0 && opts.Stack != nil {
+		size = opts.Stack.Size
+	}
 	if size == 0 {
 		for _, img := range []image.Image{opts.AOMap, opts.CurvatureMap, opts.BaseNormalMap, opts.BaseColorMap} {
 			if img != nil {
@@ -345,15 +444,30 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 	if opts.WearMetallic != nil {
 		spec.wearMetallic = clampF64(*opts.WearMetallic, 0, 1)
 	}
+	stack := opts.Stack
+	if stack == nil {
+		var err error
+		if stack, err = presetStack(preset, spec); err != nil {
+			return nil, err
+		}
+	}
+	ev := newTexEval(stack, size, scaleFactor, opts.Seed)
 
-	baseLin := srgbVecToLinear(spec.baseColor)
 	secLin := srgbVecToLinear(spec.secondaryColor)
 	grimeLin := srgbVecToLinear(spec.grimeColor)
 
-	seed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
+	seed := uint64(opts.Seed+stack.Seed) ^ 0x9e3779b97f4a7c15
 	total := size * size
 
 	heights := make([]float64, total)
+	var aoVals []float64
+	if stack.occlusion > 0 {
+		aoVals = make([]float64, total)
+	}
+	var emisImg *image.NRGBA
+	if stack.emissive {
+		emisImg = image.NewNRGBA(image.Rect(0, 0, size, size))
+	}
 	baseImg := image.NewNRGBA(image.Rect(0, 0, size, size))
 	ormImg := image.NewNRGBA(image.Rect(0, 0, size, size))
 	normImg := image.NewNRGBA(image.Rect(0, 0, size, size))
@@ -381,6 +495,8 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 		go func(wid, startY, endY int) {
 			defer wg.Done()
 			var st rowStats
+			sc := ev.scratch()
+			var surf texelSurface
 			invSize := 1.0 / float64(size)
 			for y := startY; y < endY; y++ {
 				v := (float64(y) + 0.5) * invSize
@@ -397,8 +513,8 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 						curv = sampleGray(opts.CurvatureMap, x, y, size)
 					}
 
-					// Evaluate preset pattern in periodic UV space.
-					surf := evalPresetTexel(preset, u, v, scaleFactor, seed, baseLin, secLin, spec)
+					// Evaluate the layer stack in periodic UV space.
+					ev.texel(&ev.full, sc, x, y, u, v, &surf)
 
 					// If a baked BaseColorMap is provided, modulate it by the procedural variation ratio
 					// around the preset base color so baked surface colors are preserved with procedural detail.
@@ -425,7 +541,7 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 						convex := clampF64((curv-0.5)*2.0, 0, 1)
 						if convex > 0.01 {
 							wearNoise := periodicFBM(u, v, maxInt(1, int(math.Round(8*scaleFactor))), 4, seed^0x51a7b3c9)
-							if preset == PresetPaintedMetal {
+							if spec.chip {
 								// Sharp paint-chipping threshold on convex edges.
 								chipSignal := convex*(0.55+0.90*wearNoise) - 0.30
 								wearMask = smoothstep(0.0, 0.22, chipSignal) * spec.edgeWear
@@ -439,7 +555,7 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 						colLin = lerpRGB(colLin, secLin, wearMask)
 						rough = lerpF64(rough, spec.wearRoughness, wearMask)
 						metal = lerpF64(metal, spec.wearMetallic, wearMask)
-						if preset == PresetPaintedMetal {
+						if spec.chip {
 							// Chipped paint exposes slightly recessed bare metal substrate.
 							height -= wearMask * 0.22
 						} else {
@@ -471,6 +587,15 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 
 					idx := y*size + x
 					heights[idx] = height
+					if aoVals != nil {
+						aoVals[idx] = aoClamped
+					}
+					if emisImg != nil {
+						emisImg.Pix[4*idx+0] = linearFloatToSRGBByte(surf.emissiveLin[0])
+						emisImg.Pix[4*idx+1] = linearFloatToSRGBByte(surf.emissiveLin[1])
+						emisImg.Pix[4*idx+2] = linearFloatToSRGBByte(surf.emissiveLin[2])
+						emisImg.Pix[4*idx+3] = 255
+					}
 
 					// Encode BaseColor (sRGB).
 					off := 4 * idx
@@ -558,14 +683,40 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 		sumWear += st.wear
 		sumGrime += st.grime
 	}
+
+	// The stack's own occlusion darkens hollows of its height field on top of any baked AO.
+	if aoVals != nil {
+		_, cavity := ev.curvatureMaps(heights)
+		sumAO = 0
+		for i, ao := range aoVals {
+			ao *= 1 - stack.occlusion*cavity[i]
+			ormImg.Pix[4*i] = uint8(math.Round(ao * 255.0))
+			sumAO += ao
+		}
+	}
+
+	heightImg := image.NewGray16(image.Rect(0, 0, size, size))
+	for i, h := range normalizedHeight(heights) {
+		v := uint16(math.Round(h * 65535))
+		heightImg.Pix[2*i] = uint8(v >> 8)
+		heightImg.Pix[2*i+1] = uint8(v)
+	}
+
 	invTotal := 1.0 / float64(total)
+	name := string(preset)
+	if opts.Stack != nil {
+		name = opts.Stack.Name
+	}
 	return &ProcTexResult{
 		Preset:        preset,
+		Name:          name,
 		Size:          size,
 		Seed:          opts.Seed,
 		BaseColor:     baseImg,
 		Normal:        normImg,
 		ORM:           ormImg,
+		Height:        heightImg,
+		Emissive:      emisImg,
 		MeanRoughness: math.Round(sumRough*invTotal*1e4) / 1e4,
 		MeanMetallic:  math.Round(sumMetal*invTotal*1e4) / 1e4,
 		MeanAO:        math.Round(sumAO*invTotal*1e4) / 1e4,
@@ -575,138 +726,12 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 }
 
 type texelSurface struct {
-	colorLin   [3]float64
-	roughness  float64
-	metallic   float64
-	height     float64
-	detailTone float64 // [-1, 1] relative luminance shift for modulating baked BaseColorMap
-}
-
-func evalPresetTexel(preset ProcTexPreset, u, v, scale float64, seed uint64, baseLin, secLin [3]float64, spec presetSpec) texelSurface {
-	switch preset {
-	case PresetBrushedMetal:
-		px := maxInt(2, int(math.Round(6*scale)))
-		py := maxInt(16, int(math.Round(96*scale)))
-		streaks := periodicFBMAniso(u, v, px, py, 3, seed^0x1111)
-		fine := periodicValueNoiseAniso(u, v, maxInt(4, int(math.Round(12*scale))), maxInt(32, int(math.Round(192*scale))), seed^0x2222)
-		anodize := periodicFBM(u, v, maxInt(2, int(math.Round(4*scale))), 2, seed^0x3333)
-		pat := 0.58*streaks + 0.27*fine + 0.15*anodize
-		col := lerpRGB(scaleRGB(baseLin, 0.88), scaleRGB(baseLin, 1.12), pat)
-		rough := lerpF64(spec.roughMin, spec.roughMax, 1.0-0.65*streaks-0.35*fine)
-		return texelSurface{
-			colorLin:   clampRGB(col),
-			roughness:  rough,
-			metallic:   spec.metallic,
-			height:     0.65*streaks + 0.35*fine,
-			detailTone: (pat - 0.5) * 2.0,
-		}
-
-	case PresetPaintedMetal:
-		peel := periodicFBM(u, v, maxInt(8, int(math.Round(24*scale))), 3, seed^0x4444)
-		macro := periodicFBM(u, v, maxInt(2, int(math.Round(4*scale))), 2, seed^0x5555)
-		col := lerpRGB(scaleRGB(baseLin, 0.93), scaleRGB(baseLin, 1.07), macro)
-		rough := lerpF64(spec.roughMin, spec.roughMax, 0.6*peel+0.4*macro)
-		return texelSurface{
-			colorLin:   clampRGB(col),
-			roughness:  rough,
-			metallic:   spec.metallic,
-			height:     0.55*peel + 0.15*macro,
-			detailTone: (macro - 0.5) * 1.4,
-		}
-
-	case PresetLeather:
-		cellP := maxInt(6, int(math.Round(18*scale)))
-		f1, edge, cellH := periodicVoronoi(u, v, cellP, seed^0x6666)
-		// Rounded pebble dome: high in cell interior, sharp crease along Voronoi edges.
-		pebble := smoothstep(0.0, 0.22, edge) * (1.0 - 0.35*f1)
-		micro := periodicFBM(u, v, maxInt(12, int(math.Round(36*scale))), 3, seed^0x7777)
-		macro := periodicFBM(u, v, maxInt(2, int(math.Round(4*scale))), 2, seed^0x8888)
-		tone := clampF64(0.55*pebble+0.25*cellH+0.20*macro, 0, 1)
-		col := lerpRGB(scaleRGB(baseLin, 0.72), lerpRGB(baseLin, secLin, 0.55), tone)
-		rough := lerpF64(spec.roughMin, spec.roughMax, 1.0-0.6*pebble+0.25*(micro-0.5))
-		return texelSurface{
-			colorLin:   clampRGB(col),
-			roughness:  rough,
-			metallic:   spec.metallic,
-			height:     0.72*pebble + 0.18*micro + 0.10*macro,
-			detailTone: (tone - 0.5) * 2.0,
-		}
-
-	case PresetWood:
-		// Warped periodic wood rings + fine longitudinal grain fibers.
-		warp := periodicFBM(u, v, maxInt(2, int(math.Round(4*scale))), 3, seed^0x9999)
-		ringFreq := float64(maxInt(4, int(math.Round(10*scale))))
-		// Periodic along both U and V: rings run along V with organic U-warping.
-		phase := (u*ringFreq + (warp-0.5)*2.2) * 2.0 * math.Pi
-		ring := 0.5 + 0.5*math.Sin(phase)
-		ring = math.Pow(ring, 1.6) // sharper dark latewood bands
-		fibers := periodicFBMAniso(u, v, maxInt(16, int(math.Round(64*scale))), maxInt(2, int(math.Round(6*scale))), 3, seed^0xaaaa)
-		mixVal := clampF64(0.72*ring+0.28*fibers, 0, 1)
-		col := lerpRGB(secLin, baseLin, mixVal)
-		rough := lerpF64(spec.roughMin, spec.roughMax, 0.65*(1.0-ring)+0.35*fibers)
-		return texelSurface{
-			colorLin:   clampRGB(col),
-			roughness:  rough,
-			metallic:   spec.metallic,
-			height:     0.55*ring + 0.45*fibers,
-			detailTone: (mixVal - 0.5) * 2.0,
-		}
-
-	case PresetFabric:
-		// Plain basket/twill weave: warp along U, weft along V.
-		threads := float64(maxInt(8, int(math.Round(32*scale))))
-		gu := u * threads
-		gv := v * threads
-		iu := int(math.Floor(gu))
-		iv := int(math.Floor(gv))
-		fu := gu - float64(iu)
-		fv := gv - float64(iv)
-
-		warpOver := ((iu + iv) & 1) == 0
-		var threadH, threadMix float64
-		if warpOver {
-			// Warp thread passes over: arched across fu, gentle dip across fv.
-			arch := math.Sin(fu * math.Pi)
-			cross := 0.35 + 0.65*math.Sin(fv*math.Pi)
-			threadH = arch * cross
-			threadMix = 0.0
-		} else {
-			// Weft thread passes over.
-			arch := math.Sin(fv * math.Pi)
-			cross := 0.35 + 0.65*math.Sin(fu*math.Pi)
-			threadH = arch * cross
-			threadMix = 1.0
-		}
-		fuzz := periodicFBM(u, v, maxInt(16, int(math.Round(48*scale))), 3, seed^0xbbbb)
-		col := lerpRGB(baseLin, secLin, 0.35*threadMix+0.45*threadH+0.20*fuzz)
-		rough := lerpF64(spec.roughMin, spec.roughMax, 0.55*(1.0-threadH)+0.45*fuzz)
-		return texelSurface{
-			colorLin:   clampRGB(col),
-			roughness:  rough,
-			metallic:   spec.metallic,
-			height:     0.80*threadH + 0.20*fuzz,
-			detailTone: (threadH - 0.5) * 1.6,
-		}
-
-	default: // PresetStone
-		fbm := periodicFBM(u, v, maxInt(4, int(math.Round(8*scale))), 5, seed^0xcccc)
-		_, crackEdge, cellH := periodicVoronoi(u, v, maxInt(4, int(math.Round(10*scale))), seed^0xdddd)
-		pits := periodicFBM(u, v, maxInt(16, int(math.Round(32*scale))), 3, seed^0xeeee)
-		crack := 1.0 - smoothstep(0.0, 0.08, crackEdge)
-		fleck := smoothstep(0.62, 0.85, cellH*0.5+pits*0.5)
-		col := lerpRGB(scaleRGB(baseLin, 0.78), scaleRGB(baseLin, 1.15), fbm)
-		col = lerpRGB(col, secLin, fleck*0.45)
-		col = scaleRGB(col, 1.0-0.38*crack)
-		height := 0.55*fbm + 0.30*pits - 0.35*crack
-		rough := lerpF64(spec.roughMin, spec.roughMax, 0.50*(1.0-fbm)+0.30*pits+0.20*crack)
-		return texelSurface{
-			colorLin:   clampRGB(col),
-			roughness:  rough,
-			metallic:   spec.metallic,
-			height:     height,
-			detailTone: (fbm - 0.5) * 2.0,
-		}
-	}
+	colorLin    [3]float64
+	emissiveLin [3]float64
+	roughness   float64
+	metallic    float64
+	height      float64
+	detailTone  float64 // [-1, 1] relative luminance shift for modulating baked BaseColorMap
 }
 
 // ApplyProcTexToBuilt assigns res's BaseColor, Normal, and packed ORM textures to every drawable part
@@ -720,7 +745,7 @@ func ApplyProcTexToBuilt(b *scenemodel.Built, res *ProcTexResult, name string, r
 		return errors.New("proctex: nil procedural texture result")
 	}
 	if name == "" {
-		name = string(res.Preset)
+		name = res.Name
 	}
 	sampler := render3d.SamplerLinearClamp()
 	if repeat {
@@ -744,12 +769,25 @@ func ApplyProcTexToBuilt(b *scenemodel.Built, res *ProcTexResult, name string, r
 		Sampler: sampler,
 		Mipmaps: true,
 	}
+	var emisTex *scenemodel.Texture
+	if res.Emissive != nil {
+		emisTex = &scenemodel.Texture{
+			Name:    name + "_emissive",
+			Image:   res.Emissive,
+			Sampler: sampler,
+			Mipmaps: true,
+		}
+	}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			if emisTex != nil {
+				p.Material.EmissiveTexture = emisTex
+				p.Material.Emissive = math3d.Vec3{X: 1, Y: 1, Z: 1}
+			}
 			p.Material.BaseColorTexture = baseTex
 			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 			p.Material.NormalTexture = normTex
@@ -770,8 +808,8 @@ func ApplyProcTexToBuilt(b *scenemodel.Built, res *ProcTexResult, name string, r
 	return nil
 }
 
-// FormatProcTexMaterialYAML returns a standard NSGo Game *.material.yaml referencing the synthesized PBR maps.
-func FormatProcTexMaterialYAML(name, baseColorRel, normalRel, ormRel string, repeat bool) string {
+// FormatProcTexMaterialYAML returns a standard NSGo Game *.material.yaml referencing the synthesized PBR maps; emissiveRel is "" for a material that gives off no light. NSGo Game materials take no height map, so the height map is not referenced.
+func FormatProcTexMaterialYAML(name, baseColorRel, normalRel, ormRel, emissiveRel string, repeat bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "type: material\n")
 	fmt.Fprintf(&b, "version: 1\n")
@@ -789,6 +827,12 @@ func FormatProcTexMaterialYAML(name, baseColorRel, normalRel, ormRel string, rep
 	}
 	if ormRel != "" {
 		fmt.Fprintf(&b, "ormMap: %q\n", ormRel)
+	}
+	if emissiveRel != "" {
+		// A strength makes NSGo Game emit the map at full white; without one the map is multiplied by no emission.
+		fmt.Fprintf(&b, "emissiveMap:\n")
+		fmt.Fprintf(&b, "  texture: %q\n", emissiveRel)
+		fmt.Fprintf(&b, "  strength: 1\n")
 	}
 	if repeat {
 		fmt.Fprintf(&b, "repeat: true\n")

@@ -310,7 +310,7 @@ kiln material [flags] [file.material.yaml]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
-| `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone) |
+| `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
 | `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline CPU path tracer; without anisotropy or depth of field) |
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -preset) |
@@ -324,10 +324,10 @@ kiln material [flags] [file.material.yaml]
 
 ## kiln texture
 
-Synthesize deterministic procedural PBR maps (BaseColor, RNM Normal, packed ORM) and \*.material.yaml, or apply them directly onto a 3D model .glb.
+Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack, or apply them onto a 3D model .glb.
 
 ```sh
-kiln texture [flags] [model-file]
+kiln texture [flags] [file.texture.yaml] [model-file]
 ```
 
 | Flag | Default | Description |
@@ -335,23 +335,23 @@ kiln texture [flags] [model-file]
 | `-ao file` |  | optional input baked AO PNG file |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
 | `-bump float` | `-1` | optional micro-normal bump strength override (>= 0) |
-| `-color #rrggbb` |  | optional hex base color override #rrggbb |
+| `-color #rrggbb` |  | optional hex base color override #rrggbb for a -preset |
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] |
 | `-curvature file` |  | optional input baked curvature PNG file |
 | `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] |
 | `-grime-color #rrggbb` |  | optional hex crevice grime color override #rrggbb |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-maps-dir directory` |  | optional directory to also save standalone PNG maps and \*.material.yaml when exporting a .glb |
-| `-metallic float` | `-1` | optional base metallic factor override in \[0, 1\] |
+| `-metallic float` | `-1` | optional base metallic factor override in \[0, 1\] for a -preset |
 | `-name name` |  | base output name for map files and material (default preset name or model stem) |
 | `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
 | `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb \`file\` when a model input is given |
-| `-preset preset` | `brushed-metal` | procedural surface preset: brushed-metal, painted-metal, leather, wood, fabric, stone |
+| `-preset preset` | `brushed-metal` | procedural surface preset used without a \*.texture.yaml: brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon |
 | `-preview file` |  | optional studio PBR preview PNG file |
-| `-roughness min,max` |  | optional roughness min,max range override in \[0, 1\] |
+| `-roughness min,max` |  | optional roughness min,max range override in \[0, 1\] for a -preset |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0) |
 | `-seed seed` |  | deterministic random seed |
-| `-size N` | `512` | texture size N in texels (power of two in 64..2048) |
+| `-size N` | `512` | texture size N in texels (power of two in 64..2048; a \*.texture.yaml's size when not given) |
 | `-wear-color #rrggbb` |  | optional hex secondary/wear color override #rrggbb |
 
 ## kiln batch
@@ -415,7 +415,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
 | `-material-color #rrggbb` |  | optional hex base color override #rrggbb (needs -material-preset) |
-| `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone) |
+| `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
 | `-material-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -material-preset) |
 | `-material-seed seed` |  | procedural material random seed (needs -material-preset) |
 | `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
@@ -871,10 +871,10 @@ No flags.
 
 ## kiln schema
 
-Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml or \*.reference.yaml.
+Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml or \*.texture.yaml.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|scene|material|animation|cutscene]
+kiln schema [cad|sculpt|assembly|reference|texture|scene|material|animation|cutscene]
 ```
 
 No flags.
@@ -884,7 +884,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|scene|material|animation|cutscene]
+kiln spec [cad|sculpt|assembly|reference|texture|scene|material|animation|cutscene]
 ```
 
 No flags.

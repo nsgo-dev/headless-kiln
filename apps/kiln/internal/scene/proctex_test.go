@@ -15,8 +15,8 @@ func imageSHA256(img *image.NRGBA) [32]byte {
 
 func TestSynthesizeProcTexAllPresetsDeterministic(t *testing.T) {
 	presets := ProcTexPresets()
-	if len(presets) != 6 {
-		t.Fatalf("expected 6 presets, got %d: %v", len(presets), presets)
+	if len(presets) != 13 {
+		t.Fatalf("expected 13 presets, got %d: %v", len(presets), presets)
 	}
 
 	seenBase := make(map[[32]byte]string, len(presets))

@@ -1,0 +1,703 @@
+package scene
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// TextureDoc is a *.texture.yaml procedural material: base surface values and an ordered stack of pattern layers, each a scalar field that may paint the material's channels and feed later layers' masks and sums.
+type TextureDoc struct {
+	Version   int            `yaml:"version"`
+	Name      string         `yaml:"name,omitempty"`
+	Size      int            `yaml:"size,omitempty"`
+	Seed      int64          `yaml:"seed,omitempty"`
+	Color     string         `yaml:"color,omitempty"`
+	Roughness *float64       `yaml:"roughness,omitempty"`
+	Metallic  float64        `yaml:"metallic,omitempty"`
+	Emissive  string         `yaml:"emissive,omitempty"`
+	Bump      *float64       `yaml:"bump,omitempty"`
+	Occlusion float64        `yaml:"occlusion,omitempty"`
+	Tone      string         `yaml:"tone,omitempty"`
+	Wear      *TextureWear   `yaml:"wear,omitempty"`
+	Grime     *TextureGrime  `yaml:"grime,omitempty"`
+	Layers    []TextureLayer `yaml:"layers"`
+}
+
+// TextureWear is the convex-edge wear a baked curvature map drives.
+type TextureWear struct {
+	Color     string   `yaml:"color,omitempty"`
+	Roughness *float64 `yaml:"roughness,omitempty"`
+	Metallic  *float64 `yaml:"metallic,omitempty"`
+	Amount    float64  `yaml:"amount,omitempty"`
+	Chip      bool     `yaml:"chip,omitempty"`
+}
+
+// TextureGrime is the crevice dirt a baked AO or curvature map drives.
+type TextureGrime struct {
+	Color  string  `yaml:"color,omitempty"`
+	Amount float64 `yaml:"amount,omitempty"`
+}
+
+// TextureLayer is one pattern of a texture stack.
+type TextureLayer struct {
+	Name       string      `yaml:"name,omitempty"`
+	Pattern    string      `yaml:"pattern"`
+	Period     *TexPair    `yaml:"period,omitempty"`
+	Octaves    int         `yaml:"octaves,omitempty"`
+	Seed       *int64      `yaml:"seed,omitempty"`
+	Output     string      `yaml:"output,omitempty"`
+	Offset     *float64    `yaml:"offset,omitempty"`
+	Gap        *float64    `yaml:"gap,omitempty"`
+	Bevel      *float64    `yaml:"bevel,omitempty"`
+	Jitter     *float64    `yaml:"jitter,omitempty"`
+	Count      int         `yaml:"count,omitempty"`
+	Length     *float64    `yaml:"length,omitempty"`
+	Width      *float64    `yaml:"width,omitempty"`
+	Angle      float64     `yaml:"angle,omitempty"`
+	Wave       string      `yaml:"wave,omitempty"`
+	Of         []string    `yaml:"of,omitempty"`
+	Weights    []float64   `yaml:"weights,omitempty"`
+	Bias       float64     `yaml:"bias,omitempty"`
+	Warp       string      `yaml:"warp,omitempty"`
+	WarpAmount *float64    `yaml:"warpAmount,omitempty"`
+	Levels     *[2]float64 `yaml:"levels,omitempty"`
+	Pow        float64     `yaml:"pow,omitempty"`
+	Steps      int         `yaml:"steps,omitempty"`
+	Invert     bool        `yaml:"invert,omitempty"`
+	Mask       string      `yaml:"mask,omitempty"`
+	Opacity    *float64    `yaml:"opacity,omitempty"`
+	Blend      string      `yaml:"blend,omitempty"`
+	Color      TexColors   `yaml:"color,omitempty"`
+	Roughness  TexValues   `yaml:"roughness,omitempty"`
+	Metallic   TexValues   `yaml:"metallic,omitempty"`
+	Height     float64     `yaml:"height,omitempty"`
+	Emissive   TexColors   `yaml:"emissive,omitempty"`
+
+	// floor is the smallest period each axis keeps under a scale below 1; built-in presets set it so their patterns keep their historical frequencies.
+	floor [2]int
+	// colorLin replaces Color with linear stops; built-in presets derive them from their sRGB colours exactly as before the layer stack.
+	colorLin [][3]float64
+}
+
+// TexPair is a period: one count for both axes, or [u, v].
+type TexPair [2]int
+
+// UnmarshalYAML accepts an integer or a list of two integers.
+func (p *TexPair) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		var v int
+		if err := n.Decode(&v); err != nil {
+			return err
+		}
+		*p = TexPair{v, v}
+		return nil
+	}
+	var v [2]int
+	if err := n.Decode(&v); err != nil {
+		return err
+	}
+	*p = TexPair(v)
+	return nil
+}
+
+// TexValues is one value painted where the layer's field is high, or a ramp of values the field selects from.
+type TexValues []float64
+
+// UnmarshalYAML accepts a number or a list of numbers.
+func (t *TexValues) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		var v float64
+		if err := n.Decode(&v); err != nil {
+			return err
+		}
+		*t = TexValues{v}
+		return nil
+	}
+	var v []float64
+	if err := n.Decode(&v); err != nil {
+		return err
+	}
+	*t = v
+	return nil
+}
+
+// TexColors is one colour painted where the layer's field is high, or a ramp of colours the field selects from.
+type TexColors []string
+
+// UnmarshalYAML accepts a colour or a list of colours.
+func (t *TexColors) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		*t = TexColors{n.Value}
+		return nil
+	}
+	var v []string
+	if err := n.Decode(&v); err != nil {
+		return err
+	}
+	*t = v
+	return nil
+}
+
+type texPattern uint8
+
+const (
+	patNoise texPattern = iota
+	patFBM
+	patVoronoi
+	patBricks
+	patTiles
+	patPlanks
+	patStripes
+	patGradient
+	patScratches
+	patWeave
+	patSum
+	patProduct
+)
+
+// texPatternNames are the pattern names in texPattern order; texPatternAliases maps the alternative names.
+var (
+	texPatternNames   = []string{"noise", "fbm", "voronoi", "bricks", "tiles", "planks", "stripes", "gradient", "scratches", "weave", "sum", "product"}
+	texPatternAliases = map[string]texPattern{"cells": patVoronoi}
+)
+
+// texOutputs are the outputs each pattern offers, the first being its default.
+var texOutputs = map[texPattern][]string{
+	patVoronoi: {"f1", "edge", "cell"},
+	patBricks:  {"height", "mask", "cell", "edge"},
+	patTiles:   {"height", "mask", "cell", "edge"},
+	patPlanks:  {"height", "mask", "cell", "edge"},
+	patWeave:   {"height", "weft"},
+}
+
+// Derived fields read the stack's height as the layers before the reading layer leave it.
+const (
+	refNone      = math.MinInt32
+	refHeight    = -1
+	refSlope     = -2
+	refCurvature = -3
+	refCavity    = -4
+)
+
+var texDerivedNames = map[string]int{"height": refHeight, "slope": refSlope, "curvature": refCurvature, "cavity": refCavity}
+
+var texWaves = []string{"sine", "triangle", "saw", "square"}
+
+const (
+	blendMix = iota
+	blendMultiply
+	blendAdd
+	blendScreen
+	blendOverlay
+)
+
+var texBlends = []string{"mix", "multiply", "add", "screen", "overlay"}
+
+// maxTextureLayers bounds a stack so one file cannot ask for unbounded per-texel work.
+const maxTextureLayers = 64
+
+// TextureStack is a validated layer stack ready to synthesize: a parsed *.texture.yaml or a built-in preset.
+type TextureStack struct {
+	// Name is the document's name, or the preset's.
+	Name string
+	// Size is the document's texture size, 0 when it leaves it to the caller.
+	Size int
+	// Seed is the document's seed, added to the caller's.
+	Seed int64
+
+	baseColor [3]float64 // linear
+	baseRough float64
+	baseMetal float64
+	baseEmis  [3]float64 // linear
+	occlusion float64
+	tone      int
+	toneGain  float64
+	spec      presetSpec
+	layers    []texLayer
+	stages    []int // first layer of each stage after the first
+	emissive  bool
+}
+
+type texLayer struct {
+	name      string
+	kind      texPattern
+	period    [2]int
+	floor     [2]int
+	octaves   int
+	count     int
+	steps     int
+	seed      uint64
+	output    int
+	offset    float64
+	gap       float64
+	bevel     float64
+	jitter    float64
+	length    float64
+	width     float64
+	angle     float64
+	wave      int
+	of        []int
+	weights   []float64
+	bias      float64
+	warp      int
+	warpAmt   float64
+	hasLevels bool
+	levels    [2]float64
+	pow       float64
+	invert    bool
+	mask      int
+	opacity   float64
+	blend     int
+	color     [][3]float64
+	rough     []float64
+	metal     []float64
+	height    float64
+	emissive  [][3]float64
+	stage     int
+	src       int // index of the first layer sharing this layer's generator, whose outputs it reuses
+}
+
+func (l *texLayer) writes() bool {
+	return len(l.color) > 0 || len(l.rough) > 0 || len(l.metal) > 0 || l.height != 0 || len(l.emissive) > 0
+}
+
+// ParseTexture strictly decodes and validates a *.texture.yaml document.
+func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
+	var doc TextureDoc
+	if ds := decodeStrict(path, "texture", data, &doc); ds != nil {
+		return nil, ds
+	}
+	var root yaml.Node
+	_ = yaml.Unmarshal(data, &root)
+	layerLine := func(i int, key string) (int, int) {
+		if len(root.Content) == 0 {
+			return 0, 0
+		}
+		top := root.Content[0]
+		for k := 0; k+1 < len(top.Content); k += 2 {
+			if top.Content[k].Value != "layers" || top.Content[k+1].Kind != yaml.SequenceNode || i >= len(top.Content[k+1].Content) {
+				continue
+			}
+			item := top.Content[k+1].Content[i]
+			for j := 0; key != "" && j+1 < len(item.Content); j += 2 {
+				if item.Content[j].Value == key {
+					return item.Content[j].Line, item.Content[j].Column
+				}
+			}
+			return item.Line, item.Column
+		}
+		return 0, 0
+	}
+	st, errs := compileTexture(doc)
+	var ds []diag.Diagnostic
+	for _, e := range errs {
+		d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: path, Field: e.field, Message: e.msg, Fix: e.fix}
+		if e.layer >= 0 {
+			d.Line, d.Column = layerLine(e.layer, e.key)
+		}
+		ds = append(ds, d)
+	}
+	if len(ds) > 0 {
+		diag.Sort(ds)
+		return nil, ds
+	}
+	return st, nil
+}
+
+type texErr struct {
+	layer      int
+	key, field string
+	msg, fix   string
+}
+
+func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
+	var errs []texErr
+	top := func(field, msg, fix string) {
+		errs = append(errs, texErr{layer: -1, field: field, msg: msg, fix: fix})
+	}
+	if doc.Version != 1 {
+		top("version", fmt.Sprintf("texture version must be 1, got %d", doc.Version), "set version: 1")
+	}
+	if doc.Size != 0 && !IsValidBakeSize(doc.Size) {
+		top("size", fmt.Sprintf("size must be a power of two in 64..2048, got %d", doc.Size), "use 64, 128, 256, 512, 1024 or 2048")
+	}
+	color := func(field, s string, def [3]float64) [3]float64 {
+		if s == "" {
+			return def
+		}
+		c, err := ParseHexColorRGB(s)
+		if err != nil {
+			top(field, err.Error(), "use a CSS hex colour like '#8a3b2a'")
+			return def
+		}
+		return c
+	}
+	unit := func(field string, v float64) float64 {
+		if math.IsNaN(v) || v < 0 || v > 1 {
+			top(field, fmt.Sprintf("%s must be in [0, 1], got %v", field, v), "set a value from 0 to 1")
+			return clampF64(v, 0, 1)
+		}
+		return v
+	}
+	st := &TextureStack{Name: doc.Name, Size: doc.Size, Seed: doc.Seed, tone: refNone, toneGain: 2}
+	st.baseColor = srgbVecToLinear(color("color", doc.Color, [3]float64{0.5, 0.5, 0.5}))
+	st.baseRough = 0.5
+	if doc.Roughness != nil {
+		st.baseRough = unit("roughness", *doc.Roughness)
+	}
+	st.baseMetal = unit("metallic", doc.Metallic)
+	if doc.Emissive != "" {
+		st.baseEmis = srgbVecToLinear(color("emissive", doc.Emissive, [3]float64{}))
+		st.emissive = st.baseEmis != [3]float64{}
+	}
+	st.occlusion = unit("occlusion", doc.Occlusion)
+	st.spec = presetSpec{bumpStrength: 1, wearRoughness: 0.3, grimeColor: [3]float64{0.15, 0.13, 0.11}, secondaryColor: [3]float64{0.75, 0.75, 0.75}}
+	if doc.Bump != nil {
+		if b := *doc.Bump; math.IsNaN(b) || math.IsInf(b, 0) || b < 0 {
+			top("bump", fmt.Sprintf("bump must be non-negative, got %v", b), "set bump >= 0")
+		} else {
+			st.spec.bumpStrength = b
+		}
+	}
+	if w := doc.Wear; w != nil {
+		st.spec.secondaryColor = color("wear.color", w.Color, st.spec.secondaryColor)
+		if w.Roughness != nil {
+			st.spec.wearRoughness = unit("wear.roughness", *w.Roughness)
+		}
+		st.spec.wearMetallic = st.baseMetal
+		if w.Metallic != nil {
+			st.spec.wearMetallic = unit("wear.metallic", *w.Metallic)
+		}
+		st.spec.edgeWear = unit("wear.amount", w.Amount)
+		st.spec.chip = w.Chip
+	}
+	if g := doc.Grime; g != nil {
+		st.spec.grimeColor = color("grime.color", g.Color, st.spec.grimeColor)
+		st.spec.creviceGrime = unit("grime.amount", g.Amount)
+	}
+	if len(doc.Layers) == 0 {
+		top("layers", "a texture needs at least one layer", "add a layer such as {pattern: fbm, color: ['#404040', '#c0c0c0']}")
+	}
+	if len(doc.Layers) > maxTextureLayers {
+		top("layers", fmt.Sprintf("a texture has at most %d layers, got %d", maxTextureLayers, len(doc.Layers)), "merge layers")
+	}
+	names := map[string]int{}
+	for i := range doc.Layers {
+		l, lerrs := compileLayer(i, &doc.Layers[i], names)
+		errs = append(errs, lerrs...)
+		if doc.Layers[i].Name != "" {
+			names[doc.Layers[i].Name] = i
+		}
+		st.layers = append(st.layers, l)
+		if len(l.emissive) > 0 {
+			st.emissive = true
+		}
+	}
+	if doc.Tone != "" {
+		if i, ok := names[doc.Tone]; ok {
+			st.tone = i
+		} else {
+			top("tone", fmt.Sprintf("tone %q names no layer", doc.Tone), "name a layer whose field shades a -basecolor input")
+		}
+	}
+	if len(errs) > 0 {
+		return nil, errs
+	}
+	st.finish()
+	return st, nil
+}
+
+func compileLayer(i int, d *TextureLayer, names map[string]int) (texLayer, []texErr) {
+	var errs []texErr
+	fail := func(key, msg, fix string) {
+		field := fmt.Sprintf("layers[%d]", i)
+		if key != "" {
+			field += "." + key
+		}
+		errs = append(errs, texErr{layer: i, key: key, field: field, msg: msg, fix: fix})
+	}
+	l := texLayer{warp: refNone, mask: refNone, opacity: 1, src: i, floor: d.floor}
+	pat := strings.ToLower(strings.TrimSpace(d.Pattern))
+	if k := slices.Index(texPatternNames, pat); k >= 0 {
+		l.kind = texPattern(k)
+	} else if k, ok := texPatternAliases[pat]; ok {
+		l.kind = k
+	} else {
+		fail("pattern", fmt.Sprintf("unknown pattern %q", d.Pattern), "use one of: "+strings.Join(texPatternNames, ", "))
+		return l, errs
+	}
+	if d.Name != "" {
+		l.name = d.Name
+		if _, ok := texDerivedNames[d.Name]; ok {
+			fail("name", fmt.Sprintf("%q is a derived field and cannot name a layer", d.Name), "rename the layer")
+		} else if _, dup := names[d.Name]; dup {
+			fail("name", fmt.Sprintf("layer name %q is used twice", d.Name), "give each layer its own name")
+		}
+	}
+	ref := func(key, name string) int {
+		if r, ok := texDerivedNames[name]; ok {
+			return r
+		}
+		if j, ok := names[name]; ok {
+			return j
+		}
+		fail(key, fmt.Sprintf("%s %q names no earlier layer", key, name), "name a layer above this one, or height, slope, curvature or cavity")
+		return refNone
+	}
+	finite := func(key string, v float64) float64 {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			fail(key, fmt.Sprintf("%s must be finite", key), "set a number")
+			return 0
+		}
+		return v
+	}
+	frac := func(key string, p *float64, def float64) float64 {
+		if p == nil {
+			return def
+		}
+		if math.IsNaN(*p) || *p < 0 || *p > 1 {
+			fail(key, fmt.Sprintf("%s must be in [0, 1], got %v", key, *p), "set a value from 0 to 1")
+			return def
+		}
+		return *p
+	}
+
+	// Pattern parameters.
+	defPeriod := map[texPattern]TexPair{patBricks: {4, 8}, patTiles: {4, 4}, patPlanks: {2, 6}, patStripes: {8, 0}, patGradient: {4, 4}, patScratches: {4, 4}, patWeave: {32, 32}}
+	period, ok := defPeriod[l.kind]
+	if !ok {
+		period = TexPair{8, 8}
+	}
+	if d.Period != nil {
+		period = *d.Period
+	}
+	l.period = period
+	minP := 1
+	if l.kind == patStripes {
+		minP = 0
+	}
+	if l.kind != patSum && l.kind != patProduct {
+		if period[0] < minP || period[1] < minP || period[0] > 1024 || period[1] > 1024 || period[0]+period[1] == 0 {
+			fail("period", fmt.Sprintf("period must be whole counts in %d..1024, got %v", minP, [2]int(period)), "set period: 8 or [u, v]")
+		}
+		if (l.kind == patVoronoi || l.kind == patWeave) && period[0] != period[1] {
+			fail("period", fmt.Sprintf("%s takes one period for both axes, got %v", pat, [2]int(period)), "set period to one number")
+		}
+	}
+	l.octaves = 4
+	if d.Octaves != 0 {
+		if d.Octaves < 1 || d.Octaves > 8 {
+			fail("octaves", fmt.Sprintf("octaves must be in 1..8, got %d", d.Octaves), "set octaves from 1 to 8")
+		} else {
+			l.octaves = d.Octaves
+		}
+	}
+	seed := int64(0)
+	if d.Seed != nil {
+		seed = *d.Seed
+	}
+	l.seed = uint64(seed)
+	if outs := texOutputs[l.kind]; d.Output != "" {
+		if k := slices.Index(outs, d.Output); k >= 0 {
+			l.output = k
+		} else if outs == nil {
+			fail("output", fmt.Sprintf("pattern %s has one output; output %q does not apply", pat, d.Output), "remove output")
+		} else {
+			fail("output", fmt.Sprintf("pattern %s has no output %q", pat, d.Output), "use one of: "+strings.Join(outs, ", "))
+		}
+	}
+	switch l.kind {
+	case patBricks:
+		l.offset = frac("offset", d.Offset, 0.5)
+	case patTiles:
+		l.offset = frac("offset", d.Offset, 0)
+	}
+	gapDef, jitterDef, widthDef := 0.0, 0.0, 0.02
+	switch l.kind {
+	case patBricks, patTiles:
+		gapDef = 0.05
+	case patPlanks:
+		gapDef = 0.03
+	case patScratches:
+		jitterDef = 1
+	case patStripes:
+		widthDef = 0.5
+	}
+	l.gap = frac("gap", d.Gap, gapDef)
+	l.bevel = frac("bevel", d.Bevel, 0.1)
+	l.jitter = frac("jitter", d.Jitter, jitterDef)
+	l.count = 3
+	if d.Count != 0 {
+		if d.Count < 1 || d.Count > 16 {
+			fail("count", fmt.Sprintf("count must be in 1..16, got %d", d.Count), "set count from 1 to 16")
+		} else {
+			l.count = d.Count
+		}
+	}
+	l.length = 0.8
+	if d.Length != nil {
+		if math.IsNaN(*d.Length) || *d.Length <= 0 || *d.Length > 1 {
+			fail("length", fmt.Sprintf("length must be in (0, 1], got %v", *d.Length), "set a cell fraction up to 1")
+		} else {
+			l.length = *d.Length
+		}
+	}
+	l.width = widthDef
+	if d.Width != nil {
+		if math.IsNaN(*d.Width) || *d.Width <= 0 || *d.Width > 1 {
+			fail("width", fmt.Sprintf("width must be in (0, 1], got %v", *d.Width), "set a cell fraction up to 1")
+		} else {
+			l.width = *d.Width
+		}
+	}
+	l.angle = finite("angle", d.Angle)
+	if d.Wave != "" {
+		if k := slices.Index(texWaves, d.Wave); k >= 0 {
+			l.wave = k
+		} else {
+			fail("wave", fmt.Sprintf("unknown wave %q", d.Wave), "use one of: "+strings.Join(texWaves, ", "))
+		}
+	}
+	if l.kind == patSum || l.kind == patProduct {
+		if len(d.Of) == 0 {
+			fail("of", pat+" needs of: the layers it combines", "list earlier layer names in of")
+		}
+		for _, n := range d.Of {
+			l.of = append(l.of, ref("of", n))
+		}
+		if l.kind == patSum {
+			switch {
+			case len(d.Weights) == 0:
+				for range d.Of {
+					l.weights = append(l.weights, 1)
+				}
+			case len(d.Weights) != len(d.Of):
+				fail("weights", fmt.Sprintf("weights has %d values for %d layers in of", len(d.Weights), len(d.Of)), "give one weight per layer, or none")
+			default:
+				for _, w := range d.Weights {
+					l.weights = append(l.weights, finite("weights", w))
+				}
+			}
+			l.bias = finite("bias", d.Bias)
+		}
+	} else if len(d.Of) > 0 || len(d.Weights) > 0 {
+		fail("of", "of and weights apply to sum and product", "remove them or use pattern: sum")
+	}
+	if d.Warp != "" {
+		l.warp = ref("warp", d.Warp)
+		l.warpAmt = 1
+		if d.WarpAmount != nil {
+			l.warpAmt = finite("warpAmount", *d.WarpAmount)
+		}
+	}
+
+	// Shaping.
+	if d.Levels != nil {
+		l.hasLevels = true
+		l.levels = [2]float64{finite("levels", d.Levels[0]), finite("levels", d.Levels[1])}
+		if l.levels[0] > l.levels[1] {
+			fail("levels", fmt.Sprintf("levels %v must not decrease", l.levels), "write [low, high]")
+		}
+	}
+	if d.Pow != 0 {
+		if math.IsNaN(d.Pow) || d.Pow < 0 || math.IsInf(d.Pow, 0) {
+			fail("pow", fmt.Sprintf("pow must be positive, got %v", d.Pow), "set pow > 0")
+		} else {
+			l.pow = d.Pow
+		}
+	}
+	if d.Steps != 0 {
+		if d.Steps < 2 || d.Steps > 64 {
+			fail("steps", fmt.Sprintf("steps must be in 2..64, got %d", d.Steps), "set steps from 2 to 64")
+		} else {
+			l.steps = d.Steps
+		}
+	}
+	l.invert = d.Invert
+
+	// Channels.
+	if d.Mask != "" {
+		l.mask = ref("mask", d.Mask)
+	}
+	l.opacity = frac("opacity", d.Opacity, 1)
+	if d.Blend != "" {
+		if k := slices.Index(texBlends, d.Blend); k >= 0 {
+			l.blend = k
+		} else {
+			fail("blend", fmt.Sprintf("unknown blend %q", d.Blend), "use one of: "+strings.Join(texBlends, ", "))
+		}
+	}
+	colors := func(key string, cs []string) [][3]float64 {
+		var out [][3]float64
+		for _, s := range cs {
+			c, err := ParseHexColorRGB(s)
+			if err != nil {
+				fail(key, err.Error(), "use CSS hex colours like '#8a3b2a'")
+				continue
+			}
+			out = append(out, srgbVecToLinear(c))
+		}
+		return out
+	}
+	l.color = colors("color", d.Color)
+	if d.colorLin != nil {
+		l.color = d.colorLin
+	}
+	l.emissive = colors("emissive", d.Emissive)
+	units := func(key string, vs []float64) []float64 {
+		for _, v := range vs {
+			if math.IsNaN(v) || v < 0 || v > 1 {
+				fail(key, fmt.Sprintf("%s values must be in [0, 1], got %v", key, v), "set values from 0 to 1")
+			}
+		}
+		return vs
+	}
+	l.rough = units("roughness", d.Roughness)
+	l.metal = units("metallic", d.Metallic)
+	l.height = finite("height", d.Height)
+	return l, errs
+}
+
+// finish assigns stages and shared generators.
+func (st *TextureStack) finish() {
+	dirty := false
+	stage := 0
+	st.stages = nil
+	for i := range st.layers {
+		l := &st.layers[i]
+		derived := l.mask < 0 && l.mask != refNone || l.warp < 0 && l.warp != refNone
+		for _, r := range l.of {
+			derived = derived || r < 0
+		}
+		if derived && dirty {
+			stage++
+			st.stages = append(st.stages, i)
+			dirty = false
+		}
+		l.stage = stage
+		if l.height != 0 {
+			dirty = true
+		}
+		l.src = i
+		for j := 0; j < i; j++ {
+			if sameGenerator(&st.layers[j], l) {
+				l.src = st.layers[j].src
+				break
+			}
+		}
+	}
+}
+
+// sameGenerator reports whether a and b evaluate the same generator, so b reuses a's outputs.
+func sameGenerator(a, b *texLayer) bool {
+	if a.kind != b.kind || a.kind == patSum || a.kind == patProduct || a.period != b.period || a.floor != b.floor || a.seed != b.seed || a.warp != b.warp || a.warpAmt != b.warpAmt || a.stage != b.stage {
+		return false
+	}
+	return a.octaves == b.octaves && a.offset == b.offset && a.gap == b.gap && a.bevel == b.bevel && a.jitter == b.jitter && a.count == b.count && a.length == b.length && a.width == b.width && a.angle == b.angle && a.wave == b.wave
+}
