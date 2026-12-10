@@ -211,10 +211,8 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				outBytes = buf.Bytes()
 			}
-			if paint.GLBMaterialNames != nil {
-				if outBytes, err = scene.RenameGLBMaterials(outBytes, paint.GLBMaterialNames); err != nil {
-					return err
-				}
+			if outBytes, err = scene.NameGLBMaterials(outBytes, sc.MaterialNames); err != nil {
+				return err
 			}
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)

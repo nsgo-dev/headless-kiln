@@ -202,6 +202,7 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyPart.conformOffset":    {Doc: ">=0 clearance; needs conformTo"},
 	"AssemblyPart.transferSkinFrom": {Doc: "earlier rigged part to copy skin weights from; not with attachTo"},
 	"AssemblyPart.referenceOnly":    {Doc: "use for conformTo/transferSkinFrom only, not exported"},
+	"AssemblyPart.mergeByMaterial":  {Default: "true", Doc: "cad only: one mesh per material, dropping static sub-part nodes"},
 	"AssemblyPart.params":           {Doc: "cad only: values for the file's top-level params, in its units"},
 	"AssemblyPart.build":            {Doc: "sculpt only: kiln sculpt flags"},
 	"AssemblyBuild":                 {Doc: "kiln sculpt's flags of the same names; unset keeps its defaults."},

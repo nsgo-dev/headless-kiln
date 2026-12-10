@@ -87,7 +87,7 @@ primitives:
 
 // TestSculptAOAndORMGLB verifies baking BaseColor, Normal, AO, and ORM maps onto
 // one shared UV atlas, embedding a single shared ORM PNG for OcclusionTexture and
-// MetallicRoughnessTexture, deterministic .glb bytes, and complete -json reporting.
+// MetallicRoughnessTexture on one merged material, deterministic .glb bytes, and complete -json reporting.
 func TestSculptAOAndORMGLB(t *testing.T) {
 	dir := t.TempDir()
 	glb1 := filepath.Join(dir, "totem1.glb")
@@ -129,8 +129,9 @@ func TestSculptAOAndORMGLB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gdoc.Materials) != 2 {
-		t.Fatalf("expected 2 materials, got %d", len(gdoc.Materials))
+	// Every map bakes into the one atlas, so the sculpt's two materials draw alike and merge into one, named after the sculpt.
+	if len(gdoc.Materials) != 1 || gdoc.Materials[0].Name != "totem" || len(gdoc.Meshes) != 1 || len(gdoc.Meshes[0].Primitives) != 1 {
+		t.Fatalf("got %d materials (%v) and %d meshes, want one material named totem on one primitive", len(gdoc.Materials), gdoc.Materials, len(gdoc.Meshes))
 	}
 	for _, m := range gdoc.Materials {
 		if m.BaseColorTexture == nil || m.NormalTexture == nil || m.OcclusionTexture == nil || m.MetallicRoughnessTexture == nil {
