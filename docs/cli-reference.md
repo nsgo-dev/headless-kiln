@@ -36,6 +36,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace) |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
@@ -106,6 +107,7 @@ kiln frames [flags] <scene.yaml>
 | `-bounds` |  | overlay world-space AABB wireframes around every visible drawable object |
 | `-cam-pos x,y,z` |  | free camera world position x,y,z in metres aimed at -look-at or the scene center; excludes -camera, -view and -orbit |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace) |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
@@ -475,6 +477,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | --- | --- | --- |
 | `-bend axis:degrees` |  | bend geometry into an arc along axis:degrees (e.g. y:45) |
 | `-center` |  | center world-space geometry at X=0, Z=0 (and Y=0 unless -ground) |
+| `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, or decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64); every hull keeps at most 256 corners |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) (excludes -target-tris and -lods) |
 | `-ground` |  | shift world-space geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -541,6 +544,7 @@ kiln cad [flags] <file.cad.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center` |  | center assembly at X=0, Z=0 (and Y=0 unless -ground) |
+| `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, or decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64); every hull keeps at most 256 corners |
 | `-critique` |  | emit craftsmanship warnings for intersecting parts, near-gaps and thin walls |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift assembly vertically so minY == 0 |
@@ -811,6 +815,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-anim-contacts` |  | with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself |
 | `-budget preset` |  | game-asset budget preset: mobile (5k tris, 2 mats, 64 bones, UV), desktop (30k, 8, 128, UV) or hero (100k, 16, 256, UV) |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-collider-tolerance metres` |  | how far, in metres, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side) |
 | `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |

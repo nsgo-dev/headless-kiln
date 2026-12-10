@@ -65,6 +65,9 @@ type Scene struct {
 	// sculptShellCarrier is whether the vertex colours of a sculpt built by BuildSculptShellScene still carry its surface tags, and sculptShellTags, once PaintSculpt has taken them out, each part's tags, one per vertex (sculpt_shell.go).
 	sculptShellCarrier bool
 	sculptShellTags    [][]int32
+
+	// colliders are the collision nodes of the scene's models (colliders.go).
+	colliders []ModelCollider
 }
 
 // LoadOptions configures Load.
@@ -167,6 +170,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 		return ds, ErrNotBuilt
 	}
 	ds = append(ds, s.checkModels()...)
+	s.separateColliders()
 	return ds, nil
 }
 

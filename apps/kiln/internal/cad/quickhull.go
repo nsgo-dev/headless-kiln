@@ -239,3 +239,6 @@ func axisOf(p Vec3, axis int) float64 {
 	}
 	return p.Z
 }
+
+// ConvexHullTriangles returns the convex hull of pts as triangles of indices into pts, wound counterclockwise seen from outside, by the same double-precision quickhull as Hull. It fails when the points span no volume.
+func ConvexHullTriangles(pts []Vec3) ([][3]int, error) { return quickHull(pts) }

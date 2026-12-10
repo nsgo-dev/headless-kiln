@@ -1531,6 +1531,32 @@ kiln inspect bracket.cad.yaml -print fdm -print-heatmap out/bracket-print.png -j
 - `check` makes an error of an open mesh, a too-small hole, a too-thin pin or wall, a clearance under the limit and a model larger than the build volume, and a warning of supports and too-long bridges, whose fix names the orientation that needs less support.
 - `-print-heatmap` renders the model at its print orientation from above and below, red where it needs support, orange on too-long bridges, blue on thin walls, magenta on thin pins and cyan in small holes.
 
+### Game collision
+
+`-collision` on `kiln mesh` and `kiln cad` fits colliders to the visible meshes and writes them into the `.glb` as collision-only nodes with the Godot-style names NSGo Game's glTF loader reads (`gltf.ParseNodeCollider`), so `physics3d.BuildGLTFColliders` builds them without a sidecar:
+
+```sh
+kiln cad  cup.cad.yaml -collision decompose -o out/cup.glb
+kiln render out/cup.glb -colliders -o out/cup-colliders.png
+kiln check out/cup.glb
+```
+
+| Mode | Node | Fit |
+| --- | --- | --- |
+| `hull` | `<name>-convcolonly` | One convex hull of every vertex. |
+| `box` | `<name>-boxcolonly` | The smallest of the world-aligned, principal-axis and face-aligned boxes. |
+| `capsule` | `<name>-capsulecolonly` | Along the box's longest side, the smallest circle round the section, long enough that the ends stay inside the caps. |
+| `decompose[:N]` | `<name>-convcolonly.001` ... | Up to `N` convex pieces (32 by default, at most 64). |
+
+- `decompose` voxelizes the mesh and splits it with axis-aligned planes, worst piece first, at the plane that leaves the least empty space in the two hulls, until no piece wastes more than 1% of the mesh's volume; touching pieces whose joint hull would stay under that are merged back. Each piece is the exact hull of the mesh clipped to its box, so a convex part stays one piece and the bracket above two. The result is the same on every run of one `GOARCH`.
+- A hull keeps at most 256 corners, `physics3d.MaxHullVertices`, chosen farthest first.
+- Box and capsule nodes carry their centre and turn in the node's translation and rotation, which is how the loader fits a body to them; convex nodes are in model space.
+- NSGo Game makes static bodies of these nodes and a static triangle mesh of a convex one; a scene's `collider3d` component is still what gives a scene object physics.
+- `render -colliders` draws every collider node's edges, green, or amber for a trigger, dimmed where the model hides them. The nodes are never drawn otherwise, so a file renders as it did without them.
+- `check` on a model with collider nodes voxelizes the mesh and the colliders at 96 cells along the longest side and reports how much of the mesh they cover, the volume they add outside it and how far they reach past it. A collider wholly outside the mesh is an error, one reaching past it by more than `-collider-tolerance` (5% of the longest side unless set) a warning, and covering less than 95% of the mesh a warning. Colliders are measured at the rest pose.
+
+The cup above, 0.084 m³ of wall round a hollow: one hull adds 2.6 times its volume, 8 pieces 1.4 times, 16 pieces 41% and the default 32, which stops at 29, 13%, none of it more than 1.5 cm from the wall.
+
 ### Baking high-poly detail to low-poly PBR maps
 
 `kiln bakemaps` projects any high-poly mesh (`*.cad.yaml`, `*.sculpt.yaml`, `*.scene.yaml`, `.glb`, `.gltf`, `.obj`, or `.stl`) onto a low-poly target mesh via a BVH-accelerated cage ray tracer, embedding the baked PBR textures into a `.glb` that keeps the input's skeleton and clips:
@@ -1957,6 +1983,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `print-hole-too-small` | scene | error | With `-print`, an object has a hole narrower than the process keeps open. |
 | `print-pin-too-thin` | scene | error | With `-print`, an object has a pin thinner than the process prints. |
 | `print-too-large` | scene | error | With `-print`, the model is larger than the build volume at its print orientation; the fix gives an orientation that fits or the scale that does. |
+| `collider-misses-mesh` | scene | error | A collider node of a model lies wholly outside its visible mesh, so it collides where nothing is drawn. |
+| `collider-overshoots` | scene | warning | A collider reaches past the visible mesh by more than `-collider-tolerance`; the message gives how far and how much of it lies outside. |
+| `collider-coverage-low` | scene | warning | A model's colliders cover less than 95% of its visible mesh's volume, so things pass through the rest. |
 | `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-repair` or `-mirror` on a skinned part (repair gives its new vertices no joints, and the joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular; also `kiln mesh` or `kiln cad` `-unwrap-uv` whose charts do not fit `-uv-size`. Nothing is written; the fix names the flag to drop or the size to raise. |
 | `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` or `-normal-map` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours or normals; nothing is written. The fix is a larger `-color-texture` or `-normal-map`, or `-decimate` or `-target-tris` to cut the number of charts. |
 | `sculpt-thin-feature` | build | warning or info | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, a torus's tube, or twice a tube's largest radius), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. An info when only an open tube's tapered end or lens rim is that thin, unless that tube owns a `sculpt-fragment`, and, once the surface is extracted, when the primitive came out in one piece (it owns vertices and no `sculpt-fragment`). |

@@ -59,6 +59,7 @@ type cadResult struct {
 	Topology      map[string]scene.TopologyInfo `json:"topology,omitempty"`
 	Contacts      []cad.PartContact             `json:"contacts,omitempty"`
 	Craftsmanship *cad.CraftsmanshipReport      `json:"craftsmanship,omitempty"`
+	Collision     *collisionReport              `json:"collision,omitempty"`
 }
 
 func isCADFile(path string) bool {
@@ -77,6 +78,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		center   bool
 		ground   bool
 		critique bool
+		colStr   string
 		asJSON   bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
@@ -88,6 +90,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
 	fs.BoolVar(&critique, "critique", false, "emit craftsmanship warnings for intersecting parts, near-gaps and thin walls")
+	fs.StringVar(&colStr, "collision", "", collisionUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	params := defineParam(fs)
 
@@ -97,6 +100,10 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		inPath := args[0]
 		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
+			return err
+		}
+		colMode, err := parseCollisionFlag(colStr)
+		if err != nil {
 			return err
 		}
 		if !isCADFile(inPath) {
@@ -132,6 +139,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		format, ok := meshFormat(out)
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+		if colMode != nil && format != "glb" {
+			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
 
 		asm, compDiags := compileCAD(parsed)
@@ -169,6 +179,19 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		case "glb":
 			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
 				return err
+			}
+			if colMode != nil {
+				col, err := fitCollision(sc, *colMode, parsed.Name)
+				if err != nil {
+					return usagef("%v", err)
+				}
+				if outBytes, err = col.apply(outBytes); err != nil {
+					return err
+				}
+				doc.Collision = &col.report
+				if !asJSON {
+					col.summary(a.stdout)
+				}
 			}
 		default:
 			if len(asm.Materials) > 1 && format != "obj" {

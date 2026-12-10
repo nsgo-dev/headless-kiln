@@ -54,7 +54,8 @@ type meshResult struct {
 	Bounds      *scene.Box                    `json:"bounds,omitempty"`
 	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
 	// ImportSidecar is the NSGo Game import sidecar written beside a .glb LOD chain.
-	ImportSidecar string `json:"importSidecar,omitempty"`
+	ImportSidecar string           `json:"importSidecar,omitempty"`
+	Collision     *collisionReport `json:"collision,omitempty"`
 }
 
 // meshSceneObjectKinds are the scenemodel.ExportReport.Skipped kinds that name scene objects rather than data of a mesh. kiln mesh writes the visible meshes only, in every output format, so leaving these out is not reported.
@@ -97,6 +98,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		normalizeSize float64
 		axes          meshAxisFlags
 		clipMode      string
+		collisionStr  string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -119,10 +121,15 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
 	axes.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
+	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
 			return usagef("-model-clips must be keep or drop, got %q", clipMode)
+		}
+		colMode, cerr := parseCollisionFlag(collisionStr)
+		if cerr != nil {
+			return cerr
 		}
 		if len(args) != 1 {
 			return usagef("mesh takes one scene or model file, got %d arguments", len(args))
@@ -237,6 +244,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if err := axes.check(format); err != nil {
 			return err
+		}
+		if colMode != nil && format != "glb" {
+			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
 
 		var (
@@ -362,6 +372,32 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return b, err
 			}
 		}
+		// colliders, fitted once the modifiers ran and before any LOD decimates the meshes, go into every .glb written.
+		var colliders *collisionOutput
+		if colMode != nil {
+			encodeMeshes := encodeCurrent
+			encodeCurrent = func() ([]byte, error) {
+				b, err := encodeMeshes()
+				if err != nil {
+					return nil, err
+				}
+				return colliders.apply(b)
+			}
+		}
+		fitColliders := func() error {
+			if colMode == nil {
+				return nil
+			}
+			var err error
+			if colliders, err = fitCollision(sc, *colMode, sanitizeFilePart(stem)); err != nil {
+				return usagef("%v", err)
+			}
+			doc.Collision = &colliders.report
+			if !asJSON {
+				colliders.summary(a.stdout)
+			}
+			return nil
+		}
 		// refuse turns a modifier ApplyMeshModifiers will not run into a mesh-modifier-unsupported error, which exits 1 with the JSON document.
 		refuse := func(err error) (bool, error) {
 			if d, ok := uvSizeDiagnostic(err, inPath); ok {
@@ -413,6 +449,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.MeshProcessReport = baseRep
+			if err := fitColliders(); err != nil {
+				return err
+			}
 			doc.Bounds = restBounds()
 			doc.Topology = scene.AnalyzeTopology(sc)
 
@@ -500,6 +539,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.MeshProcessReport = procRep
+		if err := fitColliders(); err != nil {
+			return err
+		}
 
 		encodePath = out
 		outBytes, err := encodeCurrent()
