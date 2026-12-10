@@ -61,6 +61,8 @@ type AssemblyPart struct {
 	ConformOffset    float64     `yaml:"conformOffset,omitempty"`
 	TransferSkinFrom string      `yaml:"transferSkinFrom,omitempty"`
 	ReferenceOnly    bool        `yaml:"referenceOnly,omitempty"`
+	// MergeByMaterial, on unless set to false, merges a cad part's static sub-parts into one mesh per material (MergeAssemblyByMaterial).
+	MergeByMaterial *bool `yaml:"mergeByMaterial,omitempty"`
 	// Params override the cad file's top-level params, so one file can be placed at several sizes.
 	Params map[string]float64 `yaml:"params,omitempty"`
 	// Build sets how a sculpt part is built, as kiln sculpt's flags of the same names do.
@@ -215,6 +217,9 @@ func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 				}
 			}
 		}
+		if p.MergeByMaterial != nil && strings.TrimSpace(p.CAD) == "" {
+			addErr(fmt.Sprintf("parts[%d] (%s): mergeByMaterial is only supported on cad parts", i, id), "remove mergeByMaterial or set cad:")
+		}
 		if len(p.HideMaterials) > 0 && strings.TrimSpace(p.Model) == "" {
 			addErr(fmt.Sprintf("parts[%d] (%s): hideMaterials is only supported on model parts", i, id), "remove hideMaterials or set model:")
 		}
@@ -344,7 +349,8 @@ type AssemblyAttachment struct {
 
 // MergeAssemblyParts combines multiple compiled parts (organic sculpts with optional skins,
 // hard-surface CAD assemblies, and standard models) into one unified *Scene with preserved
-// skeletons, skins, PBR materials, and parent-child bone attachments.
+// skeletons, skins, PBR materials, and parent-child bone attachments. Identical materials
+// share one MaterialID, and the Scene's MaterialNames carry the parts' own names for them.
 func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []AssemblyAttachment, error) {
 	if name == "" {
 		name = "assembly"
@@ -368,6 +374,8 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 		return bvh
 	}
 	var attachments []AssemblyAttachment
+	// drawableNames holds the material names of the part each drawable came from, by its MaterialID there.
+	drawableNames := map[*scenemodel.Drawable]map[uint32]string{}
 
 	indexTree := func(n *scene3d.Node) {
 		n.Walk(func(cur *scene3d.Node) bool {
@@ -509,6 +517,9 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 
 		if !lp.Spec.ReferenceOnly {
 			merged.Drawables = append(merged.Drawables, curDrawables...)
+			for _, d := range curDrawables {
+				drawableNames[d] = lp.Scene.MaterialNames
+			}
 		}
 		for _, sk := range sb.Skins {
 			if sk == nil {
@@ -518,15 +529,26 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 		}
 	}
 
-	// Assign deterministic MeshID and MaterialID across all merged drawables.
+	// Assign deterministic MeshIDs, and MaterialIDs that identical materials share, so the export writes each once; a shared material takes the name of the first part using it that Kiln named.
 	var nextMeshID uint32 = 1
 	var nextMatID uint32 = 1
+	matIDs := map[scenemodel.Material]uint32{}
+	matNames := map[uint32]string{}
 	for _, d := range merged.Drawables {
 		for pi := range d.Parts {
-			d.Parts[pi].MeshID = nextMeshID
+			p := &d.Parts[pi]
+			p.MeshID = nextMeshID
 			nextMeshID++
-			d.Parts[pi].MaterialID = nextMatID
-			nextMatID++
+			id, ok := matIDs[p.Material]
+			if !ok {
+				id = nextMatID
+				nextMatID++
+				matIDs[p.Material] = id
+			}
+			if name, named := drawableNames[d][p.MaterialID]; named && matNames[id] == "" {
+				matNames[id] = name
+			}
+			p.MaterialID = id
 		}
 	}
 	merged.Meshes = int(nextMeshID - 1)
@@ -535,7 +557,7 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 	if len(merged.Drawables) == 0 {
 		return nil, nil, errors.New("assembly produced no drawable geometry")
 	}
-	return &Scene{Path: name + ".assembly.yaml", Built: merged}, attachments, nil
+	return &Scene{Path: name + ".assembly.yaml", Built: merged, MaterialNames: matNames}, attachments, nil
 }
 
 // FormatAssemblySceneYAML generates a standard NSGo Game version 4 *.scene.yaml that loads

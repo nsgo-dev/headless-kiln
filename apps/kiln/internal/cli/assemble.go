@@ -251,6 +251,12 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err := scene.ApplyProcTexToBuilt(sc.Built, procRes, sanitizeFilePart(part.ID+"_"+part.Material), true); err != nil {
 					return fmt.Errorf("part %q apply material: %w", part.ID, err)
 				}
+				sc.MaterialNames = map[uint32]string{}
+				for _, d := range sc.Built.Drawables {
+					for pi := range d.Parts {
+						sc.MaterialNames[d.Parts[pi].MaterialID] = part.Material
+					}
+				}
 			}
 
 			if !part.ReferenceOnly {
@@ -272,11 +278,19 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		specs := make([]scene.AssemblyPart, len(loadedParts))
+		for i, lp := range loadedParts {
+			specs[i] = lp.Spec
+		}
+		scene.MergeAssemblyByMaterial(mergedSc, specs)
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
 		if format == "glb" {
 			if outBytes, err = scene.EncodeGLBFull(mergedSc.Built, nil); err != nil {
+				return err
+			}
+			if outBytes, err = scene.NameGLBMaterials(outBytes, mergedSc.MaterialNames); err != nil {
 				return err
 			}
 		} else {

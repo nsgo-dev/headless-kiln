@@ -2,8 +2,6 @@ package scene
 
 import (
 	"cmp"
-	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -26,7 +24,7 @@ type SculptPaint struct {
 	Materials []SculptMaterialUse
 	// VertexColors reports whether the parts carry blended per-vertex colours, which happens when the primitives' colours differ.
 	VertexColors bool
-	// GLBMaterialNames names each part's glTF material "<object>_<material>", or is nil when the sculpt declares no materials and the exporter's own names stand, or when the part was not split.
+	// GLBMaterialNames names each part's glTF material "<object>_<material>", or is nil when the sculpt declares no materials and the exporter's own names stand, or when the part was not split. MergeSculptMaterials renames the parts it merges.
 	GLBMaterialNames []string
 	// Paints lists every paint primitive in file order with the final vertices it colours.
 	Paints []SculptPaintUse
@@ -338,66 +336,4 @@ func subTags(tags []int32, indices []uint32, triMat []int, mat int) []int32 {
 		}
 	}
 	return out
-}
-
-// RenameGLBMaterials sets the name of the material each mesh primitive of glb uses, in the order the primitives appear across the meshes, to names (one per primitive), and repacks the binary glTF. This works around a gap in NSGo Game: ExportGLB (materialExportName in pkg/scenemodel/export_glb.go) names materials it did not load from a file "material_<id>", and scenemodel.Part carries no material name to give it instead.
-func RenameGLBMaterials(glb []byte, names []string) ([]byte, error) {
-	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, errors.New("rename glb materials: not a binary glTF with a JSON chunk")
-	}
-	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
-	if 20+jLen > len(glb) {
-		return nil, errors.New("rename glb materials: truncated JSON chunk")
-	}
-	var bin []byte
-	if rest := glb[20+jLen:]; len(rest) >= 8 {
-		bLen := int(binary.LittleEndian.Uint32(rest[0:4]))
-		if 8+bLen > len(rest) {
-			return nil, errors.New("rename glb materials: truncated BIN chunk")
-		}
-		bin = rest[8 : 8+bLen]
-	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
-		return nil, fmt.Errorf("rename glb materials: %w", err)
-	}
-	var meshes []struct {
-		Primitives []struct {
-			Material *int `json:"material"`
-		} `json:"primitives"`
-	}
-	var materials []map[string]json.RawMessage
-	if err := json.Unmarshal(doc["meshes"], &meshes); err != nil {
-		return nil, fmt.Errorf("rename glb materials: meshes: %w", err)
-	}
-	if err := json.Unmarshal(doc["materials"], &materials); err != nil {
-		return nil, fmt.Errorf("rename glb materials: materials: %w", err)
-	}
-	k := 0
-	for _, m := range meshes {
-		for _, pr := range m.Primitives {
-			if k >= len(names) || pr.Material == nil || *pr.Material < 0 || *pr.Material >= len(materials) {
-				return nil, fmt.Errorf("rename glb materials: primitive %d has no material to name", k)
-			}
-			nb, err := json.Marshal(names[k])
-			if err != nil {
-				return nil, err
-			}
-			materials[*pr.Material]["name"] = nb
-			k++
-		}
-	}
-	if k != len(names) {
-		return nil, fmt.Errorf("rename glb materials: %d names for %d primitives", len(names), k)
-	}
-	mb, err := json.Marshal(materials)
-	if err != nil {
-		return nil, err
-	}
-	doc["materials"] = mb
-	jb, err := json.Marshal(doc)
-	if err != nil {
-		return nil, err
-	}
-	return packGLB(jb, bin), nil
 }

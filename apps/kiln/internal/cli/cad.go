@@ -180,6 +180,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
 				return err
 			}
+			if outBytes, err = scene.NameGLBMaterials(outBytes, sc.MaterialNames); err != nil {
+				return err
+			}
 			if colMode != nil {
 				col, err := fitCollision(sc, *colMode, parsed.Name)
 				if err != nil {
@@ -401,7 +404,7 @@ func buildCADSceneNamed(asm *cad.CompiledAssembly) (*scene.Scene, map[uint32]str
 	for i, n := range matNames {
 		names[uint32(i+1)] = n
 	}
-	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b}, names, surfaces
+	return &scene.Scene{Path: asm.Name + ".cad.yaml", Built: b, MaterialNames: names}, names, surfaces
 }
 
 // cadDrawableSurfaces lists the distinct curved surfaces of one part's triangulated material groups and which one each triangle lies on. Every CAD part gets an entry, so that STEP export takes its provenance, even of no curved surface, over recognising features on its facets.

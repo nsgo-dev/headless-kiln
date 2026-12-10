@@ -380,6 +380,10 @@ func buildSculpt(inPath string, raw []byte, o sculptOptions, doc *sculptResult) 
 			Fix:      "write a .glb with -normal-map auto or a size, or make the layers layer: mesh",
 		})
 	}
+	// Once the maps are baked, the parts split by material may draw alike; merging them leaves one primitive per distinct material for the weights, shapes and owners below to read.
+	if format == "glb" {
+		scene.MergeSculptMaterials(sc, &b.paint)
+	}
 	// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
 	if field.HasBones() {
 		skin, err := scene.SkinSculpt(sc, field, rep.Transform)
