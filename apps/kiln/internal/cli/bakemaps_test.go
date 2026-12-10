@@ -216,24 +216,30 @@ func TestBakemapsExplicitLowAndLODs(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v", err)
 	}
-	if !doc.OK || len(doc.LODs) != 2 || doc.LODManifest == "" {
+	if !doc.OK || len(doc.LODs) != 2 || doc.ImportSidecar == "" || doc.File == "" {
 		t.Fatalf("unexpected lod result: %+v", doc)
 	}
 	if doc.LODs[1].Triangles >= doc.LODs[0].Triangles {
 		t.Fatalf("expected LOD1 (%d) < LOD0 (%d) triangles", doc.LODs[1].Triangles, doc.LODs[0].Triangles)
 	}
-	for _, lod := range doc.LODs {
-		data, err := os.ReadFile(lod.File)
-		if err != nil {
-			t.Fatalf("read lod %d: %v", lod.Level, err)
-		}
-		g, err := gltf.Load(data, nil)
-		if err != nil {
-			t.Fatalf("parse lod %d glb: %v", lod.Level, err)
-		}
-		if len(g.Textures) < 2 {
-			t.Fatalf("expected baked textures embedded in lod %d, got %d", lod.Level, len(g.Textures))
-		}
+	data, err := os.ReadFile(doc.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("parse lod chain glb: %v", err)
+	}
+	if len(g.Textures) < 2 {
+		t.Fatalf("expected baked textures embedded in the lod chain, got %d", len(g.Textures))
+	}
+	// Both levels draw the one baked atlas: a second level adds geometry, not images.
+	lod1 := false
+	for _, n := range g.Nodes {
+		lod1 = lod1 || strings.HasSuffix(n.Name, "_LOD1")
+	}
+	if !lod1 {
+		t.Error("the chain has no _LOD1 node")
 	}
 }
 

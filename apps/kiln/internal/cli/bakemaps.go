@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -46,10 +44,11 @@ type bakemapsResult struct {
 	MeanAO         float64           `json:"meanAO,omitempty"`
 	MaterialPreset string            `json:"materialPreset,omitempty"`
 	MapFiles       map[string]string `json:"mapFiles,omitempty"`
-	LODManifest    string            `json:"lodManifest,omitempty"`
 	LODs           []lodLevelResult  `json:"lods,omitempty"`
 	Preview        string            `json:"preview,omitempty"`
 	Fast           bool              `json:"fast,omitempty"`
+	// ImportSidecar is the NSGo Game import sidecar written beside a -lods chain.
+	ImportSidecar string `json:"importSidecar,omitempty"`
 }
 
 func isSculptFile(path string) bool {
@@ -121,7 +120,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		fast         bool
 		asJSON       bool
 	)
-	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb), or directory/prefix when -lods is set")
+	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
 	fs.StringVar(&lowPath, "low", "", "explicit low-poly target mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low)")
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")
@@ -134,7 +133,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&aa, "aa", 1, "anti-aliasing samples per texel `N` (1, 2 or 4)")
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
-	fs.StringVar(&lodsStr, "lods", "", "optional comma-separated triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
 	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
 	fs.Int64Var(&matSeed, "material-seed", 0, "procedural material random `seed` (needs -material-preset)")
 	fs.Float64Var(&matScale, "material-scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -material-preset)")
@@ -230,19 +229,9 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var lodRatios []float64
 		if strings.TrimSpace(lodsStr) != "" {
-			for _, raw := range strings.Split(lodsStr, ",") {
-				tok := strings.TrimSpace(raw)
-				if tok == "" {
-					continue
-				}
-				v, perr := strconv.ParseFloat(tok, 64)
-				if perr != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 1 {
-					return usagef("-lods ratio %q must be in (0, 1]", tok)
-				}
-				lodRatios = append(lodRatios, v)
-			}
-			if len(lodRatios) == 0 {
-				return usagef("-lods must list at least one ratio in (0, 1]")
+			var perr error
+			if lodRatios, perr = parseLODRatios(lodsStr); perr != nil {
+				return perr
 			}
 		}
 
@@ -465,56 +454,26 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
-			restoreBase := scene.SnapshotDrawableMeshes(lowSc.Built)
-			for i, ratio := range lodRatios {
+			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built))
+			if err != nil {
 				restoreBase()
-				tris := bakeRes.LowTriangles
-				verts := countVisibleVertices(lowSc.Built)
-				if ratio < 1.0 {
-					lrep, lerr := scene.ApplyMeshModifiers(lowSc.Built, scene.MeshProcessOptions{
-						DecimateRatio: float32(ratio),
-					})
-					if lerr != nil {
-						return fmt.Errorf("lod %d (ratio %g): %w", i, ratio, lerr)
-					}
-					tris, verts = lrep.AfterTriangles, lrep.AfterVertices
-				}
-				outBytes, eerr := encode(filepath.Join(lodDir, fmt.Sprintf("%s_lod%d.glb", lodStem, i)))
-				if eerr != nil {
-					return fmt.Errorf("lod %d: %w", i, eerr)
-				}
-				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d.glb", lodStem, i))
-				if err := media.WriteFile(lodPath, outBytes); err != nil {
-					return err
-				}
-				doc.LODs = append(doc.LODs, lodLevelResult{
-					Level:     i,
-					Ratio:     ratio,
-					File:      lodPath,
-					Triangles: tris,
-					Vertices:  verts,
-					Bytes:     len(outBytes),
-				})
-				if !asJSON {
-					fmt.Fprintf(a.stdout, "lod%d (%.0f%%): %s (%d triangles, %d bytes)\n", i, ratio*100, lodPath, tris, len(outBytes))
-				}
+				return err
 			}
+			lodPath := filepath.Join(lodDir, lodStem+".glb")
+			sib, removeSiblings := scene.AddLODSiblings(lowSc.Built, coarse, false)
+			outBytes, err := encode(lodPath)
+			removeSiblings()
 			restoreBase()
-
-			manPath := filepath.Join(lodDir, "lods.json")
-			manBytes, err := json.MarshalIndent(map[string]any{
-				"version": jsonVersion,
-				"input":   inPath,
-				"format":  "glb",
-				"lods":    doc.LODs,
-			}, "", "  ")
 			if err != nil {
 				return err
 			}
-			if err := media.WriteFile(manPath, append(manBytes, '\n')); err != nil {
+			doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(lodPath, sib)...)
+			if err := media.WriteFile(lodPath, outBytes); err != nil {
 				return err
 			}
-			doc.LODManifest = manPath
+			if err := finishLODChain(a, lodPath, len(outBytes), stats, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
+				return err
+			}
 		} else {
 			outBytes, err := encode(out)
 			if err != nil {

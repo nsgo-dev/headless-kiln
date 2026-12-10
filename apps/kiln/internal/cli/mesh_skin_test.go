@@ -201,14 +201,23 @@ func TestMeshKeepsSkinsAndPBRMapsCLI(t *testing.T) {
 		if len(mr.LODs) != 2 {
 			t.Fatalf("%s lods = %+v, want 2", in.name, mr.LODs)
 		}
-		for i, l := range mr.LODs {
-			assertSkinnedPBRGLB(t, l.File)
-			got, _ := skinnedRestBounds(t, l.File)
-			tol := 1e-3
-			if i > 0 {
-				tol = 0.1
-			}
-			assertBoundsNear(t, fmt.Sprintf("%s lod%d", in.name, i), got, inB, tol)
+		// Both levels sit in one file, every primitive skinned; the engine draws the finest only (nsgo-dev/nsgo-game#3866), which kiln warns about.
+		assertSkinnedPBRGLB(t, mr.File)
+		got, _ := skinnedRestBounds(t, mr.File)
+		assertBoundsNear(t, in.name+" lods", got, inB, 1e-3)
+		if !hasDiagCode(mr.Diagnostics, diag.CodeLODSkinnedIgnored) {
+			t.Errorf("%s lods: no %s warning in %+v", in.name, diag.CodeLODSkinnedIgnored, mr.Diagnostics)
+		}
+		gdoc, err := gltf.LoadFS(os.DirFS(filepath.Dir(mr.File)), filepath.Base(mr.File))
+		if err != nil {
+			t.Fatal(err)
+		}
+		skinnedLOD1 := false
+		for _, n := range gdoc.Nodes {
+			skinnedLOD1 = skinnedLOD1 || (strings.HasSuffix(n.Name, "_LOD1") && n.Skin >= 0 && n.Mesh >= 0)
+		}
+		if !skinnedLOD1 {
+			t.Errorf("%s lods: no skinned _LOD1 node", in.name)
 		}
 	}
 
