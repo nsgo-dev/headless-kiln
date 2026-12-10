@@ -101,7 +101,7 @@ jobs:
 		}
 		var doc batchResult
 		decodeOne(t, stdout, &doc)
-		if !doc.OK || len(doc.Jobs) != 7 || doc.BuildManifest != filepath.Join("out", "rocks.json") {
+		if !doc.OK || len(doc.Jobs) != 7 || filepath.ToSlash(doc.BuildManifest) != "out/rocks.json" {
 			t.Fatalf("batch result %+v", doc)
 		}
 		manifests[i] = readFile(t, doc.BuildManifest)
@@ -128,7 +128,7 @@ jobs:
 	hashes := map[string]bool{}
 	for i, w := range want {
 		o := man.Outputs[i]
-		if o.File != filepath.FromSlash(w.file) || o.Params["size"] != w.size || o.Seed == nil || *o.Seed != w.seed || o.SHA256 == "" {
+		if o.File != w.file || o.Params["size"] != w.size || o.Seed == nil || *o.Seed != w.seed || o.SHA256 == "" {
 			t.Errorf("output %d: %+v, want %s with size %v and seed %d", i, o, w.file, w.size, w.seed)
 		}
 		if _, err := os.Stat(o.File); err != nil {

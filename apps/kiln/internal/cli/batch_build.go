@@ -76,7 +76,7 @@ type buildUnit struct {
 	err error
 }
 
-// buildManifestDoc is the file a batch with build jobs writes: every output built, with the params and seed it was built with and its content hash, in job and variant order. It holds no timings, so the same batch writes the same manifest.
+// buildManifestDoc is the file a batch with build jobs writes: every output built, with the params and seed it was built with and its content hash, in job and variant order. It holds no timings and writes paths with forward slashes, so the same batch writes the same manifest.
 type buildManifestDoc struct {
 	Version int                 `json:"version"`
 	Batch   string              `json:"batch"`
@@ -308,12 +308,12 @@ func runBuildUnit(u buildUnit) (batchJobResult, error) {
 
 // writeBuildManifest writes the outputs of the build jobs among jobs to path.
 func writeBuildManifest(path, batchPath string, jobs []batchJobResult) error {
-	doc := buildManifestDoc{Version: 1, Batch: batchPath, GOARCH: runtime.GOARCH, Outputs: []buildManifestItem{}}
+	doc := buildManifestDoc{Version: 1, Batch: filepath.ToSlash(batchPath), GOARCH: runtime.GOARCH, Outputs: []buildManifestItem{}}
 	for _, j := range jobs {
 		if j.Build == "" || j.Error != "" {
 			continue
 		}
-		doc.Outputs = append(doc.Outputs, buildManifestItem{Job: j.jobName, Variant: j.Variant, Build: j.Build, File: j.File, Params: j.Params, Seed: j.Seed, SHA256: j.SHA256})
+		doc.Outputs = append(doc.Outputs, buildManifestItem{Job: j.jobName, Variant: j.Variant, Build: filepath.ToSlash(j.Build), File: filepath.ToSlash(j.File), Params: j.Params, Seed: j.Seed, SHA256: j.SHA256})
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
