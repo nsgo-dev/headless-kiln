@@ -92,6 +92,8 @@ type inspectScene struct {
 	GOARCH      string        `json:"goarch"`
 	Counts      *scene.Counts `json:"counts,omitempty"`
 	WorldBounds *scene.Box    `json:"worldBounds,omitempty"`
+	// Asset is what check -budget measures: the visible parts, of the .glb a model file builds.
+	Asset *scene.AssetStats `json:"asset,omitempty"`
 }
 
 // inspectRender is what kiln inspect -render measured on one rendered frame.
@@ -302,7 +304,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		rep, ids := scene.Inspect(in.sc, opts)
 		doc.Diagnostics = append(doc.Diagnostics, in.poseFindings(ids)...)
-		doc.Scene.Counts, doc.Scene.WorldBounds = &rep.Counts, rep.WorldBounds
+		doc.Scene.Counts, doc.Scene.WorldBounds, doc.Scene.Asset = &rep.Counts, rep.WorldBounds, scene.MeasureAsset(in.sc)
 		doc.Camera, doc.Nodes, doc.Lights, doc.Islands, doc.Lightmaps = rep.Camera, rep.Nodes, rep.Lights, rep.Islands, rep.Lightmaps
 		if len(pickPts) > 0 {
 			cam := opts.Camera
@@ -385,21 +387,22 @@ func renderOnce(doc *inspectResult, in *renderInputs, c *common, overrideCam *sc
 func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, false, false)
 	var (
-		budgetPreset      string
-		maxTris           int
-		maxMaterials      int
-		maxBones          int
-		requireUV         bool
-		requireWatertight bool
-		requireGrounded   bool
+		budgetPreset string
+		limits       scene.BudgetOptions
 	)
-	fs.StringVar(&budgetPreset, "budget", "", "game-asset budget `preset`: mobile (5k tris, 2 mats, 64 bones, UV), desktop (30k, 8, 128, UV) or hero (100k, 16, 256, UV)")
-	fs.IntVar(&maxTris, "max-tris", 0, "fail if visible triangle count exceeds `N` (overrides -budget)")
-	fs.IntVar(&maxMaterials, "max-materials", 0, "fail if distinct material count exceeds `N` (overrides -budget)")
-	fs.IntVar(&maxBones, "max-bones", 0, "fail if total skin bone count exceeds `N` (overrides -budget)")
-	fs.BoolVar(&requireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
-	fs.BoolVar(&requireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
-	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
+	fs.StringVar(&budgetPreset, "budget", "", "game-asset budget `preset`: mobile (5k tris, 10k verts, 2 mats, 8 draw calls, 64 bones, 1024 texels, 4 MiB textures), desktop (30k, 60k, 8, 32, 128, 2048, 32 MiB) or hero (100k, 200k, 16, 64, 256, 4096, 128 MiB); each also requires UVs and checks -pbr-ranges")
+	fs.IntVar(&limits.MaxTriangles, "max-tris", 0, "fail if visible triangle count exceeds `N` (overrides -budget)")
+	fs.IntVar(&limits.MaxVertices, "max-verts", 0, "fail if visible vertex count, after UV and normal seams split vertices, exceeds `N` (overrides -budget)")
+	fs.IntVar(&limits.MaxMaterials, "max-materials", 0, "fail if distinct material count exceeds `N` (overrides -budget)")
+	fs.IntVar(&limits.MaxDrawCalls, "max-draw-calls", 0, "fail if visible mesh parts, one draw call each, exceed `N` (overrides -budget)")
+	fs.IntVar(&limits.MaxBones, "max-bones", 0, "fail if total skin bone count exceeds `N` (overrides -budget)")
+	fs.IntVar(&limits.MaxTextureSize, "max-texture-size", 0, "fail if a texture's longer side exceeds `texels` (overrides -budget)")
+	fs.Float64Var(&limits.MaxTextureMB, "max-texture-mb", 0, "fail if the textures' estimated GPU memory, block-compressed (BC7 or ASTC 4x4, a byte per texel) with full mip chains, exceeds `MiB` (overrides -budget)")
+	fs.Float64Var(&limits.MaxTexelSpread, "max-texel-spread", 0, "fail if the highest texel density of a textured part is more than `ratio` times the lowest")
+	fs.BoolVar(&limits.RequireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
+	fs.BoolVar(&limits.RequireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
+	fs.BoolVar(&limits.RequireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
+	fs.BoolVar(&limits.PBRRanges, "pbr-ranges", false, "warn on materials whose mean base colour is outside the PBR albedo range (sRGB 30 to 240) or whose metalness is mostly neither 0 nor 1")
 	var animContacts bool
 	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself")
 	var colliderTol float64
@@ -425,8 +428,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(colliderTol) || math.IsInf(colliderTol, 0) || colliderTol < 0 {
 			return usagef("-collider-tolerance must be a non-negative number of metres, got %v", colliderTol)
 		}
-		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
-			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")
+		if limits.Invalid() {
+			return usagef("budget limits (-max-tris, -max-verts, -max-materials, -max-draw-calls, -max-bones, -max-texture-size, -max-texture-mb, -max-texel-spread) must be non-negative")
 		}
 		var bOpts scene.BudgetOptions
 		if strings.TrimSpace(budgetPreset) != "" {
@@ -436,24 +439,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-budget: %v", berr)
 			}
 		}
-		if maxTris > 0 {
-			bOpts.MaxTriangles = maxTris
-		}
-		if maxMaterials > 0 {
-			bOpts.MaxMaterials = maxMaterials
-		}
-		if maxBones > 0 {
-			bOpts.MaxBones = maxBones
-		}
-		if requireUV {
-			bOpts.RequireUV = true
-		}
-		if requireWatertight {
-			bOpts.RequireWatertight = true
-		}
-		if requireGrounded {
-			bOpts.RequireGrounded = true
-		}
+		bOpts = bOpts.Merge(limits)
 		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-print, -anim-contacts, or model -budget).
 		if !animContacts && ps == nil && (!bOpts.Active() || !isModelFile(path)) {
 			if isModelFile(path) {
@@ -583,6 +569,19 @@ func writeInspectSummary(w io.Writer, doc *inspectResult) {
 	}
 	if b := doc.Scene.WorldBounds; b != nil {
 		fmt.Fprintf(w, "bounds: %s to %s\n", fmtVec(b.Min), fmtVec(b.Max))
+	}
+	if as := doc.Scene.Asset; as != nil {
+		fmt.Fprintf(w, "asset: %d triangles, %d vertices, %d materials, %d draw calls, %d bones, %d morphs, %d textures", as.Triangles, as.Vertices, as.Materials, as.DrawCalls, as.Bones, as.Morphs, len(as.Textures))
+		if len(as.Textures) > 0 {
+			fmt.Fprintf(w, " (%.1f MiB block-compressed, %.1f MiB RGBA8)", float64(as.CompressedTextureBytes)/(1<<20), float64(as.TextureBytes)/(1<<20))
+		}
+		if as.TexelSpread > 0 {
+			fmt.Fprintf(w, ", texel density spread %gx", as.TexelSpread)
+		}
+		fmt.Fprintln(w)
+		for _, t := range as.Textures {
+			fmt.Fprintf(w, "  texture %s: %dx%d %s\n", t.Name, t.Width, t.Height, strings.Join(t.Slots, ", "))
+		}
 	}
 	if cam := doc.Camera; cam != nil {
 		fmt.Fprintf(w, "camera: %s at %s looking %s\n", cam.Object, fmtVec(cam.Position), fmtVec(cam.Forward))

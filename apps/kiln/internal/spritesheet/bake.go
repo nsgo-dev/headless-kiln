@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 	"regexp"
+	"runtime"
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -653,6 +654,7 @@ func Bake(o Options) (*Result, error) {
 	if o.PixelArt != nil {
 		at.PixelArt = o.PixelArt.apply(grid, o.W, o.H)
 	}
+	at.Renderer = Renderer{Device: res.Device.Device, DeviceBackend: res.Device.Backend, DeviceAdapter: res.Device.Adapter, GOARCH: runtime.GOARCH}
 	res.Sheet = Layout(grid, at, o.Trim, o.POT)
 	res.Atlas = at
 	return res, nil

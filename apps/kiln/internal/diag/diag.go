@@ -131,6 +131,9 @@ const (
 	CodeAssetMissingUV     = "asset-missing-uv"
 	CodeAssetNotWatertight = "asset-not-watertight"
 	CodeAssetNotGrounded   = "asset-not-grounded"
+	CodeTexelDensitySpread = "texel-density-spread"
+	CodePBRAlbedoRange     = "pbr-albedo-range"
+	CodePBRMetallicRange   = "pbr-metallic-range"
 	// geometric checks on the built model, opt-in through kiln check flags
 	CodePartsIntersect    = "parts-intersect"
 	CodeClearanceTooSmall = "clearance-too-small"

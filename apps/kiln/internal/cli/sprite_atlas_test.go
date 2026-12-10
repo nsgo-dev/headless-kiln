@@ -5,12 +5,14 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
@@ -55,7 +57,7 @@ func newCharacter(t *testing.T) (dir, scenePath, charDir string) {
 	return dir, filepath.Join(charDir, "character.scene.yaml"), charDir
 }
 
-// TestSpriteAtlasFormats loads the default atlas of a static, an animated and a trimmed pixel-art sheet with sprite.LoadAtlas, and checks that the kiln format, Kiln's own schema, lists the same frames and is refused by it.
+// TestSpriteAtlasFormats loads the default atlas of a static, an animated and a trimmed pixel-art sheet with sprite.LoadAtlas, checks that both formats record the device that rendered them, and that the kiln format, Kiln's own schema, lists the same frames and is refused by sprite.LoadAtlas.
 func TestSpriteAtlasFormats(t *testing.T) {
 	dir, sc, charDir := newCharacter(t)
 	for _, tc := range []struct {
@@ -77,10 +79,20 @@ func TestSpriteAtlasFormats(t *testing.T) {
 			t.Errorf("%s: %d frames, %d animations, page %d; want %d, %d, %d", tc.name, len(a.Frames), len(a.Animations), a.PageWidth, tc.frames, tc.anims, doc.Width)
 		}
 
+		var meta struct {
+			Meta spritesheet.Renderer `json:"meta"`
+		}
+		if err := json.Unmarshal(data, &meta); err != nil || meta.Meta.Device != render.DeviceCPU || meta.Meta.DeviceBackend == "" || meta.Meta.GOARCH != runtime.GOARCH {
+			t.Errorf("%s: meta renderer %+v, %v; want the cpu on %s", tc.name, meta.Meta, err, runtime.GOARCH)
+		}
+
 		_, kpng, kdata := bakeAtlas(t, dir, tc.name+"-kiln", append(tc.args, "-atlas-format", "kiln")...)
 		var k spriteAtlas
 		if err := json.Unmarshal(kdata, &k); err != nil || len(k.Frames) != tc.frames {
 			t.Fatalf("%s kiln: %v, %d frames", tc.name, err, len(k.Frames))
+		}
+		if k.Device != render.DeviceCPU || k.GOARCH != runtime.GOARCH {
+			t.Errorf("%s kiln: renderer %+v", tc.name, k.Renderer)
 		}
 		for _, f := range k.Frames {
 			if g, ok := a.Frames[f.Name]; !ok || int(g.X) != f.X || int(g.W) != f.W || math.Abs(float64(g.PivotY)-f.PivotY*16) > 1e-3 {

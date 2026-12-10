@@ -3,12 +3,14 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // TestRenderModelFiles checks that render, views and turntable take a *.cad.yaml, a *.sculpt.yaml and an imported .glb directly, staged under studio lights through a 3/4 camera, and that the CAD render matches testdata/golden/model-cad.png.
@@ -84,6 +86,33 @@ func TestCheckModelBudget(t *testing.T) {
 	code, stdout, _ = runCapture(t, "check", sculptPath, "-max-bones", "1")
 	if code != ExitFailed || !strings.Contains(stdout, "budget-exceeded") {
 		t.Errorf("check arm.sculpt.yaml -max-bones 1 (exit %d):\n%s", code, stdout)
+	}
+}
+
+// TestInspectModelAsset checks that inspect reports what check -budget measures on a model: an imported .glb as loaded, and a sculpt as the .glb kiln sculpt writes, decimated to its triangles key; check's -max-verts and -max-draw-calls hold the same numbers.
+func TestInspectModelAsset(t *testing.T) {
+	inspect := func(path string) *scene.AssetStats {
+		t.Helper()
+		code, stdout, stderr := runCapture(t, "inspect", path, "-json")
+		var doc inspectResult
+		decodeOne(t, stdout, &doc)
+		if code != ExitOK || doc.Scene.Asset == nil {
+			t.Fatalf("inspect %s (exit %d): asset %v\n%s", path, code, doc.Scene.Asset, stderr)
+		}
+		return doc.Scene.Asset
+	}
+	glb := filepath.Join("testdata", "assets-tiny.glb")
+	if a := inspect(glb); a.Triangles != 12 || a.Vertices != 24 || a.Materials != 1 || a.DrawCalls != 1 || len(a.Textures) != 0 {
+		t.Errorf("assets-tiny.glb asset = %+v", a)
+	}
+	sculptPath := writeTestFile(t, filepath.Join(t.TempDir(), "arm.sculpt.yaml"), budgetSculpt)
+	a := inspect(sculptPath)
+	if a.Triangles > 4500 || a.Bones != 2 || a.DrawCalls == 0 {
+		t.Errorf("arm.sculpt.yaml asset = %+v; want the decimated, skinned .glb", a)
+	}
+	code, stdout, _ := runCapture(t, "check", sculptPath, "-max-verts", strconv.Itoa(a.Vertices-1), "-max-draw-calls", strconv.Itoa(a.DrawCalls))
+	if code != ExitFailed || strings.Count(stdout, "budget-exceeded") != 1 || !strings.Contains(stdout, "vertex count") {
+		t.Errorf("check -max-verts %d -max-draw-calls %d (exit %d):\n%s", a.Vertices-1, a.DrawCalls, code, stdout)
 	}
 }
 

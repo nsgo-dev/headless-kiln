@@ -745,7 +745,7 @@ func sculptStem(path string) string {
 
 // modelFlags are the flags kiln inspect and check take for a model file; every other flag needs a scene.
 var modelFlags = map[string]bool{
-	"budget": true, "max-tris": true, "max-materials": true, "max-bones": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
+	"budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true, "pbr-ranges": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 	"param": true, "seed": true, "collider-tolerance": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
@@ -780,6 +780,14 @@ func rejectSceneFlags(fs *flag.FlagSet, path string) error {
 	return nil
 }
 
+// budgetScene is the scene a model's game-asset budget is measured on. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles, the bones its skin and the textures its baked maps; an imported model is measured as loaded, in sc. The scene is nil, with the build's diagnostics, when that build fails.
+func budgetScene(path string, sc *scene.Scene, vars modelVars) (*scene.Scene, []diag.Diagnostic, error) {
+	if name, _ := modelBuilder(path); name != "" {
+		return loadModelGLB(path, vars)
+	}
+	return sc, nil, nil
+}
+
 // inspectModel measures a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model as built, with no camera, lights or animation.
 func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, plane sectionPlane, measureA, measureB string, topology, featuresOn bool, isolateStr, hideStr string, ps *printSetup) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
@@ -810,6 +818,9 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 		return usagef("%v", err)
 	}
 	defer restoreVis()
+	if err := inspectModelAsset(&doc, path, sc, sf.vars, isoIDs, hideIDs); err != nil {
+		return err
+	}
 	if b, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
 		doc.Scene.WorldBounds = &scene.Box{Min: scene.Vec{round4(b.Min.X), round4(b.Min.Y), round4(b.Min.Z)}, Max: scene.Vec{round4(b.Max.X), round4(b.Max.Y), round4(b.Max.Z)}}
 	}
@@ -835,6 +846,31 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 	}
 	diag.Sort(doc.Diagnostics)
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeInspectSummary(w, &doc) })
+}
+
+// inspectModelAsset sets doc's asset to what check -budget measures on the model, with -isolate and -hide applied. A failed build leaves it unset and adds the build's errors.
+func inspectModelAsset(doc *inspectResult, path string, sc *scene.Scene, vars modelVars, isoIDs, hideIDs []string) error {
+	asc, bds, err := budgetScene(path, sc, vars)
+	if err != nil {
+		return err
+	}
+	if asc == nil {
+		for _, d := range bds {
+			if d.Severity == diag.Error {
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
+		}
+		return nil
+	}
+	if asc != sc {
+		restore, err := scene.ApplyVisibility(asc.Built, isoIDs, hideIDs)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		defer restore()
+	}
+	doc.Scene.Asset = scene.MeasureAsset(asc)
+	return nil
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
@@ -873,26 +909,23 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 }
 
-// modelBudgetFindings returns ds with path held to a game-asset budget. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles and the bones its skin; an imported model is measured as loaded, in sc. When that build fails, its errors that ds lacks are added instead.
+// modelBudgetFindings returns ds with path held to a game-asset budget, measured on the scene budgetScene gives. When that build fails, its errors that ds lacks are added instead.
 func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, vars modelVars, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
-	if name, _ := modelBuilder(path); name != "" {
-		built, bds, err := loadModelGLB(path, vars)
-		if err != nil {
-			return ds, err
+	sc, bds, err := budgetScene(path, sc, vars)
+	if err != nil {
+		return ds, err
+	}
+	if sc == nil {
+		have := make(map[string]bool, len(ds))
+		for _, d := range ds {
+			have[d.String()] = true
 		}
-		if built == nil {
-			have := make(map[string]bool, len(ds))
-			for _, d := range ds {
-				have[d.String()] = true
+		for _, d := range bds {
+			if d.Severity == diag.Error && !have[d.String()] {
+				ds = append(ds, d)
 			}
-			for _, d := range bds {
-				if d.Severity == diag.Error && !have[d.String()] {
-					ds = append(ds, d)
-				}
-			}
-			return ds, nil
 		}
-		sc = built
+		return ds, nil
 	}
 	for _, d := range scene.CheckBudget(sc, budget) {
 		d.File = path
