@@ -548,12 +548,11 @@ func loadAnimWithEnv(env *sourceEnv, animPath string, sc *scene.Scene, opts anim
 		}
 		return anim.LoadFS(env.rootFS(), clean, sc, opts)
 	}
-	clean := filepath.Clean(animPath)
-	// Record the cutscene file itself and any animation files it references.
-	if raw, err := env.readFile(clean); err == nil {
+	// Record the cutscene file itself and any animation files it references; load it under the caller's spelling so diagnostics name it as given.
+	if raw, err := env.readFile(animPath); err == nil {
 		_ = raw
 	}
-	clip, ds, err := anim.Load(clean, sc, opts)
+	clip, ds, err := anim.Load(animPath, sc, opts)
 	if clip != nil {
 		for _, a := range clip.Anims {
 			if a != nil && a.File != "" {
