@@ -1584,18 +1584,38 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 
 ### Procedural PBR textures
 
-`kiln texture` synthesizes deterministic, seamlessly tileable pure-Go PBR map sets (`BaseColor` sRGB, glTF `+Y` tangent-space `Normal`, and linear packed `ORM` with `R=AO`, `G=Roughness`, `B=Metallic`) and ready-to-use `*.material.yaml` files, or applies them directly onto a 3D model `.glb`:
+`kiln texture` synthesizes a deterministic, seamlessly tileable set of maps (sRGB `basecolor`, glTF `+Y` tangent-space `normal`, linear `orm` with `R=AO`, `G=Roughness`, `B=Metallic`, a 16-bit `height` and, when the surface gives off light, an sRGB `emissive`) and a `*.material.yaml` that references them, or applies them onto a model `.glb`. The surface is a built-in `-preset` or a `*.texture.yaml` layer stack:
 
 ```sh
-kiln texture -preset painted-metal -size 512 -o out/painted -json
+kiln texture -preset brick -size 512 -o out/brick -json
+kiln texture wall.texture.yaml -o out/wall -preview out/wall.png
 kiln texture -preset brushed-metal bracket.cad.yaml -o out/bracket-brushed.glb -json
-kiln material -preset leather -o out/leather-preview.png
+kiln material -preset cobblestone -o out/cobblestone.png
 kiln bakemaps bracket.cad.yaml -material-preset painted-metal -size 512 -o out/bracket-weathered.glb
 ```
 
-- Built-in presets: `brushed-metal`, `painted-metal`, `leather`, `wood`, `fabric`, and `stone`, customizable via `-color`, `-wear-color`, `-grime-color`, `-roughness min,max`, `-metallic`, `-bump`, `-scale`, `-seed`, `-edge-wear`, and `-crevice-grime`.
-- Supplying optional baked masks (`-ao`, `-curvature`, `-normal`, `-basecolor`, or one-pass `kiln bakemaps -material-preset <preset>`) drives curvature-based edge wear on convex edges, AO/cavity grime in concave crevices, and Reoriented Normal Mapping (RNM) micro-detail blending onto baked tangent-space normal maps.
-- `kiln material -preset <preset>` renders deterministic studio shader-ball previews of any procedural surface preset without writing intermediate files.
+- Presets: realistic `brushed-metal`, `painted-metal`, `leather`, `wood`, `fabric` and `stone`; level-kit `brick`, `tiles`, `planks`, `cobblestone` and `metal-plate`; and stylized `stylized-flat` (flat colour shaded by curvature and cavity) and `stylized-toon` (banded colour). `-color`, `-wear-color`, `-grime-color`, `-roughness min,max`, `-metallic`, `-bump`, `-scale`, `-seed`, `-edge-wear` and `-crevice-grime` adjust them; a layer stack takes only the size, seed, scale, wear, grime and bump flags, the rest being written in the file.
+- Baked masks (`-ao`, `-curvature`, `-normal`, `-basecolor`, or one-pass `kiln bakemaps -material-preset`) add curvature-driven edge wear, AO and cavity grime and Reoriented Normal Mapping onto the baked normal map, for presets and stacks alike.
+
+A layer stack starts from the file's `color`, `roughness`, `metallic` and `emissive` and applies its layers in order. Each layer's `pattern` gives a field from 0 to 1 over the tile (`noise`, `fbm`, `voronoi`, `bricks`, `tiles`, `planks`, `stripes`, `gradient`, `scratches`, `weave`, or the `sum` or `product` of earlier layers), which `levels`, `pow`, `steps` and `invert` reshape. A channel given one value is painted where the field is high; a list is a ramp the field selects from, so `color: ['#6e2d20', '#a8543a']` shades each brick by its random `cell` value. `height` adds the field times its amount, and the normal map is derived from the summed height. `mask` scales a layer's coverage by another layer's field, or by `height`, `slope`, `curvature` or `cavity`, maps of the height the layers above it built, so dirt can settle in the mortar after the bricks are laid:
+
+<!-- kiln: wall.texture.yaml -->
+```yaml
+version: 1
+size: 128
+color: '#8a3b2a'
+occlusion: 0.6
+layers:
+  - {name: brick, pattern: bricks, period: [4, 8], jitter: 0.2, height: 1}
+  - {pattern: bricks, period: [4, 8], output: cell, color: ['#6e2d20', '#a8543a'], roughness: [0.75, 0.85]}
+  - {pattern: bricks, period: [4, 8], output: mask, invert: true, color: '#b8b0a0', roughness: 0.95}
+  - {name: grit, pattern: fbm, period: 16, height: 0.1, color: '#000000', blend: multiply, opacity: 0.3}
+  - {pattern: sum, of: [cavity], levels: [0.2, 0.6], mask: grit, color: '#3a3026', opacity: 0.6}
+```
+
+- `occlusion` darkens the hollows of the final height in the ORM map's AO; `tone` names the layer whose field shades a `-basecolor` input.
+- Every pattern repeats a whole number of times across the tile, so the maps tile at every size, and the same file, size, seed and scale give the same bytes within one `GOARCH`. `kiln spec texture` lists every pattern with its parameters and defaults.
+- The material references every map but the height map: NSGo Game materials take no height or parallax map, so `height` reaches a render only through the normal map, and the PNG is for displacement elsewhere.
 
 ### Hybrid organic and hard-surface assembly
 

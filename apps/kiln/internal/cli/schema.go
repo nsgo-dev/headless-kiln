@@ -18,15 +18,15 @@ import (
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "scene", "material", "animation", "cutscene"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "scene", "material", "animation", "cutscene"}
 
-const formatArgs = "[cad|sculpt|assembly|reference|scene|material|animation|cutscene]"
+const formatArgs = "[cad|sculpt|assembly|reference|texture|scene|material|animation|cutscene]"
 
 // schemaCommand writes the JSON Schema of one authoring format: the scene format (NSGo Game's built-in scene schema) by default, or another of NSGo Game's or kiln's formats.
 var schemaCommand = &command{
 	name:    "schema",
 	args:    formatArgs,
-	summary: "Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's *.cad.yaml, *.sculpt.yaml, *.assembly.yaml or *.reference.yaml",
+	summary: "Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's *.cad.yaml, *.sculpt.yaml, *.assembly.yaml, *.reference.yaml or *.texture.yaml",
 	define:  defineSchema,
 }
 
@@ -97,6 +97,8 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return scene.AssemblyFormat()
 	case "reference":
 		return scene.ReferenceFormat()
+	case "texture":
+		return scene.TextureFormat()
 	}
 	return nil, fmt.Errorf("no kiln format %q", name)
 }

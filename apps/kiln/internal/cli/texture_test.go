@@ -195,3 +195,92 @@ layers:
 		t.Fatalf("expected baked GLB %s: %v", bakedGLB, err)
 	}
 }
+
+// TestTextureStackFile synthesizes a *.texture.yaml: every map lands beside a material that references the emissive map, the material renders, the stack applies to a model, and a broken file or a preset-only flag is refused.
+func TestTextureStackFile(t *testing.T) {
+	dir := t.TempDir()
+	stack := filepath.Join(dir, "panel.texture.yaml")
+	src := `version: 1
+size: 64
+color: '#6a7078'
+metallic: 0.8
+layers:
+  - {name: plate, pattern: tiles, period: 2, gap: 0.04, height: 0.6}
+  - {pattern: fbm, period: 6, color: ['#555b63', '#9aa1aa'], roughness: [0.3, 0.6]}
+  - {pattern: sum, of: [cavity], levels: [0.2, 0.5], emissive: '#30c0ff'}
+`
+	if err := os.WriteFile(stack, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outDir := filepath.Join(dir, "maps")
+	code, out, errOut := runCLIForTest(t, "texture", stack, "-o", outDir, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln texture %s: exit %d\n%s\n%s", stack, code, out, errOut)
+	}
+	var tr textureResult
+	if err := json.Unmarshal([]byte(out), &tr); err != nil {
+		t.Fatal(err)
+	}
+	if tr.Texture != stack || tr.Preset != "" || tr.Size != 64 {
+		t.Fatalf("unexpected result: %+v", tr)
+	}
+	for _, k := range []string{"basecolor", "normal", "orm", "height", "emissive"} {
+		if want := filepath.Join(outDir, "panel_"+k+".png"); tr.MapFiles[k] != want {
+			t.Errorf("map %s: %q, want %q", k, tr.MapFiles[k], want)
+		}
+	}
+	mat, err := os.ReadFile(tr.MaterialFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(mat), "emissiveMap:\n  texture: \"panel_emissive.png\"\n  strength: 1\n") {
+		t.Errorf("material does not reference the emissive map:\n%s", mat)
+	}
+	if code, out, errOut := runCLIForTest(t, "material", tr.MaterialFile, "-size", "64x64", "-o", filepath.Join(dir, "m.png"), "-json"); code != ExitOK {
+		t.Fatalf("kiln material of the written material: exit %d\n%s\n%s", code, out, errOut)
+	}
+
+	glb := filepath.Join(dir, "box.glb")
+	model := filepath.Join(dir, "box.cad.yaml")
+	if err := os.WriteFile(model, []byte("version: 1\nparts:\n  - {name: box, primitive: box, size: [0.3, 0.3, 0.3]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errOut := runCLIForTest(t, "texture", model, stack, "-o", glb, "-json"); code != ExitOK {
+		t.Fatalf("kiln texture onto a model: exit %d\n%s\n%s", code, out, errOut)
+	}
+
+	for _, args := range [][]string{
+		{"texture", stack, "-preset", "brick"},
+		{"texture", stack, "-color", "#ff0000"},
+		{"texture", stack, stack},
+	} {
+		if code, _, _ := runCLIForTest(t, args...); code != ExitUsage {
+			t.Errorf("kiln %v: exit %d, want %d", args, code, ExitUsage)
+		}
+	}
+
+	bad := filepath.Join(dir, "bad.texture.yaml")
+	if err := os.WriteFile(bad, []byte("version: 1\nlayers:\n  - {pattern: fbm}\n  - {pattern: marble}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ = runCLIForTest(t, "texture", bad, "-o", filepath.Join(dir, "bad"), "-json")
+	if err := json.Unmarshal([]byte(out), &tr); err != nil {
+		t.Fatal(err)
+	}
+	if code == ExitOK || tr.OK || len(tr.Diagnostics) != 1 || tr.Diagnostics[0].Line != 4 || !strings.Contains(tr.Diagnostics[0].Message, "marble") {
+		t.Errorf("broken stack: exit %d, %+v", code, tr.Diagnostics)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "bad")); !os.IsNotExist(err) {
+		t.Error("a broken stack wrote maps")
+	}
+}
+
+// TestTextureLevelKitPresets synthesizes each preset added with the layer stack through the CLI.
+func TestTextureLevelKitPresets(t *testing.T) {
+	dir := t.TempDir()
+	for _, p := range []string{"brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon"} {
+		if code, out, errOut := runCLIForTest(t, "texture", "-preset", p, "-size", "64", "-o", filepath.Join(dir, p), "-json"); code != ExitOK {
+			t.Errorf("kiln texture -preset %s: exit %d\n%s\n%s", p, code, out, errOut)
+		}
+	}
+}

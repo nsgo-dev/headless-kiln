@@ -33,6 +33,7 @@ var kilnFormats = []struct {
 	{"sculpt", ".sculpt.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseSculpt(f, d); return ds }},
 	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
 	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseReference(f, d); return ds }},
+	{"texture", ".texture.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseTexture(f, d); return ds }},
 }
 
 // TestSpecBudgetAndCoverage checks each of kiln's formats: its reference fits the token budget and names every key, alias and variant, and its description is consistent.
@@ -171,7 +172,11 @@ func TestSpecExamplesBuild(t *testing.T) {
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if code, stdout, stderr := runApp(t, nil, kf.name, file, "-o", kf.name+".glb", "-json"); code != ExitOK {
+		out := kf.name + ".glb"
+		if kf.name == "texture" {
+			out = "maps" // a texture writes a directory of maps
+		}
+		if code, stdout, stderr := runApp(t, nil, kf.name, file, "-o", out, "-json"); code != ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)
 		}
 	}

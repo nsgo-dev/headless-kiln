@@ -22,14 +22,15 @@ import (
 
 var textureCommand = &command{
 	name:    "texture",
-	args:    "[model-file]",
-	summary: "Synthesize deterministic procedural PBR maps (BaseColor, RNM Normal, packed ORM) and *.material.yaml, or apply them directly onto a 3D model .glb",
+	args:    "[file.texture.yaml] [model-file]",
+	summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack, or apply them onto a 3D model .glb",
 	define:  defineTexture,
 }
 
 type textureResult struct {
 	result
-	Preset        string            `json:"preset"`
+	Preset        string            `json:"preset,omitempty"`
+	Texture       string            `json:"texture,omitempty"`
 	Input         string            `json:"input,omitempty"`
 	Size          int               `json:"size"`
 	Seed          int64             `json:"seed"`
@@ -104,17 +105,17 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	presetsHelp := strings.Join(scene.ProcTexPresets(), ", ")
-	fs.StringVar(&presetStr, "preset", string(scene.PresetBrushedMetal), "procedural surface `preset`: "+presetsHelp)
+	fs.StringVar(&presetStr, "preset", string(scene.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
 	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb `file` when a model input is given")
 	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
-	fs.IntVar(&texSize, "size", 512, "texture size `N` in texels (power of two in 64..2048)")
+	fs.IntVar(&texSize, "size", 512, "texture size `N` in texels (power of two in 64..2048; a *.texture.yaml's size when not given)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic random `seed`")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0)")
-	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb`")
+	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` for a -preset")
 	fs.StringVar(&wearHex, "wear-color", "", "optional hex secondary/wear color override `#rrggbb`")
 	fs.StringVar(&grimeHex, "grime-color", "", "optional hex crevice grime color override `#rrggbb`")
-	fs.StringVar(&roughStr, "roughness", "", "optional roughness `min,max` range override in [0, 1]")
-	fs.Float64Var(&metallic, "metallic", -1, "optional base metallic factor override in [0, 1]")
+	fs.StringVar(&roughStr, "roughness", "", "optional roughness `min,max` range override in [0, 1] for a -preset")
+	fs.Float64Var(&metallic, "metallic", -1, "optional base metallic factor override in [0, 1] for a -preset")
 	fs.Float64Var(&bumpStrength, "bump", -1, "optional micro-normal bump strength override (>= 0)")
 	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional curvature-driven edge wear intensity in [0, 1]")
 	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional AO/cavity crevice grime intensity in [0, 1]")
@@ -129,12 +130,28 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if len(args) > 1 {
-			return usagef("texture takes at most one optional model file, got %d arguments", len(args))
+		var stackPath, inPath string
+		for _, arg := range args {
+			if isTextureFile(arg) && stackPath == "" {
+				stackPath = arg
+			} else if inPath == "" && !isTextureFile(arg) {
+				inPath = arg
+			} else {
+				return usagef("texture takes at most one *.texture.yaml and one model file, got %q", args)
+			}
 		}
-		preset, err := scene.ParseProcTexPreset(presetStr)
-		if err != nil {
-			return usagef("%v", err)
+		var preset scene.ProcTexPreset
+		if stackPath == "" {
+			var err error
+			if preset, err = scene.ParseProcTexPreset(presetStr); err != nil {
+				return usagef("%v", err)
+			}
+		} else {
+			for _, f := range []string{"preset", "color", "roughness", "metallic"} {
+				if set[f] {
+					return usagef("-%s applies to a -preset; set it in %s instead", f, stackPath)
+				}
+			}
 		}
 		if !scene.IsValidBakeSize(texSize) {
 			return usagef("-size must be a power of two between 64 and 2048, got %d", texSize)
@@ -148,6 +165,34 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			Size:   texSize,
 			Seed:   seed,
 			Scale:  scale,
+		}
+		doc := textureResult{
+			result:  result{Version: jsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
+			Preset:  string(preset),
+			Texture: stackPath,
+			Input:   inPath,
+			Scale:   scale,
+		}
+		// label names the outputs: the preset, or the stack's name or file stem.
+		label := string(preset)
+		if stackPath != "" {
+			raw, rerr := os.ReadFile(stackPath)
+			if rerr != nil {
+				return rerr
+			}
+			st, ds := scene.ParseTexture(stackPath, raw)
+			if len(ds) > 0 {
+				doc.Diagnostics = ds
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			opts.Stack = st
+			if !set["size"] {
+				opts.Size = 0
+			}
+			label = st.Name
+			if label == "" {
+				label = textureStem(stackPath)
+			}
 		}
 		if colorHex != "" {
 			c, cerr := scene.ParseHexColorRGB(colorHex)
@@ -236,58 +281,38 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		var inPath string
-		if len(args) == 1 {
-			inPath = args[0]
-		}
-
-		doc := textureResult{
-			result:        result{Version: jsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
-			Preset:        string(preset),
-			Input:         inPath,
-			Size:          res.Size,
-			Seed:          res.Seed,
-			Scale:         scale,
-			MeanRoughness: res.MeanRoughness,
-			MeanMetallic:  res.MeanMetallic,
-			MeanAO:        res.MeanAO,
-			MeanWear:      res.MeanWear,
-			MeanGrime:     res.MeanGrime,
-		}
+		doc.Size, doc.Seed = res.Size, res.Seed
+		doc.MeanRoughness, doc.MeanMetallic, doc.MeanAO = res.MeanRoughness, res.MeanMetallic, res.MeanAO
+		doc.MeanWear, doc.MeanGrime = res.MeanWear, res.MeanGrime
 
 		writeMapsDir := func(dir, stem string) error {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
-			baseFile := stem + "_basecolor.png"
-			normFile := stem + "_normal.png"
-			ormFile := stem + "_orm.png"
-			matFile := stem + ".material.yaml"
-
-			basePath := filepath.Join(dir, baseFile)
-			normPath := filepath.Join(dir, normFile)
-			ormPath := filepath.Join(dir, ormFile)
-			matPath := filepath.Join(dir, matFile)
-
-			if err := writePNGFile(basePath, res.BaseColor); err != nil {
-				return err
+			maps := map[string]image.Image{"basecolor": res.BaseColor, "normal": res.Normal, "orm": res.ORM, "height": res.Height}
+			if res.Emissive != nil {
+				maps["emissive"] = res.Emissive
 			}
-			if err := writePNGFile(normPath, res.Normal); err != nil {
-				return err
+			doc.MapFiles = map[string]string{}
+			for _, k := range []string{"basecolor", "normal", "orm", "height", "emissive"} {
+				if img, ok := maps[k]; ok {
+					p := filepath.Join(dir, stem+"_"+k+".png")
+					if err := writePNGFile(p, img); err != nil {
+						return err
+					}
+					doc.MapFiles[k] = p
+				}
 			}
-			if err := writePNGFile(ormPath, res.ORM); err != nil {
-				return err
+			emisFile := ""
+			if res.Emissive != nil {
+				emisFile = stem + "_emissive.png"
 			}
-			matYAML := scene.FormatProcTexMaterialYAML(stem, baseFile, normFile, ormFile, true)
+			matPath := filepath.Join(dir, stem+".material.yaml")
+			matYAML := scene.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true)
 			if err := media.WriteFile(matPath, []byte(matYAML)); err != nil {
 				return err
 			}
 			doc.MaterialFile = matPath
-			doc.MapFiles = map[string]string{
-				"basecolor": basePath,
-				"normal":    normPath,
-				"orm":       ormPath,
-			}
 			return nil
 		}
 
@@ -301,10 +326,10 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				return a.finish(asJSON, &doc, &doc.result)
 			}
 			if name == "" {
-				name = sanitizeFilePart(stem + "_" + string(preset))
+				name = sanitizeFilePart(stem + "_" + label)
 			}
 			if out == "" {
-				out = filepath.Join("out", stem+"-"+string(preset)+".glb")
+				out = filepath.Join("out", stem+"-"+label+".glb")
 			}
 			if strings.ToLower(filepath.Ext(out)) != ".glb" {
 				return usagef("-o %q must end with .glb when a model input is given", out)
@@ -361,7 +386,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if !asJSON {
-				fmt.Fprintf(a.stdout, "%s (%s, %dx%d, %d bytes)\n", doc.File, preset, res.Size, res.Size, doc.Bytes)
+				fmt.Fprintf(a.stdout, "%s (%s, %dx%d, %d bytes)\n", doc.File, label, res.Size, res.Size, doc.Bytes)
 				if doc.Preview != "" {
 					fmt.Fprintln(a.stdout, doc.Preview)
 				}
@@ -371,7 +396,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		// Standalone texture + *.material.yaml synthesis mode.
 		if name == "" {
-			name = sanitizeFilePart(string(preset))
+			name = sanitizeFilePart(label)
 		}
 		if out == "" {
 			out = filepath.Join("out", name)
@@ -387,13 +412,30 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%s, %dx%d, rough %.2f, metal %.2f)\n",
-				doc.MaterialFile, preset, res.Size, res.Size, res.MeanRoughness, res.MeanMetallic)
+				doc.MaterialFile, label, res.Size, res.Size, res.MeanRoughness, res.MeanMetallic)
 			if doc.Preview != "" {
 				fmt.Fprintln(a.stdout, doc.Preview)
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// isTextureFile reports whether path names a *.texture.yaml layer stack.
+func isTextureFile(path string) bool {
+	lower := strings.ToLower(path)
+	return strings.HasSuffix(lower, ".texture.yaml") || strings.HasSuffix(lower, ".texture.yml")
+}
+
+// textureStem is a *.texture.yaml file's name without its suffix.
+func textureStem(path string) string {
+	base := filepath.Base(path)
+	for _, suffix := range []string{".texture.yaml", ".texture.yml"} {
+		if strings.HasSuffix(strings.ToLower(base), suffix) {
+			return base[:len(base)-len(suffix)]
+		}
+	}
+	return base
 }
 
 func builtNeedsUVs(b *scenemodel.Built) bool {

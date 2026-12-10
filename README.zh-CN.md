@@ -31,7 +31,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **精确定位诊断**：在渲染前捕获单位错误、零件悬空、IK 越界、循环断口和游戏资产预算超限。
 - **声明式 SDF 雕刻**：从 `*.sculpt.yaml` 提取水密有机或硬表面网格，支持平滑融合、锐利折痕、表面细节层、贴图烘焙、自动蒙皮，以及写成具名变形目标的形态键。
 - **参考图对比与拟合**：对照 `*.reference.yaml` 或直接 `-ref-front`/`-ref-side` 参考图衡量场景、雕刻、CAD 模型、混合装配及 `.glb`/`.obj`/`.stl` 资产的正交轮廓，并通过确定性有界搜索拟合雕刻或 CAD 参数；对雕刻可由轮廓不一致的区域推导需要调整的数值（`compare -suggest`、`fit -auto`）。
-- **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、程序化 PBR 纹理合成、雕刻与 CAD 混合装配、网格修改器与 LOD 链、人形动画片段在骨架间重定向、材质球预览，导入 `.glb`/`.obj`/`.stl`，并导出这些格式，或用于打印的 `.3mf` 与用于 CAD 的 `.step` 装配体，其 B-rep 实体带精确的圆柱、圆锥、球面与圆环面。
+- **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、由预设或 `*.texture.yaml` 图层栈合成可平铺的程序化 PBR 纹理、雕刻与 CAD 混合装配、网格修改器与 LOD 链、人形动画片段在骨架间重定向、材质球预览，导入 `.glb`/`.obj`/`.stl`，并导出这些格式，或用于打印的 `.3mf` 与用于 CAD 的 `.step` 装配体，其 B-rep 实体带精确的圆柱、圆锥、球面与圆环面。
 - **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景（精灵图层、瓦片地图、2D 相机与时间线），诊断精确到行；把 3D 资产烘焙为紧凑取景的精灵表，附 NSGo Game 可直接加载的 TexturePacker 图集：多段动画、镜像方向、每帧挂点与碰撞框，或把多个道具打进同一图集，可选裁剪装箱的像素风（调色板、抖动、描边），并行渲染各格。
 - **免费素材库**：在 Poly Haven、ambientCG、Sketchfab、Poly Pizza、史密森尼学会、NASA、Objaverse 和 Gazebo Fuel 中搜索 CC0、CC-BY 与公有领域的模型、材质和 HDRI，下载时一并记录许可证、署名与文件哈希，可直接导入、指定为材质或用作天空。
 - **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中加载场景或独立模型并渲染 `*image.RGBA`。
@@ -72,7 +72,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `inspect` | 以 JSON 输出场景、雕刻件、CAD 模型、组装件与导入模型的统计、包围盒、连通组、拾取、间隙、接触、截面、壁厚、打印可行性、蒙皮、拓扑审计和识别出的几何特征（平面、孔、凸台、对称面、亏格）。 |
 | `render`、`frames` | 渲染场景或模型文件的静帧，或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
-| `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
+| `material`、`texture`、`batch`、`bake`、`bakemaps` | 预览独立或程序化材质球、由预设或图层栈合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针，或烘焙高模到低模 PBR 贴图。 |
 | `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj`、`.stl`、`.3mf` 与 `.step`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
@@ -81,7 +81,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
 | `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views` 和 `compare` 作为 MCP 工具提供。 |
-| `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
+| `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference`、`texture` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。使用 `-device cpu` 时，同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
 
