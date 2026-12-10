@@ -1,0 +1,2676 @@
+version: 1
+name: deathwing
+resolution: 156
+triangles: 98000
+smoothness: 0.03
+colorBlend: 0.02
+skinBlend: 0.14
+mirror: x
+color: '#232024'
+roughness: 0.56
+metallic: 0.15
+aoRadius: 0.16
+aoStrength: 0.85
+aoDarken: 0.5
+curvatureRoughness: 0.24
+materials:
+- {name: elementium, color: '#4f5662', roughness: 0.34, metallic: 0.86, aoDarken: 0.48, curvatureRoughness: 0.26}
+- {name: elementium_dark, color: '#343944', roughness: 0.42, metallic: 0.8, aoDarken: 0.52, curvatureRoughness: 0.22}
+- {name: rivet, color: '#828a99', roughness: 0.24, metallic: 0.94, aoDarken: 0.3, curvatureRoughness: 0.18}
+- {name: horn, color: '#302a2e', roughness: 0.44, metallic: 0.18, aoDarken: 0.48, curvatureRoughness: 0.22}
+- {name: scale_dark, color: '#272226', roughness: 0.54, metallic: 0.18, aoDarken: 0.52, curvatureRoughness: 0.24}
+- {name: membrane, color: '#261613', roughness: 0.72, metallic: 0.03, aoDarken: 0.45, curvatureRoughness: 0.1}
+- {name: ember_flesh, color: '#c93b0a', roughness: 0.45, metallic: 0.0, aoDarken: 0.15}
+bones:
+- name: root
+  head: [0, 1.05, 0.0]
+  tail: [0, 1.25, 0.0]
+- name: chest
+  parent: root
+  head: [0, 1.25, 0.02]
+  tail: [0, 1.56, 0.04]
+- name: neck_1
+  parent: chest
+  head: [0, 1.56, 0.04]
+  tail: [0, 1.78, 0.11]
+- name: neck_2
+  parent: neck_1
+  head: [0, 1.78, 0.11]
+  tail: [0, 1.96, 0.16]
+- name: head
+  parent: neck_2
+  head: [0, 1.96, 0.16]
+  tail: [0, 2.02, 0.48]
+- name: jaw
+  parent: head
+  head: [0, 1.88, 0.24]
+  tail: [0, 1.76, 0.49]
+- name: wing_arm.L
+  parent: chest
+  head: [0.24, 1.56, -0.14]
+  tail: [0.46, 1.66, -0.34]
+- name: wing_forearm.L
+  parent: wing_arm.L
+  head: [0.46, 1.66, -0.34]
+  tail: [0.54, 2.24, -0.38]
+- name: wing_hand.L
+  parent: wing_forearm.L
+  head: [0.54, 2.24, -0.38]
+  tail: [0.96, 2.38, -0.82]
+- name: wing_tip.L
+  parent: wing_hand.L
+  head: [0.96, 2.38, -0.82]
+  tail: [1.46, 2.48, -1.28]
+- name: wing_arm.R
+  parent: chest
+  head: [-0.24, 1.56, -0.14]
+  tail: [-0.46, 1.66, -0.34]
+- name: wing_forearm.R
+  parent: wing_arm.R
+  head: [-0.46, 1.66, -0.34]
+  tail: [-0.54, 2.24, -0.38]
+- name: wing_hand.R
+  parent: wing_forearm.R
+  head: [-0.54, 2.24, -0.38]
+  tail: [-0.96, 2.38, -0.82]
+- name: wing_tip.R
+  parent: wing_hand.R
+  head: [-0.96, 2.38, -0.82]
+  tail: [-1.46, 2.48, -1.28]
+- name: arm.L
+  parent: chest
+  head: [0.33, 1.44, 0.02]
+  tail: [0.5, 1.16, -0.03]
+- name: forearm.L
+  parent: arm.L
+  head: [0.5, 1.16, -0.03]
+  tail: [0.48, 0.88, 0.17]
+- name: arm.R
+  parent: chest
+  head: [-0.33, 1.44, 0.02]
+  tail: [-0.5, 1.16, -0.03]
+- name: forearm.R
+  parent: arm.R
+  head: [-0.5, 1.16, -0.03]
+  tail: [-0.48, 0.88, 0.17]
+- name: pelvis
+  parent: root
+  head: [0, 1.05, -0.02]
+  tail: [0, 0.84, -0.18]
+- name: thigh.L
+  parent: pelvis
+  head: [0.2, 0.92, -0.14]
+  tail: [0.25, 0.6, -0.02]
+- name: shin.L
+  parent: thigh.L
+  head: [0.25, 0.6, -0.02]
+  tail: [0.24, 0.42, -0.31]
+- name: foot.L
+  parent: shin.L
+  head: [0.24, 0.42, -0.31]
+  tail: [0.24, 0.08, -0.14]
+- name: thigh.R
+  parent: pelvis
+  head: [-0.2, 0.92, -0.14]
+  tail: [-0.25, 0.6, -0.02]
+- name: shin.R
+  parent: thigh.R
+  head: [-0.25, 0.6, -0.02]
+  tail: [-0.24, 0.42, -0.31]
+- name: foot.R
+  parent: shin.R
+  head: [-0.24, 0.42, -0.31]
+  tail: [-0.24, 0.08, -0.14]
+- name: tail_1
+  parent: pelvis
+  head: [0, 0.84, -0.24]
+  tail: [0, 0.56, -0.5]
+- name: tail_2
+  parent: tail_1
+  head: [0, 0.56, -0.5]
+  tail: [0, 0.3, -0.82]
+- name: tail_3
+  parent: tail_2
+  head: [0, 0.3, -0.82]
+  tail: [0, 0.22, -1.18]
+- name: tail_4
+  parent: tail_3
+  head: [0, 0.22, -1.18]
+  tail: [0, 0.24, -1.52]
+groups:
+- name: jaw_armor
+  surface: separate
+  resolution: 176
+  smooth: 1
+  detail:
+  - {type: fbm, layer: normal, amplitude: 0.0018, scale: 0.024, octaves: 2, seed: 11}
+- name: chest_armor
+  surface: separate
+  resolution: 184
+  smooth: 1
+  detail:
+  - {type: fbm, layer: normal, amplitude: 0.0022, scale: 0.028, octaves: 2, seed: 22}
+- name: throat_scales
+  surface: separate
+  resolution: 152
+  smooth: 1
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.002, scale: 0.024, octaves: 2, seed: 28}
+- name: wing_armor
+  surface: separate
+  resolution: 152
+  smooth: 1
+  detail:
+  - {type: fbm, layer: normal, amplitude: 0.002, scale: 0.026, octaves: 2, seed: 33}
+- name: horns_and_spikes
+  surface: separate
+  resolution: 184
+  smooth: 1
+  detail:
+  - {type: ridged, layer: normal, amplitude: 0.0022, scale: 0.025, octaves: 2, seed: 44}
+- name: wing_membranes
+  surface: separate
+  resolution: 192
+  smooth: 2
+  detail:
+  - {type: fbm, layer: normal, amplitude: 0.0028, scale: 0.055, octaves: 3, seed: 55}
+  - {type: cracks, layer: normal, amplitude: 0.0022, scale: 0.058, octaves: 2, seed: 56}
+primitives:
+- name: chest_core
+  shape: ellipsoid
+  pos: [0, 1.38, 0.05]
+  radii: [0.26, 0.24, 0.24]
+  mirror: false
+  bone: chest
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.0034, scale: 0.034, octaves: 2, seed: 1}
+  - {type: cracks, layer: normal, amplitude: 0.0024, scale: 0.06, octaves: 2, seed: 2}
+- name: chest_sternum
+  shape: ellipsoid
+  pos: [0, 1.3, 0.17]
+  radii: [0.21, 0.2, 0.16]
+  rot: [0.16, 0, 0]
+  mirror: false
+  k: 0.06
+  bone: chest
+- name: pectoral
+  shape: ellipsoid
+  pos: [0.15, 1.4, 0.15]
+  radii: [0.145, 0.125, 0.135]
+  rot: [0.15, -0.22, -0.1]
+  k: 0.05
+  bone: chest
+- name: upper_back
+  shape: ellipsoid
+  pos: [0, 1.46, -0.12]
+  radii: [0.24, 0.22, 0.18]
+  mirror: false
+  k: 0.06
+  bone: chest
+- name: mid_back
+  shape: ellipsoid
+  pos: [0, 1.18, -0.14]
+  radii: [0.21, 0.22, 0.18]
+  mirror: false
+  k: 0.06
+  bone: root
+- name: mid_belly
+  shape: ellipsoid
+  pos: [0, 1.14, 0.05]
+  radii: [0.215, 0.22, 0.24]
+  mirror: false
+  k: 0.07
+  bone: root
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.0032, scale: 0.034, octaves: 2, seed: 3}
+- name: lower_belly
+  shape: ellipsoid
+  pos: [0, 0.96, -0.07]
+  radii: [0.2, 0.2, 0.22]
+  mirror: false
+  k: 0.06
+  bone: pelvis
+- name: pelvis_core
+  shape: ellipsoid
+  pos: [0, 0.86, -0.16]
+  radii: [0.21, 0.19, 0.21]
+  mirror: false
+  k: 0.05
+  bone: pelvis
+- name: chest_rift_cut
+  shape: capsule
+  op: subtract
+  a: [0, 1.4, 0.34]
+  b: [0, 1.04, 0.28]
+  radius: 0.03
+  radiusB: 0.018
+  mirror: false
+  k: 0.012
+  material: ember_flesh
+  color: '#d6420b'
+  colorBlend: 0.032
+  bone: chest
+- name: neck_lower_tube
+  shape: tube
+  mirror: false
+  k: 0.055
+  bone: neck_1
+  section: ellipse
+  up: [0, 0, 1]
+  points:
+  - pos: [0, 1.48, 0.0]
+    radius: 0.165
+    width: 0.02
+  - pos: [0, 1.63, 0.08]
+    radius: 0.145
+    width: 0.015
+  - pos: [0, 1.77, 0.12]
+    radius: 0.13
+    width: 0.01
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.0032
+    scale: 0.028
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.6
+    seed: 5
+- name: neck_upper_tube
+  shape: tube
+  mirror: false
+  k: 0.045
+  bone: neck_2
+  section: ellipse
+  up: [0, 0, 1]
+  points:
+  - pos: [0, 1.74, 0.11]
+    radius: 0.13
+    width: 0.01
+  - pos: [0, 1.86, 0.13]
+    radius: 0.124
+    width: 0.01
+  - pos: [0, 1.98, 0.16]
+    radius: 0.122
+    width: 0.01
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.003
+    scale: 0.026
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.5
+    seed: 6
+- name: neck_muscle
+  shape: capsule
+  a: [0.11, 1.54, 0.0]
+  b: [0.08, 1.92, 0.13]
+  radius: 0.072
+  radiusB: 0.052
+  k: 0.04
+  bone: neck_1
+- name: cranium
+  shape: ellipsoid
+  pos: [0, 2.02, 0.19]
+  radii: [0.135, 0.115, 0.17]
+  rot: [0.06, 0, 0]
+  mirror: false
+  k: 0.032
+  bone: head
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.0032, scale: 0.024, octaves: 2, seed: 7}
+  - {type: ridged, layer: normal, amplitude: 0.0024, scale: 0.036, octaves: 2, seed: 8}
+- name: snout_bridge
+  shape: tube
+  mirror: false
+  k: 0.022
+  bone: head
+  up: [0, 1, 0]
+  points:
+  - pos: [0, 2.02, 0.22]
+    radius: 0.075
+    width: 0.042
+  - pos: [0, 1.99, 0.37]
+    radius: 0.06
+    width: 0.032
+  - pos: [0, 1.958, 0.495]
+    radius: 0.042
+    width: 0.016
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.003, scale: 0.022, octaves: 2, seed: 9}
+- name: upper_lip_ridge
+  shape: tube
+  k: 0.012
+  bone: head
+  points:
+  - pos: [0.022, 1.945, 0.505]
+    radius: 0.022
+  - pos: [0.072, 1.955, 0.435]
+    radius: 0.025
+  - pos: [0.105, 1.965, 0.345]
+    radius: 0.026
+- name: brow_ridge
+  shape: tube
+  k: 0.015
+  bone: head
+  points:
+  - pos: [0.032, 2.025, 0.43]
+    radius: 0.024
+  - pos: [0.098, 2.055, 0.35]
+    radius: 0.034
+  - pos: [0.145, 2.072, 0.23]
+    radius: 0.036
+- name: cheek_bone
+  shape: capsule
+  a: [0.082, 1.965, 0.4]
+  b: [0.148, 1.985, 0.21]
+  radius: 0.028
+  radiusB: 0.038
+  k: 0.018
+  bone: head
+- name: nostril_cut
+  shape: sphere
+  op: subtract
+  pos: [0.032, 1.97, 0.515]
+  radius: 0.014
+  k: 0.006
+  bone: head
+- name: eye_socket_cut
+  shape: ellipsoid
+  op: subtract
+  pos: [0.088, 2.012, 0.362]
+  radii: [0.03, 0.018, 0.038]
+  rot: [0.12, -0.38, 0.28]
+  k: 0.006
+  color: '#260c06'
+  bone: head
+- name: mouth_cavity_cut
+  shape: ellipsoid
+  op: subtract
+  pos: [0, 1.885, 0.4]
+  radii: [0.088, 0.058, 0.155]
+  rot: [0.1, 0, 0]
+  mirror: false
+  k: 0.01
+  material: ember_flesh
+  color: '#c93b0a'
+  bone: head
+- name: inner_jaw_flesh
+  shape: capsule
+  a: [0, 1.845, 0.25]
+  b: [0, 1.795, 0.43]
+  radius: 0.068
+  radiusB: 0.044
+  mirror: false
+  k: 0.016
+  material: ember_flesh
+  color: '#b83408'
+  bone: jaw
+- name: wing_upper_arm
+  shape: tube
+  k: 0.055
+  bone: wing_arm.L
+  mirrorBone: wing_arm.R
+  points:
+  - pos: [0.18, 1.54, -0.1]
+    radius: 0.102
+  - pos: [0.34, 1.6, -0.24]
+    radius: 0.078
+  - pos: [0.46, 1.66, -0.34]
+    radius: 0.07
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.003
+    scale: 0.032
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.6
+    seed: 12
+- name: wing_forearm_bone
+  shape: tube
+  k: 0.04
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.46, 1.66, -0.34]
+    radius: 0.068
+  - pos: [0.51, 1.95, -0.37]
+    radius: 0.058
+  - pos: [0.54, 2.24, -0.38]
+    radius: 0.072
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.0028
+    scale: 0.03
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.8
+    seed: 13
+- name: wing_finger1_in
+  shape: tube
+  k: 0.025
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.54, 2.26, -0.38]
+    radius: 0.06
+  - pos: [0.7992, 2.4223, -0.629]
+    radius: 0.049
+  - pos: [1.0355, 2.5149, -0.8594]
+    radius: 0.042
+- name: wing_finger1_out
+  shape: tube
+  k: 0.025
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [0.9984, 2.5036, -0.823]
+    radius: 0.043
+  - pos: [1.2632, 2.5608, -1.084]
+    radius: 0.032
+  - pos: [1.46, 2.57, -1.28]
+    radius: 0.02
+  - pos: [1.53, 2.5, -1.34]
+    radius: 0.008
+- name: wing_finger2_in
+  shape: tube
+  k: 0.022
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.56, 2.2, -0.4]
+    radius: 0.046
+  - pos: [0.8524, 2.1923, -0.7072]
+    radius: 0.038
+  - pos: [1.0689, 2.1597, -0.9376]
+    radius: 0.033
+- name: wing_finger2_out
+  shape: tube
+  k: 0.022
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [1.033, 2.1667, -0.8992]
+    radius: 0.034
+  - pos: [1.2832, 2.104, -1.168]
+    radius: 0.025
+  - pos: [1.46, 2.04, -1.36]
+    radius: 0.016
+  - pos: [1.51, 1.98, -1.4]
+    radius: 0.008
+- name: wing_finger3
+  shape: tube
+  k: 0.022
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.56, 2.12, -0.4]
+    radius: 0.04
+  - pos: [0.8858, 1.8937, -0.756]
+    radius: 0.032
+  - pos: [1.1294, 1.6651, -1.0426]
+    radius: 0.024
+  - pos: [1.24, 1.54, -1.18]
+    radius: 0.012
+- name: wing_finger4
+  shape: tube
+  k: 0.022
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.54, 2.04, -0.4]
+    radius: 0.036
+  - pos: [0.67, 1.695, -0.635]
+    radius: 0.028
+  - pos: [0.78, 1.3, -0.86]
+    radius: 0.014
+- name: wing_knuckle1
+  shape: sphere
+  pos: [0.9616, 2.4912, -0.787]
+  radius: 0.05
+  k: 0.016
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_knuckle2
+  shape: sphere
+  pos: [1.015, 2.17, -0.88]
+  radius: 0.04
+  k: 0.014
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_knuckle3
+  shape: sphere
+  pos: [0.9064, 1.8765, -0.7794]
+  radius: 0.036
+  k: 0.014
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: upper_arm
+  shape: capsule
+  a: [0.31, 1.42, 0.02]
+  b: [0.5, 1.18, -0.03]
+  radius: 0.105
+  radiusB: 0.085
+  k: 0.04
+  bone: arm.L
+  mirrorBone: arm.R
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.003, scale: 0.03, octaves: 2, seed: 21}
+- name: forearm
+  shape: capsule
+  a: [0.5, 1.18, -0.03]
+  b: [0.49, 0.93, 0.13]
+  radius: 0.088
+  radiusB: 0.064
+  k: 0.035
+  bone: forearm.L
+  mirrorBone: forearm.R
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.003, scale: 0.028, octaves: 2, seed: 22}
+- name: hand_palm
+  shape: ellipsoid
+  pos: [0.49, 0.85, 0.18]
+  radii: [0.062, 0.068, 0.058]
+  rot: [0.25, -0.15, 0]
+  k: 0.022
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: hand_finger_0
+  shape: tube
+  k: 0.014
+  bone: forearm.L
+  mirrorBone: forearm.R
+  points:
+  - pos: [0.44, 0.85, 0.22]
+    radius: 0.024
+  - pos: [0.38, 0.79, 0.25]
+    radius: 0.0187
+  - pos: [0.37, 0.73, 0.23]
+    radius: 0.0108
+- name: hand_finger_1
+  shape: tube
+  k: 0.014
+  bone: forearm.L
+  mirrorBone: forearm.R
+  points:
+  - pos: [0.46, 0.8, 0.22]
+    radius: 0.024
+  - pos: [0.45, 0.72, 0.24]
+    radius: 0.0187
+  - pos: [0.44, 0.66, 0.2]
+    radius: 0.0108
+- name: hand_finger_2
+  shape: tube
+  k: 0.014
+  bone: forearm.L
+  mirrorBone: forearm.R
+  points:
+  - pos: [0.5, 0.79, 0.2]
+    radius: 0.025
+  - pos: [0.51, 0.71, 0.21]
+    radius: 0.0195
+  - pos: [0.49, 0.65, 0.16]
+    radius: 0.0113
+- name: hand_finger_3
+  shape: tube
+  k: 0.014
+  bone: forearm.L
+  mirrorBone: forearm.R
+  points:
+  - pos: [0.54, 0.8, 0.16]
+    radius: 0.022
+  - pos: [0.56, 0.73, 0.16]
+    radius: 0.0172
+  - pos: [0.54, 0.68, 0.12]
+    radius: 0.0099
+- name: thigh
+  shape: capsule
+  a: [0.19, 0.92, -0.14]
+  b: [0.25, 0.6, -0.02]
+  radius: 0.132
+  radiusB: 0.094
+  k: 0.05
+  bone: thigh.L
+  mirrorBone: thigh.R
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.0032, scale: 0.032, octaves: 2, seed: 25}
+- name: shin
+  shape: capsule
+  a: [0.25, 0.6, -0.02]
+  b: [0.24, 0.42, -0.31]
+  radius: 0.088
+  radiusB: 0.062
+  k: 0.035
+  bone: shin.L
+  mirrorBone: shin.R
+  detail:
+  - {type: voronoi, layer: normal, amplitude: 0.0028, scale: 0.028, octaves: 2, seed: 26}
+- name: metatarsus
+  shape: capsule
+  a: [0.24, 0.42, -0.31]
+  b: [0.24, 0.17, -0.16]
+  radius: 0.06
+  radiusB: 0.052
+  k: 0.025
+  bone: foot.L
+  mirrorBone: foot.R
+- name: foot_pad
+  shape: ellipsoid
+  pos: [0.24, 0.14, -0.14]
+  radii: [0.075, 0.046, 0.075]
+  k: 0.02
+  bone: foot.L
+  mirrorBone: foot.R
+- name: foot_toe_0
+  shape: tube
+  k: 0.013
+  bone: foot.L
+  mirrorBone: foot.R
+  points:
+  - pos: [0.19, 0.14, -0.09]
+    radius: 0.024
+  - pos: [0.17, 0.08, -0.03]
+    radius: 0.0182
+  - pos: [0.16, 0.03, -0.03]
+    radius: 0.0108
+- name: foot_toe_1
+  shape: tube
+  k: 0.013
+  bone: foot.L
+  mirrorBone: foot.R
+  points:
+  - pos: [0.24, 0.13, -0.08]
+    radius: 0.026
+  - pos: [0.24, 0.06, -0.01]
+    radius: 0.0198
+  - pos: [0.24, 0.02, -0.01]
+    radius: 0.0117
+- name: foot_toe_2
+  shape: tube
+  k: 0.013
+  bone: foot.L
+  mirrorBone: foot.R
+  points:
+  - pos: [0.29, 0.14, -0.09]
+    radius: 0.024
+  - pos: [0.31, 0.08, -0.04]
+    radius: 0.0182
+  - pos: [0.32, 0.03, -0.04]
+    radius: 0.0108
+- name: foot_toe_3
+  shape: tube
+  k: 0.013
+  bone: foot.L
+  mirrorBone: foot.R
+  points:
+  - pos: [0.24, 0.16, -0.19]
+    radius: 0.02
+  - pos: [0.24, 0.12, -0.26]
+    radius: 0.0152
+  - pos: [0.24, 0.09, -0.28]
+    radius: 0.009
+- name: tail_seg1
+  shape: tube
+  mirror: false
+  k: 0.04
+  bone: tail_1
+  points:
+  - pos: [0, 0.85, -0.22]
+    radius: 0.172
+  - pos: [0, 0.7, -0.37]
+    radius: 0.148
+  - pos: [0, 0.56, -0.5]
+    radius: 0.126
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.003
+    scale: 0.032
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.6
+    seed: 30
+  - type: stripes
+    layer: normal
+    amplitude: 0.0024
+    scale: 0.055
+    flow: {tube: true}
+    seed: 40
+- name: tail_seg2
+  shape: tube
+  mirror: false
+  k: 0.04
+  bone: tail_2
+  points:
+  - pos: [0, 0.58, -0.48]
+    radius: 0.128
+  - pos: [0, 0.42, -0.66]
+    radius: 0.106
+  - pos: [0, 0.3, -0.82]
+    radius: 0.088
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.003
+    scale: 0.032
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.6
+    seed: 31
+  - type: stripes
+    layer: normal
+    amplitude: 0.0024
+    scale: 0.055
+    flow: {tube: true}
+    seed: 41
+- name: tail_seg3
+  shape: tube
+  mirror: false
+  k: 0.04
+  bone: tail_3
+  points:
+  - pos: [0, 0.32, -0.8]
+    radius: 0.09
+  - pos: [0, 0.24, -1.0]
+    radius: 0.07
+  - pos: [0, 0.22, -1.18]
+    radius: 0.052
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.003
+    scale: 0.032
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.6
+    seed: 32
+  - type: stripes
+    layer: normal
+    amplitude: 0.0024
+    scale: 0.055
+    flow: {tube: true}
+    seed: 42
+- name: tail_seg4
+  shape: tube
+  mirror: false
+  k: 0.04
+  bone: tail_4
+  points:
+  - pos: [0, 0.22, -1.16]
+    radius: 0.054
+  - pos: [0, 0.23, -1.35]
+    radius: 0.036
+  - pos: [0, 0.25, -1.52]
+    radius: 0.016
+  detail:
+  - type: voronoi
+    layer: normal
+    amplitude: 0.003
+    scale: 0.032
+    octaves: 2
+    flow: {tube: true}
+    stretch: 1.6
+    seed: 33
+  - type: stripes
+    layer: normal
+    amplitude: 0.0024
+    scale: 0.055
+    flow: {tube: true}
+    seed: 43
+- name: paint_chest_glow
+  shape: ellipsoid
+  op: paint
+  pos: [0, 1.22, 0.3]
+  radii: [0.16, 0.2, 0.08]
+  mirror: false
+  color: '#7c2006'
+  colorBlend: 0.08
+- name: paint_throat_bed
+  shape: capsule
+  op: paint
+  a: [0, 1.52, 0.21]
+  b: [0, 1.8, 0.24]
+  radius: 0.068
+  mirror: false
+  color: '#962a08'
+  colorBlend: 0.045
+- name: paint_tail_glow
+  shape: tube
+  op: paint
+  mirror: false
+  color: '#6e2008'
+  colorBlend: 0.04
+  points:
+  - pos: [0, 0.62, -0.38]
+    radius: 0.055
+  - pos: [0, 0.34, -0.7]
+    radius: 0.045
+  - pos: [0, 0.19, -1.06]
+    radius: 0.036
+- name: throat_chevron_0
+  group: throat_scales
+  shape: tube
+  k: 0.006
+  section: lens
+  edge: 0.28
+  up: [0, 0.35, 0.94]
+  material: scale_dark
+  bone: neck_1
+  points:
+  - pos: [0.0, 1.488, 0.24]
+    radius: 0.013
+    width: 0.019
+  - pos: [0.0633, 1.514, 0.22]
+    radius: 0.012
+    width: 0.019
+  - pos: [0.115, 1.534, 0.18]
+    radius: 0.01
+    width: 0.015
+- name: throat_chevron_1
+  group: throat_scales
+  shape: tube
+  k: 0.006
+  section: lens
+  edge: 0.28
+  up: [0, 0.35, 0.94]
+  material: scale_dark
+  bone: neck_1
+  points:
+  - pos: [0.0, 1.542, 0.2569]
+    radius: 0.013
+    width: 0.019
+  - pos: [0.0613, 1.568, 0.2369]
+    radius: 0.012
+    width: 0.019
+  - pos: [0.1114, 1.588, 0.1969]
+    radius: 0.01
+    width: 0.015
+- name: throat_chevron_2
+  group: throat_scales
+  shape: tube
+  k: 0.006
+  section: lens
+  edge: 0.28
+  up: [0, 0.35, 0.94]
+  material: scale_dark
+  bone: neck_1
+  points:
+  - pos: [0.0, 1.596, 0.2706]
+    radius: 0.013
+    width: 0.019
+  - pos: [0.0593, 1.622, 0.2506]
+    radius: 0.012
+    width: 0.019
+  - pos: [0.1078, 1.642, 0.2106]
+    radius: 0.01
+    width: 0.015
+- name: throat_chevron_3
+  group: throat_scales
+  shape: tube
+  k: 0.006
+  section: lens
+  edge: 0.28
+  up: [0, 0.35, 0.94]
+  material: scale_dark
+  bone: neck_2
+  points:
+  - pos: [0.0, 1.65, 0.2787]
+    radius: 0.013
+    width: 0.019
+  - pos: [0.0573, 1.676, 0.2587]
+    radius: 0.012
+    width: 0.019
+  - pos: [0.1042, 1.696, 0.2187]
+    radius: 0.01
+    width: 0.015
+- name: throat_chevron_4
+  group: throat_scales
+  shape: tube
+  k: 0.006
+  section: lens
+  edge: 0.28
+  up: [0, 0.35, 0.94]
+  material: scale_dark
+  bone: neck_2
+  points:
+  - pos: [0.0, 1.704, 0.2802]
+    radius: 0.013
+    width: 0.019
+  - pos: [0.0553, 1.73, 0.2602]
+    radius: 0.012
+    width: 0.019
+  - pos: [0.1006, 1.75, 0.2202]
+    radius: 0.01
+    width: 0.015
+- name: throat_chevron_5
+  group: throat_scales
+  shape: tube
+  k: 0.006
+  section: lens
+  edge: 0.28
+  up: [0, 0.35, 0.94]
+  material: scale_dark
+  bone: neck_2
+  points:
+  - pos: [0.0, 1.758, 0.2753]
+    radius: 0.013
+    width: 0.019
+  - pos: [0.0534, 1.784, 0.2553]
+    radius: 0.012
+    width: 0.019
+  - pos: [0.097, 1.804, 0.2153]
+    radius: 0.01
+    width: 0.015
+- name: jaw_chin_facet
+  group: jaw_armor
+  shape: box
+  pos: [0.044, 1.778, 0.464]
+  size: [0.105, 0.115, 0.032]
+  round: 0.006
+  rot: [0.22, 0.5, -0.06]
+  k: 0.008
+  sharp: true
+  material: elementium
+  bone: jaw
+- name: jaw_chin_guard
+  group: jaw_armor
+  shape: box
+  pos: [0.018, 1.716, 0.478]
+  size: [0.046, 0.056, 0.026]
+  round: 0.005
+  rot: [0.34, 0.56, -0.22]
+  k: 0.006
+  sharp: true
+  material: elementium_dark
+  bone: jaw
+- name: jaw_cheek_plate
+  group: jaw_armor
+  shape: box
+  pos: [0.098, 1.832, 0.36]
+  size: [0.032, 0.102, 0.205]
+  round: 0.006
+  rot: [0.24, -0.2, -0.06]
+  k: 0.008
+  sharp: true
+  material: elementium
+  bone: jaw
+- name: jaw_hinge_plate
+  group: jaw_armor
+  shape: box
+  pos: [0.122, 1.885, 0.252]
+  size: [0.04, 0.098, 0.09]
+  round: 0.006
+  rot: [0.14, -0.12, -0.05]
+  k: 0.006
+  sharp: true
+  material: elementium_dark
+  bone: jaw
+- name: jaw_trim_lower
+  group: jaw_armor
+  shape: box
+  pos: [0.098, 1.786, 0.358]
+  size: [0.038, 0.022, 0.208]
+  round: 0.004
+  rot: [0.24, -0.2, -0.06]
+  k: 0.005
+  sharp: true
+  material: rivet
+  bone: jaw
+- name: jaw_inner_hollow
+  group: jaw_armor
+  shape: ellipsoid
+  op: subtract
+  pos: [0, 1.862, 0.39]
+  radii: [0.072, 0.068, 0.142]
+  rot: [0.16, 0, 0]
+  mirror: false
+  k: 0.004
+  bone: jaw
+- name: jaw_rivet_0
+  group: jaw_armor
+  shape: sphere
+  pos: [0.036, 1.762, 0.478]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_rivet_1
+  group: jaw_armor
+  shape: sphere
+  pos: [0.074, 1.784, 0.448]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_rivet_2
+  group: jaw_armor
+  shape: sphere
+  pos: [0.104, 1.806, 0.408]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_rivet_3
+  group: jaw_armor
+  shape: sphere
+  pos: [0.116, 1.832, 0.35]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_rivet_4
+  group: jaw_armor
+  shape: sphere
+  pos: [0.126, 1.86, 0.295]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_rivet_5
+  group: jaw_armor
+  shape: sphere
+  pos: [0.14, 1.895, 0.248]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_rivet_6
+  group: jaw_armor
+  shape: sphere
+  pos: [0.136, 1.852, 0.242]
+  radius: 0.011
+  k: 0.002
+  material: rivet
+  colorBlend: 0.001
+  bone: jaw
+- name: jaw_iron_tooth_0
+  group: jaw_armor
+  shape: capsule
+  a: [0.02, 1.825, 0.486]
+  b: [0.02, 1.89, 0.492]
+  radius: 0.014
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: jaw
+- name: jaw_iron_tooth_1
+  group: jaw_armor
+  shape: capsule
+  a: [0.052, 1.835, 0.466]
+  b: [0.054, 1.904, 0.472]
+  radius: 0.016
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: jaw
+- name: jaw_iron_tooth_2
+  group: jaw_armor
+  shape: capsule
+  a: [0.08, 1.852, 0.422]
+  b: [0.084, 1.914, 0.426]
+  radius: 0.015
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: jaw
+- name: jaw_iron_tooth_3
+  group: jaw_armor
+  shape: capsule
+  a: [0.096, 1.87, 0.372]
+  b: [0.1, 1.922, 0.374]
+  radius: 0.014
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: jaw
+- name: jaw_iron_tooth_4
+  group: jaw_armor
+  shape: capsule
+  a: [0.108, 1.884, 0.324]
+  b: [0.112, 1.928, 0.326]
+  radius: 0.013
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: jaw
+- name: collar_gorget
+  group: chest_armor
+  shape: tube
+  k: 0.012
+  sharp: true
+  section: lens
+  edge: 0.35
+  up: [0, 0.42, 0.9]
+  material: elementium
+  bone: chest
+  points:
+  - pos: [0.0, 1.435, 0.312]
+    radius: 0.024
+    width: 0.048
+  - pos: [0.11, 1.485, 0.275]
+    radius: 0.024
+    width: 0.052
+  - pos: [0.22, 1.545, 0.165]
+    radius: 0.026
+    width: 0.054
+  - pos: [0.24, 1.56, -0.02]
+    radius: 0.026
+    width: 0.05
+- name: shoulder_strap_plate
+  group: chest_armor
+  shape: tube
+  k: 0.01
+  sharp: true
+  section: lens
+  edge: 0.35
+  up: [0.45, 0.72, 0.52]
+  material: elementium_dark
+  bone: chest
+  points:
+  - pos: [0.19, 1.45, 0.24]
+    radius: 0.02
+    width: 0.048
+  - pos: [0.27, 1.49, 0.14]
+    radius: 0.022
+    width: 0.055
+  - pos: [0.31, 1.5, 0.02]
+    radius: 0.022
+    width: 0.052
+- name: breastplate_upper
+  group: chest_armor
+  shape: tube
+  k: 0.01
+  sharp: true
+  section: lens
+  edge: 0.38
+  up: [0.25, 0.18, 0.95]
+  material: elementium
+  bone: chest
+  points:
+  - pos: [0.055, 1.365, 0.318]
+    radius: 0.024
+    width: 0.072
+  - pos: [0.155, 1.39, 0.292]
+    radius: 0.024
+    width: 0.078
+  - pos: [0.245, 1.365, 0.205]
+    radius: 0.022
+    width: 0.07
+  - pos: [0.265, 1.345, 0.085]
+    radius: 0.02
+    width: 0.058
+- name: breastplate_lower
+  group: chest_armor
+  shape: tube
+  k: 0.01
+  sharp: true
+  section: lens
+  edge: 0.38
+  up: [0.3, -0.1, 0.95]
+  material: elementium_dark
+  bone: chest
+  points:
+  - pos: [0.052, 1.24, 0.32]
+    radius: 0.022
+    width: 0.062
+  - pos: [0.148, 1.26, 0.285]
+    radius: 0.022
+    width: 0.064
+  - pos: [0.232, 1.24, 0.195]
+    radius: 0.02
+    width: 0.056
+- name: breastplate_rim
+  group: chest_armor
+  shape: tube
+  k: 0.006
+  material: rivet
+  bone: chest
+  points:
+  - pos: [0.042, 1.435, 0.316]
+    radius: 0.012
+  - pos: [0.044, 1.335, 0.334]
+    radius: 0.013
+  - pos: [0.042, 1.215, 0.328]
+    radius: 0.012
+- name: chest_armor_rift_cut
+  group: chest_armor
+  shape: capsule
+  op: subtract
+  a: [0, 1.39, 0.34]
+  b: [0, 1.15, 0.32]
+  radius: 0.032
+  radiusB: 0.022
+  mirror: false
+  k: 0.004
+  bone: chest
+- name: pauldron_dome
+  group: chest_armor
+  shape: ellipsoid
+  pos: [0.34, 1.5, 0.02]
+  radii: [0.165, 0.12, 0.175]
+  rot: [0.06, 0.12, -0.34]
+  k: 0.012
+  sharp: true
+  material: elementium
+  bone: arm.L
+  mirrorBone: arm.R
+- name: pauldron_hollow
+  group: chest_armor
+  shape: ellipsoid
+  op: subtract
+  pos: [0.31, 1.43, 0.01]
+  radii: [0.135, 0.11, 0.15]
+  rot: [0.06, 0.12, -0.34]
+  k: 0.005
+  bone: arm.L
+  mirrorBone: arm.R
+- name: pauldron_lip_rim
+  group: chest_armor
+  shape: tube
+  k: 0.006
+  material: rivet
+  bone: arm.L
+  mirrorBone: arm.R
+  points:
+  - pos: [0.28, 1.49, 0.175]
+    radius: 0.016
+  - pos: [0.42, 1.44, 0.14]
+    radius: 0.018
+  - pos: [0.47, 1.42, 0.02]
+    radius: 0.018
+  - pos: [0.42, 1.45, -0.125]
+    radius: 0.018
+  - pos: [0.28, 1.5, -0.155]
+    radius: 0.016
+- name: pauldron_lower_tier
+  group: chest_armor
+  shape: tube
+  k: 0.008
+  sharp: true
+  section: lens
+  edge: 0.35
+  up: [0.88, 0.45, 0.0]
+  material: elementium_dark
+  bone: arm.L
+  mirrorBone: arm.R
+  points:
+  - pos: [0.37, 1.38, 0.135]
+    radius: 0.018
+    width: 0.048
+  - pos: [0.46, 1.35, 0.02]
+    radius: 0.02
+    width: 0.056
+  - pos: [0.38, 1.38, -0.115]
+    radius: 0.018
+    width: 0.048
+- name: pauldron_spike_main
+  group: chest_armor
+  shape: tube
+  from: [0.37, 1.56, 0.02]
+  to: [0.51, 1.69, -0.02]
+  radius:
+  - [0, 0.032]
+  - [0.5, 0.018]
+  - [1, 0.004]
+  k: 0.006
+  material: rivet
+  bone: arm.L
+  mirrorBone: arm.R
+- name: pauldron_spike_front
+  group: chest_armor
+  shape: tube
+  from: [0.42, 1.49, 0.12]
+  to: [0.53, 1.54, 0.17]
+  radius:
+  - [0, 0.022]
+  - [1, 0.004]
+  k: 0.005
+  material: rivet
+  bone: arm.L
+  mirrorBone: arm.R
+- name: pauldron_spike_back
+  group: chest_armor
+  shape: tube
+  from: [0.4, 1.51, -0.1]
+  to: [0.51, 1.58, -0.16]
+  radius:
+  - [0, 0.022]
+  - [1, 0.004]
+  k: 0.005
+  material: rivet
+  bone: arm.L
+  mirrorBone: arm.R
+- name: wrist_bracer
+  group: chest_armor
+  shape: capsule
+  a: [0.495, 1.0, 0.085]
+  b: [0.49, 0.935, 0.13]
+  radius: 0.072
+  radiusB: 0.066
+  k: 0.006
+  sharp: true
+  material: elementium
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: knee_guard
+  group: chest_armor
+  shape: box
+  pos: [0.25, 0.6, 0.052]
+  size: [0.095, 0.112, 0.042]
+  round: 0.01
+  rot: [-0.22, 0.14, 0.7854]
+  k: 0.006
+  sharp: true
+  material: elementium
+  bone: thigh.L
+  mirrorBone: thigh.R
+- name: armor_rivet_0
+  group: chest_armor
+  shape: sphere
+  pos: [0.075, 1.465, 0.305]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: chest
+- name: armor_rivet_1
+  group: chest_armor
+  shape: sphere
+  pos: [0.165, 1.515, 0.242]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: chest
+- name: armor_rivet_2
+  group: chest_armor
+  shape: sphere
+  pos: [0.115, 1.4, 0.326]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: chest
+- name: armor_rivet_3
+  group: chest_armor
+  shape: sphere
+  pos: [0.205, 1.375, 0.275]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: chest
+- name: armor_rivet_4
+  group: chest_armor
+  shape: sphere
+  pos: [0.115, 1.265, 0.322]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: chest
+- name: armor_rivet_5
+  group: chest_armor
+  shape: sphere
+  pos: [0.2, 1.25, 0.262]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: chest
+- name: armor_rivet_6
+  group: chest_armor
+  shape: sphere
+  pos: [0.33, 1.52, 0.16]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: arm.L
+  mirrorBone: arm.R
+- name: armor_rivet_7
+  group: chest_armor
+  shape: sphere
+  pos: [0.42, 1.47, 0.125]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: arm.L
+  mirrorBone: arm.R
+- name: armor_rivet_8
+  group: chest_armor
+  shape: sphere
+  pos: [0.46, 1.45, 0.018]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: arm.L
+  mirrorBone: arm.R
+- name: armor_rivet_9
+  group: chest_armor
+  shape: sphere
+  pos: [0.41, 1.48, -0.115]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: arm.L
+  mirrorBone: arm.R
+- name: armor_rivet_10
+  group: chest_armor
+  shape: sphere
+  pos: [0.25, 0.605, 0.078]
+  radius: 0.013
+  k: 0.002
+  material: rivet
+  colorBlend: 0.002
+  bone: thigh.L
+  mirrorBone: thigh.R
+- name: wing_wrist_armor_1
+  group: wing_armor
+  shape: box
+  pos: [0.6, 2.31, -0.44]
+  size: [0.165, 0.088, 0.115]
+  round: 0.01
+  rot: [0.22, -0.65, 0.45]
+  k: 0.008
+  sharp: true
+  material: elementium
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_wrist_armor_2
+  group: wing_armor
+  shape: box
+  pos: [0.73, 2.4, -0.55]
+  size: [0.155, 0.075, 0.1]
+  round: 0.01
+  rot: [0.18, -0.72, 0.32]
+  k: 0.008
+  sharp: true
+  material: elementium_dark
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_wrist_spike_1
+  group: wing_armor
+  shape: tube
+  from: [0.57, 2.33, -0.41]
+  to: [0.61, 2.49, -0.44]
+  bend: [-0.015, 0.0, 0.015]
+  radius:
+  - [0, 0.026]
+  - [0.5, 0.014]
+  - [1, 0.004]
+  k: 0.006
+  material: rivet
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_wrist_spike_2
+  group: wing_armor
+  shape: tube
+  from: [0.67, 2.39, -0.5]
+  to: [0.72, 2.51, -0.54]
+  radius:
+  - [0, 0.02]
+  - [1, 0.004]
+  k: 0.005
+  material: rivet
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_thumb_claw
+  group: wing_armor
+  shape: tube
+  k: 0.008
+  material: horn
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.53, 2.24, -0.35]
+    radius: 0.046
+  - pos: [0.45, 2.3, -0.23]
+    radius: 0.032
+  - pos: [0.38, 2.3, -0.14]
+    radius: 0.018
+  - pos: [0.32, 2.24, -0.09]
+    radius: 0.005
+- name: wing_forearm_cuff
+  group: wing_armor
+  shape: capsule
+  a: [0.525, 2.13, -0.375]
+  b: [0.515, 2.04, -0.372]
+  radius: 0.068
+  radiusB: 0.066
+  k: 0.006
+  sharp: true
+  material: elementium
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+- name: wing_tip_barb
+  group: wing_armor
+  shape: tube
+  from: [0.98, 2.56, -0.8]
+  to: [1.06, 2.65, -0.86]
+  radius:
+  - [0, 0.022]
+  - [1, 0.004]
+  k: 0.005
+  material: horn
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+- name: main_horn
+  group: horns_and_spikes
+  shape: tube
+  k: 0.012
+  material: horn
+  bone: head
+  points:
+  - pos: [0.088, 2.08, 0.2]
+    radius: 0.046
+  - pos: [0.14, 2.16, 0.12]
+    radius: 0.037
+  - pos: [0.188, 2.25, 0.04]
+    radius: 0.025
+  - pos: [0.208, 2.36, -0.03]
+    radius: 0.012
+  - pos: [0.204, 2.42, -0.05]
+    radius: 0.004
+  detail:
+  - type: stripes
+    layer: normal
+    amplitude: 0.0038
+    scale: 0.026
+    flow: {tube: true}
+    seed: 70
+- name: mid_horn
+  group: horns_and_spikes
+  shape: tube
+  k: 0.01
+  material: horn
+  bone: head
+  points:
+  - pos: [0.118, 2.04, 0.19]
+    radius: 0.033
+  - pos: [0.198, 2.1, 0.08]
+    radius: 0.023
+  - pos: [0.26, 2.16, -0.03]
+    radius: 0.009
+  - pos: [0.28, 2.18, -0.06]
+    radius: 0.004
+- name: cheek_horn
+  group: horns_and_spikes
+  shape: tube
+  k: 0.008
+  material: horn
+  bone: head
+  points:
+  - pos: [0.128, 1.98, 0.19]
+    radius: 0.026
+  - pos: [0.21, 2.0, 0.09]
+    radius: 0.016
+  - pos: [0.26, 2.01, 0.02]
+    radius: 0.005
+- name: nasal_horn
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  k: 0.008
+  material: horn
+  bone: head
+  points:
+  - pos: [0, 1.985, 0.465]
+    radius: 0.024
+  - pos: [0, 2.045, 0.495]
+    radius: 0.014
+  - pos: [0, 2.105, 0.502]
+    radius: 0.004
+- name: snout_plate_1
+  group: horns_and_spikes
+  shape: box
+  pos: [0, 2.035, 0.395]
+  size: [0.065, 0.024, 0.072]
+  round: 0.006
+  rot: [0.15, 0, 0]
+  mirror: false
+  k: 0.006
+  sharp: true
+  material: scale_dark
+  bone: head
+- name: snout_plate_2
+  group: horns_and_spikes
+  shape: box
+  pos: [0, 2.062, 0.315]
+  size: [0.088, 0.026, 0.082]
+  round: 0.006
+  rot: [0.12, 0, 0]
+  mirror: false
+  k: 0.006
+  sharp: true
+  material: scale_dark
+  bone: head
+- name: crown_crest_1
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 2.09, 0.27]
+  to: [0, 2.17, 0.18]
+  radius:
+  - [0, 0.022]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: head
+- name: crown_crest_2
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 2.09, 0.16]
+  to: [0, 2.18, 0.06]
+  radius:
+  - [0, 0.02]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: head
+- name: upper_fang_0
+  group: horns_and_spikes
+  shape: capsule
+  a: [0.022, 1.93, 0.494]
+  b: [0.022, 1.87, 0.49]
+  radius: 0.013
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: head
+- name: upper_fang_1
+  group: horns_and_spikes
+  shape: capsule
+  a: [0.054, 1.936, 0.46]
+  b: [0.054, 1.878, 0.456]
+  radius: 0.014
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: head
+- name: upper_fang_2
+  group: horns_and_spikes
+  shape: capsule
+  a: [0.078, 1.942, 0.412]
+  b: [0.078, 1.89, 0.41]
+  radius: 0.013
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: head
+- name: upper_fang_3
+  group: horns_and_spikes
+  shape: capsule
+  a: [0.094, 1.948, 0.364]
+  b: [0.094, 1.902, 0.362]
+  radius: 0.012
+  radiusB: 0.003
+  k: 0.003
+  material: rivet
+  bone: head
+- name: neck_spine_0
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.96, 0.03]
+  to: [0, 2.0, -0.1]
+  radius:
+  - [0, 0.024]
+  - [0.55, 0.013200000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: neck_2
+- name: neck_spine_1
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.88, 0.0]
+  to: [0, 1.91, -0.14]
+  radius:
+  - [0, 0.026]
+  - [0.55, 0.0143]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: neck_2
+- name: neck_spine_2
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.79, -0.02]
+  to: [0, 1.82, -0.16]
+  radius:
+  - [0, 0.026]
+  - [0.55, 0.0143]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: neck_1
+- name: neck_spine_3
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.7, -0.05]
+  to: [0, 1.72, -0.18]
+  radius:
+  - [0, 0.026]
+  - [0.55, 0.0143]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: neck_1
+- name: neck_spine_4
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.61, -0.08]
+  to: [0, 1.62, -0.2]
+  radius:
+  - [0, 0.025]
+  - [0.55, 0.013750000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: chest
+- name: tail_dorsal_spine_0
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.24, -0.24]
+  to: [0.0, 1.33, -0.35]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: root
+- name: tail_dorsal_spine_1
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.12, -0.28]
+  to: [0.0, 1.2078, -0.3878]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: root
+- name: tail_dorsal_spine_2
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 1.0, -0.32]
+  to: [0.0, 1.0855, -0.4256]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: pelvis
+- name: tail_dorsal_spine_3
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.88, -0.38]
+  to: [0.0, 0.9633, -0.4834]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: pelvis
+- name: tail_dorsal_spine_4
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.76, -0.45]
+  to: [0.0, 0.841, -0.5512]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_1
+- name: tail_dorsal_spine_5
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.64, -0.54]
+  to: [0.0, 0.7188, -0.639]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_1
+- name: tail_dorsal_spine_6
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.52, -0.65]
+  to: [0.0, 0.5965, -0.7468]
+  radius:
+  - [0, 0.028]
+  - [0.55, 0.015400000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_2
+- name: tail_dorsal_spine_7
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.42, -0.76]
+  to: [0.0, 0.4942, -0.8546]
+  radius:
+  - [0, 0.022]
+  - [0.55, 0.0121]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_2
+- name: tail_dorsal_spine_8
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.33, -0.88]
+  to: [0.0, 0.402, -0.9724]
+  radius:
+  - [0, 0.022]
+  - [0.55, 0.0121]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_2
+- name: tail_dorsal_spine_9
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.27, -1.02]
+  to: [0.0, 0.3397, -1.1102]
+  radius:
+  - [0, 0.022]
+  - [0.55, 0.0121]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_3
+- name: tail_dorsal_spine_10
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.25, -1.16]
+  to: [0.0, 0.3175, -1.248]
+  radius:
+  - [0, 0.017]
+  - [0.55, 0.00935]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_3
+- name: tail_dorsal_spine_11
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.25, -1.3]
+  to: [0.0, 0.3153, -1.3858]
+  radius:
+  - [0, 0.017]
+  - [0.55, 0.00935]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_4
+- name: tail_dorsal_spine_12
+  group: horns_and_spikes
+  shape: tube
+  mirror: false
+  from: [0, 0.26, -1.42]
+  to: [0.0, 0.323, -1.5036]
+  radius:
+  - [0, 0.017]
+  - [0.55, 0.00935]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: tail_4
+- name: tail_side_barb_0
+  group: horns_and_spikes
+  shape: tube
+  from: [0.025, 0.23, -1.24]
+  to: [0.105, 0.25, -1.33]
+  radius:
+  - [0, 0.018]
+  - [1, 0.003]
+  k: 0.005
+  material: horn
+  bone: tail_4
+- name: tail_side_barb_1
+  group: horns_and_spikes
+  shape: tube
+  from: [0.025, 0.23, -1.34]
+  to: [0.09, 0.25, -1.4300000000000002]
+  radius:
+  - [0, 0.018]
+  - [1, 0.003]
+  k: 0.005
+  material: horn
+  bone: tail_4
+- name: tail_side_barb_2
+  group: horns_and_spikes
+  shape: tube
+  from: [0.025, 0.23, -1.44]
+  to: [0.075, 0.25, -1.53]
+  radius:
+  - [0, 0.018]
+  - [1, 0.003]
+  k: 0.005
+  material: horn
+  bone: tail_4
+- name: forearm_spike_0
+  group: horns_and_spikes
+  shape: tube
+  from: [0.52, 1.18, -0.04]
+  to: [0.64, 1.34, -0.14]
+  radius:
+  - [0, 0.03]
+  - [0.5, 0.0165]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: forearm_spike_1
+  group: horns_and_spikes
+  shape: tube
+  from: [0.53, 1.11, -0.01]
+  to: [0.63, 1.24, -0.12]
+  radius:
+  - [0, 0.025]
+  - [0.5, 0.013750000000000002]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: forearm_spike_2
+  group: horns_and_spikes
+  shape: tube
+  from: [0.52, 1.04, 0.03]
+  to: [0.6, 1.14, -0.06]
+  radius:
+  - [0, 0.02]
+  - [0.5, 0.011000000000000001]
+  - [1, 0.004]
+  k: 0.006
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: hand_claw_0
+  group: horns_and_spikes
+  shape: tube
+  from: [0.37, 0.74, 0.23]
+  to: [0.36, 0.68, 0.19]
+  radius:
+  - [0, 0.015]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: hand_claw_1
+  group: horns_and_spikes
+  shape: tube
+  from: [0.44, 0.67, 0.2]
+  to: [0.43, 0.6, 0.16]
+  radius:
+  - [0, 0.015]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: hand_claw_2
+  group: horns_and_spikes
+  shape: tube
+  from: [0.49, 0.66, 0.16]
+  to: [0.48, 0.59, 0.12]
+  radius:
+  - [0, 0.015]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: hand_claw_3
+  group: horns_and_spikes
+  shape: tube
+  from: [0.54, 0.69, 0.12]
+  to: [0.52, 0.63, 0.09]
+  radius:
+  - [0, 0.015]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: forearm.L
+  mirrorBone: forearm.R
+- name: foot_claw_0
+  group: horns_and_spikes
+  shape: tube
+  from: [0.16, 0.05, -0.03]
+  to: [0.15, 0.005, -0.02]
+  radius:
+  - [0, 0.016]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: foot.L
+  mirrorBone: foot.R
+- name: foot_claw_1
+  group: horns_and_spikes
+  shape: tube
+  from: [0.24, 0.04, -0.01]
+  to: [0.24, 0.0, 0.0]
+  radius:
+  - [0, 0.016]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: foot.L
+  mirrorBone: foot.R
+- name: foot_claw_2
+  group: horns_and_spikes
+  shape: tube
+  from: [0.32, 0.05, -0.04]
+  to: [0.33, 0.005, -0.03]
+  radius:
+  - [0, 0.016]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: foot.L
+  mirrorBone: foot.R
+- name: foot_claw_3
+  group: horns_and_spikes
+  shape: tube
+  from: [0.24, 0.1, -0.27]
+  to: [0.24, 0.06, -0.31]
+  radius:
+  - [0, 0.016]
+  - [1, 0.003]
+  k: 0.004
+  material: horn
+  bone: foot.L
+  mirrorBone: foot.R
+- name: mem_bay1_0
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7098, -0.0574, 0.7021]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.6764, 2.354, -0.5106]
+    radius: 0.013
+    width: 0.0991
+  - pos: [0.6916, 2.2776, -0.5356]
+    radius: 0.012
+    width: 0.1166
+  - pos: [0.7067, 2.2013, -0.5536]
+    radius: 0.013
+    width: 0.0991
+- name: mem_bay1_1
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7116, -0.0722, 0.6989]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.8063, 2.4258, -0.6359]
+    radius: 0.013
+    width: 0.0993
+  - pos: [0.8239, 2.3096, -0.6726]
+    radius: 0.012
+    width: 0.1168
+  - pos: [0.8415, 2.1933, -0.6957]
+    radius: 0.013
+    width: 0.0993
+- name: mem_bay1_2
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7109, -0.0817, 0.6985]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.9397, 2.4832, -0.7656]
+    radius: 0.013
+    width: 0.1
+  - pos: [0.9575, 2.3299, -0.8117]
+    radius: 0.012
+    width: 0.1177
+  - pos: [0.9754, 2.1767, -0.8378]
+    radius: 0.013
+    width: 0.1
+- name: mem_bay1_3
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7092, -0.0893, 0.6994]
+  material: membrane
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [1.0765, 2.5262, -0.8997]
+    radius: 0.013
+    width: 0.1015
+  - pos: [1.0925, 2.3387, -0.953]
+    radius: 0.012
+    width: 0.1194
+  - pos: [1.1084, 2.1512, -0.9798]
+    radius: 0.013
+    width: 0.1015
+- name: mem_bay1_4
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7066, -0.0961, 0.701]
+  material: membrane
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [1.2169, 2.5547, -1.0382]
+    radius: 0.013
+    width: 0.1035
+  - pos: [1.2287, 2.3358, -1.0966]
+    radius: 0.012
+    width: 0.1217
+  - pos: [1.2405, 2.117, -1.1219]
+    radius: 0.013
+    width: 0.1035
+- name: mem_bay1_5
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7036, -0.1023, 0.7032]
+  material: membrane
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [1.3608, 2.5687, -1.181]
+    radius: 0.013
+    width: 0.0858
+  - pos: [1.3663, 2.3213, -1.2423]
+    radius: 0.012
+    width: 0.1009
+  - pos: [1.3718, 2.074, -1.264]
+    radius: 0.013
+    width: 0.0858
+- name: mem_bay2_0
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7247, -0.0108, 0.6889]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.7067, 2.2013, -0.5536]
+    radius: 0.013
+    width: 0.1
+  - pos: [0.6931, 2.1236, -0.5441]
+    radius: 0.012
+    width: 0.1176
+  - pos: [0.6796, 2.046, -0.5275]
+    radius: 0.013
+    width: 0.1
+- name: mem_bay2_1
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.726, -0.0213, 0.6874]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.8415, 2.1933, -0.6957]
+    radius: 0.013
+    width: 0.0999
+  - pos: [0.814, 2.0823, -0.6769]
+    radius: 0.012
+    width: 0.1176
+  - pos: [0.7865, 1.9712, -0.6445]
+    radius: 0.013
+    width: 0.0999
+- name: mem_bay2_2
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7265, -0.0319, 0.6865]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.9754, 2.1767, -0.8378]
+    radius: 0.013
+    width: 0.1001
+  - pos: [0.9326, 2.0335, -0.8092]
+    radius: 0.012
+    width: 0.1177
+  - pos: [0.8899, 1.8902, -0.7606]
+    radius: 0.013
+    width: 0.1001
+- name: mem_bay2_3
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7262, -0.0424, 0.6861]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [1.1084, 2.1512, -0.9798]
+    radius: 0.013
+    width: 0.1004
+  - pos: [1.0491, 1.9772, -0.9412]
+    radius: 0.012
+    width: 0.1182
+  - pos: [0.9899, 1.8032, -0.8759]
+    radius: 0.013
+    width: 0.1004
+- name: mem_bay2_4
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7253, -0.0529, 0.6864]
+  material: membrane
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [1.2405, 2.117, -1.1219]
+    radius: 0.013
+    width: 0.101
+  - pos: [1.1634, 1.9135, -1.0726]
+    radius: 0.012
+    width: 0.1188
+  - pos: [1.0863, 1.7099, -0.9903]
+    radius: 0.013
+    width: 0.101
+- name: mem_bay2_5
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7237, -0.0632, 0.6873]
+  material: membrane
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+  points:
+  - pos: [1.3718, 2.074, -1.264]
+    radius: 0.013
+    width: 0.0825
+  - pos: [1.2755, 1.8423, -1.2037]
+    radius: 0.012
+    width: 0.097
+  - pos: [1.1792, 1.6106, -1.1038]
+    radius: 0.013
+    width: 0.0825
+- name: mem_bay3_0
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.6457, -0.2199, 0.7312]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.6796, 2.046, -0.5275]
+    radius: 0.013
+    width: 0.1044
+  - pos: [0.6317, 1.9905, -0.5054]
+    radius: 0.012
+    width: 0.1228
+  - pos: [0.5838, 1.935, -0.4763]
+    radius: 0.013
+    width: 0.1044
+- name: mem_bay3_1
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.6373, -0.2375, 0.7331]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.8092, 1.9542, -0.6697]
+    radius: 0.013
+    width: 0.1044
+  - pos: [0.7199, 1.8825, -0.6228]
+    radius: 0.012
+    width: 0.1229
+  - pos: [0.6306, 1.8108, -0.5609]
+    radius: 0.013
+    width: 0.1044
+- name: mem_bay3_2
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.6345, -0.2432, 0.7337]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.9336, 1.8533, -0.8106]
+    radius: 0.013
+    width: 0.1047
+  - pos: [0.8042, 1.7668, -0.7388]
+    radius: 0.012
+    width: 0.1232
+  - pos: [0.6748, 1.6802, -0.6442]
+    radius: 0.013
+    width: 0.1047
+- name: mem_bay3_3
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.6341, -0.2445, 0.7335]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [1.0528, 1.7434, -0.9502]
+    radius: 0.013
+    width: 0.1053
+  - pos: [0.8846, 1.6432, -0.8536]
+    radius: 0.012
+    width: 0.1239
+  - pos: [0.7164, 1.543, -0.7262]
+    radius: 0.013
+    width: 0.1053
+- name: mem_bay3_4
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.6351, -0.244, 0.7329]
+  material: membrane
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [1.1668, 1.6244, -1.0885]
+    radius: 0.013
+    width: 0.0884
+  - pos: [0.9611, 1.5119, -0.9671]
+    radius: 0.012
+    width: 0.1039
+  - pos: [0.7554, 1.3994, -0.8069]
+    radius: 0.013
+    width: 0.0884
+- name: mem_bay4_0
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.8022, -0.0969, 0.5891]
+  material: membrane
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.5784, 1.9484, -0.4668]
+    radius: 0.013
+    width: 0.0788
+  - pos: [0.5408, 1.9424, -0.4197]
+    radius: 0.012
+    width: 0.0927
+  - pos: [0.5033, 1.9364, -0.3664]
+    radius: 0.013
+    width: 0.0788
+- name: mem_bay4_1
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.8044, -0.0993, 0.5857]
+  material: membrane
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.6268, 1.8214, -0.5539]
+    radius: 0.013
+    width: 0.0808
+  - pos: [0.5497, 1.8243, -0.4548]
+    radius: 0.012
+    width: 0.095
+  - pos: [0.4727, 1.8271, -0.3413]
+    radius: 0.013
+    width: 0.0808
+- name: mem_bay4_2
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.8007, -0.1079, 0.5893]
+  material: membrane
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.6724, 1.6876, -0.6396]
+    radius: 0.013
+    width: 0.0828
+  - pos: [0.5525, 1.7034, -0.485]
+    radius: 0.012
+    width: 0.0974
+  - pos: [0.4326, 1.7192, -0.308]
+    radius: 0.013
+    width: 0.0828
+- name: mem_bay4_3
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7954, -0.1169, 0.5947]
+  material: membrane
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.7153, 1.5469, -0.7239]
+    radius: 0.013
+    width: 0.085
+  - pos: [0.5491, 1.5798, -0.5105]
+    radius: 0.012
+    width: 0.0999
+  - pos: [0.3829, 1.6127, -0.2664]
+    radius: 0.013
+    width: 0.085
+- name: mem_bay4_4
+  group: wing_membranes
+  shape: tube
+  k: 0.032
+  section: lens
+  edge: 0.32
+  up: [0.7896, -0.1253, 0.6007]
+  material: membrane
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.7554, 1.3994, -0.8069]
+    radius: 0.013
+    width: 0.0706
+  - pos: [0.5395, 1.4534, -0.5312]
+    radius: 0.012
+    width: 0.083
+  - pos: [0.3236, 1.5075, -0.2167]
+    radius: 0.013
+    width: 0.0706
+- name: wing_tear_0
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [1.4, 2.3, -1.26]
+  radii: [0.19, 0.19, 0.28]
+  rot: [0, 0, 0.2]
+  k: 0.012
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+- name: wing_tear_1
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [1.27, 1.78, -1.2]
+  radii: [0.21, 0.2, 0.28]
+  rot: [0, 0, 0.3]
+  k: 0.012
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+- name: wing_tear_2
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [0.98, 1.46, -0.94]
+  radii: [0.19, 0.22, 0.28]
+  rot: [0, 0, 0.4]
+  k: 0.012
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_tear_3
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [0.55, 1.38, -0.52]
+  radii: [0.18, 0.21, 0.28]
+  rot: [0, 0, -0.2]
+  k: 0.012
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+- name: wing_tear_4
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [1.26, 2.34, -1.1]
+  radii: [0.065, 0.022, 0.18]
+  rot: [0, -0.5, 0.35]
+  k: 0.012
+  bone: wing_tip.L
+  mirrorBone: wing_tip.R
+- name: wing_tear_5
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [1.14, 1.84, -1.0]
+  radii: [0.075, 0.024, 0.18]
+  rot: [0, -0.5, 0.65]
+  k: 0.012
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_tear_6
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [0.92, 1.62, -0.82]
+  radii: [0.068, 0.022, 0.18]
+  rot: [0, -0.5, 0.85]
+  k: 0.012
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+- name: wing_tear_7
+  group: wing_membranes
+  shape: ellipsoid
+  op: subtract
+  pos: [0.62, 1.56, -0.54]
+  radii: [0.055, 0.02, 0.18]
+  rot: [0, -0.4, 1.05]
+  k: 0.012
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+- name: paint_wing_ember_bay1
+  shape: ellipsoid
+  op: paint
+  pos: [0.84, 2.28, -0.68]
+  radii: [0.32, 0.18, 0.3]
+  rot: [0, -0.65, -0.15]
+  color: '#6e210a'
+  colorBlend: 0.22
+- name: paint_wing_ember_bay2
+  shape: ellipsoid
+  op: paint
+  pos: [0.8, 2.04, -0.66]
+  radii: [0.3, 0.2, 0.28]
+  rot: [0, -0.65, -0.45]
+  color: '#7c260b'
+  colorBlend: 0.22
+- name: paint_wing_ember_bay3
+  shape: ellipsoid
+  op: paint
+  pos: [0.66, 1.82, -0.56]
+  radii: [0.24, 0.22, 0.26]
+  rot: [0, -0.55, -0.6]
+  color: '#882b0c'
+  colorBlend: 0.2
+- name: paint_wing_inner_glow
+  shape: ellipsoid
+  op: paint
+  pos: [0.64, 2.13, -0.5]
+  radii: [0.15, 0.15, 0.17]
+  color: '#b83e0e'
+  colorBlend: 0.14

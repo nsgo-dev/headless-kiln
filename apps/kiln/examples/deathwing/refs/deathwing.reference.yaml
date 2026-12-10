@@ -1,0 +1,16 @@
+version: 1
+views:
+  - view: front
+    image: deathwing-ref-front.png
+    metresPerPixel: 0.0042904
+    anchor:
+      pixel: [360, 632]
+      point: [0, 0, 0]
+    background: '#e8e8e8'
+  - view: left
+    image: deathwing-ref-left.png
+    metresPerPixel: 0.0042904
+    anchor:
+      pixel: [360, 632]
+      point: [0, 0, 0]
+    background: '#e8e8e8'

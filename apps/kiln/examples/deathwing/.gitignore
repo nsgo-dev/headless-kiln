@@ -1,0 +1,5 @@
+# Generated from *.sculpt.yaml via kiln sculpt
+*.glb
+
+# Rendered stills, turnaround sheets and animations (regenerate via kiln render/views/frames)
+renders/
