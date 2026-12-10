@@ -17,15 +17,15 @@ func TestParseBakeMaps(t *testing.T) {
 	if err != nil {
 		t.Fatalf("empty spec: %v", err)
 	}
-	if !def.Normal || !def.AO || !def.ORM || !def.BaseColor || def.Curvature || def.Height || def.ObjectNormal {
+	if !def.Normal || !def.AO || !def.ORM || !def.BaseColor || def.Curvature || def.Height || def.ObjectNormal || def.Emissive || def.Opacity {
 		t.Fatalf("unexpected default map set: %+v", def)
 	}
 	all, err := ParseBakeMaps("all")
 	if err != nil {
 		t.Fatalf("all spec: %v", err)
 	}
-	if len(all.Names()) != 7 {
-		t.Fatalf("expected 7 maps for all, got %v", all.Names())
+	if len(all.Names()) != 9 {
+		t.Fatalf("expected 9 maps for all, got %v", all.Names())
 	}
 	if _, err := ParseBakeMaps("normal,bogus"); err == nil {
 		t.Fatal("expected error for unknown map name")

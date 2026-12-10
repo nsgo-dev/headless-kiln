@@ -386,7 +386,7 @@ kiln bake [flags] <scene.yaml>
 
 ## kiln bakemaps
 
-Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor and packed ORM PBR maps embedded in .glb.
+Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb.
 
 ```sh
 kiln bakemaps [flags] <high-poly-file>
@@ -405,7 +405,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods ratios` |  | optional comma-separated triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest |
 | `-low file` |  | explicit low-poly target mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
-| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, or all |
+| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
 | `-material-color #rrggbb` |  | optional hex base color override #rrggbb (needs -material-preset) |
 | `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone) |
