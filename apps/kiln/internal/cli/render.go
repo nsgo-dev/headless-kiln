@@ -131,6 +131,7 @@ func withParticles(o render.Options, clip *anim.Clip) render.Options {
 func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	fs.Var(&c.vars.params, "param", paramUsage)
+	fs.BoolVar(&c.vars.noCache, "no-cache", false, noCacheUsage)
 	o := addOutputFlags(fs)
 	fs.Lookup("seed").Usage = "path tracer deterministic random `seed` (positive), and the seed of a *.sculpt.yaml or *.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter"
 	var (

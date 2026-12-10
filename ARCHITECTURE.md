@@ -57,6 +57,7 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 ## Data and state
 
 - `<user cache dir>/kiln/probes`: content-addressed disk cache written and read by `scene.BakeProbes` for auto-baked reflection and light probes.
+- `<user cache dir>/kiln/builds`: content-addressed, LRU-bounded (1 GiB) cache of the `.glb` and build diagnostics `internal/cli` reuses when `render`, `views`, `turntable`, `inspect` and `check -budget` take a model file, keyed by the kiln binary, `GOARCH`, the path, the `-param`/`-seed` flags and the bytes of the file and every file it references; `-no-cache` bypasses it.
 - Caller-supplied `BuildOptions.CacheDir`: optional content-addressed LRU-bounded disk cache written and read by `internal/author` for built GLB assets, keyed by source and dependency contents, build options and quality.
 - Preview endpoint directory (`$KILN_PREVIEW_DIR`, else `$XDG_RUNTIME_DIR/kiln` or `$TMPDIR/kiln-<uid>` on macOS and Linux, `<user cache dir>/kiln/preview` on Windows): the socket or port file, the lock file and the launched `kiln-preview`'s log.
 - `<user cache dir>/kiln/assets`: asset search and metadata responses (24 hours), Objaverse shard indexes and downloaded files reused while their checksums hold. API keys never enter it.

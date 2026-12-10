@@ -32,6 +32,16 @@ func loadModelGLB(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic,
 		}
 		defer os.RemoveAll(dir)
 		modelPath = filepath.Join(dir, sanitizeFilePart(sceneBase(path))+".glb")
+		var cache *buildCache
+		if !vars.noCache {
+			cache = openBuildCache(path, kind, vars.args())
+		}
+		if glb, ds, ok := cache.lookup(); ok {
+			if err := os.WriteFile(modelPath, glb, 0o644); err != nil {
+				return nil, nil, err
+			}
+			return loadBuiltGLB(path, modelPath, ds)
+		}
 		var out bytes.Buffer
 		fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
@@ -52,7 +62,13 @@ func loadModelGLB(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic,
 			return nil, built.Diagnostics, nil
 		}
 		buildDiags = built.Diagnostics
+		cache.store(modelPath, buildDiags)
 	}
+	return loadBuiltGLB(path, modelPath, buildDiags)
+}
+
+// loadBuiltGLB loads modelPath, the .glb built from the model file at path (or path itself), into a one-object scene, after the build's own diagnostics buildDiags.
+func loadBuiltGLB(path, modelPath string, buildDiags []diag.Diagnostic) (*scene.Scene, []diag.Diagnostic, error) {
 	sc, ds, _, err := loadBakeInput(modelPath)
 	if modelPath != path {
 		// The findings of loading the built .glb name the temporary file; the model file is the one to change.
