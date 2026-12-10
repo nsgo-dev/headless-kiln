@@ -139,8 +139,8 @@ func TestDecomposeCup(t *testing.T) {
 	if cov.Covered < 0.99 {
 		t.Errorf("cup pieces cover %g of it", cov.Covered)
 	}
-	// The cup's hollow is about 3.5 times the cup's own volume; the pieces must leave most of it open.
-	if cov.Excess > 0.6*cov.MeshVolume || cov.Excess > 0.2*whole.Excess {
+	// The cup's hollow is about 3.5 times the cup's own volume; the pieces must leave nearly all of it open.
+	if cov.Excess > 0.15*cov.MeshVolume || cov.Excess > 0.05*whole.Excess {
 		t.Errorf("cup pieces' excess is %g of %g (a single hull's: %g)", cov.Excess, cov.MeshVolume, whole.Excess)
 	}
 }

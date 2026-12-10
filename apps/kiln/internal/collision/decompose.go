@@ -15,6 +15,8 @@ const (
 	concavityTolerance = 0.01
 	// candidatesPerAxis is how many evenly spaced cut planes a split tries along each axis before refining around the best.
 	candidatesPerAxis = 12
+	// tieTolerance is how close, as a fraction of a piece's waste, two cuts' costs must be to count as equally good.
+	tieTolerance = 0.02
 )
 
 type piece struct {
@@ -169,21 +171,44 @@ func (d *decomposer) cut(p *piece, a, k int) (*piece, *piece, bool) {
 	return l, r, true
 }
 
-// split returns the halves of p at the cut that leaves the least wasted volume, trying candidatesPerAxis planes per axis and then every plane near the best.
+// split returns the halves of p at the cut that leaves the least wasted volume, trying candidatesPerAxis planes per axis and then every plane near the best. Cuts within tieTolerance of the best count as equally good, and of those the one across the piece's longest side wins: a ring's waste falls no matter which way it is first cut, and cutting across its height there would only stack rings.
 func (d *decomposer) split(p *piece) (*piece, *piece, bool) {
-	var bestL, bestR *piece
-	bestA, bestK, bestCost := -1, -1, math.Inf(1)
+	type cand struct {
+		a, k int
+		l, r *piece
+		cost float64
+	}
+	var cands []cand
 	try := func(a, k int) {
-		if k <= p.lo[a] || k >= p.hi[a] {
+		if k <= p.lo[a] || k >= p.hi[a] || slices.ContainsFunc(cands, func(c cand) bool { return c.a == a && c.k == k }) {
 			return
 		}
-		l, r, ok := d.cut(p, a, k)
-		if !ok {
-			return
+		if l, r, ok := d.cut(p, a, k); ok {
+			cands = append(cands, cand{a, k, l, r, l.waste + r.waste})
 		}
-		if cost := l.waste + r.waste; cost < bestCost {
-			bestL, bestR, bestA, bestK, bestCost = l, r, a, k, cost
+	}
+	choose := func() cand {
+		best := math.Inf(1)
+		for _, c := range cands {
+			best = min(best, c.cost)
 		}
+		limit := best + tieTolerance*p.waste
+		var pick cand
+		found := false
+		for _, c := range cands {
+			if c.cost > limit {
+				continue
+			}
+			if !found {
+				pick, found = c, true
+				continue
+			}
+			cl, pl := p.hi[c.a]-p.lo[c.a], p.hi[pick.a]-p.lo[pick.a]
+			if cl > pl || (cl == pl && c.a == pick.a && c.cost < pick.cost) {
+				pick = c
+			}
+		}
+		return pick
 	}
 	stride := [3]int{}
 	for a := range 3 {
@@ -192,16 +217,15 @@ func (d *decomposer) split(p *piece) (*piece, *piece, bool) {
 			try(a, k)
 		}
 	}
-	if bestA < 0 {
+	if len(cands) == 0 {
 		return nil, nil, false
 	}
-	a, k0 := bestA, bestK
-	for k := k0 - stride[a] + 1; k < k0+stride[a]; k++ {
-		if k != k0 {
-			try(a, k)
-		}
+	c := choose()
+	for k := c.k - stride[c.a] + 1; k < c.k+stride[c.a]; k++ {
+		try(c.a, k)
 	}
-	return bestL, bestR, true
+	c = choose()
+	return c.l, c.r, true
 }
 
 // decompose cuts the solid tris enclose into at most maxPieces convex hulls.
@@ -234,7 +258,7 @@ func decompose(tris [][3]cad.Vec3, maxPieces, res int) ([]Shape, error) {
 	for len(pieces) < maxPieces {
 		worst := -1
 		for i, p := range pieces {
-			if !p.done && p.waste > tol && (worst < 0 || p.waste > pieces[worst].waste) {
+			if !p.done && p.waste > tol && (worst < 0 || p.waste > pieces[worst].waste*(1+1e-9)) {
 				worst = i
 			}
 		}
