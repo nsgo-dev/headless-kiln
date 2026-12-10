@@ -26,6 +26,18 @@ type BudgetOptions struct {
 	RequireWatertight bool
 	// RequireGrounded fails if the asset bottom minY deviates from y=0 by more than 0.01 m.
 	RequireGrounded bool
+	// MaxVertices fails if visible vertices, after seams split them, exceed this limit (overrides Preset when > 0).
+	MaxVertices int
+	// MaxDrawCalls fails if visible mesh parts, one draw call each, exceed this limit (overrides Preset when > 0).
+	MaxDrawCalls int
+	// MaxTextureSize fails if a texture's longer side exceeds this many texels (overrides Preset when > 0).
+	MaxTextureSize int
+	// MaxTextureMB fails if the textures' estimated GPU memory, block-compressed at a byte per texel with full mip chains, exceeds this many MiB (overrides Preset when > 0).
+	MaxTextureMB float64
+	// MaxTexelSpread fails if the highest texel density of a textured part is more than this many times the lowest.
+	MaxTexelSpread float64
+	// PBRRanges warns on materials whose mean base colour is outside the PBR albedo range or whose metalness is mostly neither 0 nor 1.
+	PBRRanges bool
 }
 
 // CheckOptions configures Check and CheckFS.
@@ -67,35 +79,24 @@ type CheckResult struct {
 }
 
 func toAuthorCheckOptions(opts CheckOptions) (author.CheckOptions, error) {
-	if opts.Budget.MaxTriangles < 0 || opts.Budget.MaxMaterials < 0 || opts.Budget.MaxBones < 0 {
+	b := opts.Budget
+	limits := scene.BudgetOptions{
+		MaxTriangles: b.MaxTriangles, MaxMaterials: b.MaxMaterials, MaxBones: b.MaxBones, MaxVertices: b.MaxVertices, MaxDrawCalls: b.MaxDrawCalls,
+		MaxTextureSize: b.MaxTextureSize, MaxTextureMB: b.MaxTextureMB, MaxTexelSpread: b.MaxTexelSpread,
+		RequireUV: b.RequireUV, RequireWatertight: b.RequireWatertight, RequireGrounded: b.RequireGrounded, PBRRanges: b.PBRRanges,
+	}
+	if limits.Invalid() {
 		return author.CheckOptions{}, fmt.Errorf("kiln: budget limits must be non-negative")
 	}
 	var bOpts scene.BudgetOptions
-	if p := strings.ToLower(strings.TrimSpace(opts.Budget.Preset)); p != "" {
+	if p := strings.ToLower(strings.TrimSpace(b.Preset)); p != "" {
 		var err error
 		bOpts, err = scene.BudgetPreset(p)
 		if err != nil {
 			return author.CheckOptions{}, fmt.Errorf("kiln: budget preset: %w", err)
 		}
 	}
-	if opts.Budget.MaxTriangles > 0 {
-		bOpts.MaxTriangles = opts.Budget.MaxTriangles
-	}
-	if opts.Budget.MaxMaterials > 0 {
-		bOpts.MaxMaterials = opts.Budget.MaxMaterials
-	}
-	if opts.Budget.MaxBones > 0 {
-		bOpts.MaxBones = opts.Budget.MaxBones
-	}
-	if opts.Budget.RequireUV {
-		bOpts.RequireUV = true
-	}
-	if opts.Budget.RequireWatertight {
-		bOpts.RequireWatertight = true
-	}
-	if opts.Budget.RequireGrounded {
-		bOpts.RequireGrounded = true
-	}
+	bOpts = bOpts.Merge(limits)
 	return author.CheckOptions{
 		Camera:            opts.Camera,
 		Width:             opts.Width,

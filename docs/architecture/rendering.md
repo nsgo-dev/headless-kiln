@@ -47,7 +47,7 @@ Kiln maintains `render.Session` over a single software device and `scenemodel.Re
 
 ## Determinism guarantees
 
-- These guarantees hold for `-device cpu`. A `gpu` run's `manifest.json` names `nsgo-hardware` as its renderer and records the device, backend and adapter, as pixel hashes then compare only on the same GPU and driver.
+- These guarantees hold for `-device cpu`. A `gpu` run's `manifest.json` names `nsgo-hardware` as its renderer and records the device, backend and adapter, as a sprite atlas does whatever its device, since pixels then compare only on the same GPU and driver.
 - Within one `GOARCH`, identical scene, time and output size produce bit-identical pixels. `manifest.json` and `render -json` record `goarch` alongside frame hashes.
 - Across architectures, arm64 fuses multiply-adds that amd64 rounds separately ([nsgo-dev/nsgo#3103](https://github.com/nsgo-dev/nsgo/pull/3103)), causing slight pixel differences.
 - Cross-architecture tests hold poses to `1e-4` and keep pixel goldens at most `64x36`, compared via `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% off).

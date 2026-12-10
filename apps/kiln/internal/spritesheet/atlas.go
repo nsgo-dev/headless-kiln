@@ -79,7 +79,16 @@ type Atlas struct {
 	// Points and Hitboxes name the -points and -hitboxes in the order given.
 	Points   []string `json:"points,omitempty"`
 	Hitboxes []string `json:"hitboxes,omitempty"`
-	Frames   []Frame  `json:"frames"`
+	Renderer
+	Frames []Frame `json:"frames"`
+}
+
+// Renderer is what rendered the sheet: Device is cpu (NSGo's software GPU, pixels bit-exact per GOARCH) or gpu (the hardware renderer, whose pixels depend on the GPU and driver), DeviceBackend and DeviceAdapter the GPU's API and name. A pipeline that caches or diffs sheets compares them before the pixels.
+type Renderer struct {
+	Device        string `json:"device,omitempty"`
+	DeviceBackend string `json:"deviceBackend,omitempty"`
+	DeviceAdapter string `json:"deviceAdapter,omitempty"`
+	GOARCH        string `json:"goarch,omitempty"`
 }
 
 // ClipInfo is one -anim clip in the atlas.
@@ -267,6 +276,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		Scale     string  `json:"scale"`
 		FrameTags []tag   `json:"frameTags,omitempty"`
 		Slices    []slice `json:"slices,omitempty"`
+		Renderer
 	}
 	duration := 0
 	if a.FPS > 0 {
@@ -341,7 +351,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		}
 	}
 	buf.WriteString("\n  },\n  \"meta\": ")
-	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices}, "  ", "  ")
+	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Renderer: a.Renderer}, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}
