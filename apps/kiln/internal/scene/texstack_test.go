@@ -56,7 +56,7 @@ func generatorStack(t *testing.T, layer string) *TextureStack {
 func TestTextureGeneratorsPeriodic(t *testing.T) {
 	for _, layer := range generatorLayers {
 		st := generatorStack(t, layer)
-		ev := newTexEval(st, 64, 1, 3)
+		ev := newTexEval(st, 64, 64, 1, 3)
 		sc := ev.scratch()
 		var lo, hi float64 = math.Inf(1), math.Inf(-1)
 		bad := 0
@@ -111,7 +111,7 @@ func TestTexturePresetsTileable(t *testing.T) {
 			{"basecolor", res.BaseColor.Pix, res.BaseColor.Stride, 4},
 			{"normal", res.Normal.Pix, res.Normal.Stride, 4},
 			{"orm", res.ORM.Pix[1:], res.ORM.Stride, 4},
-			{"height", res.Height.Pix, res.Height.Stride, 2},
+			{"height", res.HeightMap.Pix, res.HeightMap.Stride, 2},
 		} {
 			if seam, mid := seamSteps(m.pix, m.stride, m.bpp, 128); seam > 2*mid+2 {
 				t.Errorf("%s %s: the seam steps %.2f, the middle %.2f", p, m.name, seam, mid)
@@ -140,7 +140,7 @@ layers:
 		return res
 	}
 	a, b, c := run(1), run(1), run(2)
-	for _, pair := range [][2][]byte{{a.BaseColor.Pix, b.BaseColor.Pix}, {a.Normal.Pix, b.Normal.Pix}, {a.ORM.Pix, b.ORM.Pix}, {a.Height.Pix, b.Height.Pix}, {a.Emissive.Pix, b.Emissive.Pix}} {
+	for _, pair := range [][2][]byte{{a.BaseColor.Pix, b.BaseColor.Pix}, {a.Normal.Pix, b.Normal.Pix}, {a.ORM.Pix, b.ORM.Pix}, {a.HeightMap.Pix, b.HeightMap.Pix}, {a.Emissive.Pix, b.Emissive.Pix}} {
 		if !bytes.Equal(pair[0], pair[1]) {
 			t.Fatal("the same stack and seed gave different maps")
 		}
@@ -156,7 +156,7 @@ layers:
 // TestTextureLayerSemantics checks the channel rules on small stacks: a ramp, a single painted colour, masks, blends, shaping and the height-derived fields.
 func TestTextureLayerSemantics(t *testing.T) {
 	texel := func(st *TextureStack, x, y int) texelSurface {
-		ev := newTexEval(st, 64, 1, 0)
+		ev := newTexEval(st, 64, 64, 1, 0)
 		var s texelSurface
 		ev.texel(&ev.full, ev.scratch(), x, y, (float64(x)+0.5)/64, (float64(y)+0.5)/64, &s)
 		return s
@@ -199,7 +199,7 @@ layers:
   - {pattern: sum, of: [q], color: ['#000000', '#ff0000', '#00ff00', '#0000ff']}
   - {pattern: sum, of: [i], color: '#ffffff', blend: add, opacity: 0.5}
 `)
-	ev := newTexEval(shaped, 64, 1, 0)
+	ev := newTexEval(shaped, 64, 64, 1, 0)
 	sc := ev.scratch()
 	for _, u := range []float64{0.1, 0.3, 0.6, 0.9} {
 		var s texelSurface
@@ -313,7 +313,7 @@ func TestTexturePresetGolden(t *testing.T) {
 				case y < 6:
 					c = res.ORM.NRGBAAt(sx, sy)
 				default:
-					g := res.Height.Gray16At(sx, sy).Y >> 8
+					g := res.HeightMap.Gray16At(sx, sy).Y >> 8
 					c = color.NRGBA{uint8(g), uint8(g), uint8(g), 255}
 				}
 				sheet.SetNRGBA(col*12+x, row*12+y, c)

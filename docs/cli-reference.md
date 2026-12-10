@@ -319,7 +319,7 @@ kiln material [flags] [file.material.yaml]
 | `-size WxH` | `480x480` | output preview size WxH |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
-| `-tex-size N` | `512` | procedural texture size N in texels (power of two in 64..2048; needs -preset) |
+| `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
 
 ## kiln texture
@@ -351,7 +351,9 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-roughness min,max` |  | optional roughness min,max range override in \[0, 1\] for a -preset |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0) |
 | `-seed seed` |  | deterministic random seed |
-| `-size N` | `512` | texture size N in texels (power of two in 64..2048; a \*.texture.yaml's size when not given) |
+| `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096 (a \*.texture.yaml's size when not given) |
+| `-tile-size metres` | `1` | metres one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the \*.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need |
+| `-triplanar` |  | write uv: {triplanar: true, scale} into the \*.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs |
 | `-wear-color #rrggbb` |  | optional hex secondary/wear color override #rrggbb |
 
 ## kiln batch

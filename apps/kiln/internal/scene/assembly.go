@@ -30,10 +30,13 @@ type AssemblyDoc struct {
 	Parts     []AssemblyPart              `yaml:"parts"`
 }
 
-// AssemblyMaterial declares a deterministic procedural PBR material preset reusable across assembly parts.
+// AssemblyMaterial declares a deterministic procedural PBR material, a preset or a *.texture.yaml layer stack, reusable across assembly parts.
 type AssemblyMaterial struct {
-	Preset       string      `yaml:"preset"`
-	Size         int         `yaml:"size,omitempty"`
+	Preset  string `yaml:"preset,omitempty"`
+	Texture string `yaml:"texture,omitempty"`
+	// TileSize is the metres one repeat covers across the texture's width on a part (DefaultTileSize when unset); 0 stretches one repeat over the part's UV atlas.
+	TileSize     *float64    `yaml:"tileSize,omitempty"`
+	Size         *TexPair    `yaml:"size,omitempty"`
 	Seed         int64       `yaml:"seed,omitempty"`
 	Scale        float64     `yaml:"scale,omitempty"`
 	Color        string      `yaml:"color,omitempty"`
@@ -127,11 +130,31 @@ func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Di
 	sort.Strings(matNames)
 	for _, mName := range matNames {
 		m := doc.Materials[mName]
-		if _, err := ParseProcTexPreset(m.Preset); err != nil {
-			addErr(fmt.Sprintf("materials.%s: %v", mName, err), "use one of: "+strings.Join(ProcTexPresets(), ", "))
+		switch {
+		case m.Texture != "" && m.Preset != "":
+			addErr(fmt.Sprintf("materials.%s: set preset or texture, not both", mName), "keep the preset or the *.texture.yaml path")
+		case m.Texture != "":
+			if l := strings.ToLower(m.Texture); !strings.HasSuffix(l, ".texture.yaml") && !strings.HasSuffix(l, ".texture.yml") {
+				addErr(fmt.Sprintf("materials.%s.texture must name a *.texture.yaml file, got %q", mName, m.Texture), "point texture at a *.texture.yaml layer stack, relative to this file")
+			}
+			for _, f := range []struct {
+				key string
+				set bool
+			}{{"color", m.Color != ""}, {"roughness", m.Roughness != nil}, {"metallic", m.Metallic != nil}} {
+				if f.set {
+					addErr(fmt.Sprintf("materials.%s.%s applies to a preset; set it in %s instead", mName, f.key, m.Texture), "move "+f.key+" into the texture file")
+				}
+			}
+		default:
+			if _, err := ParseProcTexPreset(m.Preset); err != nil {
+				addErr(fmt.Sprintf("materials.%s: %v", mName, err), "set texture: to a *.texture.yaml file, or preset: to one of "+strings.Join(ProcTexPresets(), ", "))
+			}
 		}
-		if m.Size != 0 && !IsValidBakeSize(m.Size) {
-			addErr(fmt.Sprintf("materials.%s.size must be a power of two in 64..2048, got %d", mName, m.Size), "use 64, 128, 256, 512, 1024 or 2048")
+		if m.Size != nil && (!IsValidTextureSize(m.Size[0]) || !IsValidTextureSize(m.Size[1])) {
+			addErr(fmt.Sprintf("materials.%s.size must be powers of two in 64..%d, got %v", mName, MaxTextureSize, *m.Size), "use 64, 128, 256, 512, 1024, 2048 or 4096, or [width, height] of those")
+		}
+		if m.TileSize != nil && (math.IsNaN(*m.TileSize) || math.IsInf(*m.TileSize, 0) || *m.TileSize < 0) {
+			addErr(fmt.Sprintf("materials.%s.tileSize must be a non-negative number of metres, got %v", mName, *m.TileSize), "set the metres one repeat covers, or 0 to stretch it over the part's UV atlas")
 		}
 		if m.Scale < 0 || math.IsNaN(m.Scale) || math.IsInf(m.Scale, 0) {
 			addErr(fmt.Sprintf("materials.%s.scale must be positive, got %v", mName, m.Scale), "omit scale or set a positive number")
@@ -201,8 +224,8 @@ func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Di
 				}
 			}
 		}
-		if p.TexSize != 0 && !IsValidBakeSize(p.TexSize) {
-			addErr(fmt.Sprintf("parts[%d] (%s): texSize must be a power of two in 64..2048, got %d", i, id, p.TexSize), "use 64, 128, 256, 512, 1024 or 2048")
+		if p.TexSize != 0 && !IsValidTextureSize(p.TexSize) {
+			addErr(fmt.Sprintf("parts[%d] (%s): texSize must be a power of two in 64..%d, got %d", i, id, MaxTextureSize, p.TexSize), "use 64, 128, 256, 512, 1024, 2048 or 4096")
 		}
 		if p.Scale != nil {
 			for axis, sv := range p.Scale {
@@ -305,15 +328,40 @@ func (b *AssemblyBuild) problems() []string {
 	return out
 }
 
-// ProcTexOptionsFromAssembly converts an AssemblyMaterial into ProcTexOptions.
-func ProcTexOptionsFromAssembly(m AssemblyMaterial) (ProcTexOptions, error) {
-	preset, err := ParseProcTexPreset(m.Preset)
-	if err != nil {
-		return ProcTexOptions{}, err
+// AssemblyMaterialOptions returns the texture options and tile size of the material a part names: an entry of doc's materials, or a preset name used directly (512 texels, DefaultTileSize). read returns the path and contents of the *.texture.yaml an entry's texture names, relative to the assembly.
+func AssemblyMaterialOptions(doc *AssemblyDoc, name string, read func(rel string) (string, []byte, error)) (ProcTexOptions, float64, error) {
+	m, ok := doc.Materials[name]
+	if !ok {
+		preset, err := ParseProcTexPreset(name)
+		if err != nil {
+			return ProcTexOptions{}, 0, err
+		}
+		return ProcTexOptions{Preset: preset, Size: 512, Scale: 1}, DefaultTileSize, nil
 	}
+	tile := DefaultTileSize
+	if m.TileSize != nil {
+		tile = *m.TileSize
+	}
+	if m.Texture == "" {
+		opts, err := ProcTexOptionsFromAssembly(m)
+		return opts, tile, err
+	}
+	path, raw, err := read(m.Texture)
+	if err != nil {
+		return ProcTexOptions{}, 0, err
+	}
+	st, ds := ParseTexture(path, raw)
+	if len(ds) > 0 {
+		return ProcTexOptions{}, 0, errors.New(ds[0].String())
+	}
+	opts, err := ProcTexOptionsFromAssembly(m)
+	opts.Stack = st
+	return opts, tile, err
+}
+
+// ProcTexOptionsFromAssembly converts an AssemblyMaterial's preset, or with a texture file only its overrides, into ProcTexOptions; the caller sets Stack from the texture file.
+func ProcTexOptionsFromAssembly(m AssemblyMaterial) (ProcTexOptions, error) {
 	opts := ProcTexOptions{
-		Preset:       preset,
-		Size:         m.Size,
 		Seed:         m.Seed,
 		Scale:        m.Scale,
 		Roughness:    m.Roughness,
@@ -321,6 +369,16 @@ func ProcTexOptionsFromAssembly(m AssemblyMaterial) (ProcTexOptions, error) {
 		BumpStrength: m.Bump,
 		EdgeWear:     m.EdgeWear,
 		CreviceGrime: m.CreviceGrime,
+	}
+	if m.Texture == "" {
+		preset, err := ParseProcTexPreset(m.Preset)
+		if err != nil {
+			return ProcTexOptions{}, err
+		}
+		opts.Preset = preset
+	}
+	if m.Size != nil {
+		opts.Size, opts.Height = m.Size[0], m.Size[1]
 	}
 	if m.Color != "" {
 		c, err := ParseHexColorRGB(m.Color)

@@ -154,7 +154,7 @@ func TestPresetStacksMatchLegacy(t *testing.T) {
 		baseLin, secLin := srgbVecToLinear(spec.baseColor), srgbVecToLinear(spec.secondaryColor)
 		for _, scale := range []float64{1, 0.125, 0.3, 2.7} {
 			for _, seed := range []int64{0, 42, -7} {
-				ev := newTexEval(st, size, scale, seed)
+				ev := newTexEval(st, size, size, scale, seed)
 				sc := ev.scratch()
 				mixed := uint64(seed) ^ 0x9e3779b97f4a7c15
 				var got texelSurface

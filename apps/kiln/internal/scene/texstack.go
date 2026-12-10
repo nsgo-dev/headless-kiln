@@ -15,7 +15,7 @@ import (
 type TextureDoc struct {
 	Version   int            `yaml:"version"`
 	Name      string         `yaml:"name,omitempty"`
-	Size      int            `yaml:"size,omitempty"`
+	Size      *TexPair       `yaml:"size,omitempty"`
 	Seed      int64          `yaml:"seed,omitempty"`
 	Color     string         `yaml:"color,omitempty"`
 	Roughness *float64       `yaml:"roughness,omitempty"`
@@ -206,8 +206,8 @@ const maxTextureLayers = 64
 type TextureStack struct {
 	// Name is the document's name, or the preset's.
 	Name string
-	// Size is the document's texture size, 0 when it leaves it to the caller.
-	Size int
+	// Size is the document's texture width and height, zero when it leaves them to the caller.
+	Size [2]int
 	// Seed is the document's seed, added to the caller's.
 	Seed int64
 
@@ -324,8 +324,8 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 	if doc.Version != 1 {
 		top("version", fmt.Sprintf("texture version must be 1, got %d", doc.Version), "set version: 1")
 	}
-	if doc.Size != 0 && !IsValidBakeSize(doc.Size) {
-		top("size", fmt.Sprintf("size must be a power of two in 64..2048, got %d", doc.Size), "use 64, 128, 256, 512, 1024 or 2048")
+	if doc.Size != nil && (!IsValidTextureSize(doc.Size[0]) || !IsValidTextureSize(doc.Size[1])) {
+		top("size", fmt.Sprintf("size must be powers of two in 64..%d, got %v", MaxTextureSize, *doc.Size), "use 64, 128, 256, 512, 1024, 2048 or 4096, or [width, height] of those")
 	}
 	color := func(field, s string, def [3]float64) [3]float64 {
 		if s == "" {
@@ -345,7 +345,10 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 		}
 		return v
 	}
-	st := &TextureStack{Name: doc.Name, Size: doc.Size, Seed: doc.Seed, tone: refNone, toneGain: 2}
+	st := &TextureStack{Name: doc.Name, Seed: doc.Seed, tone: refNone, toneGain: 2}
+	if doc.Size != nil {
+		st.Size = *doc.Size
+	}
 	st.baseColor = srgbVecToLinear(color("color", doc.Color, [3]float64{0.5, 0.5, 0.5}))
 	st.baseRough = 0.5
 	if doc.Roughness != nil {

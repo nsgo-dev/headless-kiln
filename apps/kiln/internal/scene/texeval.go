@@ -9,8 +9,10 @@ import (
 
 // texEval is a TextureStack instantiated at one size, pattern scale and seed. Every field is a pure function of the texel and of the height maps derived before its stage, so rows evaluate in parallel and the output depends only on the inputs and GOARCH.
 type texEval struct {
-	st      *TextureStack
-	size    int
+	st *TextureStack
+	// w and h are the texture's width and height; ax and ay, the factors (one of them 1) its longer side multiplies periods by so cells stay square on a non-square texture.
+	w, h    int
+	ax, ay  int
 	seed    uint64
 	px, py  []int
 	derived []texDerived // by stage; stage 0 reads a flat height
@@ -39,8 +41,8 @@ func (e *texEval) scratch() *texScratch {
 	return &texScratch{field: make([]float64, n), src: make([][4]float64, n), have: make([]bool, n)}
 }
 
-func newTexEval(st *TextureStack, size int, scale float64, seed int64) *texEval {
-	e := &texEval{st: st, size: size, seed: uint64(seed+st.Seed) ^ 0x9e3779b97f4a7c15}
+func newTexEval(st *TextureStack, w, h int, scale float64, seed int64) *texEval {
+	e := &texEval{st: st, w: w, h: h, ax: max(1, w/h), ay: max(1, h/w), seed: uint64(seed+st.Seed) ^ 0x9e3779b97f4a7c15}
 	eff := func(p, floor int) int {
 		if p == 0 {
 			return 0
@@ -49,8 +51,8 @@ func newTexEval(st *TextureStack, size int, scale float64, seed int64) *texEval 
 	}
 	for i := range st.layers {
 		l := &st.layers[i]
-		e.px = append(e.px, eff(l.period[0], l.floor[0]))
-		e.py = append(e.py, eff(l.period[1], l.floor[1]))
+		e.px = append(e.px, eff(l.period[0], l.floor[0])*e.ax)
+		e.py = append(e.py, eff(l.period[1], l.floor[1])*e.ay)
 	}
 	e.derived = make([]texDerived, len(st.stages)+1)
 	for s := 1; s <= len(st.stages); s++ {
@@ -106,30 +108,30 @@ func (e *texEval) plan(writers []int, heightOnly bool) texPass {
 
 // rows runs fn over row bands in parallel.
 func (e *texEval) rows(fn func(y0, y1 int)) {
-	workers := max(min(runtime.GOMAXPROCS(0), e.size), 1)
-	per := (e.size + workers - 1) / workers
+	workers := max(min(runtime.GOMAXPROCS(0), e.h), 1)
+	per := (e.h + workers - 1) / workers
 	var wg sync.WaitGroup
-	for y0 := 0; y0 < e.size; y0 += per {
+	for y0 := 0; y0 < e.h; y0 += per {
 		wg.Add(1)
 		go func(y0, y1 int) {
 			defer wg.Done()
 			fn(y0, y1)
-		}(y0, min(y0+per, e.size))
+		}(y0, min(y0+per, e.h))
 	}
 	wg.Wait()
 }
 
 func (e *texEval) heightPass(p texPass) []float64 {
-	h := make([]float64, e.size*e.size)
-	inv := 1.0 / float64(e.size)
+	h := make([]float64, e.w*e.h)
+	invW, invH := 1.0/float64(e.w), 1.0/float64(e.h)
 	e.rows(func(y0, y1 int) {
 		sc := e.scratch()
 		var surf texelSurface
 		for y := y0; y < y1; y++ {
-			v := (float64(y) + 0.5) * inv
-			for x := 0; x < e.size; x++ {
-				e.texel(&p, sc, x, y, (float64(x)+0.5)*inv, v, &surf)
-				h[y*e.size+x] = surf.height
+			v := (float64(y) + 0.5) * invH
+			for x := 0; x < e.w; x++ {
+				e.texel(&p, sc, x, y, (float64(x)+0.5)*invW, v, &surf)
+				h[y*e.w+x] = surf.height
 			}
 		}
 	})
@@ -260,7 +262,7 @@ func (e *texEval) ref(r, stage, x, y int, sc *texScratch) float64 {
 		return sc.field[r]
 	}
 	d := &e.derived[stage]
-	idx := y*e.size + x
+	idx := y*e.w + x
 	switch r {
 	case refHeight:
 		if d.height != nil {
@@ -338,7 +340,8 @@ func (e *texEval) generate(i int, sc *texScratch, x, y int, u, v float64) [4]flo
 	case patFBM:
 		return [4]float64{periodicFBMAniso(u, v, px, py, l.octaves, seed)}
 	case patVoronoi:
-		f1, edge, cell := periodicVoronoi(u, v, px, seed)
+		// Voronoi cells are round: one period, the column count, on both axes of a square texture.
+		f1, edge, cell := periodicVoronoiAniso(u, v, px, px/e.ax*e.ay, seed)
 		return [4]float64{f1, edge, cell}
 	case patBricks, patTiles, patPlanks:
 		return texBricks(l, u, v, px, py, seed)
@@ -370,7 +373,7 @@ func (e *texEval) generate(i int, sc *texScratch, x, y int, u, v float64) [4]flo
 	case patScratches:
 		return [4]float64{texScratches(l, u, v, px, py, seed)}
 	case patWeave:
-		h, weft := texWeave(u, v, float64(px))
+		h, weft := texWeave(u, v, float64(px), float64(px/e.ax*e.ay))
 		return [4]float64{h, weft}
 	}
 	return [4]float64{}
@@ -440,10 +443,10 @@ func texScratches(l *texLayer, u, v float64, px, py int, seed uint64) float64 {
 	return best
 }
 
-// texWeave is a plain weave of threads warp and weft threads per UV unit: the thread height and 1 where the weft passes over.
-func texWeave(u, v, threads float64) (float64, float64) {
-	gu := u * threads
-	gv := v * threads
+// texWeave is a plain weave of tu warp threads across U and tv weft threads down V: the thread height and 1 where the weft passes over.
+func texWeave(u, v, tu, tv float64) (float64, float64) {
+	gu := u * tu
+	gv := v * tv
 	iu := int(math.Floor(gu))
 	iv := int(math.Floor(gv))
 	fu := gu - float64(iu)
@@ -499,13 +502,13 @@ func normalizedHeight(h []float64) []float64 {
 
 // slopeMap is the height gradient's magnitude relative to the steepest texel.
 func (e *texEval) slopeMap(h []float64) []float64 {
-	n, mask := e.size, e.size-1
-	out := make([]float64, n*n)
+	n, mx, my := e.w, e.w-1, e.h-1
+	out := make([]float64, e.w*e.h)
 	e.rows(func(y0, y1 int) {
 		for y := y0; y < y1; y++ {
 			for x := range n {
-				gx := h[y*n+(x+1)&mask] - h[y*n+(x-1)&mask]
-				gy := h[((y+1)&mask)*n+x] - h[((y-1)&mask)*n+x]
+				gx := h[y*n+(x+1)&mx] - h[y*n+(x-1)&mx]
+				gy := h[((y+1)&my)*n+x] - h[((y-1)&my)*n+x]
 				out[y*n+x] = math.Sqrt(gx*gx+gy*gy) * 0.5
 			}
 		}
@@ -518,19 +521,19 @@ func (e *texEval) slopeMap(h []float64) []float64 {
 	return out
 }
 
-// curvatureMaps compares the height with its periodic box blur over a radius of 1/64 of the texture: curvature is 0.5 on flat ground, above on ridges and below in hollows; cavity is 0 except in hollows, reaching 1 in the deepest. Both are relative to the largest departure.
+// curvatureMaps compares the height with its periodic box blur over a radius of 1/64 of the texture's shorter side: curvature is 0.5 on flat ground, above on ridges and below in hollows; cavity is 0 except in hollows, reaching 1 in the deepest. Both are relative to the largest departure.
 func (e *texEval) curvatureMaps(h []float64) ([]float64, []float64) {
-	n, mask := e.size, e.size-1
-	r := max(1, n/64)
+	n, mx, my := e.w, e.w-1, e.h-1
+	r := max(1, min(e.w, e.h)/64)
 	inv := 1.0 / float64(2*r+1)
-	tmp := make([]float64, n*n)
-	blur := make([]float64, n*n)
+	tmp := make([]float64, e.w*e.h)
+	blur := make([]float64, e.w*e.h)
 	e.rows(func(y0, y1 int) {
 		for y := y0; y < y1; y++ {
 			for x := range n {
 				var s float64
 				for k := -r; k <= r; k++ {
-					s += h[y*n+(x+k)&mask]
+					s += h[y*n+(x+k)&mx]
 				}
 				tmp[y*n+x] = s * inv
 			}
@@ -541,7 +544,7 @@ func (e *texEval) curvatureMaps(h []float64) ([]float64, []float64) {
 			for x := range n {
 				var s float64
 				for k := -r; k <= r; k++ {
-					s += tmp[((y+k)&mask)*n+x]
+					s += tmp[((y+k)&my)*n+x]
 				}
 				blur[y*n+x] = h[y*n+x] - s*inv
 			}
@@ -551,8 +554,8 @@ func (e *texEval) curvatureMaps(h []float64) ([]float64, []float64) {
 	for _, d := range blur {
 		m = max(m, math.Abs(d))
 	}
-	curv := make([]float64, n*n)
-	cav := make([]float64, n*n)
+	curv := make([]float64, len(blur))
+	cav := make([]float64, len(blur))
 	for i, d := range blur {
 		curv[i] = 0.5
 		if m > 0 {

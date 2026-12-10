@@ -546,34 +546,49 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 		asmDoc.Name = sanitizeAssetID(stem)
 	}
 
-	procCache := make(map[string]*scene.ProcTexResult)
-	getProcMat := func(matName string) (*scene.ProcTexResult, error) {
+	type procMat struct {
+		res  *scene.ProcTexResult
+		tile float64
+	}
+	procCache := make(map[string]procMat)
+	getProcMat := func(matName string) (procMat, error) {
 		if cached, ok := procCache[matName]; ok {
 			return cached, nil
 		}
-		var opts scene.ProcTexOptions
-		if spec, ok := asmDoc.Materials[matName]; ok {
-			var oerr error
-			opts, oerr = scene.ProcTexOptionsFromAssembly(spec)
-			if oerr != nil {
-				return nil, oerr
+		opts, tile, oerr := scene.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
+			p, err := env.resolveRel(inPath, rel)
+			if err != nil {
+				return "", nil, err
 			}
-		} else {
-			preset, perr := scene.ParseProcTexPreset(matName)
-			if perr != nil {
-				return nil, perr
-			}
-			opts = scene.ProcTexOptions{Preset: preset, Size: 512, Scale: 1.0}
+			raw, err := env.readFile(p)
+			return p, raw, err
+		})
+		if oerr != nil {
+			return procMat{}, fmt.Errorf("material %q: %w", matName, oerr)
 		}
-		if quality == QualityDraft && (opts.Size == 0 || opts.Size > draftMaxProcTexSize) {
-			opts.Size = draftMaxProcTexSize
+		if quality == QualityDraft {
+			// A draft keeps the texture's aspect within the draft size.
+			w, h := opts.Size, opts.Height
+			if w == 0 && opts.Stack != nil {
+				w, h = opts.Stack.Size[0], opts.Stack.Size[1]
+			}
+			if w == 0 {
+				w = 512
+			}
+			if h == 0 {
+				h = w
+			}
+			if d := max(w, h) / draftMaxProcTexSize; d > 1 {
+				w, h = max(w/d, 64), max(h/d, 64)
+			}
+			opts.Size, opts.Height = w, h
 		}
 		res, serr := scene.SynthesizeProcTexCtx(env.ctx, opts)
 		if serr != nil {
-			return nil, fmt.Errorf("material %q: %w", matName, serr)
+			return procMat{}, fmt.Errorf("material %q: %w", matName, serr)
 		}
-		procCache[matName] = res
-		return res, nil
+		procCache[matName] = procMat{res, tile}
+		return procCache[matName], nil
 	}
 
 	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
@@ -638,27 +653,15 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 		}
 
 		if part.Material != "" {
-			procRes, merr := getProcMat(part.Material)
+			pm, merr := getProcMat(part.Material)
 			if merr != nil {
 				return nil, ds, fmt.Errorf("part %q: %w", part.ID, merr)
 			}
-			if builtNeedsUVs(sc.Built) {
-				atlasSize := part.TexSize
-				if atlasSize == 0 {
-					atlasSize = procRes.Size
-				}
-				if quality == QualityDraft && atlasSize > draftMaxProcTexSize {
-					atlasSize = draftMaxProcTexSize
-				}
-				if _, uerr := scene.ApplyMeshModifiersCtx(env.ctx, sc.Built, scene.MeshProcessOptions{
-					UnwrapUV:        true,
-					UnwrapAtlasSize: atlasSize,
-					UnwrapAtlasMax:  max(atlasSize, 2048),
-				}); uerr != nil {
-					return nil, ds, fmt.Errorf("part %q unwrap UVs: %w", part.ID, uerr)
-				}
+			atlasSize := part.TexSize
+			if quality == QualityDraft && atlasSize > draftMaxProcTexSize {
+				atlasSize = draftMaxProcTexSize
 			}
-			if err := scene.ApplyProcTexToBuilt(sc.Built, procRes, sanitizeAssetID(part.ID+"_"+part.Material), true); err != nil {
+			if err := scene.ApplyTiledProcTex(env.ctx, sc.Built, pm.res, sanitizeAssetID(part.ID+"_"+part.Material), pm.tile, atlasSize, true); err != nil {
 				return nil, ds, fmt.Errorf("part %q apply material: %w", part.ID, err)
 			}
 		}
@@ -916,24 +919,6 @@ func syncBuiltIDs(b *scenemodel.Built) {
 	}
 	b.Meshes = int(nextMesh)
 	b.Materials = int(nextMat)
-}
-
-func builtNeedsUVs(b *scenemodel.Built) bool {
-	if b == nil {
-		return false
-	}
-	for _, d := range b.Drawables {
-		if d == nil {
-			continue
-		}
-		for pi := range d.Parts {
-			m := &d.Parts[pi].Mesh
-			if len(m.Positions) > 0 && len(m.UVs) != len(m.Positions) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func sanitizeAssetID(s string) string {

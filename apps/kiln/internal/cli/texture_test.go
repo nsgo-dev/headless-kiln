@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -281,6 +282,91 @@ func TestTextureLevelKitPresets(t *testing.T) {
 	for _, p := range []string{"brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon"} {
 		if code, out, errOut := runCLIForTest(t, "texture", "-preset", p, "-size", "64", "-o", filepath.Join(dir, p), "-json"); code != ExitOK {
 			t.Errorf("kiln texture -preset %s: exit %d\n%s\n%s", p, code, out, errOut)
+		}
+	}
+}
+
+// glbUVSpan returns the widest U and V span of any part's UVs in a model file.
+func glbUVSpan(t *testing.T, path string) (du, dv float32) {
+	t.Helper()
+	sc, _, _, err := loadBakeInput(path)
+	if err != nil || sc == nil || sc.Built == nil {
+		t.Fatalf("load %s: %v", path, err)
+	}
+	for _, d := range sc.Built.Drawables {
+		for _, p := range d.Parts {
+			uvs := p.Mesh.UVs
+			if len(uvs) == 0 {
+				t.Fatalf("%s: a part has no UVs", path)
+			}
+			minU, maxU, minV, maxV := uvs[0].X, uvs[0].X, uvs[0].Y, uvs[0].Y
+			for _, uv := range uvs {
+				minU, maxU, minV, maxV = min(minU, uv.X), max(maxU, uv.X), min(minV, uv.Y), max(maxV, uv.Y)
+			}
+			du, dv = max(du, maxU-minU), max(dv, maxV-minV)
+		}
+	}
+	return du, dv
+}
+
+// TestTextureTileSize puts a preset on a 2 m wall at a world scale and previews it, stretches it over the atlas at -tile-size 0, writes a triplanar material NSGo Game loads, and accepts a non-square size.
+func TestTextureTileSize(t *testing.T) {
+	dir := t.TempDir()
+	model := filepath.Join(dir, "wall.cad.yaml")
+	if err := os.WriteFile(model, []byte("version: 1\nparts:\n  - {name: wall, primitive: box, size: [2, 1, 0.01]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tiled := filepath.Join(dir, "tiled.glb")
+	// The preview also renders a CAD file's scene, whose material IDs start at 1.
+	code, out, errOut := runCLIForTest(t, "texture", model, "-preset", "brick", "-size", "128x64", "-tile-size", "0.5", "-o", tiled, "-preview", filepath.Join(dir, "tiled.png"), "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln texture -tile-size: exit %d\n%s\n%s", code, out, errOut)
+	}
+	var tr textureResult
+	if err := json.Unmarshal([]byte(out), &tr); err != nil {
+		t.Fatal(err)
+	}
+	if tr.Size != 128 || tr.Height != 64 || tr.TileSize != 0.5 {
+		t.Errorf("result %+v, want 128x64 at a 0.5 m tile", tr)
+	}
+	// A 128x64 tile 0.5 m wide is 0.25 m tall, so the 2 m x 1 m face spans 4 x 4 repeats.
+	if du, dv := glbUVSpan(t, tiled); math.Abs(float64(du-4)) > 0.05 || math.Abs(float64(dv-4)) > 0.05 {
+		t.Errorf("tiled wall spans %v x %v repeats, want 4 x 4", du, dv)
+	}
+	atlas := filepath.Join(dir, "atlas.glb")
+	if code, out, errOut := runCLIForTest(t, "texture", model, "-preset", "brick", "-size", "64", "-tile-size", "0", "-o", atlas); code != ExitOK {
+		t.Fatalf("kiln texture -tile-size 0: exit %d\n%s\n%s", code, out, errOut)
+	}
+	if du, dv := glbUVSpan(t, atlas); du > 1 || dv > 1 {
+		t.Errorf("atlas UVs span %v x %v, want within the unit square", du, dv)
+	}
+
+	maps := filepath.Join(dir, "maps")
+	if code, out, errOut := runCLIForTest(t, "texture", "-preset", "stone", "-size", "64", "-tile-size", "2", "-triplanar", "-o", maps, "-json"); code != ExitOK {
+		t.Fatalf("kiln texture -triplanar: exit %d\n%s\n%s", code, out, errOut)
+	}
+	mat := filepath.Join(maps, "stone.material.yaml")
+	raw, err := os.ReadFile(mat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "uv:\n  triplanar: true\n  scale: [0.5, 0.5]\n") {
+		t.Errorf("material has no triplanar uv block:\n%s", raw)
+	}
+	if code, out, errOut := runCLIForTest(t, "material", mat, "-size", "64x64", "-o", filepath.Join(dir, "m.png")); code != ExitOK {
+		t.Fatalf("kiln material of the triplanar material: exit %d\n%s\n%s", code, out, errOut)
+	}
+
+	ao := filepath.Join(maps, "stone_orm.png")
+	for _, args := range [][]string{
+		{"texture", "-size", "8192"},
+		{"texture", "-size", "64x100"},
+		{"texture", "-tile-size", "-1"},
+		{"texture", "-triplanar", "-tile-size", "0"},
+		{"texture", model, "-ao", ao, "-tile-size", "1"},
+	} {
+		if code, _, _ := runCLIForTest(t, args...); code != ExitUsage {
+			t.Errorf("kiln %v: exit %d, want %d", args, code, ExitUsage)
 		}
 	}
 }

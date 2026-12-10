@@ -60,6 +60,28 @@ func ParseProcTexPreset(name string) (ProcTexPreset, error) {
 	return "", fmt.Errorf("unknown procedural material preset %q (valid: %s)", name, strings.Join(ProcTexPresets(), ", "))
 }
 
+// MaxTextureSize is the largest side of a synthesized texture: 4096, the 2D texture size every WebGL 2 and OpenGL ES 3.0 device NSGo Game targets supports in practice.
+const MaxTextureSize = 4096
+
+// IsValidTextureSize reports whether n is a power of two from 64 to MaxTextureSize, one side of a synthesized texture.
+func IsValidTextureSize(n int) bool {
+	return n >= 64 && n <= MaxTextureSize && n&(n-1) == 0
+}
+
+// ParseTextureSize parses a texture size written N (square) or WxH, each side a power of two from 64 to MaxTextureSize.
+func ParseTextureSize(s string) (w, h int, err error) {
+	ws, hs, wide := strings.Cut(strings.ToLower(strings.TrimSpace(s)), "x")
+	w, err1 := strconv.Atoi(ws)
+	h, err2 := w, error(nil)
+	if wide {
+		h, err2 = strconv.Atoi(hs)
+	}
+	if err1 != nil || err2 != nil || !IsValidTextureSize(w) || !IsValidTextureSize(h) {
+		return 0, 0, fmt.Errorf("size must be N or WxH with powers of two from 64 to %d, got %q", MaxTextureSize, s)
+	}
+	return w, h, nil
+}
+
 // ParseHexColorRGB parses a CSS hex color (#rgb or #rrggbb) into sRGB components in [0, 1].
 func ParseHexColorRGB(s string) ([3]float64, error) {
 	raw := strings.TrimSpace(s)
@@ -92,8 +114,10 @@ type ProcTexOptions struct {
 	Preset ProcTexPreset
 	// Stack, when set, is synthesized instead of Preset; BaseColor, Roughness and Metallic apply to presets only.
 	Stack *TextureStack
-	// Size is the output width and height in texels (power of two in 64..2048; default the stack's size, else the input mask size, else 512).
+	// Size is the output width in texels, and its height unless Height is set (a power of two in 64..4096; default the stack's size, else the input mask size, else 512).
 	Size int
+	// Height, when set, is the output height in texels (a power of two in 64..4096), for a non-square texture.
+	Height int
 	// Seed offsets all deterministic procedural hashes.
 	Seed int64
 	// Scale multiplies the tiling frequency of the procedural pattern (> 0, default 1.0).
@@ -130,14 +154,15 @@ type ProcTexOptions struct {
 type ProcTexResult struct {
 	Preset ProcTexPreset
 	// Name is the preset's name or the stack's.
-	Name      string
-	Size      int
-	Seed      int64
-	BaseColor *image.NRGBA // sRGB albedo
-	Normal    *image.NRGBA // glTF +Y tangent-space normal map (RNM-blended with BaseNormalMap if provided)
-	ORM       *image.NRGBA // Linear packed R=AO, G=Roughness, B=Metallic
-	// Height is the stack's height field, normalized to its full 16-bit range.
-	Height *image.Gray16
+	Name string
+	// Width and Height are the maps' size in texels.
+	Width, Height int
+	Seed          int64
+	BaseColor     *image.NRGBA // sRGB albedo
+	Normal        *image.NRGBA // glTF +Y tangent-space normal map (RNM-blended with BaseNormalMap if provided)
+	ORM           *image.NRGBA // Linear packed R=AO, G=Roughness, B=Metallic
+	// HeightMap is the stack's height field, normalized to its full 16-bit range.
+	HeightMap *image.Gray16
 	// Emissive is the sRGB emission map, nil when the stack gives off no light.
 	Emissive      *image.NRGBA
 	MeanRoughness float64
@@ -385,26 +410,29 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 		}
 	}
 
-	size := opts.Size
-	if size == 0 && opts.Stack != nil {
-		size = opts.Stack.Size
+	w, h := opts.Size, opts.Height
+	if w == 0 && opts.Stack != nil {
+		w, h = opts.Stack.Size[0], opts.Stack.Size[1]
 	}
-	if size == 0 {
+	if w == 0 {
 		for _, img := range []image.Image{opts.AOMap, opts.CurvatureMap, opts.BaseNormalMap, opts.BaseColorMap} {
 			if img != nil {
 				b := img.Bounds()
-				if IsValidBakeSize(b.Dx()) && b.Dx() == b.Dy() {
-					size = b.Dx()
+				if IsValidTextureSize(b.Dx()) && IsValidTextureSize(b.Dy()) {
+					w, h = b.Dx(), b.Dy()
 					break
 				}
 			}
 		}
-		if size == 0 {
-			size = 512
+		if w == 0 {
+			w = 512
 		}
 	}
-	if !IsValidBakeSize(size) {
-		return nil, fmt.Errorf("proctex: size must be a power of two in 64..2048, got %d", size)
+	if h == 0 {
+		h = w
+	}
+	if !IsValidTextureSize(w) || !IsValidTextureSize(h) {
+		return nil, fmt.Errorf("proctex: size must be powers of two in 64..%d, got %dx%d", MaxTextureSize, w, h)
 	}
 
 	scale := opts.Scale
@@ -463,13 +491,13 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 			return nil, err
 		}
 	}
-	ev := newTexEval(stack, size, scaleFactor, opts.Seed)
+	ev := newTexEval(stack, w, h, scaleFactor, opts.Seed)
 
 	secLin := srgbVecToLinear(spec.secondaryColor)
 	grimeLin := srgbVecToLinear(spec.grimeColor)
 
 	seed := uint64(opts.Seed+stack.Seed) ^ 0x9e3779b97f4a7c15
-	total := size * size
+	total := w * h
 
 	heights := make([]float64, total)
 	var aoVals []float64
@@ -478,13 +506,13 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 	}
 	var emisImg *image.NRGBA
 	if stack.emissive {
-		emisImg = image.NewNRGBA(image.Rect(0, 0, size, size))
+		emisImg = image.NewNRGBA(image.Rect(0, 0, w, h))
 	}
-	baseImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	ormImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	baseImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	ormImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	workers := min(runtime.GOMAXPROCS(0), size)
+	workers := min(runtime.GOMAXPROCS(0), h)
 	if workers < 1 {
 		workers = 1
 	}
@@ -496,10 +524,12 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 
 	// Pass 1: Evaluate procedural surface, height field, BaseColor, and ORM per texel.
 	var wg sync.WaitGroup
-	rowsPerWorker := (size + workers - 1) / workers
-	for w := 0; w < workers; w++ {
-		y0 := w * rowsPerWorker
-		y1 := min(y0+rowsPerWorker, size)
+	rowsPerWorker := (h + workers - 1) / workers
+	// Wear and grime noise keep round blobs on a non-square texture, as the stack's cells do.
+	wearP, grimeP := maxInt(1, int(math.Round(8*scaleFactor))), maxInt(1, int(math.Round(10*scaleFactor)))
+	for wi := 0; wi < workers; wi++ {
+		y0 := wi * rowsPerWorker
+		y1 := min(y0+rowsPerWorker, h)
 		if y0 >= y1 {
 			continue
 		}
@@ -509,23 +539,23 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 			var st rowStats
 			sc := ev.scratch()
 			var surf texelSurface
-			invSize := 1.0 / float64(size)
+			invW, invH := 1.0/float64(w), 1.0/float64(h)
 			for y := startY; y < endY; y++ {
 				if ctx.Err() != nil {
 					return
 				}
-				v := (float64(y) + 0.5) * invSize
-				for x := 0; x < size; x++ {
-					u := (float64(x) + 0.5) * invSize
+				v := (float64(y) + 0.5) * invH
+				for x := 0; x < w; x++ {
+					u := (float64(x) + 0.5) * invW
 
 					// Sample optional baked masks.
 					ao := 1.0
 					if opts.AOMap != nil {
-						ao = sampleGray(opts.AOMap, x, y, size)
+						ao = sampleGray(opts.AOMap, x, y, w, h)
 					}
 					curv := 0.5
 					if opts.CurvatureMap != nil {
-						curv = sampleGray(opts.CurvatureMap, x, y, size)
+						curv = sampleGray(opts.CurvatureMap, x, y, w, h)
 					}
 
 					// Evaluate the layer stack in periodic UV space.
@@ -535,7 +565,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 					// around the preset base color so baked surface colors are preserved with procedural detail.
 					colLin := surf.colorLin
 					if opts.BaseColorMap != nil {
-						bakedLin := sampleSRGBLinear(opts.BaseColorMap, x, y, size)
+						bakedLin := sampleSRGBLinear(opts.BaseColorMap, x, y, w, h)
 						// Mix baked color with procedural tonal detail (value variation around neutral).
 						detailShift := surf.detailTone // in [-1, 1]
 						factor := clampF64(1.0+detailShift*0.22, 0.5, 1.5)
@@ -555,7 +585,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 					if spec.edgeWear > 0 && opts.CurvatureMap != nil {
 						convex := clampF64((curv-0.5)*2.0, 0, 1)
 						if convex > 0.01 {
-							wearNoise := periodicFBM(u, v, maxInt(1, int(math.Round(8*scaleFactor))), 4, seed^0x51a7b3c9)
+							wearNoise := periodicFBMAniso(u, v, wearP*ev.ax, wearP*ev.ay, 4, seed^0x51a7b3c9)
 							if spec.chip {
 								// Sharp paint-chipping threshold on convex edges.
 								chipSignal := convex*(0.55+0.90*wearNoise) - 0.30
@@ -585,7 +615,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 						concave := clampF64((0.5-curv)*2.0, 0, 1)
 						cavity := max(occl, concave*0.85)
 						if cavity > 0.01 {
-							grimeNoise := periodicFBM(u, v, maxInt(1, int(math.Round(10*scaleFactor))), 3, seed^0x77c1d4e2)
+							grimeNoise := periodicFBMAniso(u, v, grimeP*ev.ax, grimeP*ev.ay, 3, seed^0x77c1d4e2)
 							grimeMask = clampF64(smoothstep(0.06, 0.72, cavity*(0.60+0.65*grimeNoise))*spec.creviceGrime, 0, 1)
 						}
 					}
@@ -600,7 +630,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 					metal = clampF64(metal, 0.0, 1.0)
 					aoClamped := clampF64(ao, 0.0, 1.0)
 
-					idx := y*size + x
+					idx := y*w + x
 					heights[idx] = height
 					if aoVals != nil {
 						aoVals[idx] = aoClamped
@@ -633,7 +663,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 				}
 			}
 			stats[wid] = st
-		}(w, y0, y1)
+		}(wi, y0, y1)
 	}
 	wg.Wait()
 
@@ -643,29 +673,29 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	gradScale := spec.bumpStrength * (float64(size) / 256.0) * 1.6
-	for w := 0; w < workers; w++ {
-		y0 := w * rowsPerWorker
-		y1 := min(y0+rowsPerWorker, size)
+	gradScale := spec.bumpStrength * (float64(min(w, h)) / 256.0) * 1.6
+	for wi := 0; wi < workers; wi++ {
+		y0 := wi * rowsPerWorker
+		y1 := min(y0+rowsPerWorker, h)
 		if y0 >= y1 {
 			continue
 		}
 		wg.Add(1)
 		go func(startY, endY int) {
 			defer wg.Done()
-			mask := size - 1 // size is guaranteed power of two
+			mx, my := w-1, h-1 // both are powers of two
 			for y := startY; y < endY; y++ {
 				if ctx.Err() != nil {
 					return
 				}
-				ym := (y - 1) & mask
-				yp := (y + 1) & mask
-				rowM := ym * size
-				rowC := y * size
-				rowP := yp * size
-				for x := 0; x < size; x++ {
-					xm := (x - 1) & mask
-					xp := (x + 1) & mask
+				ym := (y - 1) & my
+				yp := (y + 1) & my
+				rowM := ym * w
+				rowC := y * w
+				rowP := yp * w
+				for x := 0; x < w; x++ {
+					xm := (x - 1) & mx
+					xp := (x + 1) & mx
 
 					// Central differences in periodic texture space.
 					// In glTF tangent space (+X right along +U, +Y up along -V, +Z out):
@@ -681,7 +711,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 
 					finalN := detailN
 					if opts.BaseNormalMap != nil {
-						baseN := sampleNormal(opts.BaseNormalMap, x, y, size)
+						baseN := sampleNormal(opts.BaseNormalMap, x, y, w, h)
 						finalN = BlendNormalsRNM(baseN, detailN)
 					}
 
@@ -719,7 +749,7 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 		}
 	}
 
-	heightImg := image.NewGray16(image.Rect(0, 0, size, size))
+	heightImg := image.NewGray16(image.Rect(0, 0, w, h))
 	for i, h := range normalizedHeight(heights) {
 		v := uint16(math.Round(h * 65535))
 		heightImg.Pix[2*i] = uint8(v >> 8)
@@ -734,12 +764,13 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 	return &ProcTexResult{
 		Preset:        preset,
 		Name:          name,
-		Size:          size,
+		Width:         w,
+		Height:        h,
 		Seed:          opts.Seed,
 		BaseColor:     baseImg,
 		Normal:        normImg,
 		ORM:           ormImg,
-		Height:        heightImg,
+		HeightMap:     heightImg,
 		Emissive:      emisImg,
 		MeanRoughness: math.Round(sumRough*invTotal*1e4) / 1e4,
 		MeanMetallic:  math.Round(sumMetal*invTotal*1e4) / 1e4,
@@ -832,8 +863,8 @@ func ApplyProcTexToBuilt(b *scenemodel.Built, res *ProcTexResult, name string, r
 	return nil
 }
 
-// FormatProcTexMaterialYAML returns a standard NSGo Game *.material.yaml referencing the synthesized PBR maps; emissiveRel is "" for a material that gives off no light. NSGo Game materials take no height map, so the height map is not referenced.
-func FormatProcTexMaterialYAML(name, baseColorRel, normalRel, ormRel, emissiveRel string, repeat bool) string {
+// FormatProcTexMaterialYAML returns a standard NSGo Game *.material.yaml referencing the synthesized PBR maps; emissiveRel is "" for a material that gives off no light. NSGo Game materials take no height map, so the height map is not referenced. A non-nil triplanar is the repeats per object-space metre along U and V of an object-space triplanar projection (uv.triplanar), which reads no mesh UVs.
+func FormatProcTexMaterialYAML(name, baseColorRel, normalRel, ormRel, emissiveRel string, repeat bool, triplanar *[2]float64) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "type: material\n")
 	fmt.Fprintf(&b, "version: 1\n")
@@ -860,6 +891,11 @@ func FormatProcTexMaterialYAML(name, baseColorRel, normalRel, ormRel, emissiveRe
 	}
 	if repeat {
 		fmt.Fprintf(&b, "repeat: true\n")
+	}
+	if triplanar != nil {
+		fmt.Fprintf(&b, "uv:\n")
+		fmt.Fprintf(&b, "  triplanar: true\n")
+		fmt.Fprintf(&b, "  scale: [%s, %s]\n", strconv.FormatFloat(triplanar[0], 'g', 6, 64), strconv.FormatFloat(triplanar[1], 'g', 6, 64))
 	}
 	return b.String()
 }
@@ -953,11 +989,14 @@ func periodicFBM(u, v float64, period, octaves int, seed uint64) float64 {
 // periodicVoronoi evaluates a seamlessly tileable 2D Voronoi field of period cells per UV unit,
 // returning (f1, edgeDist = f2 - f1, cellHash).
 func periodicVoronoi(u, v float64, period int, seed uint64) (f1, edgeDist, cellHash float64) {
-	if period < 1 {
-		period = 1
-	}
-	fx := u * float64(period)
-	fy := v * float64(period)
+	return periodicVoronoiAniso(u, v, period, period, seed)
+}
+
+// periodicVoronoiAniso is periodicVoronoi with px cells across U and py down V.
+func periodicVoronoiAniso(u, v float64, px, py int, seed uint64) (f1, edgeDist, cellHash float64) {
+	px, py = max(px, 1), max(py, 1)
+	fx := u * float64(px)
+	fy := v * float64(py)
 	cx := int(math.Floor(fx))
 	cy := int(math.Floor(fy))
 
@@ -968,8 +1007,8 @@ func periodicVoronoi(u, v float64, period int, seed uint64) (f1, edgeDist, cellH
 		for dx := -1; dx <= 1; dx++ {
 			nx := cx + dx
 			ny := cy + dy
-			wx := modInt(nx, period)
-			wy := modInt(ny, period)
+			wx := modInt(nx, px)
+			wy := modInt(ny, py)
 			jx := hash2D(wx, wy, seed^0x13579bdf)
 			jy := hash2D(wx, wy, seed^0x2468ace1)
 			px := float64(nx) + 0.15 + 0.70*jx
@@ -991,18 +1030,18 @@ func periodicVoronoi(u, v float64, period int, seed uint64) (f1, edgeDist, cellH
 
 // --- Image sampling and color helpers ---
 
-func samplePixelRGBA(img image.Image, x, y, targetSize int) [4]float64 {
+func samplePixelRGBA(img image.Image, x, y, tw, th int) [4]float64 {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
 		return [4]float64{1, 1, 1, 1}
 	}
-	if w == targetSize && h == targetSize {
+	if w == tw && h == th {
 		return colorToNormRGBA(img.At(b.Min.X+x, b.Min.Y+y))
 	}
-	// Bilinear sampling when mask resolution differs from targetSize.
-	fx := (float64(x)+0.5)*float64(w)/float64(targetSize) - 0.5
-	fy := (float64(y)+0.5)*float64(h)/float64(targetSize) - 0.5
+	// Bilinear sampling when mask resolution differs from the target's.
+	fx := (float64(x)+0.5)*float64(w)/float64(tw) - 0.5
+	fy := (float64(y)+0.5)*float64(h)/float64(th) - 0.5
 	x0 := int(math.Floor(fx))
 	y0 := int(math.Floor(fy))
 	tx := fx - float64(x0)
@@ -1032,13 +1071,13 @@ func colorToNormRGBA(c color.Color) [4]float64 {
 	}
 }
 
-func sampleGray(img image.Image, x, y, targetSize int) float64 {
-	rgba := samplePixelRGBA(img, x, y, targetSize)
+func sampleGray(img image.Image, x, y, tw, th int) float64 {
+	rgba := samplePixelRGBA(img, x, y, tw, th)
 	return rgba[0]
 }
 
-func sampleNormal(img image.Image, x, y, targetSize int) [3]float64 {
-	rgba := samplePixelRGBA(img, x, y, targetSize)
+func sampleNormal(img image.Image, x, y, tw, th int) [3]float64 {
+	rgba := samplePixelRGBA(img, x, y, tw, th)
 	return unit3([3]float64{
 		rgba[0]*2.0 - 1.0,
 		rgba[1]*2.0 - 1.0,
@@ -1046,8 +1085,8 @@ func sampleNormal(img image.Image, x, y, targetSize int) [3]float64 {
 	})
 }
 
-func sampleSRGBLinear(img image.Image, x, y, targetSize int) [3]float64 {
-	rgba := samplePixelRGBA(img, x, y, targetSize)
+func sampleSRGBLinear(img image.Image, x, y, tw, th int) [3]float64 {
+	rgba := samplePixelRGBA(img, x, y, tw, th)
 	return srgbVecToLinear([3]float64{rgba[0], rgba[1], rgba[2]})
 }
 
