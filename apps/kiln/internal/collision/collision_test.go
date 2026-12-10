@@ -204,13 +204,13 @@ func TestCapHullKeepsLimit(t *testing.T) {
 }
 
 func TestParseMode(t *testing.T) {
-	for in, want := range map[string]Mode{"hull": {Kind: "hull"}, "Box": {Kind: "box"}, "decompose": {Kind: "decompose", Pieces: DefaultPieces}, "decompose:4": {Kind: "decompose", Pieces: 4}} {
+	for in, want := range map[string]Mode{"hull": {Kind: "hull"}, "Box": {Kind: "box"}, "decompose": {Kind: "decompose", Pieces: DefaultPieces}, "decompose:4": {Kind: "decompose", Pieces: 4}, "bones": {Kind: "bones", Bone: Capsule}, "bones:box": {Kind: "bones", Bone: Box}} {
 		got, err := ParseMode(in)
 		if err != nil || got != want {
 			t.Errorf("ParseMode(%q) = %+v, %v; want %+v", in, got, err, want)
 		}
 	}
-	for _, bad := range []string{"", "sphere", "decompose:0", "decompose:65", "hull:2", "decompose:x"} {
+	for _, bad := range []string{"", "sphere", "decompose:0", "decompose:65", "hull:2", "decompose:x", "bones:sphere"} {
 		if _, err := ParseMode(bad); err == nil {
 			t.Errorf("ParseMode(%q) succeeded", bad)
 		}

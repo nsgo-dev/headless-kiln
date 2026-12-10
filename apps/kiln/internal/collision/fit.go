@@ -24,12 +24,14 @@ const (
 
 // Mode names how Fit builds colliders.
 type Mode struct {
-	Kind string // "hull", "box", "capsule" or "decompose"
+	Kind string // "hull", "box", "capsule", "decompose" or "bones"
 	// Pieces is the most hulls decompose may return.
 	Pieces int
+	// Bone is the shape bones fits to each bone's vertices: Capsule or Box.
+	Bone Kind
 }
 
-// ParseMode parses hull, box, capsule, decompose or decompose:N.
+// ParseMode parses hull, box, capsule, decompose, decompose:N, bones, bones:capsule or bones:box.
 func ParseMode(s string) (Mode, error) {
 	s = strings.ToLower(strings.TrimSpace(s))
 	name, arg, hasArg := strings.Cut(s, ":")
@@ -49,13 +51,27 @@ func ParseMode(s string) (Mode, error) {
 			m.Pieces = n
 		}
 		return m, nil
+	case "bones":
+		m := Mode{Kind: name, Bone: Capsule}
+		if hasArg {
+			switch Kind(arg) {
+			case Capsule, Box:
+				m.Bone = Kind(arg)
+			default:
+				return Mode{}, fmt.Errorf("bones:shape needs capsule or box, got %q", arg)
+			}
+		}
+		return m, nil
 	}
-	return Mode{}, fmt.Errorf("want hull, box, capsule or decompose[:N], got %q", s)
+	return Mode{}, fmt.Errorf("want hull, box, capsule, decompose[:N] or bones[:capsule|box], got %q", s)
 }
 
 func (m Mode) String() string {
 	if m.Kind == "decompose" {
 		return fmt.Sprintf("decompose:%d", m.Pieces)
+	}
+	if m.Kind == "bones" && m.Bone == Box {
+		return "bones:box"
 	}
 	return m.Kind
 }
@@ -91,6 +107,21 @@ func Fit(tris [][3]cad.Vec3, mode Mode) ([]Shape, error) {
 		return decompose(tris, mode.Pieces, decomposeResolution)
 	}
 	return nil, fmt.Errorf("collision: unknown mode %q", mode.Kind)
+}
+
+// FitPoints returns the Capsule or Box kind fits around pts, as Fit fits it around a mesh.
+func FitPoints(pts []cad.Vec3, kind Kind) (Shape, error) {
+	h, err := makeHull(pts)
+	if err != nil {
+		return Shape{}, ErrNoVolume
+	}
+	switch kind {
+	case Capsule:
+		return fitCapsule(h), nil
+	case Box:
+		return fitBox(h), nil
+	}
+	return Shape{}, fmt.Errorf("collision: cannot fit %q to points", kind)
 }
 
 // fitBox returns a small oriented box around h: the smallest of the world axes, h's principal axes and, for each face of h, the face normal with the tightest rectangle around h's outline seen along it.

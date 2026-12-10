@@ -41,6 +41,8 @@ type CollisionReport struct {
 	Overshoot    float64        `json:"overshoot"`
 	Voxel        float64        `json:"voxel"`
 	Tolerance    float64        `json:"tolerance,omitempty"`
+	// SkippedBones are the bones -collision bones fitted no collider to, since the vertices they dominate span no volume.
+	SkippedBones []string `json:"skippedBones,omitempty"`
 }
 
 // NamedShape is a collider with its object and glTF node name.

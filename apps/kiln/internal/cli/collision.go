@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/color"
 	"io"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 
@@ -16,7 +17,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-const collisionUsage = "add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: `shape` hull (one convex hull), box (an oriented box), capsule, or decompose[:N] (an approximate convex decomposition into at most N hulls, default 32, at most 64); every hull keeps at most 256 corners"
+const collisionUsage = "add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: `shape` hull (one convex hull), box (an oriented box), capsule, decompose[:N] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones[:capsule|box] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named <bone>-capsulecolonly or <bone>-boxcolonly); every hull keeps at most 256 corners"
 
 // colliderSuffix is the glTF node-name suffix by which NSGo Game's gltf.ParseNodeCollider knows a collision-only node of each shape.
 var colliderSuffix = map[collision.Kind]string{
@@ -36,12 +37,17 @@ func visualTriangles(sc *scene.Scene) [][3]cad.Vec3 {
 // collisionOutput is the colliders -collision fitted to a model, ready to add to its .glb.
 type collisionOutput struct {
 	shapes []namedShape
-	report collisionReport
+	// parents names, for each shape, the node it becomes a child of, empty for a root node.
+	parents []string
+	report  collisionReport
 }
 
 // fitCollision fits mode's colliders to what sc draws, naming them after base.
 func fitCollision(sc *scene.Scene, mode collision.Mode, base string) (*collisionOutput, error) {
 	tris := visualTriangles(sc)
+	if mode.Kind == "bones" {
+		return fitBoneColliders(sc, mode, tris)
+	}
 	shapes, err := collision.Fit(tris, mode)
 	if errors.Is(err, collision.ErrNoVolume) {
 		return nil, fmt.Errorf("-collision %s: the model's triangles span no volume", mode)
@@ -57,19 +63,63 @@ func fitCollision(sc *scene.Scene, mode collision.Mode, base string) (*collision
 			name = fmt.Sprintf("%s.%03d", name, i)
 		}
 		out.shapes = append(out.shapes, namedShape{Name: name, Shape: s})
+		out.parents = append(out.parents, "")
 	}
 	out.report = measureColliders(tris, out.shapes)
 	out.report.Mode = mode.String()
 	return out, nil
 }
 
+// fitBoneColliders fits a capsule or box to the rest vertices each joint of sc's skins dominates, named after the joint and placed under it, so a hit names the bone it struck and the collider follows the joint where the skeleton moves its nodes. A joint dominating too few vertices to span a volume gets none and is reported.
+func fitBoneColliders(sc *scene.Scene, mode collision.Mode, tris [][3]cad.Vec3) (*collisionOutput, error) {
+	groups := scene.BoneVertexGroups(sc.Built)
+	if len(groups) == 0 {
+		return nil, fmt.Errorf("-collision %s needs a skinned model; rig it with kiln rig or give the sculpt bones", mode)
+	}
+	out := &collisionOutput{}
+	taken := map[string]int{}
+	var skipped []string
+	for i, g := range groups {
+		bone := g.Joint.Name
+		if bone == "" {
+			bone = fmt.Sprintf("bone%d", i)
+		}
+		pts := make([]cad.Vec3, len(g.Points))
+		for k, p := range g.Points {
+			pts[k] = cad.Vec3{X: float64(p.X), Y: float64(p.Y), Z: float64(p.Z)}
+		}
+		s, err := collision.FitPoints(pts, mode.Bone)
+		if errors.Is(err, collision.ErrNoVolume) {
+			skipped = append(skipped, bone)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		name := bone + colliderSuffix[s.Kind]
+		if n := taken[name]; n > 0 {
+			name = fmt.Sprintf("%s.%03d", name, n)
+		}
+		taken[bone+colliderSuffix[s.Kind]]++
+		out.shapes = append(out.shapes, namedShape{Name: name, Shape: s})
+		out.parents = append(out.parents, g.Joint.Name)
+	}
+	if len(out.shapes) == 0 {
+		return nil, fmt.Errorf("-collision %s: no bone dominates enough vertices to span a volume", mode)
+	}
+	out.report = measureColliders(tris, out.shapes)
+	out.report.Mode = mode.String()
+	out.report.SkippedBones = skipped
+	return out, nil
+}
+
 // apply adds the colliders to glb as collision-only root nodes.
 func (c *collisionOutput) apply(glb []byte) ([]byte, error) {
 	nodes := make([]scene.GLBColliderNode, 0, len(c.shapes))
-	for _, ns := range c.shapes {
+	for i, ns := range c.shapes {
 		s := ns.Shape
 		verts, tris := s.LocalMesh()
-		n := scene.GLBColliderNode{Name: ns.Name, Rotation: s.Rotation()}
+		n := scene.GLBColliderNode{Name: ns.Name, Parent: c.parents[i], Rotation: s.Rotation()}
 		if s.Kind != collision.Convex {
 			n.Translation = [3]float64{s.Center.X, s.Center.Y, s.Center.Z}
 		}
@@ -88,6 +138,9 @@ func (c *collisionOutput) apply(glb []byte) ([]byte, error) {
 func (c *collisionOutput) summary(w io.Writer) {
 	r := c.report
 	fmt.Fprintf(w, "collision %s: %d collider(s), cover %.1f%% of the mesh, %.4g m^3 outside it\n", r.Mode, len(r.Colliders), 100*r.Coverage, r.ExcessVolume)
+	if len(r.SkippedBones) > 0 {
+		fmt.Fprintf(w, "no collider for bones dominating too few vertices: %s\n", strings.Join(r.SkippedBones, ", "))
+	}
 }
 
 func measureColliders(tris [][3]cad.Vec3, shapes []namedShape) collisionReport {

@@ -6,11 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
 // GLBColliderNode is one collision-only node to add to a binary glTF: its name carries the shape suffix NSGo Game's glTF loader reads (gltf.ParseNodeCollider), and its mesh, in the node's frame, gives the shape's extent.
 type GLBColliderNode struct {
-	Name        string
+	Name string
+	// Parent, when set, names the node the collider becomes a child of, such as the joint whose vertices it was fitted to, so it moves with that node; Translation and Rotation still place it in world space at rest. A name no node or several nodes carry leaves the collider at the root.
+	Parent      string
 	Translation [3]float64
 	// Rotation is a unit quaternion x, y, z, w.
 	Rotation  [4]float64
@@ -18,7 +22,7 @@ type GLBColliderNode struct {
 	Indices   []uint32
 }
 
-// AppendGLBColliders adds nodes as root nodes of the binary glTF glb's default scene, each with a mesh of its own and no material, leaving every other part of the file as it was.
+// AppendGLBColliders adds nodes as root nodes of the binary glTF glb's default scene, or as children of their Parent, each with a mesh of its own and no material, leaving every other part of the file as it was.
 func AppendGLBColliders(glb []byte, nodes []GLBColliderNode) ([]byte, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		return nil, errors.New("append glb colliders: not a binary glTF with a JSON chunk")
@@ -96,6 +100,20 @@ func AppendGLBColliders(glb []byte, nodes []GLBColliderNode) ([]byte, error) {
 		}
 	}
 
+	worldOf, err := glbNodeFrames(gnodes)
+	if err != nil {
+		return nil, fmt.Errorf("append glb colliders: %w", err)
+	}
+	byName := map[string][]int{}
+	for i, raw := range gnodes {
+		var n struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(raw, &n) == nil && n.Name != "" {
+			byName[n.Name] = append(byName[n.Name], i)
+		}
+	}
+
 	view := func(data []byte, target int) int {
 		for len(bin)%4 != 0 {
 			bin = append(bin, 0)
@@ -136,18 +154,59 @@ func AppendGLBColliders(glb []byte, nodes []GLBColliderNode) ([]byte, error) {
 		})
 		meshes = append(meshes, mb)
 		node := map[string]any{"name": n.Name, "mesh": len(meshes) - 1}
-		if n.Translation != ([3]float64{}) {
-			node["translation"] = n.Translation[:]
+		parent := -1
+		if at := byName[n.Parent]; n.Parent != "" && len(at) == 1 {
+			parent = at[0]
 		}
-		if n.Rotation != ([4]float64{0, 0, 0, 1}) && n.Rotation != ([4]float64{}) {
-			node["rotation"] = n.Rotation[:]
+		if parent >= 0 {
+			// The node's own transform is its world placement seen from the parent's rest frame.
+			rot := n.Rotation
+			if rot == ([4]float64{}) {
+				rot = [4]float64{0, 0, 0, 1}
+			}
+			placed := math3d.Transform{
+				Pos:   math3d.Vec3{X: float32(n.Translation[0]), Y: float32(n.Translation[1]), Z: float32(n.Translation[2])},
+				Rot:   math3d.Quat{X: float32(rot[0]), Y: float32(rot[1]), Z: float32(rot[2]), W: float32(rot[3])},
+				Scale: math3d.Vec3{X: 1, Y: 1, Z: 1},
+			}.ToMat4()
+			inv, ok := worldOf(parent).Inverse()
+			if !ok {
+				return nil, fmt.Errorf("append glb colliders: %q: node %q has a singular world transform", n.Name, n.Parent)
+			}
+			local := inv.Mul(placed)
+			node["matrix"] = local[:]
+		} else {
+			if n.Translation != ([3]float64{}) {
+				node["translation"] = n.Translation[:]
+			}
+			if n.Rotation != ([4]float64{0, 0, 0, 1}) && n.Rotation != ([4]float64{}) {
+				node["rotation"] = n.Rotation[:]
+			}
 		}
 		nb, err := json.Marshal(node)
 		if err != nil {
 			return nil, fmt.Errorf("append glb colliders: %q: %w", n.Name, err)
 		}
 		gnodes = append(gnodes, nb)
-		sceneNodes = append(sceneNodes, len(gnodes)-1)
+		if parent < 0 {
+			sceneNodes = append(sceneNodes, len(gnodes)-1)
+			continue
+		}
+		var pn map[string]json.RawMessage
+		if err := json.Unmarshal(gnodes[parent], &pn); err != nil {
+			return nil, fmt.Errorf("append glb colliders: node %q: %w", n.Parent, err)
+		}
+		var children []int
+		if raw, ok := pn["children"]; ok {
+			if err := json.Unmarshal(raw, &children); err != nil {
+				return nil, fmt.Errorf("append glb colliders: node %q children: %w", n.Parent, err)
+			}
+		}
+		cb, _ := json.Marshal(append(children, len(gnodes)-1))
+		pn["children"] = cb
+		if gnodes[parent], err = json.Marshal(pn); err != nil {
+			return nil, err
+		}
 	}
 	sn, _ := json.Marshal(sceneNodes)
 	scenes[sceneIdx]["nodes"] = sn
@@ -165,4 +224,58 @@ func AppendGLBColliders(glb []byte, nodes []GLBColliderNode) ([]byte, error) {
 		return nil, err
 	}
 	return packGLB(jb, bin), nil
+}
+
+// glbNodeFrames reads the hierarchy of the glTF nodes and returns a function giving a node's world matrix.
+func glbNodeFrames(nodes []json.RawMessage) (func(int) math3d.Mat4, error) {
+	type gltfNode struct {
+		Children    []int        `json:"children"`
+		Matrix      *[16]float32 `json:"matrix"`
+		Translation *[3]float32  `json:"translation"`
+		Rotation    *[4]float32  `json:"rotation"`
+		Scale       *[3]float32  `json:"scale"`
+	}
+	parsed := make([]gltfNode, len(nodes))
+	parent := make([]int, len(nodes))
+	for i := range parent {
+		parent[i] = -1
+	}
+	for i, raw := range nodes {
+		if err := json.Unmarshal(raw, &parsed[i]); err != nil {
+			return nil, fmt.Errorf("node %d: %w", i, err)
+		}
+	}
+	for i, n := range parsed {
+		for _, c := range n.Children {
+			if c >= 0 && c < len(nodes) && parent[c] < 0 && c != i {
+				parent[c] = i
+			}
+		}
+	}
+	local := func(i int) math3d.Mat4 {
+		n := parsed[i]
+		if n.Matrix != nil {
+			return math3d.Mat4(*n.Matrix)
+		}
+		t := math3d.Transform{Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
+		if n.Translation != nil {
+			t.Pos = math3d.Vec3{X: n.Translation[0], Y: n.Translation[1], Z: n.Translation[2]}
+		}
+		if n.Rotation != nil {
+			t.Rot = math3d.Quat{X: n.Rotation[0], Y: n.Rotation[1], Z: n.Rotation[2], W: n.Rotation[3]}
+		}
+		if n.Scale != nil {
+			t.Scale = math3d.Vec3{X: n.Scale[0], Y: n.Scale[1], Z: n.Scale[2]}
+		}
+		return t.ToMat4()
+	}
+	world := func(i int) math3d.Mat4 {
+		m := local(i)
+		// A malformed file with a cycle stops after as many steps as it has nodes.
+		for p, steps := parent[i], 0; p >= 0 && steps < len(nodes); p, steps = parent[p], steps+1 {
+			m = local(p).Mul(m)
+		}
+		return m
+	}
+	return world, nil
 }
