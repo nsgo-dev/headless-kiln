@@ -7,8 +7,8 @@ import (
 
 	"github.com/nsgo-dev/nsgo/gpu"
 
-	// Links NSGo's headless hardware GPU backend, as cmd/kiln does, so gpu.NewHardwareRenderer finds a GPU where the machine has one.
-	_ "github.com/nsgo-dev/nsgo/gpu/headless"
+	// Links the hardware GPU backend, as cmd/kiln does, so gpu.NewHardwareRenderer finds a GPU where the machine has one.
+	_ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"
 )
 
 // requireHardwareGPU skips t on a machine, such as a CI runner, with no hardware GPU.

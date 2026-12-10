@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -489,7 +490,8 @@ func TestSessionDevice(t *testing.T) {
 		if got := sess.Options().Device; got != tc.want {
 			t.Errorf("Device %q: Options().Device = %q, want %q", tc.device, got, tc.want)
 		}
-		if d := sess.Device(); d.Device != kiln.DeviceCPU || (d.Fallback != "") != tc.fallback {
+		// The pkg/kiln test binary does not import pkg/kiln/gpu, so auto falls back to the cpu and says there is no hardware GPU.
+		if d := sess.Device(); d.Device != kiln.DeviceCPU || (d.Fallback != "") != tc.fallback || (tc.fallback && !strings.HasPrefix(d.Fallback, "no hardware GPU")) {
 			t.Errorf("Device %q: Device() = %+v, want the cpu with fallback %v", tc.device, d, tc.fallback)
 		}
 		sess.Close()
