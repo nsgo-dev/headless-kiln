@@ -39,12 +39,20 @@ type RetargetClip struct {
 	Frames   int     `json:"frames"`
 }
 
+// RetargetDropped is a source bone whose motion Retarget could not carry over: Role is empty when the bone maps to no humanoid role, and otherwise names a role the target does not map.
+type RetargetDropped struct {
+	Bone string `json:"bone"`
+	Role string `json:"role,omitempty"`
+}
+
 // RetargetReport says what Retarget mapped and wrote.
 type RetargetReport struct {
 	Bones []RetargetBone `json:"bones"`
 	// SourceOnly and TargetOnly are the roles only one rig maps, whose motion is lost or which keep their rest pose.
 	SourceOnly []string `json:"sourceOnly,omitempty"`
 	TargetOnly []string `json:"targetOnly,omitempty"`
+	// Dropped lists, in source rig order, the source bones a written clip moves away from their rest pose that map to no humanoid role or to one the target does not map, whose motion is therefore lost.
+	Dropped []RetargetDropped `json:"dropped,omitempty"`
 	// HipScale scales the hips' travel: the target's rest hip height over the source's, or 1 when either rig maps no Hips.
 	HipScale float64        `json:"hipScale"`
 	Clips    []RetargetClip `json:"clips"`
@@ -144,6 +152,7 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 	}
 	var anims []scene.GLBNodeAnimation
 	found := map[string]bool{}
+	moved := make([]bool, sr.JointCount())
 	for ai, a := range src.Animations {
 		if a.Name == "" || found[a.Name] || (len(wantClip) > 0 && !wantClip[a.Name]) {
 			continue
@@ -156,6 +165,7 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 		if err != nil {
 			return nil, rep, fmt.Errorf("retarget: clip %q: %w", a.Name, err)
 		}
+		markMoved(clip, sr, moved)
 		out, urep, err := anim3d.RetargetWithReport(clip, sr, tr, sMap, tMap, anim3d.RetargetOptions{FrameRate: float32(o.FPS), Sampler: sample})
 		if err != nil {
 			return nil, rep, fmt.Errorf("retarget: clip %q: %w", a.Name, err)
@@ -189,7 +199,50 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 	if len(anims) == 0 {
 		return nil, rep, errors.New("retarget: the source has no named animation")
 	}
+	rep.Dropped = droppedBones(sr, sMap, rep.Bones, moved)
 	return anims, rep, nil
+}
+
+// markMoved sets moved[j] for every source joint a key of clip turns, moves or scales away from its rest transform. A track that only holds the rest pose, as exporters write for every bone, loses nothing when it is not carried over.
+func markMoved(clip *anim3d.Clip, rig *anim3d.Rig, moved []bool) {
+	const eps = 1e-4
+	for _, tr := range clip.Tracks {
+		j := tr.JointIndex
+		if j < 0 || j >= len(moved) || moved[j] {
+			continue
+		}
+		rest := rig.RestTransform(j)
+		for _, k := range tr.Rotations {
+			moved[j] = moved[j] || !k.Value.ApproxEqual(rest.Rot, eps)
+		}
+		for _, k := range tr.Translations {
+			moved[j] = moved[j] || !k.Value.ApproxEqual(rest.Pos, eps)
+		}
+		for _, k := range tr.Scales {
+			moved[j] = moved[j] || !k.Value.ApproxEqual(rest.Scale, eps)
+		}
+	}
+}
+
+// droppedBones lists the moved source bones whose role is not among the transferred ones, in source rig order.
+func droppedBones(rig *anim3d.Rig, m *anim3d.BoneMap, carried []RetargetBone, moved []bool) []RetargetDropped {
+	roleOf := make(map[string]string, len(m.Bones))
+	for role, bone := range m.Bones {
+		roleOf[bone] = role
+	}
+	var out []RetargetDropped
+	for _, name := range rigBones(rig) {
+		j, _ := rig.BoneIndex(name)
+		if !moved[j] {
+			continue
+		}
+		role := roleOf[name]
+		if role != "" && slices.ContainsFunc(carried, func(b RetargetBone) bool { return b.Role == role }) {
+			continue
+		}
+		out = append(out, RetargetDropped{Bone: name, Role: role})
+	}
+	return out
 }
 
 // glbAnimation writes a clip anim3d.Retarget returned as a LINEAR glTF animation: a rotation channel per track, and a translation channel for joint hips, the only one whose translation moves (the others hold the single rest key anim3d.Retarget gives every track, as do all scales). Every rotation track is keyed at the same times; a key within float32 rounding of the one before is dropped, since glTF needs strictly increasing times.

@@ -122,15 +122,13 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(err)
 		}
-		for _, side := range []struct {
-			roles       []string
-			file, other string
-		}{{rep.SourceOnly, from, "target"}, {rep.TargetOnly, to, "source"}} {
-			for _, role := range side.roles {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRetargetUnmapped, Stage: diag.StageAnim, File: side.file, Field: "bones." + role,
-					Message: fmt.Sprintf("humanoid role %s maps to a bone here but not on the %s model, so its motion is not carried over", role, side.other),
-					Fix:     "name the bone in a boneMap file passed with -map or -from-map, or ignore it when the other rig has no such bone"})
-			}
+		for _, role := range rep.TargetOnly {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRetargetUnmapped, Stage: diag.StageAnim, File: to, Field: "bones." + role,
+				Message: fmt.Sprintf("humanoid role %s maps to a bone here but not on the source model, so the bone keeps its rest pose", role),
+				Fix:     "name the bone in a boneMap file passed with -from-map, or ignore it when the source rig has no such bone"})
+		}
+		if len(rep.Dropped) > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, droppedDiagnostic(from, rep.Dropped))
 		}
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, anims)
 		if err != nil {
@@ -149,4 +147,34 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// droppedDiagnostic warns that the source clips move bones whose motion the written clips leave out, listing them: those with no humanoid role first, then those whose role the target does not map.
+func droppedDiagnostic(from string, dropped []anim.RetargetDropped) diag.Diagnostic {
+	var noRole, noTarget []string
+	for _, d := range dropped {
+		if d.Role == "" {
+			noRole = append(noRole, d.Bone)
+		} else {
+			noTarget = append(noTarget, d.Bone+" ("+d.Role+")")
+		}
+	}
+	var parts []string
+	if len(noRole) > 0 {
+		parts = append(parts, fmt.Sprintf("%d with no humanoid role: %s", len(noRole), listNames(noRole, 12)))
+	}
+	if len(noTarget) > 0 {
+		parts = append(parts, fmt.Sprintf("%d whose role the target model does not map: %s", len(noTarget), listNames(noTarget, 12)))
+	}
+	return diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRetargetDropped, Stage: diag.StageAnim, File: from,
+		Message: fmt.Sprintf("the source clips move %d bones whose motion is not carried over, %s", len(dropped), strings.Join(parts, "; ")),
+		Fix:     "map the bones' roles in a boneMap file passed with -from-map for the source or -map for the target; bones the humanoid profile has no role for, such as fingers, toes and shoulders, cannot be carried over"}
+}
+
+// listNames joins names, ending with a count of the rest after the first n.
+func listNames(names []string, n int) string {
+	if len(names) <= n {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:n], ", "), len(names)-n)
 }
