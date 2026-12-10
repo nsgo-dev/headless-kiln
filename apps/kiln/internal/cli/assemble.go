@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -185,7 +186,22 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				kind = "sculpt"
 				srcRel = part.Sculpt
 				srcPath := resolvePartPath(part.Sculpt)
-				sc, pdiags, skinned, err = loadAssemblySculpt(srcPath, part)
+				var b *sculptBuild
+				b, pdiags, err = loadAssemblySculpt(srcPath, assemblySculptOptions(part))
+				if b != nil {
+					sc, skinned = b.sc, b.field.HasBones()
+					if b.morphs != nil && format != "glb" {
+						pdiags = append(pdiags, diag.Diagnostic{
+							Severity: diag.Warning,
+							Code:     diag.CodeSculptShapeDropped,
+							Stage:    diag.StageExport,
+							File:     srcPath,
+							Object:   part.ID,
+							Message:  fmt.Sprintf("part %q: an .%s carries no morph targets, so the output leaves out the sculpt's %d shapes", part.ID, format, len(b.morphs.Shapes)),
+							Fix:      "write a .glb to keep them",
+						})
+					}
+				}
 			case part.CAD != "":
 				kind = "cad"
 				srcRel = part.CAD
@@ -400,73 +416,51 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-func loadAssemblySculpt(srcPath string, part scene.AssemblyPart) (*scene.Scene, []diag.Diagnostic, bool, error) {
-	cs, sdiags, err := compileSculptFile(srcPath)
-	if cs == nil || err != nil {
-		return nil, sdiags, false, err
+// assemblySculptOptions are the kiln sculpt settings a sculpt part builds with: kiln sculpt's defaults, then the part's material, bakePBR and texSize, then its build.
+func assemblySculptOptions(part scene.AssemblyPart) sculptOptions {
+	o := defaultSculptOptions()
+	texSize := part.TexSize
+	if texSize == 0 {
+		texSize = 512
 	}
-	sc, field := cs.sc, cs.field
-	if cs.shapes > 0 {
-		sdiags = append(sdiags, diag.Diagnostic{
-			Severity: diag.Warning,
-			Code:     diag.CodeSculptShapeDropped,
-			Stage:    diag.StageExport,
-			File:     srcPath,
-			Object:   part.ID,
-			Message:  fmt.Sprintf("part %q: an assembly merges its parts without morph targets, so it leaves out the sculpt's %d shapes", part.ID, cs.shapes),
-			Fix:      "build the sculpt with kiln sculpt and place its .glb in the scene as an object of its own",
-		})
-	}
-
-	needUV := part.BakePBR || part.Material != ""
-	atlasSize := part.TexSize
-	if atlasSize == 0 {
-		atlasSize = 512
-	}
-	transform := math3d.Mat4Identity()
-	if needUV {
-		rep, uerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-			UnwrapUV:        true,
-			UnwrapAtlasSize: atlasSize,
-			UnwrapAtlasMax:  max(atlasSize, 2048),
-		})
-		if uerr != nil {
-			return nil, sdiags, false, uerr
-		}
-		transform = rep.Transform
-		if rep.UVAtlasSize > 0 {
-			atlasSize = rep.UVAtlasSize
-		}
-	}
-
-	if _, perr := scene.PaintSculpt(sc, field, transform, true); perr != nil {
-		return nil, sdiags, false, perr
+	if part.Material != "" {
+		// The procedural material replaces the sculpt's own, so only its UVs are needed.
+		o.colorTexture, o.normalMap, o.aoMap, o.ormMap = "off", "off", "off", "off"
+		o.unwrapUV, o.uvAtlas = true, texSize
 	}
 	if part.BakePBR {
-		if _, berr := scene.BakeSculptColors(sc, field, transform, atlasSize); berr != nil {
-			return nil, sdiags, false, berr
+		size := strconv.Itoa(texSize)
+		o.colorTexture, o.normalMap, o.aoMap, o.ormMap = size, size, size, size
+	}
+	if bd := part.Build; bd != nil {
+		o.resolution, o.decimate, o.targetTris, o.aoRadius, o.pose = bd.Resolution, bd.Decimate, bd.TargetTris, bd.AORadius, bd.Pose
+		if bd.Smooth != nil {
+			o.smooth = *bd.Smooth
 		}
-		if _, berr := scene.BakeSculptPBR(sc, field, transform, scene.SculptPBRBakeOptions{
-			Size:              atlasSize,
-			BakeAO:            true,
-			BakeORM:           true,
-			ModulateBaseColor: field.HasAODarken(),
-		}); berr != nil {
-			return nil, sdiags, false, berr
+		if bd.AOStrength != nil {
+			o.aoStrength = *bd.AOStrength
 		}
-		if _, berr := scene.BakeSculptNormals(sc, field, transform, atlasSize); berr != nil {
-			return nil, sdiags, false, berr
+		for _, m := range []struct {
+			dst *string
+			v   string
+		}{{&o.colorTexture, bd.ColorTexture}, {&o.normalMap, bd.NormalMap}, {&o.aoMap, bd.AOMap}, {&o.ormMap, bd.ORMMap}} {
+			if m.v != "" {
+				*m.dst = m.v
+			}
 		}
 	}
+	return o
+}
 
-	skinned := false
-	if field.HasBones() {
-		if _, serr := scene.SkinSculpt(sc, field, transform); serr != nil {
-			return nil, sdiags, false, serr
-		}
-		skinned = true
+// loadAssemblySculpt builds the sculpt file srcPath with o as kiln sculpt does, so the part keeps the file's triangles budget, its baked maps, its skin and its shapes as morph targets. It returns a nil build without an error when a diagnostic is an error.
+func loadAssemblySculpt(srcPath string, o sculptOptions) (*sculptBuild, []diag.Diagnostic, error) {
+	raw, err := os.ReadFile(srcPath)
+	if err != nil {
+		return nil, nil, err
 	}
-	return sc, sdiags, skinned, nil
+	var doc sculptResult
+	b, err := buildSculpt(srcPath, raw, o, &doc)
+	return b, doc.Diagnostics, err
 }
 
 func loadAssemblyCAD(srcPath string, ov cadOverrides) (*scene.Scene, map[*scenemodel.Drawable]scene.DrawableSurfaces, []diag.Diagnostic, error) {

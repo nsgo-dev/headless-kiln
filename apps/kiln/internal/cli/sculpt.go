@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -86,6 +85,7 @@ type sculptResult struct {
 
 func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	prevSz := size{W: 480, H: 480}
+	def := defaultSculptOptions()
 	var (
 		out           string
 		preview       string
@@ -119,41 +119,32 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&previewShape, "preview-shape", "", "draw the -preview with the shape `name` from the file's shapes at full weight; the file still writes every shape at weight 0")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
-	fs.IntVar(&smoothIters, "smooth", 2, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
+	fs.IntVar(&smoothIters, "smooth", def.smooth, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
 	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1), instead of the file's triangles (excludes -target-tris)")
 	fs.IntVar(&targetTris, "target-tris", 0, "optional QEM decimation target triangle count `N`, overriding the file's triangles (excludes -decimate)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the sculpted mesh")
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", "auto", "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
-	fs.StringVar(&normalMap, "normal-map", "auto", "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
-	fs.StringVar(&aoMap, "ao-map", "auto", "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
-	fs.StringVar(&ormMap, "orm-map", "auto", "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&colorTexture, "color-texture", def.colorTexture, "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&normalMap, "normal-map", def.normalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&aoMap, "ao-map", def.aoMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&ormMap, "orm-map", def.ormMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
-	fs.Float64Var(&aoStrength, "ao-strength", -1, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
+	fs.Float64Var(&aoStrength, "ao-strength", def.aoStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("sculpt takes one *.sculpt.yaml file, got %d arguments", len(args))
 		}
-		if resolution != 0 && (resolution < scene.SculptMinResolution || resolution > scene.SculptMaxResolution) {
-			return usagef("-resolution must be between %d and %d, got %d", scene.SculptMinResolution, scene.SculptMaxResolution, resolution)
+		opts := sculptOptions{
+			resolution: resolution, smooth: smoothIters, decimate: decimate, targetTris: targetTris,
+			unwrapUV: unwrapUV, center: center, ground: ground, normalizeSize: normalizeSize,
+			colorTexture: colorTexture, normalMap: normalMap, aoMap: aoMap, ormMap: ormMap,
+			aoRadius: aoRadius, aoStrength: aoStrength, pose: pose, previewShape: previewShape,
 		}
-		if smoothIters < 0 || smoothIters > 50 {
-			return usagef("-smooth must be between 0 and 50, got %d", smoothIters)
-		}
-		if decimate != 0 && targetTris != 0 {
-			return usagef("-decimate and -target-tris cannot be used together")
-		}
-		if decimate != 0 && (math.IsNaN(decimate) || math.IsInf(decimate, 0) || decimate <= 0 || decimate >= 1) {
-			return usagef("-decimate must be in (0, 1), got %v", decimate)
-		}
-		if targetTris < 0 {
-			return usagef("-target-tris must be non-negative, got %d", targetTris)
-		}
-		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
-			return usagef("-normalize-size must be non-negative, got %v", normalizeSize)
+		if err := opts.validate(); err != nil {
+			return err
 		}
 		switch previewBy {
 		case "", scene.SculptOwnerPrimitive, scene.SculptOwnerGroup, scene.SculptOwnerMaterial, scene.SculptOwnerBone:
@@ -177,46 +168,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		}
-		colorTexSize, err := parseTextureSize("-color-texture", colorTexture)
-		if err != nil {
-			return err
-		}
-		normalMapSize, err := parseTextureSize("-normal-map", normalMap)
-		if err != nil {
-			return err
-		}
-		aoMapSize, err := parseTextureSize("-ao-map", aoMap)
-		if err != nil {
-			return err
-		}
-		ormMapSize, err := parseTextureSize("-orm-map", ormMap)
-		if err != nil {
-			return err
-		}
-		if math.IsNaN(aoRadius) || math.IsInf(aoRadius, 0) || aoRadius < 0 {
-			return usagef("-ao-radius must be non-negative, got %v", aoRadius)
-		}
-		if aoStrength != -1 && (math.IsNaN(aoStrength) || math.IsInf(aoStrength, 0) || aoStrength < 0 || aoStrength > 1) {
-			return usagef("-ao-strength must be between 0 and 1 (or -1 for default), got %v", aoStrength)
-		}
-		explicitName, explicitSize := "", 0
-		for _, spec := range []struct {
-			name string
-			size int
-		}{
-			{"-color-texture", colorTexSize},
-			{"-normal-map", normalMapSize},
-			{"-ao-map", aoMapSize},
-			{"-orm-map", ormMapSize},
-		} {
-			if spec.size == 0 {
-				continue
-			}
-			if explicitSize > 0 && spec.size != explicitSize {
-				return usagef("%s %d and %s %d must be the same size: the baked textures share one UV atlas", explicitName, explicitSize, spec.name, spec.size)
-			}
-			explicitName, explicitSize = spec.name, spec.size
-		}
 
 		inPath := args[0]
 		raw, err := os.ReadFile(inPath)
@@ -227,319 +178,22 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			result: result{Version: jsonVersion, Command: "sculpt"},
 			Input:  inPath,
 		}
-		parsed, diags := scene.ParseSculpt(inPath, raw)
-		if len(diags) > 0 {
-			doc.Diagnostics = diags
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		sdoc := *parsed
-		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
-		stem = strings.TrimSuffix(stem, ".sculpt")
-		if sdoc.Name == "" {
-			sdoc.Name = sanitizeFilePart(stem)
-		}
 		if out == "" {
-			out = filepath.Join("out", stem+".glb")
+			out = filepath.Join("out", sculptStem(inPath)+".glb")
 		}
 		format, ok := meshFormat(out)
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
-		if colorTexSize > 0 && format != "glb" {
-			return usagef("-color-texture %s needs a .glb output; an .%s carries no materials", colorTexture, format)
-		}
-		if normalMapSize > 0 && format != "glb" {
-			return usagef("-normal-map %s needs a .glb output; an .%s carries no materials", normalMap, format)
-		}
-		if aoMapSize > 0 && format != "glb" {
-			return usagef("-ao-map %s needs a .glb output; an .%s carries no materials", aoMap, format)
-		}
-		if ormMapSize > 0 && format != "glb" {
-			return usagef("-orm-map %s needs a .glb output; an .%s carries no materials", ormMap, format)
-		}
-
-		sdoc.Pose = pose
-		doc.Pose = pose
-		field, err := scene.CompileSculpt(&sdoc, resolution)
-		if err != nil {
-			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		shapes, err := scene.CompileSculptShapes(&sdoc, resolution, field)
-		if err != nil {
-			doc.Diagnostics = []diag.Diagnostic{scene.SculptDiagnostic(inPath, raw, err)}
-			return a.finish(asJSON, &doc, &doc.result)
-		}
-		previewShapeIdx := -1
-		if previewShape != "" {
-			var names []string
-			for i, s := range shapes {
-				names = append(names, s.Name)
-				if s.Name == previewShape {
-					previewShapeIdx = i
-				}
-			}
-			if previewShapeIdx < 0 {
-				if len(names) == 0 {
-					return usagef("-preview-shape %q: %s declares no shapes", previewShape, inPath)
-				}
-				return usagef("-preview-shape %q: %s has no such shape; its shapes are %s", previewShape, inPath, strings.Join(names, ", "))
-			}
-		}
-		doc.Snaps = field.Snaps()
-		doc.Frames = field.Frames()
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptThinDiagnostics(inPath, raw, field)...)
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptColorBlendDiagnostics(inPath, raw, field)...)
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptGroupDiagnostics(inPath, raw, field)...)
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptDetailDiagnostics(inPath, raw, field)...)
-		// The file's triangles budget applies unless a flag sets the decimation.
-		if targetTris == 0 && decimate == 0 {
-			targetTris = sdoc.Triangles
-		}
-		var sc *scene.Scene
-		var extraction scene.SculptExtraction
-		// sampled is the triangles every surface extracted, and the modifiers below smooth and decimate only a sculpt without separate shells, whose shells BuildSculptShellScene has smoothed and decimated one by one.
-		sampled := -1
-		smoothAll, decimateAll, targetAll := smoothIters, decimate, targetTris
-		if field.HasShells() {
-			var surf scene.SculptSurfaces
-			sc, surf, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{Smooth: smoothIters, DecimateRatio: float32(decimate), TargetTriangles: targetTris})
-			if err != nil {
-				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
-				return a.finish(asJSON, &doc, &doc.result)
-			}
-			doc.Shells = surf.Shells
-			doc.MainSurface = surf.Main
-			extraction = surf.Extraction
-			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShellDiagnostics(inPath, raw, surf.Shells)...)
-			sampled = surf.SampledTriangles
-			smoothAll, decimateAll, targetAll = 0, 0, 0
-		} else {
-			mesh, _, ext, err := field.PolygonizeStats()
-			if err != nil {
-				doc.Diagnostics = append(doc.Diagnostics, scene.SculptDiagnostic(inPath, raw, err))
-				return a.finish(asJSON, &doc, &doc.result)
-			}
-			extraction = ext
-			sc = scene.WrapSculptAsScene(sdoc.Name, []scenemodel.Part{{Mesh: mesh, Material: field.BaseMaterial()}})
-		}
-		doc.FeatureVertices = extraction.FeatureVertices
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptSharpDiagnostics(inPath, raw, field, extraction)...)
-		doc.Resolution = field.Resolution()
-		// Six significant digits, so a sub-millimetre sculpt's voxel keeps its precision instead of rounding to 0.
-		doc.Voxel, _ = strconv.ParseFloat(strconv.FormatFloat(field.Voxel(), 'g', 6, 64), 64)
-
-		// Decide which PBR maps bake onto the shared UV atlas.
-		bakeORM := format == "glb" && (ormMapSize > 0 || (ormMap == "auto" && field.HasORMSettings()))
-		bakeAO := format == "glb" && (aoMapSize > 0 || (aoMap == "auto" && (field.HasAOSettings() || bakeORM)))
-		aoDarkenColors := format == "glb" && (bakeAO || bakeORM) && field.HasAODarken() && colorTexture != "off"
-
-		// The colours are baked only when they differ (or when aoDarken modulates them); auto bakes them only for aoDarken, since NSGo Game draws vertex colours on every part, skinned ones included.
-		bakeColors := false
-		switch {
-		case colorTexture == "auto" && aoDarkenColors:
-			bakeColors = true
-		case colorTexSize > 0 && (field.ColorsVary() || aoDarkenColors):
-			bakeColors = true
-		case colorTexSize > 0:
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Info,
-				Code:     diag.CodeSculptColorTextureSkipped,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: every primitive has the same colour, so -color-texture %d baked no texture; the material's base colour carries it, and the UVs were still unwrapped", sdoc.Name, colorTexSize),
-			})
-		}
-		// The normal map bakes with an explicit size, or by default when a detail layer exists only for it.
-		bakeNormals := format == "glb" && (normalMapSize > 0 || (normalMap == "auto" && field.HasNormalLayers()))
-
-		// bakeSize is the smallest texture the charts are packed for and bakeMax the largest: auto grows until the charts fit, an explicit size is kept or refused.
-		bakeSize, bakeMax := 0, 0
-		// minDensity is the texels per sculpt metre auto asks of the atlas, so the finest normal layer keeps two texels across its finest octave when 2048 allows.
-		minDensity := 0.0
-		if bakeColors || bakeNormals || bakeAO || bakeORM {
-			switch {
-			case explicitSize > 0:
-				bakeSize, bakeMax = explicitSize, explicitSize
-			case bakeNormals:
-				bakeSize, bakeMax = 1024, 2048
-				minDensity = field.NormalLayerDensity()
-			default:
-				bakeSize, bakeMax = 512, 2048
-			}
-		}
-
-		rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-			DecimateRatio:   float32(decimateAll),
-			TargetTriangles: targetAll,
-			Organic: scene.OrganicDeformOptions{
-				SmoothIterations: smoothAll,
-				// A sharp primitive's creases come out as split normals, which smoothing keeps; a sculpt with shells has smoothed each surface already, keeping its creases the same way.
-				KeepCreases: field.HasSharp(),
-			},
-			// The baked texture needs UVs, unwrapped here, before PaintSculpt splits the part by material, so every part indexes one atlas, packed to fill the texture so every chart keeps its own texels. Unwrapping is quadratic in chart size upstream (https://github.com/nsgo-dev/nsgo-game/issues/3616), so it runs after the triangles budget has decimated the mesh.
-			UnwrapUV:               unwrapUV || explicitSize > 0 || bakeSize > 0,
-			UnwrapAtlasSize:        bakeSize,
-			UnwrapAtlasMax:         bakeMax,
-			UnwrapMinTexelsPerUnit: minDensity,
-			Center:                 center,
-			Ground:                 ground,
-			NormalizeSize:          float32(normalizeSize),
-		})
-		if ae, ok := errors.AsType[*scene.AtlasTooSmallError](err); ok {
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Error,
-				Code:     diag.CodeSculptColorTextureSize,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the sculpt's %d UV charts do not fit a %d-texel texture with room between them, so their baked maps would bleed into each other", sdoc.Name, ae.Charts, ae.Size),
-				Fix:      "use a larger -color-texture, -normal-map, -ao-map or -orm-map, or -decimate or -target-tris to cut the number of charts",
-			})
-			return a.finish(asJSON, &doc, &doc.result)
-		}
+		opts.format = format
+		b, err := buildSculpt(inPath, raw, opts, &doc)
 		if err != nil {
 			return err
 		}
-		// Colours and materials are evaluated on the final vertices, after the modifiers that move and re-create them. Only .glb carries materials; the other formats stay one welded mesh so the file is watertight by index.
-		paint, err := scene.PaintSculpt(sc, field, rep.Transform, format == "glb")
-		if err != nil {
-			return err
+		if b == nil {
+			return a.finish(asJSON, &doc, &doc.result)
 		}
-		doc.Materials = paint.Materials
-		doc.Paints = paint.Paints
-		doc.Diagnostics = append(doc.Diagnostics, scene.SculptPaintDiagnostics(inPath, raw, paint)...)
-		doc.VertexColors = paint.VertexColors
-		modulateBase := bakeColors && aoDarkenColors
-		if bakeColors && !modulateBase {
-			ct, err := scene.BakeSculptColors(sc, field, rep.Transform, rep.UVAtlasSize)
-			if err != nil {
-				return err
-			}
-			doc.ColorTexture = &ct
-			doc.VertexColors = false
-		}
-		if bakeAO || bakeORM || modulateBase {
-			pbrRes, err := scene.BakeSculptPBR(sc, field, rep.Transform, scene.SculptPBRBakeOptions{
-				Size:              rep.UVAtlasSize,
-				BakeAO:            bakeAO,
-				BakeORM:           bakeORM,
-				ModulateBaseColor: modulateBase,
-				AORadius:          aoRadius,
-				AOStrength:        aoStrength,
-				SetAOStrength:     aoStrength >= 0,
-			})
-			if err != nil {
-				return err
-			}
-			doc.AOMap = pbrRes.AO
-			doc.ORMMap = pbrRes.ORM
-			if pbrRes.ColorTexture != nil {
-				doc.ColorTexture = pbrRes.ColorTexture
-				doc.VertexColors = false
-			}
-		}
-		switch {
-		case bakeNormals:
-			nm, err := scene.BakeSculptNormals(sc, field, rep.Transform, rep.UVAtlasSize)
-			if err != nil {
-				return err
-			}
-			doc.NormalMap = &nm
-			if nm.Covered > 0 && float64(nm.Misses) > 0.01*float64(nm.Covered) {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning,
-					Code:     diag.CodeSculptNormalMapMiss,
-					Stage:    diag.StageExport,
-					File:     inPath,
-					Object:   sdoc.Name,
-					Message:  fmt.Sprintf("%s: %d of the normal map's %d covered texels (%.1f%%) found no detailed surface within %.3g m along the mesh normal, so they show the nearest surface's normal instead, which can be the wrong side of a thin part", sdoc.Name, nm.Misses, nm.Covered, 100*float64(nm.Misses)/float64(nm.Covered), nm.Cage),
-					Fix:      "decimate less (a larger triangles budget or -target-tris), or raise resolution, so the mesh stays closer to the detailed surface",
-				})
-			}
-			for _, l := range nm.Layers {
-				if l.Texels >= scene.SculptNormalMinTexels {
-					continue
-				}
-				line, col := scene.SculptFieldLine(raw, l.Path)
-				// The texels across a layer grow with the map's size, so the fix names the smallest size up to 2048 that carries it.
-				fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a 2048-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scene.SculptNormalMinTexels)
-				for size := nm.Size * 2; size <= 2048; size *= 2 {
-					if l.Texels*float64(size)/float64(nm.Size) >= scene.SculptNormalMinTexels {
-						fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale or lower its octaves", size)
-						break
-					}
-				}
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning,
-					Code:     diag.CodeSculptNormalMapCoarse,
-					Stage:    diag.StageExport,
-					File:     inPath,
-					Line:     line,
-					Column:   col,
-					Field:    l.Path,
-					Object:   sdoc.Name,
-					Message:  fmt.Sprintf("%s: the %d-texel normal map spans this layer's finest octave (%.3g m) with %.2g texels on the surface it moves, fewer than the %d it needs, so the map aliases the layer into noise", l.Path, nm.Size, l.Finest, l.Texels, scene.SculptNormalMinTexels),
-					Fix:      fix,
-				})
-			}
-		case field.HasNormalLayers():
-			why := "-normal-map off"
-			if format != "glb" {
-				why = "an ." + format + " carries no normal map"
-			}
-			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-				Severity: diag.Warning,
-				Code:     diag.CodeSculptDetailUnbaked,
-				Stage:    diag.StageExport,
-				File:     inPath,
-				Object:   sdoc.Name,
-				Message:  fmt.Sprintf("%s: the sculpt has detail layers with layer: normal, but %s, so the output shows none of them", sdoc.Name, why),
-				Fix:      "write a .glb with -normal-map auto or a size, or make the layers layer: mesh",
-			})
-		}
-		// Bone weights are evaluated on the final, painted parts, like the colours, and the joints are placed through the same transform as the vertices.
-		if field.HasBones() {
-			skin, err := scene.SkinSculpt(sc, field, rep.Transform)
-			if err != nil {
-				return err
-			}
-			doc.Bones = skin.Bones
-			doc.MaxInfluences = skin.MaxInfluences
-			for _, d := range scene.SkinCheckDiagnostics(sc) {
-				d.File = inPath
-				doc.Diagnostics = append(doc.Diagnostics, d)
-			}
-		}
-		// The shapes' morph targets follow the final vertices, as the colours and weights do.
-		var morphs *scene.SculptMorphs
-		if len(shapes) > 0 {
-			if morphs, err = scene.MorphSculpt(sc, field, shapes, rep.Transform, raw); err != nil {
-				return err
-			}
-			sculptShapeCrossings(sc, morphs)
-			doc.Shapes = morphs.Shapes
-			doc.Diagnostics = append(doc.Diagnostics, scene.SculptShapeDiagnostics(inPath, raw, morphs.Shapes)...)
-			if format != "glb" {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning,
-					Code:     diag.CodeSculptShapeDropped,
-					Stage:    diag.StageExport,
-					File:     inPath,
-					Object:   sdoc.Name,
-					Message:  fmt.Sprintf("%s: an .%s carries no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, len(shapes)),
-					Fix:      "write a .glb to keep them",
-				})
-			}
-		}
-		// Ownership is read on the final mesh, so a fragment or a buried primitive is what the file holds.
-		own, err := scene.AnalyzeSculptOwners(sc, field, rep.Transform, raw)
-		if err != nil {
-			return err
-		}
-		doc.Owners = own.Owners
-		doc.Diagnostics = own.Diagnostics(inPath, raw, field, doc.Diagnostics)
+		sc, field, rep, paint, own := b.sc, b.field, b.rep, b.paint, b.own
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
@@ -565,7 +219,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: sdoc.Name, MaterialNames: sculptMaterialNames(sc, paint)})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: b.name, MaterialNames: sculptMaterialNames(sc, paint)})
 			if err != nil {
 				return err
 			}
@@ -588,13 +242,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.File = out
 		doc.Format = format
 		doc.Bytes = len(outBytes)
-		doc.SampledTriangles = rep.BeforeTriangles
-		if sampled >= 0 {
-			doc.SampledTriangles = sampled
-		}
-		doc.Triangles = rep.AfterTriangles
-		doc.Vertices = rep.AfterVertices
-		doc.UVCharts = rep.UVCharts
 		doc.Topology = scene.AnalyzeTopology(sc)
 		if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
 			doc.Bounds = &scene.Box{
@@ -610,9 +257,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 						return err
 					}
 				}
-				if previewShapeIdx >= 0 {
+				if b.shapeIdx >= 0 {
 					// The camera frames the mesh at rest, so previews of different shapes line up.
-					morphs.Apply(sc, previewShapeIdx, 1)
+					b.morphs.Apply(sc, b.shapeIdx, 1)
 					doc.PreviewShape = previewShape
 				}
 				aspect := float32(prevSz.W) / float32(prevSz.H)
