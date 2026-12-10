@@ -9,11 +9,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -675,16 +673,11 @@ func prepareAssetScene(sc *scene.Scene, assetPath string, opts AssetOptions) err
 		}
 	}
 	if !b.Environment.Present {
-		b.Environment = scenemodel.Environment{
-			Present: true,
-			Ambient: render3d.AmbientLight{
-				Color:     math3d.Vec3{X: 0.92, Y: 0.95, Z: 1.0},
-				Intensity: 0.3,
-			},
-			SkyKind:       sceneformat.SkyColor,
-			SkyColor:      math3d.Vec3{X: 0.032, Y: 0.036, Z: 0.044},
-			SkyClearColor: core.RGB(0x30343c),
+		env, err := scene.DefaultAssetEnvironment()
+		if err != nil {
+			return fmt.Errorf("kiln: build default environment: %w", err)
 		}
+		b.Environment = env
 	}
 
 	// Ensure 0-based sequential MeshID and MaterialID values for scenemodel.NewRenderer.

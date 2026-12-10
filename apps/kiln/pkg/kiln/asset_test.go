@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
@@ -269,15 +271,247 @@ parts:
 				t.Fatalf("LoadAsset(%s): NewSession failed: %v", tc.name, err)
 			}
 			defer sess.Close()
-			_, stats, err := sess.RenderActive()
+			img, stats, err := sess.RenderActive()
 			if err != nil {
 				t.Fatalf("LoadAsset(%s): RenderActive failed: %v", tc.name, err)
 			}
 			if stats.Triangles == 0 {
 				t.Errorf("LoadAsset(%s): RenderActive drew 0 triangles", tc.name)
 			}
+			if maxRGB, _ := imageBrightness(img); maxRGB == 0 {
+				t.Errorf("LoadAsset(%s): rendered frame is completely black", tc.name)
+			}
 		})
 	}
+}
+
+// TestLoadAssetSourceFormatsRenderLit verifies that *.cad.yaml, *.sculpt.yaml,
+// and *.assembly.yaml assets loaded through LoadAsset render lit (not black)
+// under every combination of StudioLighting (false/true) and Transparent
+// (false/true), and share the same default environment as an imported .glb.
+func TestLoadAssetSourceFormatsRenderLit(t *testing.T) {
+	dir := t.TempDir()
+
+	sculptPath := filepath.Join(dir, "blob.sculpt.yaml")
+	if err := os.WriteFile(sculptPath, []byte(testMinimalSculptYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cadPath := filepath.Join(dir, "block.cad.yaml")
+	if err := os.WriteFile(cadPath, []byte(testMinimalCADYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	objPath := filepath.Join(dir, "cube.obj")
+	if err := os.WriteFile(objPath, []byte(minimalCubeOBJ), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asmPath := filepath.Join(dir, "hybrid.assembly.yaml")
+	asmYAML := `version: 1
+name: hybrid_test
+materials:
+  metal:
+    preset: brushed-metal
+    size: 64
+parts:
+  - id: organic
+    sculpt: blob.sculpt.yaml
+  - id: plate
+    cad: block.cad.yaml
+    pos: [0, 0.5, 0]
+    material: metal
+    texSize: 64
+  - id: prop
+    model: cube.obj
+    pos: [1.5, 0, 0]
+    scale: [0.2, 0.2, 0.2]
+`
+	if err := os.WriteFile(asmPath, []byte(asmYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	glbPath := filepath.Join(dir, "ref.glb")
+	writeMinimalGLB(t, glbPath)
+
+	refScene, refDiags, err := kiln.LoadAsset(glbPath, kiln.AssetOptions{})
+	if err != nil || kiln.HasErrors(refDiags) {
+		t.Fatalf("LoadAsset(ref.glb): err=%v diags=%v", err, refDiags)
+	}
+	refEnv := refScene.Built().Environment
+
+	sources := []struct {
+		name string
+		path string
+	}{
+		{"cad", cadPath},
+		{"sculpt", sculptPath},
+		{"assembly", asmPath},
+	}
+
+	const w, h = 64, 48
+
+	for _, src := range sources {
+		for _, studio := range []bool{false, true} {
+			name := fmt.Sprintf("%s/studio=%v", src.name, studio)
+			t.Run(name, func(t *testing.T) {
+				sc, ds, err := kiln.LoadAsset(src.path, kiln.AssetOptions{StudioLighting: studio})
+				if err != nil || kiln.HasErrors(ds) {
+					t.Fatalf("LoadAsset: err=%v diags=%v", err, ds)
+				}
+
+				env := sc.Built().Environment
+				if env.ToneMap != refEnv.ToneMap || env.SkyKind != refEnv.SkyKind || env.Ambient != refEnv.Ambient {
+					t.Errorf("environment drifted from .glb default:\n got: ToneMap=%+v SkyKind=%q Ambient=%+v\nwant: ToneMap=%+v SkyKind=%q Ambient=%+v",
+						env.ToneMap, env.SkyKind, env.Ambient, refEnv.ToneMap, refEnv.SkyKind, refEnv.Ambient)
+				}
+
+				// Render both transparent and opaque frames from the same camera so the
+				// transparent alpha channel cleanly identifies silhouette vs background
+				// pixels in the opaque frame as well.
+				bounds, ok, err := sc.Bounds("")
+				if err != nil || !ok {
+					t.Fatalf("Bounds: ok=%v err=%v", ok, err)
+				}
+				cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, float32(w)/float32(h))
+
+				sTrans, err := kiln.NewSession(sc, kiln.SessionOptions{
+					Width:       w,
+					Height:      h,
+					MSAA:        1,
+					Transparent: true,
+					Device:      kiln.DeviceCPU,
+				})
+				if err != nil {
+					t.Fatalf("NewSession(transparent): %v", err)
+				}
+				defer sTrans.Close()
+				imgTrans, stT, err := sTrans.Render(cam)
+				if err != nil {
+					t.Fatalf("Render(transparent): %v", err)
+				}
+				if stT.Triangles == 0 {
+					t.Fatalf("Render(transparent) drew 0 triangles")
+				}
+
+				sOpaque, err := kiln.NewSession(sc, kiln.SessionOptions{
+					Width:       w,
+					Height:      h,
+					MSAA:        1,
+					Transparent: false,
+					Device:      kiln.DeviceCPU,
+				})
+				if err != nil {
+					t.Fatalf("NewSession(opaque): %v", err)
+				}
+				defer sOpaque.Close()
+				imgOpaque, stO, err := sOpaque.Render(cam)
+				if err != nil {
+					t.Fatalf("Render(opaque): %v", err)
+				}
+				if stO.Triangles == 0 {
+					t.Fatalf("Render(opaque) drew 0 triangles")
+				}
+
+				// Corners of transparent render must be transparent black.
+				for _, pt := range [][2]int{{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}} {
+					if got := imgTrans.RGBAAt(pt[0], pt[1]); got != (color.RGBA{0, 0, 0, 0}) {
+						t.Errorf("transparent corner (%d,%d) = %v, want (0,0,0,0)", pt[0], pt[1], got)
+					}
+				}
+
+				var (
+					fgPixels         int
+					bgPixels         int
+					transMaxRGB      uint8
+					opaqueFGMaxRGB   uint8
+					opaqueBGMaxRGB   uint8
+					transLumSum      float64
+					opaqueFGLumSum   float64
+					transMinLum      = 255.0
+					transMaxLum      = 0.0
+					opaqueAlphaZeros int
+				)
+				for y := range h {
+					for x := range w {
+						pt := imgTrans.RGBAAt(x, y)
+						po := imgOpaque.RGBAAt(x, y)
+						if po.A != 255 {
+							opaqueAlphaZeros++
+						}
+						switch pt.A {
+						case 255:
+							fgPixels++
+							tMax := max(pt.R, max(pt.G, pt.B))
+							oMax := max(po.R, max(po.G, po.B))
+							if tMax > transMaxRGB {
+								transMaxRGB = tMax
+							}
+							if oMax > opaqueFGMaxRGB {
+								opaqueFGMaxRGB = oMax
+							}
+							tLum := 0.2126*float64(pt.R) + 0.7152*float64(pt.G) + 0.0722*float64(pt.B)
+							oLum := 0.2126*float64(po.R) + 0.7152*float64(po.G) + 0.0722*float64(po.B)
+							transLumSum += tLum
+							opaqueFGLumSum += oLum
+							if tLum < transMinLum {
+								transMinLum = tLum
+							}
+							if tLum > transMaxLum {
+								transMaxLum = tLum
+							}
+						case 0:
+							bgPixels++
+							if bgMax := max(po.R, max(po.G, po.B)); bgMax > opaqueBGMaxRGB {
+								opaqueBGMaxRGB = bgMax
+							}
+						}
+					}
+				}
+
+				if fgPixels < 20 {
+					t.Fatalf("expected visible foreground silhouette, got only %d opaque pixels", fgPixels)
+				}
+				if bgPixels < 20 {
+					t.Fatalf("expected visible background pixels, got only %d", bgPixels)
+				}
+				if opaqueAlphaZeros != 0 {
+					t.Errorf("opaque render had %d pixels with alpha != 255", opaqueAlphaZeros)
+				}
+				if transMaxRGB < 60 {
+					t.Errorf("transparent foreground is dark/black: maxRGB=%d (want >= 60)", transMaxRGB)
+				}
+				if opaqueFGMaxRGB < 60 {
+					t.Errorf("opaque foreground is dark/black: maxRGB=%d (want >= 60)", opaqueFGMaxRGB)
+				}
+				if mean := transLumSum / float64(fgPixels); mean < 25 {
+					t.Errorf("transparent foreground mean luminance = %.1f, want >= 25", mean)
+				}
+				if mean := opaqueFGLumSum / float64(fgPixels); mean < 25 {
+					t.Errorf("opaque foreground mean luminance = %.1f, want >= 25", mean)
+				}
+				if transMaxLum-transMinLum < 5 {
+					t.Errorf("expected lit shading variation across foreground, got minLum=%.1f maxLum=%.1f", transMinLum, transMaxLum)
+				}
+				if opaqueBGMaxRGB < 20 {
+					t.Errorf("opaque background sky is dark/black: maxRGB=%d (want >= 20)", opaqueBGMaxRGB)
+				}
+			})
+		}
+	}
+}
+
+func imageBrightness(img *image.RGBA) (maxRGB uint8, nonZero int) {
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			c := img.RGBAAt(x, y)
+			m := max(c.R, max(c.G, c.B))
+			if m > 0 {
+				nonZero++
+			}
+			if m > maxRGB {
+				maxRGB = m
+			}
+		}
+	}
+	return maxRGB, nonZero
 }
 
 func TestLoadAssetErrorsAndDiagnostics(t *testing.T) {

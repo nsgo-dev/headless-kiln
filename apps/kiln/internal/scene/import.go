@@ -140,7 +140,8 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts ImportOptions) ([]byte, 
 	id := sanitizeImportID(stem)
 	var b strings.Builder
 	fmt.Fprintf(&b, "version: 4\nname: %s\n", id)
-	b.WriteString("environment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.3\nlayers:\n  - name: main\n    objects:\n")
+	fmt.Fprintf(&b, "environment:\n  sky:\n    kind: %s\n  ambientIntensity: %.4g\nlayers:\n  - name: main\n    objects:\n",
+		defaultAssetSkyKind, defaultAssetAmbientIntensity)
 	fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
 		importRound4(camPos[0]), importRound4(camPos[1]), importRound4(camPos[2]),
 		importRound4(camPitch), importRound4(camYaw), ImportCameraNearYAML(camNear))
