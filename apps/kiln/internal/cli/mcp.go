@@ -295,7 +295,7 @@ func (a *app) runMCPTool(ctx context.Context, t mcpTool, in *mcpInput) (*mcp.Cal
 	return res, nil
 }
 
-// writeInlineText writes text to a new file next to where path, relative to dir, points, and returns the new file's path relative to dir. It takes path's own name when no file has it, so kiln's default output names follow path, and otherwise a hidden temporary name. When dir is a new temporary directory (fresh), it makes path's missing parent and returns it as made, for the caller to remove; it never makes directories in the caller's tree.
+// writeInlineText writes text to a new file next to where path, relative to dir, points, and returns its path. It takes path's own name when no file has it, so kiln's default output names follow path, and returns path as given, so kiln reports it in the caller's spelling; otherwise it takes a hidden temporary name and returns that file's path, relative to dir unless path is absolute. When dir is a new temporary directory (fresh), it makes path's missing parent and returns it as made, for the caller to remove; it never makes directories in the caller's tree.
 func writeInlineText(dir, path, text string, fresh bool) (written, made string, err error) {
 	target := path
 	if !filepath.IsAbs(target) {
@@ -319,6 +319,9 @@ func writeInlineText(dir, path, text string, fresh bool) (written, made string, 
 	if err := errors.Join(werr, f.Close()); err != nil {
 		os.Remove(f.Name())
 		return "", made, err
+	}
+	if f.Name() == target {
+		return path, made, nil
 	}
 	if filepath.IsAbs(path) {
 		return f.Name(), made, nil
