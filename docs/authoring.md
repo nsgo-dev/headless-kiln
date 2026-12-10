@@ -385,6 +385,21 @@ skin puppet "sleeve": 3 joints, 1 parts, 1122 vertices, up to 3 influences per v
   joint 2 puppet/wrist: parent 1, rest [0, 1.1, 0], 462 vertices, weight share 0.1752
 ```
 
+### Rigging a mesh
+
+`kiln rig` fits a humanoid skeleton to an unskinned mesh, such as a generated or scanned character or a sculpt written as an `.obj`, and weights the mesh to it, so `kiln retarget` and `gltfClip` animate it:
+
+```sh
+kiln rig goblin.obj -o goblin-rigged.glb
+kiln retarget -from knight.gltf -to goblin-rigged.glb -o goblin-walk.glb
+```
+
+The character should stand in a T- or A-pose with its arms clear of its body, along +Y facing +Z with its left toward +X; `-up` and `-front` name the axes a model stands along and faces when it does not, such as `-up +z -front -y` for a Blender export, and the output is turned to the canonical frame. The fit voxelises the mesh (`-voxels` along its height), so holes, overlapping shells, stray parts and non-manifold edges do not stop it, and finds the crotch, armpits, neck, head top, shoulders, elbows, wrists, knees and ankles from its cross-sections and the paths through its limbs. The bones carry the humanoid role names `kiln retarget` maps by, from `Hips` to `RightFoot`. Each vertex is weighted to at most four bones by distance through the inside of the mesh, not through the air, so an arm resting against the body or two touching legs do not pull on each other; parts no bone passes through, such as a floating hat, are weighted by straight-line distance.
+
+What the mesh does not show, such as arms fused to the torso or a robe hiding the legs, is placed from body proportions with a `rig-landmark-estimated` warning; a mesh that seems to face backwards is `rig-orientation-suspect`. Check the joints in a render and move any that are off with `-landmark name=x,y,z`, in the loaded model's frame and repeatable: a crotch or armpit refits the joints found from it, a joint moves only itself. A mesh that is already skinned is refused; rig its rest pose written with `kiln mesh -o <file>.obj` instead. Only the humanoid template exists.
+
+The output's skin is checked as `kiln check` checks any skin in a scene: vertices with no weight (`skin-vertex-unweighted`), vertices weighted to joints far apart in the hierarchy such as a hand and a foot (`skin-weight-bleed`), and joints outside the mesh they bend (`skin-joint-outside`).
+
 ### Retargeting clips
 
 `kiln retarget` carries the clips of one humanoid model onto another rig and writes them into a copy of the target as named glTF animations, so a `gltfClip` plays them there:
@@ -1970,7 +1985,7 @@ kiln renders with no window, on the machine's GPU or on NSGo's software GPU (or 
 
 ## Diagnostic codes
 
-The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers, `export` writes a mesh file, `render` draws, `compare` compares a model with a reference file, and `fit` fits a sculpt to one.
+The stage says which step found the problem: `schema`, `parse`, `lint` and `build` load the scene, `scene` measures the built scene at the pose being checked, `anim` loads the cutscene and its animation files against the built scene, `sweep` poses every frame, `bake` bakes static lightmaps and probes, `mesh` runs `kiln mesh`'s modifiers and `kiln rig`'s fit, `export` writes a mesh file, `render` draws, `compare` compares a model with a reference file, and `fit` fits a sculpt to one.
 
 | Code | Stage | Severity | Meaning |
 | --- | --- | --- | --- |
@@ -2001,9 +2016,12 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `camera-inside` | scene | warning | The camera is inside an object. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
 | `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
-| `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them, and summed over every `JOINTS_n`/`WEIGHTS_n` set. |
+| `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them, and summed over every `JOINTS_n`/`WEIGHTS_n` set. A vertex with no weight at all is `skin-vertex-unweighted` instead. |
+| `skin-vertex-unweighted` | scene | error | Vertices of a skin have no weight on any joint, so NSGo Game binds each wholly to the first joint it lists and they do not follow the bones around them. |
 | `skin-influences-dropped` | scene | warning | A glTF skin gives vertices more than four influences across its `JOINTS_n`/`WEIGHTS_n` sets. NSGo Game keeps each vertex's four largest and renormalises them, so kiln and the game draw those vertices without the rest; the message gives the largest share of a vertex's weight dropped and names the joints that carry only dropped weight. |
 | `skin-joint-unweighted` | scene | info | Joints of a skin carry no vertex weight in any set, listed by the id a cutscene names them by; end effectors and helper joints are fine. |
+| `skin-weight-bleed` | scene | warning | At least 0.5% of a skin's vertices are weighted 0.1 or more to two joints three or more bones apart in its hierarchy, such as a forearm and the spine, so moving one drags the other's part of the mesh; with the pair most often at fault. |
+| `skin-joint-outside` | scene | warning | Weighted joints of a skin sit outside the mesh they deform at bind pose, by more than 2% of its largest extent, so the mesh around them shears instead of bending. |
 | `anim-parse` | anim | error | NSGo Game does not accept the cutscene or an animation file: an unknown key, a wrong type, a missing or out-of-range value; or the cutscene plays a video, or names an animation outside its directory. |
 | `anim-scene-mismatch` | anim | warning | The cutscene's `scene` does not name the scene being rendered; the fix gives the path that does. |
 | `anim-node-missing` | anim or sweep | error | No object has this id, or a node-path id names no built node of the model (a missing or shared name, an index out of range, a node outside `modelNode`); the fix names the nearest id and, for a model, its joints, and for a misspelt model object in a node path, the nearest node path. In the sweep stage the id came from `-track`. |
@@ -2079,6 +2097,9 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `export-anim-dropped` | export | warning | A `.glb` clip keys node translation, rotation and scale and morph target weights only, so `kiln export` or `kiln mesh` leaves out what else a clip animates: a cutscene's activation, actor state, dialogue, sound, music, signal, particle and custom tracks, `material.*`, `alpha`, `light.*` and `camera.*` keys, driver tracks on other properties and a changing camera field of view or projection, and a model clip whose nodes `-center`, `-ground` or `-normalize-size` bake into the vertices. |
 | `lod-skinned-ignored` | mesh | warning | `kiln mesh` or `kiln bakemaps` `-lods` wrote coarser levels of a skinned object, which NSGo Game does not draw ([nsgo-dev/nsgo-game#3866](https://github.com/nsgo-dev/nsgo-game/issues/3866)). |
 | `lod-skipped` | mesh | warning | `-lods` left a node at one level: it has no name or shares it with another node, a coarser level decimated one of its parts away, or a node already has its `_LOD<n>` name. |
+| `rig-fit-failed` | mesh | error | `kiln rig` cannot fit the skeleton: the mesh is already skinned, has no arms or legs it can find and no `-landmark` for them, or two landmarks coincide; nothing is written. |
+| `rig-landmark-estimated` | mesh | warning | `kiln rig` placed landmarks the mesh does not show, such as arms fused to the torso, from body proportions. |
+| `rig-orientation-suspect` | mesh | warning | `kiln rig` found the feet pointing backwards, so the model seems not to face `-front`. |
 | `export-not-solid` | export | error or warning | An object is not a closed, consistently wound manifold solid; the message counts its open, non-manifold and inconsistently wound edges and inside-out shells and gives the first edges in world metres. A `.step` is refused, since a STEP solid must be closed, and a `.3mf` is written with a warning, since a slicer has to repair it. |
 | `reference-invalid` | compare | error | `kiln compare` refused a reference file's view: an unknown view or `iso`, a view listed twice, no views, an image that is missing or cannot be decoded, a `metresPerPixel` that is not positive, a `rect` that is not four values, reaches outside the image or is more than 2048 px a side (an image without `rect` too), an `anchor.pixel` that is not two values or an `anchor.point` not three, or a `background` that is not `'#rrggbb'`. Nothing is compared. |
 | `reference-mask` | compare | warning | A reference view's silhouette covers less than 0.5% or more than 95% of its rectangle: the background was probably not told apart from the subject (a wrong `background`, or an outline with a gap the fill leaked through). The fix is an alpha channel, the right `background`, or a closed outline. |

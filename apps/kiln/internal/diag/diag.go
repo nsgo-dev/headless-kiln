@@ -76,6 +76,9 @@ const (
 	CodeSkinWeightsInvalid    = "skin-weights-invalid"
 	CodeSkinJointUnweighted   = "skin-joint-unweighted"
 	CodeSkinInfluencesDropped = "skin-influences-dropped"
+	CodeSkinVertexUnweighted  = "skin-vertex-unweighted"
+	CodeSkinWeightBleed       = "skin-weight-bleed"
+	CodeSkinJointOutside      = "skin-joint-outside"
 
 	// animation: the cutscene and its animation files against the scene
 	CodeAnimParse         = "anim-parse"
@@ -152,6 +155,10 @@ const (
 	// kiln mesh and kiln bakemaps -lods
 	CodeLODSkinnedIgnored = "lod-skinned-ignored"
 	CodeLODSkipped        = "lod-skipped"
+	// kiln rig
+	CodeRigFitFailed          = "rig-fit-failed"
+	CodeRigLandmarkEstimated  = "rig-landmark-estimated"
+	CodeRigOrientationSuspect = "rig-orientation-suspect"
 
 	// sculpt
 	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"

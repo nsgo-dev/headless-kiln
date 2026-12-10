@@ -364,7 +364,7 @@ func pointSegmentDist(p, a, b [3]float64) float64 {
 	return math.Sqrt(dx*dx + dy*dy + dz*dz)
 }
 
-// SkinCheckDiagnostics runs kiln inspect's skin checks (skin-weights-invalid, skin-influences-dropped, skin-joint-unweighted) on the skins of s, a scene built without a scene file such as a skinned sculpt.
+// SkinCheckDiagnostics runs kiln inspect's skin checks (skin-weights-invalid, skin-vertex-unweighted, skin-influences-dropped, skin-joint-unweighted, skin-weight-bleed, skin-joint-outside) on the skins of s, a scene built without a scene file such as a skinned sculpt.
 func SkinCheckDiagnostics(s *Scene) []diag.Diagnostic {
 	if s == nil || s.Built == nil {
 		return nil

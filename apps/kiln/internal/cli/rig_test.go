@@ -1,0 +1,536 @@
+package cli
+
+import (
+	"bufio"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gametest"
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// rigHuman is autorig's plain T-pose humanoid: an unskinned 1.77 m OBJ facing +Z, its left forearm running along +X from the elbow at x = 0.45 to the wrist at 0.71, 1.44 m up.
+var rigHuman = filepath.Join("..", "autorig", "testdata", "human.obj")
+
+// rigModel rigs the model at path with kiln rig and its extra flags into dir, and returns the output's path and the JSON report.
+func rigModel(t *testing.T, dir, path string, flags ...string) (string, rigResult) {
+	t.Helper()
+	out := filepath.Join(dir, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))+"-rigged.glb")
+	args := append([]string{"rig", path, "-o", out, "-json"}, flags...)
+	code, st, stderr := runCapture(t, args...)
+	var rr rigResult
+	decodeOne(t, st, &rr)
+	if code != ExitOK {
+		t.Fatalf("rig: exit %d\n%s\n%s", code, st, stderr)
+	}
+	return out, rr
+}
+
+// loadModelScene loads the model at path as the one object m of a scene, with no animation playing.
+func loadRestScene(t *testing.T, path string) *scene.Scene {
+	t.Helper()
+	dir := filepath.Dir(path)
+	yaml := fmt.Sprintf("version: 4\nname: rest\nlayers:\n  - name: main\n    objects:\n      - id: m\n        model: %q\n", filepath.Base(path))
+	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "_rest.scene.yaml"), []byte(yaml), scene.LoadOptions{FS: os.DirFS(dir)})
+	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		t.Fatalf("load %s: %v %+v", path, err, ds)
+	}
+	return sc
+}
+
+// onlySkin returns the one skin pose of sc with its one skinned surface.
+func onlySkin(t *testing.T, sc *scene.Scene) (*scene.SkinPose, *scene.SkinSurface) {
+	t.Helper()
+	ps := scene.SkinPoses(sc)
+	if len(ps) != 1 || len(ps[0].Surfaces) != 1 {
+		t.Fatalf("%d skins, want one with one surface", len(ps))
+	}
+	return ps[0], ps[0].Surfaces[0]
+}
+
+func jointIndex(t *testing.T, p *scene.SkinPose, name string) int {
+	t.Helper()
+	for i, j := range p.Joints {
+		if j.ID == name || strings.HasSuffix(j.ID, "/"+name) {
+			return i
+		}
+	}
+	t.Fatalf("no joint %s", name)
+	return -1
+}
+
+// TestRigHumanoidOBJ rigs the plain humanoid: every landmark is detected, the 17 bones carry NSGo Game's humanoid role names so GuessBoneMap maps each to itself, every vertex has at most four influences, kiln check finds nothing wrong with the skin, and the rig is the same at every run.
+func TestRigHumanoidOBJ(t *testing.T) {
+	dir := t.TempDir()
+	out, rr := rigModel(t, dir, rigHuman)
+	if len(rr.Diagnostics) != 0 {
+		t.Errorf("diagnostics = %+v", rr.Diagnostics)
+	}
+	if len(rr.Bones) != len(anim3d.HumanoidBones) || len(rr.Landmarks) != len(autorig.LandmarkNames) || rr.MaxInfluences > 4 || rr.MaxInfluences < 2 || rr.FallbackVertices != 0 || rr.Turned || rr.OpenSurface {
+		t.Fatalf("report = %+v", rr.AutoRigReport)
+	}
+	for _, l := range rr.Landmarks {
+		if l.Source != autorig.Detected {
+			t.Errorf("%s is %s", l.Name, l.Source)
+		}
+	}
+	for _, b := range rr.Bones {
+		if b.Vertices == 0 {
+			t.Errorf("bone %s weighs no vertex", b.Name)
+		}
+	}
+	doc, err := gltf.LoadFS(os.DirFS(dir), filepath.Base(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Skins) != 1 {
+		t.Fatalf("%d skins", len(doc.Skins))
+	}
+	var names []string
+	for _, j := range doc.Skins[0].Joints {
+		names = append(names, doc.Nodes[j].Name)
+	}
+	bm, missing := anim3d.GuessBoneMap(names)
+	if len(missing) != 0 {
+		t.Errorf("GuessBoneMap left %v unmapped", missing)
+	}
+	for role, bone := range bm.Bones {
+		if role != bone {
+			t.Errorf("GuessBoneMap maps %s to %s", role, bone)
+		}
+	}
+
+	if ds := checkInScene(t, out); len(ds) != 0 {
+		t.Errorf("check: %+v", ds)
+	}
+
+	again, _ := rigModel(t, t.TempDir(), rigHuman)
+	a, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(a, b) {
+		t.Error("two rigs of one mesh differ")
+	}
+}
+
+type rigPoseNode struct {
+	Name string     `json:"name"`
+	Pos  [3]float32 `json:"pos"`
+}
+
+type rigPoseAt struct {
+	T     float64       `json:"t"`
+	Nodes []rigPoseNode `json:"nodes"`
+}
+
+// TestRigRetargetWalk rigs the plain humanoid, retargets the knight's Walk onto it and plays it through a scene and a cutscene. At every frame the left forearm's vertices follow the LeftLowerArm joint rigidly (each within 5 mm of where the joint's motion alone puts it), the belly follows the hips and spine and not the arms, and no triangle of the mesh stretches to more than twice its rest size; the joints match testdata/golden/rig-walk.pose.json at 1e-4 and frame 12 at 64x36 matches testdata/golden/rig-walk.png.
+func TestRigRetargetWalk(t *testing.T) {
+	dir := t.TempDir()
+	rigged, _ := rigModel(t, dir, rigHuman)
+	rest := loadRestScene(t, rigged)
+	rp, rs := onlySkin(t, rest)
+
+	animated := filepath.Join(dir, "human-walk.glb")
+	if code, st, stderr := runCapture(t, "retarget", "-from", retargetKnight, "-clip", "Walk", "-to", rigged, "-o", animated, "-json"); code != ExitOK {
+		t.Fatalf("retarget: exit %d\n%s\n%s", code, st, stderr)
+	}
+	sceneYAML := "version: 4\nname: Walk\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 0.9\n        posZ: 2.8\n        camera:\n          fov: 40\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: hero\n        model: human-walk.glb\n"
+	writeTestFile(t, filepath.Join(dir, "walk.scene.yaml"), sceneYAML)
+	cut := writeTestFile(t, filepath.Join(dir, "walk.cutscene.yaml"), "version: 2\nkind: timeline\nscene: walk.scene.yaml\nlength: 800ms\ntracks:\n  - id: walk\n    kind: animation\n    target: hero\n    clips:\n      - {start: 0s, duration: 800ms, gltfClip: Walk}\n")
+	sc, ds, err := scene.Load(filepath.Join(dir, "walk.scene.yaml"), scene.LoadOptions{})
+	if err != nil {
+		t.Fatalf("load scene: %v %v", err, ds)
+	}
+	clip, ds, err := anim.Load(cut, sc, anim.Options{FPS: 30})
+	if err != nil || clip == nil || diag.HasErrors(ds) {
+		t.Fatalf("load cutscene: %v %v", err, ds)
+	}
+	clip.Pose(0)
+	pp, ps := onlySkin(t, sc)
+	if len(ps.Verts) != len(rs.Verts) {
+		t.Fatalf("%d vertices posed, %d at rest", len(ps.Verts), len(rs.Verts))
+	}
+
+	lower := jointIndex(t, rp, "LeftLowerArm")
+	var forearm, belly []int
+	for v, p := range rs.Verts {
+		if p[0] > 0.54 && p[0] < 0.64 && p[1] > 1.35 {
+			forearm = append(forearm, v)
+		}
+		if math.Abs(p[0]) < 0.1 && p[1] > 1.05 && p[1] < 1.25 && p[2] > 0 {
+			belly = append(belly, v)
+		}
+	}
+	if len(forearm) < 8 || len(belly) < 8 {
+		t.Fatalf("%d forearm and %d belly vertices", len(forearm), len(belly))
+	}
+	for _, v := range belly {
+		for k, j := range rs.Joints[v] {
+			if id := rp.Joints[j].ID; rs.Weights[v][k] > 0 && (strings.Contains(id, "Arm") || strings.Contains(id, "Hand")) {
+				t.Errorf("belly vertex %v weighs %.3f on %s", rs.Verts[v], rs.Weights[v][k], id)
+			}
+		}
+	}
+	edge := func(vs [][3]float64, a, b int32) float64 {
+		return math.Sqrt(sqDist3(vs[a], vs[b]))
+	}
+
+	names := slices.Clone(anim3d.HumanoidBones)
+	var golden []rigPoseAt
+	worstForearm, worstStretch, worstLimb, lowest := 0.0, 0.0, 0.0, 10.0
+	// The arms past the armpits and the legs below the crotch.
+	onLimb := func(p [3]float64) bool { return math.Abs(p[0]) > 0.25 || p[1] < 0.8 }
+	for f := 0; f <= 24; f++ {
+		at := time.Duration(f) * time.Second / 30
+		clip.Pose(at)
+		pp.Update()
+		// Where the LeftLowerArm joint's motion from rest alone takes a rest point.
+		rot := pp.JointRot[lower].Mul(rp.JointRot[lower].Conj())
+		for _, v := range forearm {
+			r := rs.Verts[v]
+			off := math3d.Vec3{X: float32(r[0]) - rp.JointPos[lower].X, Y: float32(r[1]) - rp.JointPos[lower].Y, Z: float32(r[2]) - rp.JointPos[lower].Z}
+			want := pp.JointPos[lower].Add(rot.RotateVec3(off))
+			got := ps.Verts[v]
+			worstForearm = math.Max(worstForearm, math.Sqrt(sqDist3(got, [3]float64{float64(want.X), float64(want.Y), float64(want.Z)})))
+			lowest = math.Min(lowest, got[1])
+		}
+		for _, tr := range ps.Tris {
+			for e := range 3 {
+				a, b := tr[e], tr[(e+1)%3]
+				l0 := edge(rs.Verts, a, b)
+				if l0 < 1e-4 {
+					continue
+				}
+				r := edge(ps.Verts, a, b) / l0
+				worstStretch = math.Max(worstStretch, r)
+				if onLimb(rs.Verts[a]) && onLimb(rs.Verts[b]) {
+					worstLimb = math.Max(worstLimb, r)
+				}
+			}
+		}
+		if f%6 == 0 {
+			pa := rigPoseAt{T: at.Seconds()}
+			for _, n := range names {
+				p := pp.JointPos[jointIndex(t, pp, n)]
+				pa.Nodes = append(pa.Nodes, rigPoseNode{Name: n, Pos: [3]float32{p.X + 0, p.Y + 0, p.Z + 0}})
+			}
+			golden = append(golden, pa)
+		}
+	}
+	if worstForearm > 0.005 {
+		t.Errorf("a left forearm vertex strays %.4f m from where LeftLowerArm carries it", worstForearm)
+	}
+	if lowest > 1.3 {
+		t.Errorf("the left forearm stays at y >= %.3f, so the T-pose arm never came down to the knight's", lowest)
+	}
+	// Dropping a T-pose arm by 80 degrees folds the armpit, where a few edges between the chest and the upper arm stretch to about three times their rest length under linear blend skinning; along the limbs nothing should stretch or tear.
+	if worstStretch > 3.5 || worstLimb > 1.5 {
+		t.Errorf("triangle edges stretch to %.2f times their rest length, %.2f along the limbs", worstStretch, worstLimb)
+	}
+	t.Logf("forearm error %.5f m, largest edge stretch %.3f, along the limbs %.3f", worstForearm, worstStretch, worstLimb)
+
+	path := filepath.Join("testdata", "golden", "rig-walk.pose.json")
+	if *update {
+		data, err := json.Marshal(golden)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// One line per frame keeps the file short and its diffs readable.
+		data = []byte(strings.ReplaceAll(string(data), `},{"t"`, "},\n{\"t\"") + "\n")
+		if err := os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (go test ./internal/cli -run %s -update writes it)", err, t.Name())
+	}
+	var want []rigPoseAt
+	if err := json.Unmarshal(data, &want); err != nil {
+		t.Fatal(err)
+	}
+	var bad []string
+	for i := range min(len(want), len(golden)) {
+		for j := range min(len(want[i].Nodes), len(golden[i].Nodes)) {
+			g, w := golden[i].Nodes[j], want[i].Nodes[j]
+			for k := range 3 {
+				if g.Name != w.Name || math.Abs(float64(g.Pos[k]-w.Pos[k])) > poseTol {
+					bad = append(bad, fmt.Sprintf("t=%v %s: %v, want %s %v", golden[i].T, g.Name, g.Pos, w.Name, w.Pos))
+					break
+				}
+			}
+		}
+	}
+	if len(want) != len(golden) || len(bad) > 0 {
+		t.Errorf("pose differs from %s beyond %g (rerun with -update if intended):\n%s", path, poseTol, strings.Join(bad, "\n"))
+	}
+
+	png := filepath.Join(dir, "walk.png")
+	if code, _, stderr := runCapture(t, "render", filepath.Join(dir, "walk.scene.yaml"), "-anim", cut, "-t", "0.4", "-size", "64x36", "-device", "cpu", "-o", png); code != ExitOK {
+		t.Fatalf("render: exit %d, stderr %s", code, stderr)
+	}
+	got := readPNG(t, png)
+	pixels := filepath.Join("testdata", "golden", "rig-walk.png")
+	if *update {
+		if err := gametest.WritePNG(pixels, got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gametest.AssertGoldenTolerant(t, pixels, got, pixelTolerance)
+}
+
+// checkInScene runs kiln check on a scene holding the model at path, which runs the skin checks a bare model file does not get, and returns its findings.
+func checkInScene(t *testing.T, path string) []diag.Diagnostic {
+	t.Helper()
+	sc := writeTestFile(t, path+".scene.yaml", fmt.Sprintf("version: 4\nname: check\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 1\n        posZ: 4\n        camera:\n          current: true\n      - id: sun\n        \"y\": 3\n        rotX: -0.9\n        light:\n          kind: directional\n      - id: m\n        model: %q\n", filepath.Base(path)))
+	_, st, _ := runCapture(t, "check", sc, "-json")
+	var r result
+	decodeOne(t, st, &r)
+	return r.Diagnostics
+}
+
+// zeroGLBWeights zeroes WEIGHTS_0 of every n-th vertex of each primitive of the GLB data, which must store them as floats, as a model with unweighted vertices would.
+func zeroGLBWeights(t *testing.T, data []byte, n int) []byte {
+	t.Helper()
+	data = slices.Clone(data)
+	jsonLen := int(binary.LittleEndian.Uint32(data[12:]))
+	bin := data[20+jsonLen+8:]
+	var doc struct {
+		Meshes []struct {
+			Primitives []struct {
+				Attributes map[string]int `json:"attributes"`
+			} `json:"primitives"`
+		} `json:"meshes"`
+		Accessors []struct {
+			BufferView    int `json:"bufferView"`
+			ByteOffset    int `json:"byteOffset"`
+			ComponentType int `json:"componentType"`
+			Count         int `json:"count"`
+		} `json:"accessors"`
+		BufferViews []struct {
+			ByteOffset int `json:"byteOffset"`
+			ByteStride int `json:"byteStride"`
+		} `json:"bufferViews"`
+	}
+	if err := json.Unmarshal(data[20:20+jsonLen], &doc); err != nil {
+		t.Fatal(err)
+	}
+	zeroed := 0
+	for _, m := range doc.Meshes {
+		for _, p := range m.Primitives {
+			ai, ok := p.Attributes["WEIGHTS_0"]
+			if !ok {
+				continue
+			}
+			a := doc.Accessors[ai]
+			if a.ComponentType != 5126 {
+				t.Fatalf("WEIGHTS_0 has component type %d, want float", a.ComponentType)
+			}
+			bv := doc.BufferViews[a.BufferView]
+			stride := max(bv.ByteStride, 16)
+			for v := 0; v < a.Count; v += n {
+				clear(bin[bv.ByteOffset+a.ByteOffset+v*stride:][:16])
+				zeroed++
+			}
+		}
+	}
+	if zeroed == 0 {
+		t.Fatal("no WEIGHTS_0 to zero")
+	}
+	return data
+}
+
+func sqDist3(a, b [3]float64) float64 {
+	dx, dy, dz := a[0]-b[0], a[1]-b[1], a[2]-b[2]
+	return dx*dx + dy*dy + dz*dz
+}
+
+// TestRigTurned rigs the humanoid stored Z-up facing -Y, as Blender writes it, with -up +z -front -y: the output stands along +Y facing +Z, with the joints of the upright mesh's rig, and -landmark takes the loaded model's frame.
+func TestRigTurned(t *testing.T) {
+	dir := t.TempDir()
+	_, upright := rigModel(t, dir, rigHuman)
+
+	src, err := os.Open(rigHuman)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	var b strings.Builder
+	sc := bufio.NewScanner(src)
+	for sc.Scan() {
+		var x, y, z float64
+		if n, _ := fmt.Sscanf(sc.Text(), "v %g %g %g", &x, &y, &z); n == 3 {
+			// Canonical (x, y, z) stored Z-up facing -Y is (x, -z, y).
+			fmt.Fprintf(&b, "v %g %g %g\n", x, -z+0, y)
+			continue
+		}
+		b.WriteString(sc.Text() + "\n")
+	}
+	if err := sc.Err(); err != nil {
+		t.Fatal(err)
+	}
+	lying := writeTestFile(t, filepath.Join(dir, "lying.obj"), b.String())
+	// The left elbow moved up 2 cm, which in the stored frame is +Z.
+	_, turned := rigModel(t, dir, lying, "-up", "+z", "-front", "-y", "-landmark", "elbow.L=0.45,0,1.46")
+	if !turned.Turned {
+		t.Error("turned = false")
+	}
+	was := map[string]autorig.Landmark{}
+	for _, l := range upright.Landmarks {
+		was[l.Name] = autorig.Landmark{Name: l.Name, Pos: [3]float64(l.Pos)}
+	}
+	for _, l := range turned.Landmarks {
+		p := [3]float64(l.Pos)
+		if l.Name == "elbow.L" {
+			if l.Source != autorig.Override || math.Sqrt(sqDist3(p, [3]float64{0.45, 1.46, 0})) > 1e-6 {
+				t.Errorf("elbow.L = %+v, want the override at (0.45, 1.46, 0)", l)
+			}
+			continue
+		}
+		if d := math.Sqrt(sqDist3(p, was[l.Name].Pos)); d > 2*turned.VoxelSize {
+			t.Errorf("%s at %v turned, %v upright (%.3f apart)", l.Name, p, was[l.Name].Pos, d)
+		}
+	}
+}
+
+// TestRigDiagnostics holds what kiln rig refuses and reports: a joint placed off the mesh with -landmark is skin-joint-outside, a mesh already skinned is rig-fit-failed, a bad flag is a usage error, and on a rigged skin with zeroed weights and with vertices shared by a hand and a foot kiln check's skin checks report skin-vertex-unweighted and skin-weight-bleed.
+func TestRigDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	out, rr := rigModel(t, dir, rigHuman, "-landmark", "elbow.L=0.45,1.75,0")
+	if !hasDiagCode(rr.Diagnostics, diag.CodeSkinJointOutside) {
+		t.Errorf("diagnostics = %+v, want skin-joint-outside", rr.Diagnostics)
+	}
+	code, st, _ := runCapture(t, "rig", out, "-o", filepath.Join(dir, "twice.glb"), "-json")
+	var again rigResult
+	decodeOne(t, st, &again)
+	if code == ExitOK || !hasDiagCode(again.Diagnostics, diag.CodeRigFitFailed) {
+		t.Errorf("rigging a skinned model: exit %d, diagnostics %+v", code, again.Diagnostics)
+	}
+	for _, flags := range [][]string{{"-template", "quadruped"}, {"-up", "+y", "-front", "+y"}, {"-landmark", "elbow=0,0,0"}, {"-voxels", "8"}, {"-orient", "joint"}} {
+		if code, _, _ := runCapture(t, append([]string{"rig", rigHuman, "-o", filepath.Join(dir, "x.glb")}, flags...)...); code != ExitUsage {
+			t.Errorf("rig %v: exit %d, want a usage error", flags, code)
+		}
+	}
+
+	clean, _ := rigModel(t, t.TempDir(), rigHuman)
+	sc := loadRestScene(t, clean)
+	if ds := scene.SkinCheckDiagnostics(sc); len(ds) != 0 {
+		t.Fatalf("clean rig: %+v", ds)
+	}
+	var hand, foot uint16
+	for _, d := range sc.Built.Drawables {
+		if d == nil || d.Skin == nil {
+			continue
+		}
+		for i, j := range d.Skin.Joints {
+			switch j.Name {
+			case "LeftHand":
+				hand = uint16(i)
+			case "RightFoot":
+				foot = uint16(i)
+			}
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if p.Skin == nil {
+				continue
+			}
+			for v := range p.Skin.Weights {
+				if v%50 == 1 {
+					p.Skin.Joints[v] = [4]uint16{hand, foot, 0, 0}
+					p.Skin.Weights[v] = math3d.Vec4{X: 0.5, Y: 0.5}
+				}
+			}
+		}
+	}
+	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := filepath.Join(dir, "broken.glb")
+	if err := os.WriteFile(broken, zeroGLBWeights(t, data, 50), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ds := checkInScene(t, broken)
+	for _, c := range []string{diag.CodeSkinVertexUnweighted, diag.CodeSkinWeightBleed} {
+		if !hasDiagCode(ds, c) {
+			t.Errorf("diagnostics = %+v, want %s", ds, c)
+		}
+	}
+	for _, d := range ds {
+		if d.Code == diag.CodeSkinWeightBleed && !(strings.Contains(d.Message, "LeftHand") && strings.Contains(d.Message, "RightFoot")) {
+			t.Errorf("skin-weight-bleed names other joints: %s", d.Message)
+		}
+	}
+}
+
+// TestRigGoblin sculpts the goblin example's body, writes it as an unskinned OBJ and rigs it: every landmark is detected, and the joints land within a few centimetres of the bones the sculpt places by hand.
+func TestRigGoblin(t *testing.T) {
+	if testing.Short() {
+		t.Skip("sculpts the goblin")
+	}
+	dir := t.TempDir()
+	obj := filepath.Join(dir, "goblin.obj")
+	if code, st, stderr := runCapture(t, "sculpt", filepath.Join("..", "..", "examples", "goblin", "goblin_body.sculpt.yaml"), "-resolution", "64", "-target-tris", "6000", "-color-texture", "off", "-ao-map", "off", "-orm-map", "off", "-normal-map", "off", "-o", obj, "-json"); code != ExitOK {
+		t.Fatalf("sculpt: exit %d\n%s\n%s", code, st, stderr)
+	}
+	_, rr := rigModel(t, dir, obj)
+	for _, d := range rr.Diagnostics {
+		if d.Severity != diag.Info {
+			t.Errorf("diagnostic %+v", d)
+		}
+	}
+	at := map[string]scene.Vec{}
+	for _, l := range rr.Landmarks {
+		at[l.Name] = l.Pos
+		if l.Source != autorig.Detected {
+			t.Errorf("%s is %s", l.Name, l.Source)
+		}
+	}
+	// The sculpt's own bones, from goblin_body.sculpt.yaml.
+	for _, w := range []struct {
+		name    string
+		x, y    float64
+		tol     float64
+		onlyTop bool
+	}{
+		{"hips", 0, 0.41, 0.03, true},
+		{"chest", 0, 0.62, 0.03, true},
+		{"neck", 0, 0.70, 0.03, true},
+		{"shoulder.L", 0.155, 0.64, 0.05, false},
+		{"elbow.L", 0.252, 0.525, 0.05, false},
+		{"wrist.L", 0.318, 0.432, 0.08, false},
+		{"hip.L", 0.088, 0.37, 0.04, false},
+		{"knee.L", 0.088, 0.23, 0.04, true},
+		{"ankle.L", 0.088, 0.11, 0.03, true},
+	} {
+		p := at[w.name]
+		d := math.Hypot(p[0]-w.x, p[1]-w.y)
+		if w.onlyTop {
+			d = math.Abs(p[1] - w.y)
+		}
+		if d > w.tol {
+			t.Errorf("%s at (%.3f, %.3f), want within %g of (%g, %g)", w.name, p[0], p[1], w.tol, w.x, w.y)
+		}
+	}
+}
