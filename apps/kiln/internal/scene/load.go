@@ -2,6 +2,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -79,6 +80,10 @@ type LoadOptions struct {
 	Camera string
 	// FS, when non-nil, replaces os.DirFS(filepath.Dir(path)) as the asset filesystem for resolving materials, models, lightmaps and instanced scenes.
 	FS fs.FS
+	// SkipAutoLightmaps disables probing for a <scene>.lightmaps.yaml sidecar (used for synthetic wrapper scenes around standalone models).
+	SkipAutoLightmaps bool
+	// Context, when non-nil, cancels scene loading before/between build attempts.
+	Context context.Context
 }
 
 // Load reads the scene file at path and builds it:
@@ -111,6 +116,11 @@ func LoadBytes(path string, data []byte, o LoadOptions) (*Scene, []diag.Diagnost
 }
 
 func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
+	if o.Context != nil {
+		if err := o.Context.Err(); err != nil {
+			return nil, err
+		}
+	}
 	schemaDs := s.checkSchema()
 	doc, perr := sceneformat.ParseWith(s.Data, sceneformat.ParseOptions{File: s.Path})
 	if perr != nil {
@@ -148,7 +158,15 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 
 	world := scene3d.NewScene()
 	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path)}
+	if o.SkipAutoLightmaps {
+		buildOpts.ScenePath = ""
+	}
 	for attempt := 1; ; attempt++ {
+		if o.Context != nil {
+			if err := o.Context.Err(); err != nil {
+				return ds, err
+			}
+		}
 		b, err := scenemodel.BuildWith(built, world.Root(), s.Assets, buildOpts)
 		if err == nil {
 			s.Built, s.World = b, world

@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -117,6 +118,17 @@ func (f *SculptField) blendPBR(w []float64) (rough, metal, aoDarken, curvRough f
 // BakeSculptPBR bakes deterministic SDF Ambient Occlusion (AO), Curvature-modulated Roughness/Metallic (ORM), and optionally AO-darkened BaseColor over the shared UV atlas of sc's parts.
 // When both BakeAO and BakeORM are true, AO is packed into the R channel of the shared ORM texture (R=AO, G=Roughness, B=Metallic) and both OcclusionTexture and MetallicRoughnessTexture reference that single *scenemodel.Texture so glTF export embeds one PNG.
 func BakeSculptPBR(sc *Scene, f *SculptField, toWorld math3d.Mat4, opts SculptPBRBakeOptions) (SculptPBRBakeResult, error) {
+	return BakeSculptPBRCtx(context.Background(), sc, f, toWorld, opts)
+}
+
+// BakeSculptPBRCtx is BakeSculptPBR that stops promptly when ctx is cancelled.
+func BakeSculptPBRCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math3d.Mat4, opts SculptPBRBakeOptions) (SculptPBRBakeResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return SculptPBRBakeResult{}, err
+	}
 	var res SculptPBRBakeResult
 	if !opts.BakeAO && !opts.BakeORM && !opts.ModulateBaseColor {
 		return res, nil
@@ -160,7 +172,10 @@ func BakeSculptPBR(sc *Scene, f *SculptField, toWorld math3d.Mat4, opts SculptPB
 
 	owner, tris := rasterizeAtlas(size, meshes)
 	b := newNormalBaker(f.withNormalLayers(), toWorld, inv)
-	cage := b.cage(meshes, sc.sculptShellTags)
+	cage, err := b.cageCtx(ctx, meshes, sc.sculptShellTags)
+	if err != nil {
+		return res, err
+	}
 	finest := f.withNormalLayers().finestDetail()
 	tags := sc.sculptShellTags
 
@@ -196,7 +211,7 @@ func BakeSculptPBR(sc *Scene, f *SculptField, toWorld math3d.Mat4, opts SculptPB
 		curvBuf = make([]float32, size*size)
 	}
 
-	parallel(size, func(y int) {
+	if err := parallelCtx(ctx, size, func(y int) {
 		var s sampler
 		var w []float64
 		if needBlend {
@@ -206,6 +221,9 @@ func BakeSculptPBR(sc *Scene, f *SculptField, toWorld math3d.Mat4, opts SculptPB
 		var cKeep *sculptKeep
 
 		for x := range size {
+			if (x&63) == 0 && ctx.Err() != nil {
+				return
+			}
 			o := y*size + x
 			bw, t, ok := atlasTexelBary(size, meshes, tris, owner[o], x, y)
 			if !ok {
@@ -277,7 +295,9 @@ func BakeSculptPBR(sc *Scene, f *SculptField, toWorld math3d.Mat4, opts SculptPB
 				baseBuf[3*o+2] = float32(c[2] * factor)
 			}
 		}
-	})
+	}); err != nil {
+		return res, err
+	}
 
 	// Compute deterministic statistics over covered texels before dilation alters buffer contents.
 	covered := 0

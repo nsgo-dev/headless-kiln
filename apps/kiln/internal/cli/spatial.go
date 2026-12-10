@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -13,9 +14,9 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
-	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -675,17 +676,8 @@ func compileCADFile(path string, ov cadOverrides) (*scene.Scene, *cad.CompiledAs
 	return buildCADScene(asm), asm, ds, nil
 }
 
-// cadBuildFindings is what kiln cad reports on a compiled model beyond compiling it: parts that are not watertight once exported, and the critique of intersecting parts, near-gaps and thin walls, which kiln check always runs.
 func cadBuildFindings(path string, sc *scene.Scene, asm *cad.CompiledAssembly) []diag.Diagnostic {
-	topo := scene.AnalyzeTopology(sc)
-	var ds []diag.Diagnostic
-	for _, p := range asm.Parts {
-		if d, ok := cadExportLeakDiagnostic(path, p, topo); ok {
-			ds = append(ds, d)
-		}
-	}
-	opts := cad.CraftsmanshipOptions{Units: asm.Units}
-	return append(ds, cad.CritiqueDiagnostics(path, cad.AnalyzeCraftsmanship(asm, opts), opts)...)
+	return author.CADBuildFindings(path, sc, asm)
 }
 
 // compiledSculpt is a *.sculpt.yaml file built as kiln check and inspect measure it: its surface, unpainted, with what kiln sculpt's findings read.
@@ -731,35 +723,14 @@ func compileSculptFile(path string, vars scene.Vars) (*compiledSculpt, []diag.Di
 	return cs, ds, nil
 }
 
-// sculptBuildFindings returns ds with what kiln sculpt reports on the field and its surface, in kiln sculpt's order: thin features, colour blends, groups, detail layers, shells, sharp edges, paint, skin and the ownership that settles fragments and buried primitives. It paints and skins the scene as a .glb export does.
 func sculptBuildFindings(path string, cs *compiledSculpt, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
-	f, raw := cs.field, cs.raw
-	ds = append(ds, scene.SculptThinDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptColorBlendDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptGroupDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptDetailDiagnostics(path, raw, f)...)
-	ds = append(ds, scene.SculptShellDiagnostics(path, raw, cs.shells)...)
-	ds = append(ds, scene.SculptSharpDiagnostics(path, raw, f, cs.extraction)...)
-	toWorld := math3d.Mat4Identity()
-	paint, err := scene.PaintSculpt(cs.sc, f, toWorld, true)
-	if err != nil {
-		return ds, err
-	}
-	ds = append(ds, scene.SculptPaintDiagnostics(path, raw, paint)...)
-	if f.HasBones() {
-		if _, err := scene.SkinSculpt(cs.sc, f, toWorld); err != nil {
-			return ds, err
-		}
-		for _, d := range scene.SkinCheckDiagnostics(cs.sc) {
-			d.File = path
-			ds = append(ds, d)
-		}
-	}
-	own, err := scene.AnalyzeSculptOwners(cs.sc, f, toWorld, raw)
-	if err != nil {
-		return ds, err
-	}
-	return own.Diagnostics(path, raw, f, ds), nil
+	return author.SculptBuildFindings(context.Background(), path, &author.CompiledSculpt{
+		Scene:      cs.sc,
+		Field:      cs.field,
+		Raw:        cs.raw,
+		Shells:     cs.shells,
+		Extraction: cs.extraction,
+	}, ds)
 }
 
 func cadStem(path string) string {

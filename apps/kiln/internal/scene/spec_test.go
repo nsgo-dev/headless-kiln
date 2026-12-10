@@ -19,8 +19,8 @@ func TestSculptSpecEnums(t *testing.T) {
 		file, fn, tag string
 		want          []string
 	}{
-		{"sculpt.go", "CompileSculpt", "sh", sculptPrimitive.VariantNames()},
-		{"sculpt.go", "CompileSculpt", "sh", sculptShapes},
+		{"sculpt.go", "CompileSculptCtx", "sh", sculptPrimitive.VariantNames()},
+		{"sculpt.go", "CompileSculptCtx", "sh", sculptShapes},
 		{"sculpt_detail.go", "compileRegion", "sh", sculptRegions},
 		{"sculpt_detail.go", "compileDetail", "strings.ToLower(strings.TrimSpace(d.Type))", sculptDetailTypes},
 		{"sculpt_detail.go", "compileDetail", "strings.ToLower(strings.TrimSpace(d.Layer))", sculptLayers},

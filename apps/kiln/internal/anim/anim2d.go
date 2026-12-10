@@ -2,6 +2,7 @@ package anim
 
 import (
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -42,13 +43,25 @@ func (l *loader) load2D(o Options) (*Clip, []diag.Diagnostic, error) {
 		FPS: o.FPS, Loop: o.Loop, Frames: int(math.Round(time.Duration(l.c.Length).Seconds() * float64(o.FPS))),
 		sc: l.sc, aspect: o.Aspect, by: l.by,
 	}
+	var playerFS fs.FS
 	cutsceneRel := filepath.ToSlash(l.file)
-	if r, err := filepath.Rel(filepath.FromSlash(l.root), l.file); err == nil && !strings.HasPrefix(r, "..") {
-		cutsceneRel = filepath.ToSlash(r)
+	if l.fsys != nil {
+		playerFS = l.fsys
+		if l.root != "" && l.root != "." {
+			if sub, err := fs.Sub(l.fsys, l.root); err == nil {
+				playerFS = sub
+				cutsceneRel = strings.TrimPrefix(cutsceneRel, l.root+"/")
+			}
+		}
+	} else {
+		playerFS = os.DirFS(filepath.FromSlash(l.root))
+		if r, err := filepath.Rel(filepath.FromSlash(l.root), l.file); err == nil && !strings.HasPrefix(r, "..") {
+			cutsceneRel = filepath.ToSlash(r)
+		}
 	}
 	p, err := cutscene.NewTimelinePlayer(*l.c, cutscene.TimelineTarget{
 		Scene:        built,
-		FS:           os.DirFS(filepath.FromSlash(l.root)),
+		FS:           playerFS,
 		CutscenePath: cutsceneRel,
 	})
 	if err != nil {

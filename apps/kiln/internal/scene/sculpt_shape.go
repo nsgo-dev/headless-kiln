@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -434,6 +435,17 @@ type SculptMorphs struct {
 
 // MorphSculpt computes the morph target of every shape for the final mesh of sc, a sculpt built by WrapSculptAsScene or BuildSculptShellScene whose modifiers applied toWorld. Each vertex is first moved onto the sculpt's own surface (smoothing and decimation leave it a little off) and then carried towards the shape: by the rigid motions of the primitives the shape moves, blended by their shape weights there as bone weights blend a skin, and onto the shape's surface by Newton steps along the field's gradient. Its offset is the difference of the two surface points, so a vertex keeps the place smoothing gave it, and its normal turns by the rotation between the two surfaces' normals, so split and smoothed normals stay as they are. A vertex the shape does not reach keeps an offset of exactly zero. The drawable's parts get the targets through Drawable.SetMorphTargets, named after the shapes. data is the sculpt file, for the shapes' lines.
 func MorphSculpt(sc *Scene, base *SculptField, shapes []*SculptShapeField, toWorld math3d.Mat4, data []byte) (*SculptMorphs, error) {
+	return MorphSculptCtx(context.Background(), sc, base, shapes, toWorld, data)
+}
+
+// MorphSculptCtx is MorphSculpt that stops promptly when ctx is cancelled.
+func MorphSculptCtx(ctx context.Context, sc *Scene, base *SculptField, shapes []*SculptShapeField, toWorld math3d.Mat4, data []byte) (*SculptMorphs, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 {
 		return nil, errors.New("sculpt shapes: expected one drawable")
 	}
@@ -455,12 +467,17 @@ func MorphSculpt(sc *Scene, base *SculptField, shapes []*SculptShapeField, toWor
 		pos := parts[pi].Mesh.Positions
 		rest[pi] = make([][3]float64, len(pos))
 		restG[pi] = make([][3]float64, len(pos))
-		parallelChunks(len(pos), func(lo, hi int) {
+		if err := parallelChunksCtx(ctx, len(pos), func(lo, hi int) {
 			for v := lo; v < hi; v++ {
+				if (v&63) == 0 && ctx.Err() != nil {
+					return
+				}
 				q := inv.TransformPoint(pos[v])
 				rest[pi][v], restG[pi][v], _ = base.surfaceField(sc.shellTag(pi, v)).project([3]float64{float64(q.X), float64(q.Y), float64(q.Z)}, voxel)
 			}
-		})
+		}); err != nil {
+			return nil, err
+		}
 		out.Targets[pi] = make([]render3d.MorphTarget, len(shapes))
 	}
 	for si, s := range shapes {
@@ -476,10 +493,13 @@ func MorphSculpt(sc *Scene, base *SculptField, shapes []*SculptShapeField, toWor
 				t.Normals = make([]math3d.Vec3, n)
 			}
 			matched := make([]bool, n)
-			parallelChunks(n, func(lo, hi int) {
+			if err := parallelChunksCtx(ctx, n, func(lo, hi int) {
 				w := make([]float64, len(base.prims))
 				mirrored := make([]bool, len(base.prims))
 				for v := lo; v < hi; v++ {
+					if (v&63) == 0 && ctx.Err() != nil {
+						return
+					}
 					tag := sc.shellTag(pi, v)
 					p := rest[pi][v]
 					goal := p
@@ -500,7 +520,9 @@ func MorphSculpt(sc *Scene, base *SculptField, shapes []*SculptShapeField, toWor
 						t.Normals[v] = math3d.Vec3{X: float32(rn[0]) - nv.X, Y: float32(rn[1]) - nv.Y, Z: float32(rn[2]) - nv.Z}
 					}
 				}
-			})
+			}); err != nil {
+				return nil, err
+			}
 			for v := range n {
 				l := float64(t.Positions[v].Len())
 				if l > shapeMatched*voxel*scale {

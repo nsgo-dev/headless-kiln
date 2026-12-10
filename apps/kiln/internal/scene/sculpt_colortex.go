@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -48,6 +49,17 @@ func (f *SculptField) blendColor(w []float64) [3]float64 {
 
 // BakeSculptColors bakes the colours of f into one size x size sRGB base-colour texture over the UVs of sc's parts, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before PaintSculpt split it (so every part's UVs index one shared atlas), and toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). Every covered texel takes the colour SculptField.Blend gives at its own point: the barycentric interpolation of its triangle's final vertex positions, mapped back into sculpt space. So a colour edge stays as sharp as the field draws it wherever decimation or smoothing put the vertices, where interpolating vertex colours would smear it across every triangle it crosses. Every part's material then samples the texture with a white base colour, and the parts lose their vertex colours, which glTF would multiply in a second time.
 func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) (SculptColorTexture, error) {
+	return BakeSculptColorsCtx(context.Background(), sc, f, toWorld, size)
+}
+
+// BakeSculptColorsCtx is BakeSculptColors that stops promptly when ctx is cancelled.
+func BakeSculptColorsCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) (SculptColorTexture, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return SculptColorTexture{}, err
+	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) == 0 {
 		return SculptColorTexture{}, errors.New("sculpt colour texture: expected one drawable with parts")
 	}
@@ -71,7 +83,10 @@ func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) 
 	if f.HasShells() && sc.sculptShellTags == nil {
 		return SculptColorTexture{}, errors.New("sculpt colour texture: a sculpt with separate shells must be painted by PaintSculpt first")
 	}
-	img, covered := f.bakeFieldAtlas(size, meshes, inv, sc.sculptShellTags)
+	img, covered, err := f.bakeFieldAtlasCtx(ctx, size, meshes, inv, sc.sculptShellTags)
+	if err != nil {
+		return SculptColorTexture{}, err
+	}
 	tex := &scenemodel.Texture{
 		Name:    d.Object + "_baseColor",
 		Image:   img,
@@ -89,7 +104,7 @@ func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) 
 }
 
 // bakeFieldAtlas bakes the field's colour into a size x size image over meshes' UVs: each covered texel takes the colour of Blend at its point, the barycentric interpolation of its triangle's vertex positions mapped into sculpt space by inv, and the image is finished by finishAtlas. Each point is evaluated with the primitives that can change its colour in the 8-voxel brick of the sampling grid holding it (colorBound), which gives Blend's weights exactly at a fraction of the cost; a brick's list is computed by the first row that needs it and shared, and as it depends only on the brick, which row computes it does not change the image. Rows run in parallel, each writing only its own texels. With tags (each mesh's vertex surface tags, nil without separate shells), a texel is evaluated on the field and grid of its triangle's surface.
-func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3d.Mat4, tags [][]int32) (*image.NRGBA, int) {
+func (f *SculptField) bakeFieldAtlasCtx(ctx context.Context, size int, meshes []render3d.Mesh, inv math3d.Mat4, tags [][]int32) (*image.NRGBA, int, error) {
 	owner, tris := rasterizeAtlas(size, meshes)
 	var m [16]float64
 	for i, v := range inv {
@@ -114,11 +129,14 @@ func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3
 		return actual.(*sculptKeep)
 	}
 	lin := make([]float32, size*size*3)
-	parallel(size, func(y int) {
+	if err := parallelCtx(ctx, size, func(y int) {
 		w := make([]float64, len(f.prims))
 		var lastKey [4]int64
 		var keep *sculptKeep
 		for x := range size {
+			if (x&63) == 0 && ctx.Err() != nil {
+				return
+			}
 			o := y*size + x
 			bw, t, ok := atlasTexelBary(size, meshes, tris, owner[o], x, y)
 			if !ok {
@@ -149,8 +167,11 @@ func (f *SculptField) bakeFieldAtlas(size int, meshes []render3d.Mesh, inv math3
 			c := f.blendColor(w)
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 		}
-	})
-	return finishAtlas(size, lin, owner)
+	}); err != nil {
+		return nil, 0, err
+	}
+	img, covered := finishAtlas(size, lin, owner)
+	return img, covered, nil
 }
 
 // atlasTri is one triangle rasterizeAtlas found: the mesh it belongs to and its three vertex indices.

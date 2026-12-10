@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/features"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -451,6 +453,42 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if requireGrounded {
 			bOpts.RequireGrounded = true
+		}
+		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-print, -anim-contacts, or model -budget).
+		if !animContacts && ps == nil && (!bOpts.Active() || !isModelFile(path)) {
+			if isModelFile(path) {
+				if err := rejectSceneFlags(fs, path); err != nil {
+					return err
+				}
+			}
+			res, err := author.Check(context.Background(), path, author.CheckOptions{
+				Camera:            c.camera,
+				Width:             c.size.W,
+				Height:            c.size.H,
+				ShadowRes:         c.shadow,
+				Anim:              c.anim,
+				FPS:               c.fps,
+				Loop:              c.loop,
+				Params:            sf.vars.params,
+				Seed:              sf.vars.seed.ptr(),
+				MinClearance:      sf.minClearance,
+				MinWall:           sf.minWall,
+				ColliderTolerance: colliderTol,
+				Budget:            bOpts,
+			})
+			if err != nil {
+				if ue, ok := errors.AsType[*author.UsageError](err); ok {
+					return usagef("%s", ue.Msg)
+				}
+				return err
+			}
+			doc := checkResult{
+				result:    result{Version: jsonVersion, Command: "check", Diagnostics: res.Diagnostics},
+				Scene:     path,
+				Anim:      c.anim,
+				Collision: res.Collision,
+			}
+			return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 		}
 		if isModelFile(path) {
 			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol)

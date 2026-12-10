@@ -172,7 +172,7 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 		return nil, l.sorted(), nil
 	}
 	l.matchScene()
-	if sc != nil && sc.Built2D != nil && fsys == nil {
+	if sc != nil && sc.Built2D != nil {
 		return l.load2D(o)
 	}
 	if sc == nil || sc.Built == nil {

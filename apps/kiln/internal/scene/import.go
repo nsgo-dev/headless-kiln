@@ -62,7 +62,7 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts ImportOptions) ([]byte, 
 	frame, _ := MeshFrame(ext, "", "")
 	probeYAML := WrapModelYAML("Probe", "asset", base)
 	probePath := path.Join(dir, "_kiln_import_probe.scene.yaml")
-	sc, ds, err := LoadBytes(probePath, []byte(probeYAML), LoadOptions{FS: subFS})
+	sc, ds, err := LoadBytes(probePath, []byte(probeYAML), LoadOptions{FS: subFS, SkipAutoLightmaps: true})
 	ds = WrappedModelDiagnostics(probePath, clean, ds)
 	if err != nil {
 		return nil, ds, err
@@ -183,7 +183,7 @@ func LoadModelFS(fsys fs.FS, modelPath string, opts ImportOptions) (*Scene, []di
 		}
 	}
 	scenePath := path.Join(dir, stem+".scene.yaml")
-	return LoadBytes(scenePath, yamlBytes, LoadOptions{FS: subFS})
+	return LoadBytes(scenePath, yamlBytes, LoadOptions{FS: subFS, SkipAutoLightmaps: true})
 }
 
 // ImportCameraNear is the near plane of an imported scene's camera at dist from the model's centre, nil for a camera over a metre away, where NSGo Game's default of 0.1 m stays well in front of the model; a camera framing a smaller part stands too close for that.

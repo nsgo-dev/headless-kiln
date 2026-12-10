@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -199,6 +200,17 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 //
 // Skinned parts keep their skins: subdivision smooths the joint influences with the Loop stencils of the positions, decimation keeps each surviving vertex's, the organic deformers work on the rest pose in world space and map the result back into the skin's bind space, and centering, grounding and normalization move the joints and inverse bind matrices with the vertices. Tangents are regenerated on every changed part that had them, or whose material has a normal map, when it has UVs. A modifier that would lose a skin or a texture map's UVs is refused with a *MeshModifierError before anything changes.
 func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
+	return ApplyMeshModifiersCtx(context.Background(), b, opts)
+}
+
+// ApplyMeshModifiersCtx is ApplyMeshModifiers that stops promptly when ctx is cancelled.
+func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshProcessOptions) (MeshProcessReport, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return MeshProcessReport{}, err
+	}
 	if b == nil {
 		return MeshProcessReport{}, fmt.Errorf("scene is not built")
 	}
@@ -285,13 +297,16 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 
 	// 1b. Apply organic symmetry, Taubin smoothing, and taper/twist/bend deformations before decimating, so -mirror cannot double a -target-tris or -decimate budget and smoothing works on the full-resolution surface (the order the -lods path already uses).
 	if opts.Organic.active() {
-		if err := applyOrganicModifiers(b, opts.Organic, mm); err != nil {
+		if err := applyOrganicModifiersCtx(ctx, b, opts.Organic, mm); err != nil {
 			return rep, err
 		}
 	}
 
 	// 1c. QEM-decimate each visible part to the requested budget.
 	if opts.TargetTriangles > 0 || (opts.DecimateRatio > 0 && opts.DecimateRatio < 1) {
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
 		label := "-decimate"
 		if opts.TargetTriangles > 0 {
 			label = "-target-tris"
@@ -306,6 +321,9 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 				continue
 			}
 			for pi := range d.Parts {
+				if err := ctx.Err(); err != nil {
+					return rep, err
+				}
 				p := &d.Parts[pi]
 				if partSkinned(d, p) {
 					sm, vc, skin, err := simplifySkinnedPart(p.Mesh, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
@@ -374,6 +392,9 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 
 	// 3. Auto-UV unwrap in world scale if requested.
 	if opts.UnwrapUV {
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
 		jms := map[*scenemodel.Skin][]math3d.Mat4{}
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -381,6 +402,9 @@ func ApplyMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) (MeshProce
 			}
 			wm := d.Node.WorldMatrix()
 			for pi := range d.Parts {
+				if err := ctx.Err(); err != nil {
+					return rep, err
+				}
 				p := &d.Parts[pi]
 				src, srcWM := p.Mesh, wm
 				if partSkinned(d, p) {

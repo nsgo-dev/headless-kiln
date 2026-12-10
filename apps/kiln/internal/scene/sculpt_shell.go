@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -244,6 +245,16 @@ type sculptPiece struct {
 //
 // The surfaces are extracted in parallel, each capped at what it could take alone, and then taken in order, each held to what the ones before it left, so the meshes, the counts and the first error are those of extracting them one after another.
 func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, SculptExtraction, error) {
+	return f.polygonizeShellsCtx(context.Background(), maxTris)
+}
+
+func (f *SculptField) polygonizeShellsCtx(ctx context.Context, maxTris int) ([]sculptPiece, SculptExtraction, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, SculptExtraction{}, err
+	}
 	type job struct {
 		field  *SculptField
 		tag    int32
@@ -268,14 +279,25 @@ func (f *SculptField) polygonizeShells(maxTris int) ([]sculptPiece, SculptExtrac
 		}
 		return left
 	}
-	parallel(len(jobs), func(i int) {
+	if err := parallelCtx(ctx, len(jobs), func(i int) {
 		j := &jobs[i]
-		g := newSculptGrid(j.field)
-		if j.est = g.sampledTriangles(); j.est > limit(j, maxTris) {
+		g, gerr := newSculptGridCtx(ctx, j.field)
+		if gerr != nil {
+			j.err = gerr
 			return
 		}
-		j.mesh, _, j.ext, j.err = j.field.extractGrid(g, maxTris)
-	})
+		est, serr := g.sampledTrianglesCtx(ctx)
+		if serr != nil {
+			j.err = serr
+			return
+		}
+		if j.est = est; j.est > limit(j, maxTris) {
+			return
+		}
+		j.mesh, _, j.ext, j.err = j.field.extractGridCtx(ctx, g, maxTris)
+	}); err != nil {
+		return nil, SculptExtraction{}, err
+	}
 
 	var out []sculptPiece
 	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
@@ -394,8 +416,19 @@ type SculptSurfaces struct {
 
 // BuildSculptShellScene extracts the main solid and every shell of f, a sculpt with separate shells, smooths and decimates each on its own with opts so no two surfaces ever weld, and wraps them, appended in order, as the one part of a scene that kiln sculpt's other steps then take as they take WrapSculptAsScene's: ApplyMeshModifiers without smoothing or decimation, then PaintSculpt, BakeSculptColors and SkinSculpt, which evaluate each vertex on the field of the surface it came from.
 func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOptions) (*Scene, SculptSurfaces, error) {
+	return BuildSculptShellSceneCtx(context.Background(), name, f, opts)
+}
+
+// BuildSculptShellSceneCtx is BuildSculptShellScene that stops promptly when ctx is cancelled.
+func BuildSculptShellSceneCtx(ctx context.Context, name string, f *SculptField, opts SculptSurfaceOptions) (*Scene, SculptSurfaces, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, SculptSurfaces{}, err
+	}
 	var rep SculptSurfaces
-	pieces, ext, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	pieces, ext, err := f.polygonizeShellsCtx(ctx, SculptMaxSampledTriangles)
 	rep.Extraction = ext
 	if err != nil {
 		return nil, rep, err
@@ -403,12 +436,18 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 	tris := make([]int, len(pieces))
 	areas := make([]float64, len(pieces))
 	for k, pc := range pieces {
+		if err := ctx.Err(); err != nil {
+			return nil, rep, err
+		}
 		tris[k] = len(pc.mesh.Indices) / 3
 		areas[k] = meshArea(pc.mesh)
 		rep.SampledTriangles += tris[k]
 	}
 	targets := shareTriangles(opts.TargetTriangles, tris, areas)
 	for k := range pieces {
+		if err := ctx.Err(); err != nil {
+			return nil, rep, err
+		}
 		pc := &pieces[k]
 		tris := tris[k]
 		area := roundSig(areas[k])
@@ -434,7 +473,7 @@ func BuildSculptShellScene(name string, f *SculptField, opts SculptSurfaceOption
 			ws := WrapSculptAsScene(name, []scenemodel.Part{{Mesh: pc.mesh}})
 			// A surface with a sharp primitive in its fold carries split normals along its creases, which smoothing keeps, as kiln sculpt's smoothing of a sculpt without shells does.
 			organic := OrganicDeformOptions{SmoothIterations: iters, KeepCreases: f.surfaceField(pc.tag).HasSharp()}
-			if _, err := ApplyMeshModifiers(ws.Built, MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); err != nil {
+			if _, err := ApplyMeshModifiersCtx(ctx, ws.Built, MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: target, Organic: organic}); err != nil {
 				return nil, rep, err
 			}
 			pc.mesh = ws.Built.Drawables[0].Parts[0].Mesh

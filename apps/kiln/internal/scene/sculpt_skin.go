@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"math"
 	"strings"
@@ -104,20 +105,24 @@ type SculptSkin struct {
 
 // SkinSculpt binds sc, a sculpt wrapped by WrapSculptAsScene and painted by PaintSculpt (so its parts are final), to the bones of f, with toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). It adds one joint node per bone under the root node, in the bones' hierarchy, each at toWorld applied to its head with unit scale (so IK, which needs uniform scale, can turn it) and a rest rotation that is the identity, or boneRestRotation for a bone with orient: bone, builds a glTF-style skin whose inverse bind matrices invert the joints' rest world matrices (the mesh stays in the root's identity space, so every joint matrix is the identity at rest), and gives every part one set of four influences per vertex, evaluated at the vertex's sculpt-space position (see SculptField.boneWeights).
 func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, error) {
-	var out SculptSkin
+	return SkinSculptCtx(context.Background(), sc, f, toWorld)
+}
+
+// SkinSculptJoints builds the skeleton joint hierarchy of f under sc's root
+// without computing per-vertex skin weights. Used by draft builds so assembly
+// parts with attachTo can bind to joints without paying full skin-weight cost.
+func SkinSculptJoints(sc *Scene, f *SculptField, toWorld math3d.Mat4) error {
 	if !f.HasBones() {
-		return out, errors.New("sculpt skin: the sculpt declares no bones")
+		return errors.New("sculpt skin: the sculpt declares no bones")
 	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[sculptRootName] == nil {
-		return out, errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
+		return errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
 	}
-	if f.HasShells() && sc.sculptShellTags == nil {
-		return out, errors.New("sculpt skin: a sculpt with separate shells must be painted by PaintSculpt first")
-	}
-	inv, ok := toWorld.Inverse()
-	if !ok {
-		return out, errors.New("sculpt skin: the mesh transform is not invertible")
-	}
+	_, err := attachSculptJoints(sc, f, toWorld)
+	return err
+}
+
+func attachSculptJoints(sc *Scene, f *SculptField, toWorld math3d.Mat4) (*scenemodel.Skin, error) {
 	b := sc.Built
 	d := b.Drawables[0]
 	root := b.Layers[sculptRootName]
@@ -140,7 +145,7 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 		n.SetPosition(local)
 		n.SetRotation(rot)
 		if err := parent.AddChild(n); err != nil {
-			return out, err
+			return nil, err
 		}
 		joints[i] = n
 	}
@@ -148,13 +153,42 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 	for i, j := range joints {
 		m, ok := j.WorldMatrix().Inverse()
 		if !ok {
-			return out, errors.New("sculpt skin: a joint's rest matrix is not invertible")
+			return nil, errors.New("sculpt skin: a joint's rest matrix is not invertible")
 		}
 		ibm[i] = m
 	}
 	skin := &scenemodel.Skin{Name: d.Object, Joints: joints, InverseBind: ibm}
 	d.Skin = skin
 	b.Skins = append(b.Skins, skin)
+	return skin, nil
+}
+
+// SkinSculptCtx is SkinSculpt that stops promptly when ctx is cancelled.
+func SkinSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return SculptSkin{}, err
+	}
+	var out SculptSkin
+	if !f.HasBones() {
+		return out, errors.New("sculpt skin: the sculpt declares no bones")
+	}
+	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || sc.Built.Layers[sculptRootName] == nil {
+		return out, errors.New("sculpt skin: expected a sculpt wrapped by WrapSculptAsScene")
+	}
+	if f.HasShells() && sc.sculptShellTags == nil {
+		return out, errors.New("sculpt skin: a sculpt with separate shells must be painted by PaintSculpt first")
+	}
+	inv, ok := toWorld.Inverse()
+	if !ok {
+		return out, errors.New("sculpt skin: the mesh transform is not invertible")
+	}
+	if _, err := attachSculptJoints(sc, f, toWorld); err != nil {
+		return out, err
+	}
+	d := sc.Built.Drawables[0]
 
 	out.Bones = make([]SculptBoneInfo, len(f.bones))
 	for i, bn := range f.bones {
@@ -166,14 +200,19 @@ func SkinSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4) (SculptSkin, err
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
 		ps := &scenemodel.PartSkin{Joints: make([][4]uint16, len(p.Mesh.Positions)), Weights: make([]math3d.Vec4, len(p.Mesh.Positions))}
-		parallelChunks(len(p.Mesh.Positions), func(lo, hi int) {
+		if err := parallelChunksCtx(ctx, len(p.Mesh.Positions), func(lo, hi int) {
 			ws := newSculptWeightScratch(f)
 			for v := lo; v < hi; v++ {
+				if (v&63) == 0 && ctx.Err() != nil {
+					return
+				}
 				q := inv.TransformPoint(p.Mesh.Positions[v])
 				// A vertex takes its weights from the surface it came from: the main solid, or its separate shell.
 				ps.Joints[v], ps.Weights[v] = f.surfaceField(sc.shellTag(pi, v)).boneWeights(float64(q.X), float64(q.Y), float64(q.Z), ws)
 			}
-		})
+		}); err != nil {
+			return out, err
+		}
 		for v, js := range ps.Joints {
 			w := ps.Weights[v]
 			infl := 0

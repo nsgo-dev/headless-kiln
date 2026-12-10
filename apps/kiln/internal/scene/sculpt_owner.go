@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -52,6 +53,17 @@ type SculptOwnership struct {
 
 // AnalyzeSculptOwners finds, on the final mesh of sc (a sculpt built by WrapSculptAsScene or BuildSculptShellScene, toWorld the transform its mesh modifiers applied), the primitive owning each vertex, every vertex blending on the field of the surface it came from, and the pieces of the main solid's surface: triangles connected through vertices welded by position, sorted by size, each piece but the largest a fragment owned by the primitive with the most weight at its centroid. data is the sculpt file, for the primitives' lines.
 func AnalyzeSculptOwners(sc *Scene, f *SculptField, toWorld math3d.Mat4, data []byte) (*SculptOwnership, error) {
+	return AnalyzeSculptOwnersCtx(context.Background(), sc, f, toWorld, data)
+}
+
+// AnalyzeSculptOwnersCtx is AnalyzeSculptOwners that stops promptly when ctx is cancelled.
+func AnalyzeSculptOwnersCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math3d.Mat4, data []byte) (*SculptOwnership, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 {
 		return nil, errors.New("sculpt owners: expected one drawable")
 	}
@@ -62,7 +74,11 @@ func AnalyzeSculptOwners(sc *Scene, f *SculptField, toWorld math3d.Mat4, data []
 	if !ok {
 		return nil, errors.New("sculpt owners: the mesh transform is not invertible")
 	}
-	o := &SculptOwnership{owner: sculptVertexOwners(sc, f, inv, SculptOwnerPrimitive)}
+	owner, err := sculptVertexOwnersCtx(ctx, sc, f, inv, SculptOwnerPrimitive)
+	if err != nil {
+		return nil, err
+	}
+	o := &SculptOwnership{owner: owner}
 	counts := make([]int, len(f.prims))
 	total := 0
 	for _, part := range o.owner {
@@ -93,12 +109,17 @@ func AnalyzeSculptOwners(sc *Scene, f *SculptField, toWorld math3d.Mat4, data []
 
 // sculptVertexOwners is the owner of every vertex of every part of sc in the view by: the primitive with the largest shape weight (shapeBlend), its group (-1 for none), the material with the most colour weight, as PaintSculpt assigns materials, or the bone with the most skin weight, as SkinSculpt binds them (-1 without bones). Ties go to the lower index.
 func sculptVertexOwners(sc *Scene, f *SculptField, inv math3d.Mat4, by string) [][]int32 {
+	out, _ := sculptVertexOwnersCtx(context.Background(), sc, f, inv, by)
+	return out
+}
+
+func sculptVertexOwnersCtx(ctx context.Context, sc *Scene, f *SculptField, inv math3d.Mat4, by string) ([][]int32, error) {
 	d := sc.Built.Drawables[0]
 	out := make([][]int32, len(d.Parts))
 	for pi := range d.Parts {
 		pos := d.Parts[pi].Mesh.Positions
 		ids := make([]int32, len(pos))
-		parallelChunks(len(pos), func(lo, hi int) {
+		if err := parallelChunksCtx(ctx, len(pos), func(lo, hi int) {
 			w := make([]float64, len(f.prims))
 			matW := make([]float64, len(f.materials))
 			var ws *sculptWeightScratch
@@ -106,6 +127,9 @@ func sculptVertexOwners(sc *Scene, f *SculptField, inv math3d.Mat4, by string) [
 				ws = newSculptWeightScratch(f)
 			}
 			for v := lo; v < hi; v++ {
+				if (v&63) == 0 && ctx.Err() != nil {
+					return
+				}
 				q := inv.TransformPoint(pos[v])
 				x, y, z := float64(q.X), float64(q.Y), float64(q.Z)
 				sf := f.surfaceField(sc.shellTag(pi, v))
@@ -136,10 +160,12 @@ func sculptVertexOwners(sc *Scene, f *SculptField, inv math3d.Mat4, by string) [
 					}
 				}
 			}
-		})
+		}); err != nil {
+			return nil, err
+		}
 		out[pi] = ids
 	}
-	return out
+	return out, nil
 }
 
 // argmax is the index of the largest value of w, the first on ties, or -1 for an empty w.

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"math"
 	"path/filepath"
+	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/meshrepair"
@@ -22,7 +23,7 @@ func (c *compiler) buildMesh(pd PartDecl, obj string) *PolyMesh {
 		return nil
 	}
 	path := pd.File
-	if !filepath.IsAbs(path) {
+	if !filepath.IsAbs(path) && !strings.HasPrefix(path, "/") {
 		path = filepath.Join(filepath.Dir(c.doc.File), path)
 	}
 	verts, tris, err := c.opts.LoadMesh(path)

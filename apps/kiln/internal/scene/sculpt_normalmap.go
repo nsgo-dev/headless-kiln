@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -62,6 +63,17 @@ const sculptNormalBisections = 24
 //
 // The tangents are written on every part first, in glTF's convention (gltfTangents), so the exported TANGENT, the renderer and the bake use one frame. Each part's material then samples the map with a NormalScale of 1. A texel whose search finds no sign change takes the normal at the closest surface point three Newton steps from it, and counts as a miss.
 func BakeSculptNormals(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) (SculptNormalMap, error) {
+	return BakeSculptNormalsCtx(context.Background(), sc, f, toWorld, size)
+}
+
+// BakeSculptNormalsCtx is BakeSculptNormals that stops promptly when ctx is cancelled.
+func BakeSculptNormalsCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) (SculptNormalMap, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return SculptNormalMap{}, err
+	}
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) == 0 {
 		return SculptNormalMap{}, errors.New("sculpt normal map: expected one drawable with parts")
 	}
@@ -89,7 +101,10 @@ func BakeSculptNormals(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int)
 		return SculptNormalMap{}, errors.New("sculpt normal map: a sculpt with separate shells must be painted by PaintSculpt first")
 	}
 	b := newNormalBaker(f.withNormalLayers(), toWorld, inv)
-	img, rep := b.bake(size, meshes, sc.sculptShellTags)
+	img, rep, err := b.bakeCtx(ctx, size, meshes, sc.sculptShellTags)
+	if err != nil {
+		return SculptNormalMap{}, err
+	}
 	rep.Layers = f.normalLayerTexels(meshes, inv, size)
 	tex := &scenemodel.Texture{
 		Name:    d.Object + "_normal",
@@ -219,7 +234,7 @@ func (b *normalBaker) normalToMesh(n [3]float64) [3]float64 {
 }
 
 // cage is how far each texel searches along its normal: 1.5 times the farthest any low vertex lies from the detailed surface it came from (the main solid's, or its separate shell's, by tags, nil without shells), so decimation and smoothing are measured rather than guessed, plus two voxels of the coarsest surface.
-func (b *normalBaker) cage(meshes []render3d.Mesh, tags [][]int32) float64 {
+func (b *normalBaker) cageCtx(ctx context.Context, meshes []render3d.Mesh, tags [][]int32) (float64, error) {
 	type vert struct {
 		p   [3]float64
 		tag int32
@@ -236,13 +251,15 @@ func (b *normalBaker) cage(meshes []render3d.Mesh, tags [][]int32) float64 {
 	}
 	chunks := (len(verts) + 1023) / 1024
 	far := make([]float64, chunks)
-	parallel(chunks, func(c int) {
+	if err := parallelCtx(ctx, chunks, func(c int) {
 		var s sampler
 		for _, v := range verts[c*1024 : min(c*1024+1024, len(verts))] {
 			s.on(b, v.tag)
 			far[c] = max(far[c], math.Abs(s.sdf(v.p)))
 		}
-	})
+	}); err != nil {
+		return 0, err
+	}
 	r, voxel := 0.0, 0.0
 	for _, v := range far {
 		r = max(r, v)
@@ -250,18 +267,29 @@ func (b *normalBaker) cage(meshes []render3d.Mesh, tags [][]int32) float64 {
 	for _, bs := range b.surf {
 		voxel = max(voxel, bs.f.voxel)
 	}
-	return 1.5*r + 2*voxel
+	return 1.5*r + 2*voxel, nil
+}
+
+func (b *normalBaker) cage(meshes []render3d.Mesh, tags [][]int32) float64 {
+	c, _ := b.cageCtx(context.Background(), meshes, tags)
+	return c
 }
 
 // bake bakes the size x size map over meshes' UVs, each texel on the field of its triangle's surface by tags (each mesh's vertex surface tags, nil without separate shells), so a texel of one shell never finds another shell's surface or the main solid's, however close they lie. Rows run in parallel, each writing only its own texels and its own miss count.
-func (b *normalBaker) bake(size int, meshes []render3d.Mesh, tags [][]int32) (*image.NRGBA, SculptNormalMap) {
+func (b *normalBaker) bakeCtx(ctx context.Context, size int, meshes []render3d.Mesh, tags [][]int32) (*image.NRGBA, SculptNormalMap, error) {
 	owner, tris := rasterizeAtlas(size, meshes)
-	cage := b.cage(meshes, tags)
+	cage, err := b.cageCtx(ctx, meshes, tags)
+	if err != nil {
+		return nil, SculptNormalMap{}, err
+	}
 	lin := make([]float32, size*size*3)
 	misses := make([]int, size)
-	parallel(size, func(y int) {
+	if err := parallelCtx(ctx, size, func(y int) {
 		var s sampler
 		for x := range size {
+			if (x&63) == 0 && ctx.Err() != nil {
+				return
+			}
 			o := y*size + x
 			bw, t, ok := atlasTexelBary(size, meshes, tris, owner[o], x, y)
 			if !ok {
@@ -297,7 +325,9 @@ func (b *normalBaker) bake(size int, meshes []render3d.Mesh, tags [][]int32) (*i
 			}
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(dot3(nh, tt)), float32(dot3(nh, bt)), float32(dot3(nh, n))
 		}
-	})
+	}); err != nil {
+		return nil, SculptNormalMap{}, err
+	}
 	cov := dilateAtlas(size, lin, owner)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	enc := func(v float32) uint8 { return uint8(math.Round(max(0, min(1, float64(v)*0.5+0.5)) * 255)) }
@@ -326,7 +356,7 @@ func (b *normalBaker) bake(size int, meshes []render3d.Mesh, tags [][]int32) (*i
 		Cage:     math.Round(cage*1e6) / 1e6,
 		Misses:   missed,
 		Covered:  covered,
-	}
+	}, nil
 }
 
 // search looks for the detailed surface from p0 along dir: it samples at 0, +h, -h, +2h, -2h ... out to the cage, half a voxel apart, takes the first step whose sign differs from the step before it on the same side, and halves that bracket sculptNormalBisections times. Without a sign change it takes three Newton steps towards the closest surface point and reports false.
