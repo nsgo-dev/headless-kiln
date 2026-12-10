@@ -10,14 +10,17 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/gpu"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// bakeTex holds a pre-extracted 8-bit image for fast, allocation-free bilinear sampling during baking.
+// bakeTex holds a pre-extracted 8-bit image for fast, allocation-free sampling during baking, with what of its sampler the renderer reads it through: how coordinates outside [0, 1] wrap on each axis, and whether magnification reads the nearest texel.
 type bakeTex struct {
-	w, h int
-	pix  []uint8 // 4 bytes per pixel (NRGBA)
+	w, h         int
+	pix          []uint8 // 4 bytes per pixel (NRGBA)
+	addrU, addrV gpu.AddressMode
+	nearest      bool
 }
 
 // newBakeTex extracts tex's pixels, decoding a KTX2 texture's base level with NSGo Game's ktx2 package. It returns nil without an error when tex carries no image, and nil with the decode error when its KTX2 data cannot be decoded.
@@ -41,8 +44,10 @@ func newBakeTex(tex *scenemodel.Texture) (*bakeTex, error) {
 	if w <= 0 || h <= 0 {
 		return nil, nil
 	}
+	bt := &bakeTex{w: w, h: h, addrU: tex.Sampler.AddressU, addrV: tex.Sampler.AddressV, nearest: tex.Sampler.MagFilter == gpu.FilterNearest}
 	if nrgba, ok := img.(*image.NRGBA); ok && b.Min.X == 0 && b.Min.Y == 0 && nrgba.Stride == w*4 {
-		return &bakeTex{w: w, h: h, pix: nrgba.Pix}, nil
+		bt.pix = nrgba.Pix
+		return bt, nil
 	}
 	pix := make([]uint8, w*h*4)
 	for y := range h {
@@ -62,53 +67,57 @@ func newBakeTex(tex *scenemodel.Texture) (*bakeTex, error) {
 			}
 		}
 	}
-	return &bakeTex{w: w, h: h, pix: pix}, nil
+	bt.pix = pix
+	return bt, nil
 }
 
-// sampleBilinear samples the texture at glTF UV (u, v) with repeat wrapping.
+// texelIndex wraps texel index i on an axis n texels long by mode: repeating, mirroring every other repeat, or clamping to the edge texel.
+func texelIndex(i, n int, mode gpu.AddressMode) int {
+	switch mode {
+	case gpu.AddressRepeat:
+		i %= n
+		if i < 0 {
+			i += n
+		}
+	case gpu.AddressMirrorRepeat:
+		i %= 2 * n
+		if i < 0 {
+			i += 2 * n
+		}
+		if i >= n {
+			i = 2*n - 1 - i
+		}
+	default:
+		i = min(max(i, 0), n-1)
+	}
+	return i
+}
+
+// sampleBilinear samples the texture at glTF UV (u, v) as its sampler does: wrapped by its address modes, reading the nearest texel when it magnifies by nearest and else blending the four nearest.
 // If srgb is true, RGB channels are decoded from sRGB to linear.
 func (t *bakeTex) sampleBilinear(u, v float64, srgb bool) [4]float64 {
-	u = u - math.Floor(u)
-	v = v - math.Floor(v)
+	if t.addrU == gpu.AddressRepeat {
+		u = u - math.Floor(u)
+	}
+	if t.addrV == gpu.AddressRepeat {
+		v = v - math.Floor(v)
+	}
+	if t.nearest {
+		return t.read(texelIndex(int(math.Floor(u*float64(t.w))), t.w, t.addrU), texelIndex(int(math.Floor(v*float64(t.h))), t.h, t.addrV), srgb)
+	}
 	fx := u*float64(t.w) - 0.5
 	fy := v*float64(t.h) - 0.5
 	x0 := int(math.Floor(fx))
 	y0 := int(math.Floor(fy))
 	tx := fx - float64(x0)
 	ty := fy - float64(y0)
-	wrap := func(i, n int) int {
-		i %= n
-		if i < 0 {
-			i += n
-		}
-		return i
-	}
-	ix0, ix1 := wrap(x0, t.w), wrap(x0+1, t.w)
-	iy0, iy1 := wrap(y0, t.h), wrap(y0+1, t.h)
+	ix0, ix1 := texelIndex(x0, t.w, t.addrU), texelIndex(x0+1, t.w, t.addrU)
+	iy0, iy1 := texelIndex(y0, t.h, t.addrV), texelIndex(y0+1, t.h, t.addrV)
 
-	read := func(x, y int) [4]float64 {
-		o := (y*t.w + x) * 4
-		r, g, b, a := t.pix[o], t.pix[o+1], t.pix[o+2], t.pix[o+3]
-		if srgb {
-			return [4]float64{
-				float64(srgbByteToLinear(r)),
-				float64(srgbByteToLinear(g)),
-				float64(srgbByteToLinear(b)),
-				float64(a) / 255.0,
-			}
-		}
-		return [4]float64{
-			float64(r) / 255.0,
-			float64(g) / 255.0,
-			float64(b) / 255.0,
-			float64(a) / 255.0,
-		}
-	}
-
-	c00 := read(ix0, iy0)
-	c10 := read(ix1, iy0)
-	c01 := read(ix0, iy1)
-	c11 := read(ix1, iy1)
+	c00 := t.read(ix0, iy0, srgb)
+	c10 := t.read(ix1, iy0, srgb)
+	c01 := t.read(ix0, iy1, srgb)
+	c11 := t.read(ix1, iy1, srgb)
 	var out [4]float64
 	w00 := (1 - tx) * (1 - ty)
 	w10 := tx * (1 - ty)
@@ -118,6 +127,26 @@ func (t *bakeTex) sampleBilinear(u, v float64, srgb bool) [4]float64 {
 		out[k] = w00*c00[k] + w10*c10[k] + w01*c01[k] + w11*c11[k]
 	}
 	return out
+}
+
+// read returns texel (x, y), its RGB decoded from sRGB to linear when srgb is true.
+func (t *bakeTex) read(x, y int, srgb bool) [4]float64 {
+	o := (y*t.w + x) * 4
+	r, g, b, a := t.pix[o], t.pix[o+1], t.pix[o+2], t.pix[o+3]
+	if srgb {
+		return [4]float64{
+			float64(srgbByteToLinear(r)),
+			float64(srgbByteToLinear(g)),
+			float64(srgbByteToLinear(b)),
+			float64(a) / 255.0,
+		}
+	}
+	return [4]float64{
+		float64(r) / 255.0,
+		float64(g) / 255.0,
+		float64(b) / 255.0,
+		float64(a) / 255.0,
+	}
 }
 
 // bakeCoord is where a hit reads its material's textures: one UV, or for a triplanar material the three box-projection UVs and their blend weights.
@@ -374,6 +403,12 @@ func bakeMaterialOf(object string, p *scenemodel.Part, getTex func(object, slot 
 	}
 	if mat.HasFeatures() {
 		ignored("rim, backlight or anisotropy", lowMaterialFix)
+	}
+	if mat.AlphaMode == render3d.AlphaBlend && mat.Blend != scenemodel.MaterialBlendNormal {
+		ignored(fmt.Sprintf("%s blending, so the baked mesh blends normally", mat.Blend), lowMaterialFix)
+	}
+	if mat.CullFront {
+		ignored("front-face culling, so the bake reads the faces the renderer hides", "leave inverted-hull outline meshes out of the high-poly input, and draw the outline with the material's outline instead")
 	}
 	if p.Lightmap != nil {
 		ignored("baked lightmap", "re-bake the lightmap for the low-poly mesh with kiln bake")
