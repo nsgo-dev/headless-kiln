@@ -239,8 +239,9 @@ func TestRenderStillFormatsFSAndCache(t *testing.T) {
 }
 
 // TestStillMatchesLiveGPURender verifies that RenderSceneStill (used at rest)
-// and gpuRenderer (used when spinning or dragging) produce matching framing,
-// scale, alpha, and colors with no visible jump on transition.
+// and gpuRenderer (used when spinning or dragging) both produce antialiased
+// partial-alpha edges at 4x MSAA and match in framing, scale, alpha, and colors
+// with no visible jump on transition.
 func TestStillMatchesLiveGPURender(t *testing.T) {
 	_, cadPath, _, _, _ := writeTestSources(t)
 	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
@@ -257,23 +258,24 @@ func TestStillMatchesLiveGPURender(t *testing.T) {
 	const w, h = 64, 64
 	cam := FrameBounds(bounds, Angle{Azimuth: 35, Elevation: 20})
 
-	// 1. Render via still pipeline (CPU software GPU).
+	// 1. Render via still pipeline with 4x MSAA (CPU software GPU for CI parity).
 	stillImg, _, err := RenderSceneStill(res.Scene, StillOptions{
 		Width:  w,
 		Height: h,
 		Camera: &cam,
 		Device: kiln.DeviceCPU,
+		MSAA:   4,
 	})
 	if err != nil {
 		t.Fatalf("RenderSceneStill: %v", err)
 	}
 
-	// 2. Render via live gpuRenderer on an NSGo software GPU device.
-	sw := gpu.NewSoftwareRenderer(w, h, liveDepthFormat)
+	// 2. Render via live gpuRenderer with 4x MSAA on an NSGo software GPU device.
+	sw := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, liveDepthFormat, 4)
 	defer sw.Close()
 	dev := sw.Device()
 
-	gr, err := newGPURenderer(dev, res.Scene.Built(), 1)
+	gr, err := newGPURenderer(dev, res.Scene.Built(), 4)
 	if err != nil {
 		t.Fatalf("newGPURenderer: %v", err)
 	}
@@ -291,33 +293,387 @@ func TestStillMatchesLiveGPURender(t *testing.T) {
 		t.Fatal("nil live surface image")
 	}
 
+	// Both still and live renders must have partly transparent antialiased edges.
+	stillPartial := countPartialAlphaPixels(stillImg)
+	livePartial := countPartialAlphaPixels(liveImg)
+	if stillPartial == 0 {
+		t.Fatal("expected partly transparent MSAA edge pixels in still render, got 0")
+	}
+	if livePartial == 0 {
+		t.Fatal("expected partly transparent MSAA edge pixels in live render, got 0")
+	}
+	assertPremultipliedRGBA(t, "still", stillImg)
+	assertPremultipliedRGBA(t, "live", liveImg)
+
 	// Compare pixel-for-pixel: framing, size, alpha, and color must match closely.
-	var diffPixels int
-	var maxDiff int
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			so := stillImg.PixOffset(x, y)
-			lo := liveImg.PixOffset(x, y)
-			pixDiff := 0
-			for c := 0; c < 4; c++ {
-				d := int(stillImg.Pix[so+c]) - int(liveImg.Pix[lo+c])
-				if d < 0 {
-					d = -d
-				}
-				if d > pixDiff {
-					pixDiff = d
-				}
-			}
-			if pixDiff > maxDiff {
-				maxDiff = pixDiff
-			}
-			if pixDiff > 3 {
-				diffPixels++
-			}
+	assertImagesClose(t, "still vs live", stillImg, liveImg, 3, (w*h)/200)
+}
+
+func TestViewMSAADefaultsAndOverrides(t *testing.T) {
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	restore := applyLighting(res.Scene, LightingAuto, res.Kind)
+	defer restore()
+
+	// 1. RenderSceneStill defaults: CPU defaults to MSAA 1; explicit MSAA 4 adds partial-alpha edges;
+	// DeviceAuto uses MSAA 4 when a hardware GPU is available and MSAA 1 on CPU fallback.
+	cpuDefaultImg, cpuInfo, err := RenderSceneStill(res.Scene, StillOptions{
+		Width: 64, Height: 64, Device: kiln.DeviceCPU,
+	})
+	if err != nil {
+		t.Fatalf("RenderSceneStill(cpu default): %v", err)
+	}
+	if cpuInfo.Device != kiln.DeviceCPU {
+		t.Fatalf("cpu default Device = %q, want %q", cpuInfo.Device, kiln.DeviceCPU)
+	}
+	if n := countPartialAlphaPixels(cpuDefaultImg); n != 0 {
+		t.Fatalf("expected CPU default still to use MSAA 1 (0 partial-alpha pixels), got %d", n)
+	}
+
+	autoImg, autoInfo, err := RenderSceneStill(res.Scene, StillOptions{
+		Width: 64, Height: 64,
+	})
+	if err != nil {
+		t.Fatalf("RenderSceneStill(auto): %v", err)
+	}
+	if autoInfo.Device == kiln.DeviceGPU {
+		if n := countPartialAlphaPixels(autoImg); n == 0 {
+			t.Fatal("expected GPU auto still to default to 4x MSAA with partial-alpha edge pixels")
+		}
+	} else {
+		if n := countPartialAlphaPixels(autoImg); n != 0 {
+			t.Fatalf("expected CPU-fallback auto still to default to MSAA 1, got %d partial-alpha pixels", n)
 		}
 	}
-	if diffPixels > (w*h)/200 {
-		t.Fatalf("still vs live render mismatch: %d/%d pixels differ by >3 (maxDiff=%d)", diffPixels, w*h, maxDiff)
+
+	// 2. Mounted View on a GPU-capable window: default MSAA 4 in both still and live view,
+	// with matching edges across the still -> live -> still transition.
+	t.Run("mounted_gpu_default_parity", func(t *testing.T) {
+		var (
+			mu     sync.Mutex
+			images []*image.RGBA
+		)
+		prevHook := testOnStillImage
+		testOnStillImage = func(testID string, img *image.RGBA) {
+			if testID != "aa-gpu" {
+				return
+			}
+			mu.Lock()
+			images = append(images, cloneRGBA(img))
+			mu.Unlock()
+		}
+		t.Cleanup(func() { testOnStillImage = prevHook })
+
+		ctrl := NewController()
+		ctrl.SetScene(res.Scene, true)
+
+		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			return Props{
+				TestID:     "aa-gpu",
+				Controller: ctrl,
+				Style:      core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+			}
+		}, nsgotest.Size(96, 96), nsgotest.ManualFrames())
+
+		app.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(images) >= 1
+		})
+
+		mu.Lock()
+		stillImg := images[0]
+		mu.Unlock()
+		if n := countPartialAlphaPixels(stillImg); n == 0 {
+			t.Fatal("expected mounted resting still on GPU window to have partial-alpha MSAA edge pixels")
+		}
+
+		// Transition to live gpu.View, render a frame, then return to rest so ReadSurface
+		// captures the live swapchain back into stillImg.
+		ctrl.SetLive(true)
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:aa-gpu-gpu")) == 1
+		})
+		app.FrameAt(time.Now())
+		app.Settle()
+
+		ctrl.SetLive(false)
+		app.Settle()
+		app.FrameAt(time.Now().Add(16 * time.Millisecond))
+		app.Settle()
+		app.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(app.QueryMounted("id:aa-gpu-gpu")) == 0 && len(images) >= 2
+		})
+
+		mu.Lock()
+		liveCaptured := images[len(images)-1]
+		mu.Unlock()
+		if n := countPartialAlphaPixels(liveCaptured); n == 0 {
+			t.Fatal("expected mounted live gpu.View frame to have partial-alpha MSAA edge pixels")
+		}
+		// Compare resting still and live-captured frame when sizes match.
+		if stillImg.Bounds() == liveCaptured.Bounds() {
+			w, h := stillImg.Bounds().Dx(), stillImg.Bounds().Dy()
+			assertImagesClose(t, "mounted still vs live", stillImg, liveCaptured, 3, (w*h)/200)
+		}
+	})
+
+	// 3. Explicit Props.MSAA: 1 disables MSAA; NoGPU defaults to 1 and honors explicit MSAA: 4.
+	t.Run("overrides_and_nogpu_default", func(t *testing.T) {
+		var (
+			mu   sync.Mutex
+			byID = map[string]*image.RGBA{}
+		)
+		prevHook := testOnStillImage
+		testOnStillImage = func(testID string, img *image.RGBA) {
+			mu.Lock()
+			byID[testID] = cloneRGBA(img)
+			mu.Unlock()
+		}
+		t.Cleanup(func() { testOnStillImage = prevHook })
+
+		appGPU := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			return Props{
+				TestID: "msaa1",
+				Scene:  res.Scene,
+				MSAA:   1,
+				Style:  core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+			}
+		}, nsgotest.Size(80, 80))
+		appGPU.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return byID["msaa1"] != nil
+		})
+		mu.Lock()
+		msaa1Img := byID["msaa1"]
+		mu.Unlock()
+		if n := countPartialAlphaPixels(msaa1Img); n != 0 {
+			t.Fatalf("Props{MSAA: 1} produced %d partial-alpha pixels, want 0", n)
+		}
+
+		appNoGPU := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			return core.View{
+				Style: core.Style{Direction: core.Row, Width: core.Pt(160), Height: core.Pt(80)},
+				Children: []core.Node{
+					Props{
+						TestID: "nogpu-default",
+						Scene:  res.Scene,
+						Style:  core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+					},
+					Props{
+						TestID: "nogpu-msaa4",
+						Scene:  res.Scene,
+						MSAA:   4,
+						Style:  core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+					},
+				},
+			}
+		}, nsgotest.Size(160, 80), nsgotest.NoGPU())
+		appNoGPU.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return byID["nogpu-default"] != nil && byID["nogpu-msaa4"] != nil
+		})
+		mu.Lock()
+		nogpuDef := byID["nogpu-default"]
+		nogpu4 := byID["nogpu-msaa4"]
+		mu.Unlock()
+		if n := countPartialAlphaPixels(nogpuDef); n != 0 {
+			t.Fatalf("NoGPU default produced %d partial-alpha pixels, want 0 (MSAA 1)", n)
+		}
+		if n := countPartialAlphaPixels(nogpu4); n == 0 {
+			t.Fatal("NoGPU with explicit MSAA: 4 produced 0 partial-alpha pixels, want > 0")
+		}
+	})
+}
+
+func TestComputeStillSize(t *testing.T) {
+	// Normal 1x and 3x on GPU with 2x pixel ratio.
+	if w, h := computeStillSize(100, 80, 2, 1, true); w != 200 || h != 160 {
+		t.Fatalf("GPU 1x = %dx%d, want 200x160", w, h)
+	}
+	if w, h := computeStillSize(100, 80, 2, 3, true); w != 600 || h != 480 {
+		t.Fatalf("GPU 3x = %dx%d, want 600x480", w, h)
+	}
+	// Clamped to maxStillDimGPU while preserving aspect ratio.
+	if w, h := computeStillSize(500, 250, 2, 3, true); w != maxStillDimGPU || h != maxStillDimGPU/2 {
+		t.Fatalf("GPU clamped = %dx%d, want %dx%d", w, h, maxStillDimGPU, maxStillDimGPU/2)
+	}
+	// CPU uses displayScale and clamps to maxStillDimCPU.
+	if w, h := computeStillSize(100, 100, 2, 3, false); w != 300 || h != 300 {
+		t.Fatalf("CPU 3x = %dx%d, want 300x300", w, h)
+	}
+	if w, h := computeStillSize(400, 200, 2, 3, false); w != maxStillDimCPU || h != maxStillDimCPU/2 {
+		t.Fatalf("CPU clamped = %dx%d, want %dx%d", w, h, maxStillDimCPU, maxStillDimCPU/2)
+	}
+	// Non-positive or non-finite displayScale defaults to 1.
+	for _, bad := range []float32{0, -2, float32(math.NaN()), float32(math.Inf(1))} {
+		if w, h := computeStillSize(100, 100, 1, bad, true); w != 100 || h != 100 {
+			t.Fatalf("bad scale %v = %dx%d, want 100x100", bad, w, h)
+		}
+	}
+}
+
+func TestViewDisplayScaleZoomSettleAndClamping(t *testing.T) {
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	restore := applyLighting(res.Scene, LightingAuto, res.Kind)
+	defer restore()
+
+	bounds, hasBounds, err := res.Scene.Bounds("")
+	if err != nil || !hasBounds {
+		t.Fatalf("bounds: has=%v err=%v", hasBounds, err)
+	}
+	const layoutSize = 32
+
+	var (
+		mu       sync.Mutex
+		renders  []*image.RGBA
+		setScale func(float32)
+	)
+	prevHook := testOnStillImage
+	testOnStillImage = func(testID string, img *image.RGBA) {
+		if testID != "zoom-mv" {
+			return
+		}
+		mu.Lock()
+		renders = append(renders, cloneRGBA(img))
+		mu.Unlock()
+	}
+	t.Cleanup(func() { testOnStillImage = prevHook })
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		scaleSig := core.NewSignal(cx, float32(1.0))
+		setScale = func(s float32) {
+			cx.Post(func() { scaleSig.Set(s) })
+		}
+		return Props{
+			TestID:           "zoom-mv",
+			Scene:            res.Scene,
+			Device:           kiln.DeviceCPU,
+			DisplayScaleFunc: func() float32 { return scaleSig.Get() },
+			Style:            core.Style{Width: core.Pt(layoutSize), Height: core.Pt(layoutSize)},
+		}
+	}, nsgotest.Size(120, 120))
+
+	// 1. Initial still renders at 1x layout size (32x32).
+	app.WaitUntil(15*time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(renders) >= 1
+	})
+	mu.Lock()
+	if got := renders[0].Bounds(); got.Dx() != layoutSize || got.Dy() != layoutSize {
+		mu.Unlock()
+		t.Fatalf("initial still size = %dx%d, want %dx%d", got.Dx(), got.Dy(), layoutSize, layoutSize)
+	}
+	mu.Unlock()
+
+	// 2. Continuously zoom from 1.0 to 3.0 in rapid steps: must keep the old still
+	// and must not queue a render per step while zooming.
+	const steps = 12
+	for i := 1; i <= steps; i++ {
+		s := float32(1.0) + float32(i)*2.0/float32(steps)
+		setScale(s)
+		app.Settle()
+		time.Sleep(15 * time.Millisecond)
+	}
+	app.Settle()
+	mu.Lock()
+	midCount := len(renders)
+	mu.Unlock()
+	if midCount != 1 {
+		t.Fatalf("continuous zoom queued %d renders before settling, want 1 (initial only)", midCount)
+	}
+
+	// 3. Once the scale settles at 300%, exactly one re-render occurs at 3x size (96x96)
+	// matching a direct RenderSceneStill at three times the size.
+	app.WaitUntil(15*time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(renders) >= 2
+	})
+	// Wait a bit longer to make sure no extra queued renders arrive.
+	time.Sleep(scaleSettleDelay + 80*time.Millisecond)
+	app.Settle()
+
+	mu.Lock()
+	afterZoomCount := len(renders)
+	zoomedImg := renders[len(renders)-1]
+	mu.Unlock()
+	if afterZoomCount != 2 {
+		t.Fatalf("continuous zoom produced %d total renders, want 2 (initial + 1 settled)", afterZoomCount)
+	}
+	const want3x = layoutSize * 3
+	if got := zoomedImg.Bounds(); got.Dx() != want3x || got.Dy() != want3x {
+		t.Fatalf("300%% still size = %dx%d, want %dx%d", got.Dx(), got.Dy(), want3x, want3x)
+	}
+
+	cam := FrameBounds(bounds, DefaultAngle)
+	ref3x, _, err := RenderSceneStill(res.Scene, StillOptions{
+		Width:  want3x,
+		Height: want3x,
+		Camera: &cam,
+		Device: kiln.DeviceCPU,
+		MSAA:   1,
+	})
+	if err != nil {
+		t.Fatalf("reference 3x RenderSceneStill: %v", err)
+	}
+	assertImagesClose(t, "300% still vs 3x RenderSceneStill", zoomedImg, ref3x, 0, 0)
+
+	// 4. Zooming out continuously from 3.0 -> 0.5 reuses the sharper 3x still with zero re-renders.
+	for _, s := range []float32{2.5, 2.0, 1.5, 1.0, 0.5} {
+		setScale(s)
+		app.Settle()
+		time.Sleep(15 * time.Millisecond)
+	}
+	time.Sleep(scaleSettleDelay + 120*time.Millisecond)
+	app.Settle()
+	mu.Lock()
+	afterZoomOutCount := len(renders)
+	mu.Unlock()
+	if afterZoomOutCount != 2 {
+		t.Fatalf("zooming out triggered extra renders: got %d total, want 2", afterZoomOutCount)
+	}
+
+	// 5. Zooming past the max dimension clamps to stillMaxDimCPU and zooming further does not re-render.
+	prevMaxCPU := stillMaxDimCPU
+	const testCap = 112
+	stillMaxDimCPU = testCap
+	t.Cleanup(func() { stillMaxDimCPU = prevMaxCPU })
+
+	setScale(10.0)
+	app.Settle()
+	app.WaitUntil(15*time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(renders) >= 3
+	})
+	mu.Lock()
+	clampedImg := renders[len(renders)-1]
+	mu.Unlock()
+	if got := clampedImg.Bounds(); got.Dx() != testCap || got.Dy() != testCap {
+		t.Fatalf("clamped still size = %dx%d, want %dx%d", got.Dx(), got.Dy(), testCap, testCap)
+	}
+	setScale(20.0)
+	app.Settle()
+	time.Sleep(scaleSettleDelay + 120*time.Millisecond)
+	app.Settle()
+	mu.Lock()
+	afterClampCount := len(renders)
+	mu.Unlock()
+	if afterClampCount != 3 {
+		t.Fatalf("zooming past max clamp triggered extra renders: got %d total, want 3", afterClampCount)
 	}
 }
 
@@ -333,10 +689,10 @@ func TestViewAtRestHoldsNoGPUSurface(t *testing.T) {
 		cards := make([]core.Node, 0, count)
 		for i := range count {
 			cards = append(cards, Props{
-				TestID: fmt.Sprintf("model-%d", i),
-				Scene:  res.Scene,
-				Device: kiln.DeviceCPU,
-				Style:  core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+				TestID:       fmt.Sprintf("model-%d", i),
+				Scene:        res.Scene,
+				DisplayScale: 1.5,
+				Style:        core.Style{Width: core.Pt(64), Height: core.Pt(64)},
 			})
 		}
 		return core.View{
@@ -619,4 +975,77 @@ func countOpaquePixels(img *image.RGBA) int {
 		}
 	}
 	return n
+}
+
+func countPartialAlphaPixels(img *image.RGBA) int {
+	if img == nil {
+		return 0
+	}
+	n := 0
+	for i := 3; i < len(img.Pix); i += 4 {
+		a := img.Pix[i]
+		if a > 0 && a < 255 {
+			n++
+		}
+	}
+	return n
+}
+
+func assertPremultipliedRGBA(t *testing.T, label string, img *image.RGBA) {
+	t.Helper()
+	if img == nil {
+		t.Fatalf("%s: nil image", label)
+	}
+	for i := 0; i+3 < len(img.Pix); i += 4 {
+		r, g, b, a := img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3]
+		if r > a || g > a || b > a {
+			t.Fatalf("%s: non-premultiplied pixel at byte %d: (%d,%d,%d,%d)", label, i, r, g, b, a)
+		}
+	}
+}
+
+func assertImagesClose(t *testing.T, label string, a, b *image.RGBA, maxChanDiff, maxDiffPixels int) {
+	t.Helper()
+	if a == nil || b == nil {
+		t.Fatalf("%s: nil image", label)
+	}
+	if a.Bounds().Dx() != b.Bounds().Dx() || a.Bounds().Dy() != b.Bounds().Dy() {
+		t.Fatalf("%s: bounds mismatch %v vs %v", label, a.Bounds(), b.Bounds())
+	}
+	w, h := a.Bounds().Dx(), a.Bounds().Dy()
+	var diffPixels, maxDiff int
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			ao := a.PixOffset(a.Bounds().Min.X+x, a.Bounds().Min.Y+y)
+			bo := b.PixOffset(b.Bounds().Min.X+x, b.Bounds().Min.Y+y)
+			pixDiff := 0
+			for c := 0; c < 4; c++ {
+				d := int(a.Pix[ao+c]) - int(b.Pix[bo+c])
+				if d < 0 {
+					d = -d
+				}
+				if d > pixDiff {
+					pixDiff = d
+				}
+			}
+			if pixDiff > maxDiff {
+				maxDiff = pixDiff
+			}
+			if pixDiff > maxChanDiff {
+				diffPixels++
+			}
+		}
+	}
+	if diffPixels > maxDiffPixels {
+		t.Fatalf("%s: %d/%d pixels differ by >%d (maxDiff=%d, allowed=%d)", label, diffPixels, w*h, maxChanDiff, maxDiff, maxDiffPixels)
+	}
+}
+
+func cloneRGBA(src *image.RGBA) *image.RGBA {
+	if src == nil {
+		return nil
+	}
+	dst := image.NewRGBA(src.Rect)
+	copy(dst.Pix, src.Pix)
+	return dst
 }

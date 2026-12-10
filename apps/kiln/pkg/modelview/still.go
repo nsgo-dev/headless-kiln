@@ -17,6 +17,8 @@ import (
 const (
 	maxStillDimGPU = 2048
 	maxStillDimCPU = 768
+	defaultGPUMSAA = 4
+	defaultCPUMSAA = 1
 )
 
 // StillOptions configures RenderStill and RenderSceneStill.
@@ -58,7 +60,10 @@ type StillOptions struct {
 
 	// Device selects kiln.DeviceAuto (default), kiln.DeviceGPU, or kiln.DeviceCPU.
 	Device string
-	// MSAA overrides the multisample count (0 uses 1 to match live gpu.View).
+	// MSAA overrides the multisample antialiasing sample count (1 or 4).
+	// Zero (the default) uses 4 when rendering on a hardware GPU (falling back to
+	// 1 for scenes that require single-sampled rendering such as SSR, depth of
+	// field, or fog volumes) and 1 on CPU software rendering.
 	MSAA int
 }
 
@@ -276,8 +281,8 @@ func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConf
 		wantDevice = kiln.DeviceAuto
 	}
 	wantMSAA := cfg.MSAA
-	if wantMSAA <= 0 {
-		wantMSAA = 1
+	if wantMSAA < 0 {
+		wantMSAA = 0
 	}
 	if s.session == nil ||
 		s.sessW != w ||
@@ -288,15 +293,7 @@ func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConf
 		s.sessDevice != wantDevice ||
 		s.sessMSAA != wantMSAA {
 		s.closeSession()
-		sess, err := kiln.NewSession(s.scene, kiln.SessionOptions{
-			Width:       w,
-			Height:      h,
-			Transparent: wantTransp,
-			MSAA:        wantMSAA,
-			FXAA:        kiln.FXAAOff,
-			Shading:     wantShading,
-			Device:      wantDevice,
-		})
+		sess, err := s.openSession(w, h, wantShading, wantTransp, wantDevice, wantMSAA, cfg.Shading)
 		if err != nil {
 			return nil, kiln.DeviceInfo{}, err
 		}
@@ -345,6 +342,74 @@ func (s *stillSession) Close() error {
 	s.scene = nil
 	s.gridLines = nil
 	return nil
+}
+
+func (s *stillSession) openSession(w, h int, wantShading string, wantTransp bool, wantDevice string, wantMSAA int, shading Shading) (*kiln.Session, error) {
+	open := func(dev string, msaa int) (*kiln.Session, error) {
+		return kiln.NewSession(s.scene, kiln.SessionOptions{
+			Width:       w,
+			Height:      h,
+			Transparent: wantTransp,
+			MSAA:        msaa,
+			FXAA:        kiln.FXAAOff,
+			Shading:     wantShading,
+			Device:      dev,
+		})
+	}
+	if wantMSAA > 0 {
+		return open(wantDevice, wantMSAA)
+	}
+	// Auto MSAA (0): default to 4x on a hardware GPU and 1x on CPU software
+	// rendering (where 4x MSAA adds substantial frame time), dropping to 1x for
+	// scenes that require single-sampled rendering (SSR, DOF, or fog volumes).
+	if wantDevice == kiln.DeviceCPU || sceneRequiresSingleSample(s.scene, shading) {
+		return open(wantDevice, defaultCPUMSAA)
+	}
+	if wantDevice == kiln.DeviceGPU {
+		return open(kiln.DeviceGPU, defaultGPUMSAA)
+	}
+	// DeviceAuto: try the hardware GPU with 4x MSAA first so GPU stills are
+	// antialiased by default without paying CPU 4x MSAA cost on fallback.
+	sess, err := open(kiln.DeviceGPU, defaultGPUMSAA)
+	if err == nil && sess.Device().Device == kiln.DeviceGPU {
+		return sess, nil
+	}
+	if sess != nil {
+		_ = sess.Close()
+	}
+	return open(kiln.DeviceAuto, defaultCPUMSAA)
+}
+
+func sceneRequiresSingleSample(sc *kiln.Scene, shading Shading) bool {
+	if sc == nil || sc.Built() == nil {
+		return false
+	}
+	if normalizeShading(shading) != ShadingLit {
+		return false
+	}
+	b := sc.Built()
+	if b.Environment.HasSSR || len(b.FogVolumes) > 0 || len(b.SmokeDomains) > 0 {
+		return true
+	}
+	for _, c := range b.Cameras {
+		if _, ok := c.DepthOfField(nil, 1); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveViewMSAA(requested int, useGPU bool, sc *kiln.Scene, shading Shading) int {
+	if requested > 0 {
+		if requested == 1 {
+			return 1
+		}
+		return defaultGPUMSAA
+	}
+	if !useGPU || sceneRequiresSingleSample(sc, shading) {
+		return defaultCPUMSAA
+	}
+	return defaultGPUMSAA
 }
 
 // compositeOverSolid composites premultiplied RGBA pixels in dst over solid color bg.

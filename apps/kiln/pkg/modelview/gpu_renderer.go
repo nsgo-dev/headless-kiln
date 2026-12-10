@@ -75,6 +75,9 @@ func newGPURenderer(dev *gpu.Device, built *scenemodel.Built, sampleCount int) (
 	if err != nil {
 		return nil, fmt.Errorf("modelview: create scene renderer: %w", err)
 	}
+	if resolved := sr.SampleCount(); resolved > 0 {
+		sampleCount = resolved
+	}
 	bounds, hasBounds := built.WorldBounds()
 	lines, err := newGPULineOverlay(dev, bounds, hasBounds, sampleCount)
 	if err != nil {
