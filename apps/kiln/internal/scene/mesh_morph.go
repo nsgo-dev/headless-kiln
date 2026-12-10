@@ -21,7 +21,7 @@ type morphPart struct {
 	targets []scenemodel.MorphTarget
 }
 
-// captureMorphs reads back d's morph targets, nil when d has none or a part's targets no longer match its vertices, as after a modifier that dropped them. scenemodel has no getter for a part's target deltas, so each target is evaluated alone through Drawable.PosedMesh, with the skin set aside so the result stays in the part's bind space, and its delta is the evaluated shape minus the base; the evaluation is exact for positions and gives renormalized normals, whose difference re-adds to the same direction.
+// captureMorphs reads back d's morph targets, nil when d has none or a part's targets no longer match its vertices, as after a modifier that dropped them. scenemodel has no getter for a part's target deltas (https://github.com/nsgo-dev/nsgo-game/issues/3881), so each target is evaluated alone through Drawable.PosedMesh, with the skin set aside so the result stays in the part's bind space, and its delta is the evaluated shape minus the base; the evaluation is exact for positions and gives renormalized normals, whose difference re-adds to the same direction.
 func captureMorphs(d *scenemodel.Drawable) *morphCapture {
 	names := d.MorphTargetNames()
 	if len(names) == 0 {
