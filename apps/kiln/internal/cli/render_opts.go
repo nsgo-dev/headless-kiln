@@ -33,6 +33,8 @@ const (
 
 // outputFlags holds the render-output flags shared by kiln render and kiln frames (but not check or inspect).
 type outputFlags struct {
+	// seedModel is whether -seed also seeds the sculpt or assembly input (kiln render), so the raster renderer takes it too.
+	seedModel      bool
 	transparent    bool
 	format         string
 	shading        string
@@ -208,7 +210,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	switch o.renderer {
 	case rendererRaster:
 		for _, name := range []string{"spp", "bounces", "seed", "denoise"} {
-			if set[name] {
+			if set[name] && (name != "seed" || !o.seedModel) {
 				return usagef("-%s needs -renderer pathtrace", name)
 			}
 		}

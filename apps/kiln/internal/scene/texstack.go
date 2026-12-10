@@ -270,7 +270,7 @@ func (l *texLayer) writes() bool {
 // ParseTexture strictly decodes and validates a *.texture.yaml document.
 func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
 	var doc TextureDoc
-	if ds := decodeStrict(path, "texture", data, &doc); ds != nil {
+	if ds := decodeStrict(path, "texture", data, &doc, nil); ds != nil {
 		return nil, ds
 	}
 	var root yaml.Node

@@ -11,13 +11,13 @@ const SchemaDraft = "https://json-schema.org/draft/2020-12/schema"
 
 // JSONSchema returns the format's JSON Schema (draft 2020-12) as indented JSON: the root object inline, every other object under $defs. Arithmetic expressions are strings; the schema checks keys, types and enums, while ranges and cross-key rules stay with kiln's diagnostics.
 func JSONSchema(f *Format) ([]byte, error) {
-	root := objectSchema(f.Root)
+	root := objectSchema(f.Root, f.Exprs)
 	root["$schema"] = SchemaDraft
 	root["$id"] = "https://kiln.nsgo.dev/schema/" + f.Name + ".json"
 	root["title"] = f.Title
 	defs := map[string]any{}
 	for _, o := range f.Objects()[1:] {
-		defs[o.Name] = objectSchema(o)
+		defs[o.Name] = objectSchema(o, f.Exprs)
 	}
 	if len(defs) > 0 {
 		root["$defs"] = defs
@@ -29,7 +29,8 @@ func JSONSchema(f *Format) ([]byte, error) {
 	return append(out, '\n'), nil
 }
 
-func objectSchema(o *Object) map[string]any {
+// objectSchema is o's schema; with exprs every number and integer also takes an expression string.
+func objectSchema(o *Object, exprs bool) map[string]any {
 	props := map[string]any{}
 	var req []string
 	for _, fd := range o.Fields {
@@ -37,7 +38,7 @@ func objectSchema(o *Object) map[string]any {
 		if fd.Name == o.Tag && len(o.Variants) > 0 && t.Kind == KString && t.Enum == nil {
 			t = Enum(o.VariantNames()...)
 		}
-		s := typeSchema(t)
+		s := typeSchema(t, exprs)
 		if d := fieldDescription(fd); d != "" {
 			s["description"] = d
 		}
@@ -111,7 +112,7 @@ func defaultValue(s string) any {
 	return s
 }
 
-func typeSchema(t *Type) map[string]any {
+func typeSchema(t *Type, exprs bool) map[string]any {
 	switch t.Kind {
 	case KString:
 		s := map[string]any{"type": "string"}
@@ -120,15 +121,21 @@ func typeSchema(t *Type) map[string]any {
 		}
 		return s
 	case KNumber:
+		if exprs {
+			return map[string]any{"type": []string{"number", "string"}}
+		}
 		return map[string]any{"type": "number"}
 	case KInteger:
+		if exprs {
+			return map[string]any{"type": []string{"integer", "string"}}
+		}
 		return map[string]any{"type": "integer"}
 	case KBool:
 		return map[string]any{"type": "boolean"}
 	case KExpr:
 		return map[string]any{"type": []string{"number", "string"}}
 	case KList:
-		s := map[string]any{"type": "array", "items": typeSchema(t.Elem)}
+		s := map[string]any{"type": "array", "items": typeSchema(t.Elem, exprs)}
 		if t.Len > 0 {
 			s["minItems"], s["maxItems"] = t.Len, t.Len
 		}
@@ -136,17 +143,17 @@ func typeSchema(t *Type) map[string]any {
 	case KTuple:
 		items := make([]any, len(t.Items))
 		for i, it := range t.Items {
-			items[i] = typeSchema(it)
+			items[i] = typeSchema(it, exprs)
 		}
 		return map[string]any{"type": "array", "prefixItems": items, "items": false, "minItems": len(t.Items)}
 	case KMap:
-		return map[string]any{"type": "object", "additionalProperties": typeSchema(t.Elem)}
+		return map[string]any{"type": "object", "additionalProperties": typeSchema(t.Elem, exprs)}
 	case KObject:
 		return map[string]any{"$ref": "#/$defs/" + t.Obj.Name}
 	case KAnyOf:
 		alts := make([]any, len(t.Alts))
 		for i, a := range t.Alts {
-			alts[i] = typeSchema(a)
+			alts[i] = typeSchema(a, exprs)
 		}
 		return map[string]any{"anyOf": alts}
 	}

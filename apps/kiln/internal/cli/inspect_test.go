@@ -310,7 +310,7 @@ func TestCheckStable(t *testing.T) {
 }
 
 func TestCheckUsageErrors(t *testing.T) {
-	for _, args := range [][]string{{}, {spinScene, spinScene}, {spinScene, "-t", "1"}, {spinScene, "-ss", "4"}} {
+	for _, args := range [][]string{{}, {spinScene, "-t", "1"}, {spinScene, "-ss", "4"}} {
 		code, stdout, stderr := runCapture(t, append([]string{"check"}, args...)...)
 		if code != ExitUsage || stdout != "" {
 			t.Errorf("check %v: exit %d, stdout %q, stderr:\n%s", args, code, stdout, stderr)

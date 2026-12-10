@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/expr"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 )
 
@@ -20,9 +21,9 @@ var (
 	anchorNames       = []string{"min", "center", "max"}
 	patternKinds      = []string{"linear", "radial", "grid", "points"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
-	// exprFuncs and exprConsts are the functions and constants of numeric expressions (expr.go).
-	exprFuncs  = []string{"sin", "cos", "tan", "asin", "acos", "atan", "atan2", "sqrt", "abs", "floor", "ceil", "round", "deg", "rad", "pow", "hypot", "clamp", "min", "max"}
-	exprConsts = []string{"pi", "tau", "e"}
+	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
+	exprFuncs  = expr.Funcs
+	exprConsts = expr.Consts
 )
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).

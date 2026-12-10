@@ -205,6 +205,8 @@ type Format struct {
 	// Notes are the conventions the reference states before the keys, one line each.
 	Notes []string
 	Root  *Object
+	// Exprs is whether every number and integer also takes an arithmetic expression string, as in sculpt and assembly files.
+	Exprs bool
 	// Example is a minimal valid file.
 	Example string
 }

@@ -32,8 +32,8 @@ var inspectCommand = &command{
 // checkCommand runs every check that needs no rendering and reports only the findings.
 var checkCommand = &command{
 	name:    "check",
-	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>",
-	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances, walls and budget, and print the findings; exit 1 on any error",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | directory>...",
+	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances, walls and budget, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error",
 	define:  defineCheck,
 }
 
@@ -161,7 +161,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(args) != 1 {
 			return usagef("inspect takes one scene or model file, got %d arguments", len(args))
 		}
-		if err := requireCADForParams(sf.params, args[0]); err != nil {
+		if err := requireModelVars(sf.vars, args[0]); err != nil {
 			return err
 		}
 		if scene.IsScene2DFile(args[0]) {
@@ -406,18 +406,12 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	sf.defineCheck(fs)
 	var pf printFlags
 	pf.define(fs, &sf)
-	return func(args []string) error {
-		if err := c.validate(fs); err != nil {
+	checkOne := func(a *app, path string) error {
+		if err := requireModelVars(sf.vars, path); err != nil {
 			return err
 		}
-		if len(args) != 1 {
-			return usagef("check takes one scene or model file, got %d arguments", len(args))
-		}
-		if err := requireCADForParams(sf.params, args[0]); err != nil {
-			return err
-		}
-		if scene.IsScene2DFile(args[0]) {
-			return check2D(a, fs, c, args[0])
+		if scene.IsScene2DFile(path) {
+			return check2D(a, fs, c, path)
 		}
 		if _, err := sf.validate(); err != nil {
 			return err
@@ -458,13 +452,13 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if requireGrounded {
 			bOpts.RequireGrounded = true
 		}
-		if isModelFile(args[0]) {
-			return checkModel(a, fs, c, args[0], sf, ps, bOpts, colliderTol)
+		if isModelFile(path) {
+			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol)
 		}
 		if animContacts && c.anim == "" {
 			return usagef("-anim-contacts needs -anim, the cutscene to sweep")
 		}
-		scenePath := args[0]
+		scenePath := path
 		in, err := loadRenderInputs(scenePath, c)
 		if err != nil {
 			return err
@@ -499,6 +493,19 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			diag.Sort(doc.Diagnostics)
 		}
 		return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
+	}
+	return func(args []string) error {
+		if err := c.validate(fs); err != nil {
+			return err
+		}
+		files, many, err := checkFiles(args)
+		if err != nil {
+			return err
+		}
+		if !many {
+			return checkOne(a, files[0])
+		}
+		return checkMany(a, c, files, checkOne)
 	}
 }
 

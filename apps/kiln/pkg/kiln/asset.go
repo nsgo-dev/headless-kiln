@@ -130,7 +130,7 @@ func LoadAsset(assetPath string, opts AssetOptions) (*Scene, []Diagnostic, error
 		})
 
 	case AssetSculpt:
-		sc, ds, err := loadSculptAsset(assetPath, scene.AssemblyPart{})
+		sc, ds, err := loadSculptAsset(assetPath, scene.AssemblyPart{}, scene.Vars{})
 		if err != nil {
 			diag.Sort(ds)
 			return nil, fromInternalDiags(ds), err
@@ -197,12 +197,12 @@ func LoadAsset(assetPath string, opts AssetOptions) (*Scene, []Diagnostic, error
 	}
 }
 
-func loadSculptAsset(srcPath string, part scene.AssemblyPart) (*scene.Scene, []diag.Diagnostic, error) {
+func loadSculptAsset(srcPath string, part scene.AssemblyPart, vars scene.Vars) (*scene.Scene, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(srcPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	sdoc, sdiags := scene.ParseSculpt(srcPath, raw)
+	sdoc, sdiags := scene.ParseSculptVars(srcPath, raw, vars)
 	if len(sdiags) > 0 && diag.HasErrors(sdiags) {
 		return nil, sdiags, nil
 	}
@@ -420,7 +420,7 @@ func loadAssemblyAsset(inPath string) (*scene.Scene, []diag.Diagnostic, error) {
 		switch {
 		case part.Sculpt != "":
 			srcRel = part.Sculpt
-			sc, pdiags, err = loadSculptAsset(resolvePartPath(part.Sculpt), part)
+			sc, pdiags, err = loadSculptAsset(resolvePartPath(part.Sculpt), part, scene.Vars{Params: part.Params, Seed: asmDoc.Seed, File: inPath, Field: fmt.Sprintf("parts[%d].params", i)})
 		case part.CAD != "":
 			srcRel = part.CAD
 			sc, pdiags, err = loadCADAsset(resolvePartPath(part.CAD), part.Params, inPath, fmt.Sprintf("parts[%d].params", i))

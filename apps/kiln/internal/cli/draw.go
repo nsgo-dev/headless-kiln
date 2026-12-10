@@ -50,7 +50,7 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("draw takes one file, got %d arguments", len(args))
 		}
 		path := args[0]
-		if err := requireCADForParams(*params, path); err != nil {
+		if err := requireModelVars(modelVars{params: *params}, path); err != nil {
 			return err
 		}
 		unitName, metres, err := modelUnits(path)
@@ -124,7 +124,7 @@ func defineDraw(a *app, fs *flag.FlagSet) func(args []string) error {
 // loadDrawInput builds any file kiln draws into a scene of its geometry. The scene is nil when a diagnostic is an error.
 func loadDrawInput(path string, params paramFlag) (*scene.Scene, []diag.Diagnostic, error) {
 	if isModelFile(path) {
-		sc, ds, _, err := loadModelFile(path, params)
+		sc, ds, _, err := loadModelFile(path, modelVars{params: params})
 		return sc, ds, err
 	}
 	if scene.IsScene2DFile(path) {

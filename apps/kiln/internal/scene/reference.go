@@ -61,7 +61,7 @@ var referenceHexRE = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // ParseReference decodes a *.reference.yaml document strictly: an unknown or misspelt key, a value of the wrong type and a version other than ReferenceVersion are schema errors, and a view that is not orthographic, a scale that is not positive, a rectangle or anchor of the wrong length, a missing image and a view listed twice are reference-invalid errors, each on its line. Whether the image exists and the rectangle lies inside it is checked when the image is read (ReferenceDiagnostic).
 func ParseReference(file string, data []byte) (*ReferenceDoc, []diag.Diagnostic) {
 	var doc ReferenceDoc
-	if ds := decodeStrict(file, "", data, &doc); ds != nil {
+	if ds := decodeStrict(file, "", data, &doc, nil); ds != nil {
 		return nil, ds
 	}
 	if doc.Version != ReferenceVersion {

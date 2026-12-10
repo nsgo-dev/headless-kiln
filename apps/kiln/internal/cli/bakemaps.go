@@ -65,7 +65,7 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 		return sc, ds, cadStem(inPath), err
 
 	case isSculptFile(inPath):
-		cs, ds, err := compileSculptFile(inPath)
+		cs, ds, err := compileSculptFile(inPath, scene.Vars{})
 		if cs == nil {
 			return nil, ds, sculptStem(inPath), err
 		}

@@ -31,7 +31,10 @@ var sculptCommand = &command{
 type sculptResult struct {
 	result
 	Input string `json:"input"`
-	File  string `json:"file,omitempty"`
+	// Params and Seed are the file's params and seed the mesh was built with, after -param and -seed.
+	Params map[string]float64 `json:"params,omitempty"`
+	Seed   int64              `json:"seed,omitempty"`
+	File   string             `json:"file,omitempty"`
 	// Sidecars are the files an .obj output references, written beside it: its material library and base colour maps.
 	Sidecars []string `json:"sidecars,omitempty"`
 	Format   string   `json:"format,omitempty"`
@@ -109,7 +112,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 		pose          string
 		previewShape  string
+		vars          modelVars
 	)
+	fs.Var(&vars.params, "param", paramUsage)
+	fs.Var(&vars.seed, "seed", seedUsage)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
@@ -142,6 +148,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			unwrapUV: unwrapUV, center: center, ground: ground, normalizeSize: normalizeSize,
 			colorTexture: colorTexture, normalMap: normalMap, aoMap: aoMap, ormMap: ormMap,
 			aoRadius: aoRadius, aoStrength: aoStrength, pose: pose, previewShape: previewShape,
+			vars: vars.sceneVars(),
 		}
 		if err := opts.validate(); err != nil {
 			return err
