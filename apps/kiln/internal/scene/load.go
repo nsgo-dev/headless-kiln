@@ -62,7 +62,7 @@ type Scene struct {
 	// fsys is the filesystem backing Assets, rooted at Dir (or LoadOptions.FS when set).
 	fsys fs.FS
 
-	// MaterialNames names the materials Kiln built itself, by MaterialID: a CAD file's and a sculpt's own names, which NameGLBMaterials writes into an exported .glb in place of NSGo Game's "material_<id>".
+	// MaterialNames names the materials Kiln built itself, by MaterialID: a CAD file's and a sculpt's own names, which NameMaterials gives the parts before a .glb export in place of NSGo Game's "material_<id>".
 	MaterialNames map[uint32]string
 
 	// sculptShellCarrier is whether the vertex colours of a sculpt built by BuildSculptShellScene still carry its surface tags, and sculptShellTags, once PaintSculpt has taken them out, each part's tags, one per vertex (sculpt_shell.go).

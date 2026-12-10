@@ -199,6 +199,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
+			scene.NameMaterials(sc.Built, sc.MaterialNames)
 			if scene.NeedsFullGLBExport(sc.Built) {
 				// The same exporter as kiln export for skins and PBR maps; see scene.NeedsFullGLBExport.
 				if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
@@ -210,9 +211,6 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 				outBytes = buf.Bytes()
-			}
-			if outBytes, err = scene.NameGLBMaterials(outBytes, sc.MaterialNames); err != nil {
-				return err
 			}
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)

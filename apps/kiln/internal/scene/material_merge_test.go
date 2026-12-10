@@ -68,8 +68,8 @@ func TestMergeSculptMaterials(t *testing.T) {
 	}
 }
 
-// TestNameGLBMaterials checks that the exporter's "material_<id>" names become the given names, a repeated name taking a ".001" suffix, and that a material without a given name keeps its own.
-func TestNameGLBMaterials(t *testing.T) {
+// TestNameMaterials checks that the given names replace the exporter's "material_<id>", a repeated name taking a ".001" suffix, and that a material without a given name keeps its own.
+func TestNameMaterials(t *testing.T) {
 	tri := scenemodel.Part{}
 	tri.Mesh.Positions = []math3d.Vec3{{}, {X: 1}, {Y: 1}}
 	tri.Mesh.Indices = []uint32{0, 1, 2}
@@ -77,11 +77,8 @@ func TestNameGLBMaterials(t *testing.T) {
 	for i := range sc.Built.Drawables[0].Parts {
 		sc.Built.Drawables[0].Parts[i].Material.BaseColor = math3d.Vec4{X: float32(i) / 3, W: 1}
 	}
-	glb, err := EncodeGLBFull(sc.Built, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	named, err := NameGLBMaterials(glb, map[uint32]string{1: "brass", 2: "brass"})
+	NameMaterials(sc.Built, map[uint32]string{1: "brass", 2: "brass"})
+	named, err := EncodeGLBFull(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +97,5 @@ func TestNameGLBMaterials(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{"brass", "brass.001", "material_3"}) {
 		t.Errorf("names = %v, want [brass brass.001 material_3]", names)
-	}
-	if int(binary.LittleEndian.Uint32(named[8:12])) != len(named) {
-		t.Errorf("header length %d, file %d bytes", binary.LittleEndian.Uint32(named[8:12]), len(named))
 	}
 }

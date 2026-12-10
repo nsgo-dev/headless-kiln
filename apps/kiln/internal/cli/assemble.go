@@ -293,10 +293,8 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		var outBytes []byte
 		var sidecars []scene.MeshFile
 		if format == "glb" {
+			scene.NameMaterials(mergedSc.Built, mergedSc.MaterialNames)
 			if outBytes, err = scene.EncodeGLBFull(mergedSc.Built, nil); err != nil {
-				return err
-			}
-			if outBytes, err = scene.NameGLBMaterials(outBytes, mergedSc.MaterialNames); err != nil {
 				return err
 			}
 		} else {
