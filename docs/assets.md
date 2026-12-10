@@ -53,6 +53,8 @@ The `hdr` sky reads Radiance `.hdr` and scanline OpenEXR `.exr`, so ambientCG's 
 
 By default search and `get` keep CC0, public domain, CC-BY and CC-BY-SA. `-license cc0,cc-by` narrows that to the families named. NonCommercial and NoDerivatives licences appear in search only with `-include-nc-nd` or when `-license` names them, and `get` downloads them only with `-include-nc-nd`, with a warning. CC-BY and CC-BY-SA require credit: use the `attribution` line from `kiln-asset.yaml`.
 
+`get` also writes the credit into NSGo Game's import sidecar beside every file of the asset, `kiln-asset.yaml` included: the author (the library when the asset names none), SPDX licence, page as `source` and the attribution line as `notice`. `go tool game release` and `go tool game credits` read it, however the game lists the files. A credit already in a sidecar is kept, and a licence that is not an SPDX expression is a warning instead. `-json` lists the sidecars under `credits`.
+
 ## API keys
 
 ```sh

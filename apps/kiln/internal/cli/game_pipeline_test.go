@@ -112,8 +112,8 @@ func TestLODChainBudgetRootMotionAndSpriteCLI(t *testing.T) {
 	}
 	var mr meshResult
 	decodeOne(t, stLOD, &mr)
-	if len(mr.LODs) != 3 || mr.LODManifest == "" {
-		t.Fatalf("expected 3 LOD levels and manifest: %+v", mr)
+	if len(mr.LODs) != 3 || mr.ImportSidecar == "" {
+		t.Fatalf("expected 3 LOD levels and an import sidecar: %+v", mr)
 	}
 	if mr.LODs[0].Triangles <= mr.LODs[1].Triangles || mr.LODs[1].Triangles < mr.LODs[2].Triangles || mr.LODs[2].Triangles == 0 {
 		t.Errorf("unexpected LOD triangle progression: %+v", mr.LODs)
@@ -123,8 +123,8 @@ func TestLODChainBudgetRootMotionAndSpriteCLI(t *testing.T) {
 			t.Errorf("missing LOD file %q: %v", lv.File, err)
 		}
 	}
-	if _, err := os.Stat(mr.LODManifest); err != nil {
-		t.Errorf("missing lods.json manifest %q: %v", mr.LODManifest, err)
+	if _, err := os.Stat(mr.ImportSidecar); err != nil {
+		t.Errorf("missing import sidecar %q: %v", mr.ImportSidecar, err)
 	}
 
 	// 2. Budget failure checks: -max-tris, -require-grounded, -require-watertight.

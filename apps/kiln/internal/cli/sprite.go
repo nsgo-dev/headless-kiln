@@ -100,6 +100,8 @@ type spriteResult struct {
 	PixelSHA256 string `json:"pixelSha256,omitempty"`
 	// AtlasFormat is the atlas JSON's format: kiln, or texturepacker (JSON Hash with Aseprite frame tags).
 	AtlasFormat string `json:"atlasFormat"`
+	// ImportSidecar is the NSGo Game import sidecar written beside a -pixel-art sheet.
+	ImportSidecar string `json:"importSidecar,omitempty"`
 	// Palette is the -pixel-art palette, #rrggbb.
 	Palette []string `json:"palette,omitempty"`
 	// Workers is how many cells rendered at once, each on its own copy of the scene (1 when the scene's rendering depends on the frames before, or with -workers 1).
@@ -507,6 +509,11 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := writePNGFile(out, sheet); err != nil {
 			return err
 		}
+		if pa != nil {
+			if doc.ImportSidecar, err = writePixelArtSidecar(out, &atlas); err != nil {
+				return err
+			}
+		}
 		var atlasBytes []byte
 		if atlasFormat == "texturepacker" {
 			atlasBytes, err = texturePackerAtlas(&atlas)
@@ -533,6 +540,9 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%dx%d, %d dirs x %d frames)\n%s\n", out, atlas.Width, atlas.Height, dirs, framesPerDir, atlasPath)
+			if doc.ImportSidecar != "" {
+				fmt.Fprintln(a.stdout, doc.ImportSidecar)
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

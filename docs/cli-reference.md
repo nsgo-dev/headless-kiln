@@ -403,7 +403,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] (needs -material-preset) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lods ratios` |  | optional comma-separated triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) to emit a LOD chain sharing the baked PBR atlas + lods.json manifest |
+| `-lods ratios` |  | comma-separated, decreasing triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as \<node>\_LOD\<n> nodes that share the baked atlas, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds |
 | `-low file` |  | explicit low-poly target mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
 | `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
@@ -412,7 +412,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-material-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -material-preset) |
 | `-material-seed seed` |  | procedural material random seed (needs -material-preset) |
 | `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
-| `-o file` |  | output baked .glb file (default out/\<name>-baked.glb), or directory/prefix when -lods is set |
+| `-o file` |  | output baked .glb file (default out/\<name>-baked.glb, or out/\<name>-baked-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-preview file` |  | optional studio PBR preview PNG file rendered from the baked low-poly mesh |
 | `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..2048) |
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
@@ -478,12 +478,12 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) (excludes -target-tris and -lods) |
 | `-ground` |  | shift world-space geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lods ratios` |  | comma-separated triangle ratios in (0, 1\] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris |
+| `-lods ratios` |  | comma-separated, decreasing triangle ratios in (0, 1\] of a LOD chain (e.g. 1.0,0.5,0.25,0.1): a .glb holds every level as \<node>\_LOD\<n> nodes sharing one copy of the textures, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
 | `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map |
 | `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb), or output directory/prefix when -lods is set |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
 | `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts |
 | `-smooth N` |  | Taubin volume-preserving smoothing iterations N (0-50) for organic rounding |

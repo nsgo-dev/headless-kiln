@@ -10,10 +10,14 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nsgo-dev/game/pkg/project"
+	"github.com/nsgo-dev/game/pkg/tooling/credits"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets/assetstest"
@@ -212,9 +216,37 @@ func TestAssetsGetConvertsGLTFToGLB(t *testing.T) {
 	if b, err := os.ReadFile(got.Model); err != nil || !bytes.HasPrefix(b, []byte("glTF")) {
 		t.Errorf("not a .glb: %v", err)
 	}
+	assertAssetCredited(t, got, "chair")
+	keptDir := filepath.Join(t.TempDir(), "gltf")
 	var kept assetsGetResult
-	if code := r.runJSON(&kept, "get", "polyhaven:ArmChair_01", "-o", filepath.Join(t.TempDir(), "gltf"), "-format", "gltf"); code != ExitOK || filepath.Ext(kept.Model) != ".gltf" {
+	if code := r.runJSON(&kept, "get", "polyhaven:ArmChair_01", "-o", keptDir, "-format", "gltf"); code != ExitOK || filepath.Ext(kept.Model) != ".gltf" {
 		t.Errorf("-format gltf: %d %+v", code, kept)
+	}
+	assertAssetCredited(t, kept, "gltf")
+}
+
+// assertAssetCredited checks, with NSGo Game's own credits.Collect that go tool game release runs, that every file of the asset get downloaded into got.Dir has a credit naming its author, licence and page, both as a model target and as a folder the asset manifest lists.
+func assertAssetCredited(t *testing.T, got assetsGetResult, folder string) {
+	t.Helper()
+	if len(got.Credits) != len(got.Files)+1 {
+		t.Errorf("%d credit sidecars for %d files and kiln-asset.yaml", len(got.Credits), len(got.Files))
+	}
+	root := filepath.Dir(got.Dir)
+	model := path.Join(folder, filepath.Base(got.Model))
+	entries, err := credits.Collect(root, &project.Assets{
+		Models:   []project.ModelTarget{{In: model, Out: "out/model.glb"}},
+		Manifest: &project.ManifestTarget{In: folder, Out: "out/assets.go"},
+	})
+	if err != nil {
+		t.Fatalf("credits.Collect: %v", err)
+	}
+	for _, e := range entries {
+		if e.Credit.Author != got.Asset.Author || e.Credit.License != got.Asset.License || e.Credit.Source != got.Asset.Page || e.Credit.Notice != got.Asset.Attribution {
+			t.Errorf("%s credit %+v, want %s, %s, %s and the attribution line", e.Asset, e.Credit, got.Asset.Author, got.Asset.License, got.Asset.Page)
+		}
+	}
+	if len(entries) == 0 {
+		t.Error("credits.Collect found no assets")
 	}
 }
 

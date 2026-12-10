@@ -144,6 +144,9 @@ const (
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 	CodeExportNotSolid          = "export-not-solid"
 	CodeExportAnimDropped       = "export-anim-dropped"
+	// kiln mesh and kiln bakemaps -lods
+	CodeLODSkinnedIgnored = "lod-skinned-ignored"
+	CodeLODSkipped        = "lod-skipped"
 
 	// sculpt
 	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"

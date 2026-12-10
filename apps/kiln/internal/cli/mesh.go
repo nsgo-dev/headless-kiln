@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -30,12 +29,15 @@ var meshCommand = &command{
 type lodLevelResult struct {
 	Level int     `json:"level"`
 	Ratio float64 `json:"ratio"`
-	File  string  `json:"file"`
+	// File is the file holding the level: the one .glb of the whole chain, or a file of its own in the other formats.
+	File string `json:"file"`
+	// MinScreenRatio is the import sidecar's threshold for the level in a .glb chain: the smallest share of the viewport height at which the engine draws it.
+	MinScreenRatio *float32 `json:"minScreenRatio,omitempty"`
 	// Sidecars are the files an .obj level references, written beside it: its material library and base colour maps.
 	Sidecars  []string `json:"sidecars,omitempty"`
 	Triangles int      `json:"triangles"`
 	Vertices  int      `json:"vertices"`
-	Bytes     int      `json:"bytes"`
+	Bytes     int      `json:"bytes,omitempty"`
 }
 
 type meshResult struct {
@@ -51,6 +53,8 @@ type meshResult struct {
 	LODs        []lodLevelResult              `json:"lods,omitempty"`
 	Bounds      *scene.Box                    `json:"bounds,omitempty"`
 	Topology    map[string]scene.TopologyInfo `json:"topology,omitempty"`
+	// ImportSidecar is the NSGo Game import sidecar written beside a .glb LOD chain.
+	ImportSidecar string `json:"importSidecar,omitempty"`
 }
 
 // meshSceneObjectKinds are the scenemodel.ExportReport.Skipped kinds that name scene objects rather than data of a mesh. kiln mesh writes the visible meshes only, in every output format, so leaving these out is not reported.
@@ -95,13 +99,13 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		clipMode      string
 		asJSON        bool
 	)
-	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb), or output directory/prefix when -lods is set")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to process from a scene file")
 	fs.BoolVar(&repair, "repair", false, "before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts")
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
-	fs.StringVar(&lodsStr, "lods", "", "comma-separated triangle `ratios` in (0, 1] to generate a full LOD chain (e.g. 1.0,0.5,0.25,0.1) with lods.json manifest; excludes -decimate and -target-tris")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] of a LOD chain (e.g. 1.0,0.5,0.25,0.1): a .glb holds every level as <node>_LOD<n> nodes sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
 	fs.StringVar(&mirrorAxis, "mirror", "", "mirror across the plane through the origin normal to `axis` (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map")
 	fs.IntVar(&smoothIters, "smooth", 0, "Taubin volume-preserving smoothing iterations `N` (0-50) for organic rounding")
@@ -137,19 +141,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			if decimate != 0 || targetTris != 0 {
 				return usagef("-lods cannot be used with -decimate or -target-tris")
 			}
-			for _, raw := range strings.Split(lodsStr, ",") {
-				tok := strings.TrimSpace(raw)
-				if tok == "" {
-					continue
-				}
-				v, err := strconv.ParseFloat(tok, 64)
-				if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 1 {
-					return usagef("-lods ratio %q must be in (0, 1]", tok)
-				}
-				lodRatios = append(lodRatios, v)
-			}
-			if len(lodRatios) == 0 {
-				return usagef("-lods must list at least one ratio in (0, 1]")
+			var err error
+			if lodRatios, err = parseLODRatios(lodsStr); err != nil {
+				return err
 			}
 		}
 		if decimate != 0 && (math.IsNaN(decimate) || math.IsInf(decimate, 0) || decimate <= 0 || decimate >= 1) {
@@ -425,6 +419,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
+			if format == "glb" {
+				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, asJSON)
+			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
 			for i, ratio := range lodRatios {
 				restoreBase()
@@ -474,17 +471,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			restoreBase()
 
-			manPath := filepath.Join(lodDir, "lods.json")
-			manBytes, err := json.MarshalIndent(map[string]any{
-				"version": jsonVersion,
-				"input":   inPath,
-				"format":  format,
-				"lods":    doc.LODs,
-			}, "", "  ")
+			manPath, err := writeLODManifest(lodDir, inPath, format, doc.LODs)
 			if err != nil {
-				return err
-			}
-			if err := media.WriteFile(manPath, append(manBytes, '\n')); err != nil {
 				return err
 			}
 			doc.LODManifest = manPath

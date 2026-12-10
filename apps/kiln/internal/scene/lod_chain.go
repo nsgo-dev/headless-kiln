@@ -1,0 +1,226 @@
+package scene
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// LODParts holds one coarser level of a LOD chain: the parts each drawable draws at that level, as CaptureLODParts recorded them.
+type LODParts map[*scenemodel.Drawable][]scenemodel.Part
+
+// CaptureLODParts records the parts every visible drawable of b draws now, after a decimation, for AddLODSiblings. The parts keep the meshes they hold, which a later SnapshotDrawableMeshes restore replaces rather than changes.
+func CaptureLODParts(b *scenemodel.Built) LODParts {
+	out := LODParts{}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || len(d.Parts) == 0 || !nodeChainVisible(d.Node) {
+			continue
+		}
+		out[d] = slices.Clone(d.Parts)
+	}
+	return out
+}
+
+// LODSkip is a drawable AddLODSiblings left at one level, and why.
+type LODSkip struct {
+	Object string
+	Node   string
+	Reason string
+	Fix    string
+}
+
+// LODSiblings is what AddLODSiblings did: the nodes that gained coarser levels, the skinned ones among them, and the drawables it left at one level.
+type LODSiblings struct {
+	// Nodes are the names of the finest-level nodes that gained _LOD<n> siblings, in drawable order.
+	Nodes []string
+	// Skinned are the objects of skinned drawables among Nodes, each once.
+	Skinned []string
+	Skipped []LODSkip
+}
+
+// AddLODSiblings gives every visible drawable of b a sibling node per coarser level, named <name>_LOD<n> and drawing that level's parts, which is how NSGo Game's scenemodel pairs the levels of one glTF file (gltf.ParseLODNodeName). Exported in one GLB, the levels share its materials and textures. flat says the export flattens every node to a root, so a name must be unique across the file rather than among its siblings. Coarser parts whose geometry changed get MeshIDs of their own, so the exporter never shares their accessors with another level. The returned function removes the siblings again.
+func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSiblings, func()) {
+	var rep LODSiblings
+	if b == nil || len(levels) == 0 {
+		return rep, func() {}
+	}
+	type candidate struct {
+		d    *scenemodel.Drawable
+		base string
+	}
+	var cands []candidate
+	// taken counts the names in each sibling group: one group for a flattened export, the parent's children otherwise.
+	taken := map[*scene3d.Node]map[string]int{}
+	group := func(n *scene3d.Node) *scene3d.Node {
+		if flat {
+			return nil
+		}
+		return n.Parent()
+	}
+	count := func(n *scene3d.Node, name string) {
+		g := group(n)
+		if taken[g] == nil {
+			taken[g] = map[string]int{}
+		}
+		taken[g][name]++
+	}
+	for _, d := range b.Drawables {
+		if d != nil && d.Node != nil {
+			count(d.Node, d.Node.Name)
+		}
+	}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || len(d.Parts) == 0 || !nodeChainVisible(d.Node) {
+			continue
+		}
+		skip := func(reason, fix string) {
+			rep.Skipped = append(rep.Skipped, LODSkip{Object: d.Object, Node: d.Node.Name, Reason: reason, Fix: fix})
+		}
+		name := d.Node.Name
+		base := name
+		if lb, lv, ok := gltf.ParseLODNodeName(name); ok {
+			if lv != 0 {
+				skip(fmt.Sprintf("its node %q already names LOD level %d", name, lv), "rename the node without its _LOD suffix")
+				continue
+			}
+			base = lb
+		}
+		switch {
+		case name == "":
+			skip("its node has no name for the _LOD<n> siblings to share", "name the node")
+			continue
+		case d.Node.Parent() == nil:
+			skip("its node has no parent to hold the _LOD<n> siblings", "")
+			continue
+		case taken[group(d.Node)][name] > 1:
+			skip(fmt.Sprintf("another node is also named %q, so the engine could not tell their levels apart", name), "give each node a name of its own")
+			continue
+		}
+		ok := true
+		for _, lv := range levels {
+			parts := lv[d]
+			if len(parts) != len(d.Parts) {
+				skip("a coarser level lost one of its parts", "raise the coarsest -lods ratio")
+				ok = false
+				break
+			}
+			for _, p := range parts {
+				if len(p.Mesh.Positions) == 0 {
+					skip("a coarser level decimated one of its parts away", "raise the coarsest -lods ratio")
+					ok = false
+					break
+				}
+			}
+			if !ok {
+				break
+			}
+		}
+		if ok {
+			for k := range levels {
+				if taken[group(d.Node)][lodName(base, k+1)] > 0 {
+					skip(fmt.Sprintf("a node is already named %q", lodName(base, k+1)), fmt.Sprintf("rename the node named %q", lodName(base, k+1)))
+					ok = false
+					break
+				}
+			}
+		}
+		if ok {
+			cands = append(cands, candidate{d, base})
+		}
+	}
+
+	var next uint32
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for _, p := range d.Parts {
+			next = max(next, p.MeshID+1)
+		}
+	}
+	objectOf := map[*scene3d.Node]string{}
+	for _, id := range slices.Sorted(maps.Keys(b.Objects)) {
+		if n := b.Objects[id]; n != nil {
+			if _, ok := objectOf[n]; !ok {
+				objectOf[n] = id
+			}
+		}
+	}
+	nDrawables := len(b.Drawables)
+	var added []*scene3d.Node
+	var addedObjects []string
+	skinned := map[string]bool{}
+	for _, c := range cands {
+		d := c.d
+		for k, lv := range levels {
+			sib := scene3d.NewNode(lodName(c.base, k+1))
+			sib.SetLocal(d.Node.Local)
+			sib.Layer = d.Node.Layer
+			if err := d.Node.Parent().AddChild(sib); err != nil {
+				continue
+			}
+			added = append(added, sib)
+			parts := slices.Clone(lv[d])
+			for pi := range parts {
+				if parts[pi].MeshID != d.Parts[pi].MeshID {
+					parts[pi].MeshID = next
+					next++
+				}
+				parts[pi].LODs = nil
+			}
+			nd := *d
+			nd.Node = sib
+			nd.Parts = parts
+			b.Drawables = append(b.Drawables, &nd)
+			if id, ok := objectOf[d.Node]; ok {
+				key := uniqueKey(b.Objects, lodName(id, k+1))
+				b.Objects[key] = sib
+				addedObjects = append(addedObjects, key)
+			}
+		}
+		rep.Nodes = append(rep.Nodes, d.Node.Name)
+		if d.Skin != nil && !skinned[d.Object] {
+			for _, p := range d.Parts {
+				if p.Skin != nil {
+					skinned[d.Object] = true
+					rep.Skinned = append(rep.Skinned, d.Object)
+					break
+				}
+			}
+		}
+	}
+	return rep, func() {
+		for _, n := range added {
+			if p := n.Parent(); p != nil {
+				p.RemoveChild(n)
+			}
+		}
+		for _, k := range addedObjects {
+			delete(b.Objects, k)
+		}
+		clear(b.Drawables[nDrawables:])
+		b.Drawables = b.Drawables[:nDrawables]
+	}
+}
+
+// lodName is the name of level n of the node or object named base under the _LOD<n> convention.
+func lodName(base string, n int) string {
+	return fmt.Sprintf("%s_LOD%d", base, n)
+}
+
+// uniqueKey returns key, or key with the first ".<n>" suffix m does not hold yet.
+func uniqueKey(m map[string]*scene3d.Node, key string) string {
+	if _, ok := m[key]; !ok {
+		return key
+	}
+	for i := 1; ; i++ {
+		k := fmt.Sprintf("%s.%d", key, i)
+		if _, ok := m[k]; !ok {
+			return k
+		}
+	}
+}

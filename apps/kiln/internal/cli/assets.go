@@ -77,8 +77,10 @@ type assetsGetResult struct {
 	Sky      *assetSky           `json:"sky,omitempty"`
 	Sidecar  string              `json:"sidecar,omitempty"`
 	Files    []assets.FileRecord `json:"files,omitempty"`
-	Warnings []string            `json:"warnings,omitempty"`
-	NeedsKey []needsKey          `json:"needsKey,omitempty"`
+	// Credits are the NSGo Game import sidecars that credit each file, which go tool game release requires.
+	Credits  []string   `json:"credits,omitempty"`
+	Warnings []string   `json:"warnings,omitempty"`
+	NeedsKey []needsKey `json:"needsKey,omitempty"`
 }
 
 // assetSky is the environment.sky entry that lights a scene with a downloaded HDRI.
@@ -399,6 +401,11 @@ func (a *app) finishAssetGet(doc *assetsGetResult, sc *assets.Sidecar, asJSON bo
 	doc.Model, doc.Material, doc.HDR = join(sc.Model), join(sc.Material), join(sc.HDR)
 	doc.Sidecar = join(assets.SidecarName)
 	doc.Files = sc.Files
+	credits, err := sc.WriteCredits(doc.Dir)
+	doc.Credits = credits
+	if err != nil {
+		doc.Warnings = append(doc.Warnings, "no credit for go tool game release: "+err.Error())
+	}
 	if doc.HDR != "" {
 		var warning string
 		if doc.Sky, warning = skyForHDRI(doc.HDR); warning != "" {
@@ -420,6 +427,9 @@ func (a *app) finishAssetGet(doc *assetsGetResult, sc *assets.Sidecar, asJSON bo
 			}
 		}
 		fmt.Fprintf(a.stdout, "license   %s\ncredit    %s\n", sc.License, sc.Attribution)
+		if len(doc.Credits) > 0 {
+			fmt.Fprintf(a.stdout, "credited  %d files in .import.yaml sidecars\n", len(doc.Credits))
+		}
 		if doc.Sky != nil {
 			fmt.Fprintf(a.stdout, "sky       environment:\n            sky:\n              kind: hdr\n              hdr: %s\n", doc.Sky.HDR)
 		}
