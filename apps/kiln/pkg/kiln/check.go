@@ -64,6 +64,8 @@ type CheckOptions struct {
 	MinClearance float64
 	// MinWall fails on walls thinner than this thickness in metres (equivalent to -min-wall).
 	MinWall float64
+	// Palette is a .hex palette file every colour a CAD, sculpt or assembly file writes must be from, in place of the file's own palette key (equivalent to -palette).
+	Palette string
 	// ColliderTolerance overrides the overshoot tolerance in metres for model collision nodes (0 uses 5% of the model's longest side).
 	ColliderTolerance float64
 	// Budget configures optional game-asset budget checks.
@@ -109,6 +111,7 @@ func toAuthorCheckOptions(opts CheckOptions) (author.CheckOptions, error) {
 		Seed:              opts.Seed,
 		MinClearance:      opts.MinClearance,
 		MinWall:           opts.MinWall,
+		Palette:           opts.Palette,
 		ColliderTolerance: opts.ColliderTolerance,
 		Budget:            bOpts,
 	}, nil

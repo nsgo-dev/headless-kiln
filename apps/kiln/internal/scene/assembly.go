@@ -1,10 +1,13 @@
 package scene
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"math"
+	pathpkg "path"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -24,8 +27,10 @@ type AssemblyDoc struct {
 	Version int    `yaml:"version"`
 	Name    string `yaml:"name"`
 	// Params and Seed are as a sculpt file's: named numbers and the key of rand calls, which kiln assemble -param and -seed replace. A set seed also replaces the seed of every sculpt part.
-	Params    map[string]float64          `yaml:"params,omitempty"`
-	Seed      *int64                      `yaml:"seed,omitempty"`
+	Params map[string]float64 `yaml:"params,omitempty"`
+	Seed   *int64             `yaml:"seed,omitempty"`
+	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check enforces it (LintPalette).
+	Palette   string                      `yaml:"palette,omitempty"`
 	Materials map[string]AssemblyMaterial `yaml:"materials,omitempty"`
 	Parts     []AssemblyPart              `yaml:"parts"`
 }
@@ -35,7 +40,9 @@ type AssemblyMaterial struct {
 	Preset  string `yaml:"preset,omitempty"`
 	Texture string `yaml:"texture,omitempty"`
 	// TileSize is the metres one repeat covers across the texture's width on a part (DefaultTileSize when unset); 0 stretches one repeat over the part's UV atlas.
-	TileSize     *float64    `yaml:"tileSize,omitempty"`
+	TileSize *float64 `yaml:"tileSize,omitempty"`
+	// Strip names the strip of a trim sheet texture every part with the material maps onto, in place of tiling.
+	Strip        string      `yaml:"strip,omitempty"`
 	Size         *TexPair    `yaml:"size,omitempty"`
 	Seed         int64       `yaml:"seed,omitempty"`
 	Scale        float64     `yaml:"scale,omitempty"`
@@ -152,6 +159,12 @@ func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Di
 		}
 		if m.Size != nil && (!IsValidTextureSize(m.Size[0]) || !IsValidTextureSize(m.Size[1])) {
 			addErr(fmt.Sprintf("materials.%s.size must be powers of two in 64..%d, got %v", mName, MaxTextureSize, *m.Size), "use 64, 128, 256, 512, 1024, 2048 or 4096, or [width, height] of those")
+		}
+		if m.Strip != "" && m.Texture == "" {
+			addErr(fmt.Sprintf("materials.%s.strip needs texture: a *.texture.yaml trim sheet with strips", mName), "set texture: to the trim sheet, or drop strip")
+		}
+		if m.Strip != "" && m.TileSize != nil {
+			addErr(fmt.Sprintf("materials.%s: strip maps faces onto the strip at its own aspect, so tileSize does not apply", mName), "drop tileSize")
 		}
 		if m.TileSize != nil && (math.IsNaN(*m.TileSize) || math.IsInf(*m.TileSize, 0) || *m.TileSize < 0) {
 			addErr(fmt.Sprintf("materials.%s.tileSize must be a non-negative number of metres, got %v", mName, *m.TileSize), "set the metres one repeat covers, or 0 to stretch it over the part's UV atlas")
@@ -329,18 +342,18 @@ func (b *AssemblyBuild) problems() []string {
 }
 
 // AssemblyMaterialOptions returns the texture options and tile size of the material a part names: an entry of doc's materials, or a preset name used directly (512 texels, DefaultTileSize). read returns the path and contents of the *.texture.yaml an entry's texture names, relative to the assembly.
-func AssemblyMaterialOptions(doc *AssemblyDoc, name string, read func(rel string) (string, []byte, error)) (ProcTexOptions, float64, error) {
+func AssemblyMaterialOptions(doc *AssemblyDoc, name string, read func(rel string) (string, []byte, error)) (ProcTexOptions, TileOptions, error) {
 	m, ok := doc.Materials[name]
 	if !ok {
 		preset, err := ParseProcTexPreset(name)
 		if err != nil {
-			return ProcTexOptions{}, 0, err
+			return ProcTexOptions{}, TileOptions{}, err
 		}
-		return ProcTexOptions{Preset: preset, Size: 512, Scale: 1}, DefaultTileSize, nil
+		return ProcTexOptions{Preset: preset, Size: 512, Scale: 1}, TileOptions{TileSize: DefaultTileSize}, nil
 	}
-	tile := DefaultTileSize
+	tile := TileOptions{TileSize: DefaultTileSize, Strip: m.Strip}
 	if m.TileSize != nil {
-		tile = *m.TileSize
+		tile.TileSize = *m.TileSize
 	}
 	if m.Texture == "" {
 		opts, err := ProcTexOptionsFromAssembly(m)
@@ -348,15 +361,37 @@ func AssemblyMaterialOptions(doc *AssemblyDoc, name string, read func(rel string
 	}
 	path, raw, err := read(m.Texture)
 	if err != nil {
-		return ProcTexOptions{}, 0, err
+		return ProcTexOptions{}, TileOptions{}, err
 	}
 	st, ds := ParseTexture(path, raw)
 	if len(ds) > 0 {
-		return ProcTexOptions{}, 0, errors.New(ds[0].String())
+		return ProcTexOptions{}, TileOptions{}, errors.New(ds[0].String())
+	}
+	if err := st.ResolveStrips(func(rel string) (string, []byte, error) {
+		if !filepath.IsAbs(rel) {
+			rel = pathpkg.Join(pathpkg.Dir(filepath.ToSlash(m.Texture)), filepath.ToSlash(rel))
+		}
+		return read(rel)
+	}); err != nil {
+		return ProcTexOptions{}, TileOptions{}, err
+	}
+	if m.Strip != "" && !st.IsTrimSheet() {
+		return ProcTexOptions{}, TileOptions{}, fmt.Errorf("strip %q: %s has no strips", m.Strip, m.Texture)
 	}
 	opts, err := ProcTexOptionsFromAssembly(m)
 	opts.Stack = st
 	return opts, tile, err
+}
+
+// AssemblyMaterialKey identifies the texture a part's material synthesizes, so materials that differ only in how they map it, their strip or tile size, share one synthesis.
+func AssemblyMaterialKey(doc *AssemblyDoc, name string) string {
+	m, ok := doc.Materials[name]
+	if !ok {
+		return name
+	}
+	m.Strip, m.TileSize = "", nil
+	key, _ := json.Marshal(m)
+	return string(key)
 }
 
 // ProcTexOptionsFromAssembly converts an AssemblyMaterial's preset, or with a texture file only its overrides, into ProcTexOptions; the caller sets Stack from the texture file.

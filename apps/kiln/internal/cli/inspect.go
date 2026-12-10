@@ -415,6 +415,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := requireModelVars(sf.vars, path); err != nil {
 			return err
 		}
+		if sf.palette != "" && !isCADFile(path) && !isSculptFile(path) && !isAssemblyFile(path) {
+			return usagef("-palette checks the colours of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file, and %s is not one; check a *.texture.yaml with kiln texture -palette", path)
+		}
 		if scene.IsScene2DFile(path) {
 			return check2D(a, fs, c, path)
 		}
@@ -462,6 +465,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				Seed:              sf.vars.seed.ptr(),
 				MinClearance:      sf.minClearance,
 				MinWall:           sf.minWall,
+				Palette:           sf.palette,
 				ColliderTolerance: colliderTol,
 				Budget:            bOpts,
 			})

@@ -143,13 +143,10 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		// Cache synthesized procedural PBR materials and their tile sizes by declared name (or preset shorthand).
 		type procMat struct {
 			res  *scene.ProcTexResult
-			tile float64
+			tile scene.TileOptions
 		}
-		procCache := make(map[string]procMat)
+		procCache := make(map[string]*scene.ProcTexResult)
 		getProcMat := func(matName string) (procMat, error) {
-			if cached, ok := procCache[matName]; ok {
-				return cached, nil
-			}
 			opts, tile, oerr := scene.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
 				p := resolvePartPath(rel)
 				raw, err := os.ReadFile(p)
@@ -158,12 +155,16 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			if oerr != nil {
 				return procMat{}, fmt.Errorf("material %q: %w", matName, oerr)
 			}
+			key := scene.AssemblyMaterialKey(asmDoc, matName)
+			if res, ok := procCache[key]; ok {
+				return procMat{res, tile}, nil
+			}
 			res, serr := scene.SynthesizeProcTex(opts)
 			if serr != nil {
 				return procMat{}, fmt.Errorf("material %q: %w", matName, serr)
 			}
-			procCache[matName] = procMat{res, tile}
-			return procCache[matName], nil
+			procCache[key] = res
+			return procMat{res, tile}, nil
 		}
 
 		excludeSet := make(map[string]bool)
@@ -251,7 +252,8 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				if merr != nil {
 					return fmt.Errorf("part %q: %w", part.ID, merr)
 				}
-				if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, pm.res, sanitizeFilePart(part.ID+"_"+part.Material), pm.tile, part.TexSize, true); err != nil {
+				pm.tile.AtlasSize, pm.tile.Repeat = part.TexSize, true
+				if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, pm.res, sanitizeFilePart(part.ID+"_"+part.Material), pm.tile); err != nil {
 					return fmt.Errorf("part %q apply material: %w", part.ID, err)
 				}
 				sc.MaterialNames = map[uint32]string{}

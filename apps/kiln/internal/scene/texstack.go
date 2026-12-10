@@ -13,10 +13,12 @@ import (
 
 // TextureDoc is a *.texture.yaml procedural material: base surface values and an ordered stack of pattern layers, each a scalar field that may paint the material's channels and feed later layers' masks and sums.
 type TextureDoc struct {
-	Version   int            `yaml:"version"`
-	Name      string         `yaml:"name,omitempty"`
-	Size      *TexPair       `yaml:"size,omitempty"`
-	Seed      int64          `yaml:"seed,omitempty"`
+	Version int      `yaml:"version"`
+	Name    string   `yaml:"name,omitempty"`
+	Size    *TexPair `yaml:"size,omitempty"`
+	Seed    int64    `yaml:"seed,omitempty"`
+	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln texture enforces it (LintPalette).
+	Palette   string         `yaml:"palette,omitempty"`
 	Color     string         `yaml:"color,omitempty"`
 	Roughness *float64       `yaml:"roughness,omitempty"`
 	Metallic  float64        `yaml:"metallic,omitempty"`
@@ -26,7 +28,19 @@ type TextureDoc struct {
 	Tone      string         `yaml:"tone,omitempty"`
 	Wear      *TextureWear   `yaml:"wear,omitempty"`
 	Grime     *TextureGrime  `yaml:"grime,omitempty"`
-	Layers    []TextureLayer `yaml:"layers"`
+	Layers    []TextureLayer `yaml:"layers,omitempty"`
+	// Strips make the file a trim sheet: horizontal bands stacked from the top, each a preset or another texture file, in place of layers.
+	Strips []TextureStrip `yaml:"strips,omitempty"`
+}
+
+// TextureStrip is one horizontal band of a trim sheet, as wide as the sheet.
+type TextureStrip struct {
+	Name    string  `yaml:"name"`
+	Height  int     `yaml:"height"`
+	Preset  string  `yaml:"preset,omitempty"`
+	Texture string  `yaml:"texture,omitempty"`
+	Seed    int64   `yaml:"seed,omitempty"`
+	Scale   float64 `yaml:"scale,omitempty"`
 }
 
 // TextureWear is the convex-edge wear a baked curvature map drives.
@@ -210,6 +224,8 @@ type TextureStack struct {
 	Size [2]int
 	// Seed is the document's seed, added to the caller's.
 	Seed int64
+	// Palette is the palette file the document names, relative to it, or "".
+	Palette string
 
 	baseColor [3]float64 // linear
 	baseRough float64
@@ -222,6 +238,54 @@ type TextureStack struct {
 	layers    []texLayer
 	stages    []int // first layer of each stage after the first
 	emissive  bool
+	// strips, when set, make the stack a trim sheet of these bands instead of layers.
+	strips []trimStrip
+}
+
+// trimStrip is a compiled strip: rows y to y+height of the sheet, synthesized from a preset or, once ResolveStrips has read it, the stack of its texture file.
+type trimStrip struct {
+	name      string
+	y, height int
+	preset    ProcTexPreset
+	texture   string
+	stack     *TextureStack
+	seed      int64
+	scale     float64
+}
+
+// IsTrimSheet reports whether the stack is a trim sheet of strips.
+func (st *TextureStack) IsTrimSheet() bool { return len(st.strips) > 0 }
+
+// ResolveStrips parses the texture file each strip names; read returns a file's path and contents given the path the strip wrote, relative to the sheet's file.
+func (st *TextureStack) ResolveStrips(read func(rel string) (string, []byte, error)) error {
+	for i := range st.strips {
+		s := &st.strips[i]
+		if s.texture == "" || s.stack != nil {
+			continue
+		}
+		path, raw, err := read(s.texture)
+		if err != nil {
+			return fmt.Errorf("strip %q: %w", s.name, err)
+		}
+		sub, ds := ParseTexture(path, raw)
+		if len(ds) > 0 {
+			return fmt.Errorf("strip %q: %s", s.name, ds[0].String())
+		}
+		if sub.IsTrimSheet() {
+			return fmt.Errorf("strip %q: %s is a trim sheet itself; a strip takes a preset or a layer stack", s.name, path)
+		}
+		s.stack = sub
+	}
+	return nil
+}
+
+// TrimStrip is where a trim sheet's strip lies: rows Y to Y+Height, V0 to V1 in texture coordinates.
+type TrimStrip struct {
+	Name   string  `json:"name"`
+	Y      int     `json:"y"`
+	Height int     `json:"height"`
+	V0     float64 `json:"v0"`
+	V1     float64 `json:"v1"`
 }
 
 type texLayer struct {
@@ -275,13 +339,13 @@ func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
 	}
 	var root yaml.Node
 	_ = yaml.Unmarshal(data, &root)
-	layerLine := func(i int, key string) (int, int) {
+	layerLine := func(seq string, i int, key string) (int, int) {
 		if len(root.Content) == 0 {
 			return 0, 0
 		}
 		top := root.Content[0]
 		for k := 0; k+1 < len(top.Content); k += 2 {
-			if top.Content[k].Value != "layers" || top.Content[k+1].Kind != yaml.SequenceNode || i >= len(top.Content[k+1].Content) {
+			if top.Content[k].Value != seq || top.Content[k+1].Kind != yaml.SequenceNode || i >= len(top.Content[k+1].Content) {
 				continue
 			}
 			item := top.Content[k+1].Content[i]
@@ -299,7 +363,11 @@ func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
 	for _, e := range errs {
 		d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: path, Field: e.field, Message: e.msg, Fix: e.fix}
 		if e.layer >= 0 {
-			d.Line, d.Column = layerLine(e.layer, e.key)
+			seq := "layers"
+			if e.strip {
+				seq = "strips"
+			}
+			d.Line, d.Column = layerLine(seq, e.layer, e.key)
 		}
 		ds = append(ds, d)
 	}
@@ -311,7 +379,9 @@ func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
 }
 
 type texErr struct {
+	// layer is the index in layers, or in strips when strip is set, of the entry at fault, -1 for a top-level key.
 	layer      int
+	strip      bool
 	key, field string
 	msg, fix   string
 }
@@ -345,7 +415,7 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 		}
 		return v
 	}
-	st := &TextureStack{Name: doc.Name, Seed: doc.Seed, tone: refNone, toneGain: 2}
+	st := &TextureStack{Name: doc.Name, Seed: doc.Seed, Palette: doc.Palette, tone: refNone, toneGain: 2}
 	if doc.Size != nil {
 		st.Size = *doc.Size
 	}
@@ -384,6 +454,9 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 		st.spec.grimeColor = color("grime.color", g.Color, st.spec.grimeColor)
 		st.spec.creviceGrime = unit("grime.amount", g.Amount)
 	}
+	if len(doc.Strips) > 0 {
+		return compileTrimSheet(doc, st, errs)
+	}
 	if len(doc.Layers) == 0 {
 		top("layers", "a texture needs at least one layer", "add a layer such as {pattern: fbm, color: ['#404040', '#c0c0c0']}")
 	}
@@ -413,6 +486,73 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 		return nil, errs
 	}
 	st.finish()
+	return st, nil
+}
+
+// compileTrimSheet compiles a document of strips into st: the strips stack from the top and fill the sheet's height, which size sets (512 wide and their total tall by default). The keys that shape a layer stack's surface do not apply.
+func compileTrimSheet(doc TextureDoc, st *TextureStack, errs []texErr) (*TextureStack, []texErr) {
+	top := func(field, msg, fix string) {
+		errs = append(errs, texErr{layer: -1, field: field, msg: msg, fix: fix})
+	}
+	for _, k := range []struct {
+		key string
+		set bool
+	}{{"layers", len(doc.Layers) > 0}, {"color", doc.Color != ""}, {"roughness", doc.Roughness != nil}, {"metallic", doc.Metallic != 0}, {"emissive", doc.Emissive != ""}, {"bump", doc.Bump != nil}, {"occlusion", doc.Occlusion != 0}, {"tone", doc.Tone != ""}, {"wear", doc.Wear != nil}, {"grime", doc.Grime != nil}} {
+		if k.set {
+			top(k.key, fmt.Sprintf("%s does not apply to a trim sheet of strips", k.key), "set it in the texture file a strip names, or drop it")
+		}
+	}
+	if len(doc.Strips) > maxTextureLayers {
+		top("strips", fmt.Sprintf("a trim sheet has at most %d strips, got %d", maxTextureLayers, len(doc.Strips)), "merge strips")
+	}
+	names := map[string]bool{}
+	y := 0
+	for i, d := range doc.Strips {
+		bad := func(key, msg, fix string) {
+			errs = append(errs, texErr{layer: i, strip: true, key: key, field: fmt.Sprintf("strips[%d].%s", i, key), msg: msg, fix: fix})
+		}
+		s := trimStrip{name: d.Name, y: y, height: d.Height, texture: d.Texture, seed: d.Seed, scale: d.Scale}
+		switch {
+		case d.Name == "":
+			bad("name", "a strip needs a name", "name the strip, as parts map onto it by name")
+		case names[d.Name]:
+			bad("name", fmt.Sprintf("strip %q is declared twice", d.Name), "give every strip its own name")
+		}
+		names[d.Name] = true
+		if !IsValidTextureSize(d.Height) {
+			bad("height", fmt.Sprintf("strip height must be a power of two in 64..%d texels, got %d", MaxTextureSize, d.Height), "use 64, 128, 256, 512, ...")
+		}
+		switch {
+		case (d.Preset == "") == (d.Texture == ""):
+			bad("preset", "a strip takes exactly one of preset and texture", "set preset: to a built-in preset or texture: to a *.texture.yaml file")
+		case d.Preset != "":
+			p, err := ParseProcTexPreset(d.Preset)
+			if err != nil {
+				bad("preset", err.Error(), "use one of "+strings.Join(ProcTexPresets(), ", "))
+			}
+			s.preset = p
+		default:
+			if l := strings.ToLower(d.Texture); !strings.HasSuffix(l, ".texture.yaml") && !strings.HasSuffix(l, ".texture.yml") {
+				bad("texture", fmt.Sprintf("texture must name a *.texture.yaml file, got %q", d.Texture), "point texture at a layer stack, relative to this file")
+			}
+		}
+		if math.IsNaN(d.Scale) || math.IsInf(d.Scale, 0) || d.Scale < 0 {
+			bad("scale", fmt.Sprintf("scale must be positive, got %v", d.Scale), "omit scale or set a positive number")
+		}
+		st.strips = append(st.strips, s)
+		y += max(d.Height, 0)
+	}
+	w, h := 512, y
+	if doc.Size != nil {
+		w, h = doc.Size[0], doc.Size[1]
+	}
+	if y != h || !IsValidTextureSize(h) {
+		top("strips", fmt.Sprintf("the strips are %d texels tall in all, but the sheet is %d", y, h), "make the strip heights add up to the sheet's height, a power of two up to 4096")
+	}
+	st.Size = [2]int{w, h}
+	if len(errs) > 0 {
+		return nil, errs
+	}
 	return st, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
 	"math"
@@ -32,6 +33,12 @@ type textureResult struct {
 	result
 	Preset        string            `json:"preset,omitempty"`
 	Texture       string            `json:"texture,omitempty"`
+	From          string            `json:"from,omitempty"`
+	SeamBefore    *float64          `json:"seamBefore,omitempty"`
+	SeamAfter     *float64          `json:"seamAfter,omitempty"`
+	TilePreview   string            `json:"tilePreview,omitempty"`
+	Strip         string            `json:"strip,omitempty"`
+	Strips        []scene.TrimStrip `json:"strips,omitempty"`
 	Input         string            `json:"input,omitempty"`
 	Size          int               `json:"size"`
 	Height        int               `json:"height"`
@@ -108,6 +115,11 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		baseColorPath string
 		mapsDir       string
 		preview       string
+		fromPath      string
+		seamBlend     float64
+		tilePreview   string
+		strip         string
+		palettePath   string
 		asJSON        bool
 	)
 	presetsHelp := strings.Join(scene.ProcTexPresets(), ", ")
@@ -133,6 +145,11 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&baseColorPath, "basecolor", "", "optional input baked basecolor PNG `file`")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also save standalone PNG maps and *.material.yaml when exporting a .glb")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
+	fs.StringVar(&fromPath, "from", "", "make the maps from a photo or generated `image` (PNG or JPEG) instead of a preset: centre-cropped and resampled to -size (default each side rounded down to a power of two), blended with wrapped copies so it tiles, with height, normal, roughness (-roughness, default 0.55,0.9) and AO derived from its high-passed luminance")
+	fs.Float64Var(&seamBlend, "seam-blend", 0.5, "with -from, the `fraction` of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges)")
+	fs.StringVar(&strip, "strip", "", "map the model's faces onto this `strip` of a *.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size")
+	fs.StringVar(&tilePreview, "tile-preview", "", "also write the base colour tiled 3x3 to this PNG `file`, at most 1536 px a side, to show any seam")
+	fs.StringVar(&palettePath, "palette", "", "fail on any colour the *.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex `file`, in place of the texture file's palette key")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -148,8 +165,22 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("texture takes at most one *.texture.yaml and one model file, got %q", args)
 			}
 		}
+		if fromPath != "" {
+			if stackPath != "" {
+				return usagef("-from replaces the *.texture.yaml %s; give one of them", stackPath)
+			}
+			for _, f := range []string{"preset", "color", "wear-color", "grime-color", "seed", "scale", "edge-wear", "crevice-grime", "ao", "curvature", "normal", "basecolor"} {
+				if set[f] {
+					return usagef("-%s does not apply to -from, which takes -size, -roughness, -metallic, -bump and -seam-blend", f)
+				}
+			}
+		} else if set["seam-blend"] {
+			return usagef("-seam-blend needs -from")
+		}
 		var preset scene.ProcTexPreset
-		if stackPath == "" {
+		if fromPath != "" {
+			presetStr = ""
+		} else if stackPath == "" {
 			var err error
 			if preset, err = scene.ParseProcTexPreset(presetStr); err != nil {
 				return usagef("%v", err)
@@ -173,6 +204,15 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if triplanar && tileSize == 0 {
 			return usagef("-triplanar needs a positive -tile-size, the metres one repeat covers")
+		}
+		if strip != "" {
+			if stackPath == "" || inPath == "" {
+				return usagef("-strip maps a model onto a strip of a *.texture.yaml trim sheet; give both")
+			}
+			if set["tile-size"] || triplanar {
+				return usagef("-strip maps faces onto the strip at its own aspect, so -tile-size and -triplanar do not apply")
+			}
+			tileSize = 0
 		}
 		hasBakedMasks := aoPath != "" || curvaturePath != "" || normalPath != "" || baseColorPath != ""
 		if hasBakedMasks {
@@ -198,6 +238,8 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		// label names the outputs: the preset, or the stack's name or file stem.
 		label := string(preset)
+		// paletteSrcs are the YAML files whose colours a palette holds: the stack and its strips' files.
+		var paletteSrcs []paletteSrc
 		if stackPath != "" {
 			raw, rerr := os.ReadFile(stackPath)
 			if rerr != nil {
@@ -208,9 +250,38 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = ds
 				return a.finish(asJSON, &doc, &doc.result)
 			}
+			dir := filepath.Dir(stackPath)
+			paletteSrcs = append(paletteSrcs, paletteSrc{stackPath, raw})
+			if palettePath == "" && st.Palette != "" {
+				palettePath = st.Palette
+				if !filepath.IsAbs(palettePath) {
+					palettePath = filepath.Join(dir, filepath.FromSlash(st.Palette))
+				}
+			}
+			if err := st.ResolveStrips(func(rel string) (string, []byte, error) {
+				p := rel
+				if !filepath.IsAbs(p) {
+					p = filepath.Join(dir, filepath.FromSlash(rel))
+				}
+				raw, err := os.ReadFile(p)
+				if err == nil {
+					paletteSrcs = append(paletteSrcs, paletteSrc{p, raw})
+				}
+				return p, raw, err
+			}); err != nil {
+				return err
+			}
+			if strip != "" && !st.IsTrimSheet() {
+				return usagef("-strip %s: %s has no strips", strip, stackPath)
+			}
 			opts.Stack = st
 			if !set["size"] {
 				opts.Size, opts.Height = 0, 0
+			} else if st.IsTrimSheet() && texW != texH {
+				return usagef("-size sets only a trim sheet's width, its strips setting its height; give one number")
+			}
+			if st.IsTrimSheet() {
+				opts.Height = 0
 			}
 			label = st.Name
 			if label == "" {
@@ -269,6 +340,16 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.CreviceGrime = &creviceGrime
 		}
+		if palettePath != "" {
+			pds, perr := texturePaletteFindings(palettePath, paletteSrcs, map[string]string{"color": colorHex, "wear-color": wearHex, "grime-color": grimeHex})
+			if perr != nil {
+				return perr
+			}
+			if len(pds) > 0 {
+				doc.Diagnostics = pds
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
 
 		if aoPath != "" {
 			img, ierr := decodeImageFile(aoPath)
@@ -299,12 +380,48 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			opts.BaseColorMap = img
 		}
 
-		res, err := scene.SynthesizeProcTex(opts)
-		if err != nil {
-			return err
+		var res *scene.ProcTexResult
+		if fromPath != "" {
+			src, ierr := decodeImageFile(fromPath)
+			if ierr != nil {
+				return ierr
+			}
+			io := scene.DefaultImagePBROptions()
+			if set["size"] {
+				io.Width, io.Height = texW, texH
+			}
+			io.Blend = seamBlend
+			if opts.Roughness != nil {
+				io.Roughness = *opts.Roughness
+			}
+			if opts.Metallic != nil {
+				io.Metallic = *opts.Metallic
+			}
+			if opts.BumpStrength != nil {
+				io.Bump = *opts.BumpStrength
+			}
+			ir, ferr := scene.ImageToPBR(context.Background(), src, io)
+			if ferr != nil {
+				return usagef("-from %s: %v", fromPath, ferr)
+			}
+			res = ir.ProcTexResult
+			doc.From, doc.SeamBefore, doc.SeamAfter = fromPath, &ir.SeamBefore, &ir.SeamAfter
+			label = strings.TrimSuffix(filepath.Base(fromPath), filepath.Ext(fromPath))
+		} else {
+			var err error
+			if res, err = scene.SynthesizeProcTex(opts); err != nil {
+				return err
+			}
+		}
+		if tilePreview != "" {
+			if err := writePNGFile(tilePreview, tiledPreview(res.BaseColor, 3, 1536)); err != nil {
+				return err
+			}
+			doc.TilePreview = tilePreview
 		}
 
 		doc.Size, doc.Height, doc.Seed = res.Width, res.Height, res.Seed
+		doc.Strips, doc.Strip = res.Strips, strip
 		if inPath != "" || triplanar {
 			doc.TileSize, doc.Triplanar = tileSize, triplanar
 		}
@@ -365,7 +482,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.ToLower(filepath.Ext(out)) != ".glb" {
 				return usagef("-o %q must end with .glb when a model input is given", out)
 			}
-			if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, res, name, tileSize, 0, !hasBakedMasks); err != nil {
+			if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, res, name, scene.TileOptions{TileSize: tileSize, Strip: strip, Repeat: !hasBakedMasks}); err != nil {
 				return err
 			}
 			outBytes, eerr := scene.EncodeGLBFull(sc.Built, nil)
@@ -441,6 +558,31 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// tiledPreview repeats img n times across and down, shrunk by a power of two until no side exceeds maxSide, so a seam shows wherever it meets itself.
+func tiledPreview(img *image.NRGBA, n, maxSide int) *image.NRGBA {
+	b := img.Bounds()
+	step := 1
+	for max(b.Dx(), b.Dy())*n/step > maxSide && step < max(b.Dx(), b.Dy()) {
+		step *= 2
+	}
+	w, h := b.Dx()/step, b.Dy()/step
+	out := image.NewNRGBA(image.Rect(0, 0, w*n, h*n))
+	for y := range h * n {
+		for x := range w * n {
+			var acc [4]int
+			for j := range step {
+				for i := range step {
+					c := img.NRGBAAt(b.Min.X+(x%w)*step+i, b.Min.Y+(y%h)*step+j)
+					acc[0], acc[1], acc[2], acc[3] = acc[0]+int(c.R), acc[1]+int(c.G), acc[2]+int(c.B), acc[3]+int(c.A)
+				}
+			}
+			k := step * step
+			out.SetNRGBA(x, y, color.NRGBA{uint8((acc[0] + k/2) / k), uint8((acc[1] + k/2) / k), uint8((acc[2] + k/2) / k), uint8((acc[3] + k/2) / k)})
+		}
+	}
+	return out
 }
 
 // isTextureFile reports whether path names a *.texture.yaml layer stack.
@@ -528,4 +670,38 @@ func applyProcTexToSpecimen(b *scenemodel.Built, res *scene.ProcTexResult, name 
 	}
 	sub := &scenemodel.Built{Drawables: specDrawables}
 	_ = scene.ApplyProcTexToBuilt(sub, res, name, true)
+}
+
+// paletteSrc is a YAML file whose written colours a palette holds.
+type paletteSrc struct {
+	path string
+	raw  []byte
+}
+
+// texturePaletteFindings holds the colours srcs write and the colour flags give to the .hex palette at path, one palette-color error each.
+func texturePaletteFindings(path string, srcs []paletteSrc, flags map[string]string) ([]diag.Diagnostic, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, usagef("palette: %v", err)
+	}
+	pal, err := scene.ParsePalette(path, raw)
+	if err != nil {
+		return nil, usagef("palette: %v", err)
+	}
+	var ds []diag.Diagnostic
+	for _, s := range srcs {
+		ds = append(ds, scene.LintPalette(s.path, s.raw, pal)...)
+	}
+	for _, name := range []string{"color", "wear-color", "grime-color"} {
+		hex := flags[name]
+		if hex == "" {
+			continue
+		}
+		f, _ := scene.ParseHexColorRGB(hex)
+		c := [3]uint8{uint8(math.Round(f[0] * 255)), uint8(math.Round(f[1] * 255)), uint8(math.Round(f[2] * 255))}
+		if q, ok := pal.Nearest(c); !ok {
+			ds = append(ds, diag.Diagnostic{Severity: diag.Error, Code: diag.CodePaletteColor, Stage: diag.StageLint, Field: "-" + name, Message: fmt.Sprintf("-%s %s is not in the palette %s", name, hex, path), Fix: fmt.Sprintf("use #%02x%02x%02x, the palette's nearest colour, or add the colour to the palette", q[0], q[1], q[2])})
+		}
+	}
+	return ds, nil
 }

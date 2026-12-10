@@ -548,13 +548,10 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 
 	type procMat struct {
 		res  *scene.ProcTexResult
-		tile float64
+		tile scene.TileOptions
 	}
-	procCache := make(map[string]procMat)
+	procCache := make(map[string]*scene.ProcTexResult)
 	getProcMat := func(matName string) (procMat, error) {
-		if cached, ok := procCache[matName]; ok {
-			return cached, nil
-		}
 		opts, tile, oerr := scene.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
 			p, err := env.resolveRel(inPath, rel)
 			if err != nil {
@@ -566,7 +563,11 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 		if oerr != nil {
 			return procMat{}, fmt.Errorf("material %q: %w", matName, oerr)
 		}
-		if quality == QualityDraft {
+		key := scene.AssemblyMaterialKey(asmDoc, matName)
+		if res, ok := procCache[key]; ok {
+			return procMat{res, tile}, nil
+		}
+		if quality == QualityDraft && !(opts.Stack != nil && opts.Stack.IsTrimSheet()) {
 			// A draft keeps the texture's aspect within the draft size.
 			w, h := opts.Size, opts.Height
 			if w == 0 && opts.Stack != nil {
@@ -587,8 +588,8 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 		if serr != nil {
 			return procMat{}, fmt.Errorf("material %q: %w", matName, serr)
 		}
-		procCache[matName] = procMat{res, tile}
-		return procCache[matName], nil
+		procCache[key] = res
+		return procMat{res, tile}, nil
 	}
 
 	loadedParts := make([]scene.LoadedAssemblyPart, 0, len(asmDoc.Parts))
@@ -661,7 +662,8 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 			if quality == QualityDraft && atlasSize > draftMaxProcTexSize {
 				atlasSize = draftMaxProcTexSize
 			}
-			if err := scene.ApplyTiledProcTex(env.ctx, sc.Built, pm.res, sanitizeAssetID(part.ID+"_"+part.Material), pm.tile, atlasSize, true); err != nil {
+			pm.tile.AtlasSize, pm.tile.Repeat = atlasSize, true
+			if err := scene.ApplyTiledProcTex(env.ctx, sc.Built, pm.res, sanitizeAssetID(part.ID+"_"+part.Material), pm.tile); err != nil {
 				return nil, ds, fmt.Errorf("part %q apply material: %w", part.ID, err)
 			}
 		}

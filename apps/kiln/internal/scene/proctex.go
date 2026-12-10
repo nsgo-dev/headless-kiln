@@ -170,6 +170,8 @@ type ProcTexResult struct {
 	MeanAO        float64
 	MeanWear      float64
 	MeanGrime     float64
+	// Strips are a trim sheet's bands, top first.
+	Strips []TrimStrip
 }
 
 type presetSpec struct {
@@ -395,6 +397,9 @@ func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexRes
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if opts.Stack != nil && opts.Stack.IsTrimSheet() {
+		return synthesizeTrimSheet(ctx, opts)
 	}
 	var preset ProcTexPreset
 	var spec presetSpec

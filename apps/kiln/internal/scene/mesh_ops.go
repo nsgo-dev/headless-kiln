@@ -35,6 +35,8 @@ type MeshProcessOptions struct {
 	UnwrapMinTexelsPerUnit float64
 	// UVTile, when both are positive, makes UnwrapUV give each triangle box-projected UVs from its world (rest) position instead of packed charts: one repeat of a tileable texture every UVTile[0] metres along U and UVTile[1] along V (TileProjectUV), so its texel density follows the surface's size.
 	UVTile [2]float64
+	// UVTrim, when set, makes UnwrapUV map each part's faces onto one strip of a trim sheet instead (TrimProjectUV).
+	UVTrim *TrimBand
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -452,8 +454,10 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				}
 				var res lightbake.UnwrapResult
 				var err error
-				tiled := opts.UVTile[0] > 0 && opts.UVTile[1] > 0
-				if tiled {
+				tiled := opts.UVTrim != nil || opts.UVTile[0] > 0 && opts.UVTile[1] > 0
+				if opts.UVTrim != nil {
+					res = TrimProjectUV(src, srcWM, *opts.UVTrim)
+				} else if tiled {
 					res = TileProjectUV(src, srcWM, opts.UVTile)
 				} else if opts.UnwrapAtlasSize > 0 {
 					var size int
