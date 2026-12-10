@@ -124,7 +124,7 @@ cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
 img, stats, err := sess.Render(cam)
 ```
 
-`pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps poses deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls. Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the program links an NSGo GPU backend (`import _ "github.com/nsgo-dev/nsgo/gpu/headless"`) and the machine has one; set `Device: kiln.DeviceCPU` for bit-exact pixels.
+`pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`, returns structured `[]kiln.Diagnostic` findings, and keeps poses deterministic across repeated or out-of-order `Cutscene.Seek(t)` calls. Sessions default to `kiln.DeviceAuto`, which renders on the GPU when the machine has one and the program links a GPU backend with `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` (NSGo apps link one already), and on the CPU otherwise; set `Device: kiln.DeviceCPU` for bit-exact pixels.
 
 ## Documentation
 

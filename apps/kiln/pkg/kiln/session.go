@@ -80,9 +80,9 @@ const (
 
 // Render devices for SessionOptions.Device.
 const (
-	// DeviceAuto, the default, renders on the hardware GPU when the program links one and on the CPU otherwise; Session.Device says which and why.
+	// DeviceAuto, the default, renders on the hardware GPU when the program imports pkg/kiln/gpu (or is an NSGo app) and the machine has one, and on the CPU otherwise; Session.Device says which and why.
 	DeviceAuto = render.DeviceAuto
-	// DeviceGPU renders on the hardware GPU, and NewSession fails with ErrNoHardwareGPU where there is none.
+	// DeviceGPU renders on the hardware GPU, which needs the pkg/kiln/gpu import outside NSGo apps, and NewSession fails with ErrNoHardwareGPU where there is none.
 	DeviceGPU = render.DeviceGPU
 	// DeviceCPU renders on NSGo's software GPU, the only device whose pixels are bit-exact within one GOARCH.
 	DeviceCPU = render.DeviceCPU
@@ -135,7 +135,7 @@ type SessionOptions struct {
 	ToneMap string
 	// Gamma overrides output display gamma when > 0.
 	Gamma float32
-	// Device selects the render device: DeviceAuto (when empty), DeviceGPU or DeviceCPU. The hardware GPU needs an NSGo GPU backend linked into the program: NSGo apps link one, other programs import _ "github.com/nsgo-dev/nsgo/gpu/headless".
+	// Device selects the render device: DeviceAuto (when empty), DeviceGPU or DeviceCPU. The hardware GPU needs an NSGo GPU backend linked into the program: NSGo apps link one, other programs import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu".
 	Device string
 }
 

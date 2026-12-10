@@ -124,7 +124,7 @@ cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
 img, stats, err := sess.Render(cam)
 ```
 
-`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持姿态确定。会话默认使用 `kiln.DeviceAuto`：程序链接了 NSGo GPU 后端（`import _ "github.com/nsgo-dev/nsgo/gpu/headless"`）且机器有 GPU 时在 GPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
+`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持姿态确定。会话默认使用 `kiln.DeviceAuto`：机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时在 GPU 上渲染，否则在 CPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
 
 ## 文档
 

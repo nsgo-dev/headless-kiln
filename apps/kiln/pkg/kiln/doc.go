@@ -21,5 +21,5 @@
 //
 // # Determinism
 //
-// Poses are deterministic across repeated or out-of-order seeks. Sessions render on DeviceAuto by default: the hardware GPU when the program links an NSGo GPU backend and there is one, the CPU otherwise. Set SessionOptions.Device to DeviceCPU for pixels that are bit-exact for a given scene, pose, camera, size, and CPU architecture (GOARCH).
+// Poses are deterministic across repeated or out-of-order seeks. Sessions render on DeviceAuto by default: the hardware GPU when the program links an NSGo GPU backend and there is one, the CPU otherwise. Programs that are not NSGo apps link it with import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"; without it, sessions render on the CPU and record why in DeviceInfo.Fallback. Set SessionOptions.Device to DeviceCPU for pixels that are bit-exact for a given scene, pose, camera, size, and CPU architecture (GOARCH).
 package kiln
