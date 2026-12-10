@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
 // TestSpriteFit bakes the walking character with the default -fit: every cell keeps the margin clear, the subject reaches the margin on at least one side of some cell (the scale is the largest that fits), every frame has the same pivot, and the subject is larger than with -fit=false.
@@ -19,7 +21,7 @@ func TestSpriteFit(t *testing.T) {
 	const cell, margin = 32, 2
 	bake := func(name string, args ...string) (spriteAtlas, *image.RGBA) {
 		out := filepath.Join(dir, name+".png")
-		args = append([]string{"sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "4", "-size", "32x32", "-o", out}, args...)
+		args = append([]string{"sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "4", "-size", "32x32", "-atlas-format", "kiln", "-o", out}, args...)
 		if code, _, stderr := runCapture(t, args...); code != ExitOK {
 			t.Fatalf("%s: exit %d, stderr %s", name, code, stderr)
 		}
@@ -35,7 +37,7 @@ func TestSpriteFit(t *testing.T) {
 	}
 	opaqueArea := func(a spriteAtlas, img *image.RGBA) (area int, boxes []image.Rectangle) {
 		for _, f := range a.Frames {
-			r := alphaTrimRect(img.SubImage(image.Rect(f.X, f.Y, f.X+f.W, f.Y+f.H)).(*image.RGBA))
+			r := spritesheet.AlphaTrimRect(img.SubImage(image.Rect(f.X, f.Y, f.X+f.W, f.Y+f.H)).(*image.RGBA))
 			if r == nil {
 				t.Fatalf("frame %s is empty", f.Name)
 			}

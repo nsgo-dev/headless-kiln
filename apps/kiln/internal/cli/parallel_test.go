@@ -200,7 +200,7 @@ func TestSpriteWorkersSameSheet(t *testing.T) {
 	bake := func(workers string) ([]byte, spriteAtlas, spriteResult) {
 		sub := filepath.Join(dir, "w"+workers)
 		out := filepath.Join(sub, "sheet.png")
-		code, stdout, stderr := runCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "4", "-size", "24x24", "-pixel-art", "-palette", "6", "-workers", workers, "-o", out, "-json")
+		code, stdout, stderr := runCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "4", "-size", "24x24", "-pixel-art", "-palette", "6", "-workers", workers, "-atlas-format", "kiln", "-o", out, "-json")
 		if code != ExitOK {
 			t.Fatalf("-workers %s: exit %d, stderr %s", workers, code, stderr)
 		}

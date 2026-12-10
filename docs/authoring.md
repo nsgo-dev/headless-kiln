@@ -1579,7 +1579,7 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 - `kiln mesh -lods` and `kiln bakemaps -lods` write one `.glb` in which each node holds the finest level and a `<node>_LOD<n>` sibling holds level n, which NSGo Game attaches to the node as its levels of detail; the levels share one copy of the materials and textures. The sidecar gives each level a `minScreenRatio`, NSGo Game's defaults for that many levels, and a later run with as many levels keeps thresholds edited there. The ratios must decrease. `-json` reports `importSidecar` and each level's `triangles` and `minScreenRatio`.
 - NSGo Game draws a skinned part at its finest level only ([nsgo-dev/nsgo-game#3866](https://github.com/nsgo-dev/nsgo-game/issues/3866)), so its coarser levels are written with a `lod-skinned-ignored` warning. A node whose name is missing or shared with another keeps one level (`lod-skipped`).
 - `.obj`, `.stl`, `.3mf` and `.step` outputs of `kiln mesh -lods`, which the engine does not load as levels, are one file per level, with `lods.json` naming each relative to itself.
-- `kiln sprite -pixel-art` sets `image.filter: nearest`; an untrimmed sheet also gets `image.slice` for its cells and `image.pivot` with each frame's ground anchor.
+- `kiln sprite` gives an untrimmed sheet `image.slice` for its rendered cells and `image.pivot` with each one's ground anchor; `-pixel-art` also sets `image.filter: nearest`.
 - `kiln assets get` credits every file it downloads ([Licences](assets.md#licences)).
 
 ### Procedural PBR textures
@@ -1717,10 +1717,25 @@ The loop is author, `kiln compare`, `kiln fit` with narrow ranges on the parts t
 A scene file with no 3D content, no `environment` and no object with a `camera`, `light`, `mesh`, `model`, `gridMap`, `terrain`, `csg`, `path3d`, `posZ`, 3D rotation or `scaleZ`, that draws sprites, particles or a tilemap or sets `virtualWidth` and `virtualHeight`, is a 2D scene, as NSGo Game decides it; every scene before version 4 is one. `kiln render`, `frames`, `inspect` and `check` take it, with `-size`, `-ss`, `-anim`, `-fps`, `-loop`, `-t`, `-frame`, `-transparent`, `-json`, `-o` and, for `frames`, `-range`, `-only`, `-gif`, `-mp4` and `-sheet`; the 3D flags and the other commands refuse it with a usage error. [The hop example](../apps/kiln/examples/hop/README.md) is a complete one.
 
 - Kiln builds it with NSGo Game's `sceneformat.Build` and draws it with `BuiltScene.Draw` into NSGo Game's software canvas rasterizer. The virtual viewport (`virtualWidth` x `virtualHeight`, from the top left, through the scene's `camera`) is scaled uniformly to fit `-size` and centred; the rest is `backgroundColor`, or kiln's clear colour when the scene has none. Sprites are sampled nearest, so pixel art stays crisp at a whole-number scale.
-- A sprite's `atlas` names a TexturePacker (JSON Hash or Array) or Aseprite JSON atlas without its `.json`, by its base name or its path from the project root, and the atlas's `meta.image` names its PNG relative to the JSON. The project root is the nearest directory above the scene holding a `game.yaml`, else the scene's own directory. `kiln sprite -atlas-format texturepacker` writes an atlas a 2D scene can name.
+- A sprite's `atlas` names a TexturePacker (JSON Hash or Array) or Aseprite JSON atlas without its `.json`, by its base name or its path from the project root, and the atlas's `meta.image` names its PNG relative to the JSON. The project root is the nearest directory above the scene holding a `game.yaml`, else the scene's own directory. `kiln sprite` writes an atlas a 2D scene can name.
 - The cutscene plays 2D tracks: camera clips `hold`, `pan` and `follow`, actor clips `walk`, `drop`, `patrol` and `state`, animation clips keying 2D properties such as `sprite.frame`, activation, driver and control tracks. A 3D action is `anim-rejected` and a target the scene lacks is `anim-node-missing`, each on its line.
 - The scene's findings are its schema, parse and build: an atlas the project lacks is `missing-asset` on the sprite's `atlas`, a frame the atlas lacks is `build-failed` on its `frame`, and the object is left out so the rest still builds. A frame in which every pixel is the background is `empty-render`. The 3D lints and the framing, IK and seam checks do not apply.
 - `inspect` reports the virtual size, the counts of objects and sprites, each layer, the 2D camera at the pose, `-track` positions (`x`, `y`) at every frame and, with `-render`, the frame's pixel hash.
+
+### Sprite sheets
+
+`kiln sprite` bakes 3D scenes into one sheet and atlas for a 2D game, and `kiln.BakeSprite` does the same from Go. The default atlas is TexturePacker's JSON Hash with Aseprite frame tags and slices, which NSGo Game's `sprite.LoadAtlas` reads; `-atlas-format kiln` lists every frame with its subject, clip, direction, points and boxes for tools of your own, and `sprite.LoadAtlas` does not read it.
+
+```sh
+kiln sprite hero.scene.yaml -anim idle=idle.cutscene.yaml -anim walk=walk.cutscene.yaml -loop=walk \
+  -dirs 8 -mirror -points hand_r,muzzle -hitboxes body -size 64x64
+kiln sprite props.scene.yaml -subjects sword,shield,potion -dirs 1 -ppm shared -size 32x32
+```
+
+- Repeating `-anim name=file` puts several clips in one atlas. Frames are named `<clip>_<direction>_<NNNN>` and each clip and direction is a tag `<clip>_<direction>`, played for `1/-fps` a frame; `-loop` loops every clip, `-loop=walk,run` only those, and the others play once. Every clip of a subject shares its scale and anchor.
+- `-subjects` packs object ids of the scene, each framed alone, or scene and model files, named by file, under the same cameras. A subject's frames are named by its id, with the direction when `-dirs` is above 1 and the clip and frame number when animated. Each is fitted to its cell unless `-ppm` fixes the pixels per metre or `-ppm shared` takes the largest scale at which every subject fits, so props keep their relative size. Subjects from different scene files keep their own lights; `-studio` gives them one rig.
+- `-points` projects objects or bones into every frame as named points, which `sprite.Frame.Point` returns in pixels of the untrimmed cell. `-hitboxes` records each listed object's projected bounding box as a rectangle in the frame's `shapes`, in the order listed.
+- `-mirror` renders the directions from the front round to the back and records the others as frames with `flipX` that reuse the mirrored pixels, for subjects symmetric left to right. Draw them with `Sprite.FlipX` set: their pivot is already mirrored, and their points flip with the picture. `-start-angle` must put every direction's mirror image among the directions.
 
 ## Common mistakes
 

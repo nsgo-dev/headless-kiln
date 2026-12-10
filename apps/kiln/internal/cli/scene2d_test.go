@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/spritesheet"
 )
 
 // The 2D example: a coin rolling over a row of grass blocks, a 1 s cutscene, drawn from an eight-pixel atlas.
@@ -291,7 +292,7 @@ func TestSpriteTrimTexturePacker(t *testing.T) {
 	if code != ExitOK || doc.AtlasFormat != "texturepacker" {
 		t.Fatalf("exit %d, doc %+v, stderr %s", code, doc, stderr)
 	}
-	if doc.Width != nextPow2(doc.Width) || doc.Height != nextPow2(doc.Height) || doc.Width*doc.Height >= 96*96 {
+	if doc.Width != spritesheet.NextPow2(doc.Width) || doc.Height != spritesheet.NextPow2(doc.Height) || doc.Width*doc.Height >= 96*96 {
 		t.Errorf("sheet %dx%d, want powers of two smaller than the 96x96 grid", doc.Width, doc.Height)
 	}
 	data, err := os.ReadFile(doc.Atlas)
