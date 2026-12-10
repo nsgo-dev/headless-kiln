@@ -625,22 +625,51 @@ kiln export [flags] <scene.yaml>
 
 ## kiln retarget
 
-Carry a humanoid model's animation clips onto another humanoid rig, as named glTF animations a cutscene's gltfClip plays.
+Carry a humanoid model's animation clips, or a BVH motion capture, onto another humanoid rig, as named glTF animations a cutscene's gltfClip plays.
 
 ```sh
-kiln retarget [flags] -from <clips.glb|.gltf> -to <rig.glb> -o <out.glb>
+kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip names` |  | comma-separated source clip names (default every named clip) |
+| `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
-| `-from file` |  | source model file (.glb or .gltf) whose animations to carry over |
+| `-from file` |  | source model file (.glb or .gltf) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map file` | `auto` | target bone map: auto, or a boneMap YAML file mapping humanoid roles to the target's bones |
 | `-o file` |  | output file (.glb): the target with the retargeted clips added (default \<target stem>.retargeted.glb) |
 | `-to file` |  | target rigged model file (.glb) |
+
+## kiln clip
+
+Generate a humanoid rig's walk, run or idle with planted feet, or mirror, reverse, retime or loop one of its clips, as a named glTF animation a cutscene's gltfClip plays.
+
+```sh
+kiln clip [flags] walk|run|idle|mirror|reverse|retime|loop <rig.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
+| `-blend seconds` |  | loop: seconds at the end eased into the first pose (default a quarter of the clip) |
+| `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |
+| `-cadence steps` |  | walk, run: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
+| `-clip name` |  | mirror, reverse, retime, loop: the rig's clip name to edit |
+| `-cycles N` | `1` | walk, run: N cycles of two steps |
+| `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift |
+| `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |
+| `-in-place` |  | walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
+| `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for walk, run and idle, else the edited clip's) |
+| `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
+| `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
+| `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |
+| `-stride metres` |  | walk, run: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running) |
+| `-sway metres` |  | idle: metres the hips shift side to side (default 0.015 leg lengths) |
+| `-trim start,end` |  | retime: start,end seconds of the clip to keep (default all of it) |
 
 ## kiln rig
 

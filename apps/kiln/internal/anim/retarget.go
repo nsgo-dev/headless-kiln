@@ -86,16 +86,67 @@ func boneMap(rig *anim3d.Rig, m *anim3d.BoneMap, which string) (*anim3d.BoneMap,
 	return m, nil
 }
 
+// retargetSource is the rig and clips Retarget reads: a glTF document's, or a BVH file's one motion.
+type retargetSource struct {
+	rig   *anim3d.Rig
+	clips []retargetSourceClip
+}
+
+// retargetSourceClip is one source clip, or err when it cannot be read, which fails only a retarget that wants it; play, when set, makes sampler pose it, and a nil sampler samples the clip's tracks.
+type retargetSourceClip struct {
+	name    string
+	clip    *anim3d.Clip
+	err     error
+	play    func() error
+	sampler anim3d.RetargetSampler
+}
+
 // Retarget carries the source document's clips onto the target rig, matching bones by humanoid role, with anim3d.Retarget sampling each clip through an anim3d.Player so STEP and CUBICSPLINE keys keep their exact values. Both rigs are built over every skin's joints. A target bone turns as its source bone turns in model space, after a rest correction that points it the way the source bone points at rest, so rigs in different rest poses (a T-pose and an A-pose) still match; when both rigs map Hips, the target's hips also travel as the source's do, scaled by the ratio of their rest hip heights. Bones only one rig maps are left out, and target bones without a role keep their rest pose. Both rigs are taken to stand on Y = 0 facing the same way. The result is one sampled LINEAR animation per clip, its channels naming the target's node indices.
 func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimation, RetargetReport, error) {
+	sr, err := anim3d.NewRigAllSkins(src)
+	if err != nil {
+		return nil, RetargetReport{}, fmt.Errorf("retarget: source: %w", err)
+	}
+	player, err := anim3d.NewPlayer(src)
+	if err != nil {
+		return nil, RetargetReport{}, fmt.Errorf("retarget: source: %w", err)
+	}
+	player.SetLoop(false)
+	sample := anim3d.RetargetSamplerFunc(func(t time.Duration, local []math3d.Transform) {
+		player.Seek(t)
+		for i := range local {
+			local[i] = player.LocalTransform(i)
+		}
+	})
+	s := retargetSource{rig: sr}
+	found := map[string]bool{}
+	for ai, a := range src.Animations {
+		if a.Name == "" || found[a.Name] {
+			continue
+		}
+		found[a.Name] = true
+		clip, err := anim3d.ClipFromGLTF(src, ai)
+		s.clips = append(s.clips, retargetSourceClip{name: a.Name, clip: clip, err: err, play: func() error { return player.Play(ai) }, sampler: sample})
+	}
+	return retarget(s, dst, o)
+}
+
+// RetargetBVH carries a BVH file's motion onto the target rig as Retarget does, as one clip named name. The BVH skeleton rests in its unturned pose (usually a T-pose) with its lowest joint on Y = 0, and its root's travel and hip height are in the file's units, which the hip height ratio converts.
+func RetargetBVH(b *BVH, name string, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimation, RetargetReport, error) {
+	sr, err := b.Rig()
+	if err != nil {
+		return nil, RetargetReport{}, fmt.Errorf("retarget: source: %w", err)
+	}
+	o.Clips = nil
+	return retarget(retargetSource{rig: sr, clips: []retargetSourceClip{{name: name, clip: b.Clip(name, sr)}}}, dst, o)
+}
+
+func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimation, RetargetReport, error) {
 	var rep RetargetReport
 	if o.FPS <= 0 {
 		return nil, rep, errors.New("retarget: fps must be positive")
 	}
-	sr, err := anim3d.NewRigAllSkins(src)
-	if err != nil {
-		return nil, rep, fmt.Errorf("retarget: source: %w", err)
-	}
+	sr := src.rig
 	tr, err := anim3d.NewRigAllSkins(dst)
 	if err != nil {
 		return nil, rep, fmt.Errorf("retarget: target: %w", err)
@@ -135,17 +186,6 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 		hips, _ = tr.BoneIndex(h)
 	}
 
-	player, err := anim3d.NewPlayer(src)
-	if err != nil {
-		return nil, rep, fmt.Errorf("retarget: source: %w", err)
-	}
-	player.SetLoop(false)
-	sample := anim3d.RetargetSamplerFunc(func(t time.Duration, local []math3d.Transform) {
-		player.Seek(t)
-		for i := range local {
-			local[i] = player.LocalTransform(i)
-		}
-	})
 	wantClip := map[string]bool{}
 	for _, c := range o.Clips {
 		wantClip[c] = true
@@ -153,22 +193,23 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 	var anims []scene.GLBNodeAnimation
 	found := map[string]bool{}
 	moved := make([]bool, sr.JointCount())
-	for ai, a := range src.Animations {
-		if a.Name == "" || found[a.Name] || (len(wantClip) > 0 && !wantClip[a.Name]) {
+	for _, sc := range src.clips {
+		if len(wantClip) > 0 && !wantClip[sc.name] {
 			continue
 		}
-		found[a.Name] = true
-		clip, err := anim3d.ClipFromGLTF(src, ai)
-		if err == nil {
-			err = player.Play(ai)
+		found[sc.name] = true
+		if sc.err != nil {
+			return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, sc.err)
 		}
-		if err != nil {
-			return nil, rep, fmt.Errorf("retarget: clip %q: %w", a.Name, err)
+		if sc.play != nil {
+			if err := sc.play(); err != nil {
+				return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
+			}
 		}
-		markMoved(clip, sr, moved)
-		out, urep, err := anim3d.RetargetWithReport(clip, sr, tr, sMap, tMap, anim3d.RetargetOptions{FrameRate: float32(o.FPS), Sampler: sample})
+		markMoved(sc.clip, sr, moved)
+		out, urep, err := anim3d.RetargetWithReport(sc.clip, sr, tr, sMap, tMap, anim3d.RetargetOptions{FrameRate: float32(o.FPS), Sampler: sc.sampler})
 		if err != nil {
-			return nil, rep, fmt.Errorf("retarget: clip %q: %w", a.Name, err)
+			return nil, rep, fmt.Errorf("retarget: clip %q: %w", sc.name, err)
 		}
 		rep.HipScale = float64(urep.RootScale)
 		root := -1
@@ -176,9 +217,9 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 			root = hips
 		}
 		an := glbAnimation(out, root)
-		an.Name = a.Name
+		an.Name = sc.name
 		anims = append(anims, an)
-		rep.Clips = append(rep.Clips, RetargetClip{Name: a.Name, Duration: clip.Duration.Seconds(), Frames: len(an.Times)})
+		rep.Clips = append(rep.Clips, RetargetClip{Name: sc.name, Duration: sc.clip.Duration.Seconds(), Frames: len(an.Times)})
 	}
 	var missing []string
 	for c := range wantClip {
@@ -189,10 +230,8 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 	if len(missing) > 0 {
 		sort.Strings(missing)
 		var have []string
-		for _, a := range src.Animations {
-			if a.Name != "" && !slices.Contains(have, a.Name) {
-				have = append(have, a.Name)
-			}
+		for _, c := range src.clips {
+			have = append(have, c.name)
 		}
 		return nil, rep, fmt.Errorf("retarget: the source has no clip %v (it has %v)", missing, have)
 	}
