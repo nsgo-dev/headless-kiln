@@ -124,7 +124,8 @@ func (e *sourceEnv) normalizeEntry(p string) (string, error) {
 	if strings.TrimSpace(p) == "" {
 		return "", fmt.Errorf("kiln: empty path")
 	}
-	return filepath.Clean(p), nil
+	// Keep the caller's spelling: diagnostics name the file as given, and filepath.Clean would turn "/" into "\" on Windows.
+	return p, nil
 }
 
 // resolveRel resolves rel relative to baseFile's directory.
