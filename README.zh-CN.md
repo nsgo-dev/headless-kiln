@@ -34,7 +34,7 @@ agent 用 NSGo Game 场景文件描述场景，用时间线过场动画描述运
 - **完整资产管线**：支持项目脚手架、光照贴图、高模到低模 PBR 贴图与精灵表烘焙、由预设或 `*.texture.yaml` 图层栈合成可平铺的程序化 PBR 纹理、雕刻与 CAD 混合装配、网格修改器与 LOD 链、人形动画片段在骨架间重定向、材质球预览，导入 `.glb`/`.obj`/`.stl`，并导出这些格式，或用于打印的 `.3mf` 与用于 CAD 的 `.step` 装配体，其 B-rep 实体带精确的圆柱、圆锥、球面与圆环面。
 - **2D 场景与游戏精灵**：渲染 NSGo Game 2D 场景（精灵图层、瓦片地图、2D 相机与时间线），诊断精确到行；把 3D 资产烘焙为紧凑取景的精灵表，附 NSGo Game 可直接加载的 TexturePacker 图集：多段动画、镜像方向、每帧挂点与碰撞框，或把多个道具打进同一图集，可选裁剪装箱的像素风（调色板、抖动、描边），并行渲染各格。
 - **免费素材库**：在 Poly Haven、ambientCG、Sketchfab、Poly Pizza、史密森尼学会、NASA、Objaverse 和 Gazebo Fuel 中搜索 CC0、CC-BY 与公有领域的模型、材质和 HDRI，下载时一并记录许可证、署名与文件哈希，可直接导入、指定为材质或用作天空。
-- **可嵌入 Go 库**：通过 `pkg/kiln` 直接在 Go 应用中检查源文件、读取格式说明、以可取消且带磁盘缓存和草稿精度的方式从磁盘或 `fs.FS` 构建资产，并渲染 `*image.RGBA`。
+- **可嵌入 Go 库与 NSGo 组件**：通过 `pkg/kiln` 在 Go 应用中检查源文件、读取格式说明、以可取消且带磁盘缓存和草稿精度的方式从磁盘或 `fs.FS` 构建资产并渲染 `*image.RGBA`，或通过 `pkg/modelview` 在 NSGo 界面中直接嵌入透明合成的交互式 3D 模型。
 
 ## 安装
 
@@ -124,7 +124,7 @@ cam := kiln.OrbitCamera(bounds, 35, 20, 0, 40, 640.0/360.0)
 img, stats, err := sess.Render(cam)
 ```
 
-`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持姿态确定。可通过 `kiln.Check`/`CheckFS`、`kiln.Spec`/`Specs`/`Schema` 以及支持 `context.Context`、`QualityDraft`、依赖追踪与可选限额 `CacheDir` 的 `kiln.Build`/`BuildFS` 在进程内复用与 CLI 相同的创作闭环。会话默认使用 `kiln.DeviceAuto`：机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时在 GPU 上渲染，否则在 CPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。
+`pkg/kiln` 不读写 `os.Stdout`/`os.Stderr`，也不调用 `os.Exit`，返回结构化的 `[]kiln.Diagnostic`，并在反复或乱序调用 `Cutscene.Seek(t)` 时保持姿态确定。可通过 `kiln.Check`/`CheckFS`、`kiln.Spec`/`Specs`/`Schema` 以及支持 `context.Context`、`QualityDraft`、依赖追踪与可选限额 `CacheDir` 的 `kiln.Build`/`BuildFS` 在进程内复用与 CLI 相同的创作闭环。会话默认使用 `kiln.DeviceAuto`：机器有 GPU 且程序用 `import _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu"` 链接了 GPU 后端（NSGo 应用已自带）时在 GPU 上渲染，否则在 CPU 上渲染；需要逐位一致的像素时设置 `Device: kiln.DeviceCPU`。对于 NSGo 界面应用，`github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview` 提供透明合成的 3D 模型组件，静止时仅展示静态图不占 GPU 表面，旋转或拖动时无缝切入实时渲染，支持后台草稿到完整构建、无硬件 GPU 时的后台渲染与无窗口 `RenderStill`（见 `apps/kiln/examples/modelview`）。
 
 ## 文档
 

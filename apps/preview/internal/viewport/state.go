@@ -2,6 +2,7 @@ package viewport
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
 )
@@ -394,6 +396,81 @@ func (s *State) HasAnimation() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.Asset != nil && s.Asset.Animation != nil
+}
+
+// ToModelViewCamera converts s's current orbit camera to modelview.OrbitCamera (degrees).
+func (s *State) ToModelViewCamera() modelview.OrbitCamera {
+	s.mu.Lock()
+	c := s.Camera
+	s.mu.Unlock()
+	return orbitToModelView(c)
+}
+
+// SyncFromModelViewCamera updates s's orbit camera from a modelview pointer gesture
+// without clearing other viewport settings.
+func (s *State) SyncFromModelViewCamera(mv modelview.OrbitCamera) {
+	if s == nil {
+		return
+	}
+	next := modelViewToOrbit(mv)
+	s.mu.Lock()
+	if s.Camera == next {
+		s.mu.Unlock()
+		return
+	}
+	s.Camera = next
+	s.ActivePreset = 0
+	s.Revision++
+	cb := s.onUpdate
+	s.mu.Unlock()
+	if cb != nil {
+		cb()
+	}
+}
+
+func orbitToModelView(c camera.OrbitCamera) modelview.OrbitCamera {
+	const radToDeg = float32(180.0 / math.Pi)
+	return modelview.OrbitCamera{
+		Target:       c.Target,
+		Azimuth:      c.Yaw * radToDeg,
+		Elevation:    c.Pitch * radToDeg,
+		Distance:     c.Distance,
+		FOV:          c.FOV * radToDeg,
+		Near:         c.Near,
+		Far:          c.Far,
+		Orthographic: c.Orthographic,
+	}
+}
+
+func modelViewToOrbit(c modelview.OrbitCamera) camera.OrbitCamera {
+	const degToRad = float32(math.Pi / 180.0)
+	fov := c.FOV
+	if fov <= 0 {
+		fov = modelview.DefaultFOV
+	}
+	return camera.OrbitCamera{
+		Target:       c.Target,
+		Yaw:          c.Azimuth * degToRad,
+		Pitch:        c.Elevation * degToRad,
+		Distance:     c.Distance,
+		FOV:          fov * degToRad,
+		Near:         c.Near,
+		Far:          c.Far,
+		Orthographic: c.Orthographic,
+	}
+}
+
+func toModelViewShading(m ShadingMode) modelview.Shading {
+	switch m {
+	case ShadingClay:
+		return modelview.ShadingClay
+	case ShadingWireframe:
+		return modelview.ShadingWireframe
+	case ShadingNormal:
+		return modelview.ShadingNormal
+	default:
+		return modelview.ShadingLit
+	}
 }
 
 // SetSize records the viewport layout dimensions in points.

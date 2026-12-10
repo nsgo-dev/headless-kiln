@@ -1,0 +1,51 @@
+version: 1
+name: clay_bird
+resolution: 52
+smoothness: 0.06
+materials:
+  - name: coral
+    color: "#e87058"
+    roughness: 0.45
+  - name: cream
+    color: "#f5e6cc"
+    roughness: 0.55
+  - name: beak
+    color: "#f2b84b"
+    roughness: 0.35
+primitives:
+  - name: body
+    shape: ellipsoid
+    pos: [0, 0.36, 0]
+    radii: [0.34, 0.28, 0.44]
+    material: coral
+  - name: head
+    shape: sphere
+    pos: [0, 0.64, 0.22]
+    radius: 0.23
+    material: coral
+  - name: belly
+    shape: ellipsoid
+    op: paint
+    pos: [0, 0.28, 0.24]
+    radii: [0.22, 0.20, 0.28]
+    material: cream
+  - name: beak
+    shape: capsule
+    a: [0, 0.62, 0.40]
+    b: [0, 0.58, 0.56]
+    radius: 0.08
+    radiusB: 0.02
+    material: beak
+  - name: tail
+    shape: ellipsoid
+    pos: [0, 0.46, -0.42]
+    rot: [0.45, 0, 0]
+    radii: [0.14, 0.07, 0.22]
+    material: coral
+  - name: eye
+    shape: sphere
+    op: paint
+    mirror: true
+    color: "#1b2029"
+    pos: [0.11, 0.70, 0.39]
+    radius: 0.045

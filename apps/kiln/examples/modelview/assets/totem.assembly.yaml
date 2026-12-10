@@ -1,0 +1,10 @@
+version: 1
+name: desk_totem
+parts:
+  - id: plinth
+    cad: dial.cad.yaml
+    scale: [0.65, 0.65, 0.65]
+  - id: mascot
+    sculpt: clay_bird.sculpt.yaml
+    pos: [0, 0.020, 0]
+    scale: [0.055, 0.055, 0.055]

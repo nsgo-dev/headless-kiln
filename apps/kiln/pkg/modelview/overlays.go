@@ -1,4 +1,4 @@
-package viewport
+package modelview
 
 import (
 	"encoding/binary"
@@ -118,7 +118,6 @@ func buildGridVertices(bounds math3d.AABB, hasBounds bool) []lineVertex {
 		halfExtent = float64(halfCells) * step
 	}
 
-	// Snap grid center to the step grid so world origin axes align when nearby.
 	originX := math.Round(cx/step) * step
 	originZ := math.Round(cz/step) * step
 
@@ -336,7 +335,6 @@ func drawWireframeSoftware(dst *image.RGBA, b *scenemodel.Built, cam *scene3d.Ca
 
 func clipSegmentNear(a, b math3d.Vec4) (math3d.Vec4, math3d.Vec4, bool) {
 	const eps = float32(1e-5)
-	// Clip against w >= eps and z >= 0 (Vulkan/WebGPU [0, 1] depth).
 	planes := [2][2]float32{
 		{a.W - eps, b.W - eps},
 		{a.Z, b.Z},
@@ -448,6 +446,7 @@ func drawDepthLine2D(dst *image.RGBA, zbuf []float32, w, h int, a, b math3d.Vec3
 	}
 }
 
+// blendPixel composites straight-alpha col over premultiplied RGBA dst using Porter-Duff source-over.
 func blendPixel(dst *image.RGBA, x, y, w, h int, col [4]float32) {
 	if x < dst.Rect.Min.X || x >= dst.Rect.Min.X+w || y < dst.Rect.Min.Y || y >= dst.Rect.Min.Y+h {
 		return
@@ -468,10 +467,12 @@ func blendPixel(dst *image.RGBA, x, y, w, h int, col [4]float32) {
 		return
 	}
 	inv := 1 - sa
+	da := float32(dst.Pix[off+3]) / 255.0
+	outA := sa + da*inv
 	dst.Pix[off+0] = uint8(clamp255(sr*sa + float32(dst.Pix[off+0])*inv))
 	dst.Pix[off+1] = uint8(clamp255(sg*sa + float32(dst.Pix[off+1])*inv))
 	dst.Pix[off+2] = uint8(clamp255(sb*sa + float32(dst.Pix[off+2])*inv))
-	dst.Pix[off+3] = 255
+	dst.Pix[off+3] = uint8(clamp255(outA * 255))
 }
 
 func clamp255(v float32) float32 {
