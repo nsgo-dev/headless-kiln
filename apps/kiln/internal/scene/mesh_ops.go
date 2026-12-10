@@ -33,6 +33,8 @@ type MeshProcessOptions struct {
 	UnwrapAtlasMax  int
 	// UnwrapMinTexelsPerUnit, with UnwrapAtlasSize, keeps doubling the texture up to UnwrapAtlasMax while the charts fit but cover each unit of the mesh's surface, in the units of the mesh before NormalizeSize scales it, with fewer texels than this along a side; 0 keeps the smallest size that fits.
 	UnwrapMinTexelsPerUnit float64
+	// UVTile, when both are positive, makes UnwrapUV give each triangle box-projected UVs from its world (rest) position instead of packed charts: one repeat of a tileable texture every UVTile[0] metres along U and UVTile[1] along V (TileProjectUV), so its texel density follows the surface's size.
+	UVTile [2]float64
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -450,7 +452,10 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				}
 				var res lightbake.UnwrapResult
 				var err error
-				if opts.UnwrapAtlasSize > 0 {
+				tiled := opts.UVTile[0] > 0 && opts.UVTile[1] > 0
+				if tiled {
+					res = TileProjectUV(src, srcWM, opts.UVTile)
+				} else if opts.UnwrapAtlasSize > 0 {
 					var size int
 					// The density is asked of the mesh before the similarity of step 2, whose uniform scale is the transform's first entry.
 					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]))
@@ -467,9 +472,13 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
 				}
-				m, srcIdx, err := applyUnwrappedUV(p.Mesh, res, opts.UnwrapAtlasSize > 0)
+				m, srcIdx, err := applyUnwrappedUV(p.Mesh, res, opts.UnwrapAtlasSize > 0 || tiled)
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
+				}
+				if tiled {
+					// Repeating UVs leave the unit square, so they are no lightmap channel.
+					m.UV2s = nil
 				}
 				vc, skin := p.VertexColors, p.Skin
 				if srcIdx != nil {
@@ -480,6 +489,9 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				}
 				if err := mm.set(d, pi, m, vc, skin, "-unwrap-uv"); err != nil {
 					return rep, err
+				}
+				if tiled {
+					continue
 				}
 				cov := uvCoverage(m)
 				if rep.UVCharts == 0 || cov < rep.UVCoverage {

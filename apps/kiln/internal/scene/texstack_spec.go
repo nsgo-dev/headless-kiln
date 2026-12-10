@@ -33,7 +33,7 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 		},
 		Notes: map[string]formspec.Note{
 			"TextureDoc.version":      {Required: true, Doc: "1"},
-			"TextureDoc.size":         {Default: "512"},
+			"TextureDoc.size":         {Default: "512", Doc: "N or [w,h], powers of two 64..4096"},
 			"TextureDoc.seed":         {Doc: "added to -seed"},
 			"TextureDoc.color":        {Default: "'#808080'"},
 			"TextureDoc.roughness":    {Default: "0.5"},

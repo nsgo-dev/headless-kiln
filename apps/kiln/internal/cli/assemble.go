@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -139,32 +140,30 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			return filepath.Join(baseDir, filepath.FromSlash(rel))
 		}
 
-		// Cache synthesized procedural PBR materials by declared name (or preset shorthand).
-		procCache := make(map[string]*scene.ProcTexResult)
-		getProcMat := func(matName string) (*scene.ProcTexResult, error) {
+		// Cache synthesized procedural PBR materials and their tile sizes by declared name (or preset shorthand).
+		type procMat struct {
+			res  *scene.ProcTexResult
+			tile float64
+		}
+		procCache := make(map[string]procMat)
+		getProcMat := func(matName string) (procMat, error) {
 			if cached, ok := procCache[matName]; ok {
 				return cached, nil
 			}
-			var opts scene.ProcTexOptions
-			if spec, ok := asmDoc.Materials[matName]; ok {
-				var oerr error
-				opts, oerr = scene.ProcTexOptionsFromAssembly(spec)
-				if oerr != nil {
-					return nil, oerr
-				}
-			} else {
-				preset, perr := scene.ParseProcTexPreset(matName)
-				if perr != nil {
-					return nil, perr
-				}
-				opts = scene.ProcTexOptions{Preset: preset, Size: 512, Scale: 1.0}
+			opts, tile, oerr := scene.AssemblyMaterialOptions(asmDoc, matName, func(rel string) (string, []byte, error) {
+				p := resolvePartPath(rel)
+				raw, err := os.ReadFile(p)
+				return p, raw, err
+			})
+			if oerr != nil {
+				return procMat{}, fmt.Errorf("material %q: %w", matName, oerr)
 			}
 			res, serr := scene.SynthesizeProcTex(opts)
 			if serr != nil {
-				return nil, fmt.Errorf("material %q: %w", matName, serr)
+				return procMat{}, fmt.Errorf("material %q: %w", matName, serr)
 			}
-			procCache[matName] = res
-			return res, nil
+			procCache[matName] = procMat{res, tile}
+			return procCache[matName], nil
 		}
 
 		excludeSet := make(map[string]bool)
@@ -248,24 +247,11 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 
 			if part.Material != "" {
-				procRes, merr := getProcMat(part.Material)
+				pm, merr := getProcMat(part.Material)
 				if merr != nil {
 					return fmt.Errorf("part %q: %w", part.ID, merr)
 				}
-				if builtNeedsUVs(sc.Built) {
-					atlasSize := part.TexSize
-					if atlasSize == 0 {
-						atlasSize = procRes.Size
-					}
-					if _, uerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-						UnwrapUV:        true,
-						UnwrapAtlasSize: atlasSize,
-						UnwrapAtlasMax:  max(atlasSize, 2048),
-					}); uerr != nil {
-						return fmt.Errorf("part %q unwrap UVs: %w", part.ID, uerr)
-					}
-				}
-				if err := scene.ApplyProcTexToBuilt(sc.Built, procRes, sanitizeFilePart(part.ID+"_"+part.Material), true); err != nil {
+				if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, pm.res, sanitizeFilePart(part.ID+"_"+part.Material), pm.tile, part.TexSize, true); err != nil {
 					return fmt.Errorf("part %q apply material: %w", part.ID, err)
 				}
 				sc.MaterialNames = map[uint32]string{}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"image"
@@ -33,8 +34,11 @@ type textureResult struct {
 	Texture       string            `json:"texture,omitempty"`
 	Input         string            `json:"input,omitempty"`
 	Size          int               `json:"size"`
+	Height        int               `json:"height"`
 	Seed          int64             `json:"seed"`
 	Scale         float64           `json:"scale"`
+	TileSize      float64           `json:"tileSize,omitempty"`
+	Triplanar     bool              `json:"triplanar,omitempty"`
 	File          string            `json:"file,omitempty"`
 	Bytes         int               `json:"bytes,omitempty"`
 	MaterialFile  string            `json:"materialFile,omitempty"`
@@ -85,7 +89,9 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		presetStr     string
 		out           string
 		name          string
-		texSize       int
+		sizeStr       string
+		tileSize      float64
+		triplanar     bool
 		seed          int64
 		scale         float64
 		colorHex      string
@@ -108,7 +114,9 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&presetStr, "preset", string(scene.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
 	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb `file` when a model input is given")
 	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
-	fs.IntVar(&texSize, "size", 512, "texture size `N` in texels (power of two in 64..2048; a *.texture.yaml's size when not given)")
+	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096 (a *.texture.yaml's size when not given)")
+	fs.Float64Var(&tileSize, "tile-size", scene.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
+	fs.BoolVar(&triplanar, "triplanar", false, "write uv: {triplanar: true, scale} into the *.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs")
 	fs.Int64Var(&seed, "seed", 0, "deterministic random `seed`")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0)")
 	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` for a -preset")
@@ -153,16 +161,31 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 		}
-		if !scene.IsValidBakeSize(texSize) {
-			return usagef("-size must be a power of two between 64 and 2048, got %d", texSize)
+		texW, texH, serr := scene.ParseTextureSize(sizeStr)
+		if serr != nil {
+			return usagef("-%v", serr)
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return usagef("-scale must be positive, got %v", scale)
 		}
+		if math.IsNaN(tileSize) || math.IsInf(tileSize, 0) || tileSize < 0 {
+			return usagef("-tile-size must be a non-negative number of metres, got %v", tileSize)
+		}
+		if triplanar && tileSize == 0 {
+			return usagef("-triplanar needs a positive -tile-size, the metres one repeat covers")
+		}
+		hasBakedMasks := aoPath != "" || curvaturePath != "" || normalPath != "" || baseColorPath != ""
+		if hasBakedMasks {
+			if set["tile-size"] && tileSize > 0 {
+				return usagef("-tile-size reprojects the model's UVs, which the baked -ao, -curvature, -normal and -basecolor inputs are laid out on; drop it or set -tile-size 0")
+			}
+			tileSize = 0
+		}
 
 		opts := scene.ProcTexOptions{
 			Preset: preset,
-			Size:   texSize,
+			Size:   texW,
+			Height: texH,
 			Seed:   seed,
 			Scale:  scale,
 		}
@@ -187,7 +210,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			opts.Stack = st
 			if !set["size"] {
-				opts.Size = 0
+				opts.Size, opts.Height = 0, 0
 			}
 			label = st.Name
 			if label == "" {
@@ -281,7 +304,11 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		doc.Size, doc.Seed = res.Size, res.Seed
+		doc.Size, doc.Height, doc.Seed = res.Width, res.Height, res.Seed
+		if inPath != "" || triplanar {
+			doc.TileSize, doc.Triplanar = tileSize, triplanar
+		}
+		tile := scene.TileRepeat(tileSize, res.Width, res.Height)
 		doc.MeanRoughness, doc.MeanMetallic, doc.MeanAO = res.MeanRoughness, res.MeanMetallic, res.MeanAO
 		doc.MeanWear, doc.MeanGrime = res.MeanWear, res.MeanGrime
 
@@ -289,7 +316,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
-			maps := map[string]image.Image{"basecolor": res.BaseColor, "normal": res.Normal, "orm": res.ORM, "height": res.Height}
+			maps := map[string]image.Image{"basecolor": res.BaseColor, "normal": res.Normal, "orm": res.ORM, "height": res.HeightMap}
 			if res.Emissive != nil {
 				maps["emissive"] = res.Emissive
 			}
@@ -308,7 +335,11 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				emisFile = stem + "_emissive.png"
 			}
 			matPath := filepath.Join(dir, stem+".material.yaml")
-			matYAML := scene.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true)
+			var uv *[2]float64
+			if triplanar {
+				uv = &[2]float64{1 / tile[0], 1 / tile[1]}
+			}
+			matYAML := scene.FormatProcTexMaterialYAML(stem, stem+"_basecolor.png", stem+"_normal.png", stem+"_orm.png", emisFile, true, uv)
 			if err := media.WriteFile(matPath, []byte(matYAML)); err != nil {
 				return err
 			}
@@ -334,17 +365,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			if strings.ToLower(filepath.Ext(out)) != ".glb" {
 				return usagef("-o %q must end with .glb when a model input is given", out)
 			}
-			if builtNeedsUVs(sc.Built) {
-				if _, uerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
-					UnwrapUV:        true,
-					UnwrapAtlasSize: res.Size,
-					UnwrapAtlasMax:  max(res.Size, 2048),
-				}); uerr != nil {
-					return uerr
-				}
-			}
-			hasBakedMasks := opts.AOMap != nil || opts.CurvatureMap != nil || opts.BaseNormalMap != nil || opts.BaseColorMap != nil
-			if err := scene.ApplyProcTexToBuilt(sc.Built, res, name, !hasBakedMasks); err != nil {
+			if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, res, name, tileSize, 0, !hasBakedMasks); err != nil {
 				return err
 			}
 			outBytes, eerr := scene.EncodeGLBFull(sc.Built, nil)
@@ -366,6 +387,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if preview != "" {
 				syncBuiltMeshIDs(sc.Built)
+				syncBuiltMaterialIDs(sc.Built)
 				restoreLight := scene.ApplyStudioLighting(sc.Built)
 				defer restoreLight()
 				if wb, ok, _ := scene.TargetBounds(sc.Built, ""); ok {
@@ -386,7 +408,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			if !asJSON {
-				fmt.Fprintf(a.stdout, "%s (%s, %dx%d, %d bytes)\n", doc.File, label, res.Size, res.Size, doc.Bytes)
+				fmt.Fprintf(a.stdout, "%s (%s, %dx%d, %d bytes)\n", doc.File, label, res.Width, res.Height, doc.Bytes)
 				if doc.Preview != "" {
 					fmt.Fprintln(a.stdout, doc.Preview)
 				}
@@ -412,7 +434,7 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%s, %dx%d, rough %.2f, metal %.2f)\n",
-				doc.MaterialFile, label, res.Size, res.Size, res.MeanRoughness, res.MeanMetallic)
+				doc.MaterialFile, label, res.Width, res.Height, res.MeanRoughness, res.MeanMetallic)
 			if doc.Preview != "" {
 				fmt.Fprintln(a.stdout, doc.Preview)
 			}
@@ -438,22 +460,24 @@ func textureStem(path string) string {
 	return base
 }
 
-func builtNeedsUVs(b *scenemodel.Built) bool {
-	if b == nil {
-		return false
-	}
+// syncBuiltMaterialIDs numbers b's material IDs from 0 in order of first use and sets b.Materials to their count, as the renderer requires; a CAD file's scene numbers them from 1, which only its export reads.
+func syncBuiltMaterialIDs(b *scenemodel.Built) {
+	ids := map[uint32]uint32{}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		for pi := range d.Parts {
-			m := &d.Parts[pi].Mesh
-			if len(m.Positions) > 0 && len(m.UVs) != len(m.Positions) {
-				return true
+			p := &d.Parts[pi]
+			id, ok := ids[p.MaterialID]
+			if !ok {
+				id = uint32(len(ids))
+				ids[p.MaterialID] = id
 			}
+			p.MaterialID = id
 		}
 	}
-	return false
+	b.Materials = len(ids)
 }
 
 // renderProcTexPreview renders a deterministic studio shader-ball preview of res on shape to outPath.

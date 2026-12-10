@@ -177,7 +177,9 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyDoc.version":           {Required: true, Doc: "1"},
 	"AssemblyDoc.materials":         {Doc: "procedural PBR materials"},
 	"AssemblyDoc.parts":             {Required: true, Doc: "in order"},
-	"AssemblyMaterial.size":         {Default: "512", Doc: "texture px, power of two 64..2048"},
+	"AssemblyMaterial.texture":      {Doc: "*.texture.yaml path; not with preset, color, roughness, metallic"},
+	"AssemblyMaterial.tileSize":     {Default: "1", Unit: "m", Doc: "per repeat across the width, box-projected; 0 stretches over a UV atlas"},
+	"AssemblyMaterial.size":         {Default: "512", Doc: "texture px, N or [w,h], powers of two 64..4096"},
 	"AssemblyMaterial.seed":         {Default: "0"},
 	"AssemblyMaterial.scale":        {Doc: "pattern scale"},
 	"AssemblyMaterial.color":        {Doc: "#rrggbb"},
@@ -199,7 +201,7 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyPart.scale":            {Default: "[1,1,1]"},
 	"AssemblyPart.material":         {Doc: "materials name or preset"},
 	"AssemblyPart.bakePBR":          {Doc: "bake the material into textures"},
-	"AssemblyPart.texSize":          {Doc: "power of two 64..2048"},
+	"AssemblyPart.texSize":          {Doc: "atlas px at tileSize 0, power of two 64..4096"},
 	"AssemblyPart.hideMaterials":    {Doc: "model only: material name globs to drop"},
 	"AssemblyPart.conformTo":        {Doc: "earlier part whose surface this one is pushed out of"},
 	"AssemblyPart.conformOffset":    {Doc: ">=0 clearance; needs conformTo"},
@@ -220,7 +222,7 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyBuild.aoRadius":        {Unit: "m"},
 	"AssemblyBuild.aoStrength":      {Doc: "0..1"},
 	"AssemblyBuild.pose":            {Doc: "the sculpt's poses name"},
-	"AssemblyMaterial.preset":       {Required: true},
+	"AssemblyMaterial.preset":       {Doc: "or texture"},
 	"SculptPrimitive.repeat":        {Doc: "expand into copies"},
 	"SculptPrimitive.points":        {Doc: "tube control points, >= 2"},
 	"SculptRepeat.color":            {Doc: "last copy's"},
@@ -306,7 +308,9 @@ primitives:
 `,
 	}
 
-	assemblyOpts := formspec.StructOptions{Name: opts.Name, Notes: assemblyNotes}
+	assemblyOpts := formspec.StructOptions{Name: opts.Name, Notes: assemblyNotes, Types: map[reflect.Type]*formspec.Type{
+		reflect.TypeFor[TexPair](): formspec.AnyOf(formspec.Int(), formspec.Vec(formspec.Int(), 2)),
+	}}
 	aroot, aobjs, err := formspec.FromStruct(reflect.TypeFor[AssemblyDoc](), assemblyOpts)
 	if err != nil {
 		formatErr = err

@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
 )
 
 // glbSummary is the part of a .glb's JSON the material tests read.
@@ -226,5 +230,59 @@ func TestAssembleMergeByMaterialOnlyCAD(t *testing.T) {
 	}
 	if code == ExitOK || len(r.Diagnostics) != 1 || r.Diagnostics[0].Message != `parts[0] (m): mergeByMaterial is only supported on cad parts` {
 		t.Errorf("exit %d, diagnostics %+v; want the cad-only error", code, r.Diagnostics)
+	}
+}
+
+// TestAssembleTextureMaterial puts a *.texture.yaml material on a CAD part at a world tile size through kiln assemble and the library build, which records the texture file as a dependency, and rejects mixing it with a preset.
+func TestAssembleTextureMaterial(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	write("wall.cad.yaml", "version: 1\nparts:\n  - {name: wall, primitive: box, size: [2, 1, 0.01]}\n")
+	tex := write("trim.texture.yaml", "version: 1\nsize: [128, 64]\ncolor: '#7a6a5a'\nlayers:\n  - {pattern: bricks, height: 1}\n")
+	in := write("kit.assembly.yaml", `version: 1
+materials:
+  trim: {texture: trim.texture.yaml, tileSize: 0.5}
+parts:
+  - {id: wall, cad: wall.cad.yaml, material: trim}
+`)
+	out := filepath.Join(dir, "kit.glb")
+	if code, stdout, stderr := runCLIForTest(t, "assemble", "-o", out, in); code != ExitOK {
+		t.Fatalf("kiln assemble: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	if du, dv := glbUVSpan(t, out); math.Abs(float64(du-4)) > 0.05 || math.Abs(float64(dv-4)) > 0.05 {
+		t.Errorf("assembled wall spans %v x %v repeats, want 4 x 4", du, dv)
+	}
+	res, err := kiln.Build(context.Background(), in, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(res.Dependencies, tex) {
+		t.Errorf("dependencies %v leave out %s", res.Dependencies, tex)
+	}
+
+	bad := write("bad.assembly.yaml", `version: 1
+materials:
+  a: {texture: trim.texture.yaml, preset: brick}
+  b: {texture: trim.texture.yaml, color: '#ff0000'}
+  c: {texture: trim.png}
+  d: {preset: stone, tileSize: -1}
+parts:
+  - {id: wall, cad: wall.cad.yaml, material: a}
+`)
+	code, stdout, _ := runCLIForTest(t, "assemble", "-json", "-o", filepath.Join(dir, "bad.glb"), bad)
+	var doc struct {
+		Diagnostics []struct{ Message string } `json:"diagnostics"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if code == ExitOK || len(doc.Diagnostics) != 4 {
+		t.Errorf("bad materials: exit %d, %+v", code, doc.Diagnostics)
 	}
 }

@@ -46,7 +46,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		shape        string
 		rootDir      string
 		presetStr    string
-		texSize      int
+		texSize      string
 		seed         int64
 		scale        float64
 		colorHex     string
@@ -69,7 +69,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
 	fs.StringVar(&rootDir, "root", "", "project root `dir` for resolving textures inside the material file (default auto-detected)")
 	fs.StringVar(&presetStr, "preset", "", "procedural PBR surface `preset` to synthesize and preview instead of a *.material.yaml file ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
-	fs.IntVar(&texSize, "tex-size", 512, "procedural texture size `N` in texels (power of two in 64..2048; needs -preset)")
+	fs.StringVar(&texSize, "tex-size", "512", "procedural texture size `N|WxH` in texels, each side a power of two in 64..4096 (needs -preset)")
 	fs.Int64Var(&seed, "seed", 0, "procedural texture random `seed` (needs -preset)")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -preset)")
 	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` (needs -preset)")
@@ -152,15 +152,17 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			if perr != nil {
 				return usagef("%v", perr)
 			}
-			if !scene.IsValidBakeSize(texSize) {
-				return usagef("-tex-size must be a power of two between 64 and 2048, got %d", texSize)
+			texW, texH, zerr := scene.ParseTextureSize(texSize)
+			if zerr != nil {
+				return usagef("-tex-%v", zerr)
 			}
 			if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 				return usagef("-scale must be positive, got %v", scale)
 			}
 			opts := scene.ProcTexOptions{
 				Preset: preset,
-				Size:   texSize,
+				Size:   texW,
+				Height: texH,
 				Seed:   seed,
 				Scale:  scale,
 			}
