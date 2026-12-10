@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	cacheSchemaVersion = "kiln-build-cache-v1"
+	cacheSchemaVersion = "kiln-build-cache-v2"
 
 	// DefaultCacheMaxBytes is the default disk cache size limit (512 MiB).
 	DefaultCacheMaxBytes int64 = 512 << 20

@@ -42,8 +42,6 @@ const (
 )
 
 const (
-	// draftMaxSculptRes caps both main and separate-shell sculpt grids in QualityDraft.
-	draftMaxSculptRes = 36
 	// draftMaxProcTexSize caps procedural PBR texture synthesis size in QualityDraft.
 	draftMaxProcTexSize = 128
 )
@@ -300,12 +298,15 @@ func loadSculptWithEnv(env *sourceEnv, srcPath string, raw []byte, part scene.As
 		docCopy.Name = sanitizeAssetID(stem)
 	}
 
-	resOverride := 0
+	var (
+		field *scene.SculptField
+		err   error
+	)
 	if quality == QualityDraft {
-		resOverride = applySculptDraftLimits(&docCopy)
+		field, err = scene.CompileSculptDraftCtx(env.ctx, &docCopy)
+	} else {
+		field, err = scene.CompileSculptCtx(env.ctx, &docCopy, 0)
 	}
-
-	field, err := scene.CompileSculptCtx(env.ctx, &docCopy, resOverride)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, sdiags, err
@@ -315,7 +316,7 @@ func loadSculptWithEnv(env *sourceEnv, srcPath string, raw []byte, part scene.As
 
 	var shapes []*scene.SculptShapeField
 	if quality != QualityDraft && len(docCopy.Shapes) > 0 {
-		shapes, err = scene.CompileSculptShapes(&docCopy, resOverride, field)
+		shapes, err = scene.CompileSculptShapes(&docCopy, 0, field)
 		if err != nil {
 			return nil, append(sdiags, scene.SculptDiagnostic(srcPath, raw, err)), nil
 		}
@@ -400,27 +401,6 @@ func loadSculptWithEnv(env *sourceEnv, srcPath string, raw []byte, part scene.As
 		}
 	}
 	return sc, sdiags, nil
-}
-
-// applySculptDraftLimits caps main and per-group separate-shell resolutions to
-// draftMaxSculptRes so heavy sculpts produce a recognizable preview quickly.
-func applySculptDraftLimits(doc *scene.SculptDoc) int {
-	resOverride := doc.Resolution
-	if resOverride == 0 || resOverride > draftMaxSculptRes {
-		resOverride = draftMaxSculptRes
-	}
-	if len(doc.Groups) > 0 {
-		groups := make([]scene.SculptGroup, len(doc.Groups))
-		copy(groups, doc.Groups)
-		for i := range groups {
-			if groups[i].Resolution != nil && *groups[i].Resolution > draftMaxSculptRes {
-				r := draftMaxSculptRes
-				groups[i].Resolution = &r
-			}
-		}
-		doc.Groups = groups
-	}
-	return resOverride
 }
 
 func loadCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, []diag.Diagnostic, error) {

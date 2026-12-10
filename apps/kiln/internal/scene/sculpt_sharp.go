@@ -203,6 +203,25 @@ func (f *SculptField) placeCellVertex(evalSDF func(x, y, z float64) float64, cva
 	loY, hiY := f.gridCoord(1, y)+inset, f.gridCoord(1, y+1)-inset
 	loZ, hiZ := f.gridCoord(2, z)+inset, f.gridCoord(2, z+1)-inset
 
+	if f.draft {
+		px = clampF64(px, loX, hiX)
+		py = clampF64(py, loY, hiY)
+		pz = clampF64(pz, loZ, hiZ)
+		gx := (cval[1][0][0] + cval[1][1][0] + cval[1][0][1] + cval[1][1][1]) -
+			(cval[0][0][0] + cval[0][1][0] + cval[0][0][1] + cval[0][1][1])
+		gy := (cval[0][1][0] + cval[1][1][0] + cval[0][1][1] + cval[1][1][1]) -
+			(cval[0][0][0] + cval[1][0][0] + cval[0][0][1] + cval[1][0][1])
+		gz := (cval[0][0][1] + cval[1][0][1] + cval[0][1][1] + cval[1][1][1]) -
+			(cval[0][0][0] + cval[1][0][0] + cval[0][1][0] + cval[1][1][0])
+		nv := math3d.Vec3{X: float32(gx), Y: float32(gy), Z: float32(gz)}
+		if nv.LenSq() > 1e-12 {
+			nv = nv.Norm()
+		} else {
+			nv = math3d.Vec3{Y: 1}
+		}
+		return math3d.Vec3{X: float32(px), Y: float32(py), Z: float32(pz)}, nv, false, true
+	}
+
 	if gated {
 		// The tangent plane at each crossing, from the field's gradient there. Its central differences span sculptQEFEps voxels, far less than the Newton step's, so a crossing near a crease takes the normal of its own face rather than a blend of both; they stay within the cell's own edges, where a brick's keep gives the whole field's values.
 		qefEps := voxel * sculptQEFEps

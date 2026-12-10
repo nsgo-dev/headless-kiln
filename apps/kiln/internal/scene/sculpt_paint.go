@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"sync"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -167,7 +169,7 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 	d := b.Drawables[0]
 	p := &d.Parts[0]
 	inv, invertible := toWorld.Inverse()
-	if f.hasPaint() {
+	if f.hasPaint() && !f.draft {
 		if !invertible {
 			return out, errors.New("sculpt paint: the mesh transform is not invertible")
 		}
@@ -194,61 +196,163 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 	if !invertible {
 		return out, errors.New("sculpt paint: the mesh transform is not invertible")
 	}
-	// Each vertex blends on the field of the surface it came from: the main solid, or its separate shell.
-	blendAt := func(vi uint32, v math3d.Vec3, w []float64) {
-		q := inv.TransformPoint(v)
-		f.surfaceField(sc.shellTag(0, int(vi))).Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
-	}
-	if !uniform {
-		vc := make([]math3d.Vec4, len(p.Mesh.Positions))
-		if err := parallelChunksCtx(ctx, len(vc), func(lo, hi int) {
+
+	var triMat []int
+	if f.draft {
+		// Draft painting evaluates each vertex once with brick-pruned colorBound
+		// candidate lists and assigns each triangle's material from its three
+		// vertices' best materials, avoiding full-field centroid evaluations.
+		var keeps sync.Map
+		keepAt := func(key [4]int64) *sculptKeep {
+			if k, ok := keeps.Load(key); ok {
+				return k.(*sculptKeep)
+			}
+			sf := f.surfaceField(int32(key[3]))
+			brickSide := sculptBrick * sf.voxel
+			reach := (sculptBrickReach*math.Sqrt(3) + 0.01) * sf.voxel
+			var c [3]float64
+			for a := range 3 {
+				c[a] = sf.minB[a] + (float64(key[a])+0.5)*brickSide
+			}
+			k := &sculptKeep{}
+			sf.colorBound(c[0], c[1], c[2], reach, k)
+			actual, _ := keeps.LoadOrStore(key, k)
+			return actual.(*sculptKeep)
+		}
+		var vc []math3d.Vec4
+		if !uniform {
+			vc = make([]math3d.Vec4, len(p.Mesh.Positions))
+		}
+		var vertMat []int
+		if len(used) > 1 {
+			vertMat = make([]int, len(p.Mesh.Positions))
+		}
+		if err := parallelChunksCtx(ctx, len(p.Mesh.Positions), func(lo, hi int) {
 			w := make([]float64, len(f.prims))
+			var matW []float64
+			if len(used) > 1 {
+				matW = make([]float64, len(f.materials))
+			}
+			var lastKey [4]int64
+			var keep *sculptKeep
 			for vi := lo; vi < hi; vi++ {
 				if (vi&63) == 0 && ctx.Err() != nil {
 					return
 				}
-				blendAt(uint32(vi), p.Mesh.Positions[vi], w)
-				c := f.blendColor(w)
-				vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
+				q := inv.TransformPoint(p.Mesh.Positions[vi])
+				sx, sy, sz := float64(q.X), float64(q.Y), float64(q.Z)
+				tag := sc.shellTag(0, vi)
+				sf := f.surfaceField(tag)
+				brickSide := sculptBrick * sf.voxel
+				key := [4]int64{
+					int64(math.Floor((sx - sf.minB[0]) / brickSide)),
+					int64(math.Floor((sy - sf.minB[1]) / brickSide)),
+					int64(math.Floor((sz - sf.minB[2]) / brickSide)),
+					int64(tag),
+				}
+				if keep == nil || key != lastKey {
+					keep, lastKey = keepAt(key), key
+				}
+				sf.blendOf(keep, sx, sy, sz, 0, w, nil, blendColour)
+				if !uniform {
+					c := f.blendColor(w)
+					vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
+				}
+				if len(used) > 1 {
+					clear(matW)
+					for _, pi := range keep.prims {
+						matW[f.prims[pi].mat] += w[pi]
+					}
+					best := used[0]
+					for _, m := range used[1:] {
+						if matW[m] > matW[best] {
+							best = m
+						}
+					}
+					vertMat[vi] = best
+				}
 			}
 		}); err != nil {
 			return out, err
 		}
-		p.VertexColors = vc
-		p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
-		out.VertexColors = true
-	}
-	if len(used) == 1 {
-		return finish(used, []int{tris})
-	}
-
-	// Assign each triangle the material with the most summed primitive weight at its centroid; the strict comparison in list order sends ties to the earlier material.
-	triMat := make([]int, tris)
-	idx := p.Mesh.Indices
-	pos := p.Mesh.Positions
-	if err := parallelChunksCtx(ctx, tris, func(lo, hi int) {
-		w := make([]float64, len(f.prims))
-		matW := make([]float64, len(f.materials))
-		for t := lo; t < hi; t++ {
-			if (t&63) == 0 && ctx.Err() != nil {
-				return
-			}
-			c := pos[idx[3*t]].Add(pos[idx[3*t+1]]).Add(pos[idx[3*t+2]]).Scale(1.0 / 3)
-			blendAt(idx[3*t], c, w)
-			clear(matW)
-			for i, wi := range w {
-				matW[f.prims[i].mat] += wi
-			}
-			best := used[0]
-			for _, m := range used[1:] {
-				if matW[m] > matW[best] {
-					best = m
-				}
-			}
-			triMat[t] = best
+		if !uniform {
+			p.VertexColors = vc
+			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			out.VertexColors = true
 		}
-	}); err != nil {
-		return out, err
+		if len(used) == 1 {
+			return finish(used, []int{tris})
+		}
+		triMat = make([]int, tris)
+		idx := p.Mesh.Indices
+		for t := range tris {
+			m0, m1, m2 := vertMat[idx[3*t]], vertMat[idx[3*t+1]], vertMat[idx[3*t+2]]
+			switch {
+			case m0 == m1 || m0 == m2:
+				triMat[t] = m0
+			case m1 == m2:
+				triMat[t] = m1
+			default:
+				triMat[t] = min(m0, min(m1, m2))
+			}
+		}
+	} else {
+		// Each vertex blends on the field of the surface it came from: the main solid, or its separate shell.
+		blendAt := func(vi uint32, v math3d.Vec3, w []float64) {
+			q := inv.TransformPoint(v)
+			f.surfaceField(sc.shellTag(0, int(vi))).Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
+		}
+		if !uniform {
+			vc := make([]math3d.Vec4, len(p.Mesh.Positions))
+			if err := parallelChunksCtx(ctx, len(vc), func(lo, hi int) {
+				w := make([]float64, len(f.prims))
+				for vi := lo; vi < hi; vi++ {
+					if (vi&63) == 0 && ctx.Err() != nil {
+						return
+					}
+					blendAt(uint32(vi), p.Mesh.Positions[vi], w)
+					c := f.blendColor(w)
+					vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
+				}
+			}); err != nil {
+				return out, err
+			}
+			p.VertexColors = vc
+			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			out.VertexColors = true
+		}
+		if len(used) == 1 {
+			return finish(used, []int{tris})
+		}
+
+		// Assign each triangle the material with the most summed primitive weight at its centroid; the strict comparison in list order sends ties to the earlier material.
+		triMat = make([]int, tris)
+		idx := p.Mesh.Indices
+		pos := p.Mesh.Positions
+		if err := parallelChunksCtx(ctx, tris, func(lo, hi int) {
+			w := make([]float64, len(f.prims))
+			matW := make([]float64, len(f.materials))
+			for t := lo; t < hi; t++ {
+				if (t&63) == 0 && ctx.Err() != nil {
+					return
+				}
+				c := pos[idx[3*t]].Add(pos[idx[3*t+1]]).Add(pos[idx[3*t+2]]).Scale(1.0 / 3)
+				blendAt(idx[3*t], c, w)
+				clear(matW)
+				for i, wi := range w {
+					matW[f.prims[i].mat] += wi
+				}
+				best := used[0]
+				for _, m := range used[1:] {
+					if matW[m] > matW[best] {
+						best = m
+					}
+				}
+				triMat[t] = best
+			}
+		}); err != nil {
+			return out, err
+		}
 	}
 	counts := make([]int, len(f.materials))
 	for _, m := range triMat {

@@ -74,6 +74,8 @@ type SculptDoc struct {
 	// shapeFrames are the frame changes of the shape this document is a copy for, applied over Pose, and shapePath that shape's field path; both empty outside CompileSculptShapes.
 	shapeFrames map[string]SculptFramePose
 	shapePath   string
+	// draft enables fast draft compilation (set by CompileSculptDraftCtx on a shallow copy).
+	draft bool
 }
 
 // SculptMaxGroups is the most blend groups a sculpt declares.
@@ -435,6 +437,8 @@ type SculptField struct {
 	aoStrength     float64
 	hasAOSettings  bool
 	hasORMSettings bool
+	// draft enables fast draft extraction and painting (no sharp QEF, no Newton projection, brick-pruned single-pass painting).
+	draft bool
 }
 
 // sculptBone is one compiled bone: parent indexes SculptField.bones (-1 for a root) and head and tail are in sculpt space.
@@ -582,6 +586,7 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 
 // CompileSculptCtx is CompileSculpt that stops promptly when ctx is cancelled.
 func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*SculptField, error) {
+	draft := doc != nil && doc.draft
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -966,7 +971,7 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 					return nil
 				}
 			}
-			if cp.tube, err = compileTube(e.path, &p, tubeSegs, xf, snapPts); err != nil {
+			if cp.tube, err = compileTube(e.path, &p, tubeSegs, xf, snapPts, draft); err != nil {
 				return nil, err
 			}
 			tubeSegs += len(cp.tube.segs)
@@ -1072,6 +1077,9 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 	}
 	f.setGrid(dims)
 	f.compileShells(res, docMirror)
+	if draft {
+		f.prepareDraft(docMirror, minB, maxB, maxK)
+	}
 	return f, nil
 }
 
@@ -1119,6 +1127,10 @@ func sizeSculptGrid(minB, maxB [3]float64, maxK float64, res, mirAx int) sculptG
 // setGrid makes d the field's sampling grid, and sizes the sharp primitives' gates for its voxel: a shell's grid has its own.
 func (f *SculptField) setGrid(d sculptGridDims) {
 	f.minB, f.voxel, f.nx, f.ny, f.nz, f.half, f.span, f.inflation = d.minB, d.voxel, d.nx, d.ny, d.nz, d.half, d.span, d.inflation
+	if f.draft {
+		f.sharp = nil
+		return
+	}
 	f.sharp = compileSharpGates(f.prims, f.order, d.voxel)
 }
 
