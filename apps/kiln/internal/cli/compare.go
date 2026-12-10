@@ -880,7 +880,12 @@ func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []by
 		geomPart.BakePBR = false
 		switch {
 		case part.Sculpt != "":
-			sc, pdiags, _, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), geomPart)
+			o := assemblySculptOptions(geomPart)
+			o.colorTexture, o.normalMap, o.aoMap, o.ormMap = "off", "off", "off", "off"
+			var b *sculptBuild
+			if b, pdiags, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), o); b != nil {
+				sc = b.sc
+			}
 		case part.CAD != "":
 			sc, _, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD), partOverrides(inPath, raw, i, part))
 		default:

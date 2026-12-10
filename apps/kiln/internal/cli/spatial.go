@@ -693,8 +693,6 @@ type compiledSculpt struct {
 	raw        []byte
 	shells     []scene.SculptShellInfo
 	extraction scene.SculptExtraction
-	// shapes is how many shapes the file declares, which only kiln sculpt writes.
-	shapes int
 }
 
 // compileSculptFile parses and compiles a *.sculpt.yaml file and extracts its surface, unpainted, into a scene. The result is nil when a diagnostic is an error.
@@ -714,7 +712,7 @@ func compileSculptFile(path string) (*compiledSculpt, []diag.Diagnostic, error) 
 	if err != nil {
 		return nil, []diag.Diagnostic{scene.SculptDiagnostic(path, raw, err)}, nil
 	}
-	cs := &compiledSculpt{field: field, raw: raw, shapes: len(sdoc.Shapes)}
+	cs := &compiledSculpt{field: field, raw: raw}
 	if field.HasShells() {
 		var surf scene.SculptSurfaces
 		if cs.sc, surf, err = scene.BuildSculptShellScene(sdoc.Name, field, scene.SculptSurfaceOptions{}); err != nil {

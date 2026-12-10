@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -62,6 +63,24 @@ type AssemblyPart struct {
 	ReferenceOnly    bool        `yaml:"referenceOnly,omitempty"`
 	// Params override the cad file's top-level params, so one file can be placed at several sizes.
 	Params map[string]float64 `yaml:"params,omitempty"`
+	// Build sets how a sculpt part is built, as kiln sculpt's flags of the same names do.
+	Build *AssemblyBuild `yaml:"build,omitempty"`
+}
+
+// AssemblyBuild is a sculpt part's kiln sculpt build settings; an unset one keeps kiln sculpt's default.
+type AssemblyBuild struct {
+	Resolution int     `yaml:"resolution,omitempty"`
+	Smooth     *int    `yaml:"smooth,omitempty"`
+	Decimate   float64 `yaml:"decimate,omitempty"`
+	TargetTris int     `yaml:"targetTris,omitempty"`
+	// ColorTexture, NormalMap, AOMap and ORMMap are auto, off or a texture size, one size shared by all.
+	ColorTexture string   `yaml:"colorTexture,omitempty"`
+	NormalMap    string   `yaml:"normalMap,omitempty"`
+	AOMap        string   `yaml:"aoMap,omitempty"`
+	ORMMap       string   `yaml:"ormMap,omitempty"`
+	AORadius     float64  `yaml:"aoRadius,omitempty"`
+	AOStrength   *float64 `yaml:"aoStrength,omitempty"`
+	Pose         string   `yaml:"pose,omitempty"`
 }
 
 // ParseAssembly strictly decodes and validates a *.assembly.yaml document.
@@ -187,6 +206,15 @@ func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 				addErr(fmt.Sprintf("parts[%d] (%s): params.%s must be finite", i, id, k), "set a number in the cad file's units")
 			}
 		}
+		if p.Build != nil {
+			if strings.TrimSpace(p.Sculpt) == "" {
+				addErr(fmt.Sprintf("parts[%d] (%s): build is only supported on sculpt parts", i, id), "remove build or set sculpt:")
+			} else {
+				for _, msg := range p.Build.problems() {
+					addErr(fmt.Sprintf("parts[%d] (%s): build.%s", i, id, msg), "use a value kiln sculpt's flag of the same name takes; see kiln sculpt -h")
+				}
+			}
+		}
 		if len(p.HideMaterials) > 0 && strings.TrimSpace(p.Model) == "" {
 			addErr(fmt.Sprintf("parts[%d] (%s): hideMaterials is only supported on model parts", i, id), "remove hideMaterials or set model:")
 		}
@@ -216,6 +244,49 @@ func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 		return nil, ds
 	}
 	return &doc, nil
+}
+
+// problems lists what is wrong with the build settings, each beginning with the key it is about.
+func (b *AssemblyBuild) problems() []string {
+	var out []string
+	if b.Resolution != 0 && (b.Resolution < SculptMinResolution || b.Resolution > SculptMaxResolution) {
+		out = append(out, fmt.Sprintf("resolution must be between %d and %d, got %d", SculptMinResolution, SculptMaxResolution, b.Resolution))
+	}
+	if b.Smooth != nil && (*b.Smooth < 0 || *b.Smooth > 50) {
+		out = append(out, fmt.Sprintf("smooth must be between 0 and 50, got %d", *b.Smooth))
+	}
+	if b.Decimate != 0 && (math.IsNaN(b.Decimate) || b.Decimate <= 0 || b.Decimate >= 1) {
+		out = append(out, fmt.Sprintf("decimate must be in (0, 1), got %v", b.Decimate))
+	}
+	if b.TargetTris < 0 {
+		out = append(out, fmt.Sprintf("targetTris must be non-negative, got %d", b.TargetTris))
+	}
+	if b.Decimate != 0 && b.TargetTris != 0 {
+		out = append(out, "decimate and targetTris cannot be used together")
+	}
+	shared, sharedKey := 0, ""
+	for _, m := range []struct{ key, v string }{{"colorTexture", b.ColorTexture}, {"normalMap", b.NormalMap}, {"aoMap", b.AOMap}, {"ormMap", b.ORMMap}} {
+		switch m.v {
+		case "", "auto", "off":
+			continue
+		}
+		n, err := strconv.Atoi(m.v)
+		if err != nil || !IsValidBakeSize(n) {
+			out = append(out, fmt.Sprintf("%s must be auto, off or a power of two from 64 to 2048, got %q", m.key, m.v))
+			continue
+		}
+		if shared > 0 && n != shared {
+			out = append(out, fmt.Sprintf("%s %d and %s %d must be the same size: the baked textures share one UV atlas", sharedKey, shared, m.key, n))
+		}
+		shared, sharedKey = n, m.key
+	}
+	if math.IsNaN(b.AORadius) || math.IsInf(b.AORadius, 0) || b.AORadius < 0 {
+		out = append(out, fmt.Sprintf("aoRadius must be non-negative, got %v", b.AORadius))
+	}
+	if b.AOStrength != nil && (math.IsNaN(*b.AOStrength) || *b.AOStrength < 0 || *b.AOStrength > 1) {
+		out = append(out, fmt.Sprintf("aoStrength must be between 0 and 1, got %v", *b.AOStrength))
+	}
+	return out
 }
 
 // ProcTexOptionsFromAssembly converts an AssemblyMaterial into ProcTexOptions.

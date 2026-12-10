@@ -1,9 +1,11 @@
+# kiln assemble goblin.assembly.yaml -o build/goblin.glb builds the model goblin.scene.yaml shows.
 version: 1
 name: goblin_tinker
 parts:
-  # Pre-baked decimated organic sculpt (68k tris with Color, Normal, AO, ORM & 19-bone skeleton)
+  # Organic sculpt decimated to 68k tris and baked to Color, Normal, AO and ORM maps, with its 19-bone skeleton
   - id: body
-    model: build/goblin_body.glb
+    sculpt: goblin_body.sculpt.yaml
+    build: {targetTris: 68000}
 
   # Forehead brass tinker goggles attached to head bone (head.head = [0, 0.76, 0])
   - id: goggles
