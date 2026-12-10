@@ -1,0 +1,150 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// heroGraph is an animation graph over the skinned template's rig: a speed blend space from idle through walk to run, and a rest state a bool switches to.
+const heroGraph = `type: animgraph
+version: 1
+model: rig.glb
+params:
+  - {name: speed, type: float}
+  - {name: rest, type: bool}
+root:
+  layers:
+    - name: base
+      machine:
+        entry: locomotion
+        states:
+          - name: locomotion
+            blend1d:
+              param: speed
+              samples:
+                - {at: 0, clip: idle}
+                - {at: 1.4, clip: walk}
+                - {at: 3, clip: run}
+          - name: resting
+            clip: idle
+        transitions:
+          - {from: locomotion, to: resting, when: rest, xfade: 0.2}
+`
+
+// graphRig is the skinned template's rig with in-place walk and run clips and an idle, and hero.animgraph.yaml beside it.
+func graphRig(t *testing.T) string {
+	t.Helper()
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-in-place")
+	clipRun(t, dir, "run", "-in-place")
+	clipRun(t, dir, "idle", "-duration", "2")
+	writeTestFile(t, filepath.Join(dir, "hero.animgraph.yaml"), heroGraph)
+	return dir
+}
+
+func checkGraphFile(t *testing.T, path string) (int, []diag.Diagnostic) {
+	t.Helper()
+	code, st, _ := runCapture(t, "check", path, "-json")
+	var r result
+	decodeOne(t, st, &r)
+	return code, r.Diagnostics
+}
+
+// TestCheckAnimGraph checks that kiln check validates an animation graph against its model with NSGo Game's loader, locating a clip the model lacks and a missing model in the graph file.
+func TestCheckAnimGraph(t *testing.T) {
+	dir := graphRig(t)
+	graph := filepath.Join(dir, "hero.animgraph.yaml")
+	if code, ds := checkGraphFile(t, graph); code != ExitOK || len(ds) != 0 {
+		t.Fatalf("check of a valid graph: exit %d, %+v", code, ds)
+	}
+
+	bad := filepath.Join(dir, "bad.animgraph.yaml")
+	writeTestFile(t, bad, strings.Replace(heroGraph, "clip: run}", "clip: jog}", 1))
+	code, ds := checkGraphFile(t, bad)
+	if code != ExitFailed || len(ds) != 1 || ds[0].Code != diag.CodeAnimParse || ds[0].File != bad || ds[0].Line != 19 || !strings.Contains(ds[0].Message, "jog") {
+		t.Fatalf("check of a graph naming a clip the model lacks: exit %d, %+v; want one anim-parse error on line 19 naming jog", code, ds)
+	}
+
+	if err := os.Mkdir(filepath.Join(dir, "anims"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(dir, "anims", "lost.animgraph.yaml")
+	writeTestFile(t, sub, strings.Replace(heroGraph, "model: rig.glb", "model: models/rig.glb", 1))
+	code, ds = checkGraphFile(t, sub)
+	if code != ExitFailed || len(ds) != 1 || ds[0].Code != diag.CodeMissingAsset || ds[0].Line != 3 {
+		t.Fatalf("check of a graph whose model is missing: exit %d, %+v; want one missing-asset error on line 3", code, ds)
+	}
+	// A model path from a directory above the graph, such as the project root, resolves.
+	up := filepath.Join(dir, "anims", "up.animgraph.yaml")
+	writeTestFile(t, up, heroGraph)
+	if code, ds := checkGraphFile(t, up); code != ExitOK || len(ds) != 0 {
+		t.Fatalf("check of a graph naming its model from the directory above: exit %d, %+v", code, ds)
+	}
+}
+
+// TestClipGraph checks kiln clip graph: a sweep of the speed blend space starts at the idle pose, a -state plays that state's clip, a bool parameter takes the graph's transition, and the written clip plays in a cutscene.
+func TestClipGraph(t *testing.T) {
+	dir := graphRig(t)
+	graph := filepath.Join(dir, "hero.animgraph.yaml")
+
+	sweep := clipRun(t, dir, "graph", "-graph", graph, "-set", "speed=0:3", "-duration", "2", "-name", "sweep").Graph
+	if sweep == nil || sweep.Frames != 61 || sweep.Duration != 2 || !slices.Equal(sweep.States["base"], []string{"locomotion"}) {
+		t.Fatalf("sweep report = %+v, want 61 frames over 2 s in locomotion", sweep)
+	}
+	g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+	idle0, sweep0 := g.pose(t, "idle", 0), g.pose(t, "sweep", 0)
+	for name, p := range idle0 {
+		if !sweep0[name].ApproxEqual(p, 1e-4) {
+			t.Errorf("sweep at speed 0 has %s at %v, want the idle's %v", name, sweep0[name], p)
+		}
+	}
+	if end := g.pose(t, "sweep", 2); end["foot_l"].ApproxEqual(g.pose(t, "idle", 2)["foot_l"], 1e-3) {
+		t.Error("sweep at speed 3 still holds the idle's left foot")
+	}
+
+	rest := clipRun(t, dir, "graph", "-graph", graph, "-state", "resting", "-duration", "1").Graph
+	if !slices.Equal(rest.States["base"], []string{"resting"}) {
+		t.Fatalf("-state resting played %v", rest.States)
+	}
+	g = newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+	for _, at := range []float64{0, 0.5, 1} {
+		want, got := g.pose(t, "idle", at), g.pose(t, "resting", at)
+		for name, p := range want {
+			if !got[name].ApproxEqual(p, 1e-4) {
+				t.Errorf("resting at %g s has %s at %v, want the idle's %v", at, name, got[name], p)
+			}
+		}
+	}
+
+	switched := clipRun(t, dir, "graph", "-graph", graph, "-set", "rest=true", "-duration", "1", "-name", "settle").Graph
+	if !slices.Equal(switched.States["base"], []string{"locomotion", "resting"}) {
+		t.Fatalf("-set rest=true played %v, want locomotion then resting", switched.States)
+	}
+
+	if _, _, c := playClip(t, dir, "sweep", 2*time.Second); c.Frames != 60 {
+		t.Fatalf("a cutscene playing the sweep has %d frames at 30 fps, want 60", c.Frames)
+	}
+
+	rig := filepath.Join(dir, "rig.glb")
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-set", "pace=1"}, `no parameter "pace"`},
+		{[]string{"-set", "rest=1"}, "takes true or false"},
+		{[]string{"-state", "fly"}, "no machine layer"},
+	} {
+		code, st, _ := runCapture(t, append(append([]string{"clip", "graph", "-graph", graph, "-json"}, tc.args...), rig)...)
+		var r clipResult
+		decodeOne(t, st, &r)
+		if code != ExitFailed || !strings.Contains(r.Error, tc.want) {
+			t.Errorf("clip graph %v: exit %d, error %q; want one containing %q", tc.args, code, r.Error, tc.want)
+		}
+	}
+}

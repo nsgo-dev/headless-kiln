@@ -34,8 +34,8 @@ var inspectCommand = &command{
 // checkCommand runs every check that needs no rendering and reports only the findings.
 var checkCommand = &command{
 	name:    "check",
-	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | directory>...",
-	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances, walls and budget, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error",
+	args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | file.animgraph.yaml | directory>...",
+	summary: "Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), a model's build findings, clearances, walls and budget, or an animation graph against its model, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error",
 	define:  defineCheck,
 }
 
@@ -414,6 +414,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if scene.IsScene2DFile(path) {
 			return check2D(a, fs, c, path)
+		}
+		if anim.IsGraphFile(path) {
+			return checkGraph(a, fs, c, path)
 		}
 		if _, err := sf.validate(); err != nil {
 			return err

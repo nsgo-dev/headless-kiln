@@ -647,10 +647,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Generate a humanoid rig's walk, run or idle with planted feet, or mirror, reverse, retime or loop one of its clips, as a named glTF animation a cutscene's gltfClip plays.
+Generate a humanoid rig's walk, run or idle with planted feet, mirror, reverse, retime or loop one of its clips, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays.
 
 ```sh
-kiln clip [flags] walk|run|idle|mirror|reverse|retime|loop <rig.glb>
+kiln clip [flags] walk|run|idle|mirror|reverse|retime|loop|graph <rig.glb>
 ```
 
 | Flag | Default | Description |
@@ -661,14 +661,17 @@ kiln clip [flags] walk|run|idle|mirror|reverse|retime|loop <rig.glb>
 | `-cadence steps` |  | walk, run: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
 | `-clip name` |  | mirror, reverse, retime, loop: the rig's clip name to edit |
 | `-cycles N` | `1` | walk, run: N cycles of two steps |
-| `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift |
+| `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift; graph: seconds the graph plays |
 | `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |
+| `-graph file` |  | graph: the NSGo Game animation graph file (\*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it |
 | `-in-place` |  | walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
-| `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for walk, run and idle, else the edited clip's) |
+| `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for walk, run and idle, the -state or graph for graph, else the edited clip's) |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
+| `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
 | `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
+| `-state name` |  | graph: start every machine layer that has the state name in it, instead of at its entry |
 | `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |
 | `-stride metres` |  | walk, run: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running) |
 | `-sway metres` |  | idle: metres the hips shift side to side (default 0.015 leg lengths) |
@@ -866,10 +869,10 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 
 ## kiln check
 
-Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), or a model's build findings, clearances, walls and budget, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error.
+Check the scene and the -anim cutscene on the CPU (schema, lint, build, framing, animation sweep over every frame), a model's build findings, clearances, walls and budget, or an animation graph against its model, and print the findings; with several files or a directory, check each and report them together; exit 1 on any error.
 
 ```sh
-kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | directory>...
+kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl | file.animgraph.yaml | directory>...
 ```
 
 | Flag | Default | Description |

@@ -3,6 +3,7 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,8 +21,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|mirror|reverse|retime|loop <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run or idle with planted feet, or mirror, reverse, retime or loop one of its clips, as a named glTF animation a cutscene's gltfClip plays",
+	args:    "walk|run|idle|mirror|reverse|retime|loop|graph <rig.glb>",
+	summary: "Generate a humanoid rig's walk, run or idle with planted feet, mirror, reverse, retime or loop one of its clips, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays",
 	define:  defineClip,
 }
 
@@ -34,29 +35,36 @@ var clipFlags = map[string][]string{
 	anim.EditReverse: {"clip"},
 	anim.EditRetime:  {"clip", "speed", "trim"},
 	anim.EditLoop:    {"clip", "map", "blend"},
+	clipGraph:        {"graph", "state", "set", "duration"},
 }
+
+// clipGraph is the clip operation that samples an animation graph.
+const clipGraph = "graph"
 
 type clipResult struct {
 	result
-	Op       string           `json:"op"`
-	Input    string           `json:"input"`
-	Output   string           `json:"output,omitempty"`
-	Clip     string           `json:"clip,omitempty"`
-	Replaced []string         `json:"replaced,omitempty"`
-	Gait     *anim.GaitReport `json:"gait,omitempty"`
-	Edit     *anim.EditReport `json:"edit,omitempty"`
+	Op       string            `json:"op"`
+	Input    string            `json:"input"`
+	Output   string            `json:"output,omitempty"`
+	Clip     string            `json:"clip,omitempty"`
+	Replaced []string          `json:"replaced,omitempty"`
+	Gait     *anim.GaitReport  `json:"gait,omitempty"`
+	Edit     *anim.EditReport  `json:"edit,omitempty"`
+	Graph    *anim.GraphReport `json:"graph,omitempty"`
 }
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, src, mapFile, trim string
+		graphFile, state              string
+		sets                          graphSettings
 		fps, cycles                   int
 		g                             anim.GaitOptions
 		e                             anim.EditOptions
 		asJSON                        bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
-	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run and idle, else the edited clip's)")
+	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run and idle, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop: the rig's clip `name` to edit")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
@@ -67,7 +75,10 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&g.Bounce, "bounce", 0, "walk, run: `metres` the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running)")
 	fs.Float64Var(&g.ArmSwing, "arm-swing", 0, "walk, run: `degrees` the arms swing either side of hanging (default 18 walking, 32 running)")
 	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves")
-	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift")
+	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift; graph: seconds the graph plays")
+	fs.StringVar(&graphFile, "graph", "", "graph: the NSGo Game animation graph `file` (*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it")
+	fs.StringVar(&state, "state", "", "graph: start every machine layer that has the state `name` in it, instead of at its entry")
+	fs.Var(&sets, "set", "graph: give a parameter a value, `name=value`, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires")
 	fs.Float64Var(&g.Sway, "sway", 0, "idle: `metres` the hips shift side to side (default 0.015 leg lengths)")
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
@@ -111,7 +122,11 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-fps must be 1 to 240, got %d", fps)
 		}
 		gen := op == anim.GaitWalk || op == anim.GaitRun || op == anim.GaitIdle
-		if !gen && src == "" {
+		graph := op == clipGraph
+		if graph && graphFile == "" {
+			return usagef("clip graph needs -graph, the animation graph to play")
+		}
+		if !gen && !graph && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
 		}
 		if cycles < 1 || cycles > 100 {
@@ -141,8 +156,14 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if name == "" {
-			name = op
-			if !gen {
+			switch {
+			case gen:
+				name = op
+			case graph && state != "":
+				name = state
+			case graph:
+				name = op
+			default:
 				name = src
 			}
 		}
@@ -169,7 +190,29 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		var an scene.GLBNodeAnimation
 		var summary string
-		if gen {
+		switch {
+		case graph:
+			data, err := os.ReadFile(graphFile)
+			if err != nil {
+				return fail(err)
+			}
+			gr, gdoc, ds := anim.CheckGraph(graphFile, data, in)
+			if gr == nil {
+				doc.Diagnostics = append(doc.Diagnostics, ds...)
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			var rep anim.GraphReport
+			an, rep, err = anim.GraphClip(gdoc, gr, anim.GraphOptions{State: state, Set: sets, Duration: g.Duration, FPS: fps})
+			if err != nil {
+				return fail(err)
+			}
+			rep.Graph = graphFile
+			doc.Graph = &rep
+			summary = fmt.Sprintf("%.4g s, %d frames", rep.Duration, rep.Frames)
+			for _, layer := range slices.Sorted(maps.Keys(rep.States)) {
+				summary += fmt.Sprintf(", %s: %s", layer, strings.Join(rep.States[layer], " > "))
+			}
+		case gen:
 			g.Kind, g.Map, g.FPS, g.Cycles = op, bm, fps, cycles
 			var rep anim.GaitReport
 			an, rep, err = anim.Gait(model, g)
@@ -184,7 +227,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 					summary += fmt.Sprintf(", %.4g m/s", rep.Speed)
 				}
 			}
-		} else {
+		default:
 			e.Op, e.Clip, e.Map, e.FPS = op, src, bm, fps
 			var rep anim.EditReport
 			an, rep, err = anim.EditClip(model, e)
