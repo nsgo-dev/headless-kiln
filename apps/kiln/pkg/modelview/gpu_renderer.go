@@ -1,4 +1,4 @@
-package viewport
+package modelview
 
 import (
 	"errors"
@@ -12,23 +12,39 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-const depthFormat = gpu.FormatDepth24Plus
+const liveDepthFormat = gpu.FormatDepth24Plus
 
-var defaultClearColor = core.RGB(0x282c34)
+var opaqueFallbackClearColor = core.RGB(0x282c34)
 
 // renderPassEncoder abstracts gpu.Frame (onscreen) and gpu.Encoder (offscreen).
 type renderPassEncoder interface {
 	BeginRenderPass(desc gpu.RenderPassDesc) *gpu.RenderPass
 }
 
-// GPURenderer draws a built scenemodel onto a gpu.Device using scenemodel.Renderer,
-// with support for Lit/Clay/Wireframe/Normal shading, ground grid, and studio lighting toggles.
-type GPURenderer struct {
-	dev       *gpu.Device
-	built     *scenemodel.Built
-	scene     *scenemodel.Renderer
-	clayScene *scenemodel.Renderer
-	lines     *gpuLineOverlay
+// gpuFrameOptions captures the per-frame state consumed by gpuRenderer.
+type gpuFrameOptions struct {
+	Shading     Shading
+	ShowGrid    bool
+	ShowSky     bool
+	Background  core.Color
+	LightingRev uint64
+	AnimRev     uint64
+}
+
+func (o gpuFrameOptions) transparent() bool {
+	return !o.ShowSky && o.Background == 0
+}
+
+// gpuRenderer draws a built scenemodel onto a gpu.Device using scenemodel.Renderer,
+// supporting transparent compositing (matching kiln.Session Transparent: true),
+// Lit/Clay/Wireframe/Normal shading, ground grid, and lighting rebuilds.
+type gpuRenderer struct {
+	dev         *gpu.Device
+	sampleCount int
+	built       *scenemodel.Built
+	scene       *scenemodel.Renderer
+	clayScene   *scenemodel.Renderer
+	lines       *gpuLineOverlay
 
 	ssrRT  *gpu.RenderTarget
 	ssrRTW int
@@ -41,29 +57,33 @@ type GPURenderer struct {
 	lastH       int
 }
 
-// NewGPURenderer uploads built to dev and prepares it for real-time rendering.
-func NewGPURenderer(dev *gpu.Device, built *scenemodel.Built) (*GPURenderer, error) {
+func newGPURenderer(dev *gpu.Device, built *scenemodel.Built, sampleCount int) (*gpuRenderer, error) {
 	if dev == nil {
-		return nil, errors.New("viewport: nil gpu device")
+		return nil, errors.New("modelview: nil gpu device")
 	}
 	if built == nil {
-		return nil, errors.New("viewport: nil built scene")
+		return nil, errors.New("modelview: nil built scene")
+	}
+	if sampleCount <= 0 {
+		sampleCount = 1
 	}
 	sr, err := scenemodel.NewRenderer(nil, dev, built, scenemodel.RendererOptions{
-		Label:       "kiln.preview",
-		DepthFormat: depthFormat,
+		Label:       "kiln.modelview",
+		DepthFormat: liveDepthFormat,
+		SampleCount: sampleCount,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("viewport: create scene renderer: %w", err)
+		return nil, fmt.Errorf("modelview: create scene renderer: %w", err)
 	}
 	bounds, hasBounds := built.WorldBounds()
-	lines, err := newGPULineOverlay(dev, bounds, hasBounds)
+	lines, err := newGPULineOverlay(dev, bounds, hasBounds, sampleCount)
 	if err != nil {
 		_ = sr.Close()
 		return nil, err
 	}
-	return &GPURenderer{
+	return &gpuRenderer{
 		dev:         dev,
+		sampleCount: sampleCount,
 		built:       built,
 		scene:       sr,
 		lines:       lines,
@@ -73,22 +93,23 @@ func NewGPURenderer(dev *gpu.Device, built *scenemodel.Built) (*GPURenderer, err
 
 // SetBuilt swaps the uploaded scene geometry and ground grid on r's device.
 // If uploading the replacement fails, the previous scene remains intact.
-func (r *GPURenderer) SetBuilt(built *scenemodel.Built, lightingRev uint64) error {
+func (r *gpuRenderer) SetBuilt(built *scenemodel.Built, lightingRev uint64) error {
 	if r == nil || r.dev == nil {
-		return errors.New("viewport: nil gpu renderer")
+		return errors.New("modelview: nil gpu renderer")
 	}
 	if built == nil {
-		return errors.New("viewport: nil built scene")
+		return errors.New("modelview: nil built scene")
 	}
 	sr, err := scenemodel.NewRenderer(nil, r.dev, built, scenemodel.RendererOptions{
-		Label:       "kiln.preview",
-		DepthFormat: depthFormat,
+		Label:       "kiln.modelview",
+		DepthFormat: liveDepthFormat,
+		SampleCount: r.sampleCount,
 	})
 	if err != nil {
-		return fmt.Errorf("viewport: reload scene renderer: %w", err)
+		return fmt.Errorf("modelview: reload scene renderer: %w", err)
 	}
 	bounds, hasBounds := built.WorldBounds()
-	lines, err := newGPULineOverlay(r.dev, bounds, hasBounds)
+	lines, err := newGPULineOverlay(r.dev, bounds, hasBounds, r.sampleCount)
 	if err != nil {
 		_ = sr.Close()
 		return err
@@ -113,7 +134,7 @@ func (r *GPURenderer) SetBuilt(built *scenemodel.Built, lightingRev uint64) erro
 	return nil
 }
 
-func (r *GPURenderer) rebuildForLighting(rev uint64) error {
+func (r *gpuRenderer) rebuildForLighting(rev uint64) error {
 	if r.clayScene != nil {
 		_ = r.clayScene.Close()
 		r.clayScene = nil
@@ -123,36 +144,38 @@ func (r *GPURenderer) rebuildForLighting(rev uint64) error {
 		r.scene = nil
 	}
 	sr, err := scenemodel.NewRenderer(nil, r.dev, r.built, scenemodel.RendererOptions{
-		Label:       "kiln.preview",
-		DepthFormat: depthFormat,
+		Label:       "kiln.modelview",
+		DepthFormat: liveDepthFormat,
+		SampleCount: r.sampleCount,
 	})
 	if err != nil {
-		return fmt.Errorf("viewport: rebuild scene renderer: %w", err)
+		return fmt.Errorf("modelview: rebuild scene renderer: %w", err)
 	}
 	r.scene = sr
 	r.lightingRev = rev
 	return nil
 }
 
-func (r *GPURenderer) ensureClayScene() (*scenemodel.Renderer, error) {
+func (r *gpuRenderer) ensureClayScene() (*scenemodel.Renderer, error) {
 	if r.clayScene != nil {
 		return r.clayScene, nil
 	}
 	restore := applyClayOverride(r.built)
 	sr, err := scenemodel.NewRenderer(nil, r.dev, r.built, scenemodel.RendererOptions{
-		Label:       "kiln.preview.clay",
-		DepthFormat: depthFormat,
+		Label:       "kiln.modelview.clay",
+		DepthFormat: liveDepthFormat,
+		SampleCount: r.sampleCount,
 	})
 	restore()
 	if err != nil {
-		return nil, fmt.Errorf("viewport: create clay renderer: %w", err)
+		return nil, fmt.Errorf("modelview: create clay renderer: %w", err)
 	}
 	r.clayScene = sr
 	return sr, nil
 }
 
 // Render records a frame into enc when rev or viewport dimensions have changed.
-func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uint64, w, h int, opts RenderOptions) (bool, error) {
+func (r *gpuRenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uint64, w, h int, opts gpuFrameOptions) (bool, error) {
 	if r == nil || enc == nil || cam == nil || w <= 0 || h <= 0 {
 		return false, nil
 	}
@@ -168,9 +191,10 @@ func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		return false, nil
 	}
 
+	shading := normalizeShading(opts.Shading)
 	activeScene := r.scene
 	sceneShading := scenemodel.ShadingLit
-	switch opts.Shading {
+	switch shading {
 	case ShadingNormal:
 		sceneShading = scenemodel.ShadingNormal
 	case ShadingClay, ShadingWireframe:
@@ -186,14 +210,13 @@ func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		return false, err
 	}
 	activeScene.SetViewport(float32(w), float32(h))
+	activeScene.ResetLODHistory()
+	activeScene.ResetVisibility()
 
 	useSceneLighting := r.built != nil && r.built.HasSceneLighting()
 	if useSceneLighting {
 		if _, err := activeScene.PrepareScene(cam); err != nil {
 			return false, err
-		}
-		if sceneShading == scenemodel.ShadingLit {
-			activeScene.RecordShadows(enc)
 		}
 	} else {
 		if _, err := activeScene.Prepare(cam, fallbackLights()); err != nil {
@@ -201,28 +224,47 @@ func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		}
 	}
 
-	if r.lines != nil && (opts.ShowGrid || opts.Shading == ShadingWireframe) {
+	// Record depth prepass and shadow maps, matching kiln.Session's pipeline so
+	// still and live renders agree in shading, shadows, and framing.
+	if err := activeScene.RecordDepthPrepass(enc); err != nil {
+		return false, err
+	}
+	if useSceneLighting && sceneShading == scenemodel.ShadingLit {
+		activeScene.RecordShadows(enc)
+	}
+
+	if r.lines != nil && (opts.ShowGrid || shading == ShadingWireframe) {
 		r.lines.updateCamera(cam)
-		if opts.Shading == ShadingWireframe {
+		if shading == ShadingWireframe {
 			if err := r.lines.ensureWireframe(r.built, opts.AnimRev); err != nil {
 				return false, err
 			}
 		}
 	}
 
-	clearColor := defaultClearColor
-	if sceneShading == scenemodel.ShadingNormal {
+	transparent := opts.transparent()
+	clearColor := opts.Background
+	if transparent {
+		clearColor = core.Color(0)
+	} else if sceneShading == scenemodel.ShadingNormal {
 		clearColor = core.RGB(0x808080)
-	} else if useSceneLighting {
-		clearColor = activeScene.ClearColor(clearColor)
+	} else {
+		if clearColor == 0 {
+			clearColor = opaqueFallbackClearColor
+		}
+		if opts.ShowSky && useSceneLighting {
+			clearColor = activeScene.ClearColor(clearColor)
+		}
 	}
 
-	var drawSky func(*gpu.RenderPass)
-	if !useSceneLighting || sceneShading == scenemodel.ShadingNormal {
-		drawSky = noSky
+	drawSky := noSky
+	if !transparent && opts.ShowSky && useSceneLighting && sceneShading != scenemodel.ShadingNormal {
+		drawSky = nil
 	}
-	if err := activeScene.RecordTransmissionBackground(enc, clearColor, drawSky); err != nil {
-		return false, err
+	if activeScene.HasTransmission() {
+		if err := activeScene.RecordTransmissionBackground(enc, clearColor, drawSky); err != nil {
+			return false, err
+		}
 	}
 
 	drawOverlays := func(pass *gpu.RenderPass) {
@@ -232,22 +274,22 @@ func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		if opts.ShowGrid {
 			r.lines.drawGrid(pass)
 		}
-		if opts.Shading == ShadingWireframe {
+		if shading == ShadingWireframe {
 			r.lines.drawWireframe(pass)
 		}
 	}
 
-	if useSceneLighting && sceneShading == scenemodel.ShadingLit && activeScene.HasSSR() {
+	if !transparent && opts.ShowSky && useSceneLighting && sceneShading == scenemodel.ShadingLit && activeScene.HasSSR() && r.sampleCount == 1 {
 		if err := r.ensureSSRTarget(w, h); err != nil {
 			return false, err
 		}
 		pass := enc.BeginRenderPass(gpu.RenderPassDesc{
-			Label:            "kiln.preview.ssr.scene",
+			Label:            "kiln.modelview.ssr.scene",
 			ColorAttachments: []gpu.ColorAttachment{{Texture: r.ssrRT.Color, LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: clearColor}},
 			DepthStencil:     &gpu.DepthStencilAttachment{Texture: r.ssrRT.Depth, DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreStore, ClearDepth: 1},
 		})
 		if pass == nil {
-			return false, errors.New("viewport: failed to begin SSR scene pass")
+			return false, errors.New("modelview: failed to begin SSR scene pass")
 		}
 		activeScene.DrawSky(pass)
 		activeScene.Draw(pass)
@@ -258,14 +300,14 @@ func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 		}
 	} else {
 		pass := enc.BeginRenderPass(gpu.RenderPassDesc{
-			Label:            "kiln.preview",
+			Label:            "kiln.modelview",
 			ColorAttachments: []gpu.ColorAttachment{{LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore, ClearColor: clearColor}},
 			DepthStencil:     &gpu.DepthStencilAttachment{DepthLoadOp: gpu.LoadClear, DepthStoreOp: gpu.StoreDiscard, ClearDepth: 1},
 		})
 		if pass == nil {
-			return false, errors.New("viewport: failed to begin render pass")
+			return false, errors.New("modelview: failed to begin render pass")
 		}
-		if useSceneLighting && sceneShading != scenemodel.ShadingNormal {
+		if !transparent && opts.ShowSky && useSceneLighting && sceneShading != scenemodel.ShadingNormal {
 			activeScene.DrawSky(pass)
 		}
 		activeScene.Draw(pass)
@@ -278,7 +320,7 @@ func (r *GPURenderer) Render(enc renderPassEncoder, cam *scene3d.Camera, rev uin
 	return true, nil
 }
 
-func (r *GPURenderer) ensureSSRTarget(w, h int) error {
+func (r *gpuRenderer) ensureSSRTarget(w, h int) error {
 	if r.ssrRT != nil && r.ssrRT.Color.Valid() && r.ssrRT.Depth.Valid() && r.ssrRTW == w && r.ssrRTH == h {
 		return nil
 	}
@@ -287,14 +329,14 @@ func (r *GPURenderer) ensureSSRTarget(w, h int) error {
 		colorFmt = gpu.FormatRGBA8Unorm
 	}
 	rt, err := r.dev.CreateRenderTarget(nil, gpu.RenderTargetDesc{
-		Label:       "kiln.preview.ssr",
+		Label:       "kiln.modelview.ssr",
 		Width:       uint32(w),
 		Height:      uint32(h),
 		ColorFormat: colorFmt,
-		DepthFormat: depthFormat,
+		DepthFormat: liveDepthFormat,
 	})
 	if err != nil {
-		return fmt.Errorf("viewport: ssr target: %w", err)
+		return fmt.Errorf("modelview: ssr target: %w", err)
 	}
 	if r.ssrRT != nil {
 		_ = r.ssrRT.Close()
@@ -304,7 +346,7 @@ func (r *GPURenderer) ensureSSRTarget(w, h int) error {
 }
 
 // Close releases all GPU resources held by r.
-func (r *GPURenderer) Close() error {
+func (r *gpuRenderer) Close() error {
 	if r == nil {
 		return nil
 	}

@@ -1,0 +1,41 @@
+version: 1
+name: studio_dial
+units: mm
+materials:
+  body:
+    color: "#3b4252"
+    roughness: 0.35
+    metallic: 0.72
+  brass:
+    color: "#e0a94c"
+    roughness: 0.25
+    metallic: 0.88
+  accent:
+    color: "#4fd1c5"
+    roughness: 0.2
+    emissive: "#289e94"
+    emissiveIntensity: 0.5
+parts:
+  - name: base
+    material: body
+    primitive: cylinder
+    radius: 36
+    height: 16
+    segments: 32
+    ops:
+      - {op: bevel, edges: top_rim, width: 2.5, segments: 2}
+  - name: knob
+    material: brass
+    primitive: cylinder
+    radius: 24
+    height: 22
+    segments: 32
+    on: base
+    ops:
+      - {op: bevel, edges: top_rim, width: 3.0, segments: 2}
+  - name: indicator
+    material: accent
+    primitive: box
+    size: [4, 4, 11]
+    on: knob
+    move: [0, 0, 8]

@@ -1,0 +1,390 @@
+package modelview
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"image"
+	"io/fs"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+)
+
+const (
+	maxStillDimGPU = 2048
+	maxStillDimCPU = 768
+)
+
+// StillOptions configures RenderStill and RenderSceneStill.
+type StillOptions struct {
+	// Source is the file path on disk (or within FS when FS is non-nil).
+	Source string
+	// FS, when non-nil, reads Source and its dependencies strictly within FS via kiln.BuildFS.
+	FS fs.FS
+
+	// Width and Height are the output image dimensions in pixels (must be positive).
+	Width, Height int
+
+	// Angle selects the viewing angle in degrees when Camera is nil.
+	// When nil, DefaultAngle (35° azimuth, 20° elevation) is used.
+	Angle *Angle
+	// Camera, when non-nil, overrides Angle and auto-framing with an explicit orbit camera.
+	Camera *OrbitCamera
+
+	// Lighting selects how the model is lit (default LightingAuto).
+	Lighting Lighting
+	// Shading selects the shading mode (default ShadingLit).
+	Shading Shading
+	// ShowGrid draws the Y=0 ground reference grid when true.
+	ShowGrid bool
+	// ShowSky draws the scene's skybox over Background when true.
+	// When false and Background is 0 (the default), background pixels have alpha 0.
+	ShowSky bool
+	// Background sets a solid backdrop color when non-zero (premultiplied over transparent renders
+	// when ShowSky is false, or clear color when ShowSky is true). Zero keeps the background transparent.
+	Background core.Color
+
+	// Quality selects kiln.QualityFull (default) or kiln.QualityDraft for RenderStill.
+	Quality kiln.BuildQuality
+	// CacheDir and CacheMaxBytes enable kiln's bounded build cache for RenderStill.
+	CacheDir      string
+	CacheMaxBytes int64
+	// BuildOptions supplies optional params, seed, visibility, framing, and probe options for RenderStill.
+	BuildOptions kiln.BuildOptions
+
+	// Device selects kiln.DeviceAuto (default), kiln.DeviceGPU, or kiln.DeviceCPU.
+	Device string
+	// MSAA overrides the multisample count (0 uses 1 to match live gpu.View).
+	MSAA int
+}
+
+// StillResult holds the rendered image and build metadata returned by RenderStill.
+type StillResult struct {
+	Image        *image.RGBA
+	Kind         kiln.AssetKind
+	Quality      kiln.BuildQuality
+	Diagnostics  []kiln.Diagnostic
+	Dependencies []string
+	CacheKey     string
+	CacheHit     bool
+	Bounds       kiln.AABB
+	HasBounds    bool
+	Device       kiln.DeviceInfo
+}
+
+// RenderStill builds opts.Source (from disk or opts.FS) and renders a still
+// alpha-premultiplied *image.RGBA without opening a window, using the same
+// framing, lighting, and shading pipeline as the interactive component.
+func RenderStill(ctx context.Context, opts StillOptions) (*StillResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if strings.TrimSpace(opts.Source) == "" {
+		return nil, errors.New("modelview: missing source path")
+	}
+	if opts.Width <= 0 || opts.Height <= 0 {
+		return nil, fmt.Errorf("modelview: size %dx%d must be positive", opts.Width, opts.Height)
+	}
+	bopts := effectiveBuildOptions(opts.BuildOptions, opts.CacheDir, opts.CacheMaxBytes, opts.Quality)
+	var (
+		res *kiln.BuildResult
+		err error
+	)
+	if opts.FS != nil {
+		res, err = kiln.BuildFS(ctx, opts.FS, opts.Source, bopts)
+	} else {
+		res, err = kiln.Build(ctx, opts.Source, bopts)
+	}
+	out := &StillResult{}
+	if res != nil {
+		out.Kind = res.Kind
+		out.Quality = res.Quality
+		out.Diagnostics = res.Diagnostics
+		out.Dependencies = res.Dependencies
+		out.CacheKey = res.CacheKey
+		out.CacheHit = res.CacheHit
+	}
+	if err != nil {
+		return out, err
+	}
+	if res == nil || res.Scene == nil || res.Scene.Built() == nil {
+		return out, kiln.ErrNotBuilt
+	}
+	if err := ctx.Err(); err != nil {
+		return out, err
+	}
+	if bounds, ok, berr := res.Scene.Bounds(""); berr == nil && ok {
+		out.Bounds = bounds
+		out.HasBounds = true
+	}
+	restore := applyLighting(res.Scene, opts.Lighting, res.Kind)
+	defer restore()
+
+	img, devInfo, rerr := renderSceneStillInternal(res.Scene, out.Bounds, out.HasBounds, opts)
+	out.Image = img
+	out.Device = devInfo
+	return out, rerr
+}
+
+// RenderSceneStill renders an already built *kiln.Scene into an alpha-premultiplied
+// *image.RGBA without opening a window, using the same framing, lighting, and
+// shading pipeline as the interactive component.
+func RenderSceneStill(sc *kiln.Scene, opts StillOptions) (*image.RGBA, kiln.DeviceInfo, error) {
+	if sc == nil || sc.Built() == nil {
+		return nil, kiln.DeviceInfo{}, kiln.ErrNotBuilt
+	}
+	if opts.Width <= 0 || opts.Height <= 0 {
+		return nil, kiln.DeviceInfo{}, fmt.Errorf("modelview: size %dx%d must be positive", opts.Width, opts.Height)
+	}
+	var bounds kiln.AABB
+	var hasBounds bool
+	if b, ok, err := sc.Bounds(""); err == nil && ok {
+		bounds = b
+		hasBounds = true
+	}
+	var restore func()
+	if opts.Lighting != "" {
+		restore = applyLighting(sc, opts.Lighting, "")
+		defer restore()
+	}
+	return renderSceneStillInternal(sc, bounds, hasBounds, opts)
+}
+
+func renderSceneStillInternal(sc *kiln.Scene, bounds kiln.AABB, hasBounds bool, opts StillOptions) (*image.RGBA, kiln.DeviceInfo, error) {
+	cam := resolveOrbitCamera(bounds, hasBounds, opts.Angle, opts.Camera)
+	sceneCam := cam.SceneCamera(float32(opts.Width), float32(opts.Height))
+
+	sr := &stillSession{scene: sc}
+	defer func() { _ = sr.Close() }()
+	sr.gridLines = nil
+	if opts.ShowGrid {
+		sr.gridLines = buildGridVertices(bounds, hasBounds)
+	}
+	img, devInfo, err := sr.render(sceneCam, opts.Width, opts.Height, stillRenderConfig{
+		Shading:    normalizeShading(opts.Shading),
+		ShowGrid:   opts.ShowGrid,
+		ShowSky:    opts.ShowSky,
+		Background: opts.Background,
+		Device:     opts.Device,
+		MSAA:       opts.MSAA,
+	})
+	return img, devInfo, err
+}
+
+func resolveOrbitCamera(bounds kiln.AABB, hasBounds bool, angle *Angle, explicit *OrbitCamera) OrbitCamera {
+	if explicit != nil {
+		c := *explicit
+		if c.Distance <= 0 && hasBounds {
+			framed := FrameBounds(bounds, c.Angle())
+			c.Target = framed.Target
+			c.Distance = framed.Distance
+			c.Near = framed.Near
+			c.Far = framed.Far
+		}
+		return c
+	}
+	a := DefaultAngle
+	if angle != nil {
+		a = angle.Normalized()
+	}
+	if hasBounds {
+		return FrameBounds(bounds, a)
+	}
+	cam := DefaultCamera()
+	cam.Azimuth = a.Azimuth
+	cam.Elevation = a.Elevation
+	return cam
+}
+
+type stillRenderConfig struct {
+	Shading     Shading
+	ShowGrid    bool
+	ShowSky     bool
+	Background  core.Color
+	LightingRev uint64
+	Device      string
+	MSAA        int
+}
+
+func (c stillRenderConfig) transparent() bool {
+	return !c.ShowSky
+}
+
+// stillSession reuses a kiln.Session across still frames for the same scene and size.
+// It is not safe for concurrent use; callers confine it to a single worker goroutine.
+type stillSession struct {
+	scene     *kiln.Scene
+	session   *kiln.Session
+	gridLines []lineVertex
+
+	sessW       int
+	sessH       int
+	sessShading string
+	sessTransp  bool
+	sessLight   uint64
+	sessDevice  string
+	sessMSAA    int
+}
+
+func (s *stillSession) SetScene(sc *kiln.Scene) {
+	if s == nil {
+		return
+	}
+	if s.scene == sc {
+		return
+	}
+	s.closeSession()
+	s.scene = sc
+	s.gridLines = nil
+	if sc != nil && sc.Built() != nil {
+		bounds, hasBounds := sc.Built().WorldBounds()
+		s.gridLines = buildGridVertices(bounds, hasBounds)
+	}
+}
+
+func (s *stillSession) closeSession() {
+	if s.session != nil {
+		_ = s.session.Close()
+		s.session = nil
+	}
+	s.sessW, s.sessH = 0, 0
+	s.sessShading = ""
+	s.sessTransp = false
+	s.sessLight = 0
+	s.sessDevice = ""
+	s.sessMSAA = 0
+}
+
+func (s *stillSession) render(cam *scene3d.Camera, w, h int, cfg stillRenderConfig) (*image.RGBA, kiln.DeviceInfo, error) {
+	if s == nil || s.scene == nil || s.scene.Built() == nil || cam == nil {
+		return nil, kiln.DeviceInfo{}, kiln.ErrNotBuilt
+	}
+	if w < 1 {
+		w = 1
+	}
+	if h < 1 {
+		h = 1
+	}
+	wantShading := kilnShadingFor(cfg.Shading)
+	wantTransp := cfg.transparent()
+	wantDevice := cfg.Device
+	if wantDevice == "" {
+		wantDevice = kiln.DeviceAuto
+	}
+	wantMSAA := cfg.MSAA
+	if wantMSAA <= 0 {
+		wantMSAA = 1
+	}
+	if s.session == nil ||
+		s.sessW != w ||
+		s.sessH != h ||
+		s.sessShading != wantShading ||
+		s.sessTransp != wantTransp ||
+		s.sessLight != cfg.LightingRev ||
+		s.sessDevice != wantDevice ||
+		s.sessMSAA != wantMSAA {
+		s.closeSession()
+		sess, err := kiln.NewSession(s.scene, kiln.SessionOptions{
+			Width:       w,
+			Height:      h,
+			Transparent: wantTransp,
+			MSAA:        wantMSAA,
+			FXAA:        kiln.FXAAOff,
+			Shading:     wantShading,
+			Device:      wantDevice,
+		})
+		if err != nil {
+			return nil, kiln.DeviceInfo{}, err
+		}
+		s.session = sess
+		s.sessW, s.sessH = w, h
+		s.sessShading = wantShading
+		s.sessTransp = wantTransp
+		s.sessLight = cfg.LightingRev
+		s.sessDevice = wantDevice
+		s.sessMSAA = wantMSAA
+	}
+
+	img, _, err := s.session.Render(cam)
+	devInfo := s.session.Device()
+	if err != nil && !errors.Is(err, kiln.ErrEmptyRender) {
+		return nil, devInfo, err
+	}
+	if img == nil {
+		img = image.NewRGBA(image.Rect(0, 0, w, h))
+	}
+	if cfg.ShowGrid {
+		if len(s.gridLines) == 0 && s.scene.Built() != nil {
+			bounds, hasBounds := s.scene.Built().WorldBounds()
+			s.gridLines = buildGridVertices(bounds, hasBounds)
+		}
+		if len(s.gridLines) > 0 {
+			drawLinesSoftware(img, s.gridLines, cam)
+		}
+	}
+	if cfg.Shading == ShadingWireframe && s.scene.Built() != nil {
+		drawWireframeSoftware(img, s.scene.Built(), cam)
+	}
+	// When a solid opaque background is requested without drawing the skybox,
+	// composite the transparent premultiplied render over Background.
+	if wantTransp && cfg.Background != 0 {
+		compositeOverSolid(img, cfg.Background)
+	}
+	return img, devInfo, nil
+}
+
+func (s *stillSession) Close() error {
+	if s == nil {
+		return nil
+	}
+	s.closeSession()
+	s.scene = nil
+	s.gridLines = nil
+	return nil
+}
+
+// compositeOverSolid composites premultiplied RGBA pixels in dst over solid color bg.
+func compositeOverSolid(dst *image.RGBA, bg core.Color) {
+	if dst == nil {
+		return
+	}
+	br := float32((bg >> 24) & 0xff)
+	bgc := float32((bg >> 16) & 0xff)
+	bb := float32((bg >> 8) & 0xff)
+	ba := float32(bg&0xff) / 255.0
+	if ba <= 0 {
+		return
+	}
+	br *= ba
+	bgc *= ba
+	bb *= ba
+	pix := dst.Pix
+	for i := 0; i+3 < len(pix); i += 4 {
+		sa := float32(pix[i+3]) / 255.0
+		inv := 1 - sa
+		pix[i+0] = uint8(clamp255(float32(pix[i+0]) + br*inv))
+		pix[i+1] = uint8(clamp255(float32(pix[i+1]) + bgc*inv))
+		pix[i+2] = uint8(clamp255(float32(pix[i+2]) + bb*inv))
+		pix[i+3] = uint8(clamp255((sa + ba*inv) * 255))
+	}
+}
+
+func clampStillSize(w, h int, maxDim int) (int, int) {
+	if w < 1 {
+		w = 1
+	}
+	if h < 1 {
+		h = 1
+	}
+	if maxDim <= 0 || (w <= maxDim && h <= maxDim) {
+		return w, h
+	}
+	if w >= h {
+		return maxDim, max(1, h*maxDim/w)
+	}
+	return max(1, w*maxDim/h), maxDim
+}

@@ -1,11 +1,11 @@
 # Interactive preview app
 
-`apps/preview` (`kiln-preview`) is a native desktop viewer built with NSGo and NSGo Game's hardware GPU 3D renderer. It lets a human inspect a model or scene in real time right after an agent generates or updates it, replacing manual turnaround sheets (`kiln views`) during interactive modeling loops while keeping `apps/kiln` strictly headless.
+`apps/preview` (`kiln-preview`) is a native desktop viewer built with NSGo and the shared `apps/kiln/pkg/modelview` component. It lets a human inspect a model or scene in real time right after an agent generates or updates it, replacing manual turnaround sheets (`kiln views`) during interactive modeling loops while keeping the CLI and `pkg/kiln` strictly headless.
 
 ## Boundaries
 
-- `apps/kiln` remains a headless CLI and Go library with no desktop windowing dependency.
-- `apps/preview` is a separate Go application under `apps/` that imports `apps/kiln/pkg/kiln` for asset loading and diagnostics, and renders the resulting `*scenemodel.Built` directly in an NSGo GPU view (falling back to software rendering when hardware GPU is unavailable).
+- `cmd/kiln`, `internal/cli`, `pkg/kiln` and `pkg/previewipc` remain headless with no dependency on `pkg/modelview` or NSGo desktop/UI packages.
+- `apps/preview` is a separate Go application under `apps/` that imports `apps/kiln/pkg/kiln` for asset loading and diagnostics and delegates 3D viewport rendering, GPU/software fallback and pointer camera gestures to `apps/kiln/pkg/modelview`.
 - `kiln preview <path>` bridges the two: it talks to a running `kiln-preview` instance over a per-user local endpoint to switch or reload the active asset, or spawns `kiln-preview` when none is running. The protocol lives in `apps/kiln/pkg/previewipc`, which imports only the standard library, so the CLI speaks it without any UI code.
 - `kiln views` stays intact for headless agent workflows and automated image generation.
 

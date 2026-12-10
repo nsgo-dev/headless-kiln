@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/nsgo/gpu"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/loader"
 )
@@ -232,41 +234,30 @@ func TestStateAnimationPlaybackStepping(t *testing.T) {
 	}
 }
 
-func TestSoftwareRendererHeadless(t *testing.T) {
+func TestSharedModelViewRenderingHeadless(t *testing.T) {
 	asset := loadTestCube(t)
 	st := NewState(asset)
-	sr := NewSoftwareRenderer(asset.Scene)
-	defer func() { _ = sr.Close() }()
+	mvCam := st.ToModelViewCamera()
 
-	cam, rev, opts := st.RenderSnapshot(64, 48)
-	img1, ver1, err := sr.Render(cam, rev, 64, 48, opts)
-	if err != nil {
-		t.Fatalf("SoftwareRenderer.Render error = %v", err)
-	}
-	if img1 == nil || img1.Bounds().Dx() != 64 || img1.Bounds().Dy() != 48 {
-		t.Fatalf("unexpected image bounds: %v", img1)
-	}
-	if ver1 == 0 {
-		t.Fatal("expected non-zero image version")
-	}
-
-	// Same revision and size should return cached image without re-rendering.
-	img2, ver2, err := sr.Render(cam, rev, 64, 48, opts)
-	if err != nil {
-		t.Fatalf("cached SoftwareRenderer.Render error = %v", err)
-	}
-	if ver2 != ver1 || img2 != img1 {
-		t.Fatalf("expected cached image for unchanged revision (ver %d vs %d)", ver1, ver2)
-	}
-
-	// All 4 shading modes should render cleanly on software fallback.
+	// All 4 shading modes render cleanly through shared modelview.RenderSceneStill.
 	var litPix, normalPix []byte
 	for _, m := range AllShadingModes {
 		st.SetShading(m)
-		c, r, o := st.RenderSnapshot(64, 48)
-		img, _, rerr := sr.Render(c, r, 64, 48, o)
-		if rerr != nil || img == nil {
-			t.Fatalf("SoftwareRenderer shading %s error = %v", m.Label(), rerr)
+		img, _, err := modelview.RenderSceneStill(asset.Scene, modelview.StillOptions{
+			Width:      64,
+			Height:     48,
+			Camera:     &mvCam,
+			Shading:    toModelViewShading(m),
+			ShowGrid:   true,
+			ShowSky:    true,
+			Background: defaultClearColor,
+			Device:     kiln.DeviceCPU,
+		})
+		if err != nil || img == nil {
+			t.Fatalf("modelview.RenderSceneStill shading %s error = %v", m.Label(), err)
+		}
+		if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 48 {
+			t.Fatalf("unexpected image bounds: %v", img.Bounds())
 		}
 		if m == ShadingLit {
 			litPix = append([]byte(nil), img.Pix...)
@@ -280,93 +271,66 @@ func TestSoftwareRendererHeadless(t *testing.T) {
 	}
 
 	// Toggling grid off should change rendered pixels.
-	st.SetShading(ShadingLit)
-	st.SetShowGrid(true)
-	c1, r1, o1 := st.RenderSnapshot(64, 48)
-	imgGridOn, _, err := sr.Render(c1, r1, 64, 48, o1)
+	imgGridOn, _, err := modelview.RenderSceneStill(asset.Scene, modelview.StillOptions{
+		Width:      64,
+		Height:     48,
+		Camera:     &mvCam,
+		ShowGrid:   true,
+		ShowSky:    true,
+		Background: defaultClearColor,
+		Device:     kiln.DeviceCPU,
+	})
 	if err != nil {
 		t.Fatalf("grid on render error = %v", err)
 	}
-	pixGridOn := append([]byte(nil), imgGridOn.Pix...)
-	st.SetShowGrid(false)
-	c2, r2, o2 := st.RenderSnapshot(64, 48)
-	imgGridOff, _, err := sr.Render(c2, r2, 64, 48, o2)
+	imgGridOff, _, err := modelview.RenderSceneStill(asset.Scene, modelview.StillOptions{
+		Width:      64,
+		Height:     48,
+		Camera:     &mvCam,
+		ShowGrid:   false,
+		ShowSky:    true,
+		Background: defaultClearColor,
+		Device:     kiln.DeviceCPU,
+	})
 	if err != nil {
 		t.Fatalf("grid off render error = %v", err)
 	}
-	if bytes.Equal(pixGridOn, imgGridOff.Pix) {
+	if bytes.Equal(imgGridOn.Pix, imgGridOff.Pix) {
 		t.Fatal("expected toggling ground grid to change rendered pixels")
 	}
 }
 
-func TestGPURendererHeadlessSoftwareDevice(t *testing.T) {
+func TestViewMountsSharedModelViewComponent(t *testing.T) {
 	asset := loadTestCube(t)
 	st := NewState(asset)
+	st.Device = DeviceCPU
 
-	sw := gpu.NewSoftwareRenderer(64, 48, depthFormat)
-	defer sw.Close()
-	dev := sw.Device()
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return View(cx, st)
+	}, nsgotest.Size(640, 480))
+	app.Settle()
 
-	gr, err := NewGPURenderer(dev, asset.Scene.Built())
-	if err != nil {
-		t.Fatalf("NewGPURenderer: %v", err)
+	if len(app.QueryMounted("id:kiln-preview-viewport")) != 1 {
+		t.Fatal("expected shared modelview viewport to be mounted")
 	}
-	defer func() { _ = gr.Close() }()
-
-	cam, rev, opts := st.RenderSnapshot(64, 48)
-	enc := dev.BeginEncoder()
-	drew, err := gr.Render(enc, cam, rev, 64, 48, opts)
-	if err != nil {
-		t.Fatalf("GPURenderer.Render: %v", err)
+	if len(app.QueryMounted("id:kiln-preview-viewport-still")) != 1 {
+		t.Fatal("expected shared modelview still canvas to be mounted")
 	}
-	if !drew {
-		t.Fatal("expected first frame to draw")
+	if len(app.QueryMounted("id:kiln-preview-toolbar")) != 1 {
+		t.Fatal("expected kiln-preview toolbar to be mounted")
 	}
-	dev.Submit(enc.Finish())
-
-	// Unchanged revision should skip redundant recording.
-	enc2 := dev.BeginEncoder()
-	drew2, err := gr.Render(enc2, cam, rev, 64, 48, opts)
-	if err != nil {
-		t.Fatalf("GPURenderer.Render cached: %v", err)
-	}
-	if drew2 {
-		t.Fatal("expected unchanged frame to skip recording")
+	// Resting CPU mode holds zero GPU surfaces.
+	if len(app.QueryMounted("id:kiln-preview-viewport-gpu")) != 0 {
+		t.Fatal("expected zero GPU surfaces at rest")
 	}
 
-	// Exercise all 4 shading modes, grid toggle, and studio lighting toggle on GPU path.
-	for _, m := range []ShadingMode{ShadingClay, ShadingWireframe, ShadingNormal, ShadingLit} {
-		st.SetShading(m)
-		c, r, o := st.RenderSnapshot(64, 48)
-		e := dev.BeginEncoder()
-		ok, rerr := gr.Render(e, c, r, 64, 48, o)
-		if rerr != nil || !ok {
-			t.Fatalf("GPURenderer shading %s: ok=%v err=%v", m.Label(), ok, rerr)
-		}
-		dev.Submit(e.Finish())
-	}
-
-	st.ToggleGrid()
-	st.ToggleStudioLighting()
-	c, r, o := st.RenderSnapshot(64, 48)
-	e := dev.BeginEncoder()
-	if ok, rerr := gr.Render(e, c, r, 64, 48, o); rerr != nil || !ok {
-		t.Fatalf("GPURenderer after grid/lighting toggle: ok=%v err=%v", ok, rerr)
-	}
-	dev.Submit(e.Finish())
-
-	// Hot-reload scene swap on GPU device.
+	// Exercise reload on mounted shared view.
 	reloaded := loadTestCube(t)
 	st.ApplyReload(reloaded)
-	c2, r2, o2 := st.RenderSnapshot(64, 48)
-	if err := gr.SetBuilt(o2.Scene.Built(), o2.LightingRev); err != nil {
-		t.Fatalf("GPURenderer.SetBuilt: %v", err)
+	app.Settle()
+	if len(app.QueryMounted("id:kiln-preview-viewport-still")) != 1 {
+		t.Fatal("shared modelview still canvas disappeared after reload")
 	}
-	e2 := dev.BeginEncoder()
-	if ok, rerr := gr.Render(e2, c2, r2, 64, 48, o2); rerr != nil || !ok {
-		t.Fatalf("GPURenderer after SetBuilt: ok=%v err=%v", ok, rerr)
-	}
-	dev.Submit(e2.Finish())
 }
 
 func loadTestCADBox(t *testing.T, width float64) *loader.Asset {
@@ -440,14 +404,20 @@ func TestStateHotReloadPreservesCameraAndToggles(t *testing.T) {
 		t.Fatal("expected RenderOptions.Scene to point to reloaded scene")
 	}
 
-	// SoftwareRenderer.SetScene should swap cleanly and render the updated scene.
-	sr := NewSoftwareRenderer(initial.Scene)
-	defer func() { _ = sr.Close() }()
-	c1, r1, o1 := st.RenderSnapshot(64, 48)
-	sr.SetScene(o1.Scene)
-	img, _, err := sr.Render(c1, r1, 64, 48, o1)
+	// Shared modelview still renderer should render the reloaded scene cleanly.
+	mvCam := st.ToModelViewCamera()
+	img, _, err := modelview.RenderSceneStill(optsAfter.Scene, modelview.StillOptions{
+		Width:      64,
+		Height:     48,
+		Camera:     &mvCam,
+		Shading:    toModelViewShading(optsAfter.Shading),
+		ShowGrid:   optsAfter.ShowGrid,
+		ShowSky:    true,
+		Background: defaultClearColor,
+		Device:     kiln.DeviceCPU,
+	})
 	if err != nil || img == nil {
-		t.Fatalf("SoftwareRenderer after SetScene: img=%v err=%v", img, err)
+		t.Fatalf("modelview.RenderSceneStill after reload: img=%v err=%v", img, err)
 	}
 }
 

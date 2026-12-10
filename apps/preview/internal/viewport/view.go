@@ -10,48 +10,35 @@ import (
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
-	"github.com/nsgo-dev/nsgo/gpu"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/pkg/modelview"
 	"github.com/nsgo-dev/kiln-app/apps/preview/internal/camera"
 )
 
-type dragMode int
-
-const (
-	dragNone dragMode = iota
-	dragOrbit
-	dragPan
-)
-
-type gestureState struct {
-	mode      dragMode
-	button    core.MouseButton
-	lastPos   core.Point
-	pinchLast float32
-}
-
 var (
-	barBgColor       = core.RGB(0x1f232b)
-	barBorderColor   = core.RGB(0x323844)
-	btnBgColor       = core.RGB(0x2b303b)
-	btnHoverColor    = core.RGB(0x353c4a)
-	btnActiveColor   = core.RGB(0x3b6ea8)
-	btnTextColor     = core.RGB(0xd8dee9)
-	btnActiveText    = core.RGB(0xffffff)
-	dividerColor     = core.RGB(0x3a4150)
-	timeTextColor    = core.RGB(0xa8b2c3)
-	errBgColor       = core.RGBA(0x3b161c, 0.92)
-	errBorderColor   = core.RGB(0xa63c49)
-	errTextColor     = core.RGB(0xf9d8dc)
-	errBtnHoverColor = core.RGB(0x6b242e)
-	maxAnimStepDelta = 100 * time.Millisecond
+	defaultClearColor = core.RGB(0x282c34)
+	barBgColor        = core.RGB(0x1f232b)
+	barBorderColor    = core.RGB(0x323844)
+	btnBgColor        = core.RGB(0x2b303b)
+	btnHoverColor     = core.RGB(0x353c4a)
+	btnActiveColor    = core.RGB(0x3b6ea8)
+	btnTextColor      = core.RGB(0xd8dee9)
+	btnActiveText     = core.RGB(0xffffff)
+	dividerColor      = core.RGB(0x3a4150)
+	timeTextColor     = core.RGB(0xa8b2c3)
+	errBgColor        = core.RGBA(0x3b161c, 0.92)
+	errBorderColor    = core.RGB(0xa63c49)
+	errTextColor      = core.RGB(0xf9d8dc)
+	errBtnHoverColor  = core.RGB(0x6b242e)
+	maxAnimStepDelta  = 100 * time.Millisecond
 )
 
 // windowTitle names the asset state shows.
 func windowTitle(state *State) string { return state.DisplayName() + " — kiln-preview" }
 
-// View mounts the interactive 3D viewport and minimal inspection controls for state.
+// View mounts the interactive 3D viewport (backed by pkg/modelview) and minimal
+// inspection controls for state.
 func View(cx *core.Scope, state *State) core.Node {
 	title := ""
 	if state != nil {
@@ -86,13 +73,11 @@ func View(cx *core.Scope, state *State) core.Node {
 	errTextSig := core.NewSignal(cx, strings.Join(initErrLines, "\n"))
 	errVisibleSig := core.NewSignal(cx, initErrVisible)
 
-	softRev := core.NewSignal(cx, uint64(0))
 	device := DeviceAuto
 	if state != nil && state.Device != "" {
 		device = state.Device
 	}
 	noGPU := !cx.Env().SupportsGPU()
-	softMode := core.NewSignal(cx, device == DeviceCPU || (noGPU && device != DeviceGPU))
 	switch {
 	case device == DeviceCPU:
 		state.SetSoftwareFallback(true)
@@ -103,6 +88,22 @@ func View(cx *core.Scope, state *State) core.Node {
 		state.SetSoftwareFallback(true)
 	}
 
+	ctrl := modelview.NewController()
+	ctrl.SetBackground(defaultClearColor)
+	ctrl.SetShowSky(true)
+	ctrl.SetShading(toModelViewShading(initOpts.Shading))
+	ctrl.SetShowGrid(initOpts.ShowGrid)
+	ctrl.SetLive(initPlay.Playing)
+	if initOpts.Scene != nil {
+		ctrl.SetScene(initOpts.Scene, false)
+	}
+	ctrl.SetCamera(state.ToModelViewCamera())
+
+	syncedSceneRev := initOpts.SceneRev
+	syncedLightRev := initOpts.LightingRev
+	syncedAnimRev := initOpts.AnimRev
+	syncingFromGesture := false
+
 	state.SetUpdateHook(func() {
 		if cx.Disposed() {
 			return
@@ -111,7 +112,6 @@ func View(cx *core.Scope, state *State) core.Node {
 			if cx.Disposed() {
 				return
 			}
-			_, rev, soft := state.Snapshot()
 			p, ortho, opts, play := state.UISnapshot()
 			errLines, errVisible := state.ReloadErrorSnapshot()
 			// kiln preview can switch the window to another asset.
@@ -130,9 +130,24 @@ func View(cx *core.Scope, state *State) core.Node {
 			animDurSig.Set(play.Duration)
 			errTextSig.Set(strings.Join(errLines, "\n"))
 			errVisibleSig.Set(errVisible)
-			softMode.Set(soft)
-			if soft {
-				softRev.Set(rev)
+
+			if opts.Scene != nil && opts.SceneRev != syncedSceneRev {
+				ctrl.SetScene(opts.Scene, false)
+				syncedSceneRev = opts.SceneRev
+			}
+			if opts.LightingRev != syncedLightRev {
+				ctrl.NotifyLightingChanged()
+				syncedLightRev = opts.LightingRev
+			}
+			if opts.AnimRev != syncedAnimRev {
+				ctrl.NotifyPoseChanged()
+				syncedAnimRev = opts.AnimRev
+			}
+			ctrl.SetShading(toModelViewShading(opts.Shading))
+			ctrl.SetShowGrid(opts.ShowGrid)
+			ctrl.SetLive(play.Playing)
+			if !syncingFromGesture {
+				ctrl.SetCamera(state.ToModelViewCamera())
 			}
 		})
 	})
@@ -174,151 +189,9 @@ func View(cx *core.Scope, state *State) core.Node {
 		})
 	})
 
-	var (
-		gpuR         *GPURenderer
-		gpuSceneRev  uint64
-		softR        *SoftwareRenderer
-		softSceneRev uint64
-		gest         gestureState
-	)
-	if initOpts.Scene != nil {
-		softR = NewSoftwareRenderer(initOpts.Scene)
-		softSceneRev = initOpts.SceneRev
-	}
-
-	dropGPU := func(fallback bool) {
-		_ = gpuR.Close()
-		gpuR = nil
-		if fallback {
-			state.SetSoftwareFallback(true)
-		}
-	}
-	// fallBack leaves the hardware GPU for reason: -device auto renders on the software GPU and says so in kiln-preview's log; -device gpu shows the reason in the error banner instead.
-	fallBack := func(reason string) {
-		if device == DeviceGPU {
-			dropGPU(false)
-			state.SetReloadError(fmt.Errorf("-device gpu: the hardware GPU stopped rendering: %s", reason), nil)
-			return
-		}
-		fmt.Fprintf(os.Stderr, "kiln-preview: rendering on the software GPU: %s\n", reason)
-		dropGPU(true)
-	}
-
 	cx.Cleanup(func() {
 		state.SetUpdateHook(nil)
-		_ = gpuR.Close()
-		gpuR = nil
-		_ = softR.Close()
-		softR = nil
 	})
-
-	overlayStyle := core.Style{
-		Position: core.Absolute,
-		Top:      core.Pt(0),
-		Right:    core.Pt(0),
-		Bottom:   core.Pt(0),
-		Left:     core.Pt(0),
-	}
-
-	softwareCanvas := core.Canvas{
-		TestID: "kiln-preview-software-canvas",
-		Label:  "3D Preview Software Fallback",
-		Style:  overlayStyle,
-		Draw: func(d *core.Drawing, size core.Size) {
-			if !softMode.Get() || softR == nil {
-				return
-			}
-			_ = softRev.Get()
-			w, h := int(size.Width), int(size.Height)
-			if w <= 0 || h <= 0 {
-				return
-			}
-			cam, rev, opts := state.RenderSnapshot(float32(size.Width), float32(size.Height))
-			if opts.Scene != nil && opts.SceneRev != softSceneRev {
-				softR.SetScene(opts.Scene)
-				softSceneRev = opts.SceneRev
-			}
-			img, ver, err := softR.Render(cam, rev, w, h, opts)
-			if err != nil || img == nil {
-				return
-			}
-			d.DrawImageIn(core.ImageSource{Pixels: img, Version: ver}, 0, 0, float32(size.Width), float32(size.Height))
-		},
-	}
-
-	inputOverlay := core.View{
-		TestID: "kiln-preview-input",
-		Style:  overlayStyle,
-		OnLayout: func(b core.Bounds) {
-			state.SetSize(float32(b.Size.Width), float32(b.Size.Height))
-		},
-		OnMouseDown: func(ev core.MouseButtonEvent) {
-			switch ev.Button {
-			case core.MouseButtonLeft:
-				if ev.Modifiers.Shift {
-					gest.mode = dragPan
-				} else {
-					gest.mode = dragOrbit
-				}
-				gest.button = ev.Button
-				gest.lastPos = ev.Position
-			case core.MouseButtonMiddle, core.MouseButtonRight:
-				gest.mode = dragPan
-				gest.button = ev.Button
-				gest.lastPos = ev.Position
-			}
-		},
-		OnMouseMove: func(ev core.MouseEvent) {
-			if gest.mode == dragNone {
-				return
-			}
-			if ev.PressedButton != gest.button {
-				gest.mode = dragNone
-				return
-			}
-			dx := float32(ev.Position.X - gest.lastPos.X)
-			dy := float32(ev.Position.Y - gest.lastPos.Y)
-			gest.lastPos = ev.Position
-			switch gest.mode {
-			case dragOrbit:
-				state.OrbitPixels(dx, dy)
-			case dragPan:
-				state.PanPixels(dx, dy)
-			}
-		},
-		OnMouseUp: func(ev core.MouseButtonEvent) {
-			if ev.Button == gest.button {
-				gest.mode = dragNone
-			}
-		},
-		OnWheel: func(ev core.WheelEvent) {
-			if ev.Touchpad {
-				if ev.Modifiers.Control || ev.Modifiers.Platform {
-					state.ZoomWheel(float32(ev.Delta.Y))
-				} else {
-					state.PanPixels(float32(ev.Delta.X), float32(ev.Delta.Y))
-				}
-				return
-			}
-			state.ZoomWheel(float32(ev.Delta.Y))
-		},
-		OnPinch: func(ev core.GestureEvent) {
-			switch ev.Phase {
-			case core.GestureBegan:
-				gest.pinchLast = ev.Value
-			case core.GestureChanged, core.GestureEnded:
-				if gest.pinchLast > 0 && ev.Value > 0 {
-					state.ZoomBy(ev.Value / gest.pinchLast)
-				}
-				gest.pinchLast = ev.Value
-				if ev.Phase == core.GestureEnded {
-					gest.pinchLast = 0
-				}
-			default:
-				gest.pinchLast = 0
-			}
-		},
-	}
 
 	errorOverlay := core.Show{
 		When: func() bool { return errVisibleSig.Get() },
@@ -327,58 +200,26 @@ func View(cx *core.Scope, state *State) core.Node {
 		},
 	}
 
-	gpuViewport := gpu.View(cx, gpu.ViewProps{
-		TestID:      "kiln-preview-gpu",
-		Label:       "3D Preview Viewport",
-		DepthFormat: depthFormat,
-		Style:       core.Style{FlexGrow: 1, Background: defaultClearColor},
-		Children:    []core.Node{softwareCanvas, inputOverlay, errorOverlay},
-		OnReady: func(dev *gpu.Device) {
-			_ = gpuR.Close()
-			gpuR = nil
-			gpuSceneRev = 0
-			if state == nil || device == DeviceCPU {
-				return
-			}
-			_, _, opts := state.RenderSnapshot(1, 1)
-			if opts.Scene == nil || opts.Scene.Built() == nil {
-				return
-			}
-			r, err := NewGPURenderer(dev, opts.Scene.Built())
-			if err != nil {
-				fallBack(err.Error())
-				return
-			}
-			gpuR = r
-			gpuSceneRev = opts.SceneRev
-			state.SetSoftwareFallback(false)
+	modelViewport := modelview.View(cx, modelview.Props{
+		TestID:       "kiln-preview-viewport",
+		Label:        "3D Preview Viewport",
+		Controller:   ctrl,
+		Interactive:  true,
+		AllowPanZoom: true,
+		Device:       device,
+		Style:        core.Style{FlexGrow: 1, Background: defaultClearColor},
+		Children:     []core.Node{errorOverlay},
+		OnLayout: func(b core.Bounds) {
+			state.SetSize(float32(b.Size.Width), float32(b.Size.Height))
 		},
-		OnFrame: func(f *gpu.Frame) {
-			if gpuR == nil || f == nil {
-				return
-			}
-			w, h := f.Size()
-			if w <= 0 || h <= 0 {
-				return
-			}
-			cam, rev, opts := state.RenderSnapshot(float32(w), float32(h))
-			if opts.Scene != nil && opts.Scene.Built() != nil && opts.SceneRev != gpuSceneRev {
-				if err := gpuR.SetBuilt(opts.Scene.Built(), opts.LightingRev); err != nil {
-					fallBack(err.Error())
-					return
-				}
-				gpuSceneRev = opts.SceneRev
-			}
-			if _, err := gpuR.Render(f, cam, rev, w, h, opts); err != nil {
-				fallBack(err.Error())
-			}
+		OnCameraChange: func(cam modelview.OrbitCamera) {
+			syncingFromGesture = true
+			state.SyncFromModelViewCamera(cam)
+			syncingFromGesture = false
 		},
-		OnDeviceLost: func(ev gpu.DeviceLostEvent) {
-			fallBack(fmt.Sprintf("the GPU device was lost: %v", ev))
-		},
-		OnError: func(err gpu.Error) {
-			if err.Code == gpu.ErrUnsupported || gpuR == nil {
-				fallBack(err.Error())
+		OnError: func(ev modelview.ErrorEvent) {
+			if ev.Err != nil {
+				state.SetReloadError(ev.Err, ev.Diagnostics)
 			}
 		},
 	})
@@ -398,7 +239,7 @@ func View(cx *core.Scope, state *State) core.Node {
 			Direction:  core.Column,
 			Background: defaultClearColor,
 		},
-		Children: []core.Node{toolbar, gpuViewport, playbackBar},
+		Children: []core.Node{toolbar, modelViewport, playbackBar},
 	}
 }
 

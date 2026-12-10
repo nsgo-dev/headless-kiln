@@ -1,4 +1,4 @@
-package viewport
+package modelview
 
 import (
 	"errors"
@@ -54,13 +54,16 @@ type gpuLineOverlay struct {
 	wireAnimRev uint64
 }
 
-func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gpuLineOverlay, error) {
+func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool, sampleCount int) (*gpuLineOverlay, error) {
 	if dev == nil {
-		return nil, errors.New("viewport: nil gpu device")
+		return nil, errors.New("modelview: nil gpu device")
+	}
+	if sampleCount <= 0 {
+		sampleCount = 1
 	}
 	mod, err := gpu.CompileWGSL(lineOverlayWGSL)
 	if err != nil {
-		return nil, fmt.Errorf("viewport: compile line shader: %w", err)
+		return nil, fmt.Errorf("modelview: compile line shader: %w", err)
 	}
 	layout, err := dev.CreateBindGroupLayout(nil, []gpu.BindGroupLayoutEntry{{
 		Binding:    0,
@@ -68,17 +71,17 @@ func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gp
 		Type:       gpu.BindingUniform,
 	}})
 	if err != nil {
-		return nil, fmt.Errorf("viewport: line bind group layout: %w", err)
+		return nil, fmt.Errorf("modelview: line bind group layout: %w", err)
 	}
 
 	camSize := uint64(render3d.CameraUniformSize)
 	camBuf, err := dev.CreateBuffer(nil, gpu.BufferDesc{
-		Label: "kiln.preview.lines.camera",
+		Label: "kiln.modelview.lines.camera",
 		Size:  camSize,
 		Usage: gpu.UsageUniform | gpu.UsageCopyDst,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("viewport: line camera buffer: %w", err)
+		return nil, fmt.Errorf("modelview: line camera buffer: %w", err)
 	}
 	camBG, err := dev.CreateBindGroup(nil, layout, []gpu.BindGroupEntry{{
 		Binding: 0,
@@ -86,7 +89,7 @@ func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gp
 	}})
 	if err != nil {
 		_ = camBuf.Close()
-		return nil, fmt.Errorf("viewport: line camera bind group: %w", err)
+		return nil, fmt.Errorf("modelview: line camera bind group: %w", err)
 	}
 
 	colorFmt := dev.SurfaceFormat()
@@ -94,7 +97,7 @@ func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gp
 		colorFmt = gpu.FormatRGBA8Unorm
 	}
 	pipe, err := dev.CreatePipeline(nil, gpu.PipelineDesc{
-		Label:    "kiln.preview.lines",
+		Label:    "kiln.modelview.lines",
 		Vertex:   gpu.ShaderStage{Module: mod, EntryPoint: "vs_main"},
 		Fragment: gpu.ShaderStage{Module: mod, EntryPoint: "fs_main"},
 		Layouts:  []*gpu.BindGroupLayout{layout},
@@ -110,10 +113,11 @@ func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gp
 			Topology: gpu.TopologyLineList,
 		},
 		DepthStencil: &gpu.DepthStencilState{
-			Format:       depthFormat,
+			Format:       liveDepthFormat,
 			DepthWrite:   false,
 			DepthCompare: gpu.CompareLessEqual,
 		},
+		SampleCount: sampleCount,
 		Targets: []gpu.ColorTargetState{{
 			Format: colorFmt,
 			Blend:  gpu.BlendAlpha(),
@@ -121,7 +125,7 @@ func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gp
 	})
 	if err != nil {
 		_ = camBuf.Close()
-		return nil, fmt.Errorf("viewport: line pipeline: %w", err)
+		return nil, fmt.Errorf("modelview: line pipeline: %w", err)
 	}
 
 	o := &gpuLineOverlay{
@@ -137,14 +141,14 @@ func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool) (*gp
 	if len(gridVerts) > 0 {
 		raw := encodeLineVertices(gridVerts)
 		buf, berr := dev.CreateBuffer(nil, gpu.BufferDesc{
-			Label: "kiln.preview.grid",
+			Label: "kiln.modelview.grid",
 			Size:  uint64(len(raw)),
 			Usage: gpu.UsageVertex,
 			Data:  raw,
 		})
 		if berr != nil {
 			_ = o.Close()
-			return nil, fmt.Errorf("viewport: grid buffer: %w", berr)
+			return nil, fmt.Errorf("modelview: grid buffer: %w", berr)
 		}
 		o.gridBuf = buf
 		o.gridCount = uint32(len(gridVerts))
@@ -180,13 +184,13 @@ func (o *gpuLineOverlay) ensureWireframe(built *scenemodel.Built, animRev uint64
 	}
 	raw := encodeLineVertices(verts)
 	buf, err := o.dev.CreateBuffer(nil, gpu.BufferDesc{
-		Label: "kiln.preview.wireframe",
+		Label: "kiln.modelview.wireframe",
 		Size:  uint64(len(raw)),
 		Usage: gpu.UsageVertex,
 		Data:  raw,
 	})
 	if err != nil {
-		return fmt.Errorf("viewport: wireframe buffer: %w", err)
+		return fmt.Errorf("modelview: wireframe buffer: %w", err)
 	}
 	o.wireBuf = buf
 	o.wireCount = uint32(len(verts))
