@@ -269,7 +269,7 @@ func (t *compiledTube) lower(centres [][3]float64, r float64) float64 {
 // compileTube validates tube primitive i and divides it into sub-segments, refusing a tube that would take the sculpt's sub-segments past SculptTubeMaxSegments, of which used are taken already.
 // snap, when not nil, moves the centre line's points after rot has turned them and before the spline is built through them, as CompileSculpt's surface snapping does.
 // xf, when not nil, is the repeated copy's transform, applied to the points and up after rot and before snap; the points' radii and widths arrive scaled.
-func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, snap func(pts [][3]float64) error) (*compiledTube, error) {
+func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, snap func(pts [][3]float64) error, draft bool) (*compiledTube, error) {
 	field := func(parts ...any) string { return subPath(path, parts...) }
 	for _, fv := range []struct {
 		key string
@@ -484,8 +484,14 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 			turnDeg := turn * 180 / math.Pi
 			twistDeg := math.Abs(twistAt(s, ub)-twistAt(s, ua)) * 180 / math.Pi
 			valueSegs := max(profileSegments(func(u float64) float64 { return radiusAt(s, u) }, ua, ub), profileSegments(func(u float64) float64 { return widthAt(s, u) }, ua, ub))
-			segs := int(math.Ceil(turnDeg/2-1e-9)) + int(math.Ceil(twistDeg/5-1e-9)) + valueSegs
-			segs = min(max(segs, 1), sculptTubeMaxSpanSegs)
+			var segs int
+			if draft {
+				segs = int(math.Ceil(turnDeg/12-1e-9)) + int(math.Ceil(twistDeg/20-1e-9)) + min(valueSegs, 4)
+				segs = min(max(segs, 1), 16)
+			} else {
+				segs = int(math.Ceil(turnDeg/2-1e-9)) + int(math.Ceil(twistDeg/5-1e-9)) + valueSegs
+				segs = min(max(segs, 1), sculptTubeMaxSpanSegs)
+			}
 			total += segs
 			if total > SculptTubeMaxSegments {
 				return nil, sculptFieldErr(field("points"), "the sculpt's tubes need %d or more straight sub-segments, more than the %d kiln evaluates; use fewer points, less turn or less twist between them", total, SculptTubeMaxSegments)
@@ -581,6 +587,13 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 			mitre(&t.segs[k], &t.segs[next])
 		}
 	}
+	t.rebuildBounds()
+	return t, nil
+}
+
+// rebuildBounds builds the per-chunk and overall bounding spheres from t.segs.
+func (t *compiledTube) rebuildBounds() {
+	t.chunks = t.chunks[:0]
 	for from := 0; from < len(t.segs); from += sculptTubeChunk {
 		to := min(from+sculptTubeChunk, len(t.segs))
 		lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -609,7 +622,7 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	}
 	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	t.all.cosh = 1
+	t.all = tubeChunk{cosh: 1}
 	for _, c := range t.chunks {
 		t.all.cosh = math.Min(t.all.cosh, c.cosh)
 		for k := range 3 {
@@ -624,7 +637,6 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		t.all.rad = math.Max(t.all.rad, dist3(t.all.c, c.c)+c.rad)
 	}
 	t.all.rad += 1e-9 * (1 + t.all.rad)
-	return t, nil
 }
 
 // defaultTubeUp is whichever of +Y, +Z and +X is least parallel to the tangent t, the first in that order on a tie.
