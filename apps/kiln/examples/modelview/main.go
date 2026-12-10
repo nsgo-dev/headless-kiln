@@ -44,6 +44,7 @@ var fourFormats = []sampleModel{
 func main() {
 	modeFlag := flag.String("mode", "formats", "view mode: formats, canvas, or grid")
 	spinFlag := flag.Bool("spin", false, "enable spinning on live showcase models")
+	scaleFlag := flag.Float64("scale", 1.15, "initial zoom scale for -mode canvas")
 	flag.Parse()
 
 	assetFS, err := fs.Sub(embeddedAssets, "assets")
@@ -59,7 +60,7 @@ func main() {
 			modeSig := core.NewSignal(cx, *modeFlag)
 			spinSig := core.NewSignal(cx, *spinFlag)
 			angleSig := core.NewSignal(cx, "")
-			scaleSig := core.NewSignal(cx, float32(1.15))
+			scaleSig := core.NewSignal(cx, float32(*scaleFlag))
 			panXSig := core.NewSignal(cx, float32(28))
 			panYSig := core.NewSignal(cx, float32(16))
 
@@ -200,7 +201,8 @@ func scaledClippedCanvasView(
 		Children: []core.Node{
 			navButton("Zoom 0.8×", func() bool { return scaleSig.Get() < 0.9 }, func() { scaleSig.Set(0.8) }),
 			navButton("Zoom 1.15×", func() bool { return scaleSig.Get() >= 0.9 && scaleSig.Get() <= 1.25 }, func() { scaleSig.Set(1.15) }),
-			navButton("Zoom 1.4×", func() bool { return scaleSig.Get() > 1.25 }, func() { scaleSig.Set(1.4) }),
+			navButton("Zoom 1.4×", func() bool { return scaleSig.Get() > 1.25 && scaleSig.Get() < 2.2 }, func() { scaleSig.Set(1.4) }),
+			navButton("Zoom 3×", func() bool { return scaleSig.Get() >= 2.2 }, func() { scaleSig.Set(3.0) }),
 			navButton("Pan +", func() bool { return false }, func() {
 				panXSig.Set(panXSig.GetUntracked() + 30)
 				panYSig.Set(panYSig.GetUntracked() + 15)
@@ -239,13 +241,14 @@ func scaledClippedCanvasView(
 			},
 			Children: []core.Node{
 				modelview.Props{
-					FS:          assetFS,
-					Source:      m.source,
-					Angle:       &a,
-					SpinFunc:    func() bool { return liveSpin || spinSig.Get() },
-					Interactive: true,
-					CacheDir:    cacheDir,
-					Style:       mvStyle,
+					FS:               assetFS,
+					Source:           m.source,
+					Angle:            &a,
+					SpinFunc:         func() bool { return liveSpin || spinSig.Get() },
+					DisplayScaleFunc: func() float32 { return scaleSig.Get() },
+					Interactive:      true,
+					CacheDir:         cacheDir,
+					Style:            mvStyle,
 				},
 			},
 		}

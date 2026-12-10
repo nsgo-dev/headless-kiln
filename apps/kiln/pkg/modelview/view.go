@@ -20,10 +20,23 @@ import (
 )
 
 const (
-	maxSpinStepDelta  = 100 * time.Millisecond
-	stillSessionIdle  = 400 * time.Millisecond
-	stillSurfaceScale = float32(1)
+	maxSpinStepDelta       = 100 * time.Millisecond
+	stillSessionIdle       = 400 * time.Millisecond
+	stillSurfaceScale      = float32(1)
+	defaultScaleSettleWait = 150 * time.Millisecond
 )
+
+// scaleSettleDelay controls how long reactive DisplayScaleFunc changes must
+// settle before scheduling a sharper still render; tests may override it.
+var scaleSettleDelay = defaultScaleSettleWait
+
+// stillMaxDimCPU bounds off-GPU still dimensions; tests may override it to keep
+// clamping tests fast on slow CI runners.
+var stillMaxDimCPU = maxStillDimCPU
+
+// testOnStillImage is an optional white-box hook used by package tests to
+// observe still images delivered to a mounted View.
+var testOnStillImage func(testID string, img *image.RGBA)
 
 // stillSem bounds concurrent offscreen still renders across all mounted models
 // so screens displaying dozens of models stay responsive without exhausting
@@ -112,6 +125,24 @@ type Props struct {
 	// Device selects kiln.DeviceAuto (default), kiln.DeviceGPU, or kiln.DeviceCPU.
 	Device string
 
+	// MSAA sets the multisample antialiasing sample count for both stills and
+	// live GPU frames (1 or 4). Zero (the default) uses 4 when a hardware GPU is
+	// available (falling back to 1 for scenes that require single-sampled
+	// rendering such as SSR, depth of field, or fog volumes) and 1 on CPU
+	// fallback.
+	MSAA int
+
+	// DisplayScale multiplies the still render resolution beyond layout size
+	// times the window pixel ratio when an ancestor scales the view (for example,
+	// a zoomable canvas passing 3.0 at 300% zoom). Values <= 0 or non-finite
+	// default to 1. When DisplayScaleFunc is set, it takes precedence and is
+	// tracked reactively: continuous scale changes keep the existing still on
+	// screen and trigger a single re-render once the scale settles, clamped to
+	// the maximum still dimensions; zooming out reuses the sharper still without
+	// re-rendering.
+	DisplayScale     float32
+	DisplayScaleFunc func() float32
+
 	// Controller optionally binds an imperative Controller for advanced hosts
 	// such as kiln-preview.
 	Controller *Controller
@@ -180,10 +211,10 @@ type stillWorker struct {
 	started bool
 	wake    chan struct{}
 	done    chan struct{}
-	onImage func(img *image.RGBA, sceneRev, renderRev uint64)
+	onImage func(img *image.RGBA, sceneRev, renderRev uint64, msaa int)
 }
 
-func newStillWorker(onImage func(img *image.RGBA, sceneRev, renderRev uint64)) *stillWorker {
+func newStillWorker(onImage func(img *image.RGBA, sceneRev, renderRev uint64, msaa int)) *stillWorker {
 	return &stillWorker{
 		wake:    make(chan struct{}, 1),
 		done:    make(chan struct{}),
@@ -306,7 +337,7 @@ func (w *stillWorker) loop() {
 			return
 		}
 		if err == nil && img != nil && w.onImage != nil {
-			w.onImage(img, job.sceneRev, job.renderRev)
+			w.onImage(img, job.sceneRev, job.renderRev, job.cfg.MSAA)
 		}
 		if !morePending {
 			idleTimer.Reset(stillSessionIdle)
@@ -403,6 +434,8 @@ func View(cx *core.Scope, props Props) core.Node {
 	stillVerSig := core.NewSignal(cx, uint64(0))
 	draggingSig := core.NewSignal(cx, false)
 	gpuMountedSig := core.NewSignal(cx, false)
+	gpuNoMSAA4Sig := core.NewSignal(cx, false)
+	liveSamplesSig := core.NewSignal(cx, defaultGPUMSAA)
 	hasSceneSig := core.NewSignal(cx, false)
 	ctrlTickSig := core.NewSignal(cx, uint64(0))
 
@@ -420,12 +453,27 @@ func View(cx *core.Scope, props Props) core.Node {
 		lastExtAngle    Angle
 		hasExtAngle     bool
 
-		layoutW float32
-		layoutH float32
+		layoutW      float32
+		layoutH      float32
+		displayScale = normalizeDisplayScale(props.DisplayScale)
 
-		stillImg      *image.RGBA
-		stillImgVer   uint64
-		stillSceneRev uint64
+		stillImg       *image.RGBA
+		stillImgVer    uint64
+		stillSceneRev  uint64
+		stillRenderRev uint64
+		stillW         int
+		stillH         int
+		stillMSAA      int
+
+		schedSceneRev  uint64
+		schedRenderRev uint64
+		schedW         int
+		schedH         int
+		schedMSAA      int
+
+		scaleSettleTimer *time.Timer
+		scaleSettleGen   uint64
+		hasDisplayScale  bool
 
 		// Live GPU state (only populated while gpuMountedSig is true).
 		gpuR        *gpuRenderer
@@ -470,19 +518,26 @@ func View(cx *core.Scope, props Props) core.Node {
 		}
 	}
 
-	worker := newStillWorker(func(img *image.RGBA, sRev, rRev uint64) {
+	worker := newStillWorker(func(img *image.RGBA, sRev, rRev uint64, msaa int) {
 		cx.Post(func() {
 			if cx.Disposed() || img == nil {
 				return
 			}
-			// Ignore stills from a superseded scene unless we have no image yet.
-			if stillImg != nil && sRev < stillSceneRev {
+			// Ignore stills from a superseded scene or render revision unless we have no image yet.
+			if stillImg != nil && (sRev < stillSceneRev || (sRev == stillSceneRev && rRev < stillRenderRev)) {
 				return
 			}
 			stillImg = img
 			stillSceneRev = sRev
+			stillRenderRev = rRev
+			stillW = img.Bounds().Dx()
+			stillH = img.Bounds().Dy()
+			stillMSAA = msaa
 			stillImgVer++
 			stillVerSig.Set(stillImgVer)
+			if hook := testOnStillImage; hook != nil {
+				hook(props.TestID, img)
+			}
 		})
 	})
 
@@ -494,33 +549,62 @@ func View(cx *core.Scope, props Props) core.Node {
 		return normalizeShading(readShading()), readShowGrid(), readShowSky(), readBackground()
 	}
 
+	effectiveMSAA := func(useGPU bool, sh Shading) int {
+		return resolveViewMSAA(props.MSAA, useGPU && !gpuNoMSAA4Sig.GetUntracked(), activeScene, sh)
+	}
+
+	currentStillTarget := func() (pw, ph, msaa int, dev string, sh Shading, grid, sky bool, bg core.Color) {
+		sh, grid, sky, bg = effectiveRenderOpts()
+		useGPU := canUseGPU()
+		pw, ph = computeStillSize(layoutW, layoutH, cx.Env().PixelRatio(), displayScale, useGPU)
+		msaa = effectiveMSAA(useGPU, sh)
+		if useGPU {
+			dev = deviceMode
+		} else {
+			dev = kiln.DeviceCPU
+		}
+		return pw, ph, msaa, dev, sh, grid, sky, bg
+	}
+
+	stillCoversTarget := func(pw, ph, msaa int) bool {
+		if stillImg != nil &&
+			stillSceneRev == sceneRev &&
+			stillRenderRev == renderRev &&
+			stillW >= pw && stillH >= ph &&
+			stillMSAA == msaa {
+			return true
+		}
+		if schedSceneRev == sceneRev &&
+			schedRenderRev == renderRev &&
+			schedW >= pw && schedH >= ph &&
+			schedMSAA == msaa {
+			return true
+		}
+		return false
+	}
+
+	cancelScaleSettle := func() {
+		scaleSettleGen++
+		if scaleSettleTimer != nil {
+			scaleSettleTimer.Stop()
+			scaleSettleTimer = nil
+		}
+	}
+
 	scheduleStill := func() {
 		if activeScene == nil || activeScene.Built() == nil {
 			return
 		}
-		w, h := layoutW, layoutH
-		if w <= 0 || h <= 0 {
+		cancelScaleSettle()
+		pw, ph, msaa, dev, sh, grid, sky, bg := currentStillTarget()
+		if pw <= 0 || ph <= 0 {
 			return
 		}
-		sh, grid, sky, bg := effectiveRenderOpts()
-		useGPU := canUseGPU()
-		scale := cx.Env().PixelRatio()
-		if scale <= 0 {
-			scale = stillSurfaceScale
-		}
-		var pw, ph int
-		var dev string
-		if useGPU {
-			pw = int(math.Round(float64(w * scale)))
-			ph = int(math.Round(float64(h * scale)))
-			pw, ph = clampStillSize(pw, ph, maxStillDimGPU)
-			dev = deviceMode
-		} else {
-			pw = int(math.Round(float64(w)))
-			ph = int(math.Round(float64(h)))
-			pw, ph = clampStillSize(pw, ph, maxStillDimCPU)
-			dev = kiln.DeviceCPU
-		}
+		schedSceneRev = sceneRev
+		schedRenderRev = renderRev
+		schedW = pw
+		schedH = ph
+		schedMSAA = msaa
 		worker.Schedule(stillJob{
 			scene:     activeScene,
 			cam:       orbitCam,
@@ -535,7 +619,7 @@ func View(cx *core.Scope, props Props) core.Node {
 				Background:  bg,
 				LightingRev: lightingRev,
 				Device:      dev,
-				MSAA:        1,
+				MSAA:        msaa,
 			},
 		})
 	}
@@ -583,6 +667,8 @@ func View(cx *core.Scope, props Props) core.Node {
 		dev := gpuDev
 		w, h := dev.SurfaceSize()
 		sRev := sceneRev
+		rRev := renderRev
+		capturedMSAA := liveSamplesSig.GetUntracked()
 		if w <= 0 || h <= 0 {
 			finishLiveUnmount()
 			scheduleStill()
@@ -601,9 +687,22 @@ func View(cx *core.Scope, props Props) core.Node {
 				copy(img.Pix, rgba[:w*h*4])
 				stillImg = img
 				stillSceneRev = sRev
+				stillRenderRev = rRev
+				stillW = w
+				stillH = h
+				stillMSAA = capturedMSAA
 				stillImgVer++
 				stillVerSig.Set(stillImgVer)
+				if hook := testOnStillImage; hook != nil {
+					hook(props.TestID, img)
+				}
 				finishLiveUnmount()
+				// If DisplayScale needs a higher-resolution still than the live
+				// surface captured, re-render in the background while keeping this
+				// captured frame visible so there is no flash.
+				if pw, ph, msaa, _, _, _, _, _ := currentStillTarget(); pw > 0 && ph > 0 && !stillCoversTarget(pw, ph, msaa) {
+					scheduleStill()
+				}
 				return
 			}
 			finishLiveUnmount()
@@ -611,12 +710,19 @@ func View(cx *core.Scope, props Props) core.Node {
 		})
 	}
 
+	syncLiveSamples := func() {
+		sh, _, _, _ := effectiveRenderOpts()
+		want := resolveViewMSAA(props.MSAA, !gpuNoMSAA4Sig.GetUntracked(), activeScene, sh)
+		if liveSamplesSig.GetUntracked() != want {
+			liveSamplesSig.Set(want)
+		}
+	}
+
 	// Subscribe to imperative Controller updates when provided.
 	var unsubCtrl func()
 	if props.Controller != nil {
 		syncFromController := func(initial bool) {
 			cs := props.Controller.snapshot()
-			sceneChanged := cs.Scene != activeScene || cs.SceneRev != sceneRev
 			if cs.HasScene && cs.Scene != nil && cs.Scene.Built() != nil {
 				activeScene = cs.Scene
 				sceneRev = cs.SceneRev
@@ -631,10 +737,10 @@ func View(cx *core.Scope, props Props) core.Node {
 			renderRev++
 			if !initial {
 				ctrlTickSig.Set(cs.Revision)
-				if !gpuMountedSig.GetUntracked() || sceneChanged {
-					if !gpuMountedSig.GetUntracked() {
-						scheduleStill()
-					}
+				if gpuMountedSig.GetUntracked() {
+					syncLiveSamples()
+				} else {
+					scheduleStill()
 				}
 			}
 		}
@@ -656,9 +762,15 @@ func View(cx *core.Scope, props Props) core.Node {
 	// release it (after capturing the last frame) when returning to rest.
 	cx.Effect(func() {
 		live := wantLiveNow()
+		noMSAA4 := gpuNoMSAA4Sig.Get()
 		if live {
 			gpuDraining = false
 			gpuWantExit = false
+			sh, _, _, _ := effectiveRenderOpts()
+			wantSamples := resolveViewMSAA(props.MSAA, !noMSAA4, activeScene, sh)
+			if liveSamplesSig.GetUntracked() != wantSamples {
+				liveSamplesSig.Set(wantSamples)
+			}
 			if !gpuMountedSig.GetUntracked() {
 				gpuMountedSig.Set(true)
 			}
@@ -680,6 +792,50 @@ func View(cx *core.Scope, props Props) core.Node {
 		}
 	})
 
+	// Track reactive DisplayScaleFunc changes: keep the current still visible
+	// while zooming continuously and trigger one re-render after the scale
+	// settles. Zooming out reuses the sharper still without re-rendering.
+	if props.DisplayScaleFunc != nil {
+		cx.Effect(func() {
+			s := normalizeDisplayScale(props.DisplayScaleFunc())
+			if !hasDisplayScale {
+				hasDisplayScale = true
+				displayScale = s
+				return
+			}
+			if s == displayScale {
+				return
+			}
+			displayScale = s
+			cancelScaleSettle()
+			if activeScene == nil || activeScene.Built() == nil || layoutW <= 0 || layoutH <= 0 || gpuMountedSig.GetUntracked() {
+				return
+			}
+			pw, ph, msaa, _, _, _, _, _ := currentStillTarget()
+			if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, msaa) {
+				return
+			}
+			gen := scaleSettleGen
+			delay := scaleSettleDelay
+			if delay <= 0 {
+				scheduleStill()
+				return
+			}
+			scaleSettleTimer = time.AfterFunc(delay, func() {
+				cx.Post(func() {
+					if cx.Disposed() || scaleSettleGen != gen || gpuMountedSig.GetUntracked() {
+						return
+					}
+					pw, ph, msaa, _, _, _, _, _ := currentStillTarget()
+					if pw <= 0 || ph <= 0 || stillCoversTarget(pw, ph, msaa) {
+						return
+					}
+					scheduleStill()
+				})
+			})
+		})
+	}
+
 	// Track AngleFunc updates from the host when not actively dragging.
 	if props.AngleFunc != nil {
 		cx.Effect(func() {
@@ -695,7 +851,9 @@ func View(cx *core.Scope, props Props) core.Node {
 			orbitCam.Azimuth = a.Azimuth
 			orbitCam.Elevation = a.Elevation
 			renderRev++
-			if !gpuMountedSig.GetUntracked() {
+			if gpuMountedSig.GetUntracked() {
+				syncLiveSamples()
+			} else {
 				scheduleStill()
 			}
 		})
@@ -714,7 +872,9 @@ func View(cx *core.Scope, props Props) core.Node {
 				lightingRev++
 			}
 			renderRev++
-			if !gpuMountedSig.GetUntracked() {
+			if gpuMountedSig.GetUntracked() {
+				syncLiveSamples()
+			} else {
 				scheduleStill()
 			}
 		})
@@ -786,7 +946,9 @@ func View(cx *core.Scope, props Props) core.Node {
 							}
 						}
 						renderRev++
-						if !gpuMountedSig.GetUntracked() {
+						if gpuMountedSig.GetUntracked() {
+							syncLiveSamples()
+						} else {
 							scheduleStill()
 						}
 						if props.OnBuild != nil {
@@ -852,6 +1014,7 @@ func View(cx *core.Scope, props Props) core.Node {
 	})
 
 	cx.Cleanup(func() {
+		cancelScaleSettle()
 		buildGen.Add(1)
 		if buildCancel != nil {
 			buildCancel()
@@ -911,101 +1074,123 @@ func View(cx *core.Scope, props Props) core.Node {
 		scheduleStill()
 	}
 
-	liveLayer := core.Show{
-		When: func() bool { return gpuMountedSig.Get() },
-		Then: func(liveCX *core.Scope) core.Node {
-			liveCX.Cleanup(func() {
-				_ = gpuR.Close()
-				gpuR = nil
-				gpuDev = nil
-				gpuDrawn = false
-				gpuDraining = false
-				gpuWantExit = false
-			})
-			return gpu.View(liveCX, gpu.ViewProps{
-				TestID:      childTestID(props.TestID, "gpu"),
-				DepthFormat: liveDepthFormat,
-				SampleCount: 1,
-				Style:       fillStyle,
-				OnReady: func(dev *gpu.Device) {
-					_ = gpuR.Close()
-					gpuR = nil
-					gpuDev = dev
-					gpuSceneRev = 0
-					gpuDrawn = false
-					if activeScene == nil || activeScene.Built() == nil {
-						return
+	makeLiveLayer := func(samples int) core.Node {
+		return core.Show{
+			When: func() bool { return gpuMountedSig.Get() && liveSamplesSig.Get() == samples },
+			Then: func(liveCX *core.Scope) core.Node {
+				var (
+					localR   *gpuRenderer
+					localDev *gpu.Device
+				)
+				liveCX.Cleanup(func() {
+					_ = localR.Close()
+					if gpuR == localR {
+						gpuR = nil
 					}
-					r, err := newGPURenderer(dev, activeScene.Built(), 1)
-					if err != nil {
-						fallBackGPU(err.Error())
-						return
+					if gpuDev == localDev {
+						gpuDev = nil
+						gpuDrawn = false
+						gpuDraining = false
+						gpuWantExit = false
 					}
-					gpuR = r
-					gpuSceneRev = sceneRev
-				},
-				OnFrame: func(f *gpu.Frame) {
-					if f == nil || gpuDev == nil {
-						return
-					}
-					if activeScene == nil || activeScene.Built() == nil {
-						return
-					}
-					if gpuR == nil {
-						r, err := newGPURenderer(gpuDev, activeScene.Built(), 1)
+					localR = nil
+					localDev = nil
+				})
+				return gpu.View(liveCX, gpu.ViewProps{
+					TestID:      childTestID(props.TestID, "gpu"),
+					DepthFormat: liveDepthFormat,
+					SampleCount: samples,
+					Style:       fillStyle,
+					OnReady: func(dev *gpu.Device) {
+						_ = localR.Close()
+						if gpuR == localR {
+							gpuR = nil
+						}
+						localR = nil
+						localDev = dev
+						gpuDev = dev
+						gpuSceneRev = 0
+						gpuDrawn = false
+						if samples > 1 && props.MSAA <= 0 && !dev.Features().MSAA4x {
+							gpuNoMSAA4Sig.Set(true)
+							return
+						}
+						if activeScene == nil || activeScene.Built() == nil {
+							return
+						}
+						r, err := newGPURenderer(dev, activeScene.Built(), samples)
 						if err != nil {
 							fallBackGPU(err.Error())
 							return
 						}
+						localR = r
 						gpuR = r
 						gpuSceneRev = sceneRev
-					} else if sceneRev != gpuSceneRev {
-						if err := gpuR.SetBuilt(activeScene.Built(), lightingRev); err != nil {
+					},
+					OnFrame: func(f *gpu.Frame) {
+						if f == nil || gpuDev == nil || gpuDev != localDev {
+							return
+						}
+						if activeScene == nil || activeScene.Built() == nil {
+							return
+						}
+						if localR == nil {
+							r, err := newGPURenderer(gpuDev, activeScene.Built(), samples)
+							if err != nil {
+								fallBackGPU(err.Error())
+								return
+							}
+							localR = r
+							gpuR = r
+							gpuSceneRev = sceneRev
+						} else if sceneRev != gpuSceneRev {
+							if err := localR.SetBuilt(activeScene.Built(), lightingRev); err != nil {
+								fallBackGPU(err.Error())
+								return
+							}
+							gpuSceneRev = sceneRev
+						}
+						w, h := f.Size()
+						if w <= 0 || h <= 0 {
+							return
+						}
+						sh, grid, sky, bg := effectiveRenderOpts()
+						cam := orbitCam.SceneCamera(float32(w), float32(h))
+						drew, err := localR.Render(f, cam, renderRev, w, h, gpuFrameOptions{
+							Shading:     sh,
+							ShowGrid:    grid,
+							ShowSky:     sky,
+							Background:  bg,
+							LightingRev: lightingRev,
+							AnimRev:     animRev,
+						})
+						if err != nil {
 							fallBackGPU(err.Error())
 							return
 						}
-						gpuSceneRev = sceneRev
-					}
-					w, h := f.Size()
-					if w <= 0 || h <= 0 {
-						return
-					}
-					sh, grid, sky, bg := effectiveRenderOpts()
-					cam := orbitCam.SceneCamera(float32(w), float32(h))
-					drew, err := gpuR.Render(f, cam, renderRev, w, h, gpuFrameOptions{
-						Shading:     sh,
-						ShowGrid:    grid,
-						ShowSky:     sky,
-						Background:  bg,
-						LightingRev: lightingRev,
-						AnimRev:     animRev,
-					})
-					if err != nil {
-						fallBackGPU(err.Error())
-						return
-					}
-					if drew {
-						gpuDrawn = true
-					}
-					if gpuWantExit && gpuDrawn && !gpuDraining {
-						// Defer exit capture to after EndFrame submits this frame.
-						cx.Post(func() {
-							if !cx.Disposed() && gpuWantExit && !wantLiveNow() {
-								beginLiveExit()
-							}
-						})
-					}
-				},
-				OnDeviceLost: func(ev gpu.DeviceLostEvent) {
-					fallBackGPU(fmt.Sprintf("GPU device lost: %v", ev))
-				},
-				OnError: func(err gpu.Error) {
-					if err.Code == gpu.ErrUnsupported || gpuR == nil {
-						fallBackGPU(err.Error())
-					}
-				},
-			})
-		},
+						if drew {
+							gpuDrawn = true
+						}
+						if gpuWantExit && gpuDrawn && !gpuDraining {
+							// Defer exit capture to after EndFrame submits this frame.
+							cx.Post(func() {
+								if !cx.Disposed() && gpuWantExit && !wantLiveNow() {
+									beginLiveExit()
+								}
+							})
+						}
+					},
+					OnDeviceLost: func(ev gpu.DeviceLostEvent) {
+						fallBackGPU(fmt.Sprintf("GPU device lost: %v", ev))
+					},
+					OnError: func(err gpu.Error) {
+						if err.Code == gpu.ErrUnsupported || localR == nil {
+							fallBackGPU(err.Error())
+						}
+					},
+				})
+			},
+		}
 	}
 
 	syncCameraAfterGesture := func() {
@@ -1162,8 +1347,8 @@ func View(cx *core.Scope, props Props) core.Node {
 		Then: func(*core.Scope) core.Node { return inputLayer },
 	}
 
-	children := make([]core.Node, 0, 3+len(props.Children))
-	children = append(children, stillCanvas, liveLayer, interactiveOverlay)
+	children := make([]core.Node, 0, 4+len(props.Children))
+	children = append(children, stillCanvas, makeLiveLayer(defaultGPUMSAA), makeLiveLayer(1), interactiveOverlay)
 	children = append(children, props.Children...)
 
 	return core.View{
@@ -1196,4 +1381,30 @@ func childTestID(base, suffix string) string {
 		return ""
 	}
 	return base + "-" + suffix
+}
+
+func normalizeDisplayScale(s float32) float32 {
+	if s <= 0 || !isFinite32(s) {
+		return 1
+	}
+	return s
+}
+
+func computeStillSize(layoutW, layoutH, pixelRatio, displayScale float32, useGPU bool) (int, int) {
+	if layoutW <= 0 || layoutH <= 0 {
+		return 0, 0
+	}
+	ds := normalizeDisplayScale(displayScale)
+	if useGPU {
+		pr := pixelRatio
+		if pr <= 0 || !isFinite32(pr) {
+			pr = stillSurfaceScale
+		}
+		pw := int(math.Round(float64(layoutW) * float64(pr) * float64(ds)))
+		ph := int(math.Round(float64(layoutH) * float64(pr) * float64(ds)))
+		return clampStillSize(pw, ph, maxStillDimGPU)
+	}
+	pw := int(math.Round(float64(layoutW) * float64(ds)))
+	ph := int(math.Round(float64(layoutH) * float64(ds)))
+	return clampStillSize(pw, ph, stillMaxDimCPU)
 }
