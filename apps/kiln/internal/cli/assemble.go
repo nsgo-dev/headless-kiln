@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
@@ -54,6 +55,9 @@ type assembleResult struct {
 	Bounds      *scene.Box                 `json:"bounds,omitempty"`
 	Preview     string                     `json:"preview,omitempty"`
 	Fast        bool                       `json:"fast,omitempty"`
+	// Params and Seed are the assembly's params and seed it was built with, after -param and -seed.
+	Params map[string]float64 `json:"params,omitempty"`
+	Seed   *int64             `json:"seed,omitempty"`
 }
 
 func isAssemblyFile(path string) bool {
@@ -69,7 +73,10 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		excludeParts string
 		fast         bool
 		asJSON       bool
+		vars         modelVars
 	)
+	fs.Var(&vars.params, "param", paramUsage)
+	fs.Var(&vars.seed, "seed", seedUsage)
 	fs.StringVar(&out, "o", "", "output combined mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
 	fs.StringVar(&sceneOut, "scene", "", "optional standard NSGo Game *.scene.yaml `file` referencing the exported .glb (needs a .glb -o)")
 	fs.StringVar(&preview, "preview", "", "optional studio PBR preview PNG `file`")
@@ -95,11 +102,12 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 			Input:  inPath,
 		}
 
-		asmDoc, ds := scene.ParseAssembly(inPath, raw)
+		asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars.sceneVars())
 		if len(ds) > 0 {
 			doc.Diagnostics = ds
 			return a.finish(asJSON, &doc, &doc.result)
 		}
+		doc.Params, doc.Seed = asmDoc.Params, asmDoc.Seed
 
 		stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
 		stem = strings.TrimSuffix(stem, ".assembly")
@@ -187,7 +195,10 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				srcRel = part.Sculpt
 				srcPath := resolvePartPath(part.Sculpt)
 				var b *sculptBuild
-				b, pdiags, err = loadAssemblySculpt(srcPath, assemblySculptOptions(part))
+				o := assemblySculptOptions(part)
+				o.vars = sculptPartVars(inPath, i, part, asmDoc.Seed)
+				b, pdiags, err = loadAssemblySculpt(srcPath, o)
+				locateFields(inPath, raw, pdiags)
 				if b != nil {
 					sc, skinned = b.sc, b.field.HasBones()
 					if b.morphs != nil && format != "glb" {
@@ -435,6 +446,20 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 }
 
 // assemblySculptOptions are the kiln sculpt settings a sculpt part builds with: kiln sculpt's defaults, then the part's material, bakePBR and texSize, then its build.
+// sculptPartVars are the params and seed the i-th part of the assembly at asmPath, a sculpt part, builds its file with: the part's params, and the assembly's seed when it sets one.
+func sculptPartVars(asmPath string, i int, part scene.AssemblyPart, seed *int64) scene.Vars {
+	return scene.Vars{Params: part.Params, Seed: seed, File: asmPath, Field: fmt.Sprintf("parts[%d].params", i)}
+}
+
+// locateFields places the diagnostics of ds about file that name a field but no line on that field's line in raw, file's content.
+func locateFields(file string, raw []byte, ds []diag.Diagnostic) {
+	for i := range ds {
+		if d := &ds[i]; d.File == file && d.Line == 0 && d.Field != "" {
+			d.Line, d.Column = loaderr.FindField(raw, d.Field)
+		}
+	}
+}
+
 func assemblySculptOptions(part scene.AssemblyPart) sculptOptions {
 	o := defaultSculptOptions()
 	texSize := part.TexSize

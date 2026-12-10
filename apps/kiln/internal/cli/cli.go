@@ -367,8 +367,8 @@ type common struct {
 	t     float64
 	frame int
 	tSet  bool // -t was given
-	// params are -param, of render and views.
-	params paramFlag
+	// vars are -param, of render and views, and the model seed render's -seed also sets.
+	vars modelVars
 }
 
 // addCommon adds the shared flags to fs. With renders it adds -ss, -msaa, -fxaa and -fog-shadow-samples and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.

@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// paramFlag is the repeatable -param name=value flag: values for a *.cad.yaml file's top-level params, in the file's units.
+// paramFlag is the repeatable -param name=value flag: values for a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file's top-level params, in the file's units.
 type paramFlag map[string]float64
 
 func (p *paramFlag) String() string {
@@ -48,7 +48,72 @@ func (p *paramFlag) Set(s string) error {
 	return nil
 }
 
-const paramUsage = "set a *.cad.yaml file's top-level param to `name=value`, in the file's units; repeatable"
+// cadParamUsage is -param of the commands that pass it only to a *.cad.yaml file.
+const cadParamUsage = "set a *.cad.yaml file's top-level param to `name=value`, in the file's units; repeatable"
+
+const paramUsage = "set a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file's top-level param to `name=value`, in the file's units; repeatable"
+
+// seedFlag is -seed N: the seed of a *.sculpt.yaml or *.assembly.yaml file's rand, randint and jitter calls, replacing the file's seed.
+type seedFlag struct {
+	v   int64
+	set bool
+}
+
+func (s *seedFlag) String() string {
+	if s == nil || !s.set {
+		return ""
+	}
+	return strconv.FormatInt(s.v, 10)
+}
+
+func (s *seedFlag) Set(v string) error {
+	n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64)
+	if err != nil {
+		return fmt.Errorf("want an integer, got %q", v)
+	}
+	s.v, s.set = n, true
+	return nil
+}
+
+// ptr is the seed for scene.Vars: nil when -seed is not set.
+func (s seedFlag) ptr() *int64 {
+	if !s.set {
+		return nil
+	}
+	return &s.v
+}
+
+const seedUsage = "replace a *.sculpt.yaml or *.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with `N`"
+
+// flagSet reports whether the flag name was given on fs's command line.
+func flagSet(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return set
+}
+
+// modelVars are the -param and -seed values a model file is built with.
+type modelVars struct {
+	params paramFlag
+	seed   seedFlag
+}
+
+// args are the flags that pass v to a build command.
+func (v modelVars) args() []string {
+	var args []string
+	for _, k := range sortedKeys(v.params) {
+		args = append(args, "-param", k+"="+strconv.FormatFloat(v.params[k], 'f', -1, 64))
+	}
+	if v.seed.set {
+		args = append(args, "-seed", strconv.FormatInt(v.seed.v, 10))
+	}
+	return args
+}
+
+// sceneVars are v for a sculpt or assembly file named on the command line.
+func (v modelVars) sceneVars() scene.Vars {
+	return scene.Vars{Params: v.params, Seed: v.seed.ptr()}
+}
 
 // defineParam registers -param on fs.
 func defineParam(fs *flag.FlagSet) *paramFlag {
@@ -86,7 +151,7 @@ func (o cadOverrides) apply(doc *cad.Doc, path string) []diag.Diagnostic {
 	return ds
 }
 
-// requireCADForParams returns a usage error when -param is set for path, which is not a *.cad.yaml file.
+// requireCADForParams returns a usage error when -param is set for path, which is not a *.cad.yaml file, for the commands that pass -param only to CAD files.
 func requireCADForParams(p paramFlag, path string) error {
 	if len(p) == 0 || isCADFile(path) {
 		return nil
@@ -95,6 +160,17 @@ func requireCADForParams(p paramFlag, path string) error {
 		return usagef("-param sets the params of a *.cad.yaml file; set params: on the assembly's cad parts instead")
 	}
 	return usagef("-param sets the params of a *.cad.yaml file, and %s is not one", path)
+}
+
+// requireModelVars returns a usage error when -param is set for path, which is not a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file, or -seed for one that is not a *.sculpt.yaml or *.assembly.yaml file.
+func requireModelVars(v modelVars, path string) error {
+	if len(v.params) > 0 && !isCADFile(path) && !isSculptFile(path) && !isAssemblyFile(path) {
+		return usagef("-param sets the params of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file, and %s is not one", path)
+	}
+	if v.seed.set && !isSculptFile(path) && !isAssemblyFile(path) {
+		return usagef("-seed sets the seed of a *.sculpt.yaml or *.assembly.yaml file, and %s is not one", path)
+	}
+	return nil
 }
 
 // partOverrides are the params of the i-th part of the assembly at asmPath, whose content is raw.

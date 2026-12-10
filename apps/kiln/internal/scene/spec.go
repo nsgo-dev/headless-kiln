@@ -37,7 +37,10 @@ var sculptSnapObj = &formspec.Object{Name: "Snap", Doc: "Moves pos (capsule a, t
 
 var sculptNotes = map[string]formspec.Note{
 	"SculptDoc.version":            {Required: true, Doc: strconv.Itoa(SculptVersion)},
-	"SculptDoc.resolution":         {Default: "48", Doc: "voxels on the longest side, 12..1024"},
+	"SculptDoc.params":             {Type: formspec.Map(formspec.Expr())},
+	"AssemblyDoc.params":           {Type: formspec.Map(formspec.Expr())},
+	"AssemblyDoc.seed":             {Doc: "also sculpt parts'"},
+	"SculptDoc.resolution":         {Default: "48", Doc: "voxels on longest side, 12..1024"},
 	"SculptDoc.triangles":          {Doc: "decimate to; 0 keeps all"},
 	"SculptDoc.smoothness":         {Default: "0", Doc: "default k"},
 	"SculptDoc.mirror":             {Enum: sculptAxes, Doc: "mirror all across axis=0"},
@@ -203,7 +206,7 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyPart.transferSkinFrom": {Doc: "earlier rigged part to copy skin weights from; not with attachTo"},
 	"AssemblyPart.referenceOnly":    {Doc: "use for conformTo/transferSkinFrom only, not exported"},
 	"AssemblyPart.mergeByMaterial":  {Default: "true", Doc: "cad only: one mesh per material, dropping static sub-part nodes"},
-	"AssemblyPart.params":           {Doc: "cad only: values for the file's top-level params, in its units"},
+	"AssemblyPart.params":           {Doc: "cad or sculpt: values for the file's params"},
 	"AssemblyPart.build":            {Doc: "sculpt only: kiln sculpt flags"},
 	"AssemblyBuild":                 {Doc: "kiln sculpt's flags of the same names; unset keeps its defaults."},
 	"AssemblyBuild.resolution":      {Doc: "12..1024; default the file's"},
@@ -226,6 +229,9 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptFlow.toward":             {Doc: "point"},
 	"SculptDoc.bones":               {Doc: "parents first"},
 }
+
+// exprNote states where sculpt and assembly files take expressions.
+var exprNote = "n, i take expressions of seed, earlier params (-param, -seed), cad functions, rand(lo,hi) randint(lo,hi) jitter(x,d)."
 
 // sculptCurve is a value along a tube: a number or [t, value] keys.
 var sculptCurve = formspec.AnyOf(formspec.Num(), formspec.List(formspec.Vec(formspec.Num(), 2))).Labeled("n|[[t,n]]")
@@ -282,9 +288,11 @@ func buildFormats() {
 		Notes: []string{
 			"Axes: +Y up, +Z front, +X right. Lengths m, angles rad.",
 			"Types: s string, b bool, i integer, n number, v3 [n,n,n], hex '#rrggbb'. ! required, =default, a|b choice.",
+			exprNote,
 			"Primitives fold in order: union blends by smooth radius k, subtract and intersect cut with k, paint only colours. A group folds its members first.",
 		},
-		Root: root,
+		Root:  root,
+		Exprs: true,
 		Example: `version: 1
 resolution: 64
 smoothness: 0.02
@@ -315,8 +323,10 @@ primitives:
 		Notes: []string{
 			"Axes: +Y up, lengths m, angles rad. Paths are relative to this file.",
 			"Types: s string, b bool, i integer, n number, v3 [n,n,n]. ! required, =default, a|b choice. material also takes a preset name directly.",
+			exprNote,
 		},
-		Root: aroot,
+		Root:  aroot,
+		Exprs: true,
 		Example: `version: 1
 name: hero
 materials:

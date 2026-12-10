@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -22,8 +21,8 @@ import (
 // modelCameraID is the object id of the camera a model file renders through when it brings none of its own.
 const modelCameraID = "camera"
 
-// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and a CAD file's -param values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error.
-func loadModelGLB(path string, params paramFlag) (*scene.Scene, []diag.Diagnostic, error) {
+// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error.
+func loadModelGLB(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic, error) {
 	modelPath := path
 	var buildDiags []diag.Diagnostic
 	if kind, define := modelBuilder(path); define != nil {
@@ -37,10 +36,7 @@ func loadModelGLB(path string, params paramFlag) (*scene.Scene, []diag.Diagnosti
 		fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		exec := define(&app{stdin: bytes.NewReader(nil), stdout: &out, stderr: io.Discard}, fs)
-		args := []string{"-o", modelPath, "-json"}
-		for _, k := range sortedKeys(params) {
-			args = append(args, "-param", k+"="+strconv.FormatFloat(params[k], 'f', -1, 64))
-		}
+		args := append([]string{"-o", modelPath, "-json"}, vars.args()...)
 		if err := fs.Parse(args); err != nil {
 			return nil, nil, err
 		}
@@ -89,8 +85,8 @@ func modelBuilder(path string) (string, func(*app, *flag.FlagSet) func([]string)
 }
 
 // loadModelScene is loadModelGLB staged for rendering: the calibrated studio lights unless the model brings lights of its own, and a current camera at the 3/4 view kiln cad -preview and kiln sculpt -preview use, framing the model for images of the given aspect (width / height). With camera set it selects that camera of the model instead.
-func loadModelScene(path, camera string, aspect float32, params paramFlag) (*scene.Scene, []diag.Diagnostic, error) {
-	sc, ds, err := loadModelGLB(path, params)
+func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene.Scene, []diag.Diagnostic, error) {
+	sc, ds, err := loadModelGLB(path, vars)
 	if sc == nil {
 		return nil, ds, err
 	}

@@ -34,6 +34,12 @@ var kilnFormats = []struct {
 	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
 	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseReference(f, d); return ds }},
 	{"texture", ".texture.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseTexture(f, d); return ds }},
+	{"batch", ".batch.yaml", func(f string, d []byte) []diag.Diagnostic {
+		if _, _, err := parseBatchManifest(d); err != nil {
+			return []diag.Diagnostic{{Severity: diag.Error, File: f, Message: err.Error()}}
+		}
+		return nil
+	}},
 }
 
 // TestSpecBudgetAndCoverage checks each of kiln's formats: its reference fits the token budget and names every key, alias and variant, and its description is consistent.
@@ -166,8 +172,8 @@ func TestSpecExamplesBuild(t *testing.T) {
 			t.Errorf("kiln spec %s example: %v", kf.name, ds)
 			continue
 		}
-		if kf.name == "assembly" || kf.name == "reference" {
-			continue // its parts or images are files the example does not include, and a reference builds nothing
+		if kf.name == "assembly" || kf.name == "reference" || kf.name == "batch" {
+			continue // its parts, images or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
 			t.Fatal(err)

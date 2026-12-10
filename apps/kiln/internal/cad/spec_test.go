@@ -39,7 +39,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 		{"parse.go", "parseOp", "op.Op", cadOpObj.VariantNames()},
 		{"compile.go", "applyOps", "op.Op", cadOpObj.VariantNames()},
 		{"compile.go", "applyOn", "strings.ToLower(strings.TrimSpace(on.Face))", faceNames},
-		{"expr.go", "parseFuncCall", "name", exprFuncs},
+		{"../expr/expr.go", "parseFuncCall", "name", exprFuncs},
 		{"compile.go", "applyPattern", "pat.Kind", patternKinds},
 	}
 	for _, e := range enums {
@@ -51,7 +51,7 @@ func TestCADSpecMatchesParser(t *testing.T) {
 			t.Errorf("%s switch %s accepts %v, but the description names %v", e.fn, e.tag, got, want)
 		}
 	}
-	consts, err := formspectest.SwitchCases("expr.go", "parsePrimary", "ident")
+	consts, err := formspectest.SwitchCases("../expr/expr.go", "parsePrimary", "ident")
 	if err != nil {
 		t.Fatal(err)
 	}

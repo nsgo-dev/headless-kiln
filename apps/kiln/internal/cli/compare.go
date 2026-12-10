@@ -372,7 +372,8 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&suggest, "suggest", false, "for a sculpt, derive the kiln fit -vary flags that can close the regions: each region's primitive's position and size along the region's direction, with a DELTA of 1.5 times its depth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	direct.register(fs)
-	params := defineParam(fs)
+	var params paramFlag
+	fs.Var(&params, "param", cadParamUsage)
 	return func(args []string) error {
 		if err := direct.validate(); err != nil {
 			return err
@@ -398,7 +399,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		if strings.HasSuffix(lower, ".reference.yaml") || strings.HasSuffix(lower, ".reference.yml") {
 			return usagef("%q is a reference file: pass the model, scene, CAD, assembly or sculpt file first and the reference second", inPath)
 		}
-		if err := requireCADForParams(*params, inPath); err != nil {
+		if err := requireCADForParams(params, inPath); err != nil {
 			return err
 		}
 		if isSculpt && target != "" {
@@ -450,7 +451,7 @@ func defineCompare(a *app, fs *flag.FlagSet) func(args []string) error {
 		case isSculpt:
 			m, ds, err = loadSculptModel(inPath)
 		case isCAD:
-			m, ds, err = loadCADModel(inPath, target, *params)
+			m, ds, err = loadCADModel(inPath, target, params)
 		case isAssembly:
 			m, ds, err = loadAssemblyCompareModel(inPath, target)
 		case isModel:
@@ -844,20 +845,20 @@ func (c *cadModel) close() {}
 
 // loadAssemblyCompareModel compiles a *.assembly.yaml into a *scene.Scene for silhouette comparison (see loadAssemblyGeometry).
 func loadAssemblyCompareModel(inPath, target string) (compareModel, []diag.Diagnostic, error) {
-	sc, _, _, ds, err := loadAssemblyGeometry(inPath)
+	sc, _, _, ds, err := loadAssemblyGeometry(inPath, scene.Vars{})
 	if err != nil || sc == nil {
 		return nil, ds, err
 	}
 	return newSceneCompareModel(inPath, sc, target, ds)
 }
 
-// loadAssemblyGeometry compiles a *.assembly.yaml into a *scene.Scene of its geometry, tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries) without running expensive procedural PBR texture synthesis. The scene is nil when a diagnostic is an error.
-func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []byte, []diag.Diagnostic, error) {
+// loadAssemblyGeometry compiles a *.assembly.yaml, with vars replacing its params and seed, into a *scene.Scene of its geometry, tagging each part's drawables with its assembly part ID (or partID/subpart for multi-part CAD entries) without running expensive procedural PBR texture synthesis. The scene is nil when a diagnostic is an error.
+func loadAssemblyGeometry(inPath string, vars scene.Vars) (*scene.Scene, *scene.AssemblyDoc, []byte, []diag.Diagnostic, error) {
 	raw, err := os.ReadFile(inPath)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	asmDoc, ds := scene.ParseAssembly(inPath, raw)
+	asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars)
 	if diag.HasErrors(ds) || asmDoc == nil {
 		return nil, nil, raw, ds, nil
 	}
@@ -882,10 +883,12 @@ func loadAssemblyGeometry(inPath string) (*scene.Scene, *scene.AssemblyDoc, []by
 		case part.Sculpt != "":
 			o := assemblySculptOptions(geomPart)
 			o.colorTexture, o.normalMap, o.aoMap, o.ormMap = "off", "off", "off", "off"
+			o.vars = sculptPartVars(inPath, i, part, asmDoc.Seed)
 			var b *sculptBuild
 			if b, pdiags, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), o); b != nil {
 				sc = b.sc
 			}
+			locateFields(inPath, raw, pdiags)
 		case part.CAD != "":
 			sc, _, pdiags, err = loadAssemblyCAD(resolvePartPath(part.CAD), partOverrides(inPath, raw, i, part))
 		default:

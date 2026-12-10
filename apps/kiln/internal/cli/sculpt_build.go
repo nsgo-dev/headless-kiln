@@ -37,6 +37,8 @@ type sculptOptions struct {
 	format string
 	// uvAtlas is the texture size the UV charts are packed for when unwrapUV is set and no map bakes; 0 leaves it to the unwrapper.
 	uvAtlas int
+	// vars replace the file's params and seed: kiln sculpt's -param and -seed, or an assembly part's params and the assembly's seed.
+	vars scene.Vars
 }
 
 // defaultSculptOptions are kiln sculpt's flag defaults.
@@ -124,11 +126,12 @@ func buildSculpt(inPath string, raw []byte, o sculptOptions, doc *sculptResult) 
 	colorTexSize, normalMapSize, aoMapSize, ormMapSize := texSizes[0], texSizes[1], texSizes[2], texSizes[3]
 	format := o.format
 
-	parsed, diags := scene.ParseSculpt(inPath, raw)
+	parsed, diags := scene.ParseSculptVars(inPath, raw, o.vars)
 	if len(diags) > 0 {
 		doc.Diagnostics = diags
 		return nil, nil
 	}
+	doc.Params, doc.Seed = parsed.Params, parsed.Seed
 	sdoc := *parsed
 	if sdoc.Name == "" {
 		sdoc.Name = sanitizeFilePart(sculptStem(inPath))

@@ -151,7 +151,7 @@ parts:
     pos: [0.01, 0, 0]
     params: { len: 40 }
 `)
-	sc, ds, _, err := loadModelFile(asmPath, nil)
+	sc, ds, _, err := loadModelFile(asmPath, modelVars{})
 	if err != nil || sc == nil {
 		t.Fatalf("load: %v %v", err, ds)
 	}
@@ -196,7 +196,7 @@ parts:
     model: box.glb
     params: { len: 40 }
 `)
-	if code, out, _ := runCapture(t, "assemble", asmPath, "-json"); code == 0 || !strings.Contains(out, "params is only supported on cad parts") {
+	if code, out, _ := runCapture(t, "assemble", asmPath, "-json"); code == 0 || !strings.Contains(out, "params is only supported on cad and sculpt parts") {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 }

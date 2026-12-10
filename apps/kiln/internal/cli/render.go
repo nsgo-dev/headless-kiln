@@ -130,8 +130,9 @@ func withParticles(o render.Options, clip *anim.Clip) render.Options {
 
 func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
-	fs.Var(&c.params, "param", paramUsage)
+	fs.Var(&c.vars.params, "param", paramUsage)
 	o := addOutputFlags(fs)
+	fs.Lookup("seed").Usage = "path tracer deterministic random `seed` (positive), and the seed of a *.sculpt.yaml or *.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter"
 	var (
 		out        string
 		allCameras bool
@@ -142,6 +143,8 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := c.validate(fs); err != nil {
 			return err
 		}
+		// -seed also seeds a sculpt or assembly input, so it is not only the path tracer's.
+		o.seedModel = len(args) == 1 && (isSculptFile(args[0]) || isAssemblyFile(args[0])) && flagSet(fs, "seed")
 		if err := o.validate(fs, c); err != nil {
 			return err
 		}
@@ -161,7 +164,10 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-t needs -anim: without an animation nothing moves")
 		}
 		scenePath := args[0]
-		if err := requireCADForParams(c.params, scenePath); err != nil {
+		if o.seedModel {
+			c.vars.seed = seedFlag{v: int64(o.seed), set: true}
+		}
+		if err := requireModelVars(c.vars, scenePath); err != nil {
 			return err
 		}
 		if out == "" {
@@ -596,7 +602,7 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 		err error
 	)
 	if isModelFile(scenePath) {
-		if sc, ds, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H), c.params); err != nil {
+		if sc, ds, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H), c.vars); err != nil {
 			return nil, err
 		}
 	} else {

@@ -9,9 +9,10 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 | `apps/kiln/cmd/kiln` | CLI entry point forwarding to `internal/cli.Run`. |
 | `apps/kiln/pkg/kiln` | Public Go library facade wrapping `diag`, `scene`, `anim`, `render` and `spritesheet`. |
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |
-| `apps/kiln/internal/formspec` | Standard-library-only descriptions of the `*.cad.yaml`, `*.sculpt.yaml`, `*.assembly.yaml`, `*.reference.yaml` and `*.texture.yaml` formats, rendered as the JSON Schema of `kiln schema` and the reference of `kiln spec`; `formspectest` holds them to the parsers. |
+| `apps/kiln/internal/formspec` | Standard-library-only descriptions of the `*.cad.yaml`, `*.sculpt.yaml`, `*.assembly.yaml`, `*.reference.yaml`, `*.texture.yaml` and `kiln batch` formats, rendered as the JSON Schema of `kiln schema` and the reference of `kiln spec`; `formspectest` holds them to the parsers. |
 | `apps/kiln/internal/diag` | Shared `Diagnostic` type, stable diagnostic codes and deterministic sorting. |
-| `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, 3D-print process checks, expression evaluator and `*.cad.yaml` compiler. |
+| `apps/kiln/internal/cad` | Pure-Go double-precision watertight polyhedral CAD kernel, semantic selectors, hard-surface modifiers, BVH manifold booleans, spatial craftsmanship diagnostics, 3D-print process checks and `*.cad.yaml` compiler. |
+| `apps/kiln/internal/expr` | The arithmetic expressions CAD, sculpt and assembly files take in place of numbers, and the seeded `rand`, `randint` and `jitter` keyed by where they are written. |
 | `apps/kiln/internal/sdfmesh` | The seam through which `scene` registers its sculpt mesher and the `cad` remesh op calls it. |
 | `apps/kiln/internal/meshrepair` | Standard-library-only repair of imported triangle meshes: tolerance welding, degenerate and duplicate removal, consistent and outward orientation and hole filling, shared by `kiln mesh -repair` and CAD `mesh` parts. |
 | `apps/kiln/internal/collision` | Game collider fitting (hull, oriented box, capsule and deterministic voxel-guided convex decomposition capped at NSGo Game's hull limit) and voxel coverage and overshoot measurement of colliders against a mesh. |

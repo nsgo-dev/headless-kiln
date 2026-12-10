@@ -175,7 +175,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		scenePath := args[0]
-		if err := requireCADForParams(*params, scenePath); err != nil {
+		if err := requireModelVars(modelVars{params: *params}, scenePath); err != nil {
 			return err
 		}
 		if out == "" {
@@ -187,7 +187,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		)
 		if isModelFile(scenePath) {
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.
-			if sc, ds, err = loadModelScene(scenePath, "", 1, *params); err != nil {
+			if sc, ds, err = loadModelScene(scenePath, "", 1, modelVars{params: *params}); err != nil {
 				return err
 			}
 		} else {

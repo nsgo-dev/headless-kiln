@@ -35,8 +35,12 @@ const SculptMaxSampledTriangles = 8_000_000
 
 // SculptDoc describes a declarative SDF / Metaball smooth-blend organic sculpt, the kiln-only *.sculpt.yaml format documented in docs/authoring.md.
 type SculptDoc struct {
-	Version            int              `yaml:"version"`
-	Name               string           `yaml:"name"`
+	Version int    `yaml:"version"`
+	Name    string `yaml:"name"`
+	// Params are named numbers any number of the file may use in an expression, each a number or an expression over the seed and earlier params; ParseSculpt leaves them holding the values the document was built with.
+	Params map[string]float64 `yaml:"params"`
+	// Seed keys the rand, randint and jitter calls of the file's expressions; kiln sculpt -seed replaces it.
+	Seed               int64            `yaml:"seed"`
 	Resolution         int              `yaml:"resolution"`         // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
 	Triangles          int              `yaml:"triangles"`          // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
 	Smoothness         float64          `yaml:"smoothness"`         // default polynomial smooth-blend radius k (metres)
@@ -273,9 +277,17 @@ var yamlLineRE = regexp.MustCompile(`^line (\d+): (.*)$`)
 
 // ParseSculpt decodes a *.sculpt.yaml document strictly: an unknown or misspelt key, a value of the wrong type and a version other than SculptVersion are each an error diagnostic on its line.
 func ParseSculpt(file string, data []byte) (*SculptDoc, []diag.Diagnostic) {
+	return ParseSculptVars(file, data, Vars{})
+}
+
+// ParseSculptVars is ParseSculpt with v replacing the file's params and seed.
+func ParseSculptVars(file string, data []byte, v Vars) (*SculptDoc, []diag.Diagnostic) {
 	var doc SculptDoc
-	if ds := decodeStrict(file, "sculpt", data, &doc); ds != nil {
+	if ds := decodeStrict(file, "sculpt", data, &doc, &v); ds != nil {
 		return nil, ds
+	}
+	if v.Seed != nil {
+		doc.Seed = *v.Seed
 	}
 	recordSculptKeys(data, &doc)
 	for i := range doc.Primitives {

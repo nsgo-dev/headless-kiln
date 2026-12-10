@@ -25,8 +25,8 @@ var (
 	yamlKeyedType       = reflect.TypeFor[yamlKeyed]()
 )
 
-// decodeStrict decodes data into out, a pointer to a struct, accepting what a yaml.v3 decode with KnownFields accepts, but reports every problem instead of stopping at the first: an unknown key on its line and column with the key it is likely a misspelling or alias of, a fixed-length list of the wrong length on its line (yaml.v3 abandons the decode there), and each type error on its line. format is the `kiln spec` format the fix points to, or "" for a file kiln spec does not describe. The diagnostics are nil when out holds the decoded document.
-func decodeStrict(file, format string, data []byte, out any) []diag.Diagnostic {
+// decodeStrict decodes data into out, a pointer to a struct, after replacing its params, seed and numbers written as expressions with their values (applyVars) unless vars is nil, accepting what a yaml.v3 decode with KnownFields accepts, but reports every problem instead of stopping at the first: an unknown key on its line and column with the key it is likely a misspelling or alias of, a fixed-length list of the wrong length on its line (yaml.v3 abandons the decode there), and each type error on its line. format is the `kiln spec` format the fix points to, or "" for a file kiln spec does not describe. The diagnostics are nil when out holds the decoded document.
+func decodeStrict(file, format string, data []byte, out any, vars *Vars) []diag.Diagnostic {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
 		return []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeParse, Stage: diag.StageParse, File: file, Line: yamlErrLine(err.Error()), Message: err.Error()}}
@@ -35,6 +35,9 @@ func decodeStrict(file, format string, data []byte, out any) []diag.Diagnostic {
 		return nil
 	}
 	w := strictWalker{file: file, format: format}
+	if vars != nil {
+		w.ds = applyVars(file, root.Content[0], reflect.TypeOf(out).Elem(), *vars)
+	}
 	w.walk(root.Content[0], reflect.TypeOf(out).Elem(), "")
 	err := root.Content[0].Decode(out)
 	var te *yaml.TypeError

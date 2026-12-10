@@ -21,8 +21,11 @@ import (
 // meshes (preserving skeletons and skins), hard-surface *.cad.yaml parts, standard 3D models,
 // and deterministic procedural PBR materials into a single standard .glb and/or *.scene.yaml.
 type AssemblyDoc struct {
-	Version   int                         `yaml:"version"`
-	Name      string                      `yaml:"name"`
+	Version int    `yaml:"version"`
+	Name    string `yaml:"name"`
+	// Params and Seed are as a sculpt file's: named numbers and the key of rand calls, which kiln assemble -param and -seed replace. A set seed also replaces the seed of every sculpt part.
+	Params    map[string]float64          `yaml:"params,omitempty"`
+	Seed      *int64                      `yaml:"seed,omitempty"`
 	Materials map[string]AssemblyMaterial `yaml:"materials,omitempty"`
 	Parts     []AssemblyPart              `yaml:"parts"`
 }
@@ -63,7 +66,7 @@ type AssemblyPart struct {
 	ReferenceOnly    bool        `yaml:"referenceOnly,omitempty"`
 	// MergeByMaterial, on unless set to false, merges a cad part's static sub-parts into one mesh per material (MergeAssemblyByMaterial).
 	MergeByMaterial *bool `yaml:"mergeByMaterial,omitempty"`
-	// Params override the cad file's top-level params, so one file can be placed at several sizes.
+	// Params override the cad or sculpt file's top-level params, so one file can be placed at several sizes.
 	Params map[string]float64 `yaml:"params,omitempty"`
 	// Build sets how a sculpt part is built, as kiln sculpt's flags of the same names do.
 	Build *AssemblyBuild `yaml:"build,omitempty"`
@@ -87,9 +90,17 @@ type AssemblyBuild struct {
 
 // ParseAssembly strictly decodes and validates a *.assembly.yaml document.
 func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
+	return ParseAssemblyVars(path, raw, Vars{})
+}
+
+// ParseAssemblyVars is ParseAssembly with v replacing the file's params and seed.
+func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Diagnostic) {
 	var doc AssemblyDoc
-	if ds := decodeStrict(path, "assembly", raw, &doc); ds != nil {
+	if ds := decodeStrict(path, "assembly", raw, &doc, &v); ds != nil {
 		return nil, ds
+	}
+	if v.Seed != nil {
+		doc.Seed = v.Seed
 	}
 
 	var ds []diag.Diagnostic
@@ -200,8 +211,8 @@ func ParseAssembly(path string, raw []byte) (*AssemblyDoc, []diag.Diagnostic) {
 				}
 			}
 		}
-		if len(p.Params) > 0 && strings.TrimSpace(p.CAD) == "" {
-			addErr(fmt.Sprintf("parts[%d] (%s): params is only supported on cad parts", i, id), "remove params or set cad:")
+		if len(p.Params) > 0 && strings.TrimSpace(p.CAD) == "" && strings.TrimSpace(p.Sculpt) == "" {
+			addErr(fmt.Sprintf("parts[%d] (%s): params is only supported on cad and sculpt parts", i, id), "remove params or set cad: or sculpt:")
 		}
 		for _, k := range slices.Sorted(maps.Keys(p.Params)) {
 			if v := p.Params[k]; math.IsNaN(v) || math.IsInf(v, 0) {
