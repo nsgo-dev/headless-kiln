@@ -244,42 +244,47 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 
 ## kiln sprite
 
-Bake a 3D scene (static or animated) into a multi-direction transparent spritesheet PNG and engine-ready JSON atlas for 2D/2.5D games.
+Bake 3D scenes (static or animated) into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games.
 
 ```sh
-kiln sprite [flags] <scene.yaml>
+kiln sprite [flags] [<scene.yaml>]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anim file` |  | optional timeline cutscene file (\*.cutscene.yaml) to bake every frame per direction |
-| `-atlas-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (TexturePacker JSON Hash, with Aseprite meta.frameTags per direction when animated), which NSGo Game's sprite.LoadAtlas and most engines read |
+| `-anim file` |  | timeline cutscene (\*.cutscene.yaml) to bake every frame of per direction: one file, or repeat as name=file to put several clips in one atlas, their frames and tags named \<name>\_\<direction> |
+| `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (TexturePacker JSON Hash with Aseprite meta.frameTags per clip and direction and meta.slices for -points), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln (every frame with its subject, clip, direction, points and boxes) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
 | `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
 | `-elevation degrees` | `30` | camera elevation angle in degrees (-85 to 89) |
 | `-filter filter` | `area` | -pixel-art downsample filter: area (mean of each NxN block) or nearest (its centre pixel) |
-| `-fit` | `true` | frame the subject tightly: one scale for every direction and frame, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere) |
+| `-fit` | `true` | frame each subject tightly: one scale for all its directions and frames, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere) |
 | `-fov degrees` | `35` | perspective camera vertical FOV in degrees (used when -ortho=false) |
 | `-fps N` | `12` | frames per second N of -anim (1-240) |
 | `-hide ids` |  | comma-separated object ids to hide |
+| `-hitboxes ids` |  | comma-separated object ids whose projected bounding box every frame records (rectangles in frame shapes, in this order) |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | mark the sprite animation as looping in the atlas JSON |
+| `-loop` |  | mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once |
 | `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
+| `-mirror` |  | render only the directions left of the front and record those right of it as flipX frames that reuse the mirrored pixels; for subjects symmetric left to right |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
-| `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png); writes sibling .json atlas |
+| `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas |
 | `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |
 | `-outline #rrggbb` |  | -pixel-art 1px outline colour #rrggbb drawn around each sprite's opaque pixels |
 | `-oversample N` | `4` | internal render factor N (1-8) of -pixel-art |
 | `-palette N` |  | -pixel-art palette: a colour count N (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, or .png of its colours) |
 | `-pixel-art` |  | pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline |
+| `-points names` |  | comma-separated object ids or bone names projected into every frame as named points (meta.slices in the TexturePacker atlas, which sprite.LoadAtlas reads as Frame.Point) |
 | `-pot` |  | round the sheet's width and height up to powers of two |
+| `-ppm N` |  | -fit scale for every subject: pixels per metre N, or shared for the largest at which every subject fits (default each subject's own) |
 | `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
 | `-size WxH` | `64x64` | per-frame sprite cell size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-start-angle degrees` |  | azimuth angle in degrees of direction 0 (0 = +Z front) |
-| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
+| `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (one rig for subjects from different scene files) |
+| `-subjects subjects` |  | comma-separated subjects to pack into one atlas, each framed alone under the same cameras and named by its id: object ids of the scene, or scene and model files (named by file name; the scene argument is then optional) |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-transparent` | `true` | write background as alpha 0 in the spritesheet PNG |
 | `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |

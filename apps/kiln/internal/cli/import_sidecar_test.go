@@ -176,7 +176,7 @@ func TestSpritePixelArtSidecar(t *testing.T) {
 		t.Fatalf("init: exit %d, stderr %s", code, stderr)
 	}
 	out := filepath.Join(dir, "walk.png")
-	code, stdout, stderr := runCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "2", "-size", "24x24", "-pixel-art", "-o", out, "-json")
+	code, stdout, stderr := runCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "2", "-size", "24x24", "-pixel-art", "-atlas-format", "kiln", "-o", out, "-json")
 	if code != ExitOK {
 		t.Fatalf("sprite: exit %d\n%s\n%s", code, stdout, stderr)
 	}
@@ -208,7 +208,7 @@ func TestSpritePixelArtSidecar(t *testing.T) {
 		}
 	}
 
-	code, stdout, stderr = runCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-dirs", "2", "-size", "24x24", "-pixel-art", "-trim", "-o", out, "-json")
+	code, stdout, stderr = runCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-dirs", "2", "-size", "24x24", "-pixel-art", "-trim", "-atlas-format", "kiln", "-o", out, "-json")
 	if code != ExitOK {
 		t.Fatalf("sprite -trim: exit %d\n%s\n%s", code, stdout, stderr)
 	}

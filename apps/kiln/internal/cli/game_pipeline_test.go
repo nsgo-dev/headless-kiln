@@ -197,7 +197,7 @@ layers:
 
 	// 4. Multi-direction spritesheet + JSON atlas via kiln sprite.
 	spriteOut := filepath.Join(dir, "hero-walk.png")
-	code, stSpr, stderr := runCapture(t, "sprite", charScene, "-anim", walkAnim, "-fps", "4", "-loop", "-dirs", "4", "-size", "24x24", "-o", spriteOut, "-json")
+	code, stSpr, stderr := runCapture(t, "sprite", charScene, "-anim", walkAnim, "-fps", "4", "-loop", "-dirs", "4", "-size", "24x24", "-atlas-format", "kiln", "-o", spriteOut, "-json")
 	if code != ExitOK {
 		t.Fatalf("kiln sprite: exit %d, stderr=%s", code, stderr)
 	}
