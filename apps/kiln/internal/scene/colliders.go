@@ -1,12 +1,10 @@
 package scene
 
 import (
-	"slices"
 	"sort"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
 // ModelCollider is a collision node of a model: a glTF node whose name suffix (such as -convcolonly) or extras.collider declares a physics collider, as NSGo Game's gltf.ParseNodeCollider reads it.
@@ -26,20 +24,15 @@ type ModelCollider struct {
 	Tris [][3][3]float64
 }
 
-// Colliders returns the collision nodes of the scene's models, in the order the scene draws them.
+// Colliders returns the collision nodes of the scene's models, by object ID and then glTF node order.
 func (s *Scene) Colliders() []ModelCollider { return s.colliders }
 
-// separateColliders finds the collision nodes of every model the scene loads and takes the collision-only ones out of the drawables: the glTF convention, which NSGo Game's gltf.Document.DrawableNodes follows, keeps them out of sight, though scenemodel.Build draws them.
-func (s *Scene) separateColliders() {
+// collectColliders finds the collision nodes of every model the scene loads, with their geometry at the rest pose. NSGo Game's scenemodel.Build already leaves collision-only nodes undrawn (nsgo-dev/nsgo-game#3867), so the drawables are left as they are; the geometry is read from the glTF meshes, placed by the nodes Build made.
+func (s *Scene) collectColliders() {
 	b := s.Built
 	if b == nil || len(b.Models) == 0 {
 		return
 	}
-	type found struct {
-		c    ModelCollider
-		hide bool
-	}
-	byNode := map[*scenemodel.Drawable]*found{}
 	objs := make([]string, 0, len(b.Models))
 	for id := range b.Models {
 		objs = append(objs, id)
@@ -51,62 +44,42 @@ func (s *Scene) separateColliders() {
 			continue
 		}
 		for ni, gn := range m.Doc.Nodes {
-			if ni >= len(m.Nodes) || m.Nodes[ni] == nil {
+			if ni >= len(m.Nodes) || m.Nodes[ni] == nil || gn.Mesh < 0 || gn.Mesh >= len(m.Doc.Meshes) {
 				continue
 			}
 			info, ok, err := gltf.ParseNodeCollider(gn)
 			if err != nil || !ok {
 				continue
 			}
-			for _, d := range b.Drawables {
-				if d != nil && d.Node == m.Nodes[ni] {
-					byNode[d] = &found{c: ModelCollider{Object: obj, Node: gn.Name, Kind: info.Kind, Draw: info.Draw, Trigger: info.IsTrigger}, hide: !info.Draw}
-				}
-			}
-		}
-	}
-	if len(byNode) == 0 {
-		return
-	}
-	var jm []math3d.Mat4
-	kept := b.Drawables[:0:0]
-	for _, d := range b.Drawables {
-		f := byNode[d]
-		if f == nil {
-			kept = append(kept, d)
-			continue
-		}
-		f.c.World = d.Node.WorldMatrix()
-		f.c.LocalBounds = math3d.AABBEmpty()
-		for pi := range d.Parts {
-			mesh := d.Parts[pi].Mesh
-			if pb := mesh.Bounds(); !pb.Empty() {
-				f.c.LocalBounds = f.c.LocalBounds.Union(pb)
-			}
-			world := partWorldPositions(d, pi, &jm)
-			n := len(world) / 3
-			if len(mesh.Indices) >= 3 {
-				n = len(mesh.Indices) / 3
-			}
-			for t := range n {
-				i0, i1, i2 := t*3, t*3+1, t*3+2
-				if len(mesh.Indices) >= 3 {
-					i0, i1, i2 = int(mesh.Indices[t*3]), int(mesh.Indices[t*3+1]), int(mesh.Indices[t*3+2])
-				}
-				if i0 >= len(world) || i1 >= len(world) || i2 >= len(world) {
+			c := ModelCollider{Object: obj, Node: gn.Name, Kind: info.Kind, Draw: info.Draw, Trigger: info.IsTrigger, World: m.Nodes[ni].WorldMatrix(), LocalBounds: math3d.AABBEmpty()}
+			for _, prim := range m.Doc.Meshes[gn.Mesh].Primitives {
+				if prim.Mode != gltf.ModeTriangles || len(prim.Positions) == 0 {
 					continue
 				}
-				var tri [3][3]float64
-				for e, i := range [3]int{i0, i1, i2} {
-					tri[e] = [3]float64{float64(world[i].X), float64(world[i].Y), float64(world[i].Z)}
+				for _, p := range prim.Positions {
+					c.LocalBounds = c.LocalBounds.ExpandPoint(p)
 				}
-				f.c.Tris = append(f.c.Tris, tri)
+				n := len(prim.Positions) / 3
+				if len(prim.Indices) > 0 {
+					n = len(prim.Indices) / 3
+				}
+				for t := range n {
+					i0, i1, i2 := t*3, t*3+1, t*3+2
+					if len(prim.Indices) > 0 {
+						i0, i1, i2 = int(prim.Indices[t*3]), int(prim.Indices[t*3+1]), int(prim.Indices[t*3+2])
+					}
+					if i0 >= len(prim.Positions) || i1 >= len(prim.Positions) || i2 >= len(prim.Positions) {
+						continue
+					}
+					var tri [3][3]float64
+					for e, i := range [3]int{i0, i1, i2} {
+						w := c.World.TransformPoint(prim.Positions[i])
+						tri[e] = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}
+					}
+					c.Tris = append(c.Tris, tri)
+				}
 			}
-		}
-		s.colliders = append(s.colliders, f.c)
-		if !f.hide {
-			kept = append(kept, d)
+			s.colliders = append(s.colliders, c)
 		}
 	}
-	b.Drawables = slices.Clip(kept)
 }

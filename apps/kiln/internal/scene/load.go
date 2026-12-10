@@ -173,7 +173,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 		return ds, ErrNotBuilt
 	}
 	ds = append(ds, s.checkModels()...)
-	s.separateColliders()
+	s.collectColliders()
 	return ds, nil
 }
 
