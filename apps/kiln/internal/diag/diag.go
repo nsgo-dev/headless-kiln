@@ -90,6 +90,7 @@ const (
 	CodeScaledJoint       = "scaled-joint"
 	CodePivotOffAxis      = "pivot-off-axis"
 	CodeRetargetUnmapped  = "retarget-unmapped"
+	CodeRetargetDropped   = "retarget-dropped-channel"
 
 	// sweep over every frame
 	CodeIKUnreachable = "ik-unreachable"

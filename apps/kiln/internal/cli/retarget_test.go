@@ -346,3 +346,145 @@ func TestRetargetWithoutHips(t *testing.T) {
 		}
 	}
 }
+
+// mixamoHuman is tposeHuman with Mixamo's bone names, Spine2 standing in for the chest.
+var mixamoHuman = strings.NewReplacer(
+	"name: hips", "name: 'mixamorig:Hips'", "parent: hips", "parent: 'mixamorig:Hips'",
+	"name: spine", "name: 'mixamorig:Spine'", "parent: spine", "parent: 'mixamorig:Spine'",
+	"name: chest", "name: 'mixamorig:Spine2'", "parent: chest", "parent: 'mixamorig:Spine2'",
+	"name: neck", "name: 'mixamorig:Neck'", "parent: neck", "parent: 'mixamorig:Neck'",
+	"name: head", "name: 'mixamorig:Head'",
+	"name: upperarm_l", "name: 'mixamorig:LeftArm'", "parent: upperarm_l", "parent: 'mixamorig:LeftArm'",
+	"name: lowerarm_l", "name: 'mixamorig:LeftForeArm'",
+	"name: upperarm_r", "name: 'mixamorig:RightArm'", "parent: upperarm_r", "parent: 'mixamorig:RightArm'",
+	"name: lowerarm_r", "name: 'mixamorig:RightForeArm'",
+	"name: upperleg_l", "name: 'mixamorig:LeftUpLeg'", "parent: upperleg_l", "parent: 'mixamorig:LeftUpLeg'",
+	"name: lowerleg_l", "name: 'mixamorig:LeftLeg'",
+	"name: upperleg_r", "name: 'mixamorig:RightUpLeg'", "parent: upperleg_r", "parent: 'mixamorig:RightUpLeg'",
+	"name: lowerleg_r", "name: 'mixamorig:RightLeg'",
+	"bone: spine", "bone: 'mixamorig:Spine'", "bone: head", "bone: 'mixamorig:Head'",
+	"bone: upperarm_l", "bone: 'mixamorig:LeftArm'", "bone: lowerarm_l", "bone: 'mixamorig:LeftForeArm'",
+	"bone: upperarm_r", "bone: 'mixamorig:RightArm'", "bone: lowerarm_r", "bone: 'mixamorig:RightForeArm'",
+	"bone: upperleg_l", "bone: 'mixamorig:LeftUpLeg'", "bone: lowerleg_l", "bone: 'mixamorig:LeftLeg'",
+	"bone: upperleg_r", "bone: 'mixamorig:RightUpLeg'", "bone: lowerleg_r", "bone: 'mixamorig:RightLeg'",
+).Replace(tposeHuman)
+
+// TestRetargetMixamoOntoSkinnedTemplate carries a Mixamo-named walk onto kiln init's skinned template with guessed maps on both sides, so the hips, arms and legs all carry over, and holds that moved bones a bone map leaves out, whether the target lacks their role or the source gives them none, are a retarget-dropped-channel warning rather than a silent loss.
+func TestRetargetMixamoOntoSkinnedTemplate(t *testing.T) {
+	dir := t.TempDir()
+	if code, st, stderr := runCapture(t, "init", dir, "-template", "skinned", "-json"); code != ExitOK {
+		t.Fatalf("init: exit %d\n%s\n%s", code, st, stderr)
+	}
+	rig := filepath.Join(dir, "rig.glb")
+	if code, st, stderr := runCapture(t, "sculpt", filepath.Join(dir, "rig.sculpt.yaml"), "-o", rig, "-json"); code != ExitOK {
+		t.Fatalf("sculpt rig: exit %d\n%s\n%s", code, st, stderr)
+	}
+	sculpt := filepath.Join(dir, "mixamo.sculpt.yaml")
+	if err := os.WriteFile(sculpt, []byte(mixamoHuman), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mixamo := filepath.Join(dir, "mixamo.glb")
+	if code, st, stderr := runCapture(t, "sculpt", sculpt, "-o", mixamo, "-json"); code != ExitOK {
+		t.Fatalf("sculpt mixamo: exit %d\n%s\n%s", code, st, stderr)
+	}
+	// The Mixamo-named source gets the knight's walk through an explicit map, so only the second step guesses.
+	full := filepath.Join(dir, "mixamo.bonemap.yaml")
+	if err := os.WriteFile(full, []byte("type: boneMap\nversion: 1\nprofile: humanoid\nbones:\n  Hips: 'mixamorig:Hips'\n  Spine: 'mixamorig:Spine'\n  Chest: 'mixamorig:Spine2'\n  Neck: 'mixamorig:Neck'\n  Head: 'mixamorig:Head'\n  LeftUpperArm: 'mixamorig:LeftArm'\n  LeftLowerArm: 'mixamorig:LeftForeArm'\n  RightUpperArm: 'mixamorig:RightArm'\n  RightLowerArm: 'mixamorig:RightForeArm'\n  LeftUpperLeg: 'mixamorig:LeftUpLeg'\n  LeftLowerLeg: 'mixamorig:LeftLeg'\n  RightUpperLeg: 'mixamorig:RightUpLeg'\n  RightLowerLeg: 'mixamorig:RightLeg'\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	walk := filepath.Join(dir, "mixamo-walk.glb")
+	if code, st, stderr := runCapture(t, "retarget", "-from", retargetKnight, "-clip", "Walk", "-to", mixamo, "-map", full, "-o", walk, "-json"); code != ExitOK {
+		t.Fatalf("retarget onto mixamo: exit %d\n%s\n%s", code, st, stderr)
+	}
+
+	run := func(args ...string) retargetResult {
+		t.Helper()
+		code, st, stderr := runCapture(t, append([]string{"retarget", "-from", walk, "-to", rig, "-o", filepath.Join(dir, "out.glb"), "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("retarget %v: exit %d\n%s\n%s", args, code, st, stderr)
+		}
+		var rr retargetResult
+		decodeOne(t, st, &rr)
+		return rr
+	}
+	dropped := func(rr retargetResult) (*diag.Diagnostic, map[string]string) {
+		roles := map[string]string{}
+		for _, d := range rr.Dropped {
+			roles[d.Bone] = d.Role
+		}
+		for i, d := range rr.Diagnostics {
+			if d.Code == diag.CodeRetargetDropped {
+				return &rr.Diagnostics[i], roles
+			}
+		}
+		return nil, roles
+	}
+
+	rr := run()
+	carried := map[string]string{}
+	for _, b := range rr.Bones {
+		carried[b.Role] = b.Source + " -> " + b.Target
+	}
+	for role, want := range map[string]string{
+		"Hips":          "mixamorig:Hips -> pelvis",
+		"Spine":         "mixamorig:Spine -> spine",
+		"Head":          "mixamorig:Head -> head",
+		"LeftUpperArm":  "mixamorig:LeftArm -> upperarm_l",
+		"RightUpperArm": "mixamorig:RightArm -> upperarm_r",
+		"LeftUpperLeg":  "mixamorig:LeftUpLeg -> thigh_l",
+		"LeftLowerLeg":  "mixamorig:LeftLeg -> shin_l",
+		"RightUpperLeg": "mixamorig:RightUpLeg -> thigh_r",
+		"RightLowerLeg": "mixamorig:RightLeg -> shin_r",
+	} {
+		if carried[role] != want {
+			t.Errorf("%s carried as %q, want %q", role, carried[role], want)
+		}
+	}
+	if d, _ := dropped(rr); d != nil || len(rr.Dropped) != 0 {
+		t.Errorf("dropped %+v, diagnostic %+v; the walk moves only bones both rigs map", rr.Dropped, d)
+	}
+
+	// A target map without the legs drops the moved leg bones, naming the roles the target lacks.
+	noLegs := filepath.Join(dir, "rig.bonemap.yaml")
+	if err := os.WriteFile(noLegs, []byte("type: boneMap\nversion: 1\nprofile: humanoid\nbones:\n  Hips: pelvis\n  Spine: spine\n  Head: head\n  LeftUpperArm: upperarm_l\n  RightUpperArm: upperarm_r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rr = run("-map", noLegs)
+	d, roles := dropped(rr)
+	if d == nil || d.Severity != diag.Warning || d.File != walk {
+		t.Fatalf("diagnostics = %+v, want a retarget-dropped-channel warning on the source", rr.Diagnostics)
+	}
+	for bone, role := range map[string]string{"mixamorig:LeftUpLeg": "LeftUpperLeg", "mixamorig:RightLeg": "RightLowerLeg"} {
+		if got, ok := roles[bone]; !ok || got != role {
+			t.Errorf("dropped %s = %q (listed %v), want role %s; dropped %+v", bone, got, ok, role, rr.Dropped)
+		}
+		if !strings.Contains(d.Message, bone+" ("+role+")") {
+			t.Errorf("message %q does not list %s", d.Message, bone)
+		}
+	}
+	if _, ok := roles["mixamorig:Hips"]; ok {
+		t.Errorf("mixamorig:Hips reported dropped though it carried over: %+v", rr.Dropped)
+	}
+	if slices.ContainsFunc(rr.Diagnostics, func(d diag.Diagnostic) bool { return d.Code == diag.CodeRetargetUnmapped && d.File == walk }) {
+		t.Errorf("diagnostics = %+v; a source-only role is reported as a dropped channel, not also as retarget-unmapped", rr.Diagnostics)
+	}
+
+	// A source map that leaves the legs out drops their motion as bones with no role.
+	upper := filepath.Join(dir, "upper.bonemap.yaml")
+	if err := os.WriteFile(upper, []byte("type: boneMap\nversion: 1\nprofile: humanoid\nbones:\n  Hips: 'mixamorig:Hips'\n  Spine: 'mixamorig:Spine'\n  Head: 'mixamorig:Head'\n  LeftUpperArm: 'mixamorig:LeftArm'\n  RightUpperArm: 'mixamorig:RightArm'\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rr = run("-from-map", upper)
+	d, roles = dropped(rr)
+	if d == nil {
+		t.Fatalf("diagnostics = %+v, want retarget-dropped-channel", rr.Diagnostics)
+	}
+	for _, bone := range []string{"mixamorig:LeftUpLeg", "mixamorig:LeftLeg", "mixamorig:RightUpLeg", "mixamorig:RightLeg"} {
+		if role, ok := roles[bone]; !ok || role != "" {
+			t.Errorf("dropped %s = %q (listed %v), want no role; dropped %+v", bone, role, ok, rr.Dropped)
+		}
+	}
+	if !strings.Contains(d.Message, "with no humanoid role: ") || !strings.Contains(d.Fix, "-from-map") {
+		t.Errorf("diagnostic = %+v, want the no-role bones listed and a -from-map fix", d)
+	}
+}
