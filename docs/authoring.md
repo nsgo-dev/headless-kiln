@@ -1548,14 +1548,14 @@ kiln check out/cup.glb
 | `capsule` | `<name>-capsulecolonly` | Along the box's longest side, the smallest circle round the section, long enough that the ends stay inside the caps. |
 | `decompose[:N]` | `<name>-convcolonly.001` ... | Up to `N` convex pieces (32 by default, at most 64). |
 
-- `decompose` voxelizes the mesh and splits it with axis-aligned planes, worst piece first, at the plane that leaves the least empty space in the two hulls, until no piece wastes more than 1% of the mesh's volume; touching pieces whose joint hull would stay under that are merged back. Each piece is the exact hull of the mesh clipped to its box, so a convex part stays one piece and the bracket above two. The result is the same on every run of one `GOARCH`.
+- `decompose` voxelizes the mesh and splits it with axis-aligned planes, worst piece first, at the plane that leaves the least empty space in the two hulls (of planes about as good, one across the piece's longest side, so a ring is cut into arcs rather than stacked into thinner rings), until no piece wastes more than 1% of the mesh's volume; touching pieces whose joint hull would stay under that are merged back. Each piece is the exact hull of the mesh clipped to its box, so a convex part stays one piece and the bracket above two. The result is the same on every run of one `GOARCH`.
 - A hull keeps at most 256 corners, `physics3d.MaxHullVertices`, chosen farthest first.
 - Box and capsule nodes carry their centre and turn in the node's translation and rotation, which is how the loader fits a body to them; convex nodes are in model space.
 - NSGo Game makes static bodies of these nodes and a static triangle mesh of a convex one; a scene's `collider3d` component is still what gives a scene object physics.
 - `render -colliders` draws every collider node's edges, green, or amber for a trigger, dimmed where the model hides them. The nodes are never drawn otherwise, so a file renders as it did without them.
 - `check` on a model with collider nodes voxelizes the mesh and the colliders at 96 cells along the longest side and reports how much of the mesh they cover, the volume they add outside it and how far they reach past it. A collider wholly outside the mesh is an error, one reaching past it by more than `-collider-tolerance` (5% of the longest side unless set) a warning, and covering less than 95% of the mesh a warning. Colliders are measured at the rest pose.
 
-The cup above, 0.084 m³ of wall round a hollow: one hull adds 2.6 times its volume, 8 pieces 1.4 times, 16 pieces 41% and the default 32, which stops at 29, 13%, none of it more than 1.5 cm from the wall.
+The cup above, 0.084 m³ of wall round a hollow: one hull adds 2.6 times its volume, 8 pieces about 70%, 16 pieces 15 to 20% and the default 32, which stops at about 20, under 10%, none of it more than 5 mm from the wall. Rounding differs between architectures, so the pieces and these figures do too, by a few points.
 
 ### Baking high-poly detail to low-poly PBR maps
 

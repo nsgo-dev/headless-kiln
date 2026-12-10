@@ -93,7 +93,7 @@ func TestCollisionDecomposeLoadsInNSGoGame(t *testing.T) {
 		singleHullExcessAbove float64
 	}{
 		{"bracket", lBracketCAD, 2, 2, 0.01, 0.4},
-		{"cup", openCupCAD, 8, 32, 0.2, 2},
+		{"cup", openCupCAD, 8, 32, 0.15, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path, res := writeCAD(t, dir, tc.name, tc.src, "-collision", "decompose")
