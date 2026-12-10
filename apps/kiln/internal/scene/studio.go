@@ -9,6 +9,44 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 )
 
+const (
+	defaultAssetSkyKind          = sceneformat.SkyGradient
+	defaultAssetAmbientIntensity = float32(0.3)
+)
+
+// BuildEnvironment builds a scenemodel.Environment from doc through NSGo Game's
+// scenemodel.Build, so every defaulted field (such as ToneMap.Exposure,
+// ToneMap.Operator, sky cubemaps and clear colors) matches what a *.scene.yaml
+// file produces and cannot drift when upstream adds fields.
+func BuildEnvironment(doc *sceneformat.EnvironmentDoc) (scenemodel.Environment, error) {
+	b, err := scenemodel.Build(&sceneformat.SceneDoc{
+		Version:     sceneformat.CurrentVersion,
+		Environment: doc,
+	}, scene3d.NewNode(""), nil)
+	if err != nil {
+		return scenemodel.Environment{}, err
+	}
+	return b.Environment, nil
+}
+
+// DefaultAssetEnvironmentDoc returns the default environment document shared by
+// standalone model imports (ImportModelYAML) and source assets loaded via
+// kiln.LoadAsset.
+func DefaultAssetEnvironmentDoc() *sceneformat.EnvironmentDoc {
+	ambient := defaultAssetAmbientIntensity
+	return &sceneformat.EnvironmentDoc{
+		Sky:              &sceneformat.SkyDoc{Kind: defaultAssetSkyKind},
+		AmbientIntensity: &ambient,
+	}
+}
+
+// DefaultAssetEnvironment builds DefaultAssetEnvironmentDoc through NSGo Game's
+// scene builder so non-scene assets share the same environment defaults as
+// scene files and imported models.
+func DefaultAssetEnvironment() (scenemodel.Environment, error) {
+	return BuildEnvironment(DefaultAssetEnvironmentDoc())
+}
+
 // ApplyStudioLighting replaces b.Lights with a calibrated three-point lookdev rig (warm key with shadows, cool fill, neutral back rim) and ensures soft studio ambient fill and backdrop sky when the scene lacks one.
 // The returned closure restores b.Lights and b.Environment verbatim.
 func ApplyStudioLighting(b *scenemodel.Built) func() {
@@ -41,6 +79,15 @@ func ApplyStudioLighting(b *scenemodel.Built) func() {
 	}
 
 	env := origEnv
+	if !env.Present && env.ToneMap == (render3d.ToneMapOptions{}) {
+		// Hand-built scenes (such as from MergeAssemblyParts or WrapSculptAsScene)
+		// start with a zero Environment whose ToneMap.Exposure is 0; seed from
+		// NSGo Game's default scene environment so ToneMap and future defaults
+		// match a loaded *.scene.yaml.
+		if def, err := BuildEnvironment(nil); err == nil {
+			env = def
+		}
+	}
 	env.Present = true
 	if env.Ambient.Intensity < 0.25 {
 		env.Ambient = render3d.AmbientLight{
