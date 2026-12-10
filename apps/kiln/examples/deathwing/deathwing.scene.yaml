@@ -1,0 +1,157 @@
+version: 4
+name: Deathwing
+environment:
+  sky:
+    kind: gradient
+    zenith: '#10141c'
+    horizon: '#20242c'
+    ground: '#120e0e'
+  ambientColor: '#56647c'
+  ambientIntensity: 0.52
+  iblIntensity: 0.85
+  tonemapping: aces
+  exposure: 1.12
+  antialiasing: msaa4x
+  ssao:
+    intensity: 0.55
+    radius: 0.20
+    samples: 12
+layers:
+  - name: main
+    objects:
+      # Hero 3/4 front camera matching the concept art framing (full wingspan visible across entire flap cycle!)
+      - id: cam
+        x: -1.18
+        "y": 1.72
+        posZ: 5.15
+        rotX: -0.042
+        rotY: -0.225
+        camera:
+          fov: 38
+          current: true
+      # Front camera for symmetrical inspection
+      - id: cam_front
+        x: 0
+        "y": 1.65
+        posZ: 4.75
+        rotX: -0.02
+        camera:
+          fov: 38
+      # Head, bolted Elementium jaw & chest armor close-up camera
+      - id: cam_head
+        x: -0.38
+        "y": 2.34
+        posZ: 1.48
+        rotX: -0.10
+        rotY: -0.26
+        camera:
+          fov: 38
+      # Side 3/4 profile camera showing curved wings, snout & tail
+      - id: cam_side
+        x: 3.15
+        "y": 1.75
+        posZ: 2.35
+        rotX: -0.06
+        rotY: 0.92
+        camera:
+          fov: 38
+      # Cool ash-sky dramatic key light from upper-front-left (catches Elementium armor bevels!)
+      - id: key_light
+        x: -2.8
+        "y": 5.2
+        posZ: 3.8
+        rotX: -0.74
+        rotY: -0.55
+        light:
+          kind: directional
+          color: '#e4eeff'
+          intensity: 3.1
+          shadows: true
+          shadow:
+            maxDistance: 10
+            softness: 1.5
+      # Cool slate rim light from rear-right to separate dark obsidian wings, horns & claws from backdrop
+      - id: rim_light
+        x: 3.2
+        "y": 3.8
+        posZ: -3.2
+        rotX: -0.55
+        rotY: 2.40
+        light:
+          kind: directional
+          color: '#a8c4eb'
+          intensity: 2.2
+      # Subtle cool front-bottom fill so lower limbs & claws remain clearly readable
+      - id: fill_light
+        x: 2.2
+        "y": 0.9
+        posZ: 3.5
+        rotX: 0.08
+        rotY: 0.55
+        light:
+          kind: directional
+          color: '#7c8ea8'
+          intensity: 0.85
+      # Warm volcanic under-bounce light simulating lava fissure glow from below
+      - id: lava_bounce
+        x: 0.0
+        "y": -1.5
+        posZ: 1.2
+        rotX: 0.95
+        light:
+          kind: directional
+          color: '#ff6418'
+          intensity: 0.85
+      # Dynamic internal magma point lights illuminating armor plates, throat & wing undersides!
+      - id: light_chest_fire
+        x: 0
+        "y": 1.64
+        posZ: 0.54
+        light:
+          kind: point
+          color: '#ff6c14'
+          intensity: 1.9
+          range: 1.9
+      - id: light_mouth_fire
+        x: 0
+        "y": 2.18
+        posZ: 0.56
+        light:
+          kind: point
+          color: '#ff821a'
+          intensity: 0.85
+          range: 0.95
+      - id: light_wing_l_fire
+        x: 0.68
+        "y": 2.38
+        posZ: -0.16
+        light:
+          kind: point
+          color: '#ff5210'
+          intensity: 0.95
+          range: 1.9
+      - id: light_wing_r_fire
+        x: -0.68
+        "y": 2.38
+        posZ: -0.16
+        light:
+          kind: point
+          color: '#ff5210'
+          intensity: 0.95
+          range: 1.9
+      # Hovering Deathwing rig container (animated root hover bob + pitch!)
+      - id: dragon_rig
+        x: 0
+        "y": 0.35
+        posZ: 0
+        children:
+          - id: deathwing
+            model: deathwing.glb
+          - id: deathwing_magma_hot
+            model: deathwing-magma-hot.glb
+            material: materials/magma-hot.material.yaml
+            castShadow: off
+          - id: deathwing_magma_veins
+            model: deathwing-magma-veins.glb
+            material: materials/magma-veins.material.yaml
+            castShadow: off

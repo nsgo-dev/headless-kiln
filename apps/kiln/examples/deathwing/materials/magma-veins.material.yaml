@@ -1,0 +1,7 @@
+type: material
+version: 1
+name: MagmaVeins
+baseColor: '#ff6618'
+emissive: '#e03e06'
+roughness: 0.28
+metallic: 0.0

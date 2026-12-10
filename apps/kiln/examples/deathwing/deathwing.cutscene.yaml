@@ -1,0 +1,10 @@
+version: 2
+kind: timeline
+scene: deathwing.scene.yaml
+length: 2s
+tracks:
+- id: hover_flight
+  kind: animation
+  target: dragon_rig
+  clips:
+  - {start: 0s, duration: 2s, animation: hover.animation.yaml}

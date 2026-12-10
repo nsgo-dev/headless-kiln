@@ -1,0 +1,359 @@
+version: 1
+name: deathwing_magma_veins
+resolution: 48
+triangles: 26000
+smoothness: 0.004
+skinBlend: 0.14
+mirror: x
+color: '#ff520a'
+roughness: 0.28
+metallic: 0.0
+bones:
+- name: root
+  head: [0, 1.05, 0.0]
+  tail: [0, 1.25, 0.0]
+- name: chest
+  parent: root
+  head: [0, 1.25, 0.02]
+  tail: [0, 1.56, 0.04]
+- name: neck_1
+  parent: chest
+  head: [0, 1.56, 0.04]
+  tail: [0, 1.78, 0.11]
+- name: neck_2
+  parent: neck_1
+  head: [0, 1.78, 0.11]
+  tail: [0, 1.96, 0.16]
+- name: head
+  parent: neck_2
+  head: [0, 1.96, 0.16]
+  tail: [0, 2.02, 0.48]
+- name: jaw
+  parent: head
+  head: [0, 1.88, 0.24]
+  tail: [0, 1.76, 0.49]
+- name: wing_arm.L
+  parent: chest
+  head: [0.24, 1.56, -0.14]
+  tail: [0.46, 1.66, -0.34]
+- name: wing_forearm.L
+  parent: wing_arm.L
+  head: [0.46, 1.66, -0.34]
+  tail: [0.54, 2.24, -0.38]
+- name: wing_hand.L
+  parent: wing_forearm.L
+  head: [0.54, 2.24, -0.38]
+  tail: [0.96, 2.38, -0.82]
+- name: wing_tip.L
+  parent: wing_hand.L
+  head: [0.96, 2.38, -0.82]
+  tail: [1.46, 2.48, -1.28]
+- name: wing_arm.R
+  parent: chest
+  head: [-0.24, 1.56, -0.14]
+  tail: [-0.46, 1.66, -0.34]
+- name: wing_forearm.R
+  parent: wing_arm.R
+  head: [-0.46, 1.66, -0.34]
+  tail: [-0.54, 2.24, -0.38]
+- name: wing_hand.R
+  parent: wing_forearm.R
+  head: [-0.54, 2.24, -0.38]
+  tail: [-0.96, 2.38, -0.82]
+- name: wing_tip.R
+  parent: wing_hand.R
+  head: [-0.96, 2.38, -0.82]
+  tail: [-1.46, 2.48, -1.28]
+- name: arm.L
+  parent: chest
+  head: [0.33, 1.44, 0.02]
+  tail: [0.5, 1.16, -0.03]
+- name: forearm.L
+  parent: arm.L
+  head: [0.5, 1.16, -0.03]
+  tail: [0.48, 0.88, 0.17]
+- name: arm.R
+  parent: chest
+  head: [-0.33, 1.44, 0.02]
+  tail: [-0.5, 1.16, -0.03]
+- name: forearm.R
+  parent: arm.R
+  head: [-0.5, 1.16, -0.03]
+  tail: [-0.48, 0.88, 0.17]
+- name: pelvis
+  parent: root
+  head: [0, 1.05, -0.02]
+  tail: [0, 0.84, -0.18]
+- name: thigh.L
+  parent: pelvis
+  head: [0.2, 0.92, -0.14]
+  tail: [0.25, 0.6, -0.02]
+- name: shin.L
+  parent: thigh.L
+  head: [0.25, 0.6, -0.02]
+  tail: [0.24, 0.42, -0.31]
+- name: foot.L
+  parent: shin.L
+  head: [0.24, 0.42, -0.31]
+  tail: [0.24, 0.08, -0.14]
+- name: thigh.R
+  parent: pelvis
+  head: [-0.2, 0.92, -0.14]
+  tail: [-0.25, 0.6, -0.02]
+- name: shin.R
+  parent: thigh.R
+  head: [-0.25, 0.6, -0.02]
+  tail: [-0.24, 0.42, -0.31]
+- name: foot.R
+  parent: shin.R
+  head: [-0.24, 0.42, -0.31]
+  tail: [-0.24, 0.08, -0.14]
+- name: tail_1
+  parent: pelvis
+  head: [0, 0.84, -0.24]
+  tail: [0, 0.56, -0.5]
+- name: tail_2
+  parent: tail_1
+  head: [0, 0.56, -0.5]
+  tail: [0, 0.3, -0.82]
+- name: tail_3
+  parent: tail_2
+  head: [0, 0.3, -0.82]
+  tail: [0, 0.22, -1.18]
+- name: tail_4
+  parent: tail_3
+  head: [0, 0.22, -1.18]
+  tail: [0, 0.24, -1.52]
+groups:
+- {name: lava_veins, surface: separate, shells: member, resolution: 92, smooth: 1}
+primitives:
+- name: vein_anchor
+  shape: sphere
+  pos: [0, 1.3, 0.08]
+  radius: 0.035
+  mirror: false
+  bone: chest
+- name: chest_crack_1
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: chest
+  points:
+  - pos: [0.008, 1.285, 0.344]
+    radius: 0.01
+  - pos: [0.058, 1.308, 0.338]
+    radius: 0.009
+  - pos: [0.105, 1.292, 0.322]
+    radius: 0.008
+  - pos: [0.155, 1.312, 0.292]
+    radius: 0.006
+- name: chest_crack_2
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: root
+  points:
+  - pos: [0.008, 1.2, 0.334]
+    radius: 0.011
+  - pos: [0.056, 1.224, 0.324]
+    radius: 0.009
+  - pos: [0.108, 1.202, 0.302]
+    radius: 0.008
+  - pos: [0.158, 1.225, 0.258]
+    radius: 0.006
+- name: chest_crack_3
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: root
+  points:
+  - pos: [0.006, 1.122, 0.312]
+    radius: 0.01
+  - pos: [0.052, 1.148, 0.298]
+    radius: 0.009
+  - pos: [0.098, 1.128, 0.272]
+    radius: 0.007
+  - pos: [0.138, 1.148, 0.232]
+    radius: 0.006
+- name: belly_crack_4
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: root
+  points:
+  - pos: [0.005, 1.045, 0.278]
+    radius: 0.009
+  - pos: [0.048, 1.072, 0.264]
+    radius: 0.008
+  - pos: [0.092, 1.055, 0.24]
+    radius: 0.006
+- name: throat_crack_1
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: neck_1
+  points:
+  - pos: [0.0, 1.522, 0.248]
+    radius: 0.008
+  - pos: [0.05, 1.545, 0.232]
+    radius: 0.007
+  - pos: [0.095, 1.564, 0.198]
+    radius: 0.006
+- name: throat_crack_2
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: neck_1
+  points:
+  - pos: [0.0, 1.576, 0.26]
+    radius: 0.008
+  - pos: [0.052, 1.6, 0.242]
+    radius: 0.007
+  - pos: [0.096, 1.622, 0.208]
+    radius: 0.006
+- name: throat_crack_3
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: neck_1
+  points:
+  - pos: [0.0, 1.632, 0.268]
+    radius: 0.008
+  - pos: [0.048, 1.655, 0.25]
+    radius: 0.007
+  - pos: [0.09, 1.675, 0.214]
+    radius: 0.006
+- name: throat_crack_4
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: neck_2
+  points:
+  - pos: [0.0, 1.688, 0.27]
+    radius: 0.007
+  - pos: [0.046, 1.71, 0.252]
+    radius: 0.006
+  - pos: [0.084, 1.73, 0.218]
+    radius: 0.005
+- name: throat_crack_5
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: neck_2
+  points:
+  - pos: [0.0, 1.744, 0.268]
+    radius: 0.007
+  - pos: [0.044, 1.765, 0.25]
+    radius: 0.006
+- name: wing_v1a
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.7256, 2.2961, -0.5678]
+    radius: 0.015
+  - pos: [0.847, 2.3548, -0.6883]
+    radius: 0.014
+  - pos: [0.9633, 2.3118, -0.8147]
+    radius: 0.013
+  - pos: [1.0856, 2.3759, -0.9343]
+    radius: 0.012
+  - pos: [1.2002, 2.3204, -1.0607]
+    radius: 0.01
+- name: wing_v1b
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.847, 2.3548, -0.6883]
+    radius: 0.013
+  - pos: [0.9694, 2.4212, -0.8069]
+    radius: 0.012
+  - pos: [1.0997, 2.4306, -0.9407]
+    radius: 0.01
+- name: wing_v2a
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.7102, 2.1218, -0.5606]
+    radius: 0.015
+  - pos: [0.8401, 2.1079, -0.7004]
+    radius: 0.014
+  - pos: [0.9289, 2.009, -0.8014]
+    radius: 0.013
+  - pos: [1.0372, 2.0071, -0.9193]
+    radius: 0.012
+  - pos: [1.115, 1.9135, -1.0114]
+    radius: 0.01
+- name: wing_v2b
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: wing_hand.L
+  mirrorBone: wing_hand.R
+  points:
+  - pos: [0.8401, 2.1079, -0.7004]
+    radius: 0.013
+  - pos: [0.9752, 2.1019, -0.8451]
+    radius: 0.012
+  - pos: [1.0695, 2.0481, -0.9506]
+    radius: 0.01
+- name: wing_v3a
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.6469, 1.9846, -0.5194]
+    radius: 0.015
+  - pos: [0.7056, 1.8711, -0.6102]
+    radius: 0.014
+  - pos: [0.825, 1.8004, -0.7394]
+    radius: 0.013
+  - pos: [0.852, 1.6814, -0.8043]
+    radius: 0.011
+- name: wing_v4a
+  group: lava_veins
+  shape: tube
+  k: 0.004
+  bone: wing_forearm.L
+  mirrorBone: wing_forearm.R
+  points:
+  - pos: [0.5469, 1.9175, -0.4307]
+    radius: 0.015
+  - pos: [0.5406, 1.8022, -0.4428]
+    radius: 0.014
+  - pos: [0.5778, 1.6799, -0.5184]
+    radius: 0.012
+  - pos: [0.5556, 1.5751, -0.5126]
+    radius: 0.011
+- name: tail_vein_1
+  group: lava_veins
+  shape: tube
+  mirror: false
+  k: 0.004
+  bone: tail_1
+  points:
+  - pos: [0, 0.72, -0.25]
+    radius: 0.009
+  - pos: [0, 0.56, -0.4]
+    radius: 0.008
+- name: tail_vein_2
+  group: lava_veins
+  shape: tube
+  mirror: false
+  k: 0.004
+  bone: tail_2
+  points:
+  - pos: [0, 0.5, -0.46]
+    radius: 0.008
+  - pos: [0, 0.3, -0.72]
+    radius: 0.007
