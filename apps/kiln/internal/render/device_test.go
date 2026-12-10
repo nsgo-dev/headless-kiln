@@ -14,7 +14,7 @@ import (
 // requireHardwareGPU skips t on a machine, such as a CI runner, with no hardware GPU.
 func requireHardwareGPU(t *testing.T) {
 	t.Helper()
-	r, err := gpu.NewHardwareRenderer(1, 1, gpu.FormatUndefined)
+	r, err := newHardwareRenderer(1, 1, gpu.FormatUndefined)
 	if errors.Is(err, gpu.ErrUnsupported) {
 		t.Skipf("no hardware GPU: %v", err)
 	}
