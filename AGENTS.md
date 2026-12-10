@@ -8,7 +8,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 - A website, when added, lives in `apps/website`, built with TanStack Start and Bun, never Astro.
 - Keep internal documentation at the repository root and architecture subjects under `docs/architecture/`.
 - Scenes are NSGo Game scene files; Kiln adds rendering, animation and diagnostics without forking the format.
-- Keep `-device cpu` output deterministic within each `GOARCH` (recorded in `manifest.json`); the default, `auto`, renders on the GPU where there is one. Hold cross-architecture guarantees with pose goldens at `1e-4`, and keep pixel goldens at most 64x36 using `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% pixels off).
+- Keep `-device cpu` output deterministic within each `GOARCH` (recorded in `manifest.json`); the default, `auto`, renders on the GPU where there is one, except for `sprite` and `batch`, which ship assets and default to `cpu`. Hold cross-architecture guarantees with pose goldens at `1e-4`, and keep pixel goldens at most 64x36 using `gametest.AssertGoldenTolerant` (within 3 per channel, at most 0.5% pixels off).
 - Report NSGo issues to [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo/issues) and NSGo Game issues to [nsgo-dev/nsgo-game](https://github.com/nsgo-dev/nsgo-game/issues), and link the issue from any workaround.
 
 ## Working with the user
