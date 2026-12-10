@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -36,7 +37,7 @@ func isSceneFileName(path string) bool {
 	return strings.HasSuffix(l, ".scene.yaml") || strings.HasSuffix(l, ".scene.yml")
 }
 
-// checkFiles expands kiln check's arguments: a file stands for itself, and a directory for every scene and model file under it, in lexical order, skipping directories whose names start with a dot. many is whether the arguments name more than one file or any directory, which kiln check reports together.
+// checkFiles expands kiln check's arguments: a file stands for itself, and a directory for every scene, model and animation graph file under it, in lexical order, skipping directories whose names start with a dot. many is whether the arguments name more than one file or any directory, which kiln check reports together.
 func checkFiles(args []string) (files []string, many bool, err error) {
 	if len(args) == 0 {
 		return nil, false, usagef("check takes a scene or model file, several, or a directory")
@@ -61,7 +62,7 @@ func checkFiles(args []string) (files []string, many bool, err error) {
 				}
 				return nil
 			}
-			if isSceneFileName(p) || isModelFile(p) {
+			if isSceneFileName(p) || isModelFile(p) || anim.IsGraphFile(p) {
 				found = append(found, p)
 			}
 			return nil
@@ -70,7 +71,7 @@ func checkFiles(args []string) (files []string, many bool, err error) {
 			return nil, false, err
 		}
 		if len(found) == 0 {
-			return nil, false, usagef("%s holds no scene (*.scene.yaml) or model file", arg)
+			return nil, false, usagef("%s holds no scene (*.scene.yaml), model or animation graph (*.animgraph.yaml) file", arg)
 		}
 		files = append(files, found...)
 	}
