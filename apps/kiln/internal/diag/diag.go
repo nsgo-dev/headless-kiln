@@ -139,6 +139,10 @@ const (
 	CodePrintHoleTooSmall  = "print-hole-too-small"
 	CodePrintPinTooThin    = "print-pin-too-thin"
 	CodePrintTooLarge      = "print-too-large"
+	// game collision checks of a model's collision nodes against its visual mesh, through kiln check
+	CodeColliderMissesMesh  = "collider-misses-mesh"
+	CodeColliderOvershoots  = "collider-overshoots"
+	CodeColliderCoverageLow = "collider-coverage-low"
 
 	// mesh modifiers and mesh export
 	CodeMeshModifierUnsupported = "mesh-modifier-unsupported"

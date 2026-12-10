@@ -115,6 +115,8 @@ type checkResult struct {
 	Print *printInfo `json:"print,omitempty"`
 	// AnimContacts is what -anim-contacts found over every frame; present with -anim-contacts.
 	AnimContacts *animContactsInfo `json:"animContacts,omitempty"`
+	// Collision is how the models' collision nodes cover what the scene draws; present when a model has some.
+	Collision *collisionReport `json:"collision,omitempty"`
 }
 
 func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -398,6 +400,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&requireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	var animContacts bool
 	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself")
+	var colliderTol float64
+	fs.Float64Var(&colliderTol, "collider-tolerance", 0, "how far, in `metres`, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side)")
 	var sf spatialFlags
 	sf.defineCheck(fs)
 	var pf printFlags
@@ -421,6 +425,9 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		ps, err := pf.resolve(fs, &sf)
 		if err != nil {
 			return err
+		}
+		if math.IsNaN(colliderTol) || math.IsInf(colliderTol, 0) || colliderTol < 0 {
+			return usagef("-collider-tolerance must be a non-negative number of metres, got %v", colliderTol)
 		}
 		if maxTris < 0 || maxMaterials < 0 || maxBones < 0 {
 			return usagef("budget limits (-max-tris, -max-materials, -max-bones) must be non-negative")
@@ -452,7 +459,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			bOpts.RequireGrounded = true
 		}
 		if isModelFile(args[0]) {
-			return checkModel(a, fs, c, args[0], sf, ps, bOpts)
+			return checkModel(a, fs, c, args[0], sf, ps, bOpts, colliderTol)
 		}
 		if animContacts && c.anim == "" {
 			return usagef("-anim-contacts needs -anim, the cutscene to sweep")
@@ -487,9 +494,11 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			doc.Diagnostics, doc.Print = append(doc.Diagnostics, ds...), info
+			cds, cr := colliderFindings(scenePath, in.sc, colliderTol)
+			doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
 			diag.Sort(doc.Diagnostics)
 		}
-		return a.finishReport(c.json, &doc, &doc.result, nil)
+		return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 	}
 }
 

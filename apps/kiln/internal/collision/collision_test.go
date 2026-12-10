@@ -1,0 +1,218 @@
+package collision
+
+import (
+	"math"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+)
+
+// lBracket is an L-shaped prism: two 2 x 0.5 arms joined at the origin, 1 deep.
+func lBracket(t *testing.T) [][3]cad.Vec3 {
+	t.Helper()
+	m, err := cad.Extrude2D([]cad.Vec2{{X: 0, Y: 0}, {X: 2, Y: 0}, {X: 2, Y: 0.5}, {X: 0.5, Y: 0.5}, {X: 0.5, Y: 2}, {X: 0, Y: 2}}, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m.Triangles()
+}
+
+// cup is an open-topped cylinder cup: outer radius 1, wall 0.1, base 0.15, 1.5 tall.
+func cup(t *testing.T) [][3]cad.Vec3 {
+	t.Helper()
+	m, err := cad.Revolve([]cad.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1.5}, {X: 0.9, Y: 1.5}, {X: 0.9, Y: 0.15}, {X: 0, Y: 0.15}}, 32, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m.Triangles()
+}
+
+func cube(c cad.Vec3, h float64) [][3]cad.Vec3 {
+	s := Shape{Kind: Box, Center: c, Axes: [3]cad.Vec3{{X: 1}, {Y: 1}, {Z: 1}}, Half: cad.Vec3{X: h, Y: h, Z: h}}
+	v, tr := s.Mesh()
+	out := make([][3]cad.Vec3, len(tr))
+	for i, t := range tr {
+		out[i] = [3]cad.Vec3{v[t[0]], v[t[1]], v[t[2]]}
+	}
+	return out
+}
+
+func TestVoxelizeVolume(t *testing.T) {
+	tris := lBracket(t)
+	bb := cad.EmptyBBox()
+	for _, tr := range tris {
+		for _, v := range tr {
+			bb.Expand(v)
+		}
+	}
+	g := voxelize(tris, bb, 64)
+	got := float64(g.count([3]int{}, g.n)) * g.voxelVolume()
+	if want := 1.75; math.Abs(got-want) > 0.02*want {
+		t.Errorf("voxel volume = %g, want %g", got, want)
+	}
+}
+
+func TestFitShapes(t *testing.T) {
+	// A unit cube turned 30 degrees about Y and lifted.
+	rot := func(p cad.Vec3) cad.Vec3 {
+		c, s := math.Cos(math.Pi/6), math.Sin(math.Pi/6)
+		return cad.Vec3{X: c*p.X + s*p.Z, Y: p.Y + 3, Z: -s*p.X + c*p.Z}
+	}
+	var tris [][3]cad.Vec3
+	for _, tr := range cube(cad.Vec3{}, 0.5) {
+		tris = append(tris, [3]cad.Vec3{rot(tr[0]), rot(tr[1]), rot(tr[2])})
+	}
+	for _, mode := range []string{"hull", "box", "capsule"} {
+		m, err := ParseMode(mode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shapes, err := Fit(tris, m)
+		if err != nil {
+			t.Fatalf("%s: %v", mode, err)
+		}
+		if len(shapes) != 1 {
+			t.Fatalf("%s: %d shapes, want 1", mode, len(shapes))
+		}
+		cov := Measure(tris, shapes, 48)
+		if cov.Covered < 0.999 {
+			t.Errorf("%s covers %g of the cube, want all", mode, cov.Covered)
+		}
+		switch mode {
+		case "hull", "box":
+			if v := shapes[0].Volume(); math.Abs(v-1) > 1e-9 {
+				t.Errorf("%s volume = %g, want 1", mode, v)
+			}
+		case "capsule":
+			s := shapes[0]
+			// The capsule's circle goes round the cube's square cross-section; its segment keeps the corners inside its caps.
+			if s.Radius < math.Sqrt2/2-1e-9 || s.Radius > math.Sqrt2/2+1e-6 {
+				t.Errorf("capsule radius = %g, want %g", s.Radius, math.Sqrt2/2)
+			}
+			if c := s.Center.Sub(cad.Vec3{Y: 3}).Len(); c > 1e-9 {
+				t.Errorf("capsule centre is %g off the cube's", c)
+			}
+		}
+	}
+}
+
+func TestDecomposeLBracket(t *testing.T) {
+	tris := lBracket(t)
+	shapes, err := Fit(tris, Mode{Kind: "decompose", Pieces: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shapes) != 2 {
+		t.Fatalf("L-bracket gave %d pieces, want 2", len(shapes))
+	}
+	cov := Measure(tris, shapes, 96)
+	t.Logf("L-bracket: %d pieces, covered %.4f, excess %.4g m^3 (%.2f%% of %.4g), overshoot %.4g m", len(shapes), cov.Covered, cov.Excess, 100*cov.Excess/cov.MeshVolume, cov.MeshVolume, cov.Overshoot)
+	if cov.Covered < 0.995 || cov.Excess > 0.01*cov.MeshVolume {
+		t.Errorf("L-bracket pieces cover %g with excess %g of %g", cov.Covered, cov.Excess, cov.MeshVolume)
+	}
+	// One hull of the whole bracket wastes a quarter of its volume in the corner.
+	one, _ := Fit(tris, Mode{Kind: "hull"})
+	whole := Measure(tris, one, 96)
+	if whole.Excess < 0.2*whole.MeshVolume {
+		t.Errorf("a single hull's excess is %g of %g, want the corner's", whole.Excess, whole.MeshVolume)
+	}
+}
+
+func TestDecomposeCup(t *testing.T) {
+	tris := cup(t)
+	shapes, err := Fit(tris, Mode{Kind: "decompose", Pieces: 32})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shapes) < 5 {
+		t.Fatalf("cup gave %d pieces, want a base and several wall pieces", len(shapes))
+	}
+	for i, s := range shapes {
+		if len(s.Verts) > MaxHullVertices {
+			t.Errorf("piece %d has %d corners, more than %d", i, len(s.Verts), MaxHullVertices)
+		}
+	}
+	cov := Measure(tris, shapes, 96)
+	one, _ := Fit(tris, Mode{Kind: "hull"})
+	whole := Measure(tris, one, 96)
+	t.Logf("cup: %d pieces, covered %.4f, excess %.4g m^3 (%.1f%% of %.4g, single hull %.1f%%), overshoot %.4g m", len(shapes), cov.Covered, cov.Excess, 100*cov.Excess/cov.MeshVolume, cov.MeshVolume, 100*whole.Excess/whole.MeshVolume, cov.Overshoot)
+	if cov.Covered < 0.99 {
+		t.Errorf("cup pieces cover %g of it", cov.Covered)
+	}
+	// The cup's hollow is about 3.5 times the cup's own volume; the pieces must leave most of it open.
+	if cov.Excess > 0.6*cov.MeshVolume || cov.Excess > 0.2*whole.Excess {
+		t.Errorf("cup pieces' excess is %g of %g (a single hull's: %g)", cov.Excess, cov.MeshVolume, whole.Excess)
+	}
+}
+
+func TestDecomposeIsDeterministic(t *testing.T) {
+	tris := cup(t)
+	a, err := Fit(tris, Mode{Kind: "decompose", Pieces: 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := Fit(tris, Mode{Kind: "decompose", Pieces: 12})
+	if len(a) != len(b) {
+		t.Fatalf("piece counts %d and %d", len(a), len(b))
+	}
+	for i := range a {
+		if len(a[i].Verts) != len(b[i].Verts) {
+			t.Fatalf("piece %d corner counts differ", i)
+		}
+		for j := range a[i].Verts {
+			if a[i].Verts[j] != b[i].Verts[j] {
+				t.Fatalf("piece %d corner %d differs", i, j)
+			}
+		}
+	}
+}
+
+func TestDecomposeConvexIsOnePiece(t *testing.T) {
+	shapes, err := Fit(cube(cad.Vec3{X: 1}, 0.5), Mode{Kind: "decompose", Pieces: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shapes) != 1 {
+		t.Errorf("a cube gave %d pieces, want 1", len(shapes))
+	}
+}
+
+func TestCapHullKeepsLimit(t *testing.T) {
+	// A fine sphere has far more than 256 hull corners.
+	var pts []cad.Vec3
+	for i := range 40 {
+		th := math.Pi * (float64(i) + 0.5) / 40
+		for j := range 40 {
+			ph := 2 * math.Pi * float64(j) / 40
+			pts = append(pts, cad.Vec3{X: math.Sin(th) * math.Cos(ph), Y: math.Cos(th), Z: math.Sin(th) * math.Sin(ph)})
+		}
+	}
+	h, err := makeHull(pts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := capHull(h, MaxHullVertices)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.verts) > MaxHullVertices || len(c.verts) < MaxHullVertices-8 {
+		t.Errorf("capped hull has %d corners, want about %d", len(c.verts), MaxHullVertices)
+	}
+	if c.vol < 0.97*h.vol {
+		t.Errorf("capped hull keeps %g of the volume", c.vol/h.vol)
+	}
+}
+
+func TestParseMode(t *testing.T) {
+	for in, want := range map[string]Mode{"hull": {Kind: "hull"}, "Box": {Kind: "box"}, "decompose": {Kind: "decompose", Pieces: DefaultPieces}, "decompose:4": {Kind: "decompose", Pieces: 4}} {
+		got, err := ParseMode(in)
+		if err != nil || got != want {
+			t.Errorf("ParseMode(%q) = %+v, %v; want %+v", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", "sphere", "decompose:0", "decompose:65", "hull:2", "decompose:x"} {
+		if _, err := ParseMode(bad); err == nil {
+			t.Errorf("ParseMode(%q) succeeded", bad)
+		}
+	}
+}

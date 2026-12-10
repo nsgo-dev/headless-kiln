@@ -381,7 +381,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				} else {
 					if o.wantsBeauty() {
-						if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos) {
+						if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
 							in.clip.Pose(t)
 						}
 						applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
@@ -516,7 +516,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			if o.wantsBeauty() {
-				if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos) {
+				if in.clip != nil && (o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
 					in.clip.Pose(t)
 				}
 				var fps int

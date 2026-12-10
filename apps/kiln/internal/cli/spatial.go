@@ -773,7 +773,7 @@ var modelFlags = map[string]bool{
 	"budget": true, "max-tris": true, "max-materials": true, "max-bones": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
-	"param": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
+	"param": true, "collider-tolerance": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
@@ -863,7 +863,7 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
-func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget scene.BudgetOptions) error {
+func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlags, ps *printSetup, budget scene.BudgetOptions, colliderTol float64) error {
 	if err := rejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -891,9 +891,11 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 				return err
 			}
 		}
+		cds, cr := colliderFindings(path, m.sc, colliderTol)
+		doc.Diagnostics, doc.Collision = append(doc.Diagnostics, cds...), cr
 	}
 	diag.Sort(doc.Diagnostics)
-	return a.finishReport(c.json, &doc, &doc.result, nil)
+	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 }
 
 // modelBudgetFindings returns ds with path held to a game-asset budget. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles and the bones its skin; an imported model is measured as loaded, in sc. When that build fails, its errors that ds lacks are added instead.

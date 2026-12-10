@@ -151,7 +151,7 @@ func (w *frameWorker) render(n int, c *common, o *outputFlags, tracks map[string
 		return out
 	}
 	if o.wantsBeauty() && !exrPasses {
-		if o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos {
+		if o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders {
 			w.clip.Pose(t)
 		}
 		applyPostOverlays(sf, w.sc, c, o, tracks, w.clip.FPS, w.clip.Loop, n, scenePath, t.Seconds())

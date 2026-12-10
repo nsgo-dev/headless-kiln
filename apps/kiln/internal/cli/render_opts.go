@@ -68,6 +68,7 @@ type outputFlags struct {
 	stamp          bool
 	skeleton       bool
 	gizmos         bool
+	colliders      bool
 	isolateStr     string
 	hideStr        string
 	isolateIDs     []string
@@ -140,6 +141,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.BoolVar(&o.stamp, "stamp", false, "burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame")
 	fs.BoolVar(&o.skeleton, "skeleton", false, "overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links)")
 	fs.BoolVar(&o.gizmos, "gizmos", false, "overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras")
+	fs.BoolVar(&o.colliders, "colliders", false, "overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them")
 	fs.StringVar(&o.view, "view", "", "standard Blender-style viewpoint `preset` auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera")
 	fs.StringVar(&o.frameObject, "frame-object", "", "auto-frame the camera tightly around object `id` and its descendants (like Blender Numpad .)")
 	fs.Float64Var(&o.exposureEV, "exposure", 0, "color management exposure compensation in stops `EV` (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x)")
@@ -394,11 +396,11 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	if set["gamma"] && (math.IsNaN(o.gamma) || math.IsInf(o.gamma, 0) || o.gamma <= 0) {
 		return usagef("-gamma must be positive, got %v", o.gamma)
 	}
-	if (o.grid || o.bounds || o.skeleton || o.gizmos) && o.panorama != "" {
-		return usagef("-grid, -bounds, -skeleton and -gizmos cannot be used with -panorama")
+	if (o.grid || o.bounds || o.skeleton || o.gizmos || o.colliders) && o.panorama != "" {
+		return usagef("-grid, -bounds, -skeleton, -gizmos and -colliders cannot be used with -panorama")
 	}
-	if (o.grid || o.bounds || o.guides || o.stamp || o.skeleton || o.gizmos) && render.IsLinearFormat(o.format) {
-		return usagef("viewport overlays (-grid, -bounds, -guides, -stamp, -skeleton, -gizmos) cannot be used with linear HDR -format %s", o.format)
+	if (o.grid || o.bounds || o.guides || o.stamp || o.skeleton || o.gizmos || o.colliders) && render.IsLinearFormat(o.format) {
+		return usagef("viewport overlays (-grid, -bounds, -guides, -stamp, -skeleton, -gizmos, -colliders) cannot be used with linear HDR -format %s", o.format)
 	}
 	var verr error
 	if o.isolateIDs, verr = parseListFlag("-isolate", o.isolateStr); verr != nil {
@@ -512,12 +514,12 @@ func buildStampText(scenePath string, w, h, frame int, tSec float64, camName, sh
 	return strings.ToUpper(strings.Join(parts, " | "))
 }
 
-// applyPostOverlays applies all requested viewport overlays (grid, bounds, wireframe, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
+// applyPostOverlays applies all requested viewport overlays (grid, bounds, wireframe, skeleton, gizmos, colliders, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
 func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFlags, tracks map[string][][3]float32, fps int, loop bool, currentFrame int, scenePath string, tSec float64) {
 	if sf == nil || sf.img == nil {
 		return
 	}
-	needCopy := o.bgColorSet || o.bgImg != nil || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || len(o.motionPathIDs) > 0 || o.guides || o.stamp
+	needCopy := o.bgColorSet || o.bgImg != nil || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guides || o.stamp
 	if !needCopy {
 		return
 	}
@@ -565,6 +567,12 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	if o.skeleton || o.gizmos {
 		drawBoth(func(dst image.Image) {
 			render.DrawRigAndSceneGizmos(dst, sc.Built, sf.cam, c.size.W, c.size.H, o.region, o.skeleton, o.gizmos)
+		})
+	}
+	if o.colliders {
+		segs := colliderSegments(sc)
+		drawBoth(func(dst image.Image) {
+			render.DrawSegments(dst, sc.Built, sf.cam, c.size.W, c.size.H, o.region, segs)
 		})
 	}
 	if len(o.motionPathIDs) > 0 && sf.cam != nil {
