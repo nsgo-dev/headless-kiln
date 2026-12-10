@@ -1,13 +1,6 @@
 package scene
 
 import (
-	"encoding/binary"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"strconv"
-	"strings"
-
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -246,84 +239,19 @@ func sameDrawSettings(a, b *scenemodel.Drawable) bool {
 	return a.Shadow == b.Shadow && a.VisibilityRange == b.VisibilityRange && a.ExtraCullMargin == b.ExtraCullMargin && a.SkipOcclusion == b.SkipOcclusion
 }
 
-// NameGLBMaterials renames every material of glb that NSGo Game's ExportGLB named "material_<id>" to names[id], adding a ".001", ".002", ... suffix, as the exporter does, when an earlier material already has the name, and repacks the binary glTF. ExportGLB gives that name to every material it did not load from a file (materialExportName in pkg/scenemodel/export_glb.go), and scenemodel.Part carries no material name for Kiln to give it instead; materials without an entry in names keep theirs.
-func NameGLBMaterials(glb []byte, names map[uint32]string) ([]byte, error) {
-	if len(names) == 0 {
-		return glb, nil
+// NameMaterials sets scenemodel.Material.Name, the name ExportGLB writes, on every part of b whose MaterialID names maps, so the materials Kiln builds in code, a CAD file's and a sculpt's, keep their own names in a .glb instead of "material_<id>"; ExportGLB adds a ".001", ".002", ... suffix to a name an earlier material already has. Parts without an entry keep theirs. It runs just before the export, after materials are merged by value.
+func NameMaterials(b *scenemodel.Built, names map[uint32]string) {
+	if b == nil || len(names) == 0 {
+		return
 	}
-	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, errors.New("name glb materials: not a binary glTF with a JSON chunk")
-	}
-	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
-	if 20+jLen > len(glb) {
-		return nil, errors.New("name glb materials: truncated JSON chunk")
-	}
-	var bin []byte
-	if rest := glb[20+jLen:]; len(rest) >= 8 {
-		bLen := int(binary.LittleEndian.Uint32(rest[0:4]))
-		if 8+bLen > len(rest) {
-			return nil, errors.New("name glb materials: truncated BIN chunk")
-		}
-		bin = rest[8 : 8+bLen]
-	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
-		return nil, fmt.Errorf("name glb materials: %w", err)
-	}
-	if doc["materials"] == nil {
-		return glb, nil
-	}
-	var materials []map[string]json.RawMessage
-	if err := json.Unmarshal(doc["materials"], &materials); err != nil {
-		return nil, fmt.Errorf("name glb materials: materials: %w", err)
-	}
-	current := make([]string, len(materials))
-	for i, m := range materials {
-		if raw, ok := m["name"]; ok {
-			if err := json.Unmarshal(raw, &current[i]); err != nil {
-				return nil, fmt.Errorf("name glb materials: material %d name: %w", i, err)
-			}
-		}
-	}
-	rename := make([]string, len(materials))
-	taken := map[string]bool{}
-	for i, n := range current {
-		if id, err := strconv.ParseUint(strings.TrimPrefix(n, "material_"), 10, 32); err == nil && strings.HasPrefix(n, "material_") {
-			if name, ok := names[uint32(id)]; ok && name != "" {
-				rename[i] = name
-				continue
-			}
-		}
-		taken[n] = true
-	}
-	changed := false
-	for i, name := range rename {
-		if name == "" {
+	for _, d := range b.Drawables {
+		if d == nil {
 			continue
 		}
-		unique := name
-		for k := 1; taken[unique]; k++ {
-			unique = fmt.Sprintf("%s.%03d", name, k)
+		for pi := range d.Parts {
+			if n := names[d.Parts[pi].MaterialID]; n != "" {
+				d.Parts[pi].Material.Name = n
+			}
 		}
-		taken[unique] = true
-		nb, err := json.Marshal(unique)
-		if err != nil {
-			return nil, err
-		}
-		materials[i]["name"] = nb
-		changed = true
 	}
-	if !changed {
-		return glb, nil
-	}
-	mb, err := json.Marshal(materials)
-	if err != nil {
-		return nil, err
-	}
-	doc["materials"] = mb
-	jb, err := json.Marshal(doc)
-	if err != nil {
-		return nil, err
-	}
-	return packGLB(jb, bin), nil
 }

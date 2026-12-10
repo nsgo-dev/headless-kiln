@@ -179,10 +179,8 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
+			scene.NameMaterials(sc.Built, sc.MaterialNames)
 			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
-				return err
-			}
-			if outBytes, err = scene.NameGLBMaterials(outBytes, sc.MaterialNames); err != nil {
 				return err
 			}
 			if colMode != nil {
