@@ -642,6 +642,25 @@ kiln retarget [flags] -from <clips.glb|.gltf> -to <rig.glb> -o <out.glb>
 | `-o file` |  | output file (.glb): the target with the retargeted clips added (default \<target stem>.retargeted.glb) |
 | `-to file` |  | target rigged model file (.glb) |
 
+## kiln rig
+
+Fit a humanoid skeleton named for NSGo Game's humanoid roles to an unskinned mesh and weight it by geodesic voxel binding, so kiln retarget and gltfClip animate it.
+
+```sh
+kiln rig [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-front axis` | `+z` | axis the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe with .L or .R (the character's left and right); repeatable |
+| `-o file` |  | output file (.glb) (default out/\<name>-rigged.glb) |
+| `-orient axes` | `world` | joint rest axes: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone |
+| `-template template` | `humanoid` | skeleton template to fit: humanoid |
+| `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
+| `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
+
 ## kiln uv
 
 Export a 2D \[0,1\] UV wireframe layout PNG and audit UV coverage, overlaps, out-of-bounds and zero-area UV triangles.

@@ -345,6 +345,8 @@ type SkinWeightLog struct {
 	NonFinite       int `json:"nonFinite"`
 	NotNormalized   int `json:"notNormalized"`
 	JointOutOfRange int `json:"jointOutOfRange"`
+	// Unweighted counts the vertices whose every weight is zero, which are not counted as invalid.
+	Unweighted int `json:"unweighted,omitempty"`
 	// LengthMismatch counts the skinned primitives or parts whose JOINTS_0 or WEIGHTS_0 does not give every vertex an entry; NSGo Game draws such a glTF primitive rigid.
 	LengthMismatch int `json:"lengthMismatch"`
 	// Dropped counts the vertices of a glTF skin with more than four influences across their JOINTS_n/WEIGHTS_n sets, of which NSGo Game keeps the four largest and renormalises them (render3d.GLTFSkinInfluences). MaxDroppedShare is the largest share of one vertex's weight dropped that way.
@@ -591,6 +593,10 @@ func (c *weightChecker) vertex(where string, js []uint16, ws []float32) {
 		c.log.JointOutOfRange++
 		bad = true
 	}
+	if !nonFinite && !negative && !outOfRange && sum == 0 {
+		c.log.Unweighted++
+		return
+	}
 	notNorm := !nonFinite && math.Abs(sum-1) > WeightSumTol
 	if notNorm {
 		c.log.NotNormalized++
@@ -720,7 +726,7 @@ func builtSkinWeights(r *skinRec, joints int) SkinWeightLog {
 	return c.log
 }
 
-// skinChecks reports skin-weights-invalid for every skin whose weights are broken, skin-influences-dropped for every glTF skin with vertices of more than four influences, whose smallest NSGo Game drops, and skin-joint-unweighted for every skin with joints that carry no weight in the file.
+// skinChecks reports skin-weights-invalid for every skin whose weights are broken, skin-vertex-unweighted for every skin with vertices of no weight, skin-weight-bleed and skin-joint-outside as skinQuality finds them, skin-influences-dropped for every glTF skin with vertices of more than four influences, whose smallest NSGo Game drops, and skin-joint-unweighted for every skin with joints that carry no weight in the file.
 func (in *inspector) skinChecks() {
 	for _, r := range sceneSkins(in.s.Built) {
 		info := in.s.skinInfo(r)
@@ -734,6 +740,12 @@ func (in *inspector) skinChecks() {
 					info.Name, r.object, w.Invalid, w.Negative, w.NonFinite, w.NotNormalized, w.JointOutOfRange, len(info.Joints), w.LengthMismatch, w.First),
 				"re-export the model so every skinned vertex has four non-negative weights summing to 1 on joints of its skin, and every skinned primitive has one JOINTS_0 and one WEIGHTS_0 entry per vertex")
 		}
+		if w := info.Weights; w.Unweighted > 0 {
+			in.add(r.object, field, diag.Error, diag.CodeSkinVertexUnweighted,
+				fmt.Sprintf("skin %q of %q has %d vertices with no weight on any joint, which NSGo Game binds wholly to the first joint each lists, so they do not follow the bones around them", info.Name, r.object, w.Unweighted),
+				"weight every skinned vertex to the bones it should follow; kiln rig weights an unskinned mesh's every vertex")
+		}
+		in.skinQuality(r, info, field)
 		if w := info.Weights; w.Dropped > 0 {
 			var only []string
 			for _, j := range info.Joints {

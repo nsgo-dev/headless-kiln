@@ -1,0 +1,364 @@
+package autorig
+
+import (
+	"math"
+	"runtime"
+	"sync"
+)
+
+// grid is a voxelisation of a mesh in the canonical frame. Voxel (i, j, k) spans [org + (i, j, k)h, org + (i+1, j+1, k+1)h), with x along i, y (up) along j and z (front) along k; index j*nx*nz + k*nx + i keeps each horizontal layer contiguous.
+type grid struct {
+	nx, ny, nz int
+	h          float64
+	org        [3]float64
+	// surf marks the voxels a triangle overlaps; solid adds every voxel the outside cannot reach without crossing surf.
+	surf, solid []bool
+}
+
+func (g *grid) idx(i, j, k int) int { return (j*g.nz+k)*g.nx + i }
+
+func (g *grid) coords(v int) (i, j, k int) {
+	i = v % g.nx
+	r := v / g.nx
+	return i, r / g.nz, r % g.nz
+}
+
+// center is the canonical-frame position of voxel v's centre.
+func (g *grid) center(v int) [3]float64 {
+	i, j, k := g.coords(v)
+	return [3]float64{g.org[0] + float64(float64(i)+0.5)*g.h, g.org[1] + float64(float64(j)+0.5)*g.h, g.org[2] + float64(float64(k)+0.5)*g.h}
+}
+
+// cell returns the voxel holding p, clamped to the grid.
+func (g *grid) cell(p [3]float64) (int, int, int) {
+	c := func(x, o float64, n int) int {
+		return min(max(int(math.Floor((x-o)/g.h)), 0), n-1)
+	}
+	return c(p[0], g.org[0], g.nx), c(p[1], g.org[1], g.ny), c(p[2], g.org[2], g.nz)
+}
+
+// maxVoxels bounds the grid, so a mesh far wider than it is tall coarsens the voxels rather than exhausting memory.
+const maxVoxels = 24 << 20
+
+// newGrid voxelises m with about res voxels along its height (Y), padded by two voxels on every side, and fills its inside: every voxel the outside cannot reach without crossing the surface. When that encloses too little, the surface has a hole the outside leaks through, and open reports that the inside was taken instead as every voxel the surface hides from at least four of the six axis directions, which a hole only uncovers along the few directions that look through it.
+func newGrid(m Mesh, res int) (g *grid, open bool) {
+	lo, hi := bounds(m)
+	height := hi[1] - lo[1]
+	g = &grid{h: height / float64(res)}
+	if !(g.h > 0) {
+		g.h = math.Max(math.Max(hi[0]-lo[0], hi[2]-lo[2]), 1e-3) / float64(res)
+	}
+	for {
+		for a := range 3 {
+			g.org[a] = lo[a] - 2*g.h
+		}
+		g.nx = int(math.Ceil((hi[0]-lo[0])/g.h)) + 5
+		g.ny = int(math.Ceil((hi[1]-lo[1])/g.h)) + 5
+		g.nz = int(math.Ceil((hi[2]-lo[2])/g.h)) + 5
+		if g.nx*g.ny*g.nz <= maxVoxels {
+			break
+		}
+		g.h *= 1.25
+	}
+	g.surf = make([]bool, g.nx*g.ny*g.nz)
+	g.rasterize(m)
+	g.solid = g.fillInside(g.surf)
+	inside, shell := 0, 0
+	for v, s := range g.solid {
+		switch {
+		case g.surf[v]:
+			shell++
+		case s:
+			inside++
+		}
+	}
+	// A closed body a few voxels thick holds more inside voxels than a quarter of its shell.
+	if 4*inside >= shell {
+		return g, false
+	}
+	g.solid = g.hidden()
+	return g, true
+}
+
+// hidden returns the surface voxels and every voxel the surface hides from at least four of the six axis directions: the run of voxels from a grid edge to the first surface voxel along a line is seen from that direction.
+func (g *grid) hidden() []bool {
+	seen := make([]uint8, len(g.surf))
+	look := func(lines, length int, at func(line, q int) int) {
+		for line := range lines {
+			for q := 0; q < length && !g.surf[at(line, q)]; q++ {
+				seen[at(line, q)]++
+			}
+			for q := length - 1; q >= 0 && !g.surf[at(line, q)]; q-- {
+				seen[at(line, q)]++
+			}
+		}
+	}
+	look(g.ny*g.nz, g.nx, func(line, q int) int { return line*g.nx + q })
+	look(g.ny*g.nx, g.nz, func(line, q int) int { j, i := line/g.nx, line%g.nx; return g.idx(i, j, q) })
+	look(g.nz*g.nx, g.ny, func(line, q int) int { k, i := line/g.nx, line%g.nx; return g.idx(i, q, k) })
+	out := make([]bool, len(g.surf))
+	for v, n := range seen {
+		out[v] = g.surf[v] || n <= 2
+	}
+	return out
+}
+
+func bounds(m Mesh) (lo, hi [3]float64) {
+	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, p := range m.Positions {
+		for a := range 3 {
+			lo[a], hi[a] = math.Min(lo[a], p[a]), math.Max(hi[a], p[a])
+		}
+	}
+	return lo, hi
+}
+
+// rasterize marks every voxel a triangle of m overlaps, by the separating axis test.
+func (g *grid) rasterize(m Mesh) {
+	hs := g.h * (0.5 + 1e-9)
+	for _, t := range m.Triangles {
+		a, b, c := m.Positions[t[0]], m.Positions[t[1]], m.Positions[t[2]]
+		var lo, hi [3]int
+		for ax := range 3 {
+			mn := math.Min(a[ax], math.Min(b[ax], c[ax]))
+			mx := math.Max(a[ax], math.Max(b[ax], c[ax]))
+			n := [3]int{g.nx, g.ny, g.nz}[ax]
+			lo[ax] = min(max(int(math.Floor((mn-g.org[ax])/g.h)), 0), n-1)
+			hi[ax] = min(max(int(math.Floor((mx-g.org[ax])/g.h)), 0), n-1)
+		}
+		for j := lo[1]; j <= hi[1]; j++ {
+			for k := lo[2]; k <= hi[2]; k++ {
+				for i := lo[0]; i <= hi[0]; i++ {
+					v := g.idx(i, j, k)
+					if g.surf[v] {
+						continue
+					}
+					if triBoxOverlap(g.center(v), hs, a, b, c) {
+						g.surf[v] = true
+					}
+				}
+			}
+		}
+	}
+}
+
+// fillInside returns the voxels the outside cannot reach through 6-connected voxels not in wall, starting from the padding corner.
+func (g *grid) fillInside(wall []bool) []bool {
+	n := len(wall)
+	out := make([]bool, n)
+	queue := []int32{0}
+	out[0] = true
+	for len(queue) > 0 {
+		v := int(queue[len(queue)-1])
+		queue = queue[:len(queue)-1]
+		i, j, k := g.coords(v)
+		for _, d := range [6][3]int{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {
+			a, b, c := i+d[0], j+d[1], k+d[2]
+			if a < 0 || b < 0 || c < 0 || a >= g.nx || b >= g.ny || c >= g.nz {
+				continue
+			}
+			u := g.idx(a, b, c)
+			if out[u] || wall[u] {
+				continue
+			}
+			out[u] = true
+			queue = append(queue, int32(u))
+		}
+	}
+	for v := range out {
+		out[v] = !out[v]
+	}
+	return out
+}
+
+// steps26 are the 26 neighbour offsets and their lengths in voxels.
+var steps26 = func() (s [26]struct {
+	d   [3]int
+	len float64
+}) {
+	n := 0
+	for dj := -1; dj <= 1; dj++ {
+		for dk := -1; dk <= 1; dk++ {
+			for di := -1; di <= 1; di++ {
+				if di == 0 && dj == 0 && dk == 0 {
+					continue
+				}
+				s[n].d = [3]int{di, dj, dk}
+				s[n].len = math.Sqrt(float64(di*di + dj*dj + dk*dk))
+				n++
+			}
+		}
+	}
+	return s
+}()
+
+// neighbours26 calls f with each in-grid 26-neighbour of v and the step's length in voxels.
+func (g *grid) neighbours26(v int, f func(u int, l float64)) {
+	i, j, k := g.coords(v)
+	for _, s := range steps26 {
+		a, b, c := i+s.d[0], j+s.d[1], k+s.d[2]
+		if a < 0 || b < 0 || c < 0 || a >= g.nx || b >= g.ny || c >= g.nz {
+			continue
+		}
+		f(g.idx(a, b, c), s.len)
+	}
+}
+
+// components labels the 26-connected components of set from 1 and returns the labels and each component's voxel count (index 0 unused).
+func (g *grid) components(set []bool) ([]int32, []int) {
+	lab := make([]int32, len(set))
+	sizes := []int{0}
+	var stack []int32
+	for v, on := range set {
+		if !on || lab[v] != 0 {
+			continue
+		}
+		id := int32(len(sizes))
+		sizes = append(sizes, 0)
+		lab[v] = id
+		stack = append(stack[:0], int32(v))
+		for len(stack) > 0 {
+			u := int(stack[len(stack)-1])
+			stack = stack[:len(stack)-1]
+			sizes[id]++
+			g.neighbours26(u, func(w int, _ float64) {
+				if set[w] && lab[w] == 0 {
+					lab[w] = id
+					stack = append(stack, int32(w))
+				}
+			})
+		}
+	}
+	return lab, sizes
+}
+
+// distanceTransform returns, for every voxel of set, the Euclidean distance in voxels from its centre to the nearest voxel centre outside set (Felzenszwalb and Huttenlocher's separable transform), and 0 outside set.
+func (g *grid) distanceTransform(set []bool) []float64 {
+	const far = 1e20
+	d := make([]float64, len(set))
+	for v, on := range set {
+		if on {
+			d[v] = far
+		}
+	}
+	n := max(g.nx, g.ny, g.nz)
+	pass := func(lines int, at func(line, q int) int, length int) {
+		var wg sync.WaitGroup
+		workers := min(runtime.GOMAXPROCS(0), lines)
+		next := make(chan int, lines)
+		for l := range lines {
+			next <- l
+		}
+		close(next)
+		for range workers {
+			wg.Go(func() {
+				f := make([]float64, n)
+				out := make([]float64, n)
+				vs := make([]int, n)
+				zs := make([]float64, n+1)
+				for line := range next {
+					for q := range length {
+						f[q] = d[at(line, q)]
+					}
+					edt1d(f[:length], out[:length], vs, zs)
+					for q := range length {
+						d[at(line, q)] = out[q]
+					}
+				}
+			})
+		}
+		wg.Wait()
+	}
+	pass(g.ny*g.nz, func(line, q int) int { return line*g.nx + q }, g.nx)
+	pass(g.ny*g.nx, func(line, q int) int { j, i := line/g.nx, line%g.nx; return g.idx(i, j, q) }, g.nz)
+	pass(g.nz*g.nx, func(line, q int) int { k, i := line/g.nx, line%g.nx; return g.idx(i, q, k) }, g.ny)
+	for v := range d {
+		if set[v] {
+			d[v] = math.Sqrt(d[v])
+		} else {
+			d[v] = 0
+		}
+	}
+	return d
+}
+
+// edt1d is the one-dimensional squared distance transform of f into out, the lower envelope of the parabolas (q - p)² + f[p]. Every value is an integer or far, so the result does not depend on rounding.
+func edt1d(f, out []float64, v []int, z []float64) {
+	n := len(f)
+	parabola := func(q, p int) float64 {
+		return ((f[q] + float64(q*q)) - (f[p] + float64(p*p))) / float64(2*q-2*p)
+	}
+	k := 0
+	v[0] = 0
+	z[0], z[1] = math.Inf(-1), math.Inf(1)
+	for q := 1; q < n; q++ {
+		s := parabola(q, v[k])
+		// z[0] is -Inf, so k never drops below 0.
+		for s <= z[k] {
+			k--
+			s = parabola(q, v[k])
+		}
+		k++
+		v[k] = q
+		z[k], z[k+1] = s, math.Inf(1)
+	}
+	k = 0
+	for q := range n {
+		for z[k+1] < float64(q) {
+			k++
+		}
+		p := v[k]
+		out[q] = float64((q-p)*(q-p)) + f[p]
+	}
+}
+
+// triBoxOverlap reports whether triangle abc overlaps the axis-aligned cube centred at c0 with half-size hs (Akenine-Möller's separating axis test). Products are rounded on their own so the result does not depend on whether the compiler fuses multiply-adds.
+func triBoxOverlap(c0 [3]float64, hs float64, a, b, c [3]float64) bool {
+	v0, v1, v2 := sub(a, c0), sub(b, c0), sub(c, c0)
+	for ax := range 3 {
+		if math.Min(v0[ax], math.Min(v1[ax], v2[ax])) > hs || math.Max(v0[ax], math.Max(v1[ax], v2[ax])) < -hs {
+			return false
+		}
+	}
+	e := [3][3]float64{sub(v1, v0), sub(v2, v1), sub(v0, v2)}
+	for _, ed := range e {
+		for _, axis := range [3][3]float64{{0, -ed[2], ed[1]}, {ed[2], 0, -ed[0]}, {-ed[1], ed[0], 0}} {
+			if separated(axis, v0, v1, v2, hs) {
+				return false
+			}
+		}
+	}
+	return !separated(cross(e[0], e[1]), v0, v1, v2, hs)
+}
+
+// separated reports whether axis separates the triangle v0v1v2 from the cube of half-size hs at the origin.
+func separated(axis, v0, v1, v2 [3]float64, hs float64) bool {
+	p0, p1, p2 := dot(axis, v0), dot(axis, v1), dot(axis, v2)
+	r := float64(hs * (math.Abs(axis[0]) + math.Abs(axis[1]) + math.Abs(axis[2])))
+	return math.Min(p0, math.Min(p1, p2)) > r || math.Max(p0, math.Max(p1, p2)) < -r
+}
+
+func sub(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+func add(a, b [3]float64) [3]float64 { return [3]float64{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
+func scale(a [3]float64, s float64) [3]float64 {
+	return [3]float64{float64(a[0] * s), float64(a[1] * s), float64(a[2] * s)}
+}
+func dot(a, b [3]float64) float64 {
+	return float64(a[0]*b[0]) + float64(a[1]*b[1]) + float64(a[2]*b[2])
+}
+func cross(a, b [3]float64) [3]float64 {
+	return [3]float64{float64(a[1]*b[2]) - float64(a[2]*b[1]), float64(a[2]*b[0]) - float64(a[0]*b[2]), float64(a[0]*b[1]) - float64(a[1]*b[0])}
+}
+func length(a [3]float64) float64                { return math.Sqrt(dot(a, a)) }
+func lerp(a, b [3]float64, t float64) [3]float64 { return add(a, scale(sub(b, a), t)) }
+
+// segmentDist is the distance from p to the segment ab.
+func segmentDist(p, a, b [3]float64) float64 {
+	ab, ap := sub(b, a), sub(p, a)
+	t := 0.0
+	if l2 := dot(ab, ab); l2 > 1e-24 {
+		t = math.Min(math.Max(dot(ap, ab)/l2, 0), 1)
+	}
+	return length(sub(ap, scale(ab, t)))
+}
