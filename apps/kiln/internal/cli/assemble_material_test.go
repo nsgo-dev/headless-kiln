@@ -16,7 +16,8 @@ type glbSummary struct {
 	} `json:"materials"`
 	Meshes []struct {
 		Primitives []struct {
-			Material int `json:"material"`
+			Material   int            `json:"material"`
+			Attributes map[string]int `json:"attributes"`
 		} `json:"primitives"`
 	} `json:"meshes"`
 	Nodes []struct {
@@ -129,7 +130,7 @@ func TestCADKeepsMaterialNames(t *testing.T) {
 	}
 }
 
-// TestAssembleMergesByMaterial checks that an assembly shares identical materials across parts under their source names, merges a cad part's static sub-parts into one primitive per material on the part's node, keeps a sub-part a later part attaches to, and keeps every node with mergeByMaterial: false.
+// TestAssembleMergesByMaterial checks that an assembly shares identical materials across parts under their source names, merges a cad part's static sub-parts into one primitive per material on the part's node, keeps a sub-part a later part attaches to, gives every primitive UVs, and keeps every node with mergeByMaterial: false.
 func TestAssembleMergesByMaterial(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{"fittings.cad.yaml": materialMergeCAD, "rivet.cad.yaml": materialMergeRivetCAD} {
@@ -165,6 +166,14 @@ parts:
 	// fittings: brass (ring and stud) and leather; rivet: its one sub-part stays as it is.
 	if p := merged.primitives(); p != 3 {
 		t.Errorf("merged primitives = %d, want 3", p)
+	}
+	// cad parts carry UVs, so the assembly passes check -require-uv.
+	for _, m := range merged.Meshes {
+		for _, p := range m.Primitives {
+			if _, ok := p.Attributes["TEXCOORD_0"]; !ok {
+				t.Errorf("merged primitive %v has no TEXCOORD_0", p.Attributes)
+			}
+		}
 	}
 	for _, sub := range []string{"ring", "stud", "strap"} {
 		if merged.hasNode(sub) {

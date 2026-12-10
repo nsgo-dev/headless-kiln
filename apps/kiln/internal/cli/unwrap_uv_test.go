@@ -13,7 +13,7 @@ import (
 // pinCAD is a cylinder of radius r and height 4r in units u.
 const pinCAD = "version: 1\nunits: %s\nparts:\n  - name: pin\n    primitive: cylinder\n    radius: %s\n    height: %s\n    segments: 24\n"
 
-// TestUnwrapUVFillsSquareAtAnyScale checks that kiln cad -unwrap-uv and kiln mesh -unwrap-uv fill the UV square with charts that do not overlap, both for a 10 mm pin, which a fixed texel density per metre packed into a corner, and for a 1 m post, and that -uv-size needs -unwrap-uv and a power of two.
+// TestUnwrapUVFillsSquareAtAnyScale checks that kiln cad, which unwraps its .glb output by default, and kiln mesh -unwrap-uv fill the UV square with charts that do not overlap, both for a 10 mm pin, which a fixed texel density per metre packed into a corner, and for a 1 m post, and that -uv-size needs a power of two, and -unwrap-uv for a format without UVs.
 func TestUnwrapUVFillsSquareAtAnyScale(t *testing.T) {
 	dir := t.TempDir()
 	for _, tc := range []struct{ name, units, r, h string }{
@@ -24,7 +24,7 @@ func TestUnwrapUVFillsSquareAtAnyScale(t *testing.T) {
 			src := filepath.Join(dir, tc.name+".cad.yaml")
 			writeFile(t, src, fmt.Sprintf(pinCAD, tc.units, tc.r, tc.h))
 			glb := filepath.Join(dir, tc.name+".glb")
-			code, stdout, stderr := runApp(t, nil, "cad", src, "-unwrap-uv", "-o", glb, "-json")
+			code, stdout, stderr := runApp(t, nil, "cad", src, "-o", glb, "-json")
 			if code != ExitOK {
 				t.Fatalf("kiln cad: exit %d: %s\n%s", code, stdout, stderr)
 			}
@@ -51,9 +51,17 @@ func TestUnwrapUVFillsSquareAtAnyScale(t *testing.T) {
 	}
 
 	src := filepath.Join(dir, "mm.cad.yaml")
-	for _, args := range [][]string{{"-uv-size", "512"}, {"-unwrap-uv", "-uv-size", "100"}, {"-unwrap-uv", "-uv-size", "8192"}} {
-		if code, _, _ := runApp(t, nil, append(append([]string{"cad", src, "-o", filepath.Join(dir, "x.glb")}, args...), "-json")...); code != ExitUsage {
-			t.Errorf("kiln cad %v: exit %d, want %d", args, code, ExitUsage)
+	// .glb output always unwraps, so -uv-size alone needs -unwrap-uv only for a format without UVs.
+	for _, tc := range []struct {
+		out  string
+		args []string
+	}{
+		{"x.stl", []string{"-uv-size", "512"}},
+		{"x.glb", []string{"-unwrap-uv", "-uv-size", "100"}},
+		{"x.glb", []string{"-uv-size", "8192"}},
+	} {
+		if code, _, _ := runApp(t, nil, append(append([]string{"cad", src, "-o", filepath.Join(dir, tc.out)}, tc.args...), "-json")...); code != ExitUsage {
+			t.Errorf("kiln cad -o %s %v: exit %d, want %d", tc.out, tc.args, code, ExitUsage)
 		}
 	}
 }
