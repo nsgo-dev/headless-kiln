@@ -11,6 +11,8 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // BakeMapSet selects which texture maps BakeMaps bakes onto the low-poly UV atlas.
@@ -22,6 +24,8 @@ type BakeMapSet struct {
 	Height       bool
 	BaseColor    bool
 	ORM          bool
+	Emissive     bool
+	Opacity      bool
 }
 
 // DefaultBakeMaps is the default map set baked by kiln bakemaps: tangent-space normal, AO, packed ORM, and base color.
@@ -41,9 +45,11 @@ var AllBakeMaps = BakeMapSet{
 	Height:       true,
 	BaseColor:    true,
 	ORM:          true,
+	Emissive:     true,
+	Opacity:      true,
 }
 
-// ParseBakeMaps parses a comma-separated list of map names (normal, object-normal, ao, curvature, height, basecolor, orm, or all).
+// ParseBakeMaps parses a comma-separated list of map names (normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all).
 // An empty specification returns DefaultBakeMaps.
 func ParseBakeMaps(spec string) (BakeMapSet, error) {
 	spec = strings.TrimSpace(spec)
@@ -75,8 +81,12 @@ func ParseBakeMaps(spec string) (BakeMapSet, error) {
 			set.BaseColor = true
 		case "orm":
 			set.ORM = true
+		case "emissive", "emission":
+			set.Emissive = true
+		case "opacity", "alpha":
+			set.Opacity = true
 		default:
-			return BakeMapSet{}, fmt.Errorf("unknown bake map %q (valid: normal, object-normal, ao, curvature, height, basecolor, orm, all)", raw)
+			return BakeMapSet{}, fmt.Errorf("unknown bake map %q (valid: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, all)", raw)
 		}
 	}
 	if !anySet {
@@ -109,12 +119,18 @@ func (s BakeMapSet) Names() []string {
 	if s.ORM {
 		out = append(out, "orm")
 	}
+	if s.Emissive {
+		out = append(out, "emissive")
+	}
+	if s.Opacity {
+		out = append(out, "opacity")
+	}
 	return out
 }
 
 // Any reports whether at least one map is enabled.
 func (s BakeMapSet) Any() bool {
-	return s.Normal || s.ObjectNormal || s.AO || s.Curvature || s.Height || s.BaseColor || s.ORM
+	return s.Normal || s.ObjectNormal || s.AO || s.Curvature || s.Height || s.BaseColor || s.ORM || s.Emissive || s.Opacity
 }
 
 // BakeMapsOptions configures BakeMaps.
@@ -123,6 +139,8 @@ type BakeMapsOptions struct {
 	Size int
 	// Maps selects which PBR maps to bake (zero value uses DefaultBakeMaps).
 	Maps BakeMapSet
+	// AutoMaps adds the emissive map when a high-poly material gives off light and the opacity map when one draws its alpha, for a caller that left the map set at its default; otherwise such an input Maps leaves out is reported.
+	AutoMaps bool
 	// AA is the anti-aliasing sample count per texel: 1, 2, or 4 (default 1).
 	AA int
 	// CageOffset is the outward ray origin offset along smoothed low-poly normals in metres (<= 0 auto-computes 2% of high-poly bounding-box diagonal).
@@ -153,6 +171,8 @@ type BakeMapsResult struct {
 	MaxRayDist    float64                 `json:"maxRayDist"`
 	MeanAO        float64                 `json:"meanAO,omitempty"`
 	Images        map[string]*image.NRGBA `json:"-"`
+	// Diagnostics lists the high-poly inputs the baked maps and the low-poly material cannot carry.
+	Diagnostics []diag.Diagnostic `json:"-"`
 }
 
 // IsValidBakeSize reports whether size is a power of two between 64 and 2048 inclusive.
@@ -193,25 +213,36 @@ func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decim
 		name = "baked"
 	}
 	var merged render3d.Mesh
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range high.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
-		world := d.Node.WorldMatrix()
-		nMat, hasNMat := worldNormalMatrix(world)
 		for pi := range d.Parts {
 			m := &d.Parts[pi].Mesh
 			nVerts := len(m.Positions)
 			if nVerts == 0 {
 				continue
 			}
+			// Merge at rest, where the bake's BVH places the high-poly parts, so a skinned part lands where its joints put it.
+			pl := newBakePlacement(d, &d.Parts[pi], jms)
+			var nMatShared [9]float64
+			var hasNMatShared bool
+			if pl.perVtx == nil {
+				nMatShared, hasNMatShared = worldNormalMatrix(pl.world)
+			}
 			base := uint32(len(merged.Positions))
 			hasNorm := len(m.Normals) == nVerts
 			for i, p := range m.Positions {
-				merged.Positions = append(merged.Positions, world.TransformPoint(p))
+				mi := pl.at(i)
+				merged.Positions = append(merged.Positions, mi.TransformPoint(p))
 				var n math3d.Vec3
 				if hasNorm {
 					nv := [3]float64{float64(m.Normals[i].X), float64(m.Normals[i].Y), float64(m.Normals[i].Z)}
+					nMat, hasNMat := nMatShared, hasNMatShared
+					if pl.perVtx != nil {
+						nMat, hasNMat = worldNormalMatrix(mi)
+					}
 					if hasNMat {
 						nv = mulMat3Vec(nMat, nv)
 					}
@@ -285,6 +316,95 @@ func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decim
 	return &Scene{Path: name + ".glb", Built: b}, rep, nil
 }
 
+// TransferBakeSkin binds the merged low-poly mesh of low (BuildAutoLowPoly's output, baked at rest) to the skin the visible parts of high deform with, giving each vertex the joints and weights of the nearest skinned high-poly triangle at rest, as an assembly part's transferSkinFrom does. It returns a scene that draws only low's mesh but keeps high's node tree and models, so an export carries the joints, their inverse bind matrices and the models' animations. It returns nil and no error when no visible part of high is skinned, and an error when they deform with more than one skin, since one merged mesh binds one skin.
+func TransferBakeSkin(high, low *scenemodel.Built) (*scenemodel.Built, error) {
+	if high == nil || low == nil {
+		return nil, errors.New("bakemaps: both high-poly and low-poly scenes are required")
+	}
+	var visible []*scenemodel.Drawable
+	var skins []*scenemodel.Skin
+	seen := map[*scenemodel.Skin]bool{}
+	for _, d := range high.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		visible = append(visible, d)
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if partSkinned(d, p) && skinLengthsMatch(p) && len(d.Skin.Joints) > 0 && !seen[d.Skin] {
+				seen[d.Skin] = true
+				skins = append(skins, d.Skin)
+			}
+		}
+	}
+	switch {
+	case len(skins) == 0:
+		return nil, nil
+	case len(skins) > 1:
+		return nil, fmt.Errorf("the high-poly input deforms with %d skins, but the merged low-poly mesh can bind only one", len(skins))
+	}
+	skin := skins[0]
+	surf := buildGarmentSurfaceBVH(visible)
+	if !surf.hasSkin {
+		return nil, errors.New("the high-poly input's skinned parts have no triangles to take joint weights from")
+	}
+	root := skin.Joints[0]
+	if root == nil {
+		return nil, fmt.Errorf("skin %q joint 0 has no node", skin.Name)
+	}
+	// The mesh joins the layer that holds the skeleton, where an export finds it; a scene without layers takes the skeleton's top node.
+	layers := map[*scene3d.Node]bool{}
+	for _, ln := range high.Layers {
+		layers[ln] = true
+	}
+	for !layers[root] && root.Parent() != nil {
+		root = root.Parent()
+	}
+	// Keep the baked mesh's node name apart from the high-poly nodes it now sits among.
+	names := map[string]bool{}
+	var collect func(n *scene3d.Node)
+	collect = func(n *scene3d.Node) {
+		names[n.Name] = true
+		for _, c := range n.Children() {
+			collect(c)
+		}
+	}
+	collect(root)
+	for _, d := range low.Drawables {
+		if d != nil && d.Node != nil && names[d.Node.Name] {
+			d.Node.Name += "_baked"
+		}
+	}
+	if err := transferSkinToDrawables(root, low.Drawables, skin, surf); err != nil {
+		return nil, err
+	}
+	// The baked normal map was encoded against tangents in rest world space; regenerate them from the bind-space mesh the renderer skins back to rest.
+	for _, d := range low.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if p.Material.NormalTexture != nil && len(p.Mesh.UVs) == len(p.Mesh.Positions) {
+				if err := gltfTangents(&p.Mesh); err != nil {
+					return nil, fmt.Errorf("bakemaps: skinned low-poly tangents: %w", err)
+				}
+			}
+		}
+	}
+	out := &scenemodel.Built{
+		Nodes3D:   high.Nodes3D,
+		Drawables: low.Drawables,
+		Models:    high.Models,
+		Meshes:    low.Meshes,
+		Materials: low.Materials,
+	}
+	if skin.WorldSpace {
+		out.Skins = []*scenemodel.Skin{skin}
+	}
+	return out, nil
+}
+
 // BakeMaps projects high-poly geometry, normals, materials, AO, curvature, and height onto low's UV atlas,
 // binds the baked PBR maps onto low's visible parts, and returns the baking statistics and images.
 func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult, error) {
@@ -321,6 +441,33 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if len(bvh.tris) == 0 {
 		return BakeMapsResult{}, errors.New("bakemaps: high-poly scene has no visible triangles")
 	}
+	diags := bvh.diags
+	lowMat := bakeLowMaterial(bvh.mats)
+	if lowMat.emissive && !opts.Maps.Emissive {
+		if opts.AutoMaps {
+			opts.Maps.Emissive = true
+		} else {
+			diags = append(diags, bakeMapMissing("emissive", "light the high-poly material gives off"))
+		}
+	}
+	if lowMat.alphaMode != render3d.AlphaOpaque || lowMat.alphaHash {
+		if !opts.Maps.Opacity {
+			if opts.AutoMaps {
+				opts.Maps.Opacity = true
+			} else {
+				diags = append(diags, bakeMapMissing("opacity", "base color alpha of the high-poly material"))
+			}
+		}
+		if opts.Maps.Opacity && !opts.Maps.BaseColor {
+			diags = append(diags, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeBakeInputIgnored,
+				Stage:    diag.StageBake,
+				Message:  "the opacity map is written on its own, but the low-poly material draws alpha only from a base color map, so it stays opaque",
+				Fix:      "add basecolor to -maps",
+			})
+		}
+	}
 
 	// Collect all visible low-poly parts and prepare normals + glTF tangents.
 	type lowPartRef struct {
@@ -335,13 +482,11 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	var lowWorlds []math3d.Mat4
 	lowTris := 0
 
+	lowJMs := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, d := range low.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
-		world := d.Node.WorldMatrix()
-		nMat, hasNM := worldNormalMatrix(world)
-		detNeg := mat4LinearDet(world) < 0
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			n := len(p.Mesh.Positions)
@@ -359,14 +504,23 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					return BakeMapsResult{}, fmt.Errorf("bakemaps: low-poly %s part %d tangents: %w", d.Object, pi, err)
 				}
 			}
+			// A skinned part is baked where its joints put it at rest, from a rest-pose copy of its mesh, while the maps and tangents stay on its bind-space mesh, which the renderer skins back to that pose.
+			pl := newBakePlacement(d, p, lowJMs)
+			mesh := p.Mesh
+			world := pl.world
+			if pl.perVtx != nil {
+				mesh = restPoseMesh(p.Mesh, pl.perVtx)
+				world = math3d.Mat4Identity()
+			}
+			nMat, hasNM := worldNormalMatrix(world)
 			lowParts = append(lowParts, lowPartRef{
 				part:   p,
 				world:  world,
 				nMat:   nMat,
 				hasNM:  hasNM,
-				detNeg: detNeg,
+				detNeg: mat4LinearDet(world) < 0,
 			})
-			lowMeshes = append(lowMeshes, p.Mesh)
+			lowMeshes = append(lowMeshes, mesh)
 			lowWorlds = append(lowWorlds, world)
 			if len(p.Mesh.Indices) >= 3 {
 				lowTris += len(p.Mesh.Indices) / 3
@@ -379,23 +533,23 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		return BakeMapsResult{}, errors.New("bakemaps: low-poly scene has no visible parts")
 	}
 
-	diag := max(bvh.diag, 1e-4)
+	diagLen := max(bvh.diag, 1e-4)
 	cageOffset := opts.CageOffset
 	if cageOffset <= 0 {
-		cageOffset = 0.02 * diag
+		cageOffset = 0.02 * diagLen
 	}
 	maxRayDist := opts.MaxRayDist
 	if maxRayDist <= 0 {
-		maxRayDist = max(2.0*cageOffset, 0.05*diag)
+		maxRayDist = max(2.0*cageOffset, 0.05*diagLen)
 	}
 	aoDist := opts.AODistance
 	if aoDist <= 0 {
-		aoDist = 0.15 * diag
+		aoDist = 0.15 * diagLen
 	}
-	aoEps := max(1e-5*diag, 1e-6)
+	aoEps := max(1e-5*diagLen, 1e-6)
 	heightRange := max(cageOffset, maxRayDist)
 
-	cageNormals := computeSmoothedCageNormals(lowMeshes, lowWorlds, diag)
+	cageNormals := computeSmoothedCageNormals(lowMeshes, lowWorlds, diagLen)
 	size := opts.Size
 	owner, tris := rasterizeAtlas(size, lowMeshes)
 
@@ -406,8 +560,11 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	needObjNormal := opts.Maps.ObjectNormal
 	needCurv := opts.Maps.Curvature
 	needHeight := opts.Maps.Height
+	needEmissive := opts.Maps.Emissive
+	needOpacity := opts.Maps.Opacity
+	needShade := needBaseColor || needORM || needAO || needNormal || needObjNormal || needEmissive || needOpacity
 
-	var normalBuf, objNormalBuf, aoBuf, curvBuf, heightBuf, baseBuf, ormBuf []float32
+	var normalBuf, objNormalBuf, aoBuf, curvBuf, heightBuf, baseBuf, ormBuf, emissiveBuf, opacityBuf []float32
 	if needNormal {
 		normalBuf = make([]float32, size*size*3)
 	}
@@ -428,6 +585,12 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	}
 	if needORM {
 		ormBuf = make([]float32, size*size*3)
+	}
+	if needEmissive {
+		emissiveBuf = make([]float32, size*size*3)
+	}
+	if needOpacity {
+		opacityBuf = make([]float32, size*size*3)
 	}
 
 	aaOffsets := bakeAAOffsets(opts.AA)
@@ -460,8 +623,8 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				px, py, area = atlasTriUV(fs, m, t)
 			}
 
-			var tsNrmSum, osNrmSum, baseSum [3]float64
-			var aoSum, roughSum, metalSum, curvSum, heightSum float64
+			var tsNrmSum, osNrmSum, baseSum, emissiveSum [3]float64
+			var aoSum, roughSum, metalSum, curvSum, heightSum, opacitySum float64
 			sampleCount := 0
 			texelMissed := true
 
@@ -552,6 +715,10 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					nh = tri.fn
 				}
 
+				var hs bakeHitSample
+				if needShade {
+					hs = bvh.shade(tri, w0, hit.u, hit.v, nh)
+				}
 				if needNormal {
 					tanW := mulLinearMat4Vec(lp.world, tanL)
 					tt := unit3(sub3(tanW, scale3(nrmW, dot3(nrmW, tanW))))
@@ -563,17 +730,17 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					if signW < 0 {
 						bt = scale3(bt, -1)
 					}
-					tsNrmSum[0] += dot3(nh, tt)
-					tsNrmSum[1] += dot3(nh, bt)
-					tsNrmSum[2] += dot3(nh, nrmW)
+					tsNrmSum[0] += dot3(hs.normal, tt)
+					tsNrmSum[1] += dot3(hs.normal, bt)
+					tsNrmSum[2] += dot3(hs.normal, nrmW)
 				}
 				if needObjNormal {
-					osNrmSum[0] += nh[0]
-					osNrmSum[1] += nh[1]
-					osNrmSum[2] += nh[2]
+					osNrmSum[0] += hs.normal[0]
+					osNrmSum[1] += hs.normal[1]
+					osNrmSum[2] += hs.normal[2]
 				}
 				if needAO {
-					aoSum += traceHitAO(bvh, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si)
+					aoSum += traceHitAO(bvh, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
 				}
 				if needCurv {
 					c := w0*tri.curv[0] + hit.u*tri.curv[1] + hit.v*tri.curv[2]
@@ -583,48 +750,22 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					h := clampF64(0.5+0.5*(signedDist/heightRange), 0, 1)
 					heightSum += h
 				}
-				if needBaseColor || needORM {
-					mat := &bvh.mats[tri.matIdx]
-					var hu, hv float64
-					if tri.hasUV {
-						hu = w0*tri.uv0[0] + hit.u*tri.uv1[0] + hit.v*tri.uv2[0]
-						hv = w0*tri.uv0[1] + hit.u*tri.uv1[1] + hit.v*tri.uv2[1]
-						hu, hv = mat.transformUV(hu, hv)
-					}
-					if needBaseColor {
-						col := mat.baseColor
-						if mat.baseColorTex != nil && tri.hasUV {
-							s := mat.baseColorTex.sampleBilinear(hu, hv, true)
-							col[0] *= s[0]
-							col[1] *= s[1]
-							col[2] *= s[2]
-						}
-						if tri.hasColor {
-							vc0 := w0*tri.c0[0] + hit.u*tri.c1[0] + hit.v*tri.c2[0]
-							vc1 := w0*tri.c0[1] + hit.u*tri.c1[1] + hit.v*tri.c2[1]
-							vc2 := w0*tri.c0[2] + hit.u*tri.c1[2] + hit.v*tri.c2[2]
-							col[0] *= vc0
-							col[1] *= vc1
-							col[2] *= vc2
-						}
-						baseSum[0] += clampF64(col[0], 0, 1)
-						baseSum[1] += clampF64(col[1], 0, 1)
-						baseSum[2] += clampF64(col[2], 0, 1)
-					}
-					if needORM {
-						rVal := mat.roughness
-						mVal := mat.metallic
-						if mat.metallicRoughnessTex != nil && tri.hasUV {
-							s := mat.metallicRoughnessTex.sampleBilinear(hu, hv, false)
-							rVal *= s[1] // G = roughness
-							mVal *= s[2] // B = metallic
-						} else if mat.roughnessTex != nil && tri.hasUV {
-							s := mat.roughnessTex.sampleBilinear(hu, hv, false)
-							rVal *= s[1]
-						}
-						roughSum += clampF64(rVal, 0, 1)
-						metalSum += clampF64(mVal, 0, 1)
-					}
+				if needBaseColor {
+					baseSum[0] += hs.base[0]
+					baseSum[1] += hs.base[1]
+					baseSum[2] += hs.base[2]
+				}
+				if needORM {
+					roughSum += hs.rough
+					metalSum += hs.metal
+				}
+				if needEmissive {
+					emissiveSum[0] += hs.emissive[0]
+					emissiveSum[1] += hs.emissive[1]
+					emissiveSum[2] += hs.emissive[2]
+				}
+				if needOpacity {
+					opacitySum += hs.alpha
 				}
 				sampleCount++
 			}
@@ -674,6 +815,15 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				ormBuf[3*o] = aoVal
 				ormBuf[3*o+1] = float32(roughSum * invS)
 				ormBuf[3*o+2] = float32(metalSum * invS)
+			}
+			if needEmissive {
+				emissiveBuf[3*o] = float32(emissiveSum[0] * invS)
+				emissiveBuf[3*o+1] = float32(emissiveSum[1] * invS)
+				emissiveBuf[3*o+2] = float32(emissiveSum[2] * invS)
+			}
+			if needOpacity {
+				a := float32(opacitySum * invS)
+				opacityBuf[3*o], opacityBuf[3*o+1], opacityBuf[3*o+2] = a, a, a
 			}
 		}
 	})
@@ -743,8 +893,19 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if needHeight {
 		images["height"] = finishLinearAtlas(size, heightBuf, owner, [3]float64{0.5, 0.5, 0.5})
 	}
+	var opacityImg *image.NRGBA
+	if needOpacity {
+		opacityImg = finishLinearAtlas(size, opacityBuf, owner, [3]float64{1, 1, 1})
+		images["opacity"] = opacityImg
+	}
 	if needBaseColor {
 		baseImg, _ := finishAtlas(size, baseBuf, owner)
+		if opacityImg != nil {
+			// glTF reads alpha from the base color map's alpha channel.
+			for o := range size * size {
+				baseImg.Pix[4*o+3] = opacityImg.Pix[4*o]
+			}
+		}
 		images["basecolor"] = baseImg
 		baseTex := &scenemodel.Texture{
 			Name:    opts.Name + "_baseColor",
@@ -757,6 +918,16 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 			lp.part.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 			lp.part.VertexColors = nil
 			lp.part.Mesh.Colors = nil
+			if opacityImg != nil {
+				lp.part.Material.AlphaMode = lowMat.alphaMode
+				lp.part.Material.AlphaCutoff = float32(lowMat.alphaCutoff)
+				lp.part.Material.AlphaHash = lowMat.alphaHash
+			}
+		}
+	}
+	if lowMat.doubleSided {
+		for _, lp := range lowParts {
+			lp.part.Material.DoubleSided = true
 		}
 	}
 	if needORM {
@@ -778,6 +949,23 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		}
 	}
 
+	if needEmissive {
+		emissiveImg, factor := finishEmissiveAtlas(size, emissiveBuf, owner)
+		images["emissive"] = emissiveImg
+		if factor > 0 {
+			emTex := &scenemodel.Texture{
+				Name:    opts.Name + "_emissive",
+				Image:   emissiveImg,
+				Sampler: render3d.SamplerLinearClamp(),
+				Mipmaps: true,
+			}
+			for _, lp := range lowParts {
+				lp.part.Material.EmissiveTexture = emTex
+				lp.part.Material.Emissive = math3d.Vec3{X: factor, Y: factor, Z: factor}
+			}
+		}
+	}
+
 	res := BakeMapsResult{
 		HighTriangles: len(bvh.tris),
 		LowTriangles:  lowTris,
@@ -790,11 +978,116 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		CageOffset:    math.Round(cageOffset*1e6) / 1e6,
 		MaxRayDist:    math.Round(maxRayDist*1e6) / 1e6,
 		Images:        images,
+		Diagnostics:   diags,
 	}
 	if needAO && covered > 0 {
 		res.MeanAO = math.Round((sumAO/float64(covered))*1e4) / 1e4
 	}
 	return res, nil
+}
+
+// bakeLowMaterialInputs is what the low-poly material takes from all the high-poly materials together.
+type bakeLowMaterialInputs struct {
+	emissive    bool
+	alphaMode   render3d.AlphaMode
+	alphaCutoff float64
+	alphaHash   bool
+	doubleSided bool
+}
+
+// bakeLowMaterial merges the high-poly materials into the one alpha mode, emission and sidedness the low-poly material can have: blending if any material blends, else a cutout at the first cutout material's cutoff, alpha hashing if any material hashes, and double-sided if any is.
+func bakeLowMaterial(mats []bakeMaterial) bakeLowMaterialInputs {
+	var out bakeLowMaterialInputs
+	cutoffSet := false
+	for i := range mats {
+		m := &mats[i]
+		out.emissive = out.emissive || m.hasEmissive()
+		out.alphaHash = out.alphaHash || m.alphaHash
+		out.doubleSided = out.doubleSided || m.doubleSided
+		switch m.alphaMode {
+		case render3d.AlphaBlend:
+			out.alphaMode = render3d.AlphaBlend
+		case render3d.AlphaMask:
+			if out.alphaMode == render3d.AlphaOpaque {
+				out.alphaMode = render3d.AlphaMask
+			}
+			if !cutoffSet {
+				out.alphaCutoff = m.alphaCutoff
+				cutoffSet = true
+			}
+		}
+	}
+	if out.alphaMode == render3d.AlphaBlend {
+		out.alphaHash = false
+	}
+	return out
+}
+
+// bakeMapMissing reports a high-poly input an explicit map set leaves out.
+func bakeMapMissing(name, what string) diag.Diagnostic {
+	return diag.Diagnostic{
+		Severity: diag.Warning,
+		Code:     diag.CodeBakeInputIgnored,
+		Stage:    diag.StageBake,
+		Message:  fmt.Sprintf("-maps has no %s map, so the baked maps leave out the %s", name, what),
+		Fix:      fmt.Sprintf("add %s to -maps, or leave -maps at its default", name),
+	}
+}
+
+// finishEmissiveAtlas encodes the linear emission in lin as an sRGB atlas and returns the emissive factor that restores it: a texture holds at most 1, so emission brighter than that is scaled into the texture and the factor carries the scale. The factor is 0 when nothing in the atlas gives off light.
+func finishEmissiveAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, float32) {
+	var peak float32
+	for o, own := range owner {
+		if own == atlasUncovered {
+			continue
+		}
+		peak = max(peak, lin[3*o], lin[3*o+1], lin[3*o+2])
+	}
+	factor := float32(1)
+	if peak > 1 {
+		factor = peak
+		inv := 1 / peak
+		for i := range lin {
+			lin[i] *= inv
+		}
+	}
+	img, _ := finishAtlas(size, lin, owner)
+	if peak <= 0 {
+		return img, 0
+	}
+	return img, factor
+}
+
+// restPoseMesh returns a copy of m with every vertex mapped by its rest matrix mats[i]: positions, normals by the inverse transpose, and tangents by the linear part with the handedness flipped where the matrix mirrors, as the renderer skins them.
+func restPoseMesh(m render3d.Mesh, mats []math3d.Mat4) render3d.Mesh {
+	out := render3d.Mesh{UVs: m.UVs, Indices: m.Indices}
+	out.Positions = make([]math3d.Vec3, len(m.Positions))
+	for i, p := range m.Positions {
+		out.Positions[i] = mats[i].TransformPoint(p)
+	}
+	if len(m.Normals) == len(m.Positions) {
+		out.Normals = make([]math3d.Vec3, len(m.Normals))
+		for i, n := range m.Normals {
+			v := [3]float64{float64(n.X), float64(n.Y), float64(n.Z)}
+			if nm, ok := worldNormalMatrix(mats[i]); ok {
+				v = mulMat3Vec(nm, v)
+			}
+			v = unit3(v)
+			out.Normals[i] = math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+		}
+	}
+	if len(m.Tangents) == len(m.Positions) {
+		out.Tangents = make([]math3d.Vec4, len(m.Tangents))
+		for i, t := range m.Tangents {
+			v := mulLinearMat4Vec(mats[i], [3]float64{float64(t.X), float64(t.Y), float64(t.Z)})
+			w := t.W
+			if mat4LinearDet(mats[i]) < 0 {
+				w = -w
+			}
+			out.Tangents[i] = math3d.Vec4{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2]), W: w}
+		}
+	}
+	return out
 }
 
 // finishNormalAtlas dilates lin (3-component unit vectors in [-1, 1]) by 4 texels and encodes to NRGBA with neutral (128, 128, 255) fill.

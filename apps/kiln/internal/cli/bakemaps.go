@@ -24,7 +24,7 @@ import (
 var bakemapsCommand = &command{
 	name:    "bakemaps",
 	args:    "<high-poly-file>",
-	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor and packed ORM PBR maps embedded in .glb",
+	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb",
 	define:  defineBakemaps,
 }
 
@@ -127,7 +127,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
 	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..2048)")
-	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, ao, curvature, height, basecolor, orm, or all")
+	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
 	fs.Float64Var(&maxRayDist, "max-ray-dist", 0, "maximum inward ray distance beyond the low-poly surface in `metres` (0 auto-computes from cage offset and diagonal)")
@@ -289,6 +289,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		var lowSc *scene.Scene
+		var packedSize int // the atlas size an auto-unwrap packed the charts for
 		if lowPath != "" {
 			var lowDS []diag.Diagnostic
 			lowSc, lowDS, _, err = loadBakeInput(lowPath)
@@ -314,10 +315,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if effTarget == 0 && decimate == 0 && highTris > 4000 {
 				effTarget = 4000
 			}
-			lowSc, _, err = scene.BuildAutoLowPoly(highSc.Built, sanitizeFilePart(stem), effTarget, float32(decimate), texSize)
+			var rep scene.MeshProcessReport
+			lowSc, rep, err = scene.BuildAutoLowPoly(highSc.Built, sanitizeFilePart(stem), effTarget, float32(decimate), texSize)
 			if err != nil {
 				return err
 			}
+			packedSize = rep.UVAtlasSize
 		}
 
 		if procOpts != nil {
@@ -332,6 +335,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		bakeRes, err := scene.BakeMaps(highSc.Built, lowSc.Built, scene.BakeMapsOptions{
 			Size:       texSize,
 			Maps:       mapSet,
+			AutoMaps:   !set["maps"],
 			AA:         aa,
 			CageOffset: cageOffset,
 			MaxRayDist: maxRayDist,
@@ -351,6 +355,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if perr != nil {
 				return perr
 			}
+			// The procedural base color replaces the baked one, so it takes over the baked alpha the low-poly material's alpha mode reads.
+			if op := bakeRes.Images["opacity"]; op != nil && procRes.BaseColor != nil && procRes.BaseColor.Bounds() == op.Bounds() {
+				for o := 0; o < len(op.Pix); o += 4 {
+					procRes.BaseColor.Pix[o+3] = op.Pix[o]
+				}
+			}
 			if err := scene.ApplyProcTexToBuilt(lowSc.Built, procRes, sanitizeFilePart(stem), false); err != nil {
 				return err
 			}
@@ -358,6 +368,65 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			bakeRes.Images["normal"] = procRes.Normal
 			bakeRes.Images["orm"] = procRes.ORM
 			doc.MaterialPreset = string(procRes.Preset)
+		}
+		doc.Diagnostics = append(doc.Diagnostics, bakeRes.Diagnostics...)
+
+		// The merged low-poly mesh deforms with the high-poly skin, so the output keeps the skeleton and its clips.
+		highSkinned := builtSkinned(highSc.Built)
+		if lowPath == "" && highSkinned {
+			skinned, serr := scene.TransferBakeSkin(highSc.Built, lowSc.Built)
+			if serr != nil {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Error,
+					Code:     diag.CodeBakeSkinTransferFail,
+					Stage:    diag.StageBake,
+					File:     inPath,
+					Message:  "the baked low-poly mesh cannot take over the high-poly skin: " + serr.Error(),
+					Fix:      "pass a skinned -low mesh, or export the high-poly model with one skin",
+				})
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if skinned != nil {
+				lowSc = &scene.Scene{Path: lowSc.Path, Built: skinned}
+			}
+		} else if lowPath != "" && highSkinned && !builtSkinned(lowSc.Built) {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning,
+				Code:     diag.CodeBakeInputIgnored,
+				Stage:    diag.StageBake,
+				File:     lowPath,
+				Message:  "the high-poly input is skinned but -low is not, so the baked .glb has no skin",
+				Fix:      "pass a skinned -low mesh, or leave out -low so the bake transfers the high-poly skin onto the decimated mesh",
+			})
+		}
+		var anims []scenemodel.GLBAnimation
+		clips, drops := scene.ModelClips(lowSc.Built, 30)
+		for _, dr := range drops {
+			doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, dr.Object, dr.Clip, dr.What))
+		}
+		for _, mc := range clips {
+			anims = append(anims, mc.Animation)
+		}
+		if lowPath == "" && !builtSkinned(lowSc.Built) {
+			highClips, _ := scene.ModelClips(highSc.Built, 30)
+			for _, mc := range highClips {
+				doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, mc.Object, mc.Animation.Name, "every channel, since the merged low-poly mesh has none of the nodes it moves"))
+			}
+		}
+		// skipped records each export-attribute-dropped warning once, however many LOD files repeat it.
+		skipped := map[string]bool{}
+		encode := func(file string) ([]byte, error) {
+			outBytes, report, eerr := scene.ExportGLB(lowSc.Built, anims)
+			if eerr != nil {
+				return nil, eerr
+			}
+			for _, d := range glbSkipDiagnostics(file, report.Skipped, func(string) bool { return false }) {
+				if !skipped[d.Message] {
+					skipped[d.Message] = true
+					doc.Diagnostics = append(doc.Diagnostics, d)
+				}
+			}
+			return outBytes, nil
 		}
 
 		doc.HighTriangles = bakeRes.HighTriangles
@@ -370,6 +439,9 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.CageOffset = bakeRes.CageOffset
 		doc.MaxRayDist = bakeRes.MaxRayDist
 		doc.MeanAO = bakeRes.MeanAO
+		if bakeRes.Covered > 0 && doc.UVCoverage < minBakeUVCoverage {
+			doc.Diagnostics = append(doc.Diagnostics, lowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize))
+		}
 
 		if mapsDir != "" {
 			if err := os.MkdirAll(mapsDir, 0o755); err != nil {
@@ -407,7 +479,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 					tris, verts = lrep.AfterTriangles, lrep.AfterVertices
 				}
-				outBytes, eerr := scene.EncodeGLBFull(lowSc.Built, nil)
+				outBytes, eerr := encode(filepath.Join(lodDir, fmt.Sprintf("%s_lod%d.glb", lodStem, i)))
 				if eerr != nil {
 					return fmt.Errorf("lod %d: %w", i, eerr)
 				}
@@ -444,7 +516,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.LODManifest = manPath
 		} else {
-			outBytes, err := scene.EncodeGLBFull(lowSc.Built, nil)
+			outBytes, err := encode(out)
 			if err != nil {
 				return err
 			}
@@ -508,6 +580,46 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// minBakeUVCoverage is the share of the atlas the low-poly UV charts must cover before kiln bakemaps warns that most of the texture is wasted. Kiln's own unwrap of a plain capsule covers about 0.4 at 512 texels, so the threshold sits below that and catches atlases an order of magnitude emptier.
+const minBakeUVCoverage = 0.3
+
+// lowUVCoverage reports that the low-poly UV charts cover only coverage of the atlas, with the fix that fits how the charts were made: packed by the auto low-poly path for packedSize texels, or the -low mesh's own UVs.
+func lowUVCoverage(coverage float64, lowPath string, size, packedSize int) diag.Diagnostic {
+	fix := "raise -size so the padding between UV charts takes a smaller share, or lower -target-tris or -decimate so fewer, larger charts fill the atlas"
+	if packedSize > size {
+		fix = fmt.Sprintf("pass -size %d, the atlas the UV charts were packed for, or lower -target-tris or -decimate so they fit -size %d", packedSize, size)
+	}
+	if lowPath != "" {
+		fix = "repack the -low mesh's UVs with -unwrap-uv, or scale its UV charts to fill the 0..1 square"
+	}
+	return diag.Diagnostic{
+		Severity: diag.Warning,
+		Code:     diag.CodeBakeUVCoverageLow,
+		Stage:    diag.StageBake,
+		File:     lowPath,
+		Message:  fmt.Sprintf("the low-poly UV charts cover %.1f%% of the %dx%d atlas, so most of the baked texture is wasted and the maps are blurry", coverage*100, size, size),
+		Fix:      fix,
+	}
+}
+
+// builtSkinned reports whether a visible part of b deforms with a skin.
+func builtSkinned(b *scenemodel.Built) bool {
+	if b == nil {
+		return false
+	}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || d.Skin == nil || len(d.Skin.Joints) == 0 || !d.Node.EffectiveVisible() {
+			continue
+		}
+		for pi := range d.Parts {
+			if d.Parts[pi].Skin != nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func countVisibleVertices(b *scenemodel.Built) int {

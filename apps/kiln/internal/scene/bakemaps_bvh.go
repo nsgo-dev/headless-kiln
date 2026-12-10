@@ -1,13 +1,17 @@
 package scene
 
 import (
+	"fmt"
 	"image"
 	"math"
 	"sort"
 
+	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // bakeTex holds a pre-extracted 8-bit image for fast, allocation-free bilinear sampling during baking.
@@ -16,22 +20,34 @@ type bakeTex struct {
 	pix  []uint8 // 4 bytes per pixel (NRGBA)
 }
 
-func newBakeTex(tex *scenemodel.Texture) *bakeTex {
-	if tex == nil || tex.Image == nil {
-		return nil
+// newBakeTex extracts tex's pixels, decoding a KTX2 texture's base level with NSGo Game's ktx2 package. It returns nil without an error when tex carries no image, and nil with the decode error when its KTX2 data cannot be decoded.
+func newBakeTex(tex *scenemodel.Texture) (*bakeTex, error) {
+	if tex == nil {
+		return nil, nil
 	}
-	b := tex.Image.Bounds()
+	img := tex.Image
+	if img == nil && tex.KTX2 != nil {
+		dec, err := ktx2.DecodeRGBA(tex.KTX2.Bytes, 0)
+		if err != nil {
+			return nil, err
+		}
+		img = dec
+	}
+	if img == nil {
+		return nil, nil
+	}
+	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
-		return nil
+		return nil, nil
 	}
-	if nrgba, ok := tex.Image.(*image.NRGBA); ok && b.Min.X == 0 && b.Min.Y == 0 && nrgba.Stride == w*4 {
-		return &bakeTex{w: w, h: h, pix: nrgba.Pix}
+	if nrgba, ok := img.(*image.NRGBA); ok && b.Min.X == 0 && b.Min.Y == 0 && nrgba.Stride == w*4 {
+		return &bakeTex{w: w, h: h, pix: nrgba.Pix}, nil
 	}
 	pix := make([]uint8, w*h*4)
 	for y := range h {
 		for x := range w {
-			r, g, bl, a := tex.Image.At(b.Min.X+x, b.Min.Y+y).RGBA()
+			r, g, bl, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
 			o := (y*w + x) * 4
 			if a == 0 {
 				pix[o], pix[o+1], pix[o+2], pix[o+3] = 0, 0, 0, 0
@@ -46,7 +62,7 @@ func newBakeTex(tex *scenemodel.Texture) *bakeTex {
 			}
 		}
 	}
-	return &bakeTex{w: w, h: h, pix: pix}
+	return &bakeTex{w: w, h: h, pix: pix}, nil
 }
 
 // sampleBilinear samples the texture at glTF UV (u, v) with repeat wrapping.
@@ -104,20 +120,118 @@ func (t *bakeTex) sampleBilinear(u, v float64, srgb bool) [4]float64 {
 	return out
 }
 
+// bakeCoord is where a hit reads its material's textures: one UV, or for a triplanar material the three box-projection UVs and their blend weights.
+type bakeCoord struct {
+	uv        [2]float64
+	triplanar bool
+	uvs       [3][2]float64
+	w         [3]float64
+	localN    [3]float64 // unit object-space normal of a triplanar hit
+}
+
+// sample reads t at c, blending the three projections of a triplanar coordinate by their weights.
+func (t *bakeTex) sample(c *bakeCoord, srgb bool) [4]float64 {
+	if !c.triplanar {
+		return t.sampleBilinear(c.uv[0], c.uv[1], srgb)
+	}
+	var out [4]float64
+	for k := range 3 {
+		if c.w[k] == 0 {
+			continue
+		}
+		s := t.sampleBilinear(c.uvs[k][0], c.uvs[k][1], srgb)
+		for ch := range 4 {
+			out[ch] += c.w[k] * s[ch]
+		}
+	}
+	return out
+}
+
 // bakeMaterial stores high-poly material properties needed for per-hit PBR transfer.
 type bakeMaterial struct {
 	baseColor            [3]float64
+	alpha                float64
 	roughness            float64
 	metallic             float64
+	emissive             [3]float64
+	normalScale          float64
+	occlusionStrength    float64
 	baseColorTex         *bakeTex
 	metallicRoughnessTex *bakeTex
 	roughnessTex         *bakeTex
+	normalTex            *bakeTex
+	emissiveTex          *bakeTex
+	occlusionTex         *bakeTex
 	uvScale              [2]float64
 	uvOffset             [2]float64
+	flipsU, flipsV       bool
+	triplanar            bool
+	alphaMode            render3d.AlphaMode
+	alphaCutoff          float64
+	alphaHash            bool
+	doubleSided          bool
 }
 
 func (m *bakeMaterial) transformUV(u, v float64) (float64, float64) {
 	return u*m.uvScale[0] + m.uvOffset[0], v*m.uvScale[1] + m.uvOffset[1]
+}
+
+// hasAlpha reports whether m draws its base color alpha, as a cutout, a blend or alpha hashing.
+func (m *bakeMaterial) hasAlpha() bool {
+	return m.alphaMode != render3d.AlphaOpaque || m.alphaHash
+}
+
+// hasEmissive reports whether m gives off light.
+func (m *bakeMaterial) hasEmissive() bool {
+	return m.emissive[0] > 0 || m.emissive[1] > 0 || m.emissive[2] > 0
+}
+
+// triplanarCoord returns the rasterizer's triplanar projection at object-space position p with normal n (render3d's triplanar_sample): planes YZ, XZ and XY through m's UV transform, weighted as render3d.EvaluateTerrainTriplanarWeights weights them at its default sharpness of 4.
+func (m *bakeMaterial) triplanarCoord(p, n [3]float64) bakeCoord {
+	ln := [3]float64{0, 1, 0}
+	if l2 := dot3(n, n); l2 > 1e-12 && l2 < 1e30 {
+		ln = scale3(n, 1/math.Sqrt(l2))
+	}
+	tw := render3d.EvaluateTerrainTriplanarWeights(math3d.Vec3{X: float32(ln[0]), Y: float32(ln[1]), Z: float32(ln[2])}, render3d.DefaultTerrainTriplanarSharp)
+	c := bakeCoord{triplanar: true, w: [3]float64{float64(tw.X), float64(tw.Y), float64(tw.Z)}, localN: ln}
+	c.uvs[0][0], c.uvs[0][1] = m.transformUV(p[2], -p[1])
+	c.uvs[1][0], c.uvs[1][1] = m.transformUV(p[0], p[2])
+	c.uvs[2][0], c.uvs[2][1] = m.transformUV(p[0], -p[1])
+	return c
+}
+
+// triplanarNormal returns the object-space normal a triplanar normal map gives at c, as render3d's normal-mapped shader builds it: each projection's tangent-space normal Whiteout-blended with the object-space normal and weighted like the color projections.
+func (m *bakeMaterial) triplanarNormal(c *bakeCoord) [3]float64 {
+	ln := c.localN
+	uSign, vSign := 1.0, 1.0
+	if m.flipsU {
+		uSign = -1
+	}
+	if m.flipsV {
+		vSign = -1
+	}
+	tangentNormal := func(uv [2]float64) [3]float64 {
+		s := m.normalTex.sampleBilinear(uv[0], uv[1], false)
+		return [3]float64{(s[0]*2 - 1) * m.normalScale, (s[1]*2 - 1) * m.normalScale, s[2]*2 - 1}
+	}
+	tx, ty, tz := tangentNormal(c.uvs[0]), tangentNormal(c.uvs[1]), tangentNormal(c.uvs[2])
+	nx := [3]float64{tx[2] * ln[0], ln[1] + tx[1]*vSign, ln[2] + tx[0]*uSign}
+	ny := [3]float64{ln[0] + ty[0]*uSign, ty[2] * ln[1], ln[2] - ty[1]*vSign}
+	nz := [3]float64{ln[0] + tz[0]*uSign, ln[1] + tz[1]*vSign, tz[2] * ln[2]}
+	w := c.w
+	return [3]float64{
+		w[0]*nx[0] + w[1]*ny[0] + w[2]*nz[0],
+		w[0]*nx[1] + w[1]*ny[1] + w[2]*nz[1],
+		w[0]*nx[2] + w[1]*ny[2] + w[2]*nz[2],
+	}
+}
+
+// bakeTriExtra holds the per-corner data only normal-mapped and triplanar triangles need.
+type bakeTriExtra struct {
+	t0, t1, t2    [4]float64 // world tangents, W the bitangent sign with the mirroring and UV flips folded in
+	lp0, lp1, lp2 [3]float64 // object-space positions
+	ln0, ln1, ln2 [3]float64 // object-space normals
+	nMat          [9]float64 // object-to-world normal matrix (row-major)
 }
 
 // bakeTri is one high-poly triangle in world space.
@@ -127,9 +241,11 @@ type bakeTri struct {
 	fn            [3]float64 // unit geometric face normal
 	n0, n1, n2    [3]float64 // unit interpolated shading normals
 	c0, c1, c2    [3]float64 // linear vertex colors (when hasColor)
+	ca            [3]float64 // vertex color alpha per corner (when hasColor)
 	uv0, uv1, uv2 [2]float64
 	curv          [3]float64 // precomputed signed curvature per corner in [-1, 1]
 	matIdx        int
+	extra         int // index into bakeBVH.extras, or -1
 	hasColor      bool
 	hasUV         bool
 	minB, maxB    [3]float64
@@ -150,10 +266,13 @@ type bakeBVHNode struct {
 type bakeBVH struct {
 	tris       []bakeTri
 	mats       []bakeMaterial
+	extras     []bakeTriExtra
 	nodes      []bakeBVHNode
 	triIndices []int
 	minB, maxB [3]float64
 	diag       float64
+	// diags lists the high-poly inputs the bake cannot carry, one diagnostic per object and finding.
+	diags []diag.Diagnostic
 }
 
 // bakeHit is a ray or closest-point hit on a high-poly triangle.
@@ -164,7 +283,105 @@ type bakeHit struct {
 	pos    [3]float64 // hit point in world space
 }
 
-// buildHighPolyBVH extracts all visible triangles from high in world space, precomputes
+// bakePlacement maps the vertices of one part to world space at rest, as the renderer draws them: a glTF-skinned part through its joints' blended rest matrices (glTF ignores a skinned mesh node's own transform), an envelope (WorldSpace) skin's vertices as they are, and a rigid part through its node's world matrix.
+type bakePlacement struct {
+	world  math3d.Mat4
+	perVtx []math3d.Mat4 // one rest matrix per vertex of a glTF-skinned part, else nil
+}
+
+func newBakePlacement(d *scenemodel.Drawable, p *scenemodel.Part, jms map[*scenemodel.Skin][]math3d.Mat4) bakePlacement {
+	if !partSkinned(d, p) || !skinLengthsMatch(p) || len(d.Skin.Joints) == 0 {
+		return bakePlacement{world: d.Node.WorldMatrix()}
+	}
+	if d.Skin.WorldSpace {
+		return bakePlacement{world: math3d.Mat4Identity()}
+	}
+	jm, ok := jms[d.Skin]
+	if !ok {
+		jm = skinRestJointMatrices(d.Skin)
+		jms[d.Skin] = jm
+	}
+	return bakePlacement{perVtx: partRestMatrices(d, p, jm)}
+}
+
+// at returns the matrix that places vertex i.
+func (pl *bakePlacement) at(i int) math3d.Mat4 {
+	if pl.perVtx != nil {
+		return pl.perVtx[i]
+	}
+	return pl.world
+}
+
+// bakeMaterialOf converts the material of part p of object to the bake's form, decoding its textures through getTex, and appends to diags one warning per input the bake cannot carry.
+func bakeMaterialOf(object string, p *scenemodel.Part, getTex func(object, slot string, t *scenemodel.Texture) *bakeTex, diags *[]diag.Diagnostic) bakeMaterial {
+	mat := &p.Material
+	uvt := mat.UVTransform.Normalized()
+	bm := bakeMaterial{
+		baseColor:            [3]float64{float64(mat.BaseColor.X), float64(mat.BaseColor.Y), float64(mat.BaseColor.Z)},
+		alpha:                clampF64(float64(mat.BaseColor.W), 0, 1),
+		roughness:            clampF64(float64(mat.Roughness), 0, 1),
+		metallic:             clampF64(float64(mat.Metallic), 0, 1),
+		emissive:             [3]float64{max(float64(mat.Emissive.X), 0), max(float64(mat.Emissive.Y), 0), max(float64(mat.Emissive.Z), 0)},
+		normalScale:          float64(mat.NormalScale),
+		occlusionStrength:    clampF64(float64(mat.OcclusionStrength), 0, 1),
+		baseColorTex:         getTex(object, "base color", mat.BaseColorTexture),
+		metallicRoughnessTex: getTex(object, "metallic-roughness", mat.MetallicRoughnessTexture),
+		roughnessTex:         getTex(object, "roughness", mat.RoughnessTexture),
+		normalTex:            getTex(object, "normal", mat.NormalTexture),
+		emissiveTex:          getTex(object, "emissive", mat.EmissiveTexture),
+		occlusionTex:         getTex(object, "occlusion", mat.OcclusionTexture),
+		uvScale:              [2]float64{float64(uvt.Scale[0]), float64(uvt.Scale[1])},
+		uvOffset:             [2]float64{float64(uvt.Offset[0]), float64(uvt.Offset[1])},
+		flipsU:               uvt.Scale[0] < 0,
+		flipsV:               uvt.Scale[1] < 0,
+		triplanar:            mat.Triplanar,
+		alphaMode:            mat.AlphaMode,
+		alphaCutoff:          float64(mat.AlphaCutoff),
+		alphaHash:            mat.AlphaHash,
+		doubleSided:          mat.DoubleSided,
+	}
+	ignored := func(what, fix string) {
+		*diags = append(*diags, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeBakeInputIgnored,
+			Stage:    diag.StageBake,
+			Object:   object,
+			Message:  fmt.Sprintf("the baked maps leave out the high-poly material's %s", what),
+			Fix:      fix,
+		})
+	}
+	const lowMaterialFix = "set it on the baked low-poly material by hand, or with a material file on the object that draws the baked .glb"
+	if mat.Clearcoat > 0 {
+		ignored("clearcoat", lowMaterialFix)
+	}
+	if mat.Transmission > 0 || mat.TransmissionTexture != nil {
+		ignored("transmission", lowMaterialFix)
+	}
+	if mat.IOR != 0 && mat.IOR != render3d.DefaultMaterialIOR {
+		ignored(fmt.Sprintf("index of refraction %g", mat.IOR), lowMaterialFix)
+	}
+	if mat.Shader != nil {
+		ignored("custom shader, baking its PBR inputs only", lowMaterialFix)
+	}
+	if mat.Unlit {
+		ignored("unlit shading, so the baked mesh is lit", lowMaterialFix)
+	}
+	if mat.Shading != scenemodel.MaterialPBR {
+		ignored("toon shading", lowMaterialFix)
+	}
+	if mat.HasOutline() {
+		ignored("outline", lowMaterialFix)
+	}
+	if mat.HasFeatures() {
+		ignored("rim, backlight or anisotropy", lowMaterialFix)
+	}
+	if p.Lightmap != nil {
+		ignored("baked lightmap", "re-bake the lightmap for the low-poly mesh with kiln bake")
+	}
+	return bm
+}
+
+// buildHighPolyBVH extracts all visible triangles from high in world space at rest, precomputes
 // vertex dihedral curvature, and constructs a deterministic binary BVH.
 func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 	bvh := &bakeBVH{
@@ -175,24 +392,53 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 		return bvh
 	}
 	texCache := map[*scenemodel.Texture]*bakeTex{}
-	getTex := func(t *scenemodel.Texture) *bakeTex {
+	reported := map[string]bool{}
+	getTex := func(object, slot string, t *scenemodel.Texture) *bakeTex {
 		if t == nil {
 			return nil
 		}
 		if bt, ok := texCache[t]; ok {
 			return bt
 		}
-		bt := newBakeTex(t)
+		bt, err := newBakeTex(t)
 		texCache[t] = bt
+		if err != nil {
+			key := object + "\x00" + t.Name
+			if !reported[key] {
+				reported[key] = true
+				bvh.diags = append(bvh.diags, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeBakeInputIgnored,
+					Stage:    diag.StageBake,
+					Object:   object,
+					Message:  fmt.Sprintf("the %s texture %q is KTX2 data whose base level cannot be decoded (%v), so the bake uses the material's factor without it", slot, t.Name, err),
+					Fix:      "convert the texture to PNG, or to KTX2 in a format NSGo Game's ktx2 package decodes (RGBA8, BC1/3/7, ETC2, ASTC 4x4, UASTC or ETC1S)",
+				})
+			}
+		}
 		return bt
 	}
+	matDiags := map[string]bool{}
+	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 
 	for _, d := range high.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
-		world := d.Node.WorldMatrix()
-		nMat, hasNMat := worldNormalMatrix(world)
+		if names := d.MorphTargetNames(); len(names) > 0 {
+			key := d.Object + "\x00morph"
+			if !matDiags[key] {
+				matDiags[key] = true
+				bvh.diags = append(bvh.diags, diag.Diagnostic{
+					Severity: diag.Warning,
+					Code:     diag.CodeBakeInputIgnored,
+					Stage:    diag.StageBake,
+					Object:   d.Object,
+					Message:  fmt.Sprintf("the baked low-poly mesh has none of the high-poly mesh's %d morph targets; the bake reads its base shape", len(names)),
+					Fix:      "pass a -low mesh that carries the morph targets",
+				})
+			}
+		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := &p.Mesh
@@ -200,44 +446,84 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 			if nVerts == 0 {
 				continue
 			}
-			uvScale := [2]float64{1, 1}
-			if p.Material.UVTransform.Scale[0] != 0 || p.Material.UVTransform.Scale[1] != 0 {
-				uvScale = [2]float64{float64(p.Material.UVTransform.Scale[0]), float64(p.Material.UVTransform.Scale[1])}
+			var pDiags []diag.Diagnostic
+			bm := bakeMaterialOf(d.Object, p, getTex, &pDiags)
+			for _, dg := range pDiags {
+				key := dg.Object + "\x00" + dg.Message
+				if !matDiags[key] {
+					matDiags[key] = true
+					bvh.diags = append(bvh.diags, dg)
+				}
 			}
-			uvOff := [2]float64{float64(p.Material.UVTransform.Offset[0]), float64(p.Material.UVTransform.Offset[1])}
 			matIdx := len(bvh.mats)
-			bvh.mats = append(bvh.mats, bakeMaterial{
-				baseColor:            [3]float64{float64(p.Material.BaseColor.X), float64(p.Material.BaseColor.Y), float64(p.Material.BaseColor.Z)},
-				roughness:            clampF64(float64(p.Material.Roughness), 0, 1),
-				metallic:             clampF64(float64(p.Material.Metallic), 0, 1),
-				baseColorTex:         getTex(p.Material.BaseColorTexture),
-				metallicRoughnessTex: getTex(p.Material.MetallicRoughnessTexture),
-				roughnessTex:         getTex(p.Material.RoughnessTexture),
-				uvScale:              uvScale,
-				uvOffset:             uvOff,
-			})
+			bvh.mats = append(bvh.mats, bm)
 
 			hasNorm := len(m.Normals) == nVerts
 			hasUV := len(m.UVs) == nVerts
 			hasVCol := len(p.VertexColors) == nVerts
 			hasMCol := !hasVCol && len(m.Colors) == nVerts
+			normalMapped := bm.normalTex != nil && !bm.triplanar && hasUV
+			triplanar := bm.triplanar
 
-			// Pre-transform positions and normals to world space.
+			// A normal map read through UVs needs the renderer's tangents: Build gives normal-mapped parts with UVs one per vertex, and a part without them gets them generated as Build would.
+			tangents := m.Tangents
+			if normalMapped && len(tangents) != nVerts {
+				gen := render3d.Mesh{Positions: m.Positions, Normals: m.Normals, UVs: m.UVs, Indices: m.Indices}
+				if err := gen.GenerateTangents(); err == nil && len(gen.Tangents) == nVerts {
+					tangents = gen.Tangents
+				} else {
+					normalMapped = false
+				}
+			}
+
+			// Place positions, normals and tangents in world space at rest.
+			pl := newBakePlacement(d, p, jms)
+			var nMatShared [9]float64
+			var hasNMatShared bool
+			if pl.perVtx == nil {
+				nMatShared, hasNMatShared = worldNormalMatrix(pl.world)
+			}
 			wPos := make([][3]float64, nVerts)
 			var wNrm [][3]float64
 			if hasNorm {
 				wNrm = make([][3]float64, nVerts)
 			}
+			var wTan [][4]float64
+			if normalMapped {
+				wTan = make([][4]float64, nVerts)
+			}
 			for i, vp := range m.Positions {
-				wp := world.TransformPoint(vp)
+				mi := pl.at(i)
+				wp := mi.TransformPoint(vp)
 				wPos[i] = [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
+				nMat, hasNMat := nMatShared, hasNMatShared
+				if pl.perVtx != nil {
+					nMat, hasNMat = worldNormalMatrix(mi)
+				}
 				if hasNorm {
-					n := m.Normals[i]
+					n := [3]float64{float64(m.Normals[i].X), float64(m.Normals[i].Y), float64(m.Normals[i].Z)}
 					if hasNMat {
-						wNrm[i] = unit3(mulMat3Vec(nMat, [3]float64{float64(n.X), float64(n.Y), float64(n.Z)}))
-					} else {
-						wNrm[i] = unit3([3]float64{float64(n.X), float64(n.Y), float64(n.Z)})
+						n = mulMat3Vec(nMat, n)
 					}
+					wNrm[i] = unit3(n)
+				}
+				if normalMapped {
+					// As render3d's tracer takes tangents to world space: the direction through the linear part (with U flipped by a negative UV scale), the handedness flipped by a mirroring matrix and by each flipped UV axis.
+					t := tangents[i]
+					sign := 1.0
+					if mat4LinearDet(mi) < 0 {
+						sign = -sign
+					}
+					uSign := 1.0
+					if bm.flipsU {
+						uSign = -1
+						sign = -sign
+					}
+					if bm.flipsV {
+						sign = -sign
+					}
+					td := mulLinearMat4Vec(mi, [3]float64{uSign * float64(t.X), uSign * float64(t.Y), uSign * float64(t.Z)})
+					wTan[i] = [4]float64{td[0], td[1], td[2], sign * float64(t.W)}
 				}
 			}
 
@@ -288,6 +574,7 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 					fn: fn,
 					n0: n0, n1: n1, n2: n2,
 					matIdx: matIdx,
+					extra:  -1,
 					hasUV:  hasUV,
 					minB: [3]float64{
 						min(v0[0], v1[0], v2[0]),
@@ -316,6 +603,7 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 					tri.c0 = [3]float64{float64(c0.X), float64(c0.Y), float64(c0.Z)}
 					tri.c1 = [3]float64{float64(c1.X), float64(c1.Y), float64(c1.Z)}
 					tri.c2 = [3]float64{float64(c2.X), float64(c2.Y), float64(c2.Z)}
+					tri.ca = [3]float64{float64(c0.W), float64(c1.W), float64(c2.W)}
 				} else if hasMCol {
 					tri.hasColor = true
 					dec := func(c uint32) [3]float64 {
@@ -328,6 +616,39 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 					tri.c0 = dec(uint32(m.Colors[idx[0]]))
 					tri.c1 = dec(uint32(m.Colors[idx[1]]))
 					tri.c2 = dec(uint32(m.Colors[idx[2]]))
+					tri.ca = [3]float64{float64(uint32(m.Colors[idx[0]])&0xFF) / 255, float64(uint32(m.Colors[idx[1]])&0xFF) / 255, float64(uint32(m.Colors[idx[2]])&0xFF) / 255}
+				}
+				if normalMapped || triplanar {
+					var ex bakeTriExtra
+					if normalMapped {
+						ex.t0, ex.t1, ex.t2 = wTan[idx[0]], wTan[idx[1]], wTan[idx[2]]
+					}
+					if triplanar {
+						lpos := func(i int) [3]float64 {
+							q := m.Positions[i]
+							return [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
+						}
+						lnrm := func(i int) [3]float64 {
+							if !hasNorm {
+								// The face normal back in object space; only its direction matters for the projection weights.
+								return cross3(sub3(lpos(idx[1]), lpos(idx[0])), sub3(lpos(idx[2]), lpos(idx[0])))
+							}
+							q := m.Normals[i]
+							return [3]float64{float64(q.X), float64(q.Y), float64(q.Z)}
+						}
+						ex.lp0, ex.lp1, ex.lp2 = lpos(idx[0]), lpos(idx[1]), lpos(idx[2])
+						ex.ln0, ex.ln1, ex.ln2 = lnrm(idx[0]), lnrm(idx[1]), lnrm(idx[2])
+						nm, ok := nMatShared, hasNMatShared
+						if pl.perVtx != nil {
+							nm, ok = worldNormalMatrix(pl.at(idx[0]))
+						}
+						if !ok {
+							nm = [9]float64{1, 0, 0, 0, 1, 0, 0, 0, 1}
+						}
+						ex.nMat = nm
+					}
+					tri.extra = len(bvh.extras)
+					bvh.extras = append(bvh.extras, ex)
 				}
 
 				for k := range 3 {
@@ -360,6 +681,139 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 	bvh.nodes = make([]bakeBVHNode, 0, len(bvh.tris)*2)
 	bvh.buildNode(0, len(bvh.triIndices))
 	return bvh
+}
+
+// bakeHitSample is what a hit on a high-poly triangle reads from its material.
+type bakeHitSample struct {
+	base     [3]float64 // linear base color
+	alpha    float64
+	rough    float64
+	metal    float64
+	emissive [3]float64 // linear emitted light, strength included
+	occl     float64    // the material's occlusion map, 1 where it has none
+	normal   [3]float64 // world shading normal, perturbed by the normal map
+}
+
+// shade reads tri's material at barycentrics (w0, u, v), where nh is the interpolated world shading normal.
+func (b *bakeBVH) shade(tri *bakeTri, w0, u, v float64, nh [3]float64) bakeHitSample {
+	mat := &b.mats[tri.matIdx]
+	var ex *bakeTriExtra
+	if tri.extra >= 0 {
+		ex = &b.extras[tri.extra]
+	}
+	var c bakeCoord
+	hasCoord := false
+	if mat.triplanar && ex != nil {
+		p := [3]float64{
+			w0*ex.lp0[0] + u*ex.lp1[0] + v*ex.lp2[0],
+			w0*ex.lp0[1] + u*ex.lp1[1] + v*ex.lp2[1],
+			w0*ex.lp0[2] + u*ex.lp1[2] + v*ex.lp2[2],
+		}
+		n := [3]float64{
+			w0*ex.ln0[0] + u*ex.ln1[0] + v*ex.ln2[0],
+			w0*ex.ln0[1] + u*ex.ln1[1] + v*ex.ln2[1],
+			w0*ex.ln0[2] + u*ex.ln1[2] + v*ex.ln2[2],
+		}
+		c = mat.triplanarCoord(p, n)
+		hasCoord = true
+	} else if tri.hasUV {
+		hu := w0*tri.uv0[0] + u*tri.uv1[0] + v*tri.uv2[0]
+		hv := w0*tri.uv0[1] + u*tri.uv1[1] + v*tri.uv2[1]
+		c.uv[0], c.uv[1] = mat.transformUV(hu, hv)
+		hasCoord = true
+	}
+
+	s := bakeHitSample{
+		base:     mat.baseColor,
+		alpha:    mat.alpha,
+		rough:    mat.roughness,
+		metal:    mat.metallic,
+		emissive: mat.emissive,
+		occl:     1,
+		normal:   nh,
+	}
+	if hasCoord {
+		if mat.baseColorTex != nil {
+			t := mat.baseColorTex.sample(&c, true)
+			s.base[0] *= t[0]
+			s.base[1] *= t[1]
+			s.base[2] *= t[2]
+			s.alpha *= t[3]
+		}
+		if mat.metallicRoughnessTex != nil {
+			t := mat.metallicRoughnessTex.sample(&c, false)
+			s.rough *= t[1] // G = roughness
+			s.metal *= t[2] // B = metallic
+		} else if mat.roughnessTex != nil {
+			t := mat.roughnessTex.sample(&c, false)
+			s.rough *= t[1]
+		}
+		if mat.emissiveTex != nil && mat.hasEmissive() {
+			t := mat.emissiveTex.sample(&c, true)
+			s.emissive[0] *= t[0]
+			s.emissive[1] *= t[1]
+			s.emissive[2] *= t[2]
+		}
+		if mat.occlusionTex != nil && mat.occlusionStrength > 0 {
+			t := mat.occlusionTex.sample(&c, false)
+			s.occl = 1 + mat.occlusionStrength*(t[0]-1)
+		}
+		if mat.normalTex != nil && ex != nil {
+			if mat.triplanar {
+				if o := mat.triplanarNormal(&c); dot3(o, o) > 1e-12 {
+					s.normal = unit3(mulMat3Vec(ex.nMat, o))
+				}
+			} else {
+				s.normal = perturbBakeNormal(mat, ex, &c, nh, w0, u, v)
+			}
+		}
+	}
+	if tri.hasColor {
+		s.base[0] *= w0*tri.c0[0] + u*tri.c1[0] + v*tri.c2[0]
+		s.base[1] *= w0*tri.c0[1] + u*tri.c1[1] + v*tri.c2[1]
+		s.base[2] *= w0*tri.c0[2] + u*tri.c1[2] + v*tri.c2[2]
+		s.alpha *= w0*tri.ca[0] + u*tri.ca[1] + v*tri.ca[2]
+	}
+	for k := range 3 {
+		s.base[k] = clampF64(s.base[k], 0, 1)
+	}
+	s.alpha = clampF64(s.alpha, 0, 1)
+	s.rough = clampF64(s.rough, 0, 1)
+	s.metal = clampF64(s.metal, 0, 1)
+	s.occl = clampF64(s.occl, 0, 1)
+	return s
+}
+
+// perturbBakeNormal bends the world shading normal nh by mat's tangent-space normal map at c, as render3d's normal-mapped shader does: the interpolated tangent made orthogonal to nh, the bitangent cross(nh, t) signed by the tangent's W, and the map's X and Y scaled by the normal scale.
+func perturbBakeNormal(mat *bakeMaterial, ex *bakeTriExtra, c *bakeCoord, nh [3]float64, w0, u, v float64) [3]float64 {
+	t := [3]float64{
+		w0*ex.t0[0] + u*ex.t1[0] + v*ex.t2[0],
+		w0*ex.t0[1] + u*ex.t1[1] + v*ex.t2[1],
+		w0*ex.t0[2] + u*ex.t1[2] + v*ex.t2[2],
+	}
+	tw := w0*ex.t0[3] + u*ex.t1[3] + v*ex.t2[3]
+	t = sub3(t, scale3(nh, dot3(nh, t)))
+	if dot3(t, t) <= 1e-12 {
+		return nh
+	}
+	t = unit3(t)
+	bt := cross3(nh, t)
+	if tw < 0 {
+		bt = scale3(bt, -1)
+	}
+	sm := mat.normalTex.sampleBilinear(c.uv[0], c.uv[1], false)
+	x := (sm[0]*2 - 1) * mat.normalScale
+	y := (sm[1]*2 - 1) * mat.normalScale
+	z := sm[2]*2 - 1
+	p := [3]float64{
+		t[0]*x + bt[0]*y + nh[0]*z,
+		t[1]*x + bt[1]*y + nh[1]*z,
+		t[2]*x + bt[2]*y + nh[2]*z,
+	}
+	if dot3(p, p) <= 1e-12 {
+		return nh
+	}
+	return unit3(p)
 }
 
 // computeHighPolyCurvature computes per-welded-vertex signed curvature in [-1, 1] from edge dihedral angles.

@@ -117,6 +117,10 @@ const (
 	// bake
 	CodeBakeNoStatic = "bake-no-static"
 	CodeBakeFailed   = "bake-failed"
+	// kiln bakemaps
+	CodeBakeInputIgnored     = "bake-input-ignored"
+	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
+	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
 
 	// game asset budget / readiness checks
 	CodeBudgetExceeded     = "budget-exceeded"
