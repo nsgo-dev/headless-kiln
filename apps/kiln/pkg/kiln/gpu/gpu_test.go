@@ -45,6 +45,8 @@ func TestDeviceAutoRendersOnGPU(t *testing.T) {
 		}
 		t.Skipf("no hardware GPU: %v", err)
 	}
+	// WARP behind a GPU-less Windows machine's Direct3D 11 adapter is no hardware GPU to kiln.
+	software := r.Device().Adapter().Description == "Microsoft Basic Render Driver"
 	r.Close()
 
 	sc, ds, err := kiln.LoadSceneFS(fstest.MapFS{"s.scene.yaml": {Data: []byte(sphereScene)}}, "s.scene.yaml", kiln.SceneOptions{})
@@ -56,7 +58,9 @@ func TestDeviceAutoRendersOnGPU(t *testing.T) {
 		t.Fatalf("NewSession: %v", err)
 	}
 	defer sess.Close()
-	if d := sess.Device(); d.Device != kiln.DeviceGPU || d.Fallback != "" {
+	if d := sess.Device(); software && (d.Device != kiln.DeviceCPU || d.Fallback == "") {
+		t.Fatalf("DeviceAuto on the Microsoft Basic Render Driver: Device() = %+v, want the cpu with a reason", d)
+	} else if !software && (d.Device != kiln.DeviceGPU || d.Fallback != "") {
 		t.Fatalf("DeviceAuto with pkg/kiln/gpu imported: Device() = %+v, want the gpu", d)
 	}
 	img, _, err := sess.RenderActive()
