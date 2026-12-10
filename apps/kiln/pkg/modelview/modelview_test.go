@@ -780,6 +780,356 @@ func TestViewDragLiveTransitionAndOnDragEnd(t *testing.T) {
 	}
 }
 
+func TestViewStillHiddenWhileLiveAndRestoredAtLastAngle(t *testing.T) {
+	// Use an asymmetric model so rotating changes the silhouette unmistakably.
+	const asymmetricCAD = `version: 1
+name: asymmetric_l
+units: m
+parts:
+  - name: pillar
+    primitive: box
+    size: [0.35, 1.2, 0.35]
+    pos: [-0.35, 0.6, 0]
+  - name: arm
+    primitive: box
+    size: [1.1, 0.35, 0.35]
+    pos: [0.15, 0.25, 0.25]
+`
+	dir := t.TempDir()
+	cadPath := filepath.Join(dir, "asymmetric.cad.yaml")
+	if err := os.WriteFile(cadPath, []byte(asymmetricCAD), 0o644); err != nil {
+		t.Fatalf("write asymmetric CAD: %v", err)
+	}
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	restore := applyLighting(res.Scene, LightingAuto, res.Kind)
+	defer restore()
+
+	stillOps := func(app *nsgotest.App, testID string) (int, *image.RGBA) {
+		t.Helper()
+		v := app.Find("id:" + testID + "-still")
+		if v == nil || v.Drawing == nil {
+			return 0, nil
+		}
+		var pix *image.RGBA
+		for i := range v.Drawing.Ops {
+			if src := v.Drawing.Image(&v.Drawing.Ops[i]); src != nil && src.Pixels != nil {
+				pix = src.Pixels
+				break
+			}
+		}
+		return len(v.Drawing.Ops), pix
+	}
+
+	t.Run("spin", func(t *testing.T) {
+		var (
+			mu      sync.Mutex
+			images  []*image.RGBA
+			setSpin func(bool)
+		)
+		prevHook := testOnStillImage
+		testOnStillImage = func(testID string, img *image.RGBA) {
+			if testID != "spin-hide" {
+				return
+			}
+			mu.Lock()
+			images = append(images, cloneRGBA(img))
+			mu.Unlock()
+		}
+		t.Cleanup(func() { testOnStillImage = prevHook })
+
+		ctrl := NewController()
+		ctrl.SetScene(res.Scene, true)
+		startCam := ctrl.Camera()
+		startCam.Azimuth = 20
+		startCam.Elevation = 15
+		ctrl.SetCamera(startCam)
+		startAngle := startCam.Angle()
+
+		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			spinSig := core.NewSignal(cx, false)
+			setSpin = func(on bool) {
+				cx.Post(func() { spinSig.Set(on) })
+			}
+			return Props{
+				TestID:     "spin-hide",
+				Controller: ctrl,
+				SpinFunc:   func() bool { return spinSig.Get() },
+				SpinSpeed:  180,
+				Style:      core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+			}
+		}, nsgotest.Size(96, 96), nsgotest.ManualFrames())
+
+		// 1. At rest: still renders and draws; no GPU surface is mounted.
+		app.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(images) >= 1
+		})
+		app.Settle()
+
+		if len(app.QueryMounted("id:spin-hide-gpu")) != 0 {
+			t.Fatal("expected no GPU view while at rest")
+		}
+		ops, restImg := stillOps(app, "spin-hide")
+		if ops == 0 || restImg == nil {
+			t.Fatalf("expected still canvas to draw image at rest, ops=%d img=%v", ops, restImg)
+		}
+		initialStill := cloneRGBA(restImg)
+
+		// 2. Start spinning: GPU mounts, and before the first live frame is drawn
+		// the still stays visible so going live shows no empty frame.
+		setSpin(true)
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:spin-hide-gpu")) == 1
+		})
+		app.Settle()
+		if preOps, _ := stillOps(app, "spin-hide"); preOps == 0 {
+			t.Fatal("still canvas cleared before live view drew its first frame (empty frame)")
+		}
+
+		// 3. Draw the first live frame: still must now draw nothing.
+		t0 := time.Now()
+		app.FrameAt(t0)
+		app.Settle()
+		if liveOps, _ := stillOps(app, "spin-hide"); liveOps != 0 {
+			t.Fatalf("expected still canvas to draw nothing after first live frame, got %d ops", liveOps)
+		}
+
+		// 4. Spin through several frames so the model turns ~90 degrees; still stays hidden.
+		for i := 1; i <= 5; i++ {
+			app.FrameAt(t0.Add(time.Duration(i) * 100 * time.Millisecond))
+			app.Settle()
+			if liveOps, _ := stillOps(app, "spin-hide"); liveOps != 0 {
+				t.Fatalf("frame %d: expected still canvas to draw nothing while spinning, got %d ops", i, liveOps)
+			}
+		}
+		endCam := ctrl.Camera()
+		if math.Abs(float64(endCam.Azimuth-startAngle.Azimuth)) < 30 {
+			t.Fatalf("expected spin to rotate camera noticeably, start=%v end=%v", startAngle.Azimuth, endCam.Azimuth)
+		}
+		lastLiveImg, err := app.GPUReadPixels("id:spin-hide-gpu")
+		if err != nil {
+			t.Fatalf("GPUReadPixels: %v", err)
+		}
+
+		// 5. Stop spinning: still must show again at the last live angle as gpu.View unmounts.
+		setSpin(false)
+		app.Settle()
+		app.FrameAt(t0.Add(600 * time.Millisecond))
+		app.Settle()
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:spin-hide-gpu")) == 0
+		})
+		app.Settle()
+
+		afterOps, afterImg := stillOps(app, "spin-hide")
+		if afterOps == 0 || afterImg == nil {
+			t.Fatalf("expected still canvas to draw again after spin stops, ops=%d img=%v", afterOps, afterImg)
+		}
+		assertImagesClose(t, "still after spin vs last live frame", afterImg, lastLiveImg, 3, (64*64)/200)
+		if imagesMostlyEqual(initialStill, afterImg, 8, (64*64)/50) {
+			t.Fatal("still after spin still matches initial angle instead of last spun angle")
+		}
+	})
+
+	t.Run("drag", func(t *testing.T) {
+		var (
+			mu         sync.Mutex
+			images     []*image.RGBA
+			dragAngles []Angle
+		)
+		prevHook := testOnStillImage
+		testOnStillImage = func(testID string, img *image.RGBA) {
+			if testID != "drag-hide" {
+				return
+			}
+			mu.Lock()
+			images = append(images, cloneRGBA(img))
+			mu.Unlock()
+		}
+		t.Cleanup(func() { testOnStillImage = prevHook })
+
+		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			return Props{
+				TestID:      "drag-hide",
+				Scene:       res.Scene,
+				Interactive: true,
+				Angle:       &Angle{Azimuth: 20, Elevation: 15},
+				Style:       core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+				OnDragEnd: func(a Angle) {
+					mu.Lock()
+					dragAngles = append(dragAngles, a)
+					mu.Unlock()
+				},
+			}
+		}, nsgotest.Size(96, 96), nsgotest.ManualFrames())
+
+		// 1. Wait for resting still.
+		app.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(images) >= 1
+		})
+		app.Settle()
+		ops, restImg := stillOps(app, "drag-hide")
+		if ops == 0 || restImg == nil {
+			t.Fatalf("expected still canvas to draw image at rest, ops=%d img=%v", ops, restImg)
+		}
+		initialStill := cloneRGBA(restImg)
+
+		// 2. Begin drag: GPU mounts, still remains visible until first live frame draws.
+		app.MouseDownAt("id:drag-hide-input", core.Point{X: 10, Y: 32}, core.MouseButtonLeft)
+		app.HoverAt("id:drag-hide-input", core.Point{X: 32, Y: 32})
+		app.Settle()
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:drag-hide-gpu")) == 1
+		})
+		if preOps, _ := stillOps(app, "drag-hide"); preOps == 0 {
+			t.Fatal("still canvas cleared before live drag view drew its first frame")
+		}
+
+		// 3. Draw live frames while dragging further: still draws nothing.
+		t0 := time.Now()
+		app.FrameAt(t0)
+		app.Settle()
+		if liveOps, _ := stillOps(app, "drag-hide"); liveOps != 0 {
+			t.Fatalf("expected still canvas to draw nothing after first live drag frame, got %d ops", liveOps)
+		}
+		app.HoverAt("id:drag-hide-input", core.Point{X: 60, Y: 20})
+		app.Settle()
+		app.FrameAt(t0.Add(16 * time.Millisecond))
+		app.Settle()
+		if liveOps, _ := stillOps(app, "drag-hide"); liveOps != 0 {
+			t.Fatalf("expected still canvas to stay hidden while dragging, got %d ops", liveOps)
+		}
+		lastLiveImg, err := app.GPUReadPixels("id:drag-hide-gpu")
+		if err != nil {
+			t.Fatalf("GPUReadPixels: %v", err)
+		}
+
+		// 4. End drag: GPU unmounts and still shows again at the last dragged angle.
+		app.MouseUpAt("id:drag-hide-input", core.Point{X: 60, Y: 20}, core.MouseButtonLeft)
+		app.Settle()
+		app.FrameAt(t0.Add(32 * time.Millisecond))
+		app.Settle()
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:drag-hide-gpu")) == 0
+		})
+		app.Settle()
+
+		afterOps, afterImg := stillOps(app, "drag-hide")
+		if afterOps == 0 || afterImg == nil {
+			t.Fatalf("expected still canvas to draw again after drag ends, ops=%d img=%v", afterOps, afterImg)
+		}
+		assertImagesClose(t, "still after drag vs last live frame", afterImg, lastLiveImg, 3, (64*64)/200)
+		if imagesMostlyEqual(initialStill, afterImg, 8, (64*64)/50) {
+			t.Fatal("still after drag still matches initial angle instead of last dragged angle")
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if len(dragAngles) != 1 {
+			t.Fatalf("OnDragEnd called %d times, want 1", len(dragAngles))
+		}
+	})
+
+	t.Run("cached_source_then_spin", func(t *testing.T) {
+		cacheDir := t.TempDir()
+		// Prime the build cache before mounting, mirroring a cached source that
+		// renders a still immediately before spinning begins.
+		if _, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{CacheDir: cacheDir}); err != nil {
+			t.Fatalf("prime cache: %v", err)
+		}
+
+		var (
+			mu      sync.Mutex
+			images  []*image.RGBA
+			setSpin func(bool)
+		)
+		prevHook := testOnStillImage
+		testOnStillImage = func(testID string, img *image.RGBA) {
+			if testID != "cached-spin" {
+				return
+			}
+			mu.Lock()
+			images = append(images, cloneRGBA(img))
+			mu.Unlock()
+		}
+		t.Cleanup(func() { testOnStillImage = prevHook })
+
+		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			spinSig := core.NewSignal(cx, false)
+			setSpin = func(on bool) {
+				cx.Post(func() { spinSig.Set(on) })
+			}
+			return Props{
+				TestID:    "cached-spin",
+				Source:    cadPath,
+				CacheDir:  cacheDir,
+				Angle:     &Angle{Azimuth: 20, Elevation: 15},
+				SpinFunc:  func() bool { return spinSig.Get() },
+				SpinSpeed: 180,
+				Style:     core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+			}
+		}, nsgotest.Size(96, 96), nsgotest.ManualFrames())
+
+		app.WaitUntil(15*time.Second, func() bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return len(images) >= 1
+		})
+		app.Settle()
+
+		ops, restImg := stillOps(app, "cached-spin")
+		if ops == 0 || restImg == nil {
+			t.Fatalf("expected resting still before spin, ops=%d img=%v", ops, restImg)
+		}
+		initialStill := cloneRGBA(restImg)
+
+		setSpin(true)
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:cached-spin-gpu")) == 1
+		})
+		app.Settle()
+		if preOps, _ := stillOps(app, "cached-spin"); preOps == 0 {
+			t.Fatal("still cleared before first live frame drew")
+		}
+
+		t0 := time.Now()
+		for i := range 6 {
+			app.FrameAt(t0.Add(time.Duration(i) * 100 * time.Millisecond))
+			app.Settle()
+			if liveOps, _ := stillOps(app, "cached-spin"); liveOps != 0 {
+				t.Fatalf("frame %d: expected still to draw nothing while spinning, got %d ops", i, liveOps)
+			}
+		}
+		lastLiveImg, err := app.GPUReadPixels("id:cached-spin-gpu")
+		if err != nil {
+			t.Fatalf("GPUReadPixels: %v", err)
+		}
+
+		setSpin(false)
+		app.Settle()
+		app.FrameAt(t0.Add(600 * time.Millisecond))
+		app.Settle()
+		app.WaitUntil(10*time.Second, func() bool {
+			return len(app.QueryMounted("id:cached-spin-gpu")) == 0
+		})
+		app.Settle()
+
+		afterOps, afterImg := stillOps(app, "cached-spin")
+		if afterOps == 0 || afterImg == nil {
+			t.Fatalf("expected still to show again after spin stops, ops=%d img=%v", afterOps, afterImg)
+		}
+		assertImagesClose(t, "cached still after spin vs last live frame", afterImg, lastLiveImg, 3, (64*64)/200)
+		if imagesMostlyEqual(initialStill, afterImg, 8, (64*64)/50) {
+			t.Fatal("cached still after spin still matches initial angle")
+		}
+	})
+}
+
 func TestViewNoGPUStaysResponsiveAndDoesNotSpin(t *testing.T) {
 	_, cadPath, _, _, _ := writeTestSources(t)
 	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
@@ -1039,6 +1389,37 @@ func assertImagesClose(t *testing.T, label string, a, b *image.RGBA, maxChanDiff
 	if diffPixels > maxDiffPixels {
 		t.Fatalf("%s: %d/%d pixels differ by >%d (maxDiff=%d, allowed=%d)", label, diffPixels, w*h, maxChanDiff, maxDiff, maxDiffPixels)
 	}
+}
+
+func imagesMostlyEqual(a, b *image.RGBA, maxChanDiff, maxDiffPixels int) bool {
+	if a == nil || b == nil || a.Bounds().Dx() != b.Bounds().Dx() || a.Bounds().Dy() != b.Bounds().Dy() {
+		return false
+	}
+	w, h := a.Bounds().Dx(), a.Bounds().Dy()
+	diffPixels := 0
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			ao := a.PixOffset(a.Bounds().Min.X+x, a.Bounds().Min.Y+y)
+			bo := b.PixOffset(b.Bounds().Min.X+x, b.Bounds().Min.Y+y)
+			pixDiff := 0
+			for c := 0; c < 4; c++ {
+				d := int(a.Pix[ao+c]) - int(b.Pix[bo+c])
+				if d < 0 {
+					d = -d
+				}
+				if d > pixDiff {
+					pixDiff = d
+				}
+			}
+			if pixDiff > maxChanDiff {
+				diffPixels++
+				if diffPixels > maxDiffPixels {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 func cloneRGBA(src *image.RGBA) *image.RGBA {

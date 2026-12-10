@@ -432,6 +432,7 @@ func View(cx *core.Scope, props Props) core.Node {
 
 	// Signals driving UI updates.
 	stillVerSig := core.NewSignal(cx, uint64(0))
+	liveDrawnSig := core.NewSignal(cx, false)
 	draggingSig := core.NewSignal(cx, false)
 	gpuMountedSig := core.NewSignal(cx, false)
 	gpuNoMSAA4Sig := core.NewSignal(cx, false)
@@ -476,12 +477,13 @@ func View(cx *core.Scope, props Props) core.Node {
 		hasDisplayScale  bool
 
 		// Live GPU state (only populated while gpuMountedSig is true).
-		gpuR        *gpuRenderer
-		gpuDev      *gpu.Device
-		gpuSceneRev uint64
-		gpuDrawn    bool
-		gpuDraining bool
-		gpuWantExit bool
+		gpuR         *gpuRenderer
+		gpuDev       *gpu.Device
+		gpuSceneRev  uint64
+		gpuDrawn     bool
+		gpuPresented bool
+		gpuDraining  bool
+		gpuWantExit  bool
 
 		// Build cancellation state.
 		buildCancel   context.CancelFunc
@@ -646,6 +648,8 @@ func View(cx *core.Scope, props Props) core.Node {
 	finishLiveUnmount := func() {
 		gpuDraining = false
 		gpuWantExit = false
+		gpuPresented = false
+		liveDrawnSig.Set(false)
 		gpuMountedSig.Set(false)
 	}
 
@@ -773,6 +777,8 @@ func View(cx *core.Scope, props Props) core.Node {
 			}
 			if !gpuMountedSig.GetUntracked() {
 				gpuMountedSig.Set(true)
+			} else if gpuPresented {
+				liveDrawnSig.Set(true)
 			}
 			return
 		}
@@ -1028,6 +1034,8 @@ func View(cx *core.Scope, props Props) core.Node {
 		_ = gpuR.Close()
 		gpuR = nil
 		gpuDev = nil
+		gpuDrawn = false
+		gpuPresented = false
 		gpuDraining = false
 		gpuWantExit = false
 	})
@@ -1045,6 +1053,9 @@ func View(cx *core.Scope, props Props) core.Node {
 		Label:  props.Label,
 		Style:  fillStyle,
 		Draw: func(d *core.Drawing, size core.Size) {
+			if liveDrawnSig.Get() {
+				return
+			}
 			_ = stillVerSig.Get()
 			if stillImg == nil || size.Width <= 0 || size.Height <= 0 {
 				return
@@ -1061,8 +1072,10 @@ func View(cx *core.Scope, props Props) core.Node {
 		gpuR = nil
 		gpuDev = nil
 		gpuDrawn = false
+		gpuPresented = false
 		gpuDraining = false
 		gpuWantExit = false
+		liveDrawnSig.Set(false)
 		if deviceMode == kiln.DeviceGPU {
 			if props.OnError != nil {
 				props.OnError(ErrorEvent{Err: fmt.Errorf("modelview: -device gpu: %s", reason)})
@@ -1090,8 +1103,12 @@ func View(cx *core.Scope, props Props) core.Node {
 					if gpuDev == localDev {
 						gpuDev = nil
 						gpuDrawn = false
+						gpuPresented = false
 						gpuDraining = false
 						gpuWantExit = false
+						if !cx.Disposed() {
+							liveDrawnSig.Set(false)
+						}
 					}
 					localR = nil
 					localDev = nil
@@ -1111,6 +1128,8 @@ func View(cx *core.Scope, props Props) core.Node {
 						gpuDev = dev
 						gpuSceneRev = 0
 						gpuDrawn = false
+						gpuPresented = false
+						liveDrawnSig.Set(false)
 						if samples > 1 && props.MSAA <= 0 && !dev.Features().MSAA4x {
 							gpuNoMSAA4Sig.Set(true)
 							return
@@ -1169,7 +1188,37 @@ func View(cx *core.Scope, props Props) core.Node {
 							return
 						}
 						if drew {
+							firstLiveFrame := !gpuDrawn
 							gpuDrawn = true
+							if firstLiveFrame {
+								// Submit now so we can wait for the GPU to finish the
+								// first frame before hiding the still canvas, avoiding
+								// an empty frame while pipelines compile on real GPUs.
+								f.Submit()
+								fence := f.Fence()
+								if fence == nil || fence.Signaled() {
+									gpuPresented = true
+									if !gpuDraining {
+										liveDrawnSig.Set(true)
+									}
+								} else {
+									dev := localDev
+									go func() {
+										fence.Wait()
+										cx.Post(func() {
+											if cx.Disposed() || gpuDev != dev || !gpuDrawn || !gpuMountedSig.GetUntracked() {
+												return
+											}
+											gpuPresented = true
+											if !gpuDraining {
+												liveDrawnSig.Set(true)
+											}
+										})
+									}()
+								}
+							} else if gpuPresented && !gpuDraining {
+								liveDrawnSig.Set(true)
+							}
 						}
 						if gpuWantExit && gpuDrawn && !gpuDraining {
 							// Defer exit capture to after EndFrame submits this frame.
