@@ -1316,6 +1316,7 @@ The mesh is built once, from the sculpt as written; the shapes never change its 
 - A mirrored primitive changes on both sides; a wink needs `mirror: false` and a primitive for each eye.
 - `-json` lists under `shapes` each shape's `vertices` moved and `maxMove`, and `-preview-shape <name>` draws the preview with that shape at full weight, framed as at rest.
 - Only a `.glb` carries morph targets, including a `kiln assemble` output with the sculpt as a part; another format leaves the shapes out with `sculpt-shape-dropped`.
+- `kiln mesh` keeps a model's morph targets: `-decimate`, `-target-tris`, `-subdivide`, `-unwrap-uv` and every `-lods` level give each new vertex the offsets of the closest point of the surface they were measured on, and `-normalize-size`, `-center` and `-ground` scale them with the mesh. `-repair`, `-mirror`, `-smooth`, `-taper`, `-twist` and `-bend` would move vertices away from that surface, so they are refused on a part with targets (`mesh-modifier-unsupported`).
 - A shape without a name or named twice, one that changes nothing, names a frame or primitive the sculpt lacks, changes a paint primitive or a key the primitive's shape does not read, and a change the sculpt cannot compile (named as the shape's) are each an error on the line at fault.
 
 A scene sets a weight with `morphWeights` on the object, and a cutscene keys it as `morph.<name>`:
@@ -1367,6 +1368,19 @@ tracks:
     clips:
       - {start: 0s, duration: 400ms, animation: blink.animation.yaml}
 ```
+
+#### Shapes from a deformed copy
+
+A model that is not a sculpt, such as an imported mesh, a CAD part or a whole `kiln assemble` output, takes a shape from a copy of itself deformed elsewhere: by `kiln mesh -bend`, `-twist` or `-taper`, or posed in another tool and written with the same vertices. `kiln mesh -add-shape name=file`, repeatable, adds a morph target that moves each vertex to where the copy holds it at rest, before the other modifiers, so decimation and `-lods` carry it:
+
+```sh
+kiln mesh visor.glb -bend x:30 -o out/visor-open.glb
+kiln mesh visor.glb -add-shape open=out/visor-open.glb -lods 1,0.5 -o out/visor
+```
+
+- The copy must hold the model's visible meshes, parts and vertices in the same order; offsets are taken at rest in world space and brought into each part's own space, its skin's bind space when skinned, so the target works under any pose. A drawable the copy leaves in place gets no target.
+- `-json` lists under `shapes` each target's `vertices` moved and `maxMove`. A copy with other vertices, one that moves nothing or a name the model already has is a usage error, as is an output other than `.glb`.
+- Deform the model before any shapes are added: a deformer is refused on a part with targets.
 
 ### Rigging a sculpt
 
@@ -1635,10 +1649,12 @@ kiln check out/cup.glb
 | `box` | `<name>-boxcolonly` | The smallest of the world-aligned, principal-axis and face-aligned boxes. |
 | `capsule` | `<name>-capsulecolonly` | Along the box's longest side, the smallest circle round the section, long enough that the ends stay inside the caps. |
 | `decompose[:N]` | `<name>-convcolonly.001` ... | Up to `N` convex pieces (32 by default, at most 64). |
+| `bones[:capsule\|box]` | `<bone>-capsulecolonly` or `<bone>-boxcolonly` | For a skinned model, as `capsule` or `box` round the rest positions of the vertices whose largest skin weight is the bone's, one per bone. |
 
 - `decompose` voxelizes the mesh and splits it with axis-aligned planes, worst piece first, at the plane that leaves the least empty space in the two hulls (of planes about as good, one across the piece's longest side, so a ring is cut into arcs rather than stacked into thinner rings), until no piece wastes more than 1% of the mesh's volume; touching pieces whose joint hull would stay under that are merged back. Each piece is the exact hull of the mesh clipped to its box, so a convex part stays one piece and the bracket above two. The result is the same on every run of one `GOARCH`.
 - A hull keeps at most 256 corners, `physics3d.MaxHullVertices`, chosen farthest first.
 - Box and capsule nodes carry their centre and turn in the node's translation and rotation, which is how the loader fits a body to them; convex nodes are in model space.
+- `bones` hitboxes, for `kiln rig` output or a sculpt with bones, are children of their joints, so a hit is named after the bone it struck and a tool that moves the joints carries them along. NSGo Game reads them at the rest pose, as one compound body for the model. A bone whose vertices span no volume gets none, listed in `-json` under `collision.skippedBones`; a model without a skin is a usage error.
 - NSGo Game makes a static convex hull of each convex node, and a scene object with the model and a `body3d` but no `collider3d` takes all the nodes as its shape, a compound when there are several, so a decomposed cup falls and holds what is dropped into it as one dynamic body. `body3d.modelColliders: false` gives the object NSGo Game's default box instead.
 - `render -colliders` draws every collider node's edges, green, or amber for a trigger, dimmed where the model hides them. The nodes are never drawn otherwise, so a file renders as it did without them.
 - `check` on a model with collider nodes voxelizes the mesh and the colliders at 96 cells along the longest side and reports how much of the mesh they cover, the volume they add outside it and how far they reach past it. A collider wholly outside the mesh is an error, one reaching past it by more than `-collider-tolerance` (5% of the longest side unless set) a warning, and covering less than 95% of the mesh a warning. Colliders are measured at the rest pose.
@@ -2117,7 +2133,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `collider-misses-mesh` | scene | error | A collider node of a model lies wholly outside its visible mesh, so it collides where nothing is drawn. |
 | `collider-overshoots` | scene | warning | A collider reaches past the visible mesh by more than `-collider-tolerance`; the message gives how far and how much of it lies outside. |
 | `collider-coverage-low` | scene | warning | A model's colliders cover less than 95% of its visible mesh's volume, so things pass through the rest. |
-| `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-repair` or `-mirror` on a skinned part (repair gives its new vertices no joints, and the joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular; also `kiln mesh -unwrap-uv` or `kiln cad` UV charts that do not fit `-uv-size`. Nothing is written; the fix names the flag to drop or the size to raise. |
+| `mesh-modifier-unsupported` | mesh | error | `kiln mesh` refused a modifier that would lose data an object carries: `-repair` or `-mirror` on a skinned part (repair gives its new vertices no joints, and the joints have no left/right map), `-unwrap-uv` on a part whose material samples texture maps through its UVs, `-repair` or a deformer (`-mirror`, `-smooth`, `-taper`, `-twist`, `-bend`) on a part with morph targets, which it would leave behind, any modifier on a part whose skin does not give every vertex its joints and weights, or a deformer on a skinned vertex whose rest joint matrix is singular; also `kiln mesh -unwrap-uv` or `kiln cad` UV charts that do not fit `-uv-size`. Nothing is written; the fix names the flag to drop or the size to raise. |
 | `sculpt-color-texture-size` | export | error | `kiln sculpt -color-texture` or `-normal-map` was given a size, or `auto` reached 2048, too small for the sculpt's UV charts with 8 texels between them, so neighbouring charts would sample each other's colours or normals; nothing is written. The fix is a larger `-color-texture` or `-normal-map`, or `-decimate` or `-target-tris` to cut the number of charts. |
 | `sculpt-thin-feature` | build | warning or info | A sculpt primitive is thinner than two voxels of the sampled grid (its smallest diameter, a tapered capsule's at its thicker end, a box's smallest side with its bevel, a torus's tube, or twice a tube's largest radius), so the surface stays closed but the primitive comes out thinner than written, in pieces or not at all, and a cut that thin may not cut. The fix names the resolution that samples it, or how thick it must be at resolution 1024. An info when only an open tube's tapered end or lens rim is that thin, unless that tube owns a `sculpt-fragment`, and, once the surface is extracted, when the primitive came out in one piece (it owns vertices and no `sculpt-fragment`). |
 | `sculpt-color-blend-ignored` | build | warning | A sculpt primitive sets a `colorBlend` that has no colour edge to apply to, so the colours are the same without it: the first primitive's (an edge blends over the `colorBlend` of the later primitive that meets it) or a blend group's first member's, a group's that holds the first primitive, or that of a subtract or intersect, primitive or group, that sets neither `color` nor `material` and so keeps the colour of what it cuts. The fix is the `colorBlend` of the primitives that meet it, or the document's, or a `color` or `material` on the cut. |
