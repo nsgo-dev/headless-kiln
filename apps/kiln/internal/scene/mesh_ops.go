@@ -54,12 +54,14 @@ type MeshProcessReport struct {
 	Repair *meshrepair.Report `json:"repair,omitempty"`
 }
 
-// SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
+// SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences and morph targets, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
 func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 	if b == nil {
 		return func() {}
 	}
 	type partSnap struct {
+		// part keeps what the exported fields leave out, such as the part's morph targets, which a decimation replaces.
+		part         scenemodel.Part
 		mesh         render3d.Mesh
 		meshID       uint32
 		vertexColors []math3d.Vec4
@@ -81,6 +83,7 @@ func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			ps[pi] = partSnap{
+				part:         *p,
 				mesh:         cloneMesh(p.Mesh),
 				meshID:       p.MeshID,
 				vertexColors: append([]math3d.Vec4(nil), p.VertexColors...),
@@ -102,8 +105,9 @@ func SnapshotDrawableMeshes(b *scenemodel.Built) func() {
 				if pi >= len(snaps[di]) {
 					continue
 				}
-				p := &d.Parts[pi]
 				s := snaps[di][pi]
+				d.Parts[pi] = s.part
+				p := &d.Parts[pi]
 				p.Mesh = cloneMesh(s.mesh)
 				p.MeshID = s.meshID
 				p.VertexColors = append([]math3d.Vec4(nil), s.vertexColors...)
@@ -167,11 +171,19 @@ func (opts MeshProcessOptions) firstModifier() string {
 	return ""
 }
 
-// checkMeshModifiers refuses, before anything changes, a modifier that would lose data a visible part carries: -repair or -mirror on a skinned part (its joints cannot be mirrored without a left/right joint map), -unwrap-uv on a part whose material samples a texture map through its UVs, and any modifier on a part whose skin does not give every vertex its influences.
+// checkMeshModifiers refuses, before anything changes, a modifier that would lose data a visible part carries: -repair or -mirror on a skinned part (its joints cannot be mirrored without a left/right joint map), -repair or an organic modifier on a part with morph targets, -unwrap-uv on a part whose material samples a texture map through its UVs, and any modifier on a part whose skin does not give every vertex its influences.
 func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 	first := opts.firstModifier()
 	if first == "" {
 		return nil
+	}
+	// Repair regroups an object's parts and the organic modifiers move vertices off the surface the targets were measured on, so neither can carry morph targets.
+	morphRefused := ""
+	switch {
+	case opts.Repair:
+		morphRefused = "-repair"
+	case opts.Organic.active():
+		morphRefused = opts.Organic.label()
 	}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
@@ -187,6 +199,9 @@ func checkMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			}
 			if p.Skin != nil && opts.Organic.MirrorAxis != "" {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-mirror", Msg: "the part is skinned, and its joint influences cannot be mirrored without a map from left to right joints"}
+			}
+			if morphRefused != "" && len(d.MorphTargetNames()) > 0 {
+				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: morphRefused, Msg: "the part has morph targets, which " + morphRefused + " cannot carry; deform the model before its shapes are added"}
 			}
 			if opts.UnwrapUV && materialHasTextureMap(p.Material) {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-unwrap-uv", Msg: "the part's material samples texture maps through its UVs, which an unwrap would replace"}
@@ -256,6 +271,9 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 			tangents[p] = tangentNeed{meshID: p.MeshID, need: len(p.Mesh.Tangents) > 0 || p.Material.NormalTexture != nil}
 		}
 	}
+
+	// Morph targets ride onto the new vertices of subdivision, decimation and unwrapping, and follow the similarity of normalize-size, center and ground, as joint influences and colours do; see carryMorphs.
+	carry := newMorphCarrier(b)
 
 	// 0. Repair each object's surface before anything works on it.
 	if opts.Repair {
@@ -346,6 +364,10 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 		}
 	}
 
+	if err := carry.transfer(); err != nil {
+		return rep, err
+	}
+
 	// 2. Apply world-space normalize-size / center / ground by baking into vertices on identity nodes when requested.
 	if opts.NormalizeSize > 0 || opts.Center || opts.Ground {
 		label := "-center"
@@ -383,7 +405,11 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				v := Vec{round4Topo(float64(offset.X)), round4Topo(float64(offset.Y)), round4Topo(float64(offset.Z))}
 				rep.OffsetApplied = &v
 			}
+			frames := carry.restFrames()
 			if err := applySimilarity(b, mm, scale, offset, label); err != nil {
+				return rep, err
+			}
+			if err := carry.similarity(frames, scale); err != nil {
 				return rep, err
 			}
 			rep.Transform = math3d.Translate(offset).Mul(math3d.Scale(math3d.Vec3{X: scale, Y: scale, Z: scale}))
@@ -462,6 +488,10 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				rep.UVCharts += len(res.Charts)
 			}
 		}
+	}
+
+	if err := carry.transfer(); err != nil {
+		return rep, err
 	}
 
 	// 4. Regenerate tangents, which follow positions, normals and UVs, on every changed part that had them or whose normal map needs them.
