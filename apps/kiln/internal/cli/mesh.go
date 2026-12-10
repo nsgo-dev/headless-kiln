@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -56,7 +57,45 @@ type meshResult struct {
 	// ImportSidecar is the NSGo Game import sidecar written beside a .glb LOD chain.
 	ImportSidecar string           `json:"importSidecar,omitempty"`
 	Collision     *collisionReport `json:"collision,omitempty"`
+	// Shapes are the morph targets -add-shape added.
+	Shapes []scene.AddedShape `json:"shapes,omitempty"`
 }
+
+// shapeFlag is the repeatable -add-shape name=file flag, in the order given.
+type shapeFlag []shapeSource
+
+type shapeSource struct{ name, path string }
+
+func (f *shapeFlag) String() string {
+	if f == nil {
+		return ""
+	}
+	parts := make([]string, len(*f))
+	for i, s := range *f {
+		parts[i] = s.name + "=" + s.path
+	}
+	return strings.Join(parts, " ")
+}
+
+func (f *shapeFlag) Set(v string) error {
+	name, path, ok := strings.Cut(v, "=")
+	name, path = strings.TrimSpace(name), strings.TrimSpace(path)
+	if !ok || name == "" || path == "" {
+		return fmt.Errorf("want name=file, got %q", v)
+	}
+	if !shapeNameRE.MatchString(name) {
+		return fmt.Errorf("a shape's name is made of letters, digits, _, . and -, got %q", name)
+	}
+	for _, s := range *f {
+		if s.name == name {
+			return fmt.Errorf("shape %q is given twice", name)
+		}
+	}
+	*f = append(*f, shapeSource{name, path})
+	return nil
+}
+
+var shapeNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 
 // meshSceneObjectKinds are the scenemodel.ExportReport.Skipped kinds that name scene objects rather than data of a mesh. kiln mesh writes the visible meshes only, in every output format, so leaving these out is not reported.
 var meshSceneObjectKinds = map[string]bool{
@@ -99,6 +138,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		axes          meshAxisFlags
 		clipMode      string
 		collisionStr  string
+		addShapes     shapeFlag
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -122,6 +162,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	axes.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
+	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if clipMode != "keep" && clipMode != "drop" {
@@ -248,34 +289,15 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if colMode != nil && format != "glb" {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
-
-		var (
-			sc  *scene.Scene
-			ds  []diag.Diagnostic
-			err error
-		)
-		modelInput := false
-		switch inExt {
-		case ".glb", ".gltf", ".obj", ".stl":
-			modelInput = true
-			if strings.TrimSpace(onlyStr) != "" {
-				return usagef("-only applies only to *.scene.yaml inputs")
-			}
-			absModel, aerr := filepath.Abs(inPath)
-			if aerr != nil {
-				return aerr
-			}
-			if _, serr := os.Stat(absModel); serr != nil {
-				return serr
-			}
-			mDir := filepath.Dir(absModel)
-			mStem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
-			wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
-			sc, ds, err = scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
-			ds = scene.WrappedModelDiagnostics(wrapper, inPath, ds)
-		default:
-			sc, ds, err = scene.Load(inPath, scene.LoadOptions{})
+		if len(addShapes) > 0 && format != "glb" {
+			return usagef("-add-shape needs a .glb output, which alone carries morph targets")
 		}
+
+		modelInput := isMeshModel(inPath)
+		if modelInput && strings.TrimSpace(onlyStr) != "" {
+			return usagef("-only applies only to *.scene.yaml inputs")
+		}
+		sc, ds, err := loadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -298,6 +320,30 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
+
+		// The shapes join the model before any modifier, so decimation and the LOD levels carry them like the targets it came with.
+		for _, src := range addShapes {
+			shp, sds, err := loadMeshInput(src.path)
+			if err != nil && shp == nil {
+				return fmt.Errorf("-add-shape %s: %w", src.name, err)
+			}
+			if diag.HasErrors(sds) || shp == nil || shp.Built == nil {
+				doc.Diagnostics = append(doc.Diagnostics, sds...)
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if !isMeshModel(src.path) {
+				restoreShape, err := scene.ApplyVisibility(shp.Built, onlyIDs, nil)
+				if err != nil {
+					return usagef("-add-shape %s: %v", src.name, err)
+				}
+				defer restoreShape()
+			}
+			added, err := scene.AddMorphShape(sc.Built, shp.Built, src.name)
+			if err != nil {
+				return usagef("-add-shape %s=%s: %v", src.name, src.path, err)
+			}
+			doc.Shapes = append(doc.Shapes, added)
+		}
 
 		// The models' clips key their nodes' local transforms, which -center, -ground and -normalize-size bake into the vertices, so those leave the clips out.
 		var modelAnims []scenemodel.GLBAnimation
@@ -571,6 +617,34 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// isMeshModel reports whether path names a model file kiln mesh loads on its own rather than a scene.
+func isMeshModel(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".glb", ".gltf", ".obj", ".stl":
+		return true
+	}
+	return false
+}
+
+// loadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it.
+func loadMeshInput(path string) (*scene.Scene, []diag.Diagnostic, error) {
+	if !isMeshModel(path) {
+		return scene.Load(path, scene.LoadOptions{})
+	}
+	absModel, err := filepath.Abs(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := os.Stat(absModel); err != nil {
+		return nil, nil, err
+	}
+	mDir := filepath.Dir(absModel)
+	mStem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
+	wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
+	sc, ds, err := scene.LoadBytes(wrapper, scene.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scene.LoadOptions{FS: os.DirFS(mDir)})
+	return sc, scene.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 
 func parseAxisValue(flagName, s string) (string, float64, error) {
