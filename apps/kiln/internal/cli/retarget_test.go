@@ -189,7 +189,12 @@ func TestRetargetWalkOntoSculpt(t *testing.T) {
 		t.Errorf("the T-pose arms did not come down to the knight's at the start of the walk")
 	}
 
-	path := filepath.Join("testdata", "golden", "retarget-walk.pose.json")
+	assertPoseGolden(t, filepath.Join("testdata", "golden", "retarget-walk.pose.json"), golden)
+}
+
+// assertPoseGolden compares the joint positions in golden with the pose file at path within poseTol, writing the file first under -update.
+func assertPoseGolden(t *testing.T, path string, golden []retargetPoseAt) {
+	t.Helper()
 	if *update {
 		// One line per joint keeps the file short and its diffs readable.
 		var b strings.Builder

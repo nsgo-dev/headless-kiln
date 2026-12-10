@@ -1,0 +1,231 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var clipCommand = &command{
+	name:    "clip",
+	args:    "walk|run|idle|mirror|reverse|retime|loop <rig.glb>",
+	summary: "Generate a humanoid rig's walk, run or idle with planted feet, or mirror, reverse, retime or loop one of its clips, as a named glTF animation a cutscene's gltfClip plays",
+	define:  defineClip,
+}
+
+// clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
+var clipFlags = map[string][]string{
+	anim.GaitWalk:    {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "in-place"},
+	anim.GaitRun:     {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "in-place"},
+	anim.GaitIdle:    {"map", "duration", "sway"},
+	anim.EditMirror:  {"clip", "map"},
+	anim.EditReverse: {"clip"},
+	anim.EditRetime:  {"clip", "speed", "trim"},
+	anim.EditLoop:    {"clip", "map", "blend"},
+}
+
+type clipResult struct {
+	result
+	Op       string           `json:"op"`
+	Input    string           `json:"input"`
+	Output   string           `json:"output,omitempty"`
+	Clip     string           `json:"clip,omitempty"`
+	Replaced []string         `json:"replaced,omitempty"`
+	Gait     *anim.GaitReport `json:"gait,omitempty"`
+	Edit     *anim.EditReport `json:"edit,omitempty"`
+}
+
+func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out, name, src, mapFile, trim string
+		fps, cycles                   int
+		g                             anim.GaitOptions
+		e                             anim.EditOptions
+		asJSON                        bool
+	)
+	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
+	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run and idle, else the edited clip's)")
+	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop: the rig's clip `name` to edit")
+	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
+	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
+	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.Float64Var(&g.Stride, "stride", 0, "walk, run: `metres` one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running)")
+	fs.Float64Var(&g.Cadence, "cadence", 0, "walk, run: `steps` per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length)")
+	fs.Float64Var(&g.StepHeight, "step-height", 0, "walk, run: `metres` a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running)")
+	fs.Float64Var(&g.Bounce, "bounce", 0, "walk, run: `metres` the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running)")
+	fs.Float64Var(&g.ArmSwing, "arm-swing", 0, "walk, run: `degrees` the arms swing either side of hanging (default 18 walking, 32 running)")
+	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves")
+	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift")
+	fs.Float64Var(&g.Sway, "sway", 0, "idle: `metres` the hips shift side to side (default 0.015 leg lengths)")
+	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
+	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
+	fs.Float64Var(&e.Blend, "blend", 0, "loop: `seconds` at the end eased into the first pose (default a quarter of the clip)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	return func(args []string) error {
+		ops := slices.Sorted(func(yield func(string) bool) {
+			for op := range clipFlags {
+				if !yield(op) {
+					return
+				}
+			}
+		})
+		if len(args) != 2 {
+			return usagef("clip takes an operation (%s) and a rig .glb, got %q", strings.Join(ops, ", "), args)
+		}
+		op, in := args[0], args[1]
+		allowed, ok := clipFlags[op]
+		if !ok {
+			return usagef("unknown clip operation %q: want %s", op, strings.Join(ops, ", "))
+		}
+		var wrong []string
+		fs.Visit(func(f *flag.Flag) {
+			if !slices.Contains([]string{"o", "name", "fps", "json"}, f.Name) && !slices.Contains(allowed, f.Name) {
+				wrong = append(wrong, "-"+f.Name)
+			}
+		})
+		if len(wrong) > 0 {
+			return usagef("clip %s does not take %s", op, strings.Join(wrong, ", "))
+		}
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("%q must be a .glb, which clip adds the clip to", in)
+		}
+		if out == "" {
+			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".clips.glb"
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if fps < 1 || fps > 240 {
+			return usagef("-fps must be 1 to 240, got %d", fps)
+		}
+		gen := op == anim.GaitWalk || op == anim.GaitRun || op == anim.GaitIdle
+		if !gen && src == "" {
+			return usagef("clip %s needs -clip, the clip to edit", op)
+		}
+		if cycles < 1 || cycles > 100 {
+			return usagef("-cycles must be 1 to 100, got %d", cycles)
+		}
+		for _, v := range []struct {
+			flag string
+			val  float64
+		}{{"stride", g.Stride}, {"cadence", g.Cadence}, {"step-height", g.StepHeight}, {"bounce", g.Bounce}, {"arm-swing", g.ArmSwing}, {"sway", g.Sway}, {"blend", e.Blend}} {
+			if v.val < 0 {
+				return usagef("-%s must not be negative, got %g", v.flag, v.val)
+			}
+		}
+		if g.Duration <= 0 || e.Speed <= 0 {
+			return usagef("-duration and -speed must be positive")
+		}
+		if trim != "" {
+			parts := strings.Split(trim, ",")
+			var err error
+			if len(parts) == 2 {
+				if e.Start, err = strconv.ParseFloat(strings.TrimSpace(parts[0]), 64); err == nil {
+					e.End, err = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+				}
+			}
+			if len(parts) != 2 || err != nil || e.Start < 0 || e.End <= e.Start {
+				return usagef("-trim must be start,end seconds with 0 <= start < end, got %q", trim)
+			}
+		}
+		if name == "" {
+			name = op
+			if !gen {
+				name = src
+			}
+		}
+		doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: op, Input: in}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		bm, d, err := loadBoneMap(mapFile)
+		if d != nil {
+			doc.Diagnostics = append(doc.Diagnostics, *d)
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+		if err != nil {
+			return fail(err)
+		}
+		glb, err := os.ReadFile(in)
+		if err != nil {
+			return fail(err)
+		}
+		model, err := gltf.Load(glb, nil)
+		if err != nil {
+			return fail(fmt.Errorf("load %s: %w", in, err))
+		}
+		var an scene.GLBNodeAnimation
+		var summary string
+		if gen {
+			g.Kind, g.Map, g.FPS, g.Cycles = op, bm, fps, cycles
+			var rep anim.GaitReport
+			an, rep, err = anim.Gait(model, g)
+			if err != nil {
+				return fail(err)
+			}
+			doc.Gait = &rep
+			summary = fmt.Sprintf("%.4g s, %d frames, plant error %.2g m", rep.Duration, rep.Frames, rep.PlantError)
+			if op != anim.GaitIdle {
+				summary += fmt.Sprintf(", stride %.4g m, %.4g steps/min", rep.Stride, rep.Cadence)
+				if !rep.InPlace {
+					summary += fmt.Sprintf(", %.4g m/s", rep.Speed)
+				}
+			}
+		} else {
+			e.Op, e.Clip, e.Map, e.FPS = op, src, bm, fps
+			var rep anim.EditReport
+			an, rep, err = anim.EditClip(model, e)
+			if err != nil {
+				return fail(err)
+			}
+			doc.Edit = &rep
+			summary = fmt.Sprintf("%s of %s, %.4g s, %d frames", op, src, rep.Duration, rep.Frames)
+		}
+		an.Name = name
+		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+		if err != nil {
+			return fail(err)
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return fail(err)
+		}
+		doc.Output, doc.Clip, doc.Replaced = out, name, replaced
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%s: %s)\n", out, name, summary)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+// loadBoneMap reads a boneMap file, or returns nil for auto, with a load error located in the file as a diagnostic.
+func loadBoneMap(file string) (*anim3d.BoneMap, *diag.Diagnostic, error) {
+	if file == "" || file == "auto" {
+		return nil, nil, nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, nil, err
+	}
+	bm, err := anim3d.DecodeBoneMap(data)
+	if err != nil {
+		if d, ok := diag.FromLoadErr(err, diag.StageParse); ok {
+			d.File = file
+			return nil, &d, nil
+		}
+		return nil, nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return &bm, nil, nil
+}

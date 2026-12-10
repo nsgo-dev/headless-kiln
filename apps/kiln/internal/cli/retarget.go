@@ -18,8 +18,8 @@ import (
 
 var retargetCommand = &command{
 	name:    "retarget",
-	args:    "-from <clips.glb|.gltf> -to <rig.glb> -o <out.glb>",
-	summary: "Carry a humanoid model's animation clips onto another humanoid rig, as named glTF animations a cutscene's gltfClip plays",
+	args:    "-from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>",
+	summary: "Carry a humanoid model's animation clips, or a BVH motion capture, onto another humanoid rig, as named glTF animations a cutscene's gltfClip plays",
 	define:  defineRetarget,
 }
 
@@ -40,10 +40,10 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		fps              int
 		asJSON           bool
 	)
-	fs.StringVar(&from, "from", "", "source model `file` (.glb or .gltf) whose animations to carry over")
+	fs.StringVar(&from, "from", "", "source model `file` (.glb or .gltf) whose animations to carry over, or a .bvh motion capture")
 	fs.StringVar(&to, "to", "", "target rigged model `file` (.glb)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the target with the retargeted clips added (default <target stem>.retargeted.glb)")
-	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip)")
+	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
 	fs.StringVar(&mapFile, "map", "auto", "target bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the target's bones")
 	fs.StringVar(&fromMap, "from-map", "auto", "source bone map: auto, or a boneMap YAML `file`")
 	fs.IntVar(&fps, "fps", 30, "keyframes per `second` of the written clips")
@@ -55,8 +55,12 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		if from == "" || to == "" {
 			return usagef("retarget needs -from and -to")
 		}
-		if ext := strings.ToLower(filepath.Ext(from)); ext != ".glb" && ext != ".gltf" {
-			return usagef("-from %q must end with .glb or .gltf", from)
+		ext := strings.ToLower(filepath.Ext(from))
+		if ext != ".glb" && ext != ".gltf" && ext != ".bvh" {
+			return usagef("-from %q must end with .glb, .gltf or .bvh", from)
+		}
+		if ext == ".bvh" && strings.Contains(clips, ",") {
+			return usagef("-clip names the one clip a .bvh is written as, got %q", clips)
 		}
 		if !strings.EqualFold(filepath.Ext(to), ".glb") {
 			return usagef("-to %q must be a .glb, which retarget adds the clips to", to)
@@ -74,10 +78,6 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 		fail := func(err error) error {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
-		}
-		src, err := gltf.LoadFS(os.DirFS(filepath.Dir(from)), filepath.Base(from))
-		if err != nil {
-			return fail(fmt.Errorf("load %s: %w", from, err))
 		}
 		glb, err := os.ReadFile(to)
 		if err != nil {
@@ -99,25 +99,39 @@ func defineRetarget(a *app, fs *flag.FlagSet) func(args []string) error {
 			file string
 			dst  **anim3d.BoneMap
 		}{{mapFile, &opts.TargetMap}, {fromMap, &opts.SourceMap}} {
-			if m.file == "" || m.file == "auto" {
-				continue
+			bm, d, err := loadBoneMap(m.file)
+			if d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+				return a.finish(asJSON, &doc, &doc.result)
 			}
-			data, err := os.ReadFile(m.file)
 			if err != nil {
 				return fail(err)
 			}
-			bm, err := anim3d.DecodeBoneMap(data)
-			if err != nil {
-				if d, ok := diag.FromLoadErr(err, diag.StageParse); ok {
-					d.File = m.file
-					doc.Diagnostics = append(doc.Diagnostics, d)
-					return a.finish(asJSON, &doc, &doc.result)
-				}
-				return fail(fmt.Errorf("%s: %w", m.file, err))
-			}
-			*m.dst = &bm
+			*m.dst = bm
 		}
-		anims, rep, err := anim.Retarget(src, dst, opts)
+		var anims []scene.GLBNodeAnimation
+		var rep anim.RetargetReport
+		if ext == ".bvh" {
+			data, rerr := os.ReadFile(from)
+			if rerr != nil {
+				return fail(rerr)
+			}
+			b, perr := anim.ParseBVH(data)
+			if perr != nil {
+				return fail(fmt.Errorf("%s: %w", from, perr))
+			}
+			name := clips
+			if name == "" {
+				name = strings.TrimSuffix(filepath.Base(from), filepath.Ext(from))
+			}
+			anims, rep, err = anim.RetargetBVH(b, name, dst, opts)
+		} else {
+			src, lerr := gltf.LoadFS(os.DirFS(filepath.Dir(from)), filepath.Base(from))
+			if lerr != nil {
+				return fail(fmt.Errorf("load %s: %w", from, lerr))
+			}
+			anims, rep, err = anim.Retarget(src, dst, opts)
+		}
 		doc.RetargetReport = rep
 		if err != nil {
 			return fail(err)

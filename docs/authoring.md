@@ -408,7 +408,31 @@ The output's skin is checked as `kiln check` checks any skin in a scene: vertice
 kiln retarget -from knight.gltf -clip Walk -to human.glb -o human-walk.glb
 ```
 
-Bones pair up by humanoid role (`Hips`, `Spine`, `LeftUpperArm` and so on), guessed from Mixamo names (`mixamorig:LeftArm`, `mixamorig:LeftUpLeg`), game-style ones (`pelvis`, `thigh_l`, `shin_l`, `forearm_r`, as in `kiln init -template skinned`) or side-suffixed ones (`Hand.R`), or read from a `boneMap` file passed with `-map` for the target and `-from-map` for the source. Each target bone turns as its source bone turns, after a rest correction that points it where the source bone points at rest, so a T-pose rig takes an A-pose rig's motion and the arms come down. When both rigs map `Hips`, the hips also travel as the source's do, scaled by the ratio of rest hip heights; without it, as on an upper-body rig, the other roles still carry over with no root motion. Target bones without a role keep their rest pose. A rig's bones are the joints of all its skins, so a body and garments sharing joints retarget as one; two skins giving one bone name to different nodes, or a bone map naming one bone for two roles, is an error. Both rigs are taken to stand on Y = 0 facing the same way. A target role the source does not map is a `retarget-unmapped` warning; source bones a clip moves that map to no role, or to one the target lacks, are listed in `dropped` and a `retarget-dropped-channel` warning, since their motion is lost; and a clip of the same name already in the target is replaced. BVH motion capture is not read.
+Bones pair up by humanoid role (`Hips`, `Spine`, `LeftUpperArm` and so on), guessed from Mixamo names (`mixamorig:LeftArm`, `mixamorig:LeftUpLeg`), game-style ones (`pelvis`, `thigh_l`, `shin_l`, `forearm_r`, as in `kiln init -template skinned`) or side-suffixed ones (`Hand.R`), or read from a `boneMap` file passed with `-map` for the target and `-from-map` for the source. Each target bone turns as its source bone turns, after a rest correction that points it where the source bone points at rest, so a T-pose rig takes an A-pose rig's motion and the arms come down. When both rigs map `Hips`, the hips also travel as the source's do, scaled by the ratio of rest hip heights; without it, as on an upper-body rig, the other roles still carry over with no root motion. Target bones without a role keep their rest pose. A rig's bones are the joints of all its skins, so a body and garments sharing joints retarget as one; two skins giving one bone name to different nodes, or a bone map naming one bone for two roles, is an error. Both rigs are taken to stand on Y = 0 facing the same way. A target role the source does not map is a `retarget-unmapped` warning; source bones a clip moves that map to no role, or to one the target lacks, are listed in `dropped` and a `retarget-dropped-channel` warning, since their motion is lost; and a clip of the same name already in the target is replaced.
+
+A Biovision `.bvh` motion capture is a source too, carried over as one clip named by `-clip` or else the file's stem:
+
+```sh
+kiln retarget -from capture.bvh -clip walk -to rig.glb -o rig.glb
+```
+
+Its skeleton rests unturned at its offsets, usually a T-pose, with its lowest joint or end site on Y = 0, so the hip height ratio also converts the capture's units; rotation channels compose in their listed order and position channels set a joint's translation, as Blender reads them.
+
+### Generating and editing clips
+
+`kiln clip` writes a walk, run or idle into a humanoid rig as a named glTF animation, or edits one of its clips, so walks and mocap need no hand keying:
+
+```sh
+kiln clip walk rig.glb -o rig.glb
+kiln clip run rig.glb -o rig.glb -in-place -name run_in_place
+kiln clip mirror rig.glb -clip walk -name walk_mirrored -o rig.glb
+```
+
+Bones pair up by humanoid role as for `kiln retarget`. A gait needs `Hips` and each leg's `UpperLeg`, `LowerLeg` and `Foot`, and turns the spine, chest, neck, head and arms where the rig has them; the rig faces +Z with its left on +X and stands on Y = 0. Two-bone IK holds each ankle on its plant point with the foot at its rest orientation for the whole of its contact and lifts it in an arc to the next, while the hips carry the body a stride per cycle, bob, sway and turn, the chest counters them and the arms swing opposite the legs; `-in-place` holds the hips over the origin and lets the planted feet slide back, for sprites and engines that move the character. `-stride`, `-cadence`, `-step-height`, `-bounce` and `-arm-swing` default to values scaled by leg length, the hips sit as low as the longest reach needs so the knees never lock, and a stride the legs cannot reach is an error. An arm held out more than 55 degrees from hanging, as in a T-pose, is lowered first. A cycle starts at the left foot's contact and is rounded to whole frames of `-fps`, so its last pose is its first one stride on; `-cycles` repeats it. An idle holds both feet down through two breaths and one weight shift over `-duration`. The report gives the clip's `duration`, the parameters used, `hipDrop` and `plantError`, the largest distance between a planted ankle and its plant point.
+
+A cutscene plays the clip with `gltfClip: walk` on the model's object for the reported duration, so `check -anim -anim-contacts` verifies it and `export -anim` and `sprite -anim` bake it. The ankles hold still to float precision; skin blended between foot and shin, as a sculpt's `skinBlend` makes it, still lets planted vertices shift a millimetre or two as the shin turns.
+
+`mirror` reflects every bone's turn through the YZ plane onto its counterpart, paired by role and then by side markers in bone names (`Left`/`Right`, `_l`/`_r`, `.L`/`.R`), so it needs a rig symmetric about X = 0. `reverse` plays a clip backwards, `retime` changes its `-speed` and keeps its `-trim start,end` span, and `loop` eases the last `-blend` seconds into the first pose, keeping the hips' travel as root motion when they move more than a quarter of their height. An edit samples the clip at `-fps` and replaces the clip named `-name`, by default the one it edits.
 
 ### Composition order
 
