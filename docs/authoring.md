@@ -1695,6 +1695,8 @@ kiln texture -preset brick -size 512 -o out/brick -json
 kiln texture wall.texture.yaml -o out/wall -preview out/wall.png
 kiln texture -preset brushed-metal bracket.cad.yaml -tile-size 0.25 -o out/bracket-brushed.glb -json
 kiln texture -preset stone -size 1024x256 -tile-size 2 -triplanar -o out/stone-trim
+kiln texture -from photo.jpg -size 1024 -o out/photo -tile-preview out/photo-tiled.png -json
+kiln texture kit.texture.yaml beam.cad.yaml -strip rail -o out/beam.glb
 kiln material -preset cobblestone -o out/cobblestone.png
 kiln bakemaps bracket.cad.yaml -material-preset painted-metal -size 512 -o out/bracket-weathered.glb
 ```
@@ -1703,6 +1705,8 @@ kiln bakemaps bracket.cad.yaml -material-preset painted-metal -size 512 -o out/b
 - Baked masks (`-ao`, `-curvature`, `-normal`, `-basecolor`, or one-pass `kiln bakemaps -material-preset`) add curvature-driven edge wear, AO and cavity grime and Reoriented Normal Mapping onto the baked normal map, for presets and stacks alike.
 - `-size` is `N` or `WxH`, each side a power of two up to 4096. On a non-square texture the patterns repeat proportionally more often along the longer side, so cells stay square and the maps still tile on both axes.
 - On a model, `-tile-size` (1 m by default) is the width one repeat covers: every triangle is box-projected onto the axis plane it faces most, in metres, replacing the model's UVs, so a 3 m wall and a 5 cm bolt show the pattern at the same scale and it runs on across parts and edges. `-tile-size 0` stretches one repeat over the model's UVs, packing charts first when it has none, which baked masks need and select by themselves. `-triplanar` writes `uv: {triplanar: true, scale}` into the material, so NSGo Game projects the maps in object space at that scale on any mesh, UVs or not; glTF has no such projection, so a `.glb` always carries projected UVs.
+- `-from` turns a photo or generated image into a set: it is centre-cropped and resampled to `-size` (each side rounded down to a power of two by default), and each half fades into a wrapped copy of the image over `-seam-blend` of its width, which hides the seam while keeping the image's contrast; height is its high-passed luminance, so lighting gradients do not become slopes, and normal, roughness (`-roughness`, 0.55 to 0.9 by default) and AO follow from it. `-json` reports the seam before and after as the mean colour step across the wrapped edges against the mean step inside, so 1 is invisible, and `-tile-preview` writes the base colour tiled 3x3 to look for one.
+- A `palette` key, a `.hex` file of `RRGGBB` lines relative to the texture file, or `-palette`, locks the stack, its strips' files and `-color`, `-wear-color` and `-grime-color` to those colours: any other is a `palette-color` error naming the nearest one, and nothing is written. Sculpt and assembly files take the same key, and `kiln check -palette` holds a CAD, sculpt or assembly file to a palette; preset colours, which no file writes, are not checked.
 
 A layer stack starts from the file's `color`, `roughness`, `metallic` and `emissive` and applies its layers in order. Each layer's `pattern` gives a field from 0 to 1 over the tile (`noise`, `fbm`, `voronoi`, `bricks`, `tiles`, `planks`, `stripes`, `gradient`, `scratches`, `weave`, or the `sum` or `product` of earlier layers), which `levels`, `pow`, `steps` and `invert` reshape. A channel given one value is painted where the field is high; a list is a ramp the field selects from, so `color: ['#6e2d20', '#a8543a']` shades each brick by its random `cell` value. `height` adds the field times its amount, and the normal map is derived from the summed height. `mask` scales a layer's coverage by another layer's field, or by `height`, `slope`, `curvature` or `cavity`, maps of the height the layers above it built, so dirt can settle in the mortar after the bricks are laid:
 
@@ -1724,6 +1728,21 @@ layers:
 - Every pattern repeats a whole number of times across the tile, so the maps tile at every size, and the same file, size, seed and scale give the same bytes within one `GOARCH`. `kiln spec texture` lists every pattern with its parameters and defaults.
 - The material references every map but the height map: NSGo Game materials take no height or parallax map, so `height` reaches a render only through the normal map, and the PNG is for displacement elsewhere.
 
+A trim sheet lists `strips` in place of layers: each strip, a preset or a `*.texture.yaml` relative to the sheet, is synthesized as wide as the sheet and as tall as its `height`, tiling across its width, and the strips stack from the top to the sheet's full height, so one material serves a whole kit:
+
+<!-- kiln: kit.texture.yaml -->
+```yaml
+version: 1
+size: 256
+strips:
+  - {name: bricks, height: 128, preset: brick}
+  - {name: wall, height: 64, texture: wall.texture.yaml, scale: 2}
+  - {name: plate, height: 64, preset: metal-plate}
+```
+
+- `kiln texture <sheet> <model> -strip <name>`, or an assembly material's `strip`, maps the model's faces onto one strip: each face's height spans the strip once and its length repeats it at the strip's own aspect, so a skirting board and a beam both show the whole strip without stretching. `-json` reports every strip's texel rows and `v` range for mapping in other tools.
+- `-size` sets only a sheet's width; a strip takes no colour, mask or wear flags, which belong in its own texture file.
+
 ### Hybrid organic and hard-surface assembly
 
 `kiln assemble` compiles and combines organic `*.sculpt.yaml` parts (preserving skeletons and glTF skins), hard-surface `*.cad.yaml` parts, standard 3D models, and procedural PBR materials declared in a `*.assembly.yaml` recipe into a single self-contained `.glb` and optional standard NSGo Game `*.scene.yaml`:
@@ -1732,7 +1751,7 @@ layers:
 kiln assemble hero.assembly.yaml -o out/hero.glb -scene out/hero.scene.yaml -json
 ```
 
-- `materials:` declares reusable procedural PBR materials, each a `preset` or a `texture:` path to a `*.texture.yaml` layer stack, with `size`, `seed`, `scale`, `wearColor`, `grimeColor`, `bump`, `edgeWear`, `creviceGrime` and, for a preset, `color`, `roughness` and `metallic`; parts may reference a declared material name or any built-in preset directly. A part's material is projected at `tileSize` metres per repeat (1 by default) in the part's own space, as `kiln texture -tile-size` does; `tileSize: 0` stretches it over the part's UV atlas, packed at `texSize` when the part has no UVs.
+- `materials:` declares reusable procedural PBR materials, each a `preset` or a `texture:` path to a `*.texture.yaml` layer stack or trim sheet (with `strip` naming the strip its parts map onto), with `size`, `seed`, `scale`, `wearColor`, `grimeColor`, `bump`, `edgeWear`, `creviceGrime` and, for a preset, `color`, `roughness` and `metallic`; parts may reference a declared material name or any built-in preset directly. A part's material is projected at `tileSize` metres per repeat (1 by default) in the part's own space, as `kiln texture -tile-size` does; `tileSize: 0` stretches it over the part's UV atlas, packed at `texSize` when the part has no UVs.
 - `parts:` lists ordered entries with `id`, one source (`sculpt`, `cad`, or `model`), optional `pos`, `rot` (Euler radians), `scale`, `material`, `bakePBR`, `texSize`, `params` (a `cad` or `sculpt` part's param values, so one bolt file can be placed at two lengths; see [Params, seeds and variants](#params-seeds-and-variants)), and `attachTo` to parent hard-surface CAD or model parts directly under a skeleton bone or node introduced by an earlier part.
 - A `sculpt` part is built as `kiln sculpt` builds the file, to its `triangles` budget with its baked maps, skin and shapes, so the assembly needs no prebuilt `.glb`. Its `build` mapping sets `kiln sculpt`'s flags of the same names (`resolution`, `smooth`, `decimate`, `targetTris`, `colorTexture`, `normalMap`, `aoMap`, `ormMap`, `aoRadius`, `aoStrength`, `pose`); `bakePBR` bakes every map at `texSize`, and a procedural `material` replaces the sculpt's own maps. `examples/goblin` builds its body this way.
 - Identical materials are written once across the whole `.glb`, under the name the first part using one gives it: a CAD or sculpt material keeps the name its file declares, with a `.001` suffix when another file declares a different material under the same name. Each `cad` part is drawn as one mesh on its part node with one primitive per material, so a part costs one draw call per material rather than one per sub-part; a sub-part keeps its own node when it moves, carries a skin, morph targets or children, or a later part attaches to it, and `mergeByMaterial: false` keeps every sub-part node, for scenes that animate or pick them.
@@ -2124,6 +2143,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
 | `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
+| `palette-color` | lint | error | A colour a sculpt, CAD, assembly or texture file writes is not in its `palette` or `-palette` file; the fix names the palette's nearest colour. |
 | `parts-intersect` | scene | error | With `-min-clearance` or `-print`, two objects' closed meshes overlap; the message gives how deep and the fix how far to move the later one. |
 | `clearance-too-small` | scene | error | With `-min-clearance` or `-print`, two objects are closer than the limit without touching; the fix gives the move that opens the gap. |
 | `wall-too-thin` | scene | error | With `-min-wall` or `-print`, an object has a wall thinner than the limit; the message gives where. |

@@ -41,7 +41,9 @@ type SculptDoc struct {
 	// Params are named numbers any number of the file may use in an expression, each a number or an expression over the seed and earlier params; ParseSculpt leaves them holding the values the document was built with.
 	Params map[string]float64 `yaml:"params"`
 	// Seed keys the rand, randint and jitter calls of the file's expressions; kiln sculpt -seed replaces it.
-	Seed               int64            `yaml:"seed"`
+	Seed int64 `yaml:"seed"`
+	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check enforces it (LintPalette).
+	Palette            string           `yaml:"palette"`
 	Resolution         int              `yaml:"resolution"`         // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
 	Triangles          int              `yaml:"triangles"`          // optional QEM decimation target for the extracted mesh; 0 keeps every triangle
 	Smoothness         float64          `yaml:"smoothness"`         // default polynomial smooth-blend radius k (metres)

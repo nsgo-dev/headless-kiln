@@ -47,6 +47,8 @@ type CheckOptions struct {
 	MinWall           float64
 	ColliderTolerance float64
 	Budget            scene.BudgetOptions
+	// Palette is a .hex palette file every colour a CAD, sculpt or assembly file writes must be from, in place of the file's own palette key.
+	Palette string
 }
 
 // CheckResult holds the sorted diagnostics and tracked dependencies from Check or CheckFS.
@@ -141,6 +143,9 @@ func checkWithEnv(env *sourceEnv, rawPath string, opts CheckOptions) (*CheckResu
 	}
 	if opts.Seed != nil && kind != KindSculpt && kind != KindAssembly {
 		return &CheckResult{}, usageErrf("-seed sets the seed of a *.sculpt.yaml or *.assembly.yaml file, and %s is not one", rawPath)
+	}
+	if opts.Palette != "" && kind != KindCAD && kind != KindSculpt && kind != KindAssembly {
+		return &CheckResult{}, usageErrf("-palette checks the colours of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file, and %s is not one; check a *.texture.yaml with kiln texture -palette", rawPath)
 	}
 
 	switch kind {
@@ -382,6 +387,15 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 		}
 	}
 
+	if kind != KindModel {
+		pds, perr := paletteFindings(env, entryPath, opts.Palette)
+		if perr != nil {
+			res.Dependencies = env.tracker.list()
+			return res, perr
+		}
+		ds = append(ds, pds...)
+	}
+
 	if sc != nil && sc.Built != nil {
 		if opts.MinClearance > 0 || opts.MinWall > 0 {
 			ds = append(ds, SpatialFindings(entryPath, SpatialParts(sc), loc, SpatialOptions{
@@ -412,6 +426,42 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 	res.Diagnostics = ds
 	res.Dependencies = env.tracker.list()
 	return res, nil
+}
+
+// PaletteFindings lints the colours the CAD, sculpt or assembly file at path writes against palette, or its own palette key when palette is "", for kiln check paths that do not go through Check.
+func PaletteFindings(ctx context.Context, path, palette string) ([]diag.Diagnostic, error) {
+	return paletteFindings(newDiskEnv(ctx), path, palette)
+}
+
+// paletteFindings lints the colours the YAML file at entryPath writes against palette, or when that is "" against the palette its own palette key names, relative to it; with neither it finds nothing. A palette file that cannot be read or parsed is a schema error on the file.
+func paletteFindings(env *sourceEnv, entryPath, palette string) ([]diag.Diagnostic, error) {
+	raw, err := env.readFile(entryPath)
+	if err != nil {
+		return nil, err
+	}
+	palPath := palette
+	if palPath == "" {
+		ref := scene.PaletteRef(raw)
+		if ref == "" {
+			return nil, nil
+		}
+		if palPath, err = env.resolveRel(entryPath, ref); err != nil {
+			return nil, err
+		}
+	}
+	palRaw, err := env.readFile(palPath)
+	var pal *scene.Palette
+	if err == nil {
+		pal, err = scene.ParsePalette(palPath, palRaw)
+	}
+	if err != nil {
+		if palette != "" {
+			return nil, usageErrf("-palette: %v", err)
+		}
+		line, col := loaderr.FindField(raw, "palette")
+		return []diag.Diagnostic{{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: entryPath, Line: line, Column: col, Field: "palette", Message: err.Error(), Fix: "point palette at a .hex file of RRGGBB lines, relative to this file"}}, nil
+	}
+	return scene.LintPalette(entryPath, raw, pal), nil
 }
 
 func compileSculptForCheck(env *sourceEnv, srcPath string, raw []byte, vars scene.Vars) (*CompiledSculpt, []diag.Diagnostic, error) {

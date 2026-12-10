@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -41,6 +42,8 @@ type spatialFlags struct {
 	units string
 	// vars are the -param and -seed values of a model file.
 	vars modelVars
+	// palette is kiln check's -palette file.
+	palette string
 }
 
 // lengthFlag is a length flag in metres that also takes a unit after the number, as 0.8mm.
@@ -86,6 +89,7 @@ func (f *spatialFlags) defineCheck(fs *flag.FlagSet) {
 	fs.Var(&f.vars.params, "param", paramUsage)
 	fs.Var(&f.vars.seed, "seed", seedUsage)
 	fs.BoolVar(&f.vars.noCache, "no-cache", false, noCacheUsage)
+	fs.StringVar(&f.palette, "palette", "", "fail on colours a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml writes that are not in this .hex `file`, in place of the file's own palette key")
 }
 
 // validate checks the values and parses -section.
@@ -748,7 +752,7 @@ var modelFlags = map[string]bool{
 	"budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true, "pbr-ranges": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
-	"param": true, "seed": true, "collider-tolerance": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
+	"param": true, "seed": true, "collider-tolerance": true, "palette": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
@@ -884,6 +888,16 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 	}
 	if sf.units, _, err = modelUnits(path); err != nil {
 		return err
+	}
+	if !isStandaloneModelPath(path) {
+		pds, err := author.PaletteFindings(context.Background(), path, sf.palette)
+		if err != nil {
+			if ue, ok := errors.AsType[*author.UsageError](err); ok {
+				return usagef("%s", ue.Msg)
+			}
+			return err
+		}
+		ds = append(ds, pds...)
 	}
 	doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: ds}, Scene: path}
 	if m != nil {
