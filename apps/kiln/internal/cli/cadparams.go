@@ -96,6 +96,8 @@ func flagSet(fs *flag.FlagSet, name string) bool {
 type modelVars struct {
 	params paramFlag
 	seed   seedFlag
+	// noCache is -no-cache: build the model afresh instead of reusing the build cache.
+	noCache bool
 }
 
 // args are the flags that pass v to a build command.

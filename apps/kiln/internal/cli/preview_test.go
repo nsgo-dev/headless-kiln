@@ -28,9 +28,24 @@ const (
 // runAsKiln, set in the environment, makes the test binary run as kiln itself, which is how kiln mcp's tests run each tool call as a process of its own.
 const runAsKiln = "KILN_TEST_RUN_AS_KILN"
 
+// testBuildCacheEnv carries the tests' build cache directory to the kiln processes they start.
+const testBuildCacheEnv = "KILN_TEST_BUILD_CACHE"
+
 func TestMain(m *testing.M) {
 	// Tests, and the kiln processes kiln mcp's tests start, never touch the real keychain.
 	keyring.MockInit()
+	// Tests, and the kiln processes they start, keep built models in a cache of their own, removed when the tests end.
+	cacheDir, ownCache := os.Getenv(testBuildCacheEnv), false
+	if cacheDir == "" {
+		dir, err := os.MkdirTemp("", "kiln-test-builds-*")
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		cacheDir, ownCache = dir, true
+		os.Setenv(testBuildCacheEnv, dir)
+	}
+	buildCacheDir = func() string { return cacheDir }
 	if os.Getenv(runAsKiln) != "" {
 		os.Exit(Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
@@ -38,7 +53,11 @@ func TestMain(m *testing.M) {
 		os.Exit(runFakePreview(rec))
 	}
 	requireNoGPUBackend()
-	os.Exit(m.Run())
+	code := m.Run()
+	if ownCache {
+		os.RemoveAll(cacheDir)
+	}
+	os.Exit(code)
 }
 
 // fakeLaunch is what a fake kiln-preview recorded.

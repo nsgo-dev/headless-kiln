@@ -77,6 +77,7 @@ func (f *spatialFlags) defineInspect(fs *flag.FlagSet) {
 	lengthVar(fs, &f.minWall, "min-wall", "count each object's wall thickness samples thinner than `length`, in metres or with a unit such as 0.8mm; implies -thickness")
 	fs.Var(&f.vars.params, "param", paramUsage)
 	fs.Var(&f.vars.seed, "seed", seedUsage)
+	fs.BoolVar(&f.vars.noCache, "no-cache", false, noCacheUsage)
 }
 
 func (f *spatialFlags) defineCheck(fs *flag.FlagSet) {
@@ -84,6 +85,7 @@ func (f *spatialFlags) defineCheck(fs *flag.FlagSet) {
 	lengthVar(fs, &f.minWall, "min-wall", "fail on objects with a wall thinner than `length`, in metres or with a unit such as 0.8mm, measured by inward ray casts")
 	fs.Var(&f.vars.params, "param", paramUsage)
 	fs.Var(&f.vars.seed, "seed", seedUsage)
+	fs.BoolVar(&f.vars.noCache, "no-cache", false, noCacheUsage)
 }
 
 // validate checks the values and parses -section.

@@ -40,6 +40,7 @@ type turntableResult struct {
 func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	sz := size{W: 480, H: 270}
 	params := defineParam(fs)
+	noCache := fs.Bool("no-cache", false, noCacheUsage)
 	var (
 		out              string
 		frameCount       int
@@ -187,7 +188,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		)
 		if isModelFile(scenePath) {
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.
-			if sc, ds, err = loadModelScene(scenePath, "", 1, modelVars{params: *params}); err != nil {
+			if sc, ds, err = loadModelScene(scenePath, "", 1, modelVars{params: *params, noCache: *noCache}); err != nil {
 				return err
 			}
 		} else {

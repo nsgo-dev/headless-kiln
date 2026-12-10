@@ -52,6 +52,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	c.size = size{W: 320, H: 240}
 	fs.Var(&c.vars.params, "param", paramUsage)
+	fs.BoolVar(&c.vars.noCache, "no-cache", false, noCacheUsage)
 	var (
 		out            string
 		dir            string
