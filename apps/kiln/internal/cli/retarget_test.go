@@ -301,3 +301,48 @@ func TestRetargetErrors(t *testing.T) {
 		t.Errorf("animations = %v, want [Idle Walk]", names)
 	}
 }
+
+// TestRetargetWithoutHips holds a target bone map without Hips: the other roles carry over, and the hips get no translation channel, so no root motion.
+func TestRetargetWithoutHips(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "human.sculpt.yaml")
+	if err := os.WriteFile(src, []byte(tposeHuman), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	human := filepath.Join(dir, "human.glb")
+	if code, _, stderr := runCapture(t, "sculpt", src, "-o", human); code != ExitOK {
+		t.Fatalf("sculpt human: exit %d\n%s", code, stderr)
+	}
+	bm := filepath.Join(dir, "upper.bonemap.yaml")
+	if err := os.WriteFile(bm, []byte("type: boneMap\nversion: 1\nprofile: humanoid\nbones:\n  Spine: spine\n  Chest: chest\n  Head: head\n  LeftUpperArm: upperarm_l\n  LeftLowerArm: lowerarm_l\n  RightUpperArm: upperarm_r\n  RightLowerArm: lowerarm_r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "upper.glb")
+	code, st, stderr := runCapture(t, "retarget", "-from", retargetKnight, "-clip", "Walk", "-to", human, "-map", bm, "-o", out, "-json")
+	if code != ExitOK {
+		t.Fatalf("retarget: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var rr retargetResult
+	decodeOne(t, st, &rr)
+	if len(rr.Bones) != 7 || rr.HipScale != 1 || !slices.Contains(rr.SourceOnly, "Hips") {
+		t.Fatalf("report = %+v, want 7 bones, hipScale 1 and Hips source-only", rr.RetargetReport)
+	}
+	doc, err := gltf.LoadFS(os.DirFS(dir), "upper.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var walk *gltf.Animation
+	for i := range doc.Animations {
+		if doc.Animations[i].Name == "Walk" {
+			walk = &doc.Animations[i]
+		}
+	}
+	if walk == nil || len(walk.Channels) != 7 {
+		t.Fatalf("Walk = %+v, want 7 channels", walk)
+	}
+	for _, ch := range walk.Channels {
+		if ch.Path != gltf.PathRotation {
+			t.Errorf("channel on node %d animates %s, want rotations only", ch.TargetNode, ch.Path)
+		}
+	}
+}
