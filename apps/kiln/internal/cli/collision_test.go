@@ -8,11 +8,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/physics3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -139,8 +143,13 @@ func TestCollisionDecomposeLoadsInNSGoGame(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(built.TriMeshes) != n {
-				t.Errorf("BuildGLTFColliders made %d static meshes, want %d", len(built.TriMeshes), n)
+			if len(built.Bodies) != n || len(built.TriMeshes) != 0 {
+				t.Errorf("BuildGLTFColliders made %d bodies and %d static meshes, want %d hull bodies", len(built.Bodies), len(built.TriMeshes), n)
+			}
+			for _, b := range built.Bodies {
+				if b.Shape.Kind != physics3d.ShapeConvexHull {
+					t.Errorf("body %q shape kind %v, want ShapeConvexHull", b.Tag, b.Shape.Kind)
+				}
 			}
 
 			// A single hull fills the cup's hollow and the bracket's corner.
@@ -149,6 +158,88 @@ func TestCollisionDecomposeLoadsInNSGoGame(t *testing.T) {
 				t.Errorf("single hull %+v: want more than %g of the mesh outside", h, tc.singleHullExcessAbove)
 			}
 		})
+	}
+}
+
+// TestCollisionDecomposeIsCompoundBodyInScene decomposes a cup with kiln mesh -collision decompose and drops it, on a dynamic body3d with no collider3d, into a scene run by NSGo Game's scenemodel.Build and BuildPhysics: the body's shape is a compound of one hull per piece, the hull nodes do not draw, the cup stands on the floor and a ball dropped into it rests on its base inside the walls rather than on a single hull's rim.
+func TestCollisionDecomposeIsCompoundBodyInScene(t *testing.T) {
+	dir := t.TempDir()
+	plain, _ := writeCAD(t, dir, "cup", openCupCAD)
+	out := filepath.Join(dir, "cup-col.glb")
+	code, stdout, stderr := runCapture(t, "mesh", plain, "-collision", "decompose", "-o", out, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln mesh -collision decompose: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	pieces := 0
+	ncs, err := loadGLTF(t, out).ColliderNodes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, nc := range ncs {
+		if nc.Kind == gltf.ColliderConvex && !nc.Draw {
+			pieces++
+		}
+	}
+	if pieces < 2 {
+		t.Fatalf("%d convex pieces, want a decomposition", pieces)
+	}
+
+	doc, err := sceneformat.Parse([]byte(`version: 4
+layers:
+  - name: level
+    objects:
+      - id: floor
+        "y": -0.5
+        components:
+          collider3d: {version: 1, shape: box, width: 10, height: 1, depth: 10}
+      - id: cup
+        "y": 0.5
+        model: cup-col.glb
+        components:
+          body3d: {version: 1, kind: dynamic, mass: 1}
+      - id: ball
+        "y": 1.5
+        components:
+          body3d: {version: 1, kind: dynamic, mass: 0.05}
+          collider3d: {version: 1, shape: sphere, radius: 0.1}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(os.DirFS(dir)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range built.Drawables {
+		if strings.Contains(strings.ToLower(d.Node.Name), "colonly") {
+			t.Errorf("collision-only node %q draws", d.Node.Name)
+		}
+	}
+	ph, err := scenemodel.BuildPhysics(built, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cup := ph.Bodies["cup"]
+	if cup == nil || cup.Shape.Kind != physics3d.ShapeCompound || len(cup.Shape.Children) != pieces {
+		t.Fatalf("cup body %+v, want a compound of %d hulls", cup, pieces)
+	}
+	for i, c := range cup.Shape.Children {
+		if c.Shape.Kind != physics3d.ShapeConvexHull {
+			t.Fatalf("cup child %d shape kind %v, want ShapeConvexHull", i, c.Shape.Kind)
+		}
+	}
+	if cup.Static || cup.InvMass == 0 {
+		t.Fatalf("cup body is not dynamic: %+v", cup)
+	}
+	for range 240 {
+		ph.Step(time.Second / 60)
+	}
+	if y := ph.Bodies["cup"].Pos.Y; math.Abs(float64(y)) > 0.02 {
+		t.Errorf("cup rests at y = %.4f, want 0 on the floor", y)
+	}
+	// The cup's base is 0.06 m thick and its rim 0.6 m high.
+	if y := ph.Bodies["ball"].Pos.Y; math.Abs(float64(y)-0.16) > 0.03 {
+		t.Errorf("ball rests at y = %.4f, want 0.16 on the cup's base", y)
 	}
 }
 
