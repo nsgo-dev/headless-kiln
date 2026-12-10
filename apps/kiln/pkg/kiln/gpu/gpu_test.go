@@ -45,7 +45,7 @@ func TestDeviceAutoRendersOnGPU(t *testing.T) {
 		}
 		t.Skipf("no hardware GPU: %v", err)
 	}
-	// WARP behind a GPU-less Windows machine's Direct3D 11 adapter is no hardware GPU to kiln.
+	// WARP behind a GPU-less Windows machine's Direct3D 11 adapter is no hardware GPU to kiln (https://github.com/nsgo-dev/nsgo/issues/3717).
 	software := r.Device().Adapter().Description == "Microsoft Basic Render Driver"
 	r.Close()
 

@@ -30,7 +30,7 @@ var newHardwareRenderer = hardwareRenderer
 // softwareAdapter is what Direct3D 11 names WARP, Windows' software rasterizer, when a machine with no GPU, such as a CI runner, offers it as its hardware adapter.
 const softwareAdapter = "Microsoft Basic Render Driver"
 
-// hardwareRenderer is gpu.NewHardwareRenderer refusing a software adapter, as NSGo's OpenGL backend already refuses llvmpipe. NSGo's Direct3D 11 backend takes the Microsoft Basic Render Driver as a hardware GPU, where compiling the scene renderer's HLSL takes over a minute per renderer while the software GPU draws the frame in a fraction of a second.
+// hardwareRenderer is gpu.NewHardwareRenderer refusing a software adapter, as NSGo's OpenGL backend already refuses llvmpipe. NSGo's Direct3D 11 backend takes the Microsoft Basic Render Driver as a hardware GPU, where compiling the scene renderer's HLSL takes over a minute per renderer (https://github.com/nsgo-dev/nsgo/issues/3718) while the software GPU draws the frame in a fraction of a second. Remove this once https://github.com/nsgo-dev/nsgo/issues/3717 is fixed.
 func hardwareRenderer(w, h int, depth gpu.TextureFormat) (*gpu.HardwareRenderer, error) {
 	r, err := gpu.NewHardwareRenderer(w, h, depth)
 	if err != nil {

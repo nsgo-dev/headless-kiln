@@ -4,5 +4,4 @@ Kiln tracks gaps in [NSGo](https://github.com/nsgo-dev/nsgo) and [NSGo Game](htt
 
 | Upstream gap | Kiln workaround |
 | --- | --- |
-
-None currently.
+| [nsgo#3717](https://github.com/nsgo-dev/nsgo/issues/3717): NSGo's Direct3D 11 headless renderer accepts WARP (Microsoft Basic Render Driver) as hardware, and compiling the scene HLSL there takes over a minute per renderer ([nsgo#3718](https://github.com/nsgo-dev/nsgo/issues/3718)). | `hardwareRenderer` in `apps/kiln/internal/render/device.go` refuses that adapter, so `-device auto` falls back to the CPU and `-device gpu` fails. |
