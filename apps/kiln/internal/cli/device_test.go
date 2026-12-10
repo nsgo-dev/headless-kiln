@@ -35,9 +35,9 @@ func TestDeviceFlagDefaults(t *testing.T) {
 		{"frames", render.DeviceAuto},
 		{"views", render.DeviceAuto},
 		{"inspect", render.DeviceAuto},
-		{"sprite", render.DeviceAuto},
+		{"sprite", render.DeviceCPU},
 		{"turntable", render.DeviceAuto},
-		{"batch", render.DeviceAuto},
+		{"batch", render.DeviceCPU},
 		{"material", render.DeviceAuto},
 		{"preview", render.DeviceAuto},
 	} {
