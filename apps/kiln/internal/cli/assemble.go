@@ -209,6 +209,12 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 				var hints map[*scenemodel.Drawable]scene.DrawableSurfaces
 				sc, hints, pdiags, err = loadAssemblyCAD(srcPath, partOverrides(inPath, raw, i, part))
 				maps.Copy(surfaces, hints)
+				// A part with a material unwraps for its texture size below.
+				if err == nil && sc != nil && part.Material == "" {
+					if err = unwrapCADUVs(sc); err != nil {
+						err = fmt.Errorf("unwrap UVs: %w", err)
+					}
+				}
 			default:
 				kind = "model"
 				srcRel = part.Model

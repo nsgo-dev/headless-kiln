@@ -85,8 +85,8 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
-	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh")
-	fs.IntVar(&uvSize, "uv-size", defaultUVSize, uvSizeUsage)
+	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh, which .glb and .obj output always has")
+	fs.IntVar(&uvSize, "uv-size", defaultUVSize, "scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv")
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
 	fs.BoolVar(&critique, "critique", false, "emit craftsmanship warnings for intersecting parts, near-gaps and thin walls")
@@ -99,9 +99,6 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("cad takes one *.cad.yaml file, got %d arguments", len(args))
 		}
 		inPath := args[0]
-		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
-			return err
-		}
 		colMode, err := parseCollisionFlag(colStr)
 		if err != nil {
 			return err
@@ -143,6 +140,11 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if colMode != nil && format != "glb" {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
+		// Formats that carry UVs always get them, so a CAD model takes a texture or a material remap without another step.
+		unwrapUV = unwrapUV || format == "glb" || format == "obj"
+		if err := checkUVSize(fs, uvSize, unwrapUV); err != nil {
+			return err
+		}
 
 		asm, compDiags := compileCAD(parsed)
 		if len(compDiags) > 0 {
@@ -157,7 +159,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			rep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 				UnwrapUV:        unwrapUV,
 				UnwrapAtlasSize: uvSize,
-				UnwrapAtlasMax:  uvSize,
+				UnwrapAtlasMax:  uvAtlasMax(fs, uvSize),
 				Center:          center,
 				Ground:          ground,
 			})
@@ -334,6 +336,25 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+// maxCADUVSize is the texture size CAD UV charts may grow to when -uv-size is not given, so a model with many small charts still gets UVs rather than failing its export.
+const maxCADUVSize = 4096
+
+// uvAtlasMax is the largest texture size the UV charts may grow to: -uv-size when given, which they must fit, else maxCADUVSize.
+func uvAtlasMax(fs *flag.FlagSet, size int) int {
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "uv-size" })
+	if set {
+		return size
+	}
+	return max(size, maxCADUVSize)
+}
+
+// unwrapCADUVs gives every part of a CAD scene packed, non-overlapping planar UV charts for a texture of defaultUVSize texels, growing it up to maxCADUVSize while they do not fit, as kiln cad gives its .glb output. CAD materials sample no textures, so the UVs change nothing the model draws.
+func unwrapCADUVs(sc *scene.Scene) error {
+	_, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: defaultUVSize, UnwrapAtlasMax: maxCADUVSize})
+	return err
 }
 
 // buildCADScene converts a compiled multi-part CAD assembly into a *scene.Scene

@@ -558,8 +558,8 @@ kiln cad [flags] <file.cad.yaml>
 | `-param name=value` |  | set a \*.cad.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
-| `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh |
-| `-uv-size texels` | `1024` | with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model |
+| `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh, which .glb and .obj output always has |
+| `-uv-size texels` | `1024` | scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv |
 
 ## kiln assemble
 
