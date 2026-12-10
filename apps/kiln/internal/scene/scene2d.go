@@ -46,7 +46,12 @@ func IsScene2DFile(path string) bool {
 	if err != nil {
 		return false
 	}
-	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: path})
+	return IsScene2DBytes(path, data)
+}
+
+// IsScene2DBytes reports whether raw scene YAML parses and is a 2D scene (Is2D).
+func IsScene2DBytes(file string, data []byte) bool {
+	doc, err := sceneformat.ParseWith(data, sceneformat.ParseOptions{File: file})
 	return err == nil && Is2D(doc)
 }
 
@@ -62,6 +67,57 @@ func Load2D(path string) (*Scene, []diag.Diagnostic, error) {
 	ds, err := s.load2D(project.NewResolver(fsys).ForScene(rel))
 	diag.Sort(ds)
 	return s, ds, err
+}
+
+// Load2DFS reads the 2D scene at scenePath from fsys and builds it with NSGo Game's sceneformat.Build, confined strictly to fsys.
+// The project root is the nearest ancestor directory within fsys containing game.yaml, or the scene's directory.
+func Load2DFS(fsys fs.FS, scenePath string) (*Scene, []diag.Diagnostic, error) {
+	if fsys == nil {
+		return nil, nil, errors.New("scene: nil filesystem")
+	}
+	clean := path.Clean(filepath.ToSlash(scenePath))
+	if !fs.ValidPath(clean) || clean == "." {
+		return nil, nil, fmt.Errorf("scene: invalid scene path %q", scenePath)
+	}
+	data, err := fs.ReadFile(fsys, clean)
+	if err != nil {
+		return nil, nil, err
+	}
+	rootDir, rel := projectRootFS(fsys, clean)
+	rootFS := fsys
+	if rootDir != "." {
+		rootFS, err = fs.Sub(fsys, rootDir)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	s := &Scene{Path: clean, Dir: path.Dir(clean), Data: data, fsys: rootFS, Root2D: rootDir}
+	ds, err := s.load2D(project.NewResolver(rootFS).ForScene(rel))
+	diag.Sort(ds)
+	return s, ds, err
+}
+
+// projectRootFS finds the nearest ancestor directory of clean inside fsys holding game.yaml, else path.Dir(clean).
+func projectRootFS(fsys fs.FS, clean string) (string, string) {
+	dir := path.Dir(clean)
+	for d := dir; ; {
+		cand := project.FileName
+		if d != "." {
+			cand = path.Join(d, project.FileName)
+		}
+		if _, err := fs.Stat(fsys, cand); err == nil {
+			rel := clean
+			if d != "." {
+				rel = strings.TrimPrefix(clean, d+"/")
+			}
+			return d, rel
+		}
+		if d == "." {
+			break
+		}
+		d = path.Dir(d)
+	}
+	return dir, path.Base(clean)
 }
 
 // projectRoot returns the directory a 2D scene's assets resolve from, the nearest one at or above the scene holding a game.yaml or else the scene's directory, and the scene's slash-separated path from it.

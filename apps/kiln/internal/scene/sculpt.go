@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -576,6 +577,17 @@ func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, er
 
 // CompileSculpt validates doc and compiles it into a SculptField, sizing the sampling grid for resOverride (or the document's resolution when 0). A value problem is a *SculptFieldError naming its field.
 func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
+	return CompileSculptCtx(context.Background(), doc, resOverride)
+}
+
+// CompileSculptCtx is CompileSculpt that stops promptly when ctx is cancelled.
+func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*SculptField, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if doc == nil || len(doc.Primitives) == 0 {
 		return nil, sculptFieldErr("primitives", "the sculpt has no primitives")
 	}
@@ -704,6 +716,9 @@ func CompileSculpt(doc *SculptDoc, resOverride int) (*SculptField, error) {
 	}
 
 	for i := range expanded {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		e := &expanded[i]
 		p := e.p
 		xf := e.xf
@@ -1803,10 +1818,21 @@ func (f *SculptField) Polygonize() (render3d.Mesh, math3d.AABB, error) {
 
 // PolygonizeStats is Polygonize that also reports how many vertices dual contouring placed on creases and corners, across the main solid and every shell.
 func (f *SculptField) PolygonizeStats() (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
-	if !f.HasShells() {
-		return f.extract(SculptMaxSampledTriangles)
+	return f.PolygonizeStatsCtx(context.Background())
+}
+
+// PolygonizeStatsCtx is PolygonizeStats that stops promptly when ctx is cancelled and leaves no workers running.
+func (f *SculptField) PolygonizeStatsCtx(ctx context.Context) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
+	if ctx == nil {
+		ctx = context.Background()
 	}
-	pieces, ext, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	if err := ctx.Err(); err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+	}
+	if !f.HasShells() {
+		return f.extractCtx(ctx, SculptMaxSampledTriangles)
+	}
+	pieces, ext, err := f.polygonizeShellsCtx(ctx, SculptMaxSampledTriangles)
 	if err != nil {
 		return render3d.Mesh{}, math3d.AABB{}, ext, err
 	}
@@ -1822,7 +1848,15 @@ func (f *SculptField) polygonize(maxTris int) (render3d.Mesh, math3d.AABB, error
 
 // extract is polygonize with the extraction's feature counts.
 func (f *SculptField) extract(maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
-	return f.extractGrid(newSculptGrid(f), maxTris)
+	return f.extractCtx(context.Background(), maxTris)
+}
+
+func (f *SculptField) extractCtx(ctx context.Context, maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
+	g, err := newSculptGridCtx(ctx, f)
+	if err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+	}
+	return f.extractGridCtx(ctx, g, maxTris)
 }
 
 // sampledLimitErr is the error of a surface that would sample tris triangles, more than the maxTris it may.
@@ -1838,8 +1872,22 @@ func (f *SculptField) sampledLimitErr(tris, maxTris int) error {
 
 // extractGrid is extract over g, the field's sampled grid.
 func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
+	return f.extractGridCtx(context.Background(), g, maxTris)
+}
+
+func (f *SculptField) extractGridCtx(ctx context.Context, g *sculptGrid, maxTris int) (render3d.Mesh, math3d.AABB, SculptExtraction, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+	}
 	nx, ny, nz := f.nx, f.ny, f.nz
-	if tris := g.sampledTriangles(); tris > maxTris {
+	tris, err := g.sampledTrianglesCtx(ctx)
+	if err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+	}
+	if tris > maxTris {
 		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, f.sampledLimitErr(tris, maxTris)
 	}
 
@@ -1869,6 +1917,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 		for _, face := range [3][2][3]int{{{0, 1, 0}, {0, 0, 1}}, {{1, 0, 0}, {0, 0, 1}}, {{1, 0, 0}, {0, 1, 0}}} {
 			u, w := face[0], face[1]
 			for z := range nz {
+				if err := ctx.Err(); err != nil {
+					return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+				}
 				for y := range ny {
 					g.eachLiveCell(y, z, func(x int) {
 						if resolveCheckerboard([4][3]int{
@@ -1897,7 +1948,7 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 	}
 	cellVert := make([]int32, len(g.actives)*sculptBrickCells)
 	verts := make([]brickVerts, len(g.actives))
-	parallel(len(g.actives), func(s int) {
+	if err := parallelCtx(ctx, len(g.actives), func(s int) {
 		b := int(g.actives[s])
 		bx, by, bz := b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby)
 		keep := g.keeps[g.page[b]]
@@ -1912,6 +1963,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 		bv := &verts[s]
 		var hits []int32
 		for lz := range sculptBrick {
+			if ctx.Err() != nil {
+				return
+			}
 			for ly := range sculptBrick {
 				for lx := range sculptBrick {
 					li := (lz*sculptBrick+ly)*sculptBrick + lx
@@ -1952,7 +2006,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 				}
 			}
 		}
-	})
+	}); err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+	}
 	// Number the vertices in the z, y, x order of their cells across the whole grid.
 	var positions []math3d.Vec3
 	var normals []math3d.Vec3
@@ -1960,6 +2016,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 	anyGated := false
 	ext := SculptExtraction{SharpFeatures: make([]int, len(f.sharp))}
 	for z := range nz {
+		if err := ctx.Err(); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+		}
 		for y := range ny {
 			g.eachLiveCell(y, z, func(x int) {
 				s, li := g.cellSlot(x, y, z)
@@ -2016,6 +2075,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 	// A sign-changing edge lies in the cell at its lower corner, which therefore has corners of both signs and is in a live brick; edges on the grid's lower faces have no quad of four cells around them.
 	// X-aligned edges (x -> x+1) shared by 4 cells around (y-1..y, z-1..z).
 	for z := 1; z < nz; z++ {
+		if err := ctx.Err(); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+		}
 		for y := 1; y < ny; y++ {
 			g.eachLiveCell(y, z, func(x int) {
 				va := *g.at(x, y, z)
@@ -2030,6 +2092,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 	}
 	// Y-aligned edges (y -> y+1) shared by 4 cells around (x-1..x, z-1..z).
 	for z := 1; z < nz; z++ {
+		if err := ctx.Err(); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+		}
 		for y := range ny {
 			g.eachLiveCell(y, z, func(x int) {
 				if x == 0 {
@@ -2046,6 +2111,9 @@ func (f *SculptField) extractGrid(g *sculptGrid, maxTris int) (render3d.Mesh, ma
 	}
 	// Z-aligned edges (z -> z+1) shared by 4 cells around (x-1..x, y-1..y).
 	for z := range nz {
+		if err := ctx.Err(); err != nil {
+			return render3d.Mesh{}, math3d.AABB{}, SculptExtraction{}, err
+		}
 		for y := 1; y < ny; y++ {
 			g.eachLiveCell(y, z, func(x int) {
 				if x == 0 {

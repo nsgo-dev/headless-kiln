@@ -19,6 +19,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -31,62 +32,9 @@ var batchCommand = &command{
 	define:  defineBatch,
 }
 
-type batchManifest struct {
-	Scene string `yaml:"scene"`
-	Anim  string `yaml:"anim"`
-	Size  string `yaml:"size"`
-	FPS   int    `yaml:"fps"`
-	// BuildManifest is where the outputs of build jobs are listed (default out/<batch file name>.variants.json).
-	BuildManifest string     `yaml:"buildManifest"`
-	Jobs          []batchJob `yaml:"jobs"`
-}
+type batchManifest = author.BatchManifest
 
-type batchJob struct {
-	Name string `yaml:"name"`
-	// Build makes the job build this *.sculpt.yaml, *.assembly.yaml or *.cad.yaml file to o instead of rendering, once per variant: each combination of Matrix's values, by each of Seeds.
-	Build  string               `yaml:"build"`
-	Params map[string]float64   `yaml:"params"`
-	Matrix map[string][]float64 `yaml:"matrix"`
-	Seeds  seedList             `yaml:"seeds"`
-	// Flags are more flags of the build command, such as -resolution 32.
-	Flags          []string `yaml:"flags"`
-	Scene          string   `yaml:"scene"`
-	Anim           string   `yaml:"anim"`
-	Out            string   `yaml:"o"`
-	Size           string   `yaml:"size"`
-	SS             int      `yaml:"ss"`
-	MSAA           int      `yaml:"msaa"`
-	Camera         string   `yaml:"camera"`
-	View           string   `yaml:"view"`
-	FrameObject    string   `yaml:"frameObject"`
-	T              *float64 `yaml:"t"`
-	Frame          int      `yaml:"frame"`
-	FPS            int      `yaml:"fps"`
-	Format         string   `yaml:"format"`
-	Shading        string   `yaml:"shading"`
-	Passes         []string `yaml:"passes"`
-	Wireframe      bool     `yaml:"wireframe"`
-	WireframeColor string   `yaml:"wireframeColor"`
-	Grid           bool     `yaml:"grid"`
-	Bounds         bool     `yaml:"bounds"`
-	Guides         bool     `yaml:"guides"`
-	Stamp          bool     `yaml:"stamp"`
-	Studio         bool     `yaml:"studio"`
-	Transparent    bool     `yaml:"transparent"`
-	Exposure       *float64 `yaml:"exposure"`
-	ToneMap        string   `yaml:"tonemap"`
-	Gamma          float64  `yaml:"gamma"`
-	Isolate        []string `yaml:"isolate"`
-	Hide           []string `yaml:"hide"`
-	Stereo         string   `yaml:"stereo"`
-	IPD            *float64 `yaml:"ipd"`
-	Convergence    float64  `yaml:"convergence"`
-	Renderer       string   `yaml:"renderer"`
-	SPP            int      `yaml:"spp"`
-	Bounces        int      `yaml:"bounces"`
-	// Seed is the path tracer's seed in a render job and the file's seed in a build job.
-	Seed *int64 `yaml:"seed"`
-}
+type batchJob = author.BatchJob
 
 type batchResult struct {
 	result

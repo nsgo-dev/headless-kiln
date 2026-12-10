@@ -2,6 +2,7 @@ package scene
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 
@@ -144,6 +145,17 @@ func (f *SculptField) BaseMaterial() scenemodel.Material {
 
 // PaintSculpt colours and splits the single part of sc, a sculpt wrapped by WrapSculptAsScene whose mesh modifiers have already run, and toWorld the transform those modifiers applied from sculpt space (MeshProcessReport.Transform). It runs after the modifiers because smoothing, decimation and unwrapping move and re-create vertices. When the primitives' colours differ, every vertex gets the colours blended by SculptField.Blend at its sculpt-space position and the material's base colour becomes white. When the primitives use more than one material, each triangle goes to the material with the most blend weight at its centroid (ties to the earlier material), from the same colorBlend weights as the colours, so a material boundary follows triangle edges, and with split the part is split into one part per used material, in material list order. Without split (for formats such as .obj and .stl that carry no materials, where splitting would write every seam vertex once per part and leave the file open along the seams) the part stays one mesh with the first used material, and Materials still reports each material's triangle count. A sculpt with one colour and one material is left as it is. A sculpt with separate shells must come from BuildSculptShellScene: PaintSculpt takes the surface tags out of its vertex colours, and colours each vertex, and assigns each triangle its material, on the field of the surface it came from.
 func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (SculptPaint, error) {
+	return PaintSculptCtx(context.Background(), sc, f, toWorld, split)
+}
+
+// PaintSculptCtx is PaintSculpt that stops promptly when ctx is cancelled.
+func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (SculptPaint, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return SculptPaint{}, err
+	}
 	var out SculptPaint
 	if sc == nil || sc.Built == nil || len(sc.Built.Drawables) != 1 || len(sc.Built.Drawables[0].Parts) != 1 {
 		return out, errors.New("sculpt paint: expected one drawable with one part")
@@ -189,14 +201,19 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	}
 	if !uniform {
 		vc := make([]math3d.Vec4, len(p.Mesh.Positions))
-		parallelChunks(len(vc), func(lo, hi int) {
+		if err := parallelChunksCtx(ctx, len(vc), func(lo, hi int) {
 			w := make([]float64, len(f.prims))
 			for vi := lo; vi < hi; vi++ {
+				if (vi&63) == 0 && ctx.Err() != nil {
+					return
+				}
 				blendAt(uint32(vi), p.Mesh.Positions[vi], w)
 				c := f.blendColor(w)
 				vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 			}
-		})
+		}); err != nil {
+			return out, err
+		}
 		p.VertexColors = vc
 		p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 		out.VertexColors = true
@@ -209,10 +226,13 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 	triMat := make([]int, tris)
 	idx := p.Mesh.Indices
 	pos := p.Mesh.Positions
-	parallelChunks(tris, func(lo, hi int) {
+	if err := parallelChunksCtx(ctx, tris, func(lo, hi int) {
 		w := make([]float64, len(f.prims))
 		matW := make([]float64, len(f.materials))
 		for t := lo; t < hi; t++ {
+			if (t&63) == 0 && ctx.Err() != nil {
+				return
+			}
 			c := pos[idx[3*t]].Add(pos[idx[3*t+1]]).Add(pos[idx[3*t+2]]).Scale(1.0 / 3)
 			blendAt(idx[3*t], c, w)
 			clear(matW)
@@ -227,7 +247,9 @@ func PaintSculpt(sc *Scene, f *SculptField, toWorld math3d.Mat4, split bool) (Sc
 			}
 			triMat[t] = best
 		}
-	})
+	}); err != nil {
+		return out, err
+	}
 	counts := make([]int, len(f.materials))
 	for _, m := range triMat {
 		counts[m]++

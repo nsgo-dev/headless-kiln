@@ -2,6 +2,7 @@ package cad
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -60,6 +61,8 @@ type MeshLoader func(path string) (verts [][3]float64, tris [][3]int32, err erro
 type CompileOptions struct {
 	// LoadMesh reads the file of every mesh part; without it a mesh part is an error.
 	LoadMesh MeshLoader
+	// Context, when non-nil, stops CAD compilation promptly when cancelled.
+	Context context.Context
 }
 
 // Compile compiles doc without a mesh loader; see CompileWith.
@@ -144,6 +147,9 @@ func CompileWith(doc *Doc, opts CompileOptions) (*CompiledAssembly, []diag.Diagn
 	// Build parts in document units.
 	scope := make(map[string]BBox)
 	built := c.buildPartList(doc.Parts, c.vars, scope, "", DefaultMaterialName, 0)
+	if c.cancelled() {
+		return nil, nil
+	}
 	if diag.HasErrors(c.diags) {
 		return nil, c.sortedDiags()
 	}
@@ -164,6 +170,9 @@ func CompileWith(doc *Doc, opts CompileOptions) (*CompiledAssembly, []diag.Diagn
 	}
 
 	for _, bp := range built {
+		if c.cancelled() {
+			return nil, nil
+		}
 		if unitScale != 1.0 {
 			bp.Mesh.Transform(scaleMat)
 		}
@@ -206,6 +215,10 @@ type compiler struct {
 	// zUp reads the file's coordinates with +Z up (frame.go).
 	zUp  bool
 	opts CompileOptions
+}
+
+func (c *compiler) cancelled() bool {
+	return c.opts.Context != nil && c.opts.Context.Err() != nil
 }
 
 func (c *compiler) nextAnon(prefix string) string {
@@ -328,6 +341,9 @@ func (c *compiler) buildPartList(decls []PartDecl, vars map[string]float64, scop
 }
 
 func (c *compiler) buildPart(pd PartDecl, vars map[string]float64, scope map[string]BBox, namePrefix, inheritedMat string, depth int) []CompiledPart {
+	if c.cancelled() {
+		return nil
+	}
 	localName := pd.Name
 	if localName == "" {
 		base := pd.Primitive

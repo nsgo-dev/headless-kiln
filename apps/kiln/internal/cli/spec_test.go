@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/jsonschema"
 	"github.com/nsgo-dev/game/pkg/resource"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
@@ -201,7 +202,7 @@ func TestSchemaAndSpecCommands(t *testing.T) {
 		if code != ExitOK || json.Unmarshal([]byte(stdout), &s) != nil {
 			t.Fatalf("kiln schema %s: exit %d, %s", name, code, stderr)
 		}
-		if _, game := gameFormats[name]; !game && s["$schema"] != formspec.SchemaDraft || game && s["$schema"] != jsonschema.Draft07 {
+		if game := author.IsGameFormat(name); !game && s["$schema"] != formspec.SchemaDraft || game && s["$schema"] != jsonschema.Draft07 {
 			t.Errorf("kiln schema %s: $schema %v", name, s["$schema"])
 		}
 		if code, stdout, stderr := runApp(t, nil, "spec", name); code != ExitOK || !strings.HasPrefix(stdout, "kiln "+name+": ") {
@@ -267,11 +268,11 @@ func TestGameFormatSchemas(t *testing.T) {
 		}
 	}
 	for _, g := range gameFormatParsers {
-		if err := g.parse([]byte(gameFormats[g.name].example)); err != nil {
+		if err := g.parse([]byte(author.GameFormatExample(g.name))); err != nil {
 			t.Errorf("kiln spec %s example: %v", g.name, err)
 		}
-		add("kiln spec "+g.name+g.suffix, []byte(gameFormats[g.name].example))
-		s, err := gameFormats[g.name].schema()
+		add("kiln spec "+g.name+g.suffix, []byte(author.GameFormatExample(g.name)))
+		s, err := author.GameFormatSchema(g.name)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -288,7 +289,7 @@ func TestGameFormatSchemas(t *testing.T) {
 		if checked < 2 {
 			t.Errorf("only %d %s files validated", checked, g.name)
 		}
-		bad := append([]byte("versoin: 1\n"), gameFormats[g.name].example...)
+		bad := append([]byte("versoin: 1\n"), author.GameFormatExample(g.name)...)
 		if s.ValidateYAML(bad) == nil {
 			t.Errorf("the %s schema accepts the unknown key versoin", g.name)
 		}

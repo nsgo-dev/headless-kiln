@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"math"
 	"math/bits"
 	"runtime"
@@ -415,18 +416,35 @@ func (g *sculptGrid) cellSlot(x, y, z int) (int32, int) {
 
 // parallel runs fn(i) for every i in [0, n) on every core. Each call must write only its own outputs, so the result does not depend on the scheduling.
 func parallel(n int, fn func(i int)) {
+	_ = parallelCtx(context.Background(), n, fn)
+}
+
+// parallelCtx runs fn(i) for every i in [0, n) on every core, stopping before claiming new items when ctx is cancelled and waiting for active workers to finish so no goroutines linger.
+func parallelCtx(ctx context.Context, n int, fn func(i int)) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	workers := min(runtime.GOMAXPROCS(0), n)
 	if workers <= 1 {
 		for i := range n {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			fn(i)
 		}
-		return
+		return ctx.Err()
 	}
 	var next atomic.Int64
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Go(func() {
 			for {
+				if ctx.Err() != nil {
+					return
+				}
 				i := int(next.Add(1) - 1)
 				if i >= n {
 					return
@@ -436,16 +454,33 @@ func parallel(n int, fn func(i int)) {
 		})
 	}
 	wg.Wait()
+	return ctx.Err()
 }
 
 // parallelChunks runs fn over [0, n) in chunks of 1024 on every core, so fn can set up scratch buffers once per chunk; like parallel, each call must write only its own outputs.
 func parallelChunks(n int, fn func(lo, hi int)) {
+	_ = parallelChunksCtx(context.Background(), n, fn)
+}
+
+// parallelChunksCtx is parallelChunks that stops claiming new chunks when ctx is cancelled.
+func parallelChunksCtx(ctx context.Context, n int, fn func(lo, hi int)) error {
 	const chunk = 1024
-	parallel((n+chunk-1)/chunk, func(c int) { fn(c*chunk, min(c*chunk+chunk, n)) })
+	return parallelCtx(ctx, (n+chunk-1)/chunk, func(c int) { fn(c*chunk, min(c*chunk+chunk, n)) })
 }
 
 // newSculptGrid bounds the field over every cell brick, samples the pages of the bricks the surface can cross, and marks the ones it does cross live.
 func newSculptGrid(f *SculptField) *sculptGrid {
+	g, _ := newSculptGridCtx(context.Background(), f)
+	return g
+}
+
+func newSculptGridCtx(ctx context.Context, f *SculptField) (*sculptGrid, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	g := &sculptGrid{f: f, nx: f.nx, ny: f.ny, nz: f.nz}
 	g.pbx, g.pby, g.pbz = f.nx>>sculptBrickShift+1, f.ny>>sculptBrickShift+1, f.nz>>sculptBrickShift+1
 	g.cbx, g.cby, g.cbz = (f.nx+sculptBrickMask)>>sculptBrickShift, (f.ny+sculptBrickMask)>>sculptBrickShift, (f.nz+sculptBrickMask)>>sculptBrickShift
@@ -460,9 +495,12 @@ func newSculptGrid(f *SculptField) *sculptGrid {
 
 	// A cell brick is active when its bound does not exclude 0: every cell with corners of both signs lies in one.
 	crosses := make([]bool, g.cbx*g.cby*g.cbz)
-	parallel(g.cbz, func(bz int) {
+	if err := parallelCtx(ctx, g.cbz, func(bz int) {
 		var keep sculptKeep
 		for by := range g.cby {
+			if ctx.Err() != nil {
+				return
+			}
 			for bx := range g.cbx {
 				x, y, z, r := g.brickCentre(bx, by, bz)
 				keep.reset()
@@ -470,7 +508,9 @@ func newSculptGrid(f *SculptField) *sculptGrid {
 				crosses[(bz*g.cby+by)*g.cbx+bx] = lo <= sculptMargin(lo) && hi >= -sculptMargin(hi)
 			}
 		}
-	})
+	}); err != nil {
+		return nil, err
+	}
 	var reqs []pageRequest
 	for bz := range g.cbz {
 		for by := range g.cby {
@@ -481,11 +521,13 @@ func newSculptGrid(f *SculptField) *sculptGrid {
 			}
 		}
 	}
-	g.samplePages(reqs)
+	if err := g.samplePagesCtx(ctx, reqs); err != nil {
+		return nil, err
+	}
 
 	// An active brick whose corners all have one sign has no cell, face or edge that changes sign, so the sweeps skip it.
 	mixed := make([]bool, len(g.actives))
-	parallel(len(g.actives), func(s int) {
+	if err := parallelCtx(ctx, len(g.actives), func(s int) {
 		b := int(g.actives[s])
 		x0, y0, z0 := b%g.pbx*sculptBrick, b/g.pbx%g.pby*sculptBrick, b/(g.pbx*g.pby)*sculptBrick
 		neg, pos := false, false
@@ -501,13 +543,15 @@ func newSculptGrid(f *SculptField) *sculptGrid {
 			}
 		}
 		mixed[s] = neg && pos
-	})
+	}); err != nil {
+		return nil, err
+	}
 	for s, b := range g.actives {
 		if mixed[s] {
 			g.setLive(int(b))
 		}
 	}
-	return g
+	return g, nil
 }
 
 // isLive reports whether cell brick b is live.
@@ -561,6 +605,10 @@ func (g *sculptGrid) markActive(bx, by, bz int, reqs *[]pageRequest) {
 
 // samplePages evaluates the requested corners, each page with the primitives its brick's bound keeps.
 func (g *sculptGrid) samplePages(reqs []pageRequest) {
+	_ = g.samplePagesCtx(context.Background(), reqs)
+}
+
+func (g *sculptGrid) samplePagesCtx(ctx context.Context, reqs []pageRequest) error {
 	// A page first asked for its faces and then raised to full in one batch is sampled once, by one worker.
 	seen := make(map[int]int, len(reqs))
 	uniq := reqs[:0:0]
@@ -572,7 +620,7 @@ func (g *sculptGrid) samplePages(reqs []pageRequest) {
 		seen[r.brick] = len(uniq)
 		uniq = append(uniq, r)
 	}
-	parallel(len(uniq), func(n int) {
+	return parallelCtx(ctx, len(uniq), func(n int) {
 		b, from, to := uniq[n].brick, uniq[n].from, uniq[n].to
 		bx, by, bz := b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby)
 		p := g.page[b]
@@ -585,6 +633,9 @@ func (g *sculptGrid) samplePages(reqs []pageRequest) {
 		}
 		vals := g.vals[p]
 		for lz := range min(sculptBrick, g.nz+1-bz*sculptBrick) {
+			if ctx.Err() != nil {
+				return
+			}
 			wz := g.f.gridCoord(2, bz*sculptBrick+lz)
 			for ly := range min(sculptBrick, g.ny+1-by*sculptBrick) {
 				wy := g.f.gridCoord(1, by*sculptBrick+ly)
@@ -650,8 +701,13 @@ func (g *sculptGrid) nextLive(row, bx int) int {
 
 // sampledTriangles estimates the triangles Polygonize extracts from the grid: two per sign-changing edge of the live bricks' cells, as the checkerboard fixes still to come change only a few corners.
 func (g *sculptGrid) sampledTriangles() int {
+	n, _ := g.sampledTrianglesCtx(context.Background())
+	return n
+}
+
+func (g *sculptGrid) sampledTrianglesCtx(ctx context.Context) (int, error) {
 	counts := make([]int, len(g.actives))
-	parallel(len(g.actives), func(s int) {
+	if err := parallelCtx(ctx, len(g.actives), func(s int) {
 		b := int(g.actives[s])
 		if !g.isLive(b) {
 			return
@@ -671,12 +727,14 @@ func (g *sculptGrid) sampledTriangles() int {
 			}
 		}
 		counts[s] = n
-	})
+	}); err != nil {
+		return 0, err
+	}
 	total := 0
 	for _, n := range counts {
 		total += n
 	}
-	return 2 * total
+	return 2 * total, nil
 }
 
 // boundIn is bound over the ball of radius r about (x, y, z), folding only what parent keeps: the primitives of parent, and of each kept tube only its kept sub-segments. parent must be what bound or boundIn kept for a region holding every point the caller samples with keep; there the field parent folds equals the sculpt's, so the bound and keep this returns are exact for those points, as bound's are for its whole ball, while costing only the primitives and sub-segments parent kept. Paint primitives are never kept.

@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -359,6 +360,17 @@ func BlendNormalsRNM(base, detail [3]float64) [3]float64 {
 // (BaseColor sRGB PNG, glTF +Y tangent-space Normal PNG, and packed linear ORM PNG)
 // optionally modulated by baked AO, Curvature, Normal, and BaseColor input maps.
 func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
+	return SynthesizeProcTexCtx(context.Background(), opts)
+}
+
+// SynthesizeProcTexCtx is SynthesizeProcTex that stops promptly when ctx is cancelled.
+func SynthesizeProcTexCtx(ctx context.Context, opts ProcTexOptions) (*ProcTexResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	var preset ProcTexPreset
 	var spec presetSpec
 	if opts.Stack != nil {
@@ -499,6 +511,9 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 			var surf texelSurface
 			invSize := 1.0 / float64(size)
 			for y := startY; y < endY; y++ {
+				if ctx.Err() != nil {
+					return
+				}
 				v := (float64(y) + 0.5) * invSize
 				for x := 0; x < size; x++ {
 					u := (float64(x) + 0.5) * invSize
@@ -625,6 +640,9 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 	// Pass 2: Compute tangent-space micro-normal from periodic height derivatives,
 	// optionally blended onto BaseNormalMap via Reoriented Normal Mapping (RNM).
 	// Scale bump derivative relative to resolution so visual relief stays consistent across sizes.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	gradScale := spec.bumpStrength * (float64(size) / 256.0) * 1.6
 	for w := 0; w < workers; w++ {
 		y0 := w * rowsPerWorker
@@ -637,6 +655,9 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 			defer wg.Done()
 			mask := size - 1 // size is guaranteed power of two
 			for y := startY; y < endY; y++ {
+				if ctx.Err() != nil {
+					return
+				}
 				ym := (y - 1) & mask
 				yp := (y + 1) & mask
 				rowM := ym * size
@@ -674,6 +695,9 @@ func SynthesizeProcTex(opts ProcTexOptions) (*ProcTexResult, error) {
 		}(y0, y1)
 	}
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	var sumRough, sumMetal, sumAO, sumWear, sumGrime float64
 	for _, st := range stats {

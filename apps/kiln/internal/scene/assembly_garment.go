@@ -30,6 +30,14 @@ func FilterModelMaterials(sc *Scene, modelPath string, hidePatterns []string) (i
 	if err != nil {
 		return 0, fmt.Errorf("hideMaterials read %s: %w", modelPath, err)
 	}
+	return FilterModelMaterialsBytes(sc, modelPath, raw, hidePatterns)
+}
+
+// FilterModelMaterialsBytes is FilterModelMaterials reading the glTF/GLB bytes from raw.
+func FilterModelMaterialsBytes(sc *Scene, modelPath string, raw []byte, hidePatterns []string) (int, error) {
+	if sc == nil || sc.Built == nil || len(hidePatterns) == 0 {
+		return 0, nil
+	}
 	doc, err := gltf.Load(raw, nil)
 	if err != nil {
 		return 0, fmt.Errorf("hideMaterials parse %s: %w", modelPath, err)

@@ -18,47 +18,15 @@ import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
-
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // maxBuildVariants bounds the variants one build job expands into.
-const maxBuildVariants = 10000
+const maxBuildVariants = author.MaxBuildVariants
 
 // seedList is a build job's seeds: one integer, a list of them, or an inclusive range written "a..b".
-type seedList []int64
-
-func (s *seedList) UnmarshalYAML(n *yaml.Node) error {
-	switch n.Kind {
-	case yaml.SequenceNode:
-		var v []int64
-		if err := n.Decode(&v); err != nil {
-			return err
-		}
-		*s = v
-		return nil
-	case yaml.ScalarNode:
-		if v, err := strconv.ParseInt(n.Value, 10, 64); err == nil {
-			*s = seedList{v}
-			return nil
-		}
-		lo, hi, ok := strings.Cut(n.Value, "..")
-		a, errA := strconv.ParseInt(strings.TrimSpace(lo), 10, 64)
-		b, errB := strconv.ParseInt(strings.TrimSpace(hi), 10, 64)
-		if !ok || errA != nil || errB != nil || b < a {
-			return fmt.Errorf("line %d: seeds must be an integer, a list of integers or a range a..b with a <= b, got %q", n.Line, n.Value)
-		}
-		if b-a >= maxBuildVariants {
-			return fmt.Errorf("line %d: seeds %q gives more than %d variants", n.Line, n.Value, maxBuildVariants)
-		}
-		for v := a; v <= b; v++ {
-			*s = append(*s, v)
-		}
-		return nil
-	}
-	return fmt.Errorf("line %d: seeds must be an integer, a list of integers or a range a..b", n.Line)
-}
+type seedList = author.SeedList
 
 // buildUnit is one variant of a build job: the file it builds, where to, and with which params, seed and flags.
 type buildUnit struct {

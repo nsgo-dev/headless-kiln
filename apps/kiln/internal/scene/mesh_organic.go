@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"math"
 	"slices"
 
@@ -48,6 +49,16 @@ func (o OrganicDeformOptions) label() string {
 
 // applyOrganicModifiers runs the organic modifiers in world space: rigid parts are baked through their node's world matrix and skinned parts are mapped to their rest pose through their joints, and afterwards skinned parts go back into their skin's bind space and the joints get their rest transforms back.
 func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, mm *meshMutator) error {
+	return applyOrganicModifiersCtx(context.Background(), b, opts, mm)
+}
+
+func applyOrganicModifiersCtx(ctx context.Context, b *scenemodel.Built, opts OrganicDeformOptions, mm *meshMutator) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if b == nil || !opts.active() {
 		return nil
 	}
@@ -79,6 +90,9 @@ func applyOrganicModifiers(b *scenemodel.Built, opts OrganicDeformOptions, mm *m
 				continue
 			}
 			for pi := range d.Parts {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
 				p := &d.Parts[pi]
 				if err := mm.set(d, pi, taubinSmoothMesh(p.Mesh, opts.SmoothIterations, opts.KeepCreases), p.VertexColors, p.Skin, "-smooth"); err != nil {
 					return err

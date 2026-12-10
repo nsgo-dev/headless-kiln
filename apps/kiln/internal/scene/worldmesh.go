@@ -3,8 +3,10 @@ package scene
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -120,12 +122,17 @@ func SubtreeMesh(s *Scene, id string) (WorldMesh, Vec, error) {
 }
 
 // LoadMeshTriangles loads the standalone model at path (.stl, .obj, .glb or .gltf) in its format's default frame (see MeshFrame) and returns the triangles of every visible object, in world metres with +Y up, welded by position as WorldMeshes welds them. It is the mesh loader of CAD mesh parts. Every coordinate is rounded to the power of ten nearest a millionth of the model's size, which removes the float32 noise of the frame's rotation and scale (an STL corner at 20 mm otherwise arrives as 0.020000003 m and its floor at 2e-9 m), so the CAD booleans meet the exact coincidences a file with round coordinates has instead of near misses they cannot resolve.
-func LoadMeshTriangles(path string) ([][3]float64, [][3]int32, error) {
-	abs, err := filepath.Abs(path)
+func LoadMeshTriangles(modelPath string) ([][3]float64, [][3]int32, error) {
+	abs, err := filepath.Abs(modelPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	sc, ds, err := LoadModelFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), ImportOptions{})
+	return LoadMeshTrianglesFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs))
+}
+
+// LoadMeshTrianglesFS is LoadMeshTriangles reading the standalone model name from fsys.
+func LoadMeshTrianglesFS(fsys fs.FS, name string) ([][3]float64, [][3]int32, error) {
+	sc, ds, err := LoadModelFS(fsys, name, ImportOptions{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -144,7 +151,7 @@ func LoadMeshTriangles(path string) ([][3]float64, [][3]int32, error) {
 		}
 	}
 	if len(tris) == 0 {
-		return nil, nil, fmt.Errorf("%s has no visible triangles", filepath.Base(path))
+		return nil, nil, fmt.Errorf("%s has no visible triangles", path.Base(filepath.ToSlash(name)))
 	}
 	lo, hi := verts[0], verts[0]
 	for _, v := range verts {
