@@ -42,7 +42,7 @@ func parseLODRatios(s string) ([]float64, error) {
 	return out, nil
 }
 
-// decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts; each part takes the seamless result only when it missed its own share, so a part that reached it keeps its texture coordinates. joinParts decimates the parts a drawable splits as one surface, which does not reach -free-seams, so it turns autoFreeSeams off.
+// decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. Face decals keep their parts at every level (scene.CaptureFaceDecalParts), and the seams check below measures the rest. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts; each part takes the seamless result only when it missed its own share, so a part that reached it keeps its texture coordinates. joinParts decimates the parts a drawable splits as one surface, which does not reach -free-seams, so it turns autoFreeSeams off.
 func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, maxError float64, freeSeams, autoFreeSeams bool, protect []scene.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *lodMeasure) ([]scene.LODParts, []lodLevelResult, func(), error) {
 	restore := scene.SnapshotDrawableMeshes(b)
 	coarse := make([]scene.LODParts, len(ratios)-1)
@@ -52,6 +52,8 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 	if autoFreeSeams {
 		baseParts = scene.CaptureLODParts(b)
 	}
+	decals := scene.CaptureFaceDecalParts(b)
+	decalTris, _ := countLODParts(decals)
 	decimate := func(i int, free bool) (int, int, error) {
 		restore()
 		if ratios[i] >= 1 {
@@ -61,7 +63,11 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 		if err != nil {
 			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
 		}
-		return rep.AfterTriangles, rep.AfterVertices, nil
+		// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
+		ct, cv := countLODParts(scene.CaptureFaceDecalParts(b))
+		scene.RestoreLODParts(decals)
+		dt, dv := countLODParts(decals)
+		return rep.AfterTriangles - ct + dt, rep.AfterVertices - cv + dv, nil
 	}
 	// level decimates level i, counting it without the drawables that draw nothing there.
 	level := func(i int, free bool) (int, int, error) {
@@ -83,7 +89,8 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 			return nil, nil, restore, err
 		}
 		freed := freeSeams && ratios[i] < 1
-		if autoFreeSeams && i > 0 && float64(tris) > float64(baseTris)*ratios[i]*(1+lodSlack) {
+		// The face decals keep every triangle at every level, so the share a level missed is the rest's.
+		if autoFreeSeams && i > 0 && float64(tris-decalTris) > float64(baseTris-decalTris)*ratios[i]*(1+lodSlack) {
 			held := scene.CaptureLODParts(b)
 			if _, _, err := level(i, true); err != nil {
 				return nil, nil, restore, err
@@ -129,6 +136,17 @@ func mixFreedParts(b *scenemodel.Built, base, held scene.LODParts, ratio float64
 		d.Parts = mixed
 	}
 	return dTris, dVerts, freed
+}
+
+// countLODParts counts the triangles and vertices of parts.
+func countLODParts(parts scene.LODParts) (tris, verts int) {
+	for _, ps := range parts {
+		for _, p := range ps {
+			tris += partTriangles(p)
+			verts += len(p.Mesh.Positions)
+		}
+	}
+	return tris, verts
 }
 
 // partTriangles counts the triangles p draws.

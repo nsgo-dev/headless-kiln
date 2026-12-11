@@ -25,6 +25,24 @@ func CaptureLODParts(b *scenemodel.Built) LODParts {
 	return out
 }
 
+// CaptureFaceDecalParts records the parts of b's visible face decals, for RestoreLODParts to put back after a decimation. Face decals are never decimated: their lids and lash lines lie folded to nothing at rest, which a decimation removes, and their mouth opening and line are a few quads a decimation bends out of shape, so a coarser level would no longer blink or open its mouth. At a few thousand triangles they cost little, and every level drawing them whole lets AddLODSiblings share one mesh among the levels, as NSGo Game draws the finest decals at every distance.
+func CaptureFaceDecalParts(b *scenemodel.Built) LODParts {
+	out := LODParts{}
+	for d, parts := range CaptureLODParts(b) {
+		if keepsLODShapes(d) {
+			out[d] = parts
+		}
+	}
+	return out
+}
+
+// RestoreLODParts gives every drawable of parts back the parts recorded for it.
+func RestoreLODParts(parts LODParts) {
+	for d, p := range parts {
+		d.Parts = slices.Clone(p)
+	}
+}
+
 // LODSkip is a drawable AddLODSiblings left at one level, and why.
 type LODSkip struct {
 	Object string
@@ -40,7 +58,7 @@ type LODSiblings struct {
 	Skipped []LODSkip
 }
 
-// AddLODSiblings gives every visible drawable of b a sibling node per coarser level, named <name>_LOD<n> and drawing that level's parts, which is how NSGo Game's scenemodel pairs the levels of one glTF file (gltf.ParseLODNodeName). Exported in one GLB, the levels share its materials and textures. flat says the export flattens every node to a root, so a name must be unique across the file rather than among its siblings. Coarser parts whose geometry changed get MeshIDs of their own, so the exporter never shares their accessors with another level. The returned function removes the siblings again.
+// AddLODSiblings gives every visible drawable of b a sibling node per coarser level, named <name>_LOD<n> and drawing that level's parts, which is how NSGo Game's scenemodel pairs the levels of one glTF file (gltf.ParseLODNodeName). Exported in one GLB, the levels share its materials and textures. flat says the export flattens every node to a root, so a name must be unique across the file rather than among its siblings. Coarser parts whose geometry changed get MeshIDs of their own, so the exporter never shares their accessors with another level; parts a level keeps as they are, such as face decals (CaptureFaceDecalParts), keep theirs, and the levels share one mesh. The returned function removes the siblings again.
 func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSiblings, func()) {
 	var rep LODSiblings
 	if b == nil || len(levels) == 0 {
