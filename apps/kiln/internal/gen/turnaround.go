@@ -1,8 +1,11 @@
 package gen
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -83,16 +86,23 @@ func (r *Runner) Turnaround(ctx context.Context, t *Turnaround, dir string) ([]V
 			if err != nil {
 				return outs, err
 			}
-			front = in.Data
-			if abs(t.Front) != abs(path) {
+			// The edits send the front as front.png, so a JPEG or WebP front is stored as the PNG it claims to be.
+			if front, err = asPNG(path, in.Data); err != nil {
+				return outs, fmt.Errorf("-front %s: %w", t.Front, err)
+			}
+			if abs(t.Front) != abs(path) || !bytes.Equal(front, in.Data) {
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					return outs, err
 				}
 				if err := writeOutput(path, front); err != nil {
 					return outs, err
 				}
+				// A sidecar left by a generated front would describe an image that is gone.
+				if err := os.Remove(path + ProvenanceSuffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+					return outs, err
+				}
 			}
-			outs = append(outs, ViewOutput{View: v, Output: Output{Path: path, SHA256: in.SHA256, State: StateReused}})
+			outs = append(outs, ViewOutput{View: v, Output: Output{Path: path, SHA256: SHA256Hex(front), State: StateReused}})
 			continue
 		}
 		if v != "front" {

@@ -26,6 +26,8 @@ type Runner struct {
 	Bases map[string]string
 	// Force ignores existing outputs and the cache, and pays again.
 	Force bool
+	// DryRun builds clients without looking up their keys, for previews.
+	DryRun bool
 	// Uploader publishes local multi-view images; nil means none is configured.
 	Uploader *Uploader
 	// PollInterval is how often a mesh job is polled.
@@ -71,6 +73,9 @@ func (r *Runner) base(p *Provider) string {
 // OpenAI returns the images client; with needKey a missing key is an error.
 func (r *Runner) OpenAI(needKey bool) (*OpenAIClient, error) {
 	p := LookupProvider(OpenAI)
+	if r.DryRun {
+		return &OpenAIClient{Client: r.Client, Base: r.base(p), KeyUnread: true}, nil
+	}
 	key, _ := r.Settings.Key(p)
 	if key == "" && needKey {
 		return nil, &NeedsKeyError{Provider: p}
@@ -81,12 +86,28 @@ func (r *Runner) OpenAI(needKey bool) (*OpenAIClient, error) {
 // Hunyuan returns the 3D client; with needKey a missing key is an error.
 func (r *Runner) Hunyuan(needKey bool) (*HunyuanClient, error) {
 	p := LookupProvider(Hunyuan)
-	key, _ := r.Settings.Key(p)
-	if key == "" && needKey {
+	h := &HunyuanClient{Client: r.Client, Base: r.base(p), KeyUnread: r.DryRun,
+		SubmitPath: r.Settings.getenv("KILN_HUNYUAN_SUBMIT_PATH"), QueryPath: r.Settings.getenv("KILN_HUNYUAN_QUERY_PATH")}
+	if r.DryRun {
+		return h, nil
+	}
+	h.Key, _ = r.Settings.Key(p)
+	if h.Key == "" && needKey {
 		return nil, &NeedsKeyError{Provider: p}
 	}
-	return &HunyuanClient{Client: r.Client, Base: r.base(p), Key: key,
-		SubmitPath: r.Settings.getenv("KILN_HUNYUAN_SUBMIT_PATH"), QueryPath: r.Settings.getenv("KILN_HUNYUAN_QUERY_PATH")}, nil
+	return h, nil
+}
+
+// ImageRequestKey is the cache key Image gives req, found without looking up a key.
+func (r *Runner) ImageRequestKey(req *ImageRequest) string {
+	o := &OpenAIClient{Base: r.base(LookupProvider(OpenAI))}
+	return ImageKey(o.Endpoint(req), req)
+}
+
+// MeshRequestKey is the cache key Mesh gives s, found without looking up a key.
+func (r *Runner) MeshRequestKey(s *MeshSpec) string {
+	h := &HunyuanClient{Base: r.base(LookupProvider(Hunyuan)), SubmitPath: r.Settings.getenv("KILN_HUNYUAN_SUBMIT_PATH")}
+	return MeshKey(h.submitURL(), s)
 }
 
 // Output is a file a request made.
@@ -155,7 +176,7 @@ func (r *Runner) Image(ctx context.Context, req *ImageRequest, out string) (*Out
 		}
 		img, err := asPNG(out, ir.Image)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: decoding the generated image: %w", OpenAI, err)
 		}
 		data, res.State, res.RequestID = img, StateGenerated, ir.RequestID
 		prov.RequestID, prov.RevisedPrompt, prov.Generated = ir.RequestID, ir.RevisedPrompt, r.now().UTC().Format(time.RFC3339)
@@ -402,14 +423,14 @@ func imageExt(data []byte) string {
 	return ".bin"
 }
 
-// asPNG re-encodes an image as PNG when out is a .png and the provider answered in another format.
+// asPNG re-encodes an image as PNG when out is a .png and the image is in another format, such as a provider's JPEG answer or a JPEG -front.
 func asPNG(out string, data []byte) ([]byte, error) {
 	if !strings.EqualFold(extOf(out), ".png") || imageExt(data) == ".png" {
 		return data, nil
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, fmt.Errorf("%s: decoding the generated image: %w", OpenAI, err)
+		return nil, err
 	}
 	var b bytes.Buffer
 	if err := png.Encode(&b, img); err != nil {

@@ -55,6 +55,8 @@ type ImageResult struct {
 type OpenAIClient struct {
 	*Client
 	Base, Key string
+	// KeyUnread marks a client built for -dry-run, which never looks up the key.
+	KeyUnread bool
 }
 
 // Endpoint is the URL r goes to.
@@ -104,7 +106,7 @@ func editParts(r *ImageRequest) []Part {
 
 // Preview describes r as it would be sent, for -dry-run: the URL, the masked key and the body, with images as their name, size and hash.
 func (o *OpenAIClient) Preview(r *ImageRequest) RequestPreview {
-	p := RequestPreview{Provider: OpenAI, Method: http.MethodPost, URL: o.Endpoint(r), Authorization: maskBearer(o.Key)}
+	p := RequestPreview{Provider: OpenAI, Method: http.MethodPost, URL: o.Endpoint(r), Authorization: maskBearer(o.Key, o.KeyUnread)}
 	if len(r.Refs) == 0 {
 		p.ContentType = "application/json"
 		p.Body = generationBody(r)
@@ -193,8 +195,14 @@ type RequestPreview struct {
 	Then string `json:"then,omitempty"`
 }
 
+// KeyNotRead is a -dry-run preview's Authorization: a dry run reads no key, so it cannot prompt for the keychain or show any part of a key.
+const KeyNotRead = "(key not read in a dry run)"
+
 // maskBearer shows whether a key would be sent, never the key.
-func maskBearer(key string) string {
+func maskBearer(key string, unread bool) string {
+	if unread {
+		return KeyNotRead
+	}
 	if key == "" {
 		return "(no key set)"
 	}

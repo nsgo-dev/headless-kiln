@@ -108,6 +108,8 @@ type HunyuanClient struct {
 	*Client
 	Base, Key             string
 	SubmitPath, QueryPath string
+	// KeyUnread marks a client built for -dry-run, which never looks up the key.
+	KeyUnread bool
 }
 
 func (h *HunyuanClient) submitURL() string {
@@ -125,7 +127,7 @@ func orDefault(s, def string) string {
 // Preview describes the submit request for -dry-run.
 func (h *HunyuanClient) Preview(r *MeshRequest) RequestPreview {
 	return RequestPreview{
-		Provider: Hunyuan, Method: http.MethodPost, URL: h.submitURL(), Authorization: maskBearer(h.Key),
+		Provider: Hunyuan, Method: http.MethodPost, URL: h.submitURL(), Authorization: maskBearer(h.Key, h.KeyUnread),
 		ContentType: "application/json", Body: r.body(true),
 		Then: fmt.Sprintf("POST %s {model, id} until status is completed or failed, then download the %s file", h.queryURL(), strings.ToLower(orDefault(r.Format, "GLB"))),
 	}
