@@ -7,7 +7,7 @@
 `CompileSculpt` resolves authoring constructs into a flat `SculptField` before any voxel sampling occurs:
 
 1. Local `frames` compile into world similarity transforms with any active `-pose` applied.
-2. `repeat` directives expand in place inside their primitive's frame (copies along a curve take its arc length and rotation-minimising frames, `sculpt_along.go`), then compose with the frame transform; diagnostics identify copies as `primitives[i]#j`.
+2. `repeat` directives expand in place inside their primitive's frame (copies along a curve take its arc length and rotation-minimising frames, `sculpt_along.go`), then compose with the frame transform; `strands` expand the same way, one tube per strand interpolated across the guides (`sculpt_strands.go`), and `jitter` perturbs each copy by a splitmix hash of the seeds and copy index rather than a random stream, so editing one copy never shifts another's; diagnostics identify copies as `primitives[i]#j`.
 3. `snap` anchors resolve in file order against the field built by prior primitives (ignoring surface detail layers via `noDetail`), so each snapped primitive becomes part of the target for later ones.
 4. Blend `groups` fold their members into a group field that joins the main fold once at its first member, while `op: paint` primitives stay out of the distance fold entirely.
 
@@ -17,6 +17,7 @@
 - Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
 - Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), in parallel with the main surface but budgeted in serial order so meshes and errors match a serial run, then smoothed and decimated independently so thin layered parts never weld; `shareTriangles` splits the `triangles` budget among the surfaces by area.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
+- Pruning needs every distance to change by at most 1 per metre. A `gather` warps the point before measuring a tube, so its distance is scaled by the warp's worst slope and its bounds widen by its reach; a wrapped `panel` measures in (around, along, out) coordinates that stretch inside the wrap radius, so its distance is halved there. Scaling leaves the surface where it is; pruning just keeps a few more bricks.
 
 ## Sharp features, detail layers and texture baking
 
