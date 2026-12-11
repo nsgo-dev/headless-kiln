@@ -56,17 +56,20 @@ func invokedAsKiln(argv []string, executable func() (string, error), goos string
 	return err == nil && isKilnName(self, goos)
 }
 
-// isKilnName reports whether path names kiln: exactly kiln, or on Windows kiln or kiln.exe in any case, as its file system ignores case.
+// isKilnName reports whether path names kiln: exactly kiln on Linux, kiln in any case on macOS, whose file system ignores case by default, so a shell finds the entry under any casing and passes that casing on, and on Windows kiln or kiln.exe in any case.
 func isKilnName(path, goos string) bool {
-	if goos != "windows" {
-		return filepath.Base(path) == "kiln"
+	switch goos {
+	case "windows":
+		// Windows takes either separator, whatever GOOS the test runs on.
+		base := path[strings.LastIndexAny(path, `/\`)+1:]
+		return strings.EqualFold(base, "kiln") || strings.EqualFold(base, "kiln.exe")
+	case "darwin":
+		return strings.EqualFold(filepath.Base(path), "kiln")
 	}
-	// Windows takes either separator, whatever GOOS the test runs on.
-	base := path[strings.LastIndexAny(path, `/\`)+1:]
-	return strings.EqualFold(base, "kiln") || strings.EqualFold(base, "kiln.exe")
+	return filepath.Base(path) == "kiln"
 }
 
-// Skill returns the agent skill that teaches the Kiln workflow, SKILL.md at its root, the same file kiln skill prints. Copy it into an agent's skills directory as a directory named kiln, such as with os.CopyFS.
+// Skill returns the agent skill that teaches the Kiln workflow, SKILL.md at its root, the same file kiln skill prints. To install it as a directory named kiln in an agent's skills directory, replace that directory as a whole: os.CopyFS refuses to overwrite the files an earlier version left there.
 func Skill() fs.FS {
 	return skills.Kiln()
 }

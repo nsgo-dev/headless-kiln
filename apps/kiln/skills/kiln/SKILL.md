@@ -28,7 +28,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 
 ### 2. Check
 
-Run `kiln check <file>` after every edit and fix every error before rendering. `kiln check -budget` holds a game asset to a triangle, material and texture budget; `kiln inspect` reports counts, bounds, clearances and wall thickness.
+Run `kiln check <file>` after every edit and fix every error before rendering. `kiln check -budget <mobile|desktop|hero> <file>` holds a game asset to a triangle, material and texture budget; `kiln inspect` reports counts, bounds, clearances and wall thickness.
 
 ### 3. Review from every side
 
@@ -55,7 +55,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 - `kiln clip` adds a walk, run, idle, attack or jump to a humanoid rig, or edits its clips (mirror, reverse, retime, loop).
 - `kiln retarget` carries clips from another humanoid or a BVH motion capture onto the rig.
-- Timeline cutscenes (`kiln spec cutscene`) play clips and move objects; check them with `kiln check -anim` and look at the motion with `kiln frames`.
+- Timeline cutscenes (`kiln spec cutscene`) play clips and move objects; check them with `kiln check -anim <file.cutscene.yaml> <scene>` and look at the motion with `kiln frames`.
 
 ### 8. Export
 

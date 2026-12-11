@@ -11,9 +11,9 @@ import (
 
 // Link makes dir hold a kiln command that runs the current executable, which must call Dispatch, and returns dir as an absolute path to put at the front of PATH for the processes the program starts, such as its agents. It creates dir when it is missing.
 //
-// It checks the entry on every call and replaces it when it no longer runs this executable, so call it each time the program starts: an app that was updated or moved repairs its entry then. A replacement is atomic, and a kiln still running from the old entry finishes undisturbed.
+// It checks the entry on every call and replaces it when it no longer runs this executable, so call it each time the program starts: an app that was updated or moved repairs its entry then. A replacement is atomic, and a kiln still running from the old entry finishes undisturbed. That makes dir the executable's own: two executables sharing one dir, such as an installed app and a development build of it running side by side, take the entry from each other, so give each executable a dir of its own, such as one named after its path.
 //
-// The entry is a symlink named kiln on macOS and Linux. On Windows it is kiln.exe, a hard link to the executable, or a copy when dir is on another volume: unlike a kiln.cmd wrapper, an .exe runs from Git Bash, from programs that start it without a shell, such as Node's spawn, and under Ctrl-C without a "Terminate batch job" prompt, and it needs neither the privilege nor the developer mode that Windows symlinks need. A hard link runs with dir as its own directory, so it suits only an executable that loads no DLLs from beside itself, as Go programs do not.
+// The entry is a symlink named kiln on macOS and Linux. On Windows it is kiln.exe, a hard link to the executable, or a copy when dir is on another volume, as Windows symlinks need a privilege or developer mode; a hard link runs with dir as its own directory, so it suits only an executable that loads no DLLs from beside itself, as Go programs do not. An executable built for the GUI subsystem, as NSGo apps are, is attached to no console, so cmd and PowerShell neither wait for it nor show its output, and only callers that pipe its output, as agents do, can use it. When such an executable has a console companion beside it, a <name>.com as NSGo's windows.command_line builds, Link also puts kiln.com in dir, linked to the companion: console command lookup takes .com before .exe, and the companion runs the kiln.exe beside it with the console's input, output, Ctrl+C and exit code.
 func Link(dir string) (string, error) {
 	self, err := os.Executable()
 	if err != nil {
@@ -36,7 +36,7 @@ func link(dir, target string) (string, error) {
 		return "", fmt.Errorf("kilncli: %w", err)
 	}
 	entry := filepath.Join(dir, entryName)
-	if same, err := samePath(entry, target); err == nil && same {
+	if isExecutable(entry, target) {
 		return "", fmt.Errorf("kilncli: %s is the executable itself, not a place to link it", entry)
 	}
 	if err := linkEntry(entry, target); err != nil {
@@ -45,17 +45,19 @@ func link(dir, target string) (string, error) {
 	return dir, nil
 }
 
-// samePath reports whether a and b name the same path once both are made absolute, ignoring case on Windows, so link never replaces the executable with a link to itself.
-func samePath(a, b string) (bool, error) {
-	a, err := filepath.Abs(a)
-	if err != nil {
-		return false, err
+// isExecutable reports whether entry names target: the same name in the same directory, which link must never replace with a link to itself. The directories are compared as files, so a dir reached through a symlink, such as /tmp for /private/tmp on macOS, still counts, and the names ignore case on Windows and macOS, whose file systems do by default.
+func isExecutable(entry, target string) bool {
+	a, b := filepath.Base(entry), filepath.Base(target)
+	foldsCase := runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+	if a != b && !(foldsCase && strings.EqualFold(a, b)) {
+		return false
 	}
-	b, err = filepath.Abs(b)
+	d, err := os.Stat(filepath.Dir(entry))
 	if err != nil {
-		return false, err
+		return false
 	}
-	return a == b || runtime.GOOS == "windows" && strings.EqualFold(a, b), nil
+	t, err := os.Stat(filepath.Dir(target))
+	return err == nil && os.SameFile(d, t)
 }
 
 // tempEntry returns an unused path in dir to build a new entry at before renaming it over the old one; the caller creates it.
