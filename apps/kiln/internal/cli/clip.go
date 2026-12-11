@@ -21,8 +21,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays",
+	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|springs|graph <rig.glb>",
+	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -37,11 +37,18 @@ var clipFlags = map[string][]string{
 	anim.EditReverse: {"clip"},
 	anim.EditRetime:  {"clip", "speed", "trim"},
 	anim.EditLoop:    {"clip", "map", "blend"},
+	clipSprings:      {"clip", "map"},
 	clipGraph:        {"graph", "state", "set", "duration"},
 }
 
-// clipGraph is the clip operation that samples an animation graph.
-const clipGraph = "graph"
+// clipGraph is the clip operation that samples an animation graph, and clipSprings the one that only bakes a clip's springs.
+const (
+	clipGraph   = "graph"
+	clipSprings = "springs"
+)
+
+// clipCommon are the flags every clip operation takes.
+var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop"}
 
 type clipResult struct {
 	result
@@ -53,12 +60,15 @@ type clipResult struct {
 	Gait     *anim.GaitReport  `json:"gait,omitempty"`
 	Edit     *anim.EditReport  `json:"edit,omitempty"`
 	Graph    *anim.GraphReport `json:"graph,omitempty"`
+	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
+	Springs *anim.SpringReport `json:"springs,omitempty"`
 }
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, src, mapFile, trim string
 		graphFile, state              string
+		springs, springLoop           string
 		sets                          graphSettings
 		fps, cycles                   int
 		g                             anim.GaitOptions
@@ -92,6 +102,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop: `seconds` at the end eased into the first pose (default a quarter of the clip)")
+	fs.StringVar(&springs, "springs", anim.SpringsBake, "the hair and skirt chains kiln rig -chains adds, or a VRMC_springBone setup in the rig: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them. bake and live write the setup they use into the output as VRMC_springBone, unless it has one")
+	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle and loop as cycles, attack and jump not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		ops := slices.Sorted(func(yield func(string) bool) {
@@ -111,7 +123,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		var wrong []string
 		fs.Visit(func(f *flag.Flag) {
-			if !slices.Contains([]string{"o", "name", "fps", "json"}, f.Name) && !slices.Contains(allowed, f.Name) {
+			if !slices.Contains(clipCommon, f.Name) && !slices.Contains(allowed, f.Name) {
 				wrong = append(wrong, "-"+f.Name)
 			}
 		})
@@ -126,6 +138,15 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return usagef("-o %q must end with .glb", out)
+		}
+		if springs != anim.SpringsBake && springs != anim.SpringsLive && springs != anim.SpringsOff {
+			return usagef("-springs must be bake, live or off, got %q", springs)
+		}
+		if springLoop != "auto" && springLoop != "yes" && springLoop != "no" {
+			return usagef("-spring-loop must be auto, yes or no, got %q", springLoop)
+		}
+		if op == clipSprings && springs == anim.SpringsOff {
+			return usagef("clip springs bakes or clears the springs, so it takes -springs bake or live")
 		}
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
@@ -271,11 +292,16 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		default:
 			e.Op, e.Clip, e.Map, e.FPS = op, src, bm, fps
+			if op == clipSprings {
+				// The springs are baked into the clip resampled as it is.
+				e.Op, e.Speed, e.Start, e.End = anim.EditRetime, 1, 0, 0
+			}
 			var rep anim.EditReport
 			an, rep, err = anim.EditClip(model, e)
 			if err != nil {
 				return fail(err)
 			}
+			rep.Op = op
 			doc.Edit = &rep
 			summary = fmt.Sprintf("%s of %s, %.4g s, %d frames", op, src, rep.Duration, rep.Frames)
 			for _, e := range rep.Events {
@@ -283,9 +309,45 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		an.Name = name
+		var setup []byte
+		if springs != anim.SpringsOff {
+			loop := springLoop == "yes"
+			if springLoop == "auto" {
+				switch op {
+				case anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.EditLoop:
+					loop = true
+				case anim.GaitAttack, anim.GaitJump:
+				default:
+					loop = anim.ClipLoops(model, an)
+				}
+			}
+			var rep *anim.SpringReport
+			an, rep, setup, err = anim.BakeSprings(model, an, anim.SpringOptions{Loop: loop, Map: bm, Live: springs == anim.SpringsLive})
+			if err != nil {
+				return fail(err)
+			}
+			doc.Springs = rep
+			switch {
+			case rep == nil && op == clipSprings:
+				return fail(fmt.Errorf("clip springs: %s has no hair or skirt chains and no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt", in))
+			case rep != nil && springs == anim.SpringsLive:
+				summary += fmt.Sprintf(", %d spring chains left live", rep.Chains)
+			case rep != nil:
+				summary += fmt.Sprintf(", %d spring chains baked (swing %.3g deg", rep.Chains, rep.Swing)
+				if rep.Loop {
+					summary += fmt.Sprintf(", loop seam %.2g deg", rep.Seam)
+				}
+				summary += ")"
+			}
+		}
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
 		if err != nil {
 			return fail(err)
+		}
+		if setup != nil {
+			if outBytes, err = scene.SetGLBExtension(outBytes, gltf.ExtVRMCSpringBone, setup); err != nil {
+				return fail(err)
+			}
 		}
 		if err := media.WriteFile(out, outBytes); err != nil {
 			return fail(err)

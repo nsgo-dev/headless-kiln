@@ -78,8 +78,14 @@ func (in *inspector) skinQuality(r *skinRec, info SkinInfo, field string) {
 	in.jointsOutside(r, info, field, s)
 }
 
-// jointHops returns the number of bones between joints a and b of joints, through their nearest common ancestor, or through a virtual root above every root joint when they have none.
+// jointHops returns the number of bones between joints a and b of joints, through their nearest common ancestor, or through a virtual root above every root joint when they have none. A joint at its parent's place, such as a helper joint over a skirt chain's root, is no bone, so it adds no hop.
 func jointHops(joints []SkinJoint, a, b int) int {
+	step := func(j int) int {
+		if p := joints[j].Parent; p >= 0 && p < len(joints) && coincident(joints[j], joints[p]) {
+			return 0
+		}
+		return 1
+	}
 	up := map[int]int{}
 	hops := 0
 	for j := a; j >= 0 && j < len(joints); j = joints[j].Parent {
@@ -87,20 +93,26 @@ func jointHops(joints []SkinJoint, a, b int) int {
 			break
 		}
 		up[j] = hops
-		hops++
+		hops += step(j)
 	}
 	depthA := hops
 	hops = 0
-	for j := b; j >= 0 && j < len(joints); j = joints[j].Parent {
-		if h, ok := up[j]; ok {
+	for n := 0; b >= 0 && b < len(joints); b, n = joints[b].Parent, n+1 {
+		if h, ok := up[b]; ok {
 			return h + hops
 		}
-		hops++
-		if hops > len(joints) {
+		hops += step(b)
+		if n > len(joints) {
 			break
 		}
 	}
 	return depthA + hops
+}
+
+// coincident reports whether joints a and b sit within a tenth of a millimetre of each other at rest, as a helper joint and the joint under it do.
+func coincident(a, b SkinJoint) bool {
+	p, q := a.RestPos, b.RestPos
+	return math.Abs(p[0]-q[0])+math.Abs(p[1]-q[1])+math.Abs(p[2]-q[2]) < 1e-4
 }
 
 // sideBySide reports whether joints a and b are the same link of two neighbouring chains of a ring hanging from one joint, as kiln rig's skirt and hair chains are: the chains' roots, the children of their nearest common ancestor the two descend from, have names that differ only in their digits, as Skirt0_0 and Skirt1_0 do; a and b are as many bones below it give or take one; and, by angle about the vertical through the ancestor, the two chains are at most sideBySideSpan apart with no other like-named chain under it between them. Cloth between two such chains is meant to blend them, even across a sector the ring leaves out, whereas two hands or two feet hang from differently named limbs, and chains across the ring from each other share nothing.

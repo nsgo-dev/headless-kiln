@@ -768,10 +768,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays.
+Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <rig.glb>
+kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|springs|graph <rig.glb>
 ```
 
 | Flag | Default | Description |
@@ -799,6 +799,8 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <ri
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
 | `-side left` | `right` | attack: the arm that swings, left or right; jump -land one: the foot that lands first |
 | `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
+| `-spring-loop auto` | `auto` | -springs bake: auto, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle and loop as cycles, attack and jump not, and other clips by whether their last pose is their first |
+| `-springs bake` | `bake` | the hair and skirt chains kiln rig -chains adds, or a VRMC\_springBone setup in the rig: bake simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them. bake and live write the setup they use into the output as VRMC\_springBone, unless it has one |
 | `-state name` |  | graph: start every machine layer that has the state name in it, instead of at its entry |
 | `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |
 | `-stride metres` |  | walk, run: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running) |
@@ -815,7 +817,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-chains kinds` |  | add secondary bone kinds to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair\<n>\_0 to \_2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt\<n>\_0 to \_2 down a skirt or dress all round, under Hips), for spring tracks to swing; the output carries them as VRMC\_springBone springs, kept out of the head, chest and legs by colliders |
+| `-chains kinds` |  | add secondary bone kinds to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair\<n>\_0 to \_2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt\<n>\_0 to \_2 down a skirt or dress all round, each under a helper Skirt\<n>\_root under Hips that kiln clip turns to follow the thighs), for spring tracks to swing; the output carries them as VRMC\_springBone springs, kept out of the head, chest and legs by colliders |
 | `-front axis` | `+z` | axis the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable |

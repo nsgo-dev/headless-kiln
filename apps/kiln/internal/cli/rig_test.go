@@ -637,7 +637,7 @@ func TestRigChains(t *testing.T) {
 			t.Errorf("chain %+v has %d joints", c, len(c.Joints))
 		}
 	}
-	if count["skirt"] != 8 || count["hair"] != 5 || len(rr.Bones) != len(autorig.HumanoidBones)+3*13 {
+	if count["skirt"] != 8 || count["hair"] != 5 || len(rr.Bones) != len(autorig.HumanoidBones)+3*13+8 || rr.Chains[0].Helper != "Skirt0_root" {
 		t.Fatalf("chains %+v, %d bones", rr.Chains, len(rr.Bones))
 	}
 	if rr.Chains[0].Joints[0] != "Skirt0_0" || rr.Chains[8].Joints[2] != "Hair0_2" {

@@ -16,10 +16,11 @@ const (
 // ChainKinds lists the secondary chains in the order kiln names them.
 var ChainKinds = []string{ChainHair, ChainSkirt}
 
-// Chain is one secondary bone chain the fit added for a spring to swing: its joints from the root, a child of Hips or Head, to the tip, which only marks where the last segment ends.
+// Chain is one secondary bone chain the fit added for a spring to swing: its joints from the root to the tip, which only marks where the last segment ends. A hair chain's root is a child of Head; a skirt chain's is the child of its Helper, a joint under Hips at the root's place that no vertex is weighted to and no spring turns, for clips to key, as game rigs' skirt helper bones are, so a raised thigh lifts the skirt in every engine, including one that simulates the chain's own joints.
 type Chain struct {
 	Kind   string
 	Joints []string
+	Helper string
 }
 
 // spatialReach is how far, in voxels, apply blends the weights of a skirt's vertices with those of the skirt's other vertices near them, joined to them or not.
@@ -49,6 +50,8 @@ type clothing struct {
 	// hairAxis and hairRoot give the hair chains' axis and root height.
 	hairAxis [2]float64
 	chains   []chainFit
+	// first is each chain's root joint's index among the bones chainBones adds.
+	first []int
 }
 
 const (
@@ -340,7 +343,7 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 	}
 }
 
-// chainBones returns the bones of the chains, three joints each named <chain>_0 to <chain>_2 under the chain's parent in bones, and the chains as Fit reports them.
+// chainBones returns the bones of the chains, three joints each named <chain>_0 to <chain>_2 under the chain's parent in bones, a skirt chain's under a helper <chain>_root at its root's place, and the chains as Fit reports them.
 func (c *clothing) chainBones(bones []Bone) ([]Bone, []Chain) {
 	index := map[string]int{}
 	for i, b := range bones {
@@ -348,9 +351,16 @@ func (c *clothing) chainBones(bones []Bone) ([]Bone, []Chain) {
 	}
 	var out []Bone
 	var chains []Chain
+	c.first = c.first[:0]
 	for _, ch := range c.chains {
 		parent := index[ch.parent]
 		ci := Chain{Kind: ch.kind}
+		if ch.kind == ChainSkirt {
+			ci.Helper = ch.name + "_root"
+			out = append(out, Bone{Name: ci.Helper, Parent: parent, Head: ch.pts[0], Tail: ch.pts[1]})
+			parent = len(bones) + len(out) - 1
+		}
+		c.first = append(c.first, len(out))
 		for q := range 3 {
 			name := fmt.Sprintf("%s_%d", ch.name, q)
 			tail := ch.pts[min(q+1, 2)]
@@ -538,7 +548,7 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 	}
 }
 
-// foldBleed keeps every touched vertex within two bones: on a vertex weighted to a bone of the body other than the chains' parents, such as a leg or the neck, it moves the weight of a chain's lower joints onto the chain's root, and on one weighted to a chain's parent, Hips or Head, the weight of the chain's tip onto its middle joint. Smoothing mixes cloth resting on a thigh, which keeps the leg's weight, or cloth beside the outermost chain, which shares the parent's, with the cloth hanging next to it, and a vertex on two bones three apart tears when one turns and the other swings. The share it moves grows smoothly with the body's or the parent's weight, between foldFrom and foldTo, so a vertex just under the threshold and its neighbour just over it still hang from nearly the same depth of the chain; a hard cut there would trade the bleed for an edge joining a chain's root to its tip.
+// foldBleed keeps every touched vertex within two bones: on a vertex weighted to a bone of the body other than the chains' parents, such as a leg or the neck, it moves the weight of a chain's lower joints onto the chain's root, and on one weighted to a chain's parent, Hips or Head, or to a skirt chain's helper, which rests with Hips, the weight of the chain's tip onto its middle joint. Smoothing mixes cloth resting on a thigh, which keeps the leg's weight, or cloth beside the outermost chain, which shares the parent's, with the cloth hanging next to it, and a vertex on two bones three apart tears when one turns and the other swings. The share it moves grows smoothly with the body's or the parent's weight, between foldFrom and foldTo, so a vertex just under the threshold and its neighbour just over it still hang from nearly the same depth of the chain; a hard cut there would trade the bleed for an edge joining a chain's root to its tip.
 func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, chainBase int) {
 	const foldFrom, foldTo = 0.02, 0.15
 	parent := map[string]uint16{}
@@ -550,7 +560,18 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 			parent[ChainHair] = uint16(i)
 		}
 	}
-	isChain := func(j uint16) bool { q := int(j) - chainBase; return q >= 0 && q/3 < len(c.chains) }
+	// link is each chain joint's chain and depth; a skirt chain's helper, which rests with Hips, holds weight as Hips does.
+	type link struct{ chain, depth int }
+	chainOf := map[uint16]link{}
+	helperOf := map[uint16]string{}
+	for ci, ch := range c.chains {
+		for q := range 3 {
+			chainOf[uint16(chainBase+c.first[ci]+q)] = link{ci, q}
+		}
+		if ch.kind == ChainSkirt {
+			helperOf[uint16(chainBase+c.first[ci]-1)] = ch.kind
+		}
+	}
 	for v, t := range touched {
 		if !t {
 			continue
@@ -560,10 +581,13 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 		body, held := 0.0, map[uint16]float64{}
 		for k := range 4 {
 			j, x := in.Joints[k], float64(in.Weights[k])
+			_, chain := chainOf[j]
 			switch {
-			case x <= 0 || isChain(j):
+			case x <= 0 || chain:
 			case j == parent[ChainSkirt] || j == parent[ChainHair]:
 				held[j] += x
+			case helperOf[j] != "":
+				held[parent[helperOf[j]]] += x
 			default:
 				body += x
 			}
@@ -576,19 +600,19 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 			if x <= 0 {
 				continue
 			}
-			if !isChain(j) {
+			l, chain := chainOf[j]
+			if !chain {
 				w[j] += x
 				continue
 			}
-			q := int(j) - chainBase
-			depth := q % 3
+			depth := l.depth
 			root := j - uint16(depth)
 			if depth > 0 && toRoot > 0 {
 				w[root] += toRoot * x
 				x *= 1 - toRoot
 				moved = true
 			}
-			if p, ok := parent[c.chains[q/3].kind]; ok && depth == 2 {
+			if p, ok := parent[c.chains[l.chain].kind]; ok && depth == 2 {
 				if s := smoothstep(foldFrom, foldTo, held[p]); s > 0 {
 					w[root+1] += s * x
 					x *= 1 - s
@@ -603,16 +627,22 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 	}
 }
 
-// chainWeights adds to w the weights of a vertex at angle a and u of the way down the chains of kind, the root fifth of the way blending from parent into the chains. A vertex whose weight the chains share with parent, beside the outermost chain, takes the chains' joints as though it hung higher, by the square of the chains' share, so it never weighs on both parent and a chain's tip joint, three bones apart.
+// chainWeights adds to w the weights of a vertex at angle a and u of the way down the chains of kind, the root fifth of the way blending from parent, or a skirt chain's helper, into the chains. A vertex whose weight the chains share with parent, beside the outermost chain, takes the chains' joints as though it hung higher, by the square of the chains' share, so it never weighs on both parent and a chain's tip joint, three bones apart.
 func (c *clothing) chainWeights(w weights, kind string, a, u float64, parent uint16, chainBase int) {
 	idx, share, rest := c.chainShare(kind, a)
 	root := smoothstep(0, 0.2, u)
-	w[parent] += rest + (1-rest)*(1-root)
+	w[parent] += rest
 	along := alongWeights(u * (1 - rest) * (1 - rest))
 	for k, ci := range idx {
+		// The blend from the parent goes to a skirt chain's helper, which rests with Hips but turns the whole chain, so the skirt's top turns with the cloth below it.
+		top := parent
+		if c.chains[ci].kind == ChainSkirt {
+			top = uint16(chainBase + c.first[ci] - 1)
+		}
+		w[top] += share[k] * (1 - root)
 		for q := range 3 {
 			if x := share[k] * root * along[q]; x > 0 {
-				w[uint16(chainBase+3*ci+q)] += x
+				w[uint16(chainBase+c.first[ci]+q)] += x
 			}
 		}
 	}
