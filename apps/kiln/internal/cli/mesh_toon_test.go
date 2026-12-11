@@ -26,6 +26,7 @@ const (
 	cellHair
 	cellCloth
 	cellEye
+	cellBrooch
 	cellCount
 )
 
@@ -34,9 +35,11 @@ var toonFigureColors = [cellCount]color.NRGBA{
 	cellHair:  {R: 150, G: 176, B: 200, A: 255},
 	cellCloth: {R: 70, G: 120, B: 210, A: 255},
 	cellEye:   {R: 40, G: 50, B: 110, A: 255},
+	// Near enough the skin's tone, triangle by triangle, to pass for skin, but much more saturated.
+	cellBrooch: {R: 240, G: 180, B: 150, A: 255},
 }
 
-// toonFigureMesh is an upright 1.18 m figure as an image-to-3D generator makes one: one surface, split only where its colour changes, a cloth body on skin legs, a skin neck and a head whose front is skin with two painted eyes and whose top and back are hair, each triangle's UVs inside its colour's cell.
+// toonFigureMesh is an upright 1.18 m figure as an image-to-3D generator makes one: one surface, split only where its colour changes, a cloth body with an orange brooch on skin legs, a skin neck and a head whose front is skin with two painted eyes and whose top and back are hair, each triangle's UVs inside its colour's cell.
 func toonFigureMesh() render3d.Mesh {
 	var m render3d.Mesh
 	type key struct {
@@ -63,7 +66,7 @@ func toonFigureMesh() render3d.Mesh {
 	}
 	const segs = 32
 	// A cylinder from y0 to y1, its cells by height.
-	cylinder := func(r, y0, y1 float32, rings int, cell func(y float32) int) {
+	cylinder := func(r, y0, y1 float32, rings int, cell func(y float32, a float64) int) {
 		for i := range rings {
 			ya, yb := y0+(y1-y0)*float32(i)/float32(rings), y0+(y1-y0)*float32(i+1)/float32(rings)
 			for j := range segs {
@@ -72,19 +75,22 @@ func toonFigureMesh() render3d.Mesh {
 					return math3d.Vec3{X: r * float32(math.Sin(a)), Y: y, Z: r * float32(math.Cos(a))}
 				}
 				n := func(a float64) math3d.Vec3 { return math3d.Vec3{X: float32(math.Sin(a)), Z: float32(math.Cos(a))} }
-				c := cell((ya + yb) / 2)
+				c := cell((ya+yb)/2, (a0+a1)/2)
 				add([3]math3d.Vec3{p(a0, ya), p(a1, ya), p(a1, yb)}, [3]math3d.Vec3{n(a0), n(a1), n(a1)}, c)
 				add([3]math3d.Vec3{p(a0, ya), p(a1, yb), p(a0, yb)}, [3]math3d.Vec3{n(a0), n(a1), n(a0)}, c)
 			}
 		}
 	}
-	cylinder(0.12, 0, 0.95, 40, func(y float32) int {
-		if y < 0.35 {
+	cylinder(0.12, 0, 0.95, 40, func(y float32, a float64) int {
+		switch {
+		case y < 0.35:
 			return cellSkin
+		case y > 0.8 && y < 0.88 && (a < 0.4 || a > 2*math.Pi-0.4):
+			return cellBrooch
 		}
 		return cellCloth
 	})
-	cylinder(0.035, 0.95, 1.03, 6, func(float32) int { return cellSkin })
+	cylinder(0.035, 0.95, 1.03, 6, func(float32, float64) int { return cellSkin })
 	// The head: a sphere of radius 0.08 at y = 1.1.
 	center := math3d.Vec3{Y: 1.1}
 	const rings = 32
@@ -113,7 +119,7 @@ func toonFigureMesh() render3d.Mesh {
 			ds := [4]math3d.Vec3{dir(t0, a0), dir(t1, a0), dir(t1, a1), dir(t0, a1)}
 			var ps [4]math3d.Vec3
 			for k := range ps {
-				ps[k] = center.Add(ds[k].Scale(0.08))
+				ps[k] = center.Add(ds[k].Scale(0.08 - mouthDent(ds[k])))
 			}
 			ctr := ps[0].Add(ps[1]).Add(ps[2]).Add(ps[3]).Scale(0.25)
 			c := headCell(ctr)
@@ -127,6 +133,14 @@ func toonFigureMesh() render3d.Mesh {
 		}
 	}
 	return m
+}
+
+// mouthDent is how far the toon figure's head sinks in, in metres, along direction d from its centre: a groove one ring of vertices wide across the lower front of the face, where a generator models the line of the lips.
+func mouthDent(d math3d.Vec3) float32 {
+	if d.Z > 0.8 && math.Abs(float64(d.X)) < 0.3 && math.Abs(float64(d.Y+0.45)) < 0.05 {
+		return 0.003
+	}
+	return 0
 }
 
 // writeToonFigure writes the toon figure as a .glb with one blended, double-sided material over its atlas and a flat normal map, as a generator's single material, and returns its path.
@@ -236,12 +250,12 @@ func TestMeshToonCLI(t *testing.T) {
 		t.Fatalf("toon report = %+v", res.Toon)
 	}
 	h := res.Toon.Head
-	t.Logf("head %+v, face vertices %d, ring texels %d", *h, res.Toon.FaceVertices, res.Toon.RingTexels)
+	t.Logf("head %+v, face vertices %d, ring texels %d, mouth texels %d", *h, res.Toon.FaceVertices, res.Toon.RingTexels, res.Toon.MouthTexels)
 	if math.Abs(float64(h.Center[1]-1.1)) > 0.04 || h.ChinY < 0.99 || h.ChinY > 1.07 || h.NeckY >= h.ChinY || h.Facing[2] < 0.9 {
 		t.Errorf("head = %+v, want it around y = 1.1 facing +Z, the chin above the neck", *h)
 	}
-	if res.Toon.FaceVertices == 0 || res.Toon.RingTexels == 0 {
-		t.Errorf("face vertices %d, ring texels %d, want both", res.Toon.FaceVertices, res.Toon.RingTexels)
+	if res.Toon.FaceVertices == 0 || res.Toon.RingTexels == 0 || res.Toon.MouthTexels == 0 {
+		t.Errorf("face vertices %d, ring texels %d, mouth texels %d, want all", res.Toon.FaceVertices, res.Toon.RingTexels, res.Toon.MouthTexels)
 	}
 
 	cells := partCells(t, out)
@@ -252,11 +266,11 @@ func TestMeshToonCLI(t *testing.T) {
 	if c := cells["hair"]; c[cellHair] == 0 || c[cellEye]+c[cellSkin]+c[cellCloth] > 0 {
 		t.Errorf("hair = %v, want hair only", c)
 	}
-	if c := cells["skin"]; c[cellSkin] == 0 || c[cellEye]+c[cellHair]+c[cellCloth] > 0 {
+	if c := cells["skin"]; c[cellSkin] == 0 || c[cellEye]+c[cellHair]+c[cellCloth]+c[cellBrooch] > 0 {
 		t.Errorf("skin = %v, want neck and legs only", c)
 	}
-	if c := cells["cloth"]; c[cellCloth] == 0 || c[cellEye]+c[cellHair]+c[cellSkin] > 0 {
-		t.Errorf("cloth = %v, want cloth only", c)
+	if c := cells["cloth"]; c[cellCloth] == 0 || c[cellBrooch] == 0 || c[cellEye]+c[cellHair]+c[cellSkin] > 0 {
+		t.Errorf("cloth = %v, want the cloth and its brooch only", c)
 	}
 
 	mats := glbMaterialsJSON(t, out)
@@ -446,5 +460,16 @@ func TestMeshToonDebugAndFlagsCLI(t *testing.T) {
 		if code, _, _ := runCapture(t, full...); code != ExitUsage {
 			t.Errorf("%v: exit %d, want ExitUsage", args, code)
 		}
+	}
+
+	// The mouth is inked only to stand in for the shading -toon-face smooths away.
+	code, stdout, stderr := runCapture(t, "mesh", in, "-toon", "-toon-face", "0", "-o", filepath.Join(dir, "noface.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("mesh -toon -toon-face 0: exit %d, %s", code, stderr)
+	}
+	var res meshResult
+	decodeOne(t, stdout, &res)
+	if res.Toon == nil || res.Toon.MouthTexels != 0 || res.Toon.FaceVertices != 0 {
+		t.Errorf("-toon-face 0 report = %+v, want no face normals and no mouth ink", res.Toon)
 	}
 }
