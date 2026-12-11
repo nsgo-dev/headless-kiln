@@ -218,9 +218,10 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | --- | --- | --- |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-elevation degrees` | `20` | camera elevation angle in degrees (-85 to 85) |
+| `-fit sphere` | `sphere` | what the framing keeps in view at every angle: sphere, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8) |
 | `-format format` | `png` | output image format: png, png16, hdr or exr |
-| `-fov degrees` | `40` | camera vertical field of view in degrees (10 to 120) |
+| `-fov degrees` | `40` | camera vertical field of view in degrees (10 to 120); the camera moves to keep the framing, so it changes only the perspective |
 | `-fps N` | `12` | playback frames per second N for GIF/MP4 (1-240) |
 | `-frames N` | `24` | number of evenly spaced 360-degree orbit frames N (2-360) |
 | `-fxaa mode` | `auto` | FXAA post-process mode: auto, on or off |
@@ -229,6 +230,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lights mode` | `auto` | mode of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise |
+| `-margin M` | `1.15` | camera distance as a multiple M of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops |
 | `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH |
 | `-msaa N` |  | multisample count N, 1 or 4 (0 follows the scene) |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |

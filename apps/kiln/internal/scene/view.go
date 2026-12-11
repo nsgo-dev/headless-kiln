@@ -242,12 +242,76 @@ func TurntableCamera(bounds math3d.AABB, angleRad, elevRad, fovDeg, aspect float
 	if fovDeg <= 0 {
 		fovDeg = 40
 	}
+	return perspectiveFramingCamera(bounds, turntableDir(angleRad, elevRad), math3d.Vec3{Y: 1}, fovDeg, aspect, TurntableMargin)
+}
+
+// TurntableMargin is the space TurntableCamera leaves around the bounding sphere: it stands this many times the distance at which the sphere just fits.
+const TurntableMargin = 1.15
+
+// TurntableDistance is how far from the centre of bounds a TurntableCameraAt camera stands so that the model fits each of frames evenly spaced azimuths, times margin. Without box it fits the bounding sphere, as TurntableCamera does; with box it fits the eight corners of bounds as seen from each azimuth, which frames a tall, flat or long model much tighter. Either way the distance follows the field of view, so a narrower one flattens the perspective without changing the model's size on screen.
+func TurntableDistance(bounds math3d.AABB, elevRad, fovDeg, aspect, margin float32, box bool, frames int) float32 {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	if fovDeg <= 0 {
+		fovDeg = 40
+	}
+	fovY := math3d.DegToRad(fovDeg)
+	if !box {
+		return framingDistance(frameRadius(bounds.Size()), fovY, aspect, margin)
+	}
+	tanV := math.Tan(float64(fovY) * 0.5)
+	tanH := tanV * float64(aspect)
+	center := bounds.Center()
+	dist := float64(MinFrameRadius)
+	for i := range max(frames, 1) {
+		dir := turntableDir(float32(2*math.Pi*float64(i))/float32(max(frames, 1)), elevRad)
+		right := dir.Scale(-1).Cross(math3d.Vec3{Y: 1}).Norm()
+		up := right.Cross(dir.Scale(-1))
+		for _, c := range boxCorners(bounds) {
+			c = c.Sub(center)
+			// A corner fits when its offset across the view is within the half field of view at its depth, dist minus its offset toward the camera.
+			x, y, z := math.Abs(float64(c.Dot(right))), math.Abs(float64(c.Dot(up))), float64(c.Dot(dir))
+			dist = max(dist, x/tanH+z, y/tanV+z)
+		}
+	}
+	return float32(dist * float64(margin))
+}
+
+// TurntableCameraAt is TurntableCamera standing dist from the centre of bounds, such as TurntableDistance gives.
+func TurntableCameraAt(bounds math3d.AABB, angleRad, elevRad, fovDeg, aspect, dist float32) *scene3d.Camera {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	if fovDeg <= 0 {
+		fovDeg = 40
+	}
+	center := bounds.Center()
+	radius := frameRadius(bounds.Size())
+	cam := scene3d.NewPerspectiveCamera(center.Add(turntableDir(angleRad, elevRad).Scale(dist)), math3d.DegToRad(fovDeg), aspect, nearPlane(dist), dist+radius*4+20)
+	cam.LookAt(center, math3d.Vec3{Y: 1})
+	return cam
+}
+
+func turntableDir(angleRad, elevRad float32) math3d.Vec3 {
 	cosE := float32(math.Cos(float64(elevRad)))
 	sinE := float32(math.Sin(float64(elevRad)))
 	sinA := float32(math.Sin(float64(angleRad)))
 	cosA := float32(math.Cos(float64(angleRad)))
-	dir := math3d.Vec3{X: cosE * sinA, Y: sinE, Z: cosE * cosA}.Norm()
-	return perspectiveFramingCamera(bounds, dir, math3d.Vec3{Y: 1}, fovDeg, aspect, 1.15)
+	return math3d.Vec3{X: cosE * sinA, Y: sinE, Z: cosE * cosA}.Norm()
+}
+
+func boxCorners(b math3d.AABB) [8]math3d.Vec3 {
+	return [8]math3d.Vec3{
+		{X: b.Min.X, Y: b.Min.Y, Z: b.Min.Z},
+		{X: b.Max.X, Y: b.Min.Y, Z: b.Min.Z},
+		{X: b.Min.X, Y: b.Max.Y, Z: b.Min.Z},
+		{X: b.Max.X, Y: b.Max.Y, Z: b.Min.Z},
+		{X: b.Min.X, Y: b.Min.Y, Z: b.Max.Z},
+		{X: b.Max.X, Y: b.Min.Y, Z: b.Max.Z},
+		{X: b.Min.X, Y: b.Max.Y, Z: b.Max.Z},
+		{X: b.Max.X, Y: b.Max.Y, Z: b.Max.Z},
+	}
 }
 
 // MinFrameRadius, in metres, keeps a camera framing a point or an empty box somewhere to stand. It is far below any printable part, so framing scales with the bounds and a 5 mm part fills the frame as a 5 m one does.
@@ -286,16 +350,7 @@ func framingDistance(radius, fovY, aspect, margin float32) float32 {
 }
 
 func framedOrthoHeight(bounds math3d.AABB, right, up math3d.Vec3, aspect, margin float32) float32 {
-	corners := [8]math3d.Vec3{
-		{X: bounds.Min.X, Y: bounds.Min.Y, Z: bounds.Min.Z},
-		{X: bounds.Max.X, Y: bounds.Min.Y, Z: bounds.Min.Z},
-		{X: bounds.Min.X, Y: bounds.Max.Y, Z: bounds.Min.Z},
-		{X: bounds.Max.X, Y: bounds.Max.Y, Z: bounds.Min.Z},
-		{X: bounds.Min.X, Y: bounds.Min.Y, Z: bounds.Max.Z},
-		{X: bounds.Max.X, Y: bounds.Min.Y, Z: bounds.Max.Z},
-		{X: bounds.Min.X, Y: bounds.Max.Y, Z: bounds.Max.Z},
-		{X: bounds.Max.X, Y: bounds.Max.Y, Z: bounds.Max.Z},
-	}
+	corners := boxCorners(bounds)
 	minR, maxR := float32(math.Inf(1)), float32(math.Inf(-1))
 	minU, maxU := float32(math.Inf(1)), float32(math.Inf(-1))
 	for _, c := range corners {
