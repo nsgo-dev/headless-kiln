@@ -527,19 +527,23 @@ func (w *sweeper) ikDiags(k *chain) {
 	}
 }
 
-// cycleSeams reports cycle-seam for each track of a looping animation that repeats inside its clip while it does not end where it starts: the value jumps at every repeat. The seam at the end of a looping cutscene is loop-seam's.
+// cycleSeams reports cycle-seam for each track of an animation that repeats inside its clip while it does not end where it starts: the value jumps at every repeat. The animation repeats when the clip or the animation loops, at the timeline times where the clip's animation time, clipOffset + (t - start) * speed, crosses a multiple of the animation's length, as NSGo Game's animationClipTime (cutscene/timeline_tracks.go) plays it (https://github.com/nsgo-dev/headless-kiln/issues/230). The seam at the end of a looping cutscene is loop-seam's.
 func (w *sweeper) cycleSeams() {
 	length := w.c.Length()
 	for _, kt := range w.keyedTracks() {
 		anim := kt.af.Anim
-		if !anim.Loop || anim.Length <= 0 {
+		cl := w.c.Cutscene.Tracks[kt.track].Clips[kt.clip]
+		if !(anim.Loop || cl.Loop) || anim.Length <= 0 {
 			continue
 		}
-		cl := w.c.Cutscene.Tracks[kt.track].Clips[kt.clip]
-		start := time.Duration(cl.Start)
-		period := time.Duration(math.Round(float64(anim.Length) * float64(time.Second)))
-		if period <= 0 || time.Duration(cl.Duration) <= period {
-			continue
+		start, offset, animLen := time.Duration(cl.Start), time.Duration(cl.ClipOffset).Seconds(), float64(anim.Length)
+		speed := 1.0
+		if cl.Speed != nil {
+			speed = float64(*cl.Speed)
+		}
+		// repeat counts the whole lengths the animation time has passed at t; a seam lies between two frames whose counts differ.
+		repeat := func(t time.Duration) float64 {
+			return math.Floor((offset+(t-start).Seconds()*speed)/animLen + 1e-9)
 		}
 		var frames []int
 		for f := 1; f < w.c.Frames; f++ {
@@ -547,7 +551,7 @@ func (w *sweeper) cycleSeams() {
 			if !covers(cl, t0, length) || !covers(cl, t1, length) {
 				continue
 			}
-			if (t0-start)/period != (t1-start)/period {
+			if repeat(t0) != repeat(t1) {
 				frames = append(frames, f, f+1)
 			}
 		}

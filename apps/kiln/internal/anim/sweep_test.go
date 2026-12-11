@@ -433,6 +433,30 @@ func TestSweepCycleSeam(t *testing.T) {
 	if _, _, _, ds = sweep(t, text, files, Options{}); len(ds) != 0 {
 		t.Errorf("loop longer than the clip: codes = %v", codes(ds))
 	}
+
+	// A clip that loops repeats an animation that does not loop itself, which NSGo Game wraps the same way.
+	files["bob.animation.yaml"] = animation("1", false, `{property: "y", keys: [{time: 0, value: 1}, {time: 1, value: 1.01}]}`)
+	if _, _, _, ds = sweep(t, text, files, Options{}); slices.Contains(codes(ds), diag.CodeCycleSeam) {
+		t.Errorf("clip without loop: codes = %v", codes(ds))
+	}
+	looped := strings.Replace(text, "animation: bob.animation.yaml}", "animation: bob.animation.yaml, loop: true}", 1)
+	_, _, _, ds = sweep(t, looped, files, Options{})
+	if d = only(t, ds, diag.CodeCycleSeam); !slices.Equal(d.Frames, [][2]int{{12, 13}}) {
+		t.Errorf("looping clip: frames %v", d.Frames)
+	}
+
+	// speed and clipOffset move the repeats to where the animation time wraps: twice as often at speed 2, and a quarter of the length earlier with a 250 ms offset.
+	files["bob.animation.yaml"] = bob
+	fast := strings.Replace(text, "animation: bob.animation.yaml}", "animation: bob.animation.yaml, speed: 2}", 1)
+	_, _, _, ds = sweep(t, fast, files, Options{})
+	if d = only(t, ds, diag.CodeCycleSeam); !slices.Equal(d.Frames, [][2]int{{6, 7}, {12, 13}, {18, 19}}) {
+		t.Errorf("speed 2: frames %v", d.Frames)
+	}
+	offset := strings.Replace(text, "animation: bob.animation.yaml}", "animation: bob.animation.yaml, clipOffset: 250ms}", 1)
+	_, _, _, ds = sweep(t, offset, files, Options{})
+	if d = only(t, ds, diag.CodeCycleSeam); !slices.Equal(d.Frames, [][2]int{{9, 10}, {21, 22}}) {
+		t.Errorf("clipOffset: frames %v", d.Frames)
+	}
 }
 
 // TestSweepExtrapolateHeld checks that a track whose extrapolate mode is not constant is reported when a clip plays its animation past the animation's length without looping, since the timeline holds the value from length on.
