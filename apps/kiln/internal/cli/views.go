@@ -51,6 +51,9 @@ type viewsResult struct {
 func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	c := addCommon(fs, true, true)
 	c.size = size{W: 320, H: 240}
+	sizeFlag := fs.Lookup("size")
+	sizeFlag.Usage = "size `WxH` of each view tile; the sheet is -cols tiles wide and as many rows as the views need, with 2 px between tiles, and its labels grow with the tiles"
+	sizeFlag.DefValue = c.size.String()
 	fs.Var(&c.vars.params, "param", paramUsage)
 	fs.BoolVar(&c.vars.noCache, "no-cache", false, noCacheUsage)
 	var (

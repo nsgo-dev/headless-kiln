@@ -133,7 +133,7 @@ func DrawLabel(dst *image.RGBA, at image.Point, s string, scale int, fg, bg colo
 	}
 }
 
-// LabeledSheet tiles imgs into a cols-column grid with a 2 px border and stamps each tile with labels[i] in the top-left corner.
+// LabeledSheet tiles imgs into a cols-column grid with a 2 px border and stamps each tile with labels[i] in the top-left corner, at a scale that grows with the tile size.
 func LabeledSheet(imgs []*image.RGBA, labels []string, cols int) *image.RGBA {
 	if len(imgs) == 0 {
 		return image.NewRGBA(image.Rect(0, 0, 1, 1))
@@ -153,10 +153,8 @@ func LabeledSheet(imgs []*image.RGBA, labels []string, cols int) *image.RGBA {
 	bg := color.RGBA{R: 16, G: 18, B: 24, A: 255}
 	fg := color.RGBA{R: 245, G: 247, B: 250, A: 255}
 	fill(dst, dst.Rect, bg)
-	scale := 1
-	if tw >= 240 {
-		scale = 2
-	}
+	// Labels grow with the tile so they stay readable on large sheets: 2x at 240x180, 4x at 480x360.
+	scale := max(1, min(tw/120, th/90))
 	for i, im := range imgs {
 		r, c := i/cols, i%cols
 		ox := c * (tw + gap)
