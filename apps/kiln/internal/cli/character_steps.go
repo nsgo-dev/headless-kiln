@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -110,13 +111,17 @@ func (p *characterRun) rigStep() (characterStep, error) {
 func (p *characterRun) expressionsStep() (characterStep, error) {
 	g := &p.c.Game
 	out := p.file("-face.glb")
-	args := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(g.Expressions, ",")}
+	sets := g.Expressions
+	if g.ExpressionsDefaulted && !slices.Contains(sets, "vrm") && paintedFace(p.cur) {
+		sets = append([]string{"vrm"}, sets...)
+	}
+	args := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}
 	st, err := p.local(stepExpressions, inputsOf(args, p.cur), "", []string{out}, func() error {
 		if err := p.sub(args...); err != nil {
 			return err
 		}
 		if _, err := convertToGLB(out, ""); err != nil {
-			return fmt.Errorf("NSGo Game cannot load %s with the %s shapes on %d triangles (%w); lower game.tris or drop a set from game.expressions", out, strings.Join(g.Expressions, " and "), g.Tris, err)
+			return fmt.Errorf("NSGo Game cannot load %s with the %s shapes on %d triangles (%w); lower game.tris or drop a set from game.expressions", out, strings.Join(sets, " and "), g.Tris, err)
 		}
 		return nil
 	})
@@ -124,6 +129,15 @@ func (p *characterRun) expressionsStep() (characterStep, error) {
 		p.cur = out
 	}
 	return st, err
+}
+
+// paintedFace reports whether the model at path has eyes and a mouth painted in its texture, which the vrm set moves with decals; the model's own load errors surface in the step that adds the shapes.
+func paintedFace(path string) bool {
+	sc, ds, err := loadMeshInput(path)
+	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		return false
+	}
+	return scene.HasPaintedFace(sc.Built)
 }
 
 // clipsFile, beside the clips model, lists each clip's length, which the review step plays it for.
