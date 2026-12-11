@@ -75,11 +75,12 @@ const (
 // sculptDefaultEdge is the rim half-thickness of a lens or ellipse section, as a fraction of its radius, when neither the tube nor its profile sets edge.
 const sculptDefaultEdge = 0.2
 
-// Tube cross-sections: a stadium (a segment rounded by the radius), an ellipse and a lens (biconvex, thinning to a rim).
+// Tube cross-sections: a stadium (a segment rounded by the radius), an ellipse, a lens (biconvex, thinning to a rim) and a crescent, a stadium bent so its edges curl towards -up by edge times the half-width, as a lock of hair cups the head. compileTube turns a crescent into a stadium with a curl.
 const (
 	tubeStadium uint8 = iota
 	tubeEllipse
 	tubeLens
+	tubeCrescent
 )
 
 // keyed is a curve of the given [t, value] keys, for the built-in profiles.
@@ -185,7 +186,7 @@ func checkEdge(field string, v *float64) error {
 		return err
 	}
 	if *v < 0 || *v > 1 {
-		return sculptFieldErr(field, "must be between 0 and 1 (the rim's half-thickness as a fraction of the radius), got %v", *v)
+		return sculptFieldErr(field, "must be between 0 and 1 (a lens or ellipse rim's half-thickness as a fraction of the radius, a crescent's curl as one of the half-width), got %v", *v)
 	}
 	return nil
 }
@@ -199,8 +200,10 @@ func tubeSection(field, s string) (uint8, error) {
 		return tubeEllipse, nil
 	case "lens":
 		return tubeLens, nil
+	case "crescent":
+		return tubeCrescent, nil
 	}
-	return 0, sculptFieldErr(field, "unknown section %q (want stadium, ellipse or lens)", s)
+	return 0, sculptFieldErr(field, "unknown section %q (want stadium, ellipse, lens or crescent)", s)
 }
 
 // tubeCurve is a set curve ready to evaluate along a tube written with from: a constant num, or the monotone cubic through its keys, each span between two keys parametrised linearly in t, as the tube's own radius, width and twist are between points. mul scales every value: the profile's fractions of the length, and a repeated copy's scale.

@@ -23,7 +23,7 @@ var (
 	sculptRegions     = []string{"sphere", "ellipsoid", "capsule", "box"}
 	sculptEases       = []string{"linear", "in", "out", "inOut"}
 	sculptAligns      = []string{"tangent", "none"}
-	sculptSections    = []string{"stadium", "ellipse", "lens"}
+	sculptSections    = []string{"stadium", "ellipse", "lens", "crescent"}
 	sculptSnapModes   = []string{"onto", "outside", "inside"}
 	sculptOrients     = []string{"world", "bone"}
 )
@@ -53,12 +53,11 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptDoc.curvatureRoughness": {Default: "0", Doc: "-1..1"},
 	"SculptDoc.skinBlend":          {Doc: "weight blend"},
 	"SculptDoc.colorBlend":         {Doc: "default k"},
-	"SculptDoc.groups":             {Doc: "at most 256"},
 	"SculptDoc.frames":             {Doc: "parents first"},
 	"SculptDoc.poses":              {Doc: "kiln sculpt -pose"},
 	"SculptDoc.primitives":         {Required: true},
 	"SculptDoc.detail":             {Doc: "at most 4 per owner"},
-	"SculptShape":                  {Doc: "A morph target: frames as in a pose, primitives by name."},
+	"SculptShape":                  {Doc: "A morph target."},
 	"SculptShape.name":             {Required: true},
 	"SculptShapeEdit":              {Doc: "Replaces the keys it sets; move adds to pos, a, b, points."},
 
@@ -69,7 +68,7 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptBone.head":               {Unit: "m"},
 	"SculptBone.tail":               {Unit: "m"},
 	"SculptBone.orient":             {Enum: sculptOrients, Default: "world", Doc: "bone: joint +Y along it, +Z to the front"},
-	"SculptGroup":                   {Doc: "Members fold first, then join the sculpt at the first member. No nesting."},
+	"SculptGroup":                   {Doc: "Members fold first, joining the sculpt at the first member. No nesting."},
 	"SculptGroup.name":              {Required: true},
 	"SculptGroup.op":                {Enum: sculptGroupOps, Default: "union"},
 	"SculptGroup.k":                 {Doc: "blend into the sculpt; default smoothness"},
@@ -121,7 +120,7 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptPrimitive.profile":       {Doc: "leaf|quill|horn|blade or a profiles name"},
 	"SculptPrimitive.section":       {Enum: sculptSections, Default: "stadium"},
 	"SculptPrimitive.edge":          {Default: "0.2", Doc: "rim fraction of radius, 0..1"},
-	"SculptTubePoint":               {Doc: "Section: radius disc swept across half-width width, turned by twist."},
+	"SculptTubePoint":               {Doc: "Section: radius disc swept across half-width, turned by twist."},
 	"SculptTubePoint.pos":           {Required: true},
 	"SculptTubePoint.radius":        {Unit: "m"},
 	"SculptTubePoint.width":         {Default: "0"},
@@ -305,8 +304,8 @@ func buildFormats() {
 		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PDoc("radiusB", "at b"), formspec.P("rot", "")}},
 		{Name: "box", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("size"), formspec.P("round", "0"), formspec.P("rot", "")}},
 		{Name: "torus", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
-		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), formspec.P("segments", "8"), formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", "")}, Doc: "a profile fills keys left out"},
-		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("outline"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("rot", "")}},
+		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), formspec.P("segments", "8"), formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
+		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("outline"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
 	}
 	sculptFormat = &formspec.Format{
 		Name:  "sculpt",
@@ -315,19 +314,17 @@ func buildFormats() {
 			"Axes: +Y up, +Z front, +X right. Lengths m, angles rad.",
 			"Types: s string, b bool, i integer, n number, v3 [n,n,n], hex '#rrggbb'. ! required, =default, a|b choice.",
 			exprNote,
-			"Primitives fold in order: union blends by smooth radius k, subtract and intersect cut with k, paint only colours. A group folds its members first.",
+			"Primitives fold in order: union blends by k, subtract and intersect cut with k, paint only colours; groups fold first.",
 		},
 		Root:  root,
 		Exprs: true,
 		Example: `version: 1
 resolution: 64
-smoothness: 0.02
 color: '#c8a27a'
 mirror: x
 primitives:
   - {name: body, shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.2, 0.35]}
   - {name: head, shape: sphere, pos: [0, 0.5, 0.3], radius: 0.14}
-  - {name: leg, shape: capsule, a: [0.12, 0.2, 0.15], b: [0.14, 0, 0.18], radius: 0.05}
   - {name: eye, shape: sphere, op: paint, color: '#101010', pos: [0.06, 0.55, 0.42], radius: 0.025}
 `,
 	}

@@ -22,6 +22,9 @@ type compiledPanel struct {
 	lip    float64
 	// scale is a repeated copy's scale.
 	scale float64
+	// body is the solid a conforming panel lies on (sculpt_conform.go), nil for none, and roll the radius of the bead its rim rolls into, 0 for none.
+	body *panelBody
+	roll float64
 }
 
 // compilePanel validates a panel primitive's outline, thickness, wrap and aspect.
@@ -72,7 +75,13 @@ func compilePanel(field func(parts ...any) string, p *SculptPrimitive) (*compile
 	if err != nil {
 		return nil, err
 	}
-	pn := &compiledPanel{poly: poly, half: p.Thickness / 2, aspect: 1, lip: 1, scale: 1}
+	pn := &compiledPanel{poly: poly, half: p.Thickness / 2, aspect: 1, lip: 1, scale: 1, roll: p.Roll}
+	if err := checkFinite(field("roll"), p.Roll); err != nil {
+		return nil, err
+	}
+	if p.Roll < 0 {
+		return nil, sculptFieldErr(field("roll"), "must be non-negative, got %v", p.Roll)
+	}
 	if p.Aspect != nil {
 		if err := checkFinite(field("aspect"), *p.Aspect); err != nil {
 			return nil, err
@@ -233,15 +242,29 @@ func (pn *compiledPanel) dist(q [3]float64) float64 {
 		q = scale3(q, 1/pn.scale)
 	}
 	u, v, n := pn.local(q)
-	e := pn.outline(u, v) + pn.half
+	off := 0.0
+	if pn.body != nil {
+		// Off the wrap's band the sheet ends, however near the solid there.
+		off = math.Abs(n) - pn.body.band
+		n = pn.body.at(q) - pn.body.gap
+	}
+	o := pn.outline(u, v)
+	e := o + pn.half
 	var d float64
 	if e > 0 {
 		d = math.Hypot(e, n) - pn.half
 	} else {
 		d = math.Abs(n) - pn.half
 	}
+	if r := pn.roll; r > 0 {
+		// The rim rolls outwards into a bead of radius roll lying on the sheet's inner face, its centre roll inside the outline.
+		d = math.Min(d, math.Hypot(o+r, n-r+pn.half)-r)
+	}
+	if pn.body != nil {
+		d = math.Max(d, off)
+	}
 	d *= pn.lip
-	if pn.wrap != nil {
+	if pn.wrap != nil || pn.body != nil {
 		// Measured around the axis at the radius of the nearest meridian point, the distance can exceed the true one where the radius changes along the meridian or near the axis; the floor keeps it no lower than a bound that never does, without moving the surface.
 		d = math.Max(d, pn.floor(q))
 	}
@@ -272,6 +295,18 @@ func (pn *compiledPanel) reachCurve() [][2]float64 {
 
 // floor is a lower bound of a wrapped panel's true distance at q in its unscaled frame that changes by at most 1 per metre: the larger of the signed distance to its local box and the distance to the solid the reach curve, thickened by half the thickness, sweeps about the axis. Every point of the sheet lies in both, so neither is ever above dist's own value inside it.
 func (pn *compiledPanel) floor(q [3]float64) float64 {
+	var box, out float64
+	inside := math.Inf(-1)
+	for c := range 3 {
+		e := math.Max(pn.lo[c]-q[c], q[c]-pn.hi[c])
+		out += sq(math.Max(e, 0))
+		inside = math.Max(inside, e)
+	}
+	box = math.Sqrt(out) + math.Min(inside, 0)
+	if pn.body != nil {
+		// A conforming sheet lies on the body rather than on the wrap, so only its box bounds it.
+		return box
+	}
 	rho, y := math.Hypot(q[0], q[2]/pn.aspect), q[1]
 	// A point placed past an end of the meridian can fall on the far side of the axis, so the curve's mirror counts too.
 	best := math.Inf(1)
@@ -281,15 +316,7 @@ func (pn *compiledPanel) floor(q [3]float64) float64 {
 			best = math.Min(best, segDist2(r, y, a, b))
 		}
 	}
-	shell := (math.Sqrt(best) - pn.half) * pn.lip
-	var box, out float64
-	inside := math.Inf(-1)
-	for c := range 3 {
-		e := math.Max(pn.lo[c]-q[c], q[c]-pn.hi[c])
-		out += sq(math.Max(e, 0))
-		inside = math.Max(inside, e)
-	}
-	box = math.Sqrt(out) + math.Min(inside, 0)
+	shell := (math.Sqrt(best) - pn.half - 2*pn.roll) * pn.lip
 	return math.Max(shell, box)
 }
 
@@ -304,7 +331,7 @@ func segDist2(x, y float64, a, b [2]float64) float64 {
 // interval bounds a panel's distance over the ball of radius r about (x, y, z) in sculpt space. A flat panel's distance is exact, so it changes by at most 1 per metre; a wrapped one's is bounded below by its floor and has no useful upper bound.
 func (cp *compiledPrim) panelInterval(x, y, z, r float64) (lo, hi float64) {
 	pn := cp.panel
-	if pn.wrap == nil {
+	if pn.wrap == nil && pn.body == nil {
 		d := evalPrim(cp, x, y, z)
 		return d - r, d + r
 	}
@@ -366,7 +393,7 @@ func (pn *compiledPanel) bounds() {
 			}
 		}
 	}
-	pad := pn.half * 1.5
+	pad := pn.half*1.5 + 2*pn.roll
 	if pn.wrap != nil {
 		// Between grid samples the swept surface curves by less than a hundredth of its radius.
 		rmax := 0.0

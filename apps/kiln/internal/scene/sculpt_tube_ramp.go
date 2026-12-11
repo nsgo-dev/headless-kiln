@@ -218,6 +218,20 @@ func wrapKeys[V any](ts []float64, vs []V) ([]float64, []V) {
 
 // paramAt is the fraction of the tube's length at the point of its centre line nearest (x, y, z), and the distance to the sub-segment it lies on.
 func (t *compiledTube) paramAt(x, y, z float64) (float64, float64) {
+	best, bd := t.nearest(x, y, z)
+	if best < 0 {
+		return 0, bd
+	}
+	s := &t.segs[best]
+	h := 0.0
+	if s.b2 > 1e-12 {
+		h = clampF64(((x-s.a[0])*s.ba[0]+(y-s.a[1])*s.ba[1]+(z-s.a[2])*s.ba[2])/s.b2, 0, 1)
+	}
+	return s.ta + (s.tb-s.ta)*h, bd
+}
+
+// nearest is the sub-segment nearest (x, y, z), -1 when none is finite, and its distance.
+func (t *compiledTube) nearest(x, y, z float64) (int, float64) {
 	best, bd := -1, math.Inf(1)
 	for ci := range t.chunks {
 		c := &t.chunks[ci]
@@ -230,15 +244,7 @@ func (t *compiledTube) paramAt(x, y, z float64) (float64, float64) {
 			}
 		}
 	}
-	if best < 0 {
-		return 0, bd
-	}
-	s := &t.segs[best]
-	h := 0.0
-	if s.b2 > 1e-12 {
-		h = clampF64(((x-s.a[0])*s.ba[0]+(y-s.a[1])*s.ba[1]+(z-s.a[2])*s.ba[2])/s.b2, 0, 1)
-	}
-	return s.ta + (s.tb-s.ta)*h, bd
+	return best, bd
 }
 
 // tubeParam is the fraction of prim i's tube length nearest (x, y, z), on the tube or, for a mirrored primitive, on whichever of it and its reflection is nearer.
@@ -266,6 +272,11 @@ func (f *SculptField) blendColorAt(w []float64, x, y, z float64) [3]float64 {
 		pc := f.prims[i].color
 		if tb := f.prims[i].tube; tb != nil && tb.colors != nil {
 			pc = tb.colors.at(f.tubeParam(i, x, y, z))
+		}
+		if tr := f.prims[i].trim; tr != nil {
+			if s := float32(tr.share(f.trimDepth(i, x, y, z))); s > 0 {
+				pc = math3d.Vec4{X: pc.X + (tr.color.X-pc.X)*s, Y: pc.Y + (tr.color.Y-pc.Y)*s, Z: pc.Z + (tr.color.Z-pc.Z)*s, W: 1}
+			}
 		}
 		c[0] += wi * float64(pc.X)
 		c[1] += wi * float64(pc.Y)

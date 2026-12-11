@@ -3,6 +3,7 @@ package scene
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -27,6 +28,8 @@ type SculptParam struct {
 	// Line and Column place the number in the file (1-based, Column counting characters), and Value is its text there.
 	Line, Column int
 	Value        string
+	// walk is the key and index path from the primitive to a nested number (sculptFitNested), nil for the fields above.
+	walk []any
 }
 
 // sculptFitFields lists, for each shape, the numeric fields that shape its surface and that kiln fit may vary; k applies to every shape and a tube's point fields come under points.
@@ -38,6 +41,119 @@ var sculptFitFields = map[string][]string{
 	"torus":     {"pos", "radius", "tubeRadius", "rot", "k"},
 	"tube":      {"rot", "k"},
 	"panel":     {"pos", "rot", "k"},
+}
+
+// sculptFitNested lists, for each shape, the fields beyond sculptFitFields kiln fit may vary, reached by key and index (primitives[2].wrap[1][0], primitives[5].locks.length[1]): a panel's place, cloth and wrap, and the numbers that shape a tube's locks and gather. Each says whether its numbers must stay non-negative, for every index or, when sizeAt is set, only where the last index is sizeAt (a wrap's radius, not its height).
+var sculptFitNested = map[string]map[string]fitNested{
+	"panel": {"pos": {}, "rot": {angle: true}, "k": {size: true}, "thickness": {size: true}, "conform": {}, "roll": {size: true}, "wrap": {size: true, sizeAt: 0, last: true}, "outline": {}},
+	"tube": {"locks.pos": {}, "locks.radii": {size: true}, "locks.crown": {}, "locks.around": {}, "locks.length": {size: true}, "locks.lift": {size: true}, "locks.flare": {angle: true},
+		"locks.flick": {}, "locks.sway": {size: true}, "gather.depth": {size: true}, "gather.flare": {}},
+}
+
+// fitNested is one entry of sculptFitNested.
+type fitNested struct {
+	size, angle bool
+	// last marks size as holding only where the last index is sizeAt.
+	last   bool
+	sizeAt int
+}
+
+var sculptParamNestedRE = regexp.MustCompile(`^primitives\[(\d+|\*)\]\.((?:locks|gather)\.[A-Za-z]+|[A-Za-z]+)((?:\[\d+\])*)$`)
+
+// resolveNested resolves path, primitive i's nested field (key) at the indices idx, against its mapping item, or reports false when the shape lists no such field.
+func resolveNested(p *SculptPrimitive, item *yaml.Node, i int, key, idx string) ([]SculptParam, bool, error) {
+	nf, ok := sculptFitNested[strings.ToLower(strings.TrimSpace(p.Shape))][key]
+	if !ok {
+		return nil, false, nil
+	}
+	base := fmt.Sprintf("primitives[%d]", i)
+	node := item
+	var walk []any
+	for _, k := range strings.Split(key, ".") {
+		m, err := plainMapping(node, base)
+		if err != nil {
+			return nil, true, err
+		}
+		if node, err = plainChild(m, k, base); err != nil {
+			return nil, true, err
+		}
+		base += "." + k
+		walk = append(walk, k)
+	}
+	for _, m := range regexp.MustCompile(`\d+`).FindAllString(idx, -1) {
+		j, _ := strconv.Atoi(m)
+		if node.Kind == yaml.AliasNode {
+			return nil, true, fmt.Errorf("%s is reached through an alias, so kiln fit cannot rewrite it in place; write the numbers out", base)
+		}
+		if node.Kind != yaml.SequenceNode || j >= len(node.Content) {
+			return nil, true, fmt.Errorf("%s[%d] is out of range or not a list kiln fit can read", base, j)
+		}
+		node = node.Content[j]
+		base += fmt.Sprintf("[%d]", j)
+		walk = append(walk, j)
+	}
+	mk := func(n *yaml.Node, path string, walk []any) (SculptParam, error) {
+		if n.Kind != yaml.ScalarNode || n.Style != 0 || (n.Tag != "!!int" && n.Tag != "!!float") {
+			return SculptParam{}, fmt.Errorf("%s is not a plain number in the file (%q), so kiln fit cannot rewrite it in place; write it as a bare integer or decimal", path, n.Value)
+		}
+		v, err := strconv.ParseFloat(n.Value, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return SculptParam{}, fmt.Errorf("%s is %q, which kiln fit cannot read as a finite number", path, n.Value)
+		}
+		size := nf.size
+		if nf.last {
+			last, _ := walk[len(walk)-1].(int)
+			size = size && last == nf.sizeAt
+		}
+		return SculptParam{Path: path, Prim: i, Point: -1, Comp: -1, Field: key, Angle: nf.angle, Size: size, Line: n.Line, Column: n.Column, Value: n.Value, walk: walk}, nil
+	}
+	if node.Kind == yaml.ScalarNode {
+		sp, err := mk(node, base, walk)
+		return []SculptParam{sp}, true, err
+	}
+	if node.Kind != yaml.SequenceNode || len(node.Content) == 0 || slices.ContainsFunc(node.Content, func(c *yaml.Node) bool { return c.Kind != yaml.ScalarNode }) {
+		return nil, true, fmt.Errorf("%s is not a number or a list of numbers; name one with its index, such as %s[0]", base, base)
+	}
+	var out []SculptParam
+	for c, n := range node.Content {
+		sp, err := mk(n, fmt.Sprintf("%s[%d]", base, c), append(slices.Clone(walk), c))
+		if err != nil {
+			return nil, true, err
+		}
+		out = append(out, sp)
+	}
+	return out, true, nil
+}
+
+// nestedRef is the address of the number walk reaches from v, following yaml keys through structs and pointers and indices through slices and arrays.
+func nestedRef(v reflect.Value, walk []any) *float64 {
+	for _, w := range walk {
+		for v.Kind() == reflect.Pointer {
+			if v.IsNil() {
+				v.Set(reflect.New(v.Type().Elem()))
+			}
+			v = v.Elem()
+		}
+		switch k := w.(type) {
+		case string:
+			t := v.Type()
+			for f := range t.NumField() {
+				if strings.Split(t.Field(f).Tag.Get("yaml"), ",")[0] == k {
+					v = v.Field(f)
+					break
+				}
+			}
+		case int:
+			v = v.Index(k)
+		}
+	}
+	for v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			v.Set(reflect.New(v.Type().Elem()))
+		}
+		v = v.Elem()
+	}
+	return v.Addr().Interface().(*float64)
 }
 
 // SculptFitPointFields are the fields of a tube point kiln fit may vary.
@@ -57,6 +173,11 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 		return nil, fmt.Errorf("%s names a repeat's copy, which the repeat derives from its primitive; vary the primitive's own field, or its repeat", path)
 	}
 	prims, points, field, comp := "", "", "", ""
+	if m := sculptParamNestedRE.FindStringSubmatch(path); m != nil && !sculptParamPointRE.MatchString(path) {
+		if out, ok, err := resolveNestedPath(doc, data, m[1], m[2], m[3]); ok {
+			return out, err
+		}
+	}
 	if m := sculptParamPointRE.FindStringSubmatch(path); m != nil {
 		prims, points, field, comp = m[1], m[2], m[3], m[4]
 	} else if m := sculptParamPrimRE.FindStringSubmatch(path); m != nil {
@@ -145,6 +266,46 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 		}
 	}
 	return out, nil
+}
+
+// resolveNestedPath resolves a nested field path (sculptFitNested) on the primitives prims names, or reports false when the first of them lists no such undotted field, leaving the path to the other grammars.
+func resolveNestedPath(doc *SculptDoc, data []byte, prims, key, idx string) ([]SculptParam, bool, error) {
+	primIdx, err := expandIndex(prims, len(doc.Primitives), "primitives")
+	if err != nil {
+		return nil, false, nil
+	}
+	// A dotted key (locks.length) matches no other grammar, so it is refused here.
+	if _, ok := sculptFitNested[strings.ToLower(strings.TrimSpace(doc.Primitives[primIdx[0]].Shape))][key]; !ok && !strings.Contains(key, ".") {
+		return nil, false, nil
+	}
+	root, err := sculptPrimitiveNodes(data, len(doc.Primitives))
+	if err != nil {
+		return nil, true, err
+	}
+	var out []SculptParam
+	for _, i := range primIdx {
+		p := &doc.Primitives[i]
+		base := fmt.Sprintf("primitives[%d]", i)
+		if strings.EqualFold(strings.TrimSpace(p.Op), "paint") {
+			return nil, true, fmt.Errorf("%s is a paint primitive, which colours the surface without changing it, so no silhouette can fit it", base)
+		}
+		if key == "pos" && p.Snap != nil && !p.Snap.Off {
+			return nil, true, fmt.Errorf("%s.pos is the anchor the primitive's snap moves, so a change to it would be undone; vary the snap's gap, or drop the snap", base)
+		}
+		item, err := plainMapping(root[i], base)
+		if err != nil {
+			return nil, true, err
+		}
+		ps, ok, err := resolveNested(p, item, i, key, idx)
+		if !ok {
+			return nil, true, fmt.Errorf("%s.%s cannot be fitted on a %s", base, key, p.Shape)
+		}
+		if err != nil {
+			return nil, true, err
+		}
+		out = append(out, ps...)
+	}
+	return out, true, nil
 }
 
 // sculptFieldParams is the params of field of the mapping item (at base), the one component comp names or every component of a vector.
@@ -286,6 +447,9 @@ func (p *SculptParam) Set(doc *SculptDoc, v float64) {
 // ref is the address of the param's value in doc; ResolveSculptParams has checked that doc has it.
 func (p *SculptParam) ref(doc *SculptDoc) *float64 {
 	prim := &doc.Primitives[p.Prim]
+	if p.walk != nil {
+		return nestedRef(reflect.ValueOf(prim).Elem(), p.walk)
+	}
 	if p.Point >= 0 {
 		pt := &prim.Points[p.Point]
 		switch p.Field {

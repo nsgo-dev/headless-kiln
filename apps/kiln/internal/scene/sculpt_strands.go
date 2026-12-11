@@ -63,13 +63,11 @@ func expandStrands(x *expandContext, i int, p *SculptPrimitive, frame *repeatXfo
 	if st.Closed && m < 3 {
 		return nil, sculptFieldErr(sf("closed"), "a loop of guides needs at least 3, got %d", m)
 	}
-	segs := sculptTubeDefaultSegments
-	if p.sets("segments", p.Segments != 0) {
-		if p.Segments < SculptTubeMinGenerated || p.Segments > SculptTubeMaxGenerated {
-			return nil, sculptFieldErr(field("segments"), "must be between %d and %d, got %d", SculptTubeMinGenerated, SculptTubeMaxGenerated, p.Segments)
-		}
-		segs = p.Segments
+	gen, err := newTubeGen(x, p, field, "strands", sculptTubeDefaultSegments)
+	if err != nil {
+		return nil, err
 	}
+	segs := gen.segs
 	clump := sculptStrandsDefClump
 	if st.Clump != nil {
 		clump = *st.Clump
@@ -182,38 +180,6 @@ func expandStrands(x *expandContext, i int, p *SculptPrimitive, frame *repeatXfo
 	}
 
 	key := [3]uint64{uint64(x.doc.Seed), uint64(st.Seed), uint64(i)}
-	radius, width, twist := p.radiusCurve(), p.Width, p.Twist
-	for _, c := range []struct {
-		key    string
-		curve  SculptCurve
-		nonNeg bool
-	}{{"radius", radius, true}, {"width", width, true}, {"twist", twist, false}} {
-		if err := checkCurve(field(c.key), c.curve, c.nonNeg); err != nil {
-			return nil, err
-		}
-	}
-	var prof *SculptTubeProfile
-	if name := strings.TrimSpace(p.Profile); name != "" {
-		var ok bool
-		if prof, ok = x.profiles[name]; !ok {
-			return nil, sculptFieldErrFix(field("profile"), "use leaf, quill, horn or blade, or declare it under profiles", "unknown profile %q", p.Profile)
-		}
-	}
-	if !radius.Set && (prof == nil || !prof.Radius.Set) {
-		return nil, sculptFieldErrFix(field("radius"), "set radius, a number or [t, value] keys, or a profile that gives one", "strands need a radius")
-	}
-	section, edge := p.Section, p.Edge
-	if prof != nil {
-		if !p.sets("section", p.Section != "") {
-			section = prof.Section
-		}
-		if edge == nil {
-			if sec, _ := tubeSection("", section); sec != tubeStadium {
-				edge = prof.Edge
-			}
-		}
-	}
-
 	out := make([]expandedPrim, 0, n)
 	for j := range n {
 		u := strandU(j)
@@ -251,32 +217,7 @@ func expandStrands(x *expandContext, i int, p *SculptPrimitive, frame *repeatXfo
 			}
 		}
 		curve := newAlongCurve(pts, false)
-		total := curve.length() * lf
-		rScale, wScale, twScale := 1.0, 1.0, 1.0
-		rad, wid, tw := radius, width, twist
-		if prof != nil {
-			if !rad.Set {
-				rad, rScale = prof.Radius, total
-			}
-			if !wid.Set {
-				wid, wScale = prof.Width, total
-			}
-			if !tw.Set {
-				tw, twScale = prof.Twist, 1
-			}
-		}
-		curves := &tubeCurves{radius: newTubeCurve(rad, rScale), width: newTubeCurve(wid, wScale), twist: newTubeCurve(tw, twScale)}
-		sp := make([]SculptTubePoint, segs)
-		for k := range segs {
-			t := float64(k) / float64(segs-1)
-			sp[k] = SculptTubePoint{Radius: curves.radius.at(t), Width: curves.width.at(t), Twist: curves.twist.at(t)}
-			sp[k].Pos, _ = curve.frameAt(t * lf)
-		}
-		cp := *p
-		cp.Strands = nil
-		cp.Points, cp.generated, cp.curves = sp, true, curves
-		cp.Section, cp.Edge = section, edge
-		cp.Width, cp.Twist, cp.RadiusIn, cp.Radius, cp.Profile, cp.Segments = SculptCurve{}, SculptCurve{}, SculptCurve{}, 0, "", 0
+		cp := gen.tube(p, curve, lf)
 		if p.Up == nil {
 			// The ribbon lies across the sheet: its width runs from this strand towards its neighbours, so a head of strands overlaps like shingles instead of standing edge-on.
 			ua, ub := u-0.25, u+0.25
@@ -296,4 +237,85 @@ func expandStrands(x *expandContext, i int, p *SculptPrimitive, frame *repeatXfo
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// tubeGen makes the tubes strands and locks generate from one primitive: its radius, width and twist curves (or its profile's, as fractions of each tube's length), section and edge, and the control points each tube takes.
+type tubeGen struct {
+	radius, width, twist SculptCurve
+	prof                 *SculptTubeProfile
+	section              string
+	edge                 *float64
+	segs                 int
+}
+
+// newTubeGen validates the keys of tube p that the tubes it generates for what (strands or locks) take, with segs control points each unless p sets segments.
+func newTubeGen(x *expandContext, p *SculptPrimitive, field func(parts ...any) string, what string, segs int) (*tubeGen, error) {
+	if p.sets("segments", p.Segments != 0) {
+		if p.Segments < SculptTubeMinGenerated || p.Segments > SculptTubeMaxGenerated {
+			return nil, sculptFieldErr(field("segments"), "must be between %d and %d, got %d", SculptTubeMinGenerated, SculptTubeMaxGenerated, p.Segments)
+		}
+		segs = p.Segments
+	}
+	g := &tubeGen{radius: p.radiusCurve(), width: p.Width, twist: p.Twist, segs: segs}
+	for _, c := range []struct {
+		key    string
+		curve  SculptCurve
+		nonNeg bool
+	}{{"radius", g.radius, true}, {"width", g.width, true}, {"twist", g.twist, false}} {
+		if err := checkCurve(field(c.key), c.curve, c.nonNeg); err != nil {
+			return nil, err
+		}
+	}
+	if name := strings.TrimSpace(p.Profile); name != "" {
+		var ok bool
+		if g.prof, ok = x.profiles[name]; !ok {
+			return nil, sculptFieldErrFix(field("profile"), "use leaf, quill, horn or blade, or declare it under profiles", "unknown profile %q", p.Profile)
+		}
+	}
+	if !g.radius.Set && (g.prof == nil || !g.prof.Radius.Set) {
+		return nil, sculptFieldErrFix(field("radius"), "set radius, a number or [t, value] keys, or a profile that gives one", "%s need a radius", what)
+	}
+	g.section, g.edge = p.Section, p.Edge
+	if g.prof != nil {
+		if !p.sets("section", p.Section != "") {
+			g.section = g.prof.Section
+		}
+		if g.edge == nil {
+			if sec, _ := tubeSection("", g.section); sec != tubeStadium {
+				g.edge = g.prof.Edge
+			}
+		}
+	}
+	return g, nil
+}
+
+// tube is a copy of p that is the tube along the first lf of curve's length, its control points spaced evenly along it with the radius, width and twist of the curves at their fraction of it.
+func (g *tubeGen) tube(p *SculptPrimitive, curve *alongCurve, lf float64) SculptPrimitive {
+	total := curve.length() * lf
+	rScale, wScale, twScale := 1.0, 1.0, 1.0
+	rad, wid, tw := g.radius, g.width, g.twist
+	if g.prof != nil {
+		if !rad.Set {
+			rad, rScale = g.prof.Radius, total
+		}
+		if !wid.Set {
+			wid, wScale = g.prof.Width, total
+		}
+		if !tw.Set {
+			tw, twScale = g.prof.Twist, 1
+		}
+	}
+	curves := &tubeCurves{radius: newTubeCurve(rad, rScale), width: newTubeCurve(wid, wScale), twist: newTubeCurve(tw, twScale)}
+	sp := make([]SculptTubePoint, g.segs)
+	for k := range g.segs {
+		t := float64(k) / float64(g.segs-1)
+		sp[k] = SculptTubePoint{Radius: curves.radius.at(t), Width: curves.width.at(t), Twist: curves.twist.at(t)}
+		sp[k].Pos, _ = curve.frameAt(t * lf)
+	}
+	cp := *p
+	cp.Strands, cp.Locks = nil, nil
+	cp.Points, cp.generated, cp.curves = sp, true, curves
+	cp.Section, cp.Edge = g.section, g.edge
+	cp.Width, cp.Twist, cp.RadiusIn, cp.Radius, cp.Profile, cp.Segments = SculptCurve{}, SculptCurve{}, SculptCurve{}, 0, "", 0
+	return cp
 }

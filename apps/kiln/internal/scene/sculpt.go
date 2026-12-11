@@ -185,8 +185,14 @@ type SculptPrimitive struct {
 	Thickness float64      `yaml:"thickness"`
 	Wrap      [][2]float64 `yaml:"wrap"`
 	Aspect    *float64     `yaml:"aspect"`
-	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go).
+	// Conform lays a panel's sheet that many metres off the solid built before it (sculpt_conform.go), and Roll rolls its rim into a bead of that radius.
+	Conform *float64 `yaml:"conform"`
+	Roll    float64  `yaml:"roll"`
+	// Trim colours a band along the edge of a tube's ribbon or a panel (sculpt_trim.go).
+	Trim *SculptTrim `yaml:"trim"`
+	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go), and Locks a set of locks of hair laid over a scalp (sculpt_locks.go).
 	Strands *SculptStrands `yaml:"strands"`
+	Locks   *SculptLocks   `yaml:"locks"`
 	// Repeat expands the primitive into copies with stepped offset, rotation, scale and colour (sculpt_repeat.go), each taking the primitive's other keys.
 	Repeat *SculptRepeat `yaml:"repeat"`
 	// Detail moves the primitive's surface by noise or stripes evaluated in its own frame (sculpt_detail.go).
@@ -242,6 +248,8 @@ type compiledPrim struct {
 	// pairs are the primitives its sharpWith names (every copy of a repeated one), which it joins with a hard seam (joinK), and seamOnly whether sharpWith rather than sharp made it sharp, so only the cells near one of their surfaces too are creased.
 	pairs    []int32
 	seamOnly bool
+	// trim colours a band along the edge of a tube's ribbon or a panel (sculpt_trim.go), nil for none.
+	trim *compiledTrim
 	// sdf replaces the shape's distance with an outside signed distance field (PolygonizeSDF), the shape then only bounding it.
 	sdf func(x, y, z float64) float64
 }
@@ -1027,7 +1035,7 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 			for _, fv := range []struct {
 				key string
 				set bool
-			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}} {
+			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}, {"conform", p.Conform != nil}, {"roll", p.Roll != 0}} {
 				if p.sets(fv.key, fv.set) {
 					return nil, sculptFieldErr(field(fv.key), "only a panel has %s, not a %s", fv.key, p.Shape)
 				}
@@ -1063,6 +1071,17 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 				cp.b = [3]float64{cp.b[0] + q[0] - cp.a[0], cp.b[1] + q[1] - cp.a[1], cp.b[2] + q[2] - cp.a[2]}
 			}
 			*anchor = q
+		}
+		if cp.trim, err = compileTrim(e.sub, p.Trim, sh); err != nil {
+			return nil, err
+		}
+		if cp.trim != nil && cp.op == "paint" {
+			return nil, sculptFieldErr(field("trim"), "a paint has no edge of its own to trim; trim the cloth it colours")
+		}
+		if sh == "panel" && p.Conform != nil {
+			if err := conformPanel(&cp, snapper, field("conform"), *p.Conform); err != nil {
+				return nil, err
+			}
 		}
 		if cp.detail, err = compileDetail(e.path, p.Detail, primDetailFrame(&p, &cp, xf), int64(e.j), cp.tube); err != nil {
 			return nil, err

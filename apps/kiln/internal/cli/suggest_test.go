@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // TestCompareSuggest checks that kiln compare -suggest derives, from the ball's regions, its position along x (where the reference sits) and its radius, with a DELTA of at least 2 pixels and enough to close the gap, and prints the kiln fit command; and that it is refused for a scene.
@@ -152,5 +154,30 @@ func TestCompareMirrorPairs(t *testing.T) {
 		if r.Mirror == 0 && r.Part.Side != "-x" {
 			t.Errorf("unpaired region %d on %s, want only the left tail unpaired", r.ID, r.Part.Side)
 		}
+	}
+}
+
+// TestSuggestNestedPaths checks the numbers -suggest offers for primitives placed by more than pos: a tube's locks by their scalp, lift and lengths rather than its points, and a panel by its pos and the last point of its wrap.
+func TestSuggestNestedPaths(t *testing.T) {
+	doc, ds := scene.ParseSculpt("t.sculpt.yaml", []byte(`version: 1
+primitives:
+  - {shape: tube, radius: 0.002, locks: {pos: [0, 0, 0], radii: [0.08, 0.09, 0.085], count: 4, length: [0.1, 0.2]}}
+  - {shape: panel, pos: [0, 1, 0], wrap: [[0.1, 0], [0.12, -0.2]], outline: [[-0.1, 0], [0.1, 0], [0, 0.1]]}
+`))
+	if doc == nil || len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	paths := func(i int) string {
+		var out []string
+		for _, c := range suggestPrimPaths(doc, i, []int{0, 1}, 0.01) {
+			out = append(out, c.path+":"+strconv.FormatFloat(c.delta, 'g', -1, 64))
+		}
+		return strings.Join(out, " ")
+	}
+	if got, want := paths(0), "primitives[0].locks.radii:0.01 primitives[0].locks.lift:0.01 primitives[0].locks.length:0.02"; got != want {
+		t.Errorf("locks suggest %q, want %q", got, want)
+	}
+	if got, want := paths(1), "primitives[1].pos[0]:0.01 primitives[1].pos[1]:0.01 primitives[1].wrap[1]:0.01"; got != want {
+		t.Errorf("panel suggest %q, want %q", got, want)
 	}
 }

@@ -40,6 +40,13 @@ func compileSculptErr(t *testing.T, src string) string {
 // checkLipschitz samples f's distance in pairs of points about 2 mm apart throughout its box and fails when it changes faster than limit per metre anywhere, which brick pruning and sphere tracing rely on.
 func checkLipschitz(t *testing.T, f *SculptField, limit float64) {
 	t.Helper()
+	if worst := lipschitz(f); worst > limit {
+		t.Errorf("the distance changes by %.3f per metre, more than %v", worst, limit)
+	}
+}
+
+// lipschitz returns the steepest change of f's distance found between nearby pairs of points sampled in its box.
+func lipschitz(f *SculptField) float64 {
 	rng := rand.New(rand.NewPCG(3, 5))
 	lo, hi := f.minB, [3]float64{f.minB[0] + f.voxel*float64(f.nx), f.minB[1] + f.voxel*float64(f.ny), f.minB[2] + f.voxel*float64(f.nz)}
 	worst := 0.0
@@ -55,9 +62,7 @@ func checkLipschitz(t *testing.T, f *SculptField, limit float64) {
 		}
 		worst = math.Max(worst, math.Abs(f.SDF(p[0], p[1], p[2])-f.SDF(q[0], q[1], q[2]))/d)
 	}
-	if worst > limit {
-		t.Errorf("the distance changes by %.3f per metre, more than %v", worst, limit)
-	}
+	return worst
 }
 
 func meshBounds(m render3d.Mesh) (lo, hi [3]float64) {
@@ -546,26 +551,29 @@ func TestSculptShapesMovePanelsAndStrands(t *testing.T) {
 	}
 }
 
-// TestAnimeFigureExampleCompiles compiles examples/sculpt/anime-figure.sculpt.yaml, the showcase of strands, wrapped panels and gathered tiers, without meshing it: its 64 + 22 strands and three frill tiers expand into their own primitives, the strands and the sash being the only tubes in a group without a gather.
+// TestAnimeFigureExampleCompiles compiles examples/sculpt/anime-figure.sculpt.yaml, the showcase of locks, conformed panels and gathered tiers, without meshing it: its 42 locks expand into their own primitives and, with the ahoge and the bow's tails, are the only tubes in a group without a gather, and the collar, sash and boot cuffs lay themselves on the body.
 func TestAnimeFigureExampleCompiles(t *testing.T) {
 	src, err := os.ReadFile("../../examples/sculpt/anime-figure.sculpt.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := compileSculptYAML(t, string(src))
-	strands, panels, gathers := 0, 0, 0
+	strands, panels, conformed, gathers := 0, 0, 0, 0
 	for i := range f.prims {
 		p := &f.prims[i]
 		switch {
 		case p.panel != nil:
 			panels++
+			if p.panel.body != nil {
+				conformed++
+			}
 		case p.tube != nil && p.tube.gather != nil:
 			gathers++
 		case p.tube != nil && p.group >= 0:
 			strands++
 		}
 	}
-	if strands != 64+22+1 || panels != 2 || gathers != 3 {
-		t.Errorf("got %d strands and sashes, %d panels and %d gathered tiers, want 87, 2 and 3", strands, panels, gathers)
+	if strands != 42+2 || panels != 4 || conformed != 3 || gathers != 5 {
+		t.Errorf("got %d locks and tails, %d panels (%d conformed) and %d gathered tubes, want 44, 4 (3) and 5", strands, panels, conformed, gathers)
 	}
 }
