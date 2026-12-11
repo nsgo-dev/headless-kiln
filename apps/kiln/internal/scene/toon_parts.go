@@ -43,7 +43,7 @@ var toonDebugColors = [toonPartCount][3]float32{
 type ToonOptions struct {
 	// Face is the share, 0 to 1, by which the face's normals turn toward those of an ellipsoid around the head, so cel bands cross the face as they cross a ball, without the shadows of the nose, lips and cheeks, and the inverted-hull outline does not trace them.
 	Face float32
-	// Ring is the strength, 0 to 1, of the angel ring painted into the hair's base colour texture: a bright band around the crown, broken by the strands.
+	// Ring is the strength, 0 to 1, of the angel ring painted into the hair's base colour texture: a bright band around the crown, broken by the strands. It is painted, not shaded, because NSGo Game's toon shading has no specular to draw it with (https://github.com/nsgo-dev/nsgo-game/issues/3914).
 	Ring float32
 	// Lines is the strength, 0 to 1, of the ink painted into the clothes' base colour texture along creases.
 	Lines float32
