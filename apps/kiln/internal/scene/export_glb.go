@@ -40,7 +40,7 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	return false
 }
 
-// EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit and transmissive materials, a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
+// EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit and transmissive materials, the toon looks of the models' materials (WriteGLBToon), a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	out, _, err := ExportGLB(b, anims)
 	return out, err
@@ -62,7 +62,12 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 			return nil, report, fmt.Errorf("scene: material %q: %s carries only KTX2 data, which a GLB export cannot embed", sk.Target, sk.Detail)
 		}
 	}
-	return buf.Bytes(), report, nil
+	// The exporter writes no material extras, so the toon looks the models' materials carry are written back by name.
+	out, err := WriteGLBToon(buf.Bytes(), ModelToonLooks(b))
+	if err != nil {
+		return nil, report, err
+	}
+	return out, report, nil
 }
 
 // GLBMaterialDrops lists, as scenemodel.ExportSkipped entries, the material settings both renderers draw that scenemodel.ExportGLB does not write: clearcoat, which NSGo Game reads from KHR_materials_clearcoat but does not export and does not report as skipped (https://github.com/nsgo-dev/nsgo-game/issues/3902). One entry per visible object, in Built order, with the object's id as Target.
