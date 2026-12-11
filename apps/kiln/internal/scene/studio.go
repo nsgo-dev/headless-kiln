@@ -72,10 +72,16 @@ func ApplyStudioLighting(b *scenemodel.Built) func() {
 		}
 	}
 
+	// Toon bands map N·L straight to flat colours with no energy-conserving specular to darken them, so a toon-shaded model takes the rig at about a quarter of the intensity, as kiln import -look toon lights it, and no tone mapping, so its textures keep their painted colours.
+	toon := hasToonParts(b)
+	scale := float32(1)
+	if toon {
+		scale = 0.27
+	}
 	b.Lights = []*scenemodel.Light{
-		makeDir("_studio_key", "#fff4e6", 2.6, true, -0.65, 0.60),
-		makeDir("_studio_fill", "#c8dcff", 0.9, false, -0.35, -0.85),
-		makeDir("_studio_rim", "#ffe8d0", 1.3, false, -0.55, 2.75),
+		makeDir("_studio_key", "#fff4e6", 2.6*scale, true, -0.65, 0.60),
+		makeDir("_studio_fill", "#c8dcff", 0.9*scale, false, -0.35, -0.85),
+		makeDir("_studio_rim", "#ffe8d0", 1.3*scale, false, -0.55, 2.75),
 	}
 
 	env := origEnv
@@ -100,10 +106,28 @@ func ApplyStudioLighting(b *scenemodel.Built) func() {
 		env.SkyColor = math3d.Vec3{X: 0.032, Y: 0.036, Z: 0.044}
 		env.SkyClearColor = core.RGB(0x30343c)
 	}
+	if toon {
+		env.ToneMap.Operator = render3d.ToneMapNone
+	}
 	b.Environment = env
 
 	return func() {
 		b.Lights = origLights
 		b.Environment = origEnv
 	}
+}
+
+// hasToonParts reports whether a visible part of b draws with toon shading.
+func hasToonParts(b *scenemodel.Built) bool {
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		for _, p := range d.Parts {
+			if p.Material.Shading == scenemodel.MaterialToon {
+				return true
+			}
+		}
+	}
+	return false
 }

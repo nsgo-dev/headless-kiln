@@ -38,11 +38,27 @@ func UnhandledModelExtensions(doc *gltf.Document) []string {
 	}
 	var out []string
 	for _, ext := range doc.ExtensionsUsed {
-		if !handledModelExtensions[ext] {
+		if !handledModelExtensions[ext] && (ext != extMToon || !mtoonFromToonLooks(doc)) {
 			out = append(out, ext)
 		}
 	}
 	return out
+}
+
+// mtoonFromToonLooks reports whether every material of doc with a VRMC_materials_mtoon extension also carries a ToonLook, which Kiln draws and writes the extension from again, so the extension loses nothing.
+func mtoonFromToonLooks(doc *gltf.Document) bool {
+	any := false
+	for i := range doc.Materials {
+		m := &doc.Materials[i]
+		if _, ok := m.Extensions[extMToon]; !ok {
+			continue
+		}
+		if _, ok := toonLookOf(m); !ok {
+			return false
+		}
+		any = true
+	}
+	return any
 }
 
 // checkModelExtensions warns about the glTF extensions o's model uses that Kiln drops, since a generated model's look can depend on them (a specular colour factor of 2, say) while nothing else would say they were lost.

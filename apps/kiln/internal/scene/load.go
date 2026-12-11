@@ -190,6 +190,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 	if s.Built == nil {
 		return ds, ErrNotBuilt
 	}
+	ApplyModelToon(s.Built, built)
 	ds = append(ds, s.checkModels()...)
 	s.collectColliders()
 	return ds, nil

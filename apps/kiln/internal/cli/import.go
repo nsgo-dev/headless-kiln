@@ -57,7 +57,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0")
 	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0")
 	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml")
-	fs.StringVar(&lookName, "look", lookPBR, "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig; toon lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay, lit for toon shading")
+	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr)")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
 	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others)")
 	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others)")
@@ -80,9 +80,10 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative metres, got %v", normalizeSize)
 		}
-		look, err := parseLook(lookName)
-		if err != nil {
-			return err
+		if lookName != "" {
+			if _, err := parseLook(lookName); err != nil {
+				return err
+			}
 		}
 		absModel, err := filepath.Abs(modelPath)
 		if err != nil {
@@ -129,6 +130,24 @@ layers:
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
+		}
+		// A model whose materials carry toon looks draws them itself: it is staged for toon shading, and a material laid over it would replace them.
+		ownToon := false
+		if mdl := sc.Built.Models["asset"]; mdl != nil {
+			ownToon = scene.HasToonMaterials(mdl.Doc)
+		}
+		if lookName == "" {
+			lookName = lookPBR
+			if ownToon {
+				lookName = lookToon
+			}
+		}
+		look, err := parseLook(lookName)
+		if err != nil {
+			return err
+		}
+		if ownToon {
+			look.model = ""
 		}
 
 		// Measure bounds and animation clips.

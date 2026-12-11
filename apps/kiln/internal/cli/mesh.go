@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -71,6 +72,8 @@ type meshResult struct {
 	Deviation *scene.Deviation `json:"deviation,omitempty"`
 	// Report is the -report sheet.
 	Report string `json:"report,omitempty"`
+	// Toon is what -toon split the model into and did to it.
+	Toon *scene.ToonReport `json:"toon,omitempty"`
 }
 
 // shapeFlag is the repeatable -add-shape name=file flag, in the order given.
@@ -160,6 +163,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		textures      textureFlags
 		addShapes     shapeFlag
 		presetsStr    string
+		toon          bool
+		toonFace      float64
+		toonRing      float64
+		toonLines     float64
+		toonDebug     bool
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -191,6 +199,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
+	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; hair is opaque, and the face draws without its normal map; needs a .glb output, and -target-tris then counts the whole model")
+	fs.Float64Var(&toonFace, "toon-face", 0.85, "with -toon, the `share` (0-1) by which the face's normals turn toward an ellipsoid around the head, so bands cross the face as they cross a ball, without nose and cheek shadows, and the outline does not trace the nose and lips")
+	fs.Float64Var(&toonRing, "toon-ring", 0.6, "with -toon, the `strength` (0-1) of the angel ring painted into the hair's base colour: a band of sheen around the crown, broken by the strands")
+	fs.Float64Var(&toonLines, "toon-lines", 0, "with -toon, the `strength` (0-1) of ink painted into the clothes' base colour along folds and hems")
+	fs.BoolVar(&toonDebug, "toon-debug", false, "with -toon, paint each part a flat colour instead of its texture (face red, skin orange, hair green, cloth blue) to check the split")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		var presets []string
@@ -330,6 +343,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		protect, err := parseProtectFlag(protectStr)
 		if err != nil {
+			return err
+		}
+		if err := checkToonFlags(fs, toon, format, toonFace, toonRing, toonLines, repair, subdivide, mirrorAxis, unwrapUV); err != nil {
 			return err
 		}
 		decimating := decimate != 0 || targetTris != 0 || len(lodTargets) > 0
@@ -503,6 +519,23 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return b, err
 			}
 		}
+		// toonLooks are the looks -toon gave the parts it made; every .glb written also keeps the looks the input's materials carry.
+		var toonLooks map[string]scene.ToonLook
+		if format == "glb" {
+			encodeMeshes := encodeCurrent
+			encodeCurrent = func() ([]byte, error) {
+				b, err := encodeMeshes()
+				if err != nil {
+					return nil, err
+				}
+				looks := scene.ModelToonLooks(sc.Built)
+				if looks == nil {
+					looks = map[string]scene.ToonLook{}
+				}
+				maps.Copy(looks, toonLooks)
+				return scene.WriteGLBToon(b, looks)
+			}
+		}
 		if texOpts.Active() {
 			encodeMeshes := encodeCurrent
 			encodeCurrent = func() ([]byte, error) {
@@ -573,6 +606,32 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				Fix:      fix,
 			})
 			return true, a.finish(asJSON, &doc, &doc.result)
+		}
+		if toon {
+			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Debug: toonDebug})
+			if terr != nil {
+				if done, ferr := refuse(terr); done {
+					return ferr
+				}
+				return terr
+			}
+			doc.Toon, toonLooks = &trep, looks
+			// The split parts are decimated one by one, so a whole-model triangle budget becomes the ratio that meets it.
+			if targetTris > 0 {
+				total := 0
+				for _, p := range trep.Parts {
+					total += p.Triangles
+				}
+				if total > targetTris {
+					decimate = float64(targetTris) / float64(total)
+				}
+				targetTris = 0
+			}
+			if !asJSON {
+				for _, p := range trep.Parts {
+					fmt.Fprintf(a.stdout, "toon %s: %d triangles\n", p.Material, p.Triangles)
+				}
+			}
 		}
 		restBounds := func() *scene.Box {
 			wb, ok := scene.RestWorldBounds(sc.Built)
@@ -832,4 +891,42 @@ func uvSizeDiagnostic(err error, file string) (diag.Diagnostic, bool) {
 		Message:  ae.Error(),
 		Fix:      fmt.Sprintf("raise -uv-size to %d or more, or cut the number of charts with -decimate or -target-tris", min(ae.Size*2, 4096)),
 	}, true
+}
+
+// checkToonFlags refuses the -toon flags outside their range, without -toon, or with an output or a modifier -toon cannot work with: the parts it makes are materials of a .glb, and -repair, -subdivide, -mirror and -unwrap-uv, which run in the same pass, would fill holes at the parts' borders, split or move the UVs its paint follows, or mirror one side's paint onto the other.
+func checkToonFlags(fs *flag.FlagSet, toon bool, format string, face, ring, lines float64, repair bool, subdivide int, mirror string, unwrap bool) error {
+	for _, f := range []struct {
+		name string
+		v    float64
+	}{{"-toon-face", face}, {"-toon-ring", ring}, {"-toon-lines", lines}} {
+		if math.IsNaN(f.v) || f.v < 0 || f.v > 1 {
+			return usagef("%s must be between 0 and 1, got %v", f.name, f.v)
+		}
+	}
+	if !toon {
+		var set []string
+		fs.Visit(func(f *flag.Flag) {
+			if strings.HasPrefix(f.Name, "toon-") {
+				set = append(set, "-"+f.Name)
+			}
+		})
+		if len(set) > 0 {
+			return usagef("%s needs -toon", strings.Join(set, ", "))
+		}
+		return nil
+	}
+	if format != "glb" {
+		return usagef("-toon needs a .glb output, which alone carries the parts' looks")
+	}
+	switch {
+	case repair:
+		return usagef("-toon cannot run with -repair; repair the model in an earlier kiln mesh pass")
+	case subdivide > 0:
+		return usagef("-toon cannot run with -subdivide; subdivide the model in an earlier kiln mesh pass")
+	case mirror != "":
+		return usagef("-toon cannot run with -mirror; mirror the model in an earlier kiln mesh pass")
+	case unwrap:
+		return usagef("-toon cannot run with -unwrap-uv, which would move the UVs of its painted texture")
+	}
+	return nil
 }
