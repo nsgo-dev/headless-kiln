@@ -38,8 +38,10 @@ type lodLevelResult struct {
 	// Sidecars are the files an .obj level references, written beside it: its material library and base colour maps.
 	Sidecars  []string `json:"sidecars,omitempty"`
 	Triangles int      `json:"triangles"`
-	Vertices  int      `json:"vertices"`
-	Bytes     int      `json:"bytes,omitempty"`
+	// KeptTriangles are the triangles of Triangles that every level draws undecimated: a painted face's decals.
+	KeptTriangles int `json:"keptTriangles,omitempty"`
+	Vertices      int `json:"vertices"`
+	Bytes         int `json:"bytes,omitempty"`
 	// Target is the triangle count -lods asked of the level, when it named one rather than a ratio.
 	Target int `json:"target,omitempty"`
 	// Deviation is how far the level lies from the model it was decimated from.
@@ -726,6 +728,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
+			// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
+			decals := scene.CaptureFaceDecalParts(sc.Built)
+			decalTris, _ := countLODParts(decals)
 			for i, ratio := range lodRatios {
 				restoreBase()
 				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
@@ -742,7 +747,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 						}
 						return fmt.Errorf("lod %d (ratio %g): %w", i, ratio, lerr)
 					}
-					tris, verts = lrep.AfterTriangles, lrep.AfterVertices
+					dt, dv := restoreFaceDecals(sc.Built, decals)
+					tris, verts = lrep.AfterTriangles+dt, lrep.AfterVertices+dv
 				}
 				lodPath := filepath.Join(lodDir, fmt.Sprintf("%s_lod%d%s", lodStem, i, lodExt))
 				encodePath, encodedFiles = lodPath, nil
@@ -762,13 +768,14 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					return err
 				}
 				lv := lodLevelResult{
-					Level:     i,
-					Ratio:     ratio,
-					File:      lodPath,
-					Sidecars:  sidecars,
-					Triangles: tris,
-					Vertices:  verts,
-					Bytes:     len(outBytes),
+					Level:         i,
+					Ratio:         ratio,
+					File:          lodPath,
+					Sidecars:      sidecars,
+					Triangles:     tris,
+					KeptTriangles: decalTris,
+					Vertices:      verts,
+					Bytes:         len(outBytes),
 				}
 				if err := measure.level(sc.Built, &lv); err != nil {
 					return err
