@@ -26,7 +26,7 @@ const (
 type unfoldUnwrapper struct {
 	// flat has three vertices per triangle of the source mesh, in its order: the corners of that triangle in its flattened chart.
 	flat render3d.Mesh
-	// scale is flat's units per world unit: the flattened mesh is scaled so its triangles are about one unit across, above the absolute area and extent floors of lightbake.UnwrapMesh, which would otherwise give each triangle of a millimetre-sized part its own chart.
+	// scale is flat's units per world unit: the flattened mesh is scaled so its triangles are about one unit across, above the absolute area and extent floors of lightbake.UnwrapMesh, which would otherwise give each triangle of a millimetre-sized part its own chart (https://github.com/nsgo-dev/nsgo-game/issues/3887).
 	scale float64
 }
 
