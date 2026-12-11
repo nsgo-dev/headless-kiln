@@ -243,7 +243,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-size WxH` | `480x270` | output size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
-| `-target id` |  | optional object id (and descendants) to orbit instead of the whole scene |
+| `-target id` |  | optional object id (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
 | `-transparent` |  | write background as alpha 0 in RGBA PNG (excludes -gif and -mp4) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |

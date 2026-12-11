@@ -152,3 +152,25 @@ func TestTurntableFitAndMargin(t *testing.T) {
 		t.Errorf("-fit box -margin 1 rendered the default framing")
 	}
 }
+
+func TestTurntableFramesTheSubjectNotTheFloor(t *testing.T) {
+	// spinScene stands its spinner on a 4 m ground plane: orbiting the scene frames the spinner as -target does.
+	firstFrame := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := runCapture(t, append([]string{"turntable", spinScene, "-frames", "2", "-size", "32x18", "-sheet=false", "-device", "cpu", "-o", t.TempDir(), "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("turntable %v: exit %d, stderr=%s", args, code, stderr)
+		}
+		var doc turntableResult
+		decodeOne(t, stdout, &doc)
+		return doc.Manifest.Rendered[0].PixelSHA256
+	}
+	for _, fit := range []string{"sphere", "box"} {
+		if scene, spinner := firstFrame("-fit", fit), firstFrame("-fit", fit, "-target", "spinner"); scene != spinner {
+			t.Errorf("-fit %s: the scene's framing differs from -target spinner's, so the ground plane counted", fit)
+		}
+	}
+	if firstFrame("-target", "ground") == firstFrame("-target", "spinner") {
+		t.Errorf("-target ground framed the spinner")
+	}
+}
