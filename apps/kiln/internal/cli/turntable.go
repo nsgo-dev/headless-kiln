@@ -86,7 +86,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120); the camera moves to keep the framing, so it changes only the perspective")
 	fs.StringVar(&fit, "fit", "sphere", "what the framing keeps in view at every angle: `sphere`, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model")
 	fs.Float64Var(&margin, "margin", scene.TurntableMargin, "camera distance as a multiple `M` of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops")
-	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the whole scene")
+	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else")
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
 	fs.BoolVar(&gif, "gif", false, "also write a seamlessly looping anim.gif")
 	fs.BoolVar(&mp4, "mp4", false, "also write anim.mp4 with ffmpeg, which must be on PATH")
@@ -249,7 +249,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		if transparent && (len(sc.Built.FogVolumes) > 0 || len(sc.Built.SmokeDomains) > 0) {
 			return usagef("-transparent cannot be used with a scene that has local fog volumes or smoke domains")
 		}
-		bounds, ok, err := scene.TargetBounds(sc.Built, target)
+		bounds, ok, err := scene.SubjectBounds(sc.Built, target)
 		if err != nil {
 			return usagef("-target: %v", err)
 		}
