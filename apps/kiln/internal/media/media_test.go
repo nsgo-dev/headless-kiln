@@ -644,3 +644,21 @@ func BenchmarkEncodeGIF(b *testing.B) {
 		}
 	}
 }
+
+func TestLabeledSheetLabelsGrowWithTiles(t *testing.T) {
+	for _, tt := range []struct{ w, h, scale int }{{48, 36, 1}, {320, 240, 2}, {600, 400, 4}, {1800, 1200, 13}} {
+		tile := fillImage(tt.w, tt.h, color.White)
+		sheet := LabeledSheet([]*image.RGBA{tile, tile}, []string{"FRONT", "BACK"}, 2)
+		if got, want := sheet.Bounds().Size(), image.Pt(2*tt.w+2, tt.h); got != want {
+			t.Errorf("%dx%d tiles: sheet %v, want %v", tt.w, tt.h, got, want)
+		}
+		// The label's backing pill is 5 glyph rows plus padding on each side, all at the label scale.
+		pill := 0
+		for y := 4; y < tt.h && sheet.RGBAAt(4, y).A == 220; y++ {
+			pill++
+		}
+		if want := 5*tt.scale + 2*max(2, 2*tt.scale); pill != want {
+			t.Errorf("%dx%d tiles: label pill %d px tall, want %d (scale %d)", tt.w, tt.h, pill, want, tt.scale)
+		}
+	}
+}
