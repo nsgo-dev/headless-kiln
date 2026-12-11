@@ -208,6 +208,8 @@ func (f *SculptField) colorBound(x, y, z, r float64, keep *sculptKeep) (lo, hi f
 func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color bool) (lo, hi float64) {
 	// The fold starts from the same far-away solid sdfOf starts from, which the first operand replaces exactly when it is not the first primitive, as in a separate shell's field or a main solid whose first primitives make shells.
 	lo, hi = 1e9, 1e9
+	// clo and chi bound the field of the group a blend shell is cut to.
+	clo, chi := 1e9, 1e9
 	for n := 0; n < len(f.order); {
 		i := int(f.order[n])
 		cp := &f.prims[i]
@@ -275,19 +277,28 @@ func (f *SculptField) boundBands(x, y, z, r float64, keep *sculptKeep, color boo
 		if a := f.groupDetailReach(g, x, y, z, r); a > 0 {
 			glo, ghi = glo-a, ghi+a
 		}
+		clip := int(cp.group) == f.clip-1
+		if clip {
+			clo, chi = glo, ghi
+		}
 		if g.members[0] == 0 {
 			lo, hi = glo, ghi
 			continue
 		}
 		var drop bool
-		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, dropBand(g.k, g.cb, color && g.paints)); drop {
+		// A blend shell keeps its own group wherever the group cannot change the fold, since the cut still reads its field.
+		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, dropBand(g.k, g.cb, color && g.paints)); drop && !clip {
 			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
 		}
 	}
 	if a := f.docDetailReach(x, y, z, r); a > 0 {
 		lo, hi = lo-a, hi+a
 	}
-	return lo, hi
+	if f.clip == 0 {
+		return lo, hi
+	}
+	bd := f.clipBox(x, y, z)
+	return f.clipTo(lo, clo, bd-r), f.clipTo(hi, chi, bd+r)
 }
 
 // dropBand is how far an operand blended over k, and over the colour band cb when painted, must lose for dropping it to leave both the field and the colour weights exactly as they are.
@@ -324,6 +335,8 @@ func foldInterval(lo, hi, plo, phi float64, op string, k, band float64) (drop bo
 func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 
 	d, gd := 1e9, 0.0
+	// cd is the field of the group a blend shell is cut to (clipTo); every keep the bounds give keeps that group.
+	cd := 1e9
 	n := f.foldLen(keep)
 	for kn := range n {
 		i, segs := f.foldItem(keep, kn)
@@ -344,6 +357,9 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 				continue
 			}
 			gd = f.groupDetail(g, gd, x, y, z)
+			if int(cp.group) == f.clip-1 {
+				cd = gd
+			}
 			if g.members[0] == 0 {
 				d = gd
 			} else {
@@ -357,7 +373,30 @@ func (f *SculptField) sdfOf(keep *sculptKeep, x, y, z float64) float64 {
 		}
 		d = sculptCombine(d, dp, cp.op, f.joinK(cp, d, x, y, z))
 	}
-	return f.docDetail(d, x, y, z)
+	if f.clip == 0 {
+		return f.docDetail(d, x, y, z)
+	}
+	return f.clipTo(f.docDetail(d, x, y, z), cd, f.clipBox(x, y, z))
+}
+
+// clipTo is the field d of a blend shell cut, by a hard intersection, to where the field gd of its group is within the group's k and inside its grid by the box distance bd (clipBox). Where gd reaches k the fused fold's fillet with the main solid has ended, so the cut meets the main solid's surface tangentially and is hidden inside it everywhere else; the box keeps the shell closed where a distance estimate, such as a thin ellipsoid's, stays within k further out than the grid reaches, which happens only inside the main solid or under the fillet's last fraction of k. Any other field is d itself.
+func (f *SculptField) clipTo(d, gd, bd float64) float64 {
+	if f.clip == 0 {
+		return d
+	}
+	return math.Max(d, math.Max(gd-f.groups[f.clip-1].k, bd))
+}
+
+// clipBox is the box distance from (x, y, z) to the grid shrunk by 1.5 voxels: negative inside, and at least 1.5 voxels on every corner of the grid's faces, so no surface of a blend shell reaches them. It changes by at most 1 per metre.
+func (f *SculptField) clipBox(x, y, z float64) float64 {
+	p := [3]float64{x, y, z}
+	n := [3]int{f.nx, f.ny, f.nz}
+	m := 1.5 * f.voxel
+	d := math.Inf(-1)
+	for c := range 3 {
+		d = max(d, f.gridCoord(c, 0)+m-p[c], p[c]-f.gridCoord(c, n[c])+m)
+	}
+	return d
 }
 
 // sculptGrid holds the corner samples of the bricks Polygonize needs, a page of 8x8x8 corners per brick, and the bricks whose cells it extracts. A brick's page holds the corners at its own lower indices, so a cell at a brick's upper faces reads corners from the pages of the bricks above it.
@@ -743,6 +782,7 @@ func (g *sculptGrid) sampledTrianglesCtx(ctx context.Context) (int, error) {
 func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *sculptKeep) (lo, hi float64) {
 
 	keep.reset()
+	clo, chi := 1e9, 1e9
 	n := len(parent.prims)
 	for kn := 0; kn < n; {
 		i := int(parent.prims[kn])
@@ -791,19 +831,27 @@ func (f *SculptField) boundIn(parent *sculptKeep, x, y, z, r float64, keep *scul
 		if a := f.groupDetailReach(g, x, y, z, r); a > 0 {
 			glo, ghi = glo-a, ghi+a
 		}
+		clip := int(cp.group) == f.clip-1
+		if clip {
+			clo, chi = glo, ghi
+		}
 		if g.members[0] == 0 {
 			lo, hi = glo, ghi
 			continue
 		}
 		var drop bool
-		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, sminTerm(g.k)); drop {
+		if drop, lo, hi = foldInterval(lo, hi, glo, ghi, g.op, g.k, sminTerm(g.k)); drop && !clip {
 			keep.prims, keep.span, keep.segs = keep.prims[:prims], keep.span[:prims], keep.segs[:segs]
 		}
 	}
 	if a := f.docDetailReach(x, y, z, r); a > 0 {
 		lo, hi = lo-a, hi+a
 	}
-	return lo, hi
+	if f.clip == 0 {
+		return lo, hi
+	}
+	bd := f.clipBox(x, y, z)
+	return f.clipTo(lo, clo, bd-r), f.clipTo(hi, chi, bd+r)
 }
 
 // primIntervalIn is primDistanceInterval over the ball of radius r about (x, y, z), a tube's taken over only the sub-segments within lists, of which it appends to segs those that can be the nearest in the ball; los is scratch space for their lower bounds. Every other shape ignores within.

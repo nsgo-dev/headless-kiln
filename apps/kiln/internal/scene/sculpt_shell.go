@@ -19,7 +19,7 @@ import (
 
 // A blend group with surface: separate is left out of the sculpt's main fold and polygonized as shells of its own: one of the whole group's field (shells: group) or one of each member (shells: member), each over its own bounds at its own resolution. Overlapping thin parts, such as feathers, scales or layered cloth, then stay distinct closed surfaces however close they lie, where one field always welds them into one slab once they are closer than about two voxels.
 //
-// A shell is a SculptField sharing the sculpt's primitives, materials and bones, whose fold visits only its members and then every paint, and whose grid covers its members alone. Everything that reads a field (Polygonize, Blend, the bone weights and the colour bake) works on it unchanged, and each vertex of the final mesh carries the tag of the surface it came from, so its colour, material and bone weights come from that surface's members.
+// A shell is a SculptField sharing the sculpt's primitives, materials and bones, whose fold visits only its members and then every paint, and whose grid covers its members alone. A blend shell's fold also visits the main solid's primitives, as the fused group's would, and is cut to where its group's field is within the group's k (clipTo), so it is the fused surface around the group, meshed at the group's resolution, and meets the main solid where the fillet ends rather than along a crease. Everything that reads a field (Polygonize, Blend, the bone weights and the colour bake) works on it unchanged, and each vertex of the final mesh carries the tag of the surface it came from, so its colour, material and bone weights come from that surface's members.
 
 // sculptMaxSmooth is the most Taubin iterations a group's smooth may ask for, -smooth's limit.
 const sculptMaxSmooth = 50
@@ -70,6 +70,12 @@ func compileGroupSurface(cg *compiledGroup, g *SculptGroup, field func(string) s
 			return sculptFieldErr(field("resolution"), "must be between %d and %d, got %d", SculptMinResolution, SculptMaxResolution, r)
 		}
 		cg.res, cg.resKey = *g.Resolution, field("resolution")
+	}
+	if g.Blend {
+		if !cg.separate {
+			return needs("blend")
+		}
+		cg.blend = true
 	}
 	if g.Smooth != nil {
 		if !cg.separate {
@@ -181,7 +187,7 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		sub.groups[gi].members = ms
 		sh.member, sh.path = ms[0], f.paths[ms[0]]
 	}
-	// The shell's own members and every paint, in the order the fused fold would visit them: the members together at the group's first member, so a paint declared before the group is painted over by it and a later one paints over it, as when the group is fused.
+	// The shell's own members and every paint, in the order the fused fold would visit them: the members together at the group's first member, so a paint declared before the group is painted over by it and a later one paints over it, as when the group is fused. A blend shell's fold also visits the main solid's primitives, as the fused fold does.
 	first := f.groups[gi].members[0]
 	sub.order = make([]int32, 0, len(ms))
 	placed := false
@@ -190,8 +196,11 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 			sub.order = append(sub.order, ms...)
 			placed = true
 		}
-		if f.prims[i].op == "paint" {
+		if f.prims[i].op == "paint" || (g.blend && f.prims[i].group < 0) {
 			sub.order = append(sub.order, int32(i))
+		}
+		if g.blend && f.prims[i].group >= 0 && !f.groups[f.prims[i].group].separate && int32(i) == f.groups[f.prims[i].group].members[0] {
+			sub.order = append(sub.order, f.groups[f.prims[i].group].members...)
 		}
 	}
 	in := func(i int32) bool { return slices.Contains(ms, i) }
@@ -200,6 +209,12 @@ func (f *SculptField) newShell(gi int, ms []int32, res int, docMirror string) sc
 		maxK = math.Max(maxK, f.prims[m].k)
 		mirrors := f.prims[m].mirrorAxis != ""
 		allMirror, anyMirror = allMirror && mirrors, anyMirror || mirrors
+	}
+	if g.blend {
+		// The fillet reaches k beyond the group's field, and the sculpt's other primitives need not mirror, so the shell is never sampled on one side and reflected.
+		sub.clip = gi + 1
+		maxK += g.k
+		allMirror = false
 	}
 	lo, hi := shellBounds(f.prims, f.groups, f.detail, in, false)
 	sub.mirAx = -1
