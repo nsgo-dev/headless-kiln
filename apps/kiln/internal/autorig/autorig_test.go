@@ -352,7 +352,7 @@ func TestHumanoidErrors(t *testing.T) {
 		want string
 	}{
 		{"empty", Mesh{}, Options{}, "no triangles"},
-		{"landmark", m, Options{Landmarks: map[string][3]float64{"elbow": {}}}, `unknown landmark "elbow"`},
+		{"landmark", m, Options{Landmarks: map[string][3]float64{"elbow": {}}}, `unknown humanoid landmark "elbow"`},
 		{"resolution", m, Options{Resolution: 20}, "resolution 20"},
 		{"index", Mesh{Positions: [][3]float64{{}}, Triangles: [][3]int32{{0, 0, 1}}}, Options{}, "names vertex 1"},
 	} {
@@ -385,5 +385,200 @@ func TestEDT(t *testing.T) {
 			i, j, k := g.coords(v)
 			t.Fatalf("voxel (%d,%d,%d): %v, want %v", i, j, k, d[v], want)
 		}
+	}
+}
+
+// TestHumanoidIPose fits a humanoid whose arms hang at its sides, joined to the torso down to the armpit: the shoulder is found above the armpit, at the top of the arm, and the elbow and wrist on the hanging arm, every landmark detected.
+func TestHumanoidIPose(t *testing.T) {
+	r, err := Humanoid(loadOBJ(t, "testdata/ipose.obj"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Warnings) != 0 {
+		t.Errorf("warnings on a clean I-pose: %+v", r.Warnings)
+	}
+	lm := landmarks(r)
+	for _, l := range r.Landmarks {
+		if l.Source != Detected {
+			t.Errorf("%s is %s, want detected", l.Name, l.Source)
+		}
+	}
+	// From testdata/ipose.sculpt.yaml: the upper arm runs from (0.15, 1.46) to the elbow at (0.24, 1.18), the forearm to the wrist at (0.27, 0.93).
+	for _, w := range []struct {
+		name string
+		want [3]float64
+		tol  float64
+	}{
+		{"shoulder.L", [3]float64{0.17, 1.44, 0}, 0.05},
+		{"elbow.L", [3]float64{0.24, 1.18, 0}, 0.05},
+		{"wrist.L", [3]float64{0.27, 0.93, 0.02}, 0.05},
+		{"handTip.L", [3]float64{0.28, 0.77, 0.02}, 0.03},
+		{"knee.L", [3]float64{0.10, 0.52, 0}, 0.04},
+	} {
+		if d := length(sub(lm[w.name].Pos, w.want)); d > w.tol {
+			t.Errorf("%s at %.3f, want within %g of %v (off by %.3f)", w.name, lm[w.name].Pos, w.tol, w.want, d)
+		}
+		mirror := lm[strings.TrimSuffix(w.name, ".L")+".R"].Pos
+		mirror[0] = -mirror[0]
+		if d := length(sub(lm[w.name].Pos, mirror)); d > 3*r.VoxelSize {
+			t.Errorf("%s and its mirror are %.3f apart", w.name, d)
+		}
+	}
+	// The hanging forearm, beside the waist, belongs to the arm, not the torso or the leg.
+	m := loadOBJ(t, "testdata/ipose.obj")
+	lower := boneIndex(t, "LeftLowerArm")
+	n := 0
+	for v, p := range m.Positions {
+		if p[0] > 0.22 && p[1] > 0.97 && p[1] < 1.06 {
+			n++
+			if w := weightOn(r.Influences[v], lower); w < 0.9 {
+				t.Errorf("forearm vertex %v weighs %.3f on LeftLowerArm (%+v)", p, w, r.Influences[v])
+			}
+		}
+	}
+	if n < 5 {
+		t.Fatalf("sampled %d forearm vertices", n)
+	}
+}
+
+// dogOBJ is a 0.75 m quadruped facing +Z, sculpted from testdata/dog.sculpt.yaml.
+const dogOBJ = "testdata/dog.obj"
+
+func quadBoneIndex(t *testing.T, name string) uint16 {
+	t.Helper()
+	for i, b := range QuadrupedBones {
+		if b.Name == name {
+			return uint16(i)
+		}
+	}
+	t.Fatalf("no bone %s", name)
+	return 0
+}
+
+// TestQuadrupedLandmarks fits the dog and checks its landmarks against the sculpt it was made from, that every one is detected, that the left and right legs mirror each other, and that the bones run between them.
+func TestQuadrupedLandmarks(t *testing.T) {
+	r, err := Quadruped(loadOBJ(t, dogOBJ), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Warnings) != 0 {
+		t.Errorf("warnings on a clean quadruped: %+v", r.Warnings)
+	}
+	lm := landmarks(r)
+	for _, l := range r.Landmarks {
+		if l.Source != Detected {
+			t.Errorf("%s is %s, want detected", l.Name, l.Source)
+		}
+	}
+	// From testdata/dog.sculpt.yaml.
+	for _, w := range []struct {
+		name string
+		want [3]float64
+		tol  float64
+	}{
+		{"pelvis", [3]float64{0, 0.45, -0.17}, 0.04},
+		{"neck", [3]float64{0, 0.52, 0.24}, 0.05},
+		{"head", [3]float64{0, 0.70, 0.42}, 0.06},
+		{"nose", [3]float64{0, 0.69, 0.65}, 0.02},
+		{"tailTip", [3]float64{0, 0.60, -0.57}, 0.03},
+		{"elbow.L", [3]float64{0.085, 0.22, 0.24}, 0.03},
+		{"wrist.L", [3]float64{0.085, 0.08, 0.23}, 0.04},
+		{"frontToe.L", [3]float64{0.085, 0.025, 0.31}, 0.03},
+		{"hip.L", [3]float64{0.09, 0.42, -0.20}, 0.05},
+		{"knee.L", [3]float64{0.095, 0.26, -0.14}, 0.03},
+		{"hock.L", [3]float64{0.095, 0.12, -0.24}, 0.03},
+		{"hindToe.L", [3]float64{0.095, 0.025, -0.135}, 0.03},
+	} {
+		if d := length(sub(lm[w.name].Pos, w.want)); d > w.tol {
+			t.Errorf("%s at %.3f, want within %g of %v (off by %.3f)", w.name, lm[w.name].Pos, w.tol, w.want, d)
+		}
+	}
+	for _, l := range r.Landmarks {
+		if !strings.HasSuffix(l.Name, ".L") {
+			continue
+		}
+		mirror := lm[strings.TrimSuffix(l.Name, ".L")+".R"].Pos
+		mirror[0] = -mirror[0]
+		if d := length(sub(l.Pos, mirror)); d > 3*r.VoxelSize {
+			t.Errorf("%s at %.3f and its mirror at %.3f are %.3f apart", l.Name, l.Pos, mirror, d)
+		}
+	}
+	if len(r.Bones) != len(QuadrupedBones) || r.Bones[0].Parent != -1 {
+		t.Fatalf("bones = %+v", r.Bones)
+	}
+	for i, b := range r.Bones {
+		if b.Name != QuadrupedBones[i].Name || b.Head != lm[QuadrupedBones[i].Head].Pos || b.Tail != lm[QuadrupedBones[i].Tail].Pos {
+			t.Errorf("bone %d = %+v, want %s from %s to %s", i, b, QuadrupedBones[i].Name, QuadrupedBones[i].Head, QuadrupedBones[i].Tail)
+		}
+	}
+}
+
+// TestQuadrupedWeights checks the dog's weights: normalised, the middle of each shin on that leg's lower leg bone, the tail's end on the last tail bone, and no leg's vertex on another leg's bones.
+func TestQuadrupedWeights(t *testing.T) {
+	m := loadOBJ(t, dogOBJ)
+	r, err := Quadruped(m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Influences) != len(m.Positions) || r.FallbackVertices != 0 {
+		t.Fatalf("%d influences for %d vertices, %d fallback", len(r.Influences), len(m.Positions), r.FallbackVertices)
+	}
+	foreL, hindL, tail3 := quadBoneIndex(t, "FrontLeftLowerLeg"), quadBoneIndex(t, "HindLeftLowerLeg"), quadBoneIndex(t, "Tail3")
+	var fore, hind, tail int
+	for v, in := range r.Influences {
+		var sum float64
+		for _, w := range in.Weights {
+			sum += float64(w)
+		}
+		if math.Abs(sum-1) > 1e-6 {
+			t.Fatalf("vertex %d: weights sum to %v", v, sum)
+		}
+		p := m.Positions[v]
+		switch {
+		case p[0] > 0 && p[1] > 0.15 && p[1] < 0.19 && p[2] > 0.15:
+			fore++
+			if w := weightOn(in, foreL); w < 0.9 {
+				t.Errorf("front shin vertex %v weighs %.3f on FrontLeftLowerLeg (%+v)", p, w, in)
+			}
+		case p[0] > 0 && p[1] > 0.17 && p[1] < 0.21 && p[2] < -0.15 && p[2] > -0.24:
+			hind++
+			if w := weightOn(in, hindL); w < 0.9 {
+				t.Errorf("hind shin vertex %v weighs %.3f on HindLeftLowerLeg (%+v)", p, w, in)
+			}
+		case p[2] < -0.5:
+			tail++
+			if w := weightOn(in, tail3); w < 0.9 {
+				t.Errorf("tail vertex %v weighs %.3f on Tail3 (%+v)", p, w, in)
+			}
+		}
+		// Below the belly a leg never pulls on another leg.
+		if p[1] < 0.3 {
+			for k, j := range in.Joints {
+				name := r.Bones[j].Name
+				front, left := p[2] > 0, p[0] > 0
+				wrong := strings.HasPrefix(name, "Front") && !front || strings.HasPrefix(name, "Hind") && front ||
+					strings.Contains(name, "Left") && !left || strings.Contains(name, "Right") && left
+				if in.Weights[k] > 0 && wrong {
+					t.Errorf("vertex %v weighs %.3f on %s", p, in.Weights[k], name)
+				}
+			}
+		}
+	}
+	if fore < 4 || hind < 4 || tail < 4 {
+		t.Fatalf("sampled %d front shin, %d hind shin and %d tail vertices", fore, hind, tail)
+	}
+}
+
+// TestQuadrupedErrors fits the quadruped template to the humanoid, which stands on two feet, and fails naming the landmarks of a leg it cannot find; an unknown template or landmark fails too.
+func TestQuadrupedErrors(t *testing.T) {
+	_, err := Quadruped(loadOBJ(t, humanOBJ), Options{})
+	if err == nil || !strings.Contains(err.Error(), "leg standing on the ground; set the landmarks") {
+		t.Fatalf("err = %v, want one naming a leg's landmarks", err)
+	}
+	if _, err := Fit("biped", Mesh{}, Options{}); err == nil || !strings.Contains(err.Error(), `unknown template "biped"`) {
+		t.Errorf("err = %v, want unknown template", err)
+	}
+	if _, err := Quadruped(loadOBJ(t, dogOBJ), Options{Landmarks: map[string][3]float64{"crotch": {}}}); err == nil || !strings.Contains(err.Error(), `unknown quadruped landmark "crotch"`) {
+		t.Errorf("err = %v, want unknown quadruped landmark", err)
 	}
 }

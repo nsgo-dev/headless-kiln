@@ -74,7 +74,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&viewsStr, "views", strings.Join(scene.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
-	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao")
+	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
 	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")

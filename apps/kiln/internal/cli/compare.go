@@ -915,7 +915,8 @@ func loadAssemblyGeometry(inPath string, vars scene.Vars) (*scene.Scene, *scene.
 		}
 		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
 	}
-	mergedSc, _, err := scene.MergeAssemblyParts(asmDoc.Name, loadedParts)
+	mergedSc, _, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+	ds = append(ds, rds...)
 	if err != nil {
 		return nil, nil, raw, ds, err
 	}

@@ -91,7 +91,7 @@ type renderTarget interface {
 // cpuRasterShading reports whether shading is drawn by one of kiln's own CPU rasterizers rather than the GPU device.
 func cpuRasterShading(shading string) bool {
 	switch shading {
-	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO:
+	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
 		return true
 	}
 	return false

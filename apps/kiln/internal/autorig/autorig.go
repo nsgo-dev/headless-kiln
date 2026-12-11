@@ -1,4 +1,4 @@
-// Package autorig fits a humanoid skeleton to a triangle mesh and weights the mesh to it. It voxelises the mesh into a solid, finds landmarks from horizontal cross-sections of the solid and from medial paths through it, and weights each vertex by its geodesic distance through the solid to each bone (geodesic voxel binding), so a bone never pulls on a limb it only lies near across a gap. It imports only the standard library.
+// Package autorig fits a humanoid or quadruped skeleton to a triangle mesh and weights the mesh to it. It voxelises the mesh into a solid, finds landmarks from horizontal cross-sections of the solid and from medial paths through it, and weights each vertex by its geodesic distance through the solid to each bone (geodesic voxel binding), so a bone never pulls on a limb it only lies near across a gap. It imports only the standard library.
 package autorig
 
 import (
@@ -22,11 +22,11 @@ const (
 	MaxResolution     = 256
 )
 
-// Options steer Humanoid.
+// Options steer Fit.
 type Options struct {
 	// Resolution is the voxel count along the mesh's height; 0 means DefaultResolution.
 	Resolution int
-	// Landmarks place landmarks by name (see LandmarkNames) in the canonical frame, over what the fit finds. A crotch or armpit steers the fit of the joints that depend on it; a joint moves only itself.
+	// Landmarks place landmarks by name (see TemplateLandmarks) in the canonical frame, over what the fit finds. A humanoid's crotch or armpit steers the fit of the joints that depend on it; any other landmark moves only itself.
 	Landmarks map[string][3]float64
 }
 
@@ -63,11 +63,14 @@ type Bone struct {
 	Head, Tail [3]float64
 }
 
-// HumanoidBones names the bones Humanoid fits, each with its parent and the landmarks at its head and tail. The names are NSGo Game's anim3d humanoid roles, so anim3d.GuessBoneMap maps every bone to its own role.
-var HumanoidBones = []struct {
+// BoneSpec is one bone of a template: its name and parent's, the landmarks at its head and tail, and the body region it weights.
+type BoneSpec struct {
 	Name, Parent, Head, Tail string
 	region                   int8
-}{
+}
+
+// HumanoidBones names the bones Humanoid fits, each with its parent and the landmarks at its head and tail. The names are NSGo Game's anim3d humanoid roles, so anim3d.GuessBoneMap maps every bone to its own role.
+var HumanoidBones = []BoneSpec{
 	{"Hips", "", "hips", "spine", regionTorso},
 	{"Spine", "Hips", "spine", "chest", regionTorso},
 	{"Chest", "Spine", "chest", "neck", regionTorso},
@@ -85,6 +88,37 @@ var HumanoidBones = []struct {
 	{"RightUpperLeg", "Hips", "hip.R", "knee.R", regionLegR},
 	{"RightLowerLeg", "RightUpperLeg", "knee.R", "ankle.R", regionLegR},
 	{"RightFoot", "RightLowerLeg", "ankle.R", "toe.R", regionLegR},
+}
+
+// The skeleton templates Fit takes.
+const (
+	TemplateHumanoid  = "humanoid"
+	TemplateQuadruped = "quadruped"
+)
+
+// Templates lists the skeleton templates in the order kiln names them.
+var Templates = []string{TemplateHumanoid, TemplateQuadruped}
+
+// TemplateBones returns the bones of template, or nil for an unknown one.
+func TemplateBones(template string) []BoneSpec {
+	switch template {
+	case TemplateHumanoid:
+		return HumanoidBones
+	case TemplateQuadruped:
+		return QuadrupedBones
+	}
+	return nil
+}
+
+// TemplateLandmarks returns the landmark names of template in report order, or nil for an unknown one.
+func TemplateLandmarks(template string) []string {
+	switch template {
+	case TemplateHumanoid:
+		return LandmarkNames
+	case TemplateQuadruped:
+		return QuadrupedLandmarkNames
+	}
+	return nil
 }
 
 // The body regions the fit splits the solid into, which a bone's geodesic distance crosses out of at a cost (see regionCost).
@@ -127,7 +161,25 @@ type Result struct {
 }
 
 // Humanoid fits HumanoidBones to m and weights every vertex of m to them.
-func Humanoid(m Mesh, o Options) (*Result, error) {
+func Humanoid(m Mesh, o Options) (*Result, error) { return Fit(TemplateHumanoid, m, o) }
+
+// Quadruped fits QuadrupedBones to m and weights every vertex of m to them.
+func Quadruped(m Mesh, o Options) (*Result, error) { return Fit(TemplateQuadruped, m, o) }
+
+// fitted is what a template's fit leaves for Fit: every landmark, what it guessed, each voxel's body region and the body's height in metres.
+type fitted struct {
+	lm       map[string]Landmark
+	warnings []Warning
+	regions  []int8
+	height   float64
+}
+
+// Fit fits template's bones to m and weights every vertex of m to them.
+func Fit(template string, m Mesh, o Options) (*Result, error) {
+	bones, names := TemplateBones(template), TemplateLandmarks(template)
+	if bones == nil {
+		return nil, fmt.Errorf("autorig: unknown template %q (want one of %s)", template, strings.Join(Templates, ", "))
+	}
 	if len(m.Triangles) == 0 || len(m.Positions) == 0 {
 		return nil, errors.New("autorig: the mesh has no triangles")
 	}
@@ -146,8 +198,8 @@ func Humanoid(m Mesh, o Options) (*Result, error) {
 		}
 	}
 	for name := range o.Landmarks {
-		if !slices.Contains(LandmarkNames, name) {
-			return nil, fmt.Errorf("autorig: unknown landmark %q (want one of %s)", name, strings.Join(LandmarkNames, ", "))
+		if !slices.Contains(names, name) {
+			return nil, fmt.Errorf("autorig: unknown %s landmark %q (want one of %s)", template, name, strings.Join(names, ", "))
 		}
 	}
 	res := o.Resolution
@@ -162,21 +214,32 @@ func Humanoid(m Mesh, o Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := f.fit(); err != nil {
-		return nil, err
+	var fit fitted
+	if template == TemplateQuadruped {
+		q := &quadFitter{fitter: f}
+		if err := q.fit(); err != nil {
+			return nil, err
+		}
+		fit = fitted{q.lm, q.warnings, q.regions(), q.height()}
+	} else {
+		if err := f.fit(); err != nil {
+			return nil, err
+		}
+		fit = fitted{f.lm, f.warnings, f.regions(), f.height()}
 	}
-	out := &Result{VoxelSize: g.h, Open: open, Warnings: f.warnings}
+	out := &Result{VoxelSize: g.h, Open: open, Warnings: fit.warnings}
 	for _, s := range g.solid {
 		if s {
 			out.SolidVoxels++
 		}
 	}
-	for _, name := range LandmarkNames {
-		out.Landmarks = append(out.Landmarks, f.lm[name])
+	for _, name := range names {
+		out.Landmarks = append(out.Landmarks, fit.lm[name])
 	}
 	index := map[string]int{}
-	for i, hb := range HumanoidBones {
-		b := Bone{Name: hb.Name, Parent: -1, Head: f.lm[hb.Head].Pos, Tail: f.lm[hb.Tail].Pos}
+	owners := make([]int8, len(bones))
+	for i, hb := range bones {
+		b := Bone{Name: hb.Name, Parent: -1, Head: fit.lm[hb.Head].Pos, Tail: fit.lm[hb.Tail].Pos}
 		if hb.Parent != "" {
 			b.Parent = index[hb.Parent]
 		}
@@ -184,12 +247,9 @@ func Humanoid(m Mesh, o Options) (*Result, error) {
 			return nil, fmt.Errorf("autorig: bone %s has its tail at its head (landmarks %s and %s coincide); move one with a landmark override", hb.Name, hb.Head, hb.Tail)
 		}
 		index[hb.Name] = i
+		owners[i] = hb.region
 		out.Bones = append(out.Bones, b)
 	}
-	owners := make([]int8, len(HumanoidBones))
-	for i, hb := range HumanoidBones {
-		owners[i] = hb.region
-	}
-	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, f.regions(), owners, f.height())
+	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height)
 	return out, nil
 }

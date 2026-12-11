@@ -426,7 +426,7 @@ func TestRigDiagnostics(t *testing.T) {
 	if code == ExitOK || !hasDiagCode(again.Diagnostics, diag.CodeRigFitFailed) {
 		t.Errorf("rigging a skinned model: exit %d, diagnostics %+v", code, again.Diagnostics)
 	}
-	for _, flags := range [][]string{{"-template", "quadruped"}, {"-up", "+y", "-front", "+y"}, {"-landmark", "elbow=0,0,0"}, {"-voxels", "8"}, {"-orient", "joint"}} {
+	for _, flags := range [][]string{{"-template", "biped"}, {"-template", "quadruped", "-landmark", "crotch=0,0,0"}, {"-landmark", "nose=0,0,0"}, {"-preview", "x.jpg"}, {"-view", "front"}, {"-up", "+y", "-front", "+y"}, {"-landmark", "elbow=0,0,0"}, {"-voxels", "8"}, {"-orient", "joint"}} {
 		if code, _, _ := runCapture(t, append([]string{"rig", rigHuman, "-o", filepath.Join(dir, "x.glb")}, flags...)...); code != ExitUsage {
 			t.Errorf("rig %v: exit %d, want a usage error", flags, code)
 		}
@@ -532,5 +532,40 @@ func TestRigGoblin(t *testing.T) {
 		if d > w.tol {
 			t.Errorf("%s at (%.3f, %.3f), want within %g of (%g, %g)", w.name, p[0], p[1], w.tol, w.x, w.y)
 		}
+	}
+}
+
+// TestRigQuadruped rigs autorig's test dog with the quadruped template and previews its weights: all 26 bones weigh vertices and carry a preview colour, kiln check finds nothing wrong with the skin, the 64x36 side view matches testdata/golden/rig-quadruped-weights.png, and kiln render draws the rigged model with -shading weights.
+func TestRigQuadruped(t *testing.T) {
+	dir := t.TempDir()
+	png := filepath.Join(dir, "weights.png")
+	out, rr := rigModel(t, dir, filepath.Join("..", "autorig", "testdata", "dog.obj"), "-template", "quadruped", "-preview", png, "-size", "64x36", "-view", "right")
+	if len(rr.Diagnostics) != 0 {
+		t.Errorf("diagnostics = %+v", rr.Diagnostics)
+	}
+	if rr.Template != "quadruped" || rr.Preview != png || len(rr.Bones) != len(autorig.QuadrupedBones) || len(rr.Landmarks) != len(autorig.QuadrupedLandmarkNames) || rr.MaxInfluences > 4 {
+		t.Fatalf("report = %+v", rr)
+	}
+	colors := map[string]bool{}
+	for _, b := range rr.Bones {
+		if b.Vertices == 0 || b.Color == "" || colors[b.Color] {
+			t.Errorf("bone %s: %d vertices, colour %q", b.Name, b.Vertices, b.Color)
+		}
+		colors[b.Color] = true
+	}
+	if ds := checkInScene(t, out); len(ds) != 0 {
+		t.Errorf("check: %+v", ds)
+	}
+	got := readPNG(t, png)
+	pixels := filepath.Join("testdata", "golden", "rig-quadruped-weights.png")
+	if *update {
+		if err := gametest.WritePNG(pixels, got); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gametest.AssertGoldenTolerant(t, pixels, got, pixelTolerance)
+
+	if code, _, stderr := runCapture(t, "render", out, "-shading", "weights", "-size", "64x36", "-o", filepath.Join(dir, "render.png")); code != ExitOK {
+		t.Fatalf("render -shading weights: exit %d, stderr %s", code, stderr)
 	}
 }

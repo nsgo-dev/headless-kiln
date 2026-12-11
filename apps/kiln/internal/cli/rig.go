@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,20 +15,23 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 var rigCommand = &command{
 	name:    "rig",
 	args:    "<model.glb|.gltf|.obj|.stl>",
-	summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles to an unskinned mesh and weight it by geodesic voxel binding, so kiln retarget and gltfClip animate it",
+	summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped one, to an unskinned mesh and weight it by geodesic voxel binding, so kiln retarget and gltfClip animate it",
 	define:  defineRig,
 }
 
 type rigResult struct {
 	result
-	Input    string `json:"input"`
-	Output   string `json:"output,omitempty"`
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	// Preview is the -preview image of the skin weights, each bone in its report colour.
+	Preview  string `json:"preview,omitempty"`
 	Template string `json:"template"`
 	scene.AutoRigReport
 }
@@ -53,8 +57,8 @@ func (l *landmarkFlag) Set(s string) error {
 	if !ok || name == "" {
 		return fmt.Errorf("want name=x,y,z, got %q", s)
 	}
-	if !slices.Contains(autorig.LandmarkNames, name) {
-		return fmt.Errorf("unknown landmark %q (want one of %s)", name, strings.Join(autorig.LandmarkNames, ", "))
+	if !slices.Contains(autorig.LandmarkNames, name) && !slices.Contains(autorig.QuadrupedLandmarkNames, name) {
+		return fmt.Errorf("unknown landmark %q (want one of %s; or for a quadruped %s)", name, strings.Join(autorig.LandmarkNames, ", "), strings.Join(autorig.QuadrupedLandmarkNames, ", "))
 	}
 	parts := strings.Split(val, ",")
 	if len(parts) != 3 {
@@ -81,27 +85,52 @@ func (l *landmarkFlag) Set(s string) error {
 func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, template, up, front, orient string
+		preview, view                    string
 		voxels                           int
 		landmarks                        landmarkFlag
 		asJSON                           bool
 	)
+	prevSz := size{W: 480, H: 480}
 	fs.StringVar(&out, "o", "", "output `file` (.glb) (default out/<name>-rigged.glb)")
-	fs.StringVar(&template, "template", "humanoid", "skeleton `template` to fit: humanoid")
+	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose, or quadruped, standing on four legs with its head toward -front")
 	fs.StringVar(&up, "up", "+y", "`axis` the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y")
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
-	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe with .L or .R (the character's left and right); repeatable")
+	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
+	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
+	fs.Var(&prevSz, "size", "-preview size `WxH`")
+	fs.StringVar(&view, "view", "", "look at the -preview from the `preset` front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("rig takes one model file, got %d arguments", len(args))
 		}
-		if template != "humanoid" {
-			return usagef("-template must be humanoid, got %q", template)
+		names := autorig.TemplateLandmarks(template)
+		if names == nil {
+			return usagef("-template must be %s, got %q", strings.Join(autorig.Templates, " or "), template)
+		}
+		for _, name := range sortedKeys(landmarks) {
+			if !slices.Contains(names, name) {
+				return usagef("-landmark %s is not a %s landmark (want one of %s)", name, template, strings.Join(names, ", "))
+			}
 		}
 		if orient != "world" && orient != "bone" {
 			return usagef("-orient must be world or bone, got %q", orient)
+		}
+		var viewPreset string
+		viewAz, viewEl := float32(32), float32(22)
+		if view != "" {
+			if preview == "" {
+				return usagef("-view turns the -preview, so it needs -preview <file>")
+			}
+			var err error
+			if viewPreset, viewAz, viewEl, err = parseSculptView(view); err != nil {
+				return err
+			}
+		}
+		if preview != "" && !strings.EqualFold(filepath.Ext(preview), ".png") {
+			return usagef("-preview %q must end with .png", preview)
 		}
 		if voxels < autorig.MinResolution || voxels > autorig.MaxResolution {
 			return usagef("-voxels must be %d to %d, got %d", autorig.MinResolution, autorig.MaxResolution, voxels)
@@ -141,7 +170,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		rep, err := scene.AutoRig(sc, id, scene.AutoRigOptions{Up: up, Front: front, Resolution: voxels, Landmarks: landmarks, OrientBone: orient == "bone"})
+		rep, err := scene.AutoRig(sc, id, scene.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Landmarks: landmarks, OrientBone: orient == "bone"})
 		doc.AutoRigReport = rep
 		if err != nil {
 			fix := "set the landmarks the fit could not find with -landmark name=x,y,z"
@@ -177,6 +206,27 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		doc.Output = out
+		if preview != "" {
+			wb, ok, err := scene.TargetBounds(sc.Built, "")
+			if err != nil || !ok {
+				return fmt.Errorf("preview: the rigged model has no bounds: %v", err)
+			}
+			aspect := float32(prevSz.W) / float32(prevSz.H)
+			cam := scene.OrbitCamera(wb, viewAz, viewEl, 0, 38, aspect)
+			if viewPreset != "" {
+				if cam, err = scene.ViewCamera(wb, viewPreset, aspect); err != nil {
+					return err
+				}
+			}
+			img, _ := render.RenderSkinWeights(sc.Built, cam, prevSz.W, prevSz.H, image.Rect(0, 0, prevSz.W, prevSz.H))
+			if err := writePNGFile(preview, img); err != nil {
+				return err
+			}
+			doc.Preview = preview
+			for i := range doc.Bones {
+				doc.Bones[i].Color = render.WeightColorHex(i)
+			}
+		}
 		if !asJSON {
 			estimated := 0
 			for _, l := range rep.Landmarks {
@@ -185,6 +235,12 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			fmt.Fprintf(a.stdout, "%s (%d bones, %d vertices, %d landmarks estimated)\n", out, len(rep.Bones), rep.Vertices, estimated)
+			if doc.Preview != "" {
+				fmt.Fprintln(a.stdout, doc.Preview)
+				for _, b := range doc.Bones {
+					fmt.Fprintf(a.stdout, "  %s %s\n", b.Color, b.Name)
+				}
+			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

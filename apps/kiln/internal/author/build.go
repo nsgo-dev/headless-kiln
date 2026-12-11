@@ -671,7 +671,8 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
 	}
 
-	mergedSc, _, err := scene.MergeAssemblyParts(asmDoc.Name, loadedParts)
+	mergedSc, _, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+	ds = append(ds, rds...)
 	if err != nil {
 		return nil, ds, err
 	}

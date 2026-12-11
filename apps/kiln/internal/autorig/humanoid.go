@@ -621,6 +621,9 @@ func (f *fitter) fitArm(s int) error {
 	if len(arm) < 4 {
 		arm, armDepth = path[len(path)-4:], depth[len(path)-4:]
 	}
+	if hung, hungDepth, ok := f.hangingArm(s, arm, armDepth); ok {
+		arm, armDepth = hung, hungDepth
+	}
 	arc := make([]float64, len(arm))
 	for i := 1; i < len(arm); i++ {
 		arc[i] = arc[i-1] + length(sub(arm[i], arm[i-1]))
@@ -682,6 +685,40 @@ func (f *fitter) fitArm(s int) error {
 	return nil
 }
 
+// hangingArm refits an arm that hangs within 25 degrees of straight down, as in an I-pose. Such an arm joins the torso at the armpit, below the shoulder, so the path's first point past the torso's side is too low: the shoulder is instead on the arm's axis, extended up from where the arm first hangs free below the armpit, one arm's radius below where that axis leaves the top of the shoulder. It returns the arm from that shoulder to the hand tip with its depths, or false for an arm held out from the body.
+func (f *fitter) hangingArm(s int, arm [][3]float64, depth []float64) ([][3]float64, []float64, bool) {
+	reach := sub(arm[len(arm)-1], arm[0])
+	if l := length(reach); l <= 0 || -reach[1]/l < math.Cos(25*math.Pi/180) {
+		return nil, nil, false
+	}
+	g := f.g
+	below := f.y(float64(f.armpitJ[s])) - g.h
+	a := slices.IndexFunc(arm, func(p [3]float64) bool { return p[1] < below })
+	if a < 0 || len(arm)-a < 6 {
+		return nil, nil, false
+	}
+	axis := sub(arm[a], arm[a+(len(arm)-a)/3])
+	al := length(axis)
+	if al <= 0 {
+		return nil, nil, false
+	}
+	up := scale(axis, 1/al)
+	top := arm[a]
+	for step := 1; step <= f.res; step++ {
+		p := add(arm[a], scale(up, float64(step)*g.h/2))
+		i, j, k := g.cell(p)
+		if !f.body[g.idx(i, j, k)] || j >= f.neckJ {
+			break
+		}
+		top = p
+	}
+	shoulder := sub(top, scale(up, depth[a]*g.h))
+	if shoulder[1] <= arm[a][1]+g.h {
+		return nil, nil, false
+	}
+	return append([][3]float64{shoulder}, arm[a:]...), append([]float64{depth[a]}, depth[a:]...), true
+}
+
 // armPath returns the medial path through the body from core to side s's hand tip, smoothed, with the body's depth in voxels along it, or nil when that side has no hand.
 func (f *fitter) armPath(s, core int) ([][3]float64, []float64) {
 	g := f.g
@@ -702,24 +739,28 @@ func (f *fitter) armPath(s, core int) ([][3]float64, []float64) {
 	if tip < 0 || geo[tip] < 0.1*f.height() {
 		return nil, nil
 	}
-	// The medial path: the cheapest path when a step costs more the nearer it runs to the surface.
+	return f.medialPath(core, tip, func(d float64) float64 { return 1 + 6/float64(d*d) })
+}
+
+// medialPath returns the medial path through the body from voxel from to voxel to, the cheapest path when a step through a voxel costs stepCost of its depth in voxels (at least 1), which falls as the depth grows, smoothed, with the body's depth in voxels along it; it ends at to's own centre. It returns nil when the two are not connected.
+func (f *fitter) medialPath(from, to int, stepCost func(depth float64) float64) ([][3]float64, []float64) {
+	g := f.g
 	cost := make([]float64, len(f.body))
 	for v, on := range f.body {
 		if on {
-			d := math.Max(f.dt[v], 1)
-			cost[v] = 1 + 6/float64(d*d)
+			cost[v] = stepCost(math.Max(f.dt[v], 1))
 		}
 	}
 	pred := make([]int32, len(f.body))
-	g.geodesic(f.body, []seed{{tip, 0}}, cost, pred)
+	g.geodesic(f.body, []seed{{to, 0}}, cost, pred)
 	var vox []int
-	for v := core; v >= 0; v = int(pred[v]) {
+	for v := from; v >= 0; v = int(pred[v]) {
 		vox = append(vox, v)
-		if v == tip {
+		if v == to {
 			break
 		}
 	}
-	if len(vox) == 0 || vox[len(vox)-1] != tip {
+	if len(vox) == 0 || vox[len(vox)-1] != to {
 		return nil, nil
 	}
 	w := max(1, f.res/80)
@@ -739,8 +780,7 @@ func (f *fitter) armPath(s, core int) ([][3]float64, []float64) {
 		path[i] = scale(p, 1/float64(n))
 		depth[i] = d / float64(n)
 	}
-	// The tip keeps its own position, the end of the hand.
-	path[len(path)-1] = g.center(tip)
+	path[len(path)-1] = g.center(to)
 	return path, depth
 }
 

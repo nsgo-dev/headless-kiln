@@ -44,6 +44,8 @@ type clipVertex struct {
 	uv   math3d.Vec2
 	// tan is the world-space tangent, W its handedness, read only when the part draws a normal map.
 	tan math3d.Vec4
+	// col is a colour interpolated across the triangle, read only by RenderSkinWeights.
+	col math3d.Vec3
 }
 
 func clipNearPlaneVerts(tri [3]clipVertex, nearEps float32) []clipVertex {
@@ -78,6 +80,7 @@ func lerpClipVertex(a, b clipVertex, t float32) clipVertex {
 		norm: a.norm.Scale(u).Add(b.norm.Scale(t)),
 		uv:   math3d.Vec2{X: a.uv.X*u + b.uv.X*t, Y: a.uv.Y*u + b.uv.Y*t},
 		tan:  math3d.Vec4{X: a.tan.X*u + b.tan.X*t, Y: a.tan.Y*u + b.tan.Y*t, Z: a.tan.Z*u + b.tan.Z*t, W: a.tan.W*u + b.tan.W*t},
+		col:  a.col.Scale(u).Add(b.col.Scale(t)),
 	}
 }
 
@@ -199,7 +202,7 @@ func RenderUVChecker(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int,
 					continue
 				}
 				for k := 1; k+1 < len(poly); k++ {
-					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], nil, func(px, py int, pos, n math3d.Vec3, uv math3d.Vec2) color.RGBA {
+					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], nil, func(px, py int, pos, n math3d.Vec3, uv math3d.Vec2, _ math3d.Vec3) color.RGBA {
 						vDir := cam.Pos.Sub(pos)
 						if vDir.LenSq() > 1e-12 {
 							vDir = vDir.Norm()
@@ -389,7 +392,7 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 					tc = tint(di, pi, ti, idx)
 				}
 				for k := 1; k+1 < len(poly); k++ {
-					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], nmap, func(_, _ int, _, n math3d.Vec3, _ math3d.Vec2) color.RGBA {
+					if rasterizeLookdev(out, zbuf, w, h, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], nmap, func(_, _ int, _, n math3d.Vec3, _ math3d.Vec2, _ math3d.Vec3) color.RGBA {
 						vn := math3d.Vec3{
 							X: n.Dot(camRight),
 							Y: n.Dot(camUp),
@@ -735,7 +738,7 @@ func rasterizeLookdev(
 	fw, fh, offX, offY float32,
 	v0, v1, v2 clipVertex,
 	nmap *lookdevNormalMap,
-	shade func(px, py int, pos, norm math3d.Vec3, uv math3d.Vec2) color.RGBA,
+	shade func(px, py int, pos, norm math3d.Vec3, uv math3d.Vec2, col math3d.Vec3) color.RGBA,
 ) bool {
 	invW0, invW1, invW2 := 1/v0.clip.W, 1/v1.clip.W, 1/v2.clip.W
 	x0, y0, z0 := (v0.clip.X*invW0+1)*0.5*fw-offX, (1-v0.clip.Y*invW0)*0.5*fh-offY, v0.clip.Z*invW0
@@ -801,7 +804,8 @@ func rasterizeLookdev(
 				}
 				norm = nmap.perturb(norm, tan, uv)
 			}
-			c := shade(x, y, pos, norm, uv)
+			col := v0.col.Scale(a0).Add(v1.col.Scale(a1)).Add(v2.col.Scale(a2))
+			c := shade(x, y, pos, norm, uv, col)
 			off := idx * 4
 			out.Pix[off+0], out.Pix[off+1], out.Pix[off+2], out.Pix[off+3] = c.R, c.G, c.B, c.A
 			drew = true
