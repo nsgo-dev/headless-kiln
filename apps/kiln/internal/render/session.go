@@ -312,7 +312,7 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 	return s, nil
 }
 
-// scaleScreenOutlines multiplies the width of every screen-space outline in b by ss and returns a func that puts the widths back. NSGo Game sizes a screen outline in pixels of the target it draws into, and a session draws into a target ss times the output's size, so without the scale a supersampled frame's outlines come out 1/ss as wide, broken into dashes along thin parts; NSGo Game's depth of field takes the same pixel scale.
+// scaleScreenOutlines multiplies the width of every screen-space outline in b by ss and returns a func that puts the widths back. NSGo Game sizes a screen outline in pixels of the target it draws into, and a session draws into a target ss times the output's size, so without the scale a supersampled frame's outlines come out 1/ss as wide, broken into dashes along thin parts; NSGo Game's depth of field takes the same pixel scale, and outlines have none yet (https://github.com/nsgo-dev/nsgo-game/issues/3915).
 func scaleScreenOutlines(b *scenemodel.Built, ss int) func() {
 	if b == nil || ss <= 1 {
 		return func() {}

@@ -72,7 +72,7 @@ func ApplyStudioLighting(b *scenemodel.Built) func() {
 		}
 	}
 
-	// Toon bands map N·L straight to flat colours, and NSGo Game's toon shading gives a surface every light at least its shadow colour's share, whichever way the light faces, so the lights of the rig add up rather than fall off: a scene drawn all in toon shading takes a key and a dim fill that, with the ambient light, sum to about one on the lit side, without tone mapping, so its textures keep their painted colours there. It takes no back rim, which would add its shadow-tinted share across the front and push warm skin past its painted colour into a flat pink; toon materials draw their own rim. A scene that also draws PBR surfaces keeps the full rig, which those need.
+	// Toon bands map N·L straight to flat colours, and NSGo Game's toon shading gives a surface every light at least its shadow colour's share, whichever way the light faces, so the lights of the rig add up rather than fall off: a scene drawn all in toon shading takes a key and a dim fill that, with the ambient light, sum to about one on the lit side, without tone mapping, so its textures keep their painted colours there. It takes no back rim, which would add its shadow-tinted share across the front and push warm skin past its painted colour into a flat pink; toon materials draw their own rim (https://github.com/nsgo-dev/nsgo-game/issues/3916). A scene that also draws PBR surfaces keeps the full rig, which those need.
 	toon := allToonShaded(b)
 	if toon {
 		b.Lights = []*scenemodel.Light{
