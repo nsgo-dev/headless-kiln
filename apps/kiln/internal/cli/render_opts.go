@@ -155,9 +155,9 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.Float64Var(&o.ipd, "ipd", render.DefaultIPD, "interocular distance in `metres` between left and right stereo cameras (default 0.065; needs -stereo)")
 	fs.Float64Var(&o.convergence, "convergence", 0, "stereo convergence distance in `metres` (0 keeps parallel eyes; needs -stereo)")
 	fs.BoolVar(&o.studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop")
-	fs.StringVar(&o.orbitStr, "orbit", "", "free orbit camera `az,el[,dist]` in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) around the scene or -frame-object; excludes -camera and -view")
-	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center; excludes -camera, -view and -orbit")
-	fs.StringVar(&o.lookAtStr, "look-at", "", "re-aim the camera at world point `x,y,z` in metres")
+	fs.StringVar(&o.orbitStr, "orbit", "", "free orbit camera `az,el[,dist]` in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view")
+	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit")
+	fs.StringVar(&o.lookAtStr, "look-at", "", "aim the camera at world point `x,y,z` in metres; -orbit circles it")
 	fs.Float64Var(&o.focalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait)")
 	return o
 }
@@ -1355,20 +1355,22 @@ func parseVec3Flag(flagName, s string) (math3d.Vec3, error) {
 
 // resolveCamera chooses the effective camera for a frame according to -orbit, -cam-pos, -view, -frame-object, -look-at, and -focal-length.
 func resolveCamera(sc *scene.Scene, clip *anim.Clip, sess *render.Session, at time.Duration, aspect float32, o *outputFlags) (*scene3d.Camera, string, bool) {
+	// -orbit and -cam-pos take the scene camera's field of view, so a free camera matches the shot it replaces; -focal-length overrides it, and 40 degrees stands in when the scene has no perspective camera.
 	fovDeg := float32(40)
 	if o.focalLength > 0 {
 		fovDeg = scene.FocalLengthToFOVDeg(o.focalLength)
+	} else if sc3, ok := sc.Built.ActiveCamera(aspect); ok && sc3.Projection.Kind == scene3d.ProjectionPerspective {
+		fovDeg = math3d.RadToDeg(sc3.Projection.FOVY)
 	}
 	if o.orbitSet {
 		bounds, ok, err := scene.TargetBounds(sc.Built, o.frameObject)
 		if err != nil || !ok {
 			return nil, "", false
 		}
-		cam := scene.OrbitCamera(bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect)
 		if o.lookAtSet {
-			cam = scene.AimCameraAt(cam, o.lookAt)
+			return scene.OrbitCameraAround(o.lookAt, bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect), "", true
 		}
-		return cam, "", true
+		return scene.OrbitCamera(bounds, o.orbitAz, o.orbitEl, o.orbitDist, fovDeg, aspect), "", true
 	}
 	if o.camPosSet {
 		target := math3d.Vec3{}
