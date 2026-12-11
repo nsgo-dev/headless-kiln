@@ -1,0 +1,140 @@
+# An anime figure: a bob of clumped strands with flyaways over a hair cap, a sailor collar cut from a flat outline with a square back flap and front lapels meeting in a V, and a skirt that flares from the waist under three gathered tiers.
+version: 1
+name: anime-figure
+resolution: 288
+triangles: 500000
+smoothness: 0.01
+mirror: x
+color: '#f6dccd'
+roughness: 0.6
+materials:
+  - {name: shirt, color: '#f4f6fa', roughness: 0.7}
+  - {name: hair, color: '#9fd4e0', roughness: 0.35}
+  - {name: collar, color: '#4fb6c4', roughness: 0.55, doubleSided: true}
+  - {name: skirt, color: '#a9dbe6', roughness: 0.7, doubleSided: true}
+  - {name: frill, color: '#d9f0f5', roughness: 0.75, doubleSided: true}
+  - {name: boot, color: '#eef1f4', roughness: 0.45}
+  - {name: iris, color: '#2f6fc0', roughness: 0.2}
+  - {name: shine, color: '#ffffff', unlit: true, emissive: '#ffffff', emissiveStrength: 0.6}
+  - {name: shell, color: '#f39a86', roughness: 0.4}
+groups:
+  - {name: hair, surface: separate, resolution: 384, k: 0}
+  - {name: cloth, surface: separate, shells: member, resolution: 320}
+primitives:
+  # Body.
+  - {name: head, shape: ellipsoid, pos: [0, 0.125, 0.005], radii: [0.08, 0.092, 0.085]}
+  - {name: jaw, shape: ellipsoid, pos: [0, 0.085, 0.022], radii: [0.058, 0.05, 0.062], k: 0.03}
+  - {name: neck, shape: capsule, a: [0, 0.07, -0.005], b: [0, -0.03, -0.005], radius: 0.026}
+  - {name: chest, shape: ellipsoid, material: shirt, pos: [0, -0.13, 0], radii: [0.11, 0.12, 0.075], k: 0.03}
+  - {name: shoulder, shape: sphere, material: shirt, pos: [0.1, -0.075, -0.005], radius: 0.04, k: 0.03}
+  - {name: waist, shape: ellipsoid, material: shirt, pos: [0, -0.26, 0], radii: [0.075, 0.07, 0.055], k: 0.04}
+  - {name: hips, shape: ellipsoid, material: shirt, pos: [0, -0.35, 0], radii: [0.1, 0.07, 0.072], k: 0.04}
+  - {name: sleeve, shape: ellipsoid, material: shirt, pos: [0.135, -0.105, -0.005], radii: [0.048, 0.058, 0.048], rot: [0, 0, 0.35], k: 0.015}
+  - {name: upperArm, shape: capsule, a: [0.13, -0.1, -0.005], b: [0.19, -0.27, -0.01], radius: 0.026, radiusB: 0.021, k: 0.015}
+  - {name: cuff, shape: torus, material: collar, pos: [0.165, -0.165, -0.007], radius: 0.029, tubeRadius: 0.006, rot: [0, 0, 0.34], k: 0.004}
+  - {name: forearm, shape: capsule, a: [0.19, -0.27, -0.01], b: [0.24, -0.44, 0.01], radius: 0.021, radiusB: 0.016, k: 0.015}
+  - {name: hand, shape: ellipsoid, pos: [0.255, -0.49, 0.014], radii: [0.016, 0.042, 0.026], rot: [0, 0, 0.28], k: 0.012}
+  - {name: thigh, shape: capsule, a: [0.05, -0.37, 0], b: [0.056, -0.62, 0.006], radius: 0.046, radiusB: 0.032, k: 0.03}
+  - {name: shin, shape: capsule, a: [0.056, -0.62, 0.006], b: [0.058, -0.88, -0.006], radius: 0.031, radiusB: 0.021, k: 0.02}
+  - {name: bootLeg, shape: capsule, material: boot, a: [0.057, -0.68, 0.002], b: [0.058, -0.89, -0.004], radius: 0.036, radiusB: 0.029, k: 0.008}
+  - {name: bootCuff, shape: torus, material: collar, pos: [0.057, -0.685, 0.002], radius: 0.036, tubeRadius: 0.008, k: 0.004}
+  - {name: foot, shape: ellipsoid, material: boot, pos: [0.058, -0.912, 0.022], radii: [0.032, 0.03, 0.062], k: 0.015}
+  # Face, painted.
+  - {name: eyeWhite, shape: ellipsoid, op: paint, color: '#fbfbff', pos: [0.031, 0.11, 0.09], radii: [0.022, 0.026, 0.02], colorBlend: 0.002}
+  - {name: eye, shape: ellipsoid, op: paint, material: iris, pos: [0.03, 0.108, 0.092], radii: [0.016, 0.023, 0.02], colorBlend: 0.002}
+  - {name: irisTop, shape: ellipsoid, op: paint, color: '#1d3f80', pos: [0.03, 0.124, 0.092], radii: [0.016, 0.01, 0.02], colorBlend: 0.003}
+  - {name: pupil, shape: ellipsoid, op: paint, color: '#121a38', pos: [0.031, 0.106, 0.096], radii: [0.007, 0.011, 0.02], colorBlend: 0.001}
+  - {name: glint, shape: sphere, op: paint, material: shine, pos: [0.024, 0.12, 0.086], radius: 0.0055}
+  - {name: glintLow, shape: sphere, op: paint, material: shine, pos: [0.036, 0.096, 0.09], radius: 0.0028}
+  - {name: lash, shape: tube, op: paint, color: '#2a2030', points: [{pos: [0.009, 0.128, 0.093], radius: 0.0028}, {pos: [0.03, 0.139, 0.091], radius: 0.0042}, {pos: [0.054, 0.127, 0.079], radius: 0.0035}]}
+  - {name: brow, shape: tube, op: paint, color: '#5c8aa8', points: [{pos: [0.014, 0.158, 0.088], radius: 0.0016}, {pos: [0.032, 0.163, 0.084], radius: 0.0018}, {pos: [0.048, 0.159, 0.074], radius: 0.0012}]}
+  - {name: blush, shape: ellipsoid, op: paint, color: '#f4b4ae', pos: [0.045, 0.088, 0.075], radii: [0.016, 0.008, 0.02], colorBlend: 0.008}
+  - {name: mouth, shape: tube, op: paint, color: '#c0606a', mirror: false, points: [{pos: [-0.008, 0.066, 0.085], radius: 0.0018}, {pos: [0, 0.063, 0.086], radius: 0.002}, {pos: [0.008, 0.066, 0.085], radius: 0.0018}]}
+  # Hair: a cap under the roots, the back and sides as a loop of guides from one temple round the back to the other, and the bangs across the front.
+  - {name: cap, shape: ellipsoid, group: hair, material: hair, color: '#7cb4cf', mirror: false, pos: [0, 0.168, -0.014], radii: [0.086, 0.058, 0.088]}
+  - name: bob
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    k: 0
+    segments: 10
+    radius: [[0, 0.0045], [0.7, 0.003], [1, 0.0008]]
+    width: [[0, 0.013], [0.6, 0.011], [1, 0.0015]]
+    gradient: [[0, '#6fa8c8'], [0.55, '#a6dcea'], [1, '#d8f4f8']]
+    strands:
+      count: 64
+      clumps: 14
+      clump: 0.65
+      length: [0.8, 1]
+      flyaway: [0.12, 0.018]
+      jitter: 0.004
+      seed: 7
+      guides:
+        - [[0.035, 0.212, 0.03], [0.083, 0.175, 0.045], [0.098, 0.115, 0.04], [0.102, 0.05, 0.04]]
+        - [[0.035, 0.214, 0.0], [0.092, 0.17, 0.0], [0.108, 0.1, -0.005], [0.112, 0.035, 0.0]]
+        - [[0.025, 0.216, -0.025], [0.075, 0.172, -0.07], [0.092, 0.1, -0.082], [0.095, 0.03, -0.075]]
+        - [[0.0, 0.218, -0.035], [0.0, 0.17, -0.1], [0.0, 0.1, -0.112], [0.0, 0.025, -0.105]]
+        - [[-0.025, 0.216, -0.025], [-0.075, 0.172, -0.07], [-0.092, 0.1, -0.082], [-0.095, 0.03, -0.075]]
+        - [[-0.035, 0.214, 0.0], [-0.092, 0.17, 0.0], [-0.108, 0.1, -0.005], [-0.112, 0.035, 0.0]]
+        - [[-0.035, 0.212, 0.03], [-0.083, 0.175, 0.045], [-0.098, 0.115, 0.04], [-0.102, 0.05, 0.04]]
+  - name: bangs
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    k: 0
+    radius: [[0, 0.004], [1, 0.0008]]
+    width: [[0, 0.012], [0.7, 0.009], [1, 0.001]]
+    gradient: [[0, '#7fb4d0'], [1, '#c8eef4']]
+    strands:
+      count: 22
+      clumps: 7
+      clump: 0.75
+      length: [0.75, 1]
+      flyaway: [0.1, 0.01]
+      seed: 3
+      guides:
+        - [[0.03, 0.214, 0.03], [0.07, 0.19, 0.07], [0.08, 0.14, 0.085]]
+        - [[0.012, 0.218, 0.035], [0.03, 0.2, 0.088], [0.035, 0.15, 0.1]]
+        - [[-0.012, 0.218, 0.035], [-0.03, 0.2, 0.088], [-0.035, 0.15, 0.1]]
+        - [[-0.03, 0.214, 0.03], [-0.07, 0.19, 0.07], [-0.08, 0.14, 0.085]]
+  # Sailor collar, turned so u 0 is behind: the square flap hangs down the back, and in front, where u reaches π times the radius, the lapels' inner edges close in from the neck to a V at the bow.
+  - name: collar
+    shape: panel
+    group: cloth
+    material: collar
+    mirror: false
+    pos: [0, 0.0, -0.004]
+    rot: [0, 3.14159, 0]
+    thickness: 0.004
+    aspect: 0.55
+    wrap: [[0.04, 0.0], [0.1, -0.025], [0.145, -0.045], [0.158, -0.07], [0.16, -0.25]]
+    outline: [[-0.13, 0.22, 0.01], [0.13, 0.22, 0.01], [0.13, 0.12], [0.3, 0.11], [0.42, 0.15], [0.493, 0.21], [0.475, 0.14], [0.356, 0.09], [0.2, 0.04], [0.15, 0.0], [-0.15, 0.0], [-0.2, 0.04], [-0.356, 0.09], [-0.475, 0.14], [-0.493, 0.21], [-0.42, 0.15], [-0.3, 0.11], [-0.13, 0.12]]
+  - {name: bowLoop, shape: ellipsoid, group: cloth, material: shell, pos: [0.017, -0.133, 0.09], radii: [0.02, 0.012, 0.008], rot: [0, 0, 0.35]}
+  - {name: bowKnot, shape: sphere, group: cloth, material: shell, mirror: false, pos: [0, -0.133, 0.093], radius: 0.008}
+  - {name: sash, shape: tube, group: cloth, material: collar, mirror: false, closed: true, up: [0, 1, 0], points: [{pos: [0, -0.29, 0.062], radius: 0.004, width: 0.014}, {pos: [0.082, -0.29, 0], radius: 0.004, width: 0.014}, {pos: [0, -0.29, -0.062], radius: 0.004, width: 0.014}, {pos: [-0.082, -0.29, 0], radius: 0.004, width: 0.014}]}
+  # The skirt: a cone flaring from the waist, its outline as wide as the circle at each depth so it closes behind, under three gathered tiers whose waves open towards their hems.
+  - name: skirt
+    shape: panel
+    group: cloth
+    material: skirt
+    mirror: false
+    thickness: 0.004
+    aspect: 0.85
+    wrap: [[0.08, -0.29], [0.16, -0.4], [0.235, -0.54]]
+    outline: [[-0.25, 0], [0.25, 0], [0.5, 0.136], [0.736, 0.295], [-0.736, 0.295], [-0.5, 0.136]]
+  - name: tier
+    shape: tube
+    group: cloth
+    material: frill
+    mirror: false
+    closed: true
+    up: [0, 0, 1]
+    gather: {count: 16, depth: 0.012, flare: 0.03, falloff: 1.5}
+    points:
+      - {pos: [0, -0.37, 0.12], radius: 0.0025, width: 0.035}
+      - {pos: [0.15, -0.37, 0], radius: 0.0025, width: 0.035}
+      - {pos: [0, -0.37, -0.12], radius: 0.0025, width: 0.035}
+      - {pos: [-0.15, -0.37, 0], radius: 0.0025, width: 0.035}
+    repeat: {count: 3, offset: [0, -0.065, 0], scale: [[0, 1], [1, 1.45]], color: '#f2fafc', jitter: {rot: [0, 0.15, 0], seed: 5}}
