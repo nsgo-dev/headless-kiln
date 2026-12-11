@@ -346,7 +346,7 @@ func TestHumanoidClothedHeadTurn(t *testing.T) {
 	}
 }
 
-// TestHumanoidChains fits hair and skirt chains: eight skirt chains, each under a helper joint under Hips, and five hair chains under Head, each a root, middle and tip joint going down, every joint of them weighted (the coarse fixture has few vertices halfway down its hair), and the skirt and the hanging hair taken by them.
+// TestHumanoidChains fits hair and skirt chains: eight skirt chains, each under a helper joint under Hips, and seven hair chains under Head, every eighth of the way round it but the face's, each a root, middle and tip joint going down, every joint of them weighted (the coarse fixture has few vertices halfway down its hair), and the skirt and the hanging hair taken by them.
 func TestHumanoidChains(t *testing.T) {
 	m, plain := fitClothed(t)
 	if len(plain.Chains) != 0 || len(plain.Bones) != len(HumanoidBones) {
@@ -360,10 +360,10 @@ func TestHumanoidChains(t *testing.T) {
 			t.Errorf("chain %v has %d joints", c.Joints, len(c.Joints))
 		}
 	}
-	if count[ChainSkirt] != 8 || count[ChainHair] != 5 {
-		t.Fatalf("chains %v, want 8 skirt and 5 hair", count)
+	if count[ChainSkirt] != 8 || count[ChainHair] != 7 {
+		t.Fatalf("chains %v, want 8 skirt and 7 hair", count)
 	}
-	if want := len(HumanoidBones) + 3*13 + 8; len(r.Bones) != want {
+	if want := len(HumanoidBones) + 3*15 + 8; len(r.Bones) != want {
 		t.Fatalf("%d bones, want %d", len(r.Bones), want)
 	}
 	index := map[string]int{}
@@ -507,4 +507,90 @@ func chainDepthJumps(m Mesh, r *Result, limit float64) (share, worst float64) {
 		return 0, 0
 	}
 	return float64(jumps) / float64(edges), worst
+}
+
+// TestRigidFeet fits the clothed humanoid and wants each shoe rigid: below the ankle less ankleBand of its height every vertex weighed on the shin or the foot weighs on the foot alone, above it plus that on the shin alone, so a planted foot under a bending knee keeps its sole on the ground and the shoe turns only at the ankle.
+func TestRigidFeet(t *testing.T) {
+	m, r := fitClothed(t)
+	index := map[string]uint16{}
+	for i, b := range r.Bones {
+		index[b.Name] = uint16(i)
+	}
+	ground := math.Inf(1)
+	for _, p := range m.Positions {
+		ground = math.Min(ground, p[1])
+	}
+	for _, side := range []string{"Left", "Right"} {
+		shin, foot := index[side+"LowerLeg"], index[side+"Foot"]
+		ankle := r.Bones[foot].Head[1]
+		band := ankleBand * (ankle - ground)
+		below, above := 0, 0
+		for v, p := range m.Positions {
+			var sw, fw float32
+			for k := range 4 {
+				switch r.Influences[v].Joints[k] {
+				case shin:
+					sw += r.Influences[v].Weights[k]
+				case foot:
+					fw += r.Influences[v].Weights[k]
+				}
+			}
+			switch {
+			case p[1] < ankle-band-1e-6 && fw > 0:
+				below++
+				if sw > 0 {
+					t.Errorf("%s foot vertex %.3f below the ankle weighs %.2f on the shin", side, p, sw)
+				}
+			case p[1] > ankle+band+1e-6 && sw > 0:
+				above++
+				if fw > 0 {
+					t.Errorf("%s shin vertex %.3f above the ankle weighs %.2f on the foot", side, p, fw)
+				}
+			}
+		}
+		if below < 20 || above < 20 {
+			t.Errorf("%s leg: %d foot and %d shin vertices sampled", side, below, above)
+		}
+	}
+}
+
+// TestHairOffNeck fits the clothed humanoid's hair chains and wants no vertex weighed 0.1 or more on both a hair chain and a bone of the body other than Head, as the neck under the hair, nor on both Head and a hair chain's tip, which the hair's swing would drag apart.
+func TestHairOffNeck(t *testing.T) {
+	_, r := fitClothed(t, ChainHair)
+	hair := map[uint16]int{}
+	index := map[string]int{}
+	for i, b := range r.Bones {
+		index[b.Name] = i
+	}
+	for _, c := range r.Chains {
+		for q, j := range c.Joints {
+			hair[uint16(index[j])] = q
+		}
+	}
+	head := uint16(index["Head"])
+	bad := 0
+	for _, in := range r.Influences {
+		var chain, tip, body, held bool
+		for k := range 4 {
+			if in.Weights[k] < 0.1 {
+				continue
+			}
+			j := in.Joints[k]
+			q, h := hair[j]
+			switch {
+			case h:
+				chain, tip = true, tip || q == 2
+			case j == head:
+				held = true
+			default:
+				body = true
+			}
+		}
+		if chain && body || tip && held {
+			bad++
+		}
+	}
+	if bad > 0 {
+		t.Errorf("%d vertices weigh on hair and the neck or Head and a hair tip", bad)
+	}
 }
