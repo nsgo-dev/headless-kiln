@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,6 +13,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -34,8 +38,8 @@ type rigResult struct {
 	Preview  string `json:"preview,omitempty"`
 	Template string `json:"template"`
 	scene.AutoRigReport
-	// SpringBones are the chains' springs written into the output as VRMC_springBone.
-	SpringBones *scene.SpringBoneSet `json:"springBones,omitempty"`
+	// SpringBones is the chains' springs as the VRMC_springBone extension written into the output, joints and colliders by node index.
+	SpringBones json.RawMessage `json:"springBones,omitempty"`
 }
 
 // landmarkFlag is the repeatable -landmark name=x,y,z flag.
@@ -99,7 +103,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
 	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
-	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<n>_0 to _2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs), for spring tracks to swing; the output carries them as VRMC_springBone springs, kept out of the head, chest and legs by colliders")
+	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<k>_0 to _2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, and Hair9_0 to _2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, each under a helper Skirt<n>_root under Hips that kiln clip turns to follow the thighs), for spring tracks to swing; the output carries them as the VRMC_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
 	fs.Var(&prevSz, "size", "-preview size `WxH`")
@@ -220,9 +224,12 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 		if len(rep.Chains) > 0 {
-			// The chains go into the file as VRMC_springBone, so later steps and NSGo Game's spring bones read them rather than fitting them again.
-			if doc.SpringBones, err = scene.HumanoidSprings(sc.Built); err == nil && doc.SpringBones != nil {
-				data, err = scene.AppendGLBSpringBones(data, doc.SpringBones)
+			// The chains go into the file as VRMC_springBone, so kiln clip, kiln vrm and NSGo Game's spring bones all read the one setup rather than fitting their own.
+			var gd *gltf.Document
+			if gd, err = gltf.Load(data, nil); err == nil {
+				if doc.SpringBones, err = anim.AutoSpringSetup(gd, nil); err == nil && doc.SpringBones != nil {
+					data, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, doc.SpringBones)
+				}
 			}
 			if err != nil {
 				doc.Error = err.Error()

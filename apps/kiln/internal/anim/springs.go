@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -33,14 +34,12 @@ type SpringOptions struct {
 	Loop bool
 	// Map maps the humanoid roles to the rig's bone names, which places the colliders; nil guesses one.
 	Map *anim3d.BoneMap
-	// Live only clears the chains' keys, for an engine that simulates them from the setup BakeSprings returns.
+	// Live only clears the chains' keys, for an engine that simulates them from the rig's setup.
 	Live bool
 }
 
 // SpringReport is what BakeSprings simulated.
 type SpringReport struct {
-	// Source is where the setup came from: "file", the model's own VRMC_springBone, or "auto", fitted to the rig's chains and skin.
-	Source    string `json:"source"`
 	Chains    int    `json:"chains"`
 	Colliders int    `json:"colliders"`
 	Loop      bool   `json:"loop,omitempty"`
@@ -119,6 +118,12 @@ var chainParams = map[string]springParams{
 	"Skirt": {stiffRoot: 9, stiffTip: 4, drag: 0.35, gravity: 0, hitRadius: 0.08},
 }
 
+// faceLockStiff and faceLockDrag set the locks beside the face, kiln rig's Hair1 and Hair7, apart from the rest of the hair: they hang an inch from the cheeks and the neck, so they swing stiffer and settle sooner, or a jump's landing throws them through the jaw.
+const (
+	faceLockStiff = 3
+	faceLockDrag  = 0.6
+)
+
 // referenceHeight is the character height chainParams are set for.
 const referenceHeight = 1.6
 
@@ -188,7 +193,7 @@ func closestOnSegment(a, b, p math3d.Vec3) math3d.Vec3 {
 	return a.Add(d.Scale(t))
 }
 
-// AutoSpringSetup fits a VRMC_springBone setup to doc's Hair and Skirt chains, as kiln rig -chains names them, and returns it as the extension's JSON, nil when the rig has no chains. Each chain gets its kind's stiffness, falling from root to tip, drag, gravity and hit radius, scaled to the rig's height. The skirt chains collide with capsules on the hips and the legs and the hair chains with a sphere on the head and capsules on the neck and chest, each as thick as the skin around its bone but never reaching a chain joint at rest, so the rest pose stays still.
+// AutoSpringSetup fits a VRMC_springBone setup to doc's Hair and Skirt chains, as kiln rig -chains names them, and returns it as the extension's JSON, nil when the rig has no chains. kiln rig -chains writes it into the rig, where kiln clip, kiln vrm and NSGo Game's spring bones all read it. Each chain gets its kind's stiffness, falling from root to tip, drag, gravity and hit radius, scaled to the rig's height. The skirt chains collide with capsules on the hips and the legs and the hair chains with a sphere on the head and capsules on the neck and chest, each as thick as the skin around its bone but never reaching a chain joint at rest, so the rest pose stays still.
 func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, error) {
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
@@ -331,6 +336,9 @@ func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, er
 	}
 	for ci, ch := range chains {
 		p := chainParams[ch.kind]
+		if ch.kind == "Hair" && (chainNumber(ch.name) == 1 || chainNumber(ch.name) == 7) {
+			p.stiffRoot, p.stiffTip, p.drag = p.stiffRoot*faceLockStiff, p.stiffTip*faceLockStiff, faceLockDrag
+		}
 		sp := vrmcSpring{Name: ch.name}
 		if g, ok := groupIndex[ch.kind]; ok {
 			sp.ColliderGroups = []int{g}
@@ -351,7 +359,7 @@ func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, er
 	return json.Marshal(sb)
 }
 
-// chainNeighbours returns the chains beside chains[ci] of its kind, by number: a skirt's chains go all round, so the first and last are neighbours too; hair runs from one side to the other.
+// chainNeighbours returns the chains beside chains[ci] of its kind: a skirt's chains go all round by number, so the first and last are neighbours too; a hair chain's neighbours are the chains numbered one either side of it, as kiln rig numbers them by their eighth of the way round the head, so chains across a sector without hair, the face's among them, or a lock numbered apart, have none there.
 func chainNeighbours(chains []springChain, ci int) []int {
 	var same []int
 	for i, ch := range chains {
@@ -365,6 +373,13 @@ func chainNeighbours(chains []springChain, ci int) []int {
 	case len(same) < 2:
 	case chains[ci].kind == "Skirt" && len(same) > 2:
 		out = []int{same[(at+len(same)-1)%len(same)], same[(at+1)%len(same)]}
+	case chains[ci].kind == "Hair":
+		n := chainNumber(chains[ci].name)
+		for _, i := range same {
+			if m := chainNumber(chains[i].name); m == n-1 || m == n+1 {
+				out = append(out, i)
+			}
+		}
 	default:
 		if at > 0 {
 			out = append(out, same[at-1])
@@ -374,6 +389,19 @@ func chainNeighbours(chains []springChain, ci int) []int {
 		}
 	}
 	return out
+}
+
+// chainNumber is the number of a chain named <kind><n>, -10 without one.
+func chainNumber(name string) int {
+	i := strings.IndexFunc(name, func(r rune) bool { return r >= '0' && r <= '9' })
+	if i < 0 {
+		return -10
+	}
+	n, err := strconv.Atoi(name[i:])
+	if err != nil {
+		return -10
+	}
+	return n
 }
 
 func arr3(v math3d.Vec3) [3]float32 { return [3]float32{v.X, v.Y, v.Z} }
@@ -458,34 +486,30 @@ const (
 	settleSeconds   = 1.5
 )
 
-// BakeSprings simulates the spring chains of doc over an and returns it with the chains' swing keyed in, at an's key times. The setup is doc's own VRMC_springBone when it has one, else AutoSpringSetup's, which is returned to be written with the clip; a rig with neither returns an unchanged and a nil report. The chains' keys in an are replaced: the springs pull each chain toward its rest pose carried by the body, as an engine's springs do on an unkeyed chain. A Loop clip is simulated in the frame travelling with its hips' mean speed, so it loops in place.
-func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions) (scene.GLBNodeAnimation, *SpringReport, json.RawMessage, error) {
-	rep := &SpringReport{Source: "file", Loop: o.Loop}
-	setup := doc.Extensions[gltf.ExtVRMCSpringBone]
-	if setup == nil {
-		var err error
-		if setup, err = AutoSpringSetup(doc, o.Map); err != nil {
-			return an, nil, nil, err
+// ErrNoSpringSetup is BakeSprings' error for a rig with hair or skirt chains but no VRMC_springBone setup, as kiln rig wrote before it carried one.
+var ErrNoSpringSetup = errors.New("the rig has hair or skirt chains but no VRMC_springBone setup; rig it again with kiln rig -chains")
+
+// BakeSprings simulates the spring chains of doc's VRMC_springBone setup over an and returns it with the chains' swing keyed in, at an's key times. A rig without a setup returns an unchanged and a nil report, and ErrNoSpringSetup when it has chains. The chains' keys in an are replaced: the springs pull each chain toward its rest pose carried by the body, as an engine's springs do on an unkeyed chain. A Loop clip is simulated in the frame travelling with its hips' mean speed, so it loops in place.
+func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions) (scene.GLBNodeAnimation, *SpringReport, error) {
+	rep := &SpringReport{Loop: o.Loop}
+	if doc.Extensions[gltf.ExtVRMCSpringBone] == nil {
+		if rig, err := anim3d.NewRigAllSkins(doc); err == nil && len(rigChains(rig)) > 0 {
+			return an, nil, ErrNoSpringSetup
 		}
-		if setup == nil {
-			return an, nil, nil, nil
-		}
-		rep.Source = "auto"
+		return an, nil, nil
 	}
-	sdoc := *doc
-	sdoc.Extensions = map[string]json.RawMessage{gltf.ExtVRMCSpringBone: setup}
-	sim, err := anim3d.SpringBonesFromGLTF(&sdoc)
+	sim, err := anim3d.SpringBonesFromGLTF(doc)
 	if err != nil {
-		return an, nil, nil, fmt.Errorf("springs: %w", err)
+		return an, nil, fmt.Errorf("springs: %w", err)
 	}
-	sb, err := sdoc.SpringBone()
+	sb, err := doc.SpringBone()
 	if err != nil || sb == nil {
-		return an, nil, nil, fmt.Errorf("springs: %v", err)
+		return an, nil, fmt.Errorf("springs: %v", err)
 	}
 	rep.Chains, rep.Colliders = len(sb.Springs), len(sb.Colliders)
 	rig := sim.Rig()
 	if rig == nil || len(an.Times) == 0 {
-		return an, nil, nil, errors.New("springs: the model has no skeleton or the clip no keys")
+		return an, nil, errors.New("springs: the model has no skeleton or the clip no keys")
 	}
 	rp := newRigPose(rig)
 	n := rig.JointCount()
@@ -500,7 +524,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 	}
 	frames, err := clipFrames(rp, an)
 	if err != nil {
-		return an, nil, nil, err
+		return an, nil, err
 	}
 	for _, f := range frames {
 		for _, j := range moved {
@@ -515,7 +539,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 	followLegs(rp, frames, springChainsOf(sb), m)
 	if o.Live {
 		rep.Loop = false
-		return finishSprings(rp, an, frames, rep, setup)
+		return finishSprings(rp, an, frames, rep)
 	}
 	times := an.Times
 	// travel is how far a cycle carries the hips, which a looping clip's next cycle starts from.
@@ -613,21 +637,18 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 		}
 	}
 	rep.Warmup, rep.Seam, rep.Swing = r6(rep.Warmup), r6(rep.Seam), r6(rep.Swing)
-	return finishSprings(rp, an, frames, rep, setup)
+	return finishSprings(rp, an, frames, rep)
 }
 
-// finishSprings writes frames as an's replacement, with its name and events, and returns the setup to write with it, nil when it came from the file.
-func finishSprings(rp *rigPose, an scene.GLBNodeAnimation, frames [][]math3d.Transform, rep *SpringReport, setup json.RawMessage) (scene.GLBNodeAnimation, *SpringReport, json.RawMessage, error) {
+// finishSprings writes frames as an's replacement, with its name and events.
+func finishSprings(rp *rigPose, an scene.GLBNodeAnimation, frames [][]math3d.Transform, rep *SpringReport) (scene.GLBNodeAnimation, *SpringReport, error) {
 	c := sampledClip{frames: frames}
 	for _, t := range an.Times {
 		c.times = append(c.times, float64(t))
 	}
 	out := rp.animation(an.Name, c)
 	out.Events = an.Events
-	if rep.Source == "file" {
-		setup = nil
-	}
-	return out, rep, setup, nil
+	return out, rep, nil
 }
 
 // legFollow is the share of the thighs' mean forward or backward swing that the skirt chain straight in front of or behind the hips takes before its spring, as a game rig's skirt helper bones do. It is half, not all of it, because the layers of cloth resting on the body keep the body's weights: the farther the chains turn from them, the more a layered skirt's frills fan apart, which shows more than a knee pressing into the skirt's inside.

@@ -141,7 +141,15 @@ func defineVRM(a *app, fs *flag.FlagSet) func(args []string) error {
 				Message: fmt.Sprintf("-pose rest keeps %s %.0f degrees off the X axis, but VRM 1.0 requires a humanoid to rest with its arms along it; runtimes that retarget motions onto a T-pose rest will hold the arms off by that much", bone, off),
 				Fix:     "drop -pose rest to turn the arms into the T-pose"})
 		}
+		// The rig's own springs go into the VRM, the ones kiln clip bakes; a .gltf or .vrm input keeps none.
+		var source []byte
+		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
+			if source, err = os.ReadFile(inPath); err != nil {
+				return fail(err, "check the input file")
+			}
+		}
 		data, rep, err := scene.EncodeVRM(sc.Built, scene.VRMOptions{
+			Source: source,
 			Meta: scene.VRMMeta{Name: name, Version: version, Authors: authors, Copyright: copyright, OtherLicenseURL: otherLicense,
 				AvatarPermission: avatar, CommercialUsage: commercial, AllowRedistribution: redistribute, Modification: modification},
 			Look: scene.DefaultMToonLook,

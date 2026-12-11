@@ -158,9 +158,6 @@ type characterClip struct {
 	Lift   float64 `json:"lift,omitempty"`
 }
 
-// cycleClips are the clips kiln clip makes as loops.
-var cycleClips = []string{"idle", "walk", "run"}
-
 func (p *characterRun) clipsStep() (characterStep, error) {
 	out := p.file("-clips.glb")
 	settings := []string{"clips=" + strings.Join(p.c.Game.Clips, ","), "springs=baked"}
@@ -188,22 +185,11 @@ func (p *characterRun) clipsStep() (characterStep, error) {
 				cl.Travel = max(gr.Speed*gr.Duration, gr.Distance)
 			}
 			clips = append(clips, cl)
-			src = out
-		}
-		// kiln clip keys the humanoid's bones; the hair and skirt chains swing in them only once their springs are played through each clip and keyed, so a game without spring bones and the review show them moving.
-		glb, err := os.ReadFile(out)
-		if err != nil {
-			return err
-		}
-		baked, rep, err := scene.BakeGLBSprings(glb, func(c string) bool { return slices.Contains(cycleClips, c) })
-		if err != nil {
-			return err
-		}
-		if rep.Joints > 0 {
-			if err := os.WriteFile(out, baked, 0o644); err != nil {
-				return err
+			if doc.Springs != nil {
+				// kiln clip bakes the rig's hair and skirt springs into every clip, so a game without spring bones and the review show them moving.
+				note = fmt.Sprintf("%d spring chains baked into every clip", doc.Springs.Chains)
 			}
-			note = fmt.Sprintf("%d spring joints keyed in every clip", rep.Joints)
+			src = out
 		}
 		data, err := json.MarshalIndent(clips, "", "  ")
 		if err != nil {
