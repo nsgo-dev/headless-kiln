@@ -6,7 +6,9 @@ Kiln is a headless 3D modeling, rendering and animation CLI and Go library built
 
 | Path | Responsibility |
 | --- | --- |
-| `apps/kiln/cmd/kiln` | CLI entry point forwarding to `internal/cli.Run`. |
+| `apps/kiln/cmd/kiln` | CLI entry point: `pkg/kilncli.Main` and the hardware GPU backend. |
+| `apps/kiln/pkg/kilncli` | Public entry to the CLI for programs that link Kiln and serve as `kiln` themselves: `Run` in-process, `Main`/`Dispatch` owning the process with kiln's GC target, `Link` keeping a `kiln` entry for agents' `PATH`, and `Skill`. |
+| `apps/kiln/skills` | Agent skills embedded in the binary, printed by `kiln skill` and returned by `kilncli.Skill`. |
 | `apps/kiln/pkg/kiln` | Public Go library facade wrapping `author`, `diag`, `scene`, `anim`, `render` and `spritesheet` to check, describe, build (with draft quality, cancellation, `fs.FS` confinement and bounded caching), animate and render assets in-process. |
 | `apps/kiln/pkg/modelview` | Public embeddable NSGo UI 3D model component and windowless still renderer (`RenderStill`/`RenderSceneStill`) over `pkg/kiln`, with transparent compositing, still-at-rest / live-on-interaction transitions, background draft-to-full builds and off-thread CPU fallback. |
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`: open requests, the Unix socket or Windows loopback port, and the lock that keeps one server. |

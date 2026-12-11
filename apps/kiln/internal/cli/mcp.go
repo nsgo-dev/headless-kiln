@@ -351,7 +351,7 @@ func reportPNG(dir string, report []byte, field string) ([]byte, error) {
 	return os.ReadFile(p)
 }
 
-// runKiln runs this kiln executable with args in dir (the server's working directory when empty) and returns what it wrote and its exit code. The process is killed when ctx is cancelled.
+// runKiln runs this executable as kiln with args in dir (the server's working directory when empty) and returns what it wrote and its exit code. The process is killed when ctx is cancelled.
 func (a *app) runKiln(ctx context.Context, dir string, args []string) (stdout, stderr []byte, code int, err error) {
 	executable := a.executable
 	if executable == nil {
@@ -363,6 +363,8 @@ func (a *app) runKiln(ctx context.Context, dir string, args []string) (stdout, s
 	}
 	var out, errOut bytes.Buffer
 	cmd := exec.CommandContext(ctx, self, args...)
+	// Started as kiln, a program that embeds the CLI through pkg/kilncli runs the call as kiln, not as itself.
+	cmd.Args[0] = "kiln"
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &errOut
 	// The call never prompts.
 	cmd.Env = append(os.Environ(), mcpEnv+"=1")

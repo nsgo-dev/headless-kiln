@@ -1,0 +1,66 @@
+---
+name: kiln
+description: Make, check, review, rig, animate and export 3D models and scenes with the kiln command line, headless and without a GPU. Use when a task asks for a 3D model, character, prop, hard-surface part, game asset, turntable, sprite sheet or glTF/.glb file, or when it gives concept art to model from.
+---
+
+# Kiln
+
+Kiln builds 3D models from YAML files you write, renders them to PNG so you can look at what you made, and reports line-accurate diagnostics so you can fix it. Every step below is a `kiln` command you run in a shell and read the output of.
+
+## Rules
+
+- Learn a command from the command itself: run `kiln help` for the list and `kiln <command> -h` for its flags before its first use. Before writing a YAML file, run `kiln spec <format>` for its language reference (`kiln spec` lists the formats). Do not guess keys or flags from memory or copy them from old examples.
+- Pass `-json` when you read a result programmatically: stdout then carries exactly one JSON document, also on failure. Exit code 0 is success, 1 a failure or an error diagnostic, 2 a wrong call.
+- Work from cheap to expensive: `kiln check` and `kiln inspect` take well under a second; renders take seconds to a minute, more for big meshes and sizes. Keep renders small while iterating.
+- Look at every PNG you produce. A model is done only when you have seen it from every side and it matches what was asked.
+- Outputs go to `out/` unless `-o` says otherwise.
+
+## Workflow
+
+### 1. Author or import
+
+- Start from a template with `kiln init` when the task fits one (character, prop, scene, sculpt, skinned, cad, assembly).
+- Organic shapes (creatures, characters, rocks): write a `*.sculpt.yaml` (`kiln spec sculpt`) and build it with `kiln sculpt`.
+- Hard-surface and mechanical parts: write a `*.cad.yaml` (`kiln spec cad`) and build it with `kiln cad`; `kiln draw` gives a dimensioned drawing to check measurements.
+- Combine sculpted and CAD parts with procedural materials in a `*.assembly.yaml` (`kiln spec assembly`), built with `kiln assemble`.
+- Existing models: `kiln import` turns a .glb, .gltf, .obj or .stl into a ready-to-render scene; `kiln assets` searches free model, material and HDRI libraries and downloads with the licence. Repair, decimate, unwrap or make LODs with `kiln mesh`.
+- Materials and textures: `kiln texture` synthesises tileable PBR maps, `kiln material` previews a material on a shader ball.
+
+### 2. Check
+
+Run `kiln check <file>` after every edit and fix every error before rendering. `kiln check -budget` holds a game asset to a triangle, material and texture budget; `kiln inspect` reports counts, bounds, clearances and wall thickness.
+
+### 3. Review from every side
+
+- `kiln views <file>` renders front, right, back, left, top and iso on one labelled sheet. Read it after every meaningful change; one angle hides most mistakes.
+- `kiln render` makes a single shot, `kiln uv` shows the UV layout and its problems, `kiln scopes` measures exposure, and `kiln diff` compares two renders.
+
+### 4. Match concept pictures
+
+When the task comes with concept art or a turnaround sheet:
+
+- `kiln reference <image>` keys out the background, splits the views and scales them to the real height you give, writing a `*.reference.yaml`.
+- `kiln compare <model> <file.reference.yaml>` measures each view's silhouette overlap (IoU) and names the parts that stick out or fall short. Fix the largest regions first.
+- `kiln fit` searches the numbers you choose (or, for a sculpt, those `kiln compare -suggest` proposes) to close the silhouettes, writing a fitted copy. Review the copy with `kiln views` before keeping it.
+
+### 5. Project and bake
+
+Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-poly model's detail and materials onto a low-poly one as PBR maps. To paint a concept image's colours onto the model's UVs, use the `project` command when `kiln help` lists it.
+
+### 6. Rig
+
+`kiln rig <model>` fits a humanoid (T-, A- or I-pose) or quadruped skeleton to an unskinned mesh and weights it. Add `-chains` for loose hair or a skirt, and `-preview` to render the weights; look at that preview before animating. A sculpt can also carry its own bones (`kiln spec sculpt`).
+
+### 7. Animate
+
+- `kiln clip` adds a walk, run, idle, attack or jump to a humanoid rig, or edits its clips (mirror, reverse, retime, loop).
+- `kiln retarget` carries clips from another humanoid or a BVH motion capture onto the rig.
+- Timeline cutscenes (`kiln spec cutscene`) play clips and move objects; check them with `kiln check -anim` and look at the motion with `kiln frames`.
+
+### 8. Export
+
+`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .obj, .stl, .3mf or .step. Check the exported file with `kiln check` and `kiln views` as well.
+
+### 9. Present
+
+`kiln turntable` orbits the model to frames, a GIF or an MP4; `kiln sprite` bakes it into a multi-direction sprite sheet and atlas for 2D games.

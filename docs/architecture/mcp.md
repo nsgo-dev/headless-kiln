@@ -13,6 +13,6 @@
 
 ## Isolation
 
-- Each call runs the kiln executable as a process of its own, with `dir` as its working directory. No call can change another's working directory, flags, caches in memory or crash state, a cancelled call kills its process, and memory a large sculpt or render took goes back to the system when the call ends. A process start is small next to the work of any of these commands.
+- Each call runs the kiln executable as a process of its own, started under the name `kiln` so that a program embedding the CLI through `pkg/kilncli` runs it as kiln, with `dir` as its working directory. No call can change another's working directory, flags, caches in memory or crash state, a cancelled call kills its process, and memory a large sculpt or render took goes back to the system when the call ends. A process start is small next to the work of any of these commands.
 - Inline `text` is written next to where `path` points, so relative asset paths inside it resolve as they would from that file, and removed after the call. It takes `path`'s own name when no file has it, so default output names follow `path`, and otherwise a hidden temporary name that the server rewrites to `path` in the result. Without `dir` it goes into a new temporary directory, which stays only when outputs were written there.
 - Tests run the server over the SDK's in-memory transport, with the test binary standing in for the kiln executable.
