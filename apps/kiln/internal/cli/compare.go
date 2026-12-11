@@ -882,11 +882,11 @@ func loadAssemblyGeometry(inPath string, vars scene.Vars) (*scene.Scene, *scene.
 		switch {
 		case part.Sculpt != "":
 			o := assemblySculptOptions(geomPart)
-			o.colorTexture, o.normalMap, o.aoMap, o.ormMap = "off", "off", "off", "off"
-			o.vars = sculptPartVars(inPath, i, part, asmDoc.Seed)
+			o.ColorTexture, o.NormalMap, o.AOMap, o.ORMMap = "off", "off", "off", "off"
+			o.Vars = sculptPartVars(inPath, i, part, asmDoc.Seed)
 			var b *sculptBuild
 			if b, pdiags, err = loadAssemblySculpt(resolvePartPath(part.Sculpt), o); b != nil {
-				sc = b.sc
+				sc = b.Scene
 			}
 			locateFields(inPath, raw, pdiags)
 		case part.CAD != "":

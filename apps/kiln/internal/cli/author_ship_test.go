@@ -1,0 +1,79 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// TestLibraryBuildsWhatShips checks that the library builds a sculpt as kiln sculpt writes it, with the shipped .glb's triangles (the file's triangles budget), materials and baked textures, and that a library budget check of the sculpt and of an assembly holding it finds what kiln check -budget finds on the shipped files.
+func TestLibraryBuildsWhatShips(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	sculpt := write("blob.sculpt.yaml", "version: 1\nresolution: 48\ntriangles: 1500\naoDarken: 0.5\nprimitives:\n  - {shape: sphere, radius: 0.3, color: '#a05030'}\n  - {shape: capsule, a: [0, 0.2, 0], b: [0, 0.5, 0], radius: 0.08, color: '#3050a0'}\n")
+	buckle, err := filepath.Abs("../../examples/goblin/cad/earrings.cad.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assembly := write("blob.assembly.yaml", "version: 1\nparts:\n  - {id: body, sculpt: blob.sculpt.yaml}\n  - {id: ring, cad: '"+filepath.ToSlash(buckle)+"', pos: [0.35, 0, 0]}\n")
+	budget, err := scene.BudgetPreset("mobile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget.MaxTriangles = 1000
+
+	shipped, _, _, err := loadModelGLB(sculpt, modelVars{noCache: true})
+	if err != nil || shipped == nil {
+		t.Fatalf("building the shipped .glb: %v", err)
+	}
+	built, err := author.Build(context.Background(), sculpt, author.BuildOptions{})
+	if err != nil {
+		t.Fatalf("library build: %v", err)
+	}
+	want, got := scene.MeasureAsset(shipped), scene.MeasureAsset(built.Scene)
+	if got.Triangles != want.Triangles || got.Materials != want.Materials || len(got.Textures) != len(want.Textures) || len(want.Textures) == 0 {
+		t.Errorf("library build has %d triangles, %d materials and %d textures, the shipped .glb %d, %d and %d", got.Triangles, got.Materials, len(got.Textures), want.Triangles, want.Materials, len(want.Textures))
+	}
+
+	for _, path := range []string{sculpt, assembly} {
+		code, stdout, stderr := runCapture(t, "check", path, "-budget", "mobile", "-max-tris", "1000", "-no-cache", "-json")
+		if code != ExitOK && code != ExitFailed {
+			t.Fatalf("%s: kiln check: exit %d, stderr=%s", path, code, stderr)
+		}
+		var cr checkResult
+		decodeOne(t, stdout, &cr)
+		res, err := author.Check(context.Background(), path, author.CheckOptions{Budget: budget})
+		if err != nil {
+			t.Fatalf("%s: library check: %v", path, err)
+		}
+		if w, g := budgetFindings(cr.Diagnostics), budgetFindings(res.Diagnostics); !slices.Equal(g, w) || len(w) == 0 {
+			t.Errorf("%s: library budget findings\n%v\nkiln check -budget\n%v", filepath.Base(path), g, w)
+		}
+	}
+}
+
+// budgetFindings lists the findings of a budget check in ds, each as its code and message.
+func budgetFindings(ds []diag.Diagnostic) []string {
+	var out []string
+	for _, d := range ds {
+		switch d.Code {
+		case diag.CodeBudgetExceeded, diag.CodeAssetMissingUV, diag.CodeAssetNotGrounded, diag.CodeAssetNotWatertight, diag.CodeTexelDensitySpread, diag.CodePBRAlbedoRange, diag.CodePBRMetallicRange:
+			out = append(out, fmt.Sprintf("%s: %s", d.Code, d.Message))
+		}
+	}
+	slices.Sort(out)
+	return out
+}

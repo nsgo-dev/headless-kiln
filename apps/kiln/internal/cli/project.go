@@ -283,12 +283,12 @@ func loadProjectInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, e
 	if isSculptFile(inPath) {
 		// A sculpt is built as kiln sculpt writes it, to its triangles budget, without the colour texture the projection replaces.
 		o := defaultSculptOptions()
-		o.colorTexture = "off"
+		o.ColorTexture = "off"
 		b, ds, err := loadAssemblySculpt(inPath, o)
 		if b == nil {
 			return nil, ds, sculptStem(inPath), err
 		}
-		return b.sc, ds, sculptStem(inPath), err
+		return b.Scene, ds, sculptStem(inPath), err
 	}
 	if isAssemblyFile(inPath) {
 		return loadProjectAssembly(inPath)

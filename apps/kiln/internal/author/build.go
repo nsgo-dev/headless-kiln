@@ -314,6 +314,17 @@ func loadSculptWithEnv(env *sourceEnv, srcPath string, raw []byte, part scene.As
 	if docCopy.Name == "" {
 		docCopy.Name = sanitizeAssetID(stem)
 	}
+	if quality != QualityDraft {
+		// A full build is the one kiln sculpt (or kiln assemble, for a part) writes.
+		o := AssemblySculptOptions(part)
+		o.Vars, o.Name = vars, docCopy.Name
+		rep := SculptReport{Diagnostics: sdiags}
+		b, err := BuildSculpt(env.ctx, srcPath, raw, o, &rep)
+		if err != nil || b == nil {
+			return nil, rep.Diagnostics, err
+		}
+		return b.Scene, rep.Diagnostics, nil
+	}
 
 	var (
 		field *scene.SculptField
@@ -695,6 +706,7 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 			if err := scene.ApplyTiledProcTex(env.ctx, sc.Built, pm.res, sanitizeAssetID(part.ID+"_"+part.Material), pm.tile); err != nil {
 				return nil, ds, fmt.Errorf("part %q apply material: %w", part.ID, err)
 			}
+			SetPartMaterialName(sc, part.Material)
 		}
 
 		loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
@@ -705,6 +717,12 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 	if err != nil {
 		return nil, ds, err
 	}
+	// The parts' surfaces that draw alike merge into one material, as kiln assemble writes them.
+	specs := make([]scene.AssemblyPart, len(loadedParts))
+	for i, lp := range loadedParts {
+		specs[i] = lp.Spec
+	}
+	scene.MergeAssemblyByMaterial(mergedSc, specs)
 	return mergedSc, ds, nil
 }
 

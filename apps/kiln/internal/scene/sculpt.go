@@ -1335,10 +1335,19 @@ func primThickness(cp *compiledPrim) float64 {
 
 // SculptThinDiagnostics warns, with sculpt-thin-feature on the primitive's line, about every primitive thinner than two of the field's voxels, which the grid cannot keep: Polygonize still gives a closed surface, but the primitive comes out thinner, broken into pieces or missing, and a cut that thin may not cut at all. The fix names the resolution that samples it, or how thick it must be at SculptMaxResolution.
 func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	out, _ := SculptThinDiagnosticsCtx(context.Background(), file, data, f)
+	return out
+}
+
+// SculptThinDiagnosticsCtx is SculptThinDiagnostics stopping with ctx's error between primitives, since measuring a large sculpt's tube tips takes a while.
+func SculptThinDiagnosticsCtx(ctx context.Context, file string, data []byte, f *SculptField) ([]diag.Diagnostic, error) {
 	var out []diag.Diagnostic
 	// tipped marks the authored primitives whose tube tip is reported already, so the copies of a repeated tube report their rounded tips once.
 	tipped := map[int]bool{}
 	for i := range f.prims {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		cp := &f.prims[i]
 		if cp.op == "paint" {
 			// A paint adds no geometry, so the grid has nothing of it to keep.
@@ -1370,7 +1379,7 @@ func SculptThinDiagnostics(file string, data []byte, f *SculptField) []diag.Diag
 			Fix:      sf.thinFix(setRes, cp, t),
 		})
 	}
-	return out
+	return out, nil
 }
 
 // gridOf is the field whose grid samples primitive i, the main solid's or, for a member of a separate group, its shell's, with the key that sets that grid's resolution.

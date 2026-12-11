@@ -1,8 +1,8 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -13,8 +13,8 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
-	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
@@ -125,32 +125,35 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&previewShape, "preview-shape", "", "draw the -preview with the shape `name` from the file's shapes at full weight; the file still writes every shape at weight 0")
 	fs.StringVar(&pose, "pose", "", "apply the pose `name` from the file's poses, which replaces the pos and rot of the frames it lists")
 	fs.IntVar(&resolution, "resolution", 0, "override voxel grid `resolution` along the longest axis (12-1024; 0 uses file value or 48)")
-	fs.IntVar(&smoothIters, "smooth", def.smooth, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
+	fs.IntVar(&smoothIters, "smooth", def.Smooth, "post-extraction Taubin smoothing iterations `N` (0-50) of the main surface; a separate group's shells take the group's smooth")
 	fs.Float64Var(&decimate, "decimate", 0, "optional QEM decimation target triangle `ratio` in (0, 1), instead of the file's triangles (excludes -target-tris)")
 	fs.IntVar(&targetTris, "target-tris", 0, "optional QEM decimation target triangle count `N`, overriding the file's triangles (excludes -decimate)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the sculpted mesh")
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", def.colorTexture, "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ)")
-	fs.StringVar(&normalMap, "normal-map", def.normalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
-	fs.StringVar(&aoMap, "ao-map", def.aoMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
-	fs.StringVar(&ormMap, "orm-map", def.ormMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&colorTexture, "color-texture", def.ColorTexture, "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&normalMap, "normal-map", def.NormalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&aoMap, "ao-map", def.AOMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&ormMap, "orm-map", def.ORMMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
-	fs.Float64Var(&aoStrength, "ao-strength", def.aoStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
+	fs.Float64Var(&aoStrength, "ao-strength", def.AOStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return usagef("sculpt takes one *.sculpt.yaml file, got %d arguments", len(args))
 		}
 		opts := sculptOptions{
-			resolution: resolution, smooth: smoothIters, decimate: decimate, targetTris: targetTris,
-			unwrapUV: unwrapUV, center: center, ground: ground, normalizeSize: normalizeSize,
-			colorTexture: colorTexture, normalMap: normalMap, aoMap: aoMap, ormMap: ormMap,
-			aoRadius: aoRadius, aoStrength: aoStrength, pose: pose, previewShape: previewShape,
-			vars: vars.sceneVars(),
+			Resolution: resolution, Smooth: smoothIters, Decimate: decimate, TargetTris: targetTris,
+			UnwrapUV: unwrapUV, Center: center, Ground: ground, NormalizeSize: normalizeSize,
+			ColorTexture: colorTexture, NormalMap: normalMap, AOMap: aoMap, ORMMap: ormMap,
+			AORadius: aoRadius, AOStrength: aoStrength, Pose: pose, PreviewShape: previewShape,
+			Vars: vars.sceneVars(),
 		}
-		if err := opts.validate(); err != nil {
+		if err := opts.Validate(); err != nil {
+			if ue, ok := errors.AsType[*author.UsageError](err); ok {
+				return usagef("%s", ue.Msg)
+			}
 			return err
 		}
 		switch previewBy {
@@ -192,7 +195,7 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
-		opts.format = format
+		opts.Format = format
 		if doc.Diagnostics, err = paletteLock(inPath); err != nil || diag.HasErrors(doc.Diagnostics) {
 			if err != nil {
 				return err
@@ -206,29 +209,19 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 		if b == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		sc, field, rep, paint, own := b.sc, b.field, b.rep, b.paint, b.own
+		sc, field, rep, paint, own := b.Scene, b.Field, b.Process, b.Paint, b.Own
 
 		var outBytes []byte
 		var sidecars []scene.MeshFile
 		switch format {
 		case "glb":
-			scene.NameMaterials(sc.Built, sc.MaterialNames)
-			if scene.NeedsFullGLBExport(sc.Built) {
-				// The same exporter as kiln export for skins and PBR maps; see scene.NeedsFullGLBExport.
-				if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
-					return err
-				}
-			} else {
-				var buf bytes.Buffer
-				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true}); err != nil {
-					return err
-				}
-				outBytes = buf.Bytes()
+			if outBytes, err = author.EncodeSculptGLB(sc); err != nil {
+				return err
 			}
 		default:
 			doc.Diagnostics = append(doc.Diagnostics, sculptFormatDrops(sc, field, format, paint)...)
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: b.name, MaterialNames: sculptMaterialNames(sc, paint)})
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: b.Name, MaterialNames: sculptMaterialNames(sc, paint)})
 			if err != nil {
 				return err
 			}
@@ -266,9 +259,9 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 						return err
 					}
 				}
-				if b.shapeIdx >= 0 {
+				if b.ShapeIdx >= 0 {
 					// The camera frames the mesh at rest, so previews of different shapes line up.
-					b.morphs.Apply(sc, b.shapeIdx, 1)
+					b.Morphs.Apply(sc, b.ShapeIdx, 1)
 					doc.PreviewShape = previewShape
 				}
 				aspect := float32(prevSz.W) / float32(prevSz.H)
@@ -452,17 +445,4 @@ func sculptFormatDrops(sc *scene.Scene, field *scene.SculptField, format string,
 		add(sc.Built.Drawables[0].Object, "the baked "+strings.Join(pbrMaps, " and ")+" map settings")
 	}
 	return out
-}
-
-// parseTextureSize validates the value v of a texture-size flag (-color-texture, -normal-map, -ao-map or -orm-map) and returns its size in texels, or 0 for auto and off.
-func parseTextureSize(name, v string) (int, error) {
-	switch v {
-	case "auto", "off":
-		return 0, nil
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil || !scene.IsValidBakeSize(n) {
-		return 0, usagef("%s must be auto, off or a power of two from 64 to %d, got %q", name, scene.MaxTextureSize, v)
-	}
-	return n, nil
 }

@@ -412,16 +412,29 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 			}
 		}
 		if opts.Budget.Active() {
-			// A CAD file ships with the UVs every build gives it, which the budget's UV and vertex counts see.
-			if kind == KindCAD {
+			budgetSc := sc
+			switch kind {
+			case KindCAD:
+				// A CAD file ships with the UVs every build gives it, which the budget's UV and vertex counts see.
 				if err := unwrapCAD(sc); err != nil {
 					res.Dependencies = env.tracker.list()
 					return res, err
 				}
+			case KindSculpt, KindAssembly:
+				// A sculpt or assembly ships as the .glb kiln sculpt or kiln assemble writes: decimated, baked and merged.
+				var bds []diag.Diagnostic
+				budgetSc, bds, err = shippedBudgetScene(env, kind, entryPath, scene.Vars{Params: opts.Params, Seed: opts.Seed}, ds)
+				if err != nil {
+					res.Dependencies = env.tracker.list()
+					return res, err
+				}
+				ds = bds
 			}
-			for _, d := range scene.CheckBudget(sc, opts.Budget) {
-				d.File = entryPath
-				ds = append(ds, d)
+			if budgetSc != nil {
+				for _, d := range scene.CheckBudget(budgetSc, opts.Budget) {
+					d.File = entryPath
+					ds = append(ds, d)
+				}
 			}
 		}
 		cds, cr := ColliderFindings(entryPath, sc, opts.ColliderTolerance)
