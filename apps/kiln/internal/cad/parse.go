@@ -50,15 +50,35 @@ type ParamDecl struct {
 
 // MaterialDecl is a named PBR material in a CAD document.
 type MaterialDecl struct {
-	Name              string
-	Color             string
-	Roughness         *float64
-	Metallic          *float64
-	Emissive          string
-	EmissiveIntensity *float64
-	Alpha             *float64
-	Transmission      *float64
-	Span              Span
+	Name               string
+	Color              string
+	Roughness          *float64
+	Metallic           *float64
+	Emissive           string
+	EmissiveIntensity  *float64
+	Alpha              *float64
+	Transmission       *float64
+	Clearcoat          *float64
+	ClearcoatRoughness *float64
+	Sheen              *SheenDecl
+	Subsurface         *SubsurfaceDecl
+	Span               Span
+}
+
+// SheenDecl is a material's sheen block, the grazing-angle glow of cloth, felt and feathers.
+type SheenDecl struct {
+	Color     string
+	Strength  *float64
+	Roughness *float64
+	Span      Span
+}
+
+// SubsurfaceDecl is a material's subsurface block, the light skin, wax and leaves scatter under their surface; Radius is in the file's units.
+type SubsurfaceDecl struct {
+	Amount *float64
+	Color  string
+	Radius *float64
+	Span   Span
 }
 
 // TemplateDecl is a reusable parameterized part group macro.
@@ -815,7 +835,7 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadMaterialObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface")
 			continue
 		}
 		switch key {
@@ -869,9 +889,88 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 					m.Transmission = &v
 				}
 			}
+		case "clearcoat":
+			m.Clearcoat = p.parseUnit(vn, kf, "clearcoat")
+		case "clearcoatRoughness":
+			m.ClearcoatRoughness = p.parseUnit(vn, kf, "clearcoatRoughness")
+		case "sheen":
+			m.Sheen = p.parseSheen(vn, kf)
+		case "subsurface":
+			m.Subsurface = p.parseSubsurface(vn, kf)
 		}
 	}
 	return m, true
+}
+
+// parseUnit parses a number in [0, 1], reporting one outside it; it returns nil on any error.
+func (p *yamlParser) parseUnit(n *yaml.Node, field, name string) *float64 {
+	v, ok := p.parseFloat(n, field)
+	if !ok {
+		return nil
+	}
+	if v < 0 || v > 1 {
+		p.schemaErr(n, field, fmt.Sprintf("%s must be in [0, 1], got %g", name, v), "")
+		return nil
+	}
+	return &v
+}
+
+func (p *yamlParser) parseSheen(n *yaml.Node, field string) *SheenDecl {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "sheen must be a mapping {color, strength, roughness}", "")
+		return nil
+	}
+	sh := &SheenDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadSheenObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown sheen key %q", key), "allowed keys: color, strength, roughness")
+			continue
+		}
+		switch key {
+		case "color":
+			sh.Color, _ = p.parseString(vn, kf)
+		case "strength":
+			sh.Strength = p.parseUnit(vn, kf, "sheen strength")
+		case "roughness":
+			sh.Roughness = p.parseUnit(vn, kf, "sheen roughness")
+		}
+	}
+	return sh
+}
+
+func (p *yamlParser) parseSubsurface(n *yaml.Node, field string) *SubsurfaceDecl {
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "subsurface must be a mapping {amount, color, radius}", "")
+		return nil
+	}
+	ss := &SubsurfaceDecl{Span: Span{Line: n.Line, Col: n.Column}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadSubsurfaceObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown subsurface key %q", key), "allowed keys: amount, color, radius")
+			continue
+		}
+		switch key {
+		case "amount":
+			ss.Amount = p.parseUnit(vn, kf, "subsurface amount")
+		case "color":
+			ss.Color, _ = p.parseString(vn, kf)
+		case "radius":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 {
+					p.schemaErr(vn, kf, fmt.Sprintf("subsurface radius must be >= 0, got %g", v), "")
+				} else {
+					ss.Radius = &v
+				}
+			}
+		}
+	}
+	return ss
 }
 
 func (p *yamlParser) parseTemplates(n *yaml.Node, field string) []TemplateDecl {

@@ -132,7 +132,6 @@ var meshSkipFix = map[string]string{
 	"ktx2_texture":     "convert the texture to PNG or JPEG, which the .glb output embeds",
 	"lod":              "the output keeps LOD 0 only; write a LOD chain with -lods",
 	"animation_events": "animate a node or morph weight in the clip; glTF keeps events only on an animation with channels",
-	"clearcoat":        "NSGo Game does not write KHR_materials_clearcoat yet: set clearcoat again with a material file on the scene object that draws the .glb",
 }
 
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -519,17 +518,20 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
-				for _, sk := range scene.GLBMaterialDrops(sc.Built) {
-					warnDropped(sk.Target, sk.Kind+" ("+sk.Detail+")", meshSkipFix[sk.Kind])
-				}
+				var out []byte
+				var report scenemodel.ExportReport
 				if len(modelAnims) > 0 || scene.NeedsFullGLBExport(sc.Built) {
 					// The same exporter as kiln export for skins, PBR maps and the models' clips, whose channels hold local transforms a flattened file has no nodes for; see scene.NeedsFullGLBExport.
-					return scene.EncodeGLBFull(sc.Built, modelAnims)
-				}
-				var buf bytes.Buffer
-				var report scenemodel.ExportReport
-				if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true, Report: &report}); err != nil {
-					return nil, err
+					var err error
+					if out, report, err = scene.ExportGLB(sc.Built, modelAnims); err != nil {
+						return nil, err
+					}
+				} else {
+					var buf bytes.Buffer
+					if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true, Report: &report}); err != nil {
+						return nil, err
+					}
+					out, report.Skipped = buf.Bytes(), scene.ExportedSkips(report.Skipped)
 				}
 				for _, sk := range report.Skipped {
 					if meshSceneObjectKinds[sk.Kind] {
@@ -539,9 +541,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					if sk.Detail != "" {
 						what += " (" + sk.Detail + ")"
 					}
-					warnDropped(scene.ExportedMaterialName(sk.Target), what, meshSkipFix[sk.Kind])
+					warnDropped(sk.Target, what, meshSkipFix[sk.Kind])
 				}
-				return buf.Bytes(), nil
+				return out, nil
 			default:
 				for _, dr := range scene.MeshFormatDrops(sc.Built, format) {
 					warnDropped(dr.Object, dr.What, "write .glb to keep skins, vertex colours and every PBR map")

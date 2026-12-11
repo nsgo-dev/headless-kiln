@@ -318,11 +318,13 @@ func TestExportGLBKeepsModelMorphClips(t *testing.T) {
 	}
 }
 
-// TestExportGLBWarnsClearcoatDropped exports a scene whose material file sets clearcoat, which both renderers draw but NSGo Game's .glb exporter leaves out without reporting it, and expects one warning naming the object.
-func TestExportGLBWarnsClearcoatDropped(t *testing.T) {
+// TestExportGLBKeepsCoatSheenAndThinSubsurface exports material files with clearcoat, sheen and a thin subsurface, which the .glb keeps as KHR_materials_clearcoat, KHR_materials_sheen and KHR_materials_diffuse_transmission without a warning, and a solid subsurface, which it drops with one warning naming the material.
+func TestExportGLBKeepsCoatSheenAndThinSubsurface(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"paint.material.yaml": "type: material\nversion: 1\nname: Paint\nbaseColor: '#c02020'\nclearcoat: 0.8\nclearcoatRoughness: 0.1\n",
+		"felt.material.yaml":  "type: material\nversion: 1\nname: Felt\nbaseColor: '#f0f0f0'\nsheen: {color: '#ffffff', strength: 0.3, roughness: 0.6}\nsubsurface: {amount: 0.2, color: '#ff8866'}\n",
+		"wax.material.yaml":   "type: material\nversion: 1\nname: Wax\nbaseColor: '#f0e0c0'\nsubsurface: {amount: 0.5, radius: 0.05}\n",
 		"bike.scene.yaml": `version: 4
 name: Bike
 layers:
@@ -334,6 +336,11 @@ layers:
       - id: seat
         x: 2
         mesh: box
+        material: felt.material.yaml
+      - id: candle
+        x: 4
+        mesh: box
+        material: wax.material.yaml
 `,
 	}
 	for name, body := range files {
@@ -341,14 +348,24 @@ layers:
 			t.Fatal(err)
 		}
 	}
-	res, _ := exportGLB(t, dir, "bike.glb", filepath.Join(dir, "bike.scene.yaml"))
+	res, gdoc := exportGLB(t, dir, "bike.glb", filepath.Join(dir, "bike.scene.yaml"))
 	var drops []diag.Diagnostic
 	for _, d := range res.Diagnostics {
-		if d.Code == diag.CodeExportAttributeDropped && strings.Contains(d.Message, "clearcoat") {
+		if d.Code == diag.CodeExportAttributeDropped && strings.Contains(d.Message, "material property") {
 			drops = append(drops, d)
 		}
 	}
-	if len(drops) != 1 || drops[0].Severity != diag.Warning || drops[0].Object != "frame" || drops[0].Fix == "" {
-		t.Errorf("clearcoat drops = %+v, want one warning on frame with a fix", drops)
+	if len(drops) != 1 || drops[0].Severity != diag.Warning || !strings.Contains(drops[0].Message, "subsurface") || drops[0].Object != "wax.material.yaml" {
+		t.Errorf("material drops = %+v, want one subsurface warning on wax.material.yaml", drops)
+	}
+	byName := map[string]gltf.Material{}
+	for _, m := range gdoc.Materials {
+		byName[m.Name] = m
+	}
+	if m := byName["paint.material.yaml"]; m.Clearcoat == nil || m.Clearcoat.Factor != 0.8 {
+		t.Errorf("paint clearcoat = %+v, want factor 0.8", m.Clearcoat)
+	}
+	if m := byName["felt.material.yaml"]; m.Sheen == nil || m.Sheen.RoughnessFactor != 0.6 || m.DiffuseTransmission == nil || m.DiffuseTransmission.Factor != 0.2 {
+		t.Errorf("felt sheen = %+v, diffuse transmission = %+v, want roughness 0.6 and factor 0.2", m.Sheen, m.DiffuseTransmission)
 	}
 }

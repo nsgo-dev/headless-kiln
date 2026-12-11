@@ -1,15 +1,20 @@
 package scene
 
 import (
+	"fmt"
 	"math"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// compileSculptMaterialLook validates the alpha, sidedness, unlit and emissive keys of material m and sets them on mat. field gives the path of one of m's keys.
+// compileSculptMaterialLook validates the alpha, sidedness, unlit, emissive, clearcoat, sheen and subsurface keys of material m and sets them on mat. field gives the path of one of m's keys.
 func compileSculptMaterialLook(field func(key string) string, m *SculptMaterial, mat *scenemodel.Material) error {
 	if m.Alpha != nil {
 		a, err := sculptUnit(field("alpha"), m.Alpha, 1)
@@ -46,7 +51,77 @@ func compileSculptMaterialLook(field func(key string) string, m *SculptMaterial,
 			return sculptFieldErr(field("emissiveStrength"), "is too large, got %v", strength)
 		}
 	}
+	var err error
+	if mat.Clearcoat, err = sculptUnit(field("clearcoat"), m.Clearcoat, 0); err != nil {
+		return err
+	}
+	if mat.ClearcoatRoughness, err = sculptUnit(field("clearcoatRoughness"), m.ClearcoatRoughness, 0); err != nil {
+		return err
+	}
+	if sh := m.Sheen; sh != nil {
+		c := math3d.Vec4{X: 1, Y: 1, Z: 1}
+		if strings.TrimSpace(sh.Color) != "" {
+			if c, err = parseSculptColor(loaderr.Join(field("sheen"), "color"), sh.Color); err != nil {
+				return err
+			}
+		}
+		strength, err := sculptUnit(loaderr.Join(field("sheen"), "strength"), sh.Strength, 1)
+		if err != nil {
+			return err
+		}
+		rough, err := sculptUnit(loaderr.Join(field("sheen"), "roughness"), sh.Roughness, resource.DefaultSheenRoughness)
+		if err != nil {
+			return err
+		}
+		mat.Sheen = render3d.SheenFeature{Color: [3]float32{c.X * strength, c.Y * strength, c.Z * strength}, Roughness: rough}
+	}
+	if ss := m.Subsurface; ss != nil {
+		amount := ss.Amount
+		if mat.Subsurface.Amount, err = sculptUnit(loaderr.Join(field("subsurface"), "amount"), &amount, 0); err != nil {
+			return err
+		}
+		if err := checkFinite(loaderr.Join(field("subsurface"), "radius"), ss.Radius); err != nil {
+			return err
+		}
+		if ss.Radius < 0 {
+			return sculptFieldErr(loaderr.Join(field("subsurface"), "radius"), "must be non-negative, got %v", ss.Radius)
+		}
+		mat.Subsurface.Radius = float32(ss.Radius)
+		c := math3d.Vec4{X: 1, Y: 1, Z: 1}
+		if strings.TrimSpace(ss.Color) != "" {
+			if c, err = parseSculptColor(loaderr.Join(field("subsurface"), "color"), ss.Color); err != nil {
+				return err
+			}
+		}
+		mat.Subsurface.Color = [3]float32{c.X, c.Y, c.Z}
+	}
 	return nil
+}
+
+// SculptMaterialDiagnostics warns, with export-attribute-dropped on the key's line, about every material of f whose subsurface has a radius above 0: NSGo Game writes only a thin subsurface to the .glb a sculpt builds and renders from, so the solid one is lost.
+func SculptMaterialDiagnostics(file string, data []byte, f *SculptField) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	// materials[0] is the document's own material, which takes no subsurface.
+	for i := 1; i < len(f.materials); i++ {
+		ss := f.materials[i].mat.Subsurface
+		if ss.Amount <= 0 || ss.Radius <= 0 {
+			continue
+		}
+		field := loaderr.Path("materials", i-1, "subsurface", "radius")
+		line, col := sculptFindField(data, field)
+		out = append(out, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageBuild,
+			File:     file,
+			Line:     line,
+			Column:   col,
+			Field:    field,
+			Message:  fmt.Sprintf("material %q: subsurface with a radius above 0 is dropped from the .glb the sculpt builds, which keeps only a thin subsurface (radius 0), so it renders without it", f.materials[i].name),
+			Fix:      "remove radius for thin scattering, or set subsurface in a material file on the scene object that draws the .glb",
+		})
+	}
+	return out
 }
 
 // withAlpha is c with the alpha of the material whose base colour is m: painting and baking replace a part's base colour with white or a shared colour, and the material's opacity must survive that.

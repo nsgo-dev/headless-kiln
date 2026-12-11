@@ -340,6 +340,14 @@ func TestSculptMaterialErrors(t *testing.T) {
 		{"empty material name", func(d *SculptDoc) { d.Materials[0].Name = " " }, "materials[0].name"},
 		{"bad material colour", func(d *SculptDoc) { d.Materials[0].Color = "#12345" }, "materials[0].color"},
 		{"material roughness", func(d *SculptDoc) { d.Materials[1].Roughness = &two }, "materials[1].roughness"},
+		{"clearcoat", func(d *SculptDoc) { d.Materials[1].Clearcoat = &two }, "materials[1].clearcoat"},
+		{"clearcoat roughness", func(d *SculptDoc) { d.Materials[1].ClearcoatRoughness = &two }, "materials[1].clearcoatRoughness"},
+		{"sheen colour", func(d *SculptDoc) { d.Materials[0].Sheen = &SculptSheen{Color: "white"} }, "materials[0].sheen.color"},
+		{"sheen strength", func(d *SculptDoc) { d.Materials[0].Sheen = &SculptSheen{Strength: &two} }, "materials[0].sheen.strength"},
+		{"sheen roughness", func(d *SculptDoc) { d.Materials[0].Sheen = &SculptSheen{Roughness: &two} }, "materials[0].sheen.roughness"},
+		{"subsurface amount", func(d *SculptDoc) { d.Materials[0].Subsurface = &SculptSubsurface{Amount: 2} }, "materials[0].subsurface.amount"},
+		{"subsurface radius", func(d *SculptDoc) { d.Materials[0].Subsurface = &SculptSubsurface{Amount: 0.2, Radius: -1} }, "materials[0].subsurface.radius"},
+		{"subsurface colour", func(d *SculptDoc) { d.Materials[0].Subsurface = &SculptSubsurface{Amount: 0.2, Color: "#12"} }, "materials[0].subsurface.color"},
 		{"bad primitive colour", func(d *SculptDoc) { d.Primitives[2].Color = "red" }, "primitives[2].color"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

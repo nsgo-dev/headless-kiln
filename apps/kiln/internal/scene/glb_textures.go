@@ -300,7 +300,7 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	return packGLB(jb, nb), changes, skips, nil
 }
 
-// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, so a glb whose writer kept clearcoat is resized correctly; NSGo Game's exporter, which writes every glb kiln mesh and kiln export hand this, does not write clearcoat yet.
+// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, so a glb whose writer kept clearcoat is resized correctly.
 func glbImageRoles(doc map[string]json.RawMessage, n int) []string {
 	roles := make([]string, n)
 	var textures []struct {

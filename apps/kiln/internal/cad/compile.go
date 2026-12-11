@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -1205,6 +1206,54 @@ func (c *compiler) compileMaterial(md MaterialDecl) (CompiledMaterial, bool) {
 	}
 	if md.Transmission != nil && *md.Transmission > 0 {
 		mat.Transmission = float32(*md.Transmission)
+	}
+	if md.Clearcoat != nil {
+		mat.Clearcoat = float32(*md.Clearcoat)
+	}
+	if md.ClearcoatRoughness != nil {
+		mat.ClearcoatRoughness = float32(*md.ClearcoatRoughness)
+	}
+	if sh := md.Sheen; sh != nil {
+		// As a material file's sheen: the colour times the strength, white, 1 and resource.DefaultSheenRoughness when left out.
+		col := math3d.Vec4{X: 1, Y: 1, Z: 1}
+		if strings.TrimSpace(sh.Color) != "" {
+			var err error
+			if col, err = parseHexColorLinear(sh.Color); err != nil {
+				c.err(diag.CodeSchema, sh.Span, "materials."+md.Name+".sheen.color", md.Name, err.Error(), "use #rrggbb")
+				return CompiledMaterial{}, false
+			}
+		}
+		strength, rough := float32(1), resource.DefaultSheenRoughness
+		if sh.Strength != nil {
+			strength = float32(*sh.Strength)
+		}
+		if sh.Roughness != nil {
+			rough = float32(*sh.Roughness)
+		}
+		mat.Sheen = render3d.SheenFeature{Color: [3]float32{col.X * strength, col.Y * strength, col.Z * strength}, Roughness: rough}
+	}
+	if ss := md.Subsurface; ss != nil {
+		col := math3d.Vec4{X: 1, Y: 1, Z: 1}
+		if strings.TrimSpace(ss.Color) != "" {
+			var err error
+			if col, err = parseHexColorLinear(ss.Color); err != nil {
+				c.err(diag.CodeSchema, ss.Span, "materials."+md.Name+".subsurface.color", md.Name, err.Error(), "use #rrggbb")
+				return CompiledMaterial{}, false
+			}
+		}
+		mat.Subsurface.Color = [3]float32{col.X, col.Y, col.Z}
+		if ss.Amount != nil {
+			mat.Subsurface.Amount = float32(*ss.Amount)
+		}
+		if ss.Radius != nil && *ss.Radius > 0 {
+			us, _ := UnitScale(c.doc.Units)
+			mat.Subsurface.Radius = float32(*ss.Radius * us)
+			if mat.Subsurface.Amount > 0 {
+				c.warn(diag.CodeExportAttributeDropped, ss.Span, "materials."+md.Name+".subsurface.radius", md.Name,
+					fmt.Sprintf("material %q: subsurface with a radius above 0 is dropped from the .glb this file builds, which keeps only a thin subsurface (radius 0), so the parts render without it", md.Name),
+					"remove radius for thin scattering, or set subsurface in a material file on the scene object that draws the .glb")
+			}
+		}
 	}
 	return CompiledMaterial{Name: md.Name, Material: mat}, true
 }
