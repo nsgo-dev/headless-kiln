@@ -28,10 +28,11 @@ type AutoRigOptions struct {
 	Chains []string
 }
 
-// AutoRigChain is one secondary chain AutoRig added, for a spring track to swing from its root joint to its tip joint.
+// AutoRigChain is one secondary chain AutoRig added, for a spring track to swing from its root joint to its tip joint. Helper is a skirt chain's root's parent, a joint under Hips at the root's place that no spring turns, which kiln clip keys to make the skirt follow the thighs.
 type AutoRigChain struct {
 	Kind   string   `json:"kind"`
 	Joints []string `json:"joints"`
+	Helper string   `json:"helper,omitempty"`
 }
 
 // AutoRigBone is one joint AutoRig added, in the output's frame.
@@ -263,7 +264,10 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	names = names[:0]
 	for _, ch := range fit.Chains {
 		names = append(names, ch.Joints...)
-		rep.Chains = append(rep.Chains, AutoRigChain{Kind: ch.Kind, Joints: ch.Joints})
+		if ch.Helper != "" {
+			names = append(names, ch.Helper)
+		}
+		rep.Chains = append(rep.Chains, AutoRigChain{Kind: ch.Kind, Joints: ch.Joints, Helper: ch.Helper})
 	}
 	if err := clash(names); err != nil {
 		return rep, err

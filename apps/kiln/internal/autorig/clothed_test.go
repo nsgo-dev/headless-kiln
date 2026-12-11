@@ -277,6 +277,50 @@ func TestHumanoidClothedLegRaise(t *testing.T) {
 	}
 }
 
+// TestHumanoidChainsKeepThighCloth raises the layered humanoid's left knee 70 degrees with no chain or helper keyed, as a clip without baked springs plays it: the cloth the fit without chains weights to the raised thigh, the petticoat resting on it, follows the thigh as far with skirt chains as without them, within 5 mm on average, so adding chains makes such a clip no worse. Weighting all of the skirt's cloth to the chains left that cloth with Hips and the chains, 8.5 mm short of where the thigh carries it on average.
+func TestHumanoidChainsKeepThighCloth(t *testing.T) {
+	m := loadOBJ(t, layeredOBJ)
+	piece := meshPieces(m)
+	body := piece[slices.IndexFunc(m.Positions, func(p [3]float64) bool { return p[1] > 1.55 })]
+	raise := map[string][3][3]float64{"LeftUpperLeg": rot(0, -1.2)}
+	var posed [2][][3]float64
+	var onThigh []int
+	for i, chains := range [][]string{nil, {ChainSkirt}} {
+		r, err := Humanoid(m, Options{Chains: chains})
+		if err != nil {
+			t.Fatal(err)
+		}
+		posed[i] = pose(m, r, raise)
+		if i > 0 {
+			continue
+		}
+		thigh := uint16(slices.IndexFunc(r.Bones, func(b Bone) bool { return b.Name == "LeftUpperLeg" }))
+		for v, in := range r.Influences {
+			if piece[v] == body {
+				continue
+			}
+			for k := range 4 {
+				if in.Joints[k] == thigh && in.Weights[k] >= 0.3 {
+					onThigh = append(onThigh, v)
+				}
+			}
+		}
+	}
+	if len(onThigh) < 20 {
+		t.Fatalf("%d cloth vertices weighted to the thigh", len(onThigh))
+	}
+	var moved, apart float64
+	for _, v := range onThigh {
+		moved += length(sub(posed[0][v], m.Positions[v]))
+		apart += length(sub(posed[1][v], posed[0][v]))
+	}
+	moved /= float64(len(onThigh))
+	apart /= float64(len(onThigh))
+	if moved < 0.02 || apart > 0.005 {
+		t.Errorf("%d cloth vertices on the raised thigh move %.4f m without chains and %.4f m from there with them, want under 0.005", len(onThigh), moved, apart)
+	}
+}
+
 // TestHumanoidClothedHeadTurn turns the head 35 degrees: the face, from the chin up, turns rigidly with the head, so it does not shear.
 func TestHumanoidClothedHeadTurn(t *testing.T) {
 	m, r := fitClothed(t)
@@ -302,7 +346,7 @@ func TestHumanoidClothedHeadTurn(t *testing.T) {
 	}
 }
 
-// TestHumanoidChains fits hair and skirt chains: eight skirt chains under Hips and five hair chains under Head, each a root, middle and tip joint going down, every joint of them weighted (the coarse fixture has few vertices halfway down its hair), and the skirt and the hanging hair taken by them.
+// TestHumanoidChains fits hair and skirt chains: eight skirt chains, each under a helper joint under Hips, and five hair chains under Head, each a root, middle and tip joint going down, every joint of them weighted (the coarse fixture has few vertices halfway down its hair), and the skirt and the hanging hair taken by them.
 func TestHumanoidChains(t *testing.T) {
 	m, plain := fitClothed(t)
 	if len(plain.Chains) != 0 || len(plain.Bones) != len(HumanoidBones) {
@@ -319,7 +363,7 @@ func TestHumanoidChains(t *testing.T) {
 	if count[ChainSkirt] != 8 || count[ChainHair] != 5 {
 		t.Fatalf("chains %v, want 8 skirt and 5 hair", count)
 	}
-	if want := len(HumanoidBones) + 3*13; len(r.Bones) != want {
+	if want := len(HumanoidBones) + 3*13 + 8; len(r.Bones) != want {
 		t.Fatalf("%d bones, want %d", len(r.Bones), want)
 	}
 	index := map[string]int{}
@@ -335,8 +379,18 @@ func TestHumanoidChains(t *testing.T) {
 	for _, c := range r.Chains {
 		root := r.Bones[index[c.Joints[0]]]
 		want := map[string]string{ChainSkirt: "Hips", ChainHair: "Head"}[c.Kind]
-		if r.Bones[root.Parent].Name != want {
-			t.Errorf("%s hangs from %s, want %s", c.Joints[0], r.Bones[root.Parent].Name, want)
+		parent := r.Bones[root.Parent]
+		if c.Kind == ChainSkirt {
+			// A skirt chain hangs from its helper, at the root's place under Hips, which takes the skirt's top.
+			if parent.Name != c.Helper || c.Helper != strings.TrimSuffix(c.Joints[0], "_0")+"_root" || parent.Head != root.Head || weighted[root.Parent] <= 0 {
+				t.Errorf("%s hangs from %s at %v (weight %.2f), want its helper %q at %v", c.Joints[0], parent.Name, parent.Head, weighted[root.Parent], c.Helper, root.Head)
+			}
+			parent = r.Bones[parent.Parent]
+		} else if c.Helper != "" {
+			t.Errorf("hair chain %v has helper %q", c.Joints, c.Helper)
+		}
+		if parent.Name != want {
+			t.Errorf("%s hangs from %s, want %s", c.Joints[0], parent.Name, want)
 		}
 		for q, j := range c.Joints {
 			b := r.Bones[index[j]]
