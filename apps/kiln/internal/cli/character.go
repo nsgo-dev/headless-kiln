@@ -21,7 +21,7 @@ import (
 var characterCommand = &command{
 	name:    "character",
 	args:    "<file.character.yaml>",
-	summary: "Turn a *.character.yaml into a game character: generate its turnaround and 3D model, optionally rig it, import it into a scene and render a turntable, skipping each step whose output exists",
+	summary: "Turn a *.character.yaml into a game character: generate its turnaround and 3D model, optionally rig it, import it into a scene and render a turntable, skipping each step whose output is current",
 	define:  defineCharacter,
 }
 
@@ -37,7 +37,7 @@ const (
 // characterStep is one step's line in the -json manifest.
 type characterStep struct {
 	Name string `json:"name"`
-	// State is ran, skipped (its output exists), planned (-dry-run) or failed.
+	// State is ran, skipped (its output is current or kept), planned (-dry-run) or failed.
 	State   string   `json:"state"`
 	Outputs []string `json:"outputs,omitempty"`
 	Note    string   `json:"note,omitempty"`
@@ -57,7 +57,7 @@ type characterResult struct {
 
 func defineCharacter(a *app, fs *flag.FlagSet) func(args []string) error {
 	o := &genOpts{pbr: true, format: "GLB"}
-	var rig, mp4 bool
+	var rig, mp4, redo bool
 	var frames int
 	var tsize size
 	tsize = size{W: 540, H: 720}
@@ -72,8 +72,9 @@ func defineCharacter(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&o.views, "views", "", "comma-separated `views` to draw, overriding the character's views")
 	fs.DurationVar(&o.poll, "poll", 10*time.Second, "how often to poll the model job (`duration`)")
 	fs.DurationVar(&o.timeout, "timeout", time.Hour, "give up after this `duration`; a rerun resumes a submitted model job")
-	fs.BoolVar(&o.dryRun, "dry-run", false, "print the plan and the requests it would send, without sending them")
-	fs.BoolVar(&o.force, "force", false, "redo every step, paying again for the views and the model")
+	fs.BoolVar(&o.dryRun, "dry-run", false, "print the plan and the requests it would send, without sending them or reading a key")
+	fs.BoolVar(&redo, "force", false, "redo every step, taking the views and the model from the cache when their requests are unchanged")
+	fs.BoolVar(&o.force, "regenerate", false, "redo every step and pay again for the views and the model, ignoring the cache")
 	fs.BoolVar(&o.asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if !isCharacterFile(args) {
@@ -103,26 +104,35 @@ func defineCharacter(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Dir = dir
 		ctx, cancel := context.WithTimeout(context.Background(), o.timeout)
 		defer cancel()
-		p := &characterRun{a: a, o: o, c: c, doc: doc, dir: dir, name: name, rig: rig, mp4: mp4, frames: frames, size: tsize, device: d}
+		p := &characterRun{a: a, o: o, c: c, doc: doc, dir: dir, name: name, rig: rig, mp4: mp4, redo: redo || o.force, frames: frames, size: tsize, device: d}
 		return p.run(ctx)
 	}
 }
 
 // characterRun is one kiln character run.
 type characterRun struct {
-	a              *app
-	o              *genOpts
-	c              *gen.Character
-	doc            *characterResult
-	dir, name      string
-	rig, mp4       bool
+	a         *app
+	o         *genOpts
+	c         *gen.Character
+	doc       *characterResult
+	dir, name string
+	rig, mp4  bool
+	// redo ignores existing outputs; o.force, from -regenerate, also makes the runner ignore the cache.
+	redo           bool
 	frames         int
 	size           size
 	device         string
 	viewsDir       string
 	model, rigged  string
 	scene, turnDir string
+	// inputs is the steps file: the inputs each local step last ran from.
+	inputs map[string]string
+	// planned is set once a -dry-run step is planned, since the steps after it then cannot know their inputs.
+	planned bool
 }
+
+// stepsFile, in the output dir, records the inputs of the local steps (rig, scene and turntable), so a rerun redoes a step when its model, scene or settings changed and keeps it otherwise.
+const stepsFile = "steps.json"
 
 func (p *characterRun) run(ctx context.Context) error {
 	a, o, doc := p.a, p.o, p.doc
@@ -136,6 +146,10 @@ func (p *characterRun) run(ctx context.Context) error {
 		return err
 	}
 	r, _ := a.genRunner(o, "")
+	p.inputs = map[string]string{}
+	if data, err := os.ReadFile(filepath.Join(p.dir, stepsFile)); err == nil {
+		_ = json.Unmarshal(data, &p.inputs)
+	}
 	steps := []struct {
 		name string
 		do   func() (characterStep, error)
@@ -166,6 +180,7 @@ func (p *characterRun) run(ctx context.Context) error {
 		}
 		doc.Steps = append(doc.Steps, st)
 		p.report(st)
+		p.planned = p.planned || st.State == "planned"
 	}
 	doc.DryRun = o.dryRun
 	a.printWarnings(doc.Warnings, o.asJSON)
@@ -200,9 +215,9 @@ func allExist(paths ...string) bool {
 	return true
 }
 
-// skip says whether a step whose outputs are paths can be skipped, and fills its line when so.
+// skip says whether the views can be skipped, and fills their line when so.
 func (p *characterRun) skip(st *characterStep, paths ...string) bool {
-	if p.o.force || !allExist(paths...) {
+	if p.redo || !allExist(paths...) {
 		return false
 	}
 	st.State, st.Outputs, st.Note = "skipped", paths, "output exists; -force redoes it"
@@ -219,9 +234,7 @@ func (p *characterRun) views(ctx context.Context, r *gen.Runner, t *gen.Turnarou
 	}
 	if p.skip(&st, paths...) {
 		// Say when the character changed since the views were drawn, since skipping keeps the old ones.
-		reqs := t.Requests(nil)
-		oc, _ := r.OpenAI(false)
-		if key := gen.ImageKey(oc.Endpoint(reqs[0]), reqs[0]); !gen.Current(paths[0], key) {
+		if !gen.Current(paths[0], r.ImageRequestKey(t.Requests(nil)[0])) {
 			p.doc.Warnings = append(p.doc.Warnings, paths[0]+" was not drawn from this character's current prompt; -force draws the views again")
 		}
 		return st, nil
@@ -232,28 +245,42 @@ func (p *characterRun) views(ctx context.Context, r *gen.Runner, t *gen.Turnarou
 		return st, nil
 	}
 	outs, err := r.Turnaround(ctx, t, p.viewsDir)
+	reused := true
 	for _, v := range outs {
 		st.Outputs = append(st.Outputs, v.Path)
+		reused = reused && v.State == gen.StateReused
 	}
 	if err != nil {
 		return st, err
 	}
 	st.State = "ran"
+	if reused {
+		st.State, st.Note = "skipped", "outputs are current"
+	}
 	return st, nil
 }
 
+// mesh makes the model, or keeps it when it is the current views' result or a model kiln gen did not make from these views' request (placed or edited by hand); a model generated from other views or settings is made again.
 func (p *characterRun) mesh(ctx context.Context, r *gen.Runner) (characterStep, error) {
 	var st characterStep
-	if p.skip(&st, p.model) {
-		return st, nil
-	}
-	if p.o.dryRun && !allExist(gen.ViewPath(p.viewsDir, "front")) {
+	if p.o.dryRun && (p.planned || !allExist(gen.ViewPath(p.viewsDir, "front"))) {
 		st.State, st.Outputs, st.Note = "planned", []string{p.model}, "image-to-3D job from views/front.png once it is drawn"
 		return st, nil
 	}
 	s, warnings, err := p.a.meshSpecOf(p.viewsDir, p.o, r, p.c)
 	if err != nil {
 		return st, err
+	}
+	key := r.MeshRequestKey(s)
+	if !p.o.force && gen.Current(p.model, key) {
+		st.State, st.Outputs, st.Note = "skipped", []string{p.model}, "output is current"
+		return st, nil
+	}
+	if !p.redo && allExist(p.model) {
+		if prov, err := gen.ReadProvenance(p.model); err == nil && (prov == nil || prov.RequestKey == key) {
+			st.State, st.Outputs, st.Note = "skipped", []string{p.model}, "kept: it was not generated by this request or was edited; -force replaces it"
+			return st, nil
+		}
 	}
 	p.doc.Warnings = append(p.doc.Warnings, warnings...)
 	if p.o.dryRun {
@@ -274,6 +301,43 @@ func (p *characterRun) mesh(ctx context.Context, r *gen.Runner) (characterStep, 
 	}
 	st.State, st.Outputs, st.Note = "ran", []string{p.model}, res.State
 	return st, nil
+}
+
+// inputsOf fingerprints a local step's settings and the content of the files it reads; it is empty while one of the files is missing.
+func inputsOf(settings []string, files ...string) string {
+	parts := slices.Clone(settings)
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return ""
+		}
+		parts = append(parts, filepath.ToSlash(f)+"="+gen.SHA256Hex(data))
+	}
+	return gen.RequestKey(parts)
+}
+
+// local decides a local step: skipped when its outputs exist and it last ran from the same inputs, planned on -dry-run, else run by do, whose inputs are then recorded.
+func (p *characterRun) local(step, inputs, note string, outputs []string, do func() error) (characterStep, error) {
+	st := characterStep{Note: note}
+	if !p.redo && !p.planned && inputs != "" && p.inputs[step] == inputs && allExist(outputs...) {
+		st.State, st.Outputs = "skipped", outputs
+		st.Note = strings.TrimPrefix(note+"; inputs unchanged", "; ")
+		return st, nil
+	}
+	if p.o.dryRun {
+		st.State, st.Outputs = "planned", outputs
+		return st, nil
+	}
+	if err := do(); err != nil {
+		return st, err
+	}
+	st.State, st.Outputs = "ran", outputs
+	p.inputs[step] = inputs
+	data, err := json.MarshalIndent(p.inputs, "", "  ")
+	if err != nil {
+		return st, err
+	}
+	return st, os.WriteFile(filepath.Join(p.dir, stepsFile), append(data, '\n'), 0o644)
 }
 
 // runSub is run, reached through a variable because the command table that run looks in holds kiln character itself.
@@ -313,62 +377,38 @@ func (p *characterRun) sceneModel() string {
 }
 
 func (p *characterRun) rigStep() (characterStep, error) {
-	var st characterStep
-	if p.skip(&st, p.rigged) {
-		return st, nil
-	}
-	if p.o.dryRun {
-		st.State, st.Outputs = "planned", []string{p.rigged}
-		return st, nil
-	}
-	if err := p.sub("rig", p.model, "-o", p.rigged); err != nil {
-		return st, err
-	}
-	st.State, st.Outputs = "ran", []string{p.rigged}
-	return st, nil
+	return p.local(stepRig, inputsOf(nil, p.model), "", []string{p.rigged}, func() error {
+		return p.sub("rig", p.model, "-o", p.rigged)
+	})
 }
 
 func (p *characterRun) sceneStep() (characterStep, error) {
-	var st characterStep
-	if p.skip(&st, p.scene) {
-		return st, nil
-	}
+	height := strconv.FormatFloat(p.c.Height, 'g', -1, 64)
+	note := ""
 	if p.o.dryRun {
-		st.State, st.Outputs, st.Note = "planned", []string{p.scene}, "standard studio scene, scaled to "+strconv.FormatFloat(p.c.Height, 'g', -1, 64)+" m"
-		return st, nil
+		note = "standard studio scene, scaled to " + height + " m"
 	}
-	if err := p.sub("import", p.sceneModel(), "-o", p.scene, "-normalize-size", strconv.FormatFloat(p.c.Height, 'g', -1, 64)); err != nil {
-		return st, err
-	}
-	st.State, st.Outputs = "ran", []string{p.scene}
-	return st, nil
+	return p.local(stepScene, inputsOf([]string{"height=" + height}, p.sceneModel()), note, []string{p.scene}, func() error {
+		return p.sub("import", p.sceneModel(), "-o", p.scene, "-normalize-size", height)
+	})
 }
 
 func (p *characterRun) turntable() (characterStep, error) {
-	var st characterStep
 	lookPath := p.a.lookPath
 	if lookPath == nil {
 		lookPath = exec.LookPath
 	}
 	anim := filepath.Join(p.turnDir, "anim.gif")
-	flagAnim := "-gif"
+	flagAnim, note := "-gif", ""
 	if _, err := lookPath("ffmpeg"); p.mp4 && err == nil {
 		anim, flagAnim = filepath.Join(p.turnDir, "anim.mp4"), "-mp4"
 	} else if p.mp4 {
-		st.Note = "ffmpeg is not on PATH, so the turntable is a GIF"
-	}
-	if p.skip(&st, anim) {
-		return st, nil
-	}
-	if p.o.dryRun {
-		st.State, st.Outputs = "planned", []string{anim}
-		return st, nil
+		note = "ffmpeg is not on PATH, so the turntable is a GIF"
 	}
 	// Orbit the character alone: kiln import's ground plane would otherwise set the framing.
 	target := sanitizeFilePart(strings.TrimSuffix(filepath.Base(p.sceneModel()), filepath.Ext(p.sceneModel())))
-	if err := p.sub("turntable", p.scene, "-o", p.turnDir, "-target", target, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-device", p.device); err != nil {
-		return st, err
-	}
-	st.State, st.Outputs = "ran", []string{anim, filepath.Join(p.turnDir, "contact.png")}
-	return st, nil
+	settings := []string{flagAnim, "frames=" + strconv.Itoa(p.frames), "size=" + p.size.String(), "target=" + target}
+	return p.local(stepTurntable, inputsOf(settings, p.scene, p.sceneModel()), note, []string{anim, filepath.Join(p.turnDir, "contact.png")}, func() error {
+		return p.sub("turntable", p.scene, "-o", p.turnDir, "-target", target, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-device", p.device)
+	})
 }

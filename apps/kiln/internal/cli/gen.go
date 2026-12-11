@@ -154,6 +154,7 @@ func (a *app) genRunner(o *genOpts, provider string) (*gen.Runner, *assetsEnv) {
 		Client:       a.genClient,
 		Cache:        a.genCache,
 		Force:        o.force,
+		DryRun:       o.dryRun,
 		PollInterval: o.poll,
 		Now:          a.clock,
 		Log:          func(format string, args ...any) { fmt.Fprintf(a.stderr, "kiln gen: "+format+"\n", args...) },
@@ -417,6 +418,9 @@ func (a *app) meshSpecOf(input string, o *genOpts, r *gen.Runner, c *gen.Charact
 		}
 	}
 	s.Model = firstNonEmpty(s.Model, gen.LookupProvider(gen.Hunyuan).DefaultModel)
+	if c != nil && s.FaceCount == 0 && s.Model != "hy-3d-express" {
+		s.FaceCount = gen.DefaultCharFaces
+	}
 	s.Views = views
 	var skipped []string
 	for _, v := range dirViews {

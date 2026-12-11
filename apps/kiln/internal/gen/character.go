@@ -70,6 +70,9 @@ const (
 	defaultMeshFormat = "GLB"
 )
 
+// DefaultCharFaces keeps a character within a hero game budget that rigging and real-time rendering handle, where Hunyuan's own default is several hundred thousand faces.
+const DefaultCharFaces = 100000
+
 var yamlLine = regexp.MustCompile(`^line (\d+): (.*)$`)
 
 // ParseCharacter decodes a *.character.yaml strictly, fills its defaults and checks it.
@@ -153,7 +156,7 @@ func ParseCharacter(file string, data []byte) (*Character, []diag.Diagnostic) {
 		bad("mesh.model", "use "+strings.Join(HunyuanModels, ", "), "unknown mesh model %q", c.Mesh.Model)
 	}
 	if c.Mesh.Faces != 0 && (c.Mesh.Faces < 3000 || c.Mesh.Faces > 1500000) {
-		bad("mesh.faces", "give 3000-1500000, or leave it out for the provider's default", "faces %d is outside 3000-1500000", c.Mesh.Faces)
+		bad("mesh.faces", "give 3000-1500000, or leave it out for 100000", "faces %d is outside 3000-1500000", c.Mesh.Faces)
 	}
 	if len(ds) > 0 {
 		diag.Sort(ds)
@@ -251,7 +254,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterImage.size":    {Default: DefaultImageSize, Doc: "WxH or auto"},
 			"CharacterImage.quality": {Default: DefaultQuality, Doc: "low, medium, high or auto"},
 			"CharacterMesh.model":    {Default: "hy-3d-3.1", Enum: HunyuanModels},
-			"CharacterMesh.faces":    {Doc: "3000-1500000; provider default when absent"},
+			"CharacterMesh.faces":    {Doc: "3000-1500000; 100000 when absent, the provider's default for hy-3d-express"},
 			"CharacterMesh.pbr":      {Default: "true", Doc: "PBR materials"},
 		},
 	})
