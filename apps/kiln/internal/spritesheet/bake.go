@@ -581,7 +581,7 @@ func Bake(o Options) (*Result, error) {
 			for i := first; i < len(at.Frames); i++ {
 				if f := &at.Frames[i]; f.FlipX {
 					src := at.Frames[f.source]
-					f.PivotX, f.Source = round4(1-src.PivotX), src.Name
+					f.PivotX, f.PivotY, f.Source = src.PivotX, src.PivotY, src.Name
 				}
 			}
 		}

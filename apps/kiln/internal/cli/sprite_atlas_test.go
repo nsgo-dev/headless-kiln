@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -9,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/math2d"
 	"github.com/nsgo-dev/game/pkg/sprite"
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -186,7 +190,7 @@ func TestSpriteSubjects(t *testing.T) {
 	}
 }
 
-// TestSpritePointsMirror bakes the walking character with -points, -hitboxes and -mirror: sprite.LoadAtlas gives every frame its named points, as the kiln atlas lists them, and the hitbox as a shape; each mirrored frame reuses the pixels of the one it mirrors with its pivot mirrored, and the sheet holds only the rendered directions.
+// TestSpritePointsMirror bakes the walking character with -points, -hitboxes and -mirror: sprite.LoadAtlas gives every frame its named points, as the kiln atlas lists them, and the hitbox as a shape; each mirrored frame reuses the pixels and pivot of the one it mirrors with FlipX, so a sprite of it draws the subject's ground anchor at its position and the pivot mirrored in the frame, and the sheet holds only the rendered directions.
 func TestSpritePointsMirror(t *testing.T) {
 	dir, sc, charDir := newCharacter(t)
 	args := []string{sc, "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-loop", "-dirs", "8", "-size", "24x24", "-points", "head,arm_r", "-hitboxes", "head", "-mirror"}
@@ -229,12 +233,47 @@ func TestSpritePointsMirror(t *testing.T) {
 			continue
 		}
 		src := a.Frames[f.Source]
-		if !strings.Contains("NE E SE", f.Direction) || g.X != src.X || g.Y != src.Y || math.Abs(float64(g.PivotX+src.PivotX-g.Width)) > 1e-3 {
+		if !strings.Contains("NE E SE", f.Direction) || !g.FlipX || g.X != src.X || g.Y != src.Y || g.PivotX != src.PivotX || g.PivotY != src.PivotY {
 			t.Errorf("mirrored %s: %+v, source %s %+v", f.Name, g, f.Source, src)
+		}
+		// Drawn mirrored, the stored anchor lands on the sprite's position and the stored right edge on the drawn frame's left, so the drawn pivot is the source's mirrored.
+		tf := sprite.NewSprite(g).Transform()
+		anchor := tf.TransformPoint(math2d.Vec2{X: src.PivotX, Y: src.PivotY})
+		left := tf.TransformPoint(math2d.Vec2{X: g.Width, Y: src.PivotY})
+		if math.Abs(float64(anchor.X)) > 1e-3 || math.Abs(float64(anchor.Y)) > 1e-3 || math.Abs(float64(-left.X-(g.Width-src.PivotX))) > 1e-3 {
+			t.Errorf("mirrored %s draws its anchor at %v and its left edge at %v, source pivot (%v, %v) of %v", f.Name, anchor, left, src.PivotX, src.PivotY, g.Width)
 		}
 	}
 	if code, _, stderr := runCapture(t, "sprite", sc, "-dirs", "4", "-start-angle", "10", "-mirror"); code != ExitUsage || !strings.Contains(stderr, "-mirror") {
 		t.Errorf("-mirror off the front: exit %d, stderr %s", code, stderr)
+	}
+}
+
+// TestSpriteMirroredPivotLoads encodes a TexturePacker atlas whose mirrored frame carries its source's off-centre pivot, as -mirror writes it, and loads it with sprite.LoadAtlas: a sprite of the mirrored frame draws the anchor at its position and the pivot mirrored in the frame, once.
+func TestSpriteMirroredPivotLoads(t *testing.T) {
+	a := &spritesheet.Atlas{Width: 16, Height: 8, CellWidth: 16, CellHeight: 8, Frames: []spritesheet.Frame{
+		{Name: "W", W: 16, H: 8, PivotX: 0.25, PivotY: 1},
+		{Name: "E", W: 16, H: 8, PivotX: 0.25, PivotY: 1, FlipX: true, Source: "W"},
+	}}
+	data, err := spritesheet.Encode(a, spritesheet.FormatTexturePacker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sheet bytes.Buffer
+	if err := png.Encode(&sheet, image.NewNRGBA(image.Rect(0, 0, 16, 8))); err != nil {
+		t.Fatal(err)
+	}
+	e := loadAtlas(t, sheet.Bytes(), data).Frames["E"]
+	if !e.FlipX || e.PivotX != 4 || e.PivotY != 8 {
+		t.Fatalf("E = %+v, want FlipX with the source's pivot (4, 8)", e)
+	}
+	tf := sprite.NewSprite(e).Transform()
+	if anchor := tf.TransformPoint(math2d.Vec2{X: 4, Y: 8}); anchor != (math2d.Vec2{}) {
+		t.Errorf("stored anchor draws at %v, want the sprite's position", anchor)
+	}
+	// The stored right edge draws at the frame's left, 16 - 4 = 12 points left of the anchor.
+	if left := tf.TransformPoint(math2d.Vec2{X: 16, Y: 8}); left != (math2d.Vec2{X: -12}) {
+		t.Errorf("stored right edge draws at %v, want (-12, 0)", left)
 	}
 }
 
@@ -260,8 +299,8 @@ func TestSpriteMirrorMatchesRender(t *testing.T) {
 		}
 		mirrored++
 		r := byName[h.Name]
-		if math.Abs(h.PivotX-r.PivotX) > 1.0/32 {
-			t.Errorf("%s pivot %v, rendered %v", h.Name, h.PivotX, r.PivotX)
+		if math.Abs(1-h.PivotX-r.PivotX) > 1.0/32 {
+			t.Errorf("%s pivot %v mirrored, rendered %v", h.Name, h.PivotX, r.PivotX)
 		}
 		diff, opaque := 0, 0
 		for y := range 32 {
