@@ -1319,6 +1319,20 @@ The mesh is built once, from the sculpt as written; the shapes never change its 
 - `kiln mesh` keeps a model's morph targets: `-decimate`, `-target-tris`, `-subdivide`, `-unwrap-uv` and every `-lods` level give each new vertex the offsets of the closest point of the surface they were measured on, and `-normalize-size`, `-center` and `-ground` scale them with the mesh. `-repair`, `-mirror`, `-smooth`, `-taper`, `-twist` and `-bend` would move vertices away from that surface, so they are refused on a part with targets (`mesh-modifier-unsupported`).
 - A shape without a name or named twice, one that changes nothing, names a frame or primitive the sculpt lacks, changes a paint primitive or a key the primitive's shape does not read, and a change the sculpt cannot compile (named as the shape's) are each an error on the line at fault.
 
+#### Preset face shapes
+
+`kiln mesh -add-shapes visemes,arkit` adds the standard lip-sync and face-capture sets to a head, sculpted or imported, so a runtime that drives those names finds them: `visemes` the 15 Oculus visemes (`viseme_sil`, `viseme_PP` ... `viseme_U`) and `arkit` ARKit's 52 blend shapes (`eyeBlinkLeft` ... `tongueOut`), Left being the face's own left.
+
+```sh
+kiln mesh head.glb -add-shapes visemes,arkit -o out/head-face.glb -json
+```
+
+The model must stand Y up and face +Z or -Z. kiln slices it to find the head (above the neck, when there is one), takes the side whose profile has a nose as the front, the chin where that profile falls back toward the neck and the lips at the profile's notch below the nose, and places eyes and brows by a head's usual proportions. `-json` reports them under `face`, with `measured` listing the landmarks read off the surface rather than placed by proportion. Each ARKit shape moves soft regions around those landmarks by a fixed share of the face's height, `jawOpen` turns everything below the lips about a hinge below the ears, and each viseme is a mix of ARKit shapes; `viseme_sil`, the rest pose, moves nothing.
+
+- The shapes are approximations to start a face rig from, not a finished one: check them at full weight against the landmarks before shipping, and expect an artist pass on a hero face. A blink presses the region above the lid line down instead of sliding a lid over the eye, the eye-look shapes shift the eye's surface (a separate eyeball mesh is moved, not turned), and `tongueOut` only pushes the lower lip, since a head rarely has a tongue to move. A head without a mouth opening stretches over `jawOpen` rather than parting its lips.
+- Landmarks that miss, on a stylized head without a nose or a model lying down, misplace every shape; turn the model upright first, and read `face` to see where kiln put them.
+- The `.glb` stores each target for every vertex of a mesh it moves, so the 67 shapes on a 10,000-vertex head add about 16 MB; decimate first, or add only the set you use.
+
 A scene sets a weight with `morphWeights` on the object, and a cutscene keys it as `morph.<name>`:
 
 <!-- kiln: face.scene.yaml -->
@@ -1755,6 +1769,7 @@ kiln assemble hero.assembly.yaml -o out/hero.glb -scene out/hero.scene.yaml -jso
 - `parts:` lists ordered entries with `id`, one source (`sculpt`, `cad`, or `model`), optional `pos`, `rot` (Euler radians), `scale`, `material`, `bakePBR`, `texSize`, `params` (a `cad` or `sculpt` part's param values, so one bolt file can be placed at two lengths; see [Params, seeds and variants](#params-seeds-and-variants)), and `attachTo` to parent hard-surface CAD or model parts directly under a skeleton bone or node introduced by an earlier part.
 - A `sculpt` part is built as `kiln sculpt` builds the file, to its `triangles` budget with its baked maps, skin and shapes, so the assembly needs no prebuilt `.glb`. Its `build` mapping sets `kiln sculpt`'s flags of the same names (`resolution`, `smooth`, `decimate`, `targetTris`, `colorTexture`, `normalMap`, `aoMap`, `ormMap`, `aoRadius`, `aoStrength`, `pose`); `bakePBR` bakes every map at `texSize`, and a procedural `material` replaces the sculpt's own maps. `examples/goblin` builds its body this way.
 - Identical materials are written once across the whole `.glb`, under the name the first part using one gives it: a CAD or sculpt material keeps the name its file declares, with a `.001` suffix when another file declares a different material under the same name. Each `cad` part is drawn as one mesh on its part node with one primitive per material, so a part costs one draw call per material rather than one per sub-part; a sub-part keeps its own node when it moves, carries a skin, morph targets or children, or a later part attaches to it, and `mergeByMaterial: false` keeps every sub-part node, for scenes that animate or pick them.
+- `shapes` adds morph targets to a part in its own coordinates before it joins the assembly: an entry `preset: visemes` or `preset: arkit` generates that set on the part's face as [`kiln mesh -add-shapes`](#preset-face-shapes) does, and an entry with a `name` and `regions` is one target moving every point within each region's `radius` of its `center` by its `move`, in full at the centre and fading smoothly to nothing at the radius, regions adding where they overlap. A sculpt part's own shapes come first.
 - `-scene` writes a standard NSGo Game `version: 4` `*.scene.yaml` referencing the exported `.glb` so the hybrid asset loads directly in `kiln check`, `kiln render`, `pkg/kiln`, and NSGo Game without forking the scene format.
 
 ## Reference comparison

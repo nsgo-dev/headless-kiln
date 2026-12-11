@@ -8,6 +8,7 @@ import (
 	"math"
 	pathpkg "path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -80,6 +81,22 @@ type AssemblyPart struct {
 	Params map[string]float64 `yaml:"params,omitempty"`
 	// Build sets how a sculpt part is built, as kiln sculpt's flags of the same names do.
 	Build *AssemblyBuild `yaml:"build,omitempty"`
+	// Shapes adds morph targets to the part, in its own coordinates, before it joins the assembly.
+	Shapes []AssemblyShape `yaml:"shapes,omitempty"`
+}
+
+// AssemblyShape is one entry of a part's shapes: a preset set generated on the part's face (AddFaceShapes), or a named morph target moving soft regions of the part.
+type AssemblyShape struct {
+	Preset  string                `yaml:"preset,omitempty"`
+	Name    string                `yaml:"name,omitempty"`
+	Regions []AssemblyShapeRegion `yaml:"regions,omitempty"`
+}
+
+// AssemblyShapeRegion moves every point of the part within radius of center by move, in full at the centre and fading smoothly to nothing at the radius.
+type AssemblyShapeRegion struct {
+	Center [3]float64 `yaml:"center"`
+	Radius float64    `yaml:"radius"`
+	Move   [3]float64 `yaml:"move"`
 }
 
 // AssemblyBuild is a sculpt part's kiln sculpt build settings; an unset one keeps kiln sculpt's default.
@@ -281,6 +298,9 @@ func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Di
 				addErr(fmt.Sprintf("parts[%d] (%s): conformTo target %q must reference an earlier part id", i, id, ct), "declare the reference part before this part")
 			}
 		}
+		for _, msg := range assemblyShapeProblems(p.Shapes) {
+			addErr(fmt.Sprintf("parts[%d] (%s): %s", i, id, msg), "give each shape preset: visemes or arkit, or a unique name: with regions: of center, radius > 0 and move")
+		}
 		if ts := strings.TrimSpace(p.TransferSkinFrom); ts != "" {
 			if ts == id || !seenIDs[ts] {
 				addErr(fmt.Sprintf("parts[%d] (%s): transferSkinFrom target %q must reference an earlier part id", i, id, ts), "declare the rigged source part before this part")
@@ -296,6 +316,89 @@ func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Di
 		return nil, ds
 	}
 	return &doc, nil
+}
+
+// assemblyShapeProblems lists what is wrong with a part's shapes, each beginning with the key it is about.
+func assemblyShapeProblems(shapes []AssemblyShape) []string {
+	var out []string
+	names := map[string]bool{}
+	presets := map[string]bool{}
+	finite := func(v ...float64) bool {
+		for _, x := range v {
+			if math.IsNaN(x) || math.IsInf(x, 0) {
+				return false
+			}
+		}
+		return true
+	}
+	for j, sh := range shapes {
+		key := fmt.Sprintf("shapes[%d]", j)
+		switch {
+		case sh.Preset != "" && (sh.Name != "" || len(sh.Regions) > 0):
+			out = append(out, key+": set preset, or name and regions, not both")
+		case sh.Preset != "":
+			if !slices.Contains(FaceShapeSets, sh.Preset) {
+				out = append(out, fmt.Sprintf("%s.preset must be %s, got %q", key, strings.Join(FaceShapeSets, " or "), sh.Preset))
+			} else if presets[sh.Preset] {
+				out = append(out, fmt.Sprintf("%s.preset %q is given twice", key, sh.Preset))
+			}
+			presets[sh.Preset] = true
+		default:
+			if !morphNameRE.MatchString(sh.Name) {
+				out = append(out, fmt.Sprintf("%s.name must be letters, digits, _, . and -, got %q", key, sh.Name))
+			} else if names[sh.Name] {
+				out = append(out, fmt.Sprintf("%s.name %q is given twice", key, sh.Name))
+			}
+			names[sh.Name] = true
+			if len(sh.Regions) == 0 {
+				out = append(out, key+".regions must list at least one region")
+			}
+			for k, r := range sh.Regions {
+				if !finite(r.Radius) || r.Radius <= 0 {
+					out = append(out, fmt.Sprintf("%s.regions[%d].radius must be positive, got %v", key, k, r.Radius))
+				}
+				if !finite(r.Center[:]...) || !finite(r.Move[:]...) {
+					out = append(out, fmt.Sprintf("%s.regions[%d]: center and move must be finite", key, k))
+				}
+			}
+		}
+	}
+	for _, set := range []struct {
+		preset string
+		names  []string
+	}{{"visemes", VisemeShapeNames}, {"arkit", ARKitShapeNames}} {
+		if !presets[set.preset] {
+			continue
+		}
+		for _, n := range set.names {
+			if names[n] {
+				out = append(out, fmt.Sprintf("shapes: %q is also a name the %s preset adds", n, set.preset))
+			}
+		}
+	}
+	return out
+}
+
+var morphNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// ApplyAssemblyShapes adds a part's shapes to its built scene, in order, in the part's own coordinates.
+func ApplyAssemblyShapes(b *scenemodel.Built, shapes []AssemblyShape) error {
+	for _, sh := range shapes {
+		if sh.Preset != "" {
+			if _, _, err := AddFaceShapes(b, []string{sh.Preset}); err != nil {
+				return fmt.Errorf("shape preset %s: %w", sh.Preset, err)
+			}
+			continue
+		}
+		regions := make([]ShapeRegion, len(sh.Regions))
+		for i, r := range sh.Regions {
+			regions[i] = ShapeRegion{Center: r.Center, Radius: r.Radius, Move: r.Move}
+		}
+		if _, err := AddShapeDeltas(b, []ShapeDelta{{Name: sh.Name, Delta: RegionShapeDelta(regions)}}, false); err != nil {
+			return fmt.Errorf("shape %s: %w", sh.Name, err)
+		}
+	}
+	return nil
 }
 
 // problems lists what is wrong with the build settings, each beginning with the key it is about.
@@ -495,6 +598,9 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 	for _, lp := range parts {
 		if lp.Scene == nil || lp.Scene.Built == nil {
 			return nil, nil, fmt.Errorf("assembly part %q has no built scene", lp.Spec.ID)
+		}
+		if err := ApplyAssemblyShapes(lp.Scene.Built, lp.Spec.Shapes); err != nil {
+			return nil, nil, fmt.Errorf("assembly part %q: %w", lp.Spec.ID, err)
 		}
 		parent := root
 		if lp.Spec.AttachTo != "" {

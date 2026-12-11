@@ -57,8 +57,10 @@ type meshResult struct {
 	// ImportSidecar is the NSGo Game import sidecar written beside a .glb LOD chain.
 	ImportSidecar string           `json:"importSidecar,omitempty"`
 	Collision     *collisionReport `json:"collision,omitempty"`
-	// Shapes are the morph targets -add-shape added.
+	// Shapes are the morph targets -add-shape and -add-shapes added.
 	Shapes []scene.AddedShape `json:"shapes,omitempty"`
+	// Face is where -add-shapes found the face it generated its shapes on.
+	Face *scene.FaceLandmarks `json:"face,omitempty"`
 }
 
 // shapeFlag is the repeatable -add-shape name=file flag, in the order given.
@@ -139,6 +141,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		clipMode      string
 		collisionStr  string
 		addShapes     shapeFlag
+		presetsStr    string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -163,8 +166,16 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
+	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
+		var presets []string
+		if strings.TrimSpace(presetsStr) != "" {
+			var err error
+			if presets, err = scene.ParseFaceShapeSets(presetsStr); err != nil {
+				return usagef("-add-shapes: %v", err)
+			}
+		}
 		if clipMode != "keep" && clipMode != "drop" {
 			return usagef("-model-clips must be keep or drop, got %q", clipMode)
 		}
@@ -292,6 +303,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(addShapes) > 0 && format != "glb" {
 			return usagef("-add-shape needs a .glb output, which alone carries morph targets")
 		}
+		if len(presets) > 0 && format != "glb" {
+			return usagef("-add-shapes needs a .glb output, which alone carries morph targets")
+		}
 
 		modelInput := isMeshModel(inPath)
 		if modelInput && strings.TrimSpace(onlyStr) != "" {
@@ -343,6 +357,14 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return usagef("-add-shape %s=%s: %v", src.name, src.path, err)
 			}
 			doc.Shapes = append(doc.Shapes, added)
+		}
+		if len(presets) > 0 {
+			added, face, err := scene.AddFaceShapes(sc.Built, presets)
+			if err != nil {
+				return usagef("-add-shapes %s: %v", strings.Join(presets, ","), err)
+			}
+			doc.Shapes = append(doc.Shapes, added...)
+			doc.Face = face
 		}
 
 		// The models' clips key their nodes' local transforms, which -center, -ground and -normalize-size bake into the vertices, so those leave the clips out.
