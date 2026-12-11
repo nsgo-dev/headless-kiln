@@ -773,6 +773,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		if format == "glb" && inExt == ".glb" {
+			// A rigged model's springs name its joints, which the modifiers keep.
+			if src, rerr := os.ReadFile(inPath); rerr == nil {
+				carried, _, cerr := scene.CarryGLBSpringBones(src, outBytes)
+				if cerr != nil {
+					warnDropped(stem, "VRMC_springBone ("+cerr.Error()+")", "rig the output again with kiln rig -chains")
+				} else {
+					outBytes = carried
+				}
+			}
+		}
 		if diag.HasErrors(doc.Diagnostics) {
 			diag.Sort(doc.Diagnostics)
 			return a.finish(asJSON, &doc, &doc.result)

@@ -278,6 +278,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		return out, nil
 	}
 	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit)
+	if template == TemplateHumanoid {
+		smoothShoulders(g, m, out.Bones, out.Influences)
+	}
 	if c := fit.clothing; c != nil {
 		chainBones, chains := c.chainBones(out.Bones)
 		base := len(out.Bones)
@@ -286,4 +289,30 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		c.apply(g, g.solid, m, out.Bones, base, out.Influences)
 	}
 	return out, nil
+}
+
+// shoulderReach is how far, in voxels, smoothShoulders blends a shoulder's vertices with those near them.
+const shoulderReach = 3
+
+// smoothShoulders blends the weights of every vertex on a clavicle with those of the other such vertices near it, joined to it or not. A puffed sleeve or a jacket over the shoulder is several layers of cloth whose vertices the voxel binding splits between the chest, the clavicle and the upper arm along steps of the voxel grid, and one layer can fall to a bone its neighbour a millimetre away does not: when the arm lifts, as kiln vrm's T-pose does, those layers pull apart, tearing holes in the sleeve.
+func smoothShoulders(g *grid, m Mesh, bones []Bone, infl []Influence) {
+	arm := map[uint16]bool{}
+	for i, b := range bones {
+		switch b.Name {
+		case "LeftShoulder", "RightShoulder":
+			arm[uint16(i)] = true
+		}
+	}
+	set := make([]bool, len(infl))
+	any := false
+	for v, in := range infl {
+		for k := range 4 {
+			if in.Weights[k] > 0 && arm[in.Joints[k]] {
+				set[v], any = true, true
+			}
+		}
+	}
+	if any {
+		spatialSmooth(m, infl, set, shoulderReach*g.h, 3)
+	}
 }

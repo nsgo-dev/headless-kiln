@@ -169,6 +169,9 @@ const (
 	CodeRigFitFailed          = "rig-fit-failed"
 	CodeRigLandmarkEstimated  = "rig-landmark-estimated"
 	CodeRigOrientationSuspect = "rig-orientation-suspect"
+	CodeVRMUnsupported        = "vrm-unsupported"
+	CodeVRMPoseTorn           = "vrm-pose-torn"
+	CodeVRMNotTPose           = "vrm-not-t-pose"
 
 	// sculpt
 	CodeSculptColorTextureSkipped = "sculpt-color-texture-skipped"

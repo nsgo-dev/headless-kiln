@@ -1,0 +1,248 @@
+package cli
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// glbDocJSON returns the JSON chunk of the binary glTF at path.
+func glbDocJSON(t *testing.T, path string) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) < 20 {
+		t.Fatalf("%s is not a binary glTF", path)
+	}
+	n := binary.LittleEndian.Uint32(data[12:16])
+	var doc map[string]any
+	if err := json.Unmarshal(data[20:20+n], &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// loadSprings reads the file at path with NSGo Game's glTF loader and builds its VRMC_springBone springs, as a game would.
+func loadSprings(t *testing.T, path string) *anim3d.SpringBones {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("load %s: %v", path, err)
+	}
+	sb, err := anim3d.SpringBonesFromGLTF(doc)
+	if err != nil {
+		t.Fatalf("spring bones of %s: %v", path, err)
+	}
+	return sb
+}
+
+func gltfNodeWorld(t *testing.T, doc *gltf.Document, name string) math3d.Vec3 {
+	t.Helper()
+	for _, n := range doc.Nodes {
+		if n.Name == name {
+			return n.WorldMatrix.TransformPoint(math3d.Vec3{})
+		}
+	}
+	t.Fatalf("no node %s", name)
+	return math3d.Vec3{}
+}
+
+// TestRigSpringBones rigs the clothed figure with chains: the output carries one VRMC_springBone spring per chain, which NSGo Game loads, its hair kept out of the head and chest and its skirt out of the legs, and no joint that swings starts inside a collider; kiln mesh keeps the springs when it rewrites the model.
+func TestRigSpringBones(t *testing.T) {
+	dir := t.TempDir()
+	out, rr := rigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
+	sb := rr.SpringBones
+	if sb == nil || len(sb.Springs) != len(rr.Chains) {
+		t.Fatalf("springs %+v for %d chains", sb, len(rr.Chains))
+	}
+	groups := map[string]bool{}
+	for _, g := range sb.Groups {
+		groups[g.Name] = len(g.Colliders) > 0
+	}
+	if !groups["Head"] || !groups["Legs"] {
+		t.Errorf("collider groups %+v, want Head and Legs", sb.Groups)
+	}
+	for _, s := range sb.Springs {
+		if len(s.Joints) != 3 || len(s.Groups) == 0 || !(s.Stiffness > 0) || !(s.HitRadius > 0) {
+			t.Errorf("spring %+v", s)
+		}
+	}
+	doc := glbDocJSON(t, out)
+	if used, _ := doc["extensionsUsed"].([]any); !slices.Contains(used, any("VRMC_springBone")) {
+		t.Errorf("extensionsUsed %v lacks VRMC_springBone", used)
+	}
+	loadSprings(t, out)
+
+	// The joints below each root start outside every collider of their spring.
+	data, _ := os.ReadFile(out)
+	gdoc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range sb.Springs {
+		for _, j := range s.Joints[1:] {
+			p := gltfNodeWorld(t, gdoc, j)
+			for _, gi := range s.Groups {
+				for _, ci := range sb.Groups[gi].Colliders {
+					c := sb.Colliders[ci]
+					jw := gltfNodeWorld(t, gdoc, c.Joint)
+					a := jw.Add(math3d.Vec3{X: float32(c.Offset[0]), Y: float32(c.Offset[1]), Z: float32(c.Offset[2])})
+					b := a
+					if c.Capsule {
+						b = jw.Add(math3d.Vec3{X: float32(c.Tail[0]), Y: float32(c.Tail[1]), Z: float32(c.Tail[2])})
+					}
+					ab := b.Sub(a)
+					tt := float32(0)
+					if l := ab.Dot(ab); l > 0 {
+						tt = min(max(p.Sub(a).Dot(ab)/l, 0), 1)
+					}
+					if d := float64(p.Sub(a.Add(ab.Scale(tt))).Len()); d < c.Radius+s.HitRadius-1e-4 {
+						t.Errorf("%s starts %.4f m from %s's collider of radius %.4f", j, d, c.Joint, c.Radius)
+					}
+				}
+			}
+		}
+	}
+
+	moved := filepath.Join(dir, "moved.glb")
+	code, st, stderr := runCapture(t, "mesh", out, "-center", "-o", moved, "-json")
+	if code != ExitOK {
+		t.Fatalf("mesh: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if loadSprings(t, moved) == nil || glbDocJSON(t, moved)["extensions"] == nil {
+		t.Error("kiln mesh drops the springs")
+	}
+}
+
+// TestVRM exports the clothed figure, rigged with chains and given ARKit and viseme shapes, as a VRM 1.0 avatar: every required human bone maps to the joint named for it, the preset expressions bind the shapes they fall back to, the springs and MToon materials are there, the arms stand level in a T-pose with the mesh following and few triangles torn, -pose rest warns that it keeps them off it, and NSGo Game loads the file and its springs.
+func TestVRM(t *testing.T) {
+	dir := t.TempDir()
+	rigged, _ := rigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
+	shaped := filepath.Join(dir, "shaped.glb")
+	if code, st, stderr := runCapture(t, "mesh", rigged, "-add-shapes", "arkit,visemes", "-o", shaped, "-json"); code != ExitOK {
+		t.Fatalf("mesh -add-shapes: exit %d\n%s\n%s", code, st, stderr)
+	}
+	out := filepath.Join(dir, "girl.vrm")
+	code, st, stderr := runCapture(t, "vrm", shaped, "-author", "Kiln tests", "-name", "Girl", "-o", out, "-json")
+	var vr vrmResult
+	decodeOne(t, st, &vr)
+	// The coarse fixture's armpits stretch a few of its large triangles past scene.TearStretch, which vrm reports; a torn sleeve stretches many more.
+	if code != ExitOK || len(vr.Diagnostics) > 1 || (len(vr.Diagnostics) == 1 && vr.Diagnostics[0].Code != diag.CodeVRMPoseTorn) || vr.Torn > 25 {
+		t.Fatalf("vrm: exit %d, %d triangles torn, diagnostics %+v\n%s", code, vr.Torn, vr.Diagnostics, stderr)
+	}
+	if !(vr.Turned > 20) {
+		t.Errorf("turned the arms %.1f degrees, want the A-pose raised", vr.Turned)
+	}
+	if got := vr.Expressions["blink"]; !slices.Equal(got, []string{"eyeBlinkLeft", "eyeBlinkRight"}) {
+		t.Errorf("blink binds %v", got)
+	}
+	if got := vr.Expressions["aa"]; !slices.Equal(got, []string{"viseme_aa"}) {
+		t.Errorf("aa binds %v", got)
+	}
+	doc := glbDocJSON(t, out)
+	exts := doc["extensions"].(map[string]any)
+	vrm := exts["VRMC_vrm"].(map[string]any)
+	if vrm["specVersion"] != "1.0" {
+		t.Errorf("specVersion %v", vrm["specVersion"])
+	}
+	meta := vrm["meta"].(map[string]any)
+	if meta["name"] != "Girl" || meta["licenseUrl"] != "https://vrm.dev/licenses/1.0/" || len(meta["authors"].([]any)) != 1 {
+		t.Errorf("meta %+v", meta)
+	}
+	bones := vrm["humanoid"].(map[string]any)["humanBones"].(map[string]any)
+	nodes := doc["nodes"].([]any)
+	for _, b := range []string{"hips", "spine", "chest", "neck", "head", "leftUpperArm", "leftLowerArm", "leftHand", "rightUpperArm", "rightLowerArm", "rightHand", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"} {
+		ref, ok := bones[b].(map[string]any)
+		if !ok {
+			t.Errorf("no human bone %s", b)
+			continue
+		}
+		name := nodes[int(ref["node"].(float64))].(map[string]any)["name"].(string)
+		if !strings.EqualFold(name, b) {
+			t.Errorf("%s maps to node %s", b, name)
+		}
+	}
+	preset := vrm["expressions"].(map[string]any)["preset"].(map[string]any)
+	for _, e := range []string{"blink", "blinkLeft", "blinkRight", "happy", "angry", "sad", "surprised", "aa", "ih", "ou", "ee", "oh", "lookLeft"} {
+		if _, ok := preset[e]; !ok {
+			t.Errorf("no preset expression %s", e)
+		}
+	}
+	if sbs := exts["VRMC_springBone"].(map[string]any)["springs"].([]any); len(sbs) != 13 {
+		t.Errorf("%d springs, want 13", len(sbs))
+	}
+	for i, m := range doc["materials"].([]any) {
+		mt, ok := m.(map[string]any)["extensions"].(map[string]any)["VRMC_materials_mtoon"].(map[string]any)
+		if !ok || mt["specVersion"] != "1.0" || mt["outlineWidthMode"] != "worldCoordinates" {
+			t.Errorf("material %d mtoon %+v", i, mt)
+		}
+	}
+	used := doc["extensionsUsed"].([]any)
+	for _, e := range []string{"VRMC_vrm", "VRMC_springBone", "VRMC_materials_mtoon"} {
+		if !slices.Contains(used, any(e)) {
+			t.Errorf("extensionsUsed %v lacks %s", used, e)
+		}
+	}
+
+	// T-pose: each upper and lower arm runs out along its side's X axis.
+	data, _ := os.ReadFile(out)
+	gdoc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("NSGo Game cannot load the VRM: %v", err)
+	}
+	for _, side := range []struct {
+		name string
+		x    float32
+	}{{"Left", 1}, {"Right", -1}} {
+		for _, seg := range [][2]string{{"UpperArm", "LowerArm"}, {"LowerArm", "Hand"}} {
+			d := gltfNodeWorld(t, gdoc, side.name+seg[1]).Sub(gltfNodeWorld(t, gdoc, side.name+seg[0])).Norm()
+			if d.X*side.x < 0.999 {
+				t.Errorf("%s%s points %+v, want along %gX", side.name, seg[0], d, side.x)
+			}
+		}
+	}
+	if _, err := anim3d.SpringBonesFromGLTF(gdoc); err != nil {
+		t.Error(err)
+	}
+	// The mesh follows the arms out: the T-posed model is wider than the A-posed one by most of an arm.
+	asGLB := filepath.Join(dir, "girl-vrm.glb")
+	if err := os.WriteFile(asGLB, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := scene.RestWorldBounds(loadRestScene(t, rigged).Built)
+	after, _ := scene.RestWorldBounds(loadRestScene(t, asGLB).Built)
+	if w0, w1 := before.Size().X, after.Size().X; !(w1 > w0*1.3) || math.Abs(float64(after.Size().Y-before.Size().Y)) > 0.05 {
+		t.Errorf("width %.3f -> %.3f, height %.3f -> %.3f: the mesh does not follow the arms", w0, w1, before.Size().Y, after.Size().Y)
+	}
+
+	// Keeping the A-pose warns that the rest pose is not the T-pose VRM requires.
+	code, st, stderr = runCapture(t, "vrm", shaped, "-author", "Kiln tests", "-pose", "rest", "-o", filepath.Join(dir, "a.vrm"), "-json")
+	var rest vrmResult
+	decodeOne(t, st, &rest)
+	if code != ExitOK || len(rest.Diagnostics) != 1 || rest.Diagnostics[0].Code != diag.CodeVRMNotTPose || rest.Turned != 0 {
+		t.Errorf("vrm -pose rest: exit %d, turned %.1f, diagnostics %+v\n%s", code, rest.Turned, rest.Diagnostics, stderr)
+	}
+
+	code, _, _ = runCapture(t, "vrm", shaped, "-o", filepath.Join(dir, "anon.vrm"))
+	if code != ExitUsage {
+		t.Errorf("vrm without -author: exit %d, want a usage error", code)
+	}
+}

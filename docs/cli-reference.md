@@ -809,7 +809,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-chains kinds` |  | add secondary bone kinds to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair\<n>\_0 to \_2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt\<n>\_0 to \_2 down a skirt or dress all round, under Hips), for spring tracks to swing |
+| `-chains kinds` |  | add secondary bone kinds to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair\<n>\_0 to \_2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt\<n>\_0 to \_2 down a skirt or dress all round, under Hips), for spring tracks to swing; the output carries them as VRMC\_springBone springs, kept out of the head, chest and legs by colliders |
 | `-front axis` | `+z` | axis the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable |
@@ -821,6 +821,29 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
+
+## kiln vrm
+
+Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose.
+
+```sh
+kiln vrm [flags] <rigged.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-author author` |  | an author of the avatar for its meta, repeatable; required |
+| `-avatar-permission who` | `onlyAuthor` | who may act as the avatar: who is onlyAuthor, onlySeparatelyLicensedPerson or everyone |
+| `-commercial use` | `personalNonProfit` | commercial use the avatar allows: use is personalNonProfit, personalProfit or corporation |
+| `-copyright text` |  | copyright text for the meta |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-modification rights` | `prohibited` | rights to modify it: prohibited, allowModification or allowModificationRedistribution |
+| `-name name` |  | the avatar's name in its meta (default the file's name) |
+| `-o file` |  | output file (.vrm) (default out/\<name>.vrm) |
+| `-other-license url` |  | url of a licence the avatar is also under, such as the terms of the service that generated it |
+| `-pose pose` | `t` | rest pose: t turns the arms out level and bakes that in, as VRM 1.0 asks of a humanoid; rest keeps the rig's own |
+| `-redistribute` |  | allow others to redistribute the avatar |
+| `-version version` |  | the avatar's version in its meta |
 
 ## kiln uv
 

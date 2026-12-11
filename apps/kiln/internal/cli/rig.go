@@ -34,6 +34,8 @@ type rigResult struct {
 	Preview  string `json:"preview,omitempty"`
 	Template string `json:"template"`
 	scene.AutoRigReport
+	// SpringBones are the chains' springs written into the output as VRMC_springBone.
+	SpringBones *scene.SpringBoneSet `json:"springBones,omitempty"`
 }
 
 // landmarkFlag is the repeatable -landmark name=x,y,z flag.
@@ -97,7 +99,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
 	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
-	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<n>_0 to _2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, under Hips), for spring tracks to swing")
+	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<n>_0 to _2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, under Hips), for spring tracks to swing; the output carries them as VRMC_springBone springs, kept out of the head, chest and legs by colliders")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
 	fs.Var(&prevSz, "size", "-preview size `WxH`")
@@ -216,6 +218,16 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			doc.Error = err.Error()
 			return a.finish(asJSON, &doc, &doc.result)
+		}
+		if len(rep.Chains) > 0 {
+			// The chains go into the file as VRMC_springBone, so later steps and NSGo Game's spring bones read them rather than fitting them again.
+			if doc.SpringBones, err = scene.HumanoidSprings(sc.Built); err == nil && doc.SpringBones != nil {
+				data, err = scene.AppendGLBSpringBones(data, doc.SpringBones)
+			}
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
 		}
 		if err := media.WriteFile(out, data); err != nil {
 			doc.Error = err.Error()

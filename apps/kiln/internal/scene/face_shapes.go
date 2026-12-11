@@ -11,7 +11,7 @@ import (
 )
 
 // FaceShapeSets are the preset sets AddFaceShapes generates, by name.
-var FaceShapeSets = []string{"visemes", "arkit"}
+var FaceShapeSets = []string{"visemes", "arkit", "vrm"}
 
 // VisemeShapeNames are the Oculus OVR Lipsync visemes under the viseme_ names Ready Player Me and most lip-sync runtimes read.
 var VisemeShapeNames = []string{
@@ -47,6 +47,8 @@ type FaceLandmarks struct {
 	HalfWidth float64    `json:"halfWidth"`
 	HalfDepth float64    `json:"halfDepth"`
 	Measured  []string   `json:"measured,omitempty"`
+	// Painted is where the vrm preset found the eyes and mouth painted on the face.
+	Painted *PaintedFace `json:"painted,omitempty"`
 }
 
 // ShapeRegion is one soft region a ShapeDelta moves: every point within Radius of Center moves by Move, in full at the centre and fading smoothly to nothing at the radius.
@@ -79,6 +81,8 @@ func RegionShapeDelta(regions []ShapeRegion) func(p [3]float64) [3]float64 {
 type ShapeDelta struct {
 	Name  string
 	Delta func(p [3]float64) [3]float64
+	// Exact gives, for the parts it names, each vertex's world displacement instead of Delta's, for parts such as a closed eyelid folded away at rest, whose vertices share their rest positions. Their normals stay as they are.
+	Exact map[*scenemodel.Part][][3]float64
 }
 
 // AddShapeDeltas adds to b one morph target per shape, moving every visible vertex by the shape's displacement of its rest world position, carried into the part's own space as AddMorphShape carries a deformed copy's, with normals turned as the moved surface turns. Every drawable a shape moves gets all the shapes, in order, those that leave it still at zero, so one rig drives every part; a drawable none moves gets none. A shape may move nothing when allowEmpty is set, as viseme_sil does by definition.
@@ -119,8 +123,14 @@ func AddShapeDeltas(b *scenemodel.Built, shapes []ShapeDelta, allowEmpty bool) (
 			n := len(p.Mesh.Positions)
 			t := scenemodel.MorphTarget{Name: s.Name, Positions: make([]math3d.Vec3, n)}
 			any := false
+			exact, isExact := s.Exact[p]
 			for v := range n {
-				dw := s.Delta(frames[i].world[v])
+				var dw [3]float64
+				if isExact {
+					dw = exact[v]
+				} else {
+					dw = s.Delta(frames[i].world[v])
+				}
 				l := norm3(dw)
 				if !(l > eps) {
 					continue
@@ -135,7 +145,9 @@ func AddShapeDeltas(b *scenemodel.Built, shapes []ShapeDelta, allowEmpty bool) (
 			}
 			if any {
 				moved[dp.d] = true
-				t.Normals = turnedNormals(p.Mesh.Positions, p.Mesh.Normals, p.Mesh.Indices, t.Positions)
+				if !isExact {
+					t.Normals = turnedNormals(p.Mesh.Positions, p.Mesh.Normals, p.Mesh.Indices, t.Positions)
+				}
 			}
 			targets[i] = append(targets[i], t)
 		}
@@ -253,15 +265,31 @@ func ParseFaceShapeSets(s string) ([]string, error) {
 	return out, nil
 }
 
-// AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z. They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
+// AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z, and vrm, VRM 1.0's expressions moving the eyes and mouth painted in the base colour texture of a character facing +Z (see findPaintedFace). They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
 func AddFaceShapes(b *scenemodel.Built, sets []string) ([]AddedShape, *FaceLandmarks, error) {
-	f, err := findFace(b)
-	if err != nil {
-		return nil, nil, err
+	var (
+		f      *face
+		pf     *paintedFace
+		shapes []ShapeDelta
+	)
+	if slices.ContainsFunc(sets, func(s string) bool { return s != "vrm" }) {
+		var err error
+		if f, err = findFace(b); err != nil {
+			return nil, nil, err
+		}
 	}
-	var shapes []ShapeDelta
 	for _, set := range sets {
 		switch set {
+		case "vrm":
+			var err error
+			if pf, err = findPaintedFace(b); err != nil {
+				return nil, nil, fmt.Errorf("vrm: %w", err)
+			}
+			vs, err := pf.vrmShapes(b)
+			if err != nil {
+				return nil, nil, fmt.Errorf("vrm: %w", err)
+			}
+			shapes = append(shapes, vs...)
 		case "arkit":
 			for _, name := range ARKitShapeNames {
 				shapes = append(shapes, ShapeDelta{Name: name, Delta: f.delta(arkitMoves(f, name))})
@@ -284,7 +312,16 @@ func AddFaceShapes(b *scenemodel.Built, sets []string) ([]AddedShape, *FaceLandm
 	if err != nil {
 		return nil, nil, err
 	}
-	return reps, f.landmarks(), nil
+	var lm *FaceLandmarks
+	if f != nil {
+		lm = f.landmarks()
+	} else {
+		lm = pf.landmarks()
+	}
+	if pf != nil {
+		lm.Painted = &pf.report
+	}
+	return reps, lm, nil
 }
 
 // face is the frame AddFaceShapes works in: u across the face in half head widths, positive toward the face's own left; v up from the chin in face heights (chin to crown); w forward from the head's centre in half depths.
