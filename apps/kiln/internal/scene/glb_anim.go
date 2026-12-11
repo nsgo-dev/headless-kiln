@@ -20,6 +20,15 @@ type GLBNodeAnimation struct {
 	Name     string
 	Times    []float32
 	Channels []GLBNodeChannel
+	// Events are written to the animation's extras as NSGo Game clip events, which anim3d.ClipFromGLTF attaches to the clip.
+	Events []GLBClipEvent
+}
+
+// GLBClipEvent is a named event at Time seconds into a GLBNodeAnimation, with an optional payload.
+type GLBClipEvent struct {
+	Time    float32 `json:"time"`
+	Name    string  `json:"name"`
+	Payload string  `json:"payload,omitempty"`
 }
 
 // AppendGLBAnimations adds anims to the binary glTF glb, leaving every other part of it as it was, and returns the new file and the names of the animations it replaced: an existing animation with the name of a new one is dropped, so a clip player that looks a clip up by name finds the new one.
@@ -143,11 +152,19 @@ func AppendGLBAnimations(glb []byte, anims []GLBNodeAnimation) ([]byte, []string
 			samplers = append(samplers, sampler{Input: input, Output: addAccessor(ch.Values, typ, comps, false), Interpolation: "LINEAR"})
 			channels = append(channels, channel{Sampler: len(samplers) - 1, Target: target{Node: ch.Node, Path: ch.Path}})
 		}
+		type extras struct {
+			Events []GLBClipEvent `json:"events"`
+		}
+		var ex *extras
+		if len(a.Events) > 0 {
+			ex = &extras{a.Events}
+		}
 		ab, err := json.Marshal(struct {
 			Name     string    `json:"name"`
 			Channels []channel `json:"channels"`
 			Samplers []sampler `json:"samplers"`
-		}{a.Name, channels, samplers})
+			Extras   *extras   `json:"extras,omitempty"`
+		}{a.Name, channels, samplers, ex})
 		if err != nil {
 			return nil, nil, err
 		}

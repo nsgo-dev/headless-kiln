@@ -130,12 +130,12 @@ func animContactCodes(t *testing.T, dir, cut string) []string {
 	return codes
 }
 
-// TestClipWalk generates a travelling walk on the skinned template's rig and plays it with a cutscene's gltfClip: each ankle holds still for the whole of its contact, the skin's planted vertices drift under 2 mm (the template's skin blend lets the turning shin pull the foot's vertices that much) and never sink, check -anim-contacts finds nothing, the last pose is the first moved one stride forward, the joints match testdata/golden/clip-walk.pose.json at 1e-4, and a 64x36 render of mid-stride matches testdata/golden/clip-walk.png.
+// TestClipWalk generates a travelling walk with flat feet on the skinned template's rig, as walks were before heel-toe roll, and plays it with a cutscene's gltfClip: each ankle holds still for the whole of its contact, the skin's planted vertices drift under 2 mm (the template's skin blend lets the turning shin pull the foot's vertices that much) and never sink, check -anim-contacts finds nothing, the last pose is the first moved one stride forward, the joints match testdata/golden/clip-walk.pose.json at 1e-4, and a 64x36 render of mid-stride matches testdata/golden/clip-walk.png.
 func TestClipWalk(t *testing.T) {
 	dir := clipRig(t)
-	r := clipRun(t, dir, "walk", "-cadence", "120")
+	r := clipRun(t, dir, "walk", "-cadence", "120", "-flat-feet")
 	g := r.Gait
-	if g == nil || r.Clip != "walk" || g.Frames != 31 || g.Duration != 1 || g.Cadence != 120 || g.PlantError > 1e-5 || math.Abs(g.Speed-g.Stride) > 1e-6 {
+	if g == nil || r.Clip != "walk" || g.Frames != 31 || g.Duration != 1 || g.Cadence != 120 || g.PlantError > 1e-5 || math.Abs(g.Speed-g.Stride) > 1e-6 || g.FootRoll != 0 {
 		t.Fatalf("walk report = %+v, want 31 frames over 1 s at 120 steps/min travelling a stride a second, feet planted", g)
 	}
 	cut, sc, c := playClip(t, dir, "walk", time.Second)

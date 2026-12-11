@@ -1,0 +1,243 @@
+package cli
+
+import (
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// heroWorld returns the world matrix of the hero model's joint name in its current pose.
+func heroWorld(t *testing.T, sc *scene.Scene, name string) math3d.Mat4 {
+	t.Helper()
+	mdl := sc.Built.Models["hero"]
+	for i, n := range mdl.Doc.Nodes {
+		if n.Name == name {
+			return mdl.Nodes[i].WorldMatrix()
+		}
+	}
+	t.Fatalf("hero has no joint %q", name)
+	return math3d.Mat4{}
+}
+
+// heroDir returns where the direction the joint name points along world dir in the reference pose ref points now.
+func heroDir(t *testing.T, sc *scene.Scene, name string, ref math3d.Mat4, dir math3d.Vec3) math3d.Vec3 {
+	t.Helper()
+	inv, ok := ref.Inverse()
+	if !ok {
+		t.Fatal("singular joint matrix")
+	}
+	local := inv.TransformPoint(ref.TransformPoint(math3d.Vec3{}).Add(dir))
+	w := heroWorld(t, sc, name)
+	return w.TransformPoint(local).Sub(w.TransformPoint(math3d.Vec3{})).Norm()
+}
+
+// poseGolden returns the world position of every clip joint at each of frames of c, for a pose golden.
+func poseGolden(sc *scene.Scene, c *anim.Clip, frames ...int) []retargetPoseAt {
+	var golden []retargetPoseAt
+	for _, f := range frames {
+		at := time.Duration(f) * time.Second / 30
+		c.Pose(at)
+		j := heroJoints(sc)
+		pa := retargetPoseAt{T: at.Seconds()}
+		for _, name := range clipJoints {
+			p := j[name]
+			pa.Nodes = append(pa.Nodes, retargetPoseNode{Name: name, Pos: [3]float32{p.X + 0, p.Y + 0, p.Z + 0}})
+		}
+		golden = append(golden, pa)
+	}
+	c.Reset()
+	return golden
+}
+
+// clipEvents loads the rig in dir and returns the events NSGo Game reads from its clip name.
+func clipEvents(t *testing.T, dir, name string) []anim3d.ClipEvent {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(dir, "rig.glb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, a := range doc.Animations {
+		if a.Name == name {
+			c, err := anim3d.ClipFromGLTF(doc, i)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c.Events
+		}
+	}
+	t.Fatalf("rig has no clip %q", name)
+	return nil
+}
+
+// TestClipWalkFootRoll generates the default walk, whose feet roll heel to toe, on the skinned template's rig: each foot lands pitched toe up, stands flat in mid-stance and peels off its toe with its heel up; its rolling contact holds still, the skin's planted vertices drift under 2 mm and never sink, check -anim-contacts finds nothing, and the joints match testdata/golden/clip-walk-roll.pose.json at 1e-4.
+func TestClipWalkFootRoll(t *testing.T) {
+	dir := clipRig(t)
+	g := clipRun(t, dir, "walk", "-cadence", "120").Gait
+	if g.FootRoll != 30 || g.HeelStrike != 15 || g.PlantError > 1e-5 || g.Heel <= 0 || g.Toe <= g.Heel {
+		t.Fatalf("walk report = %+v, want a 30 degree toe-off and 15 degree heel strike about a heel behind and a toe ahead of the ankle, the contact planted", g)
+	}
+	cut, sc, c := playClip(t, dir, "walk", time.Second)
+
+	// The left foot is down for frames 0 to 18: heel until 3, flat until 10, then on its toe.
+	c.Pose(5 * time.Second / 30)
+	flat := heroWorld(t, sc, "foot_l")
+	for _, s := range []struct {
+		frame  int
+		lo, hi float64
+	}{{0, 10, 20}, {5, -0.1, 0.1}, {9, -0.1, 0.1}, {16, -30, -10}} {
+		c.Pose(time.Duration(s.frame) * time.Second / 30)
+		fwd := heroDir(t, sc, "foot_l", flat, math3d.Vec3{Z: 1})
+		if pitch := math.Asin(float64(fwd.Y)) * 180 / math.Pi; pitch < s.lo || pitch > s.hi {
+			t.Errorf("frame %d: left foot pitched %.2f degrees toe up, want %g to %g", s.frame, pitch, s.lo, s.hi)
+		}
+	}
+	slip, low := groundContact(t, sc, c)
+	t.Logf("walk: planted skin slip %.2g m, lowest vertex %.2g m", slip, low)
+	if slip > 2e-3 || low < -1e-3 {
+		t.Errorf("planted skin slips %.4g m and reaches down to y = %.4g m; want a slip under 2 mm and nothing below -1 mm", slip, low)
+	}
+	if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
+		t.Errorf("check -anim-contacts:\n%s", strings.Join(codes, "\n"))
+	}
+	assertPoseGolden(t, filepath.Join("testdata", "golden", "clip-walk-roll.pose.json"), poseGolden(sc, c, 0, 3, 6, 9, 12, 15, 18, 21, 24, 27))
+}
+
+// TestClipAttack generates an attack with either arm on the skinned template's rig: the feet hold still, the swinging arm is out to its side at the wind-up and level ahead at the hit, the hit event NSGo Game reads lands on that frame naming the side, check -anim-contacts finds nothing, and the right-handed attack's joints match testdata/golden/clip-attack.pose.json at 1e-4.
+func TestClipAttack(t *testing.T) {
+	dir := clipRig(t)
+	for _, side := range []string{"right", "left"} {
+		name := "attack_" + side
+		r := clipRun(t, dir, "attack", "-side", side, "-name", name)
+		g := r.Gait
+		if g.Frames != 29 || g.Side != side || g.PlantError > 1e-5 || len(g.Events) != 1 || g.Events[0] != (anim.GaitEvent{Time: 0.5, Name: "hit", Payload: side}) {
+			t.Fatalf("attack report = %+v, want 29 frames with a %s hit at 0.5 s", g, side)
+		}
+		if ev := clipEvents(t, dir, name); len(ev) != 1 || ev[0].Name != "hit" || ev[0].Payload != side || math.Abs(float64(ev[0].Time)-0.5) > 1e-6 {
+			t.Errorf("clip events = %+v, want the hit at 0.5 s", ev)
+		}
+		cut, sc, c := playClip(t, dir, name, 933*time.Millisecond)
+		arm, out := "upperarm_r", float32(-1)
+		if side == "left" {
+			arm, out = "upperarm_l", 1
+		}
+		c.Pose(0)
+		feet := heroJoints(sc)
+		rest := heroWorld(t, sc, arm)
+		for n := 1; n <= c.Frames; n++ {
+			c.Pose(c.Time(n))
+			j := heroJoints(sc)
+			for _, foot := range []string{"foot_l", "foot_r"} {
+				if !j[foot].ApproxEqual(feet[foot], 1e-4) {
+					t.Errorf("%s frame %d: %s at %v, want it held at %v", side, n, foot, j[foot], feet[foot])
+				}
+			}
+		}
+		// The arm hangs along -Y at rest.
+		c.Pose(12 * time.Second / 30)
+		if d := heroDir(t, sc, arm, rest, math3d.Vec3{Y: -1}); d.X*out < 0.5 || d.Z > 0 {
+			t.Errorf("%s wind-up: arm points %v, want it out to its side and back", side, d)
+		}
+		c.Pose(15 * time.Second / 30)
+		if d := heroDir(t, sc, arm, rest, math3d.Vec3{Y: -1}); d.Z < 0.6 || math.Abs(float64(d.Y)) > 0.6 {
+			t.Errorf("%s hit: arm points %v, want it ahead and near level", side, d)
+		}
+		if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
+			t.Errorf("%s: check -anim-contacts:\n%s", side, strings.Join(codes, "\n"))
+		}
+		if side == "right" {
+			assertPoseGolden(t, filepath.Join("testdata", "golden", "clip-attack.pose.json"), poseGolden(sc, c, 0, 5, 10, 13, 15, 18, 22, 28))
+		}
+	}
+}
+
+// TestClipJump generates a forward jump and one in place on the skinned template's rig: the takeoff and land events NSGo Game reads fall on the frames the feet leave and meet the ground, the hips fly a ballistic arc under gravity between them and land the distance ahead, the feet hold their toe-off contact before and stand flat where they land after, the skin never dips below the ground, check -anim-contacts finds nothing, and the joints match testdata/golden/clip-jump.pose.json at 1e-4.
+func TestClipJump(t *testing.T) {
+	dir := clipRig(t)
+	g := clipRun(t, dir, "jump").Gait
+	if g.Frames != 42 || g.PlantError > 1e-5 || g.AirTime != 0.466667 || len(g.Events) != 2 || g.Events[0].Name != "takeoff" || g.Events[0].Time != 0.433333 || g.Events[1].Name != "land" || g.Events[1].Time != 0.9 || g.Distance <= 0 || g.Height <= 0 {
+		t.Fatalf("jump report = %+v, want 42 frames, a takeoff at 0.4333 s and a landing 14 frames later", g)
+	}
+	if ev := clipEvents(t, dir, "jump"); len(ev) != 2 || ev[0].Name != "takeoff" || ev[1].Name != "land" || math.Abs(float64(ev[1].Time)-0.9) > 1e-6 {
+		t.Errorf("clip events = %+v, want takeoff and land", ev)
+	}
+	cut, sc, c := playClip(t, dir, "jump", 1367*time.Millisecond)
+	const takeoff, land = 13, 27
+	c.Pose(0)
+	start := heroJoints(sc)
+	var hipsY []float64
+	for n := 0; n <= 41; n++ {
+		c.Pose(time.Duration(n) * time.Second / 30)
+		j := heroJoints(sc)
+		if n >= takeoff && n <= land {
+			hipsY = append(hipsY, float64(j["pelvis"].Y))
+		}
+		if n >= land {
+			for _, foot := range []string{"foot_l", "foot_r"} {
+				if want := start[foot].Add(math3d.Vec3{Z: float32(g.Distance)}); !j[foot].ApproxEqual(want, 1e-4) {
+					t.Errorf("frame %d: %s at %v, want it landed at %v", n, foot, j[foot], want)
+				}
+			}
+		}
+		if n > takeoff && n < land && (j["foot_l"].Y <= start["foot_l"].Y || j["foot_r"].Y <= start["foot_r"].Y) {
+			t.Errorf("frame %d: ankles at %v and %v, want both off the ground", n, j["foot_l"], j["foot_r"])
+		}
+	}
+	// Under gravity alone the hips' height changes by g/fps^2 less each frame.
+	for i := 2; i < len(hipsY); i++ {
+		if d := hipsY[i] - 2*hipsY[i-1] + hipsY[i-2]; math.Abs(d+9.81/900) > 1e-4 {
+			t.Errorf("frame %d: hips accelerate %.5f m/frame^2, want %.5f", takeoff+i, d, -9.81/900)
+		}
+	}
+	slip, low := groundContact(t, sc, c)
+	t.Logf("jump: planted skin slip %.2g m, lowest vertex %.2g m", slip, low)
+	if slip > 2e-3 || low < -1e-3 {
+		t.Errorf("planted skin slips %.4g m and reaches down to y = %.4g m; want a slip under 2 mm and nothing below -1 mm", slip, low)
+	}
+	if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
+		t.Errorf("check -anim-contacts:\n%s", strings.Join(codes, "\n"))
+	}
+	assertPoseGolden(t, filepath.Join("testdata", "golden", "clip-jump.pose.json"), poseGolden(sc, c, 0, 6, 10, 13, 17, 20, 24, 27, 31, 36, 41))
+
+	up := clipRun(t, dir, "jump", "-in-place", "-name", "hop").Gait
+	if up.Distance != 0 || !up.InPlace {
+		t.Errorf("in-place jump report = %+v, want no distance", up)
+	}
+	_, sc, c = playClip(t, dir, "hop", 1367*time.Millisecond)
+	for n := 1; n <= c.Frames; n++ {
+		c.Pose(c.Time(n))
+		if p := heroJoints(sc)["pelvis"]; math.Abs(float64(p.Z-start["pelvis"].Z)) > 1e-4 {
+			t.Errorf("in-place jump frame %d: pelvis at %v, want it over its start", n, p)
+		}
+	}
+
+	rig := filepath.Join(dir, "rig.glb")
+	for _, c := range []struct {
+		args []string
+		code int
+		msg  string
+	}{
+		{[]string{"attack", "-side", "middle", rig}, ExitUsage, "-side must be left or right"},
+		{[]string{"walk", "-side", "left", rig}, ExitUsage, "does not take -side"},
+		{[]string{"jump", "-intensity", "3", rig}, ExitUsage, "-intensity must be"},
+		{[]string{"jump", "-duration", "0.5", rig}, ExitFailed, "raise -duration or lower -height"},
+	} {
+		code, st, stderr := runCapture(t, append([]string{"clip"}, c.args...)...)
+		if code != c.code || !strings.Contains(st+stderr, c.msg) {
+			t.Errorf("clip %v: exit %d\n%s%s\nwant exit %d mentioning %q", c.args, code, st, stderr, c.code, c.msg)
+		}
+	}
+}
