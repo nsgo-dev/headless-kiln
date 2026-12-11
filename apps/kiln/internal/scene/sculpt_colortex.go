@@ -255,6 +255,11 @@ func atlasTexelBary(size int, meshes []render3d.Mesh, tris []atlasTri, own int32
 
 // finishAtlas turns the linear colours lin of the texels owner marks covered into an opaque 8-bit sRGB image: the covered texels are grown by dilateAtlas, and the texels left take the mean colour of the covered ones. It also returns how many texels were covered. Every loop runs in a fixed order, so the image depends only on its inputs.
 func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
+	return finishAtlasDilated(size, lin, owner, colorTextureDilation)
+}
+
+// finishAtlasDilated is finishAtlas growing the covered texels by passes texels.
+func finishAtlasDilated(size int, lin []float32, owner []int32, passes int) (*image.NRGBA, int) {
 	var mean [3]float64
 	covered := 0
 	for o, own := range owner {
@@ -273,7 +278,7 @@ func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
 	} else {
 		mean = [3]float64{1, 1, 1}
 	}
-	cov := dilateAtlas(size, lin, owner)
+	cov := dilateAtlasN(size, lin, owner, passes)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	mr, mg, mb := linearToSRGBByte(mean[0]), linearToSRGBByte(mean[1]), linearToSRGBByte(mean[2])
 	for o := range cov {
@@ -290,6 +295,11 @@ func finishAtlas(size int, lin []float32, owner []int32) (*image.NRGBA, int) {
 
 // dilateAtlas grows the texels owner marks covered by colorTextureDilation texels in lin, three values per texel, each pass giving every uncovered texel next to a covered one the mean of its covered neighbours, and returns which texels hold a value after it. Each pass reads only the texels covered before it began, and every loop runs in a fixed order, so the result depends only on its inputs.
 func dilateAtlas(size int, lin []float32, owner []int32) []bool {
+	return dilateAtlasN(size, lin, owner, colorTextureDilation)
+}
+
+// dilateAtlasN is dilateAtlas with passes passes.
+func dilateAtlasN(size int, lin []float32, owner []int32, passes int) []bool {
 	cov := make([]bool, size*size)
 	for o, own := range owner {
 		cov[o] = own != atlasUncovered
@@ -299,7 +309,7 @@ func dilateAtlas(size int, lin []float32, owner []int32) []bool {
 		r, g, b float32
 	}
 	var fills []fill
-	for range colorTextureDilation {
+	for range passes {
 		fills = fills[:0]
 		for y := range size {
 			for x := range size {

@@ -72,7 +72,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, printability, skins, topology and recognised features (planes, bores, bosses, symmetry, genus) of scenes, sculpts, CAD models, assemblies and imported models. |
 | `render`, `frames` | Render stills of scenes or model files, or sequences, with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
-| `material`, `texture`, `batch`, `bake`, `bakemaps` | Preview standalone or procedural materials, synthesize procedural PBR maps from presets or layer stacks, run YAML render queues, bake lightmaps/probes or bake high-to-low PBR maps. |
+| `material`, `texture`, `batch`, `bake`, `bakemaps`, `project` | Preview standalone or procedural materials, synthesize procedural PBR maps from presets or layer stacks, run YAML render queues, bake lightmaps/probes, bake high-to-low PBR maps or paint concept images onto a model's UV atlas. |
 | `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj`, `.stl`, `.3mf` and `.step`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
