@@ -74,14 +74,14 @@ func jointIndex(t *testing.T, p *scene.SkinPose, name string) int {
 	return -1
 }
 
-// TestRigHumanoidOBJ rigs the plain humanoid: every landmark is detected, the 17 bones carry NSGo Game's humanoid role names so GuessBoneMap maps each to itself, every vertex has at most four influences, kiln check finds nothing wrong with the skin, and the rig is the same at every run.
+// TestRigHumanoidOBJ rigs the plain humanoid: every landmark is detected, the 17 bones NSGo Game has humanoid roles for carry those roles' names so GuessBoneMap maps each to itself, and the two shoulder bones besides them stay unmapped, every vertex has at most four influences, kiln check finds nothing wrong with the skin, and the rig is the same at every run.
 func TestRigHumanoidOBJ(t *testing.T) {
 	dir := t.TempDir()
 	out, rr := rigModel(t, dir, rigHuman)
 	if len(rr.Diagnostics) != 0 {
 		t.Errorf("diagnostics = %+v", rr.Diagnostics)
 	}
-	if len(rr.Bones) != len(anim3d.HumanoidBones) || len(rr.Landmarks) != len(autorig.LandmarkNames) || rr.MaxInfluences > 4 || rr.MaxInfluences < 2 || rr.FallbackVertices != 0 || rr.Turned || rr.OpenSurface {
+	if len(rr.Bones) != len(autorig.HumanoidBones) || len(rr.Bones) != len(anim3d.HumanoidBones)+2 || len(rr.Landmarks) != len(autorig.LandmarkNames) || rr.MaxInfluences > 4 || rr.MaxInfluences < 2 || rr.FallbackVertices != 0 || rr.Turned || rr.OpenSurface {
 		t.Fatalf("report = %+v", rr.AutoRigReport)
 	}
 	for _, l := range rr.Landmarks {
@@ -484,7 +484,7 @@ func TestRigDiagnostics(t *testing.T) {
 	}
 }
 
-// TestRigGoblin sculpts the goblin example's body, writes it as an unskinned OBJ and rigs it: every landmark is detected, and the joints land within a few centimetres of the bones the sculpt places by hand.
+// TestRigGoblin sculpts the goblin example's body, writes it as an unskinned OBJ and rigs it: every landmark is detected, the joints land within a few centimetres of the bones the sculpt places by hand, and the face, from the chin that hangs over its short neck to the brow, weighs at least 90% on Head, so the whole face turns with the head.
 func TestRigGoblin(t *testing.T) {
 	if testing.Short() {
 		t.Skip("sculpts the goblin")
@@ -494,7 +494,7 @@ func TestRigGoblin(t *testing.T) {
 	if code, st, stderr := runCapture(t, "sculpt", filepath.Join("..", "..", "examples", "goblin", "goblin_body.sculpt.yaml"), "-resolution", "64", "-target-tris", "6000", "-color-texture", "off", "-ao-map", "off", "-orm-map", "off", "-normal-map", "off", "-o", obj, "-json"); code != ExitOK {
 		t.Fatalf("sculpt: exit %d\n%s\n%s", code, st, stderr)
 	}
-	_, rr := rigModel(t, dir, obj)
+	rigged, rr := rigModel(t, dir, obj)
 	for _, d := range rr.Diagnostics {
 		if d.Severity != diag.Info {
 			t.Errorf("diagnostic %+v", d)
@@ -517,6 +517,7 @@ func TestRigGoblin(t *testing.T) {
 		{"hips", 0, 0.41, 0.03, true},
 		{"chest", 0, 0.62, 0.03, true},
 		{"neck", 0, 0.70, 0.03, true},
+		{"head", 0, 0.76, 0.03, true},
 		{"shoulder.L", 0.155, 0.64, 0.05, false},
 		{"elbow.L", 0.252, 0.525, 0.05, false},
 		{"wrist.L", 0.318, 0.432, 0.08, false},
@@ -532,6 +533,28 @@ func TestRigGoblin(t *testing.T) {
 		if d > w.tol {
 			t.Errorf("%s at (%.3f, %.3f), want within %g of (%g, %g)", w.name, p[0], p[1], w.tol, w.x, w.y)
 		}
+	}
+	sp, ss := onlySkin(t, loadRestScene(t, rigged))
+	head := jointIndex(t, sp, "Head")
+	face := 0
+	for v, p := range ss.Verts {
+		// The front of the face from the chin (y = 0.706 to 0.778, z = 0.106), above its underside where it meets the throat, up past the grin (y = 0.785) to the brow, inside the ears.
+		if p[2] < 0.1 || math.Abs(p[0]) > 0.06 || p[1] < 0.73 || p[1] > 0.9 {
+			continue
+		}
+		face++
+		w := float32(0)
+		for k, j := range ss.Joints[v] {
+			if int(j) == head {
+				w += ss.Weights[v][k]
+			}
+		}
+		if w < 0.9 {
+			t.Errorf("face vertex %.3f weighs %.2f on Head", p, w)
+		}
+	}
+	if face < 20 {
+		t.Errorf("sampled %d face vertices", face)
 	}
 }
 
@@ -568,4 +591,100 @@ func TestRigQuadruped(t *testing.T) {
 	if code, _, stderr := runCapture(t, "render", out, "-shading", "weights", "-size", "64x36", "-o", filepath.Join(dir, "render.png")); code != ExitOK {
 		t.Fatalf("render -shading weights: exit %d, stderr %s", code, stderr)
 	}
+}
+
+// TestRigChains rigs the clothed humanoid with -chains hair,skirt: the report lists eight skirt chains and five hair chains of three joints each, kiln check finds nothing wrong with the skin, though neighbouring skirt chains share the cloth between them, and still reports two feet made to share vertices; spring tracks swing a skirt chain and a hair chain from their roots to their tips; and a model with a node named like a chain joint is refused with -chains but rigs without.
+func TestRigChains(t *testing.T) {
+	dir := t.TempDir()
+	clothed := filepath.Join("..", "autorig", "testdata", "clothed.obj")
+	out, rr := rigModel(t, dir, clothed, "-chains", "hair, skirt")
+	if len(rr.Diagnostics) != 0 {
+		t.Errorf("diagnostics = %+v", rr.Diagnostics)
+	}
+	count := map[string]int{}
+	for _, c := range rr.Chains {
+		count[c.Kind]++
+		if len(c.Joints) != 3 {
+			t.Errorf("chain %+v has %d joints", c, len(c.Joints))
+		}
+	}
+	if count["skirt"] != 8 || count["hair"] != 5 || len(rr.Bones) != len(autorig.HumanoidBones)+3*13 {
+		t.Fatalf("chains %+v, %d bones", rr.Chains, len(rr.Bones))
+	}
+	if rr.Chains[0].Joints[0] != "Skirt0_0" || rr.Chains[8].Joints[2] != "Hair0_2" {
+		t.Errorf("chains %+v, want Skirt0_0 first and Hair0_2 ending the first hair chain", rr.Chains)
+	}
+	if ds := checkInScene(t, out); len(ds) != 0 {
+		t.Errorf("check: %+v", ds)
+	}
+
+	sc := loadRestScene(t, out)
+	var left, right uint16
+	for _, d := range sc.Built.Drawables {
+		if d == nil || d.Skin == nil {
+			continue
+		}
+		for i, j := range d.Skin.Joints {
+			switch j.Name {
+			case "LeftFoot":
+				left = uint16(i)
+			case "RightFoot":
+				right = uint16(i)
+			}
+		}
+		for pi := range d.Parts {
+			if s := d.Parts[pi].Skin; s != nil {
+				for v := range s.Weights {
+					if v%50 == 1 {
+						s.Joints[v] = [4]uint16{left, right, 0, 0}
+						s.Weights[v] = math3d.Vec4{X: 0.5, Y: 0.5}
+					}
+				}
+			}
+		}
+	}
+	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := filepath.Join(dir, "broken.glb")
+	if err := os.WriteFile(broken, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bled := false
+	for _, d := range checkInScene(t, broken) {
+		bled = bled || d.Code == diag.CodeSkinWeightBleed && strings.Contains(d.Message, "LeftFoot") && strings.Contains(d.Message, "RightFoot")
+	}
+	if !bled {
+		t.Error("kiln check does not report the feet sharing vertices beside the skirt chains")
+	}
+
+	writeTestFile(t, filepath.Join(dir, "girl.scene.yaml"), fmt.Sprintf("version: 4\nname: Girl\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        \"y\": 1\n        posZ: 4\n        camera:\n          current: true\n      - id: girl\n        model: %q\n", filepath.Base(out)))
+	cut := writeTestFile(t, filepath.Join(dir, "swing.cutscene.yaml"), "version: 2\nkind: timeline\nscene: girl.scene.yaml\nlength: 1s\ntracks:\n  - id: skirt\n    kind: spring\n    root: girl/Skirt0_0\n    tip: girl/Skirt0_2\n    spring: {stiffness: 1.5, drag: 0.4, gravity: [0, -1, 0]}\n    clips:\n      - {start: 0s, duration: 1s}\n  - id: hair\n    kind: spring\n    root: girl/Hair2_0\n    tip: girl/Hair2_2\n    spring: {stiffness: 2, drag: 0.5, gravity: [0, -1, 0]}\n    clips:\n      - {start: 0s, duration: 1s}\n")
+	code, st, _ := runCapture(t, "check", filepath.Join(dir, "girl.scene.yaml"), "-anim", cut, "-json")
+	var checked checkResult
+	decodeOne(t, st, &checked)
+	for _, d := range checked.Diagnostics {
+		if d.Severity == diag.Error {
+			t.Errorf("spring check: %+v", d)
+		}
+	}
+	if code != ExitOK {
+		t.Errorf("spring check: exit %d", code)
+	}
+
+	data, err = os.ReadFile(clothed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clash := writeTestFile(t, filepath.Join(dir, "clash.obj"), "o Skirt0_0\n"+string(data))
+	code, st, _ = runCapture(t, "rig", clash, "-chains", "skirt", "-o", filepath.Join(dir, "clash.glb"), "-json")
+	var refused rigResult
+	decodeOne(t, st, &refused)
+	if code == ExitOK || !slices.ContainsFunc(refused.Diagnostics, func(d diag.Diagnostic) bool {
+		return strings.Contains(d.Message, "Skirt0_0") && strings.Contains(d.Message, "rename the node")
+	}) {
+		t.Errorf("rig -chains skirt with a node named Skirt0_0: exit %d, diagnostics %+v", code, refused.Diagnostics)
+	}
+	rigModel(t, dir, clash)
 }

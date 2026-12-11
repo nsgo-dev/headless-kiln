@@ -12,20 +12,22 @@ const falloffShare = 0.03
 // minWeight is the share below which an influence is dropped and the rest renormalised.
 const minWeight = 0.02
 
-// regionCost is how much more a step of a bone's geodesic distance costs in a body region other than the bone's own: an arm's bones reach the torso, and the torso's bones the arms, only a quarter as far, so the shoulder joint inside the torso does not pull on the torso's side below it; legs and torso reach into each other half as far, which leaves the outer hip, above the crotch, to both the hips and the thigh.
+// regionCost is how much more a step of a bone's geodesic distance costs in a body region other than the bone's own: an arm's bones reach the torso, and the torso's bones the arms, only a quarter as far, so the shoulder joint inside the torso does not pull on the torso's side below it, and the same holds between the head and the neck, so the whole face turns with the head; a shoulder bone, between the chest and an arm, reaches into both as their own bones do (and, through bindWeights' armpit, not down the torso's side); legs and torso reach into each other half as far, which leaves the outer hip, above the crotch, to both the hips and the thigh.
 func regionCost(own, at int8) float64 {
 	switch {
 	case at == own || at == regionNone:
 		return 1
-	case own == regionArmL || own == regionArmR || at == regionArmL || at == regionArmR:
+	case own == regionShoulder && at != regionHead:
+		return 1
+	case own == regionArmL || own == regionArmR || at == regionArmL || at == regionArmR, own == regionHead || at == regionHead:
 		return 4
 	default:
 		return 2
 	}
 }
 
-// bindWeights weights every vertex of m to bones by geodesic voxel binding: Dijkstra through the solid from the voxels each bone passes through, each step costing more in a body region other than the bone's own (regionCost, with region the region of every voxel and owners every bone's), gives every voxel its distance to the bone, a vertex extends that by its straight-line distance to the nearest centres of the eight voxels around it, and the four nearest bones share the vertex by how much farther each is than the nearest (see falloffShare). Vertices on parts no bone passes through use straight-line distances to the bones' segments instead; fallback counts them.
-func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height float64) (out []Influence, fallback int) {
+// bindWeights weights every vertex of m to bones by geodesic voxel binding: Dijkstra through the solid from the voxels each bone passes through, each step costing more in a body region other than the bone's own (regionCost, with region the region of every voxel and owners every bone's), gives every voxel its distance to the bone, a vertex extends that by its straight-line distance to the nearest centres of the eight voxels around it, and the four nearest bones share the vertex by how much farther each is than the nearest (see falloffShare). Vertices on parts no bone passes through use straight-line distances to the bones' segments instead; fallback counts them. Below armpit, the shoulder bones reach only a quarter as far, so they take the top of the shoulder and not the side of the torso below it.
+func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height, armpit float64) (out []Influence, fallback int) {
 	nb := len(bones)
 	dist := make([][]float64, nb)
 	costs := map[int8][]float64{}
@@ -36,6 +38,9 @@ func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, he
 		c := make([]float64, len(region))
 		for v, at := range region {
 			c[v] = regionCost(own, at)
+			if own == regionShoulder && g.center(v)[1] < armpit {
+				c[v] = 4
+			}
 		}
 		costs[own] = c
 	}

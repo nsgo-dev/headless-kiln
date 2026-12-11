@@ -362,3 +362,17 @@ func segmentDist(p, a, b [3]float64) float64 {
 	}
 	return length(sub(ap, scale(ab, t)))
 }
+
+// opening returns set opened by a ball of radius r voxels: every voxel of set within r of a voxel at least r deep in it (depth dt), which keeps the thick parts of set whole and drops the parts thinner than the ball.
+func (g *grid) opening(set []bool, dt []float64, r float64) []bool {
+	notSeed := make([]bool, len(set))
+	for v, on := range set {
+		notSeed[v] = !on || dt[v] < r
+	}
+	d := g.distanceTransform(notSeed)
+	out := make([]bool, len(set))
+	for v, on := range set {
+		out[v] = on && (!notSeed[v] || d[v] <= r)
+	}
+	return out
+}

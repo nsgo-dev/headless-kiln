@@ -1,0 +1,32 @@
+version: 1
+name: layered-girl
+resolution: 96
+smoothness: 0.02
+mirror: x
+groups:
+  - {name: skirt, surface: separate, resolution: 192}
+  - {name: underskirt, surface: separate, resolution: 192}
+  - {name: petticoat, surface: separate, resolution: 192}
+primitives:
+  - {shape: ellipsoid, pos: [0, 1.12, 0], radii: [0.12, 0.19, 0.085]}
+  - {shape: ellipsoid, pos: [0, 0.90, 0], radii: [0.13, 0.11, 0.09]}
+  - {shape: capsule, a: [0, 1.28, 0], b: [0, 1.40, 0.01], radius: 0.04}
+  - {shape: ellipsoid, pos: [0, 1.49, 0.01], radii: [0.085, 0.105, 0.09]}
+  - {shape: capsule, a: [0.12, 1.27, 0], b: [0.25, 1.07, 0], radius: 0.04}
+  - {shape: capsule, a: [0.25, 1.07, 0], b: [0.34, 0.88, 0.02], radius: 0.032}
+  - {shape: ellipsoid, pos: [0.37, 0.81, 0.03], radii: [0.016, 0.06, 0.04], rot: [0, 0, 0.4]}
+  - {shape: capsule, a: [0.08, 0.90, 0], b: [0.09, 0.48, 0], radius: 0.065}
+  - {shape: capsule, a: [0.09, 0.48, 0], b: [0.09, 0.09, -0.01], radius: 0.045}
+  - {shape: box, pos: [0.09, 0.035, 0.05], size: [0.08, 0.07, 0.22], round: 0.02}
+  - {group: skirt, shape: capsule, a: [0, 1.0, 0], b: [0, 0.64, 0], radius: 0.12, radiusB: 0.44}
+  - {group: skirt, op: subtract, shape: capsule, a: [0, 1.0, 0], b: [0, 0.64, 0], radius: 0.095, radiusB: 0.415}
+  - {group: skirt, op: subtract, shape: box, pos: [0, 0.40, 0], size: [2, 0.5, 2]}
+  - {group: skirt, op: subtract, shape: box, pos: [0, 1.25, 0], size: [2, 0.5, 2]}
+  - {group: underskirt, shape: capsule, a: [0, 0.97, 0], b: [0, 0.68, 0], radius: 0.09, radiusB: 0.37}
+  - {group: underskirt, op: subtract, shape: capsule, a: [0, 0.97, 0], b: [0, 0.68, 0], radius: 0.07, radiusB: 0.35}
+  - {group: underskirt, op: subtract, shape: box, pos: [0, 0.44, 0], size: [2, 0.5, 2]}
+  - {group: underskirt, op: subtract, shape: box, pos: [0, 1.22, 0], size: [2, 0.5, 2]}
+  - {group: petticoat, shape: capsule, a: [0, 0.95, 0], b: [0, 0.75, 0], radius: 0.10, radiusB: 0.17}
+  - {group: petticoat, op: subtract, shape: capsule, a: [0, 0.95, 0], b: [0, 0.75, 0], radius: 0.085, radiusB: 0.155}
+  - {group: petticoat, op: subtract, shape: box, pos: [0, 0.50, 0], size: [2, 0.5, 2]}
+  - {group: petticoat, op: subtract, shape: box, pos: [0, 1.20, 0], size: [2, 0.5, 2]}
