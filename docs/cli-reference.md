@@ -1061,6 +1061,16 @@ kiln spec [cad|sculpt|assembly|reference|texture|character|batch|scene|material|
 
 No flags.
 
+## kiln skill
+
+Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
+
+```sh
+kiln skill
+```
+
+No flags.
+
 ## kiln help
 
 Show the commands, or one command's flags.

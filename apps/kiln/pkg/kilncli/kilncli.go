@@ -1,0 +1,72 @@
+// Package kilncli runs the kiln command line inside another Go program, so an app that already links Kiln can offer every kiln command to its users and agents without shipping the separate kiln executable, which would link Kiln a second time.
+//
+// Run is the library entry: it returns the exit code the kiln executable would, never exits the process, and makes no process-wide choices for its host. Main and Dispatch own the process, so they also make the one choice the kiln executable makes for itself: the garbage collection target. The hardware GPU backend stays with the program that links this package, because a library must not choose its host's renderer: cmd/kiln imports _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu", NSGo apps link a backend already, and without one -device auto renders on the CPU and -device gpu fails.
+//
+// An app becomes kiln by calling Dispatch on the first line of main and putting the directory Link returns on the PATH of the processes it starts, so `kiln` in an agent's shell runs the app's own copy of Kiln.
+package kilncli
+
+import (
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"runtime/debug"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cli"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/skills"
+)
+
+// gcPercent is the garbage collection target kiln runs with when GOGC is unset. Rendering allocates many short-lived buffers on a small live heap, so the default of 100 collects far more often than it needs to: on an idle 12-core machine 800 rendered frames 25-30% faster than 100 in every render mode, and 400 sits between them to keep the peak heap lower. It changes no pixel.
+const gcPercent = 400
+
+// Run runs kiln with args, the arguments after the program name, such as {"check", "hero.scene.yaml"}, and returns its exit code: 0 on success or help, 1 when a command fails, 2 when it is called wrongly. A nil stdin reads as empty, for hosts that give the commands no input.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if stdin == nil {
+		stdin = strings.NewReader("")
+	}
+	return cli.Run(args, stdin, stdout, stderr)
+}
+
+// Main runs the process as kiln with os.Args and exits with its code; it never returns. It is the whole of cmd/kiln's main, so a program that calls it behaves as the kiln executable does.
+func Main() {
+	if _, set := os.LookupEnv("GOGC"); !set {
+		debug.SetGCPercent(gcPercent)
+	}
+	os.Exit(Run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
+
+// Dispatch runs Main when the process was started as kiln, through the entry Link made or any other file named kiln, and returns otherwise. Call it on the first line of main, before the program parses flags or opens a window.
+func Dispatch() {
+	if invokedAsKiln(os.Args, os.Executable, runtime.GOOS) {
+		Main()
+	}
+}
+
+// invokedAsKiln reports whether the process was started under the name kiln: the base name of argv[0], which is what a shell or a symlink passes, or on Windows also of the executable, since a hard link is a file of its own and a caller may pass any argv[0] there.
+func invokedAsKiln(argv []string, executable func() (string, error), goos string) bool {
+	if len(argv) > 0 && isKilnName(argv[0], goos) {
+		return true
+	}
+	if goos != "windows" {
+		return false
+	}
+	self, err := executable()
+	return err == nil && isKilnName(self, goos)
+}
+
+// isKilnName reports whether path names kiln: exactly kiln, or on Windows kiln or kiln.exe in any case, as its file system ignores case.
+func isKilnName(path, goos string) bool {
+	if goos != "windows" {
+		return filepath.Base(path) == "kiln"
+	}
+	// Windows takes either separator, whatever GOOS the test runs on.
+	base := path[strings.LastIndexAny(path, `/\`)+1:]
+	return strings.EqualFold(base, "kiln") || strings.EqualFold(base, "kiln.exe")
+}
+
+// Skill returns the agent skill that teaches the Kiln workflow, SKILL.md at its root, the same file kiln skill prints. Copy it into an agent's skills directory as a directory named kiln, such as with os.CopyFS.
+func Skill() fs.FS {
+	return skills.Kiln()
+}
