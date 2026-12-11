@@ -341,7 +341,7 @@ func TestMeshSubmitPollDownload(t *testing.T) {
 	if string(views) != `[{"view_image_url":"https://img.example/back.png","view_type":"back"},{"view_image_url":"https://img.example/left.png?token=abc","view_type":"left"}]` {
 		t.Errorf("views = %s", views)
 	}
-	if len(uploaded) != 1 || uploaded[0] != "upload '"+back+"'" {
+	if len(uploaded) != 1 || uploaded[0] != "upload "+shellQuote(back) {
 		t.Errorf("uploads = %q", uploaded)
 	}
 	if n := f.count(HunyuanQueryPath); n != 4 {
