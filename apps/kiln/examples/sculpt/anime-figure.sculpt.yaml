@@ -114,7 +114,7 @@ primitives:
   - {name: bowLoop, shape: ellipsoid, group: cloth, material: shell, pos: [0.017, -0.133, 0.09], radii: [0.02, 0.012, 0.008], rot: [0, 0, 0.35]}
   - {name: bowKnot, shape: sphere, group: cloth, material: shell, mirror: false, pos: [0, -0.133, 0.093], radius: 0.008}
   - {name: sash, shape: tube, group: cloth, material: collar, mirror: false, closed: true, up: [0, 1, 0], points: [{pos: [0, -0.29, 0.062], radius: 0.004, width: 0.014}, {pos: [0.082, -0.29, 0], radius: 0.004, width: 0.014}, {pos: [0, -0.29, -0.062], radius: 0.004, width: 0.014}, {pos: [-0.082, -0.29, 0], radius: 0.004, width: 0.014}]}
-  # The skirt: a cone flaring from the waist, its outline as wide as the circle at each depth so it closes behind, under three gathered tiers whose waves open towards their hems.
+  # The skirt: a cone flaring from the waist, its outline a little wider than half the circle at each depth so it closes behind, under three gathered tiers whose waves open towards their hems.
   - name: skirt
     shape: panel
     group: cloth
@@ -123,7 +123,7 @@ primitives:
     thickness: 0.004
     aspect: 0.85
     wrap: [[0.08, -0.29], [0.16, -0.4], [0.235, -0.54]]
-    outline: [[-0.25, 0], [0.25, 0], [0.5, 0.136], [0.736, 0.295], [-0.736, 0.295], [-0.5, 0.136]]
+    outline: [[-0.26, 0], [0.26, 0], [0.51, 0.136], [0.745, 0.295], [-0.745, 0.295], [-0.51, 0.136]]
   - name: tier
     shape: tube
     group: cloth

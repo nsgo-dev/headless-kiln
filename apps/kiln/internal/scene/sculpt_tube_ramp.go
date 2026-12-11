@@ -159,6 +159,9 @@ func compileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 			}
 			r.t, r.c = append(r.t, pointT[j]), append(r.c, c)
 		}
+		if t.closed {
+			r.t, r.c = wrapKeys(r.t, r.c)
+		}
 		t.colors = r
 	}
 	bone := func(f, name string) (int, error) {
@@ -197,9 +200,20 @@ func compileTubeRamps(field func(parts ...any) string, p *SculptPrimitive, t *co
 			}
 			c.t, c.bone = append(c.t, pointT[j]), append(c.bone, b)
 		}
+		if t.closed {
+			c.t, c.bone = wrapKeys(c.t, c.bone)
+		}
 		t.chain = c
 	}
 	return nil
+}
+
+// wrapKeys closes keys read from a closed tube's points into a loop: the last key comes again one length before the first and the first one length after the last, so the span from the last keyed point round to the first blends between them instead of holding the last value up to the seam at t = 1.
+func wrapKeys[V any](ts []float64, vs []V) ([]float64, []V) {
+	n := len(ts)
+	wt := append(append([]float64{ts[n-1] - 1}, ts...), ts[0]+1)
+	wv := append(append([]V{vs[n-1]}, vs...), vs[0])
+	return wt, wv
 }
 
 // paramAt is the fraction of the tube's length at the point of its centre line nearest (x, y, z), and the distance to the sub-segment it lies on.

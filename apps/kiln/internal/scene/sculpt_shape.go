@@ -27,7 +27,7 @@ type SculptShape struct {
 	Primitives map[string]SculptShapeEdit `yaml:"primitives"`
 }
 
-// SculptShapeEdit is a shape's change to one primitive: Move is added to its position (pos, a capsule's a and b, a tube's points or its from and to) in the coordinates it is written in, and every other key it sets replaces the primitive's own. Only the keys that shape the primitive's surface (sculptFitFields) can be set.
+// SculptShapeEdit is a shape's change to one primitive: Move is added to its position (pos, a capsule's a and b, a tube's points, its from and to or its strands' guides) in the coordinates it is written in, and every other key it sets replaces the primitive's own. Only the keys that shape the primitive's surface (sculptFitFields) can be set.
 type SculptShapeEdit struct {
 	Move       [3]float64  `yaml:"move"`
 	Pos        *[3]float64 `yaml:"pos"`
@@ -128,6 +128,17 @@ func (e *SculptShapeEdit) apply(p *SculptPrimitive) {
 		p.Points = slices.Clone(p.Points)
 		for j := range p.Points {
 			move(&p.Points[j].Pos)
+		}
+		if p.Strands != nil {
+			st := *p.Strands
+			st.Guides = make([][][3]float64, len(p.Strands.Guides))
+			for g, guide := range p.Strands.Guides {
+				st.Guides[g] = slices.Clone(guide)
+				for k := range st.Guides[g] {
+					move(&st.Guides[g][k])
+				}
+			}
+			p.Strands = &st
 		}
 	default:
 		move(&p.Pos)

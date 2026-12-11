@@ -37,6 +37,7 @@ var sculptFitFields = map[string][]string{
 	"box":       {"pos", "size", "round", "rot", "k"},
 	"torus":     {"pos", "radius", "tubeRadius", "rot", "k"},
 	"tube":      {"rot", "k"},
+	"panel":     {"pos", "rot", "k"},
 }
 
 // SculptFitPointFields are the fields of a tube point kiln fit may vary.

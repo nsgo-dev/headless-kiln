@@ -16,10 +16,10 @@ type SculptTubeGather struct {
 // sculptGatherMaxFalloff bounds a gather's falloff, past which the frill is all at its free edge.
 const sculptGatherMaxFalloff = 8
 
-// tubeGather is a compiled gather: its waves (omega = 2π·count per unit of t), the most it moves the ribbon (amp), and inv, the factor that keeps the warped distance from changing by more than 1 per metre.
+// tubeGather is a compiled gather: its waves (omega = 2π·count per unit of t), the most it moves the ribbon (amp), wmin, the narrowest half-width it folds across, and inv, the factor that keeps the warped distance from changing by more than 1 per metre.
 type tubeGather struct {
 	omega, depth, flare, falloff, phase float64
-	amp, inv                            float64
+	amp, wmin, inv                      float64
 }
 
 // reach is how far the gather can move the surface, 0 for none.
@@ -58,6 +58,8 @@ func (s *tubeSeg) warp(x, y, z float64) (float64, float64, float64) {
 	if w <= 0 {
 		w = s.ra + (s.rb-s.ra)*h
 	}
+	// The slope inv bounds was taken at the sub-segments' ends; a width tapering to 0 inside one would make the fold a step across the mid-plane.
+	w = math.Max(w, g.wmin)
 	f := clampF64((u/w+1)/2, 0, 1)
 	if g.falloff != 1 {
 		f = math.Pow(f, g.falloff)
@@ -115,7 +117,7 @@ func compileGather(field func(parts ...any) string, gs *SculptTubeGather, t *com
 	if !(wmin > 0) || length <= 0 {
 		return sculptFieldErrFix(gf("depth"), "give the tube a width, the ribbon the gather folds", "the tube has no width or radius to fold")
 	}
-	g := &tubeGather{omega: 2 * math.Pi * gs.Count, depth: gs.Depth, flare: gs.Flare, falloff: falloff, phase: gs.Phase, amp: math.Abs(gs.Flare) + gs.Depth}
+	g := &tubeGather{omega: 2 * math.Pi * gs.Count, depth: gs.Depth, flare: gs.Flare, falloff: falloff, phase: gs.Phase, amp: math.Abs(gs.Flare) + gs.Depth, wmin: wmin}
 	// The displacement rises across the width by at most falloff·amp/(2·wmin) per metre and along the length by depth·omega/length; the warped distance changes by at most 1 plus their sum per metre.
 	slope := g.amp*falloff/(2*wmin) + gs.Depth*g.omega/length
 	g.inv = 1 / (1 + slope)
