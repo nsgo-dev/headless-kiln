@@ -23,6 +23,8 @@ type Turnaround struct {
 	Front string
 	// Refs are extra reference images (style, face) the front is edited from; without them the front is generated from the prompt alone.
 	Refs []Input
+	// Keep keeps a view image already in the directory, such as one fixed by hand, instead of drawing it again; the views drawn after a kept front are edited from it.
+	Keep bool
 }
 
 // ViewOutput is one drawn view.
@@ -55,6 +57,32 @@ func (t *Turnaround) Requests(front []byte) []*ImageRequest {
 		out = append(out, req)
 	}
 	return out
+}
+
+// Pending returns the requests Turnaround sends to fill dir, for -dry-run: it leaves out a front copied from Front and, with Keep, the views dir already has.
+func (t *Turnaround) Pending(dir string) []*ImageRequest {
+	views := t.orderedViews()
+	var front []byte
+	if t.Keep && t.Front == "" {
+		front, _ = os.ReadFile(ViewPath(dir, "front"))
+	}
+	var out []*ImageRequest
+	for i, req := range t.Requests(front) {
+		if i == 0 && t.Front != "" || t.kept(dir, views[i]) {
+			continue
+		}
+		out = append(out, req)
+	}
+	return out
+}
+
+// kept says whether Turnaround keeps view's existing image in dir rather than drawing it.
+func (t *Turnaround) kept(dir, view string) bool {
+	if !t.Keep || view == "front" && t.Front != "" {
+		return false
+	}
+	_, err := os.Stat(ViewPath(dir, view))
+	return err == nil
 }
 
 func (t *Turnaround) orderedViews() []string {
@@ -103,6 +131,17 @@ func (r *Runner) Turnaround(ctx context.Context, t *Turnaround, dir string) ([]V
 				}
 			}
 			outs = append(outs, ViewOutput{View: v, Output: Output{Path: path, SHA256: SHA256Hex(front), State: StateReused}})
+			continue
+		}
+		if t.kept(dir, v) {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return outs, err
+			}
+			if v == "front" {
+				front = data
+			}
+			outs = append(outs, ViewOutput{View: v, Output: Output{Path: path, SHA256: SHA256Hex(data), State: StateReused}, Prompt: req.Prompt})
 			continue
 		}
 		if v != "front" {

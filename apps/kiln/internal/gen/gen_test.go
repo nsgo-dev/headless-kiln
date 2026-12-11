@@ -348,8 +348,15 @@ func TestMeshSubmitPollDownload(t *testing.T) {
 		t.Errorf("%d polls, want 4", n)
 	}
 	p, _ := ReadProvenance(out)
-	if p.JobID != "job-1" || p.Operation != "image-to-3d" || len(p.Inputs) != 3 || p.Inputs[1].SHA256 != SHA256Hex(backData) || p.Inputs[2].URL != "https://img.example/left.png" {
+	if p.JobID != "job-1" || p.Operation != "image-to-3d" || len(p.Inputs) != 3 || p.Inputs[1].Name != "back.png" || p.Inputs[1].SHA256 != SHA256Hex(backData) || p.Inputs[2].URL != "https://img.example/left.png" {
 		t.Errorf("provenance = %+v", p)
+	}
+	// The preview is generated too, so it is credited like the model.
+	if pp, err := ReadProvenance(res.Preview); err != nil || pp == nil || pp.Operation != "image-to-3d-preview" || pp.JobID != "job-1" {
+		t.Errorf("preview provenance = %+v, %v", pp, err)
+	}
+	if _, err := os.Stat(res.Preview + ".import.yaml"); err != nil {
+		t.Errorf("the preview has no credit: %v", err)
 	}
 	side, _ := os.ReadFile(out + ProvenanceSuffix)
 	if bytes.Contains(side, []byte("token=abc")) || bytes.Contains(side, []byte("sign=")) || bytes.Contains(side, []byte(testKey)) {
@@ -363,6 +370,30 @@ func TestMeshSubmitPollDownload(t *testing.T) {
 	// Elsewhere it comes from the cache.
 	if res, err := r.Mesh(context.Background(), s, filepath.Join(dir, "copy.glb")); err != nil || res.State != StateCached || f.count("") != total {
 		t.Errorf("cached = %+v, %v", res, err)
+	}
+}
+
+func TestMeshValidatesBeforeUploading(t *testing.T) {
+	f := hunyuanFake(t, []string{"completed"}, []byte("glTF"))
+	r := runner(t, f.srv.URL, nil)
+	var uploaded []string
+	r.Uploader = &Uploader{Template: "upload {file}", Run: func(_ context.Context, line string) ([]byte, error) {
+		uploaded = append(uploaded, line)
+		return []byte("https://img.example/back.png\n"), nil
+	}}
+	dir := t.TempDir()
+	back := MeshView{Type: "back", File: filepath.Join(dir, "back.png"), Data: tinyPNG(t, color.RGBA{50, 50, 50, 255})}
+	front := NewInput("front.png", "front", tinyPNG(t, color.RGBA{1, 1, 1, 255}))
+	for _, s := range []*MeshSpec{
+		{Model: "hy-3d-express", Front: front, Views: []MeshView{back}},
+		{Model: "hy-3d-3.1", Front: front, FaceCount: 100, Views: []MeshView{back}},
+	} {
+		if _, err := r.Mesh(context.Background(), s, filepath.Join(dir, "m.glb")); err == nil {
+			t.Errorf("%s with %d faces is accepted", s.Model, s.FaceCount)
+		}
+	}
+	if len(uploaded) != 0 || f.count("") != 0 {
+		t.Errorf("a refused request uploaded %q and sent %d requests", uploaded, f.count(""))
 	}
 }
 
@@ -666,6 +697,26 @@ func TestUploaderQuotesTheFile(t *testing.T) {
 	}
 	if _, err := (&Uploader{Template: "up"}).Upload(context.Background(), file); err == nil {
 		t.Error("a template without {file} is accepted")
+	}
+}
+
+// The platform's own shell runs the command, and the quoted path reaches the program as one argument, spaces and all.
+func TestUploaderRunsTheShell(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my views")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "back.txt")
+	if err := os.WriteFile(file, []byte("https://host.example/back.png\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	template := "cat {file}"
+	if runtime.GOOS == "windows" {
+		template = "type {file}"
+	}
+	url, err := (&Uploader{Template: template}).Upload(context.Background(), file)
+	if err != nil || url != "https://host.example/back.png" {
+		t.Errorf("Upload = %q, %v", url, err)
 	}
 }
 

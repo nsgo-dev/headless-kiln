@@ -326,7 +326,7 @@ func (a *app) genTurnaround(ctx context.Context, args []string, o *genOpts) erro
 	}
 	r, _ := a.genRunner(o, gen.OpenAI)
 	if o.dryRun {
-		doc.DryRun, doc.Requests = true, previewTurnaround(r, t)
+		doc.DryRun, doc.Requests = true, previewTurnaround(r, t, dir)
 		a.printPreviews(doc.Requests, o.asJSON)
 		return a.finish(o.asJSON, doc, &doc.result)
 	}
@@ -343,14 +343,11 @@ func (a *app) genTurnaround(ctx context.Context, args []string, o *genOpts) erro
 	return a.finish(o.asJSON, doc, &doc.result)
 }
 
-// previewTurnaround lists the requests a turnaround sends, the edits naming the front image they wait for.
-func previewTurnaround(r *gen.Runner, t *gen.Turnaround) []gen.RequestPreview {
+// previewTurnaround lists the requests a turnaround into dir sends, the edits naming the front image they wait for.
+func previewTurnaround(r *gen.Runner, t *gen.Turnaround, dir string) []gen.RequestPreview {
 	oc, _ := r.OpenAI(false)
 	var out []gen.RequestPreview
-	for i, req := range t.Requests(nil) {
-		if i == 0 && t.Front != "" {
-			continue
-		}
+	for _, req := range t.Pending(dir) {
 		out = append(out, oc.Preview(req))
 	}
 	return out
@@ -452,7 +449,18 @@ func (a *app) genModel(ctx context.Context, args []string, o *genOpts) error {
 	doc.Model, doc.Warnings = s.Model, warnings
 	out := o.out
 	if out == "" {
-		out = strings.TrimSuffix(strings.TrimSuffix(args[0], string(filepath.Separator)), filepath.Ext(args[0])) + ".glb"
+		// The model goes beside its input: a front image's extension, not a dot in a directory's name, gives way to .glb.
+		in := filepath.Clean(args[0])
+		if fi, err := os.Stat(in); err == nil && fi.IsDir() {
+			if b := filepath.Base(in); b == "." || b == ".." {
+				if abs, err := filepath.Abs(in); err == nil {
+					in = abs
+				}
+			}
+			out = in + ".glb"
+		} else {
+			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".glb"
+		}
 	}
 	if s.Format == "GLB" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 		return usagef("-o %q must end with .glb", out)

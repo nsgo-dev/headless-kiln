@@ -297,6 +297,15 @@ func TestGenTurnaroundAndModel(t *testing.T) {
 	if !bytes.Contains(raw, []byte(`"face_count":100000`)) || !bytes.Contains(raw, []byte(`"view_type":"back"`)) {
 		t.Errorf("dry run = %s", raw)
 	}
+	// Without -o the model goes beside the directory, whose dots are not an extension.
+	moved := filepath.Join("out", "healer.v2")
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+	var m3 genResult
+	if code := r.runJSON(&m3, "gen", "model", moved+string(filepath.Separator)); code != ExitOK || len(m3.Outputs) != 1 || m3.Outputs[0].Path != moved+".glb" {
+		t.Fatalf("exit %d: %+v", code, m3)
+	}
 	r.noKey(".")
 }
 
@@ -481,6 +490,48 @@ func TestCharacterRedoesStaleSteps(t *testing.T) {
 	}
 	if r.count("") != paid {
 		t.Errorf("the reruns sent %d requests", r.count("")-paid)
+	}
+	r.noKey(".")
+}
+
+func TestCharacterKeepsHandFixedViews(t *testing.T) {
+	r := newGenRig(t)
+	t.Chdir(t.TempDir())
+	write := func(c string) {
+		if err := os.WriteFile("healer.character.yaml", []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(testCharacter)
+	args := []string{"character", "healer.character.yaml", "-size", "48x64", "-frames", "2", "-device", "cpu"}
+	var doc characterResult
+	if code := r.runJSON(&doc, args...); code != ExitOK {
+		t.Fatalf("exit %d: %+v", code, doc)
+	}
+	// The back is fixed by hand, then the character asks for one more view.
+	const back = "out/tide-healer/views/back.png"
+	fixed := genPNG(t, color.RGBA{10, 200, 10, 255})
+	if err := os.WriteFile(back, fixed, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	write(strings.Replace(testCharacter, "views: [front, back, right]", "views: [front, back, right, left]", 1))
+	var plan characterResult
+	if code := r.runJSON(&plan, append(slices.Clone(args), "-dry-run")...); code != ExitOK || len(plan.Requests) != 1 {
+		t.Fatalf("dry run: exit %d, %d requests, want the new view's only", code, len(plan.Requests))
+	}
+	generations, edits := r.count("/v1/images/generations"), r.count("/v1/images/edits")
+	doc = characterResult{}
+	if code := r.runJSON(&doc, args...); code != ExitOK || doc.Steps[0].State != "ran" {
+		t.Fatalf("exit %d: %+v", code, doc)
+	}
+	if got, _ := os.ReadFile(back); !bytes.Equal(got, fixed) {
+		t.Error("the hand-fixed back view was drawn again")
+	}
+	if _, err := os.Stat("out/tide-healer/views/left.png"); err != nil {
+		t.Error(err)
+	}
+	if n, m := r.count("/v1/images/generations")-generations, r.count("/v1/images/edits")-edits; n != 0 || m != 1 {
+		t.Errorf("the run sent %d generations and %d edits, want the new view's edit only", n, m)
 	}
 	r.noKey(".")
 }
