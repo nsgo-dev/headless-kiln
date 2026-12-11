@@ -656,7 +656,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays.
+Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays.
 
 ```sh
 kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <rig.glb>
@@ -680,11 +680,12 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <ri
 | `-in-place` |  | walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump: jump straight up |
 | `-intensity factor` | `1` | attack, jump: factor scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's) |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
-| `-side left` | `right` | attack: the arm that swings, left or right |
+| `-side left` | `right` | attack: the arm that swings, left or right; jump -land one: the foot that lands first |
 | `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
 | `-state name` |  | graph: start every machine layer that has the state name in it, instead of at its entry |
 | `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |

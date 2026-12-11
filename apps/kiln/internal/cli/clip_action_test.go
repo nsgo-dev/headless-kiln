@@ -224,6 +224,44 @@ func TestClipJump(t *testing.T) {
 		}
 	}
 
+	// A one-footed landing sets the leading foot down on the land frame, the land event naming it, and the other a few frames later, each where the two-footed jump lands it.
+	one := clipRun(t, dir, "jump", "-land", "one", "-side", "left", "-name", "jump_one").Gait
+	if one.Land != "one" || one.Side != "left" || one.PlantError > 1e-5 || len(one.Events) != 2 || one.Events[1] != (anim.GaitEvent{Time: 0.9, Name: "land", Payload: "left"}) {
+		t.Fatalf("one-footed jump report = %+v, want a left-footed landing at 0.9 s", one)
+	}
+	if ev := clipEvents(t, dir, "jump_one"); len(ev) != 2 || ev[1].Name != "land" || ev[1].Payload != "left" || math.Abs(float64(ev[1].Time)-0.9) > 1e-6 {
+		t.Errorf("one-footed clip events = %+v, want the land naming the left foot", ev)
+	}
+	cut, sc, c = playClip(t, dir, "jump_one", 1367*time.Millisecond)
+	touch := -1
+	for n := land; n <= 41; n++ {
+		c.Pose(time.Duration(n) * time.Second / 30)
+		j := heroJoints(sc)
+		if want := start["foot_l"].Add(math3d.Vec3{Z: float32(g.Distance)}); !j["foot_l"].ApproxEqual(want, 1e-4) {
+			t.Errorf("one-footed frame %d: foot_l at %v, want it landed at %v", n, j["foot_l"], want)
+		}
+		down := j["foot_r"].ApproxEqual(start["foot_r"].Add(math3d.Vec3{Z: float32(g.Distance)}), 1e-4)
+		switch {
+		case touch < 0 && down:
+			touch = n
+		case touch < 0 && j["foot_r"].Y <= start["foot_r"].Y:
+			t.Errorf("one-footed frame %d: foot_r at %v, want it off the ground until it lands", n, j["foot_r"])
+		case touch >= 0 && !down:
+			t.Errorf("one-footed frame %d: foot_r at %v, want it planted since frame %d", n, j["foot_r"], touch)
+		}
+	}
+	if touch <= land || touch > land+4 {
+		t.Errorf("foot_r lands on frame %d, want 1 to 4 frames after the left foot's %d", touch, land)
+	}
+	slip, low = groundContact(t, sc, c)
+	if slip > 2e-3 || low < -1e-3 {
+		t.Errorf("one-footed: planted skin slips %.4g m and reaches down to y = %.4g m", slip, low)
+	}
+	if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
+		t.Errorf("one-footed: check -anim-contacts:\n%s", strings.Join(codes, "\n"))
+	}
+	assertPoseGolden(t, filepath.Join("testdata", "golden", "clip-jump-one.pose.json"), poseGolden(sc, c, 13, 20, 26, 27, 28, 29, 30, 31, 36, 41))
+
 	rig := filepath.Join(dir, "rig.glb")
 	for _, c := range []struct {
 		args []string
@@ -231,6 +269,8 @@ func TestClipJump(t *testing.T) {
 		msg  string
 	}{
 		{[]string{"attack", "-side", "middle", rig}, ExitUsage, "-side must be left or right"},
+		{[]string{"jump", "-side", "left", rig}, ExitUsage, "-side only with -land one"},
+		{[]string{"jump", "-land", "three", rig}, ExitUsage, "-land must be one or both"},
 		{[]string{"walk", "-side", "left", rig}, ExitUsage, "does not take -side"},
 		{[]string{"jump", "-intensity", "3", rig}, ExitUsage, "-intensity must be"},
 		{[]string{"jump", "-duration", "0.5", rig}, ExitFailed, "raise -duration or lower -height"},
@@ -238,6 +278,35 @@ func TestClipJump(t *testing.T) {
 		code, st, stderr := runCapture(t, append([]string{"clip"}, c.args...)...)
 		if code != c.code || !strings.Contains(st+stderr, c.msg) {
 			t.Errorf("clip %v: exit %d\n%s%s\nwant exit %d mentioning %q", c.args, code, st, stderr, c.code, c.msg)
+		}
+	}
+}
+
+// TestClipEditEvents carries an attack's and a jump's events through the edits, read back as NSGo Game reads them: a mirror keeps the hit's time and names the other arm, a reverse plays the jump's landing before its takeoff at length minus their times, a retime moves the hit into its trimmed span at twice the speed and a trim without it drops it, and a loop keeps it.
+func TestClipEditEvents(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "attack")
+	clipRun(t, dir, "jump")
+	for _, c := range []struct {
+		args []string
+		want []anim3d.ClipEvent
+	}{
+		{[]string{"mirror", "-clip", "attack", "-name", "attack_m"}, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "left"}}},
+		{[]string{"reverse", "-clip", "jump", "-name", "jump_r"}, []anim3d.ClipEvent{{Time: 0.466667, Name: "land"}, {Time: 0.933333, Name: "takeoff"}}},
+		{[]string{"retime", "-clip", "attack", "-speed", "2", "-trim", "0.2,0.8", "-name", "attack_t"}, []anim3d.ClipEvent{{Time: 0.15, Name: "hit", Payload: "right"}}},
+		{[]string{"retime", "-clip", "attack", "-trim", "0.6,0.9", "-name", "attack_tail"}, nil},
+		{[]string{"loop", "-clip", "attack", "-name", "attack_loop"}, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "right"}}},
+	} {
+		r := clipRun(t, dir, c.args...)
+		got := clipEvents(t, dir, r.Clip)
+		if len(got) != len(c.want) || len(r.Edit.Events) != len(c.want) {
+			t.Errorf("clip %v: events %+v, report %+v, want %+v", c.args, got, r.Edit.Events, c.want)
+			continue
+		}
+		for i, w := range c.want {
+			if g := got[i]; g.Name != w.Name || g.Payload != w.Payload || math.Abs(float64(g.Time-w.Time)) > 1e-5 {
+				t.Errorf("clip %v: event %d = %+v, want %+v", c.args, i, g, w)
+			}
 		}
 	}
 }

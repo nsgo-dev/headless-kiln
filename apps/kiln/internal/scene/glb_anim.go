@@ -24,11 +24,12 @@ type GLBNodeAnimation struct {
 	Events []GLBClipEvent
 }
 
-// GLBClipEvent is a named event at Time seconds into a GLBNodeAnimation, with an optional payload.
+// GLBClipEvent is a named event at Time seconds into a GLBNodeAnimation, with an optional payload and structured data.
 type GLBClipEvent struct {
-	Time    float32 `json:"time"`
-	Name    string  `json:"name"`
-	Payload string  `json:"payload,omitempty"`
+	Time    float32        `json:"time"`
+	Name    string         `json:"name"`
+	Payload string         `json:"payload,omitempty"`
+	Data    map[string]any `json:"data,omitempty"`
 }
 
 // AppendGLBAnimations adds anims to the binary glTF glb, leaving every other part of it as it was, and returns the new file and the names of the animations it replaced: an existing animation with the name of a new one is dropped, so a clip player that looks a clip up by name finds the new one.

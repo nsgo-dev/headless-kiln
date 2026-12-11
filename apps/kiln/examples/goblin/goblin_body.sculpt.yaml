@@ -360,13 +360,14 @@ primitives:
         octaves: 2
         seed: 31
 
+  # The wide k blends the crotch's weights into the thighs, so a high knee lifts it with the leg instead of the boot cuff's inner rim passing through it.
   - name: thigh
     shape: capsule
     a: [0.086, 0.368, -0.006]
     b: [0.108, 0.225, -0.006]
     radius: 0.070
     radiusB: 0.062
-    k: 0.016
+    k: 0.045
     colorBlend: 0.004
     material: trousers
     bone: thigh.L
@@ -1142,22 +1143,36 @@ primitives:
   # ========================
   # SEPARATE SHELL: FLARED VEST HEM FLAPS (BELOW BELT)
   # ========================
+  # Each front flap is two overlapping halves of one box, the upper bound to the pelvis under the vest and the lower to the thigh it hangs over, so its weights blend down the flap: a raised knee lifts the hem instead of the boot cuff passing through it, while its top stays tucked under the vest.
   - name: vest_hem_front
     shape: box
     group: vest_hem
-    pos: [0.088, 0.376, 0.048]
-    size: [0.086, 0.074, 0.080]
+    pos: [0.0864, 0.3908, 0.046]
+    size: [0.086, 0.044, 0.080]
     round: 0.010
     rot: [-0.14, -0.22, 0.14]
     material: leather
     bone: pelvis
-    detail:
+    detail: &hem_front_detail
       - type: fbm
         layer: normal
         amplitude: 0.0005
         scale: 0.025
         octaves: 2
         seed: 55
+
+  - name: vest_hem_front_lower
+    shape: box
+    group: vest_hem
+    pos: [0.0896, 0.3612, 0.050]
+    size: [0.086, 0.044, 0.080]
+    round: 0.010
+    rot: [-0.14, -0.22, 0.14]
+    k: 0.030
+    material: leather
+    bone: thigh.L
+    mirrorBone: thigh.R
+    detail: *hem_front_detail
 
   - name: vest_hem_back
     shape: ellipsoid

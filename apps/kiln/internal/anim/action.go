@@ -19,9 +19,12 @@ type action struct {
 	keys      []actionKey
 	events    []GaitEvent
 
-	// side is the attack's arm, +1 left and -1 right, and sideName its name.
+	// side is the attack's arm, +1 left and -1 right, and sideName its name or that of a one-footed jump's leading foot.
 	side     float64
 	sideName string
+	// lead is the leg a one-footed jump lands on first, an index of the gait's legs, or -1 landing on both; the other leg lands at touch.
+	lead  int
+	touch float64
 
 	// A jump crouches until crouchEnd, pushes off with its heels rising until takeoff, flies air seconds leaving upward at v0 metres a second, lands at land and absorbs the landing until absorbEnd. crouch, absorb and tuck are depths in metres, push the toe-off pitch in radians, rise how far the hips rise above standing as the heels do, height and distance the flight's rise and travel.
 	crouchEnd, takeoff, air, land, absorbEnd float64
@@ -89,6 +92,22 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 			{t: 1, elbow: restElbow, oelbow: restElbow},
 		}
 	case GaitJump:
+		a.lead = -1
+		switch o.Land {
+		case "", "both":
+		case "one":
+			a.sideName = o.Side
+			switch a.sideName {
+			case "", "right":
+				a.sideName, a.lead = "right", 1
+			case "left":
+				a.lead = 0
+			default:
+				return nil, nil, fmt.Errorf("clip jump: unknown side %q (want left or right)", o.Side)
+			}
+		default:
+			return nil, nil, fmt.Errorf("clip jump: unknown landing %q (want one or both)", o.Land)
+		}
 		a.height = o.Height
 		if a.height <= 0 {
 			a.height = 0.35 * S
@@ -149,6 +168,11 @@ func (a *action) quantize(fps float64) float64 {
 	a.land = a.takeoff + a.air
 	a.duration = a.land + max(2/fps, snap(after))
 	a.absorbEnd = a.land + min(a.absorbEnd, a.duration-a.land-1/fps)
+	// A one-footed landing sets the other foot down halfway through the absorb, still on a frame before the end.
+	a.touch = a.land
+	if a.lead >= 0 {
+		a.touch = min(a.duration-1/fps, a.land+max(1/fps, snap((a.absorbEnd-a.land)/2)))
+	}
 	top := a.takeoff + a.air/2
 	// Arms swing back in the crouch, up through the takeoff and forward to balance the landing; the body folds forward in the crouch and the landing.
 	a.keys = []actionKey{
@@ -160,7 +184,11 @@ func (a *action) quantize(fps float64) float64 {
 		{t: a.absorbEnd, flex: 25, abd: 10, elbow: 35, lean: 24},
 		{t: a.duration, elbow: restElbow},
 	}
-	a.events = []GaitEvent{{Time: r6(a.takeoff), Name: "takeoff"}, {Time: r6(a.land), Name: "land"}}
+	land := GaitEvent{Time: r6(a.land), Name: "land"}
+	if a.lead >= 0 {
+		land.Payload = a.sideName
+	}
+	a.events = []GaitEvent{{Time: r6(a.takeoff), Name: "takeoff"}, land}
 	return a.duration
 }
 
@@ -173,6 +201,10 @@ func (a *action) report(rep *GaitReport) {
 		return
 	}
 	rep.Height, rep.Distance, rep.AirTime = r6(a.height), r6(a.distance), r6(a.air)
+	rep.Land = "both"
+	if a.lead >= 0 {
+		rep.Land, rep.Side = "one", a.sideName
+	}
 }
 
 // at returns the action's key at t: the keys either side eased into each other, scaled from standing by the intensity.
@@ -260,19 +292,28 @@ func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
 	b.hipsRot = rotX(0.35 * k.lean)
 	for i, l := range g.legs {
 		f := footPose{down: true}
+		// Each foot is off the ground for air seconds but for the trailing foot of a one-footed landing, which stays tucked over its landing spot until touch.
+		end, span := a.land, a.air
+		if a.lead >= 0 && i != a.lead {
+			end, span = a.touch, a.touch-a.takeoff
+		}
 		switch {
 		case t <= a.crouchEnd:
 			f.ankle, f.contact = l.ankle, l.ankle
 		case t <= a.takeoff:
 			f.pitch = -a.push * ease((t-a.crouchEnd)/(a.takeoff-a.crouchEnd))
 			f.ankle, f.contact, f.pivot = l.rolled(f.pitch, math3d.Vec3{})
-		case t < a.land:
+		case t < end:
 			// In the air the feet ride with the hips, tucked up, and level out from the push to land flat.
-			tau := (t - a.takeoff) / a.air
+			tau := (t - a.takeoff) / span
 			tuck := math3d.Vec3{Y: float32(a.tuck * math.Sin(math.Pi*tau))}
 			f.down = false
 			f.pitch = -a.push * (1 - ease(tau))
-			f.ankle, _, _ = l.rolled(f.pitch, lift.Add(tuck))
+			ride := lift
+			if t >= a.land {
+				ride = math3d.Vec3{Z: float32(a.distance)}
+			}
+			f.ankle, _, _ = l.rolled(f.pitch, ride.Add(tuck))
 		default:
 			f.ankle = l.ankle.Add(math3d.Vec3{Z: float32(a.distance)})
 			f.contact = f.ankle
