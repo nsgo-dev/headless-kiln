@@ -128,7 +128,7 @@ func TestParseAssemblyBuild(t *testing.T) {
 		t.Fatalf("build %+v", doc.Parts[0].Build)
 	}
 	o := assemblySculptOptions(doc.Parts[0])
-	if o.resolution != 96 || o.smooth != 0 || o.targetTris != 5000 || o.colorTexture != "1024" || o.ormMap != "off" || o.aoStrength != 0.5 || o.pose != "rest" {
+	if o.Resolution != 96 || o.Smooth != 0 || o.TargetTris != 5000 || o.ColorTexture != "1024" || o.ORMMap != "off" || o.AOStrength != 0.5 || o.Pose != "rest" {
 		t.Errorf("sculpt options %+v", o)
 	}
 	for _, c := range []struct{ build, want string }{

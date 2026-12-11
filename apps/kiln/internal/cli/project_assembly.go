@@ -50,11 +50,11 @@ func loadProjectAssembly(inPath string) (*scene.Scene, []diag.Diagnostic, string
 		switch {
 		case part.Sculpt != "":
 			o := assemblySculptOptions(part)
-			o.colorTexture = "off"
-			o.vars = sculptPartVars(inPath, i, part, asmDoc.Seed)
+			o.ColorTexture = "off"
+			o.Vars = sculptPartVars(inPath, i, part, asmDoc.Seed)
 			var b *sculptBuild
 			if b, pdiags, err = loadAssemblySculpt(resolve(part.Sculpt), o); b != nil {
-				sc = b.sc
+				sc = b.Scene
 			}
 			locateFields(inPath, raw, pdiags)
 		case part.CAD != "":

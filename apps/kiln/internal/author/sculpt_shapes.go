@@ -1,4 +1,4 @@
-package cli
+package author
 
 import (
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -7,8 +7,8 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// sculptShapeCrossings counts, for every shape of m, the triangle pairs of sc's mesh that cross with the shape at full weight but not at rest, and records a point where two do. Only triangles the shape moves are tested, against every other; triangles sharing a vertex, welded by position across the parts' seams, are not compared.
-func sculptShapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
+// shapeCrossings counts, for every shape of m, the triangle pairs of sc's mesh that cross with the shape at full weight but not at rest, and records a point where two do. Only triangles the shape moves are tested, against every other; triangles sharing a vertex, welded by position across the parts' seams, are not compared.
+func shapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
 	parts := sc.Built.Drawables[0].Parts
 	type tri struct {
 		part int
@@ -92,4 +92,14 @@ func sculptShapeCrossings(sc *scene.Scene, m *scene.SculptMorphs) {
 			info.SelfIntersections++
 		}
 	}
+}
+
+// shareVertex reports whether triangles a and b, by welded vertex ids, share a vertex.
+func shareVertex(a, b [3]int32) bool {
+	for _, x := range a {
+		if x == b[0] || x == b[1] || x == b[2] {
+			return true
+		}
+	}
+	return false
 }

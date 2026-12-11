@@ -12,7 +12,7 @@ import (
 
 // BudgetOptions configures optional game-asset budget checks in Check and CheckFS.
 //
-// A *.cad.yaml file is measured as kiln cad writes it, UVs included. A *.sculpt.yaml or *.assembly.yaml file is measured on the library's own build of it, not on the .glb kiln sculpt or kiln assemble writes: the library skips those commands' decimation to a sculpt's triangles, map baking and material merging, which live in the CLI and read files outside an fs.FS, so it can measure several times the triangles and materials the shipped file has. kiln check -budget measures the shipped .glb (https://github.com/nsgo-dev/headless-kiln/issues/197).
+// A *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file is measured as the .glb kiln cad, kiln sculpt or kiln assemble writes, so its triangles, materials, maps and UVs are those of the shipped file.
 type BudgetOptions struct {
 	// Preset selects a built-in budget: "mobile", "desktop", or "hero".
 	Preset string
