@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gltf"
 )
 
-// TestSculptMaterialLookRoundTrip builds a sculpt whose materials set alpha, doubleSided, unlit and emissive, and checks the .glb carries each, by material name, through painting and the baked colour atlas.
+// TestSculptMaterialLookRoundTrip builds a sculpt whose materials set alpha, doubleSided, unlit and emissive, and checks the .glb carries each, by material name, through painting with vertex colours and with a baked colour atlas.
 func TestSculptMaterialLookRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	src := `version: 1
@@ -25,13 +25,25 @@ primitives:
 	if err := os.WriteFile(filepath.Join(dir, "m.sculpt.yaml"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, stderr := runCapture(t, "sculpt", filepath.Join(dir, "m.sculpt.yaml"), "-o", filepath.Join(dir, "m.glb"), "-json"); code != ExitOK {
-		t.Fatalf("sculpt: exit %d, stdout=%s stderr=%s", code, out, stderr)
+	for _, atlas := range []bool{false, true} {
+		args := []string{"sculpt", filepath.Join(dir, "m.sculpt.yaml"), "-o", filepath.Join(dir, "m.glb"), "-json"}
+		if atlas {
+			args = append(args, "-color-texture", "512")
+		}
+		if code, out, stderr := runCapture(t, args...); code != ExitOK {
+			t.Fatalf("sculpt: exit %d, stdout=%s stderr=%s", code, out, stderr)
+		}
+		gdoc, err := gltf.LoadFS(os.DirFS(dir), "m.glb")
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkMaterialLooks(t, gdoc, atlas)
 	}
-	gdoc, err := gltf.LoadFS(os.DirFS(dir), "m.glb")
-	if err != nil {
-		t.Fatal(err)
-	}
+}
+
+// checkMaterialLooks checks the veil, glint and default materials of TestSculptMaterialLookRoundTrip's .glb, each sampling the colour atlas when atlas is set.
+func checkMaterialLooks(t *testing.T, gdoc *gltf.Document, atlas bool) {
+	t.Helper()
 	mats := map[string]gltf.Material{}
 	for _, m := range gdoc.Materials {
 		mats[m.Name] = m
@@ -40,8 +52,11 @@ primitives:
 	if !ok {
 		t.Fatalf("no veil material among %v", gdoc.Materials)
 	}
+	if atlas && veil.BaseColorTexture == nil {
+		t.Errorf("with -color-texture the veil samples no texture")
+	}
 	if veil.AlphaMode != gltf.AlphaBlend || math.Abs(float64(veil.BaseColorFactor.W)-0.4) > 1e-6 || !veil.DoubleSided {
-		t.Errorf("veil alphaMode %q alpha %v doubleSided %v, want BLEND 0.4 double-sided", veil.AlphaMode, veil.BaseColorFactor.W, veil.DoubleSided)
+		t.Errorf("atlas %v: veil alphaMode %q alpha %v doubleSided %v, want BLEND 0.4 double-sided", atlas, veil.AlphaMode, veil.BaseColorFactor.W, veil.DoubleSided)
 	}
 	glint, ok := mats["m_glint"]
 	if !ok {
