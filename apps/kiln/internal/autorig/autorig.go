@@ -169,6 +169,8 @@ type Result struct {
 	Warnings         []Warning
 	// Chains are the secondary chains added after the template's bones.
 	Chains []Chain
+	// Props are the rigid parts the hands hold, each bound wholly to its hand.
+	Props []Prop
 }
 
 // Humanoid fits HumanoidBones to m and weights every vertex of m to them.
@@ -238,6 +240,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		return nil, err
 	}
 	var fit fitted
+	// held is each vertex held by the left (1) or right (2) hand, nil when they hold nothing; cut is what of the solid they hold.
+	var held []int8
+	var cut []bool
 	if template == TemplateQuadruped {
 		q := &quadFitter{fitter: f}
 		if err := q.fit(); err != nil {
@@ -247,6 +252,20 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	} else {
 		if err := f.fit(); err != nil {
 			return nil, err
+		}
+		if held, cut = f.props(m); held != nil {
+			// Fit again without what the hands hold, which drew the arms' paths, and so the hands, out along it.
+			for v, c := range cut {
+				if c {
+					g.solid[v] = false
+				}
+			}
+			if f, err = newFitter(g, res, o.Landmarks); err != nil {
+				return nil, err
+			}
+			if err := f.fit(); err != nil {
+				return nil, err
+			}
 		}
 		regions := f.regions()
 		fit = fitted{f.lm, f.warnings, regions, f.height(), f.clothing(regions, o.Chains), math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
@@ -277,7 +296,17 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	if o.LandmarksOnly {
 		return out, nil
 	}
-	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit)
+	var pinned []int
+	if held != nil {
+		pinned = make([]int, len(m.Positions))
+		for v, s := range held {
+			pinned[v] = -1
+			if s > 0 {
+				pinned[v] = index[[2]string{"LeftHand", "RightHand"}[s-1]]
+			}
+		}
+	}
+	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, pinned)
 	if template == TemplateHumanoid {
 		smoothShoulders(g, m, out.Bones, out.Influences)
 	}
@@ -288,6 +317,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		out.Chains = chains
 		c.apply(g, g.solid, m, out.Bones, base, out.Influences)
 	}
+	out.Props = pin(m, pinned, out.Influences)
 	return out, nil
 }
 

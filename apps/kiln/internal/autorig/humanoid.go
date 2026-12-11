@@ -656,6 +656,11 @@ func (f *fitter) fitArm(s int) error {
 	for i := 1; i < len(arm); i++ {
 		arc[i] = arc[i-1] + length(sub(arm[i], arm[i-1]))
 	}
+	// An arm that runs on past where any arm ends has followed what its hand holds: the arm ends there.
+	if limit := armReach * f.height(); arc[len(arc)-1] > limit {
+		n := max(4, slices.IndexFunc(arc, func(a float64) bool { return a > limit }))
+		arm, armDepth, arc = arm[:n], armDepth[:n], arc[:n]
+	}
 	total := arc[len(arc)-1]
 	at := func(t float64) [3]float64 {
 		target := float64(t * total)

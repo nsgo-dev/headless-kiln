@@ -53,6 +53,14 @@ type AutoRigLandmark struct {
 	Source string `json:"source"`
 }
 
+// AutoRigProp is a rigid part a hand holds, such as a weapon fused into the mesh, that AutoRig bound wholly to the hand's joint so it moves without bending; Min and Max bound its vertices in the output's frame.
+type AutoRigProp struct {
+	Bone     string `json:"bone"`
+	Vertices int    `json:"vertices"`
+	Min      Vec    `json:"min"`
+	Max      Vec    `json:"max"`
+}
+
 // AutoRigReport says how AutoRig rigged a model.
 type AutoRigReport struct {
 	// Turned reports that the meshes were turned to stand along +Y facing +Z.
@@ -69,6 +77,8 @@ type AutoRigReport struct {
 	MaxInfluences    int `json:"maxInfluences"`
 	// Chains are the secondary chains, root first.
 	Chains []AutoRigChain `json:"chains,omitempty"`
+	// Props are the rigid parts the hands hold.
+	Props []AutoRigProp `json:"props,omitempty"`
 	// Warnings are what the fit guessed or doubted.
 	Warnings []autorig.Warning `json:"-"`
 	// DroppedLODs names the drawables whose coarser LOD levels were dropped, since a skinned part has none.
@@ -307,6 +317,9 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 		if bn.Parent >= 0 {
 			rep.Bones[i].Parent = fit.Bones[bn.Parent].Name
 		}
+	}
+	for _, pr := range fit.Props {
+		rep.Props = append(rep.Props, AutoRigProp{Bone: fit.Bones[pr.Bone].Name, Vertices: pr.Vertices, Min: vec(vec3f(pr.Min)), Max: vec(vec3f(pr.Max))})
 	}
 	for _, sp := range spans {
 		p := &sp.d.Parts[sp.pi]
