@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/resource"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 
@@ -78,6 +79,7 @@ type SeamStats struct {
 //   - pivot-off-axis: an object an animation spins (one rotation property keyed over at least a full turn) is not centred on its spin axis, so it wobbles; it carries a suggest.posDelta for the object.
 //   - ik-unreachable, ik-near-limit, ik-flip and ik-error: per ik clip, with the frames they happen in.
 //   - cycle-seam: an animation that loops inside its clip does not end where it starts, so it jumps each time it repeats.
+//   - extrapolate-held: a track with a non-constant extrapolate mode in an animation a clip plays past its length without looping, so the track stops at length.
 //   - loop-seam, when the clip loops: an object whose pose at t = length differs from t = 0, or a camera the pose at t = length is rendered through that is not where frame 1's is, the cutscene camera or the scene's.
 //
 // track lists object ids whose world position is recorded at every frame into Analysis.Tracks; an id the scene does not have is an error diagnostic. Sweep leaves the scene in the pose Load found it in. It returns nil, nil when c is nil.
@@ -118,6 +120,7 @@ func Sweep(c *Clip, track []string) (*Analysis, []diag.Diagnostic) {
 		w.ikDiags(k)
 	}
 	w.cycleSeams()
+	w.extrapolateHeld()
 	if c.Loop {
 		a.Seam = w.seam()
 	}
@@ -563,6 +566,51 @@ func (w *sweeper) cycleSeams() {
 		w.warnIn(kt.af.File, kt.af.Data, diag.CodeCycleSeam, loaderr.Join(loaderr.Path("tracks", kt.k), "keys"), kt.object,
 			fmt.Sprintf("%s of %q is %.6g at the end of the %.6g s loop of %s and %.6g at its start, so it jumps by %.3g each time the animation repeats", at.Property, kt.object, last, anim.Length, kt.af.Path, first, last-first),
 			fix, frames)
+	}
+}
+
+// extrapolateHeld reports extrapolate-held for each track whose extrapolate mode is not constant in an animation that a clip plays past its length without looping: NSGo Game clamps the animation time to length before it extrapolates (animationClipTime in cutscene/timeline_tracks.go), so the track holds its value at length for the rest of the clip.
+func (w *sweeper) extrapolateHeld() {
+	length := w.c.Length()
+	for ti, tr := range w.c.Cutscene.Tracks {
+		if tr.Kind != cutscene.TrackAnimation {
+			continue
+		}
+		for ci, cl := range tr.Clips {
+			af := w.c.anims[path.Clean(cl.Animation)]
+			if af == nil || cl.Loop || af.Anim.Loop || af.Anim.Length <= 0 {
+				continue
+			}
+			speed := 1.0
+			if cl.Speed != nil {
+				speed = float64(*cl.Speed)
+			}
+			start, offset, animLen := time.Duration(cl.Start), time.Duration(cl.ClipOffset).Seconds(), float64(af.Anim.Length)
+			played := offset + time.Duration(cl.Duration).Seconds()*speed
+			if played <= animLen+1e-6 {
+				continue
+			}
+			var frames []int
+			for f := 1; f <= w.c.Frames; f++ {
+				t := w.c.Time(f)
+				if covers(cl, t, length) && offset+(t-start).Seconds()*speed > animLen+1e-6 {
+					frames = append(frames, f)
+				}
+			}
+			if len(frames) == 0 {
+				continue
+			}
+			for k := range af.Anim.Tracks {
+				at := &af.Anim.Tracks[k]
+				if at.Extrapolate == "" || at.Extrapolate == resource.ExtrapolateConstant {
+					continue
+				}
+				w.warnIn(af.File, af.Data, diag.CodeExtrapolateHeld, loaderr.Join(loaderr.Path("tracks", k), "extrapolate"), cmpOr(at.Target, tr.Target),
+					fmt.Sprintf("%s of %q extrapolates (%s) only up to the %.6g s length of %s, but clip %d of track %q plays it up to %.6g s, so the value holds from %.6g s on", at.Property, cmpOr(at.Target, tr.Target), at.Extrapolate, animLen, af.Path, ci, trackLabel(tr, ti), played, animLen),
+					fmt.Sprintf("raise length in %s to at least %.6g; the keys can still cover one cycle", af.Path, played),
+					frames)
+			}
+		}
 	}
 }
 
