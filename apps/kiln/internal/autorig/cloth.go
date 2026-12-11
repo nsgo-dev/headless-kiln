@@ -26,7 +26,7 @@ type Chain struct {
 // spatialReach is how far, in voxels, apply blends the weights of a skirt's vertices with those of the skirt's other vertices near them, joined to them or not.
 const spatialReach = 3
 
-// Sectors of the secondary chains: skirt chains all around the hips, hair chains from the left side through the back to the right side, the face left to the head.
+// Sectors of the secondary chains: skirt chains all around the hips, hair chains every eighth of the way round the head but the front, where the face is: the locks framing the face, the sides and the back, each Hair<k> at k eighths of a turn from the front toward the character's left.
 var (
 	skirtAngles = func() (a []float64) {
 		for c := range 8 {
@@ -34,7 +34,12 @@ var (
 		}
 		return a
 	}()
-	hairAngles = []float64{math.Pi / 2, 3 * math.Pi / 4, math.Pi, 5 * math.Pi / 4, 3 * math.Pi / 2}
+	hairAngles = func() (a []float64) {
+		for k := range 8 {
+			a = append(a, float64(k)*math.Pi/4)
+		}
+		return a
+	}()
 )
 
 // clothing is what hangs loose off a humanoid's body, found after its regions: which voxels are skirt or hair, the skirt's shape, and the chains asked for.
@@ -57,15 +62,21 @@ type clothing struct {
 const (
 	clothSkirt int8 = 1
 	clothHair  int8 = 2
+	// clothLock marks a lock of hair standing out from the rest, such as an ahoge, which hangs from its own chain.
+	clothLock int8 = 3
 )
 
-// chainFit is one fitted chain: its kind, its angle about its axis (0 toward +Z, π/2 toward +X), its root, middle and tip, and the parent bone's name.
+// lockChain names the chain of a lock standing out from the hair: Hair9, numbered apart from the eight sectors' so no sector's chain counts as its neighbour.
+const lockChain = "Hair9"
+
+// chainFit is one fitted chain: its kind, its angle about its axis (0 toward +Z, π/2 toward +X), its root, middle and tip, and the parent bone's name. A lock's chain takes the vertices of its lock alone, whatever their angle.
 type chainFit struct {
 	kind   string
 	name   string
 	angle  float64
 	parent string
 	pts    [3][3]float64
+	lock   bool
 }
 
 // skirtSectors is how many sectors about the hips the skirt's hem height is measured in.
@@ -288,10 +299,16 @@ func (c *clothing) fitSkirtChains(f *fitter) {
 	}
 }
 
-// hairHang is how far below the head's pivot a sector's hair must reach for fitHair to give it a chain, as a share of the pivot's depth under the top of the head, so ears, jowls and other parts sticking out of the head beside the skull's core, which reach at most a little below the pivot, take none.
-const hairHang = 0.25
+// hairHang is how far below the head's pivot the hair at the back must reach for fitHair to take what lies outside the skull's core for hair, and lockHang how far a sector's hair must then reach for a chain of its own, both as shares of the pivot's depth under the top of the head. Ears, jowls and other parts sticking out of a bald head beside the skull's core reach at most a little below the pivot, about as far as a bob's locks beside the face, but not at the back, where hair hangs down the nape; once the back says it is hair, a bob ending at the jaw gives every sector it covers a chain.
+const (
+	hairHang = 0.25
+	lockHang = 0.08
+)
 
-// fitHair marks the hair and fits a chain to each of the sectors from the left side through the back to the right side whose hair hangs well below the head's pivot (see hairHang): root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends.
+// lockReach is how far out from the skull's core, in voxels, hair stands at a lock fitHair gives a chain of its own: farther than the hair lying on the scalp, as an ahoge or a swept-up fringe stands.
+const lockReach = 3
+
+// fitHair marks the hair and, when the hair at the back hangs well below the head's pivot (see hairHang), fits a chain to each eighth of it round the head but the front, the face's, whose hair hangs below the pivot (lockHang), root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends; and one to the largest lock standing out from the upper half of the head (see lockReach), from its foot to its top, so the hair's locks, sides and back swing apart rather than as one piece.
 func (c *clothing) fitHair(f *fitter, region []int8) {
 	g := f.g
 	head := make([]bool, len(f.body))
@@ -312,17 +329,25 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 	c.hairAxis = [2]float64{pivot[0], pivot[2]}
 	headLen := f.lm["headTop"].Pos[1] - pivot[1]
 	rootY := pivot[1] + 0.5*headLen
-	hangY := pivot[1] - math.Max(2*g.h, hairHang*headLen)
 	half := math.Pi / 8
+	lows := make([]float64, len(hairAngles))
+	counts := make([]int, len(hairAngles))
 	for i, a := range hairAngles {
-		lowY, n := math.Inf(1), 0
+		lows[i] = math.Inf(1)
 		for v, k := range c.class {
 			if k == clothHair && angleDiff(angleOf(g.center(v), c.hairAxis), a) <= half {
-				lowY = math.Min(lowY, g.center(v)[1])
-				n++
+				lows[i] = math.Min(lows[i], g.center(v)[1])
+				counts[i]++
 			}
 		}
-		if n < 20 || !(lowY < hangY) {
+	}
+	back := math.Min(lows[3], math.Min(lows[4], lows[5]))
+	if !(back < pivot[1]-math.Max(2*g.h, hairHang*headLen)) {
+		return
+	}
+	for i, a := range hairAngles {
+		lowY := lows[i]
+		if i == 0 || counts[i] < 20 || !(lowY < pivot[1]-math.Max(g.h, lockHang*headLen)) {
 			continue
 		}
 		var pts [3][3]float64
@@ -341,6 +366,58 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 			c.chains = append(c.chains, chainFit{kind: ChainHair, name: fmt.Sprintf("Hair%d", i), angle: a, parent: "Head", pts: pts})
 		}
 	}
+	c.fitLock(f, skull, rootY, headLen)
+}
+
+// fitLock marks the largest lock of hair standing lockReach voxels or more out from the skull above rootY, at least three voxels tall and topping out in the upper half of the head above it, as clothLock, and fits lockChain to it: root at its foot, middle at its centre, tip at its top.
+func (c *clothing) fitLock(f *fitter, skull []bool, rootY, headLen float64) {
+	g := f.g
+	notSkull := make([]bool, len(skull))
+	for v, on := range skull {
+		notSkull[v] = !on
+	}
+	out := g.distanceTransform(notSkull)
+	far := make([]bool, len(skull))
+	for v, k := range c.class {
+		far[v] = k == clothHair && g.center(v)[1] > rootY && out[v] >= lockReach
+	}
+	lab, sizes := g.components(far)
+	best := 0
+	for id := 1; id < len(sizes); id++ {
+		if best == 0 || sizes[id] > sizes[best] {
+			best = id
+		}
+	}
+	if best == 0 || sizes[best] < 6 {
+		return
+	}
+	var lo, hi, mid [3]float64
+	lo[1], hi[1] = math.Inf(1), math.Inf(-1)
+	n := 0
+	for v, l := range lab {
+		if int(l) != best {
+			continue
+		}
+		p := g.center(v)
+		if p[1] < lo[1] {
+			lo = p
+		}
+		if p[1] > hi[1] {
+			hi = p
+		}
+		mid = add(mid, p)
+		n++
+	}
+	if hi[1]-lo[1] < 3*g.h || hi[1] < rootY+0.25*headLen {
+		return
+	}
+	for v, l := range lab {
+		if int(l) == best {
+			c.class[v] = clothLock
+		}
+	}
+	mid = scale(mid, 1/float64(n))
+	c.chains = append(c.chains, chainFit{kind: ChainHair, name: lockChain, angle: angleOf(mid, c.hairAxis), parent: "Head", pts: [3][3]float64{lo, mid, hi}, lock: true})
 }
 
 // chainBones returns the bones of the chains, three joints each named <chain>_0 to <chain>_2 under the chain's parent in bones, a skirt chain's under a helper <chain>_root at its root's place, and the chains as Fit reports them.
@@ -444,7 +521,7 @@ func (w weights) influence() Influence {
 func (c *clothing) chainShare(kind string, a float64) (idx []int, share []float64, rest float64) {
 	var cs []int
 	for i, ch := range c.chains {
-		if ch.kind == kind {
+		if ch.kind == kind && !ch.lock {
 			cs = append(cs, i)
 		}
 	}
@@ -507,6 +584,14 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 				continue
 			}
 			c.hairAlong(w, p, angleOf(p, c.hairAxis), index["Head"], chainBase)
+		case c.class[vox] == clothLock:
+			ci := slices.IndexFunc(c.chains, func(ch chainFit) bool { return ch.lock })
+			if ci < 0 {
+				continue
+			}
+			lo, hi := c.chains[ci].pts[0][1], c.chains[ci].pts[2][1]
+			u := math.Min(math.Max((p[1]-lo)/math.Max(hi-lo, g.h), 0), 1)
+			c.chainJoints(w, ci, 1, u, u, index["Head"], chainBase)
 		case near > 0:
 			// The skirt's weights fade into the body's own over a few voxels around the skirt, whatever voxel a vertex falls in, so layers of cloth that lie close together but are not joined move together; and they fade where the cloth lies on the body.
 			b := near * smoothstep(0, 2, c.coreDist[vox])
@@ -515,8 +600,8 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 				a := angleOf(p, c.axis)
 				u := math.Min(math.Max((c.top-p[1])/math.Max(c.top-c.hemAt(a), g.h), 0), 1)
 				sw = weights{}
-				// Cloth that keeps some of the body's weight, as it nears a leg, takes the chain's joints as though it hung higher, by the square of the cloth's share, so it never weighs on both a leg and a joint low in the chain, which would tear it when the leg lifts.
-				c.chainWeights(sw, ChainSkirt, a, u*b*b, index["Hips"], chainBase)
+				// Cloth near a leg hangs from the chains as deep as it hangs: lifted with the thigh by the chain's root and held off it by the spring's colliders, it clears the leg better than cloth weighted higher up the chain, which stays with the hips while the knee comes through it.
+				c.chainWeights(sw, ChainSkirt, a, u, index["Hips"], chainBase)
 			}
 			if b == 0 {
 				// Cloth lying on the body keeps the body's weights but is smoothed with the cloth around it.
@@ -545,12 +630,84 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 		c.foldBleed(infl, touched, bones, chainBase)
 		// One more pass smooths what the folding moved into its neighbours, so no edge joins a vertex hanging from a chain's root to one hanging from its tip.
 		smoothWeights(m, infl, touched, 2*g.h, 1)
+		c.settleHair(infl, bones, chainBase)
 	}
 }
 
-// foldBleed keeps every touched vertex within two bones: on a vertex weighted to a bone of the body other than the chains' parents, such as a leg or the neck, it moves the weight of a chain's lower joints onto the chain's root, and on one weighted to a chain's parent, Hips or Head, or to a skirt chain's helper, which rests with Hips, the weight of the chain's tip onto its middle joint. Smoothing mixes cloth resting on a thigh, which keeps the leg's weight, or cloth beside the outermost chain, which shares the parent's, with the cloth hanging next to it, and a vertex on two bones three apart tears when one turns and the other swings. The share it moves grows smoothly with the body's or the parent's weight, between foldFrom and foldTo, so a vertex just under the threshold and its neighbour just over it still hang from nearly the same depth of the chain; a hard cut there would trade the bleed for an edge joining a chain's root to its tip.
+// settleHair keeps hair and the skin beside it apart: smoothing gives the nape's skin some of the hair's weight and the hair's ends some of the neck's, so the hair drags the neck as it swings, and the head turning leaves the hair's ends behind with the neck. On a vertex weighted to both a hair chain and a bone of the body other than Head, the lesser of the two moves onto Head, by a share rising smoothly from an even split, so the hair follows the head and its chains and the skin the head and the neck. A vertex then left on Head and a chain's tip has the tip's weight moved onto its middle joint, as foldBleed does, since the two are three bones apart.
+func (c *clothing) settleHair(infl []Influence, bones []Bone, chainBase int) {
+	head := -1
+	for i, b := range bones {
+		if b.Name == "Head" {
+			head = i
+		}
+	}
+	depth := map[uint16]int{}
+	for ci, ch := range c.chains {
+		if ch.kind == ChainHair {
+			for q := range 3 {
+				depth[uint16(chainBase+c.first[ci]+q)] = q
+			}
+		}
+	}
+	if head < 0 || len(depth) == 0 {
+		return
+	}
+	isChain := func(j uint16) bool { return int(j) >= chainBase }
+	for v, in := range infl {
+		var hair, body, held float64
+		for k := range 4 {
+			j, x := in.Joints[k], float64(in.Weights[k])
+			if x <= 0 {
+				continue
+			}
+			_, h := depth[j]
+			switch {
+			case h:
+				hair += x
+			case int(j) == head:
+				held += x
+			case !isChain(j):
+				body += x
+			}
+		}
+		if hair == 0 || (body == 0 && held == 0) {
+			continue
+		}
+		// toHead is the share of the body's weight that moves onto Head; the rest of the move takes the hair's.
+		toHead := smoothstep(0.5, 0.8, hair/(hair+body))
+		w := weights{}
+		for k := range 4 {
+			j, x := in.Joints[k], float64(in.Weights[k])
+			if x <= 0 {
+				continue
+			}
+			d, h := depth[j]
+			switch {
+			case h && body > 0:
+				w[uint16(head)] += (1 - toHead) * x
+				x *= toHead
+			case !h && int(j) != head && !isChain(j):
+				w[uint16(head)] += toHead * x
+				x *= 1 - toHead
+			}
+			if h && d == 2 {
+				if s := smoothstep(0.02, 0.15, held+body*toHead); s > 0 {
+					w[j-1] += s * x
+					x *= 1 - s
+				}
+			}
+			w[j] += x
+		}
+		infl[v] = w.influence()
+	}
+}
+
+// foldBleed keeps every touched vertex within two bones: on a vertex weighted to a bone of the body other than the chains' parents, such as a leg or the neck, it moves the weight of a chain's lower joints onto the chain's root, and on one weighted to a chain's parent, Hips or Head, or to a skirt chain's helper, which rests with Hips, the weight of the chain's tip onto its middle joint. Smoothing mixes cloth resting on a thigh, which keeps the leg's weight, or cloth beside the outermost chain, which shares the parent's, with the cloth hanging next to it, and a vertex on two bones three apart tears when one turns and the other swings. The share it moves grows smoothly with the body's or the parent's weight, between foldFrom and foldTo (skirtFrom and skirtTo for a skirt's fold onto its roots), so a vertex just under the threshold and its neighbour just over it still hang from nearly the same depth of the chain; a hard cut there would trade the bleed for an edge joining a chain's root to its tip.
 func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, chainBase int) {
 	const foldFrom, foldTo = 0.02, 0.15
+	// A skirt folds onto its chains' roots only where a leg holds much of the cloth: cloth resting on a thigh that swings with the chain's lower joints, kept off the leg by its colliders, passes through the thigh far less often than cloth pinned to the root, which only follows the thigh's swing in part.
+	const skirtFrom, skirtTo = 0.05, 0.25
 	parent := map[string]uint16{}
 	for i, b := range bones {
 		switch b.Name {
@@ -592,7 +749,7 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 				body += x
 			}
 		}
-		toRoot := smoothstep(foldFrom, foldTo, body)
+		toRoot := map[string]float64{ChainHair: smoothstep(foldFrom, foldTo, body), ChainSkirt: smoothstep(skirtFrom, skirtTo, body)}
 		w := weights{}
 		moved := false
 		for k := range 4 {
@@ -607,9 +764,9 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 			}
 			depth := l.depth
 			root := j - uint16(depth)
-			if depth > 0 && toRoot > 0 {
-				w[root] += toRoot * x
-				x *= 1 - toRoot
+			if f := toRoot[c.chains[l.chain].kind]; depth > 0 && f > 0 {
+				w[root] += f * x
+				x *= 1 - f
 				moved = true
 			}
 			if p, ok := parent[c.chains[l.chain].kind]; ok && depth == 2 {
@@ -630,20 +787,25 @@ func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, cha
 // chainWeights adds to w the weights of a vertex at angle a and u of the way down the chains of kind, the root fifth of the way blending from parent, or a skirt chain's helper, into the chains. A vertex whose weight the chains share with parent, beside the outermost chain, takes the chains' joints as though it hung higher, by the square of the chains' share, so it never weighs on both parent and a chain's tip joint, three bones apart.
 func (c *clothing) chainWeights(w weights, kind string, a, u float64, parent uint16, chainBase int) {
 	idx, share, rest := c.chainShare(kind, a)
-	root := smoothstep(0, 0.2, u)
 	w[parent] += rest
-	along := alongWeights(u * (1 - rest) * (1 - rest))
 	for k, ci := range idx {
-		// The blend from the parent goes to a skirt chain's helper, which rests with Hips but turns the whole chain, so the skirt's top turns with the cloth below it.
-		top := parent
-		if c.chains[ci].kind == ChainSkirt {
-			top = uint16(chainBase + c.first[ci] - 1)
-		}
-		w[top] += share[k] * (1 - root)
-		for q := range 3 {
-			if x := share[k] * root * along[q]; x > 0 {
-				w[uint16(chainBase+c.first[ci]+q)] += x
-			}
+		c.chainJoints(w, ci, share[k], u, u*(1-rest)*(1-rest), parent, chainBase)
+	}
+}
+
+// chainJoints adds to w share of the weights of a vertex u of the way down chain ci, the root fifth of the way blending from parent, or a skirt chain's helper, into the chain, and shared among the chain's joints as one deep of the way down.
+func (c *clothing) chainJoints(w weights, ci int, share, u, deep float64, parent uint16, chainBase int) {
+	root := smoothstep(0, 0.2, u)
+	along := alongWeights(deep)
+	// The blend from the parent goes to a skirt chain's helper, which rests with Hips but turns the whole chain, so the skirt's top turns with the cloth below it.
+	top := parent
+	if c.chains[ci].kind == ChainSkirt {
+		top = uint16(chainBase + c.first[ci] - 1)
+	}
+	w[top] += share * (1 - root)
+	for q := range 3 {
+		if x := share * root * along[q]; x > 0 {
+			w[uint16(chainBase+c.first[ci]+q)] += x
 		}
 	}
 }

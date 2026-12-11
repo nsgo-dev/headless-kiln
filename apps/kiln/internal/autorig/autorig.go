@@ -309,6 +309,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit, pinned)
 	if template == TemplateHumanoid {
 		smoothShoulders(g, m, out.Bones, out.Influences)
+		rigidFeet(g, m, out.Bones, out.Influences)
 	}
 	if c := fit.clothing; c != nil {
 		chainBones, chains := c.chainBones(out.Bones)
@@ -319,6 +320,46 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 	}
 	out.Props = pin(m, pinned, out.Influences)
 	return out, nil
+}
+
+// ankleBand is half the height, as a share of the ankle's height over the soles, over which rigidFeet hands a leg's skin from the foot to the shin.
+const ankleBand = 0.2
+
+// rigidFeet shares each leg's skin between its shin and its foot by height alone: below the ankle less ankleBand of its height, the foot takes all of it, above the ankle plus that, the shin, and between the two the shin's share rises smoothly. The geodesic binding splits a heel or a boot's back, as near the shin's end as the foot's start, between the two, so a planted foot bending at the ankle drags its heel down into the ground and bends the boot like a sausage; a shoe or boot is rigid, and turns only at the ankle.
+func rigidFeet(g *grid, m Mesh, bones []Bone, infl []Influence) {
+	index := map[string]uint16{}
+	for i, b := range bones {
+		index[b.Name] = uint16(i)
+	}
+	ground := math.Inf(1)
+	for _, p := range m.Positions {
+		ground = math.Min(ground, p[1])
+	}
+	for _, side := range []string{"Left", "Right"} {
+		shin, ok1 := index[side+"LowerLeg"]
+		foot, ok2 := index[side+"Foot"]
+		if !ok1 || !ok2 {
+			continue
+		}
+		ankle := bones[foot].Head[1]
+		band := math.Max(ankleBand*(ankle-ground), g.h)
+		for v, in := range infl {
+			var both float64
+			for k := range 4 {
+				if j := in.Joints[k]; in.Weights[k] > 0 && (j == shin || j == foot) {
+					both += float64(in.Weights[k])
+				}
+			}
+			if both == 0 {
+				continue
+			}
+			s := smoothstep(ankle-band, ankle+band, m.Positions[v][1])
+			w := weights{}
+			w.addInfluence(in, 1)
+			w[shin], w[foot] = both*s, both*(1-s)
+			infl[v] = w.influence()
+		}
+	}
 }
 
 // shoulderReach is how far, in voxels, smoothShoulders blends a shoulder's vertices with those near them.
