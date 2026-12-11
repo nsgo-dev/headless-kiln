@@ -26,8 +26,6 @@ const (
 type unfoldUnwrapper struct {
 	// flat has three vertices per triangle of the source mesh, in its order: the corners of that triangle in its flattened chart.
 	flat render3d.Mesh
-	// scale is flat's units per world unit: the flattened mesh is scaled so its triangles are about one unit across, above the absolute area and extent floors of lightbake.UnwrapMesh, which would otherwise give each triangle of a millimetre-sized part its own chart (https://github.com/nsgo-dev/nsgo-game/issues/3887).
-	scale float64
 }
 
 // newUnfoldUnwrapper unfolds m, positioned by world.
@@ -104,6 +102,7 @@ func newUnfoldUnwrapper(m render3d.Mesh, world math3d.Mat4) *unfoldUnwrapper {
 			edges[edge{min(i, j), max(i, j)}] = append(edges[edge{min(i, j), max(i, j)}], t)
 		}
 	}
+	// Charts are laid out in units of the mean triangle size, so the grid's one-unit cells, the overlap tolerance and the gap between charts fit a mesh of any scale; flat goes back to world units.
 	scale := 1.0
 	if total > 0 && triCount > 0 {
 		scale = 1 / math.Sqrt(total/float64(triCount))
@@ -265,21 +264,21 @@ func newUnfoldUnwrapper(m render3d.Mesh, world math3d.Mat4) *unfoldUnwrapper {
 				c := (corner[t][0][along] + corner[t][1][along] + corner[t][2][along]) / 3
 				piece = min(pieces-1, int((c-lo)/long*float64(pieces)))
 			}
-			y := float32((planes + piece) * unfoldChartGap)
+			y := float32(float64((planes+piece)*unfoldChartGap) / scale)
 			for k, p := range corner[t] {
 				// The triangles, counter-clockwise in x, z, face down.
-				flat.Positions[t*3+k] = math3d.Vec3{X: float32(p[0]), Y: y, Z: float32(p[1])}
+				flat.Positions[t*3+k] = math3d.Vec3{X: float32(p[0] / scale), Y: y, Z: float32(p[1] / scale)}
 				flat.Normals[t*3+k] = math3d.Vec3{Y: -1}
 			}
 		}
 		planes += pieces
 	}
-	return &unfoldUnwrapper{flat: flat, scale: scale}
+	return &unfoldUnwrapper{flat: flat}
 }
 
 // unwrap packs the unfolded charts as lightbake.UnwrapMesh packs its own, texelsPerUnit, padding and maxSize meaning what they do there, and returns UVs per corner of the source mesh.
 func (u *unfoldUnwrapper) unwrap(texelsPerUnit float32, padding, maxSize int) (lightbake.UnwrapResult, error) {
-	res, err := lightbake.UnwrapMesh(u.flat, math3d.Mat4Identity(), float32(float64(texelsPerUnit)/u.scale), padding, maxSize)
+	res, err := lightbake.UnwrapMesh(u.flat, math3d.Mat4Identity(), texelsPerUnit, padding, maxSize)
 	if err != nil {
 		return res, err
 	}

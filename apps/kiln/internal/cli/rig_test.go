@@ -558,6 +558,29 @@ func TestRigGoblin(t *testing.T) {
 	}
 }
 
+// TestQuadrupedBonesProfile checks that the quadruped template's bones are NSGo Game's quadruped profile: GuessProfileBoneMap maps every role to the bone of its name, with the same parent, and the tail bones, in order, to the Tail chain.
+func TestQuadrupedBonesProfile(t *testing.T) {
+	p, _ := anim3d.BuiltinBoneProfile(anim3d.ProfileQuadruped)
+	var names []string
+	parent := map[string]string{}
+	for _, b := range autorig.QuadrupedBones {
+		names = append(names, b.Name)
+		parent[b.Name] = b.Parent
+	}
+	bm, missing := anim3d.GuessProfileBoneMap(p, names)
+	if len(missing) != 0 {
+		t.Errorf("GuessProfileBoneMap left %v unmapped", missing)
+	}
+	for _, r := range p.Roles {
+		if bm.Bones[r.Name] != r.Name || parent[r.Name] != r.Parent {
+			t.Errorf("role %s (parent %q) maps to %q, whose parent is %q", r.Name, r.Parent, bm.Bones[r.Name], parent[r.Name])
+		}
+	}
+	if tail := bm.Chains["Tail"]; !slices.Equal(tail, []string{"Tail1", "Tail2", "Tail3"}) {
+		t.Errorf("Tail chain %v", tail)
+	}
+}
+
 // TestRigQuadruped rigs autorig's test dog with the quadruped template and previews its weights: all 26 bones weigh vertices and carry a preview colour, kiln check finds nothing wrong with the skin, the 64x36 side view matches testdata/golden/rig-quadruped-weights.png, and kiln render draws the rigged model with -shading weights.
 func TestRigQuadruped(t *testing.T) {
 	dir := t.TempDir()

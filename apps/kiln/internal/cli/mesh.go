@@ -113,8 +113,9 @@ var meshSceneObjectKinds = map[string]bool{
 
 // meshSkipFix is the fix for each remaining Skipped kind that has one; kinds without a remedy in kiln, such as a custom shader or a lightmap, get none.
 var meshSkipFix = map[string]string{
-	"ktx2_texture": "convert the texture to PNG or JPEG, which the .glb output embeds",
-	"lod":          "the output keeps LOD 0 only; write a LOD chain with -lods",
+	"ktx2_texture":     "convert the texture to PNG or JPEG, which the .glb output embeds",
+	"lod":              "the output keeps LOD 0 only; write a LOD chain with -lods",
+	"animation_events": "animate a node or morph weight in the clip; glTF keeps events only on an animation with channels",
 }
 
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
