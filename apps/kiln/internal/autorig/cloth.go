@@ -16,7 +16,7 @@ const (
 // ChainKinds lists the secondary chains in the order kiln names them.
 var ChainKinds = []string{ChainHair, ChainSkirt}
 
-// Chain is one secondary bone chain the fit added for a spring to swing: its joints from the root to the tip, which only marks where the last segment ends. A hair chain's root is a child of Head; a skirt chain's is the child of its Helper, a joint under Hips at the root's place that no vertex is weighted to and no spring turns, for clips to key, as game rigs' skirt helper bones are, so a raised thigh lifts the skirt in every engine, including one that simulates the chain's own joints.
+// Chain is one secondary bone chain the fit added for a spring to swing: its joints from the root to the tip, which only marks where the last segment ends. A hair chain's root is a child of Head; a skirt chain's is the child of its Helper, a joint under Hips at the root's place that carries the skirt's top where it blends into the chain and that no spring turns, for clips to key, as game rigs' skirt helper bones are, so a raised thigh lifts the skirt in every engine, including one that simulates the chain's own joints.
 type Chain struct {
 	Kind   string
 	Joints []string
@@ -54,7 +54,10 @@ type clothing struct {
 	hem  []float64
 	// hairAxis and hairRoot give the hair chains' axis and root height.
 	hairAxis [2]float64
-	chains   []chainFit
+	// skin marks the mesh's vertices of bare skin (Options.Skin), nil when none are marked; face is whether the marks cover the face, which gives the locks beside it chains of their own.
+	skin   []bool
+	face   bool
+	chains []chainFit
 	// first is each chain's root joint's index among the bones chainBones adds.
 	first []int
 }
@@ -103,9 +106,9 @@ func smoothstep(e0, e1, x float64) float64 {
 }
 
 // clothing finds the skirt and, when asked for chains, the hair, and fits the chains asked for. The skirt is the solid below the spine and above the knees, off the arms, outside the core of the body without its arms (opened by a ball of about 2% of its height, which keeps the torso and legs and drops thin sheets), in parts that hang at least 5% of the body's height; the hair is the head's solid outside the skull's core (the head opened by half the skull's depth), the parts of it hanging off the skull.
-func (f *fitter) clothing(region []int8, kinds []string) *clothing {
+func (f *fitter) clothing(region []int8, kinds []string, m Mesh, skin []bool) *clothing {
 	g := f.g
-	c := &clothing{class: make([]int8, len(f.body))}
+	c := &clothing{class: make([]int8, len(f.body)), skin: skin}
 	// The core of the body without its arms, so cloth a hand rests on is not taken into the core through the hand.
 	trunk := make([]bool, len(f.body))
 	for v, on := range f.body {
@@ -205,9 +208,35 @@ func (f *fitter) clothing(region []int8, kinds []string) *clothing {
 		c.fitSkirtChains(f)
 	}
 	if slices.Contains(kinds, ChainHair) {
-		c.fitHair(f, region)
+		c.fitHair(f, region, m)
 	}
 	return c
+}
+
+// skinVoxels marks the voxels of the body nearer the triangles of m whose corners are all skin than any other triangle: a voxel both cross is not skin, so hair lying on the skin keeps the voxels it shares with it.
+func (f *fitter) skinVoxels(m Mesh, skin []bool) []bool {
+	g := f.g
+	var bare, other [][3]int32
+	for _, t := range m.Triangles {
+		if skin[t[0]] && skin[t[1]] && skin[t[2]] {
+			bare = append(bare, t)
+		} else {
+			other = append(other, t)
+		}
+	}
+	onSkin := make([]bool, len(f.body))
+	onOther := make([]bool, len(f.body))
+	g.mark(m, bare, onSkin)
+	g.mark(m, other, onOther)
+	for v := range onSkin {
+		onSkin[v], onOther[v] = !onSkin[v], !onOther[v]
+	}
+	toSkin, toOther := g.distanceTransform(onSkin), g.distanceTransform(onOther)
+	out := make([]bool, len(f.body))
+	for v, on := range f.body {
+		out[v] = on && toSkin[v] < toOther[v]
+	}
+	return out
 }
 
 func countTrue(b []bool) int {
@@ -299,7 +328,7 @@ func (c *clothing) fitSkirtChains(f *fitter) {
 	}
 }
 
-// hairHang is how far below the head's pivot the hair at the back must reach for fitHair to take what lies outside the skull's core for hair, and lockHang how far a sector's hair must then reach for a chain of its own, both as shares of the pivot's depth under the top of the head. Ears, jowls and other parts sticking out of a bald head beside the skull's core reach at most a little below the pivot, about as far as a bob's locks beside the face, but not at the back, where hair hangs down the nape; once the back says it is hair, a bob ending at the jaw gives every sector it covers a chain.
+// hairHang is how far below the head's pivot a sector's hair must reach for fitHair to give it a chain, and lockHang how far once the hair at the back reaches hairHang, both as shares of the pivot's depth under the top of the head. Ears, jowls and other parts sticking out of a bald head beside the skull's core reach at most a little below the pivot, about as far as a bob's locks beside the face, but not at the back, where hair hangs down the nape; once the back says it is hair, a bob ending at the jaw gives every sector it covers a chain.
 const (
 	hairHang = 0.25
 	lockHang = 0.08
@@ -308,8 +337,8 @@ const (
 // lockReach is how far out from the skull's core, in voxels, hair stands at a lock fitHair gives a chain of its own: farther than the hair lying on the scalp, as an ahoge or a swept-up fringe stands.
 const lockReach = 3
 
-// fitHair marks the hair and, when the hair at the back hangs well below the head's pivot (see hairHang), fits a chain to each eighth of it round the head but the front, the face's, whose hair hangs below the pivot (lockHang), root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends; and one to the largest lock standing out from the upper half of the head (see lockReach), from its foot to its top, so the hair's locks, sides and back swing apart rather than as one piece.
-func (c *clothing) fitHair(f *fitter, region []int8) {
+// fitHair marks the hair, what of the head stands out of the skull's core but skin (Options.Skin), and fits a chain to each eighth of it round the head whose hair hangs below the head's pivot (see hairHang), root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends; but the front, the face's, and the two either side of it, the locks lying against the cheeks, unless the skin marks the face. Once it has a chain, or the hair at the back hangs well below the pivot, it fits one more to the largest lock standing out from the upper half of the head (see lockReach), from its foot to its top, so the hair's locks, sides and back swing apart rather than as one piece; a bald head with no chain gets none, as its ears would pass for a lock.
+func (c *clothing) fitHair(f *fitter, region []int8, m Mesh) {
 	g := f.g
 	head := make([]bool, len(f.body))
 	deepest := 0.0
@@ -320,13 +349,22 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 		}
 	}
 	skull := largest(g, g.opening(head, g.distanceTransform(head), math.Max(2, 0.5*deepest)))
+	pivot := f.lm["head"].Pos
+	c.hairAxis = [2]float64{pivot[0], pivot[2]}
+	var skin []bool
+	if c.skin != nil {
+		skin = f.skinVoxels(m, c.skin)
+	}
 	for v, on := range head {
-		if on && !skull[v] {
+		switch {
+		case !on:
+		case skin != nil && skin[v]:
+			// Skin on the head in front of the pivot is the face's.
+			c.face = c.face || angleDiff(angleOf(g.center(v), c.hairAxis), 0) < math.Pi/2
+		case !skull[v]:
 			c.class[v] = clothHair
 		}
 	}
-	pivot := f.lm["head"].Pos
-	c.hairAxis = [2]float64{pivot[0], pivot[2]}
 	headLen := f.lm["headTop"].Pos[1] - pivot[1]
 	rootY := pivot[1] + 0.5*headLen
 	half := math.Pi / 8
@@ -341,13 +379,15 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 			}
 		}
 	}
+	margin := math.Max(2*g.h, hairHang*headLen)
 	back := math.Min(lows[3], math.Min(lows[4], lows[5]))
-	if !(back < pivot[1]-math.Max(2*g.h, hairHang*headLen)) {
-		return
+	long := back < pivot[1]-margin
+	if long {
+		margin = math.Max(g.h, lockHang*headLen)
 	}
 	for i, a := range hairAngles {
 		lowY := lows[i]
-		if i == 0 || counts[i] < 20 || !(lowY < pivot[1]-math.Max(g.h, lockHang*headLen)) {
+		if i == 0 || (!c.face && (i == 1 || i == 7)) || counts[i] < 20 || !(lowY < pivot[1]-margin) {
 			continue
 		}
 		var pts [3][3]float64
@@ -366,7 +406,9 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 			c.chains = append(c.chains, chainFit{kind: ChainHair, name: fmt.Sprintf("Hair%d", i), angle: a, parent: "Head", pts: pts})
 		}
 	}
-	c.fitLock(f, skull, rootY, headLen)
+	if long || slices.ContainsFunc(c.chains, func(ch chainFit) bool { return ch.kind == ChainHair }) {
+		c.fitLock(f, skull, rootY, headLen)
+	}
 }
 
 // fitLock marks the largest lock of hair standing lockReach voxels or more out from the skull above rootY, at least three voxels tall and topping out in the upper half of the head above it, as clothLock, and fits lockChain to it: root at its foot, middle at its centre, tip at its top.
@@ -411,8 +453,14 @@ func (c *clothing) fitLock(f *fitter, skull []bool, rootY, headLen float64) {
 	if hi[1]-lo[1] < 3*g.h || hi[1] < rootY+0.25*headLen {
 		return
 	}
+	// The lock is the hair within lockReach of the part standing farthest out, down to its foot: its skin and the hair round its base, whose vertices fall in the voxels about it.
+	notLock := make([]bool, len(lab))
 	for v, l := range lab {
-		if int(l) == best {
+		notLock[v] = int(l) != best
+	}
+	near := g.distanceTransform(notLock)
+	for v, k := range c.class {
+		if k == clothHair && near[v] < lockReach && g.center(v)[1] >= lo[1] {
 			c.class[v] = clothLock
 		}
 	}
@@ -517,7 +565,7 @@ func (w weights) influence() Influence {
 	return in
 }
 
-// chainShare spreads share over the chains of kind about angle a: between the two chains on either side, by angle, or beyond the last chain on a side, as for the face between the hair's side chains, to the nearest chain fading out over 45 degrees, whose rest returns to the parent. It returns the chains with their shares and the share left to the parent.
+// chainShare spreads share over the chains of kind about angle a: between the two chains on either side, by angle, or beyond the last chain on a side, as across the face between the hair's chains either side of it, to the nearest chain fading out over 45 degrees, or 22.5 across a face whose locks have chains, whose rest returns to the parent. It returns the chains with their shares and the share left to the parent.
 func (c *clothing) chainShare(kind string, a float64) (idx []int, share []float64, rest float64) {
 	var cs []int
 	for i, ch := range c.chains {
@@ -532,13 +580,13 @@ func (c *clothing) chainShare(kind string, a float64) (idx []int, share []float6
 		f := 1 - smoothstep(0, math.Pi/4, angleDiff(a, c.chains[cs[0]].angle))
 		return cs, []float64{f}, 1 - f
 	}
-	// Chains sorted by angle; a gap wider than 90 degrees between neighbours is bare, as the face is.
+	// Chains sorted by angle; a gap wider than 90 degrees between neighbours is bare, and so is the hair's gap across the front, the face's, however close the locks either side of it come: the last chain's to the first, as no hair chain lies at the front.
 	slices.SortFunc(cs, func(x, y int) int { return cmp.Compare(c.chains[x].angle, c.chains[y].angle) })
 	for k := range cs {
 		a0, a1 := c.chains[cs[k]].angle, c.chains[cs[(k+1)%len(cs)]].angle
 		span := math.Mod(a1-a0+2*math.Pi, 2*math.Pi)
 		off := math.Mod(a-a0+2*math.Pi, 2*math.Pi)
-		if off > span || span > math.Pi/2+1e-9 {
+		if off > span || span > math.Pi/2+1e-9 || (kind == ChainHair && k == len(cs)-1) {
 			continue
 		}
 		t := off / span
@@ -550,7 +598,12 @@ func (c *clothing) chainShare(kind string, a float64) (idx []int, share []float6
 			near = i
 		}
 	}
-	f := 1 - smoothstep(0, math.Pi/4, angleDiff(a, c.chains[near].angle))
+	// The locks either side of the face come within 45 degrees of its middle, so the fringe over it fades out of them twice as fast, and stays with the head.
+	fade := math.Pi / 4
+	if kind == ChainHair && c.face {
+		fade = math.Pi / 8
+	}
+	f := 1 - smoothstep(0, fade, angleDiff(a, c.chains[near].angle))
 	return []int{near}, []float64{f}, 1 - f
 }
 
@@ -579,6 +632,9 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 		}
 		w := weights{}
 		switch {
+		case (c.class[vox] == clothHair || c.class[vox] == clothLock) && c.skin != nil && c.skin[v]:
+			// Skin the hair lies against stays with the body.
+			continue
 		case c.class[vox] == clothHair:
 			if !hasChains[ChainHair] {
 				continue
