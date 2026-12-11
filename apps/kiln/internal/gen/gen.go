@@ -1,0 +1,202 @@
+// Package gen calls generative providers for Kiln: OpenAI-compatible image generation and editing, and Tencent Hunyuan 3D through TokenHub for image-to-3D jobs. It holds their keys and base URLs, a content-addressed request cache so a rerun never bills twice, provenance sidecars for what they make, and the *.character.yaml format whose prompts drive them.
+package gen
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
+)
+
+// Provider names.
+const (
+	OpenAI  = "openai"
+	Hunyuan = "hunyuan"
+)
+
+// Provider describes one generative service: where its key and base URL come from and whose terms cover what it makes.
+type Provider struct {
+	Name  string
+	Title string
+	// KeyEnv and BaseEnv are kiln's environment variables; FallbackKeyEnv and FallbackBaseEnv are the provider's own conventional ones, read when kiln's are unset.
+	KeyEnv, FallbackKeyEnv   string
+	BaseEnv, FallbackBaseEnv string
+	DefaultBase              string
+	DefaultModel             string
+	KeyPage                  string
+	Terms                    string
+}
+
+// Providers are the services kiln gen knows, in the order it lists them.
+var Providers = []Provider{
+	{
+		Name: OpenAI, Title: "OpenAI-compatible images",
+		KeyEnv: "KILN_OPENAI_API_KEY", FallbackKeyEnv: "OPENAI_API_KEY",
+		BaseEnv: "KILN_OPENAI_BASE_URL", FallbackBaseEnv: "OPENAI_BASE_URL",
+		DefaultBase: "https://api.openai.com", DefaultModel: "gpt-image-2",
+		KeyPage: "https://platform.openai.com/api-keys", Terms: "https://openai.com/policies/terms-of-use",
+	},
+	{
+		Name: Hunyuan, Title: "Tencent Hunyuan 3D (TokenHub)",
+		KeyEnv: "KILN_HUNYUAN_API_KEY", FallbackKeyEnv: "TOKENHUB_API_KEY",
+		BaseEnv:     "KILN_HUNYUAN_BASE_URL",
+		DefaultBase: "https://tokenhub.tencentmaas.com", DefaultModel: "hy-3d-3.1",
+		KeyPage: "https://console.cloud.tencent.com/tokenhub", Terms: "https://cloud.tencent.com/document/product/1823",
+	},
+}
+
+// LookupProvider returns the provider called name, or nil.
+func LookupProvider(name string) *Provider {
+	for i := range Providers {
+		if Providers[i].Name == name {
+			return &Providers[i]
+		}
+	}
+	return nil
+}
+
+// ProviderNames lists the providers' names.
+func ProviderNames() []string {
+	var out []string
+	for _, p := range Providers {
+		out = append(out, p.Name)
+	}
+	return out
+}
+
+// account is the keychain account and credentials.yaml key a provider's key is stored under, apart from the asset libraries' own.
+func (p *Provider) account() string { return "gen-" + p.Name }
+
+// Settings finds a provider's key and base URL: the key in kiln's environment variable, the provider's own, then the store kiln assets keys use (keychain, else credentials.yaml); the base URL in kiln's variable, the provider's own, gen.yaml, then the provider's default.
+type Settings struct {
+	Creds  *assets.Credentials
+	Getenv func(string) string
+}
+
+func (s *Settings) getenv(k string) string {
+	if k == "" {
+		return ""
+	}
+	if s.Getenv != nil {
+		return strings.TrimSpace(s.Getenv(k))
+	}
+	return strings.TrimSpace(os.Getenv(k))
+}
+
+// Key returns p's key and where it came from: env, keychain or file.
+func (s *Settings) Key(p *Provider) (key, from string) {
+	for _, env := range []string{p.KeyEnv, p.FallbackKeyEnv} {
+		if k := s.getenv(env); k != "" {
+			return k, assets.FromEnv + " " + env
+		}
+	}
+	if s.Creds == nil {
+		return "", ""
+	}
+	return s.Creds.Lookup(p.account())
+}
+
+// SetKey stores p's key in the keychain or, without one, the private credentials file.
+func (s *Settings) SetKey(p *Provider, key string) (string, error) {
+	return s.Creds.Set(p.account(), key)
+}
+
+// RemoveKey deletes p's stored key.
+func (s *Settings) RemoveKey(p *Provider) ([]string, error) { return s.Creds.Remove(p.account()) }
+
+// Base returns p's base URL without a trailing slash or /v1, and where it came from: env, config or default.
+func (s *Settings) Base(p *Provider) (string, string) {
+	for _, env := range []string{p.BaseEnv, p.FallbackBaseEnv} {
+		if b := s.getenv(env); b != "" {
+			return NormalizeBase(b), "env " + env
+		}
+	}
+	if b := s.readConfig().Bases[p.Name]; b != "" {
+		return NormalizeBase(b), "config"
+	}
+	return p.DefaultBase, "default"
+}
+
+// SetBase records p's base URL in gen.yaml; "" removes it.
+func (s *Settings) SetBase(p *Provider, base string) error {
+	path := s.configPath()
+	if path == "" {
+		return fmt.Errorf("no user config directory to store the base URL in")
+	}
+	c := s.readConfig()
+	if c.Bases == nil {
+		c.Bases = map[string]string{}
+	}
+	if base == "" {
+		delete(c.Bases, p.Name)
+	} else {
+		c.Bases[p.Name] = NormalizeBase(base)
+	}
+	data, err := yaml.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return writeFileAtomic(path, data)
+}
+
+// NormalizeBase trims spaces, trailing slashes and a trailing /v1, since kiln adds the versioned path itself and gateways are written both ways.
+func NormalizeBase(b string) string {
+	b = strings.TrimRight(strings.TrimSpace(b), "/")
+	b = strings.TrimSuffix(b, "/v1")
+	return strings.TrimRight(b, "/")
+}
+
+// config is gen.yaml: the base URLs set with kiln gen keys base. It holds no secret.
+type config struct {
+	Bases map[string]string `yaml:"bases,omitempty"`
+}
+
+func (s *Settings) configPath() string {
+	if s.Creds == nil || s.Creds.ConfigDir == "" {
+		return ""
+	}
+	return filepath.Join(s.Creds.ConfigDir, "gen.yaml")
+}
+
+func (s *Settings) readConfig() config {
+	var c config
+	if p := s.configPath(); p != "" {
+		if data, err := os.ReadFile(p); err == nil {
+			_ = yaml.Unmarshal(data, &c)
+		}
+	}
+	return c
+}
+
+// writeFileAtomic writes data to a temporary file beside path and renames it into place.
+func writeFileAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	if err != nil {
+		return err
+	}
+	_, werr := f.Write(data)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr == nil {
+		werr = os.Rename(f.Name(), path)
+	}
+	if werr != nil {
+		os.Remove(f.Name())
+	}
+	return werr
+}
+
+// HunyuanViews are the view_type values Hunyuan's multi_view_images accepts.
+var HunyuanViews = []string{"back", "left", "right", "top", "bottom", "left_front", "right_front"}
+
+// ValidHunyuanView reports whether v is a view Hunyuan accepts as a multi-view image.
+func ValidHunyuanView(v string) bool { return slices.Contains(HunyuanViews, v) }
