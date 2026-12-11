@@ -32,8 +32,10 @@ var turntableCommand = &command{
 
 type turntableResult struct {
 	result
-	Dir      string          `json:"dir"`
-	Target   string          `json:"target,omitempty"`
+	Dir    string `json:"dir"`
+	Target string `json:"target,omitempty"`
+	// Lights is how the lights moved: world, fixed while the camera orbits, or camera, turning with it.
+	Lights   string          `json:"lights"`
 	Manifest *media.Manifest `json:"manifest,omitempty"`
 }
 
@@ -65,6 +67,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		isolateStr       string
 		hideStr          string
 		studio           bool
+		lightsMode       string
 		asJSON           bool
 		device           string
 	)
@@ -92,6 +95,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
 	fs.BoolVar(&studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig")
+	fs.StringVar(&lightsMode, "lights", "auto", "`mode` of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	addDeviceFlag(fs, &device)
 	return func(args []string) error {
@@ -156,6 +160,10 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		shading = strings.ToLower(strings.TrimSpace(shading))
 		if _, err := render.ParseShading(shading); err != nil {
 			return usagef("-shading must be lit, clay, unlit, depth, normal or id, got %q", shading)
+		}
+		lightsMode = strings.ToLower(strings.TrimSpace(lightsMode))
+		if lightsMode != "auto" && lightsMode != "world" && lightsMode != "camera" {
+			return usagef("-lights must be auto, world or camera, got %q", lightsMode)
 		}
 		probes = strings.ToLower(strings.TrimSpace(probes))
 		if probes != "auto" && probes != "off" {
@@ -238,6 +246,19 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, emptyRenderDiag(scenePath, nil, render.Stats{}))
 			return a.finish(asJSON, &doc, &doc.result)
 		}
+		if lightsMode == "auto" {
+			lightsMode = "world"
+			if scene.HasCharacterParts(sc.Built, target) {
+				lightsMode = "camera"
+			}
+		}
+		doc.Lights = lightsMode
+		turnLights := func(float32) {}
+		if lightsMode == "camera" {
+			var restoreLights func()
+			turnLights, restoreLights = scene.OrbitLights(sc.Built, bounds.Center())
+			defer restoreLights()
+		}
 		if probes == "auto" {
 			var pOpts scene.ProbeBakeOptions
 			if a.probeBakeOpts != nil {
@@ -299,6 +320,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			frameNums = append(frameNums, n)
 			angle := float32(2*math.Pi*float64(i)) / float32(frameCount)
 			cam := scene.TurntableCamera(bounds, angle, elevRad, float32(fov), aspect)
+			turnLights(angle)
 			sf := &sampledFrame{cam: cam}
 			var ferr error
 			if isLinear {
