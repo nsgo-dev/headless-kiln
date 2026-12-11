@@ -90,11 +90,12 @@ type SculptGroup struct {
 	K          *float64 `yaml:"k"`          // blend radius (metres) of the whole group into the sculpt; nil uses doc Smoothness
 	ColorBlend *float64 `yaml:"colorBlend"` // colour and material blend radius (metres) of the group into the sculpt; nil uses doc ColorBlend, then K
 	Frame      string   `yaml:"frame"`      // optional frame of the members that set no frame of their own
-	// Surface is fused (the default), folding the group into the sculpt's one surface, or separate, polygonizing it as its own shells (sculpt_shell.go), which Shells makes one of the whole group ("group", the default) or one of each member ("member"), sampled at Resolution (the document's when nil) and smoothed by Smooth Taubin iterations (0 when nil).
+	// Surface is fused (the default), folding the group into the sculpt's one surface, or separate, polygonizing it as its own shells (sculpt_shell.go), which Shells makes one of the whole group ("group", the default) or one of each member ("member"), sampled at Resolution (the document's when nil) and smoothed by Smooth Taubin iterations (0 when nil). Blend gives each shell the fillet the fused group makes with the sculpt over K, so it meets the main solid without a crease.
 	Surface    string `yaml:"surface"`
 	Shells     string `yaml:"shells"`
 	Resolution *int   `yaml:"resolution"`
 	Smooth     *int   `yaml:"smooth"`
+	Blend      bool   `yaml:"blend"`
 	// Detail moves the group's whole surface by noise or stripes evaluated in sculpt space (sculpt_detail.go).
 	Detail []SculptDetail `yaml:"detail"`
 }
@@ -262,11 +263,11 @@ type compiledGroup struct {
 	ownCB          bool
 	members        []int32
 	paints, weighs bool
-	// separate is whether the group is polygonized as its own shells rather than folded into the sculpt, perMember whether each member makes a shell, res the shells' resolution (0 for the document's), resKey the field it was set at, and smooth their Taubin iterations.
-	separate, perMember bool
-	res                 int
-	resKey              string
-	smooth              int
+	// separate is whether the group is polygonized as its own shells rather than folded into the sculpt, perMember whether each member makes a shell, blend whether each shell carries its fillet with the main solid (sculpt_shell.go), res the shells' resolution (0 for the document's), resKey the field it was set at, and smooth their Taubin iterations.
+	separate, perMember, blend bool
+	res                        int
+	resKey                     string
+	smooth                     int
 	// detail is the group's surface detail, applied to its folded field before it joins the sculpt; nil for none.
 	detail *compiledDetail
 }
@@ -453,6 +454,8 @@ type SculptField struct {
 	primShell []int32
 	noMain    bool
 	resKey    string
+	// clip is, for a blend shell, 1 + the index of the group whose shell it is: the field is then the fused sculpt's cut to where that group's field is within the group's k, the fillet's reach (sculpt_shell.go). 0 for every other field.
+	clip int
 	// sharp lists every sharp primitive of the sculpt in file order with the boxes their gate tests a cell against, sized for this field's voxel; only those this field's fold visits gate its cells (sculpt_sharp.go).
 	sharp []sculptSharpPrim
 	// detail is the document's surface detail, applied to the whole folded field in sculpt space; nil for none.

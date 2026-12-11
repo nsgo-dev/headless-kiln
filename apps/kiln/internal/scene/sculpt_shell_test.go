@@ -469,6 +469,7 @@ func TestSculptShellErrors(t *testing.T) {
 		{", surface: separate, resolution: 2048", "", "groups[0].resolution", "between 12 and 1024"},
 		{", resolution: 64", "", "groups[0].resolution", "surface: separate"},
 		{", shells: member", "", "groups[0].shells", "surface: separate"},
+		{", blend: true", "", "groups[0].blend", "surface: separate"},
 		{", surface: separate, shells: each", "", "groups[0].shells", "group or member"},
 		{", surface: separate, smooth: 60", "", "groups[0].smooth", "between 0 and 50"},
 		{", smooth: 2", "", "groups[0].smooth", "surface: separate"},
@@ -737,5 +738,54 @@ func TestSculptShellSharedLimitError(t *testing.T) {
 	}
 	if _, _, err := compileShellDoc(t, src(fit, false)).polygonizeShells(limit); err != nil {
 		t.Errorf("at resolution %d, which the message names: %v", fit, err)
+	}
+}
+
+// TestSculptBlendShell checks that a separate group with blend meets the main solid on the fused surface, mirrored or not: every vertex of its shell lies on the surface the fused group makes or inside the main solid, some lie on the fillet between the two, and the same group without blend has vertices off the fused surface outside the main solid, along the crease where it cuts the body.
+func TestSculptBlendShell(t *testing.T) {
+	const body = "primitives:\n  - {shape: ellipsoid, pos: [0, 0, 0], radii: [0.2, 0.3, 0.15]}\n  - {shape: ellipsoid, pos: [0.25, 0.1, 0], radii: [0.15, 0.03, 0.08], rot: [0, 0, 0.3], group: wing}\n"
+	for _, mirror := range []string{"", "mirror: x\n"} {
+		doc := func(group string) string {
+			return "version: 1\nresolution: 48\n" + mirror + "groups:\n  - {name: wing, k: 0.05" + group + "}\n" + body
+		}
+		fused := compileShellDoc(t, doc(""))
+		// wing is the group's own field, the shell of the group without blend.
+		wing := compileShellDoc(t, doc(", surface: separate, resolution: 96")).shells[0].field
+		for _, blend := range []bool{true, false} {
+			group := ", surface: separate, resolution: 96"
+			if blend {
+				group += ", blend: true"
+			}
+			f := compileShellDoc(t, doc(group))
+			if got := f.shells[0].field.clip != 0; got != blend {
+				t.Fatalf("%sblend %v: the shell is cut: %v", mirror, blend, got)
+			}
+			pieces, _, err := f.polygonizeShells(SculptMaxSampledTriangles)
+			if err != nil {
+				t.Fatalf("%sblend %v: %v", mirror, blend, err)
+			}
+			shell := pieces[1].mesh
+			if len(shell.Indices) == 0 {
+				t.Fatalf("%sblend %v: the shell extracted no surface", mirror, blend)
+			}
+			tol := 0.3 * f.shells[0].field.voxel
+			var off, fillet int
+			for _, p := range shell.Positions {
+				x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
+				onFused, inBody := math.Abs(fused.SDF(x, y, z)) <= tol, f.SDF(x, y, z) <= tol
+				if !onFused && !inBody {
+					off++
+				}
+				if onFused && !inBody && wing.SDF(x, y, z) > tol {
+					fillet++
+				}
+			}
+			if blend && (off > 0 || fillet == 0) {
+				t.Errorf("%sblend: %d of %d shell vertices lie off the fused surface outside the body, %d on the fillet", mirror, off, len(shell.Positions), fillet)
+			}
+			if !blend && off == 0 {
+				t.Errorf("%swithout blend every shell vertex lies on the fused surface or in the body", mirror)
+			}
+		}
 	}
 }
