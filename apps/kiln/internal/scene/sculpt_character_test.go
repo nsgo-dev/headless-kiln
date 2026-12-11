@@ -285,7 +285,7 @@ primitives:
     outline: [[-0.1, -0.05], [0.1, -0.05], [0.1, 0.05], [-0.1, 0.05]]
 `
 
-// TestSculptPanel checks a panel keeps its outline: a flat rectangle meshes to its outline and thickness within a voxel, a rounded corner pulls the corner in, a wrapped panel lies on its meridian, and both keep their distance within 1 per metre.
+// TestSculptPanel checks a panel keeps its outline: a flat rectangle meshes to its outline and thickness within a voxel, a rounded corner pulls the corner in, a wrapped panel lies on its meridian, the flat panel's distance changes by at most 1 per metre, and the wrapped panel's pruning bound holds, since its distance can overstate the true one.
 func TestSculptPanel(t *testing.T) {
 	f := compileSculptYAML(t, panelSculpt)
 	m, _, err := f.Polygonize()
@@ -464,6 +464,85 @@ primitives:
   - {shape: tube, bones: [[0, a]], points: [{pos: [0.1, 0, 0], radius: 0.01}, {pos: [0.1, 1, 0], radius: 0.01}]}
 `); !strings.Contains(msg, "mirror") {
 		t.Errorf("a mirrored tube takes a bone chain (%q)", msg)
+	}
+}
+
+// TestSculptClosedTubeKeysWrap checks a closed tube's point colours and bones blend from its last keyed point round to its first, as between any other two, instead of holding the last up to a seam at the first point.
+func TestSculptClosedTubeKeysWrap(t *testing.T) {
+	f := compileSculptYAML(t, `version: 1
+resolution: 64
+bones:
+  - {name: a, head: [0, 0, 0], tail: [0, 0.1, 0]}
+  - {name: b, parent: a, head: [0, 0.1, 0], tail: [0, 0.2, 0]}
+primitives:
+  - shape: tube
+    closed: true
+    up: [0, 1, 0]
+    points:
+      - {pos: [0, 0, 0.1], radius: 0.01, color: '#ff0000', bone: a}
+      - {pos: [0.1, 0, 0], radius: 0.01, color: '#0000ff', bone: b}
+      - {pos: [0, 0, -0.1], radius: 0.01, color: '#ff0000', bone: a}
+      - {pos: [-0.1, 0, 0], radius: 0.01, color: '#0000ff', bone: b}
+`)
+	w := onlyPrim(f, 0)
+	s := newSculptWeightScratch(f)
+	// Halfway along the closing span, from the last point at -X to the first at +Z, and halfway along the first span for comparison.
+	r := 0.1 / math.Sqrt2
+	for _, p := range [][3]float64{{-r, 0, r}, {r, 0, r}} {
+		if c := f.blendColorAt(w, p[0], p[1], p[2]); math.Abs(c[0]-c[2]) > 0.1 || c[0] < 0.3 {
+			t.Errorf("colour at %v is %v, want an even blend of red and blue", p, c)
+		}
+		if _, wt := f.boneWeights(p[0], p[1], p[2], s); wt.X > 0.75 {
+			t.Errorf("weights at %v are %v, want a blend of a and b", p, wt)
+		}
+	}
+}
+
+// TestSculptGatherTaperedWidth checks a gather on a ribbon whose width tapers to 0 keeps its distance within 1 per metre across the ribbon's mid-plane near the tip, where the half-width inside the last sub-segment falls below the one its slope was bounded by.
+func TestSculptGatherTaperedWidth(t *testing.T) {
+	f := compileSculptYAML(t, `version: 1
+resolution: 96
+primitives:
+  - {shape: tube, from: [0, 0, 0], to: [0.1, 0, 0], up: [0, 1, 0], radius: 0.002, width: [[0, 0.03], [1, 0]], gather: {count: 3, depth: 0.01, flare: 0.005, phase: 1.5708}}
+`)
+	checkLipschitz(t, f, 1.02)
+	// The side vector is cross(+X, +Y) = +Z, so the mid-plane is z = 0; step across it just short of the tip, where the half-width falls below the step and the waves (phase a quarter turn) are at their crest.
+	const e = 1e-4
+	for x := 0.0995; x < 0.1; x += 0.00002 {
+		for _, y := range []float64{-0.004, 0, 0.004} {
+			if d := math.Abs(f.SDF(x, y, e) - f.SDF(x, y, -e)); d > 1.02*2*e {
+				t.Fatalf("at x %.4f, y %v the distance jumps by %v across the mid-plane", x, y, d)
+			}
+		}
+	}
+}
+
+// TestSculptShapesMovePanelsAndStrands checks a shape can turn a panel, and that its move carries a strands tube's guides, so every strand moves with it.
+func TestSculptShapesMovePanelsAndStrands(t *testing.T) {
+	src := strings.NewReplacer("%CLUMPS%", "0", "%CLUMP%", "0", "  - shape: tube\n", "  - name: bob\n    shape: tube\n").Replace(strandsSculpt) +
+		"  - {name: collar, shape: panel, pos: [0, 0.25, 0], thickness: 0.01, outline: [[-0.1, -0.05], [0.1, -0.05], [0.1, 0.05], [-0.1, 0.05]]}\n" +
+		"shapes:\n  - {name: windy, primitives: {bob: {move: [0.02, 0, 0]}, collar: {rot: [0, 0.2, 0]}}}\n"
+	doc, ds := ParseSculpt("shapes.sculpt.yaml", []byte(src))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	f, err := CompileSculpt(doc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shapes, err := CompileSculptShapes(doc, 0, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sf := shapes[0]
+	for i := 1; i < len(f.prims)-1; i++ {
+		a, b := f.prims[i].tube.segs[0].a, sf.field.prims[i].tube.segs[0].a
+		if d := sub3(b, a); math.Abs(d[0]-0.02) > 1e-9 || math.Abs(d[1]) > 1e-9 || math.Abs(d[2]) > 1e-9 {
+			t.Fatalf("strand %d's root moved by %v, want [0.02, 0, 0]", i-1, d)
+		}
+	}
+	if m := sf.moves[len(f.prims)-1]; m == nil || m.rot == identity3 {
+		t.Errorf("the shape does not turn the panel (%v)", m)
 	}
 }
 
