@@ -40,9 +40,9 @@ type SpringOptions struct {
 
 // SpringReport is what BakeSprings simulated.
 type SpringReport struct {
-	Chains    int    `json:"chains"`
-	Colliders int    `json:"colliders"`
-	Loop      bool   `json:"loop,omitempty"`
+	Chains    int  `json:"chains"`
+	Colliders int  `json:"colliders"`
+	Loop      bool `json:"loop,omitempty"`
 	// Warmup is the seconds simulated before the kept pass: the clip's cycles played over until the swing repeats, or the first pose held while the chains settle.
 	Warmup float64 `json:"warmup"`
 	// Seam is the largest turn in degrees of a chain joint between the kept cycle's last frame and its first, before the seam was closed; a cycle that settled leaves under a degree.
