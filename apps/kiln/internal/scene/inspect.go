@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -655,8 +656,10 @@ func (in *inspector) coarseShadow(lights []LightInfo) {
 	if sun == nil || in.cam == nil {
 		return
 	}
-	smallest, size := "", float32(math.Inf(1))
-	for _, d := range in.draws {
+	var smallest *drawInfo
+	size := float32(math.Inf(1))
+	for i := range in.draws {
+		d := &in.draws[i]
 		if !d.d.Shadow.CastsShadow() || !in.frustum.IntersectsAABB(d.box) {
 			continue
 		}
@@ -664,11 +667,11 @@ func (in *inspector) coarseShadow(lights []LightInfo) {
 		e := []float32{s.X, s.Y, s.Z}
 		slices.Sort(e)
 		if e[1] < size {
-			smallest, size = d.owner.id, e[1]
+			smallest, size = d, e[1]
 		}
 	}
 	texel := float32(sun.ShadowTexelWorld)
-	if smallest == "" || texel <= CoarseShadowFrac*size {
+	if smallest == nil || texel <= CoarseShadowFrac*size {
 		return
 	}
 	var region math3d.AABB
@@ -685,8 +688,20 @@ func (in *inspector) coarseShadow(lights []LightInfo) {
 		fix = fmt.Sprintf("pass -shadow-res %d (%s m per texel), or %s", res, num(r4(shadowExtent(dir, region, res)/float32(res))), fix)
 	}
 	in.add(sun.ID, "light.shadows", diag.Info, diag.CodeCoarseShadow,
-		fmt.Sprintf("one shadow-map texel is %s m, more than a quarter of %q (%s m across), so its shadow will be blocky or missing", num(float64(texel)), smallest, num(r4(size))),
+		fmt.Sprintf("one shadow-map texel is %s m, more than a quarter of %s (%s m across), so its shadow will be blocky or missing", num(float64(texel)), casterLabel(smallest), num(r4(size))),
 		fix)
+}
+
+// casterLabel names the drawable d in a message: its object, followed by its glTF node when the object draws more than one part, since the size measured is that part's and not the whole object's.
+func casterLabel(d *drawInfo) string {
+	label := strconv.Quote(d.owner.id)
+	if len(d.owner.draws) < 2 {
+		return label
+	}
+	if n := nodeName(d.d); n != "" {
+		return label + "/" + n
+	}
+	return "a part of " + label
 }
 
 // shadowResFor returns the smallest shadow-map resolution above the current one, up to render3d.MaxShadowResolution, whose texel along dir over region is at most texel metres, or 0 when none is.

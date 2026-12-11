@@ -315,6 +315,45 @@ func TestCoarseShadow(t *testing.T) {
 	}
 }
 
+// TestCoarseShadowNamesPart checks that coarse-shadow on a model object names the glTF node whose size it reports, not only the model.
+func TestCoarseShadowNamesPart(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) string {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	parts, _, err := Load(write("parts.scene.yaml", "version: 4\nname: Parts\nlayers:\n  - name: main\n    objects:\n      - id: body\n        \"y\": 0.25\n        scaleX: 0.5\n        scaleY: 0.5\n        scaleZ: 0.5\n        mesh: box\n      - id: eye\n        \"y\": 0.4\n        posZ: 0.26\n        scaleX: 0.02\n        scaleY: 0.02\n        scaleZ: 0.02\n        mesh: box\n"), LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, _, err := ExportGLB(parts.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("models/parts.glb", string(glb))
+	data, err := os.ReadFile(filepath.Join("testdata", "inspect", "coarse.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := strings.Replace(string(data), "      - id: dice\n", "      - id: asset\n        model: models/parts.glb\n        x: 0.6\n      - id: dice\n", 1)
+	s, lds, err := Load(write("asset.scene.yaml", src), LoadOptions{})
+	if err != nil || diag.HasErrors(lds) {
+		t.Fatalf("Load: %v\n%s", err, dump(lds))
+	}
+	_, ds := Inspect(s, inspectSize)
+	cs := codes(ds, diag.CodeCoarseShadow)
+	if len(cs) != 1 || !strings.Contains(cs[0].Message, `"asset"/eye (0.02 m across)`) {
+		t.Errorf("coarse-shadow:\n%s", dump(ds))
+	}
+}
+
 // TestShadowMaxDistance checks that light.shadow.maxDistance shrinks the measured shadow map as the renderer fits it: the scene's bounds clipped to the cube of that half-width around the camera.
 func TestShadowMaxDistance(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "inspect", "coarse.scene.yaml"))

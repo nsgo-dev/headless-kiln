@@ -2207,7 +2207,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `too-small` | scene | warning | An object covers under 16 pixels. |
 | `camera-inside` | scene | warning | The camera is inside an object. |
 | `floating-part` | scene | warning | Parts that touch neither the ground nor anything resting on it; comes with `suggest`. |
-| `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster. |
+| `coarse-shadow` | scene | info | A shadow-map texel is larger than a quarter of the smallest shadow caster, named `"object"/node` when it is one part of a model. |
 | `skin-weights-invalid` | scene | error | A skin's vertex weights are broken: negative, not finite, not summing to 1 (within 0.001), on a joint past the skin's joints, or a skinned glTF primitive whose `JOINTS_0` or `WEIGHTS_0` does not give every vertex an entry, which NSGo Game then draws rigid. Weights of a glTF skin are read from the file, before NSGo Game normalises them, and summed over every `JOINTS_n`/`WEIGHTS_n` set. A vertex with no weight at all is `skin-vertex-unweighted` instead. |
 | `skin-vertex-unweighted` | scene | error | Vertices of a skin have no weight on any joint, so NSGo Game binds each wholly to the first joint it lists and they do not follow the bones around them. |
 | `skin-influences-dropped` | scene | warning | A glTF skin gives vertices more than four influences across its `JOINTS_n`/`WEIGHTS_n` sets. NSGo Game keeps each vertex's four largest and renormalises them, so kiln and the game draw those vertices without the rest; the message gives the largest share of a vertex's weight dropped and names the joints that carry only dropped weight. |
