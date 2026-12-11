@@ -491,3 +491,15 @@ func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 		t.Errorf("joinParts: lod1 freeSeams %v with %d triangles; want it unmarked, as joinParts with the seams kept leaves it (%d)", joined[1].FreeSeams, joined[1].Triangles, joinedHeld[1].Triangles)
 	}
 }
+
+// TestLODFirstNodeOnly counts as lost to NSGo Game every chain but the first drawable node's, unless it is face decals switching with that node, so -lod-layout auto writes MSFT_lod for a body with face decals and siblings for two objects.
+func TestLODFirstNodeOnly(t *testing.T) {
+	rep := scene.GLBLODReport{First: 0, Chains: []scene.GLBLODChain{{Node: "body"}, {Node: "FaceDecals", Under: "body"}, {Node: "sword"}}}
+	var lost []string
+	for _, c := range lodFirstNodeOnly(rep) {
+		lost = append(lost, c.Node)
+	}
+	if !slices.Equal(lost, []string{"sword"}) {
+		t.Errorf("lost %v, want the sword alone", lost)
+	}
+}

@@ -19,6 +19,8 @@ type GLBLODChain struct {
 	Levels []string `json:"levels,omitempty"`
 	// Dropped is the first level the node draws nothing at, or 0 when it draws at every level.
 	Dropped int `json:"dropped,omitempty"`
+	// Under is the node of the file's first drawable chain whose levels hold this chain's as children, so an MSFT_lod importer switches the two together: face decals lying on the body. Such a chain has no MSFT_lod of its own, and NSGo Game, which switches the first drawable node's levels only, draws its finest level at every distance.
+	Under string `json:"under,omitempty"`
 }
 
 // GLBLODReport is what WriteGLBMSFTLOD wrote.
@@ -36,7 +38,7 @@ func (r GLBLODReport) FirstChain() *GLBLODChain {
 	return &r.Chains[r.First]
 }
 
-// WriteGLBMSFTLOD turns the <name>_LOD<n> nodes AddLODSiblings added to the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one DropBlankLODSiblings removed, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on.
+// WriteGLBMSFTLOD turns the <name>_LOD<n> nodes AddLODSiblings added to the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one DropBlankLODSiblings removed, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on. Face decals beside the first drawable node, the body they lie on, become children of its levels instead, each level of the decals under the same level of the body (see GLBLODChain.Under), when the body's nodes place their children where the decals stood: the decals then switch with the body however small they are on screen, while NSGo Game, which reads only the first drawable node's levels (https://github.com/nsgo-dev/nsgo-game/issues/3918), switches the body and draws the finest decals at every distance.
 func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32) ([]byte, GLBLODReport, error) {
 	rep := GLBLODReport{First: -1}
 	if levels < 2 || len(coverage) != levels {
@@ -110,10 +112,60 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 	if len(levelsOf) == 0 {
 		return glb, rep, nil
 	}
+	var scenes []map[string]json.RawMessage
+	if raw, ok := doc["scenes"]; ok {
+		if err := json.Unmarshal(raw, &scenes); err != nil {
+			return nil, rep, fmt.Errorf("msft_lod: scenes: %w", err)
+		}
+	}
+	coarse := map[int]bool{}
+	for _, lv := range levelsOf {
+		for _, ni := range lv {
+			coarse[ni] = true
+		}
+	}
+	// under maps the face decals that switch with the body to the body: the first drawable node, whose every level is there, beside them, and that places its children as their parent does.
+	under := map[int]int{}
+	if body := firstDrawableNode(scenes, nodes, sceneIndex(doc), coarse); body >= 0 && len(levelsOf[body]) == levels-1 && plainTransform(nodes[body]) {
+		plain := true
+		for _, ni := range levelsOf[body] {
+			plain = plain && plainTransform(nodes[ni])
+		}
+		for bi := range levelsOf {
+			base := names[bi]
+			if b, lv, ok := gltf.ParseLODNodeName(base); ok && lv == 0 {
+				base = b
+			}
+			if plain && bi != body && parent[bi] == parent[body] && isFaceDecalsName(base) {
+				under[bi] = body
+			}
+		}
+	}
 	moved := map[int]bool{}
+	adopt := map[int][]int{}
 	chainOf := map[int]int{}
 	for _, bi := range slices.Sorted(maps.Keys(levelsOf)) {
 		c := GLBLODChain{Node: names[bi]}
+		if body, ok := under[bi]; ok {
+			c.Under = names[body]
+			moved[bi] = true
+			adopt[body] = append(adopt[body], bi)
+			for lv := 1; lv < levels; lv++ {
+				ni, ok := levelsOf[bi][lv]
+				if !ok {
+					c.Dropped = lv
+					break
+				}
+				c.Levels = append(c.Levels, names[ni])
+				adopt[levelsOf[body][lv]] = append(adopt[levelsOf[body][lv]], ni)
+			}
+			for _, ni := range levelsOf[bi] {
+				moved[ni] = true
+			}
+			chainOf[bi] = len(rep.Chains)
+			rep.Chains = append(rep.Chains, c)
+			continue
+		}
 		var ids []int
 		cov := []float32{coverage[0]}
 		for lv := 1; lv < levels; lv++ {
@@ -150,13 +202,7 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 		chainOf[bi] = len(rep.Chains)
 		rep.Chains = append(rep.Chains, c)
 	}
-	// The coarser levels leave every scene and parent.
-	var scenes []map[string]json.RawMessage
-	if raw, ok := doc["scenes"]; ok {
-		if err := json.Unmarshal(raw, &scenes); err != nil {
-			return nil, rep, fmt.Errorf("msft_lod: scenes: %w", err)
-		}
-	}
+	// The coarser levels leave every scene and parent, and the decals that switch with the body join its levels.
 	for _, s := range scenes {
 		if err := dropIndices(s, "nodes", moved); err != nil {
 			return nil, rep, fmt.Errorf("msft_lod: scene: %w", err)
@@ -167,7 +213,12 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 			return nil, rep, fmt.Errorf("msft_lod: node %q: %w", names[i], err)
 		}
 	}
-	if first := firstDrawableNode(scenes, nodes, sceneIndex(doc)); first >= 0 {
+	for _, p := range slices.Sorted(maps.Keys(adopt)) {
+		if err := addChildren(nodes[p], adopt[p]); err != nil {
+			return nil, rep, fmt.Errorf("msft_lod: node %q: %w", names[p], err)
+		}
+	}
+	if first := firstDrawableNode(scenes, nodes, sceneIndex(doc), nil); first >= 0 {
 		if ci, ok := chainOf[first]; ok {
 			rep.First = ci
 		}
@@ -222,6 +273,39 @@ func setNodeLOD(node map[string]json.RawMessage, ids []int, cov []float32) error
 	return err
 }
 
+// addChildren appends the nodes add to node's children.
+func addChildren(node map[string]json.RawMessage, add []int) error {
+	var children []int
+	if raw, ok := node["children"]; ok {
+		if err := json.Unmarshal(raw, &children); err != nil {
+			return fmt.Errorf("children: %w", err)
+		}
+	}
+	var err error
+	node["children"], err = json.Marshal(append(children, add...))
+	return err
+}
+
+// plainTransform reports whether node places its children where its parent does: it sets no matrix, translation, rotation or scale other than the identity.
+func plainTransform(node map[string]json.RawMessage) bool {
+	for key, want := range map[string][]float64{
+		"matrix":      {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1},
+		"translation": {0, 0, 0},
+		"rotation":    {0, 0, 0, 1},
+		"scale":       {1, 1, 1},
+	} {
+		raw, ok := node[key]
+		if !ok {
+			continue
+		}
+		var got []float64
+		if json.Unmarshal(raw, &got) != nil || !slices.Equal(got, want) {
+			return false
+		}
+	}
+	return true
+}
+
 // dropIndices removes the indices in drop from the integer array obj[key], leaving obj without the key when none remain.
 func dropIndices(obj map[string]json.RawMessage, key string, drop map[int]bool) error {
 	raw, ok := obj[key]
@@ -251,8 +335,8 @@ func sceneIndex(doc map[string]json.RawMessage) int {
 	return s
 }
 
-// firstDrawableNode returns the first node with a mesh that draws, in the depth-first order NSGo Game builds the default scene in, or -1.
-func firstDrawableNode(scenes []map[string]json.RawMessage, nodes []map[string]json.RawMessage, si int) int {
+// firstDrawableNode returns the first node with a mesh that draws, in the depth-first order NSGo Game builds the default scene in, passing over the nodes in skip, or -1.
+func firstDrawableNode(scenes []map[string]json.RawMessage, nodes []map[string]json.RawMessage, si int, skip map[int]bool) int {
 	if si < 0 || si >= len(scenes) {
 		return -1
 	}
@@ -276,7 +360,7 @@ func firstDrawableNode(scenes []map[string]json.RawMessage, nodes []map[string]j
 			_ = json.Unmarshal(raw, &gn.Name)
 		}
 		gn.Extras = n["extras"]
-		if gn.IsDrawable() {
+		if gn.IsDrawable() && !skip[i] {
 			return i
 		}
 		var children []int
@@ -325,9 +409,13 @@ func DropBlankLODSiblings(b *scenemodel.Built, from int) []string {
 	return dropped
 }
 
-// BlankDrawable reports whether d draws nothing at rest, which DropBlankLODSiblings drops from a coarser level, and its triangles and vertices. A morph target that could open a triangle keeps it unless withoutShapes says the level will lose its targets to DropLODMorphs.
+// BlankDrawable reports whether d draws nothing at rest, which DropBlankLODSiblings drops from a coarser level, and its triangles and vertices. A morph target that could open a triangle keeps it unless withoutShapes says the level will lose its targets to DropLODMorphs, which leaves face decals and the blinks and mouth shapes of every drawable.
 func BlankDrawable(d *scenemodel.Drawable, withoutShapes bool) (tris, verts int, blank bool) {
-	if d == nil || d.Node == nil || len(d.Parts) == 0 || (!withoutShapes && len(d.MorphTargetNames()) > 0) || !partsBlank(d.Parts) {
+	if d == nil || d.Node == nil || len(d.Parts) == 0 {
+		return 0, 0, false
+	}
+	withoutShapes = withoutShapes && !keepsLODShapes(d)
+	if (!withoutShapes && len(d.MorphTargetNames()) > 0) || !partsBlank(d.Parts) {
 		return 0, 0, false
 	}
 	for _, p := range d.Parts {

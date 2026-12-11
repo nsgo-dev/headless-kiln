@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
@@ -213,20 +214,49 @@ func uniqueKey(m map[string]*scene3d.Node, key string) string {
 	}
 }
 
-// DropLODMorphs takes the morph targets off the drawables among siblings, as AddLODSiblings added them, that draw level keep or coarser, so only the keep finest levels carry the face's shapes. The siblings share no parts with their finest level, so that level keeps its targets.
+// DropLODMorphs thins the morph targets of the drawables among siblings, as AddLODSiblings added them, that draw level keep or coarser, so only the keep finest levels carry the whole face's shapes, which show up close. Coarser levels keep what shows as far as a face does: face decals keep every shape, a few thousand triangles drawing a painted face's lids and mouth, and other drawables the blinks and the mouth's shapes, the others' deltas zeroed so every level lists the same targets, which animations and weights index. A drawable with none of those loses its targets. The siblings share no parts with their finest level, so that level keeps its targets.
 func DropLODMorphs(siblings []*scenemodel.Drawable, keep int) error {
 	for _, d := range siblings {
 		if d == nil || d.Node == nil || len(d.MorphTargetNames()) == 0 {
 			continue
 		}
-		if _, level, ok := gltf.ParseLODNodeName(d.Node.Name); !ok || level < keep {
+		base, level, ok := gltf.ParseLODNodeName(d.Node.Name)
+		if !ok || level < keep || isFaceDecalsName(base) {
 			continue
 		}
+		far := slices.ContainsFunc(d.MorphTargetNames(), distantShape)
 		for pi := range d.Parts {
-			if err := d.SetMorphTargets(pi, nil); err != nil {
+			var targets []scenemodel.MorphTarget
+			if far {
+				targets = d.MorphTargets(pi)
+				for ti, t := range targets {
+					if !distantShape(t.Name) {
+						targets[ti] = scenemodel.MorphTarget{Name: t.Name, Positions: make([]math3d.Vec3, len(t.Positions))}
+					}
+				}
+			}
+			if err := d.SetMorphTargets(pi, targets); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// distantShape reports whether the morph target named name shows as far as the face does, which every LOD level keeps: a blink, or the mouth opening as it speaks, under the VRM, ARKit and viseme names AddFaceShapes writes.
+func distantShape(name string) bool {
+	switch name {
+	case "blink", "blinkLeft", "blinkRight", "aa", "ih", "ou", "ee", "oh", "eyeBlinkLeft", "eyeBlinkRight", "jawOpen":
+		return true
+	}
+	return slices.Contains(VisemeShapeNames, name)
+}
+
+// keepsLODShapes reports whether DropLODMorphs leaves d some morph targets on every level.
+func keepsLODShapes(d *scenemodel.Drawable) bool {
+	base := d.Node.Name
+	if b, _, ok := gltf.ParseLODNodeName(base); ok {
+		base = b
+	}
+	return isFaceDecalsName(base) || slices.ContainsFunc(d.MorphTargetNames(), distantShape)
 }
