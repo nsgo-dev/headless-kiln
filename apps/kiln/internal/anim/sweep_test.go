@@ -417,6 +417,17 @@ func TestSweepCycleSeam(t *testing.T) {
 		t.Errorf("codes = %v", codes(ds))
 	}
 
+	// A rotation that ends a whole turn from its start closes its seam; half a turn still jumps.
+	files["bob.animation.yaml"] = animation("1", true, `{property: rotZ, keys: [{time: 0, value: 0}, {time: 1, value: -6.2832}]}`)
+	if _, _, _, ds = sweep(t, text, files, Options{}); len(ds) != 0 {
+		t.Errorf("whole turn: codes = %v", codes(ds))
+	}
+	files["bob.animation.yaml"] = animation("1", true, `{property: rotZ, keys: [{time: 0, value: 0}, {time: 1, value: 3.1416}]}`)
+	_, _, _, ds = sweep(t, text, files, Options{})
+	if d = only(t, ds, diag.CodeCycleSeam); !strings.Contains(d.Message, "jumps by 3.14") || !strings.Contains(d.Fix, "whole number of turns") {
+		t.Errorf("half turn: message %q, fix %q", d.Message, d.Fix)
+	}
+
 	// An animation the clip never repeats is fine.
 	files["bob.animation.yaml"] = animation("3", true, `{property: "y", keys: [{time: 0, value: 1}, {time: 3, value: 1.01}]}`)
 	if _, _, _, ds = sweep(t, text, files, Options{}); len(ds) != 0 {

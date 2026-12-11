@@ -556,23 +556,25 @@ func (w *sweeper) cycleSeams() {
 		if seamClose(at.Property, float64(last-first)) {
 			continue
 		}
+		fix := fmt.Sprintf("make the track end where it starts: the value at time %.6g equal to the value at time 0 (%.6g)", anim.Length, first)
+		if strings.HasPrefix(at.Property, "rot") {
+			fix += ", or a whole number of turns (2π = 6.28319) from it"
+		}
 		w.warnIn(kt.af.File, kt.af.Data, diag.CodeCycleSeam, loaderr.Join(loaderr.Path("tracks", kt.k), "keys"), kt.object,
 			fmt.Sprintf("%s of %q is %.6g at the end of the %.6g s loop of %s and %.6g at its start, so it jumps by %.3g each time the animation repeats", at.Property, kt.object, last, anim.Length, kt.af.Path, first, last-first),
-			fmt.Sprintf("make the track end where it starts: the value at time %.6g equal to the value at time 0 (%.6g)", anim.Length, first),
-			frames)
+			fix, frames)
 	}
 }
 
-// seamClose reports whether a change of a property's value is within the seam tolerance: rotations are radians, held to SeamRotTolDeg.
+// seamClose reports whether a change of a property's value is within the seam tolerance: rotations are radians, held to SeamRotTolDeg after whole turns are removed, since a part that spins a whole number of turns ends where it starts.
 func seamClose(prop string, d float64) bool {
-	d = math.Abs(d)
 	switch {
 	case strings.HasPrefix(prop, "rot"):
-		return d*180/math.Pi <= SeamRotTolDeg
+		return math.Abs(math.Remainder(d, 2*math.Pi))*180/math.Pi <= SeamRotTolDeg
 	case strings.HasPrefix(prop, "scale"):
-		return d <= SeamScaleTol
+		return math.Abs(d) <= SeamScaleTol
 	}
-	return d <= SeamPosTol
+	return math.Abs(d) <= SeamPosTol
 }
 
 // seam measures the jump at the loop seam and reports loop-seam for each object whose local transform at t = length differs from t = 0, and for the camera each end is rendered through (see cameraSeam).
