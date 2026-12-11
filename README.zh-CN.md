@@ -74,6 +74,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
 | `material`、`texture`、`batch`、`bake`、`bakemaps`、`project` | 预览独立或程序化材质球、由预设或图层栈合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针、烘焙高模到低模 PBR 贴图，或把概念图投射烘焙到模型的 UV 图集上。 |
 | `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
+| `gen`、`character` | 通过 OpenAI 兼容的图像 API 生成概念图与角色多视图，通过腾讯混元 3D 生成 3D 模型，或把 `*.character.yaml` 从多视图一路做到模型、场景与转台动画。 |
 | `import`、`mesh`、`export` | 导入模型、运行网格与 LOD 修改器，或导出 `.glb`、`.obj`、`.stl`、`.3mf` 与 `.step`。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `draw` | 输出带尺寸标注的 SVG 工程图：第三角投影视图、虚线隐藏线、孔与凸台标注和标题栏。 |
@@ -81,7 +82,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
 | `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views` 和 `compare` 作为 MCP 工具提供。 |
-| `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference`、`texture` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
+| `spec`、`schema` | 输出 kiln 的 `cad`、`sculpt`、`assembly`、`reference`、`texture`、`character` 文件或 NSGo Game 的 `scene`、`material`、`animation`、`cutscene` 文件的精简语言参考或 JSON Schema。 |
 
 `check` 和 `inspect` 用时远不到一秒。渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。使用 `-device cpu` 时，同一 `GOARCH` 下输出像素完全一致，`manifest.json` 会记录架构与每帧哈希。
 
@@ -131,6 +132,7 @@ img, stats, err := sess.Render(cam)
 - [为 kiln 编写场景](docs/authoring.md)：场景规范、雕刻与参考图格式、动画、确定性与全部诊断代码。
 - [命令参考](docs/cli-reference.md)：自动生成的全部命令与参数说明。
 - [免费 3D 素材](docs/assets.md)：搜索、下载和使用素材库中的素材，以及它们的许可证与 API 密钥。
+- [生成式资产](docs/generate.md)：由生成式服务产出的概念图、多视图与 3D 模型，以及它们的费用、缓存与来源记录。
 - [鹈鹕示例](apps/kiln/examples/pelican/README.md)：演示场景搭建说明。
 - [Hop 示例](apps/kiln/examples/hop/README.md)：带精灵图集与时间线过场动画的小型 2D 场景。
 - [架构](ARCHITECTURE.md)：代码地图、边界、核心流程与设计主题。

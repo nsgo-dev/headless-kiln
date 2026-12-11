@@ -74,6 +74,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps`, `project` | Preview standalone or procedural materials, synthesize procedural PBR maps from presets or layer stacks, run YAML render queues, bake lightmaps/probes, bake high-to-low PBR maps or paint concept images onto a model's UV atlas. |
 | `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |
+| `gen`, `character` | Generate concept images and character turnarounds through an OpenAI-compatible images API and 3D models through Tencent Hunyuan 3D, or run a `*.character.yaml` from turnaround to model, scene and turntable. |
 | `import`, `mesh`, `export` | Import models, run mesh/LOD modifiers or export `.glb`, `.obj`, `.stl`, `.3mf` and `.step`. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `draw` | Write a dimensioned SVG engineering drawing: third-angle views with hidden lines, bore and boss callouts and a title block. |
@@ -81,7 +82,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
 | `mcp` | Serve `check`, `inspect`, `build`, `render`, `views` and `compare` as MCP tools over stdio. |
-| `spec`, `schema` | Print a compact language reference or the JSON Schema of kiln's `cad`, `sculpt`, `assembly`, `reference` and `texture` files or NSGo Game's `scene`, `material`, `animation` and `cutscene` files. |
+| `spec`, `schema` | Print a compact language reference or the JSON Schema of kiln's `cad`, `sculpt`, `assembly`, `reference`, `texture` and `character` files or NSGo Game's `scene`, `material`, `animation` and `cutscene` files. |
 
 `check` and `inspect` finish well under a second. Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often. With `-device cpu`, output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
 
@@ -131,6 +132,7 @@ img, stats, err := sess.Render(cam)
 - [Authoring scenes for kiln](docs/authoring.md): conventions, sculpt and reference formats, animation, determinism and diagnostic codes.
 - [Command reference](docs/cli-reference.md): generated reference of every command and flag.
 - [Free 3D assets](docs/assets.md): search, download and use library assets, their licences and API keys.
+- [Generated assets](docs/generate.md): concept images, turnarounds and 3D models from generative providers, their cost, cache and provenance.
 - [The pelican example](apps/kiln/examples/pelican/README.md): walkthrough of the demo scene.
 - [The hop example](apps/kiln/examples/hop/README.md): a small 2D scene with a sprite atlas and a timeline cutscene.
 - [Architecture](ARCHITECTURE.md): package map, boundaries, core flows and design subjects.
