@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -403,5 +404,105 @@ layers:
 	}
 	if code, _, _ := runCapture(t, "mesh", scenePath, "-target-tris", "100", "-protect", "0,1,0", "-o", filepath.Join(dir, "x.glb")); code != ExitUsage {
 		t.Errorf("-protect with three numbers: exit %d, want ExitUsage", code)
+	}
+}
+
+// trisNear counts the triangles of b whose world centroid lies within r of p.
+func trisNear(b *scenemodel.Built, p math3d.Vec3, r float32) int {
+	n := 0
+	for _, d := range b.Drawables {
+		wm := d.Node.WorldMatrix()
+		for _, part := range d.Parts {
+			for i := 0; i+2 < len(part.Mesh.Indices); i += 3 {
+				var c math3d.Vec3
+				for k := range 3 {
+					c = c.Add(wm.TransformPoint(part.Mesh.Positions[part.Mesh.Indices[i+k]]))
+				}
+				if c.Scale(1.0/3).Sub(p).Len() < r {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// uprightFigure is a scene of one 4 m tall ellipsoid standing on the ground, a single part whose top reads as the head of an upright figure.
+const uprightFigure = `version: 4
+name: Figure
+layers:
+  - name: main
+    objects:
+      - id: figure
+        "y": 2
+        scaleY: 4
+        mesh: sphere
+`
+
+func TestMeshProtectHeadCLI(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "figure.scene.yaml")
+	writeFile(t, scenePath, uprightFigure)
+	// headProtectRegion centres the sphere on the top seventh of the 4 m figure, near y = 3.7, with a radius of 4/9 m.
+	head := math3d.Vec3{Y: 3.7}
+	headTris := func(args ...string) int {
+		t.Helper()
+		out := filepath.Join(dir, "out.glb")
+		full := append([]string{"mesh", scenePath, "-subdivide", "2", "-target-tris", "300", "-o", out, "-json"}, args...)
+		code, stdout, stderr := runCapture(t, full...)
+		if code != ExitOK {
+			t.Fatalf("%v: exit %d, stdout=%s stderr=%s", full, code, stdout, stderr)
+		}
+		sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", "out.glb"), scene.LoadOptions{FS: os.DirFS(dir)})
+		if err != nil || diag.HasErrors(ds) {
+			t.Fatalf("load output: %v %v", err, ds)
+		}
+		return trisNear(sc.Built, head, 0.4)
+	}
+	plain := headTris()
+	protected := headTris("-protect", "head:6")
+	t.Logf("triangles around the top: %d without -protect, %d with -protect head:6", plain, protected)
+	if protected < plain*3/2 {
+		t.Errorf("-protect head kept %d triangles around the top, want at least 1.5 times the %d without it", protected, plain)
+	}
+}
+
+// TestDecimateLODLevelsProtect holds the LOD chain of kiln mesh -lods to the regions -protect names: level 0, which b holds afterwards, keeps more triangles inside the region with it than without.
+func TestDecimateLODLevelsProtect(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := filepath.Join(dir, "figure.scene.yaml")
+	writeFile(t, scenePath, uprightFigure)
+	head := math3d.Vec3{Y: 3.7}
+	level0 := func(protect []scene.ProtectRegion) int {
+		t.Helper()
+		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+		if err != nil || diag.HasErrors(ds) {
+			t.Fatalf("load: %v %v", err, ds)
+		}
+		if _, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{SubdivideLevels: 2}); err != nil {
+			t.Fatal(err)
+		}
+		tris, verts := 0, 0
+		for _, d := range sc.Built.Drawables {
+			for _, p := range d.Parts {
+				tris += len(p.Mesh.Indices) / 3
+				verts += len(p.Mesh.Positions)
+			}
+		}
+		_, stats, restore, err := decimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, protect, tris, verts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer restore()
+		if stats[0].Triangles >= tris {
+			t.Fatalf("level 0 kept %d of %d triangles", stats[0].Triangles, tris)
+		}
+		return trisNear(sc.Built, head, 0.4)
+	}
+	plain := level0(nil)
+	protected := level0([]scene.ProtectRegion{{Head: true, Weight: 6}})
+	t.Logf("level-0 triangles around the top: %d without protection, %d with the head protected", plain, protected)
+	if protected < plain*3/2 {
+		t.Errorf("-lods with -protect head kept %d triangles around the top at level 0, want at least 1.5 times the %d without it", protected, plain)
 	}
 }
