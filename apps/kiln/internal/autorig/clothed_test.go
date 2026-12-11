@@ -365,6 +365,10 @@ func TestHumanoidChains(t *testing.T) {
 			t.Errorf("vertex %v weighs %.2f on chains", p, chainShare(p))
 		}
 	}
+	// No edge joins cloth hanging from a chain's root to cloth hanging from its tip: when the springs swing a chain, such an edge would stretch from one end of it to the other.
+	if share, worst := chainDepthJumps(m, r, 0.8); share > 0.01 {
+		t.Errorf("%.2f%% of the chains' edges jump 0.8 joints further down a chain than their drop explains, the worst %.2f", 100*share, worst)
+	}
 	// Flaring every skirt chain out at its root and swinging it sideways, as a spin or a gust does, moves the hem without tearing it.
 	turns := map[string][3][3]float64{}
 	for _, c := range r.Chains {
@@ -399,4 +403,54 @@ func TestHumanoidClothedDeterministic(t *testing.T) {
 			t.Fatal("two fits of one mesh differ")
 		}
 	}
+}
+
+// chainDepthJumps returns the share of the edges of m touching a chain whose two ends hang from depths of the chains (the weight-averaged joint index down them, 0 at a root) more than limit further apart than the edge's drop explains, a chain's depth growing by 2 from its root joint down to its tip joint, and the largest such excess.
+func chainDepthJumps(m Mesh, r *Result, limit float64) (share, worst float64) {
+	index := map[string]int{}
+	for i, b := range r.Bones {
+		index[b.Name] = i
+	}
+	type link struct {
+		q    int
+		grad float64
+	}
+	chainOf := map[uint16]link{}
+	for _, c := range r.Chains {
+		drop := r.Bones[index[c.Joints[0]]].Head[1] - r.Bones[index[c.Joints[2]]].Head[1]
+		for q, j := range c.Joints {
+			chainOf[uint16(index[j])] = link{q, 2 / math.Max(drop, 1e-6)}
+		}
+	}
+	depth := make([]float64, len(m.Positions))
+	grad := make([]float64, len(m.Positions))
+	for v, in := range r.Influences {
+		for k := range 4 {
+			if l, ok := chainOf[in.Joints[k]]; ok && in.Weights[k] > 0 {
+				depth[v] += float64(in.Weights[k]) * float64(l.q)
+				grad[v] = max(grad[v], l.grad)
+			}
+		}
+	}
+	edges, jumps := 0, 0
+	seen := map[[2]int32]bool{}
+	for _, t := range m.Triangles {
+		for e := range 3 {
+			a, b := min(t[e], t[(e+1)%3]), max(t[e], t[(e+1)%3])
+			if seen[[2]int32{a, b}] || grad[a]+grad[b] == 0 {
+				continue
+			}
+			seen[[2]int32{a, b}] = true
+			edges++
+			d := math.Abs(depth[a]-depth[b]) - max(grad[a], grad[b])*math.Abs(m.Positions[a][1]-m.Positions[b][1])
+			worst = max(worst, d)
+			if d > limit {
+				jumps++
+			}
+		}
+	}
+	if edges == 0 {
+		return 0, 0
+	}
+	return float64(jumps) / float64(edges), worst
 }

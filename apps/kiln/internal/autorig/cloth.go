@@ -499,14 +499,15 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 			c.hairAlong(w, p, angleOf(p, c.hairAxis), index["Head"], chainBase)
 		case near > 0:
 			// The skirt's weights fade into the body's own over a few voxels around the skirt, whatever voxel a vertex falls in, so layers of cloth that lie close together but are not joined move together; and they fade where the cloth lies on the body.
+			b := near * smoothstep(0, 2, c.coreDist[vox])
 			sw := weights{index["Hips"]: 1}
 			if hasChains[ChainSkirt] {
 				a := angleOf(p, c.axis)
 				u := math.Min(math.Max((c.top-p[1])/math.Max(c.top-c.hemAt(a), g.h), 0), 1)
 				sw = weights{}
-				c.chainWeights(sw, ChainSkirt, a, u, index["Hips"], chainBase)
+				// Cloth that keeps some of the body's weight, as it nears a leg, takes the chain's joints as though it hung higher, by the square of the cloth's share, so it never weighs on both a leg and a joint low in the chain, which would tear it when the leg lifts.
+				c.chainWeights(sw, ChainSkirt, a, u*b*b, index["Hips"], chainBase)
 			}
-			b := near * smoothstep(0, 2, c.coreDist[vox])
 			if b == 0 {
 				// Cloth lying on the body keeps the body's weights but is smoothed with the cloth around it.
 				touched[v] = c.class[vox] == clothSkirt
@@ -531,6 +532,74 @@ func (c *clothing) apply(g *grid, body []bool, m Mesh, bones []Bone, chainBase i
 	if any {
 		smoothWeights(m, infl, touched, 2*g.h, 3)
 		spatialSmooth(m, infl, skirt, spatialReach*g.h, 3)
+		c.foldBleed(infl, touched, bones, chainBase)
+		// One more pass smooths what the folding moved into its neighbours, so no edge joins a vertex hanging from a chain's root to one hanging from its tip.
+		smoothWeights(m, infl, touched, 2*g.h, 1)
+	}
+}
+
+// foldBleed keeps every touched vertex within two bones: on a vertex weighted to a bone of the body other than the chains' parents, such as a leg or the neck, it moves the weight of a chain's lower joints onto the chain's root, and on one weighted to a chain's parent, Hips or Head, the weight of the chain's tip onto its middle joint. Smoothing mixes cloth resting on a thigh, which keeps the leg's weight, or cloth beside the outermost chain, which shares the parent's, with the cloth hanging next to it, and a vertex on two bones three apart tears when one turns and the other swings. The share it moves grows smoothly with the body's or the parent's weight, between foldFrom and foldTo, so a vertex just under the threshold and its neighbour just over it still hang from nearly the same depth of the chain; a hard cut there would trade the bleed for an edge joining a chain's root to its tip.
+func (c *clothing) foldBleed(infl []Influence, touched []bool, bones []Bone, chainBase int) {
+	const foldFrom, foldTo = 0.02, 0.15
+	parent := map[string]uint16{}
+	for i, b := range bones {
+		switch b.Name {
+		case "Hips":
+			parent[ChainSkirt] = uint16(i)
+		case "Head":
+			parent[ChainHair] = uint16(i)
+		}
+	}
+	isChain := func(j uint16) bool { q := int(j) - chainBase; return q >= 0 && q/3 < len(c.chains) }
+	for v, t := range touched {
+		if !t {
+			continue
+		}
+		in := infl[v]
+		// body is the weight on bones of the body other than the chains' parents, such as a leg under a skirt or the neck under hair; held that on each chain kind's parent.
+		body, held := 0.0, map[uint16]float64{}
+		for k := range 4 {
+			j, x := in.Joints[k], float64(in.Weights[k])
+			switch {
+			case x <= 0 || isChain(j):
+			case j == parent[ChainSkirt] || j == parent[ChainHair]:
+				held[j] += x
+			default:
+				body += x
+			}
+		}
+		toRoot := smoothstep(foldFrom, foldTo, body)
+		w := weights{}
+		moved := false
+		for k := range 4 {
+			j, x := in.Joints[k], float64(in.Weights[k])
+			if x <= 0 {
+				continue
+			}
+			if !isChain(j) {
+				w[j] += x
+				continue
+			}
+			q := int(j) - chainBase
+			depth := q % 3
+			root := j - uint16(depth)
+			if depth > 0 && toRoot > 0 {
+				w[root] += toRoot * x
+				x *= 1 - toRoot
+				moved = true
+			}
+			if p, ok := parent[c.chains[q/3].kind]; ok && depth == 2 {
+				if s := smoothstep(foldFrom, foldTo, held[p]); s > 0 {
+					w[root+1] += s * x
+					x *= 1 - s
+					moved = true
+				}
+			}
+			w[j] += x
+		}
+		if moved {
+			infl[v] = w.influence()
+		}
 	}
 }
 
