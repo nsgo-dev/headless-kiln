@@ -1,0 +1,22 @@
+version: 1
+name: skirthand
+resolution: 128
+smoothness: 0.02
+mirror: x
+groups:
+  - {name: overskirt}
+primitives:
+  - {shape: ellipsoid, pos: [0, 1.12, 0], radii: [0.12, 0.19, 0.085]}
+  - {shape: ellipsoid, pos: [0, 0.90, 0], radii: [0.13, 0.11, 0.09]}
+  - {shape: capsule, a: [0, 1.28, 0], b: [0, 1.40, 0.01], radius: 0.04}
+  - {shape: ellipsoid, pos: [0, 1.49, 0.01], radii: [0.085, 0.105, 0.09]}
+  - {shape: capsule, a: [0.12, 1.27, 0], b: [0.25, 1.07, 0], radius: 0.04}
+  - {shape: capsule, a: [0.25, 1.07, 0], b: [0.28, 0.88, 0.02], radius: 0.032}
+  - {shape: ellipsoid, pos: [0.30, 0.81, 0.03], radii: [0.016, 0.06, 0.04], rot: [0, 0, 0.4]}
+  - {shape: capsule, a: [0.08, 0.90, 0], b: [0.09, 0.48, 0], radius: 0.065}
+  - {shape: capsule, a: [0.09, 0.48, 0], b: [0.09, 0.09, -0.01], radius: 0.045}
+  - {shape: box, pos: [0.09, 0.035, 0.05], size: [0.08, 0.07, 0.22], round: 0.02}
+  - {name: skirt, mirror: false, shape: capsule, a: [0, 1.0, 0], b: [0, 0.62, 0], radius: 0.12, radiusB: 0.30}
+  - {name: overskirt, mirror: false, group: overskirt, shape: capsule, a: [0, 1.0, 0], b: [0, 0.62, 0], radius: 0.18, radiusB: 0.36}
+  - {mirror: false, group: overskirt, op: subtract, shape: capsule, a: [0, 1.0, 0], b: [0, 0.62, 0], radius: 0.15, radiusB: 0.33}
+  - {mirror: false, group: overskirt, op: intersect, shape: box, pos: [0.30, 0.80, 0], size: [0.30, 0.14, 0.50]}

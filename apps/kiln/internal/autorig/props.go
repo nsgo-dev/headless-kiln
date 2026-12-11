@@ -21,7 +21,7 @@ type Prop struct {
 	Min, Max [3]float64
 }
 
-// props finds what each hand holds in m, a rigid part such as a weapon or a staff, and returns each vertex's holding side plus one (0 for none, nil when no hand holds anything) and the voxels of what is held, which the fit takes away from the body. Around the wrist of each arm the fit does not doubt, it cuts away the surface's triangles within handReach and holds every piece left that the cut parted from the body: the surface joins it to the body only at the hand. A separate part the hand closes round is held too when it runs on past the hand and meets the body nowhere else (see meetsOnlyNear). Being cut where the surface parts, rather than through the solid, a part fused to the hand that only rests against the body elsewhere, as a bow's tip on the thigh, is still held. Within the reach, each vertex goes with the nearer, along the surface, of a held piece and the body, so the wrist stays the arm's and the grip the part's.
+// props finds what each hand holds in m, a rigid part such as a weapon or a staff, and returns each vertex's holding side plus one (0 for none, nil when no hand holds anything) and the voxels of what is held, which the fit takes away from the body. Around the wrist of each arm the fit does not doubt, it cuts away the surface's triangles within handReach and holds a piece left that the cut parted from the body, which the surface joins to the body only at the hand, when it runs on more than half the reach past it and somewhere stands more than half the reach off the body: finger tips end within that, and a garment the hand touches, of which the cut takes a flap with the hand, lies on the body. A separate part the hand closes round is held too when it runs on past the hand and meets the body nowhere else (see meetsOnlyNear). Being cut where the surface parts, rather than through the solid, a part fused to the hand that only rests against the body elsewhere, as a bow's tip on the thigh, is still held. Within the reach, each vertex goes with the nearer, along the surface, of a held piece and the body, so the wrist stays the arm's and the grip the part's.
 func (f *fitter) props(m Mesh) (held []int8, cut []bool) {
 	g := f.g
 	weld, nw := weldVertices(m, g.h*1e-3)
@@ -86,14 +86,41 @@ func (f *fitter) props(m Mesh) (held []int8, cut []bool) {
 				body, most = root, n
 			}
 		}
-		// A piece the cut parted from the body is held, and so is a part of its own that meets the body only within the reach.
+		// far is how far each piece runs from the wrist.
+		far := map[int32]float64{}
+		for w, p := range pos {
+			if !in[w] {
+				root := piece.find(int32(w))
+				far[root] = math.Max(far[root], length(sub(p, wrist)))
+			}
+		}
+		var near *pointHash
+		// A piece the cut parted from the body is held when it runs on past the hand and stands off the body, and so is a part of its own that meets the body only within the reach.
 		isHeld := func(root int32) bool {
 			if root == body || !touching[root] {
 				return false
 			}
 			part := whole.find(root)
 			if part == whole.find(body) {
-				return true
+				if far[root] <= 1.5*r {
+					// Finger tips, or a flap of what the hand touches, end about where the hand does.
+					return false
+				}
+				if near == nil {
+					near = newPointHash(r / 2)
+					for w, p := range pos {
+						if !in[w] && piece.find(int32(w)) == body {
+							near.add(p)
+						}
+					}
+				}
+				// A garment the hand rests on lies on the body all along, while what the hand holds stands off it somewhere, as a blade or a bow's limb does.
+				for w, p := range pos {
+					if !in[w] && piece.find(int32(w)) == root && !near.within(p) {
+						return true
+					}
+				}
+				return false
 			}
 			apart, ok := alone[part]
 			if !ok {
@@ -223,6 +250,42 @@ func meetsOnlyNear(g *grid, m Mesh, weld []int32, whole unionFind, part, body in
 		}
 	}
 	return beyond
+}
+
+// pointHash finds whether a point lies within d of any point added to it, in cells d wide.
+type pointHash struct {
+	d     float64
+	cells map[[3]int64][][3]float64
+}
+
+func newPointHash(d float64) *pointHash {
+	return &pointHash{d: d, cells: map[[3]int64][][3]float64{}}
+}
+
+func (h *pointHash) cell(p [3]float64) [3]int64 {
+	return [3]int64{int64(math.Floor(p[0] / h.d)), int64(math.Floor(p[1] / h.d)), int64(math.Floor(p[2] / h.d))}
+}
+
+func (h *pointHash) add(p [3]float64) {
+	c := h.cell(p)
+	h.cells[c] = append(h.cells[c], p)
+}
+
+// within reports whether a point added lies within d of p.
+func (h *pointHash) within(p [3]float64) bool {
+	c := h.cell(p)
+	for dx := int64(-1); dx <= 1; dx++ {
+		for dy := int64(-1); dy <= 1; dy++ {
+			for dz := int64(-1); dz <= 1; dz++ {
+				for _, q := range h.cells[[3]int64{c[0] + dx, c[1] + dy, c[2] + dz}] {
+					if length(sub(p, q)) <= h.d {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 // weldVertices numbers the distinct positions of m, those within tol of each other on a grid of cells tol wide being one, and returns each vertex's number and how many there are.
