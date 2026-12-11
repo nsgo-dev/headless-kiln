@@ -317,3 +317,38 @@ func TestExportGLBKeepsModelMorphClips(t *testing.T) {
 		t.Fatalf("animations = %+v, want Wave with a weights channel", gdoc.Animations)
 	}
 }
+
+// TestExportGLBWarnsClearcoatDropped exports a scene whose material file sets clearcoat, which both renderers draw but NSGo Game's .glb exporter leaves out without reporting it, and expects one warning naming the object.
+func TestExportGLBWarnsClearcoatDropped(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"paint.material.yaml": "type: material\nversion: 1\nname: Paint\nbaseColor: '#c02020'\nclearcoat: 0.8\nclearcoatRoughness: 0.1\n",
+		"bike.scene.yaml": `version: 4
+name: Bike
+layers:
+  - name: main
+    objects:
+      - id: frame
+        mesh: box
+        material: paint.material.yaml
+      - id: seat
+        x: 2
+        mesh: box
+`,
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, _ := exportGLB(t, dir, "bike.glb", filepath.Join(dir, "bike.scene.yaml"))
+	var drops []diag.Diagnostic
+	for _, d := range res.Diagnostics {
+		if d.Code == diag.CodeExportAttributeDropped && strings.Contains(d.Message, "clearcoat") {
+			drops = append(drops, d)
+		}
+	}
+	if len(drops) != 1 || drops[0].Severity != diag.Warning || drops[0].Object != "frame" || drops[0].Fix == "" {
+		t.Errorf("clearcoat drops = %+v, want one warning on frame with a fix", drops)
+	}
+}

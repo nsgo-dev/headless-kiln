@@ -46,7 +46,7 @@ func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte
 	return out, err
 }
 
-// ExportGLB is EncodeGLBFull that also returns what the exporter wrote and what it left out, so a caller can report the counts it wrote and every dropped attribute.
+// ExportGLB is EncodeGLBFull that also returns what the exporter wrote and what it left out (GLBMaterialDrops included), so a caller can report the counts it wrote and every dropped attribute.
 func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, scenemodel.ExportReport, error) {
 	var report scenemodel.ExportReport
 	if b == nil {
@@ -56,12 +56,35 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 	if err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Report: &report}); err != nil {
 		return nil, report, err
 	}
+	report.Skipped = append(report.Skipped, GLBMaterialDrops(b)...)
 	for _, sk := range report.Skipped {
 		if sk.Kind == "ktx2_texture" {
 			return nil, report, fmt.Errorf("scene: material %q: %s carries only KTX2 data, which a GLB export cannot embed", sk.Target, sk.Detail)
 		}
 	}
 	return buf.Bytes(), report, nil
+}
+
+// GLBMaterialDrops lists, as scenemodel.ExportSkipped entries, the material settings both renderers draw that scenemodel.ExportGLB does not write: clearcoat, which NSGo Game reads from KHR_materials_clearcoat but does not export and does not report as skipped. One entry per visible object, in Built order, with the object's id as Target.
+func GLBMaterialDrops(b *scenemodel.Built) []scenemodel.ExportSkipped {
+	if b == nil {
+		return nil
+	}
+	var out []scenemodel.ExportSkipped
+	seen := map[string]bool{}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) || seen[d.Object] {
+			continue
+		}
+		for pi := range d.Parts {
+			if d.Parts[pi].Material.Clearcoat > 0 {
+				seen[d.Object] = true
+				out = append(out, scenemodel.ExportSkipped{Kind: "clearcoat", Target: d.Object, Detail: "KHR_materials_clearcoat"})
+				break
+			}
+		}
+	}
+	return out
 }
 
 func packGLB(jsonBytes, binBytes []byte) []byte {

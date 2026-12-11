@@ -118,6 +118,7 @@ var meshSkipFix = map[string]string{
 	"ktx2_texture":     "convert the texture to PNG or JPEG, which the .glb output embeds",
 	"lod":              "the output keeps LOD 0 only; write a LOD chain with -lods",
 	"animation_events": "animate a node or morph weight in the clip; glTF keeps events only on an animation with channels",
+	"clearcoat":        "NSGo Game does not write KHR_materials_clearcoat yet: set clearcoat again with a material file on the scene object that draws the .glb",
 }
 
 func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -428,6 +429,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		encodeCurrent := func() ([]byte, error) {
 			switch format {
 			case "glb":
+				for _, sk := range scene.GLBMaterialDrops(sc.Built) {
+					warnDropped(sk.Target, sk.Kind+" ("+sk.Detail+")", meshSkipFix[sk.Kind])
+				}
 				if len(modelAnims) > 0 || scene.NeedsFullGLBExport(sc.Built) {
 					// The same exporter as kiln export for skins, PBR maps and the models' clips, whose channels hold local transforms a flattened file has no nodes for; see scene.NeedsFullGLBExport.
 					return scene.EncodeGLBFull(sc.Built, modelAnims)
