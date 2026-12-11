@@ -114,19 +114,20 @@ func TestDropBlankLODSiblings(t *testing.T) {
 	if tris, verts, blank := BlankDrawable(shaped, true); !blank || tris != 1 || verts != 3 {
 		t.Errorf("lids without their shapes: blank %v, %d triangles, %d vertices", blank, tris, verts)
 	}
-	// A blink, which every level keeps, or face decals, which keep every shape, can still open the level.
+	// Face decals keep every shape, so a shape can still open their level; a blink elsewhere goes with the rest.
 	blinking := &scenemodel.Drawable{Node: scene3d.NewNode("eyes_LOD1"), Parts: []scenemodel.Part{{Mesh: flat}}}
 	if err := blinking.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "blink", Positions: []math3d.Vec3{{}, {}, {Y: 1}}}}); err != nil {
 		t.Fatal(err)
+	}
+	if _, _, blank := BlankDrawable(blinking, true); !blank {
+		t.Errorf("%s is not blank without its shapes", blinking.Node.Name)
 	}
 	decals := &scenemodel.Drawable{Node: scene3d.NewNode("FaceDecals2_LOD1"), Parts: []scenemodel.Part{{Mesh: flat}}}
 	if err := decals.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "happy", Positions: []math3d.Vec3{{}, {}, {Y: 1}}}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []*scenemodel.Drawable{blinking, decals} {
-		if _, _, blank := BlankDrawable(d, true); blank {
-			t.Errorf("%s is blank without the shapes it keeps", d.Node.Name)
-		}
+	if _, _, blank := BlankDrawable(decals, true); blank {
+		t.Errorf("%s is blank without the shapes it keeps", decals.Node.Name)
 	}
 	dropped := DropBlankLODSiblings(b, 1)
 	if !slices.Equal(dropped, []string{"decals_LOD1"}) {
@@ -228,7 +229,7 @@ func TestWriteGLBMSFTLODFaceDecals(t *testing.T) {
 	}
 }
 
-// TestDropLODMorphs leaves a coarser level the blinks and the mouth's shapes, zeroing the others so every part lists the same targets; face decals keep every shape, a drawable with none of those loses its targets, and levels finer than keep are left alone.
+// TestDropLODMorphs takes every target off a coarser level of the body, its blinks and mouth shapes too, while face decals keep every shape and levels finer than keep are left alone.
 func TestDropLODMorphs(t *testing.T) {
 	tri := render3d.Mesh{Positions: []math3d.Vec3{{X: 0}, {X: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2}}
 	moved := []math3d.Vec3{{}, {}, {Y: 1}}
@@ -262,9 +263,12 @@ func TestDropLODMorphs(t *testing.T) {
 		}
 		return out
 	}
+	if len(body.MorphTargetNames()) != 0 {
+		t.Errorf("body keeps %v", body.MorphTargetNames())
+	}
 	for pi := range body.Parts {
-		if got := moves(body, pi); !maps.Equal(got, map[string]bool{"blink": true, "happy": false, "viseme_aa": true}) {
-			t.Errorf("body part %d targets %v", pi, got)
+		if got := body.MorphTargets(pi); len(got) != 0 {
+			t.Errorf("body part %d keeps %d targets", pi, len(got))
 		}
 	}
 	if got := moves(decals, 0); !maps.Equal(got, map[string]bool{"happy": true}) {

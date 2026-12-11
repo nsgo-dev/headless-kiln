@@ -409,7 +409,7 @@ func DropBlankLODSiblings(b *scenemodel.Built, from int) []string {
 	return dropped
 }
 
-// BlankDrawable reports whether d draws nothing at rest, which DropBlankLODSiblings drops from a coarser level, and its triangles and vertices. A morph target that could open a triangle keeps it unless withoutShapes says the level will lose its targets to DropLODMorphs, which leaves face decals and the blinks and mouth shapes of every drawable.
+// BlankDrawable reports whether d draws nothing at rest, which DropBlankLODSiblings drops from a coarser level, and its triangles and vertices. A morph target that could open a triangle keeps it unless withoutShapes says the level will lose its targets to DropLODMorphs, which leaves face decals theirs.
 func BlankDrawable(d *scenemodel.Drawable, withoutShapes bool) (tris, verts int, blank bool) {
 	if d == nil || d.Node == nil || len(d.Parts) == 0 {
 		return 0, 0, false
