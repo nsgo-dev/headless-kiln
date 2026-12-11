@@ -127,3 +127,28 @@ layers:
 		t.Error("turntable frame 1 and frame 4 (180 deg apart) had identical pixel hashes")
 	}
 }
+
+func TestTurntableFitAndMargin(t *testing.T) {
+	for _, args := range [][]string{{"-fit", "cone"}, {"-margin", "0.2"}, {"-margin", "5"}} {
+		if code, _, _ := runCapture(t, append([]string{"turntable", spinScene, "-o", t.TempDir()}, args...)...); code != ExitUsage {
+			t.Errorf("turntable %v: exit %d, want ExitUsage", args, code)
+		}
+	}
+	firstFrame := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := runCapture(t, append([]string{"turntable", spinScene, "-target", "crate", "-frames", "2", "-size", "32x18", "-sheet=false", "-o", t.TempDir(), "-json"}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("turntable %v: exit %d, stderr=%s", args, code, stderr)
+		}
+		var doc turntableResult
+		decodeOne(t, stdout, &doc)
+		return doc.Manifest.Rendered[0].PixelSHA256
+	}
+	def := firstFrame()
+	if got := firstFrame("-fit", "sphere", "-margin", "1.15"); got != def {
+		t.Errorf("-fit sphere -margin 1.15 differs from the default framing")
+	}
+	if firstFrame("-fit", "box", "-margin", "1") == def {
+		t.Errorf("-fit box -margin 1 rendered the default framing")
+	}
+}

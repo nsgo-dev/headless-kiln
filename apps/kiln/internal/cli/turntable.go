@@ -49,6 +49,8 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		fps              int
 		elevation        float64
 		fov              float64
+		fit              string
+		margin           float64
 		target           string
 		sheet            bool
 		gif              bool
@@ -81,7 +83,9 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&frameCount, "frames", 24, "number of evenly spaced 360-degree orbit frames `N` (2-360)")
 	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("playback frames per second `N` for GIF/MP4 (1-%d)", anim.MaxFPS))
 	fs.Float64Var(&elevation, "elevation", 20, "camera elevation angle in `degrees` (-85 to 85)")
-	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120)")
+	fs.Float64Var(&fov, "fov", 40, "camera vertical field of view in `degrees` (10 to 120); the camera moves to keep the framing, so it changes only the perspective")
+	fs.StringVar(&fit, "fit", "sphere", "what the framing keeps in view at every angle: `sphere`, the bounding sphere, or box, the corners of the bounding box, which fills more of the frame with a tall, flat or long model")
+	fs.Float64Var(&margin, "margin", scene.TurntableMargin, "camera distance as a multiple `M` of the distance at which -fit just fits (0.5 to 4): 1 touches the frame edges, below 1 crops")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to orbit instead of the whole scene")
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
 	fs.BoolVar(&gif, "gif", false, "also write a seamlessly looping anim.gif")
@@ -143,6 +147,13 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(fov) || math.IsInf(fov, 0) || fov < 10 || fov > 120 {
 			return usagef("-fov must be between 10 and 120 degrees, got %v", fov)
+		}
+		fit = strings.ToLower(strings.TrimSpace(fit))
+		if fit != "sphere" && fit != "box" {
+			return usagef("-fit must be sphere or box, got %q", fit)
+		}
+		if math.IsNaN(margin) || margin < 0.5 || margin > 4 {
+			return usagef("-margin must be between 0.5 and 4, got %v", margin)
 		}
 		format = strings.ToLower(strings.TrimSpace(format))
 		if err := render.ValidateFormat(format); err != nil {
@@ -307,6 +318,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		aspect := float32(sz.W) / float32(sz.H)
 		elevRad := math3d.DegToRad(float32(elevation))
+		dist := scene.TurntableDistance(bounds, elevRad, float32(fov), aspect, float32(margin), fit == "box", frameCount)
 		ext := render.FormatExt(format)
 		isLinear := render.IsLinearFormat(format)
 		keep := gif || sheet
@@ -319,7 +331,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			n := i + 1
 			frameNums = append(frameNums, n)
 			angle := float32(2*math.Pi*float64(i)) / float32(frameCount)
-			cam := scene.TurntableCamera(bounds, angle, elevRad, float32(fov), aspect)
+			cam := scene.TurntableCameraAt(bounds, angle, elevRad, float32(fov), aspect, dist)
 			turnLights(angle)
 			sf := &sampledFrame{cam: cam}
 			var ferr error
