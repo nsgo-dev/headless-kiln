@@ -264,6 +264,9 @@ func (pn *compiledPanel) dist(q [3]float64) float64 {
 		d = math.Max(d, off)
 	}
 	d *= pn.lip
+	if pn.body != nil {
+		d *= pn.body.inv
+	}
 	if pn.wrap != nil || pn.body != nil {
 		// Measured around the axis at the radius of the nearest meridian point, the distance can exceed the true one where the radius changes along the meridian or near the axis; the floor keeps it no lower than a bound that never does, without moving the surface.
 		d = math.Max(d, pn.floor(q))

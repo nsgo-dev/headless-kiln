@@ -229,6 +229,14 @@ func TestResolveSculptParamsNested(t *testing.T) {
 	if *doc.Primitives[0].Conform != 0.005 {
 		t.Errorf("conform is %v", *doc.Primitives[0].Conform)
 	}
+	// A wildcard path resolves each primitive in its own grammar, whichever shape comes first.
+	for _, src := range []string{"version: 1\nprimitives:\n  - {shape: panel, pos: [0, 1, 0], thickness: 0.004, outline: [[0, 0], [0.1, 0], [0, 0.1]]}\n  - {shape: sphere, pos: [0, 2, 0], radius: 0.1}\n",
+		"version: 1\nprimitives:\n  - {shape: sphere, pos: [0, 2, 0], radius: 0.1}\n  - {shape: panel, pos: [0, 1, 0], thickness: 0.004, outline: [[0, 0], [0.1, 0], [0, 0.1]]}\n"} {
+		ps, err := ResolveSculptParams(parseFitSrc(t, src), []byte(src), "primitives[*].pos[1]")
+		if err != nil || len(ps) != 2 || ps[0].Path != "primitives[0].pos[1]" || ps[1].Path != "primitives[1].pos[1]" {
+			t.Errorf("primitives[*].pos[1] over a panel and a sphere gives %+v, %v", ps, err)
+		}
+	}
 	for _, c := range []struct{ path, want string }{
 		{"primitives[0].roll", "does not write roll"},
 		{"primitives[0].wrap", "name one with its index"},

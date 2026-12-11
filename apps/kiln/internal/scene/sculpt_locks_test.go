@@ -176,17 +176,19 @@ func TestSculptPanelConform(t *testing.T) {
 	for _, r := range []string{"0.11", "0.125"} {
 		f := compileSculptYAML(t, src(r, ""))
 		checkPrimBound(t, f, 1)
-		// The sheet lies 0.006 m off the sphere, half its thickness either side, all the way round.
+		checkLipschitz(t, f, 1.001)
+		// The sheet lies 0.006 m off the sphere, half its thickness either side, all the way round; its distance is scaled by inv to change by at most 1 per metre.
 		cp := &f.prims[1]
+		inv := cp.panel.body.inv
 		for k := range 64 {
 			a := 2 * math.Pi * float64(k) / 64
 			for _, y := range []float64{0, 0.02, 0.04} {
 				rho := math.Sqrt(sq(0.106) - y*y)
-				if d := evalPrim(cp, rho*math.Sin(a), y, rho*math.Cos(a)); d > -0.0015 {
+				if d := evalPrim(cp, rho*math.Sin(a), y, rho*math.Cos(a)); d > -0.0015*inv {
 					t.Fatalf("wrap radius %s: the sheet's middle at angle %.2f, y %v is %.4f from its surface, want inside", r, a, y, d)
 				}
 				in := math.Sqrt(sq(0.095) - y*y)
-				if d := evalPrim(cp, in*math.Sin(a), y, in*math.Cos(a)); d < 0.006 {
+				if d := evalPrim(cp, in*math.Sin(a), y, in*math.Cos(a)); d < 0.006*inv {
 					t.Fatalf("wrap radius %s: inside the sphere at angle %.2f the sheet is %.4f away, want clear of it", r, a, d)
 				}
 			}
@@ -210,6 +212,7 @@ func TestSculptPanelConform(t *testing.T) {
 		t.Errorf("the rolled panel reaches %.4f from the centre and the plain one %.4f, want the bead about 2 roll - thickness further", a, b)
 	}
 	checkPrimBound(t, rolled, 1)
+	checkLipschitz(t, rolled, 1.001)
 	if msg := compileSculptErr(t, src("0.6", "")); !strings.Contains(msg, "never meets") {
 		t.Errorf("a wrap far from the body conforms (%q)", msg)
 	}

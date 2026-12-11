@@ -24,6 +24,8 @@ type panelBody struct {
 	gap  float64
 	// band is how far off the wrap (or a flat panel's plane) the sheet may lie.
 	band float64
+	// inv scales the panel's distance so it changes by at most 1 per metre: the trilinear grid can change by up to √3 per metre where the outline's distance changes by 1, and the sheet's distance combines both.
+	inv float64
 }
 
 // at is the solid's distance at q, trilinear in its grid; beyond the grid it is at least the distance to the grid's box, so the sheet ends at its faces.
@@ -73,7 +75,7 @@ func conformPanel(cp *compiledPrim, snapper *snapContext, field string, gap floa
 		span = math.Max(span, pn.hi[c]-pn.lo[c])
 	}
 	margin := sculptConformMargin*span + math.Abs(gap)/pn.scale
-	b := &panelBody{cell: (span + 2*margin) / (sculptConformMaxSide - 1), gap: gap / pn.scale}
+	b := &panelBody{cell: (span + 2*margin) / (sculptConformMaxSide - 1), gap: gap / pn.scale, inv: 1 / math.Sqrt(1+3*sq(pn.lip))}
 	for _, w := range pn.wrap {
 		b.band = math.Max(b.band, w[0])
 	}
