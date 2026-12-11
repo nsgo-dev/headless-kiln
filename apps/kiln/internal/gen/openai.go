@@ -119,6 +119,10 @@ func (o *OpenAIClient) Preview(r *ImageRequest) RequestPreview {
 		}
 	}
 	for _, in := range r.Refs {
+		if in.Data == nil {
+			files = append(files, fmt.Sprintf("%s (the %s image, once drawn)", in.Name, orDefault(in.Role, "reference")))
+			continue
+		}
 		files = append(files, fmt.Sprintf("%s (%s, %d bytes, sha256 %s)", in.Name, orDefault(in.Role, "reference"), len(in.Data), short(in.SHA256)))
 	}
 	fields["files"] = files

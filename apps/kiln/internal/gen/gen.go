@@ -176,13 +176,21 @@ func (s *Settings) readConfig() config {
 	return c
 }
 
-// writeFileAtomic writes data to a temporary file beside path and renames it into place.
-func writeFileAtomic(path string, data []byte) error {
+// writeFileAtomic writes data to a temporary file beside path, readable only by the user, and renames it into place.
+func writeFileAtomic(path string, data []byte) error { return writeFileMode(path, data, 0o600) }
+
+// writeOutput writes a file the user shares, such as a generated image or model, readable by everyone like the files of kiln's other commands.
+func writeOutput(path string, data []byte) error { return writeFileMode(path, data, 0o644) }
+
+func writeFileMode(path string, data []byte, mode os.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
 	if err != nil {
 		return err
 	}
 	_, werr := f.Write(data)
+	if werr == nil {
+		werr = f.Chmod(mode)
+	}
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
 	}

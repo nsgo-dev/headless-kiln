@@ -55,7 +55,7 @@ func WriteOutput(path string, data []byte, p Provenance) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return "", err
 	}
-	if err := writeFileAtomic(path, data); err != nil {
+	if err := writeOutput(path, data); err != nil {
 		return "", err
 	}
 	p.License = assets.Generated
@@ -72,7 +72,7 @@ func WriteOutput(path string, data []byte, p Provenance) (string, error) {
 		return "", err
 	}
 	side := path + ProvenanceSuffix
-	if err := writeFileAtomic(side, []byte(b.String())); err != nil {
+	if err := writeOutput(side, []byte(b.String())); err != nil {
 		return "", err
 	}
 	prov := LookupProvider(p.Provider)

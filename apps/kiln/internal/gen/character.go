@@ -165,7 +165,7 @@ func ParseCharacter(file string, data []byte) (*Character, []diag.Diagnostic) {
 // Subject is the character's description as the prompts state it.
 func (c *Character) Subject() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %s", strings.TrimSpace(c.Name), strings.TrimSpace(c.Description))
+	fmt.Fprintf(&b, "%s: %s.", strings.TrimSpace(c.Name), strings.TrimSuffix(strings.TrimSpace(c.Description), "."))
 	if c.Style != "" {
 		fmt.Fprintf(&b, "\nStyle: %s.", strings.TrimSuffix(strings.TrimSpace(c.Style), "."))
 	}
@@ -176,7 +176,7 @@ func (c *Character) Subject() string {
 		fmt.Fprintf(&b, "\nOutfit: %s.", strings.Join(c.Outfit, "; "))
 	}
 	if len(c.Props) > 0 {
-		fmt.Fprintf(&b, "\nProps: %s.", strings.Join(c.Props, "; "))
+		fmt.Fprintf(&b, "\nProps, held or worn by the character, never drawn beside the figure: %s.", strings.Join(c.Props, "; "))
 	}
 	if len(c.Palette) > 0 {
 		fmt.Fprintf(&b, "\nColour palette: %s.", strings.Join(c.Palette, ", "))
