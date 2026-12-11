@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -43,6 +44,8 @@ type genRig struct {
 	polls   int
 	uploads []string
 	out     strings.Builder
+	// ffmpeg makes ffmpeg look installed.
+	ffmpeg bool
 }
 
 func genPNG(t *testing.T, c color.RGBA) []byte {
@@ -140,7 +143,12 @@ func (r *genRig) run(args ...string) (int, string, string) {
 			r.uploads = append(r.uploads, line)
 			return []byte("https://host.example/" + filepath.Base(strings.Trim(strings.Fields(line)[1], "'")) + "\n"), nil
 		},
-		lookPath: func(string) (string, error) { return "", os.ErrNotExist },
+		lookPath: func(string) (string, error) {
+			if r.ffmpeg {
+				return "/usr/bin/ffmpeg", nil
+			}
+			return "", os.ErrNotExist
+		},
 	}
 	code := run(args, a)
 	r.out.WriteString(out.String() + errOut.String())
@@ -186,7 +194,7 @@ views: [front, back, right]
 
 func TestGenImageDryRunSendsNothing(t *testing.T) {
 	r := newGenRig(t)
-	delete(r.env, "KILN_OPENAI_API_KEY")
+	// The key is set, but a dry run neither reads it nor shows any part of it.
 	var doc genResult
 	if code := r.runJSON(&doc, "gen", "image", "a", "red", "fox", "-dry-run", "-size", "1024x1024"); code != ExitOK || !doc.OK || !doc.DryRun {
 		t.Fatalf("exit %d: %+v", code, doc)
@@ -196,8 +204,11 @@ func TestGenImageDryRunSendsNothing(t *testing.T) {
 	}
 	p := doc.Requests[0]
 	body, _ := p.Body.(map[string]any)
-	if p.URL != r.srv.URL+"/v1/images/generations" || p.Authorization != "(no key set)" || body["prompt"] != "a red fox" || body["model"] != "gpt-image-2" || body["size"] != "1024x1024" {
+	if p.URL != r.srv.URL+"/v1/images/generations" || p.Authorization != gen.KeyNotRead || body["prompt"] != "a red fox" || body["model"] != "gpt-image-2" || body["size"] != "1024x1024" {
 		t.Errorf("preview = %+v", p)
+	}
+	if strings.Contains(r.out.String(), genKey[len(genKey)-4:]) {
+		t.Error("the dry run shows the key's tail")
 	}
 }
 
@@ -380,4 +391,122 @@ func TestCharacterPipeline(t *testing.T) {
 		}
 	}
 	r.noKey(".")
+}
+
+// stepStates is a kiln character document's steps as name=state.
+func stepStates(doc characterResult) string {
+	var states []string
+	for _, s := range doc.Steps {
+		states = append(states, s.Name+"="+s.State)
+	}
+	return strings.Join(states, " ")
+}
+
+func TestCharacterRedoesStaleSteps(t *testing.T) {
+	r := newGenRig(t)
+	human, err := filepath.Abs(rigHuman)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tiny, err := os.ReadFile(filepath.Join("testdata", "assets-tiny.glb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	// Hunyuan answers with a humanoid, so the rig step has something to rig.
+	if _, err := convertToGLB(human, "human.glb"); err != nil {
+		t.Fatal(err)
+	}
+	if r.glb, err = os.ReadFile("human.glb"); err != nil {
+		t.Fatal(err)
+	}
+	write := func(c string) {
+		if err := os.WriteFile("healer.character.yaml", []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(testCharacter)
+	args := []string{"character", "healer.character.yaml", "-size", "48x64", "-frames", "2", "-device", "cpu"}
+	step := func(want string, extra ...string) characterResult {
+		t.Helper()
+		var doc characterResult
+		if code := r.runJSON(&doc, append(slices.Clone(args), extra...)...); code != ExitOK {
+			t.Fatalf("exit %d: %+v", code, doc)
+		}
+		if got := stepStates(doc); got != want {
+			t.Errorf("%v: steps %s, want %s", extra, got, want)
+		}
+		return doc
+	}
+	step("views=ran model=ran scene=ran turntable=ran")
+	paid := r.count("")
+	const sceneFile = "out/tide-healer/tide-healer.scene.yaml"
+
+	// Adding -rig rigs the model and puts the rigged one in the scene and the turntable.
+	step("views=skipped model=skipped rig=ran scene=ran turntable=ran", "-rig")
+	if b, _ := os.ReadFile(sceneFile); !strings.Contains(string(b), "tide-healer-rigged.glb") {
+		t.Errorf("the scene does not show the rigged model:\n%s", b)
+	}
+	step("views=skipped model=skipped rig=skipped scene=skipped turntable=skipped", "-rig")
+
+	// A new height redoes the scene and the turntable only.
+	before, _ := os.ReadFile(sceneFile)
+	taller := strings.Replace(testCharacter, "height: 1.5", "height: 1.7", 1)
+	write(taller)
+	doc := step("views=skipped model=skipped rig=skipped scene=ran turntable=ran", "-rig")
+	if after, _ := os.ReadFile(sceneFile); bytes.Equal(before, after) {
+		t.Error("the scene is not scaled to the new height")
+	}
+	if len(doc.Warnings) != 0 {
+		t.Errorf("warnings %v", doc.Warnings)
+	}
+
+	// -force redoes every step, taking the views and the model from what was paid for.
+	step("views=skipped model=skipped rig=ran scene=ran turntable=ran", "-rig", "-force")
+
+	// A model replaced by hand is kept, and the steps after it follow it.
+	if err := os.WriteFile("out/tide-healer/tide-healer.glb", tiny, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc = step("views=skipped model=skipped scene=ran turntable=ran")
+	if !strings.Contains(doc.Steps[1].Note, "kept") {
+		t.Errorf("model note %q", doc.Steps[1].Note)
+	}
+
+	// A changed character keeps its views but says they are stale.
+	write(strings.Replace(taller, "a young healer", "an old healer", 1))
+	doc = step("views=skipped model=skipped scene=skipped turntable=skipped")
+	if len(doc.Warnings) != 1 || !strings.Contains(doc.Warnings[0], "not drawn from this character's current prompt") {
+		t.Errorf("warnings %v", doc.Warnings)
+	}
+	if r.count("") != paid {
+		t.Errorf("the reruns sent %d requests", r.count("")-paid)
+	}
+	r.noKey(".")
+}
+
+func TestCharacterPlansAnMP4WithFFmpeg(t *testing.T) {
+	r := newGenRig(t)
+	r.ffmpeg = true
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("healer.character.yaml", []byte(testCharacter), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var plan characterResult
+	if code := r.runJSON(&plan, "character", "healer.character.yaml", "-dry-run"); code != ExitOK {
+		t.Fatalf("exit %d: %+v", code, plan)
+	}
+	tt := plan.Steps[len(plan.Steps)-1]
+	if tt.Name != stepTurntable || len(tt.Outputs) == 0 || filepath.Base(tt.Outputs[0]) != "anim.mp4" || tt.Note != "" {
+		t.Errorf("turntable step %+v", tt)
+	}
+	for _, p := range plan.Requests {
+		if p.Authorization != gen.KeyNotRead {
+			t.Errorf("a dry run read the key: %+v", p)
+		}
+	}
+	var gif characterResult
+	if r.runJSON(&gif, "character", "healer.character.yaml", "-dry-run", "-mp4=false"); filepath.Base(gif.Steps[len(gif.Steps)-1].Outputs[0]) != "anim.gif" {
+		t.Errorf("-mp4=false plans %+v", gif.Steps[len(gif.Steps)-1])
+	}
 }

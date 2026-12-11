@@ -519,7 +519,7 @@ kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.charac
 
 ## kiln character
 
-Turn a \*.character.yaml into a game character: generate its turnaround and 3D model, optionally rig it, import it into a scene and render a turntable, skipping each step whose output exists.
+Turn a \*.character.yaml into a game character: generate its turnaround and 3D model, optionally rig it, import it into a scene and render a turntable, skipping each step whose output is current.
 
 ```sh
 kiln character [flags] <file.character.yaml>
@@ -528,13 +528,14 @@ kiln character [flags] <file.character.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
-| `-dry-run` |  | print the plan and the requests it would send, without sending them |
-| `-force` |  | redo every step, paying again for the views and the model |
+| `-dry-run` |  | print the plan and the requests it would send, without sending them or reading a key |
+| `-force` |  | redo every step, taking the views and the model from the cache when their requests are unchanged |
 | `-frames N` | `36` | turntable frames N |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mp4` | `true` | write the turntable as anim.mp4 when ffmpeg is on PATH, else as anim.gif |
 | `-o dir` |  | output dir (default out/\<name>) |
 | `-poll duration` | `10s` | how often to poll the model job (duration) |
+| `-regenerate` |  | redo every step and pay again for the views and the model, ignoring the cache |
 | `-rig` |  | auto-rig the model with kiln rig before importing it |
 | `-size WxH` | `540x720` | turntable frame size WxH |
 | `-timeout duration` | `1h0m0s` | give up after this duration; a rerun resumes a submitted model job |

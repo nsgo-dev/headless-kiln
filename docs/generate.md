@@ -14,7 +14,7 @@ kiln character mira.character.yaml -rig
 
 `kiln spec character` lists the file's keys. The front view is generated from the description; every other view is an edit of that front image, which keeps the face, outfit and colours the same across views. Every prompt adds the scaffolding a reconstruction needs, whatever the description says: the file's A- or T-pose, the whole figure, an orthographic camera and a plain white background.
 
-`kiln character` writes into `out/<name>/`: `views/<view>.png`, `<name>.glb` from Hunyuan, with `-rig` `<name>-rigged.glb` from `kiln rig`, `<name>.scene.yaml` from `kiln import` scaled to the character's height in a studio scene, and `turntable/` with an MP4 when ffmpeg is on `PATH`, else a GIF. A step whose output exists is skipped, so a run that stopped resumes where it stopped and a hand-fixed view is kept; `-force` redoes everything and pays again. When the character file changed after its views were drawn, the skip says so.
+`kiln character` writes into `out/<name>/`: `views/<view>.png`, `<name>.glb` from Hunyuan, with `-rig` `<name>-rigged.glb` from `kiln rig`, `<name>.scene.yaml` from `kiln import` scaled to the character's height in a studio scene, and `turntable/` with an MP4 when ffmpeg is on `PATH`, else a GIF. Existing views are kept, so a hand-fixed view survives; when the character file changed after they were drawn, the run says so. The model is made again only when the views or mesh settings it came from changed, and a model placed or edited by hand is kept. The rig, scene and turntable record their inputs in `steps.json` and rerun when the model, height, `-rig` or turntable settings change, so a run that stopped resumes where it stopped. `-force` redoes every step but takes unchanged requests from the cache; `-regenerate` pays again.
 
 The steps run alone too:
 
@@ -25,11 +25,11 @@ kiln gen turnaround mira.character.yaml -o out/mira/views
 kiln gen model out/mira/views -o out/mira/mira.glb
 ```
 
-`-ref` sends reference images to `/v1/images/edits` instead of generating from the prompt alone. `kiln gen model` takes a front image or a turnaround directory, and kiln checks that it can load the model it gets back.
+`-ref` sends reference images to `/v1/images/edits` instead of generating from the prompt alone. `kiln gen model` takes a front image or a turnaround directory, and kiln checks that it can load the model it gets back. It leaves the face count to Hunyuan, several hundred thousand by default; `kiln character` asks for 100000, a hero game budget the rig step handles, unless the file sets `mesh.faces`.
 
 ## Cost and reruns
 
-- `-dry-run` prints each request as it would be sent, with the key masked and images shown by name, size and hash, and sends nothing.
+- `-dry-run` prints each request as it would be sent, with images shown by name, size and hash, and sends nothing; it does not read the key, so it never prompts for the keychain.
 - A request is keyed by everything that decides its result: endpoint, model, prompt, parameters and the hashes of its input images. An output whose provenance carries the same key is left alone; otherwise a result already paid for comes from `<user cache dir>/kiln/gen`.
 - Only a 429, which says the provider refused the request, is retried. Anything else after a request was sent may have been billed, so kiln reports it instead.
 - A Hunyuan job's id is recorded before kiln waits for it. A run that times out or is interrupted leaves the job running at the provider, and the next run waits for that job instead of submitting a new one, for as long as TokenHub keeps it (24 hours).
