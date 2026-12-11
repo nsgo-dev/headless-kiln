@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// loadProjectAssembly builds a *.assembly.yaml as kiln assemble writes its .glb, so the projection paints over the same parts with the same baked normal, occlusion and ORM maps and procedural materials, except that no sculpt bakes the colour texture the projection replaces. The scene is nil when a diagnostic is an error.
+// loadProjectAssembly builds a *.assembly.yaml as kiln assemble writes its .glb, refusing one that breaks its palette lock and merging and naming its parts by material, so the projection paints over the same parts with the same baked normal, occlusion and ORM maps and procedural materials, except that no sculpt bakes the colour texture the projection replaces. The scene is nil when a diagnostic is an error.
 func loadProjectAssembly(inPath string) (*scene.Scene, []diag.Diagnostic, string, error) {
 	stem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(inPath), ".yaml"), ".yml")
 	stem = strings.TrimSuffix(stem, ".assembly")
@@ -22,6 +22,14 @@ func loadProjectAssembly(inPath string) (*scene.Scene, []diag.Diagnostic, string
 	asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, scene.Vars{})
 	if diag.HasErrors(ds) || asmDoc == nil {
 		return nil, ds, stem, nil
+	}
+	// As kiln assemble does, a file whose colours break its palette lock is refused.
+	lock, err := paletteLock(inPath)
+	if err != nil {
+		return nil, ds, stem, err
+	}
+	if len(lock) > 0 {
+		return nil, append(ds, lock...), stem, nil
 	}
 	if asmDoc.Name == "" {
 		asmDoc.Name = sanitizeFilePart(stem)
@@ -91,6 +99,12 @@ func loadProjectAssembly(inPath string) (*scene.Scene, []diag.Diagnostic, string
 			if err := scene.ApplyTiledProcTex(context.Background(), sc.Built, res, sanitizeFilePart(part.ID+"_"+part.Material), tile); err != nil {
 				return nil, ds, stem, fmt.Errorf("part %q apply material: %w", part.ID, err)
 			}
+			sc.MaterialNames = map[uint32]string{}
+			for _, d := range sc.Built.Drawables {
+				for pi := range d.Parts {
+					sc.MaterialNames[d.Parts[pi].MaterialID] = part.Material
+				}
+			}
 		}
 		loaded = append(loaded, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
 	}
@@ -100,5 +114,11 @@ func loadProjectAssembly(inPath string) (*scene.Scene, []diag.Diagnostic, string
 	if err != nil {
 		return nil, ds, stem, err
 	}
+	specs := make([]scene.AssemblyPart, len(loaded))
+	for i, lp := range loaded {
+		specs[i] = lp.Spec
+	}
+	scene.MergeAssemblyByMaterial(merged, specs)
+	scene.NameMaterials(merged.Built, merged.MaterialNames)
 	return merged, ds, stem, nil
 }

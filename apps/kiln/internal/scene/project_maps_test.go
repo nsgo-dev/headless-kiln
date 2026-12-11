@@ -24,7 +24,7 @@ func flatTexture(c color.NRGBA) *scenemodel.Texture {
 	return &scenemodel.Texture{Name: "solid", Image: img, Sampler: render3d.SamplerLinearClamp()}
 }
 
-// TestProjectBakeCarriesMaps paints two boxes whose UVs overlap, so the bake unwraps them, one with a tilted normal map and half occlusion: the new atlases carry the normal map, which points the same way in the part's space through the new tangent frame, and the occlusion, while the other box takes a flat normal and white occlusion, and both parts sample the new maps.
+// TestProjectBakeCarriesMaps paints two boxes whose UVs overlap, so the bake unwraps them, one with a tilted normal map and occlusion growing with u: the new atlases carry the normal map, which points the same way in the part's space through the new tangent frame, and the occlusion, read at each surface point's old UV, while the other box takes a flat normal and white occlusion, and both parts sample the new maps.
 func TestProjectBakeCarriesMaps(t *testing.T) {
 	a := testBox([3]float32{-0.5, 0, -0.5}, [3]float32{0, 0.6, 0}, [2]float32{0, 0}, 1.0/3)
 	b := testBox([3]float32{0.1, 0, -0.5}, [3]float32{0.6, 0.6, 0}, [2]float32{0, 0}, 1.0/3)
@@ -32,10 +32,12 @@ func TestProjectBakeCarriesMaps(t *testing.T) {
 	pa := &built.Drawables[0].Parts[0]
 	pa.Material.NormalTexture = flatTexture(color.NRGBA{R: 204, G: 128, B: 230, A: 255}) // about (0.6, 0, 0.8)
 	pa.Material.NormalScale = 0.7
-	pa.Material.OcclusionTexture = flatTexture(color.NRGBA{R: 128, G: 255, B: 255, A: 255})
+	pa.Material.OcclusionTexture = testTexture(func(u, _ float64) color.NRGBA {
+		return color.NRGBA{R: uint8(math.Round(u * 255)), G: 255, B: 255, A: 255}
+	})
 	pa.Material.OcclusionStrength = 1
 	// The direction the map gives in the part's space at its front face's first triangle, through the original tangents.
-	old := render3d.Mesh{Positions: a.Positions, Normals: a.Normals, UVs: a.UVs, Indices: a.Indices}
+	old := render3d.Mesh{Positions: a.Positions, Normals: a.Normals, UVs: append([]math3d.Vec2(nil), a.UVs...), Indices: a.Indices}
 	if err := gltfTangents(&old); err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +87,12 @@ func TestProjectBakeCarriesMaps(t *testing.T) {
 	if ang := math.Acos(min(dot3(dir, want), 1)) * 180 / math.Pi; ang > 4 {
 		t.Errorf("the carried normal is %.1f degrees off: %v, want %v", ang, dir, want)
 	}
-	if c := atlasAt(oimg, centre(ma, 2)); math.Abs(float64(c.R)-128) > 3 {
-		t.Errorf("the carried occlusion is %v, want 128", c)
+	// The back face's two triangles centre at different old u, so a wrong triangle or corner order reads the wrong occlusion.
+	for _, tri := range []int{2, 3} {
+		want := float64(centre(&old, tri).X) * 255
+		if c := atlasAt(oimg, centre(ma, tri)); math.Abs(float64(c.R)-want) > 3 {
+			t.Errorf("triangle %d: the carried occlusion is %d, want %.0f", tri, c.R, want)
+		}
 	}
 	if c := atlasAt(nimg, centre(mb, 2)); !near(c, color.NRGBA{128, 128, 255, 255}, 2) {
 		t.Errorf("the box without a normal map has %v, want the flat normal", c)

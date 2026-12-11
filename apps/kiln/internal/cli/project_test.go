@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"image"
 	"image/color"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -89,6 +92,14 @@ func TestProjectFromReference(t *testing.T) {
 		t.Errorf("-mirror left %+v, right %+v", l, r)
 	}
 
+	// A view without a colour image whose image is a mask has nothing to paint, an error at its image.
+	noColor := filepath.Join(refDir, "bad-nocolor.reference.yaml")
+	writeTestFile(t, noColor, strings.Replace(string(data), "    color: ball-front-color.png\n", "", 1))
+	code, doc, _ = runProject(t, ball, noColor, "-size", "128", "-o", filepath.Join(dir, "out", "nocolor.glb"))
+	if ds := doc.result.Diagnostics; code == ExitOK || len(ds) == 0 || ds[0].Code != diag.CodeReferenceInvalid || ds[0].Field != "views[0].image" || !strings.Contains(ds[0].Message, "one flat colour") {
+		t.Errorf("a mask without a colour image: exit %d, %+v", code, ds)
+	}
+
 	// A colour image that cannot be read, or is not the size of the view's rectangle, is an error at its field.
 	small := filepath.Join(dir, "small.png")
 	if err := writePNGFile(small, image.NewNRGBA(image.Rect(0, 0, 3, 3))); err != nil {
@@ -124,11 +135,11 @@ func TestProjectMirroredViews(t *testing.T) {
 	}
 }
 
-// TestProjectAssembly paints an assembly whose sculpt part has normal detail: the part keeps its baked normal map, carried into the projection's atlas, and nothing warns that the detail went unbaked.
+// TestProjectAssembly paints assemblies whose sculpt part has normal detail: alone, its baked UVs are painted over and it keeps its normal map; beside a CAD part, whose UVs overlap them, both are unwrapped and the normal map is carried into the new atlas. Either way every part samples a normal map and the atlas, and nothing warns that the detail went unbaked or a map was dropped.
 func TestProjectAssembly(t *testing.T) {
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "blob.sculpt.yaml"), pbrSculptYAML)
-	asm := writeTestFile(t, filepath.Join(dir, "blob.assembly.yaml"), "version: 1\nname: blob\nparts:\n  - id: body\n    sculpt: blob.sculpt.yaml\n")
+	writeTestFile(t, filepath.Join(dir, "hat.cad.yaml"), "version: 1\nname: hat\nunits: m\nparts:\n  - name: crown\n    primitive: cylinder\n    radius: 0.05\n    height: 0.03\n    segments: 12\n")
 	front := filepath.Join(dir, "front.png")
 	img := image.NewNRGBA(image.Rect(0, 0, 120, 80))
 	for y := 10; y < 70; y++ {
@@ -139,25 +150,104 @@ func TestProjectAssembly(t *testing.T) {
 	if err := writePNGFile(front, img); err != nil {
 		t.Fatal(err)
 	}
-	out := filepath.Join(dir, "out", "blob.glb")
-	code, doc, stderr := runProject(t, asm, "-view", "front="+front, "-size", "256", "-o", out)
-	if code != ExitOK {
-		t.Fatalf("exit %d: %s %+v", code, stderr, doc.result.Diagnostics)
-	}
-	for _, d := range doc.result.Diagnostics {
-		if d.Code == diag.CodeSculptDetailUnbaked || d.Code == diag.CodeBakeInputIgnored {
-			t.Errorf("%s: %s", d.Code, d.Message)
+	for _, c := range []struct{ name, parts, uv string }{
+		{"blob", "  - id: body\n    sculpt: blob.sculpt.yaml\n", "kept"},
+		{"hatted", "  - id: body\n    sculpt: blob.sculpt.yaml\n  - id: hat\n    cad: hat.cad.yaml\n    pos: [0, 0.3, 0]\n", "unwrapped"},
+	} {
+		asm := writeTestFile(t, filepath.Join(dir, c.name+".assembly.yaml"), "version: 1\nname: "+c.name+"\nparts:\n"+c.parts)
+		out := filepath.Join(dir, "out", c.name+".glb")
+		code, doc, stderr := runProject(t, asm, "-view", "front="+front, "-size", "256", "-o", out)
+		if code != ExitOK {
+			t.Fatalf("%s: exit %d: %s %+v", c.name, code, stderr, doc.result.Diagnostics)
+		}
+		if doc.UV != c.uv {
+			t.Errorf("%s: uv %q, want %s", c.name, doc.UV, c.uv)
+		}
+		for _, d := range doc.result.Diagnostics {
+			if d.Code == diag.CodeSculptDetailUnbaked || d.Code == diag.CodeBakeInputIgnored {
+				t.Errorf("%s: %s: %s", c.name, d.Code, d.Message)
+			}
+		}
+		sc, ds, _, err := loadBakeInput(out)
+		if err != nil || diag.HasErrors(ds) {
+			t.Fatal(err, ds)
+		}
+		parts := 0
+		for _, d := range sc.Built.Drawables {
+			for _, p := range d.Parts {
+				parts++
+				if p.Material.NormalTexture == nil || p.Material.BaseColorTexture == nil {
+					t.Errorf("%s: %s: normal map %v, base colour %v", c.name, d.Object, p.Material.NormalTexture != nil, p.Material.BaseColorTexture != nil)
+				}
+			}
+		}
+		if parts == 0 {
+			t.Errorf("%s: no parts", c.name)
 		}
 	}
-	sc, ds, _, err := loadBakeInput(out)
-	if err != nil || diag.HasErrors(ds) {
-		t.Fatal(err, ds)
+}
+
+// TestProjectMirrorPaintsTheOtherSide paints a cube from a right view, red towards its front and blue towards its back, and the left view -mirror makes of it: each side takes red towards the front and blue towards the back, which a flip the wrong way round would swap on the left side.
+func TestProjectMirrorPaintsTheOtherSide(t *testing.T) {
+	const cell = float32(1.0 / 3)
+	type face struct {
+		n [3]float32
+		c [4][3]float32
 	}
-	for _, d := range sc.Built.Drawables {
-		for _, p := range d.Parts {
-			if p.Material.NormalTexture == nil || p.Material.BaseColorTexture == nil {
-				t.Errorf("%s: normal map %v, base colour %v", d.Object, p.Material.NormalTexture != nil, p.Material.BaseColorTexture != nil)
+	// The right (+x) and left (-x) faces in UV cells 0 and 1, the rest further along; s runs from corner 0 to corner 1.
+	faces := []face{
+		{[3]float32{1, 0, 0}, [4][3]float32{{1, -1, 1}, {1, -1, -1}, {1, 1, -1}, {1, 1, 1}}},
+		{[3]float32{-1, 0, 0}, [4][3]float32{{-1, -1, -1}, {-1, -1, 1}, {-1, 1, 1}, {-1, 1, -1}}},
+		{[3]float32{0, 0, 1}, [4][3]float32{{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}}},
+		{[3]float32{0, 0, -1}, [4][3]float32{{1, -1, -1}, {-1, -1, -1}, {-1, 1, -1}, {1, 1, -1}}},
+		{[3]float32{0, 1, 0}, [4][3]float32{{-1, 1, 1}, {1, 1, 1}, {1, 1, -1}, {-1, 1, -1}}},
+		{[3]float32{0, -1, 0}, [4][3]float32{{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}}},
+	}
+	faceUV := func(f int, s, t float32) math3d.Vec2 {
+		m := cell * 0.08
+		return math3d.Vec2{X: float32(f%3)*cell + m + s*(cell-2*m), Y: float32(f/3)*cell + m + t*(cell-2*m)}
+	}
+	var mesh render3d.Mesh
+	for f, fc := range faces {
+		base := uint32(len(mesh.Positions))
+		for k, c := range fc.c {
+			mesh.Positions = append(mesh.Positions, math3d.Vec3{X: c[0] / 2, Y: (c[1] + 1) / 2, Z: c[2] / 2})
+			mesh.Normals = append(mesh.Normals, math3d.Vec3{X: fc.n[0], Y: fc.n[1], Z: fc.n[2]})
+			mesh.UVs = append(mesh.UVs, faceUV(f, [4]float32{0, 1, 1, 0}[k], [4]float32{1, 1, 0, 0}[k]))
+		}
+		mesh.Indices = append(mesh.Indices, base, base+1, base+2, base, base+2, base+3)
+	}
+	built := scene.WrapSculptAsScene("cube", []scenemodel.Part{{Mesh: mesh, Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}}}).Built
+
+	red, blue := color.NRGBA{220, 30, 30, 255}, color.NRGBA{30, 40, 220, 255}
+	img := image.NewNRGBA(image.Rect(0, 0, 200, 200))
+	mask := make([]bool, 200*200)
+	for y := 50; y < 150; y++ {
+		for x := 50; x < 150; x++ {
+			// The right view's image runs from the front (+z) on its left to the back on its right.
+			c := red
+			if x >= 100 {
+				c = blue
 			}
+			img.SetNRGBA(x, y, c)
+			mask[y*200+x] = true
+		}
+	}
+	right := scene.ProjectView{View: scene.ViewRight, Image: img, Mask: mask}
+	views := append([]scene.ProjectView{right}, mirroredViews([]scene.ProjectView{right})...)
+	res, err := scene.ProjectBake(context.Background(), built, views, scene.ProjectOptions{Size: 256, UV: scene.ProjectUVKeep, Register: scene.ProjectRegisterNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(uv math3d.Vec2) color.NRGBA { return res.BaseColor.NRGBAAt(int(uv.X*256), int(uv.Y*256)) }
+	for _, c := range []struct {
+		name string
+		f    int
+		s    float32
+		want color.NRGBA
+	}{{"right front", 0, 0.25, red}, {"right back", 0, 0.75, blue}, {"left back", 1, 0.25, blue}, {"left front", 1, 0.75, red}} {
+		if got := at(faceUV(c.f, c.s, 0.5)); !nearRGB(got, c.want, 8) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

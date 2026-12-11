@@ -113,7 +113,7 @@ func posterizeAtlas(img *image.NRGBA, k int, class []uint8) []string {
 	if len(surface) == 0 {
 		return nil
 	}
-	stride := max(1, len(surface)/262144)
+	stride := (len(surface) + 262143) / 262144
 	var samples [][3]float64
 	for i := 0; i < len(surface); i += stride {
 		samples = append(samples, toLab(surface[i]))
@@ -185,4 +185,14 @@ func posterizeAtlas(img *image.NRGBA, k int, class []uint8) []string {
 		}
 	})
 	return pal
+}
+
+// applyProjectAlpha writes alpha, three equal linear values per texel, into img's alpha after growing the charts by projectDilation texels as their colours were, so a cutout or blended part keeps the shape its own base colour's alpha gave it; the rest of the gutter stays opaque.
+func applyProjectAlpha(img *image.NRGBA, size int, alpha []float32, owner []int32) {
+	cov := dilateAtlasN(size, alpha, owner, projectDilation)
+	for o, c := range cov {
+		if c {
+			img.Pix[4*o+3] = uint8(math.Round(float64(min(max(alpha[3*o], 0), 1)) * 255))
+		}
+	}
 }
