@@ -1,15 +1,15 @@
 ### Added
 
-- `kiln import -look toon` stages a model as a cel-shaded character: a toon material over its textures, lights calibrated for toon bands and a fading floor (#PR by @houko).
-- `kiln turntable -lights` turns the lights with the camera, the default for skinned and toon-shaded models, so every side is lit like the front (#PR by @houko).
-- `kiln mesh` and `kiln export` take `-max-texture` and `-texture-format` to downscale and JPEG-encode the textures a `.glb` embeds (#PR by @houko).
-- `kiln mesh -protect` keeps the detail of chosen regions, or of a character's head, finer while it decimates (#PR by @houko).
+- `kiln import -look toon` stages a model as a cel-shaded character: a toon material over its textures, lights calibrated for toon bands and a fading floor (#201 by @houko).
+- `kiln turntable -lights` turns the lights with the camera, the default for skinned and toon-shaded models, so every side is lit like the front (#201 by @houko).
+- `kiln mesh` and `kiln export` take `-max-texture` and `-texture-format` to downscale and JPEG-encode the textures a `.glb` embeds (#201 by @houko).
+- `kiln mesh -protect` keeps the detail of chosen regions, or of a character's head, finer while it decimates (#201 by @houko).
 
 ### Changed
 
-- `kiln import` adds a floor wide enough for a turntable that fades out before its edge, with its material beside the scene (#PR by @houko).
+- `kiln import` adds a floor wide enough for a turntable that fades out before its edge, with its material beside the scene (#201 by @houko).
 
 ### Fixed
 
-- `-skeleton` draws the bones of glTF-skinned models, such as those `kiln rig` writes (#PR by @houko).
-- Models using glTF extensions Kiln ignores, such as `KHR_materials_specular`, now warn with `model-dropped-content` (#PR by @houko).
+- `-skeleton` draws the bones of glTF-skinned models, such as those `kiln rig` writes (#201 by @houko).
+- Models using glTF extensions Kiln ignores, such as `KHR_materials_specular`, now warn with `model-dropped-content` (#201 by @houko).
