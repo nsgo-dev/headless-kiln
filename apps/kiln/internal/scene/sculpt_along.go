@@ -524,8 +524,12 @@ func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *repeatXfo
 		}
 	}
 
+	jit, err := compileJitter(field, x.doc, i, p)
+	if err != nil {
+		return nil, err
+	}
 	// A repeat written with end values only keeps its original arithmetic, so its copies stay bit for bit what they were.
-	simple := curve == nil && alt == nil && r.Offset.Keys == nil && r.Rot.Keys == nil && r.Scale.Keys == nil && colorKeys == nil
+	simple := curve == nil && alt == nil && jit == nil && r.Offset.Keys == nil && r.Rot.Keys == nil && r.Scale.Keys == nil && colorKeys == nil
 	scale := 1.0
 	if r.Scale.Set {
 		scale = r.Scale.Num
@@ -577,6 +581,9 @@ func compileRepeat(x *expandContext, i int, p *SculptPrimitive, frame *repeatXfo
 			if altColor != nil {
 				xf.fade, xf.mix = altColor, 1
 			}
+		}
+		if jit != nil {
+			jit.apply(xf, j)
 		}
 		if curve != nil {
 			// The copy is the primitive as written about the origin, carried to its point on the curve and turned with the curve's frame from the first copy's point when it aligns to the tangent; its offset and rot are in the first copy's frame and turn with it.

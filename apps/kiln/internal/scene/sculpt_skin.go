@@ -271,6 +271,12 @@ func (f *SculptField) boneWeights(x, y, z float64, s *sculptWeightScratch) ([4]u
 		if wi == 0 {
 			continue
 		}
+		if t := f.prims[i].tube; t != nil && t.chain != nil {
+			b0, b1, w1 := t.chain.weights(f.tubeParam(i, x, y, z))
+			s.bone[b0] += wi * (1 - w1)
+			s.bone[b1] += wi * w1
+			continue
+		}
 		b := f.prims[i].bone
 		if s.mirrored[i] && f.prims[i].mirrorBone >= 0 {
 			b = f.prims[i].mirrorBone

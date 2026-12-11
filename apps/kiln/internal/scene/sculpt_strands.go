@@ -1,0 +1,299 @@
+package scene
+
+import (
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/loaderr"
+)
+
+// SculptStrands turns a tube into Count strands filling the sheet its Guides span, for hair, fur and fringes. Each guide is a centre line from root to tip; strand i lies a fraction of the way across the guides, interpolated by a Catmull-Rom spline through them (around a loop when Closed), so a few guides drawn over a scalp make a whole head of hair. Clumps strands share a clump centre each, and Clump pulls them towards it by Clump·t along their length, so roots stay spread and tips meet in locks. Length scales each strand's length by a fraction drawn from its range, Flyaway[0] of the strands stray by up to Flyaway[1] metres towards their tips, and Jitter moves every strand by up to that many metres, growing from the root. Seed, with the document's seed, picks each strand's draws.
+type SculptStrands struct {
+	Guides  [][][3]float64 `yaml:"guides"`
+	Count   int            `yaml:"count"`
+	Closed  bool           `yaml:"closed"`
+	Clumps  int            `yaml:"clumps"`
+	Clump   *float64       `yaml:"clump"`
+	Length  *[2]float64    `yaml:"length"`
+	Flyaway [2]float64     `yaml:"flyaway"`
+	Jitter  float64        `yaml:"jitter"`
+	Seed    int64          `yaml:"seed"`
+}
+
+// Strand limits: the strands one tube makes, and its guides.
+const (
+	SculptStrandsMaxCount = SculptRepeatMaxCount
+	SculptStrandsMaxGuide = 64
+	sculptStrandsDefClump = 0.6
+)
+
+// strandRand is a strand's draw in [0, 1) for component c.
+func strandRand(key [3]uint64, j, c int) float64 {
+	return (sculptHash(key[0], key[1], key[2], uint64(j), uint64(c)) + 1) / 2
+}
+
+// expandStrands validates primitive i's strands and returns its strands, each a tube of its own with Segments control points spaced evenly along its length, its radius, width and twist read from the primitive's curves (or profile, as fractions of the strand's length) at their fraction of it. The strands keep the primitive's other keys; frame is the primitive's frame transform.
+func expandStrands(x *expandContext, i int, p *SculptPrimitive, frame *repeatXform) ([]expandedPrim, error) {
+	st := p.Strands
+	path := loaderr.Path("primitives", i)
+	field := func(parts ...any) string { return subPath(path, parts...) }
+	sf := func(parts ...any) string { return subPath(field("strands"), parts...) }
+	if strings.ToLower(strings.TrimSpace(p.Shape)) != "tube" {
+		return nil, sculptFieldErr(field("strands"), "only a tube makes strands, not a %s", p.Shape)
+	}
+	for _, k := range []struct {
+		key string
+		set bool
+	}{
+		{"points", p.sets("points", len(p.Points) > 0)}, {"from", p.From != nil}, {"to", p.To != nil}, {"dir", p.Dir != nil}, {"length", p.sets("length", p.Length != 0)},
+		{"bend", p.sets("bend", p.Bend != [3]float64{})}, {"repeat", p.Repeat != nil}, {"snap", p.Snap != nil}, {"rot", p.Rot != [3]float64{}}, {"closed", p.Closed},
+	} {
+		if k.set {
+			return nil, sculptFieldErrFix(field(k.key), "drop "+k.key+": the guides place the strands", "a tube that makes strands takes its centre lines from its guides, so it has no %s", k.key)
+		}
+	}
+	m := len(st.Guides)
+	if m < 2 || m > SculptStrandsMaxGuide {
+		return nil, sculptFieldErrFix(sf("guides"), "draw at least two guides, each a list of points from root to tip", "strands need 2 to %d guides, got %d", SculptStrandsMaxGuide, m)
+	}
+	if st.Count < 2 || st.Count > SculptStrandsMaxCount {
+		return nil, sculptFieldErr(sf("count"), "must be between 2 and %d, got %d", SculptStrandsMaxCount, st.Count)
+	}
+	if st.Closed && m < 3 {
+		return nil, sculptFieldErr(sf("closed"), "a loop of guides needs at least 3, got %d", m)
+	}
+	segs := sculptTubeDefaultSegments
+	if p.sets("segments", p.Segments != 0) {
+		if p.Segments < SculptTubeMinGenerated || p.Segments > SculptTubeMaxGenerated {
+			return nil, sculptFieldErr(field("segments"), "must be between %d and %d, got %d", SculptTubeMinGenerated, SculptTubeMaxGenerated, p.Segments)
+		}
+		segs = p.Segments
+	}
+	clump := sculptStrandsDefClump
+	if st.Clump != nil {
+		clump = *st.Clump
+	}
+	lmin, lmax := 1.0, 1.0
+	if st.Length != nil {
+		lmin, lmax = st.Length[0], st.Length[1]
+	}
+	for _, v := range []struct {
+		key string
+		vs  []float64
+	}{{"clump", []float64{clump}}, {"length", []float64{lmin, lmax}}, {"flyaway", st.Flyaway[:]}, {"jitter", []float64{st.Jitter}}} {
+		if err := checkFinite(sf(v.key), v.vs...); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case clump < 0 || clump > 1:
+		return nil, sculptFieldErr(sf("clump"), "must be between 0 and 1, got %v", clump)
+	case st.Clumps < 0 || st.Clumps > st.Count:
+		return nil, sculptFieldErr(sf("clumps"), "must be between 0 and the count, %d, got %d", st.Count, st.Clumps)
+	case !(lmin > 0) || lmin > lmax || lmax > 1:
+		return nil, sculptFieldErrFix(sf("length"), "give [min, max] fractions of each strand's length, 0 < min <= max <= 1", "got [%v, %v]", lmin, lmax)
+	case st.Flyaway[0] < 0 || st.Flyaway[0] > 1 || st.Flyaway[1] < 0:
+		return nil, sculptFieldErrFix(sf("flyaway"), "give [fraction of strands, metres], the fraction between 0 and 1", "got [%v, %v]", st.Flyaway[0], st.Flyaway[1])
+	case st.Jitter < 0:
+		return nil, sculptFieldErr(sf("jitter"), "must be non-negative, got %v", st.Jitter)
+	}
+
+	// Each guide resampled at dense points evenly along its length, so every strand is a blend of points at the same fraction of each guide.
+	dense := 4 * segs
+	guides := make([][][3]float64, m)
+	for g, pts := range st.Guides {
+		if len(pts) < 2 || len(pts) > SculptTubeMaxPoints {
+			return nil, sculptFieldErr(sf("guides", g), "a guide needs 2 to %d points, got %d", SculptTubeMaxPoints, len(pts))
+		}
+		for k := range pts {
+			if err := checkFinite(sf("guides", g, k), pts[k][:]...); err != nil {
+				return nil, err
+			}
+			if k > 0 && dist3(pts[k], pts[k-1]) < sculptTubeMinGap {
+				return nil, sculptFieldErr(sf("guides", g, k), "is within %g m of the point before it; drop the repeated point", sculptTubeMinGap)
+			}
+		}
+		c := newAlongCurve(pts, false)
+		guides[g] = make([][3]float64, dense)
+		for k := range dense {
+			guides[g][k], _ = c.frameAt(float64(k) / float64(dense-1))
+		}
+	}
+	// across is the sheet at u in guide units, a uniform Catmull-Rom spline through the guides, sample k.
+	across := func(u float64, k int) [3]float64 {
+		span := m - 1
+		if st.Closed {
+			span = m
+		}
+		u = clampF64(u, 0, float64(span))
+		s := min(int(math.Floor(u)), span-1)
+		t := u - float64(s)
+		g := func(j int) [3]float64 {
+			if st.Closed {
+				return guides[((j%m)+m)%m][k]
+			}
+			switch {
+			case j < 0:
+				return sub3(scale3(guides[0][k], 2), guides[1][k])
+			case j >= m:
+				return sub3(scale3(guides[m-1][k], 2), guides[m-2][k])
+			}
+			return guides[j][k]
+		}
+		p0, p1, p2, p3 := g(s-1), g(s), g(s+1), g(s+2)
+		t2, t3 := t*t, t*t*t
+		var out [3]float64
+		for c := range 3 {
+			out[c] = 0.5 * (2*p1[c] + (p2[c]-p0[c])*t + (2*p0[c]-5*p1[c]+4*p2[c]-p3[c])*t2 + (3*p1[c]-p0[c]-3*p2[c]+p3[c])*t3)
+		}
+		return out
+	}
+	n := st.Count
+	uOf := func(f float64) float64 {
+		if st.Closed {
+			return f * float64(m)
+		}
+		return f * float64(m-1)
+	}
+	strandU := func(j int) float64 {
+		if st.Closed {
+			return uOf(float64(j) / float64(n))
+		}
+		return uOf(float64(j) / float64(n-1))
+	}
+	sheet := func(u float64) [][3]float64 {
+		out := make([][3]float64, dense)
+		for k := range out {
+			out[k] = across(u, k)
+		}
+		return out
+	}
+	clumpOf := func(j int) [][3]float64 {
+		if st.Clumps == 0 || clump == 0 {
+			return nil
+		}
+		f := float64(j) / float64(n-1)
+		if st.Closed {
+			f = float64(j) / float64(n)
+		}
+		c := min(int(f*float64(st.Clumps)), st.Clumps-1)
+		return sheet(uOf((float64(c) + 0.5) / float64(st.Clumps)))
+	}
+
+	key := [3]uint64{uint64(x.doc.Seed), uint64(st.Seed), uint64(i)}
+	radius, width, twist := p.radiusCurve(), p.Width, p.Twist
+	for _, c := range []struct {
+		key    string
+		curve  SculptCurve
+		nonNeg bool
+	}{{"radius", radius, true}, {"width", width, true}, {"twist", twist, false}} {
+		if err := checkCurve(field(c.key), c.curve, c.nonNeg); err != nil {
+			return nil, err
+		}
+	}
+	var prof *SculptTubeProfile
+	if name := strings.TrimSpace(p.Profile); name != "" {
+		var ok bool
+		if prof, ok = x.profiles[name]; !ok {
+			return nil, sculptFieldErrFix(field("profile"), "use leaf, quill, horn or blade, or declare it under profiles", "unknown profile %q", p.Profile)
+		}
+	}
+	if !radius.Set && (prof == nil || !prof.Radius.Set) {
+		return nil, sculptFieldErrFix(field("radius"), "set radius, a number or [t, value] keys, or a profile that gives one", "strands need a radius")
+	}
+	section, edge := p.Section, p.Edge
+	if prof != nil {
+		if !p.sets("section", p.Section != "") {
+			section = prof.Section
+		}
+		if edge == nil {
+			if sec, _ := tubeSection("", section); sec != tubeStadium {
+				edge = prof.Edge
+			}
+		}
+	}
+
+	out := make([]expandedPrim, 0, n)
+	for j := range n {
+		u := strandU(j)
+		pts := sheet(u)
+		if cen := clumpOf(j); cen != nil {
+			for k := range pts {
+				t := float64(k) / float64(dense-1)
+				for c := range 3 {
+					pts[k][c] += clump * t * (cen[k][c] - pts[k][c])
+				}
+			}
+		}
+		// A strand's own draws: a direction for its jitter, whether and where it flies away, and its length.
+		dir := func(c0 int) [3]float64 {
+			z := 2*strandRand(key, j, c0) - 1
+			a := 2 * math.Pi * strandRand(key, j, c0+1)
+			r := math.Sqrt(math.Max(0, 1-z*z))
+			return [3]float64{r * math.Cos(a), r * math.Sin(a), z}
+		}
+		jd := scale3(dir(0), st.Jitter*strandRand(key, j, 2))
+		var fd [3]float64
+		if strandRand(key, j, 3) < st.Flyaway[0] {
+			fd = scale3(dir(4), st.Flyaway[1]*(0.5+0.5*strandRand(key, j, 6)))
+		}
+		for k := range pts {
+			t := float64(k) / float64(dense-1)
+			for c := range 3 {
+				pts[k][c] += jd[c]*t + fd[c]*t*t
+			}
+		}
+		lf := lmin + (lmax-lmin)*strandRand(key, j, 7)
+		for k := 1; k < len(pts); k++ {
+			if dist3(pts[k], pts[k-1]) < sculptTubeMinGap {
+				return nil, sculptFieldErrFix(sf("guides"), "keep the guides apart and each one longer than a millimetre", "strand %d has no length where the guides meet", j)
+			}
+		}
+		curve := newAlongCurve(pts, false)
+		total := curve.length() * lf
+		rScale, wScale, twScale := 1.0, 1.0, 1.0
+		rad, wid, tw := radius, width, twist
+		if prof != nil {
+			if !rad.Set {
+				rad, rScale = prof.Radius, total
+			}
+			if !wid.Set {
+				wid, wScale = prof.Width, total
+			}
+			if !tw.Set {
+				tw, twScale = prof.Twist, 1
+			}
+		}
+		curves := &tubeCurves{radius: newTubeCurve(rad, rScale), width: newTubeCurve(wid, wScale), twist: newTubeCurve(tw, twScale)}
+		sp := make([]SculptTubePoint, segs)
+		for k := range segs {
+			t := float64(k) / float64(segs-1)
+			sp[k] = SculptTubePoint{Radius: curves.radius.at(t), Width: curves.width.at(t), Twist: curves.twist.at(t)}
+			sp[k].Pos, _ = curve.frameAt(t * lf)
+		}
+		cp := *p
+		cp.Strands = nil
+		cp.Points, cp.generated, cp.curves = sp, true, curves
+		cp.Section, cp.Edge = section, edge
+		cp.Width, cp.Twist, cp.RadiusIn, cp.Radius, cp.Profile, cp.Segments = SculptCurve{}, SculptCurve{}, SculptCurve{}, 0, "", 0
+		if p.Up == nil {
+			// The ribbon lies across the sheet: its width runs from this strand towards its neighbours, so a head of strands overlaps like shingles instead of standing edge-on.
+			ua, ub := u-0.25, u+0.25
+			if st.Closed {
+				ua, ub = math.Mod(ua+float64(m), float64(m)), math.Mod(ub, float64(m))
+			}
+			a, b := across(ua, 0), across(ub, 0)
+			_, f0 := curve.frameAt(0)
+			t0 := [3]float64{f0[0][0], f0[1][0], f0[2][0]}
+			up := cross3(sub3(b, a), t0)
+			if norm3(up) > 1e-9 {
+				cp.Up = &up
+			}
+		}
+		e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, j: j, xf: frame, frame: frame}
+		e.scalePoints()
+		out = append(out, e)
+	}
+	return out, nil
+}

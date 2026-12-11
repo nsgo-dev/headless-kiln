@@ -12,7 +12,7 @@ import (
 
 // Enumerations the sculpt compiler checks values against, shared with the format description; TestSculptSpecEnums holds each to the switch that reads it.
 var (
-	sculptShapes      = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube"}
+	sculptShapes      = []string{"sphere", "ellipsoid", "capsule", "box", "torus", "tube", "panel"}
 	sculptPrimOps     = []string{"union", "subtract", "intersect", "paint"}
 	sculptGroupOps    = []string{"union", "subtract", "intersect"}
 	sculptAxes        = []string{"x", "y", "z"}
@@ -249,6 +249,23 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptTubeProfile.twist":       {Unit: "rad"},
 	"SculptFlow.toward":             {Doc: "point"},
 	"SculptDoc.bones":               {Doc: "parents first"},
+
+	"SculptMaterial.alpha":            {Default: "1"},
+	"SculptMaterial.emissiveStrength": {Default: "1"},
+	"SculptPrimitive.outline":         {Doc: "[u,v] or [u,v,corner radius]"},
+	"SculptPrimitive.thickness":       {Unit: "m"},
+	"SculptPrimitive.wrap":            {Doc: "[r,y] meridian; u around, v along it"},
+	"SculptPrimitive.aspect":          {Doc: "wrap depth"},
+	"SculptStrands":                   {Doc: "Tubes interpolated between guides; clump pulls tips together."},
+	"SculptStrands.guides":            {Required: true},
+	"SculptStrands.count":             {Required: true, Doc: "2..256"},
+	"SculptStrands.clump":             {Default: "0.6"},
+	"SculptStrands.length":            {Doc: "fraction range"},
+	"SculptStrands.flyaway":           {Doc: "[fraction, m]"},
+	"SculptStrands.jitter":            {Unit: "m"},
+	"SculptTubeGather":                {Doc: "Folds a ribbon by f^falloff·(flare+depth·sin(2π·count·t+phase)), f 0..1 across."},
+	"SculptRepeatJitter":              {Doc: "Seeded ± per copy."},
+	"SculptRepeatJitter.length":       {Doc: "tube, capsule"},
 }
 
 // exprNote states where sculpt and assembly files take expressions.
@@ -276,6 +293,10 @@ func buildFormats() {
 				return "Profile"
 			case "SculptRepeatAlternate":
 				return "Alternate"
+			case "SculptRepeatJitter":
+				return "Jitter"
+			case "SculptTubeGather":
+				return "Gather"
 			}
 			return strings.TrimPrefix(strings.TrimPrefix(n, "Sculpt"), "Assembly")
 		},
@@ -285,6 +306,8 @@ func buildFormats() {
 			reflect.TypeFor[SculptRepeatColor](): formspec.AnyOf(formspec.Str(), formspec.List(formspec.Tuple(formspec.Num(), formspec.Str()))).Labeled("hex|[[t,hex]]"),
 			reflect.TypeFor[SculptRepeatAlong](): formspec.AnyOf(formspec.Str(), formspec.List(v3)).Labeled("s|[v3]"),
 			reflect.TypeFor[SculptSnap]():        formspec.AnyOf(formspec.Ref(sculptSnapObj), formspec.Bool()).Labeled("Snap|false"),
+			reflect.TypeFor[SculptKeys]():        formspec.List(formspec.Tuple(formspec.Num(), formspec.Str())).Labeled("[[t,s]]"),
+			reflect.TypeFor[[]float64]():         formspec.List(formspec.Num()),
 		},
 		Notes: sculptNotes,
 	}
@@ -301,7 +324,8 @@ func buildFormats() {
 		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PDoc("radiusB", "at b"), formspec.P("rot", "")}},
 		{Name: "box", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("size"), formspec.P("round", "0"), formspec.P("rot", "")}},
 		{Name: "torus", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
-		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), formspec.P("segments", "8"), formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", "")}, Doc: "swept through its centre line; a profile fills keys left out"},
+		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), formspec.P("segments", "8"), formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", "")}, Doc: "swept through its centre line; a profile fills keys left out"},
+		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("outline"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("rot", "")}, Doc: "outline in XY, or wrapped about Y"},
 	}
 	sculptFormat = &formspec.Format{
 		Name:  "sculpt",

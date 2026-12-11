@@ -24,6 +24,7 @@ type SculptRepeat struct {
 	Align     string                 `yaml:"align"`
 	Closed    *bool                  `yaml:"closed"`
 	Alternate *SculptRepeatAlternate `yaml:"alternate"`
+	Jitter    *SculptRepeatJitter    `yaml:"jitter"`
 }
 
 // Repeat limits: the copies one repeat makes, and the primitives a sculpt may have once every repeat is expanded.
@@ -43,6 +44,8 @@ type repeatXform struct {
 	r          [3][3]float64
 	pivot, off [3]float64
 	fade       *math3d.Vec4
+	// stretch is the jittered length factor of a copied tube or capsule (stretchPrimitive), 0 for none.
+	stretch float64
 }
 
 // point maps a point of the authored primitive to the copy.
@@ -124,6 +127,10 @@ func (x *repeatXform) apply(cp *compiledPrim) {
 		cp.round = x.length(cp.round)
 	case "torus":
 		cp.r1, cp.r2 = x.length(cp.r1), x.length(cp.r2)
+	case "panel":
+		pn := *cp.panel
+		pn.scale *= x.s
+		cp.panel = &pn
 	}
 	cp.pos = x.point(cp.pos)
 	if x.rotated && cp.shape != "sphere" {
@@ -245,6 +252,11 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 	total := 0
 	lastRepeat := -1
 	for i := range doc.Primitives {
+		if st := doc.Primitives[i].Strands; st != nil && st.Count >= 2 && st.Count <= SculptStrandsMaxCount {
+			lastRepeat = i
+			total += st.Count
+			continue
+		}
 		if r := doc.Primitives[i].Repeat; r != nil {
 			lastRepeat = i
 			if r.Count >= SculptRepeatMinCount && r.Count <= SculptRepeatMaxCount {
@@ -269,6 +281,21 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		p := doc.Primitives[i]
 		p.pointFrames = x.pointFrames[i]
 		path := loaderr.Path("primitives", i)
+		if p.Strands != nil {
+			frame, err := frameOf(i, &p)
+			if err != nil {
+				return nil, err
+			}
+			strands, err := expandStrands(x, i, &p, frame)
+			if err != nil {
+				return nil, err
+			}
+			if len(out)+len(strands) > SculptMaxExpandedPrimitives || (i == lastRepeat && total > SculptMaxExpandedPrimitives) {
+				return nil, sculptFieldErrFix(subPath(path, "strands", "count"), "use fewer strands, copies or primitives", "the sculpt expands to %d primitives with its repeats and strands, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
+			}
+			out = append(out, strands...)
+			continue
+		}
 		// A tube written with from becomes the tube of the points it generates before anything reads its points: its repeat pivots about their centroid and scales their radii.
 		if err := resolveTubeParams(path, &p, profiles); err != nil {
 			return nil, err
@@ -299,6 +326,7 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			xf := copyXform(j)
 			cp := p
 			cp.Repeat = nil
+			stretchPrimitive(&cp, xf.stretch)
 			e := expandedPrim{p: cp, path: path + "#" + strconv.Itoa(j), src: i, j: j, xf: composeXform(frame, xf), frame: frame}
 			e.scalePoints()
 			out = append(out, e)

@@ -16,6 +16,9 @@ type SculptTubePoint struct {
 	Snap *SculptSnap `yaml:"snap"`
 	// Frame names the frame the point is written in instead of its tube's, so posing that frame moves the point and bends the tube.
 	Frame string `yaml:"frame"`
+	// Color is the sRGB colour of the surface at this point, blended along the length to the next point that sets one (sculpt_tube_ramp.go); Bone binds the surface here to a bone, the weight moving to the next point's bone along the length.
+	Color string `yaml:"color"`
+	Bone  string `yaml:"bone"`
 }
 
 // Tube limits: the control points of one tube, the straight sub-segments one span (or the piece of one between two keys of a generated tube's curves) is divided into, and the sub-segments of every tube of a sculpt together, which bound the work of compiling and evaluating the field.
@@ -47,6 +50,9 @@ type tubeSeg struct {
 	mitreA, mitreB bool
 	na, nb         [3]float64
 	cosh           float64
+	// ta and tb are the fractions of the tube's length at a and b, and g the tube's gather, nil for none.
+	ta, tb float64
+	g      *tubeGather
 }
 
 // newTubeSeg is the sub-segment from a to b with those end values.
@@ -77,10 +83,18 @@ type compiledTube struct {
 	edge    float64
 	// all bounds every chunk: each chunk's sphere lies within all.rad of all.c, and all.pad is their largest pad.
 	all tubeChunk
+	// pointT is the fraction of the length at each control point, colors and chain the colour ramp and bone chain along the length (nil for none), and gather the waves folding a ribbon (sculpt_tube_gather.go).
+	pointT []float64
+	colors *tubeRamp
+	chain  *tubeChain
+	gather *tubeGather
 }
 
 // dist is the sub-segment's distance at (x, y, z). The point's offset from the centre line is split into u along the side vector, taken where the point projects onto the segment, and the rest; ρ = hypot(max(|u| - w, 0), rest) is then its distance from the flat stadium of half-length w the section sweeps, and the distance is that of the round cone, the convex hull of the discs of radius ra at a and rb at b, in the plane of ρ and the position along the segment. With no width it is the round cone's exact distance, and with equal radii the capsule's. A round cone rather than a disc of radius lerped along the segment makes consecutive sub-segments of a tapering tube meet without a ridge: each is tangent to the sphere at their shared end instead of that sphere standing proud of the thinner one.
 func (s *tubeSeg) dist(x, y, z float64) float64 {
+	if s.g != nil {
+		x, y, z = s.warp(x, y, z)
+	}
 	if s.sec != tubeStadium {
 		return s.distSection(x, y, z)
 	}
@@ -152,9 +166,15 @@ func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 	seg := s.segDist(x, y, z)
 	lo = math.Max(0, seg-r)*s.cosh - (math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb))
 	if s.sec != tubeStadium {
-		return lo, s.sectionHi(x, y, z, r, seg)
+		hi = s.sectionHi(x, y, z, r, seg)
+	} else {
+		hi = seg + r - math.Min(s.ra, s.rb)
 	}
-	return lo, seg + r - math.Min(s.ra, s.rb)
+	if s.g != nil {
+		// The gather moves the ribbon by up to its amplitude along its normal.
+		lo, hi = lo-s.g.amp, hi+s.g.amp
+	}
+	return lo, hi
 }
 
 // chunkLower is a lower bound of the distance of every sub-segment of c over the ball of radius r about (x, y, z).
@@ -165,6 +185,14 @@ func (c *tubeChunk) lower(x, y, z, r float64) float64 {
 
 // eval is the tube's distance at (x, y, z), the minimum over the sub-segments segs lists, or over all of them when segs is nil. Over all of them it skips a chunk whose lower bound cannot beat the nearest sub-segment found so far, which leaves the minimum exactly as a sweep of every sub-segment gives it.
 func (t *compiledTube) eval(segs []int32, x, y, z float64) float64 {
+	if t.gather != nil {
+		return t.gather.scale(t.evalWarped(segs, x, y, z))
+	}
+	return t.evalWarped(segs, x, y, z)
+}
+
+// evalWarped is eval before a gather's distance scaling: the minimum over the sub-segments of the distance at the point each one's gather moves (x, y, z) to.
+func (t *compiledTube) evalWarped(segs []int32, x, y, z float64) float64 {
 	d := math.Inf(1)
 	if segs != nil {
 		// A plain comparison rather than math.Min: no distance is NaN, and it is the hot loop of sampling.
@@ -191,6 +219,15 @@ func (t *compiledTube) eval(segs []int32, x, y, z float64) float64 {
 
 // bound bounds the tube's distance, joined with its reflection when centres holds the mirrored centre too, over the ball of radius r about each centre, and appends to segs, when it is not nil, the sub-segments that can be the nearest anywhere in those balls: every other one is above the bound's upper end there, so the minimum over the ones kept is exactly the tube's distance.
 func (t *compiledTube) bound(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
+	lo, hi = t.boundWarped(centres, r, segs)
+	if t.gather != nil {
+		lo, hi = t.gather.scaleInterval(lo, hi)
+	}
+	return lo, hi
+}
+
+// boundWarped is bound before a gather's distance scaling.
+func (t *compiledTube) boundWarped(centres [][3]float64, r float64, segs *[]int32) (lo, hi float64) {
 	lo, hi = math.Inf(1), math.Inf(1)
 	start := 0
 	if segs != nil {
@@ -262,6 +299,9 @@ func (t *compiledTube) lower(centres [][3]float64, r float64) float64 {
 	lo := math.Inf(1)
 	for _, p := range centres {
 		lo = min(lo, t.all.lower(p[0], p[1], p[2], r))
+	}
+	if t.gather != nil {
+		lo, _ = t.gather.scaleInterval(lo, lo)
 	}
 	return lo
 }
@@ -459,6 +499,8 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		r, w, tw float64
 	}
 	samples := make([]sample, 0, spans+1)
+	// pointSample is the sample at each control point, the first point's first; a closed tube's last span ends back at the first point.
+	pointSample := make([]int, 1, spans+1)
 	total := used
 	var breaks []float64
 	for s := range spans {
@@ -505,6 +547,7 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 				samples = append(samples, sample{pos: pos, tan: tan, r: math.Max(0, radiusAt(s, u)), w: math.Max(0, widthAt(s, u)), tw: twistAt(s, u)})
 			}
 		}
+		pointSample = append(pointSample, len(samples)-1)
 	}
 	if p.Closed {
 		// The last sample is the first point again; its frame must come back to the first's.
@@ -557,6 +600,17 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	}
 
 	t := &compiledTube{closed: p.Closed, section: sec}
+	full := lengths[len(lengths)-1]
+	frac := func(k int) float64 {
+		if full <= 0 {
+			return 0
+		}
+		return lengths[k] / full
+	}
+	t.pointT = make([]float64, n)
+	for j := range n {
+		t.pointT[j] = frac(pointSample[j])
+	}
 	if sec != tubeStadium {
 		t.edge = edge
 	}
@@ -571,6 +625,7 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	for k := range t.segs {
 		a, b := &samples[k], &samples[k+1]
 		t.segs[k] = newTubeSeg(a.pos, b.pos, a.r, b.r, a.w, b.w, sides[k], sides[k+1])
+		t.segs[k].ta, t.segs[k].tb = frac(k), frac(k+1)
 		if sec != tubeStadium {
 			t.segs[k].sec, t.segs[k].qa, t.segs[k].qb = sec, edge*a.r, edge*b.r
 		}
@@ -585,6 +640,11 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 				next = 0
 			}
 			mitre(&t.segs[k], &t.segs[next])
+		}
+	}
+	if p.Gather != nil {
+		if err := compileGather(field, p.Gather, t, full); err != nil {
+			return nil, err
 		}
 	}
 	t.rebuildBounds()
@@ -607,7 +667,7 @@ func (t *compiledTube) rebuildBounds() {
 				lo[k] = math.Min(lo[k], math.Min(s.a[k], s.b[k]))
 				hi[k] = math.Max(hi[k], math.Max(s.a[k], s.b[k]))
 			}
-			pad = math.Max(pad, math.Max(s.ra, s.rb)+math.Max(s.wa, s.wb))
+			pad = math.Max(pad, math.Max(s.ra, s.rb)+math.Max(s.wa, s.wb)+s.g.reach())
 		}
 		c := tubeChunk{from: int32(from), to: int32(to), pad: pad, cosh: cosh}
 		for k := range 3 {
@@ -764,7 +824,7 @@ func tubeBounds(t *compiledTube) (lo, hi [3]float64) {
 	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for j := range t.segs {
 		s := &t.segs[j]
-		pad := math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb)
+		pad := math.Max(s.ra, s.rb) + math.Max(s.wa, s.wb) + s.g.reach()
 		for k := range 3 {
 			lo[k] = math.Min(lo[k], math.Min(s.a[k], s.b[k])-pad)
 			hi[k] = math.Max(hi[k], math.Max(s.a[k], s.b[k])+pad)
