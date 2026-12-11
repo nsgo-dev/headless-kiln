@@ -91,6 +91,11 @@ func TestCharacterFromSource(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(dir, "tide-healer-clips.json")); err != nil || json.Unmarshal(data, &clips) != nil || len(clips) != 1 || clips[0].Name != "walk" || clips[0].Duration <= 0 || clips[0].Travel <= 0 {
 		t.Errorf("clips file %+v: %v", clips, err)
 	}
+	// The turntable is antialiased by default.
+	var turn struct{ SS, MSAA int }
+	if data, err := os.ReadFile(filepath.Join(dir, "turntable", "manifest.json")); err != nil || json.Unmarshal(data, &turn) != nil || turn.SS != 2 || turn.MSAA != 4 {
+		t.Errorf("turntable manifest %+v, want ss 2 and msaa 4: %v", turn, err)
+	}
 	if with, all := glbMorphMeshes(t, filepath.Join(dir, "export/tide-healer.glb")); with == 0 || with >= all {
 		t.Errorf("%d of %d meshes carry morph targets; want the finest level only", with, all)
 	}

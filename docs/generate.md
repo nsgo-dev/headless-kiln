@@ -28,8 +28,10 @@ kiln character mira.character.yaml
 | clips | `<name>-clips.glb` | `kiln clip` for each of `game.clips`, then every clip played through the springs with NSGo Game's spring simulation and their swing keyed, so a player without spring bones still shows hair and skirt move; a walk, run or idle is played a few cycles first so the swing loops |
 | export | `export/<name>.glb`, `.vrm`, `-usd.glb` | `kiln mesh -lods` with `game.lods`, the face shapes on the finest level only and every level keeping the springs; `kiln vrm` with `game.authors`, which a VRM's meta requires; one level for Apple's USDZ converter, checked for what it cannot carry. Each `.glb` is loaded back, and a LOD level far over its ratio is warned about |
 | scene | `<name>.scene.yaml` | `kiln import -look` with `game.look` |
-| turntable | `turntable/` | `kiln turntable`, an MP4 when ffmpeg is on `PATH`, else a GIF |
+| turntable | `turntable/` | `kiln turntable` framed on the bounding box, so a prop held out to one side keeps the figure large, an MP4 when ffmpeg is on `PATH`, else a GIF |
 | review | `review/` | `kiln views`, a face close-up framed on the rig's head, and a contact sheet of each clip seen from the side |
+
+The turntable and review render at 720x960 (`-size`), supersampled twice (`-ss`) and with 4x multisampling; on `-device cpu`, `-ss 1` makes them several times faster.
 
 The height is set before anything else, so the rig's springs and the clips' strides are in metres. The exported clips key the springs' swing and the files keep the springs too: a game that simulates them, as an NSGo Game animation graph with `springBones: fromGLTF` does, masks the spring joints out of the clips, or they swing twice. Without `game.authors` no `.vrm` is written, and the run warns. NSGo Game does not yet read a toon material from a loaded glTF, so in a game the exported files draw with their PBR fallback until it does; `kiln import -look toon` and `kiln render` read the toon looks. `game.rig: false` builds a prop or a creature without rig, expressions, clips or VRM; an empty list, such as `clips: []`, turns its step off; `-until <step>` stops early.
 

@@ -545,7 +545,8 @@ kiln character [flags] <file.character.yaml>
 | `-o dir` |  | output dir (default out/\<name>) |
 | `-poll duration` | `10s` | how often to poll the model job (duration) |
 | `-regenerate` |  | redo every step and pay again for the views and the model, ignoring the cache |
-| `-size WxH` | `540x720` | turntable and review frame size WxH |
+| `-size WxH` | `720x960` | turntable and review frame size WxH |
+| `-ss N` | `2` | supersampling factor N (1-3) of the turntable and review frames, which also use 4x multisampling; on -device cpu 2 makes a 720x960 frame take about a minute and a half, so lower it there to save time |
 | `-timeout duration` | `1h0m0s` | give up after this duration; a rerun resumes a submitted model job |
 | `-until step` |  | stop after the step named: views, model, mesh, texture, toon, rig, expressions, clips, export, scene, turntable, review |
 | `-view type=url` |  | extra view type=url for the model step, as kiln gen model -view; repeatable |
