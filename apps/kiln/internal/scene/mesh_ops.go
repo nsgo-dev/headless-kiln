@@ -19,16 +19,20 @@ import (
 // MeshProcessOptions configures ApplyMeshModifiers.
 type MeshProcessOptions struct {
 	// Repair welds, cleans, orients and closes each object's surface (repairMeshes) before any other modifier runs.
-	Repair          bool
+	Repair bool
+	// Cleanup drops what a generator leaves around a model, such as floating islands and faces no one can see (cleanupMeshes), after Repair and before the other modifiers. It only removes triangles, so it runs on skinned parts and parts with morph targets alike.
+	Cleanup         CleanupOptions
 	SubdivideLevels int     // 0 disables; 1..3 runs Loop subdivision
 	DecimateRatio   float32 // (0, 1) fraction of triangles to keep
 	TargetTriangles int     // explicit per-part target triangles (>0 overrides DecimateRatio)
 	MaxError        float32 // optional QEM error bound
-	Organic         OrganicDeformOptions
-	UnwrapUV        bool    // generate non-overlapping planar UV charts via lightbake.UnwrapMesh
-	Center          bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
-	Ground          bool    // shift Y so bounds minY == 0
-	NormalizeSize   float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
+	// FreeSeams decimates parts with UVs across their UV seams and maps the result back into the source's charts (reprojectUVs), so a part cut into many charts reaches small budgets with the texture it has.
+	FreeSeams     bool
+	Organic       OrganicDeformOptions
+	UnwrapUV      bool    // generate non-overlapping planar UV charts via lightbake.UnwrapMesh
+	Center        bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
+	Ground        bool    // shift Y so bounds minY == 0
+	NormalizeSize float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
 	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
 	UnwrapAtlasSize int
 	UnwrapAtlasMax  int
@@ -59,6 +63,10 @@ type MeshProcessReport struct {
 	Transform math3d.Mat4 `json:"-"`
 	// Repair counts what MeshProcessOptions.Repair changed and the open and non-manifold edges it left.
 	Repair *meshrepair.Report `json:"repair,omitempty"`
+	// Cleanup counts what MeshProcessOptions.Cleanup dropped.
+	Cleanup *CleanupReport `json:"cleanup,omitempty"`
+	// Protected are the spheres a protected decimation weighted, presets resolved (see ApplyMeshModifiersProtected).
+	Protected []ProtectRegion `json:"protected,omitempty"`
 }
 
 // SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences and morph targets, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).
@@ -150,6 +158,8 @@ func (opts MeshProcessOptions) firstModifier() string {
 	switch {
 	case opts.Repair:
 		return "-repair"
+	case opts.Cleanup.Active():
+		return "-cleanup"
 	case opts.SubdivideLevels > 0:
 		return "-subdivide"
 	case opts.Organic.MirrorAxis != "":
@@ -291,6 +301,15 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 		rep.Repair = &r
 	}
 
+	// 0b. Drop generator debris and hidden faces before anything spends work or triangles on them.
+	if opts.Cleanup.Active() {
+		r, err := cleanupMeshes(ctx, b, mm, opts.Cleanup)
+		if err != nil {
+			return rep, err
+		}
+		rep.Cleanup = &r
+	}
+
 	// 1. Subdivide each visible part in local space.
 	if opts.SubdivideLevels > 0 {
 		for _, d := range b.Drawables {
@@ -350,21 +369,39 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 					return rep, err
 				}
 				p := &d.Parts[pi]
-				if partSkinned(d, p) {
-					sm, vc, skin, err := simplifySkinnedPart(p.Mesh, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
-					if err != nil {
-						return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
-					}
-					if err := mm.set(d, pi, sm, vc, skin, label); err != nil {
-						return rep, err
-					}
-					continue
+				in := p.Mesh
+				n := len(in.Positions)
+				free := opts.FreeSeams && n > 0 && len(in.UVs) == n && len(in.UV2s) == 0
+				if free {
+					in = cloneMesh(in)
+					in.UVs, in.Tangents = nil, nil
 				}
-				sm, ex, err := simplifyWithExtras(p.Mesh, sopts, vertexExtras{Colors: p.VertexColors})
+				var (
+					sm   render3d.Mesh
+					vc   []math3d.Vec4
+					skin = p.Skin
+					err  error
+				)
+				if partSkinned(d, p) {
+					sm, vc, skin, err = simplifySkinnedPart(in, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
+				} else {
+					var ex vertexExtras
+					sm, ex, err = simplifyWithExtras(in, sopts, vertexExtras{Colors: p.VertexColors})
+					vc = ex.Colors
+				}
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d decimate: %w", d.Object, pi, err)
 				}
-				if err := mm.set(d, pi, sm, ex.Colors, p.Skin, label); err != nil {
+				if free {
+					var srcIdx []int
+					k := len(sm.Positions)
+					sm, srcIdx = reprojectUVs(p.Mesh, sm)
+					vc = expandVec4(vc, srcIdx, k)
+					if skin != nil && len(skin.Joints) == k {
+						skin = expandSkin(skin, srcIdx)
+					}
+				}
+				if err := mm.set(d, pi, sm, vc, skin, label); err != nil {
 					return rep, err
 				}
 			}

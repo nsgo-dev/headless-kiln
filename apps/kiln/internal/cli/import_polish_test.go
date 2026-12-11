@@ -507,7 +507,7 @@ func TestDecimateLODLevelsProtect(t *testing.T) {
 				verts += len(p.Mesh.Positions)
 			}
 		}
-		_, stats, restore, err := decimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, protect, tris, verts)
+		_, stats, restore, err := decimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, false, protect, tris, verts, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -518,7 +518,7 @@ func TestDecimateLODLevelsProtect(t *testing.T) {
 		return trisNear(sc.Built, head, 0.4)
 	}
 	plain := level0(nil)
-	protected := level0([]scene.ProtectRegion{{Head: true, Weight: 6}})
+	protected := level0([]scene.ProtectRegion{{Preset: scene.ProtectHead, Weight: 6}})
 	t.Logf("level-0 triangles around the top: %d without protection, %d with the head protected", plain, protected)
 	if protected < plain*3/2 {
 		t.Errorf("-lods with -protect head kept %d triangles around the top at level 0, want at least 1.5 times the %d without it", protected, plain)

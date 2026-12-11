@@ -40,6 +40,10 @@ type lodLevelResult struct {
 	Triangles int      `json:"triangles"`
 	Vertices  int      `json:"vertices"`
 	Bytes     int      `json:"bytes,omitempty"`
+	// Target is the triangle count -lods asked of the level, when it named one rather than a ratio.
+	Target int `json:"target,omitempty"`
+	// Deviation is how far the level lies from the model it was decimated from.
+	Deviation *scene.Deviation `json:"deviation,omitempty"`
 }
 
 type meshResult struct {
@@ -63,6 +67,10 @@ type meshResult struct {
 	Shapes []scene.AddedShape `json:"shapes,omitempty"`
 	// Face is where -add-shapes found the face it generated its shapes on.
 	Face *scene.FaceLandmarks `json:"face,omitempty"`
+	// Deviation is how far -decimate or -target-tris moved the surface.
+	Deviation *scene.Deviation `json:"deviation,omitempty"`
+	// Report is the -report sheet.
+	Report string `json:"report,omitempty"`
 }
 
 // shapeFlag is the repeatable -add-shape name=file flag, in the order given.
@@ -145,6 +153,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		clipMode      string
 		collisionStr  string
 		protectStr    string
+		cleanupStr    string
+		minIsland     float64
+		reportPath    string
+		freeSeams     bool
 		textures      textureFlags
 		addShapes     shapeFlag
 		presetsStr    string
@@ -156,7 +168,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
-	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] of a LOD chain (e.g. 1.0,0.5,0.25,0.1): a .glb holds every level as <node>_LOD<n> nodes sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated `levels` of a LOD chain, finest first, each a triangle ratio in (0, 1] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as <node>_LOD<n> nodes sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
 	fs.StringVar(&mirrorAxis, "mirror", "", "mirror across the plane through the origin normal to `axis` (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map")
 	fs.IntVar(&smoothIters, "smooth", 0, "Taubin volume-preserving smoothing iterations `N` (0-50) for organic rounding")
@@ -172,6 +184,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
 	fs.StringVar(&protectStr, "protect", "", protectUsage)
+	fs.BoolVar(&freeSeams, "free-seams", false, "decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface")
+	fs.StringVar(&cleanupStr, "cleanup", "", cleanupUsage)
+	fs.Float64Var(&minIsland, "min-island", scene.DefaultMinIsland, "with -cleanup islands, the `share` of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island")
+	fs.StringVar(&reportPath, "report", "", "with -decimate, -target-tris or -lods, also write a PNG `file` comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres")
 	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
@@ -203,13 +219,13 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if decimate != 0 && targetTris != 0 {
 			return usagef("-decimate and -target-tris cannot be used together")
 		}
-		var lodRatios []float64
+		var lodTargets []lodTarget
 		if strings.TrimSpace(lodsStr) != "" {
 			if decimate != 0 || targetTris != 0 {
 				return usagef("-lods cannot be used with -decimate or -target-tris")
 			}
 			var err error
-			if lodRatios, err = parseLODRatios(lodsStr); err != nil {
+			if lodTargets, err = parseLODTargets(lodsStr); err != nil {
 				return err
 			}
 		}
@@ -268,7 +284,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var format string
 		var lodDir, lodStem, lodExt string
-		if len(lodRatios) > 0 {
+		if len(lodTargets) > 0 {
 			if out == "" {
 				lodDir = filepath.Join("out", stem+"-lods")
 				lodStem = stem
@@ -316,8 +332,33 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if len(protect) > 0 && decimate == 0 && targetTris == 0 && len(lodRatios) == 0 {
+		decimating := decimate != 0 || targetTris != 0 || len(lodTargets) > 0
+		if freeSeams && !decimating {
+			return usagef("-free-seams needs -decimate, -target-tris or -lods")
+		}
+		if len(protect) > 0 && !decimating {
 			return usagef("-protect needs -decimate, -target-tris or -lods, the decimation it weights")
+		}
+		cleanup, err := parseCleanupFlag(cleanupStr)
+		if err != nil {
+			return err
+		}
+		minIslandSet := false
+		fs.Visit(func(f *flag.Flag) { minIslandSet = minIslandSet || f.Name == "min-island" })
+		if math.IsNaN(minIsland) || minIsland <= 0 || minIsland >= 1 {
+			return usagef("-min-island must be in (0, 1), got %v", minIsland)
+		}
+		if minIslandSet && !cleanup.Islands {
+			return usagef("-min-island needs -cleanup islands or all")
+		}
+		cleanup.MinIsland = minIsland
+		if reportPath != "" {
+			if !decimating {
+				return usagef("-report needs -decimate, -target-tris or -lods, the decimation it compares")
+			}
+			if !strings.EqualFold(filepath.Ext(reportPath), ".png") {
+				return usagef("-report %q must end with .png", reportPath)
+			}
 		}
 		if len(addShapes) > 0 && format != "glb" {
 			return usagef("-add-shape needs a .glb output, which alone carries morph targets")
@@ -504,6 +545,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Diagnostics = append(doc.Diagnostics, d)
 				return true, a.finish(asJSON, &doc, &doc.result)
 			}
+			if pe, ok := errors.AsType[*scene.ProtectPresetError](err); ok {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Error,
+					Code:     diag.CodeMeshModifierUnsupported,
+					Stage:    diag.StageMesh,
+					File:     inPath,
+					Message:  pe.Error(),
+					Fix:      "stand the character along +Y facing +Z or -Z, or name the regions as x,y,z,radius",
+				})
+				return true, a.finish(asJSON, &doc, &doc.result)
+			}
 			me, ok := errors.AsType[*scene.MeshModifierError](err)
 			if !ok {
 				return false, err
@@ -530,9 +582,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return &scene.Box{Min: scene.Vec{round4(wb.Min.X), round4(wb.Min.Y), round4(wb.Min.Z)}, Max: scene.Vec{round4(wb.Max.X), round4(wb.Max.Y), round4(wb.Max.Z)}}
 		}
 
-		if len(lodRatios) > 0 {
+		if len(lodTargets) > 0 {
 			baseRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
 				Repair:          repair,
+				Cleanup:         cleanup,
 				SubdivideLevels: subdivide,
 				Organic:         orgOpts,
 				UnwrapUV:        unwrapUV,
@@ -554,12 +607,28 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Bounds = restBounds()
 			doc.Topology = scene.AnalyzeTopology(sc)
+			lodRatios, err := resolveLODTargets(lodTargets, baseRep.AfterTriangles)
+			if err != nil {
+				return err
+			}
+			// Presets resolve once on the base model rather than once per level.
+			if protect, err = scene.ResolveProtectRegions(sc.Built, protect); err != nil {
+				if done, ferr := refuse(err); done {
+					return ferr
+				}
+				return err
+			}
+			doc.Protected = protect
+			measure, err := newLODMeasure(sc.Built, inPath, lodTargets, reportPath, baseRep.AfterTriangles, freeSeams)
+			if err != nil {
+				return err
+			}
 
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, protect, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, freeSeams, protect, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
 			for i, ratio := range lodRatios {
@@ -569,6 +638,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					lrep, lerr := scene.ApplyMeshModifiersProtected(context.Background(), sc.Built, scene.MeshProcessOptions{
 						DecimateRatio: float32(ratio),
 						MaxError:      float32(maxError),
+						FreeSeams:     freeSeams,
 					}, protect)
 					if lerr != nil {
 						if done, ferr := refuse(lerr); done {
@@ -595,7 +665,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				if err != nil {
 					return err
 				}
-				doc.LODs = append(doc.LODs, lodLevelResult{
+				lv := lodLevelResult{
 					Level:     i,
 					Ratio:     ratio,
 					File:      lodPath,
@@ -603,27 +673,37 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					Triangles: tris,
 					Vertices:  verts,
 					Bytes:     len(outBytes),
-				})
+				}
+				if err := measure.level(sc.Built, &lv); err != nil {
+					return err
+				}
+				doc.LODs = append(doc.LODs, lv)
 				if !asJSON {
 					fmt.Fprintf(a.stdout, "lod%d (%.0f%%): %s (%d triangles, %d bytes)\n", i, ratio*100, lodPath, tris, len(outBytes))
 				}
 			}
 			restoreBase()
+			doc.Diagnostics = append(doc.Diagnostics, measure.diagnostics()...)
 
 			manPath, err := writeLODManifest(lodDir, inPath, format, doc.LODs)
 			if err != nil {
 				return err
 			}
 			doc.LODManifest = manPath
+			if doc.Report, err = measure.write(len(lodRatios)); err != nil {
+				return err
+			}
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		procRep, err := scene.ApplyMeshModifiersProtected(context.Background(), sc.Built, scene.MeshProcessOptions{
+		opts := scene.MeshProcessOptions{
 			Repair:          repair,
+			Cleanup:         cleanup,
 			SubdivideLevels: subdivide,
 			DecimateRatio:   float32(decimate),
 			TargetTriangles: targetTris,
 			MaxError:        float32(maxError),
+			FreeSeams:       freeSeams,
 			Organic:         orgOpts,
 			UnwrapUV:        unwrapUV,
 			UnwrapAtlasSize: uvSize,
@@ -631,7 +711,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			Center:          center,
 			Ground:          ground,
 			NormalizeSize:   float32(normalizeSize),
-		}, protect)
+		}
+		procRep, err := decimateMeasured(sc.Built, opts, protect, reportPath, &doc)
 		if err != nil {
 			if done, ferr := refuse(err); done {
 				return ferr

@@ -30,6 +30,8 @@ type Options struct {
 	Landmarks map[string][3]float64
 	// Chains asks a humanoid fit for secondary chains of the ChainKinds named, where the mesh has hair or a skirt hanging loose for them.
 	Chains []string
+	// LandmarksOnly stops once the landmarks and bones are placed, leaving Result.Influences and Chains empty, for a caller that needs to know where the body is but not how to skin it.
+	LandmarksOnly bool
 }
 
 // LandmarkNames are the landmarks Humanoid reports, in report order: the crotch and armpits it measures first, then the joints, .L and .R the character's own left and right.
@@ -271,6 +273,9 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		index[hb.Name] = i
 		owners[i] = hb.region
 		out.Bones = append(out.Bones, b)
+	}
+	if o.LandmarksOnly {
+		return out, nil
 	}
 	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit)
 	if c := fit.clothing; c != nil {
