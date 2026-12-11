@@ -2,6 +2,7 @@ package cli
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,7 +11,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-const protectUsage = "semicolon-separated `regions` whose detail decimation keeps finer, each head (a sphere it finds around the top of an upright character) or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by; e.g. head or head:4;0,0.9,0.1,0.15"
+const protectUsage = "semicolon-separated `regions` whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15"
 
 // parseProtectFlag parses the -protect value of kiln mesh.
 func parseProtectFlag(s string) ([]scene.ProtectRegion, error) {
@@ -30,20 +31,20 @@ func parseProtectFlag(s string) ([]scene.ProtectRegion, error) {
 			r.Weight = float32(w)
 		}
 		spec = strings.TrimSpace(spec)
-		if strings.EqualFold(spec, "head") {
-			r.Head = true
+		if p := strings.ToLower(spec); slices.Contains(scene.ProtectPresets, p) {
+			r.Preset = p
 			out = append(out, r)
 			continue
 		}
 		parts := strings.Split(spec, ",")
 		if len(parts) != 4 {
-			return nil, usagef("-protect region %q must be head or x,y,z,radius", tok)
+			return nil, usagef("-protect region %q must be %s or x,y,z,radius", tok, strings.Join(scene.ProtectPresets, ", "))
 		}
 		var v [4]float64
 		for i, p := range parts {
 			f, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
 			if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-				return nil, usagef("-protect region %q must be head or x,y,z,radius with finite numbers", tok)
+				return nil, usagef("-protect region %q must be a preset or x,y,z,radius with finite numbers", tok)
 			}
 			v[i] = f
 		}

@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -205,7 +206,8 @@ func CountVisibleTriangles(b *scenemodel.Built) int {
 // BuildAutoLowPoly merges all visible triangles of high in world space into a single unified mesh,
 // optionally runs QEM decimation (via targetTris or decimateRatio), and unwraps non-overlapping UV
 // charts packed for atlasSize. The resulting scene has one drawable and one part sharing a single UV atlas.
-func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decimateRatio float32, atlasSize int) (*Scene, MeshProcessReport, error) {
+// protect, resolved regions in high's rest world space (ResolveProtectRegions), weights the decimation toward them.
+func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decimateRatio float32, atlasSize int, protect []ProtectRegion) (*Scene, MeshProcessReport, error) {
 	if high == nil {
 		return nil, MeshProcessReport{}, errors.New("auto low-poly: nil high-poly scene")
 	}
@@ -306,7 +308,7 @@ func BuildAutoLowPoly(high *scenemodel.Built, name string, targetTris int, decim
 	} else if decimateRatio > 0 && decimateRatio < 1 {
 		procOpts.DecimateRatio = decimateRatio
 	}
-	rep, err := ApplyMeshModifiers(b, procOpts)
+	rep, err := ApplyMeshModifiersProtected(context.Background(), b, procOpts, protect)
 	if err != nil {
 		return nil, rep, fmt.Errorf("auto low-poly: %w", err)
 	}

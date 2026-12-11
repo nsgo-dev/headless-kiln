@@ -2,6 +2,7 @@ package scene
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -9,16 +10,63 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// ProtectRegion is a sphere of a model, in rest world coordinates, whose detail decimation keeps Weight times as finely as elsewhere. Head finds the sphere itself, around the top of the model.
+// ProtectRegion is a sphere of a model, in rest world coordinates, whose detail decimation keeps Weight times as finely as elsewhere. A Preset finds its own spheres on the model instead (see ResolveProtectRegions); Name labels a resolved sphere in reports.
 type ProtectRegion struct {
-	Head   bool
+	Preset string
+	Name   string
 	Center math3d.Vec3
 	Radius float32
 	Weight float32
 }
 
+// MarshalJSON writes a resolved region as kiln mesh reports it.
+func (r ProtectRegion) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		Name   string  `json:"name,omitempty"`
+		Center Vec     `json:"center"`
+		Radius float64 `json:"radius"`
+		Weight float64 `json:"weight"`
+	}{r.Name, Vec{round4Topo(float64(r.Center.X)), round4Topo(float64(r.Center.Y)), round4Topo(float64(r.Center.Z))}, round4Topo(float64(r.Radius)), float64(r.Weight)})
+}
+
+// UnmarshalJSON reads a region as MarshalJSON writes it.
+func (r *ProtectRegion) UnmarshalJSON(data []byte) error {
+	var v struct {
+		Name   string  `json:"name"`
+		Center Vec     `json:"center"`
+		Radius float32 `json:"radius"`
+		Weight float32 `json:"weight"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*r = ProtectRegion{Name: v.Name, Center: math3d.Vec3{X: float32(v.Center[0]), Y: float32(v.Center[1]), Z: float32(v.Center[2])}, Radius: v.Radius, Weight: v.Weight}
+	return nil
+}
+
+// ProtectPresetError is the error of a -protect preset that found nothing to protect on the model.
+type ProtectPresetError struct {
+	Preset string
+	Err    error
+}
+
+func (e *ProtectPresetError) Error() string { return fmt.Sprintf("-protect %s: %v", e.Preset, e.Err) }
+
+func (e *ProtectPresetError) Unwrap() error { return e.Err }
+
 // DefaultProtectWeight is the weight of a protected region that names none.
 const DefaultProtectWeight = 3
+
+// The presets a ProtectRegion may name. Head is found from the top of the model alone; the others fit the humanoid landmarks of package autorig to it, so they need an upright character standing along +Y, facing +Z or -Z.
+const (
+	ProtectHead      = "head"
+	ProtectFace      = "face"
+	ProtectHands     = "hands"
+	ProtectCharacter = "character"
+)
+
+// ProtectPresets lists the presets in the order kiln names them.
+var ProtectPresets = []string{ProtectHead, ProtectFace, ProtectHands, ProtectCharacter}
 
 // headProtectRegion returns the sphere around the head of an upright character: the centroid of the vertices in the top seventh of the model, with a radius of a ninth of its height, which takes in the face and the hair around it on human and anime proportions alike.
 func headProtectRegion(b *scenemodel.Built, weight float32) (ProtectRegion, bool) {
@@ -45,7 +93,7 @@ func headProtectRegion(b *scenemodel.Built, weight float32) (ProtectRegion, bool
 		return ProtectRegion{}, false
 	}
 	c := math3d.Vec3{X: float32(sum[0] / float64(n)), Y: float32(sum[1] / float64(n)), Z: float32(sum[2] / float64(n))}
-	return ProtectRegion{Center: c, Radius: h / 9, Weight: weight}, true
+	return ProtectRegion{Name: ProtectHead, Center: c, Radius: h / 9, Weight: weight}, true
 }
 
 // forEachRestWorldVertex calls fn with every vertex of b's visible parts at its rest world position and the matrix that took it there from the part's own space.
@@ -167,29 +215,19 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 	if len(regions) == 0 || !decimates {
 		return ApplyMeshModifiersCtx(ctx, b, opts)
 	}
-	pre := MeshProcessOptions{Repair: opts.Repair, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
-	mid := MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: opts.TargetTriangles, MaxError: opts.MaxError}
+	pre := MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
+	mid := MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: opts.TargetTriangles, MaxError: opts.MaxError, FreeSeams: opts.FreeSeams}
 	post := opts
-	post.Repair, post.SubdivideLevels, post.Organic = false, 0, OrganicDeformOptions{}
-	post.DecimateRatio, post.TargetTriangles, post.MaxError = 0, 0, 0
+	post.Repair, post.Cleanup, post.SubdivideLevels, post.Organic = false, CleanupOptions{}, 0, OrganicDeformOptions{}
+	post.DecimateRatio, post.TargetTriangles, post.MaxError, post.FreeSeams = 0, 0, 0, false
 
 	rep, err := ApplyMeshModifiersCtx(ctx, b, pre)
 	if err != nil {
 		return rep, err
 	}
-	resolved := make([]ProtectRegion, 0, len(regions))
-	for _, r := range regions {
-		if r.Head {
-			hr, ok := headProtectRegion(b, r.Weight)
-			if !ok {
-				continue
-			}
-			r = hr
-		}
-		if r.Radius <= 0 || r.Weight <= 1 {
-			continue
-		}
-		resolved = append(resolved, r)
+	resolved, err := ResolveProtectRegions(b, regions)
+	if err != nil {
+		return rep, err
 	}
 	warp := newImportanceWarp(resolved)
 	warped := warpParts(b, warp.forward)
@@ -233,7 +271,8 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 		return rep, err
 	}
 	postRep.BeforeTriangles, postRep.BeforeVertices = rep.BeforeTriangles, rep.BeforeVertices
-	postRep.Repair = rep.Repair
+	postRep.Repair, postRep.Cleanup = rep.Repair, rep.Cleanup
+	postRep.Protected = resolved
 	return postRep, nil
 }
 
@@ -258,8 +297,8 @@ func warpPartsExcept(b *scenemodel.Built, fn func(math3d.Vec3) math3d.Vec3, skip
 
 // String describes r as the -protect flag spells it.
 func (r ProtectRegion) String() string {
-	if r.Head {
-		return fmt.Sprintf("head:%g", r.Weight)
+	if r.Preset != "" {
+		return fmt.Sprintf("%s:%g", r.Preset, r.Weight)
 	}
 	return fmt.Sprintf("%g,%g,%g,%g:%g", r.Center.X, r.Center.Y, r.Center.Z, r.Radius, r.Weight)
 }

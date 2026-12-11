@@ -28,25 +28,27 @@ var bakemapsCommand = &command{
 
 type bakemapsResult struct {
 	result
-	Input          string            `json:"input"`
-	LowInput       string            `json:"lowInput,omitempty"`
-	File           string            `json:"file,omitempty"`
-	Bytes          int               `json:"bytes,omitempty"`
-	HighTriangles  int               `json:"highTriangles"`
-	LowTriangles   int               `json:"lowTriangles"`
-	Size           int               `json:"size"`
-	Maps           []string          `json:"maps"`
-	UVCoverage     float64           `json:"uvCoverage"`
-	RayHitRate     float64           `json:"rayHitRate"`
-	Misses         int               `json:"misses"`
-	CageOffset     float64           `json:"cageOffset"`
-	MaxRayDist     float64           `json:"maxRayDist"`
-	MeanAO         float64           `json:"meanAO,omitempty"`
-	MaterialPreset string            `json:"materialPreset,omitempty"`
-	MapFiles       map[string]string `json:"mapFiles,omitempty"`
-	LODs           []lodLevelResult  `json:"lods,omitempty"`
-	Preview        string            `json:"preview,omitempty"`
-	Fast           bool              `json:"fast,omitempty"`
+	Input    string `json:"input"`
+	LowInput string `json:"lowInput,omitempty"`
+	// Protected are the spheres -protect weighted the auto low-poly decimation toward, presets resolved.
+	Protected      []scene.ProtectRegion `json:"protected,omitempty"`
+	File           string                `json:"file,omitempty"`
+	Bytes          int                   `json:"bytes,omitempty"`
+	HighTriangles  int                   `json:"highTriangles"`
+	LowTriangles   int                   `json:"lowTriangles"`
+	Size           int                   `json:"size"`
+	Maps           []string              `json:"maps"`
+	UVCoverage     float64               `json:"uvCoverage"`
+	RayHitRate     float64               `json:"rayHitRate"`
+	Misses         int                   `json:"misses"`
+	CageOffset     float64               `json:"cageOffset"`
+	MaxRayDist     float64               `json:"maxRayDist"`
+	MeanAO         float64               `json:"meanAO,omitempty"`
+	MaterialPreset string                `json:"materialPreset,omitempty"`
+	MapFiles       map[string]string     `json:"mapFiles,omitempty"`
+	LODs           []lodLevelResult      `json:"lods,omitempty"`
+	Preview        string                `json:"preview,omitempty"`
+	Fast           bool                  `json:"fast,omitempty"`
 	// ImportSidecar is the NSGo Game import sidecar written beside a -lods chain.
 	ImportSidecar string `json:"importSidecar,omitempty"`
 }
@@ -98,6 +100,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out          string
 		lowPath      string
+		protectStr   string
 		targetTris   int
 		decimate     float64
 		unwrapUV     bool
@@ -133,6 +136,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&aa, "aa", 1, "anti-aliasing samples per texel `N` (1, 2 or 4)")
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
+	fs.StringVar(&protectStr, "protect", "", "with the auto low-poly mesh, "+protectUsage)
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
 	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
 	fs.Int64Var(&matSeed, "material-seed", 0, "procedural material random `seed` (needs -material-preset)")
@@ -226,6 +230,13 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if lowPath != "" && (targetTris != 0 || decimate != 0) {
 			return usagef("-target-tris and -decimate cannot be used with explicit -low")
 		}
+		protect, err := parseProtectFlag(protectStr)
+		if err != nil {
+			return err
+		}
+		if len(protect) > 0 && lowPath != "" {
+			return usagef("-protect weights the auto low-poly decimation, which an explicit -low replaces")
+		}
 
 		var lodRatios []float64
 		if strings.TrimSpace(lodsStr) != "" {
@@ -304,8 +315,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if effTarget == 0 && decimate == 0 && highTris > 4000 {
 				effTarget = 4000
 			}
+			if protect, err = scene.ResolveProtectRegions(highSc.Built, protect); err != nil {
+				return usagef("%v", err)
+			}
+			doc.Protected = protect
 			var rep scene.MeshProcessReport
-			lowSc, rep, err = scene.BuildAutoLowPoly(highSc.Built, sanitizeFilePart(stem), effTarget, float32(decimate), texSize)
+			lowSc, rep, err = scene.BuildAutoLowPoly(highSc.Built, sanitizeFilePart(stem), effTarget, float32(decimate), texSize, protect)
 			if err != nil {
 				return err
 			}
@@ -454,7 +469,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
-			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, nil, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built))
+			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, false, nil, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built), nil)
 			if err != nil {
 				restoreBase()
 				return err

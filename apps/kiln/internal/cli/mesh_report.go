@@ -1,0 +1,339 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"image"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+const cleanupUsage = "comma-separated cleanup `passes` run before the other modifiers, for the debris image-to-3D generators leave: duplicates (degenerate and repeated triangles), islands (shells smaller than -min-island), enclosed (shells wholly inside another closed shell) and hidden (triangles no ray from outside reaches at rest, such as those inside where a generated surface runs into itself; it opens the surface there, which a pose may reveal and which holds decimation and kiln rig back, so it is best left for a model that is not decimated further); they only drop triangles, so they run on skinned parts and parts with morph targets"
+
+// parseCleanupFlag reads -cleanup.
+func parseCleanupFlag(s string) (scene.CleanupOptions, error) {
+	var o scene.CleanupOptions
+	for _, raw := range strings.Split(s, ",") {
+		switch strings.ToLower(strings.TrimSpace(raw)) {
+		case "":
+		case "duplicates":
+			o.Duplicates = true
+		case "islands":
+			o.Islands = true
+		case "enclosed":
+			o.Enclosed = true
+		case "hidden":
+			o.Hidden = true
+		default:
+			return o, usagef("-cleanup pass %q must be duplicates, islands, enclosed or hidden", strings.TrimSpace(raw))
+		}
+	}
+	return o, nil
+}
+
+// lodTarget is one level of -lods: a share of the base model's triangles, or with Tris above 0 a triangle count for the whole model.
+type lodTarget struct {
+	Ratio float64
+	Tris  int
+}
+
+// parseLODTargets reads the -lods of kiln mesh: each level a ratio in (0, 1] or a whole triangle count above 1, finest first, each coarser than the one before among its own kind. resolveLODTargets checks the order across kinds once the base model's count is known.
+func parseLODTargets(s string) ([]lodTarget, error) {
+	var out []lodTarget
+	lastRatio, lastTris := math.Inf(1), math.MaxInt
+	for _, raw := range strings.Split(s, ",") {
+		tok := strings.TrimSpace(raw)
+		if tok == "" {
+			continue
+		}
+		if n, err := strconv.Atoi(tok); err == nil && n > 1 {
+			if n >= lastTris {
+				return nil, usagef("-lods levels must decrease from the finest to the coarsest, got %d triangles after %d", n, lastTris)
+			}
+			lastTris = n
+			out = append(out, lodTarget{Tris: n})
+			continue
+		}
+		v, err := strconv.ParseFloat(tok, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > 1 {
+			return nil, usagef("-lods level %q must be a ratio in (0, 1] or a whole triangle count above 1", tok)
+		}
+		if v >= lastRatio {
+			return nil, usagef("-lods ratios must decrease from the finest level to the coarsest, got %g after %g", v, lastRatio)
+		}
+		lastRatio = v
+		out = append(out, lodTarget{Ratio: v})
+	}
+	if len(out) == 0 {
+		return nil, usagef("-lods must list at least one level")
+	}
+	return out, nil
+}
+
+// resolveLODTargets turns each level into its ratio of base, the triangle count of the model the levels are decimated from, a count at or above base becoming 1. The ratios must decrease.
+func resolveLODTargets(levels []lodTarget, base int) ([]float64, error) {
+	out := make([]float64, len(levels))
+	for i, l := range levels {
+		r := l.Ratio
+		if l.Tris > 0 {
+			r = 1
+			if base > 0 && l.Tris < base {
+				r = float64(l.Tris) / float64(base)
+			}
+		}
+		if i > 0 && r >= out[i-1] {
+			return nil, usagef("-lods level %d (%s) keeps no fewer of the model's %d triangles than the level before it", i, l, base)
+		}
+		out[i] = r
+	}
+	return out, nil
+}
+
+func (l lodTarget) String() string {
+	if l.Tris > 0 {
+		return strconv.Itoa(l.Tris) + " triangles"
+	}
+	return strconv.FormatFloat(l.Ratio, 'g', -1, 64)
+}
+
+// Tile size and views of the -report sheet.
+const (
+	reportTileW = 320
+	reportTileH = 480
+)
+
+// meshReport renders the rows of kiln mesh -report: the source and each level, from the front, from the side and at the face, all framed on the source so the rows line up.
+type meshReport struct {
+	body, face math3d.AABB
+	hasFace    bool
+	rows       map[int][]*image.RGBA
+	labels     map[int]string
+}
+
+// newMeshReport frames the report on b, the source before any decimation.
+func newMeshReport(b *scenemodel.Built) (*meshReport, error) {
+	body, ok := scene.RestWorldBounds(b)
+	if !ok {
+		return nil, fmt.Errorf("-report: the model has no visible geometry")
+	}
+	r := &meshReport{body: body, rows: map[int][]*image.RGBA{}, labels: map[int]string{}}
+	r.face, r.hasFace = scene.TopBounds(b, 1.0/7)
+	return r, nil
+}
+
+// add renders b as row, labelled label; row -1 is the source.
+func (r *meshReport) add(b *scenemodel.Built, row int, label string) error {
+	aspect := float32(reportTileW) / reportTileH
+	type shot struct {
+		box  math3d.AABB
+		view string
+	}
+	views := []shot{{r.body, scene.ViewFront}, {r.body, scene.ViewRight}}
+	if r.hasFace {
+		views = append(views, shot{r.face, scene.ViewFront})
+	}
+	var tiles []*image.RGBA
+	for _, v := range views {
+		cam, err := scene.ViewCamera(v.box, v.view, aspect)
+		if err != nil {
+			return err
+		}
+		img, _, err := render.FastPreview(b, cam, render.FastPreviewOptions{W: reportTileW, H: reportTileH, Shading: render.ShadingClay})
+		if err != nil {
+			return fmt.Errorf("-report: %w", err)
+		}
+		tiles = append(tiles, img)
+	}
+	r.rows[row], r.labels[row] = tiles, label
+	return nil
+}
+
+// write lays the rows out, the source first, and writes the sheet to path.
+func (r *meshReport) write(path string, levels int) error {
+	var tiles []*image.RGBA
+	var labels []string
+	for row := -1; row < levels; row++ {
+		ts, ok := r.rows[row]
+		if !ok {
+			continue
+		}
+		for i, t := range ts {
+			tiles = append(tiles, t)
+			if i == 0 {
+				labels = append(labels, r.labels[row])
+			} else {
+				labels = append(labels, "")
+			}
+		}
+	}
+	cols := 2
+	if r.hasFace {
+		cols = 3
+	}
+	return writePNGFile(path, media.LabeledSheet(tiles, labels, cols))
+}
+
+// reportLabel is a row's label: its name, its triangle count and, for a level, its largest deviation from the source in millimetres.
+func reportLabel(name string, tris int, dev *scene.Deviation) string {
+	s := fmt.Sprintf("%s %d TRI", name, tris)
+	if dev != nil {
+		s += fmt.Sprintf(" MAX %.1fMM", dev.Max*1000)
+	}
+	return s
+}
+
+// lodMeasure measures each level of kiln mesh -lods against the base model and renders it into the -report sheet. A nil *lodMeasure does nothing.
+type lodMeasure struct {
+	file      string
+	freeSeams bool
+	diags     []diag.Diagnostic
+	src       *scene.RestSurface
+	targets   []lodTarget
+	report    *meshReport
+	path      string
+}
+
+// newLODMeasure captures b, the base model the levels decimate, and with reportPath renders its row of the sheet.
+func newLODMeasure(b *scenemodel.Built, file string, targets []lodTarget, reportPath string, baseTris int, freeSeams bool) (*lodMeasure, error) {
+	m := &lodMeasure{file: file, freeSeams: freeSeams, src: scene.CaptureSurface(b), targets: targets, path: reportPath}
+	if reportPath == "" {
+		return m, nil
+	}
+	var err error
+	if m.report, err = newMeshReport(b); err != nil {
+		return nil, err
+	}
+	return m, m.report.add(b, -1, reportLabel("SOURCE", baseTris, nil))
+}
+
+// level records the target and deviation of lv, the level b now holds, and renders its row.
+func (m *lodMeasure) level(b *scenemodel.Built, lv *lodLevelResult) error {
+	if m == nil {
+		return nil
+	}
+	if lv.Level < len(m.targets) {
+		lv.Target = m.targets[lv.Level].Tris
+	}
+	if lv.Target > 0 && lv.Triangles > lv.Target+lv.Target/10 {
+		// QEM keeps the corners of UV charts and open borders, so a model cut into many charts, as generators unwrap it, stops well above a small budget. With -free-seams the charts no longer hold it, so what is left is open borders, protected regions and the floor each part keeps.
+		msg := fmt.Sprintf("lod%d kept %d triangles of the %d asked: decimation keeps the corners of the model's UV charts and its open borders", lv.Level, lv.Triangles, lv.Target)
+		fix := fmt.Sprintf("pass -free-seams to decimate across the UV seams, or bake a level of its own with kiln bakemaps -target-tris %d, which unwraps the decimated mesh anew and bakes the textures onto it", lv.Target)
+		if m.freeSeams {
+			msg = fmt.Sprintf("lod%d kept %d triangles of the %d asked: decimation keeps the model's open borders, weights protected regions and leaves every part a few triangles", lv.Level, lv.Triangles, lv.Target)
+			fix = fmt.Sprintf("close or remove open borders (kiln mesh -cleanup), lower the -protect weights, or bake a level of its own with kiln bakemaps -target-tris %d", lv.Target)
+		}
+		m.diags = append(m.diags, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeLODTargetMissed,
+			Stage:    diag.StageMesh,
+			File:     m.file,
+			Message:  msg,
+			Fix:      fix,
+		})
+	}
+	if lv.Ratio < 1 {
+		dev := roundDeviation(m.src.Deviation(b, math3d.Mat4Identity()))
+		lv.Deviation = &dev
+	}
+	if m.report == nil {
+		return nil
+	}
+	return m.report.add(b, lv.Level, reportLabel(fmt.Sprintf("LOD%d", lv.Level), lv.Triangles, lv.Deviation))
+}
+
+// diagnostics returns the warnings of the levels measured so far.
+func (m *lodMeasure) diagnostics() []diag.Diagnostic {
+	if m == nil {
+		return nil
+	}
+	return m.diags
+}
+
+// write writes the sheet of levels rows, returning its path, or "" without -report.
+func (m *lodMeasure) write(levels int) (string, error) {
+	if m == nil || m.report == nil {
+		return "", nil
+	}
+	return m.path, m.report.write(m.path, levels)
+}
+
+// roundDeviation rounds d to tenths of a millimetre and hundredths of a percent, as the JSON reports it.
+func roundDeviation(d scene.Deviation) scene.Deviation {
+	r := func(v, perUnit float64) float64 { return math.Round(v*perUnit) / perUnit }
+	return scene.Deviation{Max: r(d.Max, 1e5), Mean: r(d.Mean, 1e5), MaxPercent: r(d.MaxPercent, 100)}
+}
+
+// decimateMeasured runs opts on b as ApplyMeshModifiersProtected does, and when opts decimates, measures the decimation into doc.Deviation and with reportPath writes the -report sheet: the modifiers before decimation run first, so the measurement and the sheet's source row see the model decimation starts from.
+func decimateMeasured(b *scenemodel.Built, opts scene.MeshProcessOptions, protect []scene.ProtectRegion, reportPath string, doc *meshResult) (scene.MeshProcessReport, error) {
+	if opts.TargetTriangles == 0 && (opts.DecimateRatio <= 0 || opts.DecimateRatio >= 1) {
+		return scene.ApplyMeshModifiersProtected(context.Background(), b, opts, protect)
+	}
+	pre := scene.MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
+	preRep, err := scene.ApplyMeshModifiers(b, pre)
+	if err != nil {
+		return preRep, err
+	}
+	src := scene.CaptureSurface(b)
+	var rpt *meshReport
+	if reportPath != "" {
+		if rpt, err = newMeshReport(b); err != nil {
+			return preRep, err
+		}
+		if err := rpt.add(b, -1, reportLabel("SOURCE", preRep.AfterTriangles, nil)); err != nil {
+			return preRep, err
+		}
+	}
+	rest := opts
+	rest.Repair, rest.Cleanup, rest.SubdivideLevels, rest.Organic = false, scene.CleanupOptions{}, 0, scene.OrganicDeformOptions{}
+	rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, rest, protect)
+	if err != nil {
+		return rep, err
+	}
+	rep.BeforeTriangles, rep.BeforeVertices = preRep.BeforeTriangles, preRep.BeforeVertices
+	rep.Repair, rep.Cleanup = preRep.Repair, preRep.Cleanup
+	dev := roundDeviation(src.Deviation(b, rep.Transform))
+	doc.Deviation = &dev
+	if rpt == nil {
+		return rep, nil
+	}
+	// -center, -ground and -normalize-size moved the result: frame it where they took the source.
+	rpt.body, rpt.face = transformBox(rpt.body, rep.Transform), transformBox(rpt.face, rep.Transform)
+	if err := rpt.add(b, 0, reportLabel("RESULT", rep.AfterTriangles, &dev)); err != nil {
+		return rep, err
+	}
+	doc.Report = reportPath
+	return rep, rpt.write(reportPath, 1)
+}
+
+// transformBox returns the bounds of box's corners under m.
+func transformBox(box math3d.AABB, m math3d.Mat4) math3d.AABB {
+	if m == math3d.Mat4Identity() {
+		return box
+	}
+	out := math3d.AABB{Min: math3d.Vec3{X: math.MaxFloat32, Y: math.MaxFloat32, Z: math.MaxFloat32}, Max: math3d.Vec3{X: -math.MaxFloat32, Y: -math.MaxFloat32, Z: -math.MaxFloat32}}
+	for c := range 8 {
+		p := box.Min
+		if c&1 != 0 {
+			p.X = box.Max.X
+		}
+		if c&2 != 0 {
+			p.Y = box.Max.Y
+		}
+		if c&4 != 0 {
+			p.Z = box.Max.Z
+		}
+		q := m.TransformPoint(p)
+		out.Min = math3d.Vec3{X: min(out.Min.X, q.X), Y: min(out.Min.Y, q.Y), Z: min(out.Min.Z, q.Z)}
+		out.Max = math3d.Vec3{X: max(out.Max.X, q.X), Y: max(out.Max.Y, q.Y), Z: max(out.Max.Z, q.Z)}
+	}
+	return out
+}
