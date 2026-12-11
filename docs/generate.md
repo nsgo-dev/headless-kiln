@@ -1,20 +1,53 @@
 # Generated assets
 
-`kiln gen` asks generative providers for what Kiln cannot model itself: concept images and character turnarounds from an OpenAI-compatible images API, and textured 3D models from Tencent Hunyuan 3D on TokenHub. `kiln character` chains them from a `*.character.yaml` to a model, a scene and a turntable. Every request is billed by the provider, so Kiln sends each one at most once and records how every file was made.
+`kiln gen` asks generative providers for what Kiln cannot model itself: concept images and character turnarounds from an OpenAI-compatible images API, and textured 3D models from Tencent Hunyuan 3D on TokenHub. `kiln character` chains them from a `*.character.yaml`, or from a model and concept art already made, to a game-ready character. Every request is billed by the provider, so Kiln sends each one at most once and records how every file was made.
 
-## From a character to a turntable
+## From a character to a game asset
 
 ```sh
 kiln spec character
 kiln gen keys set openai
 kiln gen keys set hunyuan
 kiln character mira.character.yaml -dry-run
-kiln character mira.character.yaml -rig
+kiln character mira.character.yaml
 ```
 
 `kiln spec character` lists the file's keys. The front view is generated from the description; every other view is an edit of that front image, which keeps the face, outfit and colours the same across views. Every prompt adds the scaffolding a reconstruction needs, whatever the description says: the file's A- or T-pose, the whole figure, an orthographic camera and a plain white background.
 
-`kiln character` writes into `out/<name>/`: `views/<view>.png`, `<name>.glb` from Hunyuan, with `-rig` `<name>-rigged.glb` from `kiln rig`, `<name>.scene.yaml` from `kiln import` scaled to the character's height in a studio scene, and `turntable/` with an MP4 when ffmpeg is on `PATH`, else a GIF. Existing views are kept, so a hand-fixed view survives; when the character file changed after they were drawn, the run says so. The model is made again only when the views or mesh settings it came from changed, and a model placed or edited by hand is kept. The rig, scene and turntable record their inputs in `steps.json` and rerun when the model, height, `-rig` or turntable settings change, so a run that stopped resumes where it stopped. `-force` redoes every step but takes unchanged requests from the cache; `-regenerate` pays again.
+`kiln character` writes into `out/<name>/`, one file per step, each step reading the one before:
+
+| Step | Output | Made by |
+|---|---|---|
+| views | `views/<view>.png` | `kiln gen turnaround`, or copied from `source.views` |
+| model | `<name>.glb` | Hunyuan, or `source.mesh` read in place |
+| mesh | `<name>-mesh.glb` | `kiln mesh`: on the ground, as tall as the character's `height` however wide its arms or props reach, decimated to `game.tris`, the face kept finer |
+| texture | `<name>-textured.glb` | `kiln project -flatten -fill texture`: the front, back and side views, their painted shading flattened, over the generated colours, whose lighting the generator baked in; what no view sees keeps the model's own texture matched to the views |
+| toon | `<name>-toon.glb` | `kiln mesh -toon` when `game.look` is toon: face, skin, hair and cloth toon materials, as `VRMC_materials_mtoon` and in the materials' extras, that every later file carries |
+| rig | `<name>-rigged.glb` | `kiln rig -chains` with `game.chains`, whose springs it writes as `VRMC_springBone` |
+| expressions | `<name>-face.glb` | `kiln mesh -add-shapes` with `game.expressions`, failing when the shapes make the model too big for NSGo Game |
+| clips | `<name>-clips.glb` | `kiln clip` for each of `game.clips`, then every clip played through the springs with NSGo Game's spring simulation and their swing keyed, so a player without spring bones still shows hair and skirt move; a walk, run or idle is played a few cycles first so the swing loops |
+| export | `export/<name>.glb`, `.vrm`, `-usd.glb` | `kiln mesh -lods` with `game.lods`, the face shapes on the finest level only and every level keeping the springs; `kiln vrm` with `game.authors`, which a VRM's meta requires; one level for Apple's USDZ converter, checked for what it cannot carry. Each `.glb` is loaded back, and a LOD level far over its ratio is warned about |
+| scene | `<name>.scene.yaml` | `kiln import -look` with `game.look` |
+| turntable | `turntable/` | `kiln turntable`, an MP4 when ffmpeg is on `PATH`, else a GIF |
+| review | `review/` | `kiln views`, a face close-up framed on the rig's head, and a contact sheet of each clip seen from the side |
+
+The height is set before anything else, so the rig's springs and the clips' strides are in metres. The exported clips key the springs' swing and the files keep the springs too: a game that simulates them, as an NSGo Game animation graph with `springBones: fromGLTF` does, masks the spring joints out of the clips, or they swing twice. Without `game.authors` no `.vrm` is written, and the run warns. NSGo Game does not yet read a toon material from a loaded glTF, so in a game the exported files draw with their PBR fallback until it does; `kiln import -look toon` and `kiln render` read the toon looks. `game.rig: false` builds a prop or a creature without rig, expressions, clips or VRM; an empty list, such as `clips: []`, turns its step off; `-until <step>` stops early.
+
+Existing views are kept, so a hand-fixed view survives; when the character file changed after they were drawn, the run says so. The model is made again only when the views or mesh settings it came from changed, and a model placed or edited by hand is kept. Every later step records its settings and the hashes of the files it read in `steps.json`, and reruns only when one of them changed, so a new clip redoes the clips and everything after them but keeps the mesh, rig and face, and a run that stopped resumes where it stopped. `-force` redoes every step but takes unchanged requests from the cache; `-regenerate` pays again.
+
+## From a model already generated
+
+A `source` block builds from files already on disk, relative to the character file, such as a Hunyuan job run elsewhere and the art it came from. No step then sends a request or reads a key, and the file needs no description:
+
+```yaml
+version: 1
+name: Tide Healer
+height: 1.55
+source:
+  mesh: hunyuan/mv.glb
+  views: {front: art/front.png, back: art/back.png}
+game: {tris: 40000, clips: [idle, walk, run, attack, jump], authors: [Mira Studio]}
+```
 
 The steps run alone too:
 

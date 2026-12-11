@@ -465,7 +465,7 @@ func (a *app) genModel(ctx context.Context, args []string, o *genOpts) error {
 	if s.Format == "GLB" && !strings.EqualFold(filepath.Ext(out), ".glb") {
 		return usagef("-o %q must end with .glb", out)
 	}
-	a.printWarnings(doc.Warnings, o.asJSON)
+	a.printWarnings(doc.Command, doc.Warnings, o.asJSON)
 	if o.dryRun {
 		p, err := r.PreviewMesh(s)
 		if err != nil {
@@ -492,12 +492,12 @@ func (a *app) genModel(ctx context.Context, args []string, o *genOpts) error {
 	return a.finish(o.asJSON, doc, &doc.result)
 }
 
-func (a *app) printWarnings(ws []string, asJSON bool) {
+func (a *app) printWarnings(cmd string, ws []string, asJSON bool) {
 	if asJSON {
 		return
 	}
 	for _, w := range ws {
-		fmt.Fprintf(a.stderr, "kiln gen: %s\n", w)
+		fmt.Fprintf(a.stderr, "kiln %s: %s\n", cmd, w)
 	}
 }
 

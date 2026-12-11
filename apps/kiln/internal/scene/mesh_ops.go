@@ -35,6 +35,8 @@ type MeshProcessOptions struct {
 	NormalizeSize float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
 	// JoinParts decimates the parts of each drawable as one mesh, keeping the borders between them (decimateJoined), so parts split from one surface, as kiln mesh -toon splits a character, share the budget as that surface would and still meet; TargetTriangles then budgets all the visible geometry, shared among the drawables by their triangles.
 	JoinParts bool
+	// NormalizeHeight, when > 0, uniformly scales the model so its Y extent, a standing figure's height, is this many metres, however far arms, a prop or a skirt reach sideways; it excludes NormalizeSize.
+	NormalizeHeight float32
 	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
 	UnwrapAtlasSize int
 	UnwrapAtlasMax  int
@@ -180,6 +182,8 @@ func (opts MeshProcessOptions) firstModifier() string {
 		return "-decimate"
 	case opts.NormalizeSize > 0:
 		return "-normalize-size"
+	case opts.NormalizeHeight > 0:
+		return "-normalize-height"
 	case opts.Center:
 		return "-center"
 	case opts.Ground:
@@ -444,11 +448,13 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 	}
 
 	// 2. Apply world-space normalize-size / center / ground by baking into vertices on identity nodes when requested.
-	if opts.NormalizeSize > 0 || opts.Center || opts.Ground {
+	if opts.NormalizeSize > 0 || opts.NormalizeHeight > 0 || opts.Center || opts.Ground {
 		label := "-center"
 		switch {
 		case opts.NormalizeSize > 0:
 			label = "-normalize-size"
+		case opts.NormalizeHeight > 0:
+			label = "-normalize-height"
 		case !opts.Center:
 			label = "-ground"
 		}
@@ -459,6 +465,11 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				maxDim := max(sz.X, max(sz.Y, sz.Z))
 				if maxDim > 1e-6 {
 					scale = opts.NormalizeSize / maxDim
+				}
+				rep.ScaleApplied = round4Topo(float64(scale))
+			} else if opts.NormalizeHeight > 0 {
+				if sy := bounds.Size().Y; sy > 1e-6 {
+					scale = opts.NormalizeHeight / sy
 				}
 				rep.ScaleApplied = round4Topo(float64(scale))
 			}

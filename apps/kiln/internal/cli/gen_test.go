@@ -190,6 +190,7 @@ height: 1.5
 palette: ["#2b6f9e", "#f4efe6"]
 outfit: [white robe]
 views: [front, back, right]
+game: {project: false, rig: false, export: [], look: pbr}
 `
 
 func TestGenImageDryRunSendsNothing(t *testing.T) {
@@ -360,7 +361,7 @@ func TestCharacterPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	var plan characterResult
-	if code := r.runJSON(&plan, "character", "healer.character.yaml", "-dry-run"); code != ExitOK || len(plan.Steps) != 4 || r.count("") != 0 {
+	if code := r.runJSON(&plan, "character", "healer.character.yaml", "-dry-run"); code != ExitOK || len(plan.Steps) != 6 || r.count("") != 0 {
 		t.Fatalf("dry run: exit %d %+v; %d requests", code, plan, r.count(""))
 	}
 	for _, s := range plan.Steps {
@@ -380,10 +381,10 @@ func TestCharacterPipeline(t *testing.T) {
 	for _, s := range doc.Steps {
 		states = append(states, s.Name+"="+s.State)
 	}
-	if strings.Join(states, " ") != "views=ran model=ran scene=ran turntable=ran" {
+	if strings.Join(states, " ") != "views=ran model=ran mesh=ran scene=ran turntable=ran review=ran" {
 		t.Errorf("steps %v", states)
 	}
-	for _, f := range []string{"out/tide-healer/views/front.png", "out/tide-healer/tide-healer.glb", "out/tide-healer/tide-healer.scene.yaml", "out/tide-healer/turntable/anim.gif"} {
+	for _, f := range []string{"out/tide-healer/views/front.png", "out/tide-healer/tide-healer.glb", "out/tide-healer/tide-healer-mesh.glb", "out/tide-healer/tide-healer.scene.yaml", "out/tide-healer/turntable/anim.gif", "out/tide-healer/review/views.png", "out/tide-healer/review/face.png"} {
 		if _, err := os.Stat(f); err != nil {
 			t.Error(err)
 		}
@@ -447,44 +448,50 @@ func TestCharacterRedoesStaleSteps(t *testing.T) {
 		}
 		return doc
 	}
-	step("views=ran model=ran scene=ran turntable=ran")
+	step("views=ran model=ran mesh=ran scene=ran turntable=ran review=ran")
 	paid := r.count("")
 	const sceneFile = "out/tide-healer/tide-healer.scene.yaml"
 
-	// Adding -rig rigs the model and puts the rigged one in the scene and the turntable.
-	step("views=skipped model=skipped rig=ran scene=ran turntable=ran", "-rig")
+	// Turning the rig on rigs the scaled mesh and puts the rigged one in the scene, the turntable and the review.
+	rigged := strings.Replace(testCharacter, "rig: false", "rig: true, expressions: [], clips: []", 1)
+	write(rigged)
+	step("views=skipped model=skipped mesh=skipped rig=ran scene=ran turntable=ran review=ran")
 	if b, _ := os.ReadFile(sceneFile); !strings.Contains(string(b), "tide-healer-rigged.glb") {
 		t.Errorf("the scene does not show the rigged model:\n%s", b)
 	}
-	step("views=skipped model=skipped rig=skipped scene=skipped turntable=skipped", "-rig")
+	step("views=skipped model=skipped mesh=skipped rig=skipped scene=skipped turntable=skipped review=skipped")
 
-	// A new height redoes the scene and the turntable only.
-	before, _ := os.ReadFile(sceneFile)
-	taller := strings.Replace(testCharacter, "height: 1.5", "height: 1.7", 1)
+	// A new height rescales the mesh, which is upstream of the rig, so every local step after it runs again.
+	before, _ := os.ReadFile("out/tide-healer/tide-healer-mesh.glb")
+	taller := strings.Replace(rigged, "height: 1.5", "height: 1.7", 1)
 	write(taller)
-	doc := step("views=skipped model=skipped rig=skipped scene=ran turntable=ran", "-rig")
-	if after, _ := os.ReadFile(sceneFile); bytes.Equal(before, after) {
-		t.Error("the scene is not scaled to the new height")
+	doc := step("views=skipped model=skipped mesh=ran rig=ran scene=ran turntable=ran review=ran")
+	if after, _ := os.ReadFile("out/tide-healer/tide-healer-mesh.glb"); bytes.Equal(before, after) {
+		t.Error("the mesh is not scaled to the new height")
 	}
 	if len(doc.Warnings) != 0 {
 		t.Errorf("warnings %v", doc.Warnings)
 	}
 
 	// -force redoes every step, taking the views and the model from what was paid for.
-	step("views=skipped model=skipped rig=ran scene=ran turntable=ran", "-rig", "-force")
+	step("views=skipped model=skipped mesh=ran rig=ran scene=ran turntable=ran review=ran", "-force")
+
+	// -until stops after the step it names.
+	step("views=skipped model=skipped mesh=skipped", "-until", "mesh")
 
 	// A model replaced by hand is kept, and the steps after it follow it.
+	write(testCharacter)
 	if err := os.WriteFile("out/tide-healer/tide-healer.glb", tiny, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc = step("views=skipped model=skipped scene=ran turntable=ran")
+	doc = step("views=skipped model=skipped mesh=ran scene=ran turntable=ran review=ran")
 	if !strings.Contains(doc.Steps[1].Note, "kept") {
 		t.Errorf("model note %q", doc.Steps[1].Note)
 	}
 
 	// A changed character keeps its views but says they are stale.
-	write(strings.Replace(taller, "a young healer", "an old healer", 1))
-	doc = step("views=skipped model=skipped scene=skipped turntable=skipped")
+	write(strings.Replace(testCharacter, "a young healer", "an old healer", 1))
+	doc = step("views=skipped model=skipped mesh=skipped scene=skipped turntable=skipped review=skipped")
 	if len(doc.Warnings) != 1 || !strings.Contains(doc.Warnings[0], "not drawn from this character's current prompt") {
 		t.Errorf("warnings %v", doc.Warnings)
 	}
@@ -547,7 +554,7 @@ func TestCharacterPlansAnMP4WithFFmpeg(t *testing.T) {
 	if code := r.runJSON(&plan, "character", "healer.character.yaml", "-dry-run"); code != ExitOK {
 		t.Fatalf("exit %d: %+v", code, plan)
 	}
-	tt := plan.Steps[len(plan.Steps)-1]
+	tt := plan.Steps[slices.IndexFunc(plan.Steps, func(s characterStep) bool { return s.Name == stepTurntable })]
 	if tt.Name != stepTurntable || len(tt.Outputs) == 0 || filepath.Base(tt.Outputs[0]) != "anim.mp4" || tt.Note != "" {
 		t.Errorf("turntable step %+v", tt)
 	}
@@ -557,7 +564,7 @@ func TestCharacterPlansAnMP4WithFFmpeg(t *testing.T) {
 		}
 	}
 	var gif characterResult
-	if r.runJSON(&gif, "character", "healer.character.yaml", "-dry-run", "-mp4=false"); filepath.Base(gif.Steps[len(gif.Steps)-1].Outputs[0]) != "anim.gif" {
+	if r.runJSON(&gif, "character", "healer.character.yaml", "-dry-run", "-mp4=false", "-until", stepTurntable); filepath.Base(gif.Steps[len(gif.Steps)-1].Outputs[0]) != "anim.gif" {
 		t.Errorf("-mp4=false plans %+v", gif.Steps[len(gif.Steps)-1])
 	}
 }

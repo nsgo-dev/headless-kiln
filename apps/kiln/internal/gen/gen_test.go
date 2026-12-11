@@ -734,3 +734,50 @@ func TestDryRunReadsNoKey(t *testing.T) {
 		t.Error("ImageRequestKey differs from the key Image uses")
 	}
 }
+
+// TestCharacterSourceAndGame resolves source paths against the character file, which then needs no description, takes its views from source.views, fills the game defaults, lets [] turn a step's list off and points each bad setting at its line.
+func TestCharacterSourceAndGame(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"mv.glb", "front.png", "back.png"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := filepath.Join(dir, "healer.character.yaml")
+	c, ds := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\ngame:\n  clips: []\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	if !c.Local() || c.Source.Mesh != filepath.Join(dir, "mv.glb") || c.Source.Views.Back != filepath.Join(dir, "back.png") {
+		t.Errorf("source = %+v", c.Source)
+	}
+	if strings.Join(c.Views, ",") != "front,back" {
+		t.Errorf("views = %v, want the source's", c.Views)
+	}
+	g := c.Game
+	if g.Tris != DefaultGameTris || g.Texture != DefaultGameTexture || g.Look != DefaultGameLook || len(g.LODs) != 3 || strings.Join(g.Chains, ",") != "hair,skirt" || strings.Join(g.Expressions, ",") != "visemes,arkit" || strings.Join(g.Export, ",") != "glb,vrm,usd" || !g.Rigged() || !g.ProjectViews() {
+		t.Errorf("game defaults = %+v", g)
+	}
+	if g.Clips == nil || len(g.Clips) != 0 {
+		t.Errorf("clips: [] = %v, want none", g.Clips)
+	}
+	for _, tc := range []struct{ src, field string }{
+		{"version: 1\nname: A\nsource: {mesh: missing.glb}\n", "source.mesh"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {back: back.png}\n", "source.views"},
+		{"version: 1\nname: A\n", "description"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {lods: [1, 0.5, 0.7]}\n", "game.lods"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {texture: 1000}\n", "game.texture"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {tris: 10}\n", "game.tris"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {clips: [walk, dance]}\n", "game.clips"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {chains: [tail]}\n", "game.chains"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {expressions: [visemes, visemes]}\n", "game.expressions"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {export: [fbx]}\n", "game.export"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {look: noir}\n", "game.look"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {authors: [Mira, \" \"]}\n", "game.authors"},
+	} {
+		_, ds := ParseCharacter(file, []byte(tc.src))
+		if len(ds) != 1 || ds[0].Field != tc.field || ds[0].Line == 0 {
+			t.Errorf("%q: %+v, want one finding on %s with its line", tc.src, ds, tc.field)
+		}
+	}
+}

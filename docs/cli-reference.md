@@ -528,7 +528,7 @@ kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.charac
 
 ## kiln character
 
-Turn a \*.character.yaml into a game character: generate its turnaround and 3D model, optionally rig it, import it into a scene and render a turntable, skipping each step whose output is current.
+Turn a \*.character.yaml into a game character: generate its turnaround and 3D model or take existing ones, then decimate, texture, give a toon look, rig, add expressions and clips, export glb, vrm and a USD-ready glb, and render a turntable and review sheets, skipping each step whose output is current.
 
 ```sh
 kiln character [flags] <file.character.yaml>
@@ -545,9 +545,9 @@ kiln character [flags] <file.character.yaml>
 | `-o dir` |  | output dir (default out/\<name>) |
 | `-poll duration` | `10s` | how often to poll the model job (duration) |
 | `-regenerate` |  | redo every step and pay again for the views and the model, ignoring the cache |
-| `-rig` |  | auto-rig the model with kiln rig before importing it |
-| `-size WxH` | `540x720` | turntable frame size WxH |
+| `-size WxH` | `540x720` | turntable and review frame size WxH |
 | `-timeout duration` | `1h0m0s` | give up after this duration; a rerun resumes a submitted model job |
+| `-until step` |  | stop after the step named: views, model, mesh, texture, toon, rig, expressions, clips, export, scene, turntable, review |
 | `-view type=url` |  | extra view type=url for the model step, as kiln gen model -view; repeatable |
 | `-views views` |  | comma-separated views to draw, overriding the character's views |
 
@@ -593,12 +593,14 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-free-seams` |  | decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface |
 | `-ground` |  | shift world-space geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lod-shapes N` |  | keep morph targets on the N finest levels of -lods only, so a face's expressions, which only show up close, do not multiply the file by the level count (0 keeps them on every level) |
 | `-lods levels` |  | comma-separated levels of a LOD chain, finest first, each a triangle ratio in (0, 1\] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as \<node>\_LOD\<n> nodes sharing one copy of the textures, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-min-island share` | `0.01` | with -cleanup islands, the share of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island |
 | `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map |
 | `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out |
+| `-normalize-height metres` |  | uniformly scale geometry so its height (Y extent) equals metres, however wide its arms or props reach (excludes -normalize-size) |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |

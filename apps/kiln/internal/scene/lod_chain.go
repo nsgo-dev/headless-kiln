@@ -224,3 +224,21 @@ func uniqueKey(m map[string]*scene3d.Node, key string) string {
 		}
 	}
 }
+
+// DropLODMorphs takes the morph targets off the drawables among siblings, as AddLODSiblings added them, that draw level keep or coarser, so only the keep finest levels carry the face's shapes. The siblings share no parts with their finest level, so that level keeps its targets.
+func DropLODMorphs(siblings []*scenemodel.Drawable, keep int) error {
+	for _, d := range siblings {
+		if d == nil || d.Node == nil || len(d.MorphTargetNames()) == 0 {
+			continue
+		}
+		if _, level, ok := gltf.ParseLODNodeName(d.Node.Name); !ok || level < keep {
+			continue
+		}
+		for pi := range d.Parts {
+			if err := d.SetMorphTargets(pi, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

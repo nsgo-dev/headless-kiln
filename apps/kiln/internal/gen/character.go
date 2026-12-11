@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -16,8 +18,10 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/loaderr"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // CharacterVersion is the *.character.yaml version kiln reads.
@@ -31,21 +35,89 @@ var DefaultViews = []string{"front", "back", "left", "right"}
 
 // Character is a *.character.yaml file: who to draw, turned into the prompts of kiln gen turnaround and kiln character.
 type Character struct {
-	Version     int            `yaml:"version"`
-	Name        string         `yaml:"name"`
-	Description string         `yaml:"description"`
-	Style       string         `yaml:"style"`
-	Height      float64        `yaml:"height"`
-	Palette     []string       `yaml:"palette"`
-	Hair        string         `yaml:"hair"`
-	Outfit      []string       `yaml:"outfit"`
-	Props       []string       `yaml:"props"`
-	Avoid       []string       `yaml:"avoid"`
-	Views       []string       `yaml:"views"`
-	Pose        string         `yaml:"pose"`
-	Image       CharacterImage `yaml:"image"`
-	Mesh        CharacterMesh  `yaml:"mesh"`
+	Version     int             `yaml:"version"`
+	Name        string          `yaml:"name"`
+	Description string          `yaml:"description"`
+	Style       string          `yaml:"style"`
+	Height      float64         `yaml:"height"`
+	Palette     []string        `yaml:"palette"`
+	Hair        string          `yaml:"hair"`
+	Outfit      []string        `yaml:"outfit"`
+	Props       []string        `yaml:"props"`
+	Avoid       []string        `yaml:"avoid"`
+	Views       []string        `yaml:"views"`
+	Pose        string          `yaml:"pose"`
+	Image       CharacterImage  `yaml:"image"`
+	Mesh        CharacterMesh   `yaml:"mesh"`
+	Source      CharacterSource `yaml:"source"`
+	Game        CharacterGame   `yaml:"game"`
 }
+
+// CharacterSource points at a model and concept images made elsewhere, such as an earlier Hunyuan job, so kiln character builds from them without generating anything. Paths are relative to the character file; ParseCharacter resolves them.
+type CharacterSource struct {
+	Mesh  string             `yaml:"mesh"`
+	Views CharacterViewFiles `yaml:"views"`
+}
+
+// CharacterViewFiles are concept images by view.
+type CharacterViewFiles struct {
+	Front      string `yaml:"front"`
+	Back       string `yaml:"back"`
+	Left       string `yaml:"left"`
+	Right      string `yaml:"right"`
+	LeftFront  string `yaml:"left_front"`
+	RightFront string `yaml:"right_front"`
+}
+
+// Files returns the views given, keyed by view name, and their names in CharacterViews order.
+func (v *CharacterViewFiles) Files() (map[string]*string, []string) {
+	all := map[string]*string{"front": &v.Front, "back": &v.Back, "left": &v.Left, "right": &v.Right, "left_front": &v.LeftFront, "right_front": &v.RightFront}
+	m := map[string]*string{}
+	var names []string
+	for _, n := range CharacterViews {
+		if *all[n] != "" {
+			m[n] = all[n]
+			names = append(names, n)
+		}
+	}
+	return m, names
+}
+
+// Local reports whether the character's model comes from source.mesh, so no step calls a provider.
+func (c *Character) Local() bool { return c.Source.Mesh != "" }
+
+// CharacterGame sets how kiln character turns the model into a game asset. A list left out takes its default; an empty list ([]) turns its step off.
+type CharacterGame struct {
+	Tris        int       `yaml:"tris"`
+	LODs        []float64 `yaml:"lods"`
+	Texture     int       `yaml:"texture"`
+	Project     *bool     `yaml:"project"`
+	Rig         *bool     `yaml:"rig"`
+	Chains      []string  `yaml:"chains"`
+	Expressions []string  `yaml:"expressions"`
+	Look        string    `yaml:"look"`
+	Clips       []string  `yaml:"clips"`
+	Export      []string  `yaml:"export"`
+	// Authors go into the .vrm's meta, which VRM requires to name at least one.
+	Authors []string `yaml:"authors"`
+}
+
+// Game defaults: a commercial anime hero's budget, a three-level LOD chain, a 2K atlas and every rig, face, clip and export kiln makes.
+var (
+	DefaultGameLODs        = []float64{1, 0.5, 0.25}
+	DefaultGameClips       = []string{"idle", "walk", "run", "attack", "jump"}
+	DefaultGameExpressions = []string{"visemes", "arkit"}
+	GameClips              = []string{"idle", "walk", "run", "attack", "jump"}
+	GameExports            = []string{"glb", "vrm", "usd"}
+	GameLooks              = []string{"toon", "pbr"}
+)
+
+// Game defaults that are numbers.
+const (
+	DefaultGameTris    = 40000
+	DefaultGameTexture = 2048
+	DefaultGameLook    = "toon"
+)
 
 // CharacterImage picks the image model and its settings.
 type CharacterImage struct {
@@ -108,8 +180,9 @@ func ParseCharacter(file string, data []byte) (*Character, []diag.Diagnostic) {
 	if strings.TrimSpace(c.Name) == "" {
 		bad("name", "name the character", "the character has no name")
 	}
-	if strings.TrimSpace(c.Description) == "" {
-		bad("description", "describe the character in a sentence or two", "the character has no description")
+	// A character built from source.mesh sends no prompt, so it needs no description.
+	if strings.TrimSpace(c.Description) == "" && c.Source.Mesh == "" {
+		bad("description", "describe the character in a sentence or two, or point source.mesh at a model", "the character has no description")
 	}
 	if c.Height == 0 {
 		c.Height = DefaultHeight
@@ -158,12 +231,116 @@ func ParseCharacter(file string, data []byte) (*Character, []diag.Diagnostic) {
 	if c.Mesh.Faces != 0 && (c.Mesh.Faces < 3000 || c.Mesh.Faces > 1500000) {
 		bad("mesh.faces", "give 3000-1500000, or leave it out for 100000", "faces %d is outside 3000-1500000", c.Mesh.Faces)
 	}
+	parseSource(&c, file, bad)
+	parseGame(&c, bad)
 	if len(ds) > 0 {
 		diag.Sort(ds)
 		return nil, ds
 	}
 	return &c, nil
 }
+
+// parseSource resolves source paths against the character file's directory and checks that they exist; given views replace the views to draw.
+func parseSource(c *Character, file string, bad func(field, fix, format string, args ...any)) {
+	dir := filepath.Dir(file)
+	resolve := func(field string, p *string) {
+		if *p == "" {
+			return
+		}
+		if !filepath.IsAbs(*p) {
+			*p = filepath.Join(dir, filepath.FromSlash(*p))
+		}
+		if st, err := os.Stat(*p); err != nil || st.IsDir() {
+			bad(field, "give a file path relative to the character file", "%s is not a file", *p)
+		}
+	}
+	resolve("source.mesh", &c.Source.Mesh)
+	files, names := c.Source.Views.Files()
+	for _, n := range names {
+		resolve("source.views."+n, files[n])
+	}
+	if len(names) == 0 {
+		return
+	}
+	if files["front"] == nil {
+		bad("source.views", "add a front image: the model and the projection start from it", "source.views has no front")
+	}
+	c.Views = names
+}
+
+// parseGame fills the game settings' defaults and checks them.
+func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
+	g := &c.Game
+	if g.Tris == 0 {
+		g.Tris = DefaultGameTris
+	}
+	if g.Tris < 1000 || g.Tris > 1000000 {
+		bad("game.tris", "give 1000-1000000 triangles", "tris %d is outside 1000-1000000", g.Tris)
+	}
+	if g.LODs == nil {
+		g.LODs = slices.Clone(DefaultGameLODs)
+	}
+	for i, r := range g.LODs {
+		if r <= 0 || r > 1 || (i > 0 && r >= g.LODs[i-1]) {
+			bad("game.lods", "give decreasing ratios in (0, 1], such as [1, 0.5, 0.25]", "lods %v are not decreasing ratios in (0, 1]", g.LODs)
+			break
+		}
+	}
+	if g.Texture == 0 {
+		g.Texture = DefaultGameTexture
+	}
+	if g.Texture < 256 || g.Texture > 4096 || g.Texture&(g.Texture-1) != 0 {
+		bad("game.texture", "give a power of two from 256 to 4096", "texture %d is not a power of two from 256 to 4096", g.Texture)
+	}
+	if g.Chains == nil {
+		g.Chains = slices.Clone(autorig.ChainKinds)
+	}
+	checkWords(bad, "game.chains", g.Chains, autorig.ChainKinds)
+	if g.Expressions == nil {
+		g.Expressions = slices.Clone(DefaultGameExpressions)
+	}
+	checkWords(bad, "game.expressions", g.Expressions, scene.FaceShapeSets)
+	if g.Look == "" {
+		g.Look = DefaultGameLook
+	}
+	if !slices.Contains(GameLooks, g.Look) {
+		bad("game.look", "use "+strings.Join(GameLooks, " or "), "unknown look %q", g.Look)
+	}
+	if g.Clips == nil {
+		g.Clips = slices.Clone(DefaultGameClips)
+	}
+	checkWords(bad, "game.clips", g.Clips, GameClips)
+	if g.Export == nil {
+		g.Export = slices.Clone(GameExports)
+	}
+	checkWords(bad, "game.export", g.Export, GameExports)
+	for _, au := range g.Authors {
+		if strings.TrimSpace(au) == "" {
+			bad("game.authors", "name each author, or leave game.authors out", "game.authors lists an empty author")
+			break
+		}
+	}
+}
+
+// checkWords checks that a list holds known words, each once.
+func checkWords(bad func(field, fix, format string, args ...any), field string, words, known []string) {
+	seen := map[string]bool{}
+	for _, w := range words {
+		switch {
+		case !slices.Contains(known, w):
+			bad(field, "use "+strings.Join(known, ", "), "unknown %s %q", strings.TrimPrefix(field, "game."), w)
+		case seen[w]:
+			bad(field, "list each once", "%s %q is listed twice", strings.TrimPrefix(field, "game."), w)
+		}
+		seen[w] = true
+	}
+}
+
+// Rigged reports whether the rig step runs; the expressions, clips and VRM need it.
+func (g *CharacterGame) Rigged() bool { return g.Rig == nil || *g.Rig }
+
+// ProjectViews reports whether the texture step paints the concept views onto the model.
+func (g *CharacterGame) ProjectViews() bool { return g.Project == nil || *g.Project }
 
 // Subject is the character's description as the prompts state it.
 func (c *Character) Subject() string {
@@ -239,23 +416,35 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			return strings.TrimPrefix(n, "Character")
 		},
 		Notes: map[string]formspec.Note{
-			"Character.version":      {Required: true, Doc: "1"},
-			"Character.name":         {Required: true},
-			"Character.description":  {Required: true, Doc: "who they are and what they look like"},
-			"Character.style":        {Doc: "art style, such as anime game character, cel shaded"},
-			"Character.height":       {Default: "1.6", Unit: "m", Doc: "standing height; kiln character scales the model to it"},
-			"Character.palette":      {Type: words, Doc: "#rrggbb or colour words"},
-			"Character.outfit":       {Type: words, Doc: "garment layers"},
-			"Character.props":        {Type: words},
-			"Character.avoid":        {Type: words, Doc: "what no view may show"},
-			"Character.views":        {Type: formspec.List(formspec.Enum(CharacterViews...)), Default: "[front,back,left,right]", Doc: "front is generated, the others edited from it"},
-			"Character.pose":         {Default: "a", Enum: []string{"a", "t"}},
-			"CharacterImage.model":   {Default: "gpt-image-2"},
-			"CharacterImage.size":    {Default: DefaultImageSize, Doc: "WxH or auto"},
-			"CharacterImage.quality": {Default: DefaultQuality, Doc: "low, medium, high or auto"},
-			"CharacterMesh.model":    {Default: "hy-3d-3.1", Enum: HunyuanModels},
-			"CharacterMesh.faces":    {Doc: "3000-1500000; 100000 when absent, the provider's default for hy-3d-express"},
-			"CharacterMesh.pbr":      {Default: "true", Doc: "PBR materials"},
+			"Character.version":         {Required: true, Doc: "1"},
+			"Character.name":            {Required: true},
+			"Character.description":     {Required: true, Doc: "who they are and what they look like"},
+			"Character.style":           {Doc: "art style, such as anime game character, cel shaded"},
+			"Character.height":          {Default: "1.6", Unit: "m", Doc: "standing height; kiln character scales the model to it"},
+			"Character.palette":         {Type: words, Doc: "#rrggbb or colour words"},
+			"Character.outfit":          {Type: words, Doc: "garment layers"},
+			"Character.props":           {Type: words},
+			"Character.avoid":           {Type: words, Doc: "what no view may show"},
+			"Character.views":           {Type: formspec.List(formspec.Enum(CharacterViews...)), Default: "[front,back,left,right]", Doc: "front is generated, the others edited from it"},
+			"Character.pose":            {Default: "a", Enum: []string{"a", "t"}},
+			"CharacterImage.model":      {Default: "gpt-image-2"},
+			"CharacterImage.size":       {Default: DefaultImageSize, Doc: "WxH or auto"},
+			"CharacterImage.quality":    {Default: DefaultQuality, Doc: "low, medium, high or auto"},
+			"CharacterMesh.model":       {Default: "hy-3d-3.1", Enum: HunyuanModels},
+			"CharacterMesh.faces":       {Doc: "3000-1500000; 100000 when absent, the provider's default for hy-3d-express"},
+			"CharacterMesh.pbr":         {Default: "true", Doc: "PBR materials"},
+			"CharacterSource.mesh":      {Doc: "a model already generated, relative to this file; kiln character then calls no provider"},
+			"CharacterSource.views":     {Doc: "concept images by view, relative to this file; they replace views and are painted onto the model"},
+			"CharacterGame.tris":        {Default: strconv.Itoa(DefaultGameTris), Doc: "triangle budget of the full-detail mesh, 1000-1000000"},
+			"CharacterGame.lods":        {Type: formspec.List(formspec.Num()), Default: "[1,0.5,0.25]", Doc: "decreasing triangle ratios of the exported LOD chain; [] exports one level"},
+			"CharacterGame.texture":     {Default: strconv.Itoa(DefaultGameTexture), Unit: "px", Doc: "atlas size the views are painted into, a power of two"},
+			"CharacterGame.project":     {Default: "true", Doc: "paint the views onto the model, replacing its generated colours"},
+			"CharacterGame.rig":         {Default: "true", Doc: "rig a humanoid; off for props and creatures, which then get no expressions, clips or VRM"},
+			"CharacterGame.chains":      {Type: words, Default: "[hair,skirt]", Doc: "secondary bone chains kiln rig adds; [] adds none"},
+			"CharacterGame.expressions": {Type: words, Default: "[visemes,arkit]", Doc: "face shape sets; [] adds none"},
+			"CharacterGame.look":        {Default: DefaultGameLook, Enum: GameLooks},
+			"CharacterGame.clips":       {Type: formspec.List(formspec.Enum(GameClips...)), Default: "[idle,walk,run,attack,jump]", Doc: "motions written into the rig; [] writes none"},
+			"CharacterGame.export":      {Type: formspec.List(formspec.Enum(GameExports...)), Default: "[glb,vrm,usd]", Doc: "deliverables in export/: glb with LODs, vrm, and usd, a glTF for Apple's USDZ converter"},
 		},
 	})
 	if err != nil {
