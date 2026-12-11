@@ -2,6 +2,8 @@ package scene
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -106,11 +108,25 @@ func TestDropBlankLODSiblings(t *testing.T) {
 	add("decals_LOD1", flat)
 	add("body_LOD1", solid)
 	shaped := add("lids_LOD1", flat)
-	if err := shaped.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "blink", Positions: []math3d.Vec3{{}, {}, {Y: 1}}}}); err != nil {
+	if err := shaped.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "happy", Positions: []math3d.Vec3{{}, {}, {Y: 1}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if tris, verts, blank := BlankDrawable(shaped, true); !blank || tris != 1 || verts != 3 {
 		t.Errorf("lids without their shapes: blank %v, %d triangles, %d vertices", blank, tris, verts)
+	}
+	// A blink, which every level keeps, or face decals, which keep every shape, can still open the level.
+	blinking := &scenemodel.Drawable{Node: scene3d.NewNode("eyes_LOD1"), Parts: []scenemodel.Part{{Mesh: flat}}}
+	if err := blinking.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "blink", Positions: []math3d.Vec3{{}, {}, {Y: 1}}}}); err != nil {
+		t.Fatal(err)
+	}
+	decals := &scenemodel.Drawable{Node: scene3d.NewNode("FaceDecals2_LOD1"), Parts: []scenemodel.Part{{Mesh: flat}}}
+	if err := decals.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "happy", Positions: []math3d.Vec3{{}, {}, {Y: 1}}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []*scenemodel.Drawable{blinking, decals} {
+		if _, _, blank := BlankDrawable(d, true); blank {
+			t.Errorf("%s is blank without the shapes it keeps", d.Node.Name)
+		}
 	}
 	dropped := DropBlankLODSiblings(b, 1)
 	if !slices.Equal(dropped, []string{"decals_LOD1"}) {
@@ -150,5 +166,114 @@ func TestImageName(t *testing.T) {
 		if got := imageName(in); got != want {
 			t.Errorf("imageName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// TestWriteGLBMSFTLODFaceDecals makes the face decals beside the first drawable node children of its levels, level by level, with no MSFT_lod of their own, so they switch with the body; decals beside a body level that moves its children keep a chain of their own.
+func TestWriteGLBMSFTLODFaceDecals(t *testing.T) {
+	type node struct {
+		Name       string `json:"name"`
+		Children   []int  `json:"children"`
+		Extensions struct {
+			LOD *struct {
+				IDs []int `json:"ids"`
+			} `json:"MSFT_lod"`
+		} `json:"extensions"`
+	}
+	write := func(js string) ([]int, []node, GLBLODReport) {
+		t.Helper()
+		out, rep, err := WriteGLBMSFTLOD(toonTestGLB(t, js), []string{"body", "FaceDecals"}, 3, []float32{0.25, 0.1, 0})
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := glbJSON(t, out)
+		var scenes []struct {
+			Nodes []int `json:"nodes"`
+		}
+		var nodes []node
+		if err := json.Unmarshal(doc["scenes"], &scenes); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(doc["nodes"], &nodes); err != nil {
+			t.Fatal(err)
+		}
+		return scenes[0].Nodes, nodes, rep
+	}
+	const glb = `{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1,2,3,4,5]}],"nodes":[
+		{"name":"body","mesh":0%s},
+		{"name":"FaceDecals","mesh":0,"translation":[0,0.01,0]},
+		{"name":"body_LOD1","mesh":0%s},
+		{"name":"body_LOD2","mesh":0%s},
+		{"name":"FaceDecals_LOD1","mesh":0,"translation":[0,0.01,0]},
+		{"name":"FaceDecals_LOD2","mesh":0,"translation":[0,0.01,0]}],
+		"meshes":[{"primitives":[{"attributes":{}}]}]}`
+	plain := fmt.Sprintf(glb, `,"scale":[1,1,1]`, "", "")
+	roots, nodes, rep := write(plain)
+	if !slices.Equal(roots, []int{0}) {
+		t.Errorf("scene nodes %v, want the body alone", roots)
+	}
+	if !slices.Equal(nodes[0].Children, []int{1}) || !slices.Equal(nodes[2].Children, []int{4}) || !slices.Equal(nodes[3].Children, []int{5}) {
+		t.Errorf("children %v, %v, %v; want each level of the decals under the same level of the body", nodes[0].Children, nodes[2].Children, nodes[3].Children)
+	}
+	if nodes[0].Extensions.LOD == nil || !slices.Equal(nodes[0].Extensions.LOD.IDs, []int{2, 3}) || nodes[1].Extensions.LOD != nil {
+		t.Errorf("body MSFT_lod %+v, decals %+v; want the body's chain alone", nodes[0].Extensions.LOD, nodes[1].Extensions.LOD)
+	}
+	if len(rep.Chains) != 2 || rep.FirstChain() == nil || rep.FirstChain().Node != "body" || rep.Chains[1].Under != "body" || !slices.Equal(rep.Chains[1].Levels, []string{"FaceDecals_LOD1", "FaceDecals_LOD2"}) {
+		t.Errorf("chains %+v", rep.Chains)
+	}
+	// A body level that moves its children would move the decals.
+	_, nodes, rep = write(fmt.Sprintf(glb, "", `,"translation":[1,0,0]`, ""))
+	if len(rep.Chains) != 2 || rep.Chains[1].Under != "" || nodes[1].Extensions.LOD == nil || len(nodes[0].Children) != 0 {
+		t.Errorf("under a moved level: chains %+v, decals MSFT_lod %+v, body children %v; want a chain of the decals' own", rep.Chains, nodes[1].Extensions.LOD, nodes[0].Children)
+	}
+}
+
+// TestDropLODMorphs leaves a coarser level the blinks and the mouth's shapes, zeroing the others so every part lists the same targets; face decals keep every shape, a drawable with none of those loses its targets, and levels finer than keep are left alone.
+func TestDropLODMorphs(t *testing.T) {
+	tri := render3d.Mesh{Positions: []math3d.Vec3{{X: 0}, {X: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2}}
+	moved := []math3d.Vec3{{}, {}, {Y: 1}}
+	shaped := func(name string, parts int, shapes ...string) *scenemodel.Drawable {
+		d := &scenemodel.Drawable{Node: scene3d.NewNode(name)}
+		for range parts {
+			d.Parts = append(d.Parts, scenemodel.Part{Mesh: tri})
+		}
+		for pi := range d.Parts {
+			var ts []scenemodel.MorphTarget
+			for _, s := range shapes {
+				ts = append(ts, scenemodel.MorphTarget{Name: s, Positions: slices.Clone(moved)})
+			}
+			if err := d.SetMorphTargets(pi, ts); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return d
+	}
+	body := shaped("body_LOD1", 2, "blink", "happy", "viseme_aa")
+	decals := shaped("FaceDecals_LOD1", 1, "happy")
+	brows := shaped("brows_LOD1", 1, "browInnerUp")
+	fine := shaped("brows_LOD0", 1, "browInnerUp")
+	if err := DropLODMorphs([]*scenemodel.Drawable{body, decals, brows, fine}, 1); err != nil {
+		t.Fatal(err)
+	}
+	moves := func(d *scenemodel.Drawable, pi int) map[string]bool {
+		out := map[string]bool{}
+		for _, mt := range d.MorphTargets(pi) {
+			out[mt.Name] = slices.ContainsFunc(mt.Positions, func(p math3d.Vec3) bool { return p != (math3d.Vec3{}) })
+		}
+		return out
+	}
+	for pi := range body.Parts {
+		if got := moves(body, pi); !maps.Equal(got, map[string]bool{"blink": true, "happy": false, "viseme_aa": true}) {
+			t.Errorf("body part %d targets %v", pi, got)
+		}
+	}
+	if got := moves(decals, 0); !maps.Equal(got, map[string]bool{"happy": true}) {
+		t.Errorf("decals targets %v", got)
+	}
+	if len(brows.MorphTargetNames()) != 0 {
+		t.Errorf("brows keep %v", brows.MorphTargetNames())
+	}
+	if got := moves(fine, 0); !maps.Equal(got, map[string]bool{"browInnerUp": true}) {
+		t.Errorf("the finest level's targets %v", got)
 	}
 }

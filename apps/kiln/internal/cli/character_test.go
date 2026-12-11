@@ -29,7 +29,7 @@ game:
   export: [glb, usd]
 `
 
-// TestCharacterFromSource runs every local step on a model and views that are already on disk: it sends no request and reads no key, scales the model to the height before rigging, so the rig and the clips are in metres, writes the glb with a LOD chain whose coarser level carries no face shapes and a USD-ready glb, renders the review, and on a rerun redoes only the steps downstream of what changed.
+// TestCharacterFromSource runs every local step on a model and views that are already on disk: it sends no request and reads no key, scales the model to the height before rigging, so the rig and the clips are in metres, writes the glb with a LOD chain whose coarser level keeps the mouth shapes and a USD-ready glb, renders the review, and on a rerun redoes only the steps downstream of what changed.
 func TestCharacterFromSource(t *testing.T) {
 	r := newGenRig(t)
 	human, err := filepath.Abs(rigHuman)
@@ -96,8 +96,9 @@ func TestCharacterFromSource(t *testing.T) {
 	if data, err := os.ReadFile(filepath.Join(dir, "turntable", "manifest.json")); err != nil || json.Unmarshal(data, &turn) != nil || turn.SS != 2 || turn.MSAA != 4 {
 		t.Errorf("turntable manifest %+v, want ss 2 and msaa 4: %v", turn, err)
 	}
-	if with, all := glbMorphMeshes(t, filepath.Join(dir, "export/tide-healer.glb")); with == 0 || with >= all {
-		t.Errorf("%d of %d meshes carry morph targets; want the finest level only", with, all)
+	// The visemes show as far as the face does, so the coarser level keeps them too.
+	if with, all := glbMorphMeshes(t, filepath.Join(dir, "export/tide-healer.glb")); with == 0 || with != all {
+		t.Errorf("%d of %d meshes carry morph targets; want every level", with, all)
 	}
 	r.noKey(".")
 	if r.count("") != 0 {

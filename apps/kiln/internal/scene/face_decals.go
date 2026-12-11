@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -957,6 +958,16 @@ func (d *decal) texture() (*image.NRGBA, []math3d.Vec2) {
 
 // faceDecalsName names the decal mesh's node and material.
 const faceDecalsName = "FaceDecals"
+
+// isFaceDecalsName reports whether name is one addDecals gives a decal mesh's node: faceDecalsName, with a number when another node had it.
+func isFaceDecalsName(name string) bool {
+	n, ok := strings.CutPrefix(name, faceDecalsName)
+	if !ok {
+		return false
+	}
+	_, err := strconv.Atoi(n)
+	return n == "" || err == nil && n[0] != '+' && n[0] != '-'
+}
 
 // addDecals adds decal d, its lids, lash lines and mouth opening folded away at rest, to b as a drawable of its own, skinned whole to the Head joint when the face is skinned, blended over the face in the face's own toon look when it has one, and returns its part.
 func (f *paintedFace) addDecals(b *scenemodel.Built, d *decal) (*scenemodel.Part, error) {

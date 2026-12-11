@@ -164,7 +164,7 @@ func lodThresholds(path string, levels int) ([]float32, error) {
 	return lodScreenRatios(levels), nil
 }
 
-// writeLODSidecar sets model.lods in the import sidecar beside the .glb at path to thresholds, one entry per level, and names the nodes of chain, which NSGo Game reads instead of MSFT_lod, as the geometry of the coarser levels. NSGo Game applies named levels to the first drawable node of the file only, so chain is that node's or nil, which leaves the file's levels to MSFT_lod importers. It returns the sidecar's path.
+// writeLODSidecar sets model.lods in the import sidecar beside the .glb at path to thresholds, one entry per level, and names the nodes of chain, which NSGo Game reads instead of MSFT_lod, as the geometry of the coarser levels. NSGo Game applies named levels to the first drawable node of the file only (https://github.com/nsgo-dev/nsgo-game/issues/3918), so chain is that node's or nil, which leaves the file's levels to MSFT_lod importers. It returns the sidecar's path.
 func writeLODSidecar(path string, thresholds []float32, chain *scene.GLBLODChain) (string, error) {
 	return importsidecar.Update(path, func(f *importsettings.File) {
 		if f.Model == nil {
@@ -298,7 +298,7 @@ const (
 )
 
 // lodLayoutUsage is the help of -lod-layout, shared by kiln mesh and kiln bakemaps.
-const lodLayoutUsage = "`layout` of a .glb -lods chain: msft lists each node's coarser levels as MSFT_lod alternates the scene does not draw, which NSGo Game, reading the import sidecar instead, switches for the file's first drawable node only; siblings keeps each level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft unless that leaves NSGo Game drawing a node's real coarser levels at its finest level, and siblings then"
+const lodLayoutUsage = "`layout` of a .glb -lods chain: msft lists each node's coarser levels as MSFT_lod alternates the scene does not draw, which NSGo Game, reading the import sidecar instead, switches for the file's first drawable node only; siblings keeps each level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft unless that leaves NSGo Game drawing a node's real coarser levels at its finest level, and siblings then; face decals switch with the body they lie on under msft, and NSGo Game draws their finest level"
 
 // parseLODLayout checks a -lod-layout value.
 func parseLODLayout(s string) error {
@@ -309,7 +309,7 @@ func parseLODLayout(s string) error {
 	return usagef("-lod-layout must be auto, msft or siblings, got %q", s)
 }
 
-// layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels AddLODSiblings added beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds, the MSFT_lod chains it wrote and its diagnostics. auto picks msft when NSGo Game, which switches the levels of the file's first drawable node only under it, loses nothing that draws: every other node's coarser levels draw nothing, as face decals whose expressions -lod-shapes removed. Otherwise it keeps the siblings, which NSGo Game pairs on every node, and says so.
+// layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels AddLODSiblings added beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds, the MSFT_lod chains it wrote and its diagnostics. auto picks msft when NSGo Game, which switches the levels of the file's first drawable node only under it (https://github.com/nsgo-dev/nsgo-game/issues/3918), loses nothing it should switch: every other node's coarser levels draw nothing, or they are face decals that WriteGLBMSFTLOD made children of that node's levels, whose finest level NSGo Game draws over every level of the body, a few thousand triangles that keep its expressions at any distance. Otherwise it keeps the siblings, which NSGo Game pairs on every node, and says so.
 func layoutLODChain(path string, data []byte, bases []string, levels int, layout string) ([]byte, []float32, scene.GLBLODReport, []diag.Diagnostic, error) {
 	none := scene.GLBLODReport{First: -1}
 	thresholds, err := lodThresholds(path, levels)
@@ -357,11 +357,11 @@ func layoutLODChain(path string, data []byte, bases []string, levels int, layout
 	return msft, thresholds, rep, ds, nil
 }
 
-// lodFirstNodeOnly returns the chains of rep whose coarser levels NSGo Game does not switch: all but the first drawable node's, and that one's too when it draws nothing at some level, which the import sidecar cannot name.
+// lodFirstNodeOnly returns the chains of rep whose coarser levels NSGo Game does not switch: all but the first drawable node's, and that one's too when it draws nothing at some level, which the import sidecar cannot name. Face decals under the first node's levels are left out: their finest level over every level of the body is the fallback WriteGLBMSFTLOD chose for them.
 func lodFirstNodeOnly(rep scene.GLBLODReport) []scene.GLBLODChain {
 	var out []scene.GLBLODChain
 	for i, c := range rep.Chains {
-		if i == rep.First && c.Dropped == 0 {
+		if i == rep.First && c.Dropped == 0 || c.Under != "" {
 			continue
 		}
 		out = append(out, c)
