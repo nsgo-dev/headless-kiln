@@ -1155,7 +1155,7 @@ primitives:
 
 ### Character detail
 
-Hair, collars and frills need hundreds of thin, slightly different parts. Strands, panels, gathers and jitter author them in a few lines, and material keys make them read as cloth and hair. Here a bob of 24 strands in six clumps falls from three guides, a collar is cut from a flat outline and wrapped over the shoulders, and two gathered tiers of a half-transparent veil turn slightly apart:
+Hair, collars and frills need hundreds of thin, slightly different parts. Locks, strands, panels, gathers and trims author them in a few lines, and material keys make them read as cloth and hair. Here a bob of crescent locks is laid over the scalp, a band drapes round the neck with a rolled, striped edge, and two gathered tiers of a half-transparent veil turn slightly apart:
 
 <!-- kiln: tuft.sculpt.yaml -->
 ```yaml
@@ -1176,24 +1176,20 @@ primitives:
   - shape: tube
     group: hair
     material: hair
-    k: 0
+    section: crescent
+    edge: 0.4
     radius: [[0, 0.006], [1, 0.002]]
-    width: [[0, 0.012], [1, 0.002]]
+    width: [[0, 0.008], [0.5, 0.025], [1, 0.002]]
     gradient: [[0, '#4f88b8'], [1, '#c8ecf8']]
-    strands:
-      count: 24
-      clumps: 6
-      flyaway: [0.1, 0.02]
-      seed: 1
-      guides:
-        - [[0.06, 0.38, 0.03], [0.11, 0.3, 0.04], [0.12, 0.2, 0.03]]
-        - [[0, 0.4, -0.05], [0, 0.32, -0.12], [0, 0.2, -0.12]]
-        - [[-0.06, 0.38, 0.03], [-0.11, 0.3, 0.04], [-0.12, 0.2, 0.03]]
+    locks: {pos: [0, 0.3, 0], radii: [0.1, 0.1, 0.1], around: [0.8, 5.48], count: 10, length: [0.2, 0.24], lift: 0.005, flare: 0.15, flick: 0.02, sway: [0.01, 1], seed: 1}
   - shape: panel
     material: collar
     k: 0
-    thickness: 0.012
-    wrap: [[0.04, 0.2], [0.1, 0.17], [0.13, 0.12]]
+    thickness: 0.01
+    conform: 0.001
+    roll: 0.004
+    trim: {width: 0.006, inset: 0.012, color: '#ffffff'}
+    wrap: [[0.05, 0.2], [0.1, 0.17], [0.13, 0.12]]
     outline: [[-0.15, 0], [0.15, 0], [0.15, 0.09, 0.02], [-0.15, 0.09, 0.02]]
   - shape: tube
     material: veil
@@ -1201,6 +1197,7 @@ primitives:
     closed: true
     up: [0, 0, 1]
     gather: {count: 10, depth: 0.008, flare: 0.01}
+    trim: {width: 0.006, color: '#3a7fc0'}
     points:
       - {pos: [0, 0.08, 0.06], radius: 0.005, width: 0.02}
       - {pos: [0.06, 0.08, 0], radius: 0.005, width: 0.02}
@@ -1211,15 +1208,22 @@ primitives:
 
 | Key | Meaning |
 | --- | --- |
-| `strands` | On a tube, replaces its points with `count` (2 to 256) tubes interpolated across the sheet the `guides` (2 to 64 curves, root first) span, looping when `closed`. `clumps` gathers neighbours into that many clumps, whose tips `clump` (0.6) pulls to the clump's centre; `length` is each strand's seeded fraction of its guide's length; `flyaway: [fraction, m]` throws that fraction of strands off by up to m at the tip; `jitter` m offsets every strand, growing to the tip. The tube's `radius`, `width`, `twist` and `profile` run root to tip, and each strand is its own copy, `primitives[i]#j`. |
-| `gradient` | On a tube, `[[t, '#rrggbb'], ...]`: the colour along it from 0 at its first point to 1 at its end, blended linearly; a point's `color` sets one key instead. On strands, root to tip. |
+| `locks` | On a tube, replaces its points with `count` locks laid over the scalp ellipsoid `pos`, `radii`: each runs from near `crown` (the scalp's top) over the scalp `lift` m above it towards its azimuth, spread across `around` (radians about +Y from +Z), then hangs `flare` radians out from the vertical until it is its seeded `length` [min, max] m long. `sway: [m, waves]` swings it sideways in an S growing to the tip and `flick` m turns its last 40% out (in when negative). The tube's `radius`, `width` and `twist` run root to tip; write layers (crown, fringe, sides, back) as separate tubes over slightly different scalps. |
+| `section: crescent` | A stadium bent across its width so its edges curl `edge` times the half-width towards -`up`: a lock cupping the head, its tips rounded. Locks take the scalp's outward normal as `up`. |
+| `strands` | On a tube, replaces its points with `count` (2 to 256) tubes interpolated across the sheet the `guides` (2 to 64 curves, root first) span, looping when `closed`. `clumps` gathers neighbours into that many clumps, whose tips `clump` (0.6) pulls to the clump's centre; `length` is each strand's seeded fraction of its guide's length; `flyaway: [fraction, m]` throws that fraction of strands off by up to m at the tip; `jitter` m offsets every strand, growing to the tip. Each strand or lock is its own copy, `primitives[i]#j`. |
+| `gradient` | On a tube, `[[t, '#rrggbb'], ...]`: the colour along it from 0 at its first point to 1 at its end, blended linearly; a point's `color` sets one key instead. On strands and locks, root to tip. |
 | `bones` | On a tube, `[[t, bone], ...]`: the surface's weight moves smoothly from bone to bone along it, so a strand or a tail bends with a chain; a point's `bone` sets one key instead. Not on a mirrored tube. |
-| `gather` | On a ribbon tube, moves the ribbon along its normal by f^`falloff` · (`flare` + `depth` · sin(2π · `count` · t + `phase`)), f rising from 0 at the edge against cross(tangent, `up`) to 1 at the other: the waves die out at the gathered edge and open towards the free one, which `flare` turns out like a hem. A closed tube needs a whole `count`. The gathered distance is scaled down to stay smooth, so blends with it reach further than their `k`; give it `k: 0` or a separate surface. |
+| `gather` | On a ribbon tube, moves the ribbon along its normal by f^`falloff` · (`flare` + `depth` · sin(2π · `count` · t + `phase`)), f rising from 0 at the edge against cross(tangent, `up`) to 1 at the other: the waves die out at the gathered edge and open towards the free one, which `flare` turns out like a hem. A closed tube needs a whole `count`. The gathered distance is scaled down to stay smooth, so blends with it reach further than their `k`; give it `k: 0` or a separate surface. Few deep waves on tiers that widen down the skirt cascade; per-point `width`s that dip at the sides make a handkerchief hem. |
+| `trim` | On a ribbon tube or panel, colours the band `width` m wide starting `inset` m in from the edge: a tube's free edge (the gather's), or a panel's outline, as a hem band or a collar's stripes. |
 | `jitter` | In a repeat, `offset`, `rot`, `scale` and `length` (a tube or capsule's, from its first point or `a`) vary each copy by up to ± that much, hashed from the file's `seed`, the jitter's `seed` and the copy's index. |
-| `panel` | A shape: the `outline` polygon of `[u, v]` corners, or `[u, v, r]` to round one by r, `thickness` thick. Without `wrap` it lies in XY; with `wrap`, a list of `[r, y]` points, v runs down that meridian and u round the Y axis at its radius, from +Z, so a flat cut becomes a collar, sleeve or skirt panel; `aspect` below 1 flattens its depth. |
+| `panel` | A shape: the `outline` polygon of `[u, v]` corners, or `[u, v, r]` to round one by r, `thickness` thick. Without `wrap` it lies in XY; with `wrap`, a list of `[r, y]` points, v runs down that meridian and u round the Y axis at its radius, from +Z, so a flat cut becomes a collar, sleeve or skirt panel; `aspect` below 1 flattens its depth. An outline wider than the circumference closes into a seamless band. |
+| `conform` | On a panel, lays the sheet that many metres off the solid the primitives before it built, wherever that solid lies within 0.3 times the wrap's largest radius of it: the wrap only places the outline, and the collar, sash or cuff drapes over the body's own shape. Keep it under half the thickness, or give the panel a `k`, so the sheet sinks into the body instead of trapping slivers of air along its rim. |
+| `roll` | On a panel, rolls its rim outwards into a bead of that radius, a folded or piped edge. |
 
 - Material `alpha` below 1 writes a blended material, `doubleSided` draws both faces, `unlit` ignores lights, and `emissive` with `emissiveStrength` makes it glow; painting and baking keep the alpha. Toon shading, outlines and rim light are not exported to `.glb`, so a sculpt has no keys for them.
-- Give strands and frills `k: 0`, or a separate group, so they do not melt into each other, and a resolution that holds their thickness: two voxels at least.
+- Give locks, strands and frills `k: 0`, or a separate group, so they do not melt into each other, and a resolution that holds their thickness: two voxels at least. A separate group with `shells: member` keeps every lock its own shell, so overlapping locks stay distinct.
+- An anime head is a recipe rather than a shape: a cranium ellipsoid, a narrower jaw ellipsoid blended in front and below it, a small sphere for the pointed chin, cheek ellipsoids and a tiny nose ellipsoid, all with a small `k` so the face front stays flat. Paint the eyes onto it with layered `op: paint` ellipsoids (white, iris, a darker top and lighter bottom for the iris gradient, pupil, `unlit` highlights) under a thick paint tube for the upper lash line, and bake them with `-color-texture 4096` so their edges stay crisp. [`examples/sculpt/anime-figure.sculpt.yaml`](../apps/kiln/examples/sculpt/anime-figure.sculpt.yaml) builds a whole figure this way.
+- `kiln fit` varies a panel's `pos`, `rot`, `thickness`, `conform`, `roll`, `wrap[k][c]` and `outline[k][c]`, and a tube's `locks.pos`, `locks.radii`, `locks.length`, `locks.lift`, `locks.flare`, `locks.flick`, `locks.sway` and `gather.depth`; `-auto` suggests the locks' scalp, lift and lengths and the last point of a panel's wrap, so a skirt's flare and length and the hair's volume fit to concept views.
 
 ### Surface detail
 
