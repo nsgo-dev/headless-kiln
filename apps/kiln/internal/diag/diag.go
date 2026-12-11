@@ -96,12 +96,13 @@ const (
 	CodeRetargetDropped   = "retarget-dropped-channel"
 
 	// sweep over every frame
-	CodeIKUnreachable = "ik-unreachable"
-	CodeIKNearLimit   = "ik-near-limit"
-	CodeIKFlip        = "ik-flip"
-	CodeIKError       = "ik-error"
-	CodeLoopSeam      = "loop-seam"
-	CodeCycleSeam     = "cycle-seam"
+	CodeIKUnreachable   = "ik-unreachable"
+	CodeIKNearLimit     = "ik-near-limit"
+	CodeIKFlip          = "ik-flip"
+	CodeIKError         = "ik-error"
+	CodeLoopSeam        = "loop-seam"
+	CodeCycleSeam       = "cycle-seam"
+	CodeExtrapolateHeld = "extrapolate-held"
 	// per-frame spatial checks, opt-in through kiln check -anim-contacts
 	CodeAnimIntersect     = "anim-intersect"
 	CodeAnimBelowGround   = "anim-below-ground"

@@ -222,7 +222,10 @@ ior: 1.5
 	"animation": {
 		root:  "Animation",
 		title: "kiln animation: *.animation.yaml, NSGo Game keyframe clips a cutscene's animation track plays; check with kiln check <scene> -anim <cutscene>",
-		notes: []string{"Times and length s. Values are the scene's own transform fields (x, y, posZ, rotX..rotZ rad, scaleX..scaleZ) or 3D property paths (light.*, camera.*, material.*, morph.*). " + gameTypes + " Full descriptions: kiln schema animation."},
+		notes: []string{
+			"Times and length s. Values are the scene's own transform fields (x, y, posZ, rotX..rotZ rad, scaleX..scaleZ) or 3D property paths (light.*, camera.*, material.*, morph.*). " + gameTypes + " Full descriptions: kiln schema animation.",
+			"A track's extrapolate continues past its last key only up to length: a cutscene clip that plays the animation longer without loop holds the value at length, so set length to the time the clip plays and let the keys cover one cycle.",
+		},
 		example: `type: animation
 version: 1
 name: Spin

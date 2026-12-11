@@ -435,6 +435,42 @@ func TestSweepCycleSeam(t *testing.T) {
 	}
 }
 
+// TestSweepExtrapolateHeld checks that a track whose extrapolate mode is not constant is reported when a clip plays its animation past the animation's length without looping, since the timeline holds the value from length on.
+func TestSweepExtrapolateHeld(t *testing.T) {
+	spin := func(length string, loop bool) string {
+		return animation(length, loop, `{property: rotZ, extrapolate: cycleOffset, keys: [{time: 0, value: 0}, {time: 0.5, value: -1}]}`)
+	}
+	text := header + animTrack("spin", "pelican", "spin.animation.yaml")
+	files := map[string]string{"spin.animation.yaml": spin("0.5", false)}
+	_, _, _, ds := sweep(t, text, files, Options{})
+	d := only(t, ds, diag.CodeExtrapolateHeld)
+	checkPlaced(t, d, files["spin.animation.yaml"], "spin.animation.yaml", diag.StageSweep, "tracks[0].extrapolate", "pelican", "extrapolate:")
+	if len(d.Frames) == 0 || d.Frames[len(d.Frames)-1][1] != 24 || !strings.Contains(d.Message, "up to 2 s") || !strings.Contains(d.Fix, "at least 2") {
+		t.Errorf("frames %v, message %q, fix %q", d.Frames, d.Message, d.Fix)
+	}
+	if len(ds) != 1 {
+		t.Errorf("codes = %v", codes(ds))
+	}
+
+	// A length that covers the clip, a clip slow enough to stay within the length, or a looping animation do not hold.
+	files["spin.animation.yaml"] = spin("2", false)
+	if _, _, _, ds = sweep(t, text, files, Options{}); len(ds) != 0 {
+		t.Errorf("length covers the clip: codes = %v", codes(ds))
+	}
+	files["spin.animation.yaml"] = spin("0.5", false)
+	slow := strings.Replace(text, "animation: spin.animation.yaml}", "animation: spin.animation.yaml, speed: 0.25}", 1)
+	if _, _, _, ds = sweep(t, slow, files, Options{}); len(ds) != 0 {
+		t.Errorf("slow clip: codes = %v", codes(ds))
+	}
+	files["spin.animation.yaml"] = spin("0.5", true)
+	_, _, _, ds = sweep(t, text, files, Options{})
+	for _, d := range ds {
+		if d.Code == diag.CodeExtrapolateHeld {
+			t.Errorf("looping animation: %v", d.Message)
+		}
+	}
+}
+
 func TestPivotOffAxis(t *testing.T) {
 	spin := animation("2", false, `{target: offwheel, property: rotZ, keys: [{time: 0, value: 1.5707964}, {time: 2, value: 7.853982}]}`)
 	text := header + animTrack("spin", "bike", "spin.animation.yaml")
