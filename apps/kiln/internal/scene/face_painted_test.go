@@ -250,3 +250,95 @@ func TestPaintedFaceNeedsSkin(t *testing.T) {
 		t.Error("a grey head gave a painted face")
 	}
 }
+
+// TestPaintedFaceDecalWithARKit has the ARKit and viseme shapes, given with vrm, close the decal's lids and open its mouth as the vrm preset does, beside moving the face: eyeBlinkLeft closes the character's left eye alone, jawOpen and viseme_aa open the mouth, and mouthSmileLeft lifts the left corner more than the right.
+func TestPaintedFaceDecalWithARKit(t *testing.T) {
+	b := paintedHeadBuilt(t)
+	if _, _, err := AddFaceShapes(b, []string{"vrm", "arkit", "visemes"}); err != nil {
+		t.Fatal(err)
+	}
+	dd := b.Drawables[1]
+	if dd.Node.Name != "FaceDecals" {
+		t.Fatalf("drawable 1 is %q, want FaceDecals", dd.Node.Name)
+	}
+	if n := len(dd.MorphTargetNames()); n != len(VRMShapeNames)+len(ARKitShapeNames)+len(VisemeShapeNames) {
+		t.Fatalf("the decal has %d targets", n)
+	}
+	rest := dd.Parts[0].Mesh.Positions
+	posed := func(w map[string]float32) []math3d.Vec3 {
+		t.Helper()
+		weights := make([]float32, len(dd.MorphTargetNames()))
+		for name, v := range w {
+			weights[dd.MorphTargetIndex(name)] = v
+		}
+		if err := dd.SetMorphWeights(weights); err != nil {
+			t.Fatal(err)
+		}
+		m, _ := dd.PosedMesh(0)
+		return m.Positions
+	}
+	// grown is how much area the shape adds to the decal on each side of X = 0: the lids and the mouth opening lie folded flat at rest and open only as the decal's own shapes move them, not as it rides the face moving under it.
+	idx := dd.Parts[0].Mesh.Indices
+	area := func(ps []math3d.Vec3) (left, right float64) {
+		for i := 0; i+2 < len(idx); i += 3 {
+			a, b, c := ps[idx[i]], ps[idx[i+1]], ps[idx[i+2]]
+			s := float64(b.Sub(a).Cross(c.Sub(a)).Len()) / 2
+			if rest[idx[i]].X > 0 {
+				left += s
+			} else {
+				right += s
+			}
+		}
+		return left, right
+	}
+	restL, restR := area(rest)
+	grown := func(w map[string]float32) (left, right float64) {
+		l, r := area(posed(w))
+		return l - restL, r - restR
+	}
+	// The vrm preset's own shapes are the measure.
+	vrmL, _ := grown(map[string]float32{"blinkLeft": 1})
+	if l, r := grown(map[string]float32{"eyeBlinkLeft": 1}); vrmL <= 0 || l < 0.8*vrmL || r > 0.2*l {
+		t.Errorf("eyeBlinkLeft opens %.3g m² of lid on the left, %.3g m² on the right; blinkLeft opens %.3g m²", l, r, vrmL)
+	}
+	aaL, aaR := grown(map[string]float32{"aa": 1})
+	for _, name := range []string{"jawOpen", "viseme_aa"} {
+		if l, r := grown(map[string]float32{name: 1}); l+r < 0.5*(aaL+aaR) {
+			t.Errorf("%s opens %.3g m² of mouth; aa opens %.3g m²", name, l+r, aaL+aaR)
+		}
+	}
+	smile := posed(map[string]float32{"mouthSmileLeft": 1})
+	liftL, liftR := 0.0, 0.0
+	for v, p := range smile {
+		if dy := float64(p.Y - rest[v].Y); rest[v].Y < 1.47 && rest[v].X > 0.01 {
+			liftL = max(liftL, dy)
+		} else if rest[v].Y < 1.47 && rest[v].X < -0.01 {
+			liftR = max(liftR, dy)
+		}
+	}
+	if liftL <= 1e-4 || liftR > 0.5*liftL {
+		t.Errorf("mouthSmileLeft lifts the mouth's left %.4f m and its right %.4f m", liftL, liftR)
+	}
+}
+
+// TestPaintedFaceLidsLeaveCorners keeps the lids off what lies past an eye's outer corner but its lashes, such as hair painted beside it or the ear, and stops them a little past the corner when no lashes reach further.
+func TestPaintedFaceLidsLeaveCorners(t *testing.T) {
+	f, err := findPaintedFace(paintedHeadBuilt(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := f.newDecal()
+	sl := luma(f.skinColor)
+	for k, ef := range d.frames {
+		if ef.lidU1 >= lidReach || -ef.lidU0 >= lidReach {
+			t.Errorf("eye %d: lids reach %.2f to %.2f half widths, want them stopped short of %.2f with no lashes past the corners", k, ef.lidU0, ef.lidU1, lidReach)
+		}
+		for at, in := range d.lidOwn {
+			x, y := f.r.world(float64(at%f.r.w), float64(at/f.r.w))
+			u := (x - ef.e.cx) / ef.e.hw
+			if in && math.Abs(u) > 1 && math.Abs(u) <= lidReach && y < ef.hi(u) && y > ef.lo(u) && !lashLike(f.r.col[at], 0.75*sl) {
+				t.Fatalf("eye %d: the lids cover the face at %.2f half widths across, past its corner", k, u)
+			}
+		}
+	}
+}
