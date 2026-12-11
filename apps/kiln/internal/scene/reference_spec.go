@@ -22,6 +22,7 @@ var referenceFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"ReferenceDoc.views":           {Required: true, Doc: "each orthographic view once"},
 			"ReferenceView.view":           {Required: true, Enum: []string{ViewFront, ViewBack, ViewRight, ViewLeft, ViewTop, ViewBottom}},
 			"ReferenceView.image":          {Required: true, Doc: "PNG or JPEG path"},
+			"ReferenceView.color":          {Doc: "PNG or JPEG path of the view in colour, the rectangle's size; kiln project paints from it, else from image"},
 			"ReferenceView.rect":           {Type: formspec.Vec(formspec.Int(), 4), Unit: "px", Doc: "[x,y,w,h] sub-rectangle, each side at most 2048; whole image when absent"},
 			"ReferenceView.metresPerPixel": {Required: true, Unit: "m", Doc: ">0, world size of one pixel"},
 			"ReferenceView.anchor":         {Required: true},

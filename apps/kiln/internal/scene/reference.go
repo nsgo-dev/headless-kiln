@@ -28,6 +28,8 @@ type ReferenceDoc struct {
 type ReferenceView struct {
 	View  string `yaml:"view"`  // front, back, right, left, top or bottom
 	Image string `yaml:"image"` // PNG or JPEG, relative to the reference file
+	// Color is an optional PNG or JPEG of the view in colour, relative to the reference file, the size of the view's rectangle and aligned with it pixel for pixel; kiln project paints from it, and from the rectangle of Image when it is empty.
+	Color string `yaml:"color"`
 	// Rect is an optional x, y, w, h sub-rectangle of the image in pixels; nil uses the whole image.
 	Rect []int `yaml:"rect"`
 	// MetresPerPixel is the reference's scale: the world size of one image pixel.

@@ -56,6 +56,7 @@ type refSheetView struct {
 	View           string     `json:"view"`
 	Rect           [4]int     `json:"rect"`
 	Image          string     `json:"image"`
+	Color          string     `json:"color"`
 	Width          int        `json:"width"`
 	Height         int        `json:"height"`
 	Box            [4]int     `json:"box"`
@@ -257,15 +258,19 @@ func defineReference(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := writePNGFile(filepath.Join(dir, name), maskImage(v.mask)); err != nil {
 				return err
 			}
+			colorName := stem + "-" + v.view + "-color.png"
+			if err := writePNGFile(filepath.Join(dir, colorName), colorCrop(img, v.rect, v.mask)); err != nil {
+				return err
+			}
 			r := v.rect.Sub(b.Min)
 			doc.Views = append(doc.Views, refSheetView{
-				View: v.view, Rect: [4]int{r.Min.X, r.Min.Y, r.Dx(), r.Dy()}, Image: name, Width: v.mask.W, Height: v.mask.H,
+				View: v.view, Rect: [4]int{r.Min.X, r.Min.Y, r.Dx(), r.Dy()}, Image: name, Color: colorName, Width: v.mask.W, Height: v.mask.H,
 				Box:            [4]int{box.Min.X, box.Min.Y, box.Dx(), box.Dy()},
 				MetresPerPixel: mpp, Anchor: anchor,
 				Coverage:      r4f(float64(v.mask.Count()) / float64(v.mask.W*v.mask.H)),
 				DroppedPixels: v.drop,
 			})
-			fmt.Fprintf(&y, "  - view: %s\n    image: %s\n    metresPerPixel: %s\n    anchor: {pixel: [%s, %s]}\n", v.view, name, strconv.FormatFloat(mpp, 'g', 10, 64), strconv.FormatFloat(anchor[0], 'f', -1, 64), strconv.FormatFloat(anchor[1], 'f', -1, 64))
+			fmt.Fprintf(&y, "  - view: %s\n    image: %s\n    color: %s\n    metresPerPixel: %s\n    anchor: {pixel: [%s, %s]}\n", v.view, name, colorName, strconv.FormatFloat(mpp, 'g', 10, 64), strconv.FormatFloat(anchor[0], 'f', -1, 64), strconv.FormatFloat(anchor[1], 'f', -1, 64))
 		}
 		// What kiln compare will read back must parse, and every mask must fit its size limit.
 		if _, ds := scene.ParseReference(out, []byte(y.String())); diag.HasErrors(ds) {
@@ -369,4 +374,21 @@ func maskImage(m media.Mask) *image.NRGBA {
 		}
 	}
 	return img
+}
+
+// colorCrop is rect of img in colour, its subject opaque and everything m keys as background transparent, so kiln project paints only the subject.
+func colorCrop(img image.Image, rect image.Rectangle, m media.Mask) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, rect.Dx(), rect.Dy()))
+	for y := range rect.Dy() {
+		for x := range rect.Dx() {
+			c := color.NRGBAModel.Convert(img.At(rect.Min.X+x, rect.Min.Y+y)).(color.NRGBA)
+			if !m.Bits[y*m.W+x] {
+				c.A = 0
+			} else {
+				c.A = 255
+			}
+			out.SetNRGBA(x, y, c)
+		}
+	}
+	return out
 }
