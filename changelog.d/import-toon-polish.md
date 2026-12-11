@@ -1,13 +1,14 @@
 ### Added
 
 - `kiln import -look toon` stages a model as a cel-shaded character: a toon material over its textures, lights calibrated for toon bands and a fading floor (#201 by @houko).
-- `kiln turntable -lights` turns the lights with the camera, the default for skinned and toon-shaded models, so every side is lit like the front (#201 by @houko).
+- `kiln turntable -lights` chooses whether the lights stay put or turn with the camera, so every side can be lit like the front (#201 by @houko).
 - `kiln mesh` and `kiln export` take `-max-texture` and `-texture-format` to downscale and JPEG-encode the textures a `.glb` embeds (#201 by @houko).
 - `kiln mesh -protect` keeps the detail of chosen regions, or of a character's head, finer while it decimates (#201 by @houko).
 
 ### Changed
 
 - `kiln import` adds a floor wide enough for a turntable that fades out before its edge, with its material beside the scene (#201 by @houko).
+- `kiln turntable` now turns the lights with the camera for skinned and toon-shaded models; `-lights world` restores the fixed rig (#201 by @houko).
 
 ### Fixed
 
