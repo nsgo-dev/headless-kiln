@@ -28,18 +28,19 @@ var exportCommand = &command{
 
 type exportResult struct {
 	result
-	Scene          string   `json:"scene"`
-	Anim           string   `json:"anim,omitempty"`
-	Anims          []string `json:"anims,omitempty"`
-	Format         string   `json:"format"`
-	File           string   `json:"file,omitempty"`
-	Sidecars       []string `json:"sidecars,omitempty"`
-	Only           []string `json:"only,omitempty"`
-	Bytes          int      `json:"bytes,omitempty"`
-	Triangles      int      `json:"triangles,omitempty"`
-	Animations     int      `json:"animations,omitempty"`
-	AnimationNames []string `json:"animationNames,omitempty"`
-	FPS            int      `json:"fps,omitempty"`
+	Scene          string         `json:"scene"`
+	Anim           string         `json:"anim,omitempty"`
+	Anims          []string       `json:"anims,omitempty"`
+	Format         string         `json:"format"`
+	File           string         `json:"file,omitempty"`
+	Sidecars       []string       `json:"sidecars,omitempty"`
+	Only           []string       `json:"only,omitempty"`
+	Bytes          int            `json:"bytes,omitempty"`
+	Triangles      int            `json:"triangles,omitempty"`
+	Animations     int            `json:"animations,omitempty"`
+	AnimationNames []string       `json:"animationNames,omitempty"`
+	FPS            int            `json:"fps,omitempty"`
+	Textures       *textureReport `json:"textures,omitempty"`
 }
 
 type exportAnimSpec struct {
@@ -113,6 +114,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		axes     meshAxisFlags
 		asJSON   bool
 		clipMode string
+		textures textureFlags
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+meshFormatExts+" (default out/<scene name>.glb)")
 	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, or single clip posed via -t/-frame")
@@ -121,6 +123,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.define(fs)
+	textures.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, drop leaves them out")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -175,6 +178,10 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if format != "glb" && len(animList.items) > 1 {
 			return usagef("multiple -anim clips are supported only for .glb export, not .%s", format)
+		}
+		texOpts, err := textures.options(format)
+		if err != nil {
+			return err
 		}
 
 		sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
@@ -305,6 +312,9 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("export: %w", err)
 			}
+			if outBytes, err = applyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
+				return fmt.Errorf("export: %w", err)
+			}
 			for _, a := range anims {
 				doc.AnimationNames = append(doc.AnimationNames, a.Name)
 			}
@@ -354,6 +364,7 @@ func defineExport(a *app, fs *flag.FlagSet) func(args []string) error {
 			} else {
 				fmt.Fprintf(a.stdout, "%s (%d bytes)\n", out, len(outBytes))
 			}
+			doc.Textures.summary(a.stdout)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
