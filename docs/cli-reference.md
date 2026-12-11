@@ -486,6 +486,61 @@ kiln assets [flags] search <words...> | get <source>:<id> | thumb <source>:<id> 
 | `-source source` | `all` | search source: polyhaven, ambientcg, sketchfab, polypizza, smithsonian, nasa, objaverse, fuel, or all: every source that needs no key and those whose key is set |
 | `-type type` |  | search only this asset type: model, material or hdri |
 
+## kiln gen
+
+Generate concept images and character turnarounds with an OpenAI-compatible images API and 3D models with Tencent Hunyuan 3D, cached so a rerun never pays twice, each file with a provenance sidecar.
+
+```sh
+kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.character.yaml|prompt...> | model <front.png|views dir> | keys set|list|remove|base <provider> [url]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-background background` |  | image background: transparent, opaque or auto; left to the model when empty |
+| `-base-url URL` |  | provider base URL, overriding KILN\_OPENAI\_BASE\_URL / KILN\_HUNYUAN\_BASE\_URL and kiln gen keys base |
+| `-dry-run` |  | print the requests without sending them or reading a key |
+| `-faces count` |  | model: target face count, 3000-1500000 (0 is the provider's default) |
+| `-force` |  | send the request again even when the output or the cache already holds its result |
+| `-format format` | `GLB` | model: result format the provider exports and kiln downloads; GLB is what kiln import and kiln rig read |
+| `-front file` |  | turnaround: existing front image file to draw the other views from instead of generating one |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-model model` |  | provider model: an image model such as gpt-image-2 (the default), or hy-3d-3.1 (the default), hy-3d-3.0 or hy-3d-express for model |
+| `-no-open` |  | keys set: never offer to open the key page |
+| `-o string` |  | image: PNG file (default out/gen/\<prompt hash>.png); turnaround: directory of \<view>.png (default out/\<name>-views); model: .glb file (default \<views dir>.glb or \<front>.glb) |
+| `-open` |  | keys set: open the key page in the browser without asking |
+| `-pbr` | `true` | model: ask for PBR materials |
+| `-poll duration` | `10s` | model: how often to poll the job (duration) |
+| `-quality quality` |  | image quality: low, medium, high or auto (default the character's image.quality, else high) |
+| `-ref file` |  | reference image file to edit from (/v1/images/edits) instead of generating from the prompt alone; repeatable |
+| `-size WxH` |  | image WxH, such as 1024x1536, or auto (default the character's image.size, else 1024x1536) |
+| `-timeout duration` | `30m0s` | give up after this duration; a submitted model job is resumed by the next run |
+| `-view type=url\|file` |  | model: extra view type=url\|file for Hunyuan's multi\_view\_images (back, left, right, top, bottom, left\_front or right\_front); a local file is published with KILN\_GEN\_UPLOAD\_CMD; repeatable |
+| `-views views` |  | turnaround: comma-separated views to draw: front, back, left, right, left\_front, right\_front (default the character's views, else front,back,left,right) |
+
+## kiln character
+
+Turn a \*.character.yaml into a game character: generate its turnaround and 3D model, optionally rig it, import it into a scene and render a turntable, skipping each step whose output exists.
+
+```sh
+kiln character [flags] <file.character.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
+| `-dry-run` |  | print the plan and the requests it would send, without sending them |
+| `-force` |  | redo every step, paying again for the views and the model |
+| `-frames N` | `36` | turntable frames N |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mp4` | `true` | write the turntable as anim.mp4 when ffmpeg is on PATH, else as anim.gif |
+| `-o dir` |  | output dir (default out/\<name>) |
+| `-poll duration` | `10s` | how often to poll the model job (duration) |
+| `-rig` |  | auto-rig the model with kiln rig before importing it |
+| `-size WxH` | `540x720` | turntable frame size WxH |
+| `-timeout duration` | `1h0m0s` | give up after this duration; a rerun resumes a submitted model job |
+| `-view type=url` |  | extra view type=url for the model step, as kiln gen model -view; repeatable |
+| `-views views` |  | comma-separated views to draw, overriding the character's views |
+
 ## kiln import
 
 Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game \*.scene.yaml with auto-framed camera and studio lighting.
@@ -990,7 +1045,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|batch|scene|material|animation|cutscene]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|scene|material|animation|cutscene]
 ```
 
 No flags.
@@ -1000,7 +1055,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|batch|scene|material|animation|cutscene]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|scene|material|animation|cutscene]
 ```
 
 No flags.

@@ -13,7 +13,7 @@ import (
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
 var formatNames = author.Formats()
 
-const formatArgs = "[cad|sculpt|assembly|reference|texture|batch|scene|material|animation|cutscene]"
+const formatArgs = "[cad|sculpt|assembly|reference|texture|character|batch|scene|material|animation|cutscene]"
 
 // schemaCommand writes the JSON Schema of one authoring format: the scene format (NSGo Game's built-in scene schema) by default, or another of NSGo Game's or kiln's formats.
 var schemaCommand = &command{

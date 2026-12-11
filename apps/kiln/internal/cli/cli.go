@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -18,6 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -48,8 +50,14 @@ type app struct {
 	assetsCreds *assets.Credentials
 	// assetsTerm is the terminal kiln assets prompts through; nil means the real one.
 	assetsTerm *assetsTerm
-	// clock is the time kiln assets get records; nil means time.Now.
+	// clock is the time kiln assets get and kiln gen record; nil means time.Now.
 	clock func() time.Time
+	// genClient reaches the generative providers; nil means gen.NewClient, and tests point it at fakes.
+	genClient *gen.Client
+	// genCache holds paid results; nil means gen.DefaultCache.
+	genCache *gen.Cache
+	// genUpload runs the KILN_GEN_UPLOAD_CMD command line; nil runs it through the shell.
+	genUpload func(ctx context.Context, line string) ([]byte, error)
 }
 
 // command is one subcommand of kiln.
@@ -65,7 +73,7 @@ type command struct {
 }
 
 // commands are kiln's subcommands in the order kiln help lists them, help itself last. A command joins the table only once it is implemented.
-var commands = []*command{initCommand, renderCommand, framesCommand, viewsCommand, turntableCommand, spriteCommand, materialCommand, textureCommand, batchCommand, bakeCommand, bakemapsCommand, projectCommand, assetsCommand, importCommand, meshCommand, sculptCommand, cadCommand, assembleCommand, drawCommand, exportCommand, retargetCommand, clipCommand, rigCommand, uvCommand, scopesCommand, diffCommand, referenceCommand, compareCommand, fitCommand, inspectCommand, checkCommand, previewCommand, mcpCommand, schemaCommand, specCommand}
+var commands = []*command{initCommand, renderCommand, framesCommand, viewsCommand, turntableCommand, spriteCommand, materialCommand, textureCommand, batchCommand, bakeCommand, bakemapsCommand, projectCommand, assetsCommand, genCommand, characterCommand, importCommand, meshCommand, sculptCommand, cadCommand, assembleCommand, drawCommand, exportCommand, retargetCommand, clipCommand, rigCommand, uvCommand, scopesCommand, diffCommand, referenceCommand, compareCommand, fitCommand, inspectCommand, checkCommand, previewCommand, mcpCommand, schemaCommand, specCommand}
 
 // helpSummary is the help subcommand's line in the listing.
 const helpSummary = "Show the commands, or one command's flags"
