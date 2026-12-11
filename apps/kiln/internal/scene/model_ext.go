@@ -9,13 +9,16 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// handledModelExtensions are the glTF extensions NSGo Game's loader reads, decodes or converts, so a model using them renders as authored. They do not all survive a written .glb: NSGo Game's exporter writes back only unlit, emissive strength, transmission and texture transform, so clearcoat, ior, variants, lightmaps and VRMC spring bones are dropped by kiln mesh and kiln export without this warning. Lights from KHR_lights_punctual are reported by checkModelObject instead, since they depend on modelLights.
+// handledModelExtensions are the glTF extensions NSGo Game's loader reads, decodes or converts, so a model using them renders as authored. They do not all survive a written .glb: NSGo Game's exporter writes back only unlit, emissive strength, clearcoat, transmission, ior, sheen, diffuse transmission and texture transform, so variants, lightmaps and VRMC spring bones are dropped by kiln mesh and kiln export without this warning. Lights from KHR_lights_punctual are reported by checkModelObject instead, since they depend on modelLights.
 var handledModelExtensions = map[string]bool{
-	"KHR_materials_unlit":                  true,
-	"KHR_materials_emissive_strength":      true,
-	"KHR_materials_clearcoat":              true,
-	"KHR_materials_transmission":           true,
-	"KHR_materials_ior":                    true,
+	"KHR_materials_unlit":             true,
+	"KHR_materials_emissive_strength": true,
+	"KHR_materials_clearcoat":         true,
+	"KHR_materials_transmission":      true,
+	"KHR_materials_ior":               true,
+	"KHR_materials_sheen":             true,
+	// KHR_materials_diffuse_transmission is read as subsurface scattering, which KHR_materials_volume makes solid; a volume without it is not handled.
+	"KHR_materials_diffuse_transmission":   true,
 	"KHR_materials_variants":               true,
 	"KHR_texture_basisu":                   true,
 	"KHR_texture_transform":                true,

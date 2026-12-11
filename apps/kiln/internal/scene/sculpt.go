@@ -118,12 +118,30 @@ type SculptMaterial struct {
 	Metallic           *float64 `yaml:"metallic"`           // optional 0..1
 	AODarken           *float64 `yaml:"aoDarken"`           // optional 0..1
 	CurvatureRoughness *float64 `yaml:"curvatureRoughness"` // optional -1..1
-	// Alpha is the material's opacity from 0 to 1; below 1 the material blends over what is behind it. DoubleSided draws back faces too, for open-looking thin parts seen from inside such as a skirt's lining. Unlit draws the base colour plus emissive without lighting, for eye highlights and flat anime fills. Emissive is the sRGB colour the surface gives off, times EmissiveStrength (1 when nil). The pinned NSGo Game writes each of these to the .glb; its toon, outline, rim and anisotropy settings it does not, so the sculpt format leaves them to the scene.
-	Alpha            *float64 `yaml:"alpha"`
-	DoubleSided      bool     `yaml:"doubleSided"`
-	Unlit            bool     `yaml:"unlit"`
-	Emissive         string   `yaml:"emissive"`
-	EmissiveStrength *float64 `yaml:"emissiveStrength"`
+	// Alpha is the material's opacity from 0 to 1; below 1 the material blends over what is behind it. DoubleSided draws back faces too, for open-looking thin parts seen from inside such as a skirt's lining. Unlit draws the base colour plus emissive without lighting, for eye highlights and flat anime fills. Emissive is the sRGB colour the surface gives off, times EmissiveStrength (1 when nil). Clearcoat, Sheen and Subsurface are a material file's keys of the same names. The pinned NSGo Game writes each of these to the .glb, except a subsurface with a radius above 0 (SculptMaterialDiagnostics); its toon, outline, rim and anisotropy settings it does not, so the sculpt format leaves them to the scene.
+	Alpha              *float64          `yaml:"alpha"`
+	DoubleSided        bool              `yaml:"doubleSided"`
+	Unlit              bool              `yaml:"unlit"`
+	Emissive           string            `yaml:"emissive"`
+	EmissiveStrength   *float64          `yaml:"emissiveStrength"`
+	Clearcoat          *float64          `yaml:"clearcoat"`          // optional 0..1
+	ClearcoatRoughness *float64          `yaml:"clearcoatRoughness"` // optional 0..1
+	Sheen              *SculptSheen      `yaml:"sheen"`
+	Subsurface         *SculptSubsurface `yaml:"subsurface"`
+}
+
+// SculptSheen is a material's sheen, the soft grazing-angle glow of cloth, felt and feathers: Color (sRGB #rrggbb, white when empty) times Strength (1 when nil), at Roughness (resource.DefaultSheenRoughness when nil).
+type SculptSheen struct {
+	Color     string   `yaml:"color"`
+	Strength  *float64 `yaml:"strength"`
+	Roughness *float64 `yaml:"roughness"`
+}
+
+// SculptSubsurface is a material's subsurface scattering, for skin, wax and leaves: Amount of the diffuse light comes back tinted by Color (sRGB #rrggbb, white when empty), through a thin surface when Radius is 0 and around a solid's lit side above 0.
+type SculptSubsurface struct {
+	Amount float64 `yaml:"amount"`
+	Color  string  `yaml:"color"`
+	Radius float64 `yaml:"radius"`
 }
 
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.

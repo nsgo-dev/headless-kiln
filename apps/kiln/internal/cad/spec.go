@@ -43,14 +43,24 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadMaterialObj, cadTemplateObj, cadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                               *formspec.Format
+	cadDocObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTemplateObj, cadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                              *formspec.Format
 )
 
 func init() {
 	e, s := formspec.Expr, formspec.Str
 	v2, v3 := formspec.Vec(e(), 2).Labeled("v2"), formspec.Vec(e(), 3).Labeled("v3")
 	key := formspec.Key
+	cadSheenObj = &formspec.Object{Name: "Sheen", Fields: []formspec.Field{
+		key("color", s()),
+		key("strength", formspec.Num()),
+		key("roughness", formspec.Num()),
+	}}
+	cadSubsurfaceObj = &formspec.Object{Name: "Subsurface", Fields: []formspec.Field{
+		key("color", s()),
+		key("amount", formspec.Num()),
+		key("radius", formspec.Num()),
+	}}
 	cadMaterialObj = &formspec.Object{Name: "Material", Fields: []formspec.Field{
 		key("name", s()),
 		key("color", s()).Def("'#d3d7dd'").Note("#rrggbb[aa]"),
@@ -60,19 +70,23 @@ func init() {
 		key("emissiveIntensity", formspec.Num()).Def("1"),
 		key("alpha", formspec.Num()).Def("1"),
 		key("transmission", formspec.Num()).Def("0"),
+		key("clearcoat", formspec.Num()).Def("0"),
+		key("clearcoatRoughness", formspec.Num()).Def("0"),
+		key("sheen", formspec.Ref(cadSheenObj)),
+		key("subsurface", formspec.Ref(cadSubsurfaceObj)),
 	}}
-	cadPartObj = &formspec.Object{Name: "Part", Doc: "One of primitive, use or parts.", Tag: "primitive"}
-	cadTemplateObj = &formspec.Object{Name: "Template", Doc: "Part group macro.", Fields: []formspec.Field{
+	cadPartObj = &formspec.Object{Name: "Part", Tag: "primitive"}
+	cadTemplateObj = &formspec.Object{Name: "Template", Fields: []formspec.Field{
 		key("name", s()),
 		key("params", formspec.Map(e())),
 		key("parts", formspec.List(formspec.Ref(cadPartObj))).Req(),
 	}}
-	cadOnObj = &formspec.Object{Name: "On", Doc: "Seats the part flush on target's face.", Fields: []formspec.Field{
+	cadOnObj = &formspec.Object{Name: "On", Doc: "Flush on target's face.", Fields: []formspec.Field{
 		key("target", s()).Alias("part").Req().Note("earlier sibling or self"),
 		key("face", formspec.Enum(faceNames...)).Def("top"),
 		key("offset", e()).Def("0").Note("gap"),
 	}}
-	cadAxisAlignObj = &formspec.Object{Name: "AxisAlign", Doc: "Moves anchor to target's to, or to a number.", Fields: []formspec.Field{
+	cadAxisAlignObj = &formspec.Object{Name: "AxisAlign", Fields: []formspec.Field{
 		key("target", s()).Alias("part"),
 		key("anchor", formspec.Enum(anchorNames...)).Alias("from").Def("center"),
 		key("to", formspec.AnyOf(formspec.Enum(anchorNames...), e())).Def("anchor"),
@@ -208,7 +222,7 @@ func init() {
 		{Name: "extrude2d", Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[x,y] seen from above, +y back"}, formspec.P("holes", ""), formspec.P("height", "1")}, Doc: "extruded up"},
 		{Name: "revolve", Aliases: []string{"lathe"}, Params: []formspec.Param{{Name: "profile", Required: true, Doc: "[r,h]; r=0 closes a pole"}, formspec.P("segments", "32"), {Name: "angle|angleDeg", Default: "full"}}, Doc: "about up"},
 		{Name: "loft", Params: []formspec.Param{{Name: "sections", Required: true, Doc: "closed loops"}, formspec.P("closed", "false")}},
-		{Name: "sweep", Params: []formspec.Param{formspec.P("profile", ""), {Name: "radius", Doc: "or: circle"}, formspec.P("segments", "16"), {Name: "path", Required: true}, formspec.P("endScale", "1"), formspec.P("twist|twistDeg", "0"), {Name: "closed", Default: "false", Doc: "path loops"}}},
+		{Name: "sweep", Params: []formspec.Param{formspec.P("profile", ""), {Name: "radius", Doc: "or: circle"}, formspec.P("segments", "16"), {Name: "path", Required: true}, formspec.P("endScale", "1"), formspec.P("twist|twistDeg", "0"), {Name: "closed", Default: "false"}}},
 		{Name: "gear", Params: []formspec.Param{{Name: "teeth", Default: "12", Doc: ">=4"}, {Name: "module", Default: "0.02"}, {Name: "thickness", Default: "0.05", Doc: "or height"}, formspec.P("pressureAngle|pressureAngleDeg", "20deg"), formspec.P("boreRadius", "0"), formspec.P("boreSegments", "24")}, Doc: "involute spur"},
 		{Name: "mesh", Params: []formspec.Param{formspec.PReq("file"), formspec.P("repair", "false")}},
 		{Name: "thread", Params: []formspec.Param{{Name: "size", Doc: "ISO M", Type: e()}, {Name: "radius", Default: "0.05", Doc: "major"}, formspec.P("turns", "4"), {Name: "depth", Default: "0", Doc: "0: 0.54*pitch"}, {Name: "pitch", Default: "0.015", Doc: "ISO: coarse"}, {Name: "length", Doc: "ISO: 2size"}, formspec.P("internal", "false"), formspec.P("hand", "right"), {Name: "chamfer", Doc: "ISO: true"}, {Name: "segments", Default: "24", Doc: "ISO: 48"}, formspec.P("axis", "")}, Doc: "helical"},
@@ -220,7 +234,7 @@ func init() {
 		key("units", formspec.Enum(unitNames...).Labeled("m|mm|cm|in")).Def("m"),
 		key("up", formspec.Enum("y", "z")).Def("y"),
 		key("palette", s()).Note(".hex"),
-		key("params", formspec.Map(e())).Note("may use earlier ones"),
+		key("params", formspec.Map(e())),
 		key("materials", formspec.AnyOf(formspec.Map(formspec.Ref(cadMaterialObj)), formspec.List(formspec.Ref(cadMaterialObj)))),
 		key("templates", formspec.AnyOf(formspec.Map(formspec.Ref(cadTemplateObj)), formspec.List(formspec.Ref(cadTemplateObj)))),
 		key("parts", formspec.List(formspec.Ref(cadPartObj))).Req(),

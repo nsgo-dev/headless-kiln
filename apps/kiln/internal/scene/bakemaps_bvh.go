@@ -402,7 +402,7 @@ func bakeMaterialOf(object string, p *scenemodel.Part, getTex func(object, slot 
 		ignored("outline", lowMaterialFix)
 	}
 	if mat.HasFeatures() {
-		ignored("rim, backlight or anisotropy", lowMaterialFix)
+		ignored("rim, backlight, anisotropy, sheen or subsurface", lowMaterialFix)
 	}
 	if mat.AlphaMode == render3d.AlphaBlend && mat.Blend != scenemodel.MaterialBlendNormal {
 		ignored(fmt.Sprintf("%s blending, so the baked mesh blends normally", mat.Blend), lowMaterialFix)

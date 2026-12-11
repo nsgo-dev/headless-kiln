@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
@@ -40,13 +41,13 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	return false
 }
 
-// EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit and transmissive materials, the toon looks its parts draw with (EncodeGLBToon), a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
+// EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit, transmissive, clearcoat, sheen and thin subsurface materials, the toon looks its parts draw with (EncodeGLBToon), a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	out, _, err := ExportGLB(b, anims)
 	return out, err
 }
 
-// ExportGLB is EncodeGLBFull that also returns what the exporter wrote and what it left out (GLBMaterialDrops included), so a caller can report the counts it wrote and every dropped attribute.
+// ExportGLB is EncodeGLBFull that also returns what the exporter wrote and what it left out (ExportedSkips), so a caller can report the counts it wrote and every dropped attribute.
 func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, scenemodel.ExportReport, error) {
 	var report scenemodel.ExportReport
 	if b == nil {
@@ -58,13 +59,10 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 		err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Report: &report})
 		return buf.Bytes(), err
 	})
-	for i := range report.Skipped {
-		report.Skipped[i].Target = ExportedMaterialName(report.Skipped[i].Target)
-	}
+	report.Skipped = ExportedSkips(report.Skipped)
 	if err != nil {
 		return nil, report, err
 	}
-	report.Skipped = append(report.Skipped, GLBMaterialDrops(b)...)
 	for _, sk := range report.Skipped {
 		if sk.Kind == "ktx2_texture" {
 			return nil, report, fmt.Errorf("scene: material %q: %s carries only KTX2 data, which a GLB export cannot embed", sk.Target, sk.Detail)
@@ -73,24 +71,15 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 	return out, report, nil
 }
 
-// GLBMaterialDrops lists, as scenemodel.ExportSkipped entries, the material settings both renderers draw that scenemodel.ExportGLB does not write: clearcoat, which NSGo Game reads from KHR_materials_clearcoat but does not export and does not report as skipped (https://github.com/nsgo-dev/nsgo-game/issues/3902). One entry per visible object, in Built order, with the object's id as Target.
-func GLBMaterialDrops(b *scenemodel.Built) []scenemodel.ExportSkipped {
-	if b == nil {
-		return nil
-	}
-	var out []scenemodel.ExportSkipped
-	seen := map[string]bool{}
-	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) || seen[d.Object] {
+// ExportedSkips is skipped, what scenemodel.ExportGLB reported leaving out while EncodeGLBToon's encode ran, as the written file has it: each target under the name its material is exported under, without the toon shading and outline EncodeGLBToon writes into the extras of a material it marked.
+func ExportedSkips(skipped []scenemodel.ExportSkipped) []scenemodel.ExportSkipped {
+	out := skipped[:0:0]
+	for _, sk := range skipped {
+		if sk.Kind == "material_property" && (sk.Detail == "shading: toon" || sk.Detail == "outline") && strings.Contains(sk.Target, toonNameMark) {
 			continue
 		}
-		for pi := range d.Parts {
-			if d.Parts[pi].Material.Clearcoat > 0 {
-				seen[d.Object] = true
-				out = append(out, scenemodel.ExportSkipped{Kind: "clearcoat", Target: d.Object, Detail: "KHR_materials_clearcoat"})
-				break
-			}
-		}
+		sk.Target = ExportedMaterialName(sk.Target)
+		out = append(out, sk)
 	}
 	return out
 }
