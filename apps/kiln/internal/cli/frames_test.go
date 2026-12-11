@@ -268,8 +268,11 @@ func TestFramesJSON(t *testing.T) {
 	if !reflect.DeepEqual(*doc.Manifest, m) {
 		t.Errorf("JSON manifest differs from manifest.json:\n%+v\n%+v", *doc.Manifest, m)
 	}
-	if !strings.Contains(stderr, "kiln frames: frame-000001.png (1/1)") {
-		t.Errorf("no progress on stderr: %q", stderr)
+	if strings.Contains(stderr, "kiln frames: frame-") {
+		t.Errorf("-json printed per-frame progress on stderr: %q", stderr)
+	}
+	if code, _, stderr := runCapture(t, "frames", spinScene, "-anim", spinAnim, "-size", tinySize, "-o", t.TempDir(), "-only", "1"); code != ExitOK || !strings.Contains(stderr, "kiln frames: frame-000001.png (1/1)") {
+		t.Errorf("without -json: exit %d, no progress on stderr: %q", code, stderr)
 	}
 }
 

@@ -219,7 +219,9 @@ func frames2D(a *app, fs *flag.FlagSet, c *common, o *outputFlags, f framesFlags
 		if f.gif || f.sheet {
 			imgs = append(imgs, img)
 		}
-		fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
+		if !c.json {
+			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
+		}
 	}
 	if len(empty) > 0 {
 		doc.Diagnostics = append(doc.Diagnostics, emptyRender2DDiag(scenePath, empty))
