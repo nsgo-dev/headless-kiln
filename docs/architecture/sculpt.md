@@ -17,7 +17,7 @@
 - Bricks are visited in whole-grid sweep order so extracted meshes match full-grid evaluation byte for byte while time and memory scale with surface area.
 - Groups marked `surface: separate` are extracted on their own grids (`BuildSculptShellScene`), in parallel with the main surface but budgeted in serial order so meshes and errors match a serial run, then smoothed and decimated independently so thin layered parts never weld; `shareTriangles` splits the `triangles` budget among the surfaces by area.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
-- Pruning needs every distance to change by at most 1 per metre. A `gather` warps the point before measuring a tube, so its distance is scaled by the warp's worst slope and its bounds widen by its reach; a wrapped `panel` measures in (around, along, out) coordinates that stretch inside the wrap radius, so its distance is halved there. Scaling leaves the surface where it is; pruning just keeps a few more bricks.
+- Pruning needs every distance to change by at most 1 per metre. A `gather` warps the point before measuring a tube, so its distance is scaled by the warp's worst slope and its bounds widen by its reach; a wrapped `panel` measures in (around, along, out) coordinates that can overstate the distance, so pruning bounds it below by the distance to its box and to the shell its meridian sweeps, which its value never falls under. Scaling leaves the surface where it is; pruning just keeps a few more bricks.
 
 ## Sharp features, detail layers and texture baking
 

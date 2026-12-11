@@ -1,9 +1,6 @@
 package scene
 
-import (
-	"math"
-	"strings"
-)
+import "math"
 
 // A panel is a thin sheet cut from a 2D outline, for cloth such as collars, sashes, capes and tabards. Its outline is a closed polygon in (u, v) metres, each corner optionally rounded by a third value, its radius. Flat, u runs along the panel's X, v along its Y and the sheet is thickness thick along Z, about pos and turned by rot. With wrap, a meridian of [r, y] points, the sheet instead lies on the surface the meridian sweeps about the panel's Y axis, its depth (Z) scaled by aspect: v is the distance along the meridian from its first point, u the distance around at that radius, from 0 at +Z, so an outline drawn flat bends over shoulders or flares into a skirt. The rim is rounded by half the thickness.
 
@@ -13,12 +10,13 @@ const (
 	sculptPanelArcSegs   = 8
 )
 
-// compiledPanel is a panel in its own frame: the outline after rounding (counter-clockwise), the half-thickness, the meridian when it wraps, the depth scale, the local box it fills, and lip, the factor keeping its distance from changing by more than 1 per metre.
+// compiledPanel is a panel in its own frame: the outline after rounding (counter-clockwise), the half-thickness, the meridian when it wraps, the depth scale, the local box it fills, and lip, the depth scale's shrinking of distances. reach is the meridian run on over the outline's v range, the curve every point of a wrapped sheet lies within half of.
 type compiledPanel struct {
 	poly   [][2]float64
 	half   float64
 	wrap   [][2]float64
 	wcum   []float64
+	reach  [][2]float64
 	aspect float64
 	lo, hi [3]float64
 	lip    float64
@@ -108,8 +106,9 @@ func compilePanel(field func(parts ...any) string, p *SculptPrimitive) (*compile
 			}
 		}
 		pn.wrap = p.Wrap
-		// Around the axis, u is the angle times the meridian's radius, which changes faster than 1 per metre inside that radius; the depth scale steepens it by 1/aspect. Half keeps the distance within 1 per metre wherever the sheet bends no tighter than its own radius.
-		pn.lip = 0.5 * math.Min(1, pn.aspect)
+		// A depth scale under 1 stretches distances measured in the unscaled frame by up to 1/aspect.
+		pn.lip = math.Min(1, pn.aspect)
+		pn.reach = pn.reachCurve()
 	}
 	pn.bounds()
 	return pn, nil
@@ -241,7 +240,80 @@ func (pn *compiledPanel) dist(q [3]float64) float64 {
 	} else {
 		d = math.Abs(n) - pn.half
 	}
-	return d * pn.lip * pn.scale
+	d *= pn.lip
+	if pn.wrap != nil {
+		// Measured around the axis at the radius of the nearest meridian point, the distance can exceed the true one where the radius changes along the meridian or near the axis; the floor keeps it no lower than a bound that never does, without moving the surface.
+		d = math.Max(d, pn.floor(q))
+	}
+	return d * pn.scale
+}
+
+// reachCurve is the wrap's meridian with its end segments run on to cover the outline's v range, as meridian and place extend them.
+func (pn *compiledPanel) reachCurve() [][2]float64 {
+	vlo, vhi := math.Inf(1), math.Inf(-1)
+	for _, c := range pn.poly {
+		vlo, vhi = math.Min(vlo, c[1]), math.Max(vhi, c[1])
+	}
+	w := append([][2]float64(nil), pn.wrap...)
+	run := func(at, from int, by float64) {
+		a, b := pn.wrap[at], pn.wrap[from]
+		l := math.Hypot(a[0]-b[0], a[1]-b[1])
+		w[at] = [2]float64{a[0] + (a[0]-b[0])/l*by, a[1] + (a[1]-b[1])/l*by}
+	}
+	last := len(w) - 1
+	if vlo < 0 {
+		run(0, 1, -vlo)
+	}
+	if total := pn.wcum[last]; vhi > total {
+		run(last, last-1, vhi-total)
+	}
+	return w
+}
+
+// floor is a lower bound of a wrapped panel's true distance at q in its unscaled frame that changes by at most 1 per metre: the larger of the signed distance to its local box and the distance to the solid the reach curve, thickened by half the thickness, sweeps about the axis. Every point of the sheet lies in both, so neither is ever above dist's own value inside it.
+func (pn *compiledPanel) floor(q [3]float64) float64 {
+	rho, y := math.Hypot(q[0], q[2]/pn.aspect), q[1]
+	// A point placed past an end of the meridian can fall on the far side of the axis, so the curve's mirror counts too.
+	best := math.Inf(1)
+	for k := 0; k+1 < len(pn.reach); k++ {
+		a, b := pn.reach[k], pn.reach[k+1]
+		for _, r := range []float64{rho, -rho} {
+			best = math.Min(best, segDist2(r, y, a, b))
+		}
+	}
+	shell := (math.Sqrt(best) - pn.half) * pn.lip
+	var box, out float64
+	inside := math.Inf(-1)
+	for c := range 3 {
+		e := math.Max(pn.lo[c]-q[c], q[c]-pn.hi[c])
+		out += sq(math.Max(e, 0))
+		inside = math.Max(inside, e)
+	}
+	box = math.Sqrt(out) + math.Min(inside, 0)
+	return math.Max(shell, box)
+}
+
+// segDist2 is the squared distance from (x, y) to the segment from a to b.
+func segDist2(x, y float64, a, b [2]float64) float64 {
+	ex, ey := b[0]-a[0], b[1]-a[1]
+	wx, wy := x-a[0], y-a[1]
+	h := clampF64((wx*ex+wy*ey)/(ex*ex+ey*ey), 0, 1)
+	return sq(wx-ex*h) + sq(wy-ey*h)
+}
+
+// interval bounds a panel's distance over the ball of radius r about (x, y, z) in sculpt space. A flat panel's distance is exact, so it changes by at most 1 per metre; a wrapped one's is bounded below by its floor and has no useful upper bound.
+func (cp *compiledPrim) panelInterval(x, y, z, r float64) (lo, hi float64) {
+	pn := cp.panel
+	if pn.wrap == nil {
+		d := evalPrim(cp, x, y, z)
+		return d - r, d + r
+	}
+	lx, ly, lz := cp.local(x, y, z)
+	q := [3]float64{lx, ly, lz}
+	if pn.scale != 1 {
+		q = scale3(q, 1/pn.scale)
+	}
+	return pn.floor(q)*pn.scale - r, 1e9
 }
 
 // place is the point of the panel's frame at (u, v) and normal offset n, the inverse of local.
@@ -277,7 +349,6 @@ func (pn *compiledPanel) bounds() {
 			lo[c], hi[c] = math.Min(lo[c], p[c]), math.Max(hi[c], p[c])
 		}
 	}
-	n := len(pn.poly)
 	// The outline's box, sampled on a grid, catches a wrapped sheet bulging between its corners.
 	ulo, uhi, vlo, vhi := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
 	for _, c := range pn.poly {
@@ -295,7 +366,6 @@ func (pn *compiledPanel) bounds() {
 			}
 		}
 	}
-	_ = n
 	pad := pn.half * 1.5
 	if pn.wrap != nil {
 		// Between grid samples the swept surface curves by less than a hundredth of its radius.
@@ -311,9 +381,6 @@ func (pn *compiledPanel) bounds() {
 	}
 	pn.lo, pn.hi = lo, hi
 }
-
-// panelShape reports whether a primitive's shape names a panel.
-func panelShape(shape string) bool { return strings.ToLower(strings.TrimSpace(shape)) == "panel" }
 
 // panelBounds is the box of a compiled panel in sculpt space: the corners of its local box, scaled, turned and moved.
 func panelBounds(cp *compiledPrim) (lo, hi [3]float64) {

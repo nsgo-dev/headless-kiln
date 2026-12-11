@@ -48,6 +48,8 @@ func primInterval(p *compiledPrim, x, y, z, r float64) (lo, hi float64) {
 	case "tube":
 		// The margin is added once below.
 		lo, hi = p.tube.bound([][3]float64{{x, y, z}}, r, nil)
+	case "panel":
+		lo, hi = p.panelInterval(x, y, z, r)
 	default:
 		d := evalPrim(p, x, y, z)
 		lo, hi = d-r, d+r
