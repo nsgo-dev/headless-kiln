@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec/formspectest"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -35,6 +36,7 @@ var kilnFormats = []struct {
 	{"assembly", ".assembly.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseAssembly(f, d); return ds }},
 	{"reference", ".reference.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseReference(f, d); return ds }},
 	{"texture", ".texture.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := scene.ParseTexture(f, d); return ds }},
+	{"character", ".character.yaml", func(f string, d []byte) []diag.Diagnostic { _, ds := gen.ParseCharacter(f, d); return ds }},
 	{"batch", ".batch.yaml", func(f string, d []byte) []diag.Diagnostic {
 		if _, _, err := parseBatchManifest(d); err != nil {
 			return []diag.Diagnostic{{Severity: diag.Error, File: f, Message: err.Error()}}
@@ -173,7 +175,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			t.Errorf("kiln spec %s example: %v", kf.name, ds)
 			continue
 		}
-		if kf.name == "assembly" || kf.name == "reference" || kf.name == "batch" {
+		if kf.name == "assembly" || kf.name == "reference" || kf.name == "character" || kf.name == "batch" {
 			continue // its parts, images or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
