@@ -265,11 +265,13 @@ func ParseFaceShapeSets(s string) ([]string, error) {
 	return out, nil
 }
 
-// AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z, and vrm, VRM 1.0's expressions moving the eyes and mouth painted in the base colour texture of a character facing +Z (see findPaintedFace). They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
+// AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z, and vrm, VRM 1.0's expressions moving the eyes and mouth painted in the base colour texture of a character facing +Z (see findPaintedFace). Given with vrm, visemes and arkit move vrm's decal too, so they close the painted eyes and open the painted mouth. They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
 func AddFaceShapes(b *scenemodel.Built, sets []string) ([]AddedShape, *FaceLandmarks, error) {
 	var (
 		f      *face
 		pf     *paintedFace
+		dec    *decal
+		decal  *scenemodel.Part
 		shapes []ShapeDelta
 	)
 	if slices.ContainsFunc(sets, func(s string) bool { return s != "vrm" }) {
@@ -278,31 +280,51 @@ func AddFaceShapes(b *scenemodel.Built, sets []string) ([]AddedShape, *FaceLandm
 			return nil, nil, err
 		}
 	}
+	// The vrm preset draws a painted face's expressions on a decal, which the other sets then move too.
+	if slices.Contains(sets, "vrm") {
+		var err error
+		if pf, err = findPaintedFace(b); err != nil {
+			return nil, nil, fmt.Errorf("vrm: %w", err)
+		}
+		dec = pf.newDecal()
+		if decal, err = pf.addDecals(b, dec); err != nil {
+			return nil, nil, fmt.Errorf("vrm: %w", err)
+		}
+	}
 	for _, set := range sets {
 		switch set {
 		case "vrm":
-			var err error
-			if pf, err = findPaintedFace(b); err != nil {
-				return nil, nil, fmt.Errorf("vrm: %w", err)
-			}
-			vs, err := pf.vrmShapes(b)
-			if err != nil {
-				return nil, nil, fmt.Errorf("vrm: %w", err)
-			}
-			shapes = append(shapes, vs...)
+			shapes = append(shapes, dec.vrmShapes(decal)...)
 		case "arkit":
 			for _, name := range ARKitShapeNames {
-				shapes = append(shapes, ShapeDelta{Name: name, Delta: f.delta(arkitMoves(f, name))})
+				s := ShapeDelta{Name: name, Delta: f.delta(arkitMoves(f, name))}
+				if dec != nil {
+					s = dec.faceShapeDelta(decal, s, dec.arkitDelta(name))
+				}
+				shapes = append(shapes, s)
 			}
 		case "visemes":
 			for _, name := range VisemeShapeNames {
 				var mix []faceMove
+				var own [][3]float64
+				if dec != nil {
+					own = make([][3]float64, len(dec.rest()))
+				}
 				for _, c := range visemeMix[name] {
 					for _, m := range arkitMoves(f, c.shape) {
 						mix = append(mix, m.scaled(c.w))
 					}
+					if dec != nil {
+						for v, dv := range dec.arkitDelta(c.shape) {
+							own[v] = add3(own[v], scale3(dv, c.w))
+						}
+					}
 				}
-				shapes = append(shapes, ShapeDelta{Name: name, Delta: f.delta(mix)})
+				s := ShapeDelta{Name: name, Delta: f.delta(mix)}
+				if dec != nil {
+					s = dec.faceShapeDelta(decal, s, own)
+				}
+				shapes = append(shapes, s)
 			}
 		default:
 			return nil, nil, fmt.Errorf("unknown shape preset %q", set)

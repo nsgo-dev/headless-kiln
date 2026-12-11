@@ -112,11 +112,17 @@ func (p *characterRun) expressionsStep() (characterStep, error) {
 	g := &p.c.Game
 	out := p.file("-face.glb")
 	sets := g.Expressions
-	if g.ExpressionsDefaulted && !slices.Contains(sets, "vrm") && paintedFace(p.cur) {
-		sets = append([]string{"vrm"}, sets...)
+	key := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}
+	// Whether the face is painted follows from the model alone, so it is looked for only when the step runs, not on every run that finds the step's output current.
+	detect := g.ExpressionsDefaulted && !slices.Contains(sets, "vrm")
+	if detect {
+		key = append(key, "vrm if painted")
 	}
-	args := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}
-	st, err := p.local(stepExpressions, inputsOf(args, p.cur), "", []string{out}, func() error {
+	st, err := p.local(stepExpressions, inputsOf(key, p.cur), "", []string{out}, func() error {
+		if detect && paintedFace(p.cur) {
+			sets = append([]string{"vrm"}, sets...)
+		}
+		args := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}
 		if err := p.sub(args...); err != nil {
 			return err
 		}
