@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -102,7 +103,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop: `seconds` at the end eased into the first pose (default a quarter of the clip)")
-	fs.StringVar(&springs, "springs", anim.SpringsBake, "the hair and skirt chains kiln rig -chains adds, or a VRMC_springBone setup in the rig: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them. bake and live write the setup they use into the output as VRMC_springBone, unless it has one")
+	fs.StringVar(&springs, "springs", anim.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
 	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle and loop as cycles, attack and jump not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -309,7 +310,6 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		an.Name = name
-		var setup []byte
 		if springs != anim.SpringsOff {
 			loop := springLoop == "yes"
 			if springLoop == "auto" {
@@ -322,14 +322,19 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			var rep *anim.SpringReport
-			an, rep, setup, err = anim.BakeSprings(model, an, anim.SpringOptions{Loop: loop, Map: bm, Live: springs == anim.SpringsLive})
+			an, rep, err = anim.BakeSprings(model, an, anim.SpringOptions{Loop: loop, Map: bm, Live: springs == anim.SpringsLive})
+			if errors.Is(err, anim.ErrNoSpringSetup) && op != clipSprings {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: in,
+					Message: "the hair and skirt chains hang still in the clip: " + err.Error(), Fix: "rig the model again with kiln rig -chains hair,skirt, or pass -springs off"})
+				err = nil
+			}
 			if err != nil {
 				return fail(err)
 			}
 			doc.Springs = rep
 			switch {
 			case rep == nil && op == clipSprings:
-				return fail(fmt.Errorf("clip springs: %s has no hair or skirt chains and no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt", in))
+				return fail(fmt.Errorf("clip springs: %s has no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt", in))
 			case rep != nil && springs == anim.SpringsLive:
 				summary += fmt.Sprintf(", %d spring chains left live", rep.Chains)
 			case rep != nil:
@@ -343,11 +348,6 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
 		if err != nil {
 			return fail(err)
-		}
-		if setup != nil {
-			if outBytes, err = scene.SetGLBExtension(outBytes, gltf.ExtVRMCSpringBone, setup); err != nil {
-				return fail(err)
-			}
 		}
 		if err := media.WriteFile(out, outBytes); err != nil {
 			return fail(err)

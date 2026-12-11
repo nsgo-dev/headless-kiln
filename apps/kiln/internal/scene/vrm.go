@@ -106,6 +106,8 @@ var DefaultMToonLook = MToonLook{
 type VRMOptions struct {
 	Meta VRMMeta
 	Look MToonLook
+	// Source is the binary glTF the model was loaded from; its VRMC_springBone, which kiln rig -chains writes, goes into the VRM re-pointed at the joints of the same names, so the avatar swings with the springs kiln clip bakes.
+	Source []byte
 }
 
 // VRMReport says what EncodeVRM wrote.
@@ -135,7 +137,7 @@ func srgb3ToLinear(c [3]float64) []float64 {
 	return []float64{r6s(srgbToLinear(c[0])), r6s(srgbToLinear(c[1])), r6s(srgbToLinear(c[2]))}
 }
 
-// EncodeVRM writes b, a humanoid kiln rig rigged and standing along +Y facing +Z, as a VRM 1.0 binary glTF: VRMC_vrm with o.Meta, the humanoid bones its skin's joints are named for and the preset expressions its morph targets drive, VRMC_springBone from its hair and skirt chains, and VRMC_materials_mtoon on every material, from its toon shading when it has some and o.Look otherwise.
+// EncodeVRM writes b, a humanoid kiln rig rigged and standing along +Y facing +Z, as a VRM 1.0 binary glTF: VRMC_vrm with o.Meta, the humanoid bones its skin's joints are named for and the preset expressions its morph targets drive, VRMC_springBone from o.Source, and VRMC_materials_mtoon on every material, from its toon shading when it has some and o.Look otherwise.
 func EncodeVRM(b *scenemodel.Built, o VRMOptions) ([]byte, VRMReport, error) {
 	rep := VRMReport{Bones: map[string]string{}, Expressions: map[string][]string{}}
 	sk := humanoidSkin(b)
@@ -144,10 +146,6 @@ func EncodeVRM(b *scenemodel.Built, o VRMOptions) ([]byte, VRMReport, error) {
 	}
 	if len(o.Meta.Authors) == 0 || strings.TrimSpace(o.Meta.Name) == "" {
 		return nil, rep, errors.New("vrm: the meta needs a name and at least one author")
-	}
-	springs, err := HumanoidSprings(b)
-	if err != nil {
-		return nil, rep, err
 	}
 	// Materials by the name the exporter gives them, to read their toon shading back.
 	toon := map[string]scenemodel.Material{}
@@ -294,16 +292,6 @@ func EncodeVRM(b *scenemodel.Built, o VRMOptions) ([]byte, VRMReport, error) {
 	if err := setGLBExtension(doc, "VRMC_vrm", vrm); err != nil {
 		return nil, rep, fmt.Errorf("vrm: %w", err)
 	}
-	if springs != nil && len(springs.Springs) > 0 {
-		sb, err := springBoneJSON(springs, nodes)
-		if err != nil {
-			return nil, rep, err
-		}
-		if err := setGLBExtension(doc, "VRMC_springBone", sb); err != nil {
-			return nil, rep, fmt.Errorf("vrm: %w", err)
-		}
-		rep.Springs, rep.Colliders = len(springs.Springs), len(springs.Colliders)
-	}
 	if rep.Materials, err = addMToon(doc, toon, o.Look); err != nil {
 		return nil, rep, err
 	}
@@ -311,7 +299,35 @@ func EncodeVRM(b *scenemodel.Built, o VRMOptions) ([]byte, VRMReport, error) {
 	if err != nil {
 		return nil, rep, err
 	}
-	return packGLB(jb, bin), rep, nil
+	out := packGLB(jb, bin)
+	if o.Source != nil {
+		var carried bool
+		if out, carried, err = CarryGLBSpringBones(o.Source, out); err != nil {
+			return nil, rep, fmt.Errorf("vrm: %w", err)
+		}
+		if carried {
+			rep.Springs, rep.Colliders = springCounts(out)
+		}
+	}
+	return out, rep, nil
+}
+
+// springCounts is how many springs and colliders the VRMC_springBone extension of the binary glTF glb has.
+func springCounts(glb []byte) (springs, colliders int) {
+	doc, _, err := glbParts(glb)
+	if err != nil {
+		return 0, 0
+	}
+	var exts struct {
+		SpringBone struct {
+			Springs   []json.RawMessage `json:"springs"`
+			Colliders []json.RawMessage `json:"colliders"`
+		} `json:"VRMC_springBone"`
+	}
+	if json.Unmarshal(doc["extensions"], &exts) != nil {
+		return 0, 0
+	}
+	return len(exts.SpringBone.Springs), len(exts.SpringBone.Colliders)
 }
 
 func vrmMetaJSON(m VRMMeta) map[string]any {

@@ -68,7 +68,7 @@ func keyedNodes(t *testing.T, doc *gltf.Document, name string) []string {
 	return out
 }
 
-// TestClipSprings bakes the clothed humanoid's hair and skirt chains into its walk and jump. The walk's report says it fitted the setup to the rig, played the cycle over until its springs repeat and left no seam; the chains swing and are keyed, and the output carries the setup as a VRMC_springBone that NSGo Game loads, with capsules on the thighs. The jump reuses that setup from the file, settling the chains before it rather than cycling it, and -spring-loop turns either guess round. -springs off keys no chain, clip springs bakes them into that clip later, finding it a cycle, and -springs live keys only the skirt's helper joints, which follow the thighs, leaving the chains' swing to the engine. A rig without chains is left as it was, and clip springs refuses it.
+// TestClipSprings bakes the clothed humanoid's hair and skirt chains into its walk and jump. The walk's report says it simulated the setup kiln rig wrote, played the cycle over until its springs repeat and left no seam; the chains swing and are keyed, and the output keeps the setup, a VRMC_springBone that NSGo Game loads, with capsules on the thighs. The jump settles the chains before it rather than cycling it, and -spring-loop turns either guess round. -springs off keys no chain, clip springs bakes them into that clip later, finding it a cycle, and -springs live keys only the skirt's helper joints, which follow the thighs, leaving the chains' swing to the engine. A rig without chains is left as it was, and clip springs refuses it.
 func TestClipSprings(t *testing.T) {
 	dir := t.TempDir()
 	rig := clothedRig(t, dir)
@@ -78,12 +78,12 @@ func TestClipSprings(t *testing.T) {
 		t.Fatalf("clip walk: exit %d %s", code, r.Error)
 	}
 	s := r.Springs
-	if s == nil || s.Source != "auto" || s.Chains != 13 || s.Colliders < 6 || !s.Loop || s.Warmup <= 0 || s.Seam > 0.5 || s.Swing < 0.5 || s.Swing > 45 {
+	if s == nil || s.Chains != 15 || s.Colliders < 6 || !s.Loop || s.Warmup <= 0 || s.Seam > 0.5 || s.Swing < 0.5 || s.Swing > 45 {
 		t.Fatalf("walk springs = %+v", s)
 	}
 	doc := loadDoc(t, rig)
 	sb, err := doc.SpringBone()
-	if err != nil || sb == nil || len(sb.Springs) != 13 || len(sb.ColliderGroups) != 2 {
+	if err != nil || sb == nil || len(sb.Springs) != 15 || len(sb.ColliderGroups) != 2 {
 		t.Fatalf("VRMC_springBone = %+v, %v", sb, err)
 	}
 	if !slices.Contains(doc.ExtensionsUsed, gltf.ExtVRMCSpringBone) {
@@ -101,7 +101,7 @@ func TestClipSprings(t *testing.T) {
 			t.Errorf("spring %+v", sp)
 		}
 	}
-	if sim, err := anim3d.SpringBonesFromGLTF(doc); err != nil || len(sim.Chains) != 13 {
+	if sim, err := anim3d.SpringBonesFromGLTF(doc); err != nil || len(sim.Chains) != 15 {
 		t.Fatalf("NSGo Game reads the setup as %v, %v", sim, err)
 	}
 	keyed := keyedNodes(t, doc, "walk")
@@ -125,7 +125,7 @@ func TestClipSprings(t *testing.T) {
 	}
 
 	code, r = clipOn(t, rig, "jump")
-	if s := r.Springs; code != ExitOK || s == nil || s.Source != "file" || s.Loop || s.Warmup != 1.5 || s.Swing < 0.5 {
+	if s := r.Springs; code != ExitOK || s == nil || s.Loop || s.Warmup != 1.5 || s.Swing < 0.5 {
 		t.Fatalf("clip jump: exit %d, springs %+v %s", code, r.Springs, r.Error)
 	}
 
@@ -195,8 +195,8 @@ func TestClipSpringsStill(t *testing.T) {
 	for k := range 31 {
 		an.Times = append(an.Times, float32(k)/30)
 	}
-	_, rep, setup, err := anim.BakeSprings(doc, an, anim.SpringOptions{Loop: true})
-	if err != nil || rep == nil || setup == nil {
+	_, rep, err := anim.BakeSprings(doc, an, anim.SpringOptions{Loop: true})
+	if err != nil || rep == nil {
 		t.Fatalf("bake: %v %+v", err, rep)
 	}
 	if rep.Swing > 0.1 || rep.Seam > 0.1 {
@@ -270,7 +270,7 @@ func TestClipSpringsFollowThighs(t *testing.T) {
 			an.Times = append(an.Times, float32(k)/10)
 			an.Channels[0].Values = append(an.Channels[0].Values, local.X, local.Y, local.Z, local.W)
 		}
-		out, rep, _, err := anim.BakeSprings(doc, an, anim.SpringOptions{Live: true})
+		out, rep, err := anim.BakeSprings(doc, an, anim.SpringOptions{Live: true})
 		if err != nil || rep == nil {
 			t.Fatalf("bake: %v", err)
 		}

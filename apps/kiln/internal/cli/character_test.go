@@ -224,7 +224,7 @@ func TestCharacterDefaultGame(t *testing.T) {
 	for _, st := range doc.Steps {
 		switch st.Name {
 		case stepClips:
-			if !strings.Contains(st.Note, "spring joints keyed") {
+			if !strings.Contains(st.Note, "spring chains baked") {
 				t.Errorf("clips note %q says nothing of the springs", st.Note)
 			}
 		case stepExport:

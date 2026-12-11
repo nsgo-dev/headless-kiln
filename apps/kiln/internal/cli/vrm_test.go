@@ -65,57 +65,60 @@ func gltfNodeWorld(t *testing.T, doc *gltf.Document, name string) math3d.Vec3 {
 	return math3d.Vec3{}
 }
 
-// TestRigSpringBones rigs the clothed figure with chains: the output carries one VRMC_springBone spring per chain, which NSGo Game loads, its hair kept out of the head and chest and its skirt out of the legs, and no joint that swings starts inside a collider; kiln mesh keeps the springs when it rewrites the model.
+// TestRigSpringBones rigs the clothed figure with chains: the output carries one VRMC_springBone spring per chain, which NSGo Game loads, its hair kept out of the head and chest and its skirt out of the legs, and no joint that swings starts inside a collider; kiln mesh keeps the springs when it rewrites the model, as a LOD chain too.
 func TestRigSpringBones(t *testing.T) {
 	dir := t.TempDir()
 	out, rr := rigModel(t, dir, filepath.Join("..", "autorig", "testdata", "clothed.obj"), "-chains", "hair,skirt")
-	sb := rr.SpringBones
-	if sb == nil || len(sb.Springs) != len(rr.Chains) {
-		t.Fatalf("springs %+v for %d chains", sb, len(rr.Chains))
-	}
-	groups := map[string]bool{}
-	for _, g := range sb.Groups {
-		groups[g.Name] = len(g.Colliders) > 0
-	}
-	if !groups["Head"] || !groups["Legs"] {
-		t.Errorf("collider groups %+v, want Head and Legs", sb.Groups)
-	}
-	for _, s := range sb.Springs {
-		if len(s.Joints) != 3 || len(s.Groups) == 0 || !(s.Stiffness > 0) || !(s.HitRadius > 0) {
-			t.Errorf("spring %+v", s)
-		}
+	if len(rr.SpringBones) == 0 {
+		t.Fatal("the rig report has no springBones")
 	}
 	doc := glbDocJSON(t, out)
 	if used, _ := doc["extensionsUsed"].([]any); !slices.Contains(used, any("VRMC_springBone")) {
 		t.Errorf("extensionsUsed %v lacks VRMC_springBone", used)
 	}
 	loadSprings(t, out)
-
-	// The joints below each root start outside every collider of their spring.
 	data, _ := os.ReadFile(out)
 	gdoc, err := gltf.Load(data, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	sb, err := gdoc.SpringBone()
+	if err != nil || sb == nil || len(sb.Springs) != len(rr.Chains) {
+		t.Fatalf("springs %+v (%v) for %d chains", sb, err, len(rr.Chains))
+	}
+	groups := map[string]bool{}
+	for _, g := range sb.ColliderGroups {
+		groups[g.Name] = len(g.Colliders) > 0
+	}
+	if !groups["Hair"] || !groups["Skirt"] {
+		t.Errorf("collider groups %+v, want Hair and Skirt", sb.ColliderGroups)
+	}
+	for _, s := range sb.Springs {
+		if len(s.Joints) != 3 || len(s.ColliderGroups) == 0 || !(s.Joints[0].Stiffness > 0) || !(s.Joints[1].HitRadius > 0) {
+			t.Errorf("spring %+v", s)
+		}
+	}
+
+	// The joints below each root start outside every collider of their spring, by their hit radius.
 	for _, s := range sb.Springs {
 		for _, j := range s.Joints[1:] {
-			p := gltfNodeWorld(t, gdoc, j)
-			for _, gi := range s.Groups {
-				for _, ci := range sb.Groups[gi].Colliders {
+			p := gltfNodeWorld(t, gdoc, gdoc.Nodes[j.Node].Name)
+			for _, gi := range s.ColliderGroups {
+				for _, ci := range sb.ColliderGroups[gi].Colliders {
 					c := sb.Colliders[ci]
-					jw := gltfNodeWorld(t, gdoc, c.Joint)
-					a := jw.Add(math3d.Vec3{X: float32(c.Offset[0]), Y: float32(c.Offset[1]), Z: float32(c.Offset[2])})
+					m := gdoc.Nodes[c.Node].WorldMatrix
+					a := m.TransformPoint(c.Shape.Offset)
 					b := a
-					if c.Capsule {
-						b = jw.Add(math3d.Vec3{X: float32(c.Tail[0]), Y: float32(c.Tail[1]), Z: float32(c.Tail[2])})
+					if c.Shape.Kind == gltf.VRMCColliderCapsule {
+						b = m.TransformPoint(c.Shape.Tail)
 					}
 					ab := b.Sub(a)
 					tt := float32(0)
 					if l := ab.Dot(ab); l > 0 {
 						tt = min(max(p.Sub(a).Dot(ab)/l, 0), 1)
 					}
-					if d := float64(p.Sub(a.Add(ab.Scale(tt))).Len()); d < c.Radius+s.HitRadius-1e-4 {
-						t.Errorf("%s starts %.4f m from %s's collider of radius %.4f", j, d, c.Joint, c.Radius)
+					if d := p.Sub(a.Add(ab.Scale(tt))).Len(); d < c.Shape.Radius+j.HitRadius-1e-4 {
+						t.Errorf("%s starts %.4f m from %s's collider of radius %.4f", gdoc.Nodes[j.Node].Name, d, gdoc.Nodes[c.Node].Name, c.Shape.Radius)
 					}
 				}
 			}
@@ -129,6 +132,13 @@ func TestRigSpringBones(t *testing.T) {
 	}
 	if loadSprings(t, moved) == nil || glbDocJSON(t, moved)["extensions"] == nil {
 		t.Error("kiln mesh drops the springs")
+	}
+	lods := filepath.Join(dir, "lods.glb")
+	if code, st, stderr := runCapture(t, "mesh", out, "-lods", "1,0.5", "-o", lods, "-json"); code != ExitOK {
+		t.Fatalf("mesh -lods: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if loadSprings(t, lods) == nil || glbDocJSON(t, lods)["extensions"] == nil {
+		t.Error("kiln mesh -lods drops the springs")
 	}
 }
 
@@ -186,8 +196,20 @@ func TestVRM(t *testing.T) {
 			t.Errorf("no preset expression %s", e)
 		}
 	}
-	if sbs := exts["VRMC_springBone"].(map[string]any)["springs"].([]any); len(sbs) != 13 {
-		t.Errorf("%d springs, want 13", len(sbs))
+	// The VRM carries the rig's springs, the ones kiln clip bakes, not a setup of its own.
+	rigSB := glbDocJSON(t, rigged)["extensions"].(map[string]any)["VRMC_springBone"].(map[string]any)
+	sbs := exts["VRMC_springBone"].(map[string]any)["springs"].([]any)
+	if len(sbs) != 15 || len(sbs) != len(rigSB["springs"].([]any)) {
+		t.Errorf("%d springs, want 15 as the rig has", len(sbs))
+	}
+	for i, s := range sbs {
+		if i >= len(rigSB["springs"].([]any)) {
+			break
+		}
+		got, want := s.(map[string]any)["joints"].([]any)[0].(map[string]any), rigSB["springs"].([]any)[i].(map[string]any)["joints"].([]any)[0].(map[string]any)
+		if got["stiffness"] != want["stiffness"] || got["hitRadius"] != want["hitRadius"] {
+			t.Errorf("spring %d's root %v, the rig's %v", i, got, want)
+		}
 	}
 	for i, m := range doc["materials"].([]any) {
 		mt, ok := m.(map[string]any)["extensions"].(map[string]any)["VRMC_materials_mtoon"].(map[string]any)
