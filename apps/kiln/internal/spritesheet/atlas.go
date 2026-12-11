@@ -33,7 +33,7 @@ type Frame struct {
 	PivotX    float64 `json:"pivotX"`
 	PivotY    float64 `json:"pivotY"`
 	Trim      []int   `json:"trim,omitempty"`
-	// FlipX says the frame was not rendered: it draws the pixels of the frame Source mirrored left to right (-mirror). NSGo Game's sprite frames cannot record a flip (https://github.com/nsgo-dev/nsgo-game/issues/3871), so a game sets Sprite.FlipX from it. Its pivot is already mirrored; its points and boxes are Source's, in the unmirrored picture, which a mirrored draw carries across.
+	// FlipX says the frame was not rendered: it draws the pixels of the frame Source mirrored left to right (-mirror), as NSGo Game's sprite.Frame.FlipX does. Like that frame's, its other fields are Source's and describe the stored, unmirrored picture: its pivot, points and boxes, which a mirrored draw carries across.
 	FlipX  bool   `json:"flipX,omitempty"`
 	Source string `json:"source,omitempty"`
 	// Points are the -points projected into the frame, [x, y] in pixels of the untrimmed cell from its top left.
@@ -217,7 +217,7 @@ func Encode(a *Atlas, format string) ([]byte, error) {
 	return json.MarshalIndent(a, "", "  ")
 }
 
-// texturePacker writes a as TexturePacker's JSON Hash, the frames in the atlas's order: frame is the packed rectangle, spriteSourceSize its place in the cell (sourceSize) when trimmed, pivot the ground anchor as a fraction of the cell, shapes the -hitboxes as rectangles in -hitboxes order, and flipX marks a -mirror frame. An animated sheet also gets each frame's duration and one Aseprite frame tag per clip and direction in meta.frameTags, which NSGo Game's sprite.LoadAtlas turns into animations, playing once unless the clip loops. Each -points entry is an Aseprite slice in meta.slices with a key on every frame, whose bounds plus pivot is the point, which sprite.LoadAtlas turns into the frame's named point; a frame without the point gets a key without a pivot, which ends the one before.
+// texturePacker writes a as TexturePacker's JSON Hash, the frames in the atlas's order: frame is the packed rectangle, spriteSourceSize its place in the cell (sourceSize) when trimmed, pivot the ground anchor as a fraction of the cell, shapes the -hitboxes as rectangles in -hitboxes order, and flipX marks a -mirror frame, whose other fields describe the stored picture, which sprite.LoadAtlas mirrors with the frame. An animated sheet also gets each frame's duration and one Aseprite frame tag per clip and direction in meta.frameTags, which NSGo Game's sprite.LoadAtlas turns into animations, playing once unless the clip loops. Each -points entry is an Aseprite slice in meta.slices with a key on every frame, whose bounds plus pivot is the point, which sprite.LoadAtlas turns into the frame's named point; a frame without the point gets a key without a pivot, which ends the one before.
 func texturePacker(a *Atlas) ([]byte, error) {
 	type xy struct {
 		X float64 `json:"x"`
