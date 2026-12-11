@@ -325,9 +325,97 @@ func TestSculptPanel(t *testing.T) {
 	if x := 0.1 * math.Sin(1); math.Abs(whi[0]-x) > 2*wrapped.voxel+0.005 || math.Abs(wlo[0]+x) > 2*wrapped.voxel+0.005 {
 		t.Errorf("wrapped panel spans x [%.4f, %.4f], want ±%.4f", wlo[0], whi[0], x)
 	}
-	checkLipschitz(t, wrapped, 1.001)
+	checkPanelInterval(t, wrapped)
 	if msg := compileSculptErr(t, strings.Replace(panelSculpt, "thickness: 0.01", "thickness: 0.01\n    radius: 0.1", 1)); !strings.Contains(msg, "radius") {
 		t.Errorf("a panel takes a radius (%q)", msg)
+	}
+}
+
+// checkPanelInterval checks the bound brick pruning takes of f's only primitive, a wrapped panel, at random balls throughout the sculpt's box, the axis included: it never exceeds the distance anywhere in the ball, and it never excludes a point of the sheet, found by placing a dense grid of its outline and keeping the points the field holds.
+func checkPanelInterval(t *testing.T, f *SculptField) {
+	t.Helper()
+	cp := &f.prims[0]
+	pn := cp.panel
+	ulo, uhi, vlo, vhi := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for _, c := range pn.poly {
+		ulo, uhi, vlo, vhi = math.Min(ulo, c[0]), math.Max(uhi, c[0]), math.Min(vlo, c[1]), math.Max(vhi, c[1])
+	}
+	const step = 0.002
+	var sheet [][3]float64
+	for u := ulo; u <= uhi; u += step {
+		for v := vlo; v <= vhi; v += step {
+			if q := pn.place(u, v, 0); evalPrim(cp, q[0], q[1], q[2]) < 0 {
+				sheet = append(sheet, q)
+			}
+		}
+	}
+	if len(sheet) == 0 {
+		t.Fatal("no point of the sheet is inside its own field")
+	}
+	rng := rand.New(rand.NewPCG(7, 11))
+	lo, hi := f.minB, [3]float64{f.minB[0] + f.voxel*float64(f.nx), f.minB[1] + f.voxel*float64(f.ny), f.minB[2] + f.voxel*float64(f.nz)}
+	for range 3000 {
+		var c [3]float64
+		for a := range 3 {
+			c[a] = lo[a] + (hi[a]-lo[a])*rng.Float64()
+		}
+		if rng.IntN(4) == 0 {
+			// A quarter of the balls sit near the axis, where measuring around it stretches most.
+			c[0], c[2] = c[0]*0.1, c[2]*0.1
+		}
+		r := 0.005 + 0.06*rng.Float64()
+		blo, _ := primInterval(cp, c[0], c[1], c[2], r)
+		near := math.Inf(1)
+		for _, s := range sheet {
+			near = math.Min(near, dist3(c, s))
+		}
+		// The grid's points lie within a step of every point of the sheet.
+		if near < r-step && blo > 0 {
+			t.Fatalf("the bound %.4f at %v radius %.3f excludes the sheet %.4f away", blo, c, r, near)
+		}
+		for range 8 {
+			var q [3]float64
+			for {
+				for a := range 3 {
+					q[a] = (rng.Float64()*2 - 1) * r
+				}
+				if q[0]*q[0]+q[1]*q[1]+q[2]*q[2] <= r*r {
+					break
+				}
+			}
+			q = [3]float64{c[0] + q[0], c[1] + q[1], c[2] + q[2]}
+			if d := evalPrim(cp, q[0], q[1], q[2]); d < blo {
+				t.Fatalf("the bound %.4f at %v radius %.3f exceeds the distance %.4f at %v", blo, c, r, d, q)
+			}
+		}
+	}
+}
+
+const flaredPanelSculpt = `version: 1
+resolution: 96
+primitives:
+  - shape: panel
+    thickness: 0.01
+    wrap: [[0.03, 0], [0.2, -0.05], [0.25, -0.3]]
+    outline: [[-0.3, 0], [0.3, 0], [0.3, 0.3], [-0.3, 0.3]]
+`
+
+// TestSculptPanelFlaredBound checks the bound of a panel that flares from a narrow ring into a skirt, the case whose distance measured around the axis runs above the true one: behind the axis the sheet's narrow top is closer than the distance says, and the bound must still reach it.
+func TestSculptPanelFlaredBound(t *testing.T) {
+	f := compileSculptYAML(t, flaredPanelSculpt)
+	cp := &f.prims[0]
+	if lo, _ := primInterval(cp, 0.015, -0.12, -0.14, 0.11); lo > 0 {
+		t.Errorf("the bound %.4f excludes the sheet's top ring within 0.105 m of (0.015, -0.12, -0.14)", lo)
+	}
+	checkPanelInterval(t, f)
+	m, _, err := f.Polygonize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// v runs 0.3 m down the meridian: its first segment, 0.177 m long, to y -0.05, then 0.123 m of the second, to y -0.17.
+	lo, hi := meshBounds(m)
+	if hi[1] < -0.01 || math.Abs(lo[1]+0.17) > 0.01 {
+		t.Errorf("the flared panel spans y [%.3f, %.3f], want about [-0.17, 0]", lo[1], hi[1])
 	}
 }
 
