@@ -1,6 +1,6 @@
 ### Added
 
-- Material files' `toon` block takes `smoothness` for soft band edges, `threshold` for the N·L of the first band edge and `shadowColor` for the hue of the darkest band and cast shadows (#183 by @houko).
+- Material files' `toon` block takes `smoothness`, `threshold` and `shadowColor` for soft band edges, the first edge's N·L and the shadow hue (#183 by @houko).
 - `materialOverlay: true` on a scene object keeps its model's own materials and textures under a material file's toon shading, outline and rim (#183 by @houko).
 
 ### Fixed
