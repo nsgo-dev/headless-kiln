@@ -13,9 +13,11 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. The coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game attaches the first object's levels, which the sidecar names, with its thresholds, draws neither coarser node on its own, and stores the texture once. With -lod-siblings both objects get their levels in NSGo Game.
+// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. With -lod-layout msft the coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game attaches the first object's levels, which the sidecar names, with its thresholds, draws neither coarser node on its own, and stores the texture once. By default, since msft would leave the second object at one level in NSGo Game, the levels stay in the scene and both objects get them there.
 func TestMeshLODChainEngineLoads(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "textures"), 0o755); err != nil {
@@ -43,7 +45,7 @@ layers:
 `)
 	game := filepath.Join(dir, "game")
 	glbPath := filepath.Join(game, "props.glb")
-	code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-o", glbPath, "-json")
+	code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-lod-layout", "msft", "-o", glbPath, "-json")
 	if code != ExitOK {
 		t.Fatalf("mesh -lods: exit %d\n%s\n%s", code, stdout, stderr)
 	}
@@ -122,14 +124,34 @@ layers:
 	if got := engineLODLevels(t, game, "props.glb", f.Model.LODs); got["rock"] != 3 || got["pebble"] != 1 || len(got) != 2 {
 		t.Errorf("NSGo Game draws %v levels per node, want rock 3 and pebble 1", got)
 	}
+	if !hasDiagCode(mr.Diagnostics, diag.CodeLODFirstNodeOnly) {
+		t.Errorf("-lod-layout msft: no %s for pebble in %+v", diag.CodeLODFirstNodeOnly, mr.Diagnostics)
+	}
 
 	sibPath := filepath.Join(game, "siblings.glb")
-	if code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-lod-siblings", "-o", sibPath, "-json"); code != ExitOK {
-		t.Fatalf("mesh -lods -lod-siblings: exit %d\n%s\n%s", code, stdout, stderr)
+	code, stdout, stderr = runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-o", sibPath, "-json")
+	if code != ExitOK {
+		t.Fatalf("mesh -lods: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var auto meshResult
+	decodeOne(t, stdout, &auto)
+	if len(auto.LODNodes) != 0 || !hasDiagCode(auto.Diagnostics, diag.CodeLODSceneSiblings) || hasDiagCode(auto.Diagnostics, diag.CodeLODFirstNodeOnly) {
+		t.Errorf("default layout of two objects with levels: lodNodes %v, diagnostics %+v; want scene siblings and a %s", auto.LODNodes, auto.Diagnostics, diag.CodeLODSceneSiblings)
+	}
+	sdata, err := os.ReadFile(sibPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sdoc, err := gltf.Load(sdata, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(sdoc.ExtensionsUsed, "MSFT_lod") || len(sdoc.Scenes[0].Roots) != 6 {
+		t.Errorf("default layout: extensionsUsed %v, %d scene roots; want no MSFT_lod and all 6 levels in the scene", sdoc.ExtensionsUsed, len(sdoc.Scenes[0].Roots))
 	}
 	sf := readSidecar(t, sibPath+importsettings.Suffix)
 	if got := engineLODLevels(t, game, "siblings.glb", sf.Model.LODs); got["rock"] != 3 || got["pebble"] != 3 || len(got) != 2 {
-		t.Errorf("with -lod-siblings NSGo Game draws %v levels per node, want 3 each", got)
+		t.Errorf("by default NSGo Game draws %v levels per node, want 3 each", got)
 	}
 
 	// A threshold tuned in the sidecar survives the next run with as many levels.
@@ -139,7 +161,7 @@ layers:
 		t.Fatal(err)
 	}
 	writeFile(t, mr.ImportSidecar, string(tuned))
-	if code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-o", glbPath, "-json"); code != ExitOK {
+	if code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-lod-layout", "msft", "-o", glbPath, "-json"); code != ExitOK {
 		t.Fatalf("second mesh -lods: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	again, err := os.ReadFile(mr.ImportSidecar)

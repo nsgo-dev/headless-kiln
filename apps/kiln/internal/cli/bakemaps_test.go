@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -240,6 +241,44 @@ func TestBakemapsExplicitLowAndLODs(t *testing.T) {
 	}
 	if !lod1 {
 		t.Error("the chain has no _LOD1 node")
+	}
+
+	// -lod-layout siblings keeps the levels in the scene, without MSFT_lod.
+	stdout.Reset()
+	stderr.Reset()
+	sibDir := filepath.Join(dir, "lods-siblings")
+	if code := Run([]string{"bakemaps", highGLB, "-low", lowGLB, "-unwrap-uv", "-lods", "1.0,0.5", "-lod-layout", "siblings", "-size", "64", "-aa", "2", "-ao-samples", "8", "-o", sibDir, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("kiln bakemaps -lod-layout siblings failed (exit %d): %s\n%s", code, stderr.String(), stdout.String())
+	}
+	var sib bakemapsResult
+	if err := json.Unmarshal(stdout.Bytes(), &sib); err != nil {
+		t.Fatalf("unmarshal json: %v", err)
+	}
+	sdata, err := os.ReadFile(sib.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sg, err := gltf.Load(sdata, nil)
+	if err != nil {
+		t.Fatalf("parse lod chain glb: %v", err)
+	}
+	inScene := false
+	reach := slices.Clone(sg.Scenes[0].Roots)
+	for len(reach) > 0 {
+		n := sg.Nodes[reach[0]]
+		reach = append(reach[1:], n.Children...)
+		inScene = inScene || strings.HasSuffix(n.Name, "_LOD1")
+	}
+	if slices.Contains(sg.ExtensionsUsed, "MSFT_lod") || !inScene {
+		t.Errorf("-lod-layout siblings: extensionsUsed %v, _LOD1 in the scene %v; want no MSFT_lod and the level in the scene", sg.ExtensionsUsed, inScene)
+	}
+	for _, bad := range [][]string{
+		{"bakemaps", highGLB, "-low", lowGLB, "-lod-layout", "siblings", "-o", filepath.Join(dir, "x")},
+		{"bakemaps", highGLB, "-low", lowGLB, "-lods", "1.0,0.5", "-lod-layout", "stacked", "-o", filepath.Join(dir, "x")},
+	} {
+		if code := Run(bad, nil, &stdout, &stderr); code != ExitUsage {
+			t.Errorf("%v: exit %d, want ExitUsage", bad, code)
+		}
 	}
 }
 

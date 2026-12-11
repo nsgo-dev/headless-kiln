@@ -166,7 +166,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		reportPath    string
 		freeSeams     bool
 		keepSeams     bool
-		lodSiblings   bool
+		lodLayout     string
 		textures      textureFlags
 		addShapes     shapeFlag
 		presetsStr    string
@@ -183,7 +183,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&subdivide, "subdivide", 0, fmt.Sprintf("Loop subdivision levels `N` (1-%d)", render3d.MaxSubdivideLevels))
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
-	fs.StringVar(&lodsStr, "lods", "", "comma-separated `levels` of a LOD chain, finest first, each a triangle ratio in (0, 1] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as MSFT_lod alternates (<node>_LOD<n> nodes outside the scene) sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated `levels` of a LOD chain, finest first, each a triangle ratio in (0, 1] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as <node>_LOD<n> nodes (see -lod-layout) sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
 	fs.IntVar(&lodShapes, "lod-shapes", 0, "keep morph targets on the `N` finest levels of -lods only, so a face's expressions, which only show up close, do not multiply the file by the level count (0 keeps them on every level)")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
 	fs.StringVar(&mirrorAxis, "mirror", "", "mirror across the plane through the origin normal to `axis` (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map")
@@ -201,7 +201,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
 	fs.StringVar(&protectStr, "protect", "", protectUsage)
-	fs.BoolVar(&lodSiblings, "lod-siblings", false, "with a .glb -lods chain, keep each coarser level as a <node>_LOD<n> node beside its finest one in the scene, which NSGo Game pairs on every node but other importers draw on top of each other, instead of an MSFT_lod alternate the scene does not draw, whose levels NSGo Game switches for the file's first drawable node only")
+	fs.StringVar(&lodLayout, "lod-layout", lodLayoutAuto, lodLayoutUsage)
 	fs.BoolVar(&keepSeams, "keep-seams", false, "with a .glb -lods chain, keep every level's UV seams even when they hold a level well past its target; without it, such a level is decimated across them as -free-seams does, and the level's freeSeams in the JSON says so")
 	fs.BoolVar(&freeSeams, "free-seams", false, "decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface")
 	fs.StringVar(&cleanupStr, "cleanup", "", cleanupUsage)
@@ -372,11 +372,14 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if freeSeams && !decimating {
 			return usagef("-free-seams needs -decimate, -target-tris or -lods")
 		}
-		if lodSiblings && (len(lodTargets) == 0 || format != "glb") {
-			return usagef("-lod-siblings needs -lods and a .glb output")
+		if err := parseLODLayout(lodLayout); err != nil {
+			return err
 		}
-		if keepSeams && (len(lodTargets) == 0 || freeSeams) {
-			return usagef("-keep-seams needs -lods and excludes -free-seams")
+		if lodLayout != lodLayoutAuto && (len(lodTargets) == 0 || format != "glb") {
+			return usagef("-lod-layout needs -lods and a .glb output")
+		}
+		if keepSeams && (len(lodTargets) == 0 || format != "glb" || freeSeams) {
+			return usagef("-keep-seams needs -lods and a .glb output, and excludes -free-seams")
 		}
 		if freeSeams && toon {
 			// -toon decimates the parts it splits as one surface (scene.MeshProcessOptions.JoinParts), a path -free-seams does not reach.
@@ -718,7 +721,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, lodSiblings, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, keepSeams, lodLayout, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
 			for i, ratio := range lodRatios {
