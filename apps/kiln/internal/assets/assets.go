@@ -219,6 +219,9 @@ const (
 	CCBYNCSA     = "CC-BY-NC-SA-4.0"
 	CCBYNCND     = "CC-BY-NC-ND-4.0"
 	PublicDomain = "LicenseRef-Public-Domain"
+	// Generated is the licence of a file kiln gen made with a generative provider: no library licence applies, the provider's terms do, and NSGo Game credits record it as GeneratedLicenseRef.
+	Generated           = "generated"
+	GeneratedLicenseRef = "LicenseRef-Kiln-Generated"
 )
 
 // families are the licence families -license takes, reusable ones first.
@@ -263,8 +266,11 @@ func ParseLicenses(s string) ([]string, error) {
 	return out, nil
 }
 
-// Reusable reports whether a licence allows reuse in any project, including commercial work and modified copies: public domain, CC0, CC-BY and CC-BY-SA.
+// Reusable reports whether a licence allows reuse in any project, including commercial work and modified copies: public domain, CC0, CC-BY, CC-BY-SA and generated files, which the provider's terms cover.
 func Reusable(license string) bool {
+	if license == Generated || license == GeneratedLicenseRef {
+		return true
+	}
 	switch Family(license) {
 	case "cc0", "public-domain", "cc-by", "cc-by-sa":
 		return true
