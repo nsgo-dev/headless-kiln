@@ -622,7 +622,7 @@ func TestRigQuadruped(t *testing.T) {
 	}
 }
 
-// TestRigChains rigs the clothed humanoid with -chains hair,skirt: the report lists eight skirt chains and seven hair chains of three joints each, kiln check finds nothing wrong with the skin, though neighbouring skirt chains share the cloth between them, and still reports two feet made to share vertices; spring tracks swing a skirt chain and a hair chain from their roots to their tips; a model with a node named like a chain joint is refused with -chains but rigs without; and neither a skirt missing chains beside the hands nor hair cut away at the sides makes the chains either side of a gap count as bleeding into each other.
+// TestRigChains rigs the clothed humanoid with -chains hair,skirt: the report lists eight skirt chains and five hair chains of three joints each, none beside the face, which an OBJ cannot mark, kiln check finds nothing wrong with the skin, though neighbouring skirt chains share the cloth between them, and still reports two feet made to share vertices; spring tracks swing a skirt chain and a hair chain from their roots to their tips; a model with a node named like a chain joint is refused with -chains but rigs without; and neither a skirt missing chains beside the hands nor hair cut away at the sides makes the chains either side of a gap count as bleeding into each other.
 func TestRigChains(t *testing.T) {
 	dir := t.TempDir()
 	clothed := filepath.Join("..", "autorig", "testdata", "clothed.obj")
@@ -637,11 +637,11 @@ func TestRigChains(t *testing.T) {
 			t.Errorf("chain %+v has %d joints", c, len(c.Joints))
 		}
 	}
-	if count["skirt"] != 8 || count["hair"] != 7 || len(rr.Bones) != len(autorig.HumanoidBones)+3*15+8 || rr.Chains[0].Helper != "Skirt0_root" {
+	if count["skirt"] != 8 || count["hair"] != 5 || len(rr.Bones) != len(autorig.HumanoidBones)+3*13+8 || rr.Chains[0].Helper != "Skirt0_root" {
 		t.Fatalf("chains %+v, %d bones", rr.Chains, len(rr.Bones))
 	}
-	if rr.Chains[0].Joints[0] != "Skirt0_0" || rr.Chains[8].Joints[2] != "Hair1_2" {
-		t.Errorf("chains %+v, want Skirt0_0 first and Hair1_2 ending the first hair chain", rr.Chains)
+	if rr.Chains[0].Joints[0] != "Skirt0_0" || rr.Chains[8].Joints[2] != "Hair2_2" {
+		t.Errorf("chains %+v, want Skirt0_0 first and Hair2_2 ending the first hair chain", rr.Chains)
 	}
 	if ds := checkInScene(t, out); len(ds) != 0 {
 		t.Errorf("check: %+v", ds)
