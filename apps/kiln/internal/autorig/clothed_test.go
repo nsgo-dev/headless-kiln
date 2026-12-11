@@ -360,10 +360,11 @@ func TestHumanoidChains(t *testing.T) {
 			t.Errorf("chain %v has %d joints", c.Joints, len(c.Joints))
 		}
 	}
-	if count[ChainSkirt] != 8 || count[ChainHair] != 7 {
-		t.Fatalf("chains %v, want 8 skirt and 7 hair", count)
+	// Without the face marked, the hair round the back and sides gets chains, but not the locks beside the face (see TestHairFaceLocks).
+	if count[ChainSkirt] != 8 || count[ChainHair] != 5 {
+		t.Fatalf("chains %v, want 8 skirt and 5 hair", count)
 	}
-	if want := len(HumanoidBones) + 3*15 + 8; len(r.Bones) != want {
+	if want := len(HumanoidBones) + 3*13 + 8; len(r.Bones) != want {
 		t.Fatalf("%d bones, want %d", len(r.Bones), want)
 	}
 	index := map[string]int{}
@@ -592,5 +593,68 @@ func TestHairOffNeck(t *testing.T) {
 	}
 	if bad > 0 {
 		t.Errorf("%d vertices weigh on hair and the neck or Head and a hair tip", bad)
+	}
+}
+
+// clothedFace marks the clothed humanoid's head, the ellipsoid inside its bob, as skin, as kiln mesh -toon names a generated character's face.
+func clothedFace(m Mesh) []bool {
+	skin := make([]bool, len(m.Positions))
+	for v, p := range m.Positions {
+		dx, dy, dz := p[0]/0.085, (p[1]-1.49)/0.105, (p[2]-0.01)/0.09
+		skin[v] = dx*dx+dy*dy+dz*dz < 1.2 && math.Hypot(p[0], p[2]) < 0.098 && p[1] > 1.36
+	}
+	return skin
+}
+
+// TestHairFaceLocks fits the clothed humanoid's hair with and without its face marked as skin. The face stands out of the skull's core as hair does; unmarked, the locks either side of it get no chains, and the gap across it is bare, so no vertex of the face swings with the hair. Marked, the locks get chains, Hair1 and Hair7, and the face, though between them, still carries none of their weight.
+func TestHairFaceLocks(t *testing.T) {
+	m := loadOBJ(t, clothedOBJ)
+	face := clothedFace(m)
+	n := 0
+	for _, f := range face {
+		if f {
+			n++
+		}
+	}
+	if n < 50 {
+		t.Fatalf("%d face vertices marked", n)
+	}
+	for _, marked := range []bool{false, true} {
+		o := Options{Chains: []string{ChainHair}}
+		if marked {
+			o.Skin = face
+		}
+		r, err := Humanoid(m, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, c := range r.Chains {
+			names = append(names, strings.TrimSuffix(c.Joints[0], "_0"))
+		}
+		locks := slices.Contains(names, "Hair1") && slices.Contains(names, "Hair7")
+		if locks != marked {
+			t.Errorf("face marked %v: hair chains %v", marked, names)
+		}
+		bad, worst := 0, 0.0
+		for v, f := range face {
+			// Unmarked, the skin under the hair at the sides and back of the head is taken for hair; the face, in front, is not.
+			if p := m.Positions[v]; !f || !marked && math.Abs(math.Atan2(p[0], p[2])) > math.Pi/4 {
+				continue
+			}
+			s := 0.0
+			for k := range 4 {
+				if int(r.Influences[v].Joints[k]) >= len(HumanoidBones) {
+					s += float64(r.Influences[v].Weights[k])
+				}
+			}
+			if s > 0 {
+				bad++
+				worst = max(worst, s)
+			}
+		}
+		if bad > 0 {
+			t.Errorf("face marked %v: %d of the %d vertices of the head's skin weigh on the hair chains, up to %.2f", marked, bad, n, worst)
+		}
 	}
 }

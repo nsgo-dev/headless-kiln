@@ -3,6 +3,7 @@ package scene
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -190,6 +191,8 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 		return rep, err
 	}
 
+	// The toon parts' names, read before the parts are rewritten below.
+	toon := partToonLooks(b, nil)
 	mm := &meshMutator{next: 1}
 	for _, d := range b.Drawables {
 		if d == nil {
@@ -205,8 +208,10 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	resetAncestors(b)
 	rep.Turned = !identity
 
-	// Gather every visible part, turned, into one mesh for the fit.
+	// Gather every visible part, turned, into one mesh for the fit, marking the bare skin of the parts kiln mesh -toon names so, which the hair chains leave to the body.
 	var mesh autorig.Mesh
+	var bareSkin []bool
+	anySkin := false
 	type span struct {
 		d      *scenemodel.Drawable
 		pi, at int
@@ -236,8 +241,12 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 			}
 			at := len(mesh.Positions)
 			spans = append(spans, span{d, pi, at})
+			tm, ok := toon[p.MaterialID]
+			bare := ok && toonSkinMaterial(tm.name)
+			anySkin = anySkin || bare
 			for _, pos := range p.Mesh.Positions {
 				mesh.Positions = append(mesh.Positions, [3]float64{float64(pos.X), float64(pos.Y), float64(pos.Z)})
+				bareSkin = append(bareSkin, bare)
 			}
 			idx := p.Mesh.Indices
 			n := len(p.Mesh.Positions)
@@ -257,7 +266,10 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	for name, p := range o.Landmarks {
 		over[name] = turn(r, p)
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over, Chains: o.Chains})
+	if !anySkin {
+		bareSkin = nil
+	}
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over, Chains: o.Chains, Skin: bareSkin})
 	if err != nil {
 		return rep, err
 	}
@@ -346,4 +358,15 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 		p.LODs = nil
 	}
 	return rep, nil
+}
+
+// toonSkinMaterial reports whether a material is one of the bare-skin parts kiln mesh -toon makes: face or skin, or face-<n> or skin-<n> when it split several source materials.
+func toonSkinMaterial(name string) bool {
+	base, n, numbered := strings.Cut(name, "-")
+	if numbered {
+		if _, err := strconv.Atoi(n); err != nil {
+			return false
+		}
+	}
+	return base == toonPartNames[toonFace] || base == toonPartNames[toonSkin]
 }
