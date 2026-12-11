@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -57,6 +58,7 @@ type meshResult struct {
 	// ImportSidecar is the NSGo Game import sidecar written beside a .glb LOD chain.
 	ImportSidecar string           `json:"importSidecar,omitempty"`
 	Collision     *collisionReport `json:"collision,omitempty"`
+	Textures      *textureReport   `json:"textures,omitempty"`
 	// Shapes are the morph targets -add-shape and -add-shapes added.
 	Shapes []scene.AddedShape `json:"shapes,omitempty"`
 	// Face is where -add-shapes found the face it generated its shapes on.
@@ -141,6 +143,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		axes          meshAxisFlags
 		clipMode      string
 		collisionStr  string
+		protectStr    string
+		textures      textureFlags
 		addShapes     shapeFlag
 		presetsStr    string
 		asJSON        bool
@@ -166,6 +170,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	axes.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
+	fs.StringVar(&protectStr, "protect", "", protectUsage)
+	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -300,6 +306,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if colMode != nil && format != "glb" {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
+		}
+		texOpts, err := textures.options(format)
+		if err != nil {
+			return err
+		}
+		protect, err := parseProtectFlag(protectStr)
+		if err != nil {
+			return err
+		}
+		if len(protect) > 0 && decimate == 0 && targetTris == 0 && len(lodRatios) == 0 {
+			return usagef("-protect needs -decimate, -target-tris or -lods, the decimation it weights")
 		}
 		if len(addShapes) > 0 && format != "glb" {
 			return usagef("-add-shape needs a .glb output, which alone carries morph targets")
@@ -441,6 +458,16 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return b, err
 			}
 		}
+		if texOpts.Active() {
+			encodeMeshes := encodeCurrent
+			encodeCurrent = func() ([]byte, error) {
+				b, err := encodeMeshes()
+				if err != nil {
+					return nil, err
+				}
+				return applyTextureOptions(b, texOpts, &doc.Textures)
+			}
+		}
 		// colliders, fitted once the modifiers ran and before any LOD decimates the meshes, go into every .glb written.
 		var colliders *collisionOutput
 		if colMode != nil {
@@ -528,17 +555,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, protect, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, asJSON)
 			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
 			for i, ratio := range lodRatios {
 				restoreBase()
 				tris, verts := baseRep.AfterTriangles, baseRep.AfterVertices
 				if ratio < 1.0 {
-					lrep, lerr := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+					lrep, lerr := scene.ApplyMeshModifiersProtected(context.Background(), sc.Built, scene.MeshProcessOptions{
 						DecimateRatio: float32(ratio),
 						MaxError:      float32(maxError),
-					})
+					}, protect)
 					if lerr != nil {
 						if done, ferr := refuse(lerr); done {
 							return ferr
@@ -587,7 +614,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
 
-		procRep, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{
+		procRep, err := scene.ApplyMeshModifiersProtected(context.Background(), sc.Built, scene.MeshProcessOptions{
 			Repair:          repair,
 			SubdivideLevels: subdivide,
 			DecimateRatio:   float32(decimate),
@@ -600,7 +627,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			Center:          center,
 			Ground:          ground,
 			NormalizeSize:   float32(normalizeSize),
-		})
+		}, protect)
 		if err != nil {
 			if done, ferr := refuse(err); done {
 				return ferr
@@ -637,6 +664,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%d -> %d triangles, %d bytes)\n", out, procRep.BeforeTriangles, procRep.AfterTriangles, doc.Bytes)
+			doc.Textures.summary(a.stdout)
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}

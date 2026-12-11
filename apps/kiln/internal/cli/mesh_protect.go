@@ -1,0 +1,58 @@
+package cli
+
+import (
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+const protectUsage = "semicolon-separated `regions` whose detail decimation keeps finer, each head (a sphere it finds around the top of an upright character) or x,y,z,radius in metres in the input's world coordinates, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by; e.g. head or head:4;0,0.9,0.1,0.15"
+
+// parseProtectFlag parses the -protect value of kiln mesh.
+func parseProtectFlag(s string) ([]scene.ProtectRegion, error) {
+	var out []scene.ProtectRegion
+	for _, raw := range strings.Split(s, ";") {
+		tok := strings.TrimSpace(raw)
+		if tok == "" {
+			continue
+		}
+		r := scene.ProtectRegion{Weight: scene.DefaultProtectWeight}
+		spec, weight, hasWeight := strings.Cut(tok, ":")
+		if hasWeight {
+			w, err := strconv.ParseFloat(strings.TrimSpace(weight), 32)
+			if err != nil || math.IsNaN(w) || math.IsInf(w, 0) || w <= 1 || w > 100 {
+				return nil, usagef("-protect weight must be a number above 1 and at most 100, got %q", weight)
+			}
+			r.Weight = float32(w)
+		}
+		spec = strings.TrimSpace(spec)
+		if strings.EqualFold(spec, "head") {
+			r.Head = true
+			out = append(out, r)
+			continue
+		}
+		parts := strings.Split(spec, ",")
+		if len(parts) != 4 {
+			return nil, usagef("-protect region %q must be head or x,y,z,radius", tok)
+		}
+		var v [4]float64
+		for i, p := range parts {
+			f, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+			if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+				return nil, usagef("-protect region %q must be head or x,y,z,radius with finite numbers", tok)
+			}
+			v[i] = f
+		}
+		if v[3] <= 0 {
+			return nil, usagef("-protect radius must be positive, got %v", v[3])
+		}
+		r.Center = math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+		r.Radius = float32(v[3])
+		out = append(out, r)
+	}
+	return out, nil
+}
