@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -14,7 +15,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
-// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets: each object's levels are attached to it with the sidecar's thresholds, the coarser nodes are not drawn on their own, and the texture is stored once.
+// TestMeshLODChainEngineLoads writes a textured two-object LOD chain with kiln mesh -lods and builds it with NSGo Game's own scenemodel.Build through scenemodel.Assets. The coarser levels are MSFT_lod alternates outside the scene, so other importers draw the finest level alone; NSGo Game attaches the first object's levels, which the sidecar names, with its thresholds, draws neither coarser node on its own, and stores the texture once. With -lod-siblings both objects get their levels in NSGo Game.
 func TestMeshLODChainEngineLoads(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "textures"), 0o755); err != nil {
@@ -71,14 +72,39 @@ layers:
 	if len(doc.Images) != 1 {
 		t.Errorf("the chain embeds %d images, want the texture once", len(doc.Images))
 	}
-	names := map[string]bool{}
-	for _, n := range doc.Nodes {
-		names[n.Name] = true
+	names := map[string]int{}
+	for i, n := range doc.Nodes {
+		names[n.Name] = i
 	}
 	for _, want := range []string{"rock", "rock_LOD1", "rock_LOD2", "pebble", "pebble_LOD1", "pebble_LOD2"} {
-		if !names[want] {
+		if _, ok := names[want]; !ok {
 			t.Errorf("no node %q in the chain; nodes %v", want, names)
 		}
+	}
+	var roots []string
+	for _, r := range doc.Scenes[0].Roots {
+		roots = append(roots, doc.Nodes[r].Name)
+	}
+	if !slices.Equal(roots, []string{"rock", "pebble"}) {
+		t.Errorf("the scene draws %v, want the finest levels only", roots)
+	}
+	for _, base := range []string{"rock", "pebble"} {
+		var lod struct {
+			IDs []int `json:"ids"`
+		}
+		var extras struct {
+			Coverage []float64 `json:"MSFT_screencoverage"`
+		}
+		n := doc.Nodes[names[base]]
+		if err := json.Unmarshal(n.Extensions["MSFT_lod"], &lod); err != nil || !slices.Equal(lod.IDs, []int{names[base+"_LOD1"], names[base+"_LOD2"]}) {
+			t.Errorf("%s MSFT_lod ids %v (%v), want its _LOD1 and _LOD2 nodes", base, lod.IDs, err)
+		}
+		if err := json.Unmarshal(n.Extras, &extras); err != nil || len(extras.Coverage) != 3 || extras.Coverage[2] != 0 {
+			t.Errorf("%s MSFT_screencoverage %v (%v), want 3 thresholds ending at 0", base, extras.Coverage, err)
+		}
+	}
+	if !slices.Contains(doc.ExtensionsUsed, "MSFT_lod") {
+		t.Errorf("extensionsUsed %v lacks MSFT_lod", doc.ExtensionsUsed)
 	}
 
 	side, err := os.ReadFile(mr.ImportSidecar)
@@ -89,52 +115,21 @@ layers:
 	if err != nil {
 		t.Fatalf("the sidecar does not parse: %v\n%s", err, side)
 	}
-	if f.Model == nil || len(f.Model.LODs) != 3 {
-		t.Fatalf("sidecar model = %+v, want 3 lods", f.Model)
+	if f.Model == nil || len(f.Model.LODs) != 3 || f.Model.LODs[1].Node != "rock_LOD1" || f.Model.LODs[2].Node != "rock_LOD2" {
+		t.Fatalf("sidecar model = %+v, want 3 lods naming rock's levels", f.Model)
 	}
 
-	writeFile(t, filepath.Join(game, "level.scene.yaml"), `version: 4
-name: Level
-layers:
-  - name: main
-    objects:
-      - id: props
-        model: props.glb
-`)
-	sdata, err := os.ReadFile(filepath.Join(game, "level.scene.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	if got := engineLODLevels(t, game, "props.glb", f.Model.LODs); got["rock"] != 3 || got["pebble"] != 1 || len(got) != 2 {
+		t.Errorf("NSGo Game draws %v levels per node, want rock 3 and pebble 1", got)
 	}
-	sdoc, err := sceneformat.Parse(sdata)
-	if err != nil {
-		t.Fatal(err)
+
+	sibPath := filepath.Join(game, "siblings.glb")
+	if code, stdout, stderr := runCapture(t, "mesh", scenePath, "-lods", "1,0.5,0.25", "-lod-siblings", "-o", sibPath, "-json"); code != ExitOK {
+		t.Fatalf("mesh -lods -lod-siblings: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	built, err := scenemodel.Build(sdoc, scene3d.NewNode("level"), scenemodel.NewAssets(os.DirFS(game)))
-	if err != nil {
-		t.Fatalf("scenemodel.Build: %v", err)
-	}
-	drawn := 0
-	for _, d := range built.Drawables {
-		if d == nil || len(d.Parts) == 0 {
-			continue
-		}
-		drawn++
-		for pi, p := range d.Parts {
-			if len(p.LODs) != 3 {
-				t.Fatalf("node %q part %d has %d levels, want 3", d.Node.Name, pi, len(p.LODs))
-			}
-			for i, lv := range p.LODs {
-				if lv.MinScreenRatio != f.Model.LODs[i].MinScreenRatio {
-					t.Errorf("node %q level %d draws from %v, the sidecar says %v", d.Node.Name, i, lv.MinScreenRatio, f.Model.LODs[i].MinScreenRatio)
-				}
-				if i > 0 && lv.Triangles >= p.LODs[i-1].Triangles {
-					t.Errorf("node %q level %d has %d triangles, level %d %d", d.Node.Name, i, lv.Triangles, i-1, p.LODs[i-1].Triangles)
-				}
-			}
-		}
-	}
-	if drawn != 2 {
-		t.Errorf("the engine draws %d nodes, want the 2 finest with their levels attached", drawn)
+	sf := readSidecar(t, sibPath+importsettings.Suffix)
+	if got := engineLODLevels(t, game, "siblings.glb", sf.Model.LODs); got["rock"] != 3 || got["pebble"] != 3 || len(got) != 2 {
+		t.Errorf("with -lod-siblings NSGo Game draws %v levels per node, want 3 each", got)
 	}
 
 	// A threshold tuned in the sidecar survives the next run with as many levels.
@@ -154,6 +149,53 @@ layers:
 	if string(again) != string(tuned) {
 		t.Errorf("a second run rewrote the tuned sidecar:\n%s\nwant\n%s", again, tuned)
 	}
+}
+
+// engineLODLevels builds model, a .glb in dir, with NSGo Game's scenemodel.Build and returns how many levels each drawn node's parts have, checking each level's threshold against lods and that each is coarser than the one before.
+func engineLODLevels(t *testing.T, dir, model string, lods []importsettings.ModelLOD) map[string]int {
+	t.Helper()
+	writeFile(t, filepath.Join(dir, "level.scene.yaml"), `version: 4
+name: Level
+layers:
+  - name: main
+    objects:
+      - id: props
+        model: `+model+`
+`)
+	sdata, err := os.ReadFile(filepath.Join(dir, "level.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sdoc, err := sceneformat.Parse(sdata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := scenemodel.Build(sdoc, scene3d.NewNode("level"), scenemodel.NewAssets(os.DirFS(dir)))
+	if err != nil {
+		t.Fatalf("scenemodel.Build: %v", err)
+	}
+	out := map[string]int{}
+	for _, d := range built.Drawables {
+		if d == nil || len(d.Parts) == 0 {
+			continue
+		}
+		levels := max(len(d.Parts[0].LODs), 1)
+		out[d.Node.Name] = levels
+		for pi, p := range d.Parts {
+			if max(len(p.LODs), 1) != levels {
+				t.Errorf("node %q part %d has %d levels, part 0 %d", d.Node.Name, pi, len(p.LODs), levels)
+			}
+			for i, lv := range p.LODs {
+				if i < len(lods) && lv.MinScreenRatio != lods[i].MinScreenRatio {
+					t.Errorf("node %q level %d draws from %v, the sidecar says %v", d.Node.Name, i, lv.MinScreenRatio, lods[i].MinScreenRatio)
+				}
+				if i > 0 && lv.Triangles >= p.LODs[i-1].Triangles {
+					t.Errorf("node %q level %d has %d triangles, level %d %d", d.Node.Name, i, lv.Triangles, i-1, p.LODs[i-1].Triangles)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // TestLODRatiosDecrease refuses -lods ratios that do not name ever coarser levels.

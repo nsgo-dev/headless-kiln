@@ -33,12 +33,10 @@ type LODSkip struct {
 	Fix    string
 }
 
-// LODSiblings is what AddLODSiblings did: the nodes that gained coarser levels, the skinned ones among them, and the drawables it left at one level.
+// LODSiblings is what AddLODSiblings did: the nodes that gained coarser levels and the drawables it left at one level.
 type LODSiblings struct {
 	// Nodes are the names of the finest-level nodes that gained _LOD<n> siblings, in drawable order.
-	Nodes []string
-	// Skinned are the objects of skinned drawables among Nodes, each once.
-	Skinned []string
+	Nodes   []string
 	Skipped []LODSkip
 }
 
@@ -153,7 +151,6 @@ func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSibli
 	nDrawables := len(b.Drawables)
 	var added []*scene3d.Node
 	var addedObjects []string
-	skinned := map[string]bool{}
 	for _, c := range cands {
 		d := c.d
 		for k, lv := range levels {
@@ -183,15 +180,6 @@ func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSibli
 			}
 		}
 		rep.Nodes = append(rep.Nodes, d.Node.Name)
-		if d.Skin != nil && !skinned[d.Object] {
-			for _, p := range d.Parts {
-				if p.Skin != nil {
-					skinned[d.Object] = true
-					rep.Skinned = append(rep.Skinned, d.Object)
-					break
-				}
-			}
-		}
 	}
 	return rep, func() {
 		for _, n := range added {

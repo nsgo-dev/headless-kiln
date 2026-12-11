@@ -162,9 +162,9 @@ const (
 	CodeExportNotSolid          = "export-not-solid"
 	CodeExportAnimDropped       = "export-anim-dropped"
 	// kiln mesh and kiln bakemaps -lods
-	CodeLODSkinnedIgnored = "lod-skinned-ignored"
-	CodeLODSkipped        = "lod-skipped"
-	CodeLODTargetMissed   = "lod-target-missed"
+	CodeLODSkipped       = "lod-skipped"
+	CodeLODTargetMissed  = "lod-target-missed"
+	CodeLODFirstNodeOnly = "lod-first-node-only"
 	// kiln rig
 	CodeRigFitFailed          = "rig-fit-failed"
 	CodeRigLandmarkEstimated  = "rig-landmark-estimated"

@@ -320,7 +320,7 @@ func (p *characterRun) exportStep() (characterStep, error) {
 	return st, err
 }
 
-// checkLODs reads kiln mesh's report of a LOD chain, warns about each level that kept more than lodSlack past its ratio, and returns the levels' triangle counts for the step's note.
+// checkLODs reads kiln mesh's report of a LOD chain, warns about each level that kept more than lodSlack past its ratio, and returns the levels' triangle counts, their share of level 0 and the coarser levels' largest deviation from it for the step's note.
 func (p *characterRun) checkLODs(data []byte) []string {
 	var doc struct {
 		LODs []lodLevelResult `json:"lods"`
@@ -330,14 +330,22 @@ func (p *characterRun) checkLODs(data []byte) []string {
 	}
 	base := doc.LODs[0].Triangles
 	counts := make([]string, len(doc.LODs))
+	var devs []string
 	for i, l := range doc.LODs {
-		counts[i] = strconv.Itoa(l.Triangles)
+		counts[i] = fmt.Sprintf("%d (%.0f%%)", l.Triangles, 100*float64(l.Triangles)/float64(max(base, 1)))
 		want := float64(base) * l.Ratio / doc.LODs[0].Ratio
 		if i > 0 && float64(l.Triangles) > want*(1+lodSlack) {
 			p.doc.Warnings = append(p.doc.Warnings, fmt.Sprintf("LOD %d kept %d triangles, %.0f%% of level 0 against its ratio of %g: seams or borders held the decimator back", i, l.Triangles, 100*float64(l.Triangles)/float64(base), l.Ratio))
 		}
+		if i > 0 && l.Deviation != nil {
+			devs = append(devs, fmt.Sprintf("%.1f", l.Deviation.Max*1000))
+		}
 	}
-	return []string{"LOD triangles " + strings.Join(counts, "/")}
+	out := []string{"LOD triangles " + strings.Join(counts, "/")}
+	if len(devs) > 0 {
+		out = append(out, "LOD max deviation "+strings.Join(devs, "/")+" mm")
+	}
+	return out
 }
 
 // usdIssues lists what in a .glb Apple's USDZ converter cannot carry over: required or compression extensions, textures other than PNG and JPEG, more than four joint influences a vertex, and primitives other than triangle lists.

@@ -41,26 +41,52 @@ func parseLODRatios(s string) ([]float64, error) {
 	return out, nil
 }
 
-// decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it.
-func decimateLODLevels(b *scenemodel.Built, ratios []float64, maxError float64, freeSeams bool, protect []scene.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *lodMeasure) ([]scene.LODParts, []lodLevelResult, func(), error) {
+// decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it. A coarser level counts without the drawables that draw nothing there, which the chain leaves out: those blank at rest whose morph targets, if any, the level loses to keeping shapes on the shapeLevels finest levels only (0 keeps them everywhere). With autoFreeSeams, a coarser level that keeps more than lodSlack past its share of baseTris with the UV seams held is decimated again across them, as -free-seams does, since the seams' corners are what stop QEM on a generated model cut into many charts.
+func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, maxError float64, freeSeams, autoFreeSeams bool, protect []scene.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *lodMeasure) ([]scene.LODParts, []lodLevelResult, func(), error) {
 	restore := scene.SnapshotDrawableMeshes(b)
 	coarse := make([]scene.LODParts, len(ratios)-1)
 	stats := make([]lodLevelResult, len(ratios))
+	decimate := func(i int, free bool) (int, int, error) {
+		restore()
+		if ratios[i] >= 1 {
+			return baseTris, baseVerts, nil
+		}
+		rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, scene.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: free, JoinParts: joinParts}, protect)
+		if err != nil {
+			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
+		}
+		return rep.AfterTriangles, rep.AfterVertices, nil
+	}
+	// level decimates level i, counting it without the drawables that draw nothing there.
+	level := func(i int, free bool) (int, int, error) {
+		tris, verts, err := decimate(i, free)
+		if err != nil || i == 0 {
+			return tris, verts, err
+		}
+		for d := range scene.CaptureLODParts(b) {
+			if t, v, blank := scene.BlankDrawable(d, shapeLevels > 0 && i >= shapeLevels); blank {
+				tris, verts = tris-t, verts-v
+			}
+		}
+		return tris, verts, nil
+	}
 	// Coarsest first, so b ends on level 0.
 	for i := len(ratios) - 1; i >= 0; i-- {
-		restore()
-		tris, verts := baseTris, baseVerts
-		if ratios[i] < 1 {
-			rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, scene.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: freeSeams, JoinParts: joinParts}, protect)
-			if err != nil {
-				return nil, nil, restore, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
+		tris, verts, err := level(i, freeSeams)
+		if err != nil {
+			return nil, nil, restore, err
+		}
+		freed := freeSeams && ratios[i] < 1
+		if !freeSeams && autoFreeSeams && i > 0 && float64(tris) > float64(baseTris)*ratios[i]*(1+lodSlack) {
+			if tris, verts, err = level(i, true); err != nil {
+				return nil, nil, restore, err
 			}
-			tris, verts = rep.AfterTriangles, rep.AfterVertices
+			freed = true
 		}
 		if i > 0 {
 			coarse[i-1] = scene.CaptureLODParts(b)
 		}
-		stats[i] = lodLevelResult{Level: i, Ratio: ratios[i], Triangles: tris, Vertices: verts}
+		stats[i] = lodLevelResult{Level: i, Ratio: ratios[i], Triangles: tris, Vertices: verts, FreeSeams: freed}
 		if err := measure.level(b, &stats[i]); err != nil {
 			return nil, nil, restore, err
 		}
@@ -77,54 +103,58 @@ func lodScreenRatios(n int) []float32 {
 	return out
 }
 
-// writeLODSidecar sets model.lods in the import sidecar beside the .glb at path to one threshold-only entry per level, which the engine applies to the _LOD<n> nodes of the file. Thresholds an earlier run or a person set for the same number of levels are kept. It returns the sidecar's path and the thresholds it holds.
-func writeLODSidecar(path string, levels int) (string, []float32, error) {
-	var ratios []float32
-	p, err := importsidecar.Update(path, func(f *importsettings.File) {
+// lodThresholds returns the minScreenRatio of each of the levels of the chain the .glb at path holds: what its import sidecar already sets for that many levels with no geometry of their own, which a person may have tuned, or NSGo Game's defaults.
+func lodThresholds(path string, levels int) ([]float32, error) {
+	f, err := importsidecar.Read(path)
+	if err != nil {
+		return nil, err
+	}
+	if f != nil && f.Model != nil && thresholdsOnly(f.Model.LODs, levels) {
+		out := make([]float32, levels)
+		for i, lv := range f.Model.LODs {
+			out[i] = lv.MinScreenRatio
+		}
+		return out, nil
+	}
+	return lodScreenRatios(levels), nil
+}
+
+// writeLODSidecar sets model.lods in the import sidecar beside the .glb at path to thresholds, one entry per level, and names the nodes of chain, which NSGo Game reads instead of MSFT_lod, as the geometry of the coarser levels. NSGo Game applies named levels to the first drawable node of the file only, so chain is that node's or nil, which leaves the file's levels to MSFT_lod importers. It returns the sidecar's path.
+func writeLODSidecar(path string, thresholds []float32, chain *scene.GLBLODChain) (string, error) {
+	return importsidecar.Update(path, func(f *importsettings.File) {
 		if f.Model == nil {
 			f.Model = &importsettings.Model{}
 		}
-		if !thresholdsOnly(f.Model.LODs, levels) {
-			f.Model.LODs = make([]importsettings.ModelLOD, levels)
-			for i, r := range lodScreenRatios(levels) {
-				f.Model.LODs[i].MinScreenRatio = r
+		// Entries a person tuned for as many levels keep what else they set, such as maxDistance.
+		if !thresholdsOnly(f.Model.LODs, len(thresholds)) {
+			f.Model.LODs = make([]importsettings.ModelLOD, len(thresholds))
+		}
+		for i, r := range thresholds {
+			f.Model.LODs[i].MinScreenRatio = r
+			f.Model.LODs[i].Node = ""
+			if i > 0 && chain != nil {
+				f.Model.LODs[i].Node = chain.Levels[i-1]
 			}
 		}
-		for _, lv := range f.Model.LODs {
-			ratios = append(ratios, lv.MinScreenRatio)
-		}
 	})
-	return p, ratios, err
 }
 
-// thresholdsOnly reports whether lods are n entries that set only thresholds, which pair with a file's _LOD<n> nodes rather than name geometry of their own.
+// thresholdsOnly reports whether lods are n entries that set no geometry other than a node of this file, as writeLODSidecar writes them.
 func thresholdsOnly(lods []importsettings.ModelLOD, n int) bool {
 	if len(lods) != n {
 		return false
 	}
 	for _, lv := range lods {
-		if lv.Model != "" || lv.Node != "" || lv.Mesh != "" || lv.Ratio != nil {
+		if lv.Model != "" || lv.Mesh != "" || lv.Ratio != nil {
 			return false
 		}
 	}
 	return true
 }
 
-// lodSiblingDiagnostics reports the skinned objects whose coarser levels the engine does not draw and the drawables left at one level.
+// lodSiblingDiagnostics reports the drawables left at one level.
 func lodSiblingDiagnostics(file string, rep scene.LODSiblings) []diag.Diagnostic {
 	var ds []diag.Diagnostic
-	for _, obj := range rep.Skinned {
-		// NSGo Game draws a skinned part at LOD 0 only: nsgo-dev/nsgo-game#3866.
-		ds = append(ds, diag.Diagnostic{
-			Severity: diag.Warning,
-			Code:     diag.CodeLODSkinnedIgnored,
-			Stage:    diag.StageMesh,
-			File:     file,
-			Object:   obj,
-			Message:  fmt.Sprintf("%s is skinned, and NSGo Game draws a skinned part at its finest level only, so its coarser levels in the file are never drawn", obj),
-			Fix:      "use the coarser levels for distant characters with a separate decimated file, or leave -lods out for skinned models",
-		})
-	}
 	for _, sk := range rep.Skipped {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
@@ -163,9 +193,9 @@ func writeLODManifest(dir, input, format string, lods []lodLevelResult) (string,
 	return p, media.WriteFile(p, append(data, '\n'))
 }
 
-// writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as <node>_LOD<n> sibling nodes, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error.
-func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams bool, protect []scene.ProtectRegion, joinParts bool, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
-	coarse, stats, restoreBase, err := decimateLODLevels(sc.Built, ratios, maxError, freeSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
+// writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as a <node>_LOD<n> node its finest level lists as an MSFT_lod alternate, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error. keepSeams stops a level that misses its target from being decimated across the UV seams, and siblings leaves the coarser nodes in the scene beside their finest level, as NSGo Game pairs them by name on every node, instead of writing MSFT_lod.
+func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams, keepSeams, siblings bool, protect []scene.ProtectRegion, joinParts bool, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
+	coarse, stats, restoreBase, err := decimateLODLevels(sc.Built, ratios, shapeLevels, maxError, freeSeams, !keepSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
 	defer restoreBase()
 	if err != nil {
 		if done, ferr := refuse(err); done {
@@ -182,13 +212,27 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 			return err
 		}
 	}
+	scene.DropBlankLODSiblings(sc.Built, n)
 	*encodePath = path
 	data, err := encode()
 	removeSiblings()
 	if err != nil {
 		return err
 	}
+	var thresholds []float32
+	var chains scene.GLBLODReport
+	if siblings {
+		thresholds, err = lodThresholds(path, len(ratios))
+		chains.First = -1
+	} else {
+		data, thresholds, chains, err = msftLODChain(path, data, sib.Nodes, len(ratios))
+	}
+	if err != nil {
+		return err
+	}
+	doc.LODNodes = chains.Chains
 	doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(path, sib)...)
+	doc.Diagnostics = append(doc.Diagnostics, lodFirstNodeDiagnostics(path, chains)...)
 	if diag.HasErrors(doc.Diagnostics) {
 		diag.Sort(doc.Diagnostics)
 		return a.finish(asJSON, doc, &doc.result)
@@ -196,7 +240,7 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 	if err := media.WriteFile(path, data); err != nil {
 		return err
 	}
-	if err := finishLODChain(a, path, len(data), stats, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
+	if err := finishLODChain(a, path, len(data), stats, thresholds, chains.FirstChain(), &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
 		return err
 	}
 	if doc.Report, err = measure.write(len(ratios)); err != nil {
@@ -208,9 +252,39 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 	return a.finish(asJSON, doc, &doc.result)
 }
 
-// finishLODChain writes the import sidecar of the LOD chain in the .glb at path and records the file, its size, the sidecar and the levels with their thresholds.
-func finishLODChain(a *app, path string, size int, stats []lodLevelResult, file *string, bytes *int, sidecar *string, lods *[]lodLevelResult, asJSON bool) error {
-	sp, thresholds, err := writeLODSidecar(path, len(stats))
+// msftLODChain makes the coarser levels in data, the encoded .glb of a LOD chain of levels to be written to path, MSFT_lod alternates of the nodes bases names of their finest level with the thresholds lodThresholds finds for path, and returns the file, the thresholds and what it wrote.
+func msftLODChain(path string, data []byte, bases []string, levels int) ([]byte, []float32, scene.GLBLODReport, error) {
+	thresholds, err := lodThresholds(path, levels)
+	if err != nil {
+		return nil, nil, scene.GLBLODReport{}, err
+	}
+	data, rep, err := scene.WriteGLBMSFTLOD(data, bases, levels, thresholds)
+	return data, thresholds, rep, err
+}
+
+// lodFirstNodeDiagnostics reports the nodes of a LOD chain whose coarser levels NSGo Game does not draw: its import sidecar names the levels of the file's first drawable node only, and it does not read MSFT_lod.
+func lodFirstNodeDiagnostics(file string, rep scene.GLBLODReport) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	for i, c := range rep.Chains {
+		if i == rep.First && c.Dropped == 0 {
+			continue
+		}
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Info,
+			Code:     diag.CodeLODFirstNodeOnly,
+			Stage:    diag.StageMesh,
+			File:     file,
+			Object:   c.Node,
+			Message:  fmt.Sprintf("NSGo Game draws %s at its finest level at every distance: its import sidecar can name the levels of the file's first drawable node only, and it does not read MSFT_lod, which other engines switch %s's levels by", c.Node, c.Node),
+			Fix:      "join the parts into one node before -lods, or pass -lod-siblings to write the levels as scene nodes NSGo Game pairs on every node, which other importers draw on top of each other",
+		})
+	}
+	return ds
+}
+
+// finishLODChain writes the import sidecar of the LOD chain in the .glb at path, its levels' thresholds and, for NSGo Game, the nodes of first, and records the file, its size, the sidecar and the levels with their thresholds.
+func finishLODChain(a *app, path string, size int, stats []lodLevelResult, thresholds []float32, first *scene.GLBLODChain, file *string, bytes *int, sidecar *string, lods *[]lodLevelResult, asJSON bool) error {
+	sp, err := writeLODSidecar(path, thresholds, first)
 	if err != nil {
 		return err
 	}
