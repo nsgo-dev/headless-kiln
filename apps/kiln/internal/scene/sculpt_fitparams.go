@@ -174,6 +174,18 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 	}
 	prims, points, field, comp := "", "", "", ""
 	if m := sculptParamNestedRE.FindStringSubmatch(path); m != nil && !sculptParamPointRE.MatchString(path) {
+		if m[1] == "*" {
+			// Each primitive picks its own grammar: a panel's pos is nested, a sphere's is not.
+			var out []SculptParam
+			for i := range doc.Primitives {
+				ps, err := ResolveSculptParams(doc, data, fmt.Sprintf("primitives[%d].%s%s", i, m[2], m[3]))
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, ps...)
+			}
+			return out, nil
+		}
 		if out, ok, err := resolveNestedPath(doc, data, m[1], m[2], m[3]); ok {
 			return out, err
 		}
@@ -268,7 +280,7 @@ func ResolveSculptParams(doc *SculptDoc, data []byte, path string) ([]SculptPara
 	return out, nil
 }
 
-// resolveNestedPath resolves a nested field path (sculptFitNested) on the primitives prims names, or reports false when the first of them lists no such undotted field, leaving the path to the other grammars.
+// resolveNestedPath resolves a nested field path (sculptFitNested) on the primitive prims names, or reports false when its shape lists no such undotted field, leaving the path to the other grammars.
 func resolveNestedPath(doc *SculptDoc, data []byte, prims, key, idx string) ([]SculptParam, bool, error) {
 	primIdx, err := expandIndex(prims, len(doc.Primitives), "primitives")
 	if err != nil {

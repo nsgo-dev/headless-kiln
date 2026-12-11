@@ -551,7 +551,7 @@ func TestSculptShapesMovePanelsAndStrands(t *testing.T) {
 	}
 }
 
-// TestAnimeFigureExampleCompiles compiles examples/sculpt/anime-figure.sculpt.yaml, the showcase of locks, conformed panels and gathered tiers, without meshing it: its 42 locks expand into their own primitives and, with the ahoge and the bow's tails, are the only tubes in a group without a gather, and the collar, sash and boot cuffs lay themselves on the body.
+// TestAnimeFigureExampleCompiles compiles examples/sculpt/anime-figure.sculpt.yaml, the showcase of locks, conformed panels and gathered tiers, without meshing it: its 54 locks expand into their own primitives and, with the ahoge and the bow's tails, are the only tubes in a group without a gather, and the collar, sash and boot cuffs lay themselves on the body.
 func TestAnimeFigureExampleCompiles(t *testing.T) {
 	src, err := os.ReadFile("../../examples/sculpt/anime-figure.sculpt.yaml")
 	if err != nil {
@@ -573,7 +573,7 @@ func TestAnimeFigureExampleCompiles(t *testing.T) {
 			strands++
 		}
 	}
-	if strands != 42+2 || panels != 4 || conformed != 3 || gathers != 5 {
-		t.Errorf("got %d locks and tails, %d panels (%d conformed) and %d gathered tubes, want 44, 4 (3) and 5", strands, panels, conformed, gathers)
+	if strands != 54+2 || panels != 4 || conformed != 3 || gathers != 5 {
+		t.Errorf("got %d locks and tails, %d panels (%d conformed) and %d gathered tubes, want 56, 4 (3) and 5", strands, panels, conformed, gathers)
 	}
 }
