@@ -469,7 +469,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
-			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, false, nil, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built), nil)
+			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, false, nil, false, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built), nil)
 			if err != nil {
 				restoreBase()
 				return err

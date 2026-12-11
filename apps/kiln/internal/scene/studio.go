@@ -72,8 +72,8 @@ func ApplyStudioLighting(b *scenemodel.Built) func() {
 		}
 	}
 
-	// Toon bands map N·L straight to flat colours with no energy-conserving specular to darken them, so a toon-shaded model takes the rig at about a quarter of the intensity, as kiln import -look toon lights it, and no tone mapping, so its textures keep their painted colours.
-	toon := hasToonParts(b)
+	// Toon bands map N·L straight to flat colours with no energy-conserving specular to darken them, so a scene drawn all in toon shading takes the rig at about a quarter of the intensity, as kiln import -look toon lights it, and no tone mapping, so its textures keep their painted colours. A scene that also draws PBR surfaces keeps the full rig, which those need.
+	toon := allToonShaded(b)
 	scale := float32(1)
 	if toon {
 		scale = 0.27
@@ -117,17 +117,22 @@ func ApplyStudioLighting(b *scenemodel.Built) func() {
 	}
 }
 
-// hasToonParts reports whether a visible part of b draws with toon shading.
-func hasToonParts(b *scenemodel.Built) bool {
+// allToonShaded reports whether b draws a visible lit part and every visible lit part draws with toon shading; unlit parts take no light and do not count.
+func allToonShaded(b *scenemodel.Built) bool {
+	any := false
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
 			continue
 		}
 		for _, p := range d.Parts {
-			if p.Material.Shading == scenemodel.MaterialToon {
-				return true
+			if p.Material.Unlit {
+				continue
 			}
+			if p.Material.Shading != scenemodel.MaterialToon {
+				return false
+			}
+			any = true
 		}
 	}
-	return false
+	return any
 }

@@ -40,7 +40,7 @@ func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	return false
 }
 
-// EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit and transmissive materials, the toon looks of the models' materials (WriteGLBToon), a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
+// EncodeGLBFull serializes b with scenemodel.ExportGLB: rigid and skinned meshes with COLOR_0, glTF skins, PBR maps with their samplers and KHR_texture_transform, unlit and transmissive materials, the toon looks its parts draw with (EncodeGLBToon), a standalone roughness map composed into a metallic-roughness map, scene cameras, the cutscene camera node and the TRS animation clips anims. A material map that carries only KTX2 data is an error, since the exporter embeds PNG images only and would drop it.
 func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, error) {
 	out, _, err := ExportGLB(b, anims)
 	return out, err
@@ -52,8 +52,16 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 	if b == nil {
 		return nil, report, errors.New("scene: nil built scene")
 	}
-	var buf bytes.Buffer
-	if err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Report: &report}); err != nil {
+	// The exporter writes no material extras, so EncodeGLBToon writes the looks the parts draw with into what it wrote.
+	out, err := EncodeGLBToon(b, nil, func() ([]byte, error) {
+		var buf bytes.Buffer
+		err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Report: &report})
+		return buf.Bytes(), err
+	})
+	for i := range report.Skipped {
+		report.Skipped[i].Target = ExportedMaterialName(report.Skipped[i].Target)
+	}
+	if err != nil {
 		return nil, report, err
 	}
 	report.Skipped = append(report.Skipped, GLBMaterialDrops(b)...)
@@ -61,11 +69,6 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 		if sk.Kind == "ktx2_texture" {
 			return nil, report, fmt.Errorf("scene: material %q: %s carries only KTX2 data, which a GLB export cannot embed", sk.Target, sk.Detail)
 		}
-	}
-	// The exporter writes no material extras, so the toon looks the models' materials carry are written back by name.
-	out, err := WriteGLBToon(buf.Bytes(), ModelToonLooks(b))
-	if err != nil {
-		return nil, report, err
 	}
 	return out, report, nil
 }

@@ -26,7 +26,7 @@ var toonPartNames = [toonPartCount]string{"cloth", "skin", "face", "hair"}
 // toonPresets are the looks of the parts. Skin and face shadows are warm and the face's darkest band starts past the terminator, so the face is mostly lit and its shadow is a soft blush rather than a grey patch; hair and cloth shadows are cool, as anime colour scripts paint them. Outline colours are filled in from each part's own colour.
 var toonPresets = [toonPartCount]ToonLook{
 	toonCloth: {Toon: ToonBands{Bands: 2, Smoothness: 0.06, Threshold: 0.05, ShadowColor: "#b8a6d0", Rim: 0.15}, Outline: &ToonOutline{Width: 1.5}},
-	toonSkin:  {Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#e9b5a8", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2}},
+	toonSkin:  {Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#eedadf", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2}},
 	toonFace:  {Toon: ToonBands{Bands: 2, Smoothness: 0.1, Threshold: -0.3, ShadowColor: "#f2cbbf", Rim: 0.05}, Outline: &ToonOutline{Width: 0.7}},
 	toonHair:  {Toon: ToonBands{Bands: 2, Smoothness: 0.05, Threshold: 0.05, ShadowColor: "#a9b2dc", Rim: 0.2}, Outline: &ToonOutline{Width: 1.6}},
 }
@@ -69,10 +69,17 @@ type ToonHead struct {
 	NeckY  float32    `json:"neckY"`
 }
 
+// ToonHairCap is the sphere the top of the hair lies on, which the angel ring circles, in rest world coordinates.
+type ToonHairCap struct {
+	Center [3]float32 `json:"center"`
+	Radius float32    `json:"radius"`
+}
+
 // ToonReport is what ToonCharacter did.
 type ToonReport struct {
 	Parts        []ToonPartReport `json:"parts"`
 	Head         *ToonHead        `json:"head,omitempty"`
+	HairCap      *ToonHairCap     `json:"hairCap,omitempty"`
 	FaceVertices int              `json:"faceVertices,omitempty"`
 	RingTexels   int              `json:"ringTexels,omitempty"`
 	LineTexels   int              `json:"lineTexels,omitempty"`
@@ -98,13 +105,15 @@ type toonTri struct {
 	src      int
 	v        [3]uint32
 	centroid math3d.Vec3
-	color    [3]float32
-	area     float32
-	part     uint8
+	// normal is the triangle's unit geometric normal.
+	normal math3d.Vec3
+	color  [3]float32
+	area   float32
+	part   uint8
 }
 
-// ToonCharacter splits the visible meshes of b, an upright character from an image-to-3D generator with one material over a texture atlas, into face, skin, hair and cloth parts by the colours of their texture and the head it finds, gives each a material of its own carrying its ToonLook, keeps the hair opaque, turns the face normals toward a head ellipsoid (opts.Face), and paints an angel ring into the hair (opts.Ring) and crease ink into the clothes (opts.Lines). It returns the looks by material name, for WriteGLBToon. Parts with morph targets or levels of detail are refused, as their targets and levels cannot follow the split.
-func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[string]ToonLook, error) {
+// ToonCharacter splits the visible meshes of b, an upright character from an image-to-3D generator with one material over a texture atlas, into face, skin, hair and cloth parts by the colours of their texture and the head it finds, gives each a material of its own carrying its ToonLook, keeps the hair opaque, turns the face normals toward a head ellipsoid (opts.Face), and paints an angel ring into the hair (opts.Ring) and crease ink into the clothes (opts.Lines). It returns the looks by the MaterialID of the parts that draw them, for EncodeGLBToon. Parts with morph targets or levels of detail are refused, as their targets and levels cannot follow the split.
+func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint32]ToonLook, error) {
 	var rep ToonReport
 	if b == nil {
 		return rep, nil, fmt.Errorf("toon: nil scene")
@@ -181,7 +190,8 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[strin
 		for t := 0; t+2 < len(idx); t += 3 {
 			v := [3]uint32{idx[t], idx[t+1], idx[t+2]}
 			a, bb, c := s.wpos[v[0]], s.wpos[v[1]], s.wpos[v[2]]
-			tri := toonTri{src: si, v: v, centroid: a.Add(bb).Add(c).Scale(1.0 / 3), area: bb.Sub(a).Cross(c.Sub(a)).Len() / 2}
+			cr := bb.Sub(a).Cross(c.Sub(a))
+			tri := toonTri{src: si, v: v, centroid: a.Add(bb).Add(c).Scale(1.0 / 3), normal: normalize3(cr), area: cr.Len() / 2}
 			tri.color = s.triColor(p.Mesh.UVs, v)
 			tris = append(tris, tri)
 		}
@@ -243,6 +253,8 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[strin
 	}
 	if opts.Ring > 0 && !opts.Debug {
 		hairMean := meanPartColor(tris, toonHair)
+		ringCap := fitHairCap(tris, head)
+		rep.HairCap = &ToonHairCap{Center: [3]float32{ringCap.center.X, ringCap.center.Y, ringCap.center.Z}, Radius: ringCap.radius}
 		for t := range tris {
 			tr := &tris[t]
 			s := &srcs[tr.src]
@@ -250,7 +262,7 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[strin
 				continue
 			}
 			rep.RingTexels += paintToonTriangle(s, tr, copyOf(s.tex), func(p, n math3d.Vec3, c [3]float32) ([3]float32, bool) {
-				return head.angelRing(p, n, c, hairMean, opts.Ring)
+				return ringCap.angelRing(p, n, c, hairMean, opts.Ring)
 			})
 		}
 	}
@@ -400,14 +412,16 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[strin
 	b.Meshes, b.Materials = len(meshes), len(mats)
 
 	names := make([]string, 0, len(outLooks))
+	byID := make(map[uint32]ToonLook, len(outLooks))
 	for n := range outLooks {
 		names = append(names, n)
+		byID[matIDs[n]] = outLooks[n]
 	}
 	slices.Sort(names)
 	for _, n := range names {
 		rep.Parts = append(rep.Parts, ToonPartReport{Part: outLooks[n].Part, Material: n, Triangles: counts[n], Look: outLooks[n]})
 	}
-	return rep, outLooks, nil
+	return rep, byID, nil
 }
 
 // triColor is the sRGB colour of triangle v: the texture at its centroid and at three points between the centroid and its corners, which a triangle straddling two painted areas averages, times the base colour factor.
@@ -622,6 +636,24 @@ func findToonHead(tris []toonTri, box math3d.AABB) (toonHeadShape, []bool) {
 	// Skin near the axis in the top quarter: face, ears and neck, without the hands of a raised arm.
 	bandLo := top - height/4
 	reach := height / 9
+	inBand := func(i int) bool {
+		c := tris[i].centroid
+		return rough[i] && c.Y >= bandLo && horiz(c) <= reach
+	}
+	// The face looks where the normals of that skin point on the whole: the neck and ears turn every way and cancel, the face does not. Its normals hold better than its centroid's offset from the axis when a fringe covers one cheek.
+	var fx, fz float64
+	for i := range tris {
+		if inBand(i) {
+			w := float64(tris[i].area)
+			fx, fz = fx+float64(tris[i].normal.X)*w, fz+float64(tris[i].normal.Z)*w
+		}
+	}
+	facing := math3d.Vec3{Z: 1}
+	if f := (math3d.Vec3{X: float32(fx), Z: float32(fz)}); f.Len() > 0 {
+		facing = normalize3(f)
+	}
+	// Widths are measured across the facing.
+	right := normalize3(math3d.Vec3{Y: 1}.Cross(facing))
 	nBins := 60
 	binH := (top - bandLo) / float32(nBins)
 	minX, maxX := make([]float32, nBins), make([]float32, nBins)
@@ -629,24 +661,15 @@ func findToonHead(tris []toonTri, box math3d.AABB) (toonHeadShape, []bool) {
 	for i := range minX {
 		minX[i], maxX[i] = float32(math.Inf(1)), float32(math.Inf(-1))
 	}
-	var fx, fz, fw float64
 	for i := range tris {
-		c := tris[i].centroid
-		if !rough[i] || c.Y < bandLo || horiz(c) > reach {
+		if !inBand(i) {
 			continue
 		}
+		c := tris[i].centroid
 		bin := min(int((c.Y-bandLo)/binH), nBins-1)
-		// Width across the facing is not known yet; the larger horizontal extent of x and z stands in for it.
-		minX[bin], maxX[bin] = min(minX[bin], c.X), max(maxX[bin], c.X)
+		lat := c.Sub(axis).Dot(right)
+		minX[bin], maxX[bin] = min(minX[bin], lat), max(maxX[bin], lat)
 		area[bin] += tris[i].area
-		w := float64(tris[i].area)
-		fx, fz, fw = fx+float64(c.X-axis.X)*w, fz+float64(c.Z-axis.Z)*w, fw+w
-	}
-	facing := math3d.Vec3{Z: 1}
-	if fw > 0 {
-		if f := (math3d.Vec3{X: float32(fx / fw), Z: float32(fz / fw)}); f.Len() > height*0.002 {
-			facing = normalize3(f)
-		}
 	}
 	width := func(i int) float32 {
 		if area[i] <= 0 {
@@ -674,6 +697,10 @@ func findToonHead(tris []toonTri, box math3d.AABB) (toonHeadShape, []bool) {
 				chin = i
 			}
 			if chin >= 0 {
+				// The neck is within a short reach of the chin; below it, a neckline opening onto the chest narrows the skin further.
+				if float32(chin-i)*binH > height/40 {
+					break
+				}
 				if neck < 0 || (w > 0 && w <= width(neck)) {
 					neck = i
 				}
@@ -705,7 +732,7 @@ func findToonHead(tris []toonTri, box math3d.AABB) (toonHeadShape, []bool) {
 	shape.center = math3d.Vec3{X: axis.X, Y: (faceTop + shape.chinY) / 2, Z: axis.Z}
 	shape.radii = math3d.Vec3{X: rx, Y: ry, Z: rx}
 
-	// Skin: the rough tones near the colour of the cheeks, the lower front of the face that neither hair nor painted features cover, which takes out a blonde or ginger hair whose hue is in the rough range.
+	// Skin: the rough tones near the colour of the cheeks, the lower front of the face that neither hair nor painted features cover, and about as saturated, which takes out a blonde or ginger hair whose hue is in the rough range and an orange accessory.
 	var ref [3]float64
 	var refW float64
 	for i := range tris {
@@ -721,15 +748,17 @@ func findToonHead(tris []toonTri, box math3d.AABB) (toonHeadShape, []bool) {
 	skin := rough
 	if refW > 0 {
 		rc := [3]float32{float32(ref[0] / refW), float32(ref[1] / refW), float32(ref[2] / refW)}
+		_, rs, _ := hsv(rc)
 		skin = make([]bool, len(tris))
 		for i := range tris {
-			skin[i] = rough[i] && colorDist(tris[i].color, rc) < 0.35
+			_, ts, _ := hsv(tris[i].color)
+			skin[i] = rough[i] && colorDist(tris[i].color, rc) < 0.35 && ts <= rs+0.25
 		}
 	}
 	return shape, skin
 }
 
-// classifyToonParts sets each triangle's part. Above the neck, skin near the head is face, and the other surface splits by connected regions: a small region mostly bordered by face, such as an eye, a brow or a mouth painted on, is face, and the rest is hair. Hair then grows down over connected surface of its colour, for hair longer than the neck, and the rest is skin or cloth.
+// classifyToonParts sets each triangle's part. Above the neck, skin near the head is face, and the other surface splits by connected regions: a small region mostly bordered by face, such as an eye, a brow or a mouth painted on, is face, a region neither of the hair's colour nor reaching the crown is an accessory and cloth, and the rest is hair. Hair then grows down over connected surface of its colour, for hair longer than the neck, and the rest is skin or cloth.
 func classifyToonParts(tris []toonTri, skin []bool, head toonHeadShape, box math3d.AABB, nWeld int, triWeld func(int) [3]int32) {
 	height := box.Max.Y - box.Min.Y
 	nearHead := func(p math3d.Vec3) bool {
@@ -828,10 +857,25 @@ func classifyToonParts(tris []toonTri, skin []bool, head toonHeadShape, box math
 		headOther += len(r.tris)
 		regions = append(regions, r)
 	}
-	for _, r := range regions {
+	// The hair is the largest region and those of its colour or reaching the top of the head; another region, such as a clip, a ribbon or a brooch at the collar, is an accessory, drawn as cloth.
+	largest := -1
+	for i, r := range regions {
+		if largest < 0 || len(r.tris) > len(regions[largest].tris) {
+			largest = i
+		}
+	}
+	var hairRef [3]float32
+	if largest >= 0 {
+		hairRef = regionColor(tris, regions[largest].tris)
+	}
+	crown := box.Max.Y - height/14
+	for i, r := range regions {
 		part := uint8(toonHair)
-		if len(r.tris)*8 < headOther && r.all > 0 && float32(r.faceBorder) >= 0.6*float32(r.all) && r.front > 0 {
+		switch {
+		case len(r.tris)*8 < headOther && r.all > 0 && float32(r.faceBorder) >= 0.6*float32(r.all) && r.front > 0:
 			part = toonFace
+		case i != largest && colorDist(regionColor(tris, r.tris), hairRef) > 0.2 && !slices.ContainsFunc(r.tris, func(t int) bool { return tris[t].centroid.Y >= crown }):
+			part = toonCloth
 		}
 		for _, t := range r.tris {
 			tris[t].part = part
@@ -953,6 +997,23 @@ func markPaintedFeatures(tris []toonTri, head toonHeadShape) {
 	}
 }
 
+// regionColor is the area-weighted mean sRGB colour of the triangles ts.
+func regionColor(tris []toonTri, ts []int) [3]float32 {
+	var sum [3]float64
+	var w float64
+	for _, t := range ts {
+		a := float64(tris[t].area)
+		for c := range 3 {
+			sum[c] += float64(tris[t].color[c]) * a
+		}
+		w += a
+	}
+	if w <= 0 {
+		return [3]float32{0.5, 0.5, 0.5}
+	}
+	return [3]float32{float32(sum[0] / w), float32(sum[1] / w), float32(sum[2] / w)}
+}
+
 // meanPartColor is the area-weighted mean sRGB colour of the triangles of part k.
 func meanPartColor(tris []toonTri, k uint8) [3]float32 {
 	var sum [3]float64
@@ -988,29 +1049,100 @@ func (h toonHeadShape) faceNormal(p, n math3d.Vec3, share float32) math3d.Vec3 {
 	return normalize3(n.Scale(1 - w).Add(e.Scale(w)))
 }
 
-// angelRing returns c, a hair texel's sRGB colour at p with normal n, with the angel ring painted over it: a band of sheen around the crown at about 40 degrees above the head's centre, its edges zigzagging with the strands and broken where a strand turns away from the head, over a thin shade just below it that gives pale hair the contrast to show the band.
-func (h toonHeadShape) angelRing(p, n math3d.Vec3, c, hairMean [3]float32, strength float32) ([3]float32, bool) {
+// toonHairCap is the sphere the top of the hair lies on, which the angel ring circles: the face's ellipsoid sits low in the head, under the fringe, so a band measured from it lands on the bangs rather than around the crown.
+type toonHairCap struct {
+	center math3d.Vec3
+	radius float32
+}
+
+// fitHairCap fits a sphere, by least squares, to the hair above the brows within reach of the head's axis, area-weighted; with too little hair there, or a fit that does not take in the top of the head, it is the sphere around the head's ellipsoid.
+func fitHairCap(tris []toonTri, head toonHeadShape) toonHairCap {
+	fallback := toonHairCap{center: head.center, radius: max(head.radii.X, head.radii.Y)}
+	brow := head.center.Y + 0.3*head.radii.Y
+	reach := 2.2 * head.radii.X
+	// Normal equations of |p|^2 = 2a·p + d, in coordinates about the head's centre.
+	var m [4][5]float64
+	var top float32 = -math.MaxFloat32
+	n := 0
+	for i := range tris {
+		tr := &tris[i]
+		if tr.part != toonHair {
+			continue
+		}
+		d := tr.centroid.Sub(head.center)
+		if tr.centroid.Y < brow || d.X*d.X+d.Z*d.Z > reach*reach {
+			continue
+		}
+		top = max(top, tr.centroid.Y)
+		row := [5]float64{2 * float64(d.X), 2 * float64(d.Y), 2 * float64(d.Z), 1, float64(d.LenSq())}
+		w := float64(tr.area)
+		for r := range 4 {
+			for c := range 5 {
+				m[r][c] += w * row[r] * row[c]
+			}
+		}
+		n++
+	}
+	if n < 32 {
+		return fallback
+	}
+	// Gaussian elimination with partial pivoting.
+	for col := range 4 {
+		piv := col
+		for r := col + 1; r < 4; r++ {
+			if math.Abs(m[r][col]) > math.Abs(m[piv][col]) {
+				piv = r
+			}
+		}
+		if math.Abs(m[piv][col]) < 1e-18 {
+			return fallback
+		}
+		m[col], m[piv] = m[piv], m[col]
+		for r := range 4 {
+			if r == col {
+				continue
+			}
+			f := m[r][col] / m[col][col]
+			for c := col; c < 5; c++ {
+				m[r][c] -= f * m[col][c]
+			}
+		}
+	}
+	a := [4]float64{}
+	for r := range 4 {
+		a[r] = m[r][4] / m[r][r]
+	}
+	r2 := a[3] + a[0]*a[0] + a[1]*a[1] + a[2]*a[2]
+	if r2 <= 0 {
+		return fallback
+	}
+	c := head.center.Add(math3d.Vec3{X: float32(a[0]), Y: float32(a[1]), Z: float32(a[2])})
+	fit := toonHairCap{center: c, radius: float32(math.Sqrt(r2))}
+	// A sane cap is about the head's size and reaches the top of the hair.
+	if fit.radius < 0.7*fallback.radius || fit.radius > 3*fallback.radius || math.Abs(float64(c.Y+fit.radius-top)) > 0.35*float64(fit.radius) {
+		return fallback
+	}
+	return fit
+}
+
+// angelRing returns c, a hair texel's sRGB colour at p with normal n, with the angel ring painted over it: a thin band of sheen around the crown at about 40 degrees above the cap's centre, its edges zigzagging gently with the strands and broken where a strand turns away from the head, over a thin shade just below it that gives mid and dark hair the contrast to show the band; pale hair, which needs none, gets little of it.
+func (h toonHairCap) angelRing(p, n math3d.Vec3, c, hairMean [3]float32, strength float32) ([3]float32, bool) {
 	d := p.Sub(h.center)
 	r := float32(math.Sqrt(float64(d.X*d.X + d.Z*d.Z)))
-	if d.Y <= 0 || r <= 1e-6 {
+	if d.Y <= 0 || r <= 1e-6 || h.radius <= 0 || d.Len() > 1.6*h.radius {
 		return c, false
 	}
-	// Measured on the head ellipsoid made round, so the band follows a long or wide head.
-	ey, er := d.Y/h.radii.Y, r/h.radii.X
-	if ey*ey+er*er > 2.6*2.6 {
-		return c, false
-	}
-	elev := float32(math.Atan2(float64(ey), float64(er))) * 180 / math.Pi
+	elev := float32(math.Atan2(float64(d.Y), float64(r))) * 180 / math.Pi
 	az := math.Atan2(float64(d.X), float64(d.Z))
 	saw := float32(math.Abs(math.Mod(az*16/(2*math.Pi)+100, 1)-0.5)*2) - 0.5
-	off := elev - (40 + 6*saw)
-	band := 1 - smoothstep32(3.5, 5.5, float32(math.Abs(float64(off))))
-	shade := (1 - smoothstep32(1.5, 4, float32(math.Abs(float64(off+10))))) * 0.3
+	off := elev - (40 + 4*saw)
+	band := 1 - smoothstep32(2, 3.5, float32(math.Abs(float64(off))))
+	_, _, hv := hsv(hairMean)
+	shade := (1 - smoothstep32(1.5, 3.5, float32(math.Abs(float64(off+7))))) * 0.3 * (1 - smoothstep32(0.55, 0.85, hv))
 	if band <= 0 && shade <= 0 {
 		return c, false
 	}
-	out := normalize3(math3d.Vec3{X: d.X / (h.radii.X * h.radii.X), Y: d.Y / (h.radii.Y * h.radii.Y), Z: d.Z / (h.radii.Z * h.radii.Z)})
-	facing := smoothstep32(0.2, 0.6, n.Dot(out))
+	facing := smoothstep32(0.2, 0.6, n.Dot(normalize3(d)))
 	k := band * facing * strength
 	sh := shade * facing * strength
 	if k <= 0 && sh <= 0 {

@@ -42,7 +42,7 @@ func parseLODRatios(s string) ([]float64, error) {
 }
 
 // decimateLODLevels decimates b to each ratio in turn, each from the geometry b holds now, and returns the parts of every level after the first, the triangle and vertex counts of every level, and the function that restores b's geometry as it was. It leaves b holding level 0, which a ratio below 1 decimates too. baseTris and baseVerts count b's geometry as it is; measure, when not nil, measures each level while b holds it.
-func decimateLODLevels(b *scenemodel.Built, ratios []float64, maxError float64, freeSeams bool, protect []scene.ProtectRegion, baseTris, baseVerts int, measure *lodMeasure) ([]scene.LODParts, []lodLevelResult, func(), error) {
+func decimateLODLevels(b *scenemodel.Built, ratios []float64, maxError float64, freeSeams bool, protect []scene.ProtectRegion, joinParts bool, baseTris, baseVerts int, measure *lodMeasure) ([]scene.LODParts, []lodLevelResult, func(), error) {
 	restore := scene.SnapshotDrawableMeshes(b)
 	coarse := make([]scene.LODParts, len(ratios)-1)
 	stats := make([]lodLevelResult, len(ratios))
@@ -51,7 +51,7 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, maxError float64, 
 		restore()
 		tris, verts := baseTris, baseVerts
 		if ratios[i] < 1 {
-			rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, scene.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: freeSeams}, protect)
+			rep, err := scene.ApplyMeshModifiersProtected(context.Background(), b, scene.MeshProcessOptions{DecimateRatio: float32(ratios[i]), MaxError: float32(maxError), FreeSeams: freeSeams, JoinParts: joinParts}, protect)
 			if err != nil {
 				return nil, nil, restore, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
 			}
@@ -164,8 +164,8 @@ func writeLODManifest(dir, input, format string, lods []lodLevelResult) (string,
 }
 
 // writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as <node>_LOD<n> sibling nodes, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error.
-func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, maxError float64, freeSeams bool, protect []scene.ProtectRegion, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
-	coarse, stats, restoreBase, err := decimateLODLevels(sc.Built, ratios, maxError, freeSeams, protect, base.AfterTriangles, base.AfterVertices, measure)
+func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, maxError float64, freeSeams bool, protect []scene.ProtectRegion, joinParts bool, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
+	coarse, stats, restoreBase, err := decimateLODLevels(sc.Built, ratios, maxError, freeSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
 	defer restoreBase()
 	if err != nil {
 		if done, ferr := refuse(err); done {

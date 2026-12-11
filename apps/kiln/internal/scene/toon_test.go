@@ -178,7 +178,7 @@ func TestToonFaceNormal(t *testing.T) {
 }
 
 func TestToonAngelRing(t *testing.T) {
-	h := toonHeadShape{center: math3d.Vec3{Y: 1}, radii: math3d.Vec3{X: 0.1, Y: 0.1, Z: 0.1}, facing: math3d.Vec3{Z: 1}}
+	h := toonHairCap{center: math3d.Vec3{Y: 1}, radius: 0.1}
 	hair := [3]float32{0.3, 0.4, 0.6}
 	at := func(elevDeg, az float64) (math3d.Vec3, math3d.Vec3) {
 		e, a := elevDeg*math.Pi/180, az

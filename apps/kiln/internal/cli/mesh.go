@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -199,7 +198,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
-	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; hair is opaque, and the face draws without its normal map; needs a .glb output, and -target-tris then counts the whole model")
+	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; hair is opaque, and the face draws without its normal map; needs a .glb output; the decimation and -lods treat the parts as one surface, so -target-tris counts the whole model and -protect weights it as before")
 	fs.Float64Var(&toonFace, "toon-face", 0.85, "with -toon, the `share` (0-1) by which the face's normals turn toward an ellipsoid around the head, so bands cross the face as they cross a ball, without nose and cheek shadows, and the outline does not trace the nose and lips")
 	fs.Float64Var(&toonRing, "toon-ring", 0.6, "with -toon, the `strength` (0-1) of the angel ring painted into the hair's base colour: a band of sheen around the crown, broken by the strands")
 	fs.Float64Var(&toonLines, "toon-lines", 0, "with -toon, the `strength` (0-1) of ink painted into the clothes' base colour along folds and hems")
@@ -351,6 +350,10 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		decimating := decimate != 0 || targetTris != 0 || len(lodTargets) > 0
 		if freeSeams && !decimating {
 			return usagef("-free-seams needs -decimate, -target-tris or -lods")
+		}
+		if freeSeams && toon {
+			// -toon decimates the parts it splits as one surface (scene.MeshProcessOptions.JoinParts), a path -free-seams does not reach.
+			return usagef("-free-seams does not combine with -toon, which decimates the parts it splits as one surface")
 		}
 		if len(protect) > 0 && !decimating {
 			return usagef("-protect needs -decimate, -target-tris or -lods, the decimation it weights")
@@ -506,7 +509,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					if sk.Detail != "" {
 						what += " (" + sk.Detail + ")"
 					}
-					warnDropped(sk.Target, what, meshSkipFix[sk.Kind])
+					warnDropped(scene.ExportedMaterialName(sk.Target), what, meshSkipFix[sk.Kind])
 				}
 				return buf.Bytes(), nil
 			default:
@@ -519,21 +522,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return b, err
 			}
 		}
-		// toonLooks are the looks -toon gave the parts it made; every .glb written also keeps the looks the input's materials carry.
-		var toonLooks map[string]scene.ToonLook
+		// toonLooks are the looks -toon gave the parts it made, by MaterialID; every .glb written also keeps the looks the input's materials carry.
+		var toonLooks map[uint32]scene.ToonLook
 		if format == "glb" {
 			encodeMeshes := encodeCurrent
 			encodeCurrent = func() ([]byte, error) {
-				b, err := encodeMeshes()
-				if err != nil {
-					return nil, err
-				}
-				looks := scene.ModelToonLooks(sc.Built)
-				if looks == nil {
-					looks = map[string]scene.ToonLook{}
-				}
-				maps.Copy(looks, toonLooks)
-				return scene.WriteGLBToon(b, looks)
+				return scene.EncodeGLBToon(sc.Built, toonLooks, encodeMeshes)
 			}
 		}
 		if texOpts.Active() {
@@ -616,17 +610,6 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return terr
 			}
 			doc.Toon, toonLooks = &trep, looks
-			// The split parts are decimated one by one, so a whole-model triangle budget becomes the ratio that meets it.
-			if targetTris > 0 {
-				total := 0
-				for _, p := range trep.Parts {
-					total += p.Triangles
-				}
-				if total > targetTris {
-					decimate = float64(targetTris) / float64(total)
-				}
-				targetTris = 0
-			}
 			if !asJSON {
 				for _, p := range trep.Parts {
 					fmt.Fprintf(a.stdout, "toon %s: %d triangles\n", p.Material, p.Triangles)
@@ -687,7 +670,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, freeSeams, protect, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, freeSeams, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
 			for i, ratio := range lodRatios {
@@ -698,6 +681,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 						DecimateRatio: float32(ratio),
 						MaxError:      float32(maxError),
 						FreeSeams:     freeSeams,
+						JoinParts:     toon,
 					}, protect)
 					if lerr != nil {
 						if done, ferr := refuse(lerr); done {
@@ -763,6 +747,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			TargetTriangles: targetTris,
 			MaxError:        float32(maxError),
 			FreeSeams:       freeSeams,
+			JoinParts:       toon,
 			Organic:         orgOpts,
 			UnwrapUV:        unwrapUV,
 			UnwrapAtlasSize: uvSize,
