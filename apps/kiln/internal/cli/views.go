@@ -151,7 +151,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc := viewsResult{
-			result:     result{Version: jsonVersion, Command: "views", Diagnostics: in.ds},
+			result:     result{Version: jsonVersion, Command: "views", BuildCache: in.buildCache, Diagnostics: in.ds},
 			Scene:      scenePath,
 			Target:     target,
 			TileWidth:  c.size.W,

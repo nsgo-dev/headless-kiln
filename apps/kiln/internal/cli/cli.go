@@ -208,10 +208,12 @@ func jsonRequested(fs *flag.FlagSet, rest []string, parsed bool) bool {
 
 // result is the smallest JSON document a command writes with -json: every document kiln writes starts with these fields.
 type result struct {
-	Version     int               `json:"version"`
-	Command     string            `json:"command"`
-	OK          bool              `json:"ok"`
-	Error       string            `json:"error,omitempty"`
+	Version int    `json:"version"`
+	Command string `json:"command"`
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	// BuildCache says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache: hit, miss or off. It is absent when the command built no model.
+	BuildCache  buildCacheUse     `json:"buildCache,omitempty"`
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
 }
 

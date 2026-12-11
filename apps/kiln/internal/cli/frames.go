@@ -101,7 +101,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		doc := framesResult{result: result{Version: jsonVersion, Command: "frames", Diagnostics: in.ds}, Dir: f.out}
+		doc := framesResult{result: result{Version: jsonVersion, Command: "frames", BuildCache: in.buildCache, Diagnostics: in.ds}, Dir: f.out}
 		if diag.HasErrors(in.ds) {
 			return a.finish(c.json, &doc, &doc.result)
 		}

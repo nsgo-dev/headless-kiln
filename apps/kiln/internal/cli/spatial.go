@@ -752,7 +752,7 @@ var modelFlags = map[string]bool{
 	"budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true, "pbr-ranges": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
-	"param": true, "seed": true, "collider-tolerance": true, "palette": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
+	"param": true, "seed": true, "no-cache": true, "collider-tolerance": true, "palette": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,
 }
 
 // modelFindings runs kiln check's geometric checks on a built model: the spatial ones the flags ask for and, with -print, the printability ones, with walls and clearances held to the process's limits.
@@ -785,11 +785,11 @@ func rejectSceneFlags(fs *flag.FlagSet, path string) error {
 }
 
 // budgetScene is the scene a model's game-asset budget is measured on. A model file that kiln cad, kiln sculpt or kiln assemble builds is measured as the .glb that command writes, the file an engine imports, so the triangle count follows the sculpt's triangles, the bones its skin and the textures its baked maps; an imported model is measured as loaded, in sc. The scene is nil, with the build's diagnostics, when that build fails.
-func budgetScene(path string, sc *scene.Scene, vars modelVars) (*scene.Scene, []diag.Diagnostic, error) {
+func budgetScene(path string, sc *scene.Scene, vars modelVars) (*scene.Scene, []diag.Diagnostic, buildCacheUse, error) {
 	if name, _ := modelBuilder(path); name != "" {
 		return loadModelGLB(path, vars)
 	}
-	return sc, nil, nil
+	return sc, nil, "", nil
 }
 
 // inspectModel measures a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model as built, with no camera, lights or animation.
@@ -854,7 +854,8 @@ func inspectModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFl
 
 // inspectModelAsset sets doc's asset to what check -budget measures on the model, with -isolate and -hide applied. A failed build leaves it unset and adds the build's errors.
 func inspectModelAsset(doc *inspectResult, path string, sc *scene.Scene, vars modelVars, isoIDs, hideIDs []string) error {
-	asc, bds, err := budgetScene(path, sc, vars)
+	asc, bds, use, err := budgetScene(path, sc, vars)
+	doc.BuildCache = use
 	if err != nil {
 		return err
 	}
@@ -912,7 +913,7 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 			}
 		}
 		if budget.Active() {
-			if doc.Diagnostics, err = modelBudgetFindings(path, m.sc, budget, sf.vars, doc.Diagnostics); err != nil {
+			if doc.Diagnostics, doc.BuildCache, err = modelBudgetFindings(path, m.sc, budget, sf.vars, doc.Diagnostics); err != nil {
 				return err
 			}
 		}
@@ -923,11 +924,11 @@ func checkModel(a *app, fs *flag.FlagSet, c *common, path string, sf spatialFlag
 	return a.finishReport(c.json, &doc, &doc.result, func(w io.Writer) { writeCollisionSummary(w, doc.Collision) })
 }
 
-// modelBudgetFindings returns ds with path held to a game-asset budget, measured on the scene budgetScene gives. When that build fails, its errors that ds lacks are added instead.
-func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, vars modelVars, ds []diag.Diagnostic) ([]diag.Diagnostic, error) {
-	sc, bds, err := budgetScene(path, sc, vars)
+// modelBudgetFindings returns ds with path held to a game-asset budget, measured on the scene budgetScene gives, and how that build used the build cache. When that build fails, its errors that ds lacks are added instead.
+func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOptions, vars modelVars, ds []diag.Diagnostic) ([]diag.Diagnostic, buildCacheUse, error) {
+	sc, bds, use, err := budgetScene(path, sc, vars)
 	if err != nil {
-		return ds, err
+		return ds, use, err
 	}
 	if sc == nil {
 		have := make(map[string]bool, len(ds))
@@ -939,11 +940,11 @@ func modelBudgetFindings(path string, sc *scene.Scene, budget scene.BudgetOption
 				ds = append(ds, d)
 			}
 		}
-		return ds, nil
+		return ds, use, nil
 	}
 	for _, d := range scene.CheckBudget(sc, budget) {
 		d.File = path
 		ds = append(ds, d)
 	}
-	return ds, nil
+	return ds, use, nil
 }

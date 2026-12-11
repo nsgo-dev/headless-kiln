@@ -125,7 +125,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low)")
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
-	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..2048)")
+	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
 	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
@@ -193,7 +193,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if !scene.IsValidBakeSize(texSize) {
-			return usagef("-size must be a power of two between 64 and 2048, got %d", texSize)
+			return usagef("-size must be a power of two between 64 and %d, got %d", scene.MaxTextureSize, texSize)
 		}
 		mapSet, err := scene.ParseBakeMaps(mapsSpec)
 		if err != nil {

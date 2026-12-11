@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -164,7 +165,7 @@ func TestPaletteLock(t *testing.T) {
 	if code == ExitOK || len(ds) != 1 || ds[0].Code != diag.CodePaletteColor || ds[0].Line != 4 || !strings.Contains(ds[0].Fix, "#b13e53") {
 		t.Errorf("a colour off the file's palette: exit %d, %+v", code, ds)
 	}
-	// A CAD file has no palette key; -palette holds it, or replaces an assembly's own key, also on the -print path.
+	// -palette holds a CAD file without a palette key, or replaces an assembly's own key, also on the -print path.
 	if code, ds := checkCodes("-palette", filepath.Join(dir, "other.hex"), box); code == ExitOK || len(ds) != 1 {
 		t.Errorf("-palette other.hex: exit %d, %v", code, ds)
 	}
@@ -201,4 +202,64 @@ func TestPaletteLock(t *testing.T) {
 	if code, _, _ := runCLIForTest(t, "texture", "-preset", "stone", "-size", "64", "-wear-color", "#ffffff", "-palette", filepath.Join(dir, "style.hex"), "-o", filepath.Join(dir, "no")); code == ExitOK {
 		t.Error("a -wear-color off the palette was accepted")
 	}
+}
+
+// TestPaletteLockAtBuild checks that kiln cad, kiln sculpt, kiln assemble and pkg/kiln.Build refuse a file whose colours leave the palette its palette key names, as kiln check fails it, and build one that keeps to it.
+func TestPaletteLockAtBuild(t *testing.T) {
+	dir := t.TempDir()
+	writeSrc(t, dir, "style.hex", "1a1c2c\n5d275d\nb13e53\n")
+	cadSrc := "version: 1\npalette: style.hex\nmaterials:\n  - {name: paint, color: '%s'}\nparts:\n  - {name: box, primitive: box, size: [1, 1, 1], material: paint}\n"
+	sculptSrc := "version: 1\npalette: style.hex\nresolution: 16\nprimitives:\n  - {name: body, shape: sphere, pos: [0, 0.2, 0], radius: 0.2, color: '%s'}\n"
+	asmSrc := "version: 1\npalette: style.hex\nmaterials:\n  m: {preset: stone, color: '%s'}\nparts:\n  - {id: box, cad: in.cad.yaml, material: m}\n"
+	for _, tc := range []struct{ cmd, file, src string }{
+		{"cad", "%s.cad.yaml", cadSrc},
+		{"sculpt", "%s.sculpt.yaml", sculptSrc},
+		{"assemble", "%s.assembly.yaml", asmSrc},
+	} {
+		in := writeSrc(t, dir, fmt.Sprintf(tc.file, "in"), fmt.Sprintf(tc.src, "#5d275d"))
+		off := writeSrc(t, dir, fmt.Sprintf(tc.file, "off"), fmt.Sprintf(tc.src, "#b04050"))
+		if code, out, errOut := runCLIForTest(t, tc.cmd, in, "-o", filepath.Join(dir, tc.cmd+"-in.glb")); code != ExitOK {
+			t.Errorf("kiln %s within its palette: exit %d\n%s\n%s", tc.cmd, code, out, errOut)
+		}
+		glb := filepath.Join(dir, tc.cmd+"-off.glb")
+		code, stdout, _ := runCLIForTest(t, tc.cmd, off, "-o", glb, "-json")
+		var r result
+		if err := json.Unmarshal([]byte(stdout), &r); err != nil {
+			t.Fatalf("kiln %s: %v\n%s", tc.cmd, err, stdout)
+		}
+		if code == ExitOK || !hasCode(r.Diagnostics, diag.CodePaletteColor) {
+			t.Errorf("kiln %s with a colour off its palette: exit %d, %+v", tc.cmd, code, r.Diagnostics)
+		}
+		if _, err := os.Stat(glb); err == nil {
+			t.Errorf("kiln %s wrote %s past a palette error", tc.cmd, glb)
+		}
+		if code, ds := checkJSON(t, off); code == ExitOK || !hasCode(ds, diag.CodePaletteColor) {
+			t.Errorf("kiln check %s: exit %d, %+v", off, code, ds)
+		}
+		res, err := kiln.Build(context.Background(), off, kiln.BuildOptions{})
+		if err == nil || res == nil || !hasPublicCode(res.Diagnostics, string(diag.CodePaletteColor)) {
+			t.Errorf("kiln.Build %s: %v, %+v", off, err, res)
+		}
+	}
+}
+
+// checkJSON runs kiln check -json on path and returns its exit code and findings.
+func checkJSON(t *testing.T, path string) (int, []diag.Diagnostic) {
+	t.Helper()
+	code, stdout, _ := runCLIForTest(t, "check", "-json", path)
+	var r result
+	if err := json.Unmarshal([]byte(stdout), &r); err != nil {
+		t.Fatalf("kiln check %s: %v\n%s", path, err, stdout)
+	}
+	return code, r.Diagnostics
+}
+
+// hasPublicCode reports whether ds holds a finding with code.
+func hasPublicCode(ds []kiln.Diagnostic, code string) bool {
+	for _, d := range ds {
+		if d.Code == code {
+			return true
+		}
+	}
+	return false
 }

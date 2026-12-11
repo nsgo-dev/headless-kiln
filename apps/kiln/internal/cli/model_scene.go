@@ -21,14 +21,23 @@ import (
 // modelCameraID is the object id of the camera a model file renders through when it brings none of its own.
 const modelCameraID = "camera"
 
-// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error.
-func loadModelGLB(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic, error) {
+// buildCacheUse is how a command's model build used the build cache, reported as buildCache in its -json report: hit when the .glb was reused, miss when it was built (and stored), off with -no-cache or without a cache directory, and empty when nothing was built.
+type buildCacheUse string
+
+const (
+	buildCacheHit  buildCacheUse = "hit"
+	buildCacheMiss buildCacheUse = "miss"
+	buildCacheOff  buildCacheUse = "off"
+)
+
+// loadModelGLB loads the .glb that a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file builds with its build command's default flags (and the -param and -seed values), or an imported .glb, .gltf, .obj or .stl as it is, into a one-object scene. A built model is what kiln render and kiln check -budget hold to account, so they see the smoothing, decimation, baked textures and skin the shipped file has. The scene is nil when a diagnostic is an error. use says how the build used the build cache.
+func loadModelGLB(path string, vars modelVars) (sc *scene.Scene, ds []diag.Diagnostic, use buildCacheUse, err error) {
 	modelPath := path
 	var buildDiags []diag.Diagnostic
 	if kind, define := modelBuilder(path); define != nil {
 		dir, err := os.MkdirTemp("", "kiln-model-*")
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, "", err
 		}
 		defer os.RemoveAll(dir)
 		modelPath = filepath.Join(dir, sanitizeFilePart(sceneBase(path))+".glb")
@@ -36,11 +45,16 @@ func loadModelGLB(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic,
 		if !vars.noCache {
 			cache = openBuildCache(path, kind, vars.args())
 		}
+		use = buildCacheOff
+		if cache != nil {
+			use = buildCacheMiss
+		}
 		if glb, ds, ok := cache.lookup(); ok {
 			if err := os.WriteFile(modelPath, glb, 0o644); err != nil {
-				return nil, nil, err
+				return nil, nil, "", err
 			}
-			return loadBuiltGLB(path, modelPath, ds)
+			sc, ds, err := loadBuiltGLB(path, modelPath, ds)
+			return sc, ds, buildCacheHit, err
 		}
 		var out bytes.Buffer
 		fs := flag.NewFlagSet("kiln "+kind, flag.ContinueOnError)
@@ -48,23 +62,24 @@ func loadModelGLB(path string, vars modelVars) (*scene.Scene, []diag.Diagnostic,
 		exec := define(&app{stdin: bytes.NewReader(nil), stdout: &out, stderr: io.Discard}, fs)
 		args := append([]string{"-o", modelPath, "-json"}, vars.args()...)
 		if err := fs.Parse(args); err != nil {
-			return nil, nil, err
+			return nil, nil, use, err
 		}
 		runErr := exec([]string{path})
 		var built result
 		if err := json.Unmarshal(out.Bytes(), &built); err != nil {
-			return nil, nil, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err), runErr)
+			return nil, nil, use, errors.Join(fmt.Errorf("kiln %s %s wrote no report: %w", kind, path, err), runErr)
 		}
 		if runErr != nil || diag.HasErrors(built.Diagnostics) {
 			if !diag.HasErrors(built.Diagnostics) {
-				return nil, built.Diagnostics, fmt.Errorf("kiln %s %s: %v", kind, path, runErr)
+				return nil, built.Diagnostics, use, fmt.Errorf("kiln %s %s: %v", kind, path, runErr)
 			}
-			return nil, built.Diagnostics, nil
+			return nil, built.Diagnostics, use, nil
 		}
 		buildDiags = built.Diagnostics
 		cache.store(modelPath, buildDiags)
 	}
-	return loadBuiltGLB(path, modelPath, buildDiags)
+	sc, ds, err = loadBuiltGLB(path, modelPath, buildDiags)
+	return sc, ds, use, err
 }
 
 // loadBuiltGLB loads modelPath, the .glb built from the model file at path (or path itself), into a one-object scene, after the build's own diagnostics buildDiags.
@@ -101,10 +116,10 @@ func modelBuilder(path string) (string, func(*app, *flag.FlagSet) func([]string)
 }
 
 // loadModelScene is loadModelGLB staged for rendering: the calibrated studio lights unless the model brings lights of its own, and a current camera at the 3/4 view kiln cad -preview and kiln sculpt -preview use, framing the model for images of the given aspect (width / height). With camera set it selects that camera of the model instead.
-func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene.Scene, []diag.Diagnostic, error) {
-	sc, ds, err := loadModelGLB(path, vars)
+func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene.Scene, []diag.Diagnostic, buildCacheUse, error) {
+	sc, ds, use, err := loadModelGLB(path, vars)
 	if sc == nil {
-		return nil, ds, err
+		return nil, ds, use, err
 	}
 	b := sc.Built
 	if len(b.Lights) == 0 {
@@ -112,13 +127,13 @@ func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene
 	}
 	if camera != "" {
 		if _, ok := scene.SetActiveCamera(b, camera); !ok {
-			return nil, ds, usagef("-camera: %s has no camera %q; its cameras: %v", path, camera, scene.CameraIDs(b))
+			return nil, ds, use, usagef("-camera: %s has no camera %q; its cameras: %v", path, camera, scene.CameraIDs(b))
 		}
-		return sc, ds, nil
+		return sc, ds, use, nil
 	}
 	bounds, ok, _ := scene.TargetBounds(b, "")
 	if !ok {
-		return sc, ds, nil
+		return sc, ds, use, nil
 	}
 	cam := scene.OrbitCamera(bounds, 32, 22, 0, 38, aspect)
 	n := scene3d.NewNode(modelCameraID)
@@ -130,5 +145,5 @@ func loadModelScene(path, camera string, aspect float32, vars modelVars) (*scene
 	mc.Doc.FOV, mc.Doc.Near, mc.Doc.Far = &fov, &near, &far
 	b.Cameras = append(b.Cameras, mc)
 	scene.SetActiveCameraPtr(b, mc)
-	return sc, ds, nil
+	return sc, ds, use, nil
 }

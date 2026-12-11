@@ -686,7 +686,7 @@ func parseAxisValue(flagName, s string) (string, float64, error) {
 }
 
 // defaultUVSize is the texture size -unwrap-uv pads its charts for unless -uv-size says otherwise.
-const defaultUVSize = 1024
+const defaultUVSize = scene.DefaultUVSize
 
 const uvSizeUsage = "with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model"
 

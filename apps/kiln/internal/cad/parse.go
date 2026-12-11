@@ -338,7 +338,9 @@ type Doc struct {
 	Name    string
 	Units   string // "", "m", "mm", "cm", "in"
 	// ZUp reads every coordinate in the file with +Z up; kiln turns the result to its own +Y up.
-	ZUp       bool
+	ZUp bool
+	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check and kiln cad enforce it (scene.LintPalette).
+	Palette   string
 	Params    []ParamDecl
 	Materials []MaterialDecl
 	Templates []TemplateDecl
@@ -400,7 +402,7 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 		kNode, vNode := top.Content[i], top.Content[i+1]
 		key := kNode.Value
 		if !cadDocObj.Has(key) {
-			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, params, materials, templates, parts")
+			p.schemaErr(kNode, key, fmt.Sprintf("unknown top-level key %q", key), "allowed keys: version, name, units, up, palette, params, materials, templates, parts")
 			continue
 		}
 		switch key {
@@ -433,6 +435,8 @@ func Parse(file string, data []byte) (*Doc, []diag.Diagnostic) {
 			case u != "y":
 				p.schemaErr(vNode, "up", fmt.Sprintf("up must be y or z, got %q", u), "use up: z for a file written with +Z up")
 			}
+		case "palette":
+			doc.Palette, _ = p.parseString(vNode, "palette")
 		case "params":
 			doc.Params = p.parseParamsMap(vNode, "params")
 		case "materials":

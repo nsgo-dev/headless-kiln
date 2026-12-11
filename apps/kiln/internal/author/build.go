@@ -190,6 +190,20 @@ func buildWithEnv(env *sourceEnv, rawPath string, opts BuildOptions) (*BuildResu
 		rawSc *scene.Scene
 		ds    []diag.Diagnostic
 	)
+	// A file that writes colours its palette lacks is not built, as kiln check fails it and kiln cad, sculpt and assemble refuse it.
+	if kind == KindSculpt || kind == KindCAD || kind == KindAssembly {
+		pds, perr := paletteFindings(env, entryPath, "")
+		if perr != nil {
+			res.Dependencies = env.tracker.list()
+			return res, perr
+		}
+		if diag.HasErrors(pds) {
+			diag.Sort(pds)
+			res.Diagnostics = pds
+			res.Dependencies = env.tracker.list()
+			return res, scene.ErrNotBuilt
+		}
+	}
 	switch kind {
 	case KindScene:
 		rawSc, ds, err = loadSceneWithEnv(env, entryPath, entryBytes, opts)
@@ -215,6 +229,9 @@ func buildWithEnv(env *sourceEnv, rawPath string, opts BuildOptions) (*BuildResu
 		rawSc, ds, err = loadSculptWithEnv(env, entryPath, entryBytes, scene.AssemblyPart{}, scene.Vars{Params: opts.Params, Seed: opts.Seed}, quality)
 	case KindCAD:
 		rawSc, ds, err = loadCADWithEnv(env, entryPath, entryBytes, opts.Params, "", "", nil)
+		if err == nil && quality != QualityDraft && rawSc != nil && !diag.HasErrors(ds) {
+			err = unwrapCAD(rawSc)
+		}
 	case KindAssembly:
 		rawSc, ds, err = loadAssemblyWithEnv(env, entryPath, entryBytes, scene.Vars{Params: opts.Params, Seed: opts.Seed}, quality)
 	}
@@ -406,6 +423,14 @@ func loadSculptWithEnv(env *sourceEnv, srcPath string, raw []byte, part scene.As
 func loadCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, []diag.Diagnostic, error) {
 	sc, _, ds, err := compileCADWithEnv(env, srcPath, raw, params, asmPath, field, asmRaw)
 	return sc, ds, err
+}
+
+// unwrapCAD gives a full-quality CAD build the UVs kiln cad writes into its .glb, so a library build takes a texture or material remap the same way.
+func unwrapCAD(sc *scene.Scene) error {
+	if _, err := scene.UnwrapCADUVs(sc.Built); err != nil {
+		return fmt.Errorf("unwrap UVs: %w", err)
+	}
+	return nil
 }
 
 func compileCADWithEnv(env *sourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*scene.Scene, *cad.CompiledAssembly, []diag.Diagnostic, error) {
@@ -626,6 +651,10 @@ func loadAssemblyWithEnv(env *sourceEnv, inPath string, raw []byte, vars scene.V
 				return nil, ds, fmt.Errorf("part %q (%s): %w", part.ID, srcRel, rerr)
 			}
 			sc, pdiags, err = loadCADWithEnv(env, partPath, partRaw, part.Params, inPath, fmt.Sprintf("parts[%d].params", i), raw)
+			// A part with a material is textured by it below.
+			if err == nil && quality != QualityDraft && part.Material == "" && sc != nil && !diag.HasErrors(pdiags) {
+				err = unwrapCAD(sc)
+			}
 		default:
 			srcRel = part.Model
 			partPath, rerr := env.resolveRel(inPath, part.Model)

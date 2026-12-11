@@ -204,6 +204,7 @@ func init() {
 		key("name", s()),
 		key("units", formspec.Enum(unitNames...).Labeled("m|mm|cm|in")).Def("m"),
 		key("up", formspec.Enum("y", "z")).Def("y"),
+		key("palette", s()).Note(".hex"),
 		key("params", formspec.Map(e())).Note("may use earlier ones"),
 		key("materials", formspec.AnyOf(formspec.Map(formspec.Ref(cadMaterialObj)), formspec.List(formspec.Ref(cadMaterialObj)))),
 		key("templates", formspec.AnyOf(formspec.Map(formspec.Ref(cadTemplateObj)), formspec.List(formspec.Ref(cadTemplateObj)))),

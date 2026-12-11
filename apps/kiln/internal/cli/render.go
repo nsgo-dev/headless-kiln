@@ -184,7 +184,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		outW, outH := o.outputSize(c)
 		doc := renderResult{
-			result: result{Version: jsonVersion, Command: "render", Diagnostics: in.ds},
+			result: result{Version: jsonVersion, Command: "render", BuildCache: in.buildCache, Diagnostics: in.ds},
 			Scene:  scenePath, Anim: c.anim, T: c.t,
 			Width: outW, Height: outH, SS: c.ss,
 			Format: o.format, Transparent: o.transparent, Panorama: o.panorama,
@@ -566,6 +566,8 @@ type renderInputs struct {
 	ds   []diag.Diagnostic
 	// animFailed is set when -anim was given but the cutscene or an animation file it plays did not load cleanly against the scene, so the scene cannot be posed as the animation means.
 	animFailed bool
+	// buildCache is how building a model file argument used the build cache.
+	buildCache buildCacheUse
 }
 
 // poseFindings drops from ds, the findings of scene.Inspect, the framing findings that depend on where the parts are, when the animation that poses them failed: measured at rest they would be a cascade of the cutscene error, with fixes that damage the scene, such as moving a foot that IK puts on a pedal.
@@ -600,10 +602,11 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 	var (
 		sc  *scene.Scene
 		ds  []diag.Diagnostic
+		use buildCacheUse
 		err error
 	)
 	if isModelFile(scenePath) {
-		if sc, ds, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H), c.vars); err != nil {
+		if sc, ds, use, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H), c.vars); err != nil {
 			return nil, err
 		}
 	} else {
@@ -615,7 +618,7 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 			return nil, err
 		}
 	}
-	in := &renderInputs{sc: sc, ds: ds}
+	in := &renderInputs{sc: sc, ds: ds, buildCache: use}
 	if c.anim == "" || sc == nil {
 		return in, nil
 	}
