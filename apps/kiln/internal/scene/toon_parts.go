@@ -1184,7 +1184,17 @@ func fitHairCap(tris []toonTri, head toonHeadShape) toonHairCap {
 	return fit
 }
 
-// angelRing returns c, a hair texel's sRGB colour at p with normal n, with the angel ring painted over it: a thin band of sheen around the crown at about 40 degrees above the cap's centre, its edges zigzagging gently with the strands and broken where a strand turns away from the head, over a thin shade just below it that gives mid and dark hair the contrast to show the band; pale hair, which needs none, gets little of it.
+// Angel ring placement, in degrees of elevation above the hair cap's centre: the band's middle, the half-width it holds at full strength and the half-width at which it has faded out, and the same for the shade below it.
+const (
+	ringElevation  = 40
+	ringFull       = 1.5
+	ringFade       = 3.5
+	ringShadeBelow = 7.5
+	ringShadeFull  = 1.2
+	ringShadeFade  = 4
+)
+
+// angelRing returns c, a hair texel's sRGB colour at p with normal n, with the angel ring painted over it: a band of sheen around the crown at ringElevation degrees above the cap's centre, at the same height all the way round and fading out over several degrees, so its edges stay smooth and follow the hair at any texture resolution, over a thin shade just below it that gives mid and dark hair the contrast to show the band; pale hair, which needs none, gets little of it. The strands painted into the texture break the band up as they break the light: a texel lighter than the hair's mean takes more sheen and a darker one, the gap between strands, less. Where a strand turns away from the head the band fades.
 func (h toonHairCap) angelRing(p, n math3d.Vec3, c, hairMean [3]float32, strength float32) ([3]float32, bool) {
 	d := p.Sub(h.center)
 	r := float32(math.Sqrt(float64(d.X*d.X + d.Z*d.Z)))
@@ -1192,29 +1202,33 @@ func (h toonHairCap) angelRing(p, n math3d.Vec3, c, hairMean [3]float32, strengt
 		return c, false
 	}
 	elev := float32(math.Atan2(float64(d.Y), float64(r))) * 180 / math.Pi
-	az := math.Atan2(float64(d.X), float64(d.Z))
-	saw := float32(math.Abs(math.Mod(az*16/(2*math.Pi)+100, 1)-0.5)*2) - 0.5
-	off := elev - (40 + 4*saw)
-	band := 1 - smoothstep32(2, 3.5, float32(math.Abs(float64(off))))
+	off := float32(math.Abs(float64(elev - ringElevation)))
+	band := 1 - smoothstep32(ringFull, ringFade, off)
 	_, _, hv := hsv(hairMean)
-	shade := (1 - smoothstep32(1.5, 3.5, float32(math.Abs(float64(off+7))))) * 0.3 * (1 - smoothstep32(0.55, 0.85, hv))
+	shade := (1 - smoothstep32(ringShadeFull, ringShadeFade, float32(math.Abs(float64(elev-ringElevation+ringShadeBelow))))) * 0.3 * (1 - smoothstep32(0.55, 0.85, hv))
 	if band <= 0 && shade <= 0 {
 		return c, false
 	}
 	facing := smoothstep32(0.2, 0.6, n.Dot(normalize3(d)))
-	k := band * facing * strength
+	strand := clamp32(1+2.5*(toonLuma(c)-toonLuma(hairMean)), 0.3, 1)
+	k := band * facing * strand * strength
 	sh := shade * facing * strength
 	if k <= 0 && sh <= 0 {
 		return c, false
 	}
-	// The highlight is the hair's own colour lifted almost to white, so it reads as a sheen on that hair rather than a white stripe; the shade is the hair darkened toward its own hue.
+	// The highlight is the hair's own colour lifted toward white, so it reads as a sheen on that hair rather than a white stripe; the shade is the hair darkened toward its own hue.
 	var outC [3]float32
 	for i := range 3 {
-		hl := 1 - (1-hairMean[i])*0.1
+		hl := 1 - (1-hairMean[i])*0.25
 		v := c[i] * (1 - sh)
 		outC[i] = v + (hl-v)*k
 	}
 	return outC, true
+}
+
+// toonLuma is the luma of an sRGB colour.
+func toonLuma(c [3]float32) float32 {
+	return 0.299*c[0] + 0.587*c[1] + 0.114*c[2]
 }
 
 // paintToonTriangle paints the texels of dst under triangle tr's UV footprint, widened by a texel so neighbouring charts leave no unpainted seam, with fn of the texel's rest world position and normal and its original colour.
