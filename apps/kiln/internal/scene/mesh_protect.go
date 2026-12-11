@@ -216,7 +216,7 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 		return ApplyMeshModifiersCtx(ctx, b, opts)
 	}
 	pre := MeshProcessOptions{Repair: opts.Repair, Cleanup: opts.Cleanup, SubdivideLevels: opts.SubdivideLevels, Organic: opts.Organic}
-	mid := MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: opts.TargetTriangles, MaxError: opts.MaxError, FreeSeams: opts.FreeSeams}
+	mid := MeshProcessOptions{DecimateRatio: opts.DecimateRatio, TargetTriangles: opts.TargetTriangles, MaxError: opts.MaxError, FreeSeams: opts.FreeSeams, JoinParts: opts.JoinParts}
 	post := opts
 	post.Repair, post.Cleanup, post.SubdivideLevels, post.Organic = false, CleanupOptions{}, 0, OrganicDeformOptions{}
 	post.DecimateRatio, post.TargetTriangles, post.MaxError, post.FreeSeams = 0, 0, 0, false

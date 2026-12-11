@@ -33,6 +33,8 @@ type MeshProcessOptions struct {
 	Center        bool    // shift X/Z (or X/Y/Z if !Ground) bounds center to origin
 	Ground        bool    // shift Y so bounds minY == 0
 	NormalizeSize float32 // when > 0, uniformly scale max bounding-box extent to this value (metres)
+	// JoinParts decimates the parts of each drawable as one mesh, keeping the borders between them (decimateJoined), so parts split from one surface, as kiln mesh -toon splits a character, share the budget as that surface would and still meet; TargetTriangles then budgets all the visible geometry, shared among the drawables by their triangles.
+	JoinParts bool
 	// UnwrapAtlasSize, when > 0, packs each part's UV charts to fill a texture of UnwrapAtlasSize texels per side, doubling it up to UnwrapAtlasMax while they do not fit, with enough padding between charts for a baked texture's dilation, instead of the default 16 texels per metre in a grid of at most 1024 texels. A part whose charts do not fit UnwrapAtlasMax is refused with an *AtlasTooSmallError.
 	UnwrapAtlasSize int
 	UnwrapAtlasMax  int
@@ -360,8 +362,37 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 			TargetTriangles: opts.TargetTriangles,
 			MaxError:        opts.MaxError,
 		}
+		var joinedBudget map[*scenemodel.Drawable]int
+		if opts.JoinParts && opts.TargetTriangles > 0 {
+			joinedBudget = joinedTargets(b, opts.TargetTriangles)
+		}
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+				continue
+			}
+			sopts := sopts
+			if joinedBudget != nil {
+				tris := 0
+				for pi := range d.Parts {
+					tris += len(d.Parts[pi].Mesh.Indices) / 3
+				}
+				target := joinedBudget[d]
+				if tris == 0 || target >= tris {
+					continue
+				}
+				sopts.TargetTriangles = max(target, 1)
+				if !joinable(d) {
+					// Parts decimated one by one share the drawable's budget as one ratio.
+					sopts.TargetTriangles, sopts.Ratio = 0, float32(max(target, 1))/float32(tris)
+				}
+			}
+			if opts.JoinParts && joinable(d) {
+				if err := ctx.Err(); err != nil {
+					return rep, err
+				}
+				if err := decimateJoined(d, sopts, mm, label); err != nil {
+					return rep, fmt.Errorf("%s decimate: %w", d.Object, err)
+				}
 				continue
 			}
 			for pi := range d.Parts {

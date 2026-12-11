@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -127,10 +128,9 @@ func HasToonMaterials(doc *gltf.Document) bool {
 }
 
 // ApplyModelToon gives the parts of every model object that names no material file the ToonLook their glTF material's extras carry, and returns how many parts took one. A material file, laid over the model or replacing its materials, is the scene's own choice and wins.
+//
+// NSGo Game's own glTF loader reads neither these extras nor VRMC_materials_mtoon yet, so a game loading the file draws one look per object; until it does, the looks hold inside Kiln and in MToon renderers.
 func ApplyModelToon(b *scenemodel.Built, doc *sceneformat.SceneDoc) int {
-	if b == nil || len(b.Models) == 0 {
-		return 0
-	}
 	withMaterial := map[string]bool{}
 	modelNode := map[string]string{}
 	if doc != nil {
@@ -144,8 +144,23 @@ func ApplyModelToon(b *scenemodel.Built, doc *sceneformat.SceneDoc) int {
 		})
 	}
 	n := 0
+	forEachModelPartLook(b, modelNode, func(d *scenemodel.Drawable, pi int, l ToonLook, _ string) {
+		if withMaterial[d.Object] {
+			return
+		}
+		l.apply(&d.Parts[pi].Material)
+		n++
+	})
+	return n
+}
+
+// forEachModelPartLook calls fn with every part of b's model objects whose glTF material carries a ToonLook, with the look and the glTF material's name. modelNode names the model node of the objects that place one node of their model.
+func forEachModelPartLook(b *scenemodel.Built, modelNode map[string]string, fn func(d *scenemodel.Drawable, pi int, l ToonLook, name string)) {
+	if b == nil || len(b.Models) == 0 {
+		return
+	}
 	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || withMaterial[d.Object] {
+		if d == nil || d.Node == nil {
 			continue
 		}
 		m := b.Models[d.Object]
@@ -174,41 +189,40 @@ func ApplyModelToon(b *scenemodel.Built, doc *sceneformat.SceneDoc) int {
 				continue
 			}
 			if l, ok := toonLookOf(&m.Doc.Materials[mi]); ok {
-				l.apply(&d.Parts[pi].Material)
-				n++
+				fn(d, pi, l, m.Doc.Materials[mi].Name)
 			}
 		}
 	}
-	return n
 }
 
-// ModelToonLooks returns the ToonLook of every named glTF material of b's models, by material name, the first model naming one winning.
-func ModelToonLooks(b *scenemodel.Built) map[string]ToonLook {
-	if b == nil {
-		return nil
-	}
-	ids := make([]string, 0, len(b.Models))
-	for id := range b.Models {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	var out map[string]ToonLook
-	for _, id := range ids {
-		m := b.Models[id]
-		if m == nil || m.Doc == nil {
-			continue
+// toonMaterial is the look a part's material draws with and the name it is exported under.
+type toonMaterial struct {
+	look ToonLook
+	name string
+}
+
+// partToonLooks returns, by MaterialID, the looks the parts of b draw with: those of extra, which a caller gave parts it made itself (ToonCharacter), and those of the models' glTF materials, for the parts that still draw with them. A part whose object names a material file, or whose shading a later step changed, draws something else and is left out.
+func partToonLooks(b *scenemodel.Built, extra map[uint32]ToonLook) map[uint32]toonMaterial {
+	out := map[uint32]toonMaterial{}
+	forEachModelPartLook(b, nil, func(d *scenemodel.Drawable, pi int, l ToonLook, name string) {
+		p := &d.Parts[pi]
+		if _, done := out[p.MaterialID]; done || !drawsLook(p.Material, l) {
+			return
 		}
-		for i := range m.Doc.Materials {
-			gm := &m.Doc.Materials[i]
-			if gm.Name == "" {
+		if p.Material.Name != "" {
+			name = p.Material.Name
+		}
+		out[p.MaterialID] = toonMaterial{look: l, name: name}
+	})
+	if b != nil {
+		for _, d := range b.Drawables {
+			if d == nil {
 				continue
 			}
-			if l, ok := toonLookOf(gm); ok {
-				if out == nil {
-					out = map[string]ToonLook{}
-				}
-				if _, dup := out[gm.Name]; !dup {
-					out[gm.Name] = l
+			for pi := range d.Parts {
+				p := &d.Parts[pi]
+				if l, ok := extra[p.MaterialID]; ok && drawsLook(p.Material, l) {
+					out[p.MaterialID] = toonMaterial{look: l, name: p.Material.Name}
 				}
 			}
 		}
@@ -216,8 +230,84 @@ func ModelToonLooks(b *scenemodel.Built) map[string]ToonLook {
 	return out
 }
 
+// drawsLook reports whether m shades as l gives a material to.
+func drawsLook(m scenemodel.Material, l ToonLook) bool {
+	want := m
+	l.apply(&want)
+	if m.Shading != want.Shading || m.OutlineColor != want.OutlineColor || m.OutlineWidth != want.OutlineWidth || m.OutlineScreen != want.OutlineScreen {
+		return false
+	}
+	a, w := m.Toon, want.Toon
+	if (a.Threshold == nil) != (w.Threshold == nil) || (a.Threshold != nil && *a.Threshold != *w.Threshold) {
+		return false
+	}
+	a.Threshold, w.Threshold = nil, nil
+	return a == w
+}
+
+// toonNameMark joins a material's name to its MaterialID in the names EncodeGLBToon exports parts under, which no other material has.
+const toonNameMark = "#kiln-toon:"
+
+// ExportedMaterialName is the name a material named name while EncodeGLBToon's encode runs, such as one an export report names, is exported under.
+func ExportedMaterialName(name string) string {
+	if i := strings.Index(name, toonNameMark); i >= 0 {
+		return name[:i]
+	}
+	return name
+}
+
+// EncodeGLBToon runs encode, which writes b to a binary glTF, and writes into the result the looks b's parts draw with (partToonLooks of extra): each exported material gets its part's look in its extras and as VRMC_materials_mtoon. The exporter writes no material extras and renames materials that share a name, so the parts are exported under names that carry their MaterialID, matched to their looks by those, then given back their own names, a material that shares one taking the next free ".001", ".002", ... suffix as the exporter does. An encode nested in another keeps the names the outer one gave, which writes the looks.
+func EncodeGLBToon(b *scenemodel.Built, extra map[uint32]ToonLook, encode func() ([]byte, error)) ([]byte, error) {
+	looks := partToonLooks(b, extra)
+	if len(looks) == 0 {
+		return encode()
+	}
+	type saved struct {
+		m    *scenemodel.Material
+		name string
+	}
+	var restore []saved
+	byName := map[string]ToonLook{}
+	rename := map[string]string{}
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			tm, ok := looks[p.MaterialID]
+			if !ok || strings.Contains(p.Material.Name, toonNameMark) {
+				continue
+			}
+			base := tm.name
+			if base == "" {
+				base = fmt.Sprintf("material_%d", p.MaterialID)
+			}
+			marked := fmt.Sprintf("%s%s%d", base, toonNameMark, p.MaterialID)
+			restore = append(restore, saved{&p.Material, p.Material.Name})
+			p.Material.Name = marked
+			byName[marked], rename[marked] = tm.look, base
+		}
+	}
+	defer func() {
+		for _, s := range restore {
+			s.m.Name = s.name
+		}
+	}()
+	glb, err := encode()
+	if err != nil || len(byName) == 0 {
+		return glb, err
+	}
+	return writeGLBToon(glb, byName, rename)
+}
+
 // WriteGLBToon writes looks into the binary glTF glb, by material name: each named material gets the look in its extras, merged with the extras it has, and a VRMC_materials_mtoon extension, so it keeps its look through Kiln and draws the same in MToon renderers. Materials without a look, and every other part of the file, stay as they are.
 func WriteGLBToon(glb []byte, looks map[string]ToonLook) ([]byte, error) {
+	return writeGLBToon(glb, looks, nil)
+}
+
+// writeGLBToon is WriteGLBToon that then renames each material rename names to the name it maps to, or when another material of the file has that name, the name with the first free ".001", ".002", ... suffix.
+func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]string) ([]byte, error) {
 	if len(looks) == 0 {
 		return glb, nil
 	}
@@ -286,6 +376,35 @@ func WriteGLBToon(glb []byte, looks map[string]ToonLook) ([]byte, error) {
 			return nil, err
 		}
 		changed = true
+	}
+	if len(rename) > 0 {
+		taken := map[string]bool{}
+		names := make([]string, len(materials))
+		for i, m := range materials {
+			if raw, ok := m["name"]; ok {
+				_ = json.Unmarshal(raw, &names[i])
+			}
+			if _, ok := rename[names[i]]; !ok {
+				taken[names[i]] = true
+			}
+		}
+		for i, m := range materials {
+			base, ok := rename[names[i]]
+			if !ok {
+				continue
+			}
+			name := base
+			for n := 1; taken[name]; n++ {
+				name = fmt.Sprintf("%s.%03d", base, n)
+			}
+			taken[name] = true
+			raw, err := json.Marshal(name)
+			if err != nil {
+				return nil, err
+			}
+			m["name"] = raw
+			changed = true
+		}
 	}
 	if !changed {
 		return glb, nil

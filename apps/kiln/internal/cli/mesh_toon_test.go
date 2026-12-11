@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,7 +67,7 @@ func toonFigureMesh() render3d.Mesh {
 		for i := range rings {
 			ya, yb := y0+(y1-y0)*float32(i)/float32(rings), y0+(y1-y0)*float32(i+1)/float32(rings)
 			for j := range segs {
-				a0, a1 := 2*math.Pi*float64(j)/segs, 2*math.Pi*float64(j+1)/segs
+				a0, a1 := 2*math.Pi*float64(j)/segs, 2*math.Pi*float64((j+1)%segs)/segs
 				p := func(a float64, y float32) math3d.Vec3 {
 					return math3d.Vec3{X: r * float32(math.Sin(a)), Y: y, Z: r * float32(math.Cos(a))}
 				}
@@ -102,8 +103,11 @@ func toonFigureMesh() render3d.Mesh {
 	for i := range rings {
 		t0, t1 := math.Pi*float64(i)/rings, math.Pi*float64(i+1)/rings
 		for j := range segs * 2 {
-			a0, a1 := 2*math.Pi*float64(j)/(segs*2), 2*math.Pi*float64(j+1)/(segs*2)
+			a0, a1 := 2*math.Pi*float64(j)/(segs*2), 2*math.Pi*float64((j+1)%(segs*2))/(segs*2)
 			dir := func(t, a float64) math3d.Vec3 {
+				if t == 0 || t == math.Pi {
+					return math3d.Vec3{Y: float32(math.Cos(t))}
+				}
 				return math3d.Vec3{X: float32(math.Sin(t) * math.Sin(a)), Y: float32(math.Cos(t)), Z: float32(math.Sin(t) * math.Cos(a))}
 			}
 			ds := [4]math3d.Vec3{dir(t0, a0), dir(t1, a0), dir(t1, a1), dir(t0, a1)}
@@ -113,8 +117,13 @@ func toonFigureMesh() render3d.Mesh {
 			}
 			ctr := ps[0].Add(ps[1]).Add(ps[2]).Add(ps[3]).Scale(0.25)
 			c := headCell(ctr)
-			add([3]math3d.Vec3{ps[0], ps[1], ps[2]}, [3]math3d.Vec3{ds[0], ds[1], ds[2]}, c)
-			add([3]math3d.Vec3{ps[0], ps[2], ps[3]}, [3]math3d.Vec3{ds[0], ds[2], ds[3]}, c)
+			// The poles' quads are triangles.
+			if i < rings-1 {
+				add([3]math3d.Vec3{ps[0], ps[1], ps[2]}, [3]math3d.Vec3{ds[0], ds[1], ds[2]}, c)
+			}
+			if i > 0 {
+				add([3]math3d.Vec3{ps[0], ps[2], ps[3]}, [3]math3d.Vec3{ds[0], ds[2], ds[3]}, c)
+			}
 		}
 	}
 	return m
@@ -318,16 +327,93 @@ func TestMeshToonCLI(t *testing.T) {
 			t.Errorf("%s lost its look in a later kiln mesh pass", name)
 		}
 	}
+	// -target-tris with -toon budgets the whole model exactly, and -protect head moves the budget from the clothes to the face and hair, as on the unsplit model.
 	budget := filepath.Join(dir, "budget.glb")
-	code, stdout, stderr = runCapture(t, "mesh", in, "-toon", "-target-tris", "4000", "-o", budget, "-json")
+	code, stdout, stderr = runCapture(t, "mesh", in, "-toon", "-target-tris", "4000", "-protect", "head", "-o", budget, "-json")
 	if code != ExitOK {
 		t.Fatalf("mesh -toon -target-tris: exit %d, %s", code, stderr)
 	}
 	var bres meshResult
 	decodeOne(t, stdout, &bres)
-	if bres.AfterTriangles > 4400 || bres.AfterTriangles < 2000 {
-		t.Errorf("-toon -target-tris 4000 left %d triangles, want about 4000 over the whole model", bres.AfterTriangles)
+	if bres.AfterTriangles > 4000 || bres.AfterTriangles < 3990 {
+		t.Errorf("-toon -target-tris 4000 left %d triangles, want 4000 over the whole model, never more", bres.AfterTriangles)
 	}
+	full := map[string]int{}
+	for _, p := range bres.Toon.Parts {
+		full[p.Material] = p.Triangles
+	}
+	kept := map[string]float64{}
+	for name, c := range partCells(t, budget) {
+		n := 0
+		for _, k := range c {
+			n += k
+		}
+		kept[name] = float64(n) / float64(full[name])
+	}
+	t.Logf("share kept by part: %v", kept)
+	if kept["face"] <= kept["cloth"] || kept["hair"] <= kept["cloth"] {
+		t.Errorf("-protect head kept %v of each part, want the face and hair finer than the clothes", kept)
+	}
+	if gaps := partBorderGaps(t, budget); gaps > 0 {
+		t.Errorf("%d vertices on a part's border meet no other part after decimation", gaps)
+	}
+
+	// -look pbr would light the parts' own toon looks with the physically based rig, which blows them out.
+	if code, _, stderr := runCapture(t, "import", out, "-look", "pbr", "-o", filepath.Join(dir, "pbr.scene.yaml")); code != ExitUsage || !strings.Contains(stderr, "toon looks") {
+		t.Errorf("import -look pbr of a -toon model: exit %d, %s; want it refused", code, stderr)
+	}
+}
+
+// partBorderGaps counts the vertex positions on the open border of a part of the toon figure's .glb at path that no other part has, where the parts would show a gap; the open ends of the figure's tubes, at y = 0, 0.95 and 1.03, are its own borders and do not count.
+func partBorderGaps(t *testing.T, path string) int {
+	t.Helper()
+	dir := filepath.Dir(path)
+	sc, ds, err := scene.LoadBytes(filepath.Join(dir, "g.scene.yaml"), scene.WrapModelYAML("g", "g", filepath.Base(path)), scene.LoadOptions{FS: os.DirFS(dir)})
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("load %s: %v %v", path, err, ds)
+	}
+	type edge [2]math3d.Vec3
+	var parts []*scenemodel.Part
+	for _, d := range sc.Built.Drawables {
+		for pi := range d.Parts {
+			parts = append(parts, &d.Parts[pi])
+		}
+	}
+	owners := map[math3d.Vec3]map[int]bool{}
+	for i, p := range parts {
+		for _, v := range p.Mesh.Positions {
+			if owners[v] == nil {
+				owners[v] = map[int]bool{}
+			}
+			owners[v][i] = true
+		}
+	}
+	gaps := 0
+	for _, p := range parts {
+		count := map[edge]int{}
+		idx := p.Mesh.Indices
+		for k := 0; k+2 < len(idx); k += 3 {
+			for e := range 3 {
+				a, b := p.Mesh.Positions[idx[k+e]], p.Mesh.Positions[idx[k+(e+1)%3]]
+				if b.X < a.X || (b.X == a.X && (b.Y < a.Y || (b.Y == a.Y && b.Z < a.Z))) {
+					a, b = b, a
+				}
+				count[edge{a, b}]++
+			}
+		}
+		border := map[math3d.Vec3]bool{}
+		for e, n := range count {
+			if n == 1 {
+				border[e[0]], border[e[1]] = true, true
+			}
+		}
+		for v := range border {
+			if len(owners[v]) < 2 && !slices.ContainsFunc([]float32{0, 0.95, 1.03}, func(y float32) bool { return math.Abs(float64(v.Y-y)) < 1e-4 }) {
+				gaps++
+			}
+		}
+	}
+	return gaps
 }
 
 func TestMeshToonDebugAndFlagsCLI(t *testing.T) {
@@ -351,6 +437,7 @@ func TestMeshToonDebugAndFlagsCLI(t *testing.T) {
 		{"-toon", "-subdivide", "1"},
 		{"-toon", "-mirror", "x"},
 		{"-toon", "-unwrap-uv"},
+		{"-toon", "-free-seams", "-target-tris", "500"},
 	} {
 		full := append([]string{"mesh", in}, args...)
 		if !strings.Contains(strings.Join(args, " "), "-o") {

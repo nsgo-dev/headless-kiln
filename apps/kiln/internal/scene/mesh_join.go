@@ -1,0 +1,135 @@
+package scene
+
+import (
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/core"
+)
+
+// joinedTargets shares budget, a triangle count for the whole of b's visible geometry, among its visible drawables in proportion to the triangles each has, the remainder going to the largest, so the targets sum to budget.
+func joinedTargets(b *scenemodel.Built, budget int) map[*scenemodel.Drawable]int {
+	tris := map[*scenemodel.Drawable]int{}
+	var order []*scenemodel.Drawable
+	total := 0
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !nodeChainVisible(d.Node) {
+			continue
+		}
+		n := 0
+		for pi := range d.Parts {
+			n += len(d.Parts[pi].Mesh.Indices) / 3
+		}
+		if n == 0 {
+			continue
+		}
+		tris[d] = n
+		order = append(order, d)
+		total += n
+	}
+	out := make(map[*scenemodel.Drawable]int, len(order))
+	if total == 0 {
+		return out
+	}
+	given := 0
+	var largest *scenemodel.Drawable
+	for _, d := range order {
+		out[d] = int(int64(budget) * int64(tris[d]) / int64(total))
+		given += out[d]
+		if largest == nil || tris[d] > tris[largest] {
+			largest = d
+		}
+	}
+	out[largest] += budget - given
+	return out
+}
+
+// joinable reports whether d's parts can be decimated as one mesh: more than one part, all skinned or all not, with indices and the same vertex attributes, and none using Mesh.Colors, which carries each vertex's part through the decimation.
+func joinable(d *scenemodel.Drawable) bool {
+	if len(d.Parts) < 2 || len(d.Parts) > 255 {
+		return false
+	}
+	attrs := func(p *scenemodel.Part) [7]bool {
+		m := &p.Mesh
+		return [7]bool{len(m.Normals) > 0, len(m.UVs) > 0, len(m.UV2s) > 0, len(m.Tangents) > 0, len(m.LinearColors) > 0, len(p.VertexColors) > 0, partSkinned(d, p)}
+	}
+	want := attrs(&d.Parts[0])
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		if len(p.Mesh.Indices) == 0 || len(p.Mesh.Colors) > 0 || !skinLengthsMatch(p) || attrs(p) != want {
+			return false
+		}
+	}
+	return true
+}
+
+// decimateJoined QEM-decimates d's parts as one mesh, so the decimation spends its budget across them as across one surface, and splits the result back into the parts: each vertex carries its part as a Mesh.Colors tag, which makes the border between two parts an attribute seam the decimator keeps, both sides moving together, so the parts still meet without gaps. A part the decimation would leave with no triangles keeps the geometry it had.
+func decimateJoined(d *scenemodel.Drawable, sopts render3d.SimplifyOptions, mm *meshMutator, label string) error {
+	skinned := partSkinned(d, &d.Parts[0])
+	var in render3d.Mesh
+	var vc []math3d.Vec4
+	var skin *scenemodel.PartSkin
+	if skinned {
+		skin = &scenemodel.PartSkin{}
+	}
+	for pi := range d.Parts {
+		p := &d.Parts[pi]
+		m := &p.Mesh
+		base := uint32(len(in.Positions))
+		in.Positions = append(in.Positions, m.Positions...)
+		in.Normals = append(in.Normals, m.Normals...)
+		in.UVs = append(in.UVs, m.UVs...)
+		in.UV2s = append(in.UV2s, m.UV2s...)
+		in.Tangents = append(in.Tangents, m.Tangents...)
+		in.LinearColors = append(in.LinearColors, m.LinearColors...)
+		vc = append(vc, p.VertexColors...)
+		tag := partTag(pi)
+		for range m.Positions {
+			in.Colors = append(in.Colors, tag)
+		}
+		for _, i := range m.Indices {
+			in.Indices = append(in.Indices, base+i)
+		}
+		if skinned {
+			skin.Joints = append(skin.Joints, p.Skin.Joints...)
+			skin.Weights = append(skin.Weights, p.Skin.Weights...)
+		}
+	}
+	var (
+		res    render3d.Mesh
+		resVC  []math3d.Vec4
+		resSk  *scenemodel.PartSkin
+		simErr error
+	)
+	if skinned {
+		res, resVC, resSk, simErr = simplifySkinnedPart(in, skin, len(d.Skin.Joints), sopts, vc)
+	} else {
+		var ex vertexExtras
+		res, ex, simErr = simplifyWithExtras(in, sopts, vertexExtras{Colors: vc})
+		resVC = ex.Colors
+	}
+	if simErr != nil {
+		return simErr
+	}
+	triPart := make([]int, len(res.Indices)/3)
+	for t := range triPart {
+		triPart[t] = tagPart(res.Colors[res.Indices[3*t]])
+	}
+	joined := scenemodel.Part{Mesh: res, VertexColors: resVC, Skin: resSk}
+	for pi := range d.Parts {
+		sub, ok := toonSubPart(&joined, triPart, pi, nil, false)
+		if !ok {
+			continue
+		}
+		sub.Mesh.Colors = nil
+		if err := mm.set(d, pi, sub.Mesh, sub.VertexColors, sub.Skin, label); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// partTag is the Mesh.Colors value decimateJoined marks part pi's vertices with, and tagPart reads it back.
+func partTag(pi int) core.Color { return core.Color(uint32(pi+1)<<24 | 0xFF) }
+
+func tagPart(c core.Color) int { return int(uint32(c)>>24) - 1 }

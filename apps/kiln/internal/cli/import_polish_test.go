@@ -507,7 +507,7 @@ func TestDecimateLODLevelsProtect(t *testing.T) {
 				verts += len(p.Mesh.Positions)
 			}
 		}
-		_, stats, restore, err := decimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, false, protect, tris, verts, nil)
+		_, stats, restore, err := decimateLODLevels(sc.Built, []float64{0.1, 0.05}, 0, false, protect, false, tris, verts, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
