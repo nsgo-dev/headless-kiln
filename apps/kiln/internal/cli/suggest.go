@@ -111,7 +111,7 @@ func suggestPrimIndex(path string) (int, bool) {
 	return i, err == nil
 }
 
-// suggestPrimPaths is the position and size numbers of primitive i that move its surface along the world axes: its pos (a capsule's a and b, a tube's points' pos) and its radius, radii or size. A primitive written in a frame, or a turned ellipsoid or box, has axes of its own, so every component is suggested rather than the world axes'.
+// suggestPrimPaths is the position and size numbers of primitive i that move its surface along the world axes: its pos (a capsule's a and b, a tube's points' pos) and its radius, radii or size; for a tube's locks their scalp, lift and lengths, and for a panel its pos and the last point of its wrap. A primitive written in a frame, or a turned ellipsoid or box, has axes of its own, so every component is suggested rather than the world axes'.
 func suggestPrimPaths(doc *scene.SculptDoc, i int, axes []int, delta float64) []suggestCand {
 	p := &doc.Primitives[i]
 	base := fmt.Sprintf("primitives[%d]", i)
@@ -148,7 +148,18 @@ func suggestPrimPaths(doc *scene.SculptDoc, i int, axes []int, delta float64) []
 			out = append(out, suggestCand{base + ".radiusB", delta})
 		}
 	case "tube":
+		if p.Locks != nil {
+			// Locks are placed by their scalp: its size and the locks' lift and lengths move the hair's outline.
+			out = append(out, suggestCand{base + ".locks.radii", delta}, suggestCand{base + ".locks.lift", delta}, suggestCand{base + ".locks.length", 2 * delta})
+			break
+		}
 		out = append(comps("points[*].pos", turned, delta), suggestCand{base + ".points[*].radius", delta})
+	case "panel":
+		out = comps("pos", turned, delta)
+		if n := len(p.Wrap); n > 0 {
+			// The wrap's last point sets how far a skirt or cape flares and how long it hangs.
+			out = append(out, suggestCand{fmt.Sprintf("%s.wrap[%d]", base, n-1), delta})
+		}
 	}
 	return out
 }

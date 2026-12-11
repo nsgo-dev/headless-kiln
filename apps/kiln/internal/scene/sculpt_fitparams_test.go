@@ -164,3 +164,82 @@ func TestFormatSculptNumber(t *testing.T) {
 		}
 	}
 }
+
+const fitNestedSrc = `version: 1
+primitives:
+  - shape: panel
+    pos: [0, 1, 0]
+    thickness: 0.004
+    conform: 0.003
+    wrap: [[0.1, 0], [0.12, -0.2]]
+    outline: [[-0.1, 0], [0.1, 0], [0, 0.1]]
+  - shape: tube
+    radius: 0.002
+    locks: {pos: [0, 0, 0], radii: [0.08, 0.09, 0.085], count: 4, length: [0.1, 0.2], flare: 0.2, sway: [0.01, 2]}
+  - shape: tube
+    points: [{pos: [0, 0, 0], radius: 0.01}, {pos: [1, 0, 0], radius: 0.01}]
+    gather: {count: 6, depth: 0.01}
+  - {shape: sphere, radius: 0.1}
+`
+
+// TestResolveSculptParamsNested checks the panel, locks and gather numbers kiln fit reaches by key and index: a vector expands to its components, a wrap's radius alone stays non-negative, Set writes through to the document, and a field the shape does not list or the file does not write is refused.
+func TestResolveSculptParamsNested(t *testing.T) {
+	doc := parseFitSrc(t, fitNestedSrc)
+	data := []byte(fitNestedSrc)
+	for _, c := range []struct{ path, want string }{
+		{"primitives[0].pos", "primitives[0].pos[0] primitives[0].pos[1] primitives[0].pos[2]"},
+		{"primitives[0].wrap[1]", "primitives[0].wrap[1][0] primitives[0].wrap[1][1]"},
+		{"primitives[0].outline[2][1]", "primitives[0].outline[2][1]"},
+		{"primitives[0].conform", "primitives[0].conform"},
+		{"primitives[1].locks.length", "primitives[1].locks.length[0] primitives[1].locks.length[1]"},
+		{"primitives[1].locks.radii[1]", "primitives[1].locks.radii[1]"},
+		{"primitives[2].gather.depth", "primitives[2].gather.depth"},
+	} {
+		ps, err := ResolveSculptParams(doc, data, c.path)
+		if err != nil {
+			t.Fatalf("%s: %v", c.path, err)
+		}
+		var got []string
+		for _, p := range ps {
+			got = append(got, p.Path)
+		}
+		if g := strings.Join(got, " "); g != c.want {
+			t.Errorf("%s expands to %q, want %q", c.path, g, c.want)
+		}
+	}
+	ps, _ := ResolveSculptParams(doc, data, "primitives[0].wrap[1]")
+	if !ps[0].Size || ps[1].Size || ps[0].Get(doc) != 0.12 || ps[1].Get(doc) != -0.2 || ps[0].Line != 7 {
+		t.Errorf("wrap params %+v", ps)
+	}
+	ps[1].Set(doc, -0.25)
+	if doc.Primitives[0].Wrap[1][1] != -0.25 {
+		t.Errorf("setting wrap[1][1] left the wrap %v", doc.Primitives[0].Wrap)
+	}
+	ps, _ = ResolveSculptParams(doc, data, "primitives[1].locks.flare")
+	if !ps[0].Angle || ps[0].Get(doc) != 0.2 {
+		t.Errorf("flare param %+v", ps[0])
+	}
+	ps, _ = ResolveSculptParams(doc, data, "primitives[1].locks.length[1]")
+	ps[0].Set(doc, 0.25)
+	if !ps[0].Size || doc.Primitives[1].Locks.Length[1] != 0.25 {
+		t.Errorf("length param %+v leaves locks.length %v", ps[0], doc.Primitives[1].Locks.Length)
+	}
+	ps, _ = ResolveSculptParams(doc, data, "primitives[0].conform")
+	ps[0].Set(doc, 0.005)
+	if *doc.Primitives[0].Conform != 0.005 {
+		t.Errorf("conform is %v", *doc.Primitives[0].Conform)
+	}
+	for _, c := range []struct{ path, want string }{
+		{"primitives[0].roll", "does not write roll"},
+		{"primitives[0].wrap", "name one with its index"},
+		{"primitives[0].wrap[2]", "out of range"},
+		{"primitives[1].locks.crown", "does not write crown"},
+		{"primitives[2].locks.length", "does not write locks"},
+		{"primitives[3].locks.length", "cannot be fitted on a sphere"},
+	} {
+		_, err := ResolveSculptParams(doc, data, c.path)
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error %v, want one containing %q", c.path, err, c.want)
+		}
+	}
+}

@@ -123,7 +123,7 @@ func (f *SculptField) uniformColor() (math3d.Vec4, bool) {
 		if !f.prims[i].paints {
 			continue
 		}
-		if t := f.prims[i].tube; t != nil && t.colors != nil {
+		if t := f.prims[i].tube; (t != nil && t.colors != nil) || f.prims[i].trim != nil {
 			return math3d.Vec4{}, false
 		}
 		if first {

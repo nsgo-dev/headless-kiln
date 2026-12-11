@@ -257,6 +257,11 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 			total += st.Count
 			continue
 		}
+		if lk := doc.Primitives[i].Locks; lk != nil && lk.Count >= 1 && lk.Count <= SculptStrandsMaxCount && doc.Primitives[i].Strands == nil {
+			lastRepeat = i
+			total += lk.Count
+			continue
+		}
 		if r := doc.Primitives[i].Repeat; r != nil {
 			lastRepeat = i
 			if r.Count >= SculptRepeatMinCount && r.Count <= SculptRepeatMaxCount {
@@ -281,17 +286,24 @@ func expandSculptPrimitives(doc *SculptDoc, frameOf func(i int, p *SculptPrimiti
 		p := doc.Primitives[i]
 		p.pointFrames = x.pointFrames[i]
 		path := loaderr.Path("primitives", i)
-		if p.Strands != nil {
+		if p.Strands != nil || p.Locks != nil {
 			frame, err := frameOf(i, &p)
 			if err != nil {
 				return nil, err
 			}
-			strands, err := expandStrands(x, i, &p, frame)
+			key := "locks"
+			var strands []expandedPrim
+			if p.Locks != nil {
+				strands, err = expandLocks(x, i, &p, frame)
+			} else {
+				key = "strands"
+				strands, err = expandStrands(x, i, &p, frame)
+			}
 			if err != nil {
 				return nil, err
 			}
 			if len(out)+len(strands) > SculptMaxExpandedPrimitives || (i == lastRepeat && total > SculptMaxExpandedPrimitives) {
-				return nil, sculptFieldErrFix(subPath(path, "strands", "count"), "use fewer strands, copies or primitives", "the sculpt expands to %d primitives with its repeats and strands, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
+				return nil, sculptFieldErrFix(subPath(path, key, "count"), "use fewer strands, locks, copies or primitives", "the sculpt expands to %d primitives with its repeats, strands and locks, more than the %d kiln compiles", total, SculptMaxExpandedPrimitives)
 			}
 			out = append(out, strands...)
 			continue

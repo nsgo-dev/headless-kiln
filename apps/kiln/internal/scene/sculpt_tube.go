@@ -53,12 +53,14 @@ type tubeSeg struct {
 	// ta and tb are the fractions of the tube's length at a and b, and g the tube's gather, nil for none.
 	ta, tb float64
 	g      *tubeGather
+	// curl bends a stadium into a crescent (bendOffset), and inv is the factor that keeps its distance from changing by more than 1 per metre, 1 without.
+	curl, inv float64
 }
 
 // newTubeSeg is the sub-segment from a to b with those end values.
 func newTubeSeg(a, b [3]float64, ra, rb, wa, wb float64, sa, sb [3]float64) tubeSeg {
 	ba := sub3(b, a)
-	return tubeSeg{a: a, b: b, ra: ra, rb: rb, wa: wa, wb: wb, sa: sa, sb: sb, ba: ba, ds: sub3(sb, sa), b2: ba[0]*ba[0] + ba[1]*ba[1] + ba[2]*ba[2], cosh: 1}
+	return tubeSeg{a: a, b: b, ra: ra, rb: rb, wa: wa, wb: wb, sa: sa, sb: sb, ba: ba, ds: sub3(sb, sa), b2: ba[0]*ba[0] + ba[1]*ba[1] + ba[2]*ba[2], cosh: 1, inv: 1}
 }
 
 // tubeChunk bounds sub-segments [from, to) of a tube: every end point lies within rad of c, and pad is their largest radius plus their largest half-width.
@@ -78,9 +80,10 @@ type compiledTube struct {
 	rmax   float64
 	tips   [2]float64
 	closed bool
-	// section is the cross-section and edge the fraction of the radius its rim keeps, for a lens or ellipse.
+	// section is the cross-section and edge the fraction of the radius its rim keeps, for a lens or ellipse; curl is a crescent's (a stadium's) bend.
 	section uint8
 	edge    float64
+	curl    float64
 	// all bounds every chunk: each chunk's sphere lies within all.rad of all.c, and all.pad is their largest pad.
 	all tubeChunk
 	// pointT is the fraction of the length at each control point, colors and chain the colour ramp and bone chain along the length (nil for none), and gather the waves folding a ribbon (sculpt_tube_gather.go).
@@ -116,11 +119,19 @@ func (s *tubeSeg) dist(x, y, z float64) float64 {
 		sx, sy, sz = sx-bax*k, sy-bay*k, sz-baz*k
 		if n := math.Sqrt(sx*sx + sy*sy + sz*sz); n >= 1e-12 {
 			u := (dx*sx + dy*sy + dz*sz) / n
+			if s.curl > 0 {
+				// The crescent's centre sheet lies c(u) along the normal cross(tangent, side), which is -up; moving the offset back by it measures from the bent sheet.
+				c := s.curl * min(u*u, w*w) / w
+				bl := math.Sqrt(b2) * n
+				nx, ny, nz := (bay*sz-baz*sy)/bl, (baz*sx-bax*sz)/bl, (bax*sy-bay*sx)/bl
+				dx, dy, dz = dx-c*nx, dy-c*ny, dz-c*nz
+				rho2 = dx*dx + dy*dy + dz*dz
+			}
 			e := max(math.Abs(u)-w, 0)
 			rho2 = max(rho2-u*u, 0) + e*e
 		}
 	}
-	return roundCone(rho2, ax, b2, s.ra, s.rb)
+	return roundCone(rho2, ax, b2, s.ra, s.rb) * s.inv
 }
 
 // roundCone is the distance from a point to the round cone of radius r1 at a and r2 at b, the convex hull of those two balls, given the point's squared distance rho2 from the line through a and b and ax, its position along it times l2 = |b - a|² (0 at a, l2 at b), by Inigo Quilez's closed form. When one ball holds the other the hull is the larger ball.
@@ -173,6 +184,11 @@ func (s *tubeSeg) interval(x, y, z, r float64) (lo, hi float64) {
 	if s.g != nil {
 		// The gather moves the ribbon by up to its amplitude along its normal.
 		lo, hi = lo-s.g.amp, hi+s.g.amp
+	}
+	if s.curl > 0 {
+		// The crescent's sheet lies within curl times the half-width of the flat one.
+		c := s.curl * math.Max(s.wa, s.wb)
+		lo, hi = (lo-c)*s.inv, (hi+c)*s.inv
 	}
 	return lo, hi
 }
@@ -368,9 +384,13 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 	edge := sculptDefaultEdge
 	if p.Edge != nil {
 		if sec == tubeStadium {
-			return nil, sculptFieldErrFix(field("edge"), "set section: lens or ellipse, or drop edge", "a stadium section is rounded by its radius, so it has no edge")
+			return nil, sculptFieldErrFix(field("edge"), "set section: lens, ellipse or crescent, or drop edge", "a stadium section is rounded by its radius, so it has no edge")
 		}
 		edge = *p.Edge
+	}
+	curl := 0.0
+	if sec == tubeCrescent {
+		sec, curl = tubeStadium, edge
 	}
 	var up [3]float64
 	if p.Up != nil {
@@ -599,7 +619,7 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 		sides[k] = unit3(rotateAboutAxis(sides[k], samples[k].tan, angle))
 	}
 
-	t := &compiledTube{closed: p.Closed, section: sec}
+	t := &compiledTube{closed: p.Closed, section: sec, curl: curl}
 	full := lengths[len(lengths)-1]
 	frac := func(k int) float64 {
 		if full <= 0 {
@@ -642,6 +662,9 @@ func compileTube(path string, p *SculptPrimitive, used int, xf *repeatXform, sna
 			mitre(&t.segs[k], &t.segs[next])
 		}
 	}
+	if curl > 0 {
+		t.bend()
+	}
 	if p.Gather != nil {
 		if err := compileGather(field, p.Gather, t, full); err != nil {
 			return nil, err
@@ -667,9 +690,11 @@ func (t *compiledTube) rebuildBounds() {
 				lo[k] = math.Min(lo[k], math.Min(s.a[k], s.b[k]))
 				hi[k] = math.Max(hi[k], math.Max(s.a[k], s.b[k]))
 			}
-			pad = math.Max(pad, math.Max(s.ra, s.rb)+math.Max(s.wa, s.wb)+s.g.reach())
+			pad = math.Max(pad, math.Max(s.ra, s.rb)+math.Max(s.wa, s.wb)*(1+s.curl)+s.g.reach())
 		}
-		c := tubeChunk{from: int32(from), to: int32(to), pad: pad, cosh: cosh}
+		// A crescent's distances are scaled by its inv, the same on every sub-segment, so its bounds are too.
+		inv := t.segs[from].inv
+		c := tubeChunk{from: int32(from), to: int32(to), pad: pad * inv, cosh: cosh * inv}
 		for k := range 3 {
 			c.c[k] = (lo[k] + hi[k]) * 0.5
 		}
@@ -697,6 +722,21 @@ func (t *compiledTube) rebuildBounds() {
 		t.all.rad = math.Max(t.all.rad, dist3(t.all.c, c.c)+c.rad)
 	}
 	t.all.rad += 1e-9 * (1 + t.all.rad)
+}
+
+// bend makes every sub-segment a crescent's, curling by t.curl, and scales their distances so they change by at most 1 per metre: the bend c(u) = curl·u²/w rises across the width by at most 2·curl per metre, and along a sub-segment by at most curl times how fast its half-width changes.
+func (t *compiledTube) bend() {
+	slope := 0.0
+	for k := range t.segs {
+		s := &t.segs[k]
+		if s.b2 > 1e-12 {
+			slope = math.Max(slope, math.Abs(s.wb-s.wa)/math.Sqrt(s.b2))
+		}
+	}
+	inv := 1 / (1 + t.curl*(2+slope))
+	for k := range t.segs {
+		t.segs[k].curl, t.segs[k].inv = t.curl, inv
+	}
 }
 
 // defaultTubeUp is whichever of +Y, +Z and +X is least parallel to the tangent t, the first in that order on a tie.
