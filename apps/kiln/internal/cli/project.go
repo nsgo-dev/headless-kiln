@@ -73,7 +73,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&views, "view", "a concept image as `VIEW=IMAGE` (front, back, right, left, top or bottom), placed so its subject's height matches the model's; repeatable, instead of a reference file")
 	fs.IntVar(&size, "size", 1024, "atlas width and height `N` in texels (a power of two kiln bakemaps accepts)")
 	fs.StringVar(&uv, "uv", "auto", "`mode` for the UVs painted over: auto (the model's when they fit one atlas, else unwrap), keep, or unwrap (every part into one tightly packed atlas)")
-	fs.StringVar(&register, "register", "similarity", "how each view is fitted to the model's silhouette before painting: similarity (scale, turn and move), translate, or none")
+	fs.StringVar(&register, "register", "similarity", "`mode` of fitting each view to the model's silhouette before painting: similarity (scale, turn and move), translate, or none")
 	fs.Float64Var(&maxScale, "max-scale", 0.15, "registration's scale bound `s`: the scale stays within [1/(1+s), 1+s]")
 	fs.Float64Var(&maxRotate, "max-rotate", 4, "registration's turn bound in `degrees`")
 	fs.Float64Var(&sharp, "sharpness", 4, "power `k` of each view's facing weight (normal · view)^k; higher keeps each view to the surface that faces it")
@@ -81,7 +81,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&feather, "feather", 4, "`pixels` in from a subject's outline over which its view's weight fades in")
 	fs.IntVar(&posterize, "posterize", 0, "quantise the baked atlas to `N` colours (2..64), a flat toon palette; 0 keeps it")
 	fs.BoolVar(&flatten, "flatten", false, "flatten the shading painted into the images with an edge-preserving filter before projecting")
-	fs.StringVar(&fill, "fill", "diffuse", "what the surface no view sees takes: `diffuse` (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours)")
+	fs.StringVar(&fill, "fill", "diffuse", "`mode` for what the surface no view sees takes: diffuse (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours)")
 	fs.BoolVar(&mirror, "mirror", false, "the subject is mirror-symmetric across x = 0: a right or left view also paints the other side, flipped, when that side has no view of its own")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {

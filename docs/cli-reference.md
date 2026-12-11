@@ -447,7 +447,7 @@ kiln project [flags] <model> [<file.reference.yaml>]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-feather pixels` | `4` | pixels in from a subject's outline over which its view's weight fades in |
-| `-fill diffuse` | `diffuse` | what the surface no view sees takes: diffuse (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours) |
+| `-fill mode` | `diffuse` | mode for what the surface no view sees takes: diffuse (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours) |
 | `-flatten` |  | flatten the shading painted into the images with an edge-preserving filter before projecting |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-angle degrees` | `78` | largest angle in degrees between the surface and a view that it still paints, fading over the last 12 |
@@ -456,7 +456,7 @@ kiln project [flags] <model> [<file.reference.yaml>]
 | `-mirror` |  | the subject is mirror-symmetric across x = 0: a right or left view also paints the other side, flipped, when that side has no view of its own |
 | `-o file` |  | output textured .glb file (default out/\<model name>-projected.glb); the base colour and coverage maps are written beside it as \<name>-basecolor.png and \<name>-coverage.png |
 | `-posterize N` |  | quantise the baked atlas to N colours (2..64), a flat toon palette; 0 keeps it |
-| `-register string` | `similarity` | how each view is fitted to the model's silhouette before painting: similarity (scale, turn and move), translate, or none |
+| `-register mode` | `similarity` | mode of fitting each view to the model's silhouette before painting: similarity (scale, turn and move), translate, or none |
 | `-sharpness k` | `4` | power k of each view's facing weight (normal · view)^k; higher keeps each view to the surface that faces it |
 | `-size N` | `1024` | atlas width and height N in texels (a power of two kiln bakemaps accepts) |
 | `-uv mode` | `auto` | mode for the UVs painted over: auto (the model's when they fit one atlas, else unwrap), keep, or unwrap (every part into one tightly packed atlas) |
