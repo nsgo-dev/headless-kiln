@@ -8,6 +8,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -162,6 +166,25 @@ func defineVRM(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath,
 				Message: fmt.Sprintf("the model has no morph targets for the expressions %s", strings.Join(rep.Missing, ", ")),
 				Fix:     "add them with kiln mesh -add-shapes vrm (a painted face) or arkit,visemes before exporting"})
+		}
+		chains := false
+		for _, o := range sc.Built.Objects {
+			o.Walk(func(n *scene3d.Node) bool {
+				chains = chains || anim.IsChainJoint(n.Name)
+				return !chains
+			})
+		}
+		switch {
+		case chains && rep.Springs == 0:
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath,
+				Message: "the hair and skirt chains get no springs in the VRM, so they hang still in VRM runtimes: the springs come from the VRMC_springBone setup kiln rig -chains writes into a .glb",
+				Fix:     "export the .glb kiln rig -chains wrote, or rig the model again with it"})
+		case rep.Springs > 0:
+			if gd, err := gltf.Load(source, nil); err == nil && anim.OutdatedSetup(gd) {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath,
+					Message: "the VRM's springs are the ones an older kiln rig set up, not those kiln clip bakes now",
+					Fix:     "rig the model again with kiln rig -chains hair,skirt"})
+			}
 		}
 		if err := media.WriteFile(out, data); err != nil {
 			doc.Error = err.Error()
