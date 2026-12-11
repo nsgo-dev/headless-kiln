@@ -23,10 +23,10 @@ const (
 
 var toonPartNames = [toonPartCount]string{"cloth", "skin", "face", "hair"}
 
-// toonPresets are the looks of the parts. Skin and face shadows are warm and the face's darkest band starts past the terminator, so the face is mostly lit and its shadow is a soft blush rather than a grey patch; hair and cloth shadows are cool, as anime colour scripts paint them. Outline colours are filled in from each part's own colour.
+// toonPresets are the looks of the parts. Skin and face shadows are warm, the skin's a pale rose rather than peach, since a generator's albedo is already orange where the skin turns from its light and a peach shadow would deepen it to tan; and the face's darkest band starts past the terminator, so the face is mostly lit and its shadow is a soft blush rather than a grey patch; hair and cloth shadows are cool, as anime colour scripts paint them. Outline colours are filled in from each part's own colour.
 var toonPresets = [toonPartCount]ToonLook{
 	toonCloth: {Toon: ToonBands{Bands: 2, Smoothness: 0.06, Threshold: 0.05, ShadowColor: "#b8a6d0", Rim: 0.15}, Outline: &ToonOutline{Width: 1.5}},
-	toonSkin:  {Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#eedadf", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2}},
+	toonSkin:  {Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#e2c4d4", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2}},
 	toonFace:  {Toon: ToonBands{Bands: 2, Smoothness: 0.1, Threshold: -0.3, ShadowColor: "#f2cbbf", Rim: 0.05}, Outline: &ToonOutline{Width: 0.7}},
 	toonHair:  {Toon: ToonBands{Bands: 2, Smoothness: 0.05, Threshold: 0.05, ShadowColor: "#a9b2dc", Rim: 0.2}, Outline: &ToonOutline{Width: 1.6}},
 }
@@ -83,6 +83,7 @@ type ToonReport struct {
 	FaceVertices int              `json:"faceVertices,omitempty"`
 	RingTexels   int              `json:"ringTexels,omitempty"`
 	LineTexels   int              `json:"lineTexels,omitempty"`
+	MouthTexels  int              `json:"mouthTexels,omitempty"`
 }
 
 // toonSrc is one part of b ToonCharacter splits, with its vertices at their rest world placement.
@@ -266,8 +267,40 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 			})
 		}
 	}
+	var crease []float32
+	if (opts.Lines > 0 || opts.Face > 0) && !opts.Debug {
+		crease = creaseField(srcs, tris, weld, nWeld, triWeld, box.Max.Y-box.Min.Y)
+	}
+	// The mouth: turning the face's normals toward the ellipsoid takes away the shading that drew the groove of the lips, so the groove is inked into the face's base colour as the line an anime face draws, in proportion to opts.Face.
+	if opts.Face > 0 && !opts.Debug {
+		right := normalize3(math3d.Vec3{Y: 1}.Cross(head.facing))
+		for t := range tris {
+			tr := &tris[t]
+			s := &srcs[tr.src]
+			if tr.part != toonFace || s.tex == nil {
+				continue
+			}
+			c := tr.centroid
+			off := c.Sub(head.center)
+			if c.Y <= head.chinY || c.Y >= head.center.Y || off.Dot(head.facing) <= 0 || float32(math.Abs(float64(off.Dot(right)))) > 0.45*head.radii.X {
+				continue
+			}
+			w := weld[tr.src]
+			cv := [3]float32{crease[w[tr.v[0]]], crease[w[tr.v[1]]], crease[w[tr.v[2]]]}
+			if max(cv[0], cv[1], cv[2]) < mouthInkStart {
+				continue
+			}
+			rep.MouthTexels += paintToonTriangleBary(s, tr, copyOf(s.tex), func(bary [3]float32, col [3]float32) ([3]float32, bool) {
+				k := bary[0]*cv[0] + bary[1]*cv[1] + bary[2]*cv[2]
+				ink := smoothstep32(mouthInkStart, mouthInkFull, k) * opts.Face
+				if ink <= 0 {
+					return col, false
+				}
+				return [3]float32{col[0] * (1 - 0.45*ink), col[1] * (1 - 0.62*ink), col[2] * (1 - 0.58*ink)}, true
+			})
+		}
+	}
 	if opts.Lines > 0 && !opts.Debug {
-		crease := creaseField(srcs, tris, weld, nWeld, triWeld, box.Max.Y-box.Min.Y)
 		for t := range tris {
 			tr := &tris[t]
 			s := &srcs[tr.src]
@@ -903,6 +936,32 @@ func classifyToonParts(tris []toonTri, skin []bool, head toonHeadShape, box math
 			queue = append(queue, n)
 		})
 	}
+	// Skin regions below the head that are as a whole much more saturated than the face are an accessory, such as an orange brooch or button: its shaded side passes the per-triangle test, but its mean stays orange, while arms and legs, shaded as they are, stay near the face's saturation.
+	faceRef := meanPartColor(tris, toonFace)
+	_, faceSat, _ := hsv(faceRef)
+	seen := make([]bool, len(tris))
+	for t := range tris {
+		if tris[t].part != toonSkin || seen[t] {
+			continue
+		}
+		region := []int{t}
+		seen[t] = true
+		for i := 0; i < len(region); i++ {
+			neighbours(region[i], func(n int) {
+				if !seen[n] && tris[n].part == toonSkin {
+					seen[n] = true
+					region = append(region, n)
+				}
+			})
+		}
+		rc := regionColor(tris, region)
+		_, rs, _ := hsv(rc)
+		if rs > faceSat+0.1 {
+			for _, r := range region {
+				tris[r].part = toonCloth
+			}
+		}
+	}
 }
 
 // markPaintedFeatures turns to face the hair triangles that lie on the face's own surface: eyes, brows and lashes a generator paints onto the face, which touch the hair at their corners and so join its region. The face's surface is mapped on a grid across the front of the head as the depth, along the facing, of its skin, filled in over the holes the features leave; a triangle in the eye and brow band that lies on that surface, rather than in front of it as a fringe does or behind it as the back of the hair does, and inside the face, with skin on both sides of it and below, is a feature.
@@ -1240,10 +1299,12 @@ func paintToonTriangleBary(s *toonSrc, tr *toonTri, dst *image.NRGBA, fn func(b 
 	return changed
 }
 
-// creaseInkStart and creaseInkFull are the groove depths, as a share of creaseField's radius, at which ink begins and reaches full strength.
+// creaseInkStart and creaseInkFull are the groove depths, as a share of creaseField's radius, at which ink begins and reaches full strength, on the clothes and, as mouthInkStart and mouthInkFull, at the mouth.
 const (
 	creaseInkStart = 0.06
 	creaseInkFull  = 0.16
+	mouthInkStart  = 0.06
+	mouthInkFull   = 0.2
 )
 
 // creaseField is the depth of the groove at each welded vertex: how far the surface around it, smoothed over a radius of a 150th of the model's height, lies in front of it along its normal, as a share of that radius; folds and hems score high, open surface near zero, ridges below zero. The smoothing is repeated averaging over neighbours, as many rounds as spread it over the radius at the mesh's edge length, so the field measures folds of one size on a dense mesh and a coarse one alike.
