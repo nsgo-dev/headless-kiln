@@ -58,6 +58,7 @@ const (
 	ShadingUV              = render.ShadingUV
 	ShadingMatcap          = render.ShadingMatcap
 	ShadingAO              = render.ShadingAO
+	ShadingWeights         = render.ShadingWeights
 )
 
 // MatCap presets accepted by SessionOptions.Matcap when Shading is ShadingMatcap.

@@ -74,7 +74,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy or depth of field) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive), and the seed of a \*.sculpt.yaml or \*.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
@@ -147,7 +147,7 @@ kiln frames [flags] <scene.yaml>
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy or depth of field) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
@@ -195,7 +195,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-o file` |  | output labelled sheet PNG file (default out/\<scene name>-views.png) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
@@ -234,7 +234,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-o dir` |  | output dir (default out/\<scene name>-turntable) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |
 | `-sheet` | `true` | write contact.png with every turntable frame labelled by number |
 | `-size WxH` | `480x270` | output size WxH |
@@ -282,7 +282,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-points names` |  | comma-separated object ids or bone names projected into every frame as named points (meta.slices in the TexturePacker atlas, which sprite.LoadAtlas reads as Frame.Point) |
 | `-pot` |  | round the sheet's width and height up to powers of two |
 | `-ppm N` |  | -fit scale for every subject: pixels per metre N, or shared for the largest at which every subject fits (default each subject's own) |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao |
+| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-size WxH` | `64x64` | per-frame sprite cell size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-start-angle degrees` |  | azimuth angle in degrees of direction 0 (0 = +Z front) |
@@ -688,7 +688,7 @@ kiln clip [flags] walk|run|idle|mirror|reverse|retime|loop|graph <rig.glb>
 
 ## kiln rig
 
-Fit a humanoid skeleton named for NSGo Game's humanoid roles to an unskinned mesh and weight it by geodesic voxel binding, so kiln retarget and gltfClip animate it.
+Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped one, to an unskinned mesh and weight it by geodesic voxel binding, so kiln retarget and gltfClip animate it.
 
 ```sh
 kiln rig [flags] <model.glb|.gltf|.obj|.stl>
@@ -698,11 +698,14 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | --- | --- | --- |
 | `-front axis` | `+z` | axis the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe with .L or .R (the character's left and right); repeatable |
+| `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable |
 | `-o file` |  | output file (.glb) (default out/\<name>-rigged.glb) |
 | `-orient axes` | `world` | joint rest axes: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone |
-| `-template template` | `humanoid` | skeleton template to fit: humanoid |
+| `-preview file` |  | also render the skin weights to PNG file: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows |
+| `-size WxH` | `480x480` | -preview size WxH |
+| `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose, or quadruped, standing on four legs with its head toward -front |
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
+| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
 
 ## kiln uv

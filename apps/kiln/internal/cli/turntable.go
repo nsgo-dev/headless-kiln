@@ -83,7 +83,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&sheet, "sheet", true, "write contact.png with every turntable frame labelled by number")
 	fs.BoolVar(&gif, "gif", false, "also write a seamlessly looping anim.gif")
 	fs.BoolVar(&mp4, "mp4", false, "also write anim.mp4 with ffmpeg, which must be on PATH")
-	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao")
+	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each frame")
 	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
 	fs.BoolVar(&transparent, "transparent", false, "write background as alpha 0 in RGBA PNG (excludes -gif and -mp4)")

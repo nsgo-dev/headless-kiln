@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
@@ -83,6 +84,8 @@ type AssemblyPart struct {
 	Build *AssemblyBuild `yaml:"build,omitempty"`
 	// Shapes adds morph targets to the part, in its own coordinates, before it joins the assembly.
 	Shapes []AssemblyShape `yaml:"shapes,omitempty"`
+	// AutoRig fits a skeleton to the part and skins it at build time, as kiln rig does, so later parts can transferSkinFrom or attachTo it.
+	AutoRig *AssemblyAutoRig `yaml:"autoRig,omitempty"`
 }
 
 // AssemblyShape is one entry of a part's shapes: a preset set generated on the part's face (AddFaceShapes), or a named morph target moving soft regions of the part.
@@ -97,6 +100,53 @@ type AssemblyShapeRegion struct {
 	Center [3]float64 `yaml:"center"`
 	Radius float64    `yaml:"radius"`
 	Move   [3]float64 `yaml:"move"`
+}
+
+// AssemblyAutoRig is a part's kiln rig settings; an unset one keeps kiln rig's default.
+type AssemblyAutoRig struct {
+	Template  string                `yaml:"template,omitempty"`
+	Up        string                `yaml:"up,omitempty"`
+	Front     string                `yaml:"front,omitempty"`
+	Voxels    int                   `yaml:"voxels,omitempty"`
+	Orient    string                `yaml:"orient,omitempty"`
+	Landmarks map[string][3]float64 `yaml:"landmarks,omitempty"`
+}
+
+// problems lists what is wrong with the rig settings, each beginning with the key it is about.
+func (r *AssemblyAutoRig) problems() []string {
+	var out []string
+	names := autorig.TemplateLandmarks(r.template())
+	if names == nil {
+		out = append(out, fmt.Sprintf("template must be %s, got %q", strings.Join(autorig.Templates, " or "), r.Template))
+	}
+	if _, err := RigTurn(r.Up, r.Front); err != nil {
+		out = append(out, "up, front: "+err.Error())
+	}
+	if r.Voxels != 0 && (r.Voxels < autorig.MinResolution || r.Voxels > autorig.MaxResolution) {
+		out = append(out, fmt.Sprintf("voxels must be %d to %d, got %d", autorig.MinResolution, autorig.MaxResolution, r.Voxels))
+	}
+	if r.Orient != "" && r.Orient != "world" && r.Orient != "bone" {
+		out = append(out, fmt.Sprintf("orient must be world or bone, got %q", r.Orient))
+	}
+	for _, name := range slices.Sorted(maps.Keys(r.Landmarks)) {
+		if names != nil && !slices.Contains(names, name) {
+			out = append(out, fmt.Sprintf("landmarks.%s is not a %s landmark (want one of %s)", name, r.template(), strings.Join(names, ", ")))
+		}
+		for _, c := range r.Landmarks[name] {
+			if math.IsNaN(c) || math.IsInf(c, 0) {
+				out = append(out, fmt.Sprintf("landmarks.%s must be finite", name))
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (r *AssemblyAutoRig) template() string {
+	if r.Template == "" {
+		return autorig.TemplateHumanoid
+	}
+	return r.Template
 }
 
 // AssemblyBuild is a sculpt part's kiln sculpt build settings; an unset one keeps kiln sculpt's default.
@@ -279,6 +329,14 @@ func ParseAssemblyVars(path string, raw []byte, v Vars) (*AssemblyDoc, []diag.Di
 				for _, msg := range p.Build.problems() {
 					addErr(fmt.Sprintf("parts[%d] (%s): build.%s", i, id, msg), "use a value kiln sculpt's flag of the same name takes; see kiln sculpt -h")
 				}
+			}
+		}
+		if p.AutoRig != nil {
+			for _, msg := range p.AutoRig.problems() {
+				addErr(fmt.Sprintf("parts[%d] (%s): autoRig.%s", i, id, msg), "use a value kiln rig's flag of the same name takes; see kiln rig -h")
+			}
+			if strings.TrimSpace(p.TransferSkinFrom) != "" || strings.TrimSpace(p.AttachTo) != "" {
+				addErr(fmt.Sprintf("parts[%d] (%s): autoRig skins the part to a skeleton of its own, so it cannot also take transferSkinFrom or attachTo", i, id), "drop autoRig, or transferSkinFrom and attachTo")
 			}
 		}
 		if p.MergeByMaterial != nil && strings.TrimSpace(p.CAD) == "" {
@@ -558,7 +616,9 @@ type AssemblyAttachment struct {
 // hard-surface CAD assemblies, and standard models) into one unified *Scene with preserved
 // skeletons, skins, PBR materials, and parent-child bone attachments. Identical materials
 // share one MaterialID, and the Scene's MaterialNames carry the parts' own names for them.
-func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []AssemblyAttachment, error) {
+// A part with autoRig is rigged first (AutoRigAssemblyPart), and what the fit guessed is
+// returned as diagnostics on file.
+func MergeAssemblyParts(file, name string, parts []LoadedAssemblyPart) (*Scene, []AssemblyAttachment, []diag.Diagnostic, error) {
 	if name == "" {
 		name = "assembly"
 	}
@@ -581,6 +641,7 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 		return bvh
 	}
 	var attachments []AssemblyAttachment
+	var ds []diag.Diagnostic
 	// drawableNames holds the material names of the part each drawable came from, by its MaterialID there.
 	drawableNames := map[*scenemodel.Drawable]map[uint32]string{}
 
@@ -595,18 +656,25 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 		})
 	}
 
-	for _, lp := range parts {
+	for i, lp := range parts {
 		if lp.Scene == nil || lp.Scene.Built == nil {
-			return nil, nil, fmt.Errorf("assembly part %q has no built scene", lp.Spec.ID)
+			return nil, nil, nil, fmt.Errorf("assembly part %q has no built scene", lp.Spec.ID)
+		}
+		if lp.Spec.AutoRig != nil {
+			rds, err := AutoRigAssemblyPart(lp.Scene, lp.Spec, file, i)
+			ds = append(ds, rds...)
+			if err != nil {
+				return nil, nil, ds, err
+			}
 		}
 		if err := ApplyAssemblyShapes(lp.Scene.Built, lp.Spec.Shapes); err != nil {
-			return nil, nil, fmt.Errorf("assembly part %q: %w", lp.Spec.ID, err)
+			return nil, nil, ds, fmt.Errorf("assembly part %q: %w", lp.Spec.ID, err)
 		}
 		parent := root
 		if lp.Spec.AttachTo != "" {
 			target, ok := nodesByName[lp.Spec.AttachTo]
 			if !ok {
-				return nil, nil, fmt.Errorf("assembly part %q: attachTo target %q not found in earlier parts", lp.Spec.ID, lp.Spec.AttachTo)
+				return nil, nil, nil, fmt.Errorf("assembly part %q: attachTo target %q not found in earlier parts", lp.Spec.ID, lp.Spec.AttachTo)
 			}
 			parent = target
 			attachments = append(attachments, AssemblyAttachment{
@@ -637,7 +705,7 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 			})
 		}
 		if err := parent.AddChild(partNode); err != nil {
-			return nil, nil, fmt.Errorf("assembly part %q: attach node: %w", lp.Spec.ID, err)
+			return nil, nil, nil, fmt.Errorf("assembly part %q: attach node: %w", lp.Spec.ID, err)
 		}
 		merged.Objects[lp.Spec.ID] = partNode
 		nodesByName[lp.Spec.ID] = partNode
@@ -657,7 +725,7 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 			children := append([]*scene3d.Node(nil), layerNode.Children()...)
 			for _, ch := range children {
 				if err := ch.SetParent(partNode, false); err != nil {
-					return nil, nil, fmt.Errorf("assembly part %q: reparent child %q: %w", lp.Spec.ID, ch.Name, err)
+					return nil, nil, nil, fmt.Errorf("assembly part %q: reparent child %q: %w", lp.Spec.ID, ch.Name, err)
 				}
 				indexTree(ch)
 			}
@@ -707,7 +775,7 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 		if ct := strings.TrimSpace(lp.Spec.ConformTo); ct != "" {
 			targetBVH := getPartBVH(ct)
 			if targetBVH == nil || len(targetBVH.tris) == 0 {
-				return nil, nil, fmt.Errorf("assembly part %q: conformTo target %q has no triangle geometry", lp.Spec.ID, ct)
+				return nil, nil, nil, fmt.Errorf("assembly part %q: conformTo target %q has no triangle geometry", lp.Spec.ID, ct)
 			}
 			conformDrawablesToSurface(curDrawables, targetBVH, lp.Spec.ConformOffset)
 		}
@@ -717,10 +785,10 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 			targetSkin := partSkins[ts]
 			targetBVH := getPartBVH(ts)
 			if targetSkin == nil || targetBVH == nil || !targetBVH.hasSkin {
-				return nil, nil, fmt.Errorf("assembly part %q: transferSkinFrom target %q has no rigged skin", lp.Spec.ID, ts)
+				return nil, nil, nil, fmt.Errorf("assembly part %q: transferSkinFrom target %q has no rigged skin", lp.Spec.ID, ts)
 			}
 			if err := transferSkinToDrawables(root, curDrawables, targetSkin, targetBVH); err != nil {
-				return nil, nil, fmt.Errorf("assembly part %q: %w", lp.Spec.ID, err)
+				return nil, nil, nil, fmt.Errorf("assembly part %q: %w", lp.Spec.ID, err)
 			}
 			partSkins[lp.Spec.ID] = targetSkin
 		}
@@ -765,9 +833,47 @@ func MergeAssemblyParts(name string, parts []LoadedAssemblyPart) (*Scene, []Asse
 	merged.Materials = int(nextMatID - 1)
 
 	if len(merged.Drawables) == 0 {
-		return nil, nil, errors.New("assembly produced no drawable geometry")
+		return nil, nil, nil, errors.New("assembly produced no drawable geometry")
 	}
-	return &Scene{Path: name + ".assembly.yaml", Built: merged, MaterialNames: matNames}, attachments, nil
+	return &Scene{Path: name + ".assembly.yaml", Built: merged, MaterialNames: matNames}, attachments, ds, nil
+}
+
+// AutoRigAssemblyPart rigs sc, the built part spec at index i of the assembly file, with spec.AutoRig, joining the joints to the part's first object (by name) at the top of a layer, and returns what the fit guessed as diagnostics on the part's autoRig field; a fit that fails is an error.
+func AutoRigAssemblyPart(sc *Scene, spec AssemblyPart, file string, i int) ([]diag.Diagnostic, error) {
+	r := spec.AutoRig
+	field := fmt.Sprintf("parts[%d].autoRig", i)
+	tops := map[*scene3d.Node]bool{}
+	for _, l := range sc.Built.Layers {
+		tops[l] = true
+	}
+	root := ""
+	for _, id := range slices.Sorted(maps.Keys(sc.Built.Objects)) {
+		if n := sc.Built.Objects[id]; n != nil && tops[n.Parent()] {
+			root = id
+			break
+		}
+	}
+	if root == "" {
+		return nil, fmt.Errorf("assembly part %q: autoRig: the part has no object to join the joints to", spec.ID)
+	}
+	rep, err := AutoRig(sc, root, AutoRigOptions{Template: r.Template, Up: r.Up, Front: r.Front, Resolution: r.Voxels, Landmarks: r.Landmarks, OrientBone: r.Orient == "bone"})
+	if err != nil {
+		return nil, fmt.Errorf("assembly part %q: autoRig: %w; set the landmarks the fit could not find under autoRig.landmarks", spec.ID, err)
+	}
+	var ds []diag.Diagnostic
+	for _, w := range rep.Warnings {
+		d := diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeRigLandmarkEstimated, Stage: diag.StageMesh, File: file, Object: spec.ID, Field: field, Message: fmt.Sprintf("part %q: %s", spec.ID, w.Message), Fix: "check the joints in kiln rig -preview of the part, and set any that are off under autoRig.landmarks"}
+		if w.Kind == "orientation" {
+			d.Code, d.Fix = diag.CodeRigOrientationSuspect, "set autoRig.front to the axis the part faces (and autoRig.up to the one it stands along)"
+		}
+		ds = append(ds, d)
+	}
+	if len(rep.DroppedLODs) > 0 {
+		ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: file, Object: spec.ID, Field: field,
+			Message: fmt.Sprintf("part %q: the coarser LOD levels of %s are dropped, since a skinned part has none", spec.ID, strings.Join(rep.DroppedLODs, ", ")),
+			Fix:     "rebuild the LOD chain from the assembled model with kiln mesh -lods"})
+	}
+	return ds, nil
 }
 
 // FormatAssemblySceneYAML generates a standard NSGo Game version 4 *.scene.yaml that loads

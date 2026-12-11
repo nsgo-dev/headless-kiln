@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
 )
 
@@ -220,6 +221,14 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyShapeRegion.center":    {Required: true, Unit: "m"},
 	"AssemblyShapeRegion.radius":    {Required: true, Unit: "m", Doc: "> 0; the move fades to 0 at it"},
 	"AssemblyShapeRegion.move":      {Required: true, Unit: "m"},
+	"AssemblyPart.autoRig":          {Doc: "rig and skin at build time, as kiln rig; not with attachTo, transferSkinFrom"},
+	"AssemblyAutoRig":               {Doc: "kiln rig's flags of the same names."},
+	"AssemblyAutoRig.template":      {Default: "humanoid"},
+	"AssemblyAutoRig.up":            {Default: "+y", Doc: "axis the part stands along"},
+	"AssemblyAutoRig.front":         {Default: "+z", Doc: "axis it faces"},
+	"AssemblyAutoRig.voxels":        {Default: "160", Doc: "48..256"},
+	"AssemblyAutoRig.orient":        {Default: "world"},
+	"AssemblyAutoRig.landmarks":     {Doc: "joint positions in the part's frame; names in kiln rig -h"},
 	"AssemblyBuild":                 {Doc: "kiln sculpt's flags of the same names; unset keeps its defaults."},
 	"AssemblyBuild.resolution":      {Doc: "12..1024; default the file's"},
 	"AssemblyBuild.smooth":          {Default: "2", Doc: "0..50"},
@@ -330,6 +339,13 @@ primitives:
 	mat := aobjs["AssemblyMaterial"]
 	if f, ok := mat.Field("preset"); ok {
 		f.Type = formspec.Enum(presets...)
+	}
+	rig := aobjs["AssemblyAutoRig"]
+	if f, ok := rig.Field("template"); ok {
+		f.Type = formspec.Enum(autorig.Templates...)
+	}
+	if f, ok := rig.Field("orient"); ok {
+		f.Type = formspec.Enum("world", "bone")
 	}
 	assemblyFormat = &formspec.Format{
 		Name:  "assembly",

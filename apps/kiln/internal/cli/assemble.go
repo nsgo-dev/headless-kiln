@@ -273,13 +273,15 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 					Material:  part.Material,
 					Triangles: scene.CountVisibleTriangles(sc.Built),
 					Vertices:  countVisibleVertices(sc.Built),
-					Skinned:   skinned || len(sc.Built.Skins) > 0 || part.TransferSkinFrom != "",
+					Skinned:   skinned || len(sc.Built.Skins) > 0 || part.TransferSkinFrom != "" || part.AutoRig != nil,
 				})
 			}
 			loadedParts = append(loadedParts, scene.LoadedAssemblyPart{Spec: part, Scene: sc})
 		}
 
-		mergedSc, attachments, err := scene.MergeAssemblyParts(asmDoc.Name, loadedParts)
+		mergedSc, attachments, rds, err := scene.MergeAssemblyParts(inPath, asmDoc.Name, loadedParts)
+		locateFields(inPath, raw, rds)
+		doc.Diagnostics = append(doc.Diagnostics, rds...)
 		if err != nil {
 			return err
 		}

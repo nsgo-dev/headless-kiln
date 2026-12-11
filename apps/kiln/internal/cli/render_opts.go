@@ -119,7 +119,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
 	fs.StringVar(&o.bgImagePath, "bg-image", "", "composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate `file`; excludes -transparent and -bg-color")
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
-	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap or ao")
+	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline CPU path tracer; without anisotropy or depth of field)")
@@ -179,7 +179,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 			return usagef("-shading with -fast must be lit, clay, matcap, normal, silhouette, unlit or depth, got %q", o.shading)
 		}
 	} else if _, err := render.ParseShading(o.shading); err != nil {
-		return usagef("-shading must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao, got %q", o.shading)
+		return usagef("-shading must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", o.shading)
 	}
 	o.matcap = strings.ToLower(strings.TrimSpace(o.matcap))
 	if o.matcap != "" {

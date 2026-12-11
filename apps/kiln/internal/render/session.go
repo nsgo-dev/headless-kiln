@@ -43,7 +43,7 @@ const (
 // ParseShading converts a -shading flag value into a scenemodel.Shading.
 func ParseShading(s string) (scenemodel.Shading, error) {
 	switch s {
-	case "", ShadingLit, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO:
+	case "", ShadingLit, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
 		return scenemodel.ShadingLit, nil
 	case ShadingUnlit:
 		return scenemodel.ShadingUnlit, nil
@@ -54,7 +54,7 @@ func ParseShading(s string) (scenemodel.Shading, error) {
 	case ShadingID:
 		return scenemodel.ShadingObjectID, nil
 	default:
-		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap or ao", s)
+		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights", s)
 	}
 }
 
@@ -520,7 +520,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		return nil, Stats{}, errors.New("render: nil camera")
 	}
 	switch s.opts.Shading {
-	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO:
+	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
 		start := time.Now()
 		var (
 			img   *image.RGBA
@@ -535,6 +535,8 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 			img, empty = RenderMatcap(s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.Matcap)
 		case ShadingAO:
 			img, empty = RenderAO(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		case ShadingWeights:
+			img, empty = RenderSkinWeights(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
 		}
 		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend}
 		if empty {

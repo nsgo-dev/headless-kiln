@@ -14,6 +14,8 @@ import (
 
 // AutoRigOptions steer AutoRig.
 type AutoRigOptions struct {
+	// Template is the skeleton to fit, one of autorig.Templates; empty means humanoid.
+	Template string
 	// Up and Front are the axes the character stands along and faces in the loaded model: +x, -x, +y, -y, +z or -z; empty means +y and +z.
 	Up, Front string
 	// Resolution is the voxel count along the character's height; 0 means autorig.DefaultResolution.
@@ -32,6 +34,8 @@ type AutoRigBone struct {
 	Tail   Vec    `json:"tail"`
 	// Vertices counts the vertices the bone weighs above zero.
 	Vertices int `json:"vertices"`
+	// Color is the bone's "#rrggbb" in a skin weight preview, when one was drawn.
+	Color string `json:"color,omitempty"`
 }
 
 // AutoRigLandmark is one landmark of the fit, in the output's frame.
@@ -103,7 +107,7 @@ func turnVec3(r [3][3]float64, v math3d.Vec3) math3d.Vec3 {
 	return math3d.Vec3{X: float32(t[0]), Y: float32(t[1]), Z: float32(t[2])}
 }
 
-// AutoRig fits a humanoid skeleton to the visible meshes of sc, a model loaded through WrapModelYAML whose object is root, and binds them to it with weights by geodesic voxel binding (see package autorig). It bakes every visible mesh into world space, turns the meshes to stand along +Y facing +Z when o.Up or o.Front say otherwise, adds one joint per autorig.HumanoidBones bone under the object's node, named for its anim3d humanoid role, at its head with unit scale, and skins every visible part to them, the inverse bind matrices inverting the joints' rest world matrices. A model with a skin already is refused with ErrAlreadySkinned.
+// AutoRig fits the o.Template skeleton to the visible meshes of sc, a built model whose object is root, and binds them to it with weights by geodesic voxel binding (see package autorig). It bakes every visible mesh into world space, turns the meshes to stand along +Y facing +Z when o.Up or o.Front say otherwise, adds one joint per bone of the template under the object's node, named as autorig names it (a humanoid's for its anim3d role), at its head with unit scale, and skins every visible part to them, the inverse bind matrices inverting the joints' rest world matrices. A model with a skin already is refused with ErrAlreadySkinned.
 func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	var rep AutoRigReport
 	r, err := RigTurn(o.Up, o.Front)
@@ -111,6 +115,14 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 		return rep, err
 	}
 	identity := r == [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
+	template := o.Template
+	if template == "" {
+		template = autorig.TemplateHumanoid
+	}
+	bones := autorig.TemplateBones(template)
+	if bones == nil {
+		return rep, fmt.Errorf("auto-rig: template %q is not %s", o.Template, strings.Join(autorig.Templates, " or "))
+	}
 	if sc == nil || sc.Built == nil || sc.Built.Objects[root] == nil {
 		return rep, fmt.Errorf("auto-rig: no object %q", root)
 	}
@@ -141,7 +153,7 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 		taken[n.Name] = true
 		return true
 	})
-	for _, hb := range autorig.HumanoidBones {
+	for _, hb := range bones {
 		if taken[hb.Name] {
 			return rep, fmt.Errorf("auto-rig: the model already has a node named %s, which a joint takes; rename the node", hb.Name)
 		}
@@ -214,7 +226,7 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	for name, p := range o.Landmarks {
 		over[name] = turn(r, p)
 	}
-	fit, err := autorig.Humanoid(mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over})
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over})
 	if err != nil {
 		return rep, err
 	}
