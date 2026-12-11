@@ -432,7 +432,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
 | `-o file` |  | output baked .glb file (default out/\<name>-baked.glb, or out/\<name>-baked-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-preview file` |  | optional studio PBR preview PNG file rendered from the baked low-poly mesh |
-| `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..2048) |
+| `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..4096) |
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
@@ -527,19 +527,19 @@ kiln sculpt [flags] <file.sculpt.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-ao-map size` | `auto` | bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of size texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
+| `-ao-map size` | `auto` | bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of size texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
 | `-ao-radius metres` |  | override SDF ambient-occlusion marching radius in metres (0 uses the file's aoRadius or an automatic radius from the sculpt's size) |
 | `-ao-strength strength` | `-1` | override glTF occlusionTexture strength in \[0, 1\] (-1 uses the file's aoStrength or 1) |
 | `-center` |  | center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground) |
-| `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ) |
+| `-color-texture size` | `auto` | bake the blended colours into a base-colour texture of size texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ) |
 | `-decimate ratio` |  | optional QEM decimation target triangle ratio in (0, 1), instead of the file's triangles (excludes -target-tris) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-ground` |  | shift sculpted geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
+| `-normal-map layer: normal` | `auto` | bake the surface detail the mesh does not hold, the layer: normal detail layers and any finer than the grid, into a tangent-space normal map of \`size\` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture) |
 | `-normalize-size metres` |  | uniformly scale sculpted geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>.glb) |
-| `-orm-map size` | `auto` | bake a packed occlusion/roughness/metallic (ORM) map of size texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
+| `-orm-map size` | `auto` | bake a packed occlusion/roughness/metallic (ORM) map of size texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-pose name` |  | apply the pose name from the file's poses, which replaces the pos and rot of the frames it lists |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
@@ -573,7 +573,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
-| `-unwrap-uv` |  | generate non-overlapping planar UV charts on the exported mesh, which .glb and .obj output always has |
+| `-unwrap-uv` |  | generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them |
 | `-uv-size texels` | `1024` | scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv |
 
 ## kiln assemble

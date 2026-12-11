@@ -104,6 +104,11 @@ func defineAssemble(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		asmDoc, ds := scene.ParseAssemblyVars(inPath, raw, vars.sceneVars())
+		if len(ds) == 0 {
+			if ds, err = paletteLock(inPath); err != nil {
+				return err
+			}
+		}
 		if len(ds) > 0 {
 			doc.Diagnostics = ds
 			return a.finish(asJSON, &doc, &doc.result)

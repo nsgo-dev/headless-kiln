@@ -311,7 +311,7 @@ func TestSculptColorTextureUnchanged(t *testing.T) {
 	}
 
 	in := filepath.Join(dir, "unboned.sculpt.yaml")
-	for _, args := range [][]string{{"-color-texture", "100"}, {"-color-texture", "4096"}, {"-color-texture", "big"}, {"-color-texture", "256", "-o", filepath.Join(dir, "x.obj")}} {
+	for _, args := range [][]string{{"-color-texture", "100"}, {"-color-texture", "8192"}, {"-color-texture", "big"}, {"-color-texture", "256", "-o", filepath.Join(dir, "x.obj")}} {
 		if code, _, _ := runCapture(t, append([]string{"sculpt", in}, args...)...); code != ExitUsage {
 			t.Errorf("sculpt %v: exit %d, want a usage error", args, code)
 		}

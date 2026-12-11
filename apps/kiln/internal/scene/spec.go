@@ -225,7 +225,7 @@ var sculptNotes = map[string]formspec.Note{
 	"AssemblyBuild.smooth":          {Default: "2", Doc: "0..50"},
 	"AssemblyBuild.decimate":        {Doc: "ratio in (0,1); not with targetTris"},
 	"AssemblyBuild.targetTris":      {Doc: "default the file's triangles"},
-	"AssemblyBuild.colorTexture":    {Default: "auto", Doc: "auto|off|64..2048; one size for all maps"},
+	"AssemblyBuild.colorTexture":    {Default: "auto", Doc: "auto|off|64..4096; one size for all maps"},
 	"AssemblyBuild.normalMap":       {Default: "auto"},
 	"AssemblyBuild.aoMap":           {Default: "auto"},
 	"AssemblyBuild.ormMap":          {Default: "auto"},

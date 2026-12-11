@@ -255,7 +255,7 @@ func defineInspect(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc := inspectResult{
-			result: result{Version: jsonVersion, Command: "inspect", Diagnostics: in.ds},
+			result: result{Version: jsonVersion, Command: "inspect", BuildCache: in.buildCache, Diagnostics: in.ds},
 			Scene:  inspectScene{File: scenePath, Anim: c.anim, Time: c.t, GOARCH: runtime.GOARCH},
 			Lights: []scene.LightInfo{}, Islands: []scene.Island{},
 		}
@@ -494,7 +494,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		doc := checkResult{result: result{Version: jsonVersion, Command: "check", Diagnostics: in.ds}, Scene: scenePath, Anim: c.anim}
+		doc := checkResult{result: result{Version: jsonVersion, Command: "check", BuildCache: in.buildCache, Diagnostics: in.ds}, Scene: scenePath, Anim: c.anim}
 		if in.sc.Built != nil {
 			opts := scene.InspectOptions{Width: c.size.W, Height: c.size.H, ShadowRes: c.shadow}
 			if in.clip != nil {

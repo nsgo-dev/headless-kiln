@@ -183,12 +183,13 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			out = filepath.Join("out", sceneBase(scenePath)+"-turntable")
 		}
 		var (
-			sc *scene.Scene
-			ds []diag.Diagnostic
+			sc  *scene.Scene
+			ds  []diag.Diagnostic
+			use buildCacheUse
 		)
 		if isModelFile(scenePath) {
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.
-			if sc, ds, err = loadModelScene(scenePath, "", 1, modelVars{params: *params, noCache: *noCache}); err != nil {
+			if sc, ds, use, err = loadModelScene(scenePath, "", 1, modelVars{params: *params, noCache: *noCache}); err != nil {
 				return err
 			}
 		} else {
@@ -201,7 +202,7 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		doc := turntableResult{
-			result: result{Version: jsonVersion, Command: "turntable", Diagnostics: ds},
+			result: result{Version: jsonVersion, Command: "turntable", BuildCache: use, Diagnostics: ds},
 			Dir:    out,
 			Target: target,
 		}

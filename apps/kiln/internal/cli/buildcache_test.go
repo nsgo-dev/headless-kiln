@@ -51,23 +51,28 @@ func hasMessage(ds []diag.Diagnostic, msg string) bool {
 func TestBuildCacheReusesModelBuilds(t *testing.T) {
 	writeVariantFiles(t)
 	dir := useBuildCache(t)
+	var use buildCacheUse
 	load := func(vars modelVars) []diag.Diagnostic {
 		t.Helper()
-		sc, ds, err := loadModelGLB("rock.sculpt.yaml", vars)
+		sc, ds, u, err := loadModelGLB("rock.sculpt.yaml", vars)
 		if err != nil || sc == nil {
 			t.Fatalf("loadModelGLB: %v %+v", err, ds)
 		}
+		use = u
 		return ds
 	}
 	load(modelVars{})
+	if use != buildCacheMiss {
+		t.Fatalf("first build used the cache as %q, want %q", use, buildCacheMiss)
+	}
 	if n := markCacheEntries(t, dir, "cached"); n != 1 {
 		t.Fatalf("%d cache entries after one build, want 1", n)
 	}
-	if !hasMessage(load(modelVars{}), "cached") {
-		t.Fatal("the second load of an unchanged sculpt rebuilt it")
+	if !hasMessage(load(modelVars{}), "cached") || use != buildCacheHit {
+		t.Fatalf("the second load of an unchanged sculpt rebuilt it (cache %q)", use)
 	}
-	if hasMessage(load(modelVars{noCache: true}), "cached") {
-		t.Fatal("-no-cache reused the cached build")
+	if hasMessage(load(modelVars{noCache: true}), "cached") || use != buildCacheOff {
+		t.Fatalf("-no-cache reused the cached build (cache %q)", use)
 	}
 	var seed seedFlag
 	if err := seed.Set("7"); err != nil {
@@ -139,5 +144,31 @@ func TestBuildCacheFollowsReferences(t *testing.T) {
 	write("parts/cap.glb", "glb")
 	if key() == afterTexture {
 		t.Error("creating a referenced file that was missing kept the key")
+	}
+}
+
+// TestBuildCacheReported checks that -json reports whether a model build came from the build cache: a miss, then a hit, and off with -no-cache.
+func TestBuildCacheReported(t *testing.T) {
+	writeVariantFiles(t)
+	useBuildCache(t)
+	for _, tc := range []struct {
+		args []string
+		want buildCacheUse
+	}{
+		{[]string{"inspect", "rock.sculpt.yaml", "-json"}, buildCacheMiss},
+		{[]string{"check", "rock.sculpt.yaml", "-max-tris", "100000", "-json"}, buildCacheHit},
+		{[]string{"inspect", "rock.sculpt.yaml", "-json", "-no-cache"}, buildCacheOff},
+	} {
+		code, out, errOut := runCapture(t, tc.args...)
+		if code != ExitOK {
+			t.Fatalf("%v: exit %d\n%s\n%s", tc.args, code, out, errOut)
+		}
+		var r result
+		if err := json.Unmarshal([]byte(out), &r); err != nil {
+			t.Fatalf("%v: %v\n%s", tc.args, err, out)
+		}
+		if r.BuildCache != tc.want {
+			t.Errorf("%v: buildCache %q, want %q", tc.args, r.BuildCache, tc.want)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -37,6 +38,8 @@ type MeshProcessOptions struct {
 	UVTile [2]float64
 	// UVTrim, when set, makes UnwrapUV map each part's faces onto one strip of a trim sheet instead (TrimProjectUV).
 	UVTrim *TrimBand
+	// UnwrapUnfold makes UnwrapUV chart each smooth region by unfolding it flat (unfoldUnwrapper) rather than projecting it onto planes, so a curved CAD face such as a cylinder, fillet or revolve becomes one chart at an even texel density.
+	UnwrapUnfold bool
 }
 
 // MeshProcessReport summarises before/after geometry counts and transforms from ApplyMeshModifiers.
@@ -462,7 +465,7 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 				} else if opts.UnwrapAtlasSize > 0 {
 					var size int
 					// The density is asked of the mesh before the similarity of step 2, whose uniform scale is the transform's first entry.
-					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]))
+					res, size, err = unwrapForAtlas(src, srcWM, opts.UnwrapAtlasSize, max(opts.UnwrapAtlasMax, opts.UnwrapAtlasSize), opts.UnwrapMinTexelsPerUnit/float64(rep.Transform[0]), opts.UnwrapUnfold)
 					if err != nil {
 						if ae, ok := errors.AsType[*AtlasTooSmallError](err); ok {
 							ae.Object, ae.Part = d.Object, pi
@@ -472,6 +475,12 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts MeshPr
 					rep.UVAtlasSize = max(rep.UVAtlasSize, size)
 				} else {
 					res, err = lightbake.UnwrapMesh(src, srcWM, 16, 2, 1024)
+					if err == nil && opts.UnwrapUnfold {
+						var ures lightbake.UnwrapResult
+						if ures, err = newUnfoldUnwrapper(src, srcWM).unwrap(16, 2, 1024); err == nil {
+							res = betterUnwrap(src, srcWM, res, ures, 1024)
+						}
+					}
 				}
 				if err != nil {
 					return rep, fmt.Errorf("%s part %d unwrap-uv: %w", d.Object, pi, err)
@@ -798,10 +807,14 @@ func (e *AtlasTooSmallError) Error() string {
 // atlasPadding is the number of empty texels unwrapForAtlas keeps between charts and around the texture's border: twice colorTextureDilation, so two neighbouring charts grown by the bake never reach each other.
 const atlasPadding = 2 * colorTextureDilation
 
-// unwrapForAtlas unwraps m, positioned by world, so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, or while they cover a unit of world length with fewer than minDensity texels (0 for no minimum), and returns the result and the size it stops at. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
-func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDensity float64) (lightbake.UnwrapResult, int, error) {
+// unwrapForAtlas unwraps m, positioned by world (by unfolding it with unfold), so its charts fill a texture of size texels per side, doubling size up to maxSize while they do not fit, or while they cover a unit of world length with fewer than minDensity texels (0 for no minimum), and returns the result and the size it stops at. Charts are separated by atlasPadding texels of that texture. The texel density starts at twice what would cover the texture with the mesh's surface area, which no packing fits, so lightbake.UnwrapMesh always searches down for the largest density that fits; a grid it returns larger than size means even its smallest charts did not fit. The grid stretches to the texture's full width and height, which only widens the gaps between charts.
+func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDensity float64, unfold bool) (lightbake.UnwrapResult, int, error) {
 	area := meshSurfaceArea(m, world)
 	charts := 0
+	var u *unfoldUnwrapper
+	if unfold {
+		u = newUnfoldUnwrapper(m, world)
+	}
 	for ; size <= maxSize; size *= 2 {
 		tpu := float32(1)
 		if area > 0 {
@@ -810,6 +823,13 @@ func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDe
 		res, err := lightbake.UnwrapMesh(m, world, tpu, atlasPadding, size)
 		if err != nil {
 			return lightbake.UnwrapResult{}, 0, err
+		}
+		if u != nil {
+			ures, err := u.unwrap(tpu, atlasPadding, size)
+			if err != nil {
+				return lightbake.UnwrapResult{}, 0, err
+			}
+			res = betterUnwrap(m, world, res, ures, size)
 		}
 		if res.Width <= size && res.Height <= size {
 			if minDensity > 0 && size < maxSize && atlasDensity(m, world, res, size) < minDensity {
@@ -820,6 +840,56 @@ func unwrapForAtlas(m render3d.Mesh, world math3d.Mat4, size, maxSize int, minDe
 		charts = len(res.Charts)
 	}
 	return lightbake.UnwrapResult{}, 0, &AtlasTooSmallError{Size: maxSize, Charts: charts}
+}
+
+// betterUnwrap returns whichever of the planar unwrap planar and the unfolded unwrap unfolded of m, positioned by world, gives the worst-resolved part of the surface the more texels: the larger 5th-percentile texel density over m's triangles, the planar one on a tie. One that does not fit size texels loses to one that does. Unfolding keeps every chart at one density, but its charts can pack worse than planar ones, so neither wins everywhere.
+func betterUnwrap(m render3d.Mesh, world math3d.Mat4, planar, unfolded lightbake.UnwrapResult, size int) lightbake.UnwrapResult {
+	fits := func(r lightbake.UnwrapResult) bool { return r.Width <= size && r.Height <= size }
+	switch {
+	case fits(planar) != fits(unfolded):
+		if fits(unfolded) {
+			return unfolded
+		}
+		return planar
+	case lowDensity(m, world, unfolded) > lowDensity(m, world, planar):
+		return unfolded
+	}
+	return planar
+}
+
+// lowDensity is the 5th percentile, over m's triangles positioned by world, of the UV length res gives a unit of surface length: the square root of each triangle's UV area over its area. A few sliver triangles do not decide it.
+func lowDensity(m render3d.Mesh, world math3d.Mat4, res lightbake.UnwrapResult) float64 {
+	n := len(m.Positions) / 3 * 3
+	if len(m.Indices) > 0 {
+		n = len(m.Indices) / 3 * 3
+	}
+	vert := func(c int) int {
+		if len(m.Indices) > 0 {
+			return int(m.Indices[c])
+		}
+		return c
+	}
+	uv := func(c int) math3d.Vec2 {
+		if res.PerCorner {
+			return res.UV2[c]
+		}
+		return res.UV2[vert(c)]
+	}
+	var ds []float64
+	for c := 0; c+2 < n && (!res.PerCorner || c+2 < len(res.UV2)); c += 3 {
+		p0, p1, p2 := world.TransformPoint(m.Positions[vert(c)]), world.TransformPoint(m.Positions[vert(c+1)]), world.TransformPoint(m.Positions[vert(c+2)])
+		w := 0.5 * float64(p1.Sub(p0).Cross(p2.Sub(p0)).Len())
+		if w <= 0 {
+			continue
+		}
+		a, b, d := uv(c), uv(c+1), uv(c+2)
+		ds = append(ds, math.Sqrt(0.5*math.Abs(float64((b.X-a.X)*(d.Y-a.Y)-(b.Y-a.Y)*(d.X-a.X)))/w))
+	}
+	if len(ds) == 0 {
+		return 0
+	}
+	slices.Sort(ds)
+	return ds[len(ds)/20]
 }
 
 // atlasDensity is how many texels of a size x size texture the unwrapped charts res give a unit of m's surface, positioned by world, along a side: the square root of their texel area over their world area. The grid stretches to the whole texture as applyUnwrappedUV stretches it.

@@ -135,7 +135,7 @@ func (s BakeMapSet) Any() bool {
 
 // BakeMapsOptions configures BakeMaps.
 type BakeMapsOptions struct {
-	// Size is the texture width and height in texels (power of two in 64..2048; default 1024).
+	// Size is the texture width and height in texels (power of two in 64..MaxTextureSize; default 1024).
 	Size int
 	// Maps selects which PBR maps to bake (zero value uses DefaultBakeMaps).
 	Maps BakeMapSet
@@ -175,9 +175,9 @@ type BakeMapsResult struct {
 	Diagnostics []diag.Diagnostic `json:"-"`
 }
 
-// IsValidBakeSize reports whether size is a power of two between 64 and 2048 inclusive.
+// IsValidBakeSize reports whether size is a power of two between 64 and MaxTextureSize inclusive, one side of a baked square map.
 func IsValidBakeSize(size int) bool {
-	return size >= 64 && size <= 2048 && (size&(size-1)) == 0
+	return IsValidTextureSize(size)
 }
 
 // CountVisibleTriangles counts triangles across all visible drawables in b.
@@ -418,7 +418,7 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		opts.Size = 1024
 	}
 	if !IsValidBakeSize(opts.Size) {
-		return BakeMapsResult{}, fmt.Errorf("bakemaps: size %d must be a power of two between 64 and 2048", opts.Size)
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: size %d must be a power of two between 64 and %d", opts.Size, MaxTextureSize)
 	}
 	if opts.AA == 0 {
 		opts.AA = 1

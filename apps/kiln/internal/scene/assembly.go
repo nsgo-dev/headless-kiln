@@ -30,7 +30,7 @@ type AssemblyDoc struct {
 	// Params and Seed are as a sculpt file's: named numbers and the key of rand calls, which kiln assemble -param and -seed replace. A set seed also replaces the seed of every sculpt part.
 	Params map[string]float64 `yaml:"params,omitempty"`
 	Seed   *int64             `yaml:"seed,omitempty"`
-	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check enforces it (LintPalette).
+	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check, kiln assemble and pkg/kiln builds enforce it (LintPalette).
 	Palette   string                      `yaml:"palette,omitempty"`
 	Materials map[string]AssemblyMaterial `yaml:"materials,omitempty"`
 	Parts     []AssemblyPart              `yaml:"parts"`
@@ -427,7 +427,7 @@ func (b *AssemblyBuild) problems() []string {
 		}
 		n, err := strconv.Atoi(m.v)
 		if err != nil || !IsValidBakeSize(n) {
-			out = append(out, fmt.Sprintf("%s must be auto, off or a power of two from 64 to 2048, got %q", m.key, m.v))
+			out = append(out, fmt.Sprintf("%s must be auto, off or a power of two from 64 to %d, got %q", m.key, MaxTextureSize, m.v))
 			continue
 		}
 		if shared > 0 && n != shared {

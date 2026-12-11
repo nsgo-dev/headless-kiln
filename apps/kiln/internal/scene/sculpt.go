@@ -42,7 +42,7 @@ type SculptDoc struct {
 	Params map[string]float64 `yaml:"params"`
 	// Seed keys the rand, randint and jitter calls of the file's expressions; kiln sculpt -seed replaces it.
 	Seed int64 `yaml:"seed"`
-	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check enforces it (LintPalette).
+	// Palette is a .hex palette file, relative to this file, holding every colour the file may write; kiln check, kiln sculpt and pkg/kiln builds enforce it (LintPalette).
 	Palette            string           `yaml:"palette"`
 	Resolution         int              `yaml:"resolution"`         // voxel resolution along longest axis (default 48, SculptMinResolution..SculptMaxResolution)
 	Triangles          int              `yaml:"triangles"`          // optional QEM decimation target for the extracted mesh; 0 keeps every triangle

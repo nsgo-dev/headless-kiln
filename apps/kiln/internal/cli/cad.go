@@ -85,7 +85,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
-	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping planar UV charts on the exported mesh, which .glb and .obj output always has")
+	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them")
 	fs.IntVar(&uvSize, "uv-size", defaultUVSize, "scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv")
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift assembly vertically so minY == 0")
@@ -119,6 +119,11 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		parsed, diags := cad.Parse(inPath, raw)
 		if len(diags) == 0 {
 			diags = cadOverrides{values: *params}.apply(parsed, inPath)
+		}
+		if len(diags) == 0 {
+			if diags, err = paletteLock(inPath); err != nil {
+				return err
+			}
 		}
 		if len(diags) > 0 {
 			doc.Diagnostics = diags
@@ -160,6 +165,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 				UnwrapUV:        unwrapUV,
 				UnwrapAtlasSize: uvSize,
 				UnwrapAtlasMax:  uvAtlasMax(fs, uvSize),
+				UnwrapUnfold:    true,
 				Center:          center,
 				Ground:          ground,
 			})
@@ -336,22 +342,19 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// maxCADUVSize is the texture size CAD UV charts may grow to when -uv-size is not given, so a model with many small charts still gets UVs rather than failing its export.
-const maxCADUVSize = 4096
-
-// uvAtlasMax is the largest texture size the UV charts may grow to: -uv-size when given, which they must fit, else maxCADUVSize.
+// uvAtlasMax is the largest texture size the UV charts may grow to: -uv-size when given, which they must fit, else scene.MaxCADUVSize.
 func uvAtlasMax(fs *flag.FlagSet, size int) int {
 	set := false
 	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "uv-size" })
 	if set {
 		return size
 	}
-	return max(size, maxCADUVSize)
+	return max(size, scene.MaxCADUVSize)
 }
 
-// unwrapCADUVs gives every part of a CAD scene packed, non-overlapping planar UV charts for a texture of defaultUVSize texels, growing it up to maxCADUVSize while they do not fit, as kiln cad gives its .glb output. CAD materials sample no textures, so the UVs change nothing the model draws.
+// unwrapCADUVs gives every part of a CAD scene the UVs kiln cad gives its .glb output (scene.UnwrapCADUVs).
 func unwrapCADUVs(sc *scene.Scene) error {
-	_, err := scene.ApplyMeshModifiers(sc.Built, scene.MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: defaultUVSize, UnwrapAtlasMax: maxCADUVSize})
+	_, err := scene.UnwrapCADUVs(sc.Built)
 	return err
 }
 

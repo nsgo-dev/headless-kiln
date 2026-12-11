@@ -33,7 +33,7 @@ type Frame struct {
 	PivotX    float64 `json:"pivotX"`
 	PivotY    float64 `json:"pivotY"`
 	Trim      []int   `json:"trim,omitempty"`
-	// FlipX says the frame was not rendered: it draws the pixels of the frame Source mirrored left to right (-mirror). Its pivot is already mirrored; its points and boxes are Source's, in the unmirrored picture, which a mirrored draw carries across.
+	// FlipX says the frame was not rendered: it draws the pixels of the frame Source mirrored left to right (-mirror). NSGo Game's sprite frames cannot record a flip (https://github.com/nsgo-dev/nsgo-game/issues/3871), so a game sets Sprite.FlipX from it. Its pivot is already mirrored; its points and boxes are Source's, in the unmirrored picture, which a mirrored draw carries across.
 	FlipX  bool   `json:"flipX,omitempty"`
 	Source string `json:"source,omitempty"`
 	// Points are the -points projected into the frame, [x, y] in pixels of the untrimmed cell from its top left.

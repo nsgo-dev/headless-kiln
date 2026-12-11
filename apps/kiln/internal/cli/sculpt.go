@@ -132,10 +132,10 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center sculpted geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift sculpted geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale sculpted geometry so its largest dimension equals `metres`")
-	fs.StringVar(&colorTexture, "color-texture", def.colorTexture, "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 2048 (forces -unwrap-uv; bakes only when the colours differ)")
-	fs.StringVar(&normalMap, "normal-map", def.normalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
-	fs.StringVar(&aoMap, "ao-map", def.aoMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
-	fs.StringVar(&ormMap, "orm-map", def.ormMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 2048 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&colorTexture, "color-texture", def.colorTexture, "bake the blended colours into a base-colour texture of `size` texels, sampling the sculpt per texel so colour edges stay crisp: auto (512, or up to 2048 while the UV charts do not fit, only when a baked AO or ORM map darkens the colours with aoDarken), off (keep them as vertex colours), or a power of two from 64 to 4096 (forces -unwrap-uv; bakes only when the colours differ)")
+	fs.StringVar(&normalMap, "normal-map", def.normalMap, "bake the surface detail the mesh does not hold, the `layer: normal` detail layers and any finer than the grid, into a tangent-space normal map of `size` texels: auto (1024, or 2048 when the UV charts do not fit or 1024 gives a normal layer fewer than 2 texels across its finest octave, for a .glb sculpt with a normal detail layer), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with -color-texture)")
+	fs.StringVar(&aoMap, "ao-map", def.aoMap, "bake deterministic SDF ambient occlusion into an occlusion map (or into the R channel of -orm-map) of `size` texels: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets aoRadius, aoStrength or aoDarken, or when -orm-map bakes), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
+	fs.StringVar(&ormMap, "orm-map", def.ormMap, "bake a packed occlusion/roughness/metallic (ORM) map of `size` texels, blending per-material roughness and metallic smoothly across colorBlend with optional curvature modulation: auto (512, or up to 2048 while the UV charts do not fit, for a .glb sculpt that sets curvatureRoughness), off, or a power of two from 64 to 4096 (forces -unwrap-uv; shares the UV atlas and size with the other baked maps)")
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
 	fs.Float64Var(&aoStrength, "ao-strength", def.aoStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -193,6 +193,12 @@ func defineSculpt(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
 		opts.format = format
+		if doc.Diagnostics, err = paletteLock(inPath); err != nil || diag.HasErrors(doc.Diagnostics) {
+			if err != nil {
+				return err
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+		}
 		b, err := buildSculpt(inPath, raw, opts, &doc)
 		if err != nil {
 			return err
@@ -455,8 +461,8 @@ func parseTextureSize(name, v string) (int, error) {
 		return 0, nil
 	}
 	n, err := strconv.Atoi(v)
-	if err != nil || n < 64 || n > 2048 || n&(n-1) != 0 {
-		return 0, usagef("%s must be auto, off or a power of two from 64 to 2048, got %q", name, v)
+	if err != nil || !scene.IsValidBakeSize(n) {
+		return 0, usagef("%s must be auto, off or a power of two from 64 to %d, got %q", name, scene.MaxTextureSize, v)
 	}
 	return n, nil
 }

@@ -347,9 +347,9 @@ func buildSculpt(inPath string, raw []byte, o sculptOptions, doc *sculptResult) 
 				continue
 			}
 			line, col := scene.SculptFieldLine(raw, l.Path)
-			// The texels across a layer grow with the map's size, so the fix names the smallest size up to 2048 that carries it.
-			fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a 2048-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scene.SculptNormalMinTexels)
-			for size := nm.Size * 2; size <= 2048; size *= 2 {
+			// The texels across a layer grow with the map's size, so the fix names the smallest size up to the largest map that carries it.
+			fix := fmt.Sprintf("raise the layer's scale or lower its octaves, since even a %d-texel map gives its finest octave fewer than %d texels on this surface, or make it layer: mesh at a resolution that samples it", scene.MaxTextureSize, scene.SculptNormalMinTexels)
+			for size := nm.Size * 2; size <= scene.MaxTextureSize; size *= 2 {
 				if l.Texels*float64(size)/float64(nm.Size) >= scene.SculptNormalMinTexels {
 					fix = fmt.Sprintf("use -normal-map %d, or raise the layer's scale or lower its octaves", size)
 					break

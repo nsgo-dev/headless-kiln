@@ -412,6 +412,13 @@ func checkModelWithEnv(env *sourceEnv, entryPath string, kind Kind, opts CheckOp
 			}
 		}
 		if opts.Budget.Active() {
+			// A CAD file ships with the UVs every build gives it, which the budget's UV and vertex counts see.
+			if kind == KindCAD {
+				if err := unwrapCAD(sc); err != nil {
+					res.Dependencies = env.tracker.list()
+					return res, err
+				}
+			}
 			for _, d := range scene.CheckBudget(sc, opts.Budget) {
 				d.File = entryPath
 				ds = append(ds, d)
