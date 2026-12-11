@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
@@ -98,6 +99,12 @@ layers:
 	code, stTT, stderr := runCapture(t, "turntable", spinScene, "-target", "crate", "-frames", "6", "-fps", "12", "-elevation", "25", "-size", "32x18", "-gif", "-o", ttDir, "-json")
 	if code != ExitOK {
 		t.Fatalf("kiln turntable: exit %d, stderr=%s", code, stderr)
+	}
+	if strings.Contains(stderr, "kiln turntable: frame-") {
+		t.Errorf("-json printed per-frame progress on stderr: %q", stderr)
+	}
+	if code, _, stderr := runCapture(t, "turntable", spinScene, "-target", "crate", "-frames", "2", "-size", "32x18", "-o", t.TempDir()); code != ExitOK || !strings.Contains(stderr, "kiln turntable: frame-000002.png (2/2)") {
+		t.Errorf("without -json: exit %d, no progress on stderr: %q", code, stderr)
 	}
 	var dTT turntableResult
 	decodeOne(t, stTT, &dTT)

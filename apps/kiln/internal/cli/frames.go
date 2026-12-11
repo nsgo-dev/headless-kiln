@@ -345,7 +345,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 				copy(cp.Pix, sf.preview.Pix)
 				imgs = append(imgs, cp)
 			}
-			fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
+			if !c.json {
+				fmt.Fprintf(a.stderr, "kiln frames: %s (%d/%d) %d ms\n", name, i+1, len(frames), mf.MS)
+			}
 			return true
 		})
 		if stopDoc {

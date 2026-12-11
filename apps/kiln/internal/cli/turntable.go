@@ -357,7 +357,10 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 				copy(cp.Pix, sf.preview.Pix)
 				imgs = append(imgs, cp)
 			}
-			fmt.Fprintf(a.stderr, "kiln turntable: %s (%d/%d) %d ms\n", name, n, frameCount, ms)
+			// Per-frame progress is for people; -json keeps stderr for warnings and errors.
+			if !asJSON {
+				fmt.Fprintf(a.stderr, "kiln turntable: %s (%d/%d) %d ms\n", name, n, frameCount, ms)
+			}
 		}
 		if err := sess.Close(); err != nil {
 			return err
