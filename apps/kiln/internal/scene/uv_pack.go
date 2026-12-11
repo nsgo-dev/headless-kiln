@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/render3d"
 )
 
-// uvPackPadding is how many texels the tight packer keeps between two charts, and half of it round the texture's border: twice projectDilation, so neighbouring charts grown by a projection bake never reach each other.
+// uvPackPadding is how many texels the tight packer keeps between two charts and between a chart and the texture's border: twice projectDilation, so neighbouring charts grown by a projection bake never reach each other.
 const uvPackPadding = 2 * projectDilation
 
 // uvPackChart is one UV island the tight packer moves as a whole: the part it belongs to, its vertices, and their positions in metres on the island's plane, turned so the island's smallest-area bounding rectangle is axis-aligned with its corner at the origin.
@@ -259,7 +259,7 @@ type uvPlacement struct {
 	turned bool
 }
 
-// skylinePack places every chart at density texels per metre in a size x size texture, largest first in the first of three orders that fits them all, each at the bottom-left skyline position that keeps its top lowest, in either orientation, and reports false when one does not fit. A chart's cell is its rectangle rounded up to whole texels plus uvPackPadding, and the cells start half the padding from the texture's border.
+// skylinePack places every chart at density texels per metre in a size x size texture, largest first in the first of three orders that fits them all, each at the bottom-left skyline position that keeps its top lowest, in either orientation, and reports false when one does not fit. A chart's cell is its rectangle rounded up to whole texels plus uvPackPadding, the chart sitting at the cell's far corner, and the cells fill the texture less uvPackPadding at its far edges, so every chart keeps uvPackPadding texels from the border.
 func skylinePack(charts []uvPackChart, density float64, size int) ([]uvPlacement, bool) {
 	for order := range 3 {
 		if pl, ok := skylinePackOrdered(charts, density, size, order); ok {
