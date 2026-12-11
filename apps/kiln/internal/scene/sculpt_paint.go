@@ -123,6 +123,9 @@ func (f *SculptField) uniformColor() (math3d.Vec4, bool) {
 		if !f.prims[i].paints {
 			continue
 		}
+		if t := f.prims[i].tube; t != nil && t.colors != nil {
+			return math3d.Vec4{}, false
+		}
 		if first {
 			c, first = f.prims[i].color, false
 			continue
@@ -138,9 +141,9 @@ func (f *SculptField) uniformColor() (math3d.Vec4, bool) {
 func (f *SculptField) BaseMaterial() scenemodel.Material {
 	mat := f.materials[f.usedMaterials()[0]].mat
 	if c, ok := f.uniformColor(); ok {
-		mat.BaseColor = c
+		mat.BaseColor = withAlpha(c, mat.BaseColor)
 	} else {
-		mat.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+		mat.BaseColor = withAlpha(math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, mat.BaseColor)
 	}
 	return mat
 }
@@ -255,7 +258,7 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 				}
 				sf.blendOf(keep, sx, sy, sz, 0, w, nil, blendColour)
 				if !uniform {
-					c := f.blendColor(w)
+					c := f.blendColorAt(w, sx, sy, sz)
 					vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 				}
 				if len(used) > 1 {
@@ -277,7 +280,7 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 		}
 		if !uniform {
 			p.VertexColors = vc
-			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			p.Material.BaseColor = withAlpha(math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, p.Material.BaseColor)
 			out.VertexColors = true
 		}
 		if len(used) == 1 {
@@ -298,9 +301,10 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 		}
 	} else {
 		// Each vertex blends on the field of the surface it came from: the main solid, or its separate shell.
-		blendAt := func(vi uint32, v math3d.Vec3, w []float64) {
+		blendAt := func(vi uint32, v math3d.Vec3, w []float64) math3d.Vec3 {
 			q := inv.TransformPoint(v)
 			f.surfaceField(sc.shellTag(0, int(vi))).Blend(float64(q.X), float64(q.Y), float64(q.Z), 0, w, nil, false)
+			return q
 		}
 		if !uniform {
 			vc := make([]math3d.Vec4, len(p.Mesh.Positions))
@@ -310,15 +314,15 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 					if (vi&63) == 0 && ctx.Err() != nil {
 						return
 					}
-					blendAt(uint32(vi), p.Mesh.Positions[vi], w)
-					c := f.blendColor(w)
+					q := blendAt(uint32(vi), p.Mesh.Positions[vi], w)
+					c := f.blendColorAt(w, float64(q.X), float64(q.Y), float64(q.Z))
 					vc[vi] = math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 				}
 			}); err != nil {
 				return out, err
 			}
 			p.VertexColors = vc
-			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			p.Material.BaseColor = withAlpha(math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, p.Material.BaseColor)
 			out.VertexColors = true
 		}
 		if len(used) == 1 {
@@ -380,7 +384,7 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 		}
 		np := *p
 		np.Material = f.materials[m].mat
-		np.Material.BaseColor = p.Material.BaseColor
+		np.Material.BaseColor = withAlpha(p.Material.BaseColor, f.materials[m].mat.BaseColor)
 		np.Mesh, np.VertexColors = subMesh(p.Mesh, p.VertexColors, triMat, m)
 		if sc.sculptShellTags != nil {
 			tags = append(tags, subTags(sc.sculptShellTags[0], p.Mesh.Indices, triMat, m))
@@ -398,7 +402,7 @@ func PaintSculptCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld math
 		// Every triangle went to one material, so the part stays whole and only takes that material.
 		bc := p.Material.BaseColor
 		p.Material = f.materials[mats[0]].mat
-		p.Material.BaseColor = bc
+		p.Material.BaseColor = withAlpha(bc, p.Material.BaseColor)
 	}
 	return finish(mats, partCounts)
 }

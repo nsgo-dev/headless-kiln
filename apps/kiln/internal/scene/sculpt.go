@@ -117,6 +117,12 @@ type SculptMaterial struct {
 	Metallic           *float64 `yaml:"metallic"`           // optional 0..1
 	AODarken           *float64 `yaml:"aoDarken"`           // optional 0..1
 	CurvatureRoughness *float64 `yaml:"curvatureRoughness"` // optional -1..1
+	// Alpha is the material's opacity from 0 to 1; below 1 the material blends over what is behind it. DoubleSided draws back faces too, for open-looking thin parts seen from inside such as a skirt's lining. Unlit draws the base colour plus emissive without lighting, for eye highlights and flat anime fills. Emissive is the sRGB colour the surface gives off, times EmissiveStrength (1 when nil). The pinned NSGo Game writes each of these to the .glb; its toon, outline, rim and anisotropy settings it does not, so the sculpt format leaves them to the scene.
+	Alpha            *float64 `yaml:"alpha"`
+	DoubleSided      bool     `yaml:"doubleSided"`
+	Unlit            bool     `yaml:"unlit"`
+	Emissive         string   `yaml:"emissive"`
+	EmissiveStrength *float64 `yaml:"emissiveStrength"`
 }
 
 // SculptPrimitive is one signed-distance primitive combined into a SculptDoc.
@@ -170,6 +176,17 @@ type SculptPrimitive struct {
 	Edge    *float64 `yaml:"edge"`
 	// Snap moves the primitive to a set distance from the solid the primitives before it built: its pos, a capsule's a (b following by the same offset), or every point of a tube.
 	Snap *SculptSnap `yaml:"snap"`
+	// Gradient colours a tube along its length, and Bones binds it to a chain of bones along it, each [t, value] keys over the fraction of its length (sculpt_tube_ramp.go). Gather folds a tube's ribbon into a frill (sculpt_tube_gather.go).
+	Gradient SculptKeys        `yaml:"gradient"`
+	Bones    SculptKeys        `yaml:"bones"`
+	Gather   *SculptTubeGather `yaml:"gather"`
+	// Outline, Thickness, Wrap and Aspect are a panel's: a thin sheet cut from a 2D outline, flat or wrapped about its Y axis (sculpt_panel.go).
+	Outline   [][]float64  `yaml:"outline"`
+	Thickness float64      `yaml:"thickness"`
+	Wrap      [][2]float64 `yaml:"wrap"`
+	Aspect    *float64     `yaml:"aspect"`
+	// Strands makes a tube a set of strands filling the sheet between guide curves (sculpt_strands.go).
+	Strands *SculptStrands `yaml:"strands"`
 	// Repeat expands the primitive into copies with stepped offset, rotation, scale and colour (sculpt_repeat.go), each taking the primitive's other keys.
 	Repeat *SculptRepeat `yaml:"repeat"`
 	// Detail moves the primitive's surface by noise or stripes evaluated in its own frame (sculpt_detail.go).
@@ -214,6 +231,8 @@ type compiledPrim struct {
 	rot     [3][3]float64
 	// tube is a tube's centre line divided into sub-segments, nil for every other shape.
 	tube *compiledTube
+	// panel is a panel's sheet in its own frame (pos, rot), nil for every other shape.
+	panel *compiledPanel
 	// group indexes SculptField.groups, -1 for a primitive outside every group.
 	group int32
 	// sharp is the primitive's sharp key: the mesher places the vertices near its surface on creases and corners (sculpt_sharp.go).
@@ -573,6 +592,9 @@ func compileSculptMaterials(doc *SculptDoc) ([]sculptSurface, map[string]int, er
 		}
 		matCurvRough, err := sculptSignedUnit(field("curvatureRoughness"), m.CurvatureRoughness, baseCurvRough)
 		if err != nil {
+			return nil, nil, err
+		}
+		if err := compileSculptMaterialLook(field, &m, &mat); err != nil {
 			return nil, nil, err
 		}
 		byName[name] = len(surfaces)
@@ -976,12 +998,51 @@ func CompileSculptCtx(ctx context.Context, doc *SculptDoc, resOverride int) (*Sc
 			if cp.tube, err = compileTube(e.path, &p, tubeSegs, xf, snapPts, draft); err != nil {
 				return nil, err
 			}
+			if err := compileTubeRamps(e.sub, &p, cp.tube, cp.tube.pointT, boneByName, mAxis != ""); err != nil {
+				return nil, err
+			}
+			if cp.tube.chain != nil {
+				cp.weighs = true
+				if cp.group >= 0 {
+					groups[cp.group].weighs = true
+				}
+			}
 			tubeSegs += len(cp.tube.segs)
+		case "panel":
+			for _, fv := range []struct {
+				key string
+				set bool
+			}{{"radius", p.Radius != 0}, {"radii", p.Radii != [3]float64{}}, {"size", p.Size != [3]float64{}}, {"a", p.A != [3]float64{}}, {"b", p.B != [3]float64{}}, {"tubeRadius", p.TubeRadius != 0}} {
+				if p.sets(fv.key, fv.set) {
+					return nil, sculptFieldErrFix(field(fv.key), "drop "+fv.key+": a panel's outline and thickness give its shape", "a panel takes no %s", fv.key)
+				}
+			}
+			if cp.panel, err = compilePanel(e.sub, &p); err != nil {
+				return nil, err
+			}
 		default:
-			return nil, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box, torus or tube)", p.Shape)
+			return nil, sculptFieldErr(field("shape"), "unknown shape %q (want sphere, ellipsoid, capsule, box, torus, tube or panel)", p.Shape)
+		}
+		if sh != "panel" {
+			for _, fv := range []struct {
+				key string
+				set bool
+			}{{"outline", len(p.Outline) > 0}, {"thickness", p.Thickness != 0}, {"wrap", len(p.Wrap) > 0}, {"aspect", p.Aspect != nil}} {
+				if p.sets(fv.key, fv.set) {
+					return nil, sculptFieldErr(field(fv.key), "only a panel has %s, not a %s", fv.key, p.Shape)
+				}
+			}
+		}
+		if sh != "tube" {
+			if p.Gather != nil {
+				return nil, sculptFieldErr(field("gather"), "only a tube's ribbon gathers, not a %s", p.Shape)
+			}
+			if err := compileTubeRamps(e.sub, &p, nil, nil, boneByName, false); err != nil {
+				return nil, err
+			}
 		}
 		// A sphere is the same shape whatever its rotation, and a capsule's is already in a and b, so only an ellipsoid, box or torus evaluates in a rotated frame.
-		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus") {
+		if p.Rot != [3]float64{} && (sh == "ellipsoid" || sh == "box" || sh == "torus" || sh == "panel") {
 			cp.rotated, cp.rot = true, sculptRotation(p.Rot)
 		}
 		if xf != nil && sh != "tube" {
@@ -1244,6 +1305,8 @@ func primThickness(cp *compiledPrim) float64 {
 		return 2 * cp.r2
 	case "tube":
 		return 2 * cp.tube.rmax
+	case "panel":
+		return 2 * cp.panel.half * cp.panel.scale
 	}
 	return math.Inf(1)
 }
@@ -2296,6 +2359,8 @@ func primShapeBounds(cp *compiledPrim) (lo, hi [3]float64) {
 		bevel = cp.round
 	case "tube":
 		return tubeBounds(cp.tube)
+	case "panel":
+		return panelBounds(cp)
 	case "torus":
 		// The tube's centre is a circle of radius r1 about the torus's own Y axis n (column 1 of R, +Y unrotated): along world axis c it reaches r1 * sqrt(1 - n[c]^2), and the tube adds r2 in every direction.
 		n := [3]float64{0, 1, 0}
@@ -2387,6 +2452,9 @@ func evalPrim(p *compiledPrim, x, y, z float64) float64 {
 		return math.Sqrt(qx*qx+py*py) - p.r2
 	case "tube":
 		return p.tube.eval(nil, x, y, z)
+	case "panel":
+		lx, ly, lz := p.local(x, y, z)
+		return p.panel.dist([3]float64{lx, ly, lz})
 	default:
 		return 1e9
 	}

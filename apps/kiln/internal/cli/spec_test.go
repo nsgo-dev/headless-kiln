@@ -23,7 +23,7 @@ import (
 )
 
 // specTokenBudget is the most tokens (characters / 4) kiln spec may print for one of kiln's own formats, so an agent can learn a format in one cheap call.
-const specTokenBudget = 1500
+const specTokenBudget = 1700
 
 // kilnFormats are the formats kiln describes itself, with their file suffix and parser.
 var kilnFormats = []struct {

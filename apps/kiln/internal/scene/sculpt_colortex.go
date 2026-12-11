@@ -96,7 +96,7 @@ func BakeSculptColorsCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld
 	for i := range d.Parts {
 		p := &d.Parts[i]
 		p.Material.BaseColorTexture = tex
-		p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+		p.Material.BaseColor = withAlpha(math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, p.Material.BaseColor)
 		p.VertexColors = nil
 		p.Mesh.Colors = nil
 	}
@@ -164,7 +164,7 @@ func (f *SculptField) bakeFieldAtlasCtx(ctx context.Context, size int, meshes []
 				keep, lastKey = keepAt(key), key
 			}
 			sf.blendOf(keep, sx, sy, sz, 0, w, nil, blendColour)
-			c := f.blendColor(w)
+			c := f.blendColorAt(w, sx, sy, sz)
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 		}
 	}); err != nil {

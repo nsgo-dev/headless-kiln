@@ -288,7 +288,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld ma
 			}
 
 			if opts.ModulateBaseColor {
-				c := f.blendColor(w)
+				c := f.blendColorAt(w, sp[0], sp[1], sp[2])
 				factor := clampF64(1.0-aoDark*(1.0-ao), 0, 1)
 				baseBuf[3*o] = float32(c[0] * factor)
 				baseBuf[3*o+1] = float32(c[1] * factor)
@@ -416,7 +416,7 @@ func BakeSculptPBRCtx(ctx context.Context, sc *Scene, f *SculptField, toWorld ma
 		for i := range d.Parts {
 			p := &d.Parts[i]
 			p.Material.BaseColorTexture = baseTex
-			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+			p.Material.BaseColor = withAlpha(math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, p.Material.BaseColor)
 			p.VertexColors = nil
 			p.Mesh.Colors = nil
 		}

@@ -1,0 +1,339 @@
+package scene
+
+import (
+	"math"
+	"strings"
+)
+
+// A panel is a thin sheet cut from a 2D outline, for cloth such as collars, sashes, capes and tabards. Its outline is a closed polygon in (u, v) metres, each corner optionally rounded by a third value, its radius. Flat, u runs along the panel's X, v along its Y and the sheet is thickness thick along Z, about pos and turned by rot. With wrap, a meridian of [r, y] points, the sheet instead lies on the surface the meridian sweeps about the panel's Y axis, its depth (Z) scaled by aspect: v is the distance along the meridian from its first point, u the distance around at that radius, from 0 at +Z, so an outline drawn flat bends over shoulders or flares into a skirt. The rim is rounded by half the thickness.
+
+// Panel limits: the corners of an outline and the points of a wrap.
+const (
+	SculptPanelMaxPoints = 256
+	sculptPanelArcSegs   = 8
+)
+
+// compiledPanel is a panel in its own frame: the outline after rounding (counter-clockwise), the half-thickness, the meridian when it wraps, the depth scale, the local box it fills, and lip, the factor keeping its distance from changing by more than 1 per metre.
+type compiledPanel struct {
+	poly   [][2]float64
+	half   float64
+	wrap   [][2]float64
+	wcum   []float64
+	aspect float64
+	lo, hi [3]float64
+	lip    float64
+	// scale is a repeated copy's scale.
+	scale float64
+}
+
+// compilePanel validates a panel primitive's outline, thickness, wrap and aspect.
+func compilePanel(field func(parts ...any) string, p *SculptPrimitive) (*compiledPanel, error) {
+	n := len(p.Outline)
+	if n < 3 || n > SculptPanelMaxPoints {
+		return nil, sculptFieldErrFix(field("outline"), "give the outline's corners as [u, v] or [u, v, radius]", "a panel's outline needs 3 to %d corners, got %d", SculptPanelMaxPoints, n)
+	}
+	verts := make([][2]float64, n)
+	radii := make([]float64, n)
+	for k, c := range p.Outline {
+		if len(c) != 2 && len(c) != 3 {
+			return nil, sculptFieldErrFix(field("outline", k), "write [u, v] or [u, v, radius]", "a corner has 2 or 3 numbers, got %d", len(c))
+		}
+		if err := checkFinite(field("outline", k), c...); err != nil {
+			return nil, err
+		}
+		verts[k] = [2]float64{c[0], c[1]}
+		if len(c) == 3 {
+			if c[2] < 0 {
+				return nil, sculptFieldErr(field("outline", k, 2), "a corner radius must be non-negative, got %v", c[2])
+			}
+			radii[k] = c[2]
+		}
+	}
+	if err := checkFinite(field("thickness"), p.Thickness); err != nil {
+		return nil, err
+	}
+	if p.Thickness <= 0 {
+		return nil, sculptFieldErrFix(field("thickness"), "set thickness, the sheet's thickness in metres", "a panel needs a positive thickness, got %v", p.Thickness)
+	}
+	area := 0.0
+	for k := range verts {
+		a, b := verts[k], verts[(k+1)%n]
+		area += a[0]*b[1] - b[0]*a[1]
+	}
+	if math.Abs(area) < 1e-12 {
+		return nil, sculptFieldErr(field("outline"), "the outline encloses no area")
+	}
+	if area < 0 {
+		// Corners clockwise: reverse them, so rounding knows which side is inside.
+		for a, b := 0, n-1; a < b; a, b = a+1, b-1 {
+			verts[a], verts[b] = verts[b], verts[a]
+			radii[a], radii[b] = radii[b], radii[a]
+		}
+	}
+	poly, err := roundPolygon(field, verts, radii, area < 0)
+	if err != nil {
+		return nil, err
+	}
+	pn := &compiledPanel{poly: poly, half: p.Thickness / 2, aspect: 1, lip: 1, scale: 1}
+	if p.Aspect != nil {
+		if err := checkFinite(field("aspect"), *p.Aspect); err != nil {
+			return nil, err
+		}
+		if *p.Aspect <= 0 {
+			return nil, sculptFieldErr(field("aspect"), "must be positive, got %v", *p.Aspect)
+		}
+		if len(p.Wrap) == 0 {
+			return nil, sculptFieldErrFix(field("aspect"), "add wrap, or drop aspect", "aspect scales the depth of a wrapped panel, and this one is flat")
+		}
+		pn.aspect = *p.Aspect
+	}
+	if len(p.Wrap) > 0 {
+		if len(p.Wrap) < 2 || len(p.Wrap) > SculptPanelMaxPoints {
+			return nil, sculptFieldErr(field("wrap"), "a wrap needs 2 to %d [r, y] points, got %d", SculptPanelMaxPoints, len(p.Wrap))
+		}
+		pn.wcum = make([]float64, len(p.Wrap))
+		for k, w := range p.Wrap {
+			if err := checkFinite(field("wrap", k), w[:]...); err != nil {
+				return nil, err
+			}
+			if w[0] <= 0 {
+				return nil, sculptFieldErrFix(field("wrap", k), "keep every radius positive, off the axis the sheet wraps about", "a wrap's radius must be positive, got %v", w[0])
+			}
+			if k > 0 {
+				d := math.Hypot(w[0]-p.Wrap[k-1][0], w[1]-p.Wrap[k-1][1])
+				if d < sculptTubeMinGap {
+					return nil, sculptFieldErr(field("wrap", k), "repeats the point before it; drop it")
+				}
+				pn.wcum[k] = pn.wcum[k-1] + d
+			}
+		}
+		pn.wrap = p.Wrap
+		// Around the axis, u is the angle times the meridian's radius, which changes faster than 1 per metre inside that radius; the depth scale steepens it by 1/aspect. Half keeps the distance within 1 per metre wherever the sheet bends no tighter than its own radius.
+		pn.lip = 0.5 * math.Min(1, pn.aspect)
+	}
+	pn.bounds()
+	return pn, nil
+}
+
+// roundPolygon replaces each corner of the counter-clockwise polygon verts with a radius by the arc of that radius tangent to both its edges.
+func roundPolygon(field func(parts ...any) string, verts [][2]float64, radii []float64, reversed bool) ([][2]float64, error) {
+	n := len(verts)
+	out := make([][2]float64, 0, n)
+	for k, v := range verts {
+		r := radii[k]
+		if r == 0 {
+			out = append(out, v)
+			continue
+		}
+		idx := k
+		if reversed {
+			idx = n - 1 - k
+		}
+		prev, next := verts[(k-1+n)%n], verts[(k+1)%n]
+		u1, u2 := sub2(prev, v), sub2(next, v)
+		l1, l2 := math.Hypot(u1[0], u1[1]), math.Hypot(u2[0], u2[1])
+		if l1 < 1e-12 || l2 < 1e-12 {
+			return nil, sculptFieldErr(field("outline", idx), "repeats its neighbour, so it has no corner to round")
+		}
+		u1, u2 = [2]float64{u1[0] / l1, u1[1] / l1}, [2]float64{u2[0] / l2, u2[1] / l2}
+		theta := math.Acos(clampF64(u1[0]*u2[0]+u1[1]*u2[1], -1, 1))
+		if theta < 1e-6 || theta > math.Pi-1e-6 {
+			out = append(out, v)
+			continue
+		}
+		tan := r / math.Tan(theta/2)
+		if tan > math.Min(l1, l2)/2*(1+1e-9) {
+			return nil, sculptFieldErrFix(field("outline", idx, 2), "use a smaller corner radius", "the corner radius %v needs %.4g of edges %.4g and %.4g long; at most half of each", r, tan, l1, l2)
+		}
+		t1, t2 := [2]float64{v[0] + u1[0]*tan, v[1] + u1[1]*tan}, [2]float64{v[0] + u2[0]*tan, v[1] + u2[1]*tan}
+		bis := [2]float64{u1[0] + u2[0], u1[1] + u2[1]}
+		bl := math.Hypot(bis[0], bis[1])
+		d := math.Hypot(tan, r)
+		c := [2]float64{v[0] + bis[0]/bl*d, v[1] + bis[1]/bl*d}
+		a1, a2 := math.Atan2(t1[1]-c[1], t1[0]-c[0]), math.Atan2(t2[1]-c[1], t2[0]-c[0])
+		sweep := math.Remainder(a2-a1, 2*math.Pi)
+		for s := 0; s <= sculptPanelArcSegs; s++ {
+			a := a1 + sweep*float64(s)/sculptPanelArcSegs
+			out = append(out, [2]float64{c[0] + r*math.Cos(a), c[1] + r*math.Sin(a)})
+		}
+	}
+	return out, nil
+}
+
+func sub2(a, b [2]float64) [2]float64 { return [2]float64{a[0] - b[0], a[1] - b[1]} }
+
+// outline is the signed distance from (u, v) to the outline, negative inside.
+func (pn *compiledPanel) outline(u, v float64) float64 {
+	poly := pn.poly
+	n := len(poly)
+	d := math.Inf(1)
+	inside := false
+	for i, j := 0, n-1; i < n; j, i = i, i+1 {
+		a, b := poly[j], poly[i]
+		ex, ey := b[0]-a[0], b[1]-a[1]
+		wx, wy := u-a[0], v-a[1]
+		e2 := ex*ex + ey*ey
+		h := 0.0
+		if e2 > 0 {
+			h = clampF64((wx*ex+wy*ey)/e2, 0, 1)
+		}
+		dx, dy := wx-ex*h, wy-ey*h
+		d = math.Min(d, dx*dx+dy*dy)
+		if (a[1] > v) != (b[1] > v) && u < a[0]+(v-a[1])*(b[0]-a[0])/(b[1]-a[1]) {
+			inside = !inside
+		}
+	}
+	d = math.Sqrt(d)
+	if inside {
+		return -d
+	}
+	return d
+}
+
+// meridian is the place of (rho, y) relative to the wrap: v, the distance along it from its first point, n, the signed distance off it (outward positive), and r, the radius of the nearest point. Beyond either end the meridian runs on straight along its end segment.
+func (pn *compiledPanel) meridian(rho, y float64) (v, n, r float64) {
+	w := pn.wrap
+	best := math.Inf(1)
+	last := len(w) - 2
+	for k := 0; k <= last; k++ {
+		a, b := w[k], w[k+1]
+		dr, dy := b[0]-a[0], b[1]-a[1]
+		l := math.Hypot(dr, dy)
+		tr, ty := dr/l, dy/l
+		s := (rho-a[0])*tr + (y-a[1])*ty
+		if k > 0 {
+			s = math.Max(s, 0)
+		}
+		if k < last {
+			s = math.Min(s, l)
+		}
+		px, py := a[0]+tr*s, a[1]+ty*s
+		d := math.Hypot(rho-px, y-py)
+		if d < best {
+			// The outward normal is the direction turned a right angle clockwise in (r, y): down the meridian it points away from the axis.
+			best, v, n, r = d, pn.wcum[k]+s, (rho-px)*(-ty)+(y-py)*tr, px
+		}
+	}
+	return v, n, r
+}
+
+// local is the panel's (u, v, n) at q in its own frame.
+func (pn *compiledPanel) local(q [3]float64) (u, v, n float64) {
+	if pn.wrap == nil {
+		return q[0], q[1], q[2]
+	}
+	x, z := q[0], q[2]/pn.aspect
+	rho := math.Hypot(x, z)
+	v, n, r := pn.meridian(rho, q[1])
+	return math.Atan2(x, z) * math.Max(r, 0), v, n
+}
+
+// dist is the panel's distance at q in its own frame: the outline extruded thickness thick and rounded by half of it.
+func (pn *compiledPanel) dist(q [3]float64) float64 {
+	if pn.scale != 1 {
+		q = scale3(q, 1/pn.scale)
+	}
+	u, v, n := pn.local(q)
+	e := pn.outline(u, v) + pn.half
+	var d float64
+	if e > 0 {
+		d = math.Hypot(e, n) - pn.half
+	} else {
+		d = math.Abs(n) - pn.half
+	}
+	return d * pn.lip * pn.scale
+}
+
+// place is the point of the panel's frame at (u, v) and normal offset n, the inverse of local.
+func (pn *compiledPanel) place(u, v, n float64) [3]float64 {
+	if pn.wrap == nil {
+		return [3]float64{u, v, n}
+	}
+	w := pn.wrap
+	k := 0
+	for k < len(w)-2 && pn.wcum[k+1] < v {
+		k++
+	}
+	a, b := w[k], w[k+1]
+	l := pn.wcum[k+1] - pn.wcum[k]
+	tr, ty := (b[0]-a[0])/l, (b[1]-a[1])/l
+	s := v - pn.wcum[k]
+	r := a[0] + tr*s
+	y := a[1] + ty*s
+	rr, yy := r+n*(-ty), y+n*tr
+	ang := 0.0
+	if r > 1e-9 {
+		ang = u / r
+	}
+	return [3]float64{rr * math.Sin(ang), yy, rr * math.Cos(ang) * pn.aspect}
+}
+
+// bounds sets the local box the panel fills: its outline, densely sampled, placed on both faces, padded by half its thickness.
+func (pn *compiledPanel) bounds() {
+	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	add := func(p [3]float64) {
+		for c := range 3 {
+			lo[c], hi[c] = math.Min(lo[c], p[c]), math.Max(hi[c], p[c])
+		}
+	}
+	n := len(pn.poly)
+	// The outline's box, sampled on a grid, catches a wrapped sheet bulging between its corners.
+	ulo, uhi, vlo, vhi := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for _, c := range pn.poly {
+		ulo, uhi, vlo, vhi = math.Min(ulo, c[0]), math.Max(uhi, c[0]), math.Min(vlo, c[1]), math.Max(vhi, c[1])
+	}
+	const steps = 48
+	for i := range steps + 1 {
+		for j := range steps + 1 {
+			u, v := ulo+(uhi-ulo)*float64(i)/steps, vlo+(vhi-vlo)*float64(j)/steps
+			if pn.wrap == nil && (i > 0 && i < steps && j > 0 && j < steps) {
+				continue
+			}
+			for _, s := range []float64{-1, 1} {
+				add(pn.place(u, v, s*pn.half))
+			}
+		}
+	}
+	_ = n
+	pad := pn.half * 1.5
+	if pn.wrap != nil {
+		// Between grid samples the swept surface curves by less than a hundredth of its radius.
+		rmax := 0.0
+		for _, w := range pn.wrap {
+			rmax = math.Max(rmax, w[0])
+		}
+		pad += 0.02 * rmax * math.Max(1, pn.aspect)
+	}
+	for c := range 3 {
+		lo[c] -= pad
+		hi[c] += pad
+	}
+	pn.lo, pn.hi = lo, hi
+}
+
+// panelShape reports whether a primitive's shape names a panel.
+func panelShape(shape string) bool { return strings.ToLower(strings.TrimSpace(shape)) == "panel" }
+
+// panelBounds is the box of a compiled panel in sculpt space: the corners of its local box, scaled, turned and moved.
+func panelBounds(cp *compiledPrim) (lo, hi [3]float64) {
+	pn := cp.panel
+	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for k := range 8 {
+		q := [3]float64{pn.lo[0], pn.lo[1], pn.lo[2]}
+		for c := range 3 {
+			if k>>c&1 == 1 {
+				q[c] = pn.hi[c]
+			}
+		}
+		q = scale3(q, pn.scale)
+		if cp.rotated {
+			q = rotateAbout(cp.rot, [3]float64{}, q)
+		}
+		for c := range 3 {
+			lo[c], hi[c] = math.Min(lo[c], cp.pos[c]+q[c]), math.Max(hi[c], cp.pos[c]+q[c])
+		}
+	}
+	return lo, hi
+}
