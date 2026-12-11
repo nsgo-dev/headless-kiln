@@ -1,0 +1,1056 @@
+package scene
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+// A painted eye, brow or mouth has no lids, brow or lips to move, so the vrm preset draws them on a decal mesh lying just in front of the face, blended over it from one texture drawn at about the size a close-up of the face shows it, its lines tapered strokes whose edges the texture smooths. Its pieces draw in this order, each over the ones before:
+//
+//   - per eye an iris patch, a copy of the painted eye whose middle the look shapes slide and surprised shrinks, its rim held where it is painted;
+//   - per eye a brow patch, a copy of the face above the eye whose middle the emotions raise, lower and tilt;
+//   - a mouth cover in the colour of the skin around it, hiding what is painted of the mouth;
+//   - per eye a lower and an upper lid in the colour of the skin beside the eye, folded away at rest, which close over the whole painted eye, its lashes too;
+//   - per eye a lash line along the upper lid's moving edge, folded away at rest;
+//   - a mouth opening, dark with a tongue, folded away at rest;
+//   - the mouth's line, a small smile at rest that the mouth shapes bend and open.
+//
+// The patches are drawn from the face itself, so at rest the face looks as painted except for its mouth.
+
+const (
+	lidCols, lidRows     = 32, 12
+	strokeCols           = 24
+	irisCols, irisRows   = 24, 16
+	browCols, browRows   = 24, 12
+	coverCols, coverRows = 16, 6
+	mouthCols, mouthRows = 16, 8
+	// lidReach is how far past the eye's corners, in its half widths, a lid reaches, so it covers lashes painted out past the white.
+	lidReach = 1.25
+	// decalTexelsPerHead is how many texels the decal texture gives the head's height: about the pixels a 1200-pixel close-up of the face shows it at.
+	decalTexelsPerHead = 1440
+	decalPad           = 2
+	// smileLift is how far the mouth's corners stand above its middle at rest, in its half widths.
+	smileLift = 0.22
+)
+
+// lidState is how far an eye's lids have closed: the upper lid close of the way from the painted eye's top to the line the lids meet on, the lower lid lower times that from its bottom, the line lying at a fraction at of the way up the eye, bowed up at its middle by arc half heights of the eye (down when negative) and tilted down toward the nose by tilt half heights. At rest, close 0, both lie folded on their fixed edges past the painted eye.
+type lidState struct{ close, lower, at, arc, tilt float64 }
+
+// mouthState is how far the mouth is open: its upper and lower edges up and down from its line by up and down of the mouth's half width at the middle, its width scaled by width and its corners lifted by lift half widths.
+type mouthState struct{ up, down, width, lift float64 }
+
+// restMouth is the mouth at rest: closed in a small smile.
+var restMouth = mouthState{width: 1, lift: smileLift}
+
+// decalState places every decal vertex.
+type decalState struct {
+	lids  [2]lidState
+	mouth mouthState // the zero value is restMouth
+	// look slides the irises by half widths across and half heights up; iris grows them by its share (shrinks when negative).
+	look [2]float64
+	iris float64
+	// brows raises the brows' inner and outer ends by half heights of the eye.
+	brows [2]float64
+}
+
+func (st decalState) mouthOr() mouthState {
+	if st.mouth == (mouthState{}) {
+		return restMouth
+	}
+	return st.mouth
+}
+
+// eyeFrame is an eye's painted outline smoothed: quadratics across it fitted to its painted top and bottom, raised and lowered to hold every painted column.
+type eyeFrame struct {
+	e          feature
+	inner      float64 // +1 when the eye's inner corner is toward +X, as the character's right eye's is
+	top, bot   [3]float64
+	u0, u1     float64 // the columns the fits are measured over; past them they keep their ends' height
+	dTop, dBot float64
+	h          float64 // the eye's painted height
+}
+
+func (ef *eyeFrame) quad(q [3]float64, u float64) float64 {
+	u = min(max(u, ef.u0), ef.u1)
+	return q[0] + q[1]*u + q[2]*u*u
+}
+
+// top0 and bot0 are the painted eye's top and bottom at u, in half widths across it.
+func (ef *eyeFrame) top0(u float64) float64 { return ef.quad(ef.top, u) + ef.dTop }
+func (ef *eyeFrame) bot0(u float64) float64 { return ef.quad(ef.bot, u) - ef.dBot }
+
+// hi and lo are the lids' fixed edges, a little beyond the painted eye so a closed lid covers its lashes and rim.
+func (ef *eyeFrame) hi(u float64) float64 { return ef.top0(u) + lidMarginUp*ef.e.hh }
+func (ef *eyeFrame) lo(u float64) float64 { return ef.bot0(u) - lidMarginDown*ef.e.hh }
+
+// lidMarginUp and lidMarginDown are how far past the painted eye, in its half heights, the upper and lower lids reach; the outer half of each fades into the face.
+const lidMarginUp, lidMarginDown = 0.4, 0.3
+
+// line is where the lids of ls meet at u.
+func (ef *eyeFrame) line(u float64, ls lidState) float64 {
+	mid := (ef.quad(ef.top, u) + ef.quad(ef.bot, u)) / 2
+	y := mid + (ls.at-0.5)*ef.h + ls.arc*ef.h/2*(1-u*u) - ls.tilt*ef.h/2*u*ef.inner
+	gap := 0.05 * ef.h
+	return min(max(y, ef.lo(u)+gap), ef.hi(u)-gap)
+}
+
+// lidEdge is the moving edge of eye's upper (or lower) lid at u in state ls.
+func (ef *eyeFrame) lidEdge(u float64, ls lidState, upper bool) float64 {
+	if ls.close == 0 {
+		if upper {
+			return ef.hi(u)
+		}
+		return ef.lo(u)
+	}
+	if upper {
+		return ef.top0(u) + ls.close*(ef.line(u, ls)-ef.top0(u))
+	}
+	return ef.bot0(u) + ls.close*ls.lower*(ef.line(u, ls)-ef.bot0(u))
+}
+
+// fitQuad fits y = a + b u + c u² to the points by least squares, falling back to a line and a constant when they do not fix one.
+func fitQuad(us, ys []float64) [3]float64 {
+	var s [5]float64
+	var t [3]float64
+	for i, u := range us {
+		p := 1.0
+		for k := range 5 {
+			s[k] += p
+			if k < 3 {
+				t[k] += p * ys[i]
+			}
+			p *= u
+		}
+	}
+	det3 := func(m [3][3]float64) float64 {
+		return m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1]) - m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0]) + m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0])
+	}
+	m := [3][3]float64{{s[0], s[1], s[2]}, {s[1], s[2], s[3]}, {s[2], s[3], s[4]}}
+	if d := det3(m); len(us) >= 3 && math.Abs(d) > 1e-12*max(1, s[0]*s[0]*s[0]) {
+		var out [3]float64
+		for k := range 3 {
+			mk := m
+			for r := range 3 {
+				mk[r][k] = t[r]
+			}
+			out[k] = det3(mk) / d
+		}
+		return out
+	}
+	if d := s[0]*s[2] - s[1]*s[1]; len(us) >= 2 && math.Abs(d) > 1e-12 {
+		return [3]float64{(t[0]*s[2] - t[1]*s[1]) / d, (s[0]*t[1] - s[1]*t[0]) / d, 0}
+	}
+	if s[0] > 0 {
+		return [3]float64{t[0] / s[0], 0, 0}
+	}
+	return [3]float64{}
+}
+
+// eyeFrame smooths eye k's measured contour.
+func (f *paintedFace) eyeFrame(k int) eyeFrame {
+	e := f.eyes[k]
+	ef := eyeFrame{e: e, inner: 1, u0: -1, u1: 1}
+	if k == 1 {
+		ef.inner = -1
+	}
+	var us, ts, bs []float64
+	dark := 0.6 * luma(f.skinColor)
+	for c, ct := range f.contour[k] {
+		if math.IsInf(ct[2], -1) {
+			continue
+		}
+		u := -1 + 2*float64(c)/contourCols
+		// Lashes are often painted, or modelled, out past the lit skin's edge: the top runs on up through dark pixels a few apart.
+		top, x := ct[0], e.cx+u*e.hw
+		for y, gap := top+f.r.px, 0; y <= ct[0]+0.8*e.hh && gap <= 3; y += f.r.px {
+			at, ok := f.r.at(x, y)
+			if ok && !math.IsInf(f.r.depth[at], -1) && lashLike(f.r.col[at], dark) {
+				top, gap = y, 0
+			} else {
+				gap++
+			}
+		}
+		us = append(us, u)
+		ts, bs = append(ts, top), append(bs, ct[1])
+	}
+	if len(us) == 0 {
+		us, ts, bs = []float64{0}, []float64{e.cy + e.hh}, []float64{e.cy - e.hh}
+	}
+	ef.u0, ef.u1 = slices.Min(us), slices.Max(us)
+	ef.top, ef.bot = fitQuad(us, ts), fitQuad(us, bs)
+	for i, u := range us {
+		ef.dTop = max(ef.dTop, ts[i]-ef.quad(ef.top, u))
+		ef.dBot = max(ef.dBot, ef.quad(ef.bot, u)-bs[i])
+		ef.h = max(ef.h, ts[i]-bs[i])
+	}
+	if ef.h < 2*f.r.px {
+		ef.h = 2 * e.hh
+	}
+	return ef
+}
+
+// bump is 1 at 0 falling smoothly to 0 at ±1 and beyond.
+func bump(x float64) float64 {
+	if q := 1 - x*x; q > 0 {
+		return q * q
+	}
+	return 0
+}
+
+// irisWarp is where the look shapes and surprised move a point of eye ef's patch at u across the eye and s up it from its painted bottom (0) to top (1): the middle, the iris, slides and scales as a whole, the rim of the eye and the lashes along its top stay put, and the white between gives.
+func irisWarp(ef *eyeFrame, st decalState, k int, u, s, x, y float64) (float64, float64) {
+	w := (1 - smoothstep(0.5, 1, math.Abs(u))) * smoothstep(0, 0.3, s) * (1 - smoothstep(0.72, 0.95, s))
+	if w == 0 {
+		return x, y
+	}
+	b0, t0 := ef.bot0(u), ef.top0(u)
+	yc := (b0 + t0) / 2
+	dx := st.look[0]*ef.e.hw + st.iris*(x-ef.e.cx)
+	dy := st.look[1]*(t0-b0)/2 + st.iris*(y-yc)
+	return x + w*dx, y + w*dy
+}
+
+// browBand is the brow patch's span up the face above eye e, and the height its brow is moved about.
+func browBand(e feature) (lo, hi, mid float64) {
+	return e.cy + 0.95*e.hh, e.cy + 2.75*e.hh, e.cy + 1.75*e.hh
+}
+
+// decalPiece is one grid of the decal: cols by rows quads, drawn from texture block, its vertex (c, r) at pos in state st, rows running down the face unless up.
+type decalPiece struct {
+	cols, rows int
+	block      int
+	up         bool
+	overEye    bool // lies on eyeZ rather than surfZ
+	pos        func(st decalState, c, r int) [2]float64
+	normal     func(c, r int) math3d.Vec3
+}
+
+// decalBlock is a block of the decal texture, w by h texels: texel (i, j) holds px((i+0.5)/w, (j+0.5)/h), sRGB and alpha. x and y place it in the atlas.
+type decalBlock struct {
+	w, h int
+	px   func(pu, pv float64) ([3]float64, float64)
+	x, y int
+}
+
+// decal is the face decal of f: its pieces and texture blocks.
+type decal struct {
+	f      *paintedFace
+	frames [2]eyeFrame
+	pieces []decalPiece
+	blocks []decalBlock
+	fine   *faceRaster // the face about the eyes, brows and mouth at the decal texture's resolution
+	own    []bool      // the pixels of f.r on the face itself: its own material, or paint level with it, not hair in front of it
+	lidOwn []bool      // the pixels of f.r the lids may cover (lidSurface)
+	surfZ  []float64   // the face's depth over f.r, smoothed, holes and hair filled
+	eyeZ   []float64   // surfZ risen over the eyes' modelled lashes and rims, which the lids lie on
+	// cover is the mouth cover's box, and coverMargin how far its edge fades.
+	cover       [4]float64 // x0, y0, x1, y1
+	coverMargin float64
+}
+
+func (d *decal) vertexCount() int {
+	n := 0
+	for _, p := range d.pieces {
+		n += (p.cols + 1) * (p.rows + 1)
+	}
+	return n
+}
+
+// newDecal lays out f's decal.
+func (f *paintedFace) newDecal() *decal {
+	d := &decal{f: f}
+	for k := range d.frames {
+		d.frames[k] = f.eyeFrame(k)
+	}
+	m := f.mouth
+	tp := f.hgt / decalTexelsPerHead
+	// The mouth cover holds what is painted about the mouth and the smile drawn over it.
+	cx0, cx1 := m.cx-1.05*m.hw, m.cx+1.05*m.hw
+	cy0, cy1 := m.cy-0.15*m.hw, m.cy+(smileLift+0.15)*m.hw
+	if mm := f.mouthMarks; mm.i1 >= mm.i0 {
+		b := f.r.feature(mm)
+		cx0, cx1, cy0, cy1 = min(cx0, b.cx-b.hw), max(cx1, b.cx+b.hw), min(cy0, b.cy-b.hh), max(cy1, b.cy+b.hh)
+	}
+	d.coverMargin = max(3*f.r.px, 0.3*m.hw)
+	d.cover = [4]float64{cx0 - d.coverMargin, cy0 - d.coverMargin, cx1 + d.coverMargin, cy1 + d.coverMargin}
+
+	// The fine raster spans the eyes, the brows and the mouth cover.
+	fx0, fx1, fy0, fy1 := d.cover[0], d.cover[2], d.cover[1], d.cover[3]
+	for k, e := range f.eyes {
+		ef := &d.frames[k]
+		_, bhi, _ := browBand(e)
+		fx0, fx1 = min(fx0, e.cx-lidReach*1.3*e.hw), max(fx1, e.cx+lidReach*1.3*e.hw)
+		fy0 = min(fy0, ef.lo(0)-e.hh)
+		fy1 = max(fy1, bhi+e.hh)
+	}
+	d.fine = newFaceRaster(fx0, fy1, tp, int(math.Ceil((fx1-fx0)/tp)), int(math.Ceil((fy1-fy0)/tp)))
+	d.fine.draw(f.mesh, fy0-f.hgt*0.05, fy1+f.hgt*0.05, true)
+	d.own = f.ownSurface(d.frames)
+	d.lidOwn = f.lidSurface(d.own, d.frames)
+	d.surfZ, d.eyeZ = f.smoothedDepth(d.own, d.frames)
+
+	addBlock := func(b decalBlock) int {
+		d.blocks = append(d.blocks, b)
+		return len(d.blocks) - 1
+	}
+	texels := func(metres float64) int { return max(8, int(math.Ceil(metres/tp))) }
+
+	// Iris patches.
+	for k, e := range f.eyes {
+		ef := &d.frames[k]
+		at := func(u, s float64) (float64, float64) {
+			b0, t0 := ef.bot0(u), ef.top0(u)
+			return e.cx + u*e.hw, b0 + s*(t0-b0)
+		}
+		ylo, yhi := math.Inf(1), math.Inf(-1)
+		for c := range irisCols + 1 {
+			u := -1 + 2*float64(c)/irisCols
+			ylo, yhi = min(ylo, ef.bot0(u)), max(yhi, ef.top0(u))
+		}
+		blk := addBlock(decalBlock{w: texels(2 * e.hw), h: texels(yhi - ylo), px: func(pu, pv float64) ([3]float64, float64) {
+			x, y := at(-1+2*pu, 1-pv)
+			return d.fine.colorAt(x, y), d.ownAlpha(x, y)
+		}})
+		d.pieces = append(d.pieces, decalPiece{cols: irisCols, rows: irisRows, block: blk,
+			pos: func(st decalState, c, r int) [2]float64 {
+				u, s := -1+2*float64(c)/irisCols, 1-float64(r)/irisRows
+				x, y := at(u, s)
+				x, y = irisWarp(ef, st, k, u, s, x, y)
+				return [2]float64{x, y}
+			},
+			normal: func(c, r int) math3d.Vec3 {
+				x, y := at(-1+2*float64(c)/irisCols, 1-float64(r)/irisRows)
+				return f.faceNormal(x, y, 2*f.r.px)
+			}})
+	}
+	// Brow patches.
+	for k, e := range f.eyes {
+		ef := &d.frames[k]
+		blo, bhi, bmid := browBand(e)
+		at := func(u, v float64) (float64, float64) { return e.cx + 1.5*u*e.hw, bhi - v*(bhi-blo) }
+		blk := addBlock(decalBlock{w: texels(3 * e.hw), h: texels(bhi - blo), px: func(pu, pv float64) ([3]float64, float64) {
+			x, y := at(-1+2*pu, pv)
+			return d.fine.colorAt(x, y), d.ownAlpha(x, y)
+		}})
+		d.pieces = append(d.pieces, decalPiece{cols: browCols, rows: browRows, block: blk,
+			pos: func(st decalState, c, r int) [2]float64 {
+				u := -1 + 2*float64(c)/browCols
+				x, y := at(u, float64(r)/browRows)
+				fi := min(max((1+u*ef.inner)/2, 0), 1)
+				lift := (st.brows[0]*fi + st.brows[1]*(1-fi)) * e.hh
+				w := (1 - smoothstep(0.65, 1, math.Abs(u))) * bump((y-bmid)/(0.75*e.hh))
+				return [2]float64{x, y + w*lift}
+			},
+			normal: func(c, r int) math3d.Vec3 {
+				x, y := at(-1+2*float64(c)/browCols, float64(r)/browRows)
+				return f.faceNormal(x, y, 2*f.r.px)
+			}})
+	}
+	// The mouth cover.
+	{
+		x0, y0, x1, y1 := d.cover[0], d.cover[1], d.cover[2], d.cover[3]
+		above, below := f.skinBeside(x0, x1, y1, 1, 0.5*m.hw), f.skinBeside(x0, x1, y0, -1, 0.5*m.hw)
+		fx, fy := d.coverMargin/(x1-x0), d.coverMargin/(y1-y0)
+		blk := addBlock(decalBlock{w: texels(x1 - x0), h: texels(y1 - y0), px: func(pu, pv float64) ([3]float64, float64) {
+			a, b := sampleRow(above, pu), sampleRow(below, pu)
+			t := 1 - pv
+			a3 := [3]float64{b[0] + t*(a[0]-b[0]), b[1] + t*(a[1]-b[1]), b[2] + t*(a[2]-b[2])}
+			edge := min(min(pu, 1-pu)/fx, min(pv, 1-pv)/fy, 1)
+			return a3, smoothstep(0, 1, edge)
+		}})
+		at := func(c, r int) (float64, float64) {
+			return x0 + float64(c)/coverCols*(x1-x0), y1 - float64(r)/coverRows*(y1-y0)
+		}
+		d.pieces = append(d.pieces, decalPiece{cols: coverCols, rows: coverRows, block: blk,
+			pos: func(_ decalState, c, r int) [2]float64 {
+				x, y := at(c, r)
+				return [2]float64{x, y}
+			},
+			normal: func(c, r int) math3d.Vec3 {
+				x, y := at(c, r)
+				return f.faceNormal(x, y, 2*f.r.px)
+			}})
+	}
+	// Lids, lower before upper so the upper lid's edge lies over the lower's where they meet.
+	blink := lidState{close: 1, lower: 1, at: 0.32, arc: -0.3}
+	lidU := func(c int) float64 { return lidReach * (-1 + 2*float64(c)/lidCols) }
+	for _, upper := range []bool{false, true} {
+		for k, e := range f.eyes {
+			ef := &d.frames[k]
+			dir, margin := -1.0, 0.5*lidMarginDown*e.hh
+			if upper {
+				dir, margin = 1, 0.35*lidMarginUp*e.hh
+			}
+			skins := f.lidSkin(ef, dir)
+			blk := addBlock(decalBlock{w: 64, h: 16, px: func(pu, pv float64) ([3]float64, float64) {
+				u := lidReach * (-1 + 2*pu)
+				from := ef.lo(u)
+				if upper {
+					from = ef.hi(u)
+				}
+				// The band past the painted eye fades into the face.
+				span := math.Abs(from - ef.line(u, blink))
+				fade := min(max(margin/max(span, 1e-9), 0.05), 0.5)
+				a := smoothstep(0, fade, pv) * (1 - smoothstep(1.06, lidReach, math.Abs(u)))
+				// Hair in front of the eye's corner stays in front of the lid.
+				a *= maskAlpha(d.f.r, d.lidOwn, e.cx+u*e.hw, from+pv*(ef.line(u, blink)-from))
+				return sampleRow(skins, pu), a
+			}})
+			d.pieces = append(d.pieces, decalPiece{cols: lidCols, rows: lidRows, block: blk, up: !upper, overEye: true,
+				pos: func(st decalState, c, r int) [2]float64 {
+					u := lidU(c)
+					from := ef.lo(u)
+					if upper {
+						from = ef.hi(u)
+					}
+					edge := ef.lidEdge(u, st.lids[k], upper)
+					return [2]float64{e.cx + u*e.hw, from + float64(r)/lidRows*(edge-from)}
+				},
+				normal: func(c, _ int) math3d.Vec3 {
+					u := lidU(c)
+					y := ef.hi(u) + 0.2*e.hh
+					if !upper {
+						y = ef.lo(u) - 0.2*e.hh
+					}
+					return f.faceNormal(e.cx+u*e.hw, y, 0.25*e.hh)
+				}})
+		}
+	}
+	// Lash lines along the upper lids' edges.
+	for k, e := range f.eyes {
+		ef := &d.frames[k]
+		lash := f.lashColor(e)
+		blk := addBlock(decalBlock{w: 32, h: 16, px: func(pu, pv float64) ([3]float64, float64) {
+			u := -1 + 2*pu
+			return lash, strokeAlpha(pv) * maskAlpha(d.f.r, d.lidOwn, e.cx+u*e.hw, ef.line(u, blink))
+		}})
+		width := 0.14 * e.hh
+		d.pieces = append(d.pieces, decalPiece{cols: strokeCols, rows: 1, block: blk, overEye: true,
+			pos: func(st decalState, c, r int) [2]float64 {
+				u := -1 + 2*float64(c)/strokeCols
+				ls := st.lids[k]
+				outer := (1 - u*ef.inner) / 2
+				w := width * min(1, 2.5*ls.close) * math.Sqrt(max(0, 1-u*u)) * (0.7 + 0.5*outer)
+				return [2]float64{e.cx + u*e.hw, ef.lidEdge(u, ls, true) + (0.5-float64(r))*w}
+			},
+			normal: func(c, _ int) math3d.Vec3 {
+				u := -1 + 2*float64(c)/strokeCols
+				return f.faceNormal(e.cx+u*e.hw, ef.hi(u)+0.2*e.hh, 0.25*e.hh)
+			}})
+	}
+	// The mouth opening.
+	{
+		inside, deep, tongue, lip := [3]float64{0.42, 0.14, 0.17}, [3]float64{0.24, 0.06, 0.09}, [3]float64{0.86, 0.47, 0.5}, [3]float64{0.36, 0.12, 0.14}
+		blk := addBlock(decalBlock{w: 128, h: 128, px: func(pu, pv float64) ([3]float64, float64) {
+			s, t := -1+2*pu, -1+2*pv
+			c := mix3(inside, deep, smoothstep(-0.6, 0.8, t))
+			if dt := math.Hypot(s/0.62, (t+0.95)/0.6); dt < 1.05 {
+				c = mix3(c, tongue, 1-smoothstep(0.95, 1.05, dt))
+			}
+			c = mix3(c, lip, smoothstep(0.78, 0.92, math.Abs(t)))
+			return c, 1
+		}})
+		d.pieces = append(d.pieces, decalPiece{cols: mouthCols, rows: mouthRows, block: blk, up: true,
+			pos: func(st decalState, c, r int) [2]float64 {
+				ms := st.mouthOr()
+				s, t := -1+2*float64(c)/mouthCols, -1+2*float64(r)/mouthRows
+				open := ms.down
+				if t > 0 {
+					open = ms.up
+				}
+				return [2]float64{m.cx + s*m.hw*ms.width, m.cy + ms.lift*m.hw*s*s + t*open*m.hw*math.Sqrt(max(0, 1-s*s))}
+			},
+			normal: func(c, r int) math3d.Vec3 {
+				s, t := -1+2*float64(c)/mouthCols, -1+2*float64(r)/mouthRows
+				return f.faceNormal(m.cx+s*m.hw, m.cy+t*0.4*m.hw, 0.15*m.hw)
+			}})
+	}
+	// The mouth's line along the opening's upper edge.
+	{
+		line := mix3(f.lashColor(f.eyes[0]), [3]float64{0.66, 0.33, 0.33}, 0.45)
+		blk := addBlock(decalBlock{w: 4, h: 16, px: func(_, pv float64) ([3]float64, float64) { return line, strokeAlpha(pv) }})
+		width := 0.08 * m.hw
+		d.pieces = append(d.pieces, decalPiece{cols: strokeCols, rows: 1, block: blk,
+			pos: func(st decalState, c, r int) [2]float64 {
+				ms := st.mouthOr()
+				s := -1 + 2*float64(c)/strokeCols
+				q := math.Sqrt(max(0, 1-s*s))
+				w := width * math.Pow(max(0, 1-s*s), 0.35) * min(ms.width, 1.2)
+				return [2]float64{m.cx + s*m.hw*ms.width, m.cy + ms.lift*m.hw*s*s + ms.up*m.hw*q + (0.5-float64(r))*w}
+			},
+			normal: func(c, _ int) math3d.Vec3 {
+				s := -1 + 2*float64(c)/strokeCols
+				return f.faceNormal(m.cx+s*m.hw, m.cy, 0.15*m.hw)
+			}})
+	}
+	return d
+}
+
+// strokeAlpha is a stroke's coverage across its width: solid in the middle, its edges smoothed over about a texel at the size it is drawn.
+func strokeAlpha(v float64) float64 {
+	return smoothstep(0, 0.3, v) * smoothstep(0, 0.3, 1-v)
+}
+
+func mix3(a, b [3]float64, t float64) [3]float64 {
+	return [3]float64{a[0] + t*(b[0]-a[0]), a[1] + t*(b[1]-a[1]), a[2] + t*(b[2]-a[2])}
+}
+
+// sampleRow returns the colour at p, 0 to 1 along row, blended between its two nearest entries.
+func sampleRow(row [][3]float64, p float64) [3]float64 {
+	if len(row) == 1 {
+		return row[0]
+	}
+	x := min(max(p, 0), 1) * float64(len(row)-1)
+	i := min(int(x), len(row)-2)
+	return mix3(row[i], row[i+1], x-float64(i))
+}
+
+// ownAlpha is how much of the face itself, not hair in front of it, is at (x, y), blended between the raster's pixels.
+func (d *decal) ownAlpha(x, y float64) float64 { return maskAlpha(d.f.r, d.own, x, y) }
+
+// maskAlpha is the share of mask's pixels of r at (x, y), blended between the four pixel centres about it.
+func maskAlpha(r *faceRaster, mask []bool, x, y float64) float64 {
+	fx, fy := (x-r.x0)/r.px-0.5, (r.y0-y)/r.px-0.5
+	i0, j0 := int(math.Floor(fx)), int(math.Floor(fy))
+	tx, ty := fx-float64(i0), fy-float64(j0)
+	a := 0.0
+	for dj := range 2 {
+		for di := range 2 {
+			i, j := i0+di, j0+dj
+			if i < 0 || j < 0 || i >= r.w || j >= r.h || !mask[j*r.w+i] {
+				continue
+			}
+			a += (1 - math.Abs(float64(di)-tx)) * (1 - math.Abs(float64(dj)-ty))
+		}
+	}
+	return a
+}
+
+// lidSurface marks what the lids of frames may cover: the whole painted eye, and past it, of the face's own pixels, the skin and the lashes, not hair the face's material carries beside the eye.
+func (f *paintedFace) lidSurface(own []bool, frames [2]eyeFrame) []bool {
+	r := f.r
+	out := make([]bool, len(own))
+	sc, sl := chroma(f.skinColor), luma(f.skinColor)
+	for at := range out {
+		if !own[at] {
+			continue
+		}
+		x, y := r.world(float64(at%r.w), float64(at/r.w))
+		for k := range frames {
+			ef := &frames[k]
+			if u := (x - ef.e.cx) / ef.e.hw; math.Abs(u) <= 1 && y <= ef.top0(u) && y >= ef.bot0(u) {
+				out[at] = true
+			}
+		}
+		c := r.col[at]
+		k := chroma(c)
+		if math.Hypot(k[0]-sc[0], k[1]-sc[1]) < 0.04 && luma(c) > 0.5*sl || lashLike(c, 0.75*sl) {
+			out[at] = true
+		}
+	}
+	return out
+}
+
+// ownSurface marks the pixels of f.r on the face itself: those of the part drawn between the eyes, of the face's other pixels those level with that part about them, such as brows a toon split gave the hair's material, and the lash-coloured pixels about the eyes of frames, lashes modelled standing out of the face, which a toon split may give the hair's material too; hair standing in front of the face is left out. Without a part between the eyes it is the face's surface.
+func (f *paintedFace) ownSurface(frames [2]eyeFrame) []bool {
+	r := f.r
+	own := make([]bool, len(r.depth))
+	fp := int32(-1)
+	if at, ok := r.at(f.centerX, (f.eyes[0].cy+f.eyes[1].cy)/2); ok {
+		fp = r.part[at]
+	}
+	for at := range own {
+		switch {
+		case math.IsInf(r.depth[at], -1):
+		case fp < 0:
+			own[at] = f.surface[at]
+		case r.part[at] == fp:
+			own[at] = true
+		case lashLike(r.col[at], 0.75*luma(f.skinColor)) && inEyeBand(frames, r, at):
+			own[at] = true
+		case f.surface[at]:
+			i, j := at%r.w, at/r.w
+			sum, n := 0.0, 0
+			for dj := -f.reach; dj <= f.reach; dj++ {
+				for di := -f.reach; di <= f.reach; di++ {
+					ii, jj := i+di, j+dj
+					if ii >= 0 && jj >= 0 && ii < r.w && jj < r.h && r.part[jj*r.w+ii] == fp {
+						sum, n = sum+r.depth[jj*r.w+ii], n+1
+					}
+				}
+			}
+			own[at] = n > 0 && r.depth[at]-sum/float64(n) < f.tol
+		}
+	}
+	return own
+}
+
+// skinBeside returns, at 32 columns from x0 to x1, the colour of the lit skin beyond the edge y, up it (dir 1) or down it (dir -1), within band: the median by brightness of the lit skin pixels there, smoothed across; the face's skin colour where there are none.
+func (f *paintedFace) skinBeside(x0, x1, y, dir, band float64) [][3]float64 {
+	const n = 32
+	out := make([][3]float64, n)
+	for c := range out {
+		x := x0 + (x1-x0)*float64(c)/(n-1)
+		var cols [][3]float64
+		for d := 0.0; d <= band; d += f.r.px {
+			if at, ok := f.r.at(x, y+dir*d); ok && f.bright[at] {
+				cols = append(cols, f.r.col[at])
+			}
+		}
+		if len(cols) == 0 {
+			out[c] = f.skinColor
+			continue
+		}
+		slices.SortFunc(cols, func(a, b [3]float64) int { return cmpFloat(luma(a), luma(b)) })
+		out[c] = cols[len(cols)/2]
+	}
+	for range 3 {
+		prev := slices.Clone(out)
+		for c := range out {
+			l, r := prev[max(0, c-1)], prev[min(n-1, c+1)]
+			for a := range 3 {
+				out[c][a] = (l[a] + 2*prev[c][a] + r[a]) / 4
+			}
+		}
+	}
+	return out
+}
+
+// lidSkin returns, across a lid over the eye of ef, the colour of the lit skin beside the eye: an eye's height above it (dir 1) or below it (dir -1).
+func (f *paintedFace) lidSkin(ef *eyeFrame, dir float64) [][3]float64 {
+	e := ef.e
+	const n = 25
+	out := make([][3]float64, n)
+	for c := range out {
+		u := lidReach * (-1 + 2*float64(c)/(n-1))
+		edge := ef.top0(u)
+		if dir < 0 {
+			edge = ef.bot0(u)
+		}
+		row := f.skinBeside(e.cx+u*e.hw, e.cx+u*e.hw, edge+dir*0.1*e.hh, dir, 1.1*e.hh)
+		out[c] = row[0]
+	}
+	return out
+}
+
+// lashLike reports whether c could be an eye's lashes or line: darker than dark and no bluer than it is red, unlike the shaded blue or grey of hair painted beside the eye.
+func lashLike(c [3]float64, dark float64) bool {
+	return luma(c) < dark && c[0] >= c[2]
+}
+
+// inEyeBand reports whether pixel at of r lies about one of the eyes of frames, between its lids' fixed edges and within a lid's reach of its middle.
+func inEyeBand(frames [2]eyeFrame, r *faceRaster, at int) bool {
+	x, y := r.world(float64(at%r.w), float64(at/r.w))
+	for k := range frames {
+		ef := &frames[k]
+		u := (x - ef.e.cx) / ef.e.hw
+		if math.Abs(u) <= lidReach && y <= ef.hi(u) && y >= ef.lo(u) {
+			return true
+		}
+	}
+	return false
+}
+
+// smoothedDepth returns the depths the decal lies on, per pixel of f.r: the face's own surface where the raster shows it (own), the surface beside a point elsewhere, as faceDepth finds it, smoothed over a few pixels so the decal does not follow every facet; and the same risen over the eyes of frames.
+func (f *paintedFace) smoothedDepth(own []bool, frames [2]eyeFrame) (surf, eye []float64) {
+	r := f.r
+	out := make([]float64, r.w*r.h)
+	i0, j0, i1, j1 := r.w, r.h, -1, -1
+	for at, in := range f.face {
+		if in {
+			i, j := at%r.w, at/r.w
+			i0, j0, i1, j1 = min(i0, i), min(j0, j), max(i1, i), max(j1, j)
+		}
+	}
+	for at := range out {
+		i, j := at%r.w, at/r.w
+		switch {
+		case own[at]:
+			out[at] = r.depth[at]
+		case i >= i0-8 && i <= i1+8 && j >= j0-8 && j <= j1+8:
+			x, y := r.world(float64(i), float64(j))
+			out[at] = f.faceDepth(x, y)
+		default:
+			out[at] = f.restDepth
+		}
+	}
+	// Over the eyes, where a generated face often models its lashes and the rim of the eye standing out of it, the decal rises over the frontmost surface about each point, so no ridge pokes through a closed lid: over the plane fitted to the surface about it, by as much as anything there stands out of that plane, so a curved face's slope does not lift it too.
+	envelope := slices.Clone(out)
+	for k, e := range f.eyes {
+		ef := &frames[k]
+		for j := range r.h {
+			for i := range r.w {
+				x, y := r.world(float64(i), float64(j))
+				u := (x - e.cx) / e.hw
+				if math.Abs(u) > lidReach+0.1 || y > ef.hi(u)+0.2*e.hh || y < ef.lo(u)-0.2*e.hh {
+					continue
+				}
+				at := j*r.w + i
+				if plane, ok := ownPlane(r, own, i, j, 2*f.reach); ok {
+					envelope[at] = max(envelope[at], plane.at(0, 0)+plane.rise)
+				}
+			}
+		}
+	}
+	return blurDepth(r, out), blurDepth(r, envelope)
+}
+
+// depthPlane is a plane z = z0 + a·di + b·dj over raster offsets from a pixel, and rise how far the surface it was fitted to stands in front of it at most.
+type depthPlane struct{ z0, a, b, rise float64 }
+
+func (p depthPlane) at(di, dj float64) float64 { return p.z0 + p.a*di + p.b*dj }
+
+// ownPlane fits a plane by least squares to the depths of the own pixels of r within reach of (i, j); it is not ok where too few are, or they lie on a line.
+func ownPlane(r *faceRaster, own []bool, i, j, reach int) (depthPlane, bool) {
+	var n, sx, sy, sz, sxx, sxy, syy, sxz, syz float64
+	for dj := -reach; dj <= reach; dj++ {
+		for di := -reach; di <= reach; di++ {
+			ii, jj := i+di, j+dj
+			if ii < 0 || jj < 0 || ii >= r.w || jj >= r.h || !own[jj*r.w+ii] {
+				continue
+			}
+			x, y, z := float64(di), float64(dj), r.depth[jj*r.w+ii]
+			n, sx, sy, sz = n+1, sx+x, sy+y, sz+z
+			sxx, sxy, syy, sxz, syz = sxx+x*x, sxy+x*y, syy+y*y, sxz+x*z, syz+y*z
+		}
+	}
+	if n < 6 {
+		return depthPlane{}, false
+	}
+	// Normal equations about the window's mean.
+	mx, my, mz := sx/n, sy/n, sz/n
+	cxx, cxy, cyy := sxx/n-mx*mx, sxy/n-mx*my, syy/n-my*my
+	cxz, cyz := sxz/n-mx*mz, syz/n-my*mz
+	det := cxx*cyy - cxy*cxy
+	if det < 1e-9 {
+		return depthPlane{}, false
+	}
+	a, b := (cxz*cyy-cyz*cxy)/det, (cyz*cxx-cxz*cxy)/det
+	p := depthPlane{z0: mz - a*mx - b*my, a: a, b: b}
+	for dj := -reach; dj <= reach; dj++ {
+		for di := -reach; di <= reach; di++ {
+			ii, jj := i+di, j+dj
+			if ii < 0 || jj < 0 || ii >= r.w || jj >= r.h || !own[jj*r.w+ii] {
+				continue
+			}
+			p.rise = max(p.rise, r.depth[jj*r.w+ii]-p.at(float64(di), float64(dj)))
+		}
+	}
+	return p, true
+}
+
+// blurDepth smooths depths over f.r's grid by two passes of a 3x3 box.
+func blurDepth(r *faceRaster, in []float64) []float64 {
+	out := slices.Clone(in)
+	for range 2 {
+		prev := slices.Clone(out)
+		for j := range r.h {
+			for i := range r.w {
+				sum, n := 0.0, 0
+				for dj := -1; dj <= 1; dj++ {
+					for di := -1; di <= 1; di++ {
+						x, y := i+di, j+dj
+						if x >= 0 && y >= 0 && x < r.w && y < r.h {
+							sum, n = sum+prev[y*r.w+x], n+1
+						}
+					}
+				}
+				out[j*r.w+i] = sum / float64(n)
+			}
+		}
+	}
+	return out
+}
+
+// surfaceZ is the depth zs holds at (x, y), blended between pixels.
+func (d *decal) surfaceZ(zs []float64, x, y float64) float64 {
+	r := d.f.r
+	fx, fy := (x-r.x0)/r.px-0.5, (r.y0-y)/r.px-0.5
+	i0, j0 := int(math.Floor(fx)), int(math.Floor(fy))
+	tx, ty := fx-float64(i0), fy-float64(j0)
+	z := 0.0
+	for dj := range 2 {
+		for di := range 2 {
+			i, j := min(max(i0+di, 0), r.w-1), min(max(j0+dj, 0), r.h-1)
+			z += (1 - math.Abs(float64(di)-tx)) * (1 - math.Abs(float64(dj)-ty)) * zs[j*r.w+i]
+		}
+	}
+	return z
+}
+
+// world places the decal's vertices of st in the world, f.lift in front of the face where each lies.
+func (d *decal) world(st decalState) [][3]float64 {
+	out := make([][3]float64, 0, d.vertexCount())
+	for _, p := range d.pieces {
+		for r := range p.rows + 1 {
+			for c := range p.cols + 1 {
+				xy := p.pos(st, c, r)
+				zs := d.surfZ
+				if p.overEye {
+					zs = d.eyeZ
+				}
+				out = append(out, [3]float64{xy[0], xy[1], d.surfaceZ(zs, xy[0], xy[1]) + d.f.lift})
+			}
+		}
+	}
+	return out
+}
+
+// triangles returns the decal's triangles, facing +Z, piece by piece in drawing order.
+func (d *decal) triangles() []uint32 {
+	var idx []uint32
+	base := 0
+	for _, p := range d.pieces {
+		for r := range p.rows {
+			for c := range p.cols {
+				a := uint32(base + r*(p.cols+1) + c)
+				b, dd, e := a+1, a+uint32(p.cols+1), a+uint32(p.cols+2)
+				if p.up {
+					idx = append(idx, a, b, dd, b, e, dd)
+				} else {
+					idx = append(idx, a, dd, b, b, dd, e)
+				}
+			}
+		}
+		base += (p.cols + 1) * (p.rows + 1)
+	}
+	return idx
+}
+
+func (d *decal) normals() []math3d.Vec3 {
+	out := make([]math3d.Vec3, 0, d.vertexCount())
+	for _, p := range d.pieces {
+		for r := range p.rows + 1 {
+			for c := range p.cols + 1 {
+				out = append(out, p.normal(c, r))
+			}
+		}
+	}
+	return out
+}
+
+// texture packs the blocks into one texture, rows of blocks tallest first, each ringed by decalPad texels repeating its edge, and returns it with each vertex's UV.
+func (d *decal) texture() (*image.NRGBA, []math3d.Vec2) {
+	order := make([]int, len(d.blocks))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return d.blocks[b].h - d.blocks[a].h })
+	width := 256
+	for _, b := range d.blocks {
+		for width < b.w+2*decalPad {
+			width *= 2
+		}
+	}
+	x, y, rowH := 0, 0, 0
+	for _, i := range order {
+		b := &d.blocks[i]
+		bw, bh := b.w+2*decalPad, b.h+2*decalPad
+		if x+bw > width {
+			x, y, rowH = 0, y+rowH, 0
+		}
+		b.x, b.y = x, y
+		x += bw
+		rowH = max(rowH, bh)
+	}
+	height := 1
+	for height < y+rowH {
+		height *= 2
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for _, b := range d.blocks {
+		for j := -decalPad; j < b.h+decalPad; j++ {
+			for i := -decalPad; i < b.w+decalPad; i++ {
+				ci, cj := min(max(i, 0), b.w-1), min(max(j, 0), b.h-1)
+				c, a := b.px((float64(ci)+0.5)/float64(b.w), (float64(cj)+0.5)/float64(b.h))
+				img.SetNRGBA(b.x+decalPad+i, b.y+decalPad+j, color.NRGBA{R: unit8(c[0]), G: unit8(c[1]), B: unit8(c[2]), A: unit8(a)})
+			}
+		}
+	}
+	uvs := make([]math3d.Vec2, 0, d.vertexCount())
+	for _, p := range d.pieces {
+		b := d.blocks[p.block]
+		for r := range p.rows + 1 {
+			for c := range p.cols + 1 {
+				u := (float64(b.x+decalPad) + float64(c)/float64(p.cols)*float64(b.w)) / float64(width)
+				v := (float64(b.y+decalPad) + float64(r)/float64(p.rows)*float64(b.h)) / float64(height)
+				uvs = append(uvs, math3d.Vec2{X: float32(u), Y: float32(v)})
+			}
+		}
+	}
+	return img, uvs
+}
+
+// faceDecalsName names the decal mesh's node and material.
+const faceDecalsName = "FaceDecals"
+
+// addDecals adds decal d, its lids, lash lines and mouth opening folded away at rest, to b as a drawable of its own, skinned whole to the Head joint when the face is skinned, blended over the face in the face's own toon look when it has one, and returns its part.
+func (f *paintedFace) addDecals(b *scenemodel.Built, d *decal) (*scenemodel.Part, error) {
+	var body *scenemodel.Drawable
+	head := -1
+	for _, dr := range b.Drawables {
+		if dr == nil || dr.Node == nil || !nodeChainVisible(dr.Node) {
+			continue
+		}
+		if body == nil {
+			body = dr
+		}
+		if dr.Skin != nil {
+			for ji, j := range dr.Skin.Joints {
+				if j != nil && j.Name == "Head" {
+					body, head = dr, ji
+					break
+				}
+			}
+		}
+		if head >= 0 {
+			break
+		}
+	}
+	if body == nil {
+		return nil, errors.New("the model has no visible mesh")
+	}
+	name := faceDecalsName
+	taken := map[string]bool{}
+	for _, dr := range b.Drawables {
+		if dr != nil && dr.Node != nil {
+			taken[dr.Node.Name] = true
+		}
+	}
+	for i := 2; taken[name]; i++ {
+		name = fmt.Sprintf("%s%d", faceDecalsName, i)
+	}
+	parent := body.Node.Parent()
+	if parent == nil {
+		parent = body.Node
+	}
+	node := scene3d.NewNode(name)
+	if err := parent.AddChild(node); err != nil {
+		return nil, err
+	}
+	toBind := node.WorldMatrix()
+	var skin *scenemodel.PartSkin
+	if head >= 0 {
+		toBind = body.Skin.Joints[head].WorldMatrix()
+		if head < len(body.Skin.InverseBind) {
+			toBind = toBind.Mul(body.Skin.InverseBind[head])
+		}
+	}
+	inv, ok := toBind.Inverse()
+	if !ok {
+		return nil, errors.New("the head's rest transform is singular")
+	}
+	rest := d.world(decalState{})
+	mesh := render3d.Mesh{Indices: d.triangles()}
+	for v, n := range d.normals() {
+		p := rest[v]
+		mesh.Positions = append(mesh.Positions, inv.TransformPoint(math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}))
+		nl, _ := normalToWorld(inv, n)
+		mesh.Normals = append(mesh.Normals, nl)
+	}
+	if head >= 0 {
+		skin = &scenemodel.PartSkin{Joints: make([][4]uint16, len(rest)), Weights: make([]math3d.Vec4, len(rest))}
+		for v := range rest {
+			skin.Joints[v] = [4]uint16{uint16(head)}
+			skin.Weights[v] = math3d.Vec4{X: 1}
+		}
+	}
+	var meshID, matID uint32
+	for _, dr := range b.Drawables {
+		if dr == nil {
+			continue
+		}
+		for _, p := range dr.Parts {
+			meshID, matID = max(meshID, p.MeshID), max(matID, p.MaterialID)
+			for _, l := range p.LODs {
+				meshID = max(meshID, l.MeshID)
+			}
+		}
+	}
+	img, uvs := d.texture()
+	mesh.UVs = uvs
+	f.report.DecalTexture = fmt.Sprintf("%dx%d", img.Bounds().Dx(), img.Bounds().Dy())
+	tex := &scenemodel.Texture{Name: name + "_baseColor", Image: img, Sampler: render3d.SamplerLinearClamp()}
+	mat := scenemodel.Material{Name: name, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: tex, Roughness: 1, DoubleSided: true, AlphaMode: render3d.AlphaBlend}
+	// The decal shades as the face it lies on, so a patch of the face copied onto it matches the face around it.
+	if fm, ok := f.faceMaterial(); ok && fm.Shading == scenemodel.MaterialToon {
+		l := toonLookOfMaterial(fm)
+		l.Part, l.Outline = "face", nil
+		l.apply(&mat)
+	}
+	part := scenemodel.Part{Mesh: mesh, MeshID: meshID + 1, MaterialID: matID + 1, Skin: skin, Material: mat}
+	dd := &scenemodel.Drawable{Node: node, Object: body.Object, Parts: []scenemodel.Part{part}}
+	if head >= 0 {
+		dd.Skin = body.Skin
+	}
+	b.Drawables = append(b.Drawables, dd)
+	b.Meshes++
+	b.Materials++
+	return &dd.Parts[0], nil
+}
+
+// faceMaterial is the material of the surface between the eyes.
+func (f *paintedFace) faceMaterial() (scenemodel.Material, bool) {
+	at, ok := f.r.at(f.centerX, (f.eyes[0].cy+f.eyes[1].cy)/2)
+	if !ok || f.r.part[at] < 0 {
+		return scenemodel.Material{}, false
+	}
+	dp := f.mesh.parts[f.r.part[at]]
+	return dp.d.Parts[dp.pi].Material, true
+}
+
+// vrmExpressions are the decal states of the vrm preset's shapes.
+func vrmExpressions() map[string]decalState {
+	lids := func(l lidState) [2]lidState { return [2]lidState{l, l} }
+	blink := lidState{close: 1, lower: 1, at: 0.32, arc: -0.3}
+	return map[string]decalState{
+		"blink":      {lids: lids(blink)},
+		"blinkLeft":  {lids: [2]lidState{1: blink}},
+		"blinkRight": {lids: [2]lidState{0: blink}},
+		"happy":      {lids: lids(lidState{close: 1, lower: 1, at: 0.42, arc: 0.65}), mouth: mouthState{0.06, 0.5, 1, 0.45}, brows: [2]float64{0.15, 0.15}},
+		"angry":      {lids: lids(lidState{close: 0.3, lower: 0.25, at: 0.45, tilt: 0.8}), mouth: mouthState{0.02, 0.08, 0.8, -0.3}, brows: [2]float64{-0.45, 0.15}},
+		"sad":        {lids: lids(lidState{close: 0.25, at: 0.45, tilt: -0.7}), mouth: mouthState{0.02, 0.06, 0.8, -0.35}, brows: [2]float64{0.45, -0.15}},
+		"relaxed":    {lids: lids(lidState{close: 0.45, lower: 0.2, at: 0.35, arc: -0.2}), mouth: mouthState{0, 0, 1.05, 0.38}},
+		"surprised":  {iris: -0.15, brows: [2]float64{0.5, 0.5}, mouth: mouthState{0.3, 0.4, 0.5, 0}},
+		"aa":         {mouth: mouthState{0.35, 0.65, 1, 0}},
+		"ih":         {mouth: mouthState{0.12, 0.22, 1.1, 0}},
+		"ou":         {mouth: mouthState{0.22, 0.32, 0.55, 0}},
+		"ee":         {mouth: mouthState{0.15, 0.3, 1.15, 0.05}},
+		"oh":         {mouth: mouthState{0.3, 0.5, 0.75, 0}},
+		"lookUp":     {look: [2]float64{0, 0.22}},
+		"lookDown":   {look: [2]float64{0, -0.22}},
+		"lookLeft":   {look: [2]float64{0.25, 0}},
+		"lookRight":  {look: [2]float64{-0.25, 0}},
+	}
+}
+
+// vrmShapes adds the decal to b and returns the vrm preset's shapes on f, under VRMShapeNames: they move the decal alone, never the face.
+func (f *paintedFace) vrmShapes(b *scenemodel.Built) ([]ShapeDelta, error) {
+	d := f.newDecal()
+	part, err := f.addDecals(b, d)
+	if err != nil {
+		return nil, err
+	}
+	exprs := vrmExpressions()
+	rest := d.world(decalState{})
+	still := func([3]float64) [3]float64 { return [3]float64{} }
+	out := make([]ShapeDelta, len(VRMShapeNames))
+	for i, name := range VRMShapeNames {
+		moved := d.world(exprs[name])
+		delta := make([][3]float64, len(rest))
+		for v := range rest {
+			delta[v] = sub3(moved[v], rest[v])
+		}
+		out[i] = ShapeDelta{Name: name, Delta: still, Exact: map[*scenemodel.Part][][3]float64{part: delta}}
+	}
+	return out, nil
+}

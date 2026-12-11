@@ -81,9 +81,10 @@ func paintedHeadBuilt(t *testing.T) *scenemodel.Built {
 	}
 }
 
-// TestPaintedFaceShapes finds the painted eyes and mouth where the texture puts them, and adds VRM's expressions: blink closes lids, a decal folded away to nothing at rest, over both eyes and moves nothing of the head, the visemes open the mouth decal, and lookLeft moves the irises toward the character's left, +X.
+// TestPaintedFaceShapes finds the painted eyes and mouth where the texture puts them, and adds VRM's expressions on a decal over the face, which they move alone: at rest it shows the smile and the patches it draws the eyes and brows with, blink closes its lids, the visemes open its mouth, lookLeft moves the irises toward the character's left, +X, and the decal blends, shades as the toon face under it and carries that look into the .glb.
 func TestPaintedFaceShapes(t *testing.T) {
 	b := paintedHeadBuilt(t)
+	ToonLook{Toon: ToonBands{Bands: 2, Smoothness: 0.05, Threshold: 0.5}}.apply(&b.Drawables[0].Parts[0].Material)
 	reps, lm, err := AddFaceShapes(b, []string{"vrm"})
 	if err != nil {
 		t.Fatal(err)
@@ -109,44 +110,43 @@ func TestPaintedFaceShapes(t *testing.T) {
 	if len(b.Drawables) != 2 || b.Drawables[1].Node.Name != "FaceDecals" {
 		t.Fatalf("drawables %d, want the head and its FaceDecals", len(b.Drawables))
 	}
+	if names := b.Drawables[0].MorphTargetNames(); len(names) != 0 {
+		t.Errorf("the head has targets %v; the decal alone should move", names)
+	}
 	decal := &b.Drawables[1].Parts[0]
-	// At rest every lid row lies on the eye's edge: the decal draws nothing.
-	area := 0.0
 	ps := decal.Mesh.Positions
+	area := 0.0
 	for i := 0; i+2 < len(decal.Mesh.Indices); i += 3 {
 		a, bb, c := ps[decal.Mesh.Indices[i]], ps[decal.Mesh.Indices[i+1]], ps[decal.Mesh.Indices[i+2]]
 		area += float64(bb.Sub(a).Cross(c.Sub(a)).Len()) / 2
 	}
-	if area > 1e-9 {
-		t.Errorf("the decal covers %.3g m² at rest", area)
+	if area < 1e-4 {
+		t.Errorf("the decal covers %.3g m² at rest, want its eye, brow and mouth patches", area)
 	}
 	byName := map[string]AddedShape{}
 	for _, r := range reps {
 		byName[r.Name] = r
 	}
-	lid := (lidCols + 1) * (lidRows + 1)
-	if got := byName["blink"].Vertices; got != 4*lid-4*(lidCols+1) {
-		t.Errorf("blink moves %d vertices, want every lid vertex off the fixed edges, %d", got, 4*lid-4*(lidCols+1))
+	for _, name := range []string{"blink", "happy", "aa", "angry", "sad", "surprised", "lookUp", "lookDown"} {
+		if byName[name].Vertices == 0 {
+			t.Errorf("%s moves nothing", name)
+		}
 	}
-	if got := byName["aa"].Vertices; got == 0 {
-		t.Error("aa opens nothing")
-	}
-	names := b.Drawables[0].MorphTargetNames()
+	names := b.Drawables[1].MorphTargetNames()
 	if len(names) != len(VRMShapeNames) {
-		t.Fatalf("the head has targets %v", names)
+		t.Fatalf("the decal has targets %v", names)
 	}
 	weights := make([]float32, len(names))
-	weights[b.Drawables[0].MorphTargetIndex("lookLeft")] = 1
-	if err := b.Drawables[0].SetMorphWeights(weights); err != nil {
+	weights[b.Drawables[1].MorphTargetIndex("lookLeft")] = 1
+	if err := b.Drawables[1].SetMorphWeights(weights); err != nil {
 		t.Fatal(err)
 	}
-	posed, _ := b.Drawables[0].PosedMesh(0)
-	base := b.Drawables[0].Parts[0].Mesh.Positions
+	posed, _ := b.Drawables[1].PosedMesh(0)
 	right := 0
-	for v := range base {
-		if d := posed.Positions[v].Sub(base[v]); d.X > 1e-4 {
+	for v := range ps {
+		if d := posed.Positions[v].Sub(ps[v]); d.X > 1e-5 {
 			right++
-		} else if d.X < -1e-4 {
+		} else if d.X < -1e-5 {
 			t.Fatalf("lookLeft moves vertex %d toward -X", v)
 		}
 	}
@@ -154,11 +154,18 @@ func TestPaintedFaceShapes(t *testing.T) {
 		t.Error("lookLeft moves no iris")
 	}
 
-	// The decal draws from a base colour texture, which MToon reads, not from vertex colours, which it ignores, and the VRM gives it no outline.
-	if decal.Material.BaseColorTexture == nil || len(decal.Mesh.UVs) != len(ps) || len(decal.VertexColors) != 0 {
-		t.Errorf("decal texture %v, %d UVs for %d vertices, %d vertex colours", decal.Material.BaseColorTexture != nil, len(decal.Mesh.UVs), len(ps), len(decal.VertexColors))
+	// The decal draws from a base colour texture, which MToon reads, not from vertex colours, which it ignores; the texture is drawn finer than the head's own, at a resolution the face's size sets.
+	tex := decal.Material.BaseColorTexture
+	if tex == nil || len(decal.Mesh.UVs) != len(ps) || len(decal.VertexColors) != 0 {
+		t.Fatalf("decal texture %v, %d UVs for %d vertices, %d vertex colours", tex != nil, len(decal.Mesh.UVs), len(ps), len(decal.VertexColors))
 	}
-	glb, err := EncodeGLBFull(b, nil)
+	if h := tex.Image.Bounds().Dy(); h < 256 {
+		t.Errorf("decal texture %v, want one drawn at the face's resolution", tex.Image.Bounds())
+	}
+	if decal.Material.AlphaMode != render3d.AlphaBlend || decal.Material.Shading != scenemodel.MaterialToon || decal.Material.HasOutline() {
+		t.Errorf("decal material alpha %v, shading %v, outline %v; want it blended and toon shaded as the face, unoutlined", decal.Material.AlphaMode, decal.Material.Shading, decal.Material.HasOutline())
+	}
+	glb, err := EncodeGLBToon(b, nil, func() ([]byte, error) { return EncodeGLBFull(b, nil) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,37 +173,44 @@ func TestPaintedFaceShapes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// As from a loaded .glb, whose materials kiln vrm may not find by name.
-	if _, err := addMToon(doc, nil, DefaultMToonLook); err != nil {
-		t.Fatal(err)
-	}
-	var mats []struct {
-		Name string `json:"name"`
-		PBR  struct {
+	type material struct {
+		Name      string `json:"name"`
+		AlphaMode string `json:"alphaMode"`
+		PBR       struct {
 			BaseColorTexture *struct{} `json:"baseColorTexture"`
 		} `json:"pbrMetallicRoughness"`
+		Extras struct {
+			Toon *ToonLook `json:"kilnToon"`
+		} `json:"extras"`
 		Extensions struct {
-			MToon struct {
+			MToon *struct {
 				Mode string `json:"outlineWidthMode"`
 			} `json:"VRMC_materials_mtoon"`
 		} `json:"extensions"`
 	}
-	if err := json.Unmarshal(doc["materials"], &mats); err != nil {
+	decalMaterial := func(doc map[string]json.RawMessage) *material {
+		var mats []material
+		if err := json.Unmarshal(doc["materials"], &mats); err != nil {
+			t.Fatal(err)
+		}
+		for i := range mats {
+			if mats[i].Name == "FaceDecals" {
+				return &mats[i]
+			}
+		}
+		t.Fatal("no FaceDecals material in the file")
+		return nil
+	}
+	// The .glb carries the decal's alpha and toon look as the .vrm does.
+	if m := decalMaterial(doc); m.AlphaMode != "BLEND" || m.PBR.BaseColorTexture == nil || m.Extras.Toon == nil || m.Extras.Toon.Part != "face" || m.Extensions.MToon == nil {
+		t.Errorf("FaceDecals material in the .glb: alpha %q, texture %v, look %+v, MToon %v", m.AlphaMode, m.PBR.BaseColorTexture != nil, m.Extras.Toon, m.Extensions.MToon != nil)
+	}
+	// As from a loaded .glb, whose materials kiln vrm may not find by name, the VRM gives the decal no outline.
+	if _, err := addMToon(doc, nil, DefaultMToonLook); err != nil {
 		t.Fatal(err)
 	}
-	found := false
-	for _, m := range mats {
-		if m.Name == "FaceDecals" {
-			found = true
-			if m.PBR.BaseColorTexture == nil || m.Extensions.MToon.Mode != "none" {
-				t.Errorf("FaceDecals material: texture %v, outline %q", m.PBR.BaseColorTexture != nil, m.Extensions.MToon.Mode)
-			}
-		} else if m.Extensions.MToon.Mode != "worldCoordinates" {
-			t.Errorf("material %s outline %q", m.Name, m.Extensions.MToon.Mode)
-		}
-	}
-	if !found {
-		t.Error("no FaceDecals material in the file")
+	if m := decalMaterial(doc); m.AlphaMode != "BLEND" || m.Extensions.MToon == nil || m.Extensions.MToon.Mode != "none" {
+		t.Errorf("FaceDecals material in the .vrm: alpha %q, MToon %+v", m.AlphaMode, m.Extensions.MToon)
 	}
 }
 
@@ -207,11 +221,11 @@ func TestPaintedFaceDecalDepth(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, st := range map[string]decalState{
-		"blink": {lids: [2]lidState{{1, 0.3, -0.25}, {1, 0.3, -0.25}}},
-		"aa":    {mouth: mouthState{0.35, 0.65, 1.0, 0}},
+		"blink": vrmExpressions()["blink"],
+		"aa":    vrmExpressions()["aa"],
 	} {
 		worst := 0.0
-		for _, p := range f.decalWorld(st) {
+		for _, p := range f.newDecal().world(st) {
 			at, ok := f.r.at(p[0], p[1])
 			if !ok || !f.surface[at] {
 				continue
@@ -227,9 +241,12 @@ func TestPaintedFaceDecalDepth(t *testing.T) {
 // TestPaintedFaceNeedsSkin refuses a head with no skin-coloured front, such as an untextured grey model.
 func TestPaintedFaceNeedsSkin(t *testing.T) {
 	b := paintedHeadBuilt(t)
+	if !HasPaintedFace(b) {
+		t.Error("the painted head has no painted face")
+	}
 	b.Drawables[0].Parts[0].Material.BaseColorTexture = nil
 	b.Drawables[0].Parts[0].Material.BaseColor = math3d.Vec4{X: 0.5, Y: 0.5, Z: 0.5, W: 1}
-	if _, _, err := AddFaceShapes(b, []string{"vrm"}); err == nil {
+	if _, _, err := AddFaceShapes(b, []string{"vrm"}); err == nil || HasPaintedFace(b) {
 		t.Error("a grey head gave a painted face")
 	}
 }

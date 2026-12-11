@@ -100,6 +100,8 @@ type CharacterGame struct {
 	Export      []string  `yaml:"export"`
 	// Authors go into the .vrm's meta, which VRM requires to name at least one.
 	Authors []string `yaml:"authors"`
+	// ExpressionsDefaulted records that game.expressions was left out, so kiln character may add vrm when the model's face is painted in its texture.
+	ExpressionsDefaulted bool `yaml:"-"`
 }
 
 // Game defaults: a commercial anime hero's budget, a three-level LOD chain, a 2K atlas and every rig, face, clip and export kiln makes.
@@ -298,6 +300,7 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 	checkWords(bad, "game.chains", g.Chains, autorig.ChainKinds)
 	if g.Expressions == nil {
 		g.Expressions = slices.Clone(DefaultGameExpressions)
+		g.ExpressionsDefaulted = true
 	}
 	checkWords(bad, "game.expressions", g.Expressions, scene.FaceShapeSets)
 	if g.Look == "" {
@@ -441,7 +444,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterGame.project":     {Default: "true", Doc: "paint the views onto the model, replacing its generated colours"},
 			"CharacterGame.rig":         {Default: "true", Doc: "rig a humanoid; off for props and creatures, which then get no expressions, clips or VRM"},
 			"CharacterGame.chains":      {Type: words, Default: "[hair,skirt]", Doc: "secondary bone chains kiln rig adds; [] adds none"},
-			"CharacterGame.expressions": {Type: words, Default: "[visemes,arkit]", Doc: "face shape sets; [] adds none"},
+			"CharacterGame.expressions": {Type: words, Default: "[visemes,arkit]", Doc: "face shape sets, with vrm first when left out and the face is painted in the texture; [] adds none"},
 			"CharacterGame.look":        {Default: DefaultGameLook, Enum: GameLooks},
 			"CharacterGame.clips":       {Type: formspec.List(formspec.Enum(GameClips...)), Default: "[idle,walk,run,attack,jump]", Doc: "motions written into the rig; [] writes none"},
 			"CharacterGame.export":      {Type: formspec.List(formspec.Enum(GameExports...)), Default: "[glb,vrm,usd]", Doc: "deliverables in export/: glb with LODs, vrm, and usd, a glTF for Apple's USDZ converter"},

@@ -761,6 +761,12 @@ func TestCharacterSourceAndGame(t *testing.T) {
 	if g.Clips == nil || len(g.Clips) != 0 {
 		t.Errorf("clips: [] = %v, want none", g.Clips)
 	}
+	if !g.ExpressionsDefaulted {
+		t.Error("expressions left out are not marked as defaulted, so kiln character would not add vrm to a painted face")
+	}
+	if c, _ := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource: {mesh: mv.glb}\ngame: {expressions: [visemes, arkit]}\n")); c.Game.ExpressionsDefaulted {
+		t.Error("expressions given are marked as defaulted")
+	}
 	for _, tc := range []struct{ src, field string }{
 		{"version: 1\nname: A\nsource: {mesh: missing.glb}\n", "source.mesh"},
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {back: back.png}\n", "source.views"},

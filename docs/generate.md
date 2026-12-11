@@ -24,7 +24,7 @@ kiln character mira.character.yaml
 | texture | `<name>-textured.glb` | `kiln project -flatten -fill texture`: the front, back and side views, their painted shading flattened, over the generated colours, whose lighting the generator baked in; what no view sees keeps the model's own texture matched to the views |
 | toon | `<name>-toon.glb` | `kiln mesh -toon` when `game.look` is toon: face, skin, hair and cloth toon materials, as `VRMC_materials_mtoon` and in the materials' extras, that every later file carries |
 | rig | `<name>-rigged.glb` | `kiln rig -chains` with `game.chains`, whose springs it writes as `VRMC_springBone` |
-| expressions | `<name>-face.glb` | `kiln mesh -add-shapes` with `game.expressions`, failing when the shapes make the model too big for NSGo Game |
+| expressions | `<name>-face.glb` | `kiln mesh -add-shapes` with `game.expressions`, and `vrm` first when they are left out and the face is painted on the texture; failing when the shapes make the model too big for NSGo Game |
 | clips | `<name>-clips.glb` | `kiln clip` for each of `game.clips`, then every clip played through the springs with NSGo Game's spring simulation and their swing keyed, so a player without spring bones still shows hair and skirt move; a walk, run or idle is played a few cycles first so the swing loops |
 | export | `export/<name>.glb`, `.vrm`, `-usd.glb` | `kiln mesh -lods` with `game.lods`, the face shapes on the finest level only and every level keeping the springs; `kiln vrm` with `game.authors`, which a VRM's meta requires; one level for Apple's USDZ converter, checked for what it cannot carry. Each `.glb` is loaded back, and a LOD level far over its ratio is warned about |
 | scene | `<name>.scene.yaml` | `kiln import -look` with `game.look` |

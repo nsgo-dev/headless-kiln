@@ -129,7 +129,7 @@ func HasToonMaterials(doc *gltf.Document) bool {
 
 // ApplyModelToon gives the parts of every model object that names no material file the ToonLook their glTF material's extras carry, and returns how many parts took one. A material file, laid over the model or replacing its materials, is the scene's own choice and wins.
 //
-// NSGo Game's own glTF loader reads neither these extras nor VRMC_materials_mtoon yet, so a game loading the file draws one look per object; until it does, the looks hold inside Kiln and in MToon renderers.
+// NSGo Game's own glTF loader reads neither these extras nor VRMC_materials_mtoon yet (https://github.com/nsgo-dev/nsgo-game/issues/3904), so a game loading the file draws one look per object; until it does, the looks hold inside Kiln and in MToon renderers.
 func ApplyModelToon(b *scenemodel.Built, doc *sceneformat.SceneDoc) int {
 	withMaterial := map[string]bool{}
 	modelNode := map[string]string{}
@@ -223,11 +223,40 @@ func partToonLooks(b *scenemodel.Built, extra map[uint32]ToonLook) map[uint32]to
 				p := &d.Parts[pi]
 				if l, ok := extra[p.MaterialID]; ok && drawsLook(p.Material, l) {
 					out[p.MaterialID] = toonMaterial{look: l, name: p.Material.Name}
+					continue
+				}
+				// The face decals the vrm preset adds carry the look of the face they lie on, which no glTF material of the model holds yet.
+				if _, done := out[p.MaterialID]; !done && strings.HasPrefix(p.Material.Name, faceDecalsName) && p.Material.Shading == scenemodel.MaterialToon {
+					l := toonLookOfMaterial(p.Material)
+					l.Part = "face"
+					if drawsLook(p.Material, l) {
+						out[p.MaterialID] = toonMaterial{look: l, name: p.Material.Name}
+					}
 				}
 			}
 		}
 	}
 	return out
+}
+
+// toonLookOfMaterial is the ToonLook m shades with, its outline included.
+func toonLookOfMaterial(m scenemodel.Material) ToonLook {
+	l := ToonLook{Toon: ToonBands{Bands: m.Toon.Bands, Smoothness: m.Toon.Smoothness, Rim: m.Toon.Rim}}
+	if m.Toon.Threshold != nil {
+		l.Toon.Threshold = *m.Toon.Threshold
+	}
+	if sc := m.Toon.ShadowColor; sc != (math3d.Vec3{}) {
+		l.Toon.ShadowColor = srgbHex(sc.X, sc.Y, sc.Z)
+	}
+	if m.HasOutline() && m.OutlineScreen {
+		l.Outline = &ToonOutline{Color: srgbHex(m.OutlineColor.X, m.OutlineColor.Y, m.OutlineColor.Z), Width: m.OutlineWidth}
+	}
+	return l
+}
+
+// srgbHex writes a linear colour as sRGB "#rrggbb".
+func srgbHex(r, g, b float32) string {
+	return fmt.Sprintf("#%02x%02x%02x", unit8(linearToSRGB(float64(r))), unit8(linearToSRGB(float64(g))), unit8(linearToSRGB(float64(b))))
 }
 
 // drawsLook reports whether m shades as l gives a material to.
