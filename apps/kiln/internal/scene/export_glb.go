@@ -65,7 +65,7 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 	return buf.Bytes(), report, nil
 }
 
-// GLBMaterialDrops lists, as scenemodel.ExportSkipped entries, the material settings both renderers draw that scenemodel.ExportGLB does not write: clearcoat, which NSGo Game reads from KHR_materials_clearcoat but does not export and does not report as skipped. One entry per visible object, in Built order, with the object's id as Target.
+// GLBMaterialDrops lists, as scenemodel.ExportSkipped entries, the material settings both renderers draw that scenemodel.ExportGLB does not write: clearcoat, which NSGo Game reads from KHR_materials_clearcoat but does not export and does not report as skipped (https://github.com/nsgo-dev/nsgo-game/issues/3902). One entry per visible object, in Built order, with the object's id as Target.
 func GLBMaterialDrops(b *scenemodel.Built) []scenemodel.ExportSkipped {
 	if b == nil {
 		return nil
