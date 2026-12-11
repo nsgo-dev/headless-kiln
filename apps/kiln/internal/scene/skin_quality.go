@@ -19,8 +19,8 @@ const (
 	bleedShare  = 0.005
 )
 
-// sideBySideChildren is how many like-named chains a joint needs for them to count as a ring (see sideBySide).
-const sideBySideChildren = 5
+// sideBySideSpan is the widest angle about their parent two neighbouring chains of a ring may be apart and still share the cloth between them (see sideBySide): halfway between the 90 degrees kiln rig's chains blend across, one sector left out between them, and the 135 degrees of two left out, which they do not, since a fitted chain hangs some degrees off its sector's angle.
+const sideBySideSpan = 5 * math.Pi / 8
 
 // jointOutsideShare is how far outside the mesh, as a share of its largest extent, a weighted joint may sit before skin-joint-outside reports it, so a joint placed on the surface of a thin part is not.
 const jointOutsideShare = 0.02
@@ -103,7 +103,7 @@ func jointHops(joints []SkinJoint, a, b int) int {
 	return depthA + hops
 }
 
-// sideBySide reports whether joints a and b are the same link of two of a ring of chains hanging from one joint, as neighbouring skirt or hair chains are: the chains' roots, the children of their nearest common ancestor the two descend from, have names that differ only in their digits, as Skirt0_0 and Skirt1_0 do, and so do at least sideBySideChildren of that ancestor's children; a and b are as many bones below it give or take one; and they are nearer each other at rest than the farther of them is to it. Cloth between two such chains is meant to blend them, whereas two hands or two feet hang from differently named limbs, however many chains hang beside them.
+// sideBySide reports whether joints a and b are the same link of two neighbouring chains of a ring hanging from one joint, as kiln rig's skirt and hair chains are: the chains' roots, the children of their nearest common ancestor the two descend from, have names that differ only in their digits, as Skirt0_0 and Skirt1_0 do; a and b are as many bones below it give or take one; and, by angle about the vertical through the ancestor, the two chains are at most sideBySideSpan apart with no other like-named chain under it between them. Cloth between two such chains is meant to blend them, even across a sector the ring leaves out, whereas two hands or two feet hang from differently named limbs, and chains across the ring from each other share nothing.
 func sideBySide(joints []SkinJoint, a, b int) bool {
 	// below maps each ancestor of a to its depth above a and the child of it a descends from.
 	type step struct{ depth, child int }
@@ -123,24 +123,55 @@ func sideBySide(joints []SkinJoint, a, b int) bool {
 			if chainName(joints[prev].Name) != ring {
 				return false
 			}
-			like := 0
-			for _, c := range joints {
-				if c.Parent == j && chainName(c.Name) == ring {
-					like++
+			// The angle of each like-named chain under j is that of the sum of its joints' offsets from j across the ground, which weighs most the links hanging farthest out, whose angle is the surest.
+			o := joints[j].RestPos
+			sum := map[int][2]float64{}
+			for k := range joints {
+				top, hops := k, 0
+				for top >= 0 && top < len(joints) && joints[top].Parent != j && hops <= len(joints) {
+					top, hops = joints[top].Parent, hops+1
 				}
+				if top < 0 || top >= len(joints) || joints[top].Parent != j || chainName(joints[top].Name) != ring {
+					continue
+				}
+				p := joints[k].RestPos
+				d := sum[top]
+				sum[top] = [2]float64{d[0] + p[0] - o[0], d[1] + p[2] - o[2]}
 			}
-			if like < sideBySideChildren {
+			angle := func(c int) (float64, bool) {
+				d := sum[c]
+				return math.Atan2(d[0], d[1]), math.Hypot(d[0], d[1]) > 1e-6
+			}
+			ra, okA := angle(sa.child)
+			rb, okB := angle(prev)
+			if !okA || !okB {
 				return false
 			}
-			dist := func(x, y int) float64 {
-				p, q := joints[x].RestPos, joints[y].RestPos
-				return math.Sqrt(float64((p[0]-q[0])*(p[0]-q[0]) + (p[1]-q[1])*(p[1]-q[1]) + (p[2]-q[2])*(p[2]-q[2])))
+			span := angleBetween(ra, rb)
+			if span > sideBySideSpan {
+				return false
 			}
-			return dist(a, b) < math.Max(dist(a, j), dist(b, j))
+			for c := range sum {
+				if c == sa.child || c == prev {
+					continue
+				}
+				if rc, ok := angle(c); ok {
+					if da, db := angleBetween(rc, ra), angleBetween(rc, rb); da > 1e-9 && db > 1e-9 && da+db <= span+1e-9 {
+						return false
+					}
+				}
+			}
+			return true
 		}
 		n, prev = n+1, j
 	}
 	return false
+}
+
+// angleBetween is the unsigned difference of two angles, in [0, π].
+func angleBetween(a, b float64) float64 {
+	d := math.Mod(math.Abs(a-b), 2*math.Pi)
+	return math.Min(d, 2*math.Pi-d)
 }
 
 // chainName is a joint's name without its digits, which numbered chains of a ring share.
@@ -155,6 +186,7 @@ func chainName(name string) string {
 
 func (in *inspector) weightBleed(r *skinRec, info SkinInfo, field string, s skinSurface) {
 	hops := map[[2]uint16]int{}
+	side := map[[2]uint16]bool{}
 	pairs := map[[2]uint16]int{}
 	bled := 0
 	for v := range s.pos {
@@ -171,8 +203,9 @@ func (in *inspector) weightBleed(r *skinRec, info SkinInfo, field string, s skin
 				if !ok {
 					h = jointHops(info.Joints, int(key[0]), int(key[1]))
 					hops[key] = h
+					side[key] = h >= bleedHops && sideBySide(info.Joints, int(key[0]), int(key[1]))
 				}
-				if h >= bleedHops && !sideBySide(info.Joints, int(key[0]), int(key[1])) {
+				if h >= bleedHops && !side[key] {
 					pairs[key]++
 					far = true
 				}

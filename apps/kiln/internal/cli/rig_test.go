@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -484,7 +485,7 @@ func TestRigDiagnostics(t *testing.T) {
 	}
 }
 
-// TestRigGoblin sculpts the goblin example's body, writes it as an unskinned OBJ and rigs it: every landmark is detected, the joints land within a few centimetres of the bones the sculpt places by hand, and the face, from the chin that hangs over its short neck to the brow, weighs at least 90% on Head, so the whole face turns with the head.
+// TestRigGoblin sculpts the goblin example's body, writes it as an unskinned OBJ and rigs it: every landmark is detected, the joints land within a few centimetres of the bones the sculpt places by hand, and the face, from the chin that hangs over its short neck to the brow, weighs at least 90% on Head, so the whole face turns with the head; and -chains hair adds no chains to its bald head.
 func TestRigGoblin(t *testing.T) {
 	if testing.Short() {
 		t.Skip("sculpts the goblin")
@@ -556,6 +557,11 @@ func TestRigGoblin(t *testing.T) {
 	if face < 20 {
 		t.Errorf("sampled %d face vertices", face)
 	}
+
+	// The goblin is bald: its big ears and the jowls under its chin, outside the skull's core, are not hair.
+	if _, cr := rigModel(t, dir, obj, "-chains", "hair"); len(cr.Chains) != 0 {
+		t.Errorf("-chains hair on the bald goblin fits %+v", cr.Chains)
+	}
 }
 
 // TestQuadrupedBonesProfile checks that the quadruped template's bones are NSGo Game's quadruped profile: GuessProfileBoneMap maps every role to the bone of its name, with the same parent, and the tail bones, in order, to the Tail chain.
@@ -616,7 +622,7 @@ func TestRigQuadruped(t *testing.T) {
 	}
 }
 
-// TestRigChains rigs the clothed humanoid with -chains hair,skirt: the report lists eight skirt chains and five hair chains of three joints each, kiln check finds nothing wrong with the skin, though neighbouring skirt chains share the cloth between them, and still reports two feet made to share vertices; spring tracks swing a skirt chain and a hair chain from their roots to their tips; and a model with a node named like a chain joint is refused with -chains but rigs without.
+// TestRigChains rigs the clothed humanoid with -chains hair,skirt: the report lists eight skirt chains and five hair chains of three joints each, kiln check finds nothing wrong with the skin, though neighbouring skirt chains share the cloth between them, and still reports two feet made to share vertices; spring tracks swing a skirt chain and a hair chain from their roots to their tips; a model with a node named like a chain joint is refused with -chains but rigs without; and neither a skirt missing chains beside the hands nor hair cut away at the sides makes the chains either side of a gap count as bleeding into each other.
 func TestRigChains(t *testing.T) {
 	dir := t.TempDir()
 	clothed := filepath.Join("..", "autorig", "testdata", "clothed.obj")
@@ -710,4 +716,37 @@ func TestRigChains(t *testing.T) {
 		t.Errorf("rig -chains skirt with a node named Skirt0_0: exit %d, diagnostics %+v", code, refused.Diagnostics)
 	}
 	rigModel(t, dir, clash)
+
+	// noBleed rigs path with -chains kinds, wants a chain short of the full ring of kind, and wants neither kiln rig nor kiln check to report skin-weight-bleed most often between two chain joints. The layered humanoid's petticoat resting on the thighs still blends a leg with a skirt chain's middle, which is reported.
+	chainPair := regexp.MustCompile(`most often (?:m/)?(?:Skirt|Hair)\d+_\d and (?:m/)?(?:Skirt|Hair)\d+_\d \(`)
+	noBleed := func(path, kinds, kind string, full int) {
+		t.Helper()
+		out, rr := rigModel(t, dir, path, "-chains", kinds)
+		n := 0
+		for _, c := range rr.Chains {
+			if c.Kind == kind {
+				n++
+			}
+		}
+		if n < 2 || n >= full {
+			t.Errorf("%s: %d %s chains, want a ring with a gap", filepath.Base(path), n, kind)
+		}
+		for _, d := range append(rr.Diagnostics, checkInScene(t, out)...) {
+			if d.Code == diag.CodeSkinWeightBleed && chainPair.MatchString(d.Message) {
+				t.Errorf("%s: %+v", filepath.Base(path), d)
+			}
+		}
+	}
+	noBleed(filepath.Join("..", "autorig", "testdata", "layered.obj"), "skirt", "skirt", 8)
+	src, err := os.ReadFile(filepath.Join("..", "autorig", "testdata", "clothed.sculpt.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The clothed humanoid with its side hair cut away, mirrored to both sides, so only the hair at the back hangs.
+	backYAML := writeTestFile(t, filepath.Join(dir, "backhair.sculpt.yaml"), string(src)+"  - {group: hair, op: subtract, shape: box, pos: [0.2, 1.3, 0], size: [0.26, 0.6, 0.4]}\n")
+	back := filepath.Join(dir, "backhair.obj")
+	if code, st, stderr := runCapture(t, "sculpt", backYAML, "-target-tris", "5000", "-color-texture", "off", "-ao-map", "off", "-orm-map", "off", "-normal-map", "off", "-o", back, "-json"); code != ExitOK {
+		t.Fatalf("sculpt: exit %d\n%s\n%s", code, st, stderr)
+	}
+	noBleed(back, "hair", "hair", 5)
 }

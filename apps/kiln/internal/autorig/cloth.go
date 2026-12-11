@@ -285,7 +285,10 @@ func (c *clothing) fitSkirtChains(f *fitter) {
 	}
 }
 
-// fitHair marks the hair and fits a chain to each of the sectors from the left side through the back to the right side whose hair hangs below the head's pivot: root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends.
+// hairHang is how far below the head's pivot a sector's hair must reach for fitHair to give it a chain, as a share of the pivot's depth under the top of the head, so ears, jowls and other parts sticking out of the head beside the skull's core, which reach at most a little below the pivot, take none.
+const hairHang = 0.25
+
+// fitHair marks the hair and fits a chain to each of the sectors from the left side through the back to the right side whose hair hangs well below the head's pivot (see hairHang): root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends.
 func (c *clothing) fitHair(f *fitter, region []int8) {
 	g := f.g
 	head := make([]bool, len(f.body))
@@ -304,7 +307,9 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 	}
 	pivot := f.lm["head"].Pos
 	c.hairAxis = [2]float64{pivot[0], pivot[2]}
-	rootY := pivot[1] + 0.5*(f.lm["headTop"].Pos[1]-pivot[1])
+	headLen := f.lm["headTop"].Pos[1] - pivot[1]
+	rootY := pivot[1] + 0.5*headLen
+	hangY := pivot[1] - math.Max(2*g.h, hairHang*headLen)
 	half := math.Pi / 8
 	for i, a := range hairAngles {
 		lowY, n := math.Inf(1), 0
@@ -314,7 +319,7 @@ func (c *clothing) fitHair(f *fitter, region []int8) {
 				n++
 			}
 		}
-		if n < 20 || !(lowY < pivot[1]-2*g.h) {
+		if n < 20 || !(lowY < hangY) {
 			continue
 		}
 		var pts [3][3]float64
