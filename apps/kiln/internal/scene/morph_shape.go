@@ -94,39 +94,51 @@ func AddMorphShape(b, shape *scenemodel.Built, name string) (AddedShape, error) 
 		if !moved {
 			continue
 		}
-		if slices.Contains(d.MorphTargetNames(), name) {
-			return rep, fmt.Errorf("%s already has a morph target named %q", d.Object, name)
-		}
-		var existing *morphCapture
-		if len(d.MorphTargetNames()) > 0 {
-			if existing = captureMorphs(d); existing == nil {
-				return rep, fmt.Errorf("%s has morph targets that no longer fit its vertices", d.Object)
-			}
-		}
 		// pts holds every part of a visible drawable.
-		targets := make([]scenemodel.MorphTarget, len(d.Parts))
+		targets := make([][]scenemodel.MorphTarget, len(d.Parts))
 		for _, pt := range pts {
-			targets[pt.pi] = pt.t
+			targets[pt.pi] = []scenemodel.MorphTarget{pt.t}
 		}
-		var weights []float32
-		if existing != nil {
-			weights = existing.weights
-		}
-		weights = append(weights, 0)
-		for pi := range d.Parts {
-			var all []scenemodel.MorphTarget
-			if existing != nil {
-				all = append(all, existing.parts[pi].targets...)
-			}
-			if err := d.SetMorphTargets(pi, append(all, targets[pi])); err != nil {
-				return rep, err
-			}
-		}
-		if err := d.SetMorphWeights(weights); err != nil {
+		if err := appendMorphTargets(d, targets); err != nil {
 			return rep, err
 		}
 	}
 	return rep, nil
+}
+
+// appendMorphTargets adds to every part of d the targets of added at that index, every part the same names in the same order, after the targets d already has, at weight 0.
+func appendMorphTargets(d *scenemodel.Drawable, added [][]scenemodel.MorphTarget) error {
+	existingNames := d.MorphTargetNames()
+	if len(added) > 0 {
+		for _, t := range added[0] {
+			if slices.Contains(existingNames, t.Name) {
+				return fmt.Errorf("%s already has a morph target named %q", d.Object, t.Name)
+			}
+		}
+	}
+	var existing *morphCapture
+	if len(existingNames) > 0 {
+		if existing = captureMorphs(d); existing == nil {
+			return fmt.Errorf("%s has morph targets that no longer fit its vertices", d.Object)
+		}
+	}
+	var weights []float32
+	if existing != nil {
+		weights = existing.weights
+	}
+	if len(added) > 0 {
+		weights = append(weights, make([]float32, len(added[0]))...)
+	}
+	for pi := range d.Parts {
+		var all []scenemodel.MorphTarget
+		if existing != nil {
+			all = append(all, existing.parts[pi].targets...)
+		}
+		if err := d.SetMorphTargets(pi, append(all, added[pi]...)); err != nil {
+			return err
+		}
+	}
+	return d.SetMorphWeights(weights)
 }
 
 type drawablePart struct {

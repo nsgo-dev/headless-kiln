@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // TestMeshDecimateKeepsMorphTargets checks that kiln mesh -decimate and every level of -lods keep a sculpt's shapes as morph targets, and that a decimated vertex moved by its target lands on the shape's surface as the full mesh draws it.
@@ -223,5 +224,87 @@ func TestMeshAddShape(t *testing.T) {
 		if code != tc.code || !strings.Contains(stdout+stderr, tc.want) {
 			t.Errorf("%s: exit %d, stdout=%s stderr=%s; want exit %d mentioning %q", tc.name, code, stdout, stderr, tc.code, tc.want)
 		}
+	}
+}
+
+const presetHeadSculpt = `version: 1
+name: head
+resolution: 48
+smoothness: 0.012
+color: '#d9b89c'
+mirror: x
+primitives:
+  - {name: skull, shape: ellipsoid, pos: [0, 1.62, 0], radii: [0.075, 0.105, 0.095]}
+  - {name: jaw, shape: ellipsoid, pos: [0, 1.54, 0.025], radii: [0.062, 0.06, 0.07]}
+  - {name: nose, shape: ellipsoid, pos: [0, 1.595, 0.098], radii: [0.012, 0.025, 0.018]}
+  - {name: eye, shape: sphere, pos: [0.032, 1.63, 0.075], radius: 0.014, color: '#f4f4f0'}
+  - {name: neck, shape: capsule, a: [0, 1.38, -0.01], b: [0, 1.52, -0.01], radius: 0.05}
+  - {name: shoulders, shape: ellipsoid, pos: [0, 1.36, -0.01], radii: [0.2, 0.05, 0.1]}
+`
+
+// TestMeshAddShapePresets checks that kiln mesh -add-shapes writes the viseme and ARKit sets on a sculpted head, through decimation, and in an assembly part's shapes.
+func TestMeshAddShapePresets(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "head.sculpt.yaml")
+	writeFile(t, in, presetHeadSculpt)
+	head := filepath.Join(dir, "head.glb")
+	if code, stdout, stderr := runCapture(t, "sculpt", in, "-o", head); code != ExitOK {
+		t.Fatalf("kiln sculpt: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	out := filepath.Join(dir, "shapes.glb")
+	code, stdout, stderr := runCapture(t, "mesh", head, "-add-shapes", "visemes,arkit", "-decimate", "0.5", "-o", out, "-json")
+	if code != ExitOK {
+		t.Fatalf("kiln mesh -add-shapes: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	var mr meshResult
+	decodeOne(t, stdout, &mr)
+	if mr.Face == nil || mr.Face.Front != "+z" || !slices.Contains(mr.Face.Measured, "nose") || !slices.Contains(mr.Face.Measured, "neck") {
+		t.Fatalf("face %+v: want +z with a measured nose and neck", mr.Face)
+	}
+	if math.Abs(mr.Face.Nose-1.59) > 0.02 || mr.Face.Chin < 1.44 || mr.Face.Chin > 1.52 {
+		t.Errorf("face %+v: nose or chin far from the sculpt's", mr.Face)
+	}
+	if len(mr.Shapes) != 67 {
+		t.Fatalf("%d shapes reported, want 67", len(mr.Shapes))
+	}
+	names := loadGLBDoc(t, out).Meshes[0].TargetNames()
+	if len(names) != 67 || names[0] != "viseme_sil" || names[15] != "eyeBlinkLeft" || names[66] != "tongueOut" {
+		t.Fatalf("targets %v", names)
+	}
+
+	for _, c := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"unknown set", []string{head, "-add-shapes", "faces", "-o", filepath.Join(dir, "x.glb")}, `unknown shape preset "faces"`},
+		{"obj output", []string{head, "-add-shapes", "arkit", "-o", filepath.Join(dir, "x.obj")}, "needs a .glb output"},
+	} {
+		code, _, stderr := runCapture(t, append([]string{"mesh"}, c.args...)...)
+		if code != ExitUsage || !strings.Contains(stderr, c.want) {
+			t.Errorf("%s: exit %d, stderr %q, want usage error with %q", c.name, code, stderr, c.want)
+		}
+	}
+
+	asm := filepath.Join(dir, "face.assembly.yaml")
+	writeFile(t, asm, `version: 1
+name: face
+parts:
+  - id: head
+    model: head.glb
+    pos: [0.5, 0, 0]
+    shapes:
+      - preset: visemes
+      - name: cheekBulge
+        regions:
+          - {center: [0.05, 1.57, 0.07], radius: 0.03, move: [0.006, 0, 0.004]}
+`)
+	glb := filepath.Join(dir, "face.glb")
+	if code, stdout, stderr := runCapture(t, "assemble", asm, "-o", glb); code != ExitOK {
+		t.Fatalf("kiln assemble: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	got := loadGLBDoc(t, glb).Meshes[0].TargetNames()
+	if want := append(slices.Clone(scene.VisemeShapeNames), "cheekBulge"); !slices.Equal(got, want) {
+		t.Fatalf("assembly targets %v, want %v", got, want)
 	}
 }
