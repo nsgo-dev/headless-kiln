@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"image"
 	"image/color"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -73,6 +77,88 @@ func TestProjectFromReference(t *testing.T) {
 	check("-view -mirror", doc, 3)
 	if doc.Views[2].View != "left" {
 		t.Errorf("-mirror added %s, want left", doc.Views[2].View)
+	}
+
+	// -mirror over a reference's right view places the flipped left view at the reference's scale.
+	code, doc, stderr = runProject(t, ball, ref, "-mirror", "-register", "translate", "-size", "128", "-o", filepath.Join(dir, "out", "mirror.glb"))
+	if code != ExitOK {
+		t.Fatalf("project reference -mirror exit %d: %s", code, stderr)
+	}
+	check("reference -mirror", doc, 4)
+	if l, r := doc.Views[3], doc.Views[1]; l.View != "left" || l.IoUBefore < 0.9 || l.Scale != 1 || l.Rotation != 0 {
+		t.Errorf("-mirror left %+v, right %+v", l, r)
+	}
+
+	// A colour image that cannot be read, or is not the size of the view's rectangle, is an error at its field.
+	small := filepath.Join(dir, "small.png")
+	if err := writePNGFile(small, image.NewNRGBA(image.Rect(0, 0, 3, 3))); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, color, want string }{{"missing", "missing.png", "cannot read"}, {"size", small, "3x3"}} {
+		bad := filepath.Join(refDir, "bad-"+c.name+".reference.yaml")
+		writeTestFile(t, bad, strings.Replace(string(data), "ball-front-color.png", filepath.ToSlash(c.color), 1))
+		code, doc, _ := runProject(t, ball, bad, "-size", "128", "-o", filepath.Join(dir, "out", c.name+".glb"))
+		ds := doc.result.Diagnostics
+		if code == ExitOK || len(ds) == 0 || ds[0].Code != diag.CodeReferenceInvalid || ds[0].Field != "views[0].color" || !strings.Contains(ds[0].Message, c.want) {
+			t.Errorf("%s colour image: exit %d, %+v", c.name, code, ds)
+		}
+	}
+}
+
+// TestProjectMirroredViews flips a reference view placed by its anchor: the image, mask and anchor pixel turn left to right, the anchor point stays, and a side that has its own view is not replaced.
+func TestProjectMirroredViews(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 4, 2))
+	img.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	mask := []bool{true, false, false, false, false, false, false, false}
+	right := scene.ProjectView{View: scene.ViewRight, Image: img, Mask: mask, MetresPerPixel: 0.01, AnchorPixel: [2]float64{1, 2}, AnchorPoint: math3d.Vec3{X: 0.1, Z: 0.2}}
+	out := mirroredViews([]scene.ProjectView{right})
+	if len(out) != 1 {
+		t.Fatalf("%d views", len(out))
+	}
+	m := out[0]
+	if m.View != scene.ViewLeft || m.AnchorPixel != [2]float64{3, 2} || m.AnchorPoint != right.AnchorPoint || !m.Mask[3] || m.Mask[0] || m.Image.NRGBAAt(3, 0).R != 255 {
+		t.Errorf("mirrored %+v", m)
+	}
+	if out := mirroredViews([]scene.ProjectView{right, {View: scene.ViewLeft, Image: img, Mask: mask}}); len(out) != 0 {
+		t.Errorf("-mirror replaced a left view of its own: %+v", out)
+	}
+}
+
+// TestProjectAssembly paints an assembly whose sculpt part has normal detail: the part keeps its baked normal map, carried into the projection's atlas, and nothing warns that the detail went unbaked.
+func TestProjectAssembly(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "blob.sculpt.yaml"), pbrSculptYAML)
+	asm := writeTestFile(t, filepath.Join(dir, "blob.assembly.yaml"), "version: 1\nname: blob\nparts:\n  - id: body\n    sculpt: blob.sculpt.yaml\n")
+	front := filepath.Join(dir, "front.png")
+	img := image.NewNRGBA(image.Rect(0, 0, 120, 80))
+	for y := 10; y < 70; y++ {
+		for x := 10; x < 110; x++ {
+			img.SetNRGBA(x, y, color.NRGBA{R: 200, G: 60, B: 40, A: 255})
+		}
+	}
+	if err := writePNGFile(front, img); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "out", "blob.glb")
+	code, doc, stderr := runProject(t, asm, "-view", "front="+front, "-size", "256", "-o", out)
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s %+v", code, stderr, doc.result.Diagnostics)
+	}
+	for _, d := range doc.result.Diagnostics {
+		if d.Code == diag.CodeSculptDetailUnbaked || d.Code == diag.CodeBakeInputIgnored {
+			t.Errorf("%s: %s", d.Code, d.Message)
+		}
+	}
+	sc, ds, _, err := loadBakeInput(out)
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatal(err, ds)
+	}
+	for _, d := range sc.Built.Drawables {
+		for _, p := range d.Parts {
+			if p.Material.NormalTexture == nil || p.Material.BaseColorTexture == nil {
+				t.Errorf("%s: normal map %v, base colour %v", d.Object, p.Material.NormalTexture != nil, p.Material.BaseColorTexture != nil)
+			}
+		}
 	}
 }
 
