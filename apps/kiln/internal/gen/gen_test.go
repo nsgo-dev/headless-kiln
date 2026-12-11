@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -573,5 +575,111 @@ func TestRedaction(t *testing.T) {
 	}
 	if NormalizeBase(" https://a.example/v1/ ") != "https://a.example" {
 		t.Error("NormalizeBase")
+	}
+}
+
+func TestAsPNG(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, img, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := asPNG("front.png", jpg.Bytes())
+	if err != nil || imageExt(got) != ".png" {
+		t.Fatalf("asPNG(jpeg) = %s, %v", imageExt(got), err)
+	}
+	if _, err := png.Decode(bytes.NewReader(got)); err != nil {
+		t.Error(err)
+	}
+	if got, _ := asPNG("front.jpg", jpg.Bytes()); !bytes.Equal(got, jpg.Bytes()) {
+		t.Error("asPNG re-encoded an image whose output is not a .png")
+	}
+	if _, err := asPNG("front.png", []byte("\xff\xd8not a jpeg")); err == nil {
+		t.Error("asPNG accepted a broken image")
+	}
+}
+
+func TestTurnaroundFrontIsStoredAsPNG(t *testing.T) {
+	other := tinyPNG(t, color.RGBA{0, 100, 0, 255})
+	var sent [][]byte
+	var types []string
+	f := newFake(t, func(w http.ResponseWriter, r *http.Request, body []byte) {
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			t.Fatal(err)
+		}
+		fh := r.MultipartForm.File["image"][0]
+		ff, _ := fh.Open()
+		data, _ := io.ReadAll(ff)
+		sent, types = append(sent, data), append(types, fh.Header.Get("Content-Type"))
+		b64Response(w, other)
+	})
+	r := runner(t, f.srv.URL, nil)
+	src := t.TempDir()
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 4, 4)), nil); err != nil {
+		t.Fatal(err)
+	}
+	frontFile := filepath.Join(src, "front.jpg")
+	if err := os.WriteFile(frontFile, jpg.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	// A sidecar left by an earlier generated front must not describe the copied one.
+	if err := os.WriteFile(filepath.Join(dir, "front.png"+ProvenanceSuffix), []byte("provider: openai\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr := &Turnaround{Subject: "Mira", Views: []string{"back"}, Model: "gpt-image-2", Size: "1024x1536", Front: frontFile}
+	outs, err := r.Turnaround(context.Background(), tr, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := os.ReadFile(filepath.Join(dir, "front.png"))
+	if err != nil || imageExt(stored) != ".png" || outs[0].SHA256 != SHA256Hex(stored) {
+		t.Fatalf("front.png is %s (%v), sha %s", imageExt(stored), err, outs[0].SHA256)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "front.png"+ProvenanceSuffix)); err == nil {
+		t.Error("the stale front sidecar is kept")
+	}
+	if len(sent) != 1 || !bytes.Equal(sent[0], stored) || types[0] != "image/png" {
+		t.Errorf("the edit sent %d images of type %v, not the stored PNG", len(sent), types)
+	}
+}
+
+func TestUploaderQuotesTheFile(t *testing.T) {
+	var got string
+	u := &Uploader{Template: "up {file} --public", Run: func(_ context.Context, line string) ([]byte, error) {
+		got = line
+		return []byte("progress\nhttps://host.example/a.png\n"), nil
+	}}
+	file := filepath.Join("views", "it's back.png")
+	url, err := u.Upload(context.Background(), file)
+	if err != nil || url != "https://host.example/a.png" {
+		t.Fatalf("Upload = %q, %v", url, err)
+	}
+	want := "up '" + strings.ReplaceAll(file, "'", `'\''`) + "' --public"
+	if runtime.GOOS == "windows" {
+		want = `up "` + file + `" --public`
+	}
+	if got != want {
+		t.Errorf("command line = %s, want %s", got, want)
+	}
+	if _, err := (&Uploader{Template: "up"}).Upload(context.Background(), file); err == nil {
+		t.Error("a template without {file} is accepted")
+	}
+}
+
+func TestDryRunReadsNoKey(t *testing.T) {
+	r := runner(t, "http://127.0.0.1:1", nil)
+	r.DryRun = true
+	o, _ := r.OpenAI(true)
+	h, _ := r.Hunyuan(true)
+	req := &ImageRequest{Model: "gpt-image-2", Prompt: "x"}
+	if o.Key != "" || h.Key != "" || o.Preview(req).Authorization != KeyNotRead {
+		t.Errorf("a dry run read the key: %q %q %q", o.Key, h.Key, o.Preview(req).Authorization)
+	}
+	r.DryRun = false
+	if o, _ := r.OpenAI(true); o.Key != testKey || r.ImageRequestKey(req) != ImageKey(o.Endpoint(req), req) {
+		t.Error("ImageRequestKey differs from the key Image uses")
 	}
 }
