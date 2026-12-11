@@ -189,6 +189,7 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		}
 	}
 	mode := opts.UV
+	var maps *projectMaps
 	if mode == ProjectUVAuto {
 		mode = ProjectUVKeep
 		if why := projectUVsUnusable(parts); why != "" {
@@ -200,7 +201,10 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		}
 	}
 	if mode == ProjectUVUnwrap {
-		res.Diagnostics = append(res.Diagnostics, stripTextureMaps(parts)...)
+		var ds []diag.Diagnostic
+		maps, ds = captureProjectMaps(parts)
+		res.Diagnostics = append(res.Diagnostics, ds...)
+		stripTextureMaps(parts)
 		if _, err := ApplyMeshModifiersCtx(ctx, b, MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: opts.Size, UnwrapAtlasMax: max(opts.Size, 8192)}); err != nil {
 			return ProjectResult{}, fmt.Errorf("project: unwrap: %w", err)
 		}
@@ -239,6 +243,11 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	}
 	size := opts.Size
 	owner, tris := rasterizeAtlas(size, uvMeshes)
+	mds, err := transferProjectMaps(ctx, maps, parts, uvMeshes, owner, tris, size, opts.Name)
+	if err != nil {
+		return ProjectResult{}, fmt.Errorf("project: carry texture maps: %w", err)
+	}
+	res.Diagnostics = append(res.Diagnostics, mds...)
 
 	// Occlusion and silhouettes come from the parts' world triangles.
 	bvh, bounds := projectBVH(parts)
@@ -539,25 +548,13 @@ func projectUVsUnusable(parts []projectPart) string {
 	return ""
 }
 
-// stripTextureMaps drops the texture maps the parts' materials sample through UVs an unwrap is about to replace, one warning per object.
-func stripTextureMaps(parts []projectPart) []diag.Diagnostic {
-	var ds []diag.Diagnostic
-	seen := map[string]bool{}
+// stripTextureMaps drops the texture maps the parts' materials sample through UVs an unwrap is about to replace; captureProjectMaps has kept those the new atlas carries.
+func stripTextureMaps(parts []projectPart) {
 	for _, pp := range parts {
 		m := &pp.p.Material
-		if !materialHasTextureMap(*m) && !(m.Triplanar && m.BaseColorTexture != nil) {
-			continue
-		}
 		m.BaseColorTexture, m.MetallicRoughnessTexture, m.RoughnessTexture, m.NormalTexture = nil, nil, nil, nil
 		m.OcclusionTexture, m.EmissiveTexture, m.TransmissionTexture = nil, nil, nil
-		if !seen[pp.d.Object] {
-			seen[pp.d.Object] = true
-			ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeBakeInputIgnored, Stage: diag.StageBake, Object: pp.d.Object,
-				Message: "the material's texture maps follow the UVs the unwrap replaces, so they are dropped",
-				Fix:     "paint over the model's own UVs with -uv keep when they do not overlap"})
-		}
 	}
-	return ds
 }
 
 // projectBVH builds the occlusion BVH over the parts' world triangles and returns it with their bounds.
