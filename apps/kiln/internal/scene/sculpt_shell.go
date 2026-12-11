@@ -305,7 +305,10 @@ func (f *SculptField) polygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 	for i := range jobs {
 		j := &jobs[i]
 		if budget := limit(j, maxTris-used); j.est > budget {
-			return nil, ext, j.field.sampledLimitErr(j.est, budget)
+			if used == 0 {
+				return nil, ext, j.field.sampledLimitErr(j.est, budget)
+			}
+			return nil, ext, f.sharedLimitErr(j.tag, j.est, j.mirror >= 0, maxTris, out)
 		}
 		m, e, err := j.mesh, j.ext, j.err
 		if j.tag > 0 && (errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles)) {
@@ -326,6 +329,47 @@ func (f *SculptField) polygonizeShellsCtx(ctx context.Context, maxTris int) ([]s
 		return nil, ext, errSculptEmpty
 	}
 	return out, ext, nil
+}
+
+// surfaceName is how an error names the surface tag names: the main solid, or a shell by its group and, with shells: member, its member.
+func (f *SculptField) surfaceName(tag int32) string {
+	if tag <= 0 {
+		return "the main solid"
+	}
+	sh := &f.shells[tag-1]
+	name := fmt.Sprintf("%s (%s)", loaderr.Path("groups", sh.group), f.groups[sh.group].name)
+	if sh.member >= 0 {
+		name += " member " + f.label(sh.path)
+	}
+	return name
+}
+
+// sharedLimitErr is the error of the surface tag names when it would sample est triangles (twice that with its mirror image when mirrored), more than what the surfaces extracted before it, done, left of the maxTris they share. It names the shared limit and every earlier surface's triangles, so it holds while only later surfaces change, and the resolution it suggests fits what is left.
+func (f *SculptField) sharedLimitErr(tag int32, est int, mirrored bool, maxTris int, done []sculptPiece) error {
+	sf := f.surfaceField(tag)
+	used, largest, most := 0, int32(0), -1
+	var took []string
+	for _, pc := range done {
+		n := len(pc.mesh.Indices) / 3
+		used += n
+		if n == 0 {
+			continue
+		}
+		took = append(took, fmt.Sprintf("%s %d", f.surfaceName(pc.tag), n))
+		if n > most {
+			largest, most = pc.tag, n
+		}
+	}
+	left, tris, twice := maxTris-used, est, ""
+	if mirrored {
+		tris, twice = 2*est, " with its mirror image"
+	}
+	fit := max(SculptMinResolution, int(float64(sf.res)*math.Sqrt(float64(left)/float64(tris))*0.97))
+	key := sf.resKey
+	if key == "" {
+		key = "resolution"
+	}
+	return sculptFieldErr(key, "%s at resolution %d samples about %d triangles%s, more than the %d left of the %d kiln sculpt extracts across every surface after the surfaces before it took theirs (%s): the triangles budget decimates only after extraction, so memory grows with the sampled triangles, about 1 GB per million; set resolution to about %d or less, or lower the resolution of %s, which took the most", f.surfaceName(tag), sf.res, tris, twice, left, maxTris, strings.Join(took, ", "), fit, f.surfaceName(largest))
 }
 
 // withReflection is m followed by its mirror image across the plane through the origin normal to axis ax, wound outwards.

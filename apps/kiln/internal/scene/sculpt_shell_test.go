@@ -624,6 +624,9 @@ func serialShells(f *SculptField, maxTris int) ([]sculptPiece, SculptExtraction,
 		if sh.mirror >= 0 {
 			budget /= 2
 		}
+		if est := newSculptGrid(sh.field).sampledTriangles(); est > budget && used > 0 {
+			return nil, ext, f.sharedLimitErr(int32(k+1), est, sh.mirror >= 0, maxTris, out)
+		}
 		m, _, e, err := sh.field.extract(budget)
 		if errors.Is(err, errSculptEmpty) || errors.Is(err, errSculptNoTriangles) {
 			m, e, err = render3d.Mesh{}, SculptExtraction{}, nil
@@ -687,5 +690,52 @@ func TestSculptShellsParallelMatchSerial(t *testing.T) {
 		if fmt.Sprint(gotErr) != fmt.Sprint(wantErr) {
 			t.Errorf("limit %d: error %v, serial %v", limit, gotErr, wantErr)
 		}
+	}
+}
+
+// TestSculptShellSharedLimitError checks that a separate group running out of the sampled triangles the surfaces share names the shared limit, what each earlier surface took and the group that ran over, that its message does not change with a later group, and that the resolution it suggests fits.
+func TestSculptShellSharedLimitError(t *testing.T) {
+	src := func(res int, ears bool) string {
+		group, prim := "", ""
+		if ears {
+			group, prim = "  - {name: ears, surface: separate, resolution: 96}\n", "  - {shape: sphere, pos: [0, 0.6, 0], radius: 0.1, group: ears}\n"
+		}
+		return fmt.Sprintf("version: 1\nresolution: 40\ngroups:\n  - {name: skirt, surface: separate, resolution: 40}\n  - {name: hair, surface: separate, resolution: %d}\n%sprimitives:\n  - {shape: sphere, pos: [0, 0, 0], radius: 0.3}\n  - {shape: ellipsoid, pos: [0, -0.3, 0], radii: [0.35, 0.1, 0.35], group: skirt}\n  - {shape: ellipsoid, pos: [0, 0.3, 0], radii: [0.25, 0.08, 0.25], group: hair}\n%s", res, group, prim)
+	}
+	f := compileShellDoc(t, src(64, false))
+	pieces, _, err := f.polygonizeShells(SculptMaxSampledTriangles)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := func(k int) int { return len(pieces[k].mesh.Indices) / 3 }
+	limit := n(0) + n(1) + n(2)/2
+	_, _, err = f.polygonizeShells(limit)
+	fe, ok := err.(*SculptFieldError)
+	if !ok || fe.Field != "groups[1].resolution" {
+		t.Fatalf("error %v, want one on groups[1].resolution", err)
+	}
+	for _, want := range []string{
+		"groups[1] (hair) at resolution 64",
+		fmt.Sprintf("more than the %d left of the %d", limit-n(0)-n(1), limit),
+		fmt.Sprintf("the main solid %d, groups[0] (skirt) %d", n(0), n(1)),
+	} {
+		if !strings.Contains(fe.Msg, want) {
+			t.Errorf("message %q lacks %q", fe.Msg, want)
+		}
+	}
+	later := compileShellDoc(t, src(64, true))
+	if _, _, err := later.polygonizeShells(limit); fmt.Sprint(err) != fmt.Sprint(fe) {
+		t.Errorf("with a later group the error is %v, want %v", err, fe)
+	}
+	var fit int
+	i := strings.Index(fe.Msg, "set resolution to about ")
+	if i < 0 {
+		t.Fatalf("message %q names no resolution", fe.Msg)
+	}
+	if _, err := fmt.Sscanf(fe.Msg[i+len("set resolution to about "):], "%d", &fit); err != nil {
+		t.Fatalf("message %q: %v", fe.Msg, err)
+	}
+	if _, _, err := compileShellDoc(t, src(fit, false)).polygonizeShells(limit); err != nil {
+		t.Errorf("at resolution %d, which the message names: %v", fit, err)
 	}
 }
