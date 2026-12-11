@@ -29,6 +29,8 @@ var handledModelExtensions = map[string]bool{
 	gltf.ExtVRMCSpringBone:                 true,
 	gltf.ExtVRMCSpringBoneExtendedCollider: true,
 	gltf.ExtMaterialsPBRSpecularGlossiness: true,
+	// MSFT_lod, as kiln mesh -lods writes it: the finest level draws, as a render of the model should show it, and NSGo Game reads the coarser levels through the import sidecar written beside the file.
+	"MSFT_lod": true,
 }
 
 // UnhandledModelExtensions returns the extensions doc declares in extensionsUsed that NSGo Game ignores, in the order the file lists them. Their data, such as KHR_materials_specular's specular colour, neither renders nor survives kiln mesh or kiln export.

@@ -41,3 +41,20 @@ func Update(asset string, edit func(f *importsettings.File)) (string, error) {
 	}
 	return p, media.WriteFile(p, data)
 }
+
+// Read returns the sidecar of asset, or nil when there is none.
+func Read(asset string) (*importsettings.File, error) {
+	p := Path(asset)
+	data, err := os.ReadFile(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	f, err := importsettings.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", p, err)
+	}
+	return f, nil
+}

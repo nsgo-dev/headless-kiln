@@ -170,6 +170,7 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 		b, err := scenemodel.BuildWith(built, world.Root(), s.Assets, buildOpts)
 		if err == nil {
 			s.Built, s.World = b, world
+			unwrapTextureNames(b)
 			break
 		}
 		f := splitBuildError(built, err)

@@ -2,9 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -201,12 +203,14 @@ func TestMeshKeepsSkinsAndPBRMapsCLI(t *testing.T) {
 		if len(mr.LODs) != 2 {
 			t.Fatalf("%s lods = %+v, want 2", in.name, mr.LODs)
 		}
-		// Both levels sit in one file, every primitive skinned; the engine draws the finest only (nsgo-dev/nsgo-game#3866), which kiln warns about.
+		// Both levels sit in one file, every primitive skinned, and NSGo Game attaches the coarser one to the skinned part.
 		assertSkinnedPBRGLB(t, mr.File)
 		got, _ := skinnedRestBounds(t, mr.File)
 		assertBoundsNear(t, in.name+" lods", got, inB, 1e-3)
-		if !hasDiagCode(mr.Diagnostics, diag.CodeLODSkinnedIgnored) {
-			t.Errorf("%s lods: no %s warning in %+v", in.name, diag.CodeLODSkinnedIgnored, mr.Diagnostics)
+		side := readSidecar(t, mr.ImportSidecar)
+		levels := engineLODLevels(t, filepath.Dir(mr.File), filepath.Base(mr.File), side.Model.LODs)
+		if slices.Max(slices.Collect(maps.Values(levels))) != 2 {
+			t.Errorf("%s lods: NSGo Game draws %v levels per node, want the skinned part's 2", in.name, levels)
 		}
 		gdoc, err := gltf.LoadFS(os.DirFS(filepath.Dir(mr.File)), filepath.Base(mr.File))
 		if err != nil {

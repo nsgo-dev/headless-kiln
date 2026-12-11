@@ -137,7 +137,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
 	fs.StringVar(&protectStr, "protect", "", "with the auto low-poly mesh, "+protectUsage)
-	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as MSFT_lod alternates (<node>_LOD<n> nodes outside the scene) that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
 	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
 	fs.Int64Var(&matSeed, "material-seed", 0, "procedural material random `seed` (needs -material-preset)")
 	fs.Float64Var(&matScale, "material-scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -material-preset)")
@@ -469,24 +469,31 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err := os.MkdirAll(lodDir, 0o755); err != nil {
 				return err
 			}
-			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, false, nil, false, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built), nil)
+			coarse, stats, restoreBase, err := decimateLODLevels(lowSc.Built, lodRatios, 0, 0, false, false, nil, false, bakeRes.LowTriangles, countVisibleVertices(lowSc.Built), nil)
 			if err != nil {
 				restoreBase()
 				return err
 			}
 			lodPath := filepath.Join(lodDir, lodStem+".glb")
+			n := len(lowSc.Built.Drawables)
 			sib, removeSiblings := scene.AddLODSiblings(lowSc.Built, coarse, false)
+			scene.DropBlankLODSiblings(lowSc.Built, n)
 			outBytes, err := encode(lodPath)
 			removeSiblings()
 			restoreBase()
 			if err != nil {
 				return err
 			}
+			outBytes, thresholds, chains, err := msftLODChain(lodPath, outBytes, sib.Nodes, len(lodRatios))
+			if err != nil {
+				return err
+			}
 			doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(lodPath, sib)...)
+			doc.Diagnostics = append(doc.Diagnostics, lodFirstNodeDiagnostics(lodPath, chains)...)
 			if err := media.WriteFile(lodPath, outBytes); err != nil {
 				return err
 			}
-			if err := finishLODChain(a, lodPath, len(outBytes), stats, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
+			if err := finishLODChain(a, lodPath, len(outBytes), stats, thresholds, chains.FirstChain(), &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
 				return err
 			}
 		} else {
