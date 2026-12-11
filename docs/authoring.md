@@ -1334,7 +1334,7 @@ The model must stand Y up and face +Z or -Z. kiln slices it to find the head (ab
 
 - The shapes are approximations to start a face rig from, not a finished one: check them at full weight against the landmarks before shipping, and expect an artist pass on a hero face. A blink presses the region above the lid line down instead of sliding a lid over the eye, the eye-look shapes shift the eye's surface (a separate eyeball mesh is moved, not turned), and `tongueOut` only pushes the lower lip, since a head rarely has a tongue to move. A head without a mouth opening stretches over `jawOpen` rather than parting its lips.
 - Landmarks that miss, on a stylized head without a nose or a model lying down, misplace every shape; turn the model upright first, and read `face` to see where kiln put them.
-- The `.glb` stores each target for every vertex of a mesh it moves, so the 67 shapes on a 10,000-vertex head add about 16 MB; decimate first, or add only the set you use.
+- The `.glb` stores each target for every vertex of a mesh it moves, so the 67 shapes on a 10,000-vertex head add about 16 MB ([nsgo-game#3886](https://github.com/nsgo-dev/nsgo-game/issues/3886)); decimate first, or add only the set you use.
 
 A scene sets a weight with `morphWeights` on the object, and a cutscene keys it as `morph.<name>`:
 
