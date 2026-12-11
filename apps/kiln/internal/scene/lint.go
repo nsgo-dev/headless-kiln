@@ -259,8 +259,15 @@ func (l *linter) materials() {
 		seen[clean] = true
 		refs = append(refs, ref{path: p, object: objID})
 	}
+	// overlay reports whether an object lays the file's shading over its model's own materials, which keep their own blend, so the file's blend never draws.
+	overlay := func(base bool, set *bool) bool {
+		if set != nil {
+			return *set
+		}
+		return base
+	}
 	walkDoc(l.s.src, func(o, _ *sceneformat.ObjectDoc, _ string) {
-		if o.Material != "" {
+		if o.Material != "" && !o.MaterialOverlay {
 			record(o.Material, o.ID)
 		}
 		if len(o.Overrides) > 0 {
@@ -271,7 +278,7 @@ func (l *linter) materials() {
 			slices.Sort(keys)
 			for _, k := range keys {
 				ov := o.Overrides[k]
-				if ov.Material != nil && *ov.Material != "" {
+				if ov.Material != nil && *ov.Material != "" && !overlay(o.MaterialOverlay, ov.MaterialOverlay) {
 					record(*ov.Material, o.ID+"/"+k)
 				}
 			}
@@ -285,7 +292,7 @@ func (l *linter) materials() {
 		slices.Sort(keys)
 		for _, k := range keys {
 			ov := l.s.src.Overrides[k]
-			if ov.Material != nil && *ov.Material != "" {
+			if ov.Material != nil && *ov.Material != "" && !overlay(false, ov.MaterialOverlay) {
 				record(*ov.Material, k)
 			}
 		}

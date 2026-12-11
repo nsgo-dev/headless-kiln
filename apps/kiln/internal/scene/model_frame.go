@@ -59,7 +59,7 @@ func WrapModelYAML(name, id, base string) []byte {
 	return fmt.Appendf(nil, "version: 4\nname: %s\nlayers:\n  - name: main\n    objects:\n      - id: %s\n%s        model: %q\n", name, id, f.ObjectYAML("        ", 1), base)
 }
 
-// MaterialNames names, by Part.MaterialID, the materials sc's objects take from a material file, after the file: materials/body.material.yaml is body. A model's own glTF materials, whose names the built scene does not keep, are left out.
+// MaterialNames names, by Part.MaterialID, the materials sc's objects take from a material file, after the file: materials/body.material.yaml is body. A model's own glTF materials, whose names the built scene does not keep, are left out, including those a materialOverlay object keeps under its file's shading.
 func MaterialNames(sc *Scene) map[uint32]string {
 	if sc == nil || sc.Doc == nil || sc.Built == nil {
 		return nil
@@ -68,7 +68,7 @@ func MaterialNames(sc *Scene) map[uint32]string {
 	var walk func(objs []sceneformat.ObjectDoc)
 	walk = func(objs []sceneformat.ObjectDoc) {
 		for i := range objs {
-			if objs[i].Material != "" {
+			if objs[i].Material != "" && !objs[i].MaterialOverlay {
 				files[objs[i].ID] = objs[i].Material
 			}
 			walk(objs[i].Children)
