@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -16,7 +17,7 @@ import (
 var importCommand = &command{
 	name:    "import",
 	args:    "<model.glb|.gltf|.obj|.stl>",
-	summary: "Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game *.scene.yaml with auto-framed camera and studio lighting",
+	summary: "Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading",
 	define:  defineImport,
 }
 
@@ -33,6 +34,8 @@ type importResult struct {
 	Bounds     *scene.Box `json:"bounds,omitempty"`
 	Scale      float64    `json:"scale"`
 	Offset     scene.Vec  `json:"offset"`
+	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
+	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
 
 func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
@@ -45,6 +48,7 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		floor         bool
 		normalizeSize float64
 		unit, up      string
+		lookName      string
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
@@ -52,7 +56,8 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Var(&previewSz, "size", "preview PNG size `WxH` (used with -preview)")
 	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0")
 	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0")
-	fs.BoolVar(&floor, "floor", true, "add a neutral ground plane under the imported model")
+	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml")
+	fs.StringVar(&lookName, "look", lookPBR, "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig; toon lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay, lit for toon shading")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
 	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others)")
 	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others)")
@@ -74,6 +79,10 @@ func defineImport(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative metres, got %v", normalizeSize)
+		}
+		look, err := parseLook(lookName)
+		if err != nil {
+			return err
 		}
 		absModel, err := filepath.Abs(modelPath)
 		if err != nil {
@@ -205,7 +214,8 @@ layers:
 			camYaw = math.Atan2(-toX, -toZ)
 			horiz := math.Sqrt(toX*toX + toZ*toZ)
 			camPitch = math.Atan2(toY, horiz)
-			floorSize = math.Max(4, math.Ceil(rad*6))
+			// The floor reaches past what an orbiting camera sees around the model, kiln turntable's included, and fades out well inside its edge.
+			floorSize = math.Max(4, math.Ceil(rad*10))
 			camNear = scene.ImportCameraNear(dist)
 		} else {
 			camPos = [3]float64{2.2, 1.6, 2.8}
@@ -213,16 +223,19 @@ layers:
 		}
 
 		// Emit a clean, schema-valid NSGo Game v4 scene YAML.
+		sceneStem := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(absOut), ".yaml"), ".scene")
+		floorMat := sceneStem + ".floor.material.yaml"
+		modelMat := sceneStem + ".toon.material.yaml"
 		var b strings.Builder
 		fmt.Fprintf(&b, "version: 4\nname: %s\n", sanitizeFilePart(stem))
-		b.WriteString("environment:\n  sky:\n    kind: gradient\n  ambientIntensity: 0.3\nlayers:\n  - name: main\n    objects:\n")
+		b.WriteString(look.environment)
+		b.WriteString("layers:\n  - name: main\n    objects:\n")
 		fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
 			round4(float32(camPos[0])), round4(float32(camPos[1])), round4(float32(camPos[2])),
 			round4(float32(camPitch)), round4(float32(camYaw)), scene.ImportCameraNearYAML(camNear))
-		b.WriteString("      - id: key_light\n        \"y\": 6\n        rotX: -0.65\n        rotY: 0.6\n        light:\n          kind: directional\n          color: \"#fff4e6\"\n          intensity: 2.4\n          shadows: true\n")
-		b.WriteString("      - id: fill_light\n        \"y\": 4\n        rotX: -0.35\n        rotY: -0.85\n        light:\n          kind: directional\n          color: \"#c8dcff\"\n          intensity: 0.8\n")
+		b.WriteString(look.lights)
 		if floor {
-			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n", floorSize, floorSize)
+			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", floorSize, floorSize, floorMat)
 		}
 		fmt.Fprintf(&b, "      - id: %s\n", sanitizeFilePart(stem))
 		if math.Abs(offset[0]) > 1e-4 {
@@ -236,9 +249,20 @@ layers:
 		}
 		b.WriteString(frame.ObjectYAML("        ", scale))
 		fmt.Fprintf(&b, "        model: %q\n", relModel)
+		b.WriteString(look.materialRef(modelMat))
 
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
+		}
+		for _, mf := range []struct{ name, body string }{{floorMat, look.floor}, {modelMat, look.model}} {
+			if mf.body == "" || (mf.name == floorMat && !floor) {
+				continue
+			}
+			p := filepath.Join(filepath.Dir(out), mf.name)
+			if err := media.WriteFile(p, []byte(mf.body)); err != nil {
+				return err
+			}
+			doc.MaterialFiles = append(doc.MaterialFiles, p)
 		}
 		if err := os.WriteFile(out, []byte(b.String()), 0o644); err != nil {
 			return err
