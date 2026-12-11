@@ -3,16 +3,40 @@ package kilncli
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // entryName is the file Link puts in its directory.
 const entryName = "kiln.exe"
 
-// linkEntry makes entry a hard link to target, or a copy of it when the two are on different volumes, leaving it alone when it already is one. The new entry is made beside the old and renamed over it; Windows refuses to replace an executable that is running, so a running old entry is first renamed aside, which Windows allows, and removed on a later call once it has exited.
+// companionExt ends the name of the console companion NSGo builds beside a GUI-subsystem app, and of the kiln entry linked to it.
+const companionExt = ".com"
+
+// linkEntry links entry, kiln.exe, to target, and kiln.com beside it to target's console companion when target has one, removing a kiln.com left from an executable that had one.
 func linkEntry(entry, target string) error {
 	removeStale(entry)
+	if err := linkFile(entry, target); err != nil {
+		return err
+	}
+	entryCompanion := strings.TrimSuffix(entry, filepath.Ext(entry)) + companionExt
+	companion := strings.TrimSuffix(target, filepath.Ext(target)) + companionExt
+	if info, err := os.Stat(companion); err == nil && info.Mode().IsRegular() {
+		return linkFile(entryCompanion, companion)
+	}
+	if err := os.Remove(entryCompanion); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// A kiln.com still running is renamed aside like a running kiln.exe and goes on a later call.
+		if aside, err := tempEntry(filepath.Dir(entry)); err == nil {
+			os.Rename(entryCompanion, aside+staleSuffix)
+		}
+	}
+	return nil
+}
+
+// linkFile makes entry a hard link to target, or a copy of it when the two are on different volumes, leaving it alone when it already is one. The new entry is made beside the old and renamed over it; Windows refuses to replace an executable that is running, so a running old entry is first renamed aside, which Windows allows, and removed on a later call once it has exited.
+func linkFile(entry, target string) error {
 	if current(entry, target) {
 		return nil
 	}

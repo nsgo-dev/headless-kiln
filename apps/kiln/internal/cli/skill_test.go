@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"flag"
 	"io"
 	"regexp"
 	"slices"
@@ -10,6 +11,16 @@ import (
 
 // skillCommandSpan matches a code span in the skill that runs kiln, such as `kiln check -budget`.
 var skillCommandSpan = regexp.MustCompile("`kiln ([^`]+)`")
+
+// skillFlagSpan matches a code span in the skill that is a flag alone, such as `-json`.
+var skillFlagSpan = regexp.MustCompile("`-([a-z][a-z0-9-]*)`")
+
+// flagsOf returns c's flags.
+func flagsOf(c *command) *flag.FlagSet {
+	fs := newFlagSet(c, io.Discard)
+	c.define(&app{}, fs)
+	return fs
+}
 
 func TestSkillPrintsSkill(t *testing.T) {
 	want, err := skillText()
@@ -47,12 +58,35 @@ func TestSkillCommands(t *testing.T) {
 			t.Errorf("the skill names `kiln %s`, which is no command", m[1])
 			continue
 		}
-		fs := newFlagSet(c, io.Discard)
-		c.define(&app{}, fs)
-		for _, w := range words[1:] {
-			if flagName, ok := strings.CutPrefix(w, "-"); ok && fs.Lookup(flagName) == nil {
-				t.Errorf("the skill names `kiln %s`, but kiln %s has no flag %s", m[1], name, w)
+		if name == "spec" && len(words) > 1 && !strings.HasPrefix(words[1], "<") {
+			if _, err := formatSpec(words[1]); err != nil {
+				t.Errorf("the skill names `kiln %s`, but %s is no format: %v", m[1], words[1], err)
 			}
+		}
+		fs := flagsOf(c)
+		for i, w := range words[1:] {
+			flagName, ok := strings.CutPrefix(w, "-")
+			if !ok {
+				continue
+			}
+			f := fs.Lookup(flagName)
+			if f == nil {
+				t.Errorf("the skill names `kiln %s`, but kiln %s has no flag %s", m[1], name, w)
+				continue
+			}
+			// A flag taking a value must be shown with one, or the flag package takes the next argument, such as the file, as its value.
+			if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+				continue
+			}
+			if rest := words[2+i:]; len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
+				t.Errorf("the skill names `kiln %s`, but its flag %s takes a value it does not show", m[1], w)
+			}
+		}
+	}
+	// A flag named on its own, such as `-json`, must belong to some command.
+	for _, m := range skillFlagSpan.FindAllStringSubmatch(string(text), -1) {
+		if !slices.ContainsFunc(commands, func(c *command) bool { return flagsOf(c).Lookup(m[1]) != nil }) {
+			t.Errorf("the skill names `-%s`, which no command has", m[1])
 		}
 	}
 	steps := []string{"help", "spec", "init", "sculpt", "cad", "assemble", "import", "check", "inspect", "views", "reference", "compare", "fit", "bakemaps", "rig", "clip", "retarget", "frames", "export", "turntable", "sprite"}

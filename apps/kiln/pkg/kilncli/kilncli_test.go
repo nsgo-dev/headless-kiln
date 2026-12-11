@@ -68,7 +68,9 @@ func TestInvokedAsKiln(t *testing.T) {
 		{"kiln", "/Applications/Scenra.app/Contents/MacOS/Scenra", "darwin", true},
 		{"/home/a/.local/share/scenra/bin/kiln", "/opt/scenra/scenra", "linux", true},
 		{"/opt/scenra/scenra", "/opt/scenra/scenra", "linux", false},
-		{"Kiln", "", "darwin", false},
+		{"Kiln", "", "darwin", true},
+		{"/Users/a/bin/KILN", "", "darwin", true},
+		{"Kiln", "", "linux", false},
 		{"kiln.exe", "", "linux", false},
 		{"kilns", "", "linux", false},
 		{"", "", "linux", false},
@@ -123,7 +125,7 @@ func TestLinkRunsKiln(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if same, _ := samePath(found, entry); !same {
+	if !isExecutable(found, entry) {
 		t.Fatalf("kiln on PATH is %s, want %s", found, entry)
 	}
 	before, err := os.Lstat(entry)
@@ -203,6 +205,29 @@ func TestLinkRefusesTheExecutable(t *testing.T) {
 	dir := t.TempDir()
 	target := fakeExecutable(t, dir, strings.TrimSuffix(entryName, ".exe"))
 	if _, err := link(dir, target); err == nil {
+		t.Fatal("link replaced the executable with a link to itself")
+	}
+	if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("the executable is gone: %v", err)
+	}
+}
+
+// TestLinkRefusesTheExecutableThroughASymlink gives link the executable's directory under another name, as /tmp names /private/tmp on macOS.
+func TestLinkRefusesTheExecutableThroughASymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need a privilege on Windows")
+	}
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(root, "alias")
+	if err := os.Symlink(real, alias); err != nil {
+		t.Fatal(err)
+	}
+	target := fakeExecutable(t, real, entryName)
+	if _, err := link(alias, target); err == nil {
 		t.Fatal("link replaced the executable with a link to itself")
 	}
 	if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
