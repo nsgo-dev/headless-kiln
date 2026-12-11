@@ -19,7 +19,7 @@ materials:
   - {name: iris, color: '#3d86d8', roughness: 0.2}
   - {name: shine, color: '#ffffff', unlit: true, emissive: '#ffffff', emissiveStrength: 0.6}
 groups:
-  - {name: hair, surface: separate, shells: member, resolution: 220}
+  - {name: hair, surface: separate, shells: member, resolution: 180}
   - {name: cloth, surface: separate, shells: member, resolution: 320}
   - {name: skirt, surface: separate, shells: member, resolution: 420}
   - {name: boots, surface: separate, shells: member, resolution: 110}
@@ -61,7 +61,7 @@ primitives:
   - {name: brow, shape: tube, op: paint, color: '#6f9fb8', points: [{pos: [0.014, 0.141, 0.067], radius: 0.0013}, {pos: [0.03, 0.146, 0.064], radius: 0.0015}, {pos: [0.045, 0.142, 0.058], radius: 0.0011}]}
   - {name: blush, shape: ellipsoid, op: paint, color: '#f6b8b0', pos: [0.04, 0.084, 0.06], radii: [0.014, 0.006, 0.03], colorBlend: 0.008}
   - {name: mouth, shape: tube, op: paint, color: '#b8606a', mirror: false, points: [{pos: [-0.008, 0.063, 0.062], radius: 0.0018}, {pos: [0, 0.06, 0.064], radius: 0.002}, {pos: [0.008, 0.063, 0.062], radius: 0.0018}]}
-  # Hair: a cap under the roots, then layers of crescent locks over a scalp a little larger than the head: the back and sides falling to the chin and flicking out, side locks before the ears, a fringe swept from a parting, and an ahoge.
+  # Hair: a cap under the roots, then layers of crescent locks over a scalp a little larger than the head: the back and sides falling to the chin and flicking out, a short layer rooted low at the nape, side locks before the ears, a fringe swept from a parting, and an ahoge.
   - {name: cap, shape: ellipsoid, group: hair, material: hair, color: '#9fd6e4', mirror: false, pos: [0, 0.134, -0.01], radii: [0.075, 0.08, 0.08]}
   - name: back
     shape: tube
@@ -71,9 +71,9 @@ primitives:
     section: crescent
     edge: 0.45
     radius: [[0, 0.004], [0.7, 0.0045], [1, 0.0015]]
-    width: [[0, 0.006], [0.45, 0.03], [0.85, 0.018], [1, 0.002]]
+    width: [[0, 0.005], [0.45, 0.024], [0.85, 0.015], [1, 0.002]]
     gradient: [[0, '#79b8d0'], [0.6, '#a9dde8'], [1, '#d6f3f7']]
-    locks: {pos: [0, 0.128, -0.008], radii: [0.08, 0.086, 0.086], crown: [0.01, 0.214, -0.02], around: [1.05, 5.23], count: 12, length: [0.235, 0.27], lift: 0.005, flare: 0.2, flick: 0.03, sway: [0.014, 1.3], seed: 4}
+    locks: {pos: [0, 0.128, -0.008], radii: [0.08, 0.086, 0.086], crown: [0.01, 0.214, -0.02], around: [1.05, 5.23], count: 15, length: [0.235, 0.27], lift: 0.005, flare: 0.2, flick: 0.03, sway: [0.014, 1.3], seed: 4}
   - name: under
     shape: tube
     group: hair
@@ -85,6 +85,17 @@ primitives:
     width: [[0, 0.012], [0.5, 0.022], [1, 0.002]]
     gradient: [[0, '#6aa8c4'], [1, '#9fd2e2']]
     locks: {pos: [0, 0.122, -0.01], radii: [0.074, 0.08, 0.08], crown: [0, 0.2, -0.03], around: [1.3, 4.98], count: 10, length: [0.22, 0.25], lift: 0.002, flare: 0.12, flick: 0.012, sway: [0.01, 1], seed: 11}
+  - name: nape
+    shape: tube
+    group: hair
+    material: hair
+    mirror: false
+    section: crescent
+    edge: 0.4
+    radius: [[0, 0.0035], [1, 0.0012]]
+    width: [[0, 0.008], [0.5, 0.016], [1, 0.002]]
+    gradient: [[0, '#6aa8c4'], [1, '#a9dde8']]
+    locks: {pos: [0, 0.122, -0.01], radii: [0.076, 0.082, 0.082], crown: [0, 0.12, -0.085], around: [2.2, 4.08], count: 7, length: [0.1, 0.12], lift: 0.003, flare: 0.1, flick: 0.012, sway: [0.006, 1], seed: 31}
   - name: side
     shape: tube
     group: hair
@@ -103,9 +114,9 @@ primitives:
     section: crescent
     edge: 0.45
     radius: [[0, 0.004], [0.7, 0.004], [1, 0.0012]]
-    width: [[0, 0.006], [0.5, 0.026], [1, 0.002]]
+    width: [[0, 0.005], [0.5, 0.021], [1, 0.002]]
     gradient: [[0, '#8ccbde'], [1, '#dcf6fa']]
-    locks: {pos: [0, 0.13, -0.006], radii: [0.083, 0.089, 0.089], crown: [0.01, 0.216, -0.02], around: [1.25, 5.03], count: 9, length: [0.17, 0.2], lift: 0.006, flare: 0.2, flick: 0.018, sway: [0.012, 1.1], seed: 21}
+    locks: {pos: [0, 0.13, -0.006], radii: [0.083, 0.089, 0.089], crown: [0.01, 0.216, -0.02], around: [1.25, 5.03], count: 11, length: [0.17, 0.2], lift: 0.006, flare: 0.2, flick: 0.018, sway: [0.012, 1.1], seed: 21}
   - name: fringe
     shape: tube
     group: hair
@@ -127,7 +138,7 @@ primitives:
     up: [0, 0, 1]
     points: [{pos: [0.004, 0.205, -0.01], radius: 0.0025, width: 0.004}, {pos: [0.012, 0.235, -0.004], radius: 0.002, width: 0.004}, {pos: [0.03, 0.245, 0.004], radius: 0.0022, width: 0.003}, {pos: [0.04, 0.236, 0.008], radius: 0.0006, width: 0.001}]
   - {name: clip, shape: ellipsoid, group: hair, material: teal, mirror: false, color: '#7fd4f0', pos: [0.066, 0.152, 0.04], radii: [0.008, 0.013, 0.006], rot: [0, 0.6, 0.3]}
-  # Sailor collar draped on the shoulders: u 0 is behind, so the square flap hangs down the back and the lapels close to a V in front, its edges rolled and striped.
+  # Sailor collar draped on the shoulders: u 0 is behind, so the square flap hangs down the back and the lapels close to a V in front, its edges rolled and striped. The flap stops where the back is still within the conform band of the wrap, so the outline, not the band, ends it.
   - name: collar
     shape: panel
     group: cloth
@@ -136,12 +147,12 @@ primitives:
     pos: [0, 0.0, -0.006]
     rot: [0, 3.14159, 0]
     thickness: 0.003
-    conform: 0.003
+    conform: 0.0012
     roll: 0.002
-    trim: {width: 0.0025, inset: 0.006, color: '#f6fbff'}
+    trim: {width: 0.004, inset: 0.005, color: '#f6fbff'}
     aspect: 0.72
     wrap: [[0.024, 0.0], [0.07, -0.012], [0.1, -0.035], [0.105, -0.2]]
-    outline: [[-0.1, 0.16, 0.008], [0.1, 0.16, 0.008], [0.1, 0.085], [0.165, 0.08], [0.32, 0.15], [0.05, 0.0], [-0.05, 0.0], [-0.32, 0.15], [-0.165, 0.08], [-0.1, 0.085]]
+    outline: [[-0.09, 0.14, 0.008], [0.09, 0.14, 0.008], [0.09, 0.08], [0.165, 0.08], [0.32, 0.15], [0.05, 0.0], [-0.05, 0.0], [-0.32, 0.15], [-0.165, 0.08], [-0.09, 0.08]]
   - {name: brooch, shape: ellipsoid, group: cloth, material: shell, mirror: false, pos: [0, -0.098, 0.068], radii: [0.014, 0.011, 0.005], detail: [{type: stripes, amplitude: 0.0012, scale: 0.005, dir: [1, 0, 0]}]}
   - {name: pearl, shape: sphere, group: cloth, material: pearl, pos: [0.034, -0.16, 0.05], radius: 0.0055, repeat: {count: 2, offset: [0, 0.05, 0.006]}}
   # Sash: a band draped round the waist, closing on itself, with a bow and tails behind.
@@ -152,7 +163,7 @@ primitives:
     mirror: false
     pos: [0, -0.15, 0]
     thickness: 0.003
-    conform: 0.003
+    conform: 0.0012
     roll: 0.0015
     wrap: [[0.07, 0.01], [0.07, -0.05]]
     outline: [[-0.3, 0], [0.3, 0], [0.3, 0.05], [-0.3, 0.05]]
@@ -166,7 +177,7 @@ primitives:
     edge: 0.3
     up: [0, 0, 1]
     points: [{pos: [0.006, -0.175, -0.074], radius: 0.003, width: 0.012}, {pos: [0.022, -0.25, -0.086], radius: 0.003, width: 0.016}, {pos: [0.032, -0.33, -0.098], radius: 0.0025, width: 0.018}]
-  # Skirt: a flared underskirt, three broad ruffle tiers cascading wider down it, their few deep waves opening towards hems edged with a contrasting band, a petticoat edge below, and a pale layer under them whose hem dips at the sides like a handkerchief.
+  # Skirt: a flared underskirt, three broad ruffle tiers cascading wider down it, their few deep waves opening towards hems edged with a contrasting band, a petticoat edge below, and a pale layer under them whose hem dips at the sides like a handkerchief. Each tier is tilted outwards by its twist and starts inside the hem above it, with as many waves in step, so no tier's folds show through the one over it.
   - name: underskirt
     shape: panel
     group: skirt
@@ -183,8 +194,8 @@ primitives:
     mirror: false
     closed: true
     up: [0, 0, 1]
-    gather: {count: 13, depth: 0.012, flare: 0.02, falloff: 1.5}
-    points: [{pos: [0, -0.415, 0.16], radius: 0.002, width: 0.022, twist: -0.5}, {pos: [0.19, -0.415, 0], radius: 0.002, width: 0.022, twist: -0.5}, {pos: [0, -0.415, -0.16], radius: 0.002, width: 0.022, twist: -0.5}, {pos: [-0.19, -0.415, 0], radius: 0.002, width: 0.022, twist: -0.5}]
+    gather: {count: 9, depth: 0.012, flare: 0.02, falloff: 1.5}
+    points: [{pos: [0, -0.42, 0.14], radius: 0.002, width: 0.022, twist: -0.5}, {pos: [0.172, -0.42, 0], radius: 0.002, width: 0.022, twist: -0.5}, {pos: [0, -0.42, -0.14], radius: 0.002, width: 0.022, twist: -0.5}, {pos: [-0.172, -0.42, 0], radius: 0.002, width: 0.022, twist: -0.5}]
   - name: tierTop
     shape: tube
     group: skirt
@@ -193,8 +204,8 @@ primitives:
     closed: true
     up: [0, 0, 1]
     color: '#cdeef4'
-    gather: {count: 8, depth: 0.022, flare: 0.03, falloff: 1.6}
-    points: [{pos: [0, -0.24, 0.09], radius: 0.0022, width: 0.045, twist: -0.1}, {pos: [0.112, -0.24, 0], radius: 0.0022, width: 0.045, twist: -0.1}, {pos: [0, -0.24, -0.09], radius: 0.0022, width: 0.045, twist: -0.1}, {pos: [-0.112, -0.24, 0], radius: 0.0022, width: 0.045, twist: -0.1}]
+    gather: {count: 9, depth: 0.022, flare: 0.03, falloff: 1.6}
+    points: [{pos: [0, -0.24, 0.09], radius: 0.0022, width: 0.045, twist: -0.35}, {pos: [0.112, -0.24, 0], radius: 0.0022, width: 0.045, twist: -0.35}, {pos: [0, -0.24, -0.09], radius: 0.0022, width: 0.045, twist: -0.35}, {pos: [-0.112, -0.24, 0], radius: 0.0022, width: 0.045, twist: -0.35}]
   - name: tierMid
     shape: tube
     group: skirt
@@ -204,7 +215,7 @@ primitives:
     up: [0, 0, 1]
     gather: {count: 9, depth: 0.022, flare: 0.03, falloff: 1.6}
     trim: {width: 0.007, inset: 0.004, color: '#5fc0cc'}
-    points: [{pos: [0, -0.3, 0.115], radius: 0.0022, width: 0.04, twist: -0.1}, {pos: [0.142, -0.3, 0], radius: 0.0022, width: 0.04, twist: -0.1}, {pos: [0, -0.3, -0.115], radius: 0.0022, width: 0.04, twist: -0.1}, {pos: [-0.142, -0.3, 0], radius: 0.0022, width: 0.04, twist: -0.1}]
+    points: [{pos: [0, -0.3, 0.108], radius: 0.0022, width: 0.04, twist: -0.35}, {pos: [0.133, -0.3, 0], radius: 0.0022, width: 0.04, twist: -0.35}, {pos: [0, -0.3, -0.108], radius: 0.0022, width: 0.04, twist: -0.35}, {pos: [-0.133, -0.3, 0], radius: 0.0022, width: 0.04, twist: -0.35}]
   - name: tierLow
     shape: tube
     group: skirt
@@ -212,9 +223,9 @@ primitives:
     mirror: false
     closed: true
     up: [0, 0, 1]
-    gather: {count: 10, depth: 0.024, flare: 0.03, falloff: 1.6}
+    gather: {count: 9, depth: 0.024, flare: 0.03, falloff: 1.6}
     trim: {width: 0.007, inset: 0.004, color: '#f4fbff'}
-    points: [{pos: [0, -0.36, 0.14], radius: 0.0022, width: 0.04, twist: -0.1}, {pos: [0.17, -0.36, 0], radius: 0.0022, width: 0.04, twist: -0.1}, {pos: [0, -0.36, -0.14], radius: 0.0022, width: 0.04, twist: -0.1}, {pos: [-0.17, -0.36, 0], radius: 0.0022, width: 0.04, twist: -0.1}]
+    points: [{pos: [0, -0.36, 0.125], radius: 0.0022, width: 0.04, twist: -0.35}, {pos: [0.154, -0.36, 0], radius: 0.0022, width: 0.04, twist: -0.35}, {pos: [0, -0.36, -0.125], radius: 0.0022, width: 0.04, twist: -0.35}, {pos: [-0.154, -0.36, 0], radius: 0.0022, width: 0.04, twist: -0.35}]
   - name: sheer
     shape: tube
     group: skirt
@@ -222,8 +233,8 @@ primitives:
     mirror: false
     closed: true
     up: [0, 0, 1]
-    gather: {count: 8, depth: 0.02, flare: 0.03, falloff: 1.4}
-    points: [{pos: [0, -0.39, 0.13], radius: 0.0022, width: 0.02, twist: -0.3}, {pos: [0.12, -0.405, 0.1], radius: 0.0022, width: 0.035, twist: -0.3}, {pos: [0.18, -0.43, 0], radius: 0.0022, width: 0.055, twist: -0.3}, {pos: [0.12, -0.405, -0.1], radius: 0.0022, width: 0.035, twist: -0.3}, {pos: [0, -0.39, -0.13], radius: 0.0022, width: 0.02, twist: -0.3}, {pos: [-0.12, -0.405, -0.1], radius: 0.0022, width: 0.035, twist: -0.3}, {pos: [-0.18, -0.43, 0], radius: 0.0022, width: 0.055, twist: -0.3}, {pos: [-0.12, -0.405, 0.1], radius: 0.0022, width: 0.035, twist: -0.3}]
+    gather: {count: 9, depth: 0.02, flare: 0.03, falloff: 1.4}
+    points: [{pos: [0, -0.39, 0.118], radius: 0.0022, width: 0.02, twist: -0.3}, {pos: [0.11, -0.405, 0.09], radius: 0.0022, width: 0.035, twist: -0.3}, {pos: [0.165, -0.43, 0], radius: 0.0022, width: 0.055, twist: -0.3}, {pos: [0.11, -0.405, -0.09], radius: 0.0022, width: 0.035, twist: -0.3}, {pos: [0, -0.39, -0.118], radius: 0.0022, width: 0.02, twist: -0.3}, {pos: [-0.11, -0.405, -0.09], radius: 0.0022, width: 0.035, twist: -0.3}, {pos: [-0.165, -0.43, 0], radius: 0.0022, width: 0.055, twist: -0.3}, {pos: [-0.11, -0.405, 0.09], radius: 0.0022, width: 0.035, twist: -0.3}]
   # Boots: folded cuffs draped round the boot tops, rolled at the fold.
   - name: bootCuff
     shape: panel
@@ -231,7 +242,7 @@ primitives:
     material: teal
     pos: [0.051, -0.66, 0.002]
     thickness: 0.004
-    conform: 0.0025
+    conform: 0.0018
     roll: 0.003
     trim: {width: 0.002, inset: 0.0, color: '#f6fbff'}
     wrap: [[0.034, 0.012], [0.036, -0.06]]
