@@ -26,6 +26,21 @@ var (
 	exprConsts = expr.Consts
 )
 
+// exprFuncText lists the expression functions, stating what deg and rad return: deg turns degrees into radians and rad radians into degrees, the opposite of what their names suggest when read as a target unit.
+func exprFuncText() string {
+	names := make([]string, len(exprFuncs))
+	for i, f := range exprFuncs {
+		switch f {
+		case "deg":
+			f = "deg(x)=x*pi/180"
+		case "rad":
+			f = "rad(x)=x*180/pi"
+		}
+		names[i] = f
+	}
+	return strings.Join(names, " ")
+}
+
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
 	cadDocObj, cadMaterialObj, cadTemplateObj, cadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
@@ -214,8 +229,8 @@ func init() {
 		Name:  "cad",
 		Title: "kiln cad: *.cad.yaml, exact watertight polyhedral solids; kiln cad <file> -o out.glb",
 		Notes: []string{
-			"Axes: +Y up (up: z reads the file +Z up), +Z front, +X right; lengths in units; rotations right-handed. revolve, loft, sweep, mesh keep coordinates; other primitives are centred on the origin along axis or up. Top-level parts are separate meshes.",
-			"Types: s string, b bool, i integer, n number, e number or expression over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + strings.Join(exprFuncs, " ") + "), v2 [e,e], v3 [e,e,e]; variant keys are e unless typed. Angles rad, *Deg degrees. ! required, =default, a|b alias or choice.",
+			"Axes: +Y up (up: z reads +Z up), +Z front, +X right; lengths in units; rotations right-handed. revolve, loft, sweep, mesh keep coordinates; others are centred on the origin along axis or up. Top-level parts are separate meshes.",
+			"Types: s string, b bool, i integer, n number, e number or expression over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + exprFuncText() + "), v2 [e,e], v3 [e,e,e]; variant keys are e unless typed. Angles rad, *Deg degrees. ! required, =default, a|b alias or choice.",
 			"Part order: ops (unmoved local space; a group's apply per child), scale, mirror, rot, move, on, align, ops from the first frame: world one, pattern. on/align target earlier siblings. Tools of one boolean are unioned; extend them past faces they cut.",
 			"Selectors: a name, a list (union) or a filter mapping (filters AND). Faces: top/bottom face up/down, sides are vertical; edges: top_rim/bottom_rim border a top/bottom face, outer_rim an outer side; subtract walls are inner, never outer_rim.",
 		},
