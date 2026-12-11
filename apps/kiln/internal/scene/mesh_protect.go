@@ -193,6 +193,10 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 	}
 	warp := newImportanceWarp(resolved)
 	warped := warpParts(b, warp.forward)
+	needTangents := map[*scenemodel.Part]bool{}
+	for p := range warped {
+		needTangents[p] = len(p.Mesh.Tangents) > 0 || p.Material.NormalTexture != nil
+	}
 	_, err = ApplyMeshModifiersCtx(ctx, b, mid)
 	// A part the decimation left alone still holds the warped slice: give it back its original positions exactly. Every other part gets new vertices, which go back through the inverse warp.
 	for p, s := range warped {
@@ -207,6 +211,22 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 	warpPartsExcept(b, warp.inverse, unwarped)
 	if err != nil {
 		return rep, fmt.Errorf("protected decimation: %w", err)
+	}
+	// The decimation generated tangents from the warped positions, which the warp's tangential stretch rotates; generate them again from the positions the part ends with.
+	for p, skip := range unwarped {
+		n := len(p.Mesh.Positions)
+		if skip || !needTangents[p] || n == 0 || len(p.Mesh.UVs) != n {
+			continue
+		}
+		m := p.Mesh
+		hadNormals := len(m.Normals) == n
+		if err := gltfTangents(&m); err != nil {
+			return rep, fmt.Errorf("protected decimation tangents: %w", err)
+		}
+		if !hadNormals {
+			m.Normals = nil
+		}
+		p.Mesh = m
 	}
 	postRep, err := ApplyMeshModifiersCtx(ctx, b, post)
 	if err != nil {

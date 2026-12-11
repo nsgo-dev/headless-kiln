@@ -197,6 +197,24 @@ func TestMeshAndExportCompactTexturesCLI(t *testing.T) {
 	if got := glbImages(t, small)["baseColor"]; got.mime != "image/png" {
 		t.Errorf("-texture-format keep changed the base colour to %s", got.mime)
 	}
+	// Without a resize, -texture-format jpeg leaves the normal map, which stays PNG, as it was.
+	code, stdout, stderr = runCapture(t, "mesh", full, "-texture-format", "jpeg", "-o", filepath.Join(dir, "jpeg.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("mesh -texture-format jpeg: exit %d, stderr=%s", code, stderr)
+	}
+	mr = meshResult{}
+	decodeOne(t, stdout, &mr)
+	if mr.Textures == nil || len(mr.Textures.Changed) != 1 || mr.Textures.Changed[0].Role != "baseColor" {
+		t.Fatalf("mesh -texture-format jpeg textures = %+v, want only the base colour rewritten", mr.Textures)
+	}
+	// The text output of a LOD chain says what happened to the textures.
+	code, stdout, stderr = runCapture(t, "mesh", full, "-lods", "1,0.5", "-max-texture", "32", "-o", filepath.Join(dir, "lods", "box.glb"))
+	if code != ExitOK {
+		t.Fatalf("mesh -lods -max-texture: exit %d, stderr=%s", code, stderr)
+	}
+	if !strings.Contains(stdout, "textures: 2 rewritten") {
+		t.Errorf("mesh -lods -max-texture output lacks the textures line:\n%s", stdout)
+	}
 	for _, args := range [][]string{
 		{"mesh", full, "-max-texture", "16", "-o", filepath.Join(dir, "x.obj")},
 		{"mesh", full, "-max-texture", "8", "-o", filepath.Join(dir, "x.glb")},

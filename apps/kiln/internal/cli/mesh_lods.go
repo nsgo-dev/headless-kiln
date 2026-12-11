@@ -188,6 +188,9 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 	if err := finishLODChain(a, path, len(data), stats, &doc.File, &doc.Bytes, &doc.ImportSidecar, &doc.LODs, asJSON); err != nil {
 		return err
 	}
+	if !asJSON {
+		doc.Textures.summary(a.stdout)
+	}
 	return a.finish(asJSON, doc, &doc.result)
 }
 

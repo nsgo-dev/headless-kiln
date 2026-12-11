@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// handledModelExtensions are the glTF extensions NSGo Game's loader reads, decodes or converts, so a model using them loses nothing Kiln renders or exports. Lights from KHR_lights_punctual are reported by checkModelObject instead, since they depend on modelLights.
+// handledModelExtensions are the glTF extensions NSGo Game's loader reads, decodes or converts, so a model using them renders as authored. They do not all survive a written .glb: NSGo Game's exporter writes back only unlit, emissive strength, transmission and texture transform, so clearcoat, ior, variants, lightmaps and VRMC spring bones are dropped by kiln mesh and kiln export without this warning. Lights from KHR_lights_punctual are reported by checkModelObject instead, since they depend on modelLights.
 var handledModelExtensions = map[string]bool{
 	"KHR_materials_unlit":                  true,
 	"KHR_materials_emissive_strength":      true,
