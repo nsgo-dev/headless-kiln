@@ -21,6 +21,9 @@ func (sc *Sidecar) Credit() (importsettings.Credit, error) {
 	if c.Author == "" {
 		c.Author = sc.Source
 	}
+	if c.License == Generated {
+		c.License = GeneratedLicenseRef
+	}
 	if err := importsettings.ValidateLicense(c.License); err != nil {
 		return c, fmt.Errorf("%s:%s has no SPDX licence to credit: %w", sc.Source, sc.ID, err)
 	}
