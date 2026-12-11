@@ -49,6 +49,8 @@ type SpringReport struct {
 	Seam float64 `json:"seam,omitempty"`
 	// Swing is the largest turn in degrees of a chain joint away from its keyed pose.
 	Swing float64 `json:"swing"`
+	// Outdated is set when the setup is on kiln rig's chains but older than SpringSetupVersion: a rig kiln rig -chains wrote before its springs were last tuned, whose chains and weights are older too.
+	Outdated bool `json:"outdated,omitempty"`
 }
 
 // chainJoint matches the secondary chain joints kiln rig -chains adds: Hair<n>_<k> and Skirt<n>_<k>.
@@ -124,6 +126,9 @@ const (
 	faceLockDrag  = 0.6
 )
 
+// SpringSetupVersion is the version of the setup AutoSpringSetup writes, carried in the extension's extras as kilnSprings; it goes up whenever the setup changes, so BakeSprings can tell a rig written before (see SpringReport.Outdated) and kiln character rigs it again.
+const SpringSetupVersion = 1
+
 // referenceHeight is the character height chainParams are set for.
 const referenceHeight = 1.6
 
@@ -134,6 +139,11 @@ type (
 		Colliders      []vrmcCollider      `json:"colliders,omitempty"`
 		ColliderGroups []vrmcColliderGroup `json:"colliderGroups,omitempty"`
 		Springs        []vrmcSpring        `json:"springs"`
+		Extras         *springExtras       `json:"extras,omitempty"`
+	}
+	// springExtras marks a setup AutoSpringSetup wrote with the SpringSetupVersion it wrote.
+	springExtras struct {
+		KilnSprings int `json:"kilnSprings"`
 	}
 	vrmcCollider struct {
 		Node  int       `json:"node"`
@@ -300,7 +310,7 @@ func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, er
 			hits[ci][k] = max(0, hit)
 		}
 	}
-	sb := vrmcSpringBone{SpecVersion: gltf.VRMCSpringBoneSpecVersion}
+	sb := vrmcSpringBone{SpecVersion: gltf.VRMCSpringBoneSpecVersion, Extras: &springExtras{KilnSprings: SpringSetupVersion}}
 	groupIndex := map[string]int{}
 	for _, kind := range []string{"Skirt", "Hair"} {
 		var idx []int
@@ -507,6 +517,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 		return an, nil, fmt.Errorf("springs: %v", err)
 	}
 	rep.Chains, rep.Colliders = len(sb.Springs), len(sb.Colliders)
+	rep.Outdated = OutdatedSetup(doc)
 	rig := sim.Rig()
 	if rig == nil || len(an.Times) == 0 {
 		return an, nil, errors.New("springs: the model has no skeleton or the clip no keys")
@@ -986,4 +997,30 @@ func (p *rigPose) children(j int) []int {
 func smoothstep(e0, e1, x float64) float64 {
 	t := math.Min(math.Max((x-e0)/(e1-e0), 0), 1)
 	return t * t * (3 - 2*t)
+}
+
+// IsChainJoint reports whether name is one of the joints of the secondary chains kiln rig -chains adds.
+func IsChainJoint(name string) bool { return chainJoint.MatchString(name) }
+
+// OutdatedSetup reports whether doc's VRMC_springBone setup swings kiln rig's chains but carries an older kilnSprings version than SpringSetupVersion, or none, as the setups kiln rig wrote before the version was kept did.
+func OutdatedSetup(doc *gltf.Document) bool {
+	var sb struct {
+		Springs []struct {
+			Joints []struct {
+				Node int `json:"node"`
+			} `json:"joints"`
+		} `json:"springs"`
+		Extras springExtras `json:"extras"`
+	}
+	if json.Unmarshal(doc.Extensions[gltf.ExtVRMCSpringBone], &sb) != nil || sb.Extras.KilnSprings >= SpringSetupVersion {
+		return false
+	}
+	for _, sp := range sb.Springs {
+		for _, j := range sp.Joints {
+			if j.Node >= 0 && j.Node < len(doc.Nodes) && chainJoint.MatchString(doc.Nodes[j.Node].Name) {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -94,7 +95,9 @@ func (p *characterRun) rigStep() (characterStep, error) {
 	if len(p.c.Game.Chains) > 0 {
 		args = append(args, "-chains", strings.Join(p.c.Game.Chains, ","))
 	}
-	st, err := p.local(stepRig, inputsOf(args, p.cur), "", []string{out, p.rigReport()}, func() error {
+	// The springs' version stands for the rig's chains and weights: a work dir rigged before they changed is rigged again.
+	settings := append(slices.Clone(args), fmt.Sprintf("springs=%d", anim.SpringSetupVersion))
+	st, err := p.local(stepRig, inputsOf(settings, p.cur), "", []string{out, p.rigReport()}, func() error {
 		data, err := p.subOut(args...)
 		if err != nil {
 			return err

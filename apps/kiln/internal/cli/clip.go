@@ -332,6 +332,10 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fail(err)
 			}
 			doc.Springs = rep
+			if rep != nil && rep.Outdated {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: in,
+					Message: "the rig's spring setup, chains and hair weights are from an older kiln rig, so the hair and skirt swing as they did then", Fix: "rig the model again with kiln rig -chains hair,skirt"})
+			}
 			switch {
 			case rep == nil && op == clipSprings:
 				return fail(fmt.Errorf("clip springs: %s has no VRMC_springBone setup; rig it with kiln rig -chains hair,skirt", in))
