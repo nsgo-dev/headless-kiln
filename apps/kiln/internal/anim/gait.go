@@ -19,11 +19,14 @@ const (
 	GaitWalk = "walk"
 	GaitRun  = "run"
 	GaitIdle = "idle"
+	// GaitAttack and GaitJump are one-shot actions: a melee swing, and a crouch, takeoff, flight and landing.
+	GaitAttack = "attack"
+	GaitJump   = "jump"
 )
 
-// GaitOptions configures Gait. A zero stride, cadence, step height, bounce, arm swing, duration or sway takes the kind's default, scaled to the rig's leg length.
+// GaitOptions configures Gait. A zero stride, cadence, step height, bounce, arm swing, foot roll, duration, sway, intensity, height or distance takes the kind's default, scaled to the rig's leg length.
 type GaitOptions struct {
-	// Kind is GaitWalk, GaitRun or GaitIdle.
+	// Kind is GaitWalk, GaitRun, GaitIdle, GaitAttack or GaitJump.
 	Kind string
 	// Map maps the humanoid roles to the rig's bone names; nil guesses one with anim3d.GuessBoneMap.
 	Map *anim3d.BoneMap
@@ -35,8 +38,24 @@ type GaitOptions struct {
 	Stride, Cadence, StepHeight, Bounce, ArmSwing float64
 	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
 	InPlace bool
-	// Duration is an idle's length in seconds, holding two breaths and one side-to-side sway of Sway metres.
+	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
+	FootRoll float64
+	FlatFeet bool
+	// Duration is an idle's or action's length in seconds; an idle holds two breaths and one side-to-side sway of Sway metres.
 	Duration, Sway float64
+	// Intensity scales how far an attack or jump moves from standing, 1 by default.
+	Intensity float64
+	// Side is the arm an attack swings, "left" or "right" (the default).
+	Side string
+	// Height is how far in metres a jump lifts the hips above where they leave the ground, and Distance how far forward it lands; InPlace jumps straight up.
+	Height, Distance float64
+}
+
+// GaitEvent is a clip event Gait marks: an attack's hit, a jump's takeoff and landing.
+type GaitEvent struct {
+	Time    float64 `json:"time"`
+	Name    string  `json:"name"`
+	Payload string  `json:"payload,omitempty"`
 }
 
 // GaitBone is a humanoid role and the rig bone it drives.
@@ -61,13 +80,26 @@ type GaitReport struct {
 	ArmSwing   float64 `json:"armSwing,omitempty"`
 	Sway       float64 `json:"sway,omitempty"`
 	InPlace    bool    `json:"inPlace,omitempty"`
+	// FootRoll and HeelStrike are the walk's or run's toe-off and heel-strike pitches in degrees, 0 with flat feet; Heel and Toe are how far in metres behind and ahead of the ankle the feet roll about their heels and toes.
+	FootRoll   float64 `json:"footRoll,omitempty"`
+	HeelStrike float64 `json:"heelStrike,omitempty"`
+	Heel       float64 `json:"heel,omitempty"`
+	Toe        float64 `json:"toe,omitempty"`
+	// Side, Intensity, Height, Distance and AirTime are the attack's or jump's parameters after defaults; a jump's height and air time are those of the whole frames it spends off the ground.
+	Side      string  `json:"side,omitempty"`
+	Intensity float64 `json:"intensity,omitempty"`
+	Height    float64 `json:"height,omitempty"`
+	Distance  float64 `json:"distance,omitempty"`
+	AirTime   float64 `json:"airTime,omitempty"`
 	// HipDrop is how far the hips sit below their rest height on average, so the legs reach every foot placement with the knees short of straight.
 	HipDrop float64 `json:"hipDrop"`
-	// PlantError is the largest distance in metres between a planted ankle and the point it is planted on, over every frame its foot is down.
+	// PlantError is the largest distance in metres between a planted foot's contact (its heel, ankle or toe as it rolls) and the point it is planted on, over every frame the foot is down.
 	PlantError float64    `json:"plantError"`
 	Bones      []GaitBone `json:"bones"`
 	// Unmapped lists the humanoid roles the rig has no bone for, which the clip leaves out.
 	Unmapped []string `json:"unmapped,omitempty"`
+	// Events are the clip events written with the clip, each on a frame.
+	Events []GaitEvent `json:"events,omitempty"`
 }
 
 // gaitRoles are the roles every gait needs: the hips carry the body and the legs plant the feet.
@@ -81,7 +113,19 @@ type gaitParams struct {
 	yaw, roll, lean, lateral         float64
 	run, idle                        bool
 	breath, sway, duration, kneeBend float64
+	// foot is the foot roll of a walk or run, nil with flat feet.
+	foot *footRoll
 }
+
+// footRoll shapes a walk's or run's foot roll: the foot lands pitched heel radians toe up and rolls flat about its heel over the first heelEnd of its contact, then from toeStart of it peels its heel up about its toe to toe radians at toe-off. In the swing the foot's lift peaks at liftPeak of it, early, as the heel kicks up behind, so the knee is low again by the time the leg reaches forward.
+type footRoll struct {
+	heel, toe         float64
+	heelEnd, toeStart float64
+	liftPeak          float64
+}
+
+// maxRollLift is how far, in leg lengths, a foot roll may lift the heel at toe-off or the toe tip at heel strike: about a person's.
+const maxRollLift = 0.12
 
 // gaitLeg is one leg's joints and rest geometry.
 type gaitLeg struct {
@@ -91,7 +135,28 @@ type gaitLeg struct {
 	length       float64
 	ankle        math3d.Vec3 // rest model-space ankle
 	phaseOffset  float64
+	// sole is the foot's side view in rest model space, the lower convex hull of its skin from heel to toe tip; soleLocal is the same points in the foot joint's frame and soleY the lowest height of them, the ground the foot stands on.
+	sole, soleLocal []math3d.Vec3
+	soleY           float32
 }
+
+// rolled returns where the ankle is when the foot is moved by off from rest and pitched pitch radians toe up, standing on the point of its sole lowest at that pitch, with that point, which stays where it would touch the ground with the foot flat, in model space and in the foot joint's frame. Each point of the sole so touches down where it lands when the foot rolls flat, and the foot never dips below the ground.
+func (l gaitLeg) rolled(pitch float64, off math3d.Vec3) (ankle, contact, pivot math3d.Vec3) {
+	c, s := 0, math.Sin(pitch)
+	cs := math.Cos(pitch)
+	for i, p := range l.sole {
+		if float64(p.Y)*cs+float64(p.Z)*s < float64(l.sole[c].Y)*cs+float64(l.sole[c].Z)*s {
+			c = i
+		}
+	}
+	at := l.sole[c]
+	contact = math3d.Vec3{X: at.X, Y: l.soleY, Z: at.Z}.Add(off)
+	return contact.Add(rotX(-pitch).RotateVec3(l.ankle.Sub(at))), contact, l.soleLocal[c]
+}
+
+// heelZ and toeZ are how far behind and ahead of the ankle the sole reaches.
+func (l gaitLeg) heelZ() float64 { return float64(l.ankle.Z - l.sole[0].Z) }
+func (l gaitLeg) toeZ() float64  { return float64(l.sole[len(l.sole)-1].Z - l.ankle.Z) }
 
 // gaitArm is one arm's joints and the rest correction that hangs it.
 type gaitArm struct {
@@ -183,13 +248,28 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		arms = append(arms, a)
 	}
 
+	for i := range legs {
+		footPivots(doc, rp, &legs[i], S)
+	}
+	var act *action
 	p := gaitDefaults(o.Kind, S)
+	if p == nil && (o.Kind == GaitAttack || o.Kind == GaitJump) {
+		act, p, err = newAction(o, S, arms, legs)
+		if err != nil {
+			return none, rep, err
+		}
+	}
 	if p == nil {
-		return none, rep, fmt.Errorf("clip: unknown gait %q (want walk, run or idle)", o.Kind)
+		return none, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, attack or jump)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64
-	if o.Kind == GaitIdle {
+	switch {
+	case act != nil:
+		total = act.quantize(fps)
+		act.report(&rep)
+		rep.InPlace = o.InPlace && o.Kind == GaitJump
+	case o.Kind == GaitIdle:
 		if o.Duration > 0 {
 			p.duration = o.Duration
 		}
@@ -200,7 +280,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		p.duration = float64(frames) / fps
 		total = p.duration
 		rep.Sway = r6(p.sway)
-	} else {
+	default:
 		for _, v := range []*struct {
 			dst *float64
 			val float64
@@ -211,6 +291,23 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		}
 		if o.ArmSwing > 0 {
 			p.arm = o.ArmSwing * math.Pi / 180
+		}
+		if o.FlatFeet {
+			p.foot = nil
+		} else {
+			if o.FootRoll > 0 {
+				ratio := p.foot.heel / p.foot.toe
+				p.foot.toe = o.FootRoll * math.Pi / 180
+				p.foot.heel = ratio * p.foot.toe
+			}
+			// A long foot rolled as far as a person's would lift the ankle, and so the knee, well past a stride's: the toe-off is held to lifting the heel, and the heel strike to lifting the toe tip, at most maxRollLift leg lengths.
+			for _, l := range legs {
+				toe, foot := l.toeZ(), l.heelZ()+l.toeZ()
+				p.foot.toe = min(p.foot.toe, math.Asin(min(1, maxRollLift*S/toe)))
+				p.foot.heel = min(p.foot.heel, math.Asin(min(1, maxRollLift*S/foot)))
+			}
+			rep.FootRoll, rep.HeelStrike = r6(p.foot.toe*180/math.Pi), r6(p.foot.heel*180/math.Pi)
+			rep.Heel, rep.Toe = r6(legs[0].heelZ()), r6(legs[0].toeZ())
 		}
 		frames := max(4, int(math.Round(120/p.cadence*fps)))
 		p.duration = float64(frames) / fps
@@ -226,14 +323,14 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	times := frameTimes(total, o.FPS)
 	rep.Duration, rep.Frames = r6(total), len(times)
 
-	g := &gaitPose{rp: rp, p: p, idx: idx, hips: hips, legs: legs, arms: arms, inPlace: o.InPlace, S: S}
+	g := &gaitPose{rp: rp, p: p, idx: idx, hips: hips, legs: legs, arms: arms, inPlace: o.InPlace, S: S, act: act}
 	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape.
 	for _, t := range times {
-		local, targets, _ := g.body(t, 0)
+		local, feet := g.body(t, 0)
 		gl := rp.globals(local)
 		for i, l := range legs {
 			u := gl[l.upper].Pos
-			d := targets[i].Sub(u)
+			d := feet[i].ankle.Sub(u)
 			reach := l.length * p.reach
 			dh := math.Hypot(float64(d.X), float64(d.Z))
 			if dh >= reach {
@@ -248,18 +345,27 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 
 	clip := sampledClip{times: times}
 	for _, t := range times {
-		local, targets, down := g.body(t, g.drop)
-		g.solveLegs(local, targets)
+		local, feet := g.body(t, g.drop)
+		g.solveLegs(local, feet)
 		gl := rp.globals(local)
 		for i, l := range legs {
-			if down[i] {
-				rep.PlantError = max(rep.PlantError, float64(gl[l.foot].Pos.Sub(targets[i]).Len()))
+			if !feet[i].down {
+				continue
 			}
+			at := gl[l.foot].Pos
+			if feet[i].pivot != (math3d.Vec3{}) {
+				at = gl[l.foot].TransformPoint(feet[i].pivot)
+			}
+			rep.PlantError = max(rep.PlantError, float64(at.Sub(feet[i].contact).Len()))
 		}
 		clip.frames = append(clip.frames, local)
 	}
 	rep.PlantError = r6(rep.PlantError)
-	return rp.animation("", clip), rep, nil
+	an := rp.animation("", clip)
+	for _, e := range rep.Events {
+		an.Events = append(an.Events, scene.GLBClipEvent{Time: float32(e.Time), Name: e.Name, Payload: e.Payload})
+	}
+	return an, rep, nil
 }
 
 // gaitDefaults returns the default shape of a gait for legs S metres long, nil for an unknown kind. Cadence scales with the square root of leg length, as walking speed does across body sizes, from a person's 110 steps a minute walking and 165 running on 0.9 m legs.
@@ -269,10 +375,12 @@ func gaitDefaults(kind string, S float64) *gaitParams {
 	switch kind {
 	case GaitWalk:
 		return &gaitParams{duty: 0.6, reach: 0.985, stride: 1.3 * S, cadence: 110 * froude, stepH: 0.08 * S, bounce: 0.02 * S,
-			arm: 18 * deg, elbow: 10 * deg, elbowSwing: 12 * deg, yaw: 5 * deg, roll: 3 * deg, lean: 3 * deg, lateral: 0.02 * S}
+			arm: 18 * deg, elbow: 10 * deg, elbowSwing: 12 * deg, yaw: 5 * deg, roll: 3 * deg, lean: 3 * deg, lateral: 0.02 * S,
+			foot: &footRoll{heel: 15 * deg, toe: 30 * deg, heelEnd: 0.18, toeStart: 0.55, liftPeak: 0.4}}
 	case GaitRun:
 		return &gaitParams{duty: 0.38, reach: 0.97, stride: 1.9 * S, cadence: 165 * froude, stepH: 0.22 * S, bounce: 0.04 * S,
-			arm: 32 * deg, elbow: 80 * deg, elbowSwing: 10 * deg, yaw: 8 * deg, roll: 3 * deg, lean: 10 * deg, run: true}
+			arm: 32 * deg, elbow: 80 * deg, elbowSwing: 10 * deg, yaw: 8 * deg, roll: 3 * deg, lean: 10 * deg, run: true,
+			foot: &footRoll{heel: 10 * deg, toe: 40 * deg, heelEnd: 0.2, toeStart: 0.35, liftPeak: 0.4}}
 	case GaitIdle:
 		return &gaitParams{idle: true, reach: 0.99, duration: 4, sway: 0.015 * S, breath: 1.5 * deg, roll: 1.5 * deg, elbow: 8 * deg, kneeBend: 0.02 * S}
 	}
@@ -289,44 +397,66 @@ type gaitPose struct {
 	arms    []gaitArm
 	inPlace bool
 	S       float64
+	// act is the attack or jump being posed, nil for a gait.
+	act *action
 	// drop is how far below its rest height, past the idle's knee bend, the hips are lowered so every foot placement is in reach.
 	drop float64
+}
+
+// footPose is where a foot is at a time: its ankle target and its pitch in radians toe up; while down, the point it is held on, and that point in the foot joint's frame, zero for the ankle.
+type footPose struct {
+	ankle   math3d.Vec3
+	pitch   float64
+	down    bool
+	contact math3d.Vec3
+	pivot   math3d.Vec3
+}
+
+// bodyPose is the pose of everything above the legs: the hips' model-space position and turn, the absolute turns of the spine to the head, and each arm's turn and elbow bend.
+type bodyPose struct {
+	hipsPos                           math3d.Vec3
+	hipsRot, spine, chest, neck, head math3d.Quat
+	armRot                            func(a gaitArm) math3d.Quat
+	elbowOf                           func(a gaitArm) float64
 }
 
 // smoothCycle eases s in [0, 1] from 0 to 1 with zero speed at both ends.
 func smoothCycle(s float64) float64 { return s - math.Sin(2*math.Pi*s)/(2*math.Pi) }
 
+// ease eases x in [0, 1] from 0 to 1 along a half cosine, with zero speed at both ends.
+func ease(x float64) float64 { return (1 - math.Cos(math.Pi*x)) / 2 }
+
 // frac returns x's fractional part in [0, 1).
 func frac(x float64) float64 { return x - math.Floor(x) }
 
-// body returns the local transforms of the pose at t with the hips drop metres lower and the legs still at rest, each foot's ankle target in model space, and whether each foot is down.
-func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]math3d.Vec3, [2]bool) {
+// body returns the local transforms of the pose at t with the hips drop metres lower and the legs still at rest, and where each foot is.
+func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose) {
+	if g.act != nil {
+		b, feet := g.act.pose(g, t, drop)
+		return g.apply(b), feet
+	}
 	p, S := g.p, g.S
-	var targets [2]math3d.Vec3
-	var down [2]bool
-	var hipsPos math3d.Vec3
-	var hipsRot, spine, chest, neck, head math3d.Quat
-	var armRot func(a gaitArm) math3d.Quat
-	var elbowOf func(a gaitArm) float64
+	var feet [2]footPose
+	var b bodyPose
 	hips0 := g.rp.restG[g.hips].Pos
 	if p.idle {
 		// Idle: weight shifts side to side once and the chest rises with two breaths.
 		tau := t / p.duration
 		breath := (1 - math.Cos(4*math.Pi*tau)) / 2
 		shift := math.Sin(2 * math.Pi * tau)
-		hipsPos = hips0.Add(math3d.Vec3{X: float32(p.sway * shift), Y: float32(-p.kneeBend - drop - 0.003*S*breath)})
-		hipsRot = rotZ(p.roll * shift)
-		spine = rotX(-0.4 * p.breath * breath).Mul(rotZ(-0.5 * p.roll * shift))
-		chest = rotX(-p.breath * breath)
-		neck = rotX(0.3 * p.breath * breath)
-		head = rotY(3 * math.Pi / 180 * math.Sin(2*math.Pi*tau+0.6))
+		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(p.sway * shift), Y: float32(-p.kneeBend - drop - 0.003*S*breath)})
+		b.hipsRot = rotZ(p.roll * shift)
+		b.spine = rotX(-0.4 * p.breath * breath).Mul(rotZ(-0.5 * p.roll * shift))
+		b.chest = rotX(-p.breath * breath)
+		b.neck = rotX(0.3 * p.breath * breath)
+		b.head = rotY(3 * math.Pi / 180 * math.Sin(2*math.Pi*tau+0.6))
 		for i, l := range g.legs {
-			targets[i], down[i] = l.ankle, true
+			feet[i] = footPose{ankle: l.ankle, down: true, contact: l.ankle}
 		}
-		armRot = func(a gaitArm) math3d.Quat {
+		b.armRot = func(a gaitArm) math3d.Quat {
 			return rotZ(a.side * (2 + 1.5*breath) * math.Pi / 180)
 		}
-		elbowOf = func(gaitArm) float64 { return p.elbow }
+		b.elbowOf = func(gaitArm) float64 { return p.elbow }
 	} else {
 		T := p.duration
 		v := p.stride / T
@@ -336,18 +466,23 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]math3d.Vec3, [2
 			k := math.Floor(u)
 			ph := u - k
 			plant := (k-l.phaseOffset)*p.stride + p.duty*p.stride/2
+			if p.foot != nil {
+				feet[i] = g.rollFoot(l, ph, plant, t)
+				continue
+			}
 			z, y := plant, 0.0
 			if ph >= p.duty {
 				s := (ph - p.duty) / (1 - p.duty)
 				z = plant + p.stride*smoothCycle(s)
 				y = p.stepH * (1 - math.Cos(2*math.Pi*s)) / 2
 			} else {
-				down[i] = true
+				feet[i].down = true
 			}
 			if g.inPlace {
 				z -= v * t
 			}
-			targets[i] = l.ankle.Add(math3d.Vec3{Y: float32(y), Z: float32(z)})
+			feet[i].ankle = l.ankle.Add(math3d.Vec3{Y: float32(y), Z: float32(z)})
+			feet[i].contact = feet[i].ankle
 		}
 		// The hips are highest over the planted foot when walking and lowest when running, twice a cycle.
 		mid := math.Cos(4 * math.Pi * (phi - p.duty/2))
@@ -359,38 +494,76 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]math3d.Vec3, [2
 		if g.inPlace {
 			travel = 0
 		}
-		hipsPos = hips0.Add(math3d.Vec3{X: float32(p.lateral * side), Y: float32(p.bounce*mid - drop), Z: float32(travel)})
+		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(p.lateral * side), Y: float32(p.bounce*mid - drop), Z: float32(travel)})
 		// The pelvis turns its left side forward as the left foot lands and rises on the side of the planted foot; the chest counters the turn.
 		yaw := -p.yaw * math.Cos(2*math.Pi*phi)
-		hipsRot = rotY(yaw).Mul(rotZ(p.roll * side))
-		spine = rotY(0.3 * yaw).Mul(rotX(0.5 * p.lean))
-		chest = rotY(-0.6 * yaw).Mul(rotX(p.lean))
-		neck = rotY(-0.3 * yaw).Mul(rotX(0.4 * p.lean))
-		head = math3d.QuatIdentity()
+		b.hipsRot = rotY(yaw).Mul(rotZ(p.roll * side))
+		b.spine = rotY(0.3 * yaw).Mul(rotX(0.5 * p.lean))
+		b.chest = rotY(-0.6 * yaw).Mul(rotX(p.lean))
+		b.neck = rotY(-0.3 * yaw).Mul(rotX(0.4 * p.lean))
+		b.head = math3d.QuatIdentity()
 		// Each arm swings back as its own side's foot lands, forward as the other's does.
-		armRot = func(a gaitArm) math3d.Quat {
+		b.armRot = func(a gaitArm) math3d.Quat {
 			return rotX(a.side * p.arm * math.Cos(2*math.Pi*phi))
 		}
-		elbowOf = func(a gaitArm) float64 {
+		b.elbowOf = func(a gaitArm) float64 {
 			fwd := -a.side * math.Cos(2*math.Pi*phi)
 			return p.elbow + p.elbowSwing*max(0, fwd)
 		}
 	}
+	return g.apply(b), feet
+}
 
+// rollFoot places a rolling foot at phase ph of its step, planted with its ankle plant metres ahead of rest while flat. Down, it rolls about its heel, stands flat, then rolls about its toe; in the swing it travels from its toe-off pose to its heel-strike pose on the next plant, lifting by the step height early in the swing.
+func (g *gaitPose) rollFoot(l gaitLeg, ph, plant, t float64) footPose {
+	p, r := g.p, g.p.foot
+	var f footPose
+	shift := math3d.Vec3{}
+	if g.inPlace {
+		shift.Z = float32(-p.stride / p.duration * t)
+	}
+	if ph < p.duty {
+		sp := ph / p.duty
+		off := math3d.Vec3{Z: float32(plant)}.Add(shift)
+		f.down = true
+		switch {
+		case sp < r.heelEnd:
+			f.pitch = r.heel * (1 - ease(sp/r.heelEnd))
+			f.ankle, f.contact, f.pivot = l.rolled(f.pitch, off)
+		case sp < r.toeStart:
+			f.ankle = l.ankle.Add(off)
+			f.contact = f.ankle
+		default:
+			f.pitch = -r.toe * ease((sp-r.toeStart)/(1-r.toeStart))
+			f.ankle, f.contact, f.pivot = l.rolled(f.pitch, off)
+		}
+		return f
+	}
+	s := (ph - p.duty) / (1 - p.duty)
+	from, _, _ := l.rolled(-r.toe, math3d.Vec3{Z: float32(plant)})
+	to, _, _ := l.rolled(r.heel, math3d.Vec3{Z: float32(plant + p.stride)})
+	lift := p.stepH * (1 - math.Cos(2*math.Pi*math.Pow(s, math.Log(0.5)/math.Log(r.liftPeak)))) / 2
+	f.ankle = from.Add(to.Sub(from).Scale(float32(smoothCycle(s)))).Add(math3d.Vec3{Y: float32(lift)}).Add(shift)
+	f.pitch = -r.toe + (r.toe+r.heel)*ease(s)
+	return f
+}
+
+// apply returns the local transforms of b with the legs at rest.
+func (g *gaitPose) apply(b bodyPose) []math3d.Transform {
 	type delta struct {
 		q   math3d.Quat
 		abs bool
 	}
-	set := map[int]delta{g.hips: {hipsRot, true}}
-	for role, q := range map[string]math3d.Quat{"Spine": spine, "Chest": chest, "Neck": neck, "Head": head} {
+	set := map[int]delta{g.hips: {b.hipsRot, true}}
+	for role, q := range map[string]math3d.Quat{"Spine": b.spine, "Chest": b.chest, "Neck": b.neck, "Head": b.head} {
 		if j, ok := g.idx[role]; ok {
 			set[j] = delta{q, true}
 		}
 	}
 	for _, a := range g.arms {
-		set[a.upper] = delta{armRot(a).Mul(a.hang), false}
+		set[a.upper] = delta{b.armRot(a).Mul(a.hang), false}
 		if a.lower >= 0 {
-			set[a.lower] = delta{a.hang.Inverse().Mul(rotX(-elbowOf(a))).Mul(a.hang), false}
+			set[a.lower] = delta{a.hang.Inverse().Mul(rotX(-b.elbowOf(a))).Mul(a.hang), false}
 		}
 	}
 	rp := g.rp
@@ -411,15 +584,15 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]math3d.Vec3, [2
 			local[j].Rot = gp.Rot.Inverse().Mul(q.Mul(rp.restG[j].Rot)).Norm()
 		}
 		if j == g.hips {
-			local[j].Pos = gp.Inverse().TransformPoint(hipsPos)
+			local[j].Pos = gp.Inverse().TransformPoint(b.hipsPos)
 		}
 		gl[j] = gp.Mul(local[j])
 	}
-	return local, targets, down
+	return local
 }
 
-// solveLegs turns each leg's upper and lower joints in local so its ankle reaches its target with the knee bending forward, and holds the foot at its rest orientation.
-func (g *gaitPose) solveLegs(local []math3d.Transform, targets [2]math3d.Vec3) {
+// solveLegs turns each leg's upper and lower joints in local so its ankle reaches its target with the knee bending forward, and turns the foot from its rest orientation by its pitch.
+func (g *gaitPose) solveLegs(local []math3d.Transform, feet [2]footPose) {
 	rp := g.rp
 	for i, l := range g.legs {
 		gl := rp.globals(local)
@@ -427,14 +600,18 @@ func (g *gaitPose) solveLegs(local []math3d.Transform, targets [2]math3d.Vec3) {
 		fwd := hipsRot.RotateVec3(math3d.Vec3{Z: 1})
 		u, k, f := gl[l.upper].Pos, gl[l.lower].Pos, gl[l.foot].Pos
 		pole := k.Add(fwd.Scale(float32(g.S)))
-		_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, targets[i], pole)
+		_, _, rootRot, midRot := anim3d.SolveTwoBoneIK(u, k, f, feet[i].ankle, pole)
 		upperRot := rootRot.Mul(gl[l.upper].Rot).Norm()
 		lowerRot := midRot.Mul(rootRot).Mul(gl[l.lower].Rot).Norm()
 		local[l.upper].Rot = rp.parentG(gl, l.upper).Rot.Inverse().Mul(upperRot).Norm()
 		gl = rp.globals(local)
 		local[l.lower].Rot = rp.parentG(gl, l.lower).Rot.Inverse().Mul(lowerRot).Norm()
 		gl = rp.globals(local)
-		local[l.foot].Rot = rp.parentG(gl, l.foot).Rot.Inverse().Mul(rp.restG[l.foot].Rot).Norm()
+		footRot := rp.restG[l.foot].Rot
+		if feet[i].pitch != 0 {
+			footRot = rotX(-feet[i].pitch).Mul(footRot)
+		}
+		local[l.foot].Rot = rp.parentG(gl, l.foot).Rot.Inverse().Mul(footRot).Norm()
 	}
 }
 

@@ -21,16 +21,18 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|mirror|reverse|retime|loop|graph <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run or idle with planted feet, mirror, reverse, retime or loop one of its clips, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays",
+	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <rig.glb>",
+	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays",
 	define:  defineClip,
 }
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "in-place"},
-	anim.GaitRun:     {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "in-place"},
+	anim.GaitWalk:    {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
+	anim.GaitRun:     {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
+	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
+	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place"},
 	anim.EditMirror:  {"clip", "map"},
 	anim.EditReverse: {"clip"},
 	anim.EditRetime:  {"clip", "speed", "trim"},
@@ -64,7 +66,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		asJSON                        bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
-	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run and idle, the -state or graph for graph, else the edited clip's)")
+	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop: the rig's clip `name` to edit")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
@@ -74,8 +76,14 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&g.StepHeight, "step-height", 0, "walk, run: `metres` a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running)")
 	fs.Float64Var(&g.Bounce, "bounce", 0, "walk, run: `metres` the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running)")
 	fs.Float64Var(&g.ArmSwing, "arm-swing", 0, "walk, run: `degrees` the arms swing either side of hanging (default 18 walking, 32 running)")
-	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves")
-	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift; graph: seconds the graph plays")
+	fs.Float64Var(&g.FootRoll, "foot-roll", 0, "walk, run: `degrees` the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running)")
+	fs.BoolVar(&g.FlatFeet, "flat-feet", false, "walk, run: keep each foot flat for its whole contact instead of rolling it heel to toe")
+	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump: jump straight up")
+	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift; attack: seconds from standing to standing (default 1 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays")
+	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, jump: `factor` scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths")
+	fs.StringVar(&g.Side, "side", "right", "attack: the arm that swings, `left` or right")
+	fs.Float64Var(&g.Height, "height", 0, "jump: `metres` the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air")
+	fs.Float64Var(&g.Distance, "distance", 0, "jump: `metres` forward the jump lands (default 0.8 leg lengths)")
 	fs.StringVar(&graphFile, "graph", "", "graph: the NSGo Game animation graph `file` (*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it")
 	fs.StringVar(&state, "state", "", "graph: start every machine layer that has the state `name` in it, instead of at its entry")
 	fs.Var(&sets, "set", "graph: give a parameter a value, `name=value`, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires")
@@ -121,7 +129,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
 		}
-		gen := op == anim.GaitWalk || op == anim.GaitRun || op == anim.GaitIdle
+		gen := op == anim.GaitWalk || op == anim.GaitRun || op == anim.GaitIdle || op == anim.GaitAttack || op == anim.GaitJump
 		graph := op == clipGraph
 		if graph && graphFile == "" {
 			return usagef("clip graph needs -graph, the animation graph to play")
@@ -135,13 +143,30 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, v := range []struct {
 			flag string
 			val  float64
-		}{{"stride", g.Stride}, {"cadence", g.Cadence}, {"step-height", g.StepHeight}, {"bounce", g.Bounce}, {"arm-swing", g.ArmSwing}, {"sway", g.Sway}, {"blend", e.Blend}} {
+		}{{"stride", g.Stride}, {"cadence", g.Cadence}, {"step-height", g.StepHeight}, {"bounce", g.Bounce}, {"arm-swing", g.ArmSwing}, {"foot-roll", g.FootRoll}, {"sway", g.Sway}, {"height", g.Height}, {"distance", g.Distance}, {"blend", e.Blend}} {
 			if v.val < 0 {
 				return usagef("-%s must not be negative, got %g", v.flag, v.val)
 			}
 		}
 		if g.Duration <= 0 || e.Speed <= 0 {
 			return usagef("-duration and -speed must be positive")
+		}
+		if g.FootRoll >= 80 {
+			return usagef("-foot-roll must be under 80 degrees, got %g", g.FootRoll)
+		}
+		if g.Intensity <= 0 || g.Intensity > 2 {
+			return usagef("-intensity must be above 0 and at most 2, got %g", g.Intensity)
+		}
+		if g.Side != "left" && g.Side != "right" {
+			return usagef("-side must be left or right, got %q", g.Side)
+		}
+		if op == anim.GaitAttack || op == anim.GaitJump {
+			// An action's length defaults from the rig, not the idle's 4 s.
+			set := false
+			fs.Visit(func(f *flag.Flag) { set = set || f.Name == "duration" })
+			if !set {
+				g.Duration = 0
+			}
 		}
 		if trim != "" {
 			parts := strings.Split(trim, ",")
@@ -221,7 +246,13 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Gait = &rep
 			summary = fmt.Sprintf("%.4g s, %d frames, plant error %.2g m", rep.Duration, rep.Frames, rep.PlantError)
-			if op != anim.GaitIdle {
+			for _, e := range rep.Events {
+				summary += fmt.Sprintf(", %s at %.4g s", e.Name, e.Time)
+			}
+			if op == anim.GaitJump {
+				summary += fmt.Sprintf(", %.4g m high, %.4g m forward", rep.Height, rep.Distance)
+			}
+			if op == anim.GaitWalk || op == anim.GaitRun {
 				summary += fmt.Sprintf(", stride %.4g m, %.4g steps/min", rep.Stride, rep.Cadence)
 				if !rep.InPlace {
 					summary += fmt.Sprintf(", %.4g m/s", rep.Speed)
