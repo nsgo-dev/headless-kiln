@@ -321,7 +321,7 @@ func TestPaintedFaceDecalWithARKit(t *testing.T) {
 	}
 }
 
-// TestPaintedFaceLidsLeaveCorners keeps the lids off what lies past an eye's outer corner but its lashes, such as hair painted beside it or the ear, and stops them a little past the corner when no lashes reach further.
+// TestPaintedFaceLidsLeaveCorners keeps the lids off what lies past an eye's outer corner but its lashes, such as hair painted beside it or the ear, and stops them a little past the corners when no lashes reach further; past the inner corner, toward the nose, they cover the skin, so a closed lid ends there in the skin it is shaded from rather than at the painted eye's edge.
 func TestPaintedFaceLidsLeaveCorners(t *testing.T) {
 	f, err := findPaintedFace(paintedHeadBuilt(t))
 	if err != nil {
@@ -336,9 +336,84 @@ func TestPaintedFaceLidsLeaveCorners(t *testing.T) {
 		for at, in := range d.lidOwn {
 			x, y := f.r.world(float64(at%f.r.w), float64(at/f.r.w))
 			u := (x - ef.e.cx) / ef.e.hw
-			if in && math.Abs(u) > 1 && math.Abs(u) <= lidReach && y < ef.hi(u) && y > ef.lo(u) && !lashLike(f.r.col[at], 0.75*sl) {
-				t.Fatalf("eye %d: the lids cover the face at %.2f half widths across, past its corner", k, u)
+			if math.Abs(u) <= 1 || math.Abs(u) > lidReach || y >= ef.hi(u) || y <= ef.lo(u) || !d.own[at] {
+				continue
+			}
+			if outer := u*ef.inner < 0; in && outer && !lashLike(f.r.col[at], 0.75*sl) {
+				t.Fatalf("eye %d: the lids cover the face at %.2f half widths across, past its outer corner", k, u)
+			} else if !in && !outer {
+				t.Fatalf("eye %d: the lids leave the skin at %.2f half widths across, past its inner corner", k, u)
 			}
 		}
+	}
+}
+
+// TestPaintedFaceDecalShadesAsFace gives the decal the roughness and metalness of the face under each texel, read from the face's metallic-roughness texture and factors, so a patch copied from a slightly metallic face is lit as the face around it is.
+func TestPaintedFaceDecalShadesAsFace(t *testing.T) {
+	b := paintedHeadBuilt(t)
+	mr := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+	for i := range 16 {
+		mr.SetNRGBA(i%4, i/4, color.NRGBA{R: 255, G: 200, B: 40, A: 255})
+	}
+	m := &b.Drawables[0].Parts[0].Material
+	m.MetallicRoughnessTexture, m.Metallic, m.Roughness = &scenemodel.Texture{Image: mr}, 1, 0.5
+	if _, _, err := AddFaceShapes(b, []string{"vrm"}); err != nil {
+		t.Fatal(err)
+	}
+	dm := b.Drawables[1].Parts[0].Material
+	if dm.MetallicRoughnessTexture == nil || dm.Metallic != 1 || dm.Roughness != 1 {
+		t.Fatalf("decal metallic-roughness texture %v, factors %v %v; want the face's under each texel", dm.MetallicRoughnessTexture != nil, dm.Metallic, dm.Roughness)
+	}
+	img := dm.MetallicRoughnessTexture.Image
+	base := dm.BaseColorTexture.Image
+	if img.Bounds() != base.Bounds() {
+		t.Fatalf("metallic-roughness texture %v, base colour %v; want one layout", img.Bounds(), base.Bounds())
+	}
+	wantG, wantB := uint8(math.Round(200*0.5)), uint8(40)
+	for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
+		for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
+			if _, _, _, a := base.At(x, y).RGBA(); a == 0 {
+				continue
+			}
+			c := img.(*image.NRGBA).NRGBAAt(x, y)
+			if absDiff(c.G, wantG) > 1 || absDiff(c.B, wantB) > 1 {
+				t.Fatalf("decal texel (%d, %d) roughness %d, metalness %d; the face's are %d and %d", x, y, c.G, c.B, wantG, wantB)
+			}
+		}
+	}
+}
+
+func absDiff(a, b uint8) uint8 {
+	if a > b {
+		return a - b
+	}
+	return b - a
+}
+
+// TestPaintedFaceLidsCoverFlecks closes the lids over a fleck of grey paint in the skin just above an eye, the soft edge of a lash, which they would otherwise leave showing through as a dot when they close.
+func TestPaintedFaceLidsCoverFlecks(t *testing.T) {
+	b := paintedHeadBuilt(t)
+	img := b.Drawables[0].Parts[0].Material.BaseColorTexture.Image.(*image.RGBA)
+	// The right eye's top is at v = 0.39 in the texture, Y = 1.522 m; the fleck lies 2 mm above it.
+	v, u := 0.38, 0.32
+	for dy := range 2 {
+		for dx := range 2 {
+			img.Set(int(u*256)+dx, int(v*256)+dy, color.RGBA{150, 160, 190, 255})
+		}
+	}
+	f, err := findPaintedFace(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := f.newDecal()
+	at, ok := f.r.at(u*0.2-0.1, 1.6-v*0.2-0.001)
+	if !ok {
+		t.Fatal("the fleck lies off the raster")
+	}
+	if c := f.r.col[at]; c[2] < c[0] {
+		t.Fatalf("raster colour %v at the fleck, want its grey", c)
+	}
+	if !d.lidOwn[at] {
+		t.Error("the lids leave the fleck above the eye showing")
 	}
 }

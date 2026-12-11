@@ -322,8 +322,10 @@ func (p *characterRun) checkLODs(data []byte) []string {
 	var devs []string
 	for i, l := range doc.LODs {
 		counts[i] = fmt.Sprintf("%d (%.0f%%)", l.Triangles, 100*float64(l.Triangles)/float64(max(base, 1)))
-		want := float64(base) * l.Ratio / doc.LODs[0].Ratio
-		if i > 0 && float64(l.Triangles) > want*(1+lodSlack) {
+		// The face decals every level keeps whole are no part of the share a level decimates to.
+		kept := l.KeptTriangles
+		want := float64(base-kept) * l.Ratio / doc.LODs[0].Ratio
+		if i > 0 && float64(l.Triangles-kept) > want*(1+lodSlack) {
 			p.doc.Warnings = append(p.doc.Warnings, fmt.Sprintf("LOD %d kept %d triangles, %.0f%% of level 0 against its ratio of %g: seams or borders held the decimator back", i, l.Triangles, 100*float64(l.Triangles)/float64(base), l.Ratio))
 		}
 		if i > 0 && l.Deviation != nil {

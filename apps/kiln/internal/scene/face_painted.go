@@ -49,11 +49,12 @@ type faceRaster struct {
 	depth      []float64
 	col        [][3]float64 // sRGB in 0..1
 	nrm        [][3]float64 // the nearest surface's shading normal, its vertex normals interpolated (its triangle's where it has none), facing +Z
+	mr         [][2]float64 // the nearest surface's roughness and metalness, its metallic-roughness texture times its factors
 	part       []int32      // the nearest surface's index in the parts drawn, -1 where there is none
 }
 
 func newFaceRaster(x0, y0, px float64, w, h int) *faceRaster {
-	r := &faceRaster{x0: x0, y0: y0, px: px, w: w, h: h, depth: make([]float64, w*h), col: make([][3]float64, w*h), nrm: make([][3]float64, w*h), part: make([]int32, w*h)}
+	r := &faceRaster{x0: x0, y0: y0, px: px, w: w, h: h, depth: make([]float64, w*h), col: make([][3]float64, w*h), nrm: make([][3]float64, w*h), mr: make([][2]float64, w*h), part: make([]int32, w*h)}
 	for i := range r.depth {
 		r.depth[i], r.part[i] = math.Inf(-1), -1
 	}
@@ -75,11 +76,32 @@ func (r *faceRaster) world(i, j float64) (x, y float64) {
 
 // colorAt is the raster's colour at (x, y), blended between the four pixel centres about it that hold a surface.
 func (r *faceRaster) colorAt(x, y float64) [3]float64 {
+	var out [3]float64
+	r.blend(x, y, func(at int, w float64) {
+		for a := range 3 {
+			out[a] += w * r.col[at][a]
+		}
+	})
+	return out
+}
+
+// metalRoughAt is the raster's roughness and metalness at (x, y), blended as colorAt blends colours; ok is false where no surface is.
+func (r *faceRaster) metalRoughAt(x, y float64) (mr [2]float64, ok bool) {
+	ok = r.blend(x, y, func(at int, w float64) {
+		mr[0] += w * r.mr[at][0]
+		mr[1] += w * r.mr[at][1]
+	})
+	return mr, ok
+}
+
+// blend calls add with each of the four pixel centres about (x, y) that hold a surface and its bilinear weight, the weights scaled to sum to 1, and reports whether any does.
+func (r *faceRaster) blend(x, y float64, add func(at int, w float64)) bool {
 	fx, fy := (x-r.x0)/r.px-0.5, (r.y0-y)/r.px-0.5
 	i0, j0 := int(math.Floor(fx)), int(math.Floor(fy))
 	tx, ty := fx-float64(i0), fy-float64(j0)
-	var sum [3]float64
-	wsum := 0.0
+	var ats [4]int
+	var ws [4]float64
+	n, wsum := 0, 0.0
 	for dj := range 2 {
 		for di := range 2 {
 			i, j := min(max(i0+di, 0), r.w-1), min(max(j0+dj, 0), r.h-1)
@@ -87,17 +109,18 @@ func (r *faceRaster) colorAt(x, y float64) [3]float64 {
 			if math.IsInf(r.depth[at], -1) {
 				continue
 			}
-			w := (1 - math.Abs(float64(di)-tx)) * (1 - math.Abs(float64(dj)-ty))
-			for a := range 3 {
-				sum[a] += w * r.col[at][a]
-			}
-			wsum += w
+			ats[n], ws[n] = at, (1-math.Abs(float64(di)-tx))*(1-math.Abs(float64(dj)-ty))
+			wsum += ws[n]
+			n++
 		}
 	}
 	if wsum == 0 {
-		return sum
+		return false
 	}
-	return [3]float64{sum[0] / wsum, sum[1] / wsum, sum[2] / wsum}
+	for k := range n {
+		add(ats[k], ws[k]/wsum)
+	}
+	return true
 }
 
 // faceMesh is the visible parts of a model at rest in world space: their vertices' positions and normals.
@@ -111,22 +134,24 @@ func (r *faceRaster) draw(m *faceMesh, lo, hi float64, smooth bool) {
 	for k, dp := range m.parts {
 		p := &dp.d.Parts[dp.pi]
 		w, wn := m.world[k], m.normals[k]
-		var img image.Image
-		if t := p.Material.BaseColorTexture; t != nil && t.Image != nil && len(p.Mesh.UVs) == len(w) {
-			img = t.Image
+		texture := func(t *scenemodel.Texture) image.Image {
+			if t != nil && t.Image != nil && len(p.Mesh.UVs) == len(w) {
+				return t.Image
+			}
+			return nil
 		}
+		img, mrImg := texture(p.Material.BaseColorTexture), texture(p.Material.MetallicRoughnessTexture)
 		bc := p.Material.BaseColor
 		factor := [3]float64{linearToSRGB(float64(bc.X)), linearToSRGB(float64(bc.Y)), linearToSRGB(float64(bc.Z))}
-		texel := func(x, y int) [3]float64 {
+		mrFactor := [2]float64{float64(p.Material.Roughness), float64(p.Material.Metallic)}
+		texel := func(img image.Image, x, y int) [3]float64 {
 			bd := img.Bounds()
 			x, y = bd.Min.X+((x%bd.Dx())+bd.Dx())%bd.Dx(), bd.Min.Y+((y%bd.Dy())+bd.Dy())%bd.Dy()
 			cr, cg, cb, _ := img.At(x, y).RGBA()
 			return [3]float64{float64(cr) / 65535, float64(cg) / 65535, float64(cb) / 65535}
 		}
-		sample := func(uv math3d.Vec2) [3]float64 {
-			if img == nil {
-				return factor
-			}
+		// sample samples img at uv: base colour or metallic-roughness texels, which go through no colour conversion either way.
+		sample := func(img image.Image, uv math3d.Vec2) [3]float64 {
 			bd := img.Bounds()
 			u, v := float64(uv.X), float64(uv.Y)
 			u -= math.Floor(u)
@@ -136,14 +161,14 @@ func (r *faceRaster) draw(m *faceMesh, lo, hi float64, smooth bool) {
 				fx, fy := u*float64(bd.Dx())-0.5, v*float64(bd.Dy())-0.5
 				x0, y0 := int(math.Floor(fx)), int(math.Floor(fy))
 				tx, ty := fx-float64(x0), fy-float64(y0)
-				c00, c10, c01, c11 := texel(x0, y0), texel(x0+1, y0), texel(x0, y0+1), texel(x0+1, y0+1)
+				c00, c10, c01, c11 := texel(img, x0, y0), texel(img, x0+1, y0), texel(img, x0, y0+1), texel(img, x0+1, y0+1)
 				for a := range 3 {
 					c[a] = (c00[a]*(1-tx)+c10[a]*tx)*(1-ty) + (c01[a]*(1-tx)+c11[a]*tx)*ty
 				}
 			} else {
-				c = texel(min(int(u*float64(bd.Dx())), bd.Dx()-1), min(int(v*float64(bd.Dy())), bd.Dy()-1))
+				c = texel(img, min(int(u*float64(bd.Dx())), bd.Dx()-1), min(int(v*float64(bd.Dy())), bd.Dy()-1))
 			}
-			return [3]float64{c[0] * factor[0], c[1] * factor[1], c[2] * factor[2]}
+			return c
 		}
 		tri := func(a, bb, c int) {
 			pa, pb, pc := w[a], w[bb], w[c]
@@ -189,13 +214,20 @@ func (r *faceRaster) draw(m *faceMesh, lo, hi float64, smooth bool) {
 							r.nrm[at] = s
 						}
 					}
-					if img == nil {
-						r.col[at] = factor
+					r.col[at], r.mr[at] = factor, mrFactor
+					if img == nil && mrImg == nil {
 						continue
 					}
 					ua, ub, uc := p.Mesh.UVs[a], p.Mesh.UVs[bb], p.Mesh.UVs[c]
 					uv := math3d.Vec2{X: float32(l1)*ua.X + float32(l2)*ub.X + float32(l3)*uc.X, Y: float32(l1)*ua.Y + float32(l2)*ub.Y + float32(l3)*uc.Y}
-					r.col[at] = sample(uv)
+					if img != nil {
+						c := sample(img, uv)
+						r.col[at] = [3]float64{c[0] * factor[0], c[1] * factor[1], c[2] * factor[2]}
+					}
+					if mrImg != nil {
+						c := sample(mrImg, uv)
+						r.mr[at] = [2]float64{c[1] * mrFactor[0], c[2] * mrFactor[1]}
+					}
 				}
 			}
 		}

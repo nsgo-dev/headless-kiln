@@ -63,11 +63,8 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 		if err != nil {
 			return 0, 0, fmt.Errorf("lod %d (ratio %g): %w", i, ratios[i], err)
 		}
-		// Every level draws the face decals whole (see scene.CaptureFaceDecalParts).
-		ct, cv := countLODParts(scene.CaptureFaceDecalParts(b))
-		scene.RestoreLODParts(decals)
-		dt, dv := countLODParts(decals)
-		return rep.AfterTriangles - ct + dt, rep.AfterVertices - cv + dv, nil
+		dt, dv := restoreFaceDecals(b, decals)
+		return rep.AfterTriangles + dt, rep.AfterVertices + dv, nil
 	}
 	// level decimates level i, counting it without the drawables that draw nothing there.
 	level := func(i int, free bool) (int, int, error) {
@@ -102,7 +99,7 @@ func decimateLODLevels(b *scenemodel.Built, ratios []float64, shapeLevels int, m
 		if i > 0 {
 			coarse[i-1] = scene.CaptureLODParts(b)
 		}
-		stats[i] = lodLevelResult{Level: i, Ratio: ratios[i], Triangles: tris, Vertices: verts, FreeSeams: freed}
+		stats[i] = lodLevelResult{Level: i, Ratio: ratios[i], Triangles: tris, KeptTriangles: decalTris, Vertices: verts, FreeSeams: freed}
 		if err := measure.level(b, &stats[i]); err != nil {
 			return nil, nil, restore, err
 		}
@@ -136,6 +133,14 @@ func mixFreedParts(b *scenemodel.Built, base, held scene.LODParts, ratio float64
 		d.Parts = mixed
 	}
 	return dTris, dVerts, freed
+}
+
+// restoreFaceDecals gives the face decals of b, which a decimation just cut, back their parts in decals, as every level draws them whole (see scene.CaptureFaceDecalParts), and returns how many triangles and vertices that adds back.
+func restoreFaceDecals(b *scenemodel.Built, decals scene.LODParts) (tris, verts int) {
+	ct, cv := countLODParts(scene.CaptureFaceDecalParts(b))
+	scene.RestoreLODParts(decals)
+	dt, dv := countLODParts(decals)
+	return dt - ct, dv - cv
 }
 
 // countLODParts counts the triangles and vertices of parts.
