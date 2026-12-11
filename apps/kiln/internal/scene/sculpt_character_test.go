@@ -467,9 +467,9 @@ primitives:
 	}
 }
 
-// TestAnimeBustExampleCompiles compiles examples/sculpt/anime-bust.sculpt.yaml, the showcase of strands, a wrapped panel and gathered tiers, without meshing it: its 64 + 22 strands and both frill tiers expand into their own primitives, the strands being the only tubes in a group without a gather.
-func TestAnimeBustExampleCompiles(t *testing.T) {
-	src, err := os.ReadFile("../../examples/sculpt/anime-bust.sculpt.yaml")
+// TestAnimeFigureExampleCompiles compiles examples/sculpt/anime-figure.sculpt.yaml, the showcase of strands, wrapped panels and gathered tiers, without meshing it: its 64 + 22 strands and three frill tiers expand into their own primitives, the strands and the sash being the only tubes in a group without a gather.
+func TestAnimeFigureExampleCompiles(t *testing.T) {
+	src, err := os.ReadFile("../../examples/sculpt/anime-figure.sculpt.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -486,7 +486,7 @@ func TestAnimeBustExampleCompiles(t *testing.T) {
 			strands++
 		}
 	}
-	if strands != 64+22 || panels != 1 || gathers != 2 {
-		t.Errorf("got %d strands, %d panels and %d gathered tiers, want 86, 1 and 2", strands, panels, gathers)
+	if strands != 64+22+1 || panels != 2 || gathers != 3 {
+		t.Errorf("got %d strands and sashes, %d panels and %d gathered tiers, want 87, 2 and 3", strands, panels, gathers)
 	}
 }
