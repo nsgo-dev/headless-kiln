@@ -21,53 +21,26 @@ type morphPart struct {
 	targets []scenemodel.MorphTarget
 }
 
-// captureMorphs reads back d's morph targets, nil when d has none or a part's targets no longer match its vertices, as after a modifier that dropped them. scenemodel has no getter for a part's target deltas (https://github.com/nsgo-dev/nsgo-game/issues/3881), so each target is evaluated alone through Drawable.PosedMesh, with the skin set aside so the result stays in the part's bind space, and its delta is the evaluated shape minus the base; the evaluation is exact for positions and gives renormalized normals, whose difference re-adds to the same direction.
+// captureMorphs reads back d's morph targets through Drawable.MorphTargets, nil when d has none or a part's targets no longer match its vertices, as after a modifier that dropped them.
 func captureMorphs(d *scenemodel.Drawable) *morphCapture {
 	names := d.MorphTargetNames()
 	if len(names) == 0 {
 		return nil
 	}
 	c := &morphCapture{weights: d.MorphWeights(), parts: make([]morphPart, len(d.Parts))}
-	skin := d.Skin
-	d.Skin = nil
-	defer func() {
-		d.Skin = skin
-		_ = d.SetMorphWeights(c.weights)
-	}()
-	one := make([]float32, len(names))
 	for pi := range d.Parts {
 		base := d.Parts[pi].Mesh
 		n := len(base.Positions)
-		mp := morphPart{mesh: cloneMesh(base), targets: make([]scenemodel.MorphTarget, len(names))}
-		for ti, name := range names {
-			clear(one)
-			one[ti] = 1
-			if d.SetMorphWeights(one) != nil {
-				return nil
-			}
-			m, _ := d.PosedMesh(pi)
-			// PosedMesh returns the part's own Mesh when its targets do not fit its vertices any more.
-			if n == 0 || len(m.Positions) != n || &m.Positions[0] == &base.Positions[0] {
-				return nil
-			}
-			t := scenemodel.MorphTarget{Name: name, Positions: make([]math3d.Vec3, n)}
-			for v := range n {
-				t.Positions[v] = m.Positions[v].Sub(base.Positions[v])
-			}
-			if len(m.Normals) == n && len(base.Normals) == n && &m.Normals[0] != &base.Normals[0] {
-				nd := make([]math3d.Vec3, n)
-				moved := false
-				for v := range n {
-					nd[v] = m.Normals[v].Sub(base.Normals[v])
-					moved = moved || nd[v] != (math3d.Vec3{})
-				}
-				if moved {
-					t.Normals = nd
-				}
-			}
-			mp.targets[ti] = t
+		targets := d.MorphTargets(pi)
+		if n == 0 || len(targets) != len(names) {
+			return nil
 		}
-		c.parts[pi] = mp
+		for _, t := range targets {
+			if len(t.Positions) != n || (t.Normals != nil && len(t.Normals) != n) {
+				return nil
+			}
+		}
+		c.parts[pi] = morphPart{mesh: cloneMesh(base), targets: targets}
 	}
 	return c
 }

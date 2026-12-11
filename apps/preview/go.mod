@@ -3,7 +3,7 @@ module github.com/nsgo-dev/kiln-app/apps/preview
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/game v0.5.1-0.20261210121856-a40e44712199
+	github.com/nsgo-dev/game v0.5.3
 	github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0
 	github.com/nsgo-dev/nsgo v0.5.1-nightly.20261208.0.20261210044529-41b8c6dfe3b9
 )
@@ -23,7 +23,7 @@ require (
 	github.com/udhos/gwob v1.1.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/image v0.48.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect

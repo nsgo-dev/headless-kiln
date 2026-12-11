@@ -17,7 +17,7 @@ var QuadrupedLandmarkNames = []string{
 	"hip.R", "knee.R", "hock.R", "hindPaw.R", "hindToe.R",
 }
 
-// QuadrupedBones names the bones Quadruped fits: a spine of hips, spine, chest, neck and head, a tail of three bones, front legs of shoulder blade, upper leg, lower leg, foot and toe, and hind legs of upper leg, lower leg, foot and toe. NSGo Game's anim3d bone profiles are humanoid only (https://github.com/nsgo-dev/nsgo-game/issues/3875), so the legs' and tail's names are Kiln's own: anim3d.GuessBoneMap maps only the spine's, Hips to Head, to humanoid roles, and a humanoid clip retargets onto the spine alone.
+// QuadrupedBones names the bones Quadruped fits: a spine of hips, spine, chest, neck and head, a tail of three bones, front legs of shoulder blade, upper leg, lower leg, foot and toe, and hind legs of upper leg, lower leg, foot and toe. The names are NSGo Game's anim3d quadruped roles, and the tail is that profile's Tail chain, so anim3d.GuessProfileBoneMap maps every bone. kiln retarget maps humanoid roles only, so a humanoid clip retargets onto the spine alone.
 var QuadrupedBones = []BoneSpec{
 	{"Hips", "", "pelvis", "spine", regionTorso},
 	{"Spine", "Hips", "spine", "chest", regionTorso},

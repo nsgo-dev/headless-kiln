@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -163,7 +164,7 @@ func TestExportGLBKeepsModelClips(t *testing.T) {
 	}
 }
 
-// TestExportGLBReportsDroppedTracks exports a cutscene keying a material colour beside a scale and toggling visibility, which a glTF clip cannot carry.
+// TestExportGLBReportsDroppedTracks exports a cutscene keying a material colour beside a scale and toggling visibility, which a glTF clip cannot carry, and a signal marker, which it carries as a clip event.
 func TestExportGLBReportsDroppedTracks(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
@@ -198,6 +199,10 @@ tracks:
     target: box
     clips:
       - {start: 0.5s, duration: 0.5s}
+  - id: cues
+    kind: signal
+    markers:
+      - {at: 0.25s, name: footstep}
 `,
 	}
 	for name, body := range files {
@@ -221,6 +226,13 @@ tracks:
 	joined := strings.Join(msgs, "\n")
 	if len(msgs) != 2 || !strings.Contains(joined, "material.baseColor") || !strings.Contains(joined, "activation") {
 		t.Errorf("export-anim-dropped messages:\n%s\nwant material.baseColor and the activation track", joined)
+	}
+	clip, err := anim3d.ClipFromGLTF(gdoc, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(clip.Events) != 1 || clip.Events[0].Name != "footstep" || math.Abs(float64(clip.Events[0].Time)-0.25) > 1e-6 {
+		t.Errorf("clip events = %+v, want footstep at 0.25 s", clip.Events)
 	}
 
 	// A selection carries neither the camera nor the light, nor reports the light.
