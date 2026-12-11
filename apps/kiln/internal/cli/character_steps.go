@@ -403,12 +403,21 @@ func (p *characterRun) turntable() (characterStep, error) {
 	} else if p.mp4 {
 		note = "ffmpeg is not on PATH, so the turntable is a GIF"
 	}
-	// Orbit the character alone: kiln import's ground plane would otherwise set the framing.
+	// Orbit the character alone: kiln import's ground plane would otherwise set the framing. The bounding box frames it tighter than its sphere, which a prop held out to one side widens, so the figure stays large in the portrait frame.
 	target := p.target()
-	settings := []string{flagAnim, "frames=" + strconv.Itoa(p.frames), "size=" + p.size.String(), "target=" + target}
+	args := append([]string{"turntable", p.scene, "-o", p.turnDir, "-target", target, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-fit", "box", "-margin", turntableMargin}, p.antialias()...)
+	settings := append([]string{"target=" + target}, args[6:]...)
 	return p.local(stepTurntable, inputsOf(settings, p.scene, p.cur), note, []string{anim, filepath.Join(p.turnDir, "contact.png")}, func() error {
-		return p.sub("turntable", p.scene, "-o", p.turnDir, "-target", target, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-device", p.device)
+		return p.sub(append(args, "-device", p.device)...)
 	})
+}
+
+// turntableMargin leaves a thin border around the bounding box's corners at the angle where they reach furthest.
+const turntableMargin = "1.05"
+
+// antialias is the -ss and -msaa every turntable and review render takes: a toon model's outlines and thin props stair-step without them.
+func (p *characterRun) antialias() []string {
+	return []string{"-ss", strconv.Itoa(p.ss), "-msaa", "4"}
 }
 
 // reviewFPS is the frame rate of the clips' contact sheets: enough frames to read a step or a swing.
@@ -437,17 +446,18 @@ func (p *characterRun) reviewStep() (characterStep, error) {
 		reads = append(reads, p.rigReport())
 	}
 	target := p.target()
-	settings := []string{"size=" + p.size.String(), "target=" + target, "fps=" + strconv.Itoa(reviewFPS)}
+	aa := p.antialias()
+	settings := append([]string{"size=" + p.size.String(), "target=" + target, "fps=" + strconv.Itoa(reviewFPS)}, aa...)
 	return p.local(stepReview, inputsOf(settings, reads...), "", outputs, func() error {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
-		if err := p.sub("views", p.scene, "-o", views, "-target", target, "-size", p.size.String(), "-device", p.device); err != nil {
+		if err := p.sub(append([]string{"views", p.scene, "-o", views, "-target", target, "-size", p.size.String(), "-device", p.device}, aa...)...); err != nil {
 			return err
 		}
 		eye, at := p.faceCamera()
 		side := strconv.Itoa(min(p.size.W, p.size.H))
-		if err := p.sub("render", p.scene, "-o", face, "-size", side+"x"+side, "-cam-pos", eye, "-look-at", at, "-device", p.device); err != nil {
+		if err := p.sub(append([]string{"render", p.scene, "-o", face, "-size", side + "x" + side, "-cam-pos", eye, "-look-at", at, "-device", p.device}, aa...)...); err != nil {
 			return err
 		}
 		frameSize := size{W: max(max(p.size.W, p.size.H)/2, 16), H: max(min(p.size.W, p.size.H)/2, 12)}
@@ -457,7 +467,7 @@ func (p *characterRun) reviewStep() (characterStep, error) {
 				return err
 			}
 			eye, at := p.clipCamera(c, frameSize)
-			if err := p.sub("frames", p.scene, "-anim", cut, "-o", filepath.Join(dir, "clips", c.Name), "-fps", strconv.Itoa(reviewFPS), "-size", frameSize.String(), "-cam-pos", eye, "-look-at", at, "-device", p.device); err != nil {
+			if err := p.sub(append([]string{"frames", p.scene, "-anim", cut, "-o", filepath.Join(dir, "clips", c.Name), "-fps", strconv.Itoa(reviewFPS), "-size", frameSize.String(), "-cam-pos", eye, "-look-at", at, "-device", p.device}, aa...)...); err != nil {
 				return err
 			}
 		}

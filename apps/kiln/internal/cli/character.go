@@ -66,15 +66,16 @@ type characterResult struct {
 func defineCharacter(a *app, fs *flag.FlagSet) func(args []string) error {
 	o := &genOpts{pbr: true, format: "GLB"}
 	var mp4, redo bool
-	var frames int
+	var frames, ss int
 	var until string
 	var tsize size
-	tsize = size{W: 540, H: 720}
+	tsize = size{W: 720, H: 960}
 	fs.StringVar(&o.out, "o", "", "output `dir` (default out/<name>)")
 	fs.StringVar(&until, "until", "", "stop after the `step` named: "+strings.Join(characterSteps, ", "))
 	fs.BoolVar(&mp4, "mp4", true, "write the turntable as anim.mp4 when ffmpeg is on PATH, else as anim.gif")
 	fs.IntVar(&frames, "frames", 36, "turntable frames `N`")
 	fs.Var(&tsize, "size", "turntable and review frame size `WxH`")
+	fs.IntVar(&ss, "ss", 2, fmt.Sprintf("supersampling factor `N` (1-%d) of the turntable and review frames, which also use 4x multisampling; on -device cpu 2 makes a 720x960 frame take about a minute and a half, so lower it there to save time", maxSS))
 	var device string
 	addDeviceFlag(fs, &device)
 	fs.Var(&o.viewFlags, "view", "extra view `type=url` for the model step, as kiln gen model -view; repeatable")
@@ -96,6 +97,9 @@ func defineCharacter(a *app, fs *flag.FlagSet) func(args []string) error {
 		if o.timeout <= 0 || o.poll <= 0 || frames < 2 || frames > 360 {
 			return usagef("-timeout and -poll must be positive and -frames between 2 and 360")
 		}
+		if ss < 1 || ss > maxSS {
+			return usagef("-ss must be between 1 and %d, got %d", maxSS, ss)
+		}
 		if until != "" && !slices.Contains(characterSteps, until) {
 			return usagef("-until must be one of %s, got %q", strings.Join(characterSteps, ", "), until)
 		}
@@ -116,7 +120,7 @@ func defineCharacter(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Dir = dir
 		ctx, cancel := context.WithTimeout(context.Background(), o.timeout)
 		defer cancel()
-		p := &characterRun{a: a, o: o, c: c, doc: doc, dir: dir, name: name, mp4: mp4, redo: redo || o.force, frames: frames, size: tsize, device: d, until: until}
+		p := &characterRun{a: a, o: o, c: c, doc: doc, dir: dir, name: name, mp4: mp4, redo: redo || o.force, frames: frames, size: tsize, ss: ss, device: d, until: until}
 		return p.run(ctx)
 	}
 }
@@ -133,6 +137,7 @@ type characterRun struct {
 	redo     bool
 	frames   int
 	size     size
+	ss       int
 	device   string
 	until    string
 	viewsDir string
