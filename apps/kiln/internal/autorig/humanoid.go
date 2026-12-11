@@ -43,6 +43,13 @@ type fitter struct {
 	hw      [2]float64
 	neckJ   int
 	topJ    int
+	// jawJ is the layer of the jaw line, above which the body is the head's; neckR is the neck's radius in voxels and neckZ the depth of its centre in metres. noChin says no chin juts out, so the jaw is taken to slope down forward from the head joint at 45 degrees instead (see regions).
+	jawJ   int
+	noChin bool
+	neckR  float64
+	neckZ  float64
+	// core is the body opened by a ball of about 2% of its height: the torso, legs and head whole, without the sheets and strands of cloth and hair hanging off them; nil until coreOf.
+	core []bool
 
 	over     map[string][3]float64
 	lm       map[string]Landmark
@@ -192,6 +199,7 @@ func (f *fitter) fit() error {
 			return err
 		}
 	}
+	f.placeClavicles()
 	f.checkFacing()
 	return nil
 }
@@ -444,7 +452,17 @@ func (f *fitter) fitSpine() {
 	f.set("spine", at(cy+float64(0.42*span)), Detected)
 	f.set("chest", at(cy+float64(0.68*span)), Detected)
 	f.set("neck", at(cy+float64(0.90*span)), Detected)
-	f.set("head", at(ny+float64(0.08*(ty-ny))), Detected)
+	// The head turns about the skull base, just above the jaw line and behind the jaw over the neck's centre, so the whole face turns with it. Without a chin, as on a head that leans forward off a thick neck, it turns a little above the neck, and the head's region starts there, so the mouth turns with the head.
+	if f.fitJaw() {
+		jy := f.y(float64(f.jawJ)) - f.g.h/2
+		head := at(jy + float64(0.1*(ty-jy)))
+		head[2] = f.neckZ
+		f.set("head", head, Detected)
+	} else {
+		head := at(ny + float64(0.08*(ty-ny)))
+		f.jawJ, f.noChin = f.layerOf(head[1]), true
+		f.set("head", head, Detected)
+	}
 	// The head top: the centroid of the top 3% of the torso's layers, at the top of the highest.
 	var si, sk, n int
 	for j := max(f.topJ-f.frac(0.03), f.crotchJ); j <= f.topJ; j++ {
@@ -595,8 +613,18 @@ func (f *fitter) fitArm(s int) error {
 	}
 	var path [][3]float64
 	var depth []float64
+	through := false
 	if core >= 0 {
-		path, depth = f.armPath(s, core)
+		mask := f.armMask(s)
+		path, depth = f.armPath(s, core, mask, 2)
+		if len(path) < 4 {
+			path, depth = f.armPath(s, core, mask, 0)
+		}
+		if len(path) < 4 && !allSet {
+			// No arm leaves the torso at the shoulders: follow the farthest part beside the torso as before, and say the arm is a guess.
+			path, depth = f.armPath(s, core, f.body, 0)
+			through = len(path) >= 4
+		}
 	}
 	if len(path) < 4 {
 		if allSet {
@@ -682,7 +710,124 @@ func (f *fitter) fitArm(s int) error {
 	f.set(names[1], elbow, Detected)
 	f.set(names[2], wrist, wristSource)
 	f.set(names[3], arm[len(arm)-1], Detected)
+	f.checkArm(s, through)
 	return nil
+}
+
+// armMask is the body without the torso's layers below side s's armpit, so a path from the chest reaches only what leaves the torso at the shoulders: a skirt, a coat's tails or a hand resting on the hip, joined to the torso below the armpit, are out of reach, while an arm hanging clear of the body below the armpit is not part of those layers.
+func (f *fitter) armMask(s int) []bool {
+	mask := slices.Clone(f.body)
+	blocked := map[int32]bool{}
+	for j := f.crotchJ; j < f.armpitJ[s]-1; j++ {
+		for _, c := range f.torso[j] {
+			blocked[int32(c)] = true
+		}
+	}
+	for v, on := range mask {
+		if on && (blocked[f.lab[v]] || f.legSide[v] != 0) {
+			mask[v] = false
+		}
+	}
+	return mask
+}
+
+// checkArm turns side s's arm landmarks into estimates, with a warning, when the arm the fit followed cannot be an arm: one reached only through the torso below the armpit (through), a shoulder below the armpit, or a hand tip on a leg or below the knee, which is where a skirt's hem or a boot, not a hand, would be.
+func (f *fitter) checkArm(s int, through bool) {
+	suffix := sideName(s)
+	side := [2]string{"left", "right"}[s]
+	estimate := func(msg string, names ...string) {
+		var hit []string
+		for _, n := range names {
+			if l := f.lm[n+suffix]; l.Source != Override {
+				l.Source = Estimated
+				f.lm[n+suffix] = l
+				hit = append(hit, n+suffix)
+			}
+		}
+		if len(hit) > 0 {
+			f.warn(Estimated, msg, hit...)
+		}
+	}
+	if through {
+		estimate(fmt.Sprintf("no %s arm leaves the torso at the shoulder, so the arm was followed to the farthest part beside the torso, which may be clothing; set the shoulder, elbow, wrist and handTip landmarks, or pose the arms apart from the body", side), "shoulder", "elbow", "wrist", "handTip")
+		return
+	}
+	g := f.g
+	sh := f.lm["shoulder"+suffix].Pos
+	if sh[1] < f.lm["armpit"+suffix].Pos[1]-2*g.h {
+		estimate(fmt.Sprintf("the %s shoulder was found below the armpit, so the arm the fit followed is likely clothing; set the shoulder, elbow, wrist and handTip landmarks", side), "shoulder", "elbow", "wrist", "handTip")
+		return
+	}
+	tip := f.lm["handTip"+suffix].Pos
+	i, j, k := g.cell(tip)
+	if f.legSide[g.idx(i, j, k)] != 0 || tip[1] < f.lm["knee"+suffix].Pos[1] {
+		estimate(fmt.Sprintf("the %s hand tip was found on a leg or below the knee, which is likely clothing or a boot; set the wrist and handTip landmarks", side), "wrist", "handTip")
+	}
+}
+
+// placeClavicles places each clavicle, the head of the shoulder bone, a fifth of the way from the torso's centre to the shoulder at the shoulder's height, at the torso's front-to-back centre there.
+func (f *fitter) placeClavicles() {
+	cxm := f.x(f.cx)
+	for s := range 2 {
+		sh := f.lm["shoulder"+sideName(s)]
+		c := f.torsoCenter(min(max(f.layerOf(sh.Pos[1]), f.crotchJ), f.topJ))
+		c[0] = cxm + 0.2*(sh.Pos[0]-cxm)
+		c[1] = sh.Pos[1]
+		source := Detected
+		if sh.Source == Estimated {
+			source = Estimated
+		}
+		f.set("clavicle"+sideName(s), c, source)
+	}
+}
+
+// fitJaw finds the jaw line, the lowest layer above the neck where the head juts forward of the neck's front by half the neck's radius (the chin), looking only along a strip as wide as the neck at the torso's centre so hair beside the face does not count, and the neck's radius and the depth of its centre, which the head turns over. It reports false when no chin juts out within the lower 40% of the way from the neck to the head top, above which what juts out is a nose or a brow.
+func (f *fitter) fitJaw() bool {
+	g := f.g
+	area := 0
+	for _, c := range f.torso[f.neckJ] {
+		area += f.comps[c].area
+	}
+	r := math.Max(math.Sqrt(float64(area)/math.Pi), 1)
+	strip := func(j int) (front int, meanK float64) {
+		in := map[int32]bool{}
+		for _, c := range f.torso[j] {
+			in[int32(c)] = true
+		}
+		front = -1
+		sum, n := 0, 0
+		for k := range g.nz {
+			for i := range g.nx {
+				v := g.idx(i, j, k)
+				if f.body[v] && in[f.lab[v]] && math.Abs(float64(i)-f.cx) <= r {
+					front = max(front, k)
+					sum += k
+					n++
+				}
+			}
+		}
+		if n > 0 {
+			meanK = float64(sum) / float64(n)
+		}
+		return front, meanK
+	}
+	front0, neckK := strip(f.neckJ)
+	f.neckR, f.neckZ = r, f.z(neckK)
+	for j := f.neckJ + 1; j <= f.neckJ+int(0.4*float64(f.topJ-f.neckJ)); j++ {
+		if fr, _ := strip(j); fr >= 0 && float64(fr-front0) >= math.Max(0.5*r, 1.5) {
+			f.jawJ = j
+			return true
+		}
+	}
+	return false
+}
+
+// coreOf returns the body's core, computing it once: the largest part of the body opened by a ball of 2.2% of its height, at least two voxels.
+func (f *fitter) coreOf() []bool {
+	if f.core == nil {
+		f.core = largest(f.g, f.g.opening(f.body, f.dt, math.Max(2, 0.022*float64(f.j1-f.j0+1))))
+	}
+	return f.core
 }
 
 // hangingArm refits an arm that hangs within 25 degrees of straight down, as in an I-pose. Such an arm joins the torso at the armpit, below the shoulder, so the path's first point past the torso's side is too low: the shoulder is instead on the arm's axis, extended up from where the arm first hangs free below the armpit, one arm's radius below where that axis leaves the top of the shoulder. It returns the arm from that shoulder to the hand tip with its depths, or false for an arm held out from the body.
@@ -719,12 +864,23 @@ func (f *fitter) hangingArm(s int, arm [][3]float64, depth []float64) ([][3]floa
 	return append([][3]float64{shoulder}, arm[a:]...), append([]float64{depth[a]}, depth[a:]...), true
 }
 
-// armPath returns the medial path through the body from core to side s's hand tip, smoothed, with the body's depth in voxels along it, or nil when that side has no hand.
-func (f *fitter) armPath(s, core int) ([][3]float64, []float64) {
+// armPath returns the medial path through mask from core to side s's hand tip, smoothed, with the body's depth in voxels along it, or nil when that side has no hand. The tip is found in two steps when minDepth is above 0: the voxel beside the torso, below the neck and off the legs farthest from core through the part of mask at least minDepth voxels deep, which a sheet of cloth the hand touches is too thin to carry the search into, and then, within a few of its own depths of it, the voxel of mask farthest from core in a straight line, the end of the fingers.
+func (f *fitter) armPath(s, core int, mask []bool, minDepth float64) ([][3]float64, []float64) {
 	g := f.g
-	geo := g.geodesic(f.body, []seed{{core, 0}}, nil, nil)
+	if !mask[core] {
+		return nil, nil
+	}
+	search := mask
+	if minDepth > 0 {
+		search = make([]bool, len(mask))
+		for v, on := range mask {
+			search[v] = on && f.dt[v] >= minDepth
+		}
+		search[core] = true
+	}
+	geo := g.geodesic(search, []seed{{core, 0}}, nil, nil)
 	tip := -1
-	for v, on := range f.body {
+	for v, on := range search {
 		if !on || f.legSide[v] != 0 || math.IsInf(geo[v], 1) {
 			continue
 		}
@@ -739,20 +895,40 @@ func (f *fitter) armPath(s, core int) ([][3]float64, []float64) {
 	if tip < 0 || geo[tip] < 0.1*f.height() {
 		return nil, nil
 	}
-	return f.medialPath(core, tip, func(d float64) float64 { return 1 + 6/float64(d*d) })
+	if minDepth > 0 {
+		reach := (2*f.dt[tip] + 2) * g.h
+		near := g.geodesicWithin(mask, tip, reach)
+		c := g.center(core)
+		best, bd := tip, length(sub(g.center(tip), c))
+		for _, v := range near {
+			if f.legSide[v] != 0 {
+				continue
+			}
+			if d := length(sub(g.center(v), c)); d > bd {
+				best, bd = v, d
+			}
+		}
+		tip = best
+	}
+	return f.medialPathIn(mask, core, tip, func(d float64) float64 { return 1 + 6/float64(d*d) })
 }
 
-// medialPath returns the medial path through the body from voxel from to voxel to, the cheapest path when a step through a voxel costs stepCost of its depth in voxels (at least 1), which falls as the depth grows, smoothed, with the body's depth in voxels along it; it ends at to's own centre. It returns nil when the two are not connected.
+// medialPath is medialPathIn through the whole body.
 func (f *fitter) medialPath(from, to int, stepCost func(depth float64) float64) ([][3]float64, []float64) {
+	return f.medialPathIn(f.body, from, to, stepCost)
+}
+
+// medialPathIn returns the medial path through mask from voxel from to voxel to, the cheapest path when a step through a voxel costs stepCost of its depth in voxels (at least 1), which falls as the depth grows, smoothed, with the body's depth in voxels along it; it ends at to's own centre. It returns nil when the two are not connected.
+func (f *fitter) medialPathIn(mask []bool, from, to int, stepCost func(depth float64) float64) ([][3]float64, []float64) {
 	g := f.g
-	cost := make([]float64, len(f.body))
-	for v, on := range f.body {
+	cost := make([]float64, len(mask))
+	for v, on := range mask {
 		if on {
 			cost[v] = stepCost(math.Max(f.dt[v], 1))
 		}
 	}
-	pred := make([]int32, len(f.body))
-	g.geodesic(f.body, []seed{{to, 0}}, cost, pred)
+	pred := make([]int32, len(mask))
+	g.geodesic(mask, []seed{{to, 0}}, cost, pred)
 	var vox []int
 	for v := from; v >= 0; v = int(pred[v]) {
 		vox = append(vox, v)
@@ -784,10 +960,23 @@ func (f *fitter) medialPath(from, to int, stepCost func(depth float64) float64) 
 	return path, depth
 }
 
-// regions returns the body region of every voxel: an arm's beside the torso below the neck and off the legs, as the hand is searched for, a leg's below the crotch, the torso's for the rest of the body and regionNone for solid off it.
+// regions returns the body region of every voxel: an arm's within the tube around that arm's bones beside the torso below the neck, so a skirt or a flared hem beside the torso stays the torso's; a leg's below the crotch; the head's above the jaw line and, between the neck joint and the jaw, for what hangs from the head, such as hair, either joined to nothing below or hanging from it outside the neck (see hanging), as hair resting on the shoulders does; the torso's for the rest of the body; and regionNone for solid off it.
 func (f *fitter) regions() []int8 {
 	g := f.g
 	out := make([]int8, len(f.body))
+	var tubes [2]armTube
+	for s := range 2 {
+		tubes[s] = f.armTube(s)
+	}
+	neckJ := f.layerOf(f.lm["neck"].Pos[1])
+	hang := f.hanging(neckJ)
+	headP := f.lm["head"].Pos
+	torso := map[int32]bool{}
+	for j := neckJ; j < f.jawJ; j++ {
+		for _, c := range f.torso[j] {
+			torso[int32(c)] = true
+		}
+	}
 	for v := range out {
 		switch {
 		case !f.body[v]:
@@ -799,16 +988,110 @@ func (f *fitter) regions() []int8 {
 		default:
 			i, j, _ := g.coords(v)
 			out[v] = regionTorso
-			if j < f.neckJ {
+			switch {
+			case j >= f.jawJ || (j >= neckJ && (!torso[f.lab[v]] || hang[v] || f.noChin && f.aboveJaw(g.center(v), headP))):
+				out[v] = regionHead
+			case j < f.neckJ:
 				for s := range 2 {
-					if sign(s)*(float64(i)-f.cx) > f.hw[s] {
+					if sign(s)*(float64(i)-f.cx) > f.hw[s] && tubes[s].holds(g.center(v)) {
 						out[v] = regionArmL + int8(s)
 					}
 				}
 			}
 		}
 	}
+	// Keep of each arm's region only what joins its bones within it, so cloth under a hand, inside the tube but apart from the hand, stays the torso's.
+	for s := range 2 {
+		arm := regionArmL + int8(s)
+		in := make([]bool, len(out))
+		for v, r := range out {
+			in[v] = r == arm
+		}
+		lab, _ := g.components(in)
+		keep := map[int32]bool{}
+		t := tubes[s]
+		for b := 0; b+1 < len(t.pts); b++ {
+			steps := max(1, int(math.Ceil(length(sub(t.pts[b+1], t.pts[b]))/(g.h/2))))
+			for q := 0; q <= steps; q++ {
+				i, j, k := g.cell(lerp(t.pts[b], t.pts[b+1], float64(q)/float64(steps)))
+				if l := lab[g.idx(i, j, k)]; l > 0 {
+					keep[l] = true
+				}
+			}
+		}
+		for v, l := range lab {
+			if l > 0 && !keep[l] {
+				out[v] = regionTorso
+			}
+		}
+	}
 	return out
+}
+
+// aboveJaw says p, below the head joint at head on a head without a chin line, is above the jaw taken to slope down forward from the head joint at 45 degrees: a chin that hangs over the neck, as on a hunched character, turns with the head.
+func (f *fitter) aboveJaw(p, head [3]float64) bool {
+	return p[1] >= head[1]-math.Max(p[2]-head[2], 0)
+}
+
+// hanging marks the body voxels between layers from and the jaw that hang straight down from the head outside the neck, as hair does: in each column outside one and a half neck radii of the neck's axis, the run of thin voxels (as thin as the column's voxel at the jaw line, or 1.5 voxels deep) down from the jaw line, which stops at the core, short of a shoulder the hair rests on.
+func (f *fitter) hanging(from int) []bool {
+	g := f.g
+	out := make([]bool, len(f.body))
+	cxm := f.x(f.cx)
+	core := f.coreOf()
+	for k := range g.nz {
+		for i := range g.nx {
+			v := g.idx(i, f.jawJ, k)
+			p := g.center(v)
+			if !f.body[v] || math.Hypot(p[0]-cxm, p[2]-f.neckZ) <= 1.5*f.neckR*g.h {
+				continue
+			}
+			thin := math.Max(1.5*f.dt[v], 1.5)
+			for j := f.jawJ - 1; j >= from; j-- {
+				u := g.idx(i, j, k)
+				if !f.body[u] || f.dt[u] > thin || core[u] {
+					break
+				}
+				out[u] = true
+			}
+		}
+	}
+	return out
+}
+
+// armTube is the space around an arm's bones that its region may take: within radius of each segment of the polyline through its joints.
+type armTube struct {
+	pts    [][3]float64
+	radius []float64
+}
+
+// armTube returns side s's arm tube: each bone's radius is one and a half times the deepest the body gets along it, plus a voxel, so a puffed sleeve around the bone is the arm's but a skirt beside it is not.
+func (f *fitter) armTube(s int) armTube {
+	g := f.g
+	var t armTube
+	for _, n := range []string{"shoulder", "elbow", "wrist", "handTip"} {
+		t.pts = append(t.pts, f.lm[n+sideName(s)].Pos)
+	}
+	for b := 0; b+1 < len(t.pts); b++ {
+		a, e := t.pts[b], t.pts[b+1]
+		steps := max(1, int(math.Ceil(length(sub(e, a))/(g.h/2))))
+		deepest := 0.0
+		for q := 0; q <= steps; q++ {
+			i, j, k := g.cell(lerp(a, e, float64(q)/float64(steps)))
+			deepest = math.Max(deepest, f.dt[g.idx(i, j, k)])
+		}
+		t.radius = append(t.radius, (1.5*deepest+1)*g.h)
+	}
+	return t
+}
+
+func (t armTube) holds(p [3]float64) bool {
+	for b, r := range t.radius {
+		if segmentDist(p, t.pts[b], t.pts[b+1]) <= r {
+			return true
+		}
+	}
+	return false
 }
 
 // checkFacing warns when the feet reach backward, the sign of a mesh facing -Z.

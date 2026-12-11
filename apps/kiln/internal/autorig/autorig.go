@@ -28,14 +28,16 @@ type Options struct {
 	Resolution int
 	// Landmarks place landmarks by name (see TemplateLandmarks) in the canonical frame, over what the fit finds. A humanoid's crotch or armpit steers the fit of the joints that depend on it; any other landmark moves only itself.
 	Landmarks map[string][3]float64
+	// Chains asks a humanoid fit for secondary chains of the ChainKinds named, where the mesh has hair or a skirt hanging loose for them.
+	Chains []string
 }
 
 // LandmarkNames are the landmarks Humanoid reports, in report order: the crotch and armpits it measures first, then the joints, .L and .R the character's own left and right.
 var LandmarkNames = []string{
 	"crotch", "armpit.L", "armpit.R",
 	"hips", "spine", "chest", "neck", "head", "headTop",
-	"shoulder.L", "elbow.L", "wrist.L", "handTip.L",
-	"shoulder.R", "elbow.R", "wrist.R", "handTip.R",
+	"clavicle.L", "shoulder.L", "elbow.L", "wrist.L", "handTip.L",
+	"clavicle.R", "shoulder.R", "elbow.R", "wrist.R", "handTip.R",
 	"hip.L", "knee.L", "ankle.L", "toe.L",
 	"hip.R", "knee.R", "ankle.R", "toe.R",
 }
@@ -69,17 +71,19 @@ type BoneSpec struct {
 	region                   int8
 }
 
-// HumanoidBones names the bones Humanoid fits, each with its parent and the landmarks at its head and tail. The names are NSGo Game's anim3d humanoid roles, so anim3d.GuessBoneMap maps every bone to its own role.
+// HumanoidBones names the bones Humanoid fits, each with its parent and the landmarks at its head and tail. The names are NSGo Game's anim3d humanoid roles, so anim3d.GuessBoneMap maps every bone to its own role, except the shoulders (clavicles), which anim3d has no role for and so keep their rest pose under retargeting, as Unity's and VRM's shoulder bones are named.
 var HumanoidBones = []BoneSpec{
 	{"Hips", "", "hips", "spine", regionTorso},
 	{"Spine", "Hips", "spine", "chest", regionTorso},
 	{"Chest", "Spine", "chest", "neck", regionTorso},
 	{"Neck", "Chest", "neck", "head", regionTorso},
-	{"Head", "Neck", "head", "headTop", regionTorso},
-	{"LeftUpperArm", "Chest", "shoulder.L", "elbow.L", regionArmL},
+	{"Head", "Neck", "head", "headTop", regionHead},
+	{"LeftShoulder", "Chest", "clavicle.L", "shoulder.L", regionShoulder},
+	{"LeftUpperArm", "LeftShoulder", "shoulder.L", "elbow.L", regionArmL},
 	{"LeftLowerArm", "LeftUpperArm", "elbow.L", "wrist.L", regionArmL},
 	{"LeftHand", "LeftLowerArm", "wrist.L", "handTip.L", regionArmL},
-	{"RightUpperArm", "Chest", "shoulder.R", "elbow.R", regionArmR},
+	{"RightShoulder", "Chest", "clavicle.R", "shoulder.R", regionShoulder},
+	{"RightUpperArm", "RightShoulder", "shoulder.R", "elbow.R", regionArmR},
 	{"RightLowerArm", "RightUpperArm", "elbow.R", "wrist.R", regionArmR},
 	{"RightHand", "RightLowerArm", "wrist.R", "handTip.R", regionArmR},
 	{"LeftUpperLeg", "Hips", "hip.L", "knee.L", regionLegL},
@@ -129,6 +133,9 @@ const (
 	regionArmR  int8 = 2
 	regionLegL  int8 = 3
 	regionLegR  int8 = 4
+	regionHead  int8 = 5 // above the jaw line, and what hangs from the head
+	// regionShoulder is the shoulder bones' own region, which no voxel is in: they reach into the torso and the arm alike (see regionCost and bindWeights).
+	regionShoulder int8 = 6
 )
 
 // Influence is one vertex's four strongest bones (indices into Result.Bones) and their weights, which sum to 1; unused slots weigh 0.
@@ -158,6 +165,8 @@ type Result struct {
 	// FallbackVertices counts the vertices on parts no bone passes through, which took weights by straight-line distance to the bones.
 	FallbackVertices int
 	Warnings         []Warning
+	// Chains are the secondary chains added after the template's bones.
+	Chains []Chain
 }
 
 // Humanoid fits HumanoidBones to m and weights every vertex of m to them.
@@ -172,6 +181,10 @@ type fitted struct {
 	warnings []Warning
 	regions  []int8
 	height   float64
+	// clothing is a humanoid's skirt and hair, nil for other templates.
+	clothing *clothing
+	// armpit is the height of a humanoid's lower armpit, below which its shoulder bones reach little (see bindWeights).
+	armpit float64
 }
 
 // Fit fits template's bones to m and weights every vertex of m to them.
@@ -197,6 +210,14 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			}
 		}
 	}
+	for _, k := range o.Chains {
+		if !slices.Contains(ChainKinds, k) {
+			return nil, fmt.Errorf("autorig: unknown chain %q (want %s)", k, strings.Join(ChainKinds, " or "))
+		}
+		if template != TemplateHumanoid {
+			return nil, fmt.Errorf("autorig: %s chains need the humanoid template", k)
+		}
+	}
 	for name := range o.Landmarks {
 		if !slices.Contains(names, name) {
 			return nil, fmt.Errorf("autorig: unknown %s landmark %q (want one of %s)", template, name, strings.Join(names, ", "))
@@ -220,12 +241,13 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		if err := q.fit(); err != nil {
 			return nil, err
 		}
-		fit = fitted{q.lm, q.warnings, q.regions(), q.height()}
+		fit = fitted{q.lm, q.warnings, q.regions(), q.height(), nil, 0}
 	} else {
 		if err := f.fit(); err != nil {
 			return nil, err
 		}
-		fit = fitted{f.lm, f.warnings, f.regions(), f.height()}
+		regions := f.regions()
+		fit = fitted{f.lm, f.warnings, regions, f.height(), f.clothing(regions, o.Chains), math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
 	}
 	out := &Result{VoxelSize: g.h, Open: open, Warnings: fit.warnings}
 	for _, s := range g.solid {
@@ -250,6 +272,13 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 		owners[i] = hb.region
 		out.Bones = append(out.Bones, b)
 	}
-	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height)
+	out.Influences, out.FallbackVertices = bindWeights(g, m, out.Bones, fit.regions, owners, fit.height, fit.armpit)
+	if c := fit.clothing; c != nil {
+		chainBones, chains := c.chainBones(out.Bones)
+		base := len(out.Bones)
+		out.Bones = append(out.Bones, chainBones...)
+		out.Chains = chains
+		c.apply(g, g.solid, m, out.Bones, base, out.Influences)
+	}
 	return out, nil
 }

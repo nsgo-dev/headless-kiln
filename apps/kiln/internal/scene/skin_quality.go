@@ -19,6 +19,9 @@ const (
 	bleedShare  = 0.005
 )
 
+// sideBySideChildren is how many like-named chains a joint needs for them to count as a ring (see sideBySide).
+const sideBySideChildren = 5
+
 // jointOutsideShare is how far outside the mesh, as a share of its largest extent, a weighted joint may sit before skin-joint-outside reports it, so a joint placed on the surface of a thin part is not.
 const jointOutsideShare = 0.02
 
@@ -100,6 +103,56 @@ func jointHops(joints []SkinJoint, a, b int) int {
 	return depthA + hops
 }
 
+// sideBySide reports whether joints a and b are the same link of two of a ring of chains hanging from one joint, as neighbouring skirt or hair chains are: the chains' roots, the children of their nearest common ancestor the two descend from, have names that differ only in their digits, as Skirt0_0 and Skirt1_0 do, and so do at least sideBySideChildren of that ancestor's children; a and b are as many bones below it give or take one; and they are nearer each other at rest than the farther of them is to it. Cloth between two such chains is meant to blend them, whereas two hands or two feet hang from differently named limbs, however many chains hang beside them.
+func sideBySide(joints []SkinJoint, a, b int) bool {
+	// below maps each ancestor of a to its depth above a and the child of it a descends from.
+	type step struct{ depth, child int }
+	below := map[int]step{}
+	n, prev := 0, -1
+	for j := a; j >= 0 && j < len(joints) && n <= len(joints); j = joints[j].Parent {
+		below[j] = step{n, prev}
+		n, prev = n+1, j
+	}
+	n, prev = 0, -1
+	for j := b; j >= 0 && j < len(joints) && n <= len(joints); j = joints[j].Parent {
+		if sa, ok := below[j]; ok {
+			if sa.depth == 0 || n == 0 || sa.depth-n > 1 || n-sa.depth > 1 {
+				return false
+			}
+			ring := chainName(joints[sa.child].Name)
+			if chainName(joints[prev].Name) != ring {
+				return false
+			}
+			like := 0
+			for _, c := range joints {
+				if c.Parent == j && chainName(c.Name) == ring {
+					like++
+				}
+			}
+			if like < sideBySideChildren {
+				return false
+			}
+			dist := func(x, y int) float64 {
+				p, q := joints[x].RestPos, joints[y].RestPos
+				return math.Sqrt(float64((p[0]-q[0])*(p[0]-q[0]) + (p[1]-q[1])*(p[1]-q[1]) + (p[2]-q[2])*(p[2]-q[2])))
+			}
+			return dist(a, b) < math.Max(dist(a, j), dist(b, j))
+		}
+		n, prev = n+1, j
+	}
+	return false
+}
+
+// chainName is a joint's name without its digits, which numbered chains of a ring share.
+func chainName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return -1
+		}
+		return r
+	}, name)
+}
+
 func (in *inspector) weightBleed(r *skinRec, info SkinInfo, field string, s skinSurface) {
 	hops := map[[2]uint16]int{}
 	pairs := map[[2]uint16]int{}
@@ -119,7 +172,7 @@ func (in *inspector) weightBleed(r *skinRec, info SkinInfo, field string, s skin
 					h = jointHops(info.Joints, int(key[0]), int(key[1]))
 					hops[key] = h
 				}
-				if h >= bleedHops {
+				if h >= bleedHops && !sideBySide(info.Joints, int(key[0]), int(key[1])) {
 					pairs[key]++
 					far = true
 				}

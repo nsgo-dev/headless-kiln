@@ -85,7 +85,7 @@ func (l *landmarkFlag) Set(s string) error {
 func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, template, up, front, orient string
-		preview, view                    string
+		preview, view, chains            string
 		voxels                           int
 		landmarks                        landmarkFlag
 		asJSON                           bool
@@ -95,8 +95,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&template, "template", autorig.TemplateHumanoid, "skeleton `template` to fit: humanoid, standing in a T-, A- or I-pose, or quadruped, standing on four legs and facing the -front axis")
 	fs.StringVar(&up, "up", "+y", "`axis` the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y")
 	fs.StringVar(&front, "front", "+z", "`axis` the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z")
-	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
+	fs.Var(&landmarks, "landmark", "place a landmark at `name=x,y,z` metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable")
 	fs.IntVar(&voxels, "voxels", autorig.DefaultResolution, fmt.Sprintf("voxels `N` along the character's height that the fit and the weights work at (%d-%d)", autorig.MinResolution, autorig.MaxResolution))
+	fs.StringVar(&chains, "chains", "", "add secondary bone `kinds` to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair<n>_0 to _2 down the hair from the left side round the back to the right side, under Head) and skirt (chains Skirt<n>_0 to _2 down a skirt or dress all round, under Hips), for spring tracks to swing")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
 	fs.Var(&prevSz, "size", "-preview size `WxH`")
@@ -113,6 +114,21 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, name := range sortedKeys(landmarks) {
 			if !slices.Contains(names, name) {
 				return usagef("-landmark %s is not a %s landmark (want one of %s)", name, template, strings.Join(names, ", "))
+			}
+		}
+		var chainKinds []string
+		if chains != "" {
+			if template != autorig.TemplateHumanoid {
+				return usagef("-chains needs -template humanoid")
+			}
+			for _, k := range strings.Split(chains, ",") {
+				k = strings.TrimSpace(k)
+				if !slices.Contains(autorig.ChainKinds, k) {
+					return usagef("-chains takes %s, got %q", strings.Join(autorig.ChainKinds, " and "), k)
+				}
+				if !slices.Contains(chainKinds, k) {
+					chainKinds = append(chainKinds, k)
+				}
 			}
 		}
 		if orient != "world" && orient != "bone" {
@@ -170,7 +186,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
 		}
-		rep, err := scene.AutoRig(sc, id, scene.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Landmarks: landmarks, OrientBone: orient == "bone"})
+		rep, err := scene.AutoRig(sc, id, scene.AutoRigOptions{Template: template, Up: up, Front: front, Resolution: voxels, Landmarks: landmarks, OrientBone: orient == "bone", Chains: chainKinds})
 		doc.AutoRigReport = rep
 		if err != nil {
 			fix := "set the landmarks the fit could not find with -landmark name=x,y,z"

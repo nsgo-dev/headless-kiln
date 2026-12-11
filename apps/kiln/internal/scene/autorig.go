@@ -24,6 +24,14 @@ type AutoRigOptions struct {
 	Landmarks map[string][3]float64
 	// OrientBone gives each joint the rest frame boneRestRotation turns along its bone, instead of the world axes.
 	OrientBone bool
+	// Chains asks a humanoid for secondary chains of the autorig.ChainKinds named.
+	Chains []string
+}
+
+// AutoRigChain is one secondary chain AutoRig added, for a spring track to swing from its root joint to its tip joint.
+type AutoRigChain struct {
+	Kind   string   `json:"kind"`
+	Joints []string `json:"joints"`
 }
 
 // AutoRigBone is one joint AutoRig added, in the output's frame.
@@ -59,6 +67,8 @@ type AutoRigReport struct {
 	// FallbackVertices counts the vertices on parts no bone passes through, weighted by straight-line distance to the bones.
 	FallbackVertices int `json:"fallbackVertices,omitempty"`
 	MaxInfluences    int `json:"maxInfluences"`
+	// Chains are the secondary chains, root first.
+	Chains []AutoRigChain `json:"chains,omitempty"`
 	// Warnings are what the fit guessed or doubted.
 	Warnings []autorig.Warning `json:"-"`
 	// DroppedLODs names the drawables whose coarser LOD levels were dropped, since a skinned part has none.
@@ -153,10 +163,20 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 		taken[n.Name] = true
 		return true
 	})
-	for _, hb := range bones {
-		if taken[hb.Name] {
-			return rep, fmt.Errorf("auto-rig: the model already has a node named %s, which a joint takes; rename the node", hb.Name)
+	clash := func(names []string) error {
+		for _, n := range names {
+			if taken[n] {
+				return fmt.Errorf("auto-rig: the model already has a node named %s, which a joint takes; rename the node", n)
+			}
 		}
+		return nil
+	}
+	var names []string
+	for _, hb := range bones {
+		names = append(names, hb.Name)
+	}
+	if err := clash(names); err != nil {
+		return rep, err
 	}
 
 	mm := &meshMutator{next: 1}
@@ -226,8 +246,16 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	for name, p := range o.Landmarks {
 		over[name] = turn(r, p)
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over})
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over, Chains: o.Chains})
 	if err != nil {
+		return rep, err
+	}
+	names = names[:0]
+	for _, ch := range fit.Chains {
+		names = append(names, ch.Joints...)
+		rep.Chains = append(rep.Chains, AutoRigChain{Kind: ch.Kind, Joints: ch.Joints})
+	}
+	if err := clash(names); err != nil {
 		return rep, err
 	}
 	rep.VoxelSize, rep.OpenSurface, rep.FallbackVertices, rep.Warnings = r4(fit.VoxelSize), fit.Open, fit.FallbackVertices, fit.Warnings

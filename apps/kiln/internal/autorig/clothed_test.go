@@ -1,0 +1,402 @@
+package autorig
+
+import (
+	"math"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// clothedOBJ is a 1.64 m A-pose humanoid facing +Z, sculpted from testdata/clothed.sculpt.yaml: puffed sleeves, a skirt flaring from the waist (y = 1.0) to a hem 0.44 m out at y = 0.64, wider than the hands reach, and bob hair hanging to y = 1.32, below the jaw. Its hands hang at x = ±0.37 to 0.40, from y = 0.87 down to 0.75.
+const clothedOBJ = "testdata/clothed.obj"
+
+func fitClothed(t *testing.T, chains ...string) (Mesh, *Result) {
+	t.Helper()
+	m := loadOBJ(t, clothedOBJ)
+	r, err := Humanoid(m, Options{Chains: chains})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, r
+}
+
+// TestHumanoidClothed fits the clothed humanoid: the arms are found as the arms, not followed into the skirt, whose hem is farther from the chest than the hands, so every landmark is detected, the shoulders sit above the chest and the hand tips at the ends of the arms.
+func TestHumanoidClothed(t *testing.T) {
+	_, r := fitClothed(t)
+	if len(r.Warnings) != 0 {
+		t.Errorf("warnings: %+v", r.Warnings)
+	}
+	lm := landmarks(r)
+	for _, l := range r.Landmarks {
+		if l.Source != Detected {
+			t.Errorf("%s is %s, want detected", l.Name, l.Source)
+		}
+	}
+	for _, w := range []struct {
+		name string
+		want [3]float64
+		tol  float64
+	}{
+		{"shoulder.L", [3]float64{0.13, 1.22, 0}, 0.05},
+		{"elbow.L", [3]float64{0.25, 1.07, 0}, 0.05},
+		{"handTip.L", [3]float64{0.39, 0.76, 0.03}, 0.04},
+		{"knee.L", [3]float64{0.09, 0.48, 0}, 0.04},
+	} {
+		if d := length(sub(lm[w.name].Pos, w.want)); d > w.tol {
+			t.Errorf("%s at %.3f, want within %g of %v (off by %.3f)", w.name, lm[w.name].Pos, w.tol, w.want, d)
+		}
+		mirror := lm[strings.TrimSuffix(w.name, ".L")+".R"].Pos
+		mirror[0] = -mirror[0]
+		if d := length(sub(lm[w.name].Pos, mirror)); d > 3*r.VoxelSize {
+			t.Errorf("%s and its mirror are %.3f apart", w.name, d)
+		}
+	}
+	for _, s := range []string{".L", ".R"} {
+		if sh, ch := lm["shoulder"+s].Pos[1], lm["chest"].Pos[1]; sh < ch {
+			t.Errorf("shoulder%s at y = %.3f is below the chest at %.3f", s, sh, ch)
+		}
+		if c, sh := lm["clavicle"+s].Pos, lm["shoulder"+s].Pos; math.Abs(c[0]) >= math.Abs(sh[0]) {
+			t.Errorf("clavicle%s at %.3f is not between the centre and the shoulder at %.3f", s, c, sh)
+		}
+	}
+	// The head turns at the skull base, above the jaw (the head's lowest point is at y = 1.385) and over the neck.
+	if h := lm["head"].Pos; h[1] < 1.38 || h[1] > 1.47 || math.Abs(h[2]-0.01) > 0.03 {
+		t.Errorf("head at %.3f, want y 1.38 to 1.47 over the neck at z = 0.01", h)
+	}
+}
+
+// TestHumanoidClothedArmCheck fits the clothed humanoid with the arms' tips placed on the skirt's hem: the fit reports the hand tips it did not find as estimated, with a warning, rather than succeeding silently.
+func TestHumanoidClothedArmCheck(t *testing.T) {
+	m := loadOBJ(t, clothedOBJ)
+	g, _ := newGrid(m, DefaultResolution)
+	fit, err := newFitter(g, DefaultResolution, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fit.fit(); err != nil {
+		t.Fatal(err)
+	}
+	// Move the left hand tip to the hem below the knee, as a fit that followed the skirt would, and the right shoulder to the waist.
+	l := fit.lm["handTip.L"]
+	l.Pos = [3]float64{0.1, 0.4, 0.3}
+	fit.lm["handTip.L"] = l
+	fit.warnings = nil
+	fit.checkArm(0, false)
+	r := fit.lm["shoulder.R"]
+	r.Pos[1] = 0.95
+	fit.lm["shoulder.R"] = r
+	fit.checkArm(1, false)
+	if len(fit.warnings) != 2 {
+		t.Fatalf("warnings %+v, want one per arm", fit.warnings)
+	}
+	for _, n := range []string{"handTip.L", "wrist.L", "shoulder.R", "handTip.R"} {
+		if fit.lm[n].Source != Estimated {
+			t.Errorf("%s is %s, want estimated", n, fit.lm[n].Source)
+		}
+	}
+	if fit.lm["shoulder.L"].Source != Detected {
+		t.Errorf("shoulder.L is %s, want detected", fit.lm["shoulder.L"].Source)
+	}
+}
+
+// rot is a rotation by angle about the X, Y or Z axis (axis 0, 1 or 2).
+func rot(axis int, angle float64) [3][3]float64 {
+	c, s := math.Cos(angle), math.Sin(angle)
+	switch axis {
+	case 0:
+		return [3][3]float64{{1, 0, 0}, {0, c, -s}, {0, s, c}}
+	case 1:
+		return [3][3]float64{{c, 0, s}, {0, 1, 0}, {-s, 0, c}}
+	}
+	return [3][3]float64{{c, -s, 0}, {s, c, 0}, {0, 0, 1}}
+}
+
+func mulMV(m [3][3]float64, v [3]float64) [3]float64 {
+	return [3]float64{dot(m[0], v), dot(m[1], v), dot(m[2], v)}
+}
+
+func mulMM(a, b [3][3]float64) (out [3][3]float64) {
+	for i := range 3 {
+		for j := range 3 {
+			out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]
+		}
+	}
+	return out
+}
+
+// affine is p -> m p + t.
+type affine struct {
+	m [3][3]float64
+	t [3]float64
+}
+
+func (a affine) apply(p [3]float64) [3]float64 { return add(mulMV(a.m, p), a.t) }
+
+// pose skins m to r's bones, each bone in turns rotating about its head by its rotation, with linear blend skinning, as a game engine poses the rig.
+func pose(m Mesh, r *Result, turns map[string][3][3]float64) [][3]float64 {
+	world := make([]affine, len(r.Bones))
+	for i, b := range r.Bones {
+		local := affine{m: [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}
+		if q, ok := turns[b.Name]; ok {
+			local = affine{m: q, t: sub(b.Head, mulMV(q, b.Head))}
+		}
+		if b.Parent >= 0 {
+			p := world[b.Parent]
+			local = affine{m: mulMM(p.m, local.m), t: p.apply(local.t)}
+		}
+		world[i] = local
+	}
+	out := make([][3]float64, len(m.Positions))
+	for v, p := range m.Positions {
+		in := r.Influences[v]
+		for k := range 4 {
+			if w := float64(in.Weights[k]); w > 0 {
+				out[v] = add(out[v], scale(world[in.Joints[k]].apply(p), w))
+			}
+		}
+	}
+	return out
+}
+
+// maxStretch is the largest ratio of an edge's posed length to its rest length over the triangles whose three vertices keep says to.
+func maxStretch(m Mesh, posed [][3]float64, keep func(p [3]float64) bool) (worst float64, edges int) {
+	for _, t := range m.Triangles {
+		if !keep(m.Positions[t[0]]) || !keep(m.Positions[t[1]]) || !keep(m.Positions[t[2]]) {
+			continue
+		}
+		for e := range 3 {
+			a, b := t[e], t[(e+1)%3]
+			if rest := length(sub(m.Positions[a], m.Positions[b])); rest > 1e-6 {
+				worst = math.Max(worst, length(sub(posed[a], posed[b]))/rest)
+				edges++
+			}
+		}
+	}
+	return worst, edges
+}
+
+// skirtVertex picks the clothed humanoid's skirt: below the waist, beyond the hips and thighs.
+func skirtVertex(p [3]float64) bool {
+	return p[1] > 0.64 && p[1] < 0.98 && math.Hypot(p[0], p[2]) > 0.2
+}
+
+// layeredOBJ is clothedOBJ's body without hair, sculpted from testdata/layered.sculpt.yaml, in three unjoined layers of cloth: the skirt, an underskirt 1 to 3 cm inside it down to y = 0.69, and a petticoat flaring from the hips to y = 0.76, resting on the thighs.
+const layeredOBJ = "testdata/layered.obj"
+
+// meshPieces labels every vertex of m with its piece, the lowest vertex index joined to it through m's triangles.
+func meshPieces(m Mesh) []int32 {
+	parent := make([]int32, len(m.Positions))
+	for i := range parent {
+		parent[i] = int32(i)
+	}
+	var find func(int32) int32
+	find = func(x int32) int32 {
+		for parent[x] != x {
+			parent[x] = parent[parent[x]]
+			x = parent[x]
+		}
+		return x
+	}
+	for _, t := range m.Triangles {
+		for _, v := range t[1:] {
+			a, b := find(t[0]), find(v)
+			parent[max(a, b)] = min(a, b)
+		}
+	}
+	out := make([]int32, len(parent))
+	for i := range out {
+		out[i] = find(int32(i))
+	}
+	return out
+}
+
+// TestHumanoidClothedLegRaise raises the left knee 70 degrees in front. The single skirt of the clothed humanoid, weighted to Hips without chains, stays whole, every edge stretching at most 20%. On the layered humanoid, each layer of cloth stays whole and the layers keep together: the skirt and the underskirt stretch at most 50%, the petticoat, which rests on the raised thigh, at most threefold, and no two vertices of different layers within 3 cm of each other at rest move more than 1.2 cm further apart, with or without skirt chains. Weighting the cloth by the body's own weights wherever it touched a leg moved the underskirt 1.5 cm away from the skirt and stretched it 1.9 times.
+func TestHumanoidClothedLegRaise(t *testing.T) {
+	raise := map[string][3][3]float64{"LeftUpperLeg": rot(0, -1.2)}
+	m, r := fitClothed(t)
+	if worst, edges := maxStretch(m, pose(m, r, raise), skirtVertex); edges < 500 || worst > 1.2 {
+		t.Errorf("clothed skirt: %d edges, stretching up to %.2fx", edges, worst)
+	}
+	m = loadOBJ(t, layeredOBJ)
+	piece := meshPieces(m)
+	top := slices.IndexFunc(m.Positions, func(p [3]float64) bool { return p[1] > 1.55 })
+	low := map[int32]float64{}
+	for v, p := range m.Positions {
+		if l, ok := low[piece[v]]; !ok || p[1] < l {
+			low[piece[v]] = p[1]
+		}
+	}
+	if len(low) != 4 {
+		t.Fatalf("%d pieces, want the body and three layers", len(low))
+	}
+	for _, chains := range [][]string{nil, {ChainSkirt}} {
+		r, err := Humanoid(m, Options{Chains: chains})
+		if err != nil {
+			t.Fatal(err)
+		}
+		posed := pose(m, r, raise)
+		for pc, l := range low {
+			if pc == piece[top] {
+				continue
+			}
+			worst := 0.0
+			for _, tr := range m.Triangles {
+				if piece[tr[0]] != pc {
+					continue
+				}
+				for e := range 3 {
+					a, b := tr[e], tr[(e+1)%3]
+					if rest := length(sub(m.Positions[a], m.Positions[b])); rest > 1e-6 {
+						worst = math.Max(worst, length(sub(posed[a], posed[b]))/rest)
+					}
+				}
+			}
+			limit := 1.5
+			if l > 0.74 {
+				limit = 3 // the petticoat
+			}
+			if worst > limit {
+				t.Errorf("chains %v: the layer reaching down to y = %.2f stretches %.2fx", chains, l, worst)
+			}
+		}
+		gap := 0.0
+		for v, p := range m.Positions {
+			for u := v + 1; u < len(m.Positions); u++ {
+				if piece[u] == piece[v] || piece[u] == piece[top] || piece[v] == piece[top] {
+					continue
+				}
+				if rest := length(sub(m.Positions[u], p)); rest <= 0.03 {
+					gap = math.Max(gap, length(sub(posed[u], posed[v]))-rest)
+				}
+			}
+		}
+		if gap > 0.012 {
+			t.Errorf("chains %v: two layers move %.4f m apart", chains, gap)
+		}
+	}
+}
+
+// TestHumanoidClothedHeadTurn turns the head 35 degrees: the face, from the chin up, turns rigidly with the head, so it does not shear.
+func TestHumanoidClothedHeadTurn(t *testing.T) {
+	m, r := fitClothed(t)
+	head := r.Bones[slices.IndexFunc(r.Bones, func(b Bone) bool { return b.Name == "Head" })].Head
+	turn := rot(1, 0.6)
+	posed := pose(m, r, map[string][3][3]float64{"Head": turn})
+	n := 0
+	worst := 0.0
+	for v, p := range m.Positions {
+		// The face: in front of the hair's cut, from just above the chin to the brow.
+		if p[2] < 0.05 || p[1] < 1.40 || p[1] > 1.56 || math.Abs(p[0]) > 0.08 {
+			continue
+		}
+		n++
+		rigid := add(head, mulMV(turn, sub(p, head)))
+		worst = math.Max(worst, length(sub(posed[v], rigid)))
+	}
+	if n < 20 {
+		t.Fatalf("sampled %d face vertices", n)
+	}
+	if worst > 0.004 {
+		t.Errorf("a face vertex strays %.4f m from the head's rigid turn", worst)
+	}
+}
+
+// TestHumanoidChains fits hair and skirt chains: eight skirt chains under Hips and five hair chains under Head, each a root, middle and tip joint going down, every joint of them weighted (the coarse fixture has few vertices halfway down its hair), and the skirt and the hanging hair taken by them.
+func TestHumanoidChains(t *testing.T) {
+	m, plain := fitClothed(t)
+	if len(plain.Chains) != 0 || len(plain.Bones) != len(HumanoidBones) {
+		t.Fatalf("chains %v and %d bones without asking", plain.Chains, len(plain.Bones))
+	}
+	_, r := fitClothed(t, ChainHair, ChainSkirt)
+	count := map[string]int{}
+	for _, c := range r.Chains {
+		count[c.Kind]++
+		if len(c.Joints) != 3 {
+			t.Errorf("chain %v has %d joints", c.Joints, len(c.Joints))
+		}
+	}
+	if count[ChainSkirt] != 8 || count[ChainHair] != 5 {
+		t.Fatalf("chains %v, want 8 skirt and 5 hair", count)
+	}
+	if want := len(HumanoidBones) + 3*13; len(r.Bones) != want {
+		t.Fatalf("%d bones, want %d", len(r.Bones), want)
+	}
+	index := map[string]int{}
+	for i, b := range r.Bones {
+		index[b.Name] = i
+	}
+	weighted := make([]float64, len(r.Bones))
+	for _, in := range r.Influences {
+		for k := range 4 {
+			weighted[in.Joints[k]] += float64(in.Weights[k])
+		}
+	}
+	for _, c := range r.Chains {
+		root := r.Bones[index[c.Joints[0]]]
+		want := map[string]string{ChainSkirt: "Hips", ChainHair: "Head"}[c.Kind]
+		if r.Bones[root.Parent].Name != want {
+			t.Errorf("%s hangs from %s, want %s", c.Joints[0], r.Bones[root.Parent].Name, want)
+		}
+		for q, j := range c.Joints {
+			b := r.Bones[index[j]]
+			if q > 0 && b.Head[1] >= r.Bones[index[c.Joints[q-1]]].Head[1] {
+				t.Errorf("%s at %.3f is not below its parent", j, b.Head)
+			}
+			if weighted[index[j]] <= 0 {
+				t.Errorf("%s carries %.2f of the vertices' weight", j, weighted[index[j]])
+			}
+		}
+	}
+	chainShare := func(p [3]float64) float64 {
+		v := slices.Index(m.Positions, p)
+		s := 0.0
+		for k := range 4 {
+			if int(r.Influences[v].Joints[k]) >= len(HumanoidBones) {
+				s += float64(r.Influences[v].Weights[k])
+			}
+		}
+		return s
+	}
+	for _, p := range m.Positions {
+		hem := p[1] > 0.64 && p[1] < 0.72 && math.Hypot(p[0], p[2]) > 0.33
+		hair := p[1] < 1.36 && p[1] > 1.32 && math.Hypot(p[0], p[2]) > 0.115 && p[2] < 0
+		if (hem || hair) && chainShare(p) < 0.95 {
+			t.Errorf("vertex %v weighs %.2f on chains", p, chainShare(p))
+		}
+	}
+	// Flaring every skirt chain out at its root and swinging it sideways, as a spin or a gust does, moves the hem without tearing it.
+	turns := map[string][3][3]float64{}
+	for _, c := range r.Chains {
+		if c.Kind == ChainSkirt {
+			root := r.Bones[index[c.Joints[0]]].Head
+			a := math.Atan2(root[0], root[2])
+			// Out about the ring's tangent, then round the vertical.
+			out := mulMM(rot(1, a), mulMM(rot(0, -0.35), rot(1, -a)))
+			turns[c.Joints[0]] = mulMM(rot(1, 0.15), out)
+		}
+	}
+	posed := pose(m, r, turns)
+	worst, _ := maxStretch(m, posed, skirtVertex)
+	if worst > 1.6 {
+		t.Errorf("a skirt edge stretches %.2fx as the skirt chains swing", worst)
+	}
+}
+
+// TestHumanoidClothedDeterministic fits the layered humanoid twice with hair and skirt chains: the two fits are the same, down to which small weights fall under minWeight.
+func TestHumanoidClothedDeterministic(t *testing.T) {
+	m := loadOBJ(t, layeredOBJ)
+	a, err := Humanoid(m, Options{Chains: []string{ChainHair, ChainSkirt}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		b, err := Humanoid(m, Options{Chains: []string{ChainHair, ChainSkirt}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(a, b) {
+			t.Fatal("two fits of one mesh differ")
+		}
+	}
+}

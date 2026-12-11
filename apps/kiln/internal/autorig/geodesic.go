@@ -108,3 +108,32 @@ func (h *minHeap) pop() hitem {
 	*h = s
 	return top
 }
+
+// geodesicWithin returns the voxels of mask within distance r in metres of voxel from through mask, from in ascending distance, ties by voxel index.
+func (g *grid) geodesicWithin(mask []bool, from int, r float64) []int {
+	dist := map[int]float64{from: 0}
+	done := map[int]bool{}
+	var h minHeap
+	h.push(hitem{0, int32(from)})
+	var out []int
+	for len(h) > 0 {
+		it := h.pop()
+		v := int(it.v)
+		if done[v] || it.d > dist[v] {
+			continue
+		}
+		done[v] = true
+		out = append(out, v)
+		g.neighbours26(v, func(u int, l float64) {
+			if !mask[u] || done[u] {
+				return
+			}
+			nd := it.d + l*g.h
+			if d, ok := dist[u]; nd <= r && (!ok || nd < d) {
+				dist[u] = nd
+				h.push(hitem{nd, int32(u)})
+			}
+		})
+	}
+	return out
+}
