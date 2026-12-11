@@ -7,7 +7,7 @@
 
 ### Changed
 
-- `kiln import` adds a floor wide enough for a turntable that fades out before its edge, with its material beside the scene (#201 by @houko).
+- `kiln import` adds a floor wide enough for a turntable that fades out before its edge, with its material beside the scene, its width coarsening the default 512 px shadow map unless `-shadow-res` raises it (#201 by @houko).
 - `kiln turntable` now turns the lights with the camera for skinned and toon-shaded models; `-lights world` restores the fixed rig (#201 by @houko).
 
 ### Fixed

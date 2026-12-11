@@ -10,6 +10,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math"
+	"runtime"
 	"sync"
 
 	"golang.org/x/image/draw"
@@ -26,7 +27,7 @@ const (
 type TextureCompactOptions struct {
 	// MaxSize caps the longer side of every image in pixels, keeping its aspect ratio; 0 keeps every size.
 	MaxSize int
-	// Format is TextureFormatKeep, TextureFormatPNG or TextureFormatJPEG. JPEG applies only to opaque images that are not normal maps, whose blocks would bend the surface, so those stay PNG.
+	// Format is TextureFormatKeep, TextureFormatPNG or TextureFormatJPEG. Keep writes each image in the format it has. JPEG applies only to opaque images that are not normal maps, whose blocks would bend the surface, so those stay PNG.
 	Format string
 	// JPEGQuality is the JPEG quality from 1 to 100; 0 is 90.
 	JPEGQuality int
@@ -179,9 +180,13 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 		jobs = append(jobs, &job{image: i, view: bv, name: name, mime: mime, role: roles[i]})
 	}
 
+	// Each job holds a decoded image and a full-size copy, so at most GOMAXPROCS run at once.
+	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
 	for _, j := range jobs {
 		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
 			v := views[j.view]
 			src := bin[v.offset : v.offset+v.length]
 			img, _, derr := image.Decode(bytes.NewReader(src))
@@ -197,30 +202,31 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 				w, h = max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s)))
 			}
 			j.to = [2]int{w, h}
+			// keep writes each image in its own format; only an explicit jpeg falls back to PNG for normal maps and images with alpha.
 			format := opts.Format
 			if format == "" || format == TextureFormatKeep {
 				format = TextureFormatPNG
 				if j.mime == "image/jpeg" {
 					format = TextureFormatJPEG
 				}
+			} else if format == TextureFormatJPEG && (j.role == "normal" || !opaqueImage(img)) {
+				format = TextureFormatPNG
 			}
 			resized := w != j.from[0] || h != j.from[1]
 			if !resized && (format == TextureFormatJPEG) == (j.mime == "image/jpeg") {
 				j.skip = "unchanged"
 				return
 			}
-			var dst *image.NRGBA
+			dst := image.NewNRGBA(image.Rect(0, 0, w, h))
 			if resized {
-				dst = image.NewNRGBA(image.Rect(0, 0, w, h))
 				draw.CatmullRom.Scale(dst, dst.Bounds(), img, bnd, draw.Src, nil)
 				if j.role == "normal" {
 					renormalizeNormalMap(dst)
 				}
 			} else {
-				dst = image.NewNRGBA(image.Rect(0, 0, w, h))
 				draw.Draw(dst, dst.Bounds(), img, bnd.Min, draw.Src)
 			}
-			if format == TextureFormatJPEG && (j.role == "normal" || !opaqueNRGBA(dst)) {
+			if opts.Format == TextureFormatJPEG && format == TextureFormatJPEG && !opaqueNRGBA(dst) {
 				format = TextureFormatPNG
 			}
 			var buf bytes.Buffer
@@ -294,7 +300,7 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	return packGLB(jb, nb), changes, skips, nil
 }
 
-// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, since clearcoat is among the extensions Kiln keeps.
+// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, so a glb whose writer kept clearcoat is resized correctly; NSGo Game's exporter, which writes every glb kiln mesh and kiln export hand this, does not write clearcoat yet.
 func glbImageRoles(doc map[string]json.RawMessage, n int) []string {
 	roles := make([]string, n)
 	var textures []struct {
@@ -368,6 +374,22 @@ func renormalizeNormalMap(m *image.NRGBA) {
 		m.Pix[i+1] = uint8(math.Round((y/l + 1) * 127.5))
 		m.Pix[i+2] = uint8(math.Round((z/l + 1) * 127.5))
 	}
+}
+
+// opaqueImage reports whether every pixel of m is fully opaque.
+func opaqueImage(m image.Image) bool {
+	if o, ok := m.(interface{ Opaque() bool }); ok {
+		return o.Opaque()
+	}
+	b := m.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, a := m.At(x, y).RGBA(); a != 0xffff {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func opaqueNRGBA(m *image.NRGBA) bool {

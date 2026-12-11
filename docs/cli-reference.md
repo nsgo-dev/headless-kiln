@@ -591,7 +591,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
-| `-protect regions` |  | semicolon-separated regions whose detail decimation keeps finer, each head (a sphere it finds around the top of an upright character) or x,y,z,radius in metres in the input's world coordinates, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by; e.g. head or head:4;0,0.9,0.1,0.15 |
+| `-protect regions` |  | semicolon-separated regions whose detail decimation keeps finer, each head (a sphere it finds around the top of an upright character) or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by; e.g. head or head:4;0,0.9,0.1,0.15 |
 | `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts |
 | `-smooth N` |  | Taubin volume-preserving smoothing iterations N (0-50) for organic rounding |
 | `-subdivide N` |  | Loop subdivision levels N (1-3) |
