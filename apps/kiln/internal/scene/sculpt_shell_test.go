@@ -300,7 +300,7 @@ func TestSculptShellColoursAndBones(t *testing.T) {
 	w := make([]float64, f.Primitives())
 	for _, v := range mesh.Positions {
 		f.Blend(float64(v.X), float64(v.Y), float64(v.Z), 0, w, nil, false)
-		if c := f.blendColor(w); c[0] > float64(low)+1e-3 && c[0] < float64(red)-1e-3 {
+		if c := f.blendColorAt(w, float64(v.X), float64(v.Y), float64(v.Z)); c[0] > float64(low)+1e-3 && c[0] < float64(red)-1e-3 {
 			mixed++
 		}
 	}

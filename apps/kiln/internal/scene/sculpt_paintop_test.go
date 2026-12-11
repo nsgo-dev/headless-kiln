@@ -111,7 +111,7 @@ func TestSculptPaintBlend(t *testing.T) {
 		}
 	}
 	f.Blend(0.5, 0, 0, 0, w, nil, false)
-	if got, want := f.blendColor(w), f.prims[1].color; float32(got[0]) != want.X || float32(got[1]) != want.Y || float32(got[2]) != want.Z {
+	if got, want := f.blendColorAt(w, 0.5, 0, 0), f.prims[1].color; float32(got[0]) != want.X || float32(got[1]) != want.Y || float32(got[2]) != want.Z {
 		t.Errorf("deep in the paint the colour is %v, want the paint's %v", got, want)
 	}
 	// Inside the band but off its middle, the share is strictly between 0 and 1.

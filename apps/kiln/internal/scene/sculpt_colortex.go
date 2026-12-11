@@ -32,21 +32,6 @@ func (f *SculptField) ColorsVary() bool {
 	return !uniform
 }
 
-// blendColor is the linear colour the weights w (one per primitive, from Blend's colour pass) mix from the primitives' colours.
-func (f *SculptField) blendColor(w []float64) [3]float64 {
-	var c [3]float64
-	for i, wi := range w {
-		if wi == 0 {
-			continue
-		}
-		pc := f.prims[i].color
-		c[0] += wi * float64(pc.X)
-		c[1] += wi * float64(pc.Y)
-		c[2] += wi * float64(pc.Z)
-	}
-	return c
-}
-
 // BakeSculptColors bakes the colours of f into one size x size sRGB base-colour texture over the UVs of sc's parts, a sculpt wrapped by WrapSculptAsScene whose mesh was unwrapped before PaintSculpt split it (so every part's UVs index one shared atlas), and toWorld the transform the mesh modifiers applied from sculpt space (MeshProcessReport.Transform). Every covered texel takes the colour SculptField.Blend gives at its own point: the barycentric interpolation of its triangle's final vertex positions, mapped back into sculpt space. So a colour edge stays as sharp as the field draws it wherever decimation or smoothing put the vertices, where interpolating vertex colours would smear it across every triangle it crosses. Every part's material then samples the texture with a white base colour, and the parts lose their vertex colours, which glTF would multiply in a second time.
 func BakeSculptColors(sc *Scene, f *SculptField, toWorld math3d.Mat4, size int) (SculptColorTexture, error) {
 	return BakeSculptColorsCtx(context.Background(), sc, f, toWorld, size)

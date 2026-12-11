@@ -370,7 +370,7 @@ func TestSculptFieldBakeMatchesBlend(t *testing.T) {
 		}
 		surface = append(surface, sp)
 		f.Blend(sp[0], sp[1], sp[2], 0, w, nil, false)
-		c := f.blendColor(w)
+		c := f.blendColorAt(w, sp[0], sp[1], sp[2])
 		px := img.Pix[4*o:]
 		for ch := range 3 {
 			if d := int(px[ch]) - int(linearToSRGBByte(c[ch])); d > 1 || d < -1 {
