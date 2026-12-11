@@ -386,7 +386,7 @@ func (p *characterRun) sceneStep() (characterStep, error) {
 	return p.local(stepScene, inputsOf(args, p.cur), "", []string{p.scene}, func() error { return p.sub(args...) })
 }
 
-// target is the scene object the import made for the model, which the turntable and review frame.
+// target is the scene object the import made for the model, which the review frames.
 func (p *characterRun) target() string {
 	return sanitizeFilePart(strings.TrimSuffix(filepath.Base(p.cur), filepath.Ext(p.cur)))
 }
@@ -403,10 +403,9 @@ func (p *characterRun) turntable() (characterStep, error) {
 	} else if p.mp4 {
 		note = "ffmpeg is not on PATH, so the turntable is a GIF"
 	}
-	// Orbit the character alone: kiln import's ground plane would otherwise set the framing. The bounding box frames it tighter than its sphere, which a prop held out to one side widens, so the figure stays large in the portrait frame.
-	target := p.target()
-	args := append([]string{"turntable", p.scene, "-o", p.turnDir, "-target", target, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-fit", "box", "-margin", turntableMargin}, p.antialias()...)
-	settings := append([]string{"target=" + target}, args[6:]...)
+	// kiln turntable frames a scene's subject without its floor. The bounding box frames it tighter than its sphere, which a prop held out to one side widens, so the figure stays large in the portrait frame.
+	args := append([]string{"turntable", p.scene, "-o", p.turnDir, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-fit", "box", "-margin", turntableMargin}, p.antialias()...)
+	settings := args[4:len(args):len(args)]
 	return p.local(stepTurntable, inputsOf(settings, p.scene, p.cur), note, []string{anim, filepath.Join(p.turnDir, "contact.png")}, func() error {
 		return p.sub(append(args, "-device", p.device)...)
 	})
