@@ -11,9 +11,9 @@ type importLook struct {
 	environment string
 	// lights are the scene's light objects.
 	lights string
-	// floor is the ground plane's material file: a radial fade to transparent, so the plane has no edge for a camera orbiting the model to see, on a backdrop whose lower half matches it.
+	// floor is the ground plane's material file: a radial fade to transparent, so the plane has no edge for a camera orbiting the model to see, over a backdrop whose lower half its lit far field matches. The PBR floor's albedo is brighter than the sky's ground colour by what its lighting takes away, and a slightly darker centre pools under the model.
 	floor string
-	// model is the material file laid over the model's own materials with materialOverlay, or "" to leave them as they are.
+	// model is the material file laid over the model's own materials with materialOverlay, or "" to leave them as they are. The toon outline is an inverted hull, which also traces the folds of a face such as the nose and lips, so it is thin and a muted plum rather than black.
 	model string
 }
 
@@ -56,7 +56,7 @@ roughness: 0.9
 procedural:
   kind: gradient
   direction: radial
-  colors: ["#9aa4ae", "#9aa4ae", "#9aa4ae00"]
+  colors: ["#9fb3c8", "#b7cde2", "#b7cde200"]
 alpha:
   mode: blend
 `,
@@ -116,8 +116,8 @@ toon:
   shadowColor: "#b8a6d0"
   rim: 0.15
 outline:
-  color: "#3b3346"
-  width: 2
+  color: "#4e4155"
+  width: 1.5
 `,
 	},
 }
