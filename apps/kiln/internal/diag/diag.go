@@ -165,6 +165,7 @@ const (
 	CodeLODSkipped       = "lod-skipped"
 	CodeLODTargetMissed  = "lod-target-missed"
 	CodeLODFirstNodeOnly = "lod-first-node-only"
+	CodeLODSceneSiblings = "lod-scene-siblings"
 	// kiln rig
 	CodeRigFitFailed          = "rig-fit-failed"
 	CodeRigLandmarkEstimated  = "rig-landmark-estimated"

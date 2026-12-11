@@ -5,10 +5,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -202,6 +205,11 @@ func TestMeshLODCountsAndReport(t *testing.T) {
 		{in, "-free-seams", "-o", filepath.Join(dir, "x.glb")},
 		{in, "-lods", "400,1000", "-o", filepath.Join(dir, "y")},
 		{in, "-lods", "0.5,abc", "-o", filepath.Join(dir, "y")},
+		{in, "-lods", "1,0.5", "-keep-seams", "-o", filepath.Join(dir, "y.obj")},
+		{in, "-lods", "1,0.5", "-keep-seams", "-free-seams", "-o", filepath.Join(dir, "y.glb")},
+		{in, "-keep-seams", "-o", filepath.Join(dir, "y.glb")},
+		{in, "-lods", "1,0.5", "-lod-layout", "siblings", "-o", filepath.Join(dir, "y.obj")},
+		{in, "-lods", "1,0.5", "-lod-layout", "stacked", "-o", filepath.Join(dir, "y.glb")},
 		{in, "-target-tris", "100", "-report", filepath.Join(dir, "r.jpg"), "-o", filepath.Join(dir, "x.glb")},
 	} {
 		if code, _, _ := runCapture(t, append([]string{"mesh"}, bad...)...); code != ExitUsage {
@@ -400,5 +408,86 @@ func TestMeshFreeSeamsCarriesSkin(t *testing.T) {
 		if g, ok := got[p]; !ok || g != w {
 			t.Errorf("vertex at %v carries %v, plain decimation %v", p, g, w)
 		}
+	}
+}
+
+// TestLODAutoFreeSeamsPerPart holds a .glb -lods chain to decimating across the UV seams only the parts the seams hold past their share: one part of eight spheres, each its own chart, which plain decimation stops well above, and one smooth sphere in one chart, which reaches it with its seams kept and so keeps its texture coordinates. Parts decimated as one surface (-toon's joinParts) never reach free seams, so they are not retried or marked.
+func TestLODAutoFreeSeamsPerPart(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("mtllib parts.mtl\no model\nusemtl charts\n")
+	base := 0
+	for k := range 8 {
+		base += objSphere(&b, base, [3]float64{float64(k) * 2.5, 1, 0}, 1, 12, 16, true, float64(k)/8+0.01, float64(k+1)/8-0.01)
+	}
+	b.WriteString("usemtl smooth\n")
+	objSphere(&b, base, [3]float64{0, 4, 0}, 1, 24, 32, true, 0, 1)
+	writeFile(t, filepath.Join(dir, "parts.mtl"), "newmtl charts\nKd 0.8 0.2 0.2\nnewmtl smooth\nKd 0.2 0.2 0.8\n")
+	in := filepath.Join(dir, "parts.obj")
+	writeFile(t, in, b.String())
+
+	load := func() *scene.Scene {
+		t.Helper()
+		sc, ds, err := scene.LoadBytes(filepath.Join(dir, "w.scene.yaml"), scene.WrapModelYAML("w", "w", "parts.obj"), scene.LoadOptions{FS: os.DirFS(dir)})
+		if err != nil || diag.HasErrors(ds) {
+			t.Fatalf("load: %v %v", err, ds)
+		}
+		return sc
+	}
+	counts := func(sc *scene.Scene) (tris, verts int, parts []int) {
+		for d := range scene.CaptureLODParts(sc.Built) {
+			for _, p := range d.Parts {
+				tris += partTriangles(p)
+				verts += len(p.Mesh.Positions)
+				parts = append(parts, partTriangles(p))
+			}
+		}
+		return tris, verts, parts
+	}
+	// run decimates lod1 and returns the levels and lod1's parts, the charted part first.
+	run := func(free, auto, joinParts bool) ([]lodLevelResult, []scenemodel.Part) {
+		t.Helper()
+		sc := load()
+		tris, verts, baseParts := counts(sc)
+		if len(baseParts) != 2 {
+			t.Fatalf("the model has %d parts, want 2", len(baseParts))
+		}
+		coarse, stats, restore, err := decimateLODLevels(sc.Built, []float64{1, 0.08}, 0, 0, free, auto, nil, joinParts, tris, verts, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer restore()
+		for _, ps := range coarse[0] {
+			if len(ps) != 2 {
+				t.Fatalf("lod1 has %d parts, want 2", len(ps))
+			}
+			if partTriangles(ps[0]) < partTriangles(ps[1]) {
+				ps[0], ps[1] = ps[1], ps[0]
+			}
+			return stats, ps
+		}
+		t.Fatal("lod1 has no drawable")
+		return nil, nil
+	}
+	held, heldParts := run(false, false, false)
+	allFree, allFreeParts := run(true, false, false)
+	freed, freedParts := run(false, true, false)
+	t.Logf("lod1 parts %d/%d with the seams kept, %d/%d auto, %d/%d all free", partTriangles(heldParts[0]), partTriangles(heldParts[1]), partTriangles(freedParts[0]), partTriangles(freedParts[1]), partTriangles(allFreeParts[0]), partTriangles(allFreeParts[1]))
+	if held[1].FreeSeams || !freed[1].FreeSeams || !allFree[1].FreeSeams {
+		t.Fatalf("freeSeams %v kept, %v auto, %v -free-seams; want the seams kept unmarked", held[1].FreeSeams, freed[1].FreeSeams, allFree[1].FreeSeams)
+	}
+	if freed[1].Triangles >= held[1].Triangles || partTriangles(freedParts[0]) != partTriangles(allFreeParts[0]) {
+		t.Errorf("auto free seams kept %d triangles, the seams %d; charted part %d, -free-seams %d", freed[1].Triangles, held[1].Triangles, partTriangles(freedParts[0]), partTriangles(allFreeParts[0]))
+	}
+	// The smooth sphere reached its share with its seams kept, so it keeps that mesh and its UVs, which -free-seams would have projected anew.
+	if !slices.Equal(freedParts[1].Mesh.UVs, heldParts[1].Mesh.UVs) || slices.Equal(allFreeParts[1].Mesh.UVs, heldParts[1].Mesh.UVs) {
+		t.Errorf("the smooth sphere's lod1 UVs: auto equal to kept %v, -free-seams equal to kept %v; want auto kept and -free-seams changed", slices.Equal(freedParts[1].Mesh.UVs, heldParts[1].Mesh.UVs), slices.Equal(allFreeParts[1].Mesh.UVs, heldParts[1].Mesh.UVs))
+	}
+	if got := partTriangles(freedParts[0]) + partTriangles(freedParts[1]); got != freed[1].Triangles {
+		t.Errorf("lod1 counts %d triangles, its parts hold %d", freed[1].Triangles, got)
+	}
+	joinedHeld, _ := run(false, false, true)
+	if joined, _ := run(false, true, true); joined[1].FreeSeams || joined[1].Triangles != joinedHeld[1].Triangles {
+		t.Errorf("joinParts: lod1 freeSeams %v with %d triangles; want it unmarked, as joinParts with the seams kept leaves it (%d)", joined[1].FreeSeams, joined[1].Triangles, joinedHeld[1].Triangles)
 	}
 }

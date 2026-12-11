@@ -113,6 +113,7 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		aoSamples    int
 		aoDistance   float64
 		lodsStr      string
+		lodLayout    string
 		matPreset    string
 		matSeed      int64
 		matScale     float64
@@ -137,7 +138,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
 	fs.StringVar(&protectStr, "protect", "", "with the auto low-poly mesh, "+protectUsage)
-	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as MSFT_lod alternates (<node>_LOD<n> nodes outside the scene) that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
+	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes (see -lod-layout) that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
+	fs.StringVar(&lodLayout, "lod-layout", lodLayoutAuto, lodLayoutUsage)
 	fs.StringVar(&matPreset, "material-preset", "", "optional procedural PBR `preset` to synthesize onto the baked AO, curvature and normal maps ("+strings.Join(scene.ProcTexPresets(), ", ")+")")
 	fs.Int64Var(&matSeed, "material-seed", 0, "procedural material random `seed` (needs -material-preset)")
 	fs.Float64Var(&matScale, "material-scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -material-preset)")
@@ -244,6 +246,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if lodRatios, perr = parseLODRatios(lodsStr); perr != nil {
 				return perr
 			}
+		}
+		if err := parseLODLayout(lodLayout); err != nil {
+			return err
+		}
+		if lodLayout != lodLayoutAuto && len(lodRatios) == 0 {
+			return usagef("-lod-layout needs -lods")
 		}
 
 		inPath := args[0]
@@ -484,12 +492,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return err
 			}
-			outBytes, thresholds, chains, err := msftLODChain(lodPath, outBytes, sib.Nodes, len(lodRatios))
+			outBytes, thresholds, chains, layoutDiags, err := layoutLODChain(lodPath, outBytes, sib.Nodes, len(lodRatios), lodLayout)
 			if err != nil {
 				return err
 			}
 			doc.Diagnostics = append(doc.Diagnostics, lodSiblingDiagnostics(lodPath, sib)...)
-			doc.Diagnostics = append(doc.Diagnostics, lodFirstNodeDiagnostics(lodPath, chains)...)
+			doc.Diagnostics = append(doc.Diagnostics, layoutDiags...)
 			if err := media.WriteFile(lodPath, outBytes); err != nil {
 				return err
 			}

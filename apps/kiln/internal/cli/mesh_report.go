@@ -227,7 +227,7 @@ func (m *lodMeasure) level(b *scenemodel.Built, lv *lodLevelResult) error {
 		// QEM keeps the corners of UV charts and open borders, so a model cut into many charts, as generators unwrap it, stops well above a small budget. With -free-seams the charts no longer hold it, so what is left is open borders, protected regions and the floor each part keeps.
 		msg := fmt.Sprintf("lod%d kept %d triangles of the %d asked: decimation keeps the corners of the model's UV charts and its open borders", lv.Level, lv.Triangles, lv.Target)
 		fix := fmt.Sprintf("pass -free-seams to decimate across the UV seams, or bake a level of its own with kiln bakemaps -target-tris %d, which unwraps the decimated mesh anew and bakes the textures onto it", lv.Target)
-		if m.freeSeams {
+		if m.freeSeams || lv.FreeSeams {
 			msg = fmt.Sprintf("lod%d kept %d triangles of the %d asked: decimation keeps the model's open borders, weights protected regions and leaves every part a few triangles", lv.Level, lv.Triangles, lv.Target)
 			fix = fmt.Sprintf("close or remove open borders (kiln mesh -cleanup), lower the -protect weights, or bake a level of its own with kiln bakemaps -target-tris %d", lv.Target)
 		}
