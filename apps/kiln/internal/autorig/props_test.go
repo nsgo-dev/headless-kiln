@@ -5,6 +5,9 @@ import "testing"
 // archerOBJ is clothedOBJ's body without its clothes, sculpted from testdata/archer.sculpt.yaml, holding in its left hand a bow fused to it, whose limbs run from the grip at (0.375, 0.80) up to (0.45, 1.20) and down to (0.45, 0.42), and in its right a staff of its own at x = -0.375 from y = 0.40 to 1.25, close beside the wrist.
 const archerOBJ = "testdata/archer.obj"
 
+// skirtHandOBJ is archerOBJ's body with its hands drawn in to a flared skirt fused to its waist, sculpted from testdata/skirthand.sculpt.yaml, its left hand, at the wrist (0.28, 0.88, 0.02), resting on a band 3 to 6 cm off the skirt that wraps from front to back between y = 0.73 and 0.87 and meets the body only at the hand, as a generated model fuses a hand to the garment it touches.
+const skirtHandOBJ = "testdata/skirthand.obj"
+
 func TestHeldPropsBindRigidly(t *testing.T) {
 	m := loadOBJ(t, archerOBJ)
 	r, err := Humanoid(m, Options{})
@@ -63,5 +66,17 @@ func TestNoHeldProps(t *testing.T) {
 		if len(r.Props) > 0 {
 			t.Errorf("%s: props = %+v", path, r.Props)
 		}
+	}
+}
+
+func TestHandOnGarmentHoldsNothing(t *testing.T) {
+	// The band runs on well past the hand, as what a hand holds does, but lies on the skirt all along. The left arm is set, since the fit would follow the band beside the torso as the arm.
+	arm := map[string][3]float64{"shoulder.L": {0.12, 1.27, 0}, "elbow.L": {0.25, 1.07, 0}, "wrist.L": {0.28, 0.88, 0.02}, "handTip.L": {0.31, 0.76, 0.03}}
+	r, err := Humanoid(loadOBJ(t, skirtHandOBJ), Options{Landmarks: arm})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Props) > 0 {
+		t.Fatalf("props = %+v, want none", r.Props)
 	}
 }
