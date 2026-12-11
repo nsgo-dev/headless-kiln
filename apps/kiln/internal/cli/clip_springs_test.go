@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -78,12 +79,12 @@ func TestClipSprings(t *testing.T) {
 		t.Fatalf("clip walk: exit %d %s", code, r.Error)
 	}
 	s := r.Springs
-	if s == nil || s.Chains != 15 || s.Colliders < 6 || !s.Loop || s.Warmup <= 0 || s.Seam > 0.5 || s.Swing < 0.5 || s.Swing > 45 {
+	if s == nil || s.Chains != 13 || s.Colliders < 6 || !s.Loop || s.Warmup <= 0 || s.Seam > 0.5 || s.Swing < 0.5 || s.Swing > 45 {
 		t.Fatalf("walk springs = %+v", s)
 	}
 	doc := loadDoc(t, rig)
 	sb, err := doc.SpringBone()
-	if err != nil || sb == nil || len(sb.Springs) != 15 || len(sb.ColliderGroups) != 2 {
+	if err != nil || sb == nil || len(sb.Springs) != 13 || len(sb.ColliderGroups) != 2 {
 		t.Fatalf("VRMC_springBone = %+v, %v", sb, err)
 	}
 	if !slices.Contains(doc.ExtensionsUsed, gltf.ExtVRMCSpringBone) {
@@ -101,7 +102,7 @@ func TestClipSprings(t *testing.T) {
 			t.Errorf("spring %+v", sp)
 		}
 	}
-	if sim, err := anim3d.SpringBonesFromGLTF(doc); err != nil || len(sim.Chains) != 15 {
+	if sim, err := anim3d.SpringBonesFromGLTF(doc); err != nil || len(sim.Chains) != 13 {
 		t.Fatalf("NSGo Game reads the setup as %v, %v", sim, err)
 	}
 	keyed := keyedNodes(t, doc, "walk")
@@ -312,5 +313,46 @@ func TestClipSpringsFollowThighs(t *testing.T) {
 				t.Errorf("forward %v: Skirt%d and Skirt%d lift %.3f and %.3f", forward, n, (n+1)%8, lift[n], lift[(n+1)%8])
 			}
 		}
+	}
+}
+
+// TestClipSpringsOutdated clips a rig whose spring setup lacks the version kiln rig -chains marks it with, as every setup written before the version was kept does: the clip still bakes it, but warns that the rig's chains and springs are an older kiln's and reports it outdated, and kiln vrm warns too; the setup kiln rig writes now draws neither.
+func TestClipSpringsOutdated(t *testing.T) {
+	dir := t.TempDir()
+	rig := clothedRig(t, dir)
+	code, r := clipOn(t, rig, "idle")
+	if code != ExitOK || r.Springs == nil || r.Springs.Outdated || len(r.Diagnostics) != 0 {
+		t.Fatalf("clip idle on a fresh rig: exit %d, springs %+v, diagnostics %+v", code, r.Springs, r.Diagnostics)
+	}
+	data, err := os.ReadFile(rig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb := glbDocJSON(t, rig)["extensions"].(map[string]any)["VRMC_springBone"].(map[string]any)
+	if sb["extras"].(map[string]any)["kilnSprings"] != float64(anim.SpringSetupVersion) {
+		t.Fatalf("setup extras %v, want kilnSprings %d", sb["extras"], anim.SpringSetupVersion)
+	}
+	delete(sb, "extras")
+	raw, err := json.Marshal(sb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rig, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, r = clipOn(t, rig, "idle")
+	if code != ExitOK || r.Springs == nil || !r.Springs.Outdated || len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Fix, "kiln rig -chains") {
+		t.Fatalf("clip idle on an old rig: exit %d, springs %+v, diagnostics %+v", code, r.Springs, r.Diagnostics)
+	}
+	code, st, _ := runCapture(t, "vrm", rig, "-o", filepath.Join(dir, "old.vrm"), "-author", "kiln", "-json")
+	var vr struct {
+		Diagnostics []diag.Diagnostic `json:"diagnostics"`
+	}
+	decodeOne(t, st, &vr)
+	if code != ExitOK || !slices.ContainsFunc(vr.Diagnostics, func(d diag.Diagnostic) bool { return strings.Contains(d.Message, "older kiln rig") }) {
+		t.Errorf("vrm on an old rig: exit %d, diagnostics %+v", code, vr.Diagnostics)
 	}
 }

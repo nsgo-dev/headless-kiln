@@ -199,8 +199,8 @@ func TestVRM(t *testing.T) {
 	// The VRM carries the rig's springs, the ones kiln clip bakes, not a setup of its own.
 	rigSB := glbDocJSON(t, rigged)["extensions"].(map[string]any)["VRMC_springBone"].(map[string]any)
 	sbs := exts["VRMC_springBone"].(map[string]any)["springs"].([]any)
-	if len(sbs) != 15 || len(sbs) != len(rigSB["springs"].([]any)) {
-		t.Errorf("%d springs, want 15 as the rig has", len(sbs))
+	if len(sbs) != 13 || len(sbs) != len(rigSB["springs"].([]any)) {
+		t.Errorf("%d springs, want 13 as the rig has", len(sbs))
 	}
 	for i, s := range sbs {
 		if i >= len(rigSB["springs"].([]any)) {
