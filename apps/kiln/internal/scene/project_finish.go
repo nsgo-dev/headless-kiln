@@ -40,8 +40,8 @@ const (
 	flattenRange  = 0.045 // Oklab distance at which a neighbour's weight falls to e^-1/2
 )
 
-// flattenImage smooths the shading painted into lin (linear RGB, w x h) within mask by flattenPasses passes of a bilateral filter in Oklab whose radius grows with the image (one pixel per 300 of its longer side, at least 2), so soft gradients flatten towards the colour of their region while edges between regions, a range of Oklab distance flattenRange or more, stay. Rows run in parallel, each writing only its own pixels from the previous pass, so the result depends only on the inputs.
-func flattenImage(lin []float32, mask []bool, w, h int) {
+// flattenImage smooths the shading painted into lin (linear RGB, w x h) within mask by flattenPasses passes of a bilateral filter in Oklab whose radius grows with the image (one pixel per 300 of its longer side, at least 2), so soft gradients flatten towards the colour of their region while edges between regions, a range of Oklab distance flattenRange or more, stay. A pixel only averages pixels of its own group when group is not nil, so an atlas's charts never mix. strength, from 0 to 1, is how far each pixel moves from its colour towards the filtered one. Rows run in parallel, each writing only its own pixels from the previous pass, so the result depends only on the inputs.
+func flattenImage(lin []float32, mask []bool, group []int32, w, h int, strength float64) {
 	r := max(2, int(math.Round(float64(max(w, h))/300)))
 	sig := float64(r) / 2
 	spatial := make([]float64, (2*r+1)*(2*r+1))
@@ -75,7 +75,7 @@ func flattenImage(lin []float32, mask []bool, w, h int) {
 					}
 					for dx := -r; dx <= r; dx++ {
 						xx := x + dx
-						if xx < 0 || xx >= w || !mask[yy*w+xx] {
+						if xx < 0 || xx >= w || !mask[yy*w+xx] || (group != nil && group[yy*w+xx] != group[o]) {
 							continue
 						}
 						n := lab[yy*w+xx]
@@ -90,15 +90,20 @@ func flattenImage(lin []float32, mask []bool, w, h int) {
 		})
 		lab, next = next, lab
 	}
+	strength = min(max(strength, 0), 1)
 	for i := range lab {
 		if mask[i] {
 			c := oklabToLinear(lab[i])
+			if strength < 1 {
+				o := [3]float64{float64(lin[3*i]), float64(lin[3*i+1]), float64(lin[3*i+2])}
+				c = add3(o, scale3(sub3(c, o), strength))
+			}
 			lin[3*i], lin[3*i+1], lin[3*i+2] = float32(max(c[0], 0)), float32(max(c[1], 0)), float32(max(c[2], 0))
 		}
 	}
 }
 
-// posterizeAtlas quantises img to k colours chosen by k-means in Oklab over the surface's texels (class not 0), at most 262144 of them taken at a fixed stride, started from the texel nearest their mean and then each farthest from the centres so far, and refined by 16 Lloyd passes; every pixel of img then takes its nearest centre. It returns the palette as '#rrggbb', darkest first. Every loop runs in a fixed order, so the palette depends only on the inputs.
+// posterizeAtlas quantises img to k colours chosen by kmeansLab in Oklab over the surface's texels (class not 0), at most 262144 of them taken at a fixed stride; every pixel of img then takes its nearest centre. It returns the palette as '#rrggbb', darkest first. Every loop runs in a fixed order, so the palette depends only on the inputs.
 func posterizeAtlas(img *image.NRGBA, k int, class []uint8) []string {
 	toLab := func(o int) [3]float64 {
 		p := img.Pix[4*o:]
@@ -118,6 +123,28 @@ func posterizeAtlas(img *image.NRGBA, k int, class []uint8) []string {
 	for i := 0; i < len(surface); i += stride {
 		samples = append(samples, toLab(surface[i]))
 	}
+	centres := kmeansLab(samples, k)
+	slices.SortStableFunc(centres, func(a, b [3]float64) int { return cmp.Compare(a[0], b[0]) })
+	rgb := make([][3]uint8, len(centres))
+	pal := make([]string, len(centres))
+	for i, c := range centres {
+		l := oklabToLinear(c)
+		rgb[i] = [3]uint8{linearToSRGBByte(l[0]), linearToSRGBByte(l[1]), linearToSRGBByte(l[2])}
+		pal[i] = fmt.Sprintf("#%02x%02x%02x", rgb[i][0], rgb[i][1], rgb[i][2])
+	}
+	n := img.Bounds().Dx() * img.Bounds().Dy()
+	parallelChunks(n, func(lo, hi int) {
+		for o := lo; o < hi; o++ {
+			c := rgb[nearestLab(centres, toLab(o))]
+			p := img.Pix[4*o : 4*o+3 : 4*o+3]
+			p[0], p[1], p[2] = c[0], c[1], c[2]
+		}
+	})
+	return pal
+}
+
+// kmeansLab clusters samples (Oklab colours, or any 3-vectors) into at most k centres: started from the sample nearest their mean and then each farthest from the centres so far, and refined by 16 Lloyd passes. Every loop runs in a fixed order, so the centres depend only on the inputs.
+func kmeansLab(samples [][3]float64, k int) [][3]float64 {
 	k = min(k, len(samples))
 	var mean [3]float64
 	for _, s := range samples {
@@ -125,15 +152,7 @@ func posterizeAtlas(img *image.NRGBA, k int, class []uint8) []string {
 	}
 	mean = scale3(mean, 1/float64(len(samples)))
 	d2 := func(a, b [3]float64) float64 { d := sub3(a, b); return dot3(d, d) }
-	nearest := func(cs [][3]float64, s [3]float64) int {
-		bi, bd := 0, math.Inf(1)
-		for i, c := range cs {
-			if d := d2(c, s); d < bd {
-				bi, bd = i, d
-			}
-		}
-		return bi
-	}
+	nearest := nearestLab
 	centres := [][3]float64{samples[nearest(samples, mean)]}
 	minD := make([]float64, len(samples))
 	for i, s := range samples {
@@ -168,23 +187,19 @@ func posterizeAtlas(img *image.NRGBA, k int, class []uint8) []string {
 			}
 		}
 	}
-	slices.SortStableFunc(centres, func(a, b [3]float64) int { return cmp.Compare(a[0], b[0]) })
-	rgb := make([][3]uint8, len(centres))
-	pal := make([]string, len(centres))
-	for i, c := range centres {
-		l := oklabToLinear(c)
-		rgb[i] = [3]uint8{linearToSRGBByte(l[0]), linearToSRGBByte(l[1]), linearToSRGBByte(l[2])}
-		pal[i] = fmt.Sprintf("#%02x%02x%02x", rgb[i][0], rgb[i][1], rgb[i][2])
-	}
-	n := img.Bounds().Dx() * img.Bounds().Dy()
-	parallelChunks(n, func(lo, hi int) {
-		for o := lo; o < hi; o++ {
-			c := rgb[nearest(centres, toLab(o))]
-			p := img.Pix[4*o : 4*o+3 : 4*o+3]
-			p[0], p[1], p[2] = c[0], c[1], c[2]
+	return centres
+}
+
+// nearestLab is the index of the centre of cs nearest s, the first on a tie.
+func nearestLab(cs [][3]float64, s [3]float64) int {
+	bi, bd := 0, math.Inf(1)
+	for i, c := range cs {
+		d := sub3(c, s)
+		if dd := dot3(d, d); dd < bd {
+			bi, bd = i, dd
 		}
-	})
-	return pal
+	}
+	return bi
 }
 
 // applyProjectAlpha writes alpha, three equal linear values per texel, into img's alpha after growing the charts by projectDilation texels as their colours were, so a cutout or blended part keeps the shape its own base colour's alpha gave it; the rest of the gutter stays opaque.

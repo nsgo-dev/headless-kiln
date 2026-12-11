@@ -108,7 +108,7 @@ func projectFill(ctx context.Context, parts []projectPart, acc []projectVertexAc
 				}
 				continue
 			}
-			cl, w, _ := pr.sample(pos[i], unit3(nrm[i]), [3]float64{}, false)
+			cl, w, _ := pr.sample(pos[i], unit3(nrm[i]), [3]float64{}, false, groupAll)
 			if w >= projectFillSeed {
 				col[i], seed[i] = cl, true
 			}

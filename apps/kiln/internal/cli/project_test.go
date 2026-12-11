@@ -270,9 +270,61 @@ func TestProjectUsage(t *testing.T) {
 		{"project", "m.glb", "-view", "front=f.png", "-size", "100"},
 		{"project", "m.glb", "-view", "front=f.png", "-posterize", "1"},
 		{"project", "m.glb", "-view", "front=f.png", "-max-angle", "90"},
+		{"project", "m.glb", "-view", "front=f.png", "-fill", "paint"},
+		{"project", "m.glb", "-view", "front=f.png", "-delight"},
+		{"project", "m.glb", "-view", "front=f.png", "-fill", "texture", "-delight=2"},
+		{"project", "m.glb", "-view", "front=f.png", "-flatten=-1"},
+		{"project", "m.glb", "-view", "front=f.png", "-face-density", "3"},
+		{"project", "m.glb", "-view", "front=f.png", "-parts", "-face-density", "3", "-uv", "keep"},
+		{"project", "m.glb", "-view", "front=f.png", "-parts", "-face-density", "20"},
+		{"project", "m.glb", "-view", "front=f.png", "-fill-weight", "20"},
 	} {
 		if code, _, stderr := runApp(t, nil, args...); code != ExitUsage {
 			t.Errorf("%s: exit %d, want %d: %s", strings.Join(args, " "), code, ExitUsage, stderr)
+		}
+	}
+}
+
+// TestProjectFillTextureFlags paints a ball from a front view with its own colour as the fill, delighted and flattened at partial strengths: the run succeeds and reports the delighting; asking for parts on a ball, which is no character, fails naming -parts.
+func TestProjectFillTextureFlags(t *testing.T) {
+	dir := t.TempDir()
+	ball := writeTestFile(t, filepath.Join(dir, "ball.sculpt.yaml"), "version: 1\nresolution: 40\ntriangles: 2000\nprimitives:\n  - {shape: sphere, pos: [0, 0.3, 0], radius: 0.3, color: '#c08060'}\n")
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := range 64 {
+			c := color.NRGBA{A: 0}
+			if (x-32)*(x-32)+(y-32)*(y-32) < 30*30 {
+				c = color.NRGBA{R: 200, G: 120, B: 90, A: 255}
+			}
+			img.SetNRGBA(x, y, c)
+		}
+	}
+	front := filepath.Join(dir, "front.png")
+	if err := writePNGFile(front, img); err != nil {
+		t.Fatal(err)
+	}
+	code, doc, stderr := runProject(t, ball, "-view", "front="+front, "-fill", "texture", "-delight=0.5", "-flatten=0.4", "-size", "128", "-o", filepath.Join(dir, "out", "ball.glb"))
+	if code != ExitOK || doc.Delight == nil || doc.UV == "" {
+		t.Fatalf("exit %d: %s %+v", code, stderr, doc.ProjectResult)
+	}
+	code, _, stderr = runProject(t, ball, "-view", "front="+front, "-fill", "texture", "-parts", "-size", "128", "-o", filepath.Join(dir, "out", "parts.glb"))
+	if code == ExitOK || !strings.Contains(stderr, "-parts") {
+		t.Errorf("-parts on a ball: exit %d: %s", code, stderr)
+	}
+}
+
+// TestStrengthFlag reads a flag alone as full strength and with a value as that strength, refusing values outside 0..1.
+func TestStrengthFlag(t *testing.T) {
+	var s strengthFlag
+	for _, c := range []struct {
+		in   string
+		want float64
+		ok   bool
+	}{{"true", 1, true}, {"false", 0, true}, {"0.25", 0.25, true}, {"1", 1, true}, {"1.5", 0, false}, {"-0.1", 0, false}, {"NaN", 0, false}, {"x", 0, false}} {
+		s = 0
+		err := s.Set(c.in)
+		if (err == nil) != c.ok || (c.ok && float64(s) != c.want) {
+			t.Errorf("%q: %v, %v", c.in, float64(s), err)
 		}
 	}
 }
