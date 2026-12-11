@@ -415,3 +415,19 @@ func TestMirroredSkinKeepsNormals(t *testing.T) {
 		t.Errorf("rest mesh: %d triangles agree with their normals, %d disagree", a, d)
 	}
 }
+
+// TestNormalizeHeightScalesYExtent checks that NormalizeHeight scales a model wider than it is tall, as a T-posed figure or one holding a staff sideways is, by its Y extent, where NormalizeSize would scale it by its width.
+func TestNormalizeHeightScalesYExtent(t *testing.T) {
+	b := makeBoxBuilt("wide", 1, 0.5, 0.2, scenemodel.Material{})
+	rep, err := ApplyMeshModifiers(b, MeshProcessOptions{Center: true, Ground: true, NormalizeHeight: 1.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := boundsOf(restWorldVertices(b))
+	if sz := got.Size(); math.Abs(float64(sz.Y)-1.5) > 1e-4 || math.Abs(float64(sz.X)-3) > 1e-4 || math.Abs(float64(got.Min.Y)) > 1e-4 {
+		t.Errorf("bounds %v..%v, want 1.5 m tall and 3 m wide from the ground", got.Min, got.Max)
+	}
+	if math.Abs(rep.ScaleApplied-1.5) > 1e-4 {
+		t.Errorf("scaleApplied = %v, want 1.5", rep.ScaleApplied)
+	}
+}

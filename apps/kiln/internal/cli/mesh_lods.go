@@ -164,7 +164,7 @@ func writeLODManifest(dir, input, format string, lods []lodLevelResult) (string,
 }
 
 // writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as <node>_LOD<n> sibling nodes, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error.
-func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, maxError float64, freeSeams bool, protect []scene.ProtectRegion, joinParts bool, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
+func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams bool, protect []scene.ProtectRegion, joinParts bool, base scene.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *lodMeasure, asJSON bool) error {
 	coarse, stats, restoreBase, err := decimateLODLevels(sc.Built, ratios, maxError, freeSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
 	defer restoreBase()
 	if err != nil {
@@ -174,7 +174,14 @@ func writeMeshLODChain(a *app, doc *meshResult, sc *scene.Scene, ratios []float6
 		return err
 	}
 	doc.Diagnostics = append(doc.Diagnostics, measure.diagnostics()...)
+	n := len(sc.Built.Drawables)
 	sib, removeSiblings := scene.AddLODSiblings(sc.Built, coarse, flat)
+	if shapeLevels > 0 {
+		if err := scene.DropLODMorphs(sc.Built.Drawables[n:], shapeLevels); err != nil {
+			removeSiblings()
+			return err
+		}
+	}
 	*encodePath = path
 	data, err := encode()
 	removeSiblings()

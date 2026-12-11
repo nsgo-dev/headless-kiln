@@ -140,6 +140,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		decimate      float64
 		targetTris    int
 		lodsStr       string
+		lodShapes     int
 		maxError      float64
 		mirrorAxis    string
 		smoothIters   int
@@ -151,6 +152,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		center        bool
 		ground        bool
 		normalizeSize float64
+		normHeight    float64
 		axes          meshAxisFlags
 		clipMode      string
 		collisionStr  string
@@ -176,6 +178,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) (excludes -target-tris and -lods)")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` per mesh part (excludes -decimate and -lods)")
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated `levels` of a LOD chain, finest first, each a triangle ratio in (0, 1] or a whole triangle count above 1 for the whole model (e.g. 1.0,0.5,0.25,0.1 or 30000,15000,5000): a .glb holds every level as <node>_LOD<n> nodes sharing one copy of the textures, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris")
+	fs.IntVar(&lodShapes, "lod-shapes", 0, "keep morph targets on the `N` finest levels of -lods only, so a face's expressions, which only show up close, do not multiply the file by the level count (0 keeps them on every level)")
 	fs.Float64Var(&maxError, "max-error", 0, "maximum object-space geometric error in `metres` during decimation (0 unlimited)")
 	fs.StringVar(&mirrorAxis, "mirror", "", "mirror across the plane through the origin normal to `axis` (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map")
 	fs.IntVar(&smoothIters, "smooth", 0, "Taubin volume-preserving smoothing iterations `N` (0-50) for organic rounding")
@@ -187,6 +190,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&center, "center", false, "center world-space geometry at X=0, Z=0 (and Y=0 unless -ground)")
 	fs.BoolVar(&ground, "ground", false, "shift world-space geometry vertically so minY == 0")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
+	fs.Float64Var(&normHeight, "normalize-height", 0, "uniformly scale geometry so its height (Y extent) equals `metres`, however wide its arms or props reach (excludes -normalize-size)")
 	axes.define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", collisionUsage)
@@ -241,6 +245,9 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		}
+		if lodShapes < 0 || lodShapes > 0 && len(lodTargets) == 0 {
+			return usagef("-lod-shapes needs -lods and a count of levels from 1, got %d", lodShapes)
+		}
 		if decimate != 0 && (math.IsNaN(decimate) || math.IsInf(decimate, 0) || decimate <= 0 || decimate >= 1) {
 			return usagef("-decimate must be in (0, 1), got %v", decimate)
 		}
@@ -252,6 +259,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return usagef("-normalize-size must be non-negative, got %v", normalizeSize)
+		}
+		if math.IsNaN(normHeight) || math.IsInf(normHeight, 0) || normHeight < 0 {
+			return usagef("-normalize-height must be non-negative, got %v", normHeight)
+		}
+		if normHeight > 0 && normalizeSize > 0 {
+			return usagef("-normalize-height cannot be used with -normalize-size")
 		}
 		var orgOpts scene.OrganicDeformOptions
 		mirrorAxis = strings.ToLower(strings.TrimSpace(mirrorAxis))
@@ -446,17 +459,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Face = face
 		}
 
-		// The models' clips key their nodes' local transforms, which -center, -ground and -normalize-size bake into the vertices, so those leave the clips out.
+		// The models' clips key their nodes' local transforms, which -center, -ground, -normalize-size and -normalize-height bake into the vertices, so those leave the clips out.
 		var modelAnims []scenemodel.GLBAnimation
 		if format == "glb" && clipMode == "keep" {
 			modelClips, drops := scene.ModelClips(sc.Built, 30)
-			baked := center || ground || normalizeSize > 0
+			baked := center || ground || normalizeSize > 0 || normHeight > 0
 			for _, dr := range drops {
 				doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, dr.Object, dr.Clip, dr.What))
 			}
 			for _, mc := range modelClips {
 				if baked {
-					doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, mc.Object, mc.Animation.Name, "every channel, since -center, -ground and -normalize-size bake the nodes it moves into the vertices"))
+					doc.Diagnostics = append(doc.Diagnostics, animDropped(inPath, mc.Object, mc.Animation.Name, "every channel, since -center, -ground, -normalize-size and -normalize-height bake the nodes it moves into the vertices"))
 					continue
 				}
 				modelAnims = append(modelAnims, mc.Animation)
@@ -552,6 +565,26 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return colliders.apply(b)
 			}
 		}
+		// A rigged model's springs name its joints, which the modifiers and the LOD levels, skinned to the same joints, keep, so every .glb written carries them.
+		if format == "glb" && inExt == ".glb" {
+			encodeMeshes := encodeCurrent
+			encodeCurrent = func() ([]byte, error) {
+				b, err := encodeMeshes()
+				if err != nil {
+					return nil, err
+				}
+				src, rerr := os.ReadFile(inPath)
+				if rerr != nil {
+					return b, nil
+				}
+				carried, _, cerr := scene.CarryGLBSpringBones(src, b)
+				if cerr != nil {
+					warnDropped(stem, "VRMC_springBone ("+cerr.Error()+")", "rig the output again with kiln rig -chains")
+					return b, nil
+				}
+				return carried, nil
+			}
+		}
 		fitColliders := func() error {
 			if colMode == nil {
 				return nil
@@ -636,6 +669,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				Center:          center,
 				Ground:          ground,
 				NormalizeSize:   float32(normalizeSize),
+				NormalizeHeight: float32(normHeight),
 			})
 			if err != nil {
 				if done, ferr := refuse(err); done {
@@ -670,7 +704,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			if format == "glb" {
-				return writeMeshLODChain(a, &doc, sc, lodRatios, maxError, freeSeams, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
+				return writeMeshLODChain(a, &doc, sc, lodRatios, lodShapes, maxError, freeSeams, protect, toon, baseRep, filepath.Join(lodDir, lodStem+".glb"), len(modelAnims) == 0 && !scene.NeedsFullGLBExport(sc.Built), encodeCurrent, &encodePath, refuse, measure, asJSON)
 			}
 			restoreBase := scene.SnapshotDrawableMeshes(sc.Built)
 			for i, ratio := range lodRatios {
@@ -755,6 +789,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			Center:          center,
 			Ground:          ground,
 			NormalizeSize:   float32(normalizeSize),
+			NormalizeHeight: float32(normHeight),
 		}
 		procRep, err := decimateMeasured(sc.Built, opts, protect, reportPath, &doc)
 		if err != nil {
@@ -772,17 +807,6 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		outBytes, err := encodeCurrent()
 		if err != nil {
 			return err
-		}
-		if format == "glb" && inExt == ".glb" {
-			// A rigged model's springs name its joints, which the modifiers keep.
-			if src, rerr := os.ReadFile(inPath); rerr == nil {
-				carried, _, cerr := scene.CarryGLBSpringBones(src, outBytes)
-				if cerr != nil {
-					warnDropped(stem, "VRMC_springBone ("+cerr.Error()+")", "rig the output again with kiln rig -chains")
-				} else {
-					outBytes = carried
-				}
-			}
 		}
 		if diag.HasErrors(doc.Diagnostics) {
 			diag.Sort(doc.Diagnostics)

@@ -470,3 +470,6 @@ func IsNeedsKey(err error) bool {
 	_, ok := errors.AsType[*NeedsKeyError](err)
 	return ok
 }
+
+// PNGBytes re-encodes an image as PNG unless it already is one.
+func PNGBytes(data []byte) ([]byte, error) { return asPNG("image.png", data) }
