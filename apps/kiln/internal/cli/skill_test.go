@@ -89,7 +89,7 @@ func TestSkillCommands(t *testing.T) {
 			t.Errorf("the skill names `-%s`, which no command has", m[1])
 		}
 	}
-	steps := []string{"help", "spec", "init", "sculpt", "cad", "assemble", "import", "check", "inspect", "views", "reference", "compare", "fit", "bakemaps", "rig", "clip", "retarget", "frames", "export", "turntable", "sprite"}
+	steps := []string{"help", "spec", "init", "sculpt", "cad", "assemble", "import", "check", "inspect", "views", "reference", "compare", "fit", "bakemaps", "project", "rig", "clip", "retarget", "frames", "export", "turntable", "sprite"}
 	for _, s := range steps {
 		if !slices.Contains(named, s) {
 			t.Errorf("the skill never names `kiln %s`", s)

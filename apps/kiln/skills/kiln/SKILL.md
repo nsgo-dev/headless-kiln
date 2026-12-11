@@ -13,7 +13,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 - Pass `-json` when you read a result programmatically: stdout then carries exactly one JSON document, also on failure. Exit code 0 is success, 1 a failure or an error diagnostic, 2 a wrong call.
 - Work from cheap to expensive: `kiln check` and `kiln inspect` take well under a second; renders take seconds to a minute, more for big meshes and sizes. Keep renders small while iterating.
 - Look at every PNG you produce. A model is done only when you have seen it from every side and it matches what was asked.
-- Outputs go to `out/` unless `-o` says otherwise.
+- Most commands write to `out/` unless `-o` says otherwise; `kiln import`, `kiln clip` and `kiln retarget` write beside their input. Read the written path from the command's output.
 
 ## Workflow
 
@@ -45,7 +45,7 @@ When the task comes with concept art or a turnaround sheet:
 
 ### 5. Project and bake
 
-Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-poly model's detail and materials onto a low-poly one as PBR maps. To paint a concept image's colours onto the model's UVs, use the `project` command when `kiln help` lists it.
+Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-poly model's detail and materials onto a low-poly one as PBR maps. `kiln project <model> <file.reference.yaml>` paints the concept views' colours onto the model's UVs and writes a textured .glb; review it with `kiln views`.
 
 ### 6. Rig
 

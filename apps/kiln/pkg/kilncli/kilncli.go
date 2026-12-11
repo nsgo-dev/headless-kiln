@@ -2,7 +2,7 @@
 //
 // Run is the library entry: it returns the exit code the kiln executable would, never exits the process, and makes no process-wide choices for its host. Main and Dispatch own the process, so they also make the one choice the kiln executable makes for itself: the garbage collection target. The hardware GPU backend stays with the program that links this package, because a library must not choose its host's renderer: cmd/kiln imports _ "github.com/nsgo-dev/kiln-app/apps/kiln/pkg/kiln/gpu", NSGo apps link a backend already, and without one -device auto renders on the CPU and -device gpu fails.
 //
-// An app becomes kiln by calling Dispatch on the first line of main and putting the directory Link returns on the PATH of the processes it starts, so `kiln` in an agent's shell runs the app's own copy of Kiln.
+// An app becomes kiln by calling Dispatch on the first line of main and putting the directory Link returns on the PATH of the processes it starts, so `kiln` in an agent's shell runs the app's own copy of Kiln. Dispatch is also what lets `kiln mcp` work through Run, because the MCP server runs each tool call by starting the current executable as kiln.
 package kilncli
 
 import (
@@ -21,7 +21,7 @@ import (
 // gcPercent is the garbage collection target kiln runs with when GOGC is unset. Rendering allocates many short-lived buffers on a small live heap, so the default of 100 collects far more often than it needs to: on an idle 12-core machine 800 rendered frames 25-30% faster than 100 in every render mode, and 400 sits between them to keep the peak heap lower. It changes no pixel.
 const gcPercent = 400
 
-// Run runs kiln with args, the arguments after the program name, such as {"check", "hero.scene.yaml"}, and returns its exit code: 0 on success or help, 1 when a command fails, 2 when it is called wrongly. A nil stdin reads as empty, for hosts that give the commands no input.
+// Run runs kiln with args, the arguments after the program name, such as {"check", "hero.scene.yaml"}, and returns its exit code: 0 on success or help, 1 when a command fails, 2 when it is called wrongly. A nil stdin reads as empty, for hosts that give the commands no input. `kiln mcp` runs each tool call by starting the current executable as kiln, so a host that serves mcp through Run must also call Dispatch on the first line of main, or each call starts the host itself.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if stdin == nil {
 		stdin = strings.NewReader("")
