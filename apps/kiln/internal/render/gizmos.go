@@ -100,14 +100,23 @@ func DrawRigAndSceneGizmos(dst image.Image, b *scenemodel.Built, cam *scene3d.Ca
 		boneCol := color.RGBA{R: 50, G: 232, B: 255, A: 255}
 		jointCol := color.RGBA{R: 255, G: 175, B: 40, A: 255}
 		jointSet := make(map[*scene3d.Node]bool)
-		for _, sk := range b.Skins {
+		addSkin := func(sk *scenemodel.Skin) {
 			if sk == nil {
-				continue
+				return
 			}
 			for _, j := range sk.Joints {
 				if j != nil {
 					jointSet[j] = true
 				}
+			}
+		}
+		for _, sk := range b.Skins {
+			addSkin(sk)
+		}
+		// Built.Skins lists only envelope skins; a glTF skin is reached through the drawables it deforms.
+		for _, d := range b.Drawables {
+			if d != nil && d.Node != nil && nodeVisible(d.Node) {
+				addSkin(d.Skin)
 			}
 		}
 		if len(jointSet) > 0 {
