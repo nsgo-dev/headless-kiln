@@ -1,0 +1,208 @@
+package scene
+
+import (
+	"context"
+	"image"
+	"image/color"
+	"math"
+	"math/rand/v2"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+func flatTexture(c color.NRGBA) *scenemodel.Texture {
+	img := image.NewNRGBA(image.Rect(0, 0, 8, 8))
+	for o := 0; o < len(img.Pix); o += 4 {
+		img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = c.R, c.G, c.B, c.A
+	}
+	return &scenemodel.Texture{Name: "solid", Image: img, Sampler: render3d.SamplerLinearClamp()}
+}
+
+// TestProjectBakeCarriesMaps paints two boxes whose UVs overlap, so the bake unwraps them, one with a tilted normal map and half occlusion: the new atlases carry the normal map, which points the same way in the part's space through the new tangent frame, and the occlusion, while the other box takes a flat normal and white occlusion, and both parts sample the new maps.
+func TestProjectBakeCarriesMaps(t *testing.T) {
+	a := testBox([3]float32{-0.5, 0, -0.5}, [3]float32{0, 0.6, 0}, [2]float32{0, 0}, 1.0/3)
+	b := testBox([3]float32{0.1, 0, -0.5}, [3]float32{0.6, 0.6, 0}, [2]float32{0, 0}, 1.0/3)
+	built := testBuilt(a, b)
+	pa := &built.Drawables[0].Parts[0]
+	pa.Material.NormalTexture = flatTexture(color.NRGBA{R: 204, G: 128, B: 230, A: 255}) // about (0.6, 0, 0.8)
+	pa.Material.NormalScale = 0.7
+	pa.Material.OcclusionTexture = flatTexture(color.NRGBA{R: 128, G: 255, B: 255, A: 255})
+	pa.Material.OcclusionStrength = 1
+	// The direction the map gives in the part's space at its front face's first triangle, through the original tangents.
+	old := render3d.Mesh{Positions: a.Positions, Normals: a.Normals, UVs: a.UVs, Indices: a.Indices}
+	if err := gltfTangents(&old); err != nil {
+		t.Fatal(err)
+	}
+	third := [3]float64{1.0 / 3, 1.0 / 3, 1.0 / 3}
+	ts := [3]float64{204.0/255*2 - 1, 128.0/255*2 - 1, 230.0/255*2 - 1}
+	ot, ob, on := tangentFrame(old.Normals, old.Tangents, cornerIdx(old.Indices, 0), third)
+	want := unit3(add3(add3(scale3(ot, ts[0]), scale3(ob, ts[1])), scale3(on, ts[2])))
+
+	front := testView(ViewFront, 200, 200, image.Rect(40, 60, 160, 140), solid(testRed))
+	res, err := ProjectBake(context.Background(), built, []ProjectView{front}, ProjectOptions{Size: 256, Register: ProjectRegisterNone, Name: "boxes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.UV != "unwrapped" {
+		t.Fatalf("uv %q, want unwrapped", res.UV)
+	}
+	for _, d := range res.Diagnostics {
+		if d.Code == diag.CodeBakeInputIgnored {
+			t.Errorf("a map was dropped: %s", d.Message)
+		}
+	}
+	pa, pb := &built.Drawables[0].Parts[0], &built.Drawables[0].Parts[1]
+	if pa.Material.NormalTexture == nil || pa.Material.NormalTexture != pb.Material.NormalTexture || pa.Material.OcclusionTexture == nil || pa.Material.OcclusionTexture != pb.Material.OcclusionTexture {
+		t.Fatal("the parts do not share the carried normal and occlusion atlases")
+	}
+	if pa.Material.NormalScale != 0.7 || pb.Material.OcclusionStrength != 1 {
+		t.Errorf("normal scale %v, occlusion strength %v", pa.Material.NormalScale, pb.Material.OcclusionStrength)
+	}
+	nimg := pa.Material.NormalTexture.Image.(*image.NRGBA)
+	oimg := pa.Material.OcclusionTexture.Image.(*image.NRGBA)
+	centre := func(m *render3d.Mesh, tri int) math3d.Vec2 {
+		ci := cornerIdx(m.Indices, tri)
+		var uv math3d.Vec2
+		for _, v := range ci {
+			uv = uv.Add(m.UVs[v].Scale(1.0 / 3))
+		}
+		return uv
+	}
+	ma, mb := &pa.Mesh, &pb.Mesh
+	if len(ma.Tangents) != len(ma.Positions) || len(mb.Tangents) != len(mb.Positions) {
+		t.Fatal("a part has no tangents over its new UVs")
+	}
+	c := atlasAt(nimg, centre(ma, 0))
+	got := [3]float64{float64(c.R)/255*2 - 1, float64(c.G)/255*2 - 1, float64(c.B)/255*2 - 1}
+	nt, nb, nn := tangentFrame(ma.Normals, ma.Tangents, cornerIdx(ma.Indices, 0), third)
+	dir := unit3(add3(add3(scale3(nt, got[0]), scale3(nb, got[1])), scale3(nn, got[2])))
+	if ang := math.Acos(min(dot3(dir, want), 1)) * 180 / math.Pi; ang > 4 {
+		t.Errorf("the carried normal is %.1f degrees off: %v, want %v", ang, dir, want)
+	}
+	if c := atlasAt(oimg, centre(ma, 2)); math.Abs(float64(c.R)-128) > 3 {
+		t.Errorf("the carried occlusion is %v, want 128", c)
+	}
+	if c := atlasAt(nimg, centre(mb, 2)); !near(c, color.NRGBA{128, 128, 255, 255}, 2) {
+		t.Errorf("the box without a normal map has %v, want the flat normal", c)
+	}
+	if c := atlasAt(oimg, centre(mb, 2)); c.R != 255 {
+		t.Errorf("the box without occlusion has %v, want white", c)
+	}
+}
+
+// TestProjectBakeTriplanarDropped reports the triplanar maps an unwrap cannot carry.
+func TestProjectBakeTriplanarDropped(t *testing.T) {
+	built := testBuilt(testSphere([3]float32{0, 0.5, 0}, 0.5, 12, 24))
+	p := &built.Drawables[0].Parts[0]
+	p.Material.Triplanar = true
+	p.Material.NormalTexture = flatTexture(color.NRGBA{128, 128, 255, 255})
+	front := testView(ViewFront, 120, 120, image.Rect(20, 20, 100, 100), solid(testRed))
+	res, err := ProjectBake(context.Background(), built, []ProjectView{front}, ProjectOptions{Size: 128, Register: ProjectRegisterNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasDiagCode(res.Diagnostics, diag.CodeBakeInputIgnored) || p.Material.NormalTexture != nil {
+		t.Errorf("diagnostics %v, normal map %v", res.Diagnostics, p.Material.NormalTexture)
+	}
+}
+
+func hasDiagCode(ds []diag.Diagnostic, code string) bool {
+	for _, d := range ds {
+		if d.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+// TestProjectBakeWarnings warns when most of the surface is unseen and when a view's subject does not match the model's silhouette, and refuses -uv keep over a model without usable UVs.
+func TestProjectBakeWarnings(t *testing.T) {
+	sphere := func() *scenemodel.Built { return testBuilt(testSphere([3]float32{0, 0.5, 0}, 0.5, 16, 32)) }
+	front := testView(ViewFront, 160, 160, image.Rect(30, 30, 130, 130), solid(testRed))
+	res, err := ProjectBake(context.Background(), sphere(), []ProjectView{front}, ProjectOptions{Size: 128, Register: ProjectRegisterNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasDiagCode(res.Diagnostics, diag.CodeProjectUnseen) || hasDiagCode(res.Diagnostics, diag.CodeProjectRegistration) {
+		t.Errorf("one front view: %v", res.Diagnostics)
+	}
+	bar := testView(ViewFront, 160, 160, image.Rect(75, 0, 85, 160), solid(testRed))
+	res, err = ProjectBake(context.Background(), sphere(), []ProjectView{bar}, ProjectOptions{Size: 128, Register: ProjectRegisterNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasDiagCode(res.Diagnostics, diag.CodeProjectRegistration) {
+		t.Errorf("a bar for a ball: %v", res.Diagnostics)
+	}
+	_, err = ProjectBake(context.Background(), sphere(), []ProjectView{front}, ProjectOptions{Size: 128, UV: ProjectUVKeep, Register: ProjectRegisterNone})
+	if err == nil || !strings.Contains(err.Error(), "cannot paint over the model's UVs") {
+		t.Errorf("-uv keep without UVs: %v", err)
+	}
+}
+
+// TestRegisterViewTranslate moves a mask by a known offset and scales it: translate-only registration finds the offset back and neither scales nor turns.
+func TestRegisterViewTranslate(t *testing.T) {
+	const w, h = 200, 240
+	disc := func(cx, cy, r float64) []bool {
+		m := make([]bool, w*h)
+		for y := range h {
+			for x := range w {
+				dx, dy := float64(x)+0.5-cx, float64(y)+0.5-cy
+				m[y*w+x] = dx*dx+dy*dy <= r*r
+			}
+		}
+		return m
+	}
+	model := disc(100, 120, 60)
+	img := disc(108, 113, 63)
+	got, before, after := registerView(model, img, w, h, ProjectOptions{Register: ProjectRegisterTranslate}.withDefaults())
+	if got.s != 1 || got.theta != 0 || math.Abs(got.tx-8) > 1.5 || math.Abs(got.ty+7) > 1.5 {
+		t.Errorf("registered %+v, want only the offset 8,-7", got)
+	}
+	if !(after > before) {
+		t.Errorf("IoU %v -> %v", before, after)
+	}
+}
+
+// TestProjectBakeFlatten paints a cube from a front view of red shaded by noise: -flatten leaves the front face's texels closer to one colour.
+func TestProjectBakeFlatten(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	noise := make([]int, 200*200)
+	for i := range noise {
+		noise[i] = rng.IntN(41) - 20
+	}
+	shaded := func(x, y int) color.NRGBA {
+		v := noise[y*200+x]
+		return color.NRGBA{uint8(200 + v), uint8(60 + v), uint8(60 + v), 255}
+	}
+	spread := func(flatten bool) float64 {
+		b := testBuilt(testBox([3]float32{-0.5, 0, -0.5}, [3]float32{0.5, 1, 0.5}, [2]float32{0, 0}, 1.0/3))
+		front := testView(ViewFront, 200, 200, image.Rect(50, 50, 150, 150), shaded)
+		res, err := ProjectBake(context.Background(), b, []ProjectView{front}, ProjectOptions{Size: 256, UV: ProjectUVKeep, Register: ProjectRegisterNone, Flatten: flatten})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sum, sq float64
+		n := 0
+		for s := float32(0.2); s <= 0.8; s += 0.05 {
+			for tt := float32(0.2); tt <= 0.8; tt += 0.05 {
+				g := float64(atlasAt(res.BaseColor, testBoxUV([2]float32{0, 0}, 1.0/3, 0, s, tt)).G)
+				sum += g
+				sq += g * g
+				n++
+			}
+		}
+		m := sum / float64(n)
+		return math.Sqrt(sq/float64(n) - m*m)
+	}
+	raw, flat := spread(false), spread(true)
+	if !(flat < raw*0.6) {
+		t.Errorf("-flatten spread %.2f, without %.2f", flat, raw)
+	}
+}

@@ -288,10 +288,7 @@ func loadProjectInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, e
 		return b.sc, ds, sculptStem(inPath), err
 	}
 	if isAssemblyFile(inPath) {
-		sc, _, _, ds, err := loadAssemblyGeometry(inPath, scene.Vars{})
-		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
-		stem = strings.TrimSuffix(stem, ".assembly")
-		return sc, ds, stem, err
+		return loadProjectAssembly(inPath)
 	}
 	return loadBakeInput(inPath)
 }
