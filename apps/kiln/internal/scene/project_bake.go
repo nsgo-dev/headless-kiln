@@ -69,10 +69,20 @@ type ProjectOptions struct {
 	Feather float64
 	// Posterize, from 2 to 64, quantises the baked atlas to that many colours; 0 leaves it.
 	Posterize int
-	// Flatten smooths the shading painted into each view with an edge-preserving filter before projecting it.
-	Flatten bool
+	// Flatten, from 0 to 1, smooths the shading painted into each view, and into the model's own colour that ProjectFillTexture and ProjectFillOriginal fill with, by an edge-preserving filter, moving each colour that far towards the filtered one; 0 leaves them.
+	Flatten float64
 	// Fill is what texels no view sees take (default ProjectFillDiffuse).
 	Fill ProjectFill
+	// FillWeight is the fill's weight against a view's facing weight, which is 1 for a view facing the surface head-on: the fill takes over where the views' weights fall below it and hands over to them entirely by twice it, so texels the views see well keep their colour (default 0.15 for ProjectFillTexture, else 0.01). The face and eyes parts use at most 0.01, since the concept shows them head-on.
+	FillWeight float64
+	// Delight, from 0 to 1, is how much of the lighting baked into the model's own colour, the fill of ProjectFillTexture and ProjectFillOriginal, delightBase divides out.
+	Delight float64
+	// Parts splits the model into hair, skin, face, eyes and cloth parts with one material each, paints each part only from the pixels of a view that show that part, fitting each part of a view on its own, and, with ProjectFillTexture, mends hair and skin colour the generator's texture paints across the hair line.
+	Parts bool
+	// KeepFill leaves the fill's colours as they are; otherwise, with ProjectFillTexture, matchFill moves each colour region of the generator's texture towards the views' colours there, so the generator's estimate of the concept and the concept itself meet without patches. ProjectFillOriginal never matches: a material's own colours are authored, not an estimate.
+	KeepFill bool
+	// FaceDensity multiplies the texel density an unwrap gives the face and eyes parts over the rest (default 1); it needs Parts, forces an unwrap under ProjectUVAuto and cannot be combined with ProjectUVKeep.
+	FaceDensity float64
 	// Name prefixes the baked texture's name (default "projected").
 	Name string
 }
@@ -85,6 +95,8 @@ const (
 	ProjectFillDiffuse ProjectFill = "diffuse"
 	// ProjectFillOriginal keeps the model's own colour there: its material's base colour times its vertex colours and its base colour texture, read at every texel through the UVs the model was drawn with.
 	ProjectFillOriginal ProjectFill = "original"
+	// ProjectFillTexture reads the model's own colour as ProjectFillOriginal does, but as a generator's estimate of the concept: a generated model's texture keeps its detail on a decimated or unwrapped mesh, the views blend over it by facing, and it can be mended and matched to the views.
+	ProjectFillTexture ProjectFill = "texture"
 )
 
 // ProjectViewReport is one view's registration and share of the bake.
@@ -100,6 +112,8 @@ type ProjectViewReport struct {
 	Offset         [2]float64 `json:"offset"`
 	// Texels is the share of the surface's texels this view paints most of.
 	Texels float64 `json:"texels"`
+	// Parts is how each part group of the view was fitted on its own, with Parts.
+	Parts []ProjectPartFit `json:"parts,omitempty"`
 }
 
 // ProjectResult is what ProjectBake baked.
@@ -116,9 +130,18 @@ type ProjectResult struct {
 	Views     []ProjectViewReport `json:"views"`
 	Palette   []string            `json:"palette,omitempty"`
 	Triangles int                 `json:"triangles"`
+	// Parts is how the model was split into parts, with ProjectOptions.Parts; Repaired counts the texels whose hair or skin colour was mended.
+	Parts    *ProjectPartsReport `json:"parts,omitempty"`
+	Repaired int                 `json:"repaired,omitempty"`
+	// Matched counts the fill's colour regions moved towards the views' colours.
+	Matched int `json:"matched,omitempty"`
+	// Delight is the lighting divided out of the model's own colour, with ProjectOptions.Delight.
+	Delight *ProjectDelightReport `json:"delight,omitempty"`
 	// BaseColor is the baked sRGB atlas the parts now sample; Coverage maps each texel's class: green seen, yellow partial, red unseen, dark grey no surface.
-	BaseColor   *image.NRGBA      `json:"-"`
-	Coverage    *image.NRGBA      `json:"-"`
+	BaseColor *image.NRGBA `json:"-"`
+	Coverage  *image.NRGBA `json:"-"`
+	// PartsMap draws each texel's part, with ProjectOptions.Parts.
+	PartsMap    *image.NRGBA      `json:"-"`
 	Diagnostics []diag.Diagnostic `json:"-"`
 }
 
@@ -141,13 +164,21 @@ type projectCam struct {
 	lin       []float32 // linear RGB, 3 per pixel
 	mask      []bool
 	feather   []float32 // weight from the subject's outline, 0..1
+	// With grouped, masks, feathers and regs hold each part group's pixels, their feather and their fit; group groupAll is the whole subject.
+	grouped  bool
+	masks    [groupCount][]bool
+	feathers [groupCount][]float32
+	regs     [groupCount]projectSimilarity
 }
 
-// pixel is where world point p falls in the view's image, after registration.
-func (c *projectCam) pixel(p [3]float64) (float64, float64) {
+// pixel is where world point p falls in the view's image, after group g's registration.
+func (c *projectCam) pixel(p [3]float64, g int) (float64, float64) {
 	d := sub3(p, c.pos)
 	x := float64(c.w)/2 + dot3(d, c.right)/c.mpp
 	y := float64(c.h)/2 - dot3(d, c.up)/c.mpp
+	if c.grouped && g > groupAll {
+		return c.regs[g].apply(x, y)
+	}
 	return c.reg.apply(x, y)
 }
 
@@ -166,6 +197,18 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	if !IsValidBakeSize(opts.Size) {
 		return ProjectResult{}, fmt.Errorf("project: size %d is not a valid bake size", opts.Size)
 	}
+	if opts.Delight > 0 && opts.Fill == ProjectFillDiffuse {
+		return ProjectResult{}, errors.New("project: delighting reads the model's own colour, which the diffuse fill does not use; fill with the texture or the original colours")
+	}
+	if opts.FaceDensity != 1 && !opts.Parts {
+		return ProjectResult{}, errors.New("project: a face density needs the model split into parts to find the face")
+	}
+	if !(opts.FaceDensity >= 0.25 && opts.FaceDensity <= 8) {
+		return ProjectResult{}, fmt.Errorf("project: face density %g is outside 0.25..8", opts.FaceDensity)
+	}
+	if opts.FaceDensity != 1 && opts.UV == ProjectUVKeep {
+		return ProjectResult{}, errors.New("project: a face density repacks the UVs, which keeping the model's UVs forbids; unwrap them instead")
+	}
 	for i, v := range views {
 		if v.Image == nil {
 			return ProjectResult{}, fmt.Errorf("project: view %d (%s) has no image", i, v.View)
@@ -182,9 +225,46 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	if len(parts) == 0 {
 		return ProjectResult{}, errors.New("project: the model has no visible triangles")
 	}
-	// The model's own base colour, which the fill and the atlas's alpha read through the UVs it was drawn with.
-	baseSrc := captureProjectBase(parts)
-	if opts.Fill == ProjectFillOriginal {
+	texCache := map[*scenemodel.Texture]*bakeTex{}
+	var seg *projectSegmentation
+	if opts.Parts {
+		srcs, err := captureProjectBase(ctx, parts, texCache)
+		if err != nil {
+			return ProjectResult{}, err
+		}
+		if seg, err = segmentProjectParts(ctx, b, parts, projectBaseList(parts, srcs)); err != nil {
+			return ProjectResult{}, err
+		}
+		if err := splitProjectParts(b, parts, seg.labels); err != nil {
+			return ProjectResult{}, err
+		}
+		parts = collectProjectParts(b)
+		res.Parts = &seg.report
+	}
+	// partLabel is each part's label once the model is split; group is a texel's part group.
+	partLabel := make([]uint8, len(parts))
+	if seg != nil {
+		for i, pp := range parts {
+			if l := slices.Index(ProjectPartNames[:], pp.p.Material.Name); l >= 0 {
+				partLabel[i] = uint8(l)
+			}
+		}
+	}
+	partGroupOf := func(mesh int) int {
+		if seg == nil {
+			return groupAll
+		}
+		return partGroup(partLabel[mesh])
+	}
+	// The model's own base colour, which its fills and the atlas's alpha read through the UVs it was drawn with.
+	var baseSrc map[*scenemodel.Part]*projectBaseSource
+	if opts.Fill != ProjectFillDiffuse || slices.ContainsFunc(parts, func(pp projectPart) bool { return pp.p.Material.AlphaMode != render3d.AlphaOpaque }) {
+		var err error
+		if baseSrc, err = captureProjectBase(ctx, parts, texCache); err != nil {
+			return ProjectResult{}, err
+		}
+	}
+	if opts.Fill == ProjectFillOriginal || opts.Fill == ProjectFillTexture {
 		// The model's own colours also ride on the vertex colours, which an unwrap carries onto its new vertices, for a part whose triangles the unwrap changed.
 		for i := range parts {
 			parts[i].p.VertexColors = originalVertexColors(parts[i].p)
@@ -194,7 +274,7 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	var maps *projectMaps
 	if mode == ProjectUVAuto {
 		mode = ProjectUVKeep
-		if why := projectUVsUnusable(parts); why != "" {
+		if why := projectUVsUnusable(parts); why != "" || (opts.FaceDensity != 1 && seg != nil) {
 			mode = ProjectUVUnwrap
 		}
 	} else if mode == ProjectUVKeep {
@@ -213,11 +293,16 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		parts = collectProjectParts(b)
 		meshes := make([]*render3d.Mesh, len(parts))
 		pos := make([][][3]float64, len(parts))
+		density := make([]float64, len(parts))
 		for i := range parts {
 			meshes[i] = &parts[i].p.Mesh
 			pos[i] = parts[i].pos
+			density[i] = 1
+			if seg != nil && (partLabel[i] == partFace || partLabel[i] == partEyes) {
+				density[i] = opts.FaceDensity
+			}
 		}
-		rep, err := repackUVCharts(meshes, pos, opts.Size)
+		rep, err := repackUVCharts(meshes, pos, opts.Size, density)
 		if err != nil {
 			return ProjectResult{}, fmt.Errorf("project: %w", err)
 		}
@@ -243,7 +328,6 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		uvMeshes[i] = m
 		res.Triangles += projectTriCount(&pp.p.Mesh)
 	}
-	base := resolveProjectBase(baseSrc, parts)
 	size := opts.Size
 	owner, tris := rasterizeAtlas(size, uvMeshes)
 	mds, err := transferProjectMaps(ctx, maps, parts, uvMeshes, owner, tris, size, opts.Name)
@@ -257,7 +341,7 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	diagLen := max(bvh.diag, 1e-4)
 	cams := make([]*projectCam, len(views))
 	for i, v := range views {
-		c, rep, err := prepareProjectView(ctx, v, parts, bounds, opts)
+		c, rep, err := prepareProjectView(ctx, v, parts, partLabel, seg != nil, bounds, opts)
 		if err != nil {
 			return ProjectResult{}, err
 		}
@@ -272,6 +356,12 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	lin := make([]float32, 3*n)
 	wsum := make([]float32, n)
 	best := make([]int8, n)
+	// The texels' surface points and normals, kept for mending and delighting the model's own colour.
+	keepGeo := opts.Fill != ProjectFillDiffuse && (opts.Delight > 0 || seg != nil)
+	var tpos, tnrm []float32
+	if keepGeo {
+		tpos, tnrm = make([]float32, 3*n), make([]float32, 3*n)
+	}
 	if err := parallelCtx(ctx, size, func(y int) {
 		for x := range size {
 			o := y*size + x
@@ -291,29 +381,23 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 				// A mirroring placement reverses the world winding; the shading normal, transformed by the inverse transpose, still faces out.
 				gn = scale3(gn, -1)
 			}
-			c, w, v := pr.sample(p, unit3(nn), unit3(gn), true)
+			c, w, v := pr.sample(p, unit3(nn), unit3(gn), true, partGroupOf(t.mesh))
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 			wsum[o], best[o] = float32(w), int8(v)
+			if keepGeo {
+				un := unit3(nn)
+				for k := range 3 {
+					tpos[3*o+k], tnrm[3*o+k] = float32(p[k]), float32(un[k])
+				}
+			}
 		}
 	}); err != nil {
 		return ProjectResult{}, err
 	}
 
-	// Fill: the seen colours diffused over the welded mesh, interpolated into every texel and blended under the weakly seen ones.
+	// Fill: per vertex, the seen colours diffused over the welded mesh or the model's own colours, interpolated into every texel; or per texel, the model's own texture.
 	var fill [][][3]float64
-	if opts.Fill == ProjectFillOriginal {
-		fill = make([][][3]float64, len(parts))
-		for i, pp := range parts {
-			fill[i] = make([][3]float64, len(pp.pos))
-			for v := range fill[i] {
-				if v < len(pp.p.VertexColors) {
-					c := pp.p.VertexColors[v]
-					fill[i][v] = [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}
-				}
-			}
-		}
-	} else {
-		var err error
+	if opts.Fill == ProjectFillDiffuse {
 		acc := make([]projectVertexAcc, len(parts))
 		for i, pp := range parts {
 			n := len(pp.pos)
@@ -336,38 +420,161 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		if fill, err = projectFill(ctx, parts, acc, pr, diagLen); err != nil {
 			return ProjectResult{}, err
 		}
+	} else {
+		fill = make([][][3]float64, len(parts))
+		for i, pp := range parts {
+			fill[i] = make([][3]float64, len(pp.pos))
+			for v := range fill[i] {
+				if v < len(pp.p.VertexColors) {
+					c := pp.p.VertexColors[v]
+					fill[i][v] = [3]float64{float64(c.X), float64(c.Y), float64(c.Z)}
+				}
+			}
+		}
 	}
-	const prior = 0.01
-	var alpha []float32
-	if base.anyAlpha() {
-		alpha = make([]float32, 3*n)
-	}
-	counts := make([]int, len(cams))
-	surface, seen, partial := 0, 0, 0
-	class := make([]uint8, n) // 0 no surface, 1 seen, 2 partial, 3 unseen
+	fillLin := make([]float32, 3*n)
 	for o := range n {
 		bw, t, ok := atlasTexelBary(size, uvMeshes, tris, owner[o], o%size, o/size)
 		if !ok {
 			continue
 		}
-		surface++
 		var f [3]float64
-		orig, a, haveOrig := base.at(t, bw)
-		if opts.Fill == ProjectFillOriginal && haveOrig {
-			f = orig
-		} else {
-			for k := range 3 {
-				f = add3(f, scale3(fill[t.mesh][t.idx[k]], bw[k]))
+		for k := range 3 {
+			f = add3(f, scale3(fill[t.mesh][t.idx[k]], bw[k]))
+		}
+		fillLin[3*o], fillLin[3*o+1], fillLin[3*o+2] = float32(f[0]), float32(f[1]), float32(f[2])
+	}
+	var alpha []float32
+	if baseSrc != nil {
+		srcs := make([]*projectBaseSource, len(parts))
+		for i, pp := range parts {
+			s := baseSrc[pp.p]
+			if s != nil && s.tris != projectTriCount(&pp.p.Mesh) {
+				if opts.Fill != ProjectFillDiffuse {
+					res.Diagnostics = append(res.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeBakeInputIgnored, Stage: diag.StageBake, Object: pp.d.Object,
+						Message: "the unwrap changed the part's triangles, so its own texture cannot be read through its old UVs and it fills with its colour at each vertex",
+						Fix:     "paint over the model's own UVs with -uv keep when they do not overlap"})
+				}
+				s = nil
+			}
+			srcs[i] = s
+		}
+		texLin, a, err := bakeProjectBase(ctx, size, uvMeshes, tris, owner, srcs)
+		if err != nil {
+			return ProjectResult{}, err
+		}
+		alpha = a
+		for o := range n {
+			if opts.Fill == ProjectFillDiffuse {
+				// Only the atlas's alpha was wanted.
+				break
+			}
+			own := owner[o]
+			if own == atlasUncovered {
+				continue
+			}
+			t := tris[atlasOwnerTri(own)]
+			if srcs[t.mesh] != nil {
+				copy(fillLin[3*o:3*o+3], texLin[3*o:3*o+3])
 			}
 		}
-		if alpha != nil {
-			alpha[3*o], alpha[3*o+1], alpha[3*o+2] = float32(a), float32(a), float32(a)
+	}
+	if opts.Fill != ProjectFillDiffuse {
+		group := make([]int8, n)
+		for o := range n {
+			group[o] = -1
+			if own := owner[o]; own != atlasUncovered {
+				group[o] = int8(partGroupOf(tris[atlasOwnerTri(own)].mesh))
+			}
 		}
+		if seg != nil && opts.Fill == ProjectFillTexture {
+			// Only the generator's estimate is mended, not authored colours. Around the eyes a hair-coloured iris is no stray hair.
+			keep := make([]bool, n)
+			for o := range n {
+				if group[o] < 0 {
+					continue
+				}
+				l := partLabel[tris[atlasOwnerTri(owner[o])].mesh]
+				u, v, w := seg.face.coords([3]float64{float64(tpos[3*o]), float64(tpos[3*o+1]), float64(tpos[3*o+2])})
+				keep[o] = l == partEyes || (l == partFace && v > seg.face.nose && v < seg.face.brows+0.1 && math.Abs(u) < 0.8 && w > 0)
+			}
+			res.Repaired = repairHairSkin(fillLin, group, keep, seg.cls)
+		}
+		var regions []int32
+		match := !opts.KeepFill && opts.Fill == ProjectFillTexture
+		if opts.Delight > 0 || match {
+			regions = delightRegionsOf(fillLin, group)
+		}
+		if opts.Delight > 0 {
+			ao, err := projectVertexAO(ctx, parts, bvh, delightAOReach*diagLen, 1e-4*diagLen)
+			if err != nil {
+				return ProjectResult{}, err
+			}
+			tex := make([]delightTexel, n)
+			for o := range n {
+				tex[o].region = regions[o]
+				if regions[o] < 0 {
+					continue
+				}
+				bw, t, _ := atlasTexelBary(size, uvMeshes, tris, owner[o], o%size, o/size)
+				a := 0.0
+				for k := range 3 {
+					a += bw[k] * float64(ao[t.mesh][t.idx[k]])
+				}
+				tex[o].n = [3]float32{tnrm[3*o], tnrm[3*o+1], tnrm[3*o+2]}
+				tex[o].ao = float32(a)
+			}
+			d := delightBase(fillLin, tex, opts.Delight)
+			res.Delight = &d
+		}
+		if opts.Flatten > 0 {
+			mi := make([]meshIndices, len(uvMeshes))
+			for i := range uvMeshes {
+				mi[i] = meshIndices{verts: len(uvMeshes[i].Positions), tris: projectTriCount(&uvMeshes[i]), idx: uvMeshes[i].Indices}
+			}
+			charts := atlasCharts(mi, tris, owner)
+			surf := make([]bool, n)
+			for o := range n {
+				surf[o] = charts[o] >= 0
+			}
+			flattenImage(fillLin, surf, charts, size, size, opts.Flatten)
+		}
+		if match {
+			res.Matched = matchFill(fillLin, lin, wsum, regions, opts.FillWeight)
+		}
+	}
+
+	// Blend: each texel's views over its fill, which hands over to the views as their weight passes FillWeight.
+	prior := opts.FillWeight
+	counts := make([]int, len(cams))
+	surface, seen, partial := 0, 0, 0
+	class := make([]uint8, n) // 0 no surface, 1 seen, 2 partial, 3 unseen
+	var texelPart []uint8
+	if seg != nil {
+		texelPart = make([]uint8, n)
+	}
+	for o := range n {
+		if seg != nil {
+			texelPart[o] = partCount
+		}
+		own := owner[o]
+		if own == atlasUncovered {
+			continue
+		}
+		if seg != nil {
+			texelPart[o] = partLabel[tris[atlasOwnerTri(own)].mesh]
+		}
+		surface++
 		w := float64(wsum[o])
-		for ch := range 3 {
-			lin[3*o+ch] = float32((float64(lin[3*o+ch])*w + f[ch]*prior) / (w + prior))
+		pr := prior
+		if seg != nil && (texelPart[o] == partFace || texelPart[o] == partEyes) {
+			pr = min(pr, projectFaceFillWeight)
 		}
-		switch conf := w / (w + prior); {
+		f := projectFillBlend(w, pr)
+		for ch := range 3 {
+			lin[3*o+ch] = float32((float64(lin[3*o+ch])*w + float64(fillLin[3*o+ch])*f) / (w + f))
+		}
+		switch conf := w / (w + f); {
 		case conf >= 0.5:
 			seen++
 			class[o] = 1
@@ -399,6 +606,9 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	}
 	res.BaseColor = img
 	res.Coverage = projectCoverageImage(size, class)
+	if seg != nil {
+		res.PartsMap = partsAtlasImage(size, texelPart)
+	}
 
 	tex := &scenemodel.Texture{Name: opts.Name + "_baseColor", Image: img, Sampler: render3d.SamplerLinearClamp(), Mipmaps: true}
 	for i := range parts {
@@ -407,11 +617,12 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: p.Material.BaseColor.W}
 		p.VertexColors = nil
 		p.Mesh.Colors = nil
+		p.Mesh.LinearColors = nil
 	}
-	if res.Unseen > 0.25 {
+	if res.Unseen > 0.25 && opts.Fill != ProjectFillTexture {
 		res.Diagnostics = append(res.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeProjectUnseen, Stage: diag.StageBake,
 			Message: fmt.Sprintf("no view sees %.1f%% of the surface, so its colour there comes only from the fill", res.Unseen*100),
-			Fix:     "add a view that faces the unseen surface (the coverage map shows it in red), raise -max-angle, or keep the model's own colour there with -fill original"})
+			Fix:     "add a view that faces the unseen surface (the coverage map shows it in red), raise -max-angle, or keep the model's own colour there with -fill original or -fill texture"})
 	}
 	for _, v := range res.Views {
 		if v.IoUAfter < 0.75 {
@@ -421,6 +632,14 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		}
 	}
 	return res, nil
+}
+
+// projectFaceFillWeight caps the fill's weight on the face and eyes parts, which the concept shows head-on: a generator's features sit elsewhere than the concept's, so any fill blended into a seen face shows as a second, offset eye.
+const projectFaceFillWeight = 0.01
+
+// projectFillBlend is the fill's weight in a texel whose views weigh w, for a fill weight prior: the whole prior where no view sees the texel, fading to nothing as w climbs from prior to twice it, so the fill takes over only where the views are weak and never dilutes a texel they see well.
+func projectFillBlend(w, prior float64) float64 {
+	return prior * (1 - smoothstep(prior, 2*prior, w))
 }
 
 func (o ProjectOptions) withDefaults() ProjectOptions {
@@ -454,7 +673,24 @@ func (o ProjectOptions) withDefaults() ProjectOptions {
 	if o.Fill == "" {
 		o.Fill = ProjectFillDiffuse
 	}
+	if o.FillWeight == 0 {
+		o.FillWeight = 0.01
+		if o.Fill == ProjectFillTexture {
+			o.FillWeight = 0.15
+		}
+	}
+	if o.FaceDensity == 0 {
+		o.FaceDensity = 1
+	}
 	return o
+}
+
+// atlasOwnerTri is the index into rasterizeAtlas's triangles of a covered texel's owner entry own: a covering triangle's, or that of the triangle whose centroid the texel holds.
+func atlasOwnerTri(own int32) int32 {
+	if own < 0 {
+		return -own - 2
+	}
+	return own
 }
 
 // collectProjectParts lists b's visible parts with triangles, with their vertices placed at rest as the renderer draws them, giving a part without normals flat ones first.
@@ -641,8 +877,8 @@ type projector struct {
 	k               float64
 }
 
-// sample is the views' weighted linear colour at surface point p with unit shading normal n and unit geometric normal gn, the sum of their weights and the view that weighs most (-1 for none). With faceTest, a view facing the triangle's back paints nothing.
-func (pr *projector) sample(p, n, gn [3]float64, faceTest bool) ([3]float64, float64, int) {
+// sample is the views' weighted linear colour at surface point p with unit shading normal n and unit geometric normal gn, read from the pixels of part group g (groupAll for any) through that group's fit, the sum of their weights and the view that weighs most (-1 for none). With faceTest, a view facing the triangle's back paints nothing.
+func (pr *projector) sample(p, n, gn [3]float64, faceTest bool, g int) ([3]float64, float64, int) {
 	var c [3]float64
 	wsum, bestW, bestV := 0.0, 0.0, -1
 	for vi, cam := range pr.cams {
@@ -650,12 +886,11 @@ func (pr *projector) sample(p, n, gn [3]float64, faceTest bool) ([3]float64, flo
 		if f <= pr.cosMax {
 			continue
 		}
-		g := dot3(gn, cam.toCam)
-		if faceTest && g <= 0 {
+		if faceTest && dot3(gn, cam.toCam) <= 0 {
 			continue
 		}
-		x, y := cam.pixel(p)
-		fe, col, ok := cam.read(x, y)
+		x, y := cam.pixel(p, g)
+		fe, col, ok := cam.read(x, y, g)
 		if !ok || fe <= 0 {
 			continue
 		}
@@ -685,13 +920,18 @@ func (pr *projector) sample(p, n, gn [3]float64, faceTest bool) ([3]float64, flo
 	return c, wsum, bestV
 }
 
-// read is the view's feather weight and linear colour at image point (x, y), bilinear over the subject's pixels only, and false outside the subject.
-func (c *projectCam) read(x, y float64) (float64, [3]float64, bool) {
+// read is the view's feather weight and linear colour at image point (x, y) among the pixels of part group g: Catmull-Rom bicubic where all sixteen taps are in the group, which keeps a concept's line art crisp when the atlas is denser than the image, clamped to the four nearest pixels' range so it never rings; else bilinear over the group's pixels only. It reports false outside the group.
+func (c *projectCam) read(x, y float64, g int) (float64, [3]float64, bool) {
+	mask, feather := c.mask, c.feather
+	if c.grouped && g > groupAll {
+		mask, feather = c.masks[g], c.feathers[g]
+	}
 	fx, fy := x-0.5, y-0.5
 	x0, y0 := int(math.Floor(fx)), int(math.Floor(fy))
 	tx, ty := fx-float64(x0), fy-float64(y0)
 	var col [3]float64
 	fe, wsum := 0.0, 0.0
+	lo, hi := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for j := range 2 {
 		for i := range 2 {
 			px, py := x0+i, y0+j
@@ -699,15 +939,19 @@ func (c *projectCam) read(x, y float64) (float64, [3]float64, bool) {
 				continue
 			}
 			o := py*c.w + px
-			if !c.mask[o] {
+			if !mask[o] {
 				continue
 			}
 			w := (1 - math.Abs(float64(i)-tx)) * (1 - math.Abs(float64(j)-ty))
+			for ch := range 3 {
+				v := float64(c.lin[3*o+ch])
+				lo[ch], hi[ch] = min(lo[ch], v), max(hi[ch], v)
+			}
 			if w <= 0 {
 				continue
 			}
 			wsum += w
-			fe += w * float64(c.feather[o])
+			fe += w * float64(feather[o])
 			for ch := range 3 {
 				col[ch] += w * float64(c.lin[3*o+ch])
 			}
@@ -716,12 +960,44 @@ func (c *projectCam) read(x, y float64) (float64, [3]float64, bool) {
 	if wsum < 0.25 {
 		return 0, col, false
 	}
+	col = scale3(col, 1/wsum)
+	if bc, ok := c.bicubic(mask, x0, y0, tx, ty); ok {
+		for ch := range 3 {
+			col[ch] = min(max(bc[ch], lo[ch]), hi[ch])
+		}
+	}
 	// Bilinear coverage below one fades the weight as the point leaves the subject.
-	return fe / wsum * min(wsum, 1), scale3(col, 1/wsum), true
+	return fe / wsum * min(wsum, 1), col, true
+}
+
+// bicubic is the Catmull-Rom interpolation of the view's colour at fraction (tx, ty) past pixel (x0, y0), or false when one of its sixteen taps is outside the image or mask.
+func (c *projectCam) bicubic(mask []bool, x0, y0 int, tx, ty float64) ([3]float64, bool) {
+	if x0 < 1 || y0 < 1 || x0+2 >= c.w || y0+2 >= c.h {
+		return [3]float64{}, false
+	}
+	cr := func(t float64) [4]float64 {
+		t2, t3 := t*t, t*t*t
+		return [4]float64{(-t3 + 2*t2 - t) / 2, (3*t3 - 5*t2 + 2) / 2, (-3*t3 + 4*t2 + t) / 2, (t3 - t2) / 2}
+	}
+	wx, wy := cr(tx), cr(ty)
+	var out [3]float64
+	for j := range 4 {
+		for i := range 4 {
+			o := (y0-1+j)*c.w + x0 - 1 + i
+			if !mask[o] {
+				return [3]float64{}, false
+			}
+			w := wx[i] * wy[j]
+			for ch := range 3 {
+				out[ch] += w * float64(c.lin[3*o+ch])
+			}
+		}
+	}
+	return out, true
 }
 
 // prepareProjectView places, registers and converts one view.
-func prepareProjectView(ctx context.Context, v ProjectView, parts []projectPart, bounds math3d.AABB, opts ProjectOptions) (*projectCam, ProjectViewReport, error) {
+func prepareProjectView(ctx context.Context, v ProjectView, parts []projectPart, partLabel []uint8, grouped bool, bounds math3d.AABB, opts ProjectOptions) (*projectCam, ProjectViewReport, error) {
 	r := v.Image.Bounds()
 	w, h := r.Dx(), r.Dy()
 	rep := ProjectViewReport{View: v.View, Width: w, Height: h}
@@ -751,10 +1027,16 @@ func prepareProjectView(ctx context.Context, v ProjectView, parts []projectPart,
 		return nil, rep, err
 	}
 	c.lin = imageLinear(v.Image)
-	if opts.Flatten {
-		flattenImage(c.lin, v.Mask, w, h)
+	if opts.Flatten > 0 {
+		flattenImage(c.lin, v.Mask, nil, w, h, opts.Flatten)
 	}
 	c.feather = maskFeather(v.Mask, w, h, opts.Feather)
+	if grouped {
+		groupView(c, projectLabelRaster(parts, partLabel, c), &rep)
+		for g := groupHair; g < groupCount && c.grouped; g++ {
+			c.feathers[g] = maskFeather(c.masks[g], w, h, opts.Feather)
+		}
+	}
 	return c, rep, nil
 }
 

@@ -450,15 +450,20 @@ kiln project [flags] <model> [<file.reference.yaml>]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-delight S` |  | divide the lighting a generator baked into the model's own colour out of it before it fills, by a fit of its brightness to the surface's facing and ambient occlusion per colour region; alone full strength, or -delight=S from 0 to 1; needs -fill original or texture |
+| `-face-density F` | `1` | texel density F of the face and eyes over the rest of the atlas (0.25..8), unwrapping the model; needs -parts |
 | `-feather pixels` | `4` | pixels in from a subject's outline over which its view's weight fades in |
-| `-fill mode` | `diffuse` | mode for what the surface no view sees takes: diffuse (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours) |
-| `-flatten` |  | flatten the shading painted into the images with an edge-preserving filter before projecting |
+| `-fill mode` | `diffuse` | mode for what the surface no view sees takes: diffuse (the seen colours spread over the mesh), original (the model's own colour at each vertex, such as a sculpt's painted colours) or texture (the model's own texture at each texel, through the UVs it had, such as a generated model's) |
+| `-fill-weight W` |  | weight W of the fill against a view's facing weight, 1 head-on: views take over entirely by twice it (0 means 0.15 with -fill texture, else 0.01) |
+| `-flatten S` |  | flatten the shading painted into the images, and into the model's own colour that -fill original or texture keeps, with an edge-preserving filter; alone full strength, or -flatten=S from 0 to 1 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-match` | `true` | with -fill texture, move each colour region of the generator's texture towards the views' colours where they paint it, so the two meet without patches; -match=false keeps it |
 | `-max-angle degrees` | `78` | largest angle in degrees between the surface and a view that it still paints, fading over the last 12 |
 | `-max-rotate degrees` | `4` | registration's turn bound in degrees |
 | `-max-scale s` | `0.15` | registration's scale bound s: the scale stays within \[1/(1+s), 1+s\] |
 | `-mirror` |  | the subject is mirror-symmetric across x = 0: a right or left view also paints the other side, flipped, when that side has no view of its own |
 | `-o file` |  | output textured .glb file (default out/\<model name>-projected.glb); the base colour and coverage maps are written beside it as \<name>-basecolor.png and \<name>-coverage.png |
+| `-parts` |  | split a character into hair, skin, face, eyes and cloth parts with a material each, paint each part only from the pixels of a view that show that part, fitted on their own, mend hair and skin colour painted across the hair line, and write \<name>-parts.png |
 | `-posterize N` |  | quantise the baked atlas to N colours (2..64), a flat toon palette; 0 keeps it |
 | `-register mode` | `similarity` | mode of fitting each view to the model's silhouette before painting: similarity (scale, turn and move), translate, or none |
 | `-sharpness k` | `4` | power k of each view's facing weight (normal · view)^k; higher keeps each view to the surface that faces it |

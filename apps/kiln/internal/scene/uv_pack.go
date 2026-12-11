@@ -28,13 +28,24 @@ type UVPackReport struct {
 	Coverage float64 `json:"coverage"`
 }
 
-// repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or an identical UV: what an unwrap that splits vertices along chart seams writes. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
-func repackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int) (UVPackReport, error) {
+// repackUVCharts packs the UV islands of meshes, positioned in world space by pos (one world position per vertex of each mesh), into one size x size texture, rewriting the meshes' UVs (and UV2s when present) in place, so islands of separate parts share one atlas without overlapping. An island is the triangles linked through a shared vertex or an identical UV: what an unwrap that splits vertices along chart seams writes. Each island keeps its shape but is scaled to one texel density shared by every island, so parts that were packed into textures of their own get texels by world area, times density[mesh] for a mesh that should get more (or fewer) texels per metre than the rest when density is not nil, such as a character's face; it is turned to its smallest-area bounding rectangle (rotating calipers over its convex hull) and packed by a bottom-left skyline that may turn a rectangle by a quarter turn, at the largest density that fits, with uvPackPadding texels between rectangles. Vertex counts never change, so skins, morph targets and colours stay valid. It runs in a fixed order, so the UVs depend only on the inputs.
+func repackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int, density []float64) (UVPackReport, error) {
 	var charts []uvPackChart
 	for mi, m := range meshes {
 		cs, err := uvIslands(m, pos[mi], mi)
 		if err != nil {
 			return UVPackReport{}, err
+		}
+		if mi < len(density) && density[mi] > 0 && density[mi] != 1 {
+			// A denser chart is packed as if it were that much larger in metres.
+			d := density[mi]
+			for ci := range cs {
+				c := &cs[ci]
+				for k := range c.pts {
+					c.pts[k] = [2]float64{c.pts[k][0] * d, c.pts[k][1] * d}
+				}
+				c.w, c.h, c.area = c.w*d, c.h*d, c.area*d*d
+			}
 		}
 		charts = append(charts, cs...)
 	}

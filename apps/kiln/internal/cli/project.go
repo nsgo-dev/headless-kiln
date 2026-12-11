@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -38,7 +39,32 @@ type projectResult struct {
 	Bytes     int    `json:"bytes,omitempty"`
 	BaseColor string `json:"basecolor,omitempty"`
 	Coverage  string `json:"coverage,omitempty"`
+	PartsFile string `json:"partsMap,omitempty"`
 	scene.ProjectResult
+}
+
+// strengthFlag is a flag that alone means full strength and otherwise takes a strength from 0 to 1, such as -flatten or -flatten=0.5.
+type strengthFlag float64
+
+func (s *strengthFlag) String() string { return strconv.FormatFloat(float64(*s), 'g', -1, 64) }
+
+func (s *strengthFlag) IsBoolFlag() bool { return true }
+
+func (s *strengthFlag) Set(v string) error {
+	switch v {
+	case "true":
+		*s = 1
+		return nil
+	case "false":
+		*s = 0
+		return nil
+	}
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil || !(f >= 0 && f <= 1) {
+		return fmt.Errorf("want a strength from 0 to 1, or none for 1, got %q", v)
+	}
+	*s = strengthFlag(f)
+	return nil
 }
 
 // viewList collects the repeated -view flag.
@@ -64,9 +90,14 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		maxAngle  float64
 		feather   float64
 		posterize int
-		flatten   bool
+		flatten   strengthFlag
+		delight   strengthFlag
 		mirror    bool
 		fill      string
+		fillW     float64
+		parts     bool
+		match     bool
+		faceDens  float64
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output textured .glb `file` (default out/<model name>-projected.glb); the base colour and coverage maps are written beside it as <name>-basecolor.png and <name>-coverage.png")
@@ -80,8 +111,13 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxAngle, "max-angle", 78, "largest angle in `degrees` between the surface and a view that it still paints, fading over the last 12")
 	fs.Float64Var(&feather, "feather", 4, "`pixels` in from a subject's outline over which its view's weight fades in")
 	fs.IntVar(&posterize, "posterize", 0, "quantise the baked atlas to `N` colours (2..64), a flat toon palette; 0 keeps it")
-	fs.BoolVar(&flatten, "flatten", false, "flatten the shading painted into the images with an edge-preserving filter before projecting")
-	fs.StringVar(&fill, "fill", "diffuse", "`mode` for what the surface no view sees takes: diffuse (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours)")
+	fs.Var(&flatten, "flatten", "flatten the shading painted into the images, and into the model's own colour that -fill original or texture keeps, with an edge-preserving filter; alone full strength, or -flatten=`S` from 0 to 1")
+	fs.StringVar(&fill, "fill", "diffuse", "`mode` for what the surface no view sees takes: diffuse (the seen colours spread over the mesh), original (the model's own colour at each vertex, such as a sculpt's painted colours) or texture (the model's own texture at each texel, through the UVs it had, such as a generated model's)")
+	fs.Float64Var(&fillW, "fill-weight", 0, "weight `W` of the fill against a view's facing weight, 1 head-on: views take over entirely by twice it (0 means 0.15 with -fill texture, else 0.01)")
+	fs.Var(&delight, "delight", "divide the lighting a generator baked into the model's own colour out of it before it fills, by a fit of its brightness to the surface's facing and ambient occlusion per colour region; alone full strength, or -delight=`S` from 0 to 1; needs -fill original or texture")
+	fs.BoolVar(&match, "match", true, "with -fill texture, move each colour region of the generator's texture towards the views' colours where they paint it, so the two meet without patches; -match=false keeps it")
+	fs.BoolVar(&parts, "parts", false, "split a character into hair, skin, face, eyes and cloth parts with a material each, paint each part only from the pixels of a view that show that part, fitted on their own, mend hair and skin colour painted across the hair line, and write <name>-parts.png")
+	fs.Float64Var(&faceDens, "face-density", 1, "texel density `F` of the face and eyes over the rest of the atlas (0.25..8), unwrapping the model; needs -parts")
 	fs.BoolVar(&mirror, "mirror", false, "the subject is mirror-symmetric across x = 0: a right or left view also paints the other side, flipped, when that side has no view of its own")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -101,14 +137,27 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !scene.IsValidBakeSize(size) {
 			return usagef("-size must be a power of two kiln bakemaps accepts, got %d", size)
 		}
-		opts := scene.ProjectOptions{Size: size, UV: scene.ProjectUV(uv), Register: scene.ProjectRegister(register), MaxScale: maxScale, MaxRotate: maxRotate, Sharpness: sharp, MaxAngle: maxAngle, Feather: feather, Posterize: posterize, Flatten: flatten, Fill: scene.ProjectFill(fill)}
+		opts := scene.ProjectOptions{Size: size, UV: scene.ProjectUV(uv), Register: scene.ProjectRegister(register), MaxScale: maxScale, MaxRotate: maxRotate, Sharpness: sharp, MaxAngle: maxAngle, Feather: feather, Posterize: posterize, Flatten: float64(flatten), Fill: scene.ProjectFill(fill),
+			FillWeight: fillW, Delight: float64(delight), Parts: parts, FaceDensity: faceDens, KeepFill: !match}
 		switch opts.UV {
 		case scene.ProjectUVAuto, scene.ProjectUVKeep, scene.ProjectUVUnwrap:
 		default:
 			return usagef("-uv must be auto, keep or unwrap, got %q", uv)
 		}
-		if opts.Fill != scene.ProjectFillDiffuse && opts.Fill != scene.ProjectFillOriginal {
-			return usagef("-fill must be diffuse or original, got %q", fill)
+		if opts.Fill != scene.ProjectFillDiffuse && opts.Fill != scene.ProjectFillOriginal && opts.Fill != scene.ProjectFillTexture {
+			return usagef("-fill must be diffuse, original or texture, got %q", fill)
+		}
+		if delight > 0 && opts.Fill == scene.ProjectFillDiffuse {
+			return usagef("-delight needs -fill original or texture, whose colour it delights")
+		}
+		if faceDens != 1 && !parts {
+			return usagef("-face-density needs -parts, which finds the face")
+		}
+		if faceDens != 1 && opts.UV == scene.ProjectUVKeep {
+			return usagef("-face-density unwraps the model, so it excludes -uv keep")
+		}
+		if fillW != 0 && (math.IsNaN(fillW) || fillW < 0.001 || fillW > 10) {
+			return usagef("-fill-weight must be between 0.001 and 10, got %v", fillW)
 		}
 		switch opts.Register {
 		case scene.ProjectRegisterSimilarity, scene.ProjectRegisterTranslate, scene.ProjectRegisterNone:
@@ -118,7 +167,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		for _, c := range []struct {
 			name      string
 			v, lo, hi float64
-		}{{"max-scale", maxScale, 0, 1}, {"max-rotate", maxRotate, 0, 45}, {"sharpness", sharp, 0.5, 64}, {"max-angle", maxAngle, 15, 89}, {"feather", feather, 0.5, 256}} {
+		}{{"max-scale", maxScale, 0, 1}, {"max-rotate", maxRotate, 0, 45}, {"sharpness", sharp, 0.5, 64}, {"max-angle", maxAngle, 15, 89}, {"feather", feather, 0.5, 256}, {"face-density", faceDens, 0.25, 8}} {
 			if math.IsNaN(c.v) || c.v < c.lo || c.v > c.hi {
 				return usagef("-%s must be between %g and %g, got %v", c.name, c.lo, c.hi, c.v)
 			}
@@ -265,10 +314,26 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := writePNGFile(doc.Coverage, pres.Coverage); err != nil {
 			return err
 		}
+		if pres.PartsMap != nil {
+			doc.PartsFile = base + "-parts.png"
+			if err := writePNGFile(doc.PartsFile, pres.PartsMap); err != nil {
+				return err
+			}
+		}
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%d triangles, %dx%d %s UVs, seen %.1f%%, partial %.1f%%, unseen %.1f%%)\n", doc.File, pres.Triangles, pres.Size, pres.Size, pres.UV, pres.Seen*100, pres.Partial*100, pres.Unseen*100)
 			for _, v := range pres.Views {
 				fmt.Fprintf(a.stdout, "%s: IoU %.3f -> %.3f, scale %.4g, turn %.3g deg, offset %.3g,%.3g px, paints %.1f%%\n", v.View, v.IoUBefore, v.IoUAfter, v.Scale, v.Rotation, v.Offset[0], v.Offset[1], v.Texels*100)
+			}
+			if pres.Parts != nil {
+				var shares []string
+				for _, n := range scene.ProjectPartNames {
+					shares = append(shares, fmt.Sprintf("%s %.1f%%", n, pres.Parts.Shares[n]*100))
+				}
+				fmt.Fprintf(a.stdout, "parts: %s (hair %s, skin %s), %d texels mended\n", strings.Join(shares, ", "), pres.Parts.Hair, pres.Parts.Skin, pres.Repaired)
+			}
+			if d := pres.Delight; d != nil {
+				fmt.Fprintf(a.stdout, "delight: light from %.2f,%.2f,%.2f, swing %.3g, occlusion %.3g, explains %.0f%% over %d regions\n", d.Light[0], d.Light[1], d.Light[2], d.Directional, d.Occlusion, d.Explained*100, d.Regions)
 			}
 			if len(pres.Palette) > 0 {
 				fmt.Fprintf(a.stdout, "palette: %s\n", strings.Join(pres.Palette, " "))

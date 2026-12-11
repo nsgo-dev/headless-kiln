@@ -176,7 +176,7 @@ func TestRegisterViewTranslate(t *testing.T) {
 	}
 }
 
-// TestProjectBakeFlatten paints a cube from a front view of red shaded by noise: -flatten leaves the front face's texels closer to one colour.
+// TestProjectBakeFlatten paints a cube from a front view of red shaded by noise: -flatten leaves the front face's texels closer to one colour, and half strength lands between.
 func TestProjectBakeFlatten(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	noise := make([]int, 200*200)
@@ -187,7 +187,7 @@ func TestProjectBakeFlatten(t *testing.T) {
 		v := noise[y*200+x]
 		return color.NRGBA{uint8(200 + v), uint8(60 + v), uint8(60 + v), 255}
 	}
-	spread := func(flatten bool) float64 {
+	spread := func(flatten float64) float64 {
 		b := testBuilt(testBox([3]float32{-0.5, 0, -0.5}, [3]float32{0.5, 1, 0.5}, [2]float32{0, 0}, 1.0/3))
 		front := testView(ViewFront, 200, 200, image.Rect(50, 50, 150, 150), shaded)
 		res, err := ProjectBake(context.Background(), b, []ProjectView{front}, ProjectOptions{Size: 256, UV: ProjectUVKeep, Register: ProjectRegisterNone, Flatten: flatten})
@@ -207,8 +207,11 @@ func TestProjectBakeFlatten(t *testing.T) {
 		m := sum / float64(n)
 		return math.Sqrt(sq/float64(n) - m*m)
 	}
-	raw, flat := spread(false), spread(true)
+	raw, half, flat := spread(0), spread(0.5), spread(1)
 	if !(flat < raw*0.6) {
 		t.Errorf("-flatten spread %.2f, without %.2f", flat, raw)
+	}
+	if !(half > flat && half < raw) {
+		t.Errorf("-flatten=0.5 spread %.2f, not between %.2f and %.2f", half, flat, raw)
 	}
 }

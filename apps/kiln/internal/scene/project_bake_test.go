@@ -223,7 +223,7 @@ func TestProjectBakeDeterministic(t *testing.T) {
 	run := func() *image.NRGBA {
 		b := testBuilt(testSphere([3]float32{0, 0.5, 0}, 0.5, 16, 32), testBox([3]float32{-0.3, 0, 0.3}, [3]float32{0.3, 0.2, 0.7}, [2]float32{}, 0.3))
 		front := testView(ViewFront, 120, 120, image.Rect(20, 10, 100, 110), func(x, y int) color.NRGBA { return color.NRGBA{uint8(2 * x), uint8(2 * y), 90, 255} })
-		res, err := ProjectBake(context.Background(), b, []ProjectView{front}, ProjectOptions{Size: 128, UV: ProjectUVUnwrap, Flatten: true, Posterize: 6})
+		res, err := ProjectBake(context.Background(), b, []ProjectView{front}, ProjectOptions{Size: 128, UV: ProjectUVUnwrap, Flatten: 1, Posterize: 6})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -298,7 +298,7 @@ func TestRepackUVCharts(t *testing.T) {
 		for i := range parts {
 			meshes[i], pos[i] = &parts[i].p.Mesh, parts[i].pos
 		}
-		rep, err := repackUVCharts(meshes, pos, size)
+		rep, err := repackUVCharts(meshes, pos, size, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -395,5 +395,52 @@ func TestProjectBakeFillOriginal(t *testing.T) {
 		if got := atlasAt(res.BaseColor, uv(1)); !near(got, c.back, 6) {
 			t.Errorf("%s: back %v, want %v", c.fill, got, c.back)
 		}
+	}
+}
+
+// TestRepackUVChartsDensity packs two equal boxes, one at three times the other's texel density: its charts cover nine times the texels.
+func TestRepackUVChartsDensity(t *testing.T) {
+	const size = 512
+	b := testBuilt(testBox([3]float32{0, 0, 0}, [3]float32{1, 1, 1}, [2]float32{}, 0.3), testBox([3]float32{2, 0, 0}, [3]float32{3, 1, 1}, [2]float32{}, 0.3))
+	if _, err := ApplyMeshModifiers(b, MeshProcessOptions{UnwrapUV: true, UnwrapAtlasSize: size, UnwrapAtlasMax: 4096}); err != nil {
+		t.Fatal(err)
+	}
+	parts := collectProjectParts(b)
+	meshes := []*render3d.Mesh{&parts[0].p.Mesh, &parts[1].p.Mesh}
+	if _, err := repackUVCharts(meshes, [][][3]float64{parts[0].pos, parts[1].pos}, size, []float64{1, 3}); err != nil {
+		t.Fatal(err)
+	}
+	area := func(m *render3d.Mesh) float64 {
+		a := 0.0
+		for tri := range projectTriCount(m) {
+			vi := cornerIdx(m.Indices, tri)
+			p, q, r := m.UVs[vi[0]], m.UVs[vi[1]], m.UVs[vi[2]]
+			a += math.Abs(float64((q.X-p.X)*(r.Y-p.Y)-(q.Y-p.Y)*(r.X-p.X))) / 2
+		}
+		return a
+	}
+	if r := area(meshes[1]) / area(meshes[0]); math.Abs(r-9) > 0.5 {
+		t.Errorf("the denser box covers %.2f times the texels, want 9", r)
+	}
+}
+
+// TestProjectCamBicubicStaysInRange reads a view across a sharp black-to-white edge: bicubic reads never overshoot the neighbouring pixels' range, and a point inside a flat area reads its colour exactly.
+func TestProjectCamBicubicStaysInRange(t *testing.T) {
+	const w, h = 16, 16
+	c := &projectCam{w: w, h: h, lin: make([]float32, 3*w*h), mask: make([]bool, w*h), feather: make([]float32, w*h)}
+	for o := range w * h {
+		c.mask[o], c.feather[o] = true, 1
+		if o%w >= 8 {
+			c.lin[3*o], c.lin[3*o+1], c.lin[3*o+2] = 1, 1, 1
+		}
+	}
+	for x := 6.0; x <= 10; x += 0.1 {
+		_, col, ok := c.read(x, 8.3, groupAll)
+		if !ok || col[0] < 0 || col[0] > 1 {
+			t.Fatalf("read at %.1f: %v %v", x, col, ok)
+		}
+	}
+	if _, col, _ := c.read(3.3, 8.6, groupAll); col[0] != 0 {
+		t.Errorf("flat black reads %v", col)
 	}
 }

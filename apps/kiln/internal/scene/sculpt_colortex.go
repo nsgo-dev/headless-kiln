@@ -159,10 +159,10 @@ func (f *SculptField) bakeFieldAtlasCtx(ctx context.Context, size int, meshes []
 	return img, covered, nil
 }
 
-// atlasTri is one triangle rasterizeAtlas found: the mesh it belongs to and its three vertex indices.
+// atlasTri is one triangle rasterizeAtlas found: the mesh it belongs to, its index in that mesh and its three vertex indices.
 type atlasTri struct {
-	mesh int
-	idx  [3]int
+	mesh, tri int
+	idx       [3]int
 }
 
 // atlasUncovered marks a texel no triangle covers in rasterizeAtlas's owner list.
@@ -182,8 +182,7 @@ func rasterizeAtlas(size int, meshes []render3d.Mesh) ([]int32, []atlasTri) {
 			n = len(m.Indices) / 3
 		}
 		for t := range n {
-			var at atlasTri
-			at.mesh = mi
+			at := atlasTri{mesh: mi, tri: t}
 			for k := range 3 {
 				at.idx[k] = 3*t + k
 				if len(m.Indices) > 0 {

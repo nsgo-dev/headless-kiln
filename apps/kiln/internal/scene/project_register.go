@@ -146,52 +146,86 @@ func registerView(model, imgMask []bool, w, h int, opts ProjectOptions) (project
 	if registerIoU(full[0], full[1], start, 1) > before {
 		cur = start
 	}
-	search := func(a, b registerMask, f float64, r projectSimilarity, steps [4]float64, minT float64) projectSimilarity {
-		score := registerIoU(a, b, r, f)
-		for iter := 0; iter < 400 && steps[2] >= minT; iter++ {
-			best, bestScore := r, score
-			for p := range 4 {
-				if !similar && p < 2 {
-					continue
-				}
-				for _, sgn := range [2]float64{1, -1} {
-					c := r
-					switch p {
-					case 0:
-						c.s = clampF64(c.s*(1+sgn*steps[0]), sLo, sHi)
-					case 1:
-						c.theta = clampF64(c.theta+sgn*steps[1], -rotMax, rotMax)
-					case 2:
-						c.tx = clampF64(c.tx+sgn*steps[2], -tMax, tMax)
-					case 3:
-						c.ty = clampF64(c.ty+sgn*steps[3], -tMax, tMax)
-					}
-					if c == r {
-						continue
-					}
-					if sc := registerIoU(a, b, c, f); sc > bestScore+1e-12 {
-						best, bestScore = c, sc
-					}
-				}
-			}
-			if bestScore > score {
-				r, score = best, bestScore
-				continue
-			}
-			for k := range steps {
-				steps[k] /= 2
-			}
-		}
-		return r
+	bound := func(c projectSimilarity) projectSimilarity {
+		c.s = clampF64(c.s, sLo, sHi)
+		c.theta = clampF64(c.theta, -rotMax, rotMax)
+		c.tx, c.ty = clampF64(c.tx, -tMax, tMax), clampF64(c.ty, -tMax, tMax)
+		return c
 	}
 	f := max(1, (max(w, h)+255)/256)
 	ff := float64(f)
 	coarse := [2]registerMask{newRegisterMask(model, w, h, f), newRegisterMask(imgMask, w, h, f)}
-	cur = search(coarse[0], coarse[1], ff, cur, [4]float64{0.04, 2 * math.Pi / 180, 4 * ff, 4 * ff}, 0.25*ff)
-	cur = search(full[0], full[1], 1, cur, [4]float64{0.005, 0.25 * math.Pi / 180, 1, 1}, 0.25)
+	cur = registerSearch(coarse[0], coarse[1], ff, cur, [4]float64{0.04, 2 * math.Pi / 180, 4 * ff, 4 * ff}, 0.25*ff, similar, bound)
+	cur = registerSearch(full[0], full[1], 1, cur, [4]float64{0.005, 0.25 * math.Pi / 180, 1, 1}, 0.25, similar, bound)
 	after := registerIoU(full[0], full[1], cur, 1)
 	if after < before {
 		cur, after = id, before
+	}
+	return cur, round4Topo(before), round4Topo(after)
+}
+
+// registerSearch pattern-searches r to maximise the IoU of masks a and b at downsampling f: each step tries every parameter (only the offsets unless similar) up and down by its step, kept within bounds by bound, moving to the best that helps, and halves the steps when none does, until the offset step falls under minT.
+func registerSearch(a, b registerMask, f float64, r projectSimilarity, steps [4]float64, minT float64, similar bool, bound func(projectSimilarity) projectSimilarity) projectSimilarity {
+	score := registerIoU(a, b, r, f)
+	for iter := 0; iter < 400 && steps[2] >= minT; iter++ {
+		best, bestScore := r, score
+		for p := range 4 {
+			if !similar && p < 2 {
+				continue
+			}
+			for _, sgn := range [2]float64{1, -1} {
+				c := r
+				switch p {
+				case 0:
+					c.s *= 1 + sgn*steps[0]
+				case 1:
+					c.theta += sgn * steps[1]
+				case 2:
+					c.tx += sgn * steps[2]
+				case 3:
+					c.ty += sgn * steps[3]
+				}
+				if c = bound(c); c == r {
+					continue
+				}
+				if sc := registerIoU(a, b, c, f); sc > bestScore+1e-12 {
+					best, bestScore = c, sc
+				}
+			}
+		}
+		if bestScore > score {
+			r, score = best, bestScore
+			continue
+		}
+		for k := range steps {
+			steps[k] /= 2
+		}
+	}
+	return r
+}
+
+// registerRefine fits one part of a registered view: it moves r, the whole view's similarity, to maximise the IoU of the part's silhouette model with its pixels imgMask (both w x h), within a scale factor of 1 +- maxScale, a turn of maxRotate radians and an offset of maxShift pixels of r. It returns r unchanged when either mask is empty or nothing helps, with the IoU before and after.
+func registerRefine(model, imgMask []bool, w, h int, r projectSimilarity, maxScale, maxRotate, maxShift float64) (projectSimilarity, float64, float64) {
+	a, b := newRegisterMask(model, w, h, 1), newRegisterMask(imgMask, w, h, 1)
+	before := registerIoU(a, b, r, 1)
+	if a.count == 0 || b.count == 0 {
+		return r, round4Topo(before), round4Topo(before)
+	}
+	s0, th0, tx0, ty0 := r.s, r.theta, r.tx, r.ty
+	bound := func(c projectSimilarity) projectSimilarity {
+		c.s = clampF64(c.s, s0/(1+maxScale), s0*(1+maxScale))
+		c.theta = clampF64(c.theta, th0-maxRotate, th0+maxRotate)
+		c.tx, c.ty = clampF64(c.tx, tx0-maxShift, tx0+maxShift), clampF64(c.ty, ty0-maxShift, ty0+maxShift)
+		return c
+	}
+	f := max(1, (max(w, h)+255)/256)
+	ff := float64(f)
+	ca, cb := newRegisterMask(model, w, h, f), newRegisterMask(imgMask, w, h, f)
+	cur := registerSearch(ca, cb, ff, r, [4]float64{0.02, math.Pi / 180, 2 * ff, 2 * ff}, 0.25*ff, true, bound)
+	cur = registerSearch(a, b, 1, cur, [4]float64{0.004, 0.2 * math.Pi / 180, 1, 1}, 0.25, true, bound)
+	after := registerIoU(a, b, cur, 1)
+	if after <= before {
+		return r, round4Topo(before), round4Topo(before)
 	}
 	return cur, round4Topo(before), round4Topo(after)
 }
