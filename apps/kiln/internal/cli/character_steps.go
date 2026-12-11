@@ -240,7 +240,7 @@ func (p *characterRun) exportStep() (characterStep, error) {
 			if len(g.LODs) > 1 {
 				args = append(args, "-lods", joinNums(g.LODs))
 				lodGLB = out
-				// Expressions show only up close: the finest level alone carries them all, which keeps the file within what NSGo Game loads, and the coarser ones keep the blinks, the mouth's shapes and the face decals'.
+				// Expressions show only up close: the finest level alone carries them, which keeps the file within what NSGo Game loads, and the coarser ones the face decals' alone.
 				if g.Rigged() && len(g.Expressions) > 0 {
 					args = append(args, "-lod-shapes", "1")
 				}
