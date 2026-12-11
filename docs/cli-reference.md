@@ -228,6 +228,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights mode` | `auto` | mode of the lights while the camera orbits: world keeps them fixed, camera turns them with the camera so every side is lit as the first frame lights the front, auto is camera when the orbited objects have a skinned or toon-shaded part and world otherwise |
 | `-mp4` |  | also write anim.mp4 with ffmpeg, which must be on PATH |
 | `-msaa N` |  | multisample count N, 1 or 4 (0 follows the scene) |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
@@ -544,7 +545,7 @@ kiln character [flags] <file.character.yaml>
 
 ## kiln import
 
-Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game \*.scene.yaml with auto-framed camera and studio lighting.
+Import an external 3D model (.glb, .gltf, .obj or .stl) into a ready-to-render NSGo Game \*.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading.
 
 ```sh
 kiln import [flags] <model.glb|.gltf|.obj|.stl>
@@ -553,9 +554,10 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center` | `true` | center the imported model horizontally at X=0, Z=0 |
-| `-floor` | `true` | add a neutral ground plane under the imported model |
+| `-floor` | `true` | add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in \<scene stem>.floor.material.yaml |
 | `-ground` | `true` | place the bottom of the imported model at Y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-look look` | `pbr` | look of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig; toon lays \<scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay, lit for toon shading |
 | `-normalize-size metres` |  | uniformly scale the model so its largest dimension equals metres (0 keeps native size) |
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
@@ -583,16 +585,19 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods ratios` |  | comma-separated, decreasing triangle ratios in (0, 1\] of a LOD chain (e.g. 1.0,0.5,0.25,0.1): a .glb holds every level as \<node>\_LOD\<n> nodes sharing one copy of the textures, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds; other formats write a file per level and lods.json; excludes -decimate and -target-tris |
 | `-max-error metres` |  | maximum object-space geometric error in metres during decimation (0 unlimited) |
+| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map |
 | `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
+| `-protect regions` |  | semicolon-separated regions whose detail decimation keeps finer, each head (a sphere it finds around the top of an upright character) or x,y,z,radius in metres in the input's world coordinates, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by; e.g. head or head:4;0,0.9,0.1,0.15 |
 | `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts |
 | `-smooth N` |  | Taubin volume-preserving smoothing iterations N (0-50) for organic rounding |
 | `-subdivide N` |  | Loop subdivision levels N (1-3) |
 | `-taper axis:factor` |  | linearly taper cross-section along axis:factor (e.g. y:-0.4 narrows top to 60%, y:0.5 flares top to 150%) |
 | `-target-tris N` |  | QEM decimation target triangle count N per mesh part (excludes -decimate and -lods) |
+| `-texture-format format` | `keep` | format of the .glb's textures: keep, png, or jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG |
 | `-twist axis:degrees` |  | twist geometry smoothly around axis:degrees (e.g. y:90) |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf or .step output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj and .step) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts and replace UVs/UV2s; refused on parts whose material samples texture maps through UVs |
@@ -710,10 +715,12 @@ kiln export [flags] <scene.yaml>
 | `-fps N` | `30` | cutscene sampling rate N in frames per second (1-240; needs -anim) |
 | `-frame frame` |  | 1-based pose frame before exporting static geometry (needs single -anim; excludes -t) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (16-16384), renormalising normal maps (0 keeps sizes) |
 | `-model-clips mode` | `keep` | mode for the glTF animations the scene's models carry: keep writes them into a .glb, drop leaves them out |
 | `-o file` |  | output file ending in .glb, .obj, .stl, .3mf or .step (default out/\<scene name>.glb) |
 | `-only ids` |  | comma-separated object ids (and descendants) to export (selection only) |
 | `-t seconds` |  | pose time in seconds before exporting static geometry (needs single -anim; excludes -frame) |
+| `-texture-format format` | `keep` | format of the .glb's textures: keep, png, or jpeg, which re-encodes opaque colour, metallic-roughness, occlusion and emissive maps at quality 90 and keeps normal maps and images with alpha PNG |
 | `-unit unit` |  | length unit of an .stl, .obj, .3mf or .step output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj and .step) |
 | `-up axis` |  | up axis of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj) |
 
