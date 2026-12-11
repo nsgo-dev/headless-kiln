@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os/exec"
 	"runtime"
 	"strings"
 )
@@ -43,12 +42,7 @@ func (u *Uploader) Upload(ctx context.Context, file string) (string, error) {
 }
 
 func runShell(ctx context.Context, line string) ([]byte, error) {
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/C", line)
-	} else {
-		cmd = exec.CommandContext(ctx, "sh", "-c", line)
-	}
+	cmd := shellCommand(ctx, line)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

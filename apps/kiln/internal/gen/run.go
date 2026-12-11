@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -270,7 +271,12 @@ func (r *Runner) Mesh(ctx context.Context, s *MeshSpec, out string) (*Output, er
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.request(ctx, nil, true); err != nil {
+	// Check the request with placeholder view URLs before anything is uploaded, so a request Hunyuan would refuse publishes no art.
+	preq, err := s.request(ctx, nil, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := preq.Validate(); err != nil {
 		return nil, err
 	}
 	endpoint := h.submitURL()
@@ -284,7 +290,7 @@ func (r *Runner) Mesh(ctx context.Context, s *MeshSpec, out string) (*Output, er
 	prov := Provenance{Provider: Hunyuan, Model: s.Model, Endpoint: redactEndpoint(endpoint), Operation: "image-to-3d", RequestKey: key, Terms: LookupProvider(Hunyuan).Terms,
 		Params: compact(map[string]string{"enable_pbr": strconv.FormatBool(s.EnablePBR), "face_count": intOrEmpty(s.FaceCount), "result_format": s.Format})}
 	prov.Inputs = append(prov.Inputs, ProvenanceInput{Role: "front", Name: s.Front.Name, SHA256: s.Front.SHA256})
-	var data []byte
+	var data, preview []byte
 	if e, cached := r.Cache.Load(key); cached != nil && !r.Force {
 		data, res.State = cached, StateCached
 		res.RequestID, res.JobID = e.RequestID, e.JobID
@@ -340,10 +346,7 @@ func (r *Runner) Mesh(ctx context.Context, s *MeshSpec, out string) (*Output, er
 		}
 		if f.Preview != "" {
 			if img, err := h.Download(ctx, Hunyuan, f.Preview); err == nil {
-				res.Preview = strings.TrimSuffix(out, extOf(out)) + ".preview" + imageExt(img)
-				if err := writeOutput(res.Preview, img); err != nil {
-					res.Preview = ""
-				}
+				preview = img
 			}
 		}
 		res.State, res.RequestID, res.JobID = StateGenerated, job.RequestID, job.ID
@@ -355,7 +358,7 @@ func (r *Runner) Mesh(ctx context.Context, s *MeshSpec, out string) (*Output, er
 	for _, v := range s.Views {
 		in := ProvenanceInput{Role: v.Type, URL: RedactURL(v.URL)}
 		if v.Data != nil {
-			in.Name, in.SHA256 = v.File, SHA256Hex(v.Data)
+			in.Name, in.SHA256 = filepath.Base(v.File), SHA256Hex(v.Data)
 		}
 		prov.Inputs = append(prov.Inputs, in)
 	}
@@ -364,6 +367,16 @@ func (r *Runner) Mesh(ctx context.Context, s *MeshSpec, out string) (*Output, er
 		return nil, err
 	}
 	res.Sidecar, res.SHA256 = side, SHA256Hex(data)
+	if preview != nil {
+		// The preview is generated too, so it carries the same provenance and credit as the model.
+		pp := prov
+		pp.Operation = "image-to-3d-preview"
+		res.Preview = strings.TrimSuffix(out, extOf(out)) + ".preview" + imageExt(preview)
+		if _, err := WriteOutput(res.Preview, preview, pp); err != nil {
+			r.log("could not save the preview image: %v", err)
+			res.Preview = ""
+		}
+	}
 	return res, nil
 }
 

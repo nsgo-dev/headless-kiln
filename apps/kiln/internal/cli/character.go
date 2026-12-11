@@ -232,15 +232,16 @@ func (p *characterRun) views(ctx context.Context, r *gen.Runner, t *gen.Turnarou
 			paths = append(paths, path)
 		}
 	}
+	// Existing views are kept, so a hand-fixed one survives and only missing views are drawn; say when the character changed since the front was drawn, since the views keep or follow the old one.
+	t.Keep = !p.redo
+	if t.Keep && (t.Front == "" || allExist(paths...)) && allExist(paths[0]) && !gen.Current(paths[0], r.ImageRequestKey(t.Requests(nil)[0])) {
+		p.doc.Warnings = append(p.doc.Warnings, paths[0]+" was not drawn from this character's current prompt; -force draws the views again")
+	}
 	if p.skip(&st, paths...) {
-		// Say when the character changed since the views were drawn, since skipping keeps the old ones.
-		if !gen.Current(paths[0], r.ImageRequestKey(t.Requests(nil)[0])) {
-			p.doc.Warnings = append(p.doc.Warnings, paths[0]+" was not drawn from this character's current prompt; -force draws the views again")
-		}
 		return st, nil
 	}
 	if p.o.dryRun {
-		p.doc.Requests = append(p.doc.Requests, previewTurnaround(r, t)...)
+		p.doc.Requests = append(p.doc.Requests, previewTurnaround(r, t, p.viewsDir)...)
 		st.State, st.Outputs = "planned", paths
 		return st, nil
 	}
