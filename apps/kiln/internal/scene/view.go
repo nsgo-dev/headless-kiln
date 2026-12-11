@@ -268,16 +268,21 @@ func perspectiveFramingCamera(bounds math3d.AABB, dir, up math3d.Vec3, fovDeg, a
 	size := bounds.Size()
 	radius := frameRadius(size)
 	fovY := math3d.DegToRad(fovDeg)
-	halfV := float64(fovY) * 0.5
-	halfH := math.Atan(math.Tan(halfV) * float64(aspect))
-	halfMin := math.Min(halfV, halfH)
-	dist := float32((float64(radius) / math.Sin(halfMin)) * float64(margin))
+	dist := framingDistance(radius, fovY, aspect, margin)
 	pos := center.Add(dir.Scale(dist))
 	near := nearPlane(dist)
 	far := dist + radius*4 + 20
 	cam := scene3d.NewPerspectiveCamera(pos, fovY, aspect, near, far)
 	cam.LookAt(center, up)
 	return cam
+}
+
+// framingDistance is how far from a sphere of radius a perspective camera of vertical fovY (radians) stands for the sphere to fit the narrower of its two fields of view, times margin.
+func framingDistance(radius, fovY, aspect, margin float32) float32 {
+	halfV := float64(fovY) * 0.5
+	halfH := math.Atan(math.Tan(halfV) * float64(aspect))
+	halfMin := math.Min(halfV, halfH)
+	return float32((float64(radius) / math.Sin(halfMin)) * float64(margin))
 }
 
 func framedOrthoHeight(bounds math3d.AABB, right, up math3d.Vec3, aspect, margin float32) float32 {
@@ -348,6 +353,34 @@ func OrbitCamera(bounds math3d.AABB, azDeg, elDeg, dist, fovDeg, aspect float32)
 	near := nearPlane(dist)
 	far := max(dist+radius*4+20, dist*4+50)
 	cam := scene3d.NewPerspectiveCamera(pos, math3d.DegToRad(fovDeg), aspect, near, far)
+	cam.LookAt(center, up)
+	return cam
+}
+
+// OrbitCameraAround is OrbitCamera circling center instead of the centre of bounds. When dist <= 0 it stands back far enough to frame the sphere around bounds, grown by center's distance from the bounds centre so the whole of bounds stays in view.
+func OrbitCameraAround(center math3d.Vec3, bounds math3d.AABB, azDeg, elDeg, dist, fovDeg, aspect float32) *scene3d.Camera {
+	if aspect <= 0 {
+		aspect = 16.0 / 9.0
+	}
+	if fovDeg <= 0 {
+		fovDeg = 40
+	}
+	azRad := math3d.DegToRad(azDeg)
+	elRad := math3d.DegToRad(elDeg)
+	cosE := float32(math.Cos(float64(elRad)))
+	sinE := float32(math.Sin(float64(elRad)))
+	sinA := float32(math.Sin(float64(azRad)))
+	cosA := float32(math.Cos(float64(azRad)))
+	dir := math3d.Vec3{X: cosE * sinA, Y: sinE, Z: cosE * cosA}.Norm()
+	up := safeUp(dir)
+	fovY := math3d.DegToRad(fovDeg)
+	radius := frameRadius(bounds.Size()) + center.Sub(bounds.Center()).Len()
+	if dist <= 0 {
+		dist = framingDistance(radius, fovY, aspect, 1.15)
+	}
+	pos := center.Add(dir.Scale(dist))
+	far := max(dist+radius*4+20, dist*4+50)
+	cam := scene3d.NewPerspectiveCamera(pos, fovY, aspect, nearPlane(dist), far)
 	cam.LookAt(center, up)
 	return cam
 }
