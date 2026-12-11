@@ -1,12 +1,14 @@
 package anim
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/nsgo-dev/game/pkg/anim3d"
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -58,6 +60,8 @@ type EditReport struct {
 	SeamTurn float64 `json:"seamTurn,omitempty"`
 	SeamMove float64 `json:"seamMove,omitempty"`
 	Travel   float64 `json:"travel,omitempty"`
+	// Events are the source clip's events the edit carries over, at their new times: a mirror swaps the side they name, a reverse plays them backwards, a retime keeps those in the trimmed span and a loop those within the clip.
+	Events []GaitEvent `json:"events,omitempty"`
 }
 
 // EditClip returns the named clip of doc mirrored left to right, reversed, retimed or made to loop, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
@@ -89,6 +93,10 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		return none, rep, fmt.Errorf("clip %s: %w", o.Op, err)
 	}
 	player.SetLoop(false)
+	srcClip, err := anim3d.ClipFromGLTF(doc, ai)
+	if err != nil {
+		return none, rep, fmt.Errorf("clip %s: %w", o.Op, err)
+	}
 	src := player.Duration().Seconds()
 	rep.SourceDuration = r6(src)
 	rp := newRigPose(rig)
@@ -97,11 +105,14 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		return slices.Clone(player.LocalTransforms())
 	}
 
+	// at maps a time of the result to the source's; event maps a source event's time to the result's, false for an event the edit drops.
 	dur, at := src, func(t float64) float64 { return t }
+	event := func(t float64) (float64, bool) { return t, t >= -1e-6 && t <= src+1e-6 }
 	switch o.Op {
 	case EditMirror, EditLoop:
 	case EditReverse:
 		at = func(t float64) float64 { return src - t }
+		event = func(t float64) (float64, bool) { return src - t, t >= -1e-6 && t <= src+1e-6 }
 	case EditRetime:
 		speed, start, end := o.Speed, o.Start, o.End
 		if speed == 0 {
@@ -115,6 +126,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		}
 		dur = (end - start) / speed
 		at = func(t float64) float64 { return start + t*speed }
+		event = func(t float64) (float64, bool) { return (t - start) / speed, t >= start-1e-6 && t <= end+1e-6 }
 	default:
 		return none, rep, fmt.Errorf("clip: unknown edit %q (want mirror, reverse, retime or loop)", o.Op)
 	}
@@ -157,7 +169,78 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		}
 		rep.SeamTurn, rep.SeamMove, rep.Travel = rp.loop(c, blend, hips)
 	}
-	return rp.animation("", c), rep, nil
+	an := rp.animation("", c)
+	for _, ev := range srcClip.Events {
+		t, ok := event(float64(ev.Time))
+		if !ok {
+			continue
+		}
+		e := scene.GLBClipEvent{Time: float32(r6(min(dur, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data}
+		if o.Op == EditMirror {
+			e.Name, e.Payload = mirrorSide(e.Name), mirrorSide(e.Payload)
+			if e.Data != nil {
+				e.Data = mirrorSideValue(e.Data).(map[string]any)
+			}
+		}
+		an.Events = append(an.Events, e)
+	}
+	// A reverse plays the events in the opposite order; the stable sort keeps the order of events at one time.
+	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
+	for _, e := range an.Events {
+		rep.Events = append(rep.Events, GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
+	}
+	return an, rep, nil
+}
+
+// mirrorSide returns s with every word naming a side swapped for the other, keeping its case: left and right, and a lone l or r, where a word is a run of letters split at a lower-to-upper case change, so hit_left, footL and LeftHand are mirrored but cleft is not.
+func mirrorSide(s string) string {
+	rs := []rune(s)
+	var b strings.Builder
+	for i := 0; i < len(rs); {
+		if !unicode.IsLetter(rs[i]) {
+			b.WriteRune(rs[i])
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(rs) && unicode.IsLetter(rs[j]) && !(unicode.IsUpper(rs[j]) && unicode.IsLower(rs[j-1])) {
+			j++
+		}
+		w := string(rs[i:j])
+		if o, ok := map[string]string{"left": "right", "right": "left", "l": "r", "r": "l"}[strings.ToLower(w)]; ok {
+			switch {
+			case w == strings.ToUpper(w):
+				o = strings.ToUpper(o)
+			case unicode.IsUpper(rs[i]):
+				o = strings.ToUpper(o[:1]) + o[1:]
+			}
+			w = o
+		}
+		b.WriteString(w)
+		i = j
+	}
+	return b.String()
+}
+
+// mirrorSideValue returns a copy of an event's JSON data with mirrorSide applied to every string value in it.
+func mirrorSideValue(v any) any {
+	switch v := v.(type) {
+	case string:
+		return mirrorSide(v)
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, x := range v {
+			out[k] = mirrorSideValue(x)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, x := range v {
+			out[i] = mirrorSideValue(x)
+		}
+		return out
+	}
+	return v
 }
 
 // mirrorPartners returns each joint's counterpart across the body, itself for a joint on the centre line: the bone the map gives the opposite role for a mapped bone, else the bone whose name swaps its side marker. It also lists the left and right pairs, in rig order of the left bone.

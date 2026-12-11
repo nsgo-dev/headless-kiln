@@ -22,7 +22,7 @@ import (
 var clipCommand = &command{
 	name:    "clip",
 	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|graph <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays",
+	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays",
 	define:  defineClip,
 }
 
@@ -32,7 +32,7 @@ var clipFlags = map[string][]string{
 	anim.GaitRun:     {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
 	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
-	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place"},
+	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
 	anim.EditMirror:  {"clip", "map"},
 	anim.EditReverse: {"clip"},
 	anim.EditRetime:  {"clip", "speed", "trim"},
@@ -81,7 +81,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&g.InPlace, "in-place", false, "walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump: jump straight up")
 	fs.Float64Var(&g.Duration, "duration", 4, "idle: `seconds`, holding two breaths and one weight shift; attack: seconds from standing to standing (default 1 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays")
 	fs.Float64Var(&g.Intensity, "intensity", 1, "attack, jump: `factor` scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths")
-	fs.StringVar(&g.Side, "side", "right", "attack: the arm that swings, `left` or right")
+	fs.StringVar(&g.Side, "side", "right", "attack: the arm that swings, `left` or right; jump -land one: the foot that lands first")
+	fs.StringVar(&g.Land, "land", "both", "jump: `both` feet land together, or one, the -side foot first and the other a few frames later")
 	fs.Float64Var(&g.Height, "height", 0, "jump: `metres` the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air")
 	fs.Float64Var(&g.Distance, "distance", 0, "jump: `metres` forward the jump lands (default 0.8 leg lengths)")
 	fs.StringVar(&graphFile, "graph", "", "graph: the NSGo Game animation graph `file` (*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it")
@@ -159,6 +160,16 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if g.Side != "left" && g.Side != "right" {
 			return usagef("-side must be left or right, got %q", g.Side)
+		}
+		if g.Land != "one" && g.Land != "both" {
+			return usagef("-land must be one or both, got %q", g.Land)
+		}
+		if op == anim.GaitJump && g.Land == "both" {
+			side := false
+			fs.Visit(func(f *flag.Flag) { side = side || f.Name == "side" })
+			if side {
+				return usagef("clip jump takes -side only with -land one, whose leading foot it picks")
+			}
 		}
 		if op == anim.GaitAttack || op == anim.GaitJump {
 			// An action's length defaults from the rig, not the idle's 4 s.
@@ -267,6 +278,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Edit = &rep
 			summary = fmt.Sprintf("%s of %s, %.4g s, %d frames", op, src, rep.Duration, rep.Frames)
+			for _, e := range rep.Events {
+				summary += fmt.Sprintf(", %s at %.4g s", e.Name, e.Time)
+			}
 		}
 		an.Name = name
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})

@@ -45,13 +45,15 @@ type GaitOptions struct {
 	Duration, Sway float64
 	// Intensity scales how far an attack or jump moves from standing, 1 by default.
 	Intensity float64
-	// Side is the arm an attack swings, "left" or "right" (the default).
+	// Side is the arm an attack swings, or the foot a one-footed jump lands on first: "left" or "right" (the default).
 	Side string
+	// Land is how a jump lands: "both" feet together (the default), or "one", the Side foot first and the other a few frames later.
+	Land string
 	// Height is how far in metres a jump lifts the hips above where they leave the ground, and Distance how far forward it lands; InPlace jumps straight up.
 	Height, Distance float64
 }
 
-// GaitEvent is a clip event Gait marks: an attack's hit, a jump's takeoff and landing.
+// GaitEvent is a clip event Gait marks, an attack's hit and a jump's takeoff and landing, or one EditClip carries over.
 type GaitEvent struct {
 	Time    float64 `json:"time"`
 	Name    string  `json:"name"`
@@ -85,8 +87,9 @@ type GaitReport struct {
 	HeelStrike float64 `json:"heelStrike,omitempty"`
 	Heel       float64 `json:"heel,omitempty"`
 	Toe        float64 `json:"toe,omitempty"`
-	// Side, Intensity, Height, Distance and AirTime are the attack's or jump's parameters after defaults; a jump's height and air time are those of the whole frames it spends off the ground.
+	// Side, Land, Intensity, Height, Distance and AirTime are the attack's or jump's parameters after defaults; a jump's height and air time are those of the whole frames it spends off the ground, until its first foot lands.
 	Side      string  `json:"side,omitempty"`
+	Land      string  `json:"land,omitempty"`
 	Intensity float64 `json:"intensity,omitempty"`
 	Height    float64 `json:"height,omitempty"`
 	Distance  float64 `json:"distance,omitempty"`
