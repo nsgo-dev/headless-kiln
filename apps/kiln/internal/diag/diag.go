@@ -125,6 +125,9 @@ const (
 	CodeBakeInputIgnored     = "bake-input-ignored"
 	CodeBakeUVCoverageLow    = "bake-uv-coverage-low"
 	CodeBakeSkinTransferFail = "bake-skin-transfer-failed"
+	// kiln project
+	CodeProjectUnseen       = "project-unseen"
+	CodeProjectRegistration = "project-registration"
 
 	// game asset budget / readiness checks
 	CodeBudgetExceeded     = "budget-exceeded"

@@ -436,6 +436,32 @@ kiln bakemaps [flags] <high-poly-file>
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
+## kiln project
+
+Paint orthographic concept images onto a model's UV atlas: register each view to the model's silhouette, blend the views by facing, fill what none sees, and write a textured .glb with its base colour and coverage maps.
+
+```sh
+kiln project [flags] <model> [<file.reference.yaml>]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-feather pixels` | `4` | pixels in from a subject's outline over which its view's weight fades in |
+| `-fill diffuse` | `diffuse` | what the surface no view sees takes: diffuse (the seen colours spread over the mesh) or original (the model's own colour there, such as a sculpt's painted colours) |
+| `-flatten` |  | flatten the shading painted into the images with an edge-preserving filter before projecting |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-angle degrees` | `78` | largest angle in degrees between the surface and a view that it still paints, fading over the last 12 |
+| `-max-rotate degrees` | `4` | registration's turn bound in degrees |
+| `-max-scale s` | `0.15` | registration's scale bound s: the scale stays within \[1/(1+s), 1+s\] |
+| `-mirror` |  | the subject is mirror-symmetric across x = 0: a right or left view also paints the other side, flipped, when that side has no view of its own |
+| `-o file` |  | output textured .glb file (default out/\<model name>-projected.glb); the base colour and coverage maps are written beside it as \<name>-basecolor.png and \<name>-coverage.png |
+| `-posterize N` |  | quantise the baked atlas to N colours (2..64), a flat toon palette; 0 keeps it |
+| `-register string` | `similarity` | how each view is fitted to the model's silhouette before painting: similarity (scale, turn and move), translate, or none |
+| `-sharpness k` | `4` | power k of each view's facing weight (normal · view)^k; higher keeps each view to the surface that faces it |
+| `-size N` | `1024` | atlas width and height N in texels (a power of two kiln bakemaps accepts) |
+| `-uv mode` | `auto` | mode for the UVs painted over: auto (the model's when they fit one atlas, else unwrap), keep, or unwrap (every part into one tightly packed atlas) |
+| `-view VIEW=IMAGE` |  | a concept image as VIEW=IMAGE (front, back, right, left, top or bottom), placed so its subject's height matches the model's; repeatable, instead of a reference file |
+
 ## kiln assets
 
 Search free model, material and HDRI libraries, download an asset with its licence and hashes, fetch its preview, and manage the API keys some libraries need.
