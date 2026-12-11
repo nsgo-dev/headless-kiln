@@ -182,6 +182,9 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 						continue
 					}
 					img = cropNRGBA(ci, ci.Bounds())
+				} else if projectSubjectUniform(img, rv.mask.Bits) {
+					doc.result.Diagnostics = append(doc.result.Diagnostics, scene.ReferenceDiagnostic(refPath, data, fmt.Sprintf("views[%d].image", rv.index), "re-run kiln reference on the concept image, which keeps each view in colour, or point the view's color at its colour image", "the %s view has no color image and its image's subject is one flat colour, a mask rather than concept art, so it would paint the model that colour", rv.spec.View))
+					continue
 				}
 				pviews = append(pviews, scene.ProjectView{View: rv.spec.View, Image: img, Mask: rv.mask.Bits, MetresPerPixel: rv.spec.MetresPerPixel, AnchorPixel: rv.spec.Anchor.AnchorPixel(), AnchorPoint: rv.spec.Anchor.AnchorPoint()})
 			}
@@ -332,4 +335,21 @@ func mirroredViews(views []scene.ProjectView) []scene.ProjectView {
 		out = append(out, m)
 	}
 	return out
+}
+
+// projectSubjectUniform reports whether every subject pixel of img, where mask is set, has the same colour: a mask kiln reference wrote before it kept views in colour, which has nothing to paint.
+func projectSubjectUniform(img *image.NRGBA, mask []bool) bool {
+	var first []uint8
+	for o, in := range mask {
+		if !in {
+			continue
+		}
+		p := img.Pix[4*o : 4*o+3]
+		if first == nil {
+			first = p
+		} else if p[0] != first[0] || p[1] != first[1] || p[2] != first[2] {
+			return false
+		}
+	}
+	return first != nil
 }

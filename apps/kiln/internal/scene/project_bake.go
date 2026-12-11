@@ -83,7 +83,7 @@ type ProjectFill string
 const (
 	// ProjectFillDiffuse spreads the seen colours over the welded mesh.
 	ProjectFillDiffuse ProjectFill = "diffuse"
-	// ProjectFillOriginal keeps the model's own colour there: its material's base colour times its vertex colours and its base colour texture, read at each vertex.
+	// ProjectFillOriginal keeps the model's own colour there: its material's base colour times its vertex colours and its base colour texture, read at every texel through the UVs the model was drawn with.
 	ProjectFillOriginal ProjectFill = "original"
 )
 
@@ -182,8 +182,10 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	if len(parts) == 0 {
 		return ProjectResult{}, errors.New("project: the model has no visible triangles")
 	}
+	// The model's own base colour, which the fill and the atlas's alpha read through the UVs it was drawn with.
+	baseSrc := captureProjectBase(parts)
 	if opts.Fill == ProjectFillOriginal {
-		// The model's own colours ride on the vertex colours, which an unwrap carries onto its new vertices.
+		// The model's own colours also ride on the vertex colours, which an unwrap carries onto its new vertices, for a part whose triangles the unwrap changed.
 		for i := range parts {
 			parts[i].p.VertexColors = originalVertexColors(parts[i].p)
 		}
@@ -241,6 +243,7 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		uvMeshes[i] = m
 		res.Triangles += projectTriCount(&pp.p.Mesh)
 	}
+	base := resolveProjectBase(baseSrc, parts)
 	size := opts.Size
 	owner, tris := rasterizeAtlas(size, uvMeshes)
 	mds, err := transferProjectMaps(ctx, maps, parts, uvMeshes, owner, tris, size, opts.Name)
@@ -284,6 +287,10 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 				nn = add3(nn, scale3(pp.nrm[t.idx[k]], bw[k]))
 			}
 			gn := cross3(sub3(pp.pos[t.idx[1]], pp.pos[t.idx[0]]), sub3(pp.pos[t.idx[2]], pp.pos[t.idx[0]]))
+			if dot3(gn, nn) < 0 {
+				// A mirroring placement reverses the world winding; the shading normal, transformed by the inverse transpose, still faces out.
+				gn = scale3(gn, -1)
+			}
 			c, w, v := pr.sample(p, unit3(nn), unit3(gn), true)
 			lin[3*o], lin[3*o+1], lin[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 			wsum[o], best[o] = float32(w), int8(v)
@@ -331,6 +338,10 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		}
 	}
 	const prior = 0.01
+	var alpha []float32
+	if base.anyAlpha() {
+		alpha = make([]float32, 3*n)
+	}
 	counts := make([]int, len(cams))
 	surface, seen, partial := 0, 0, 0
 	class := make([]uint8, n) // 0 no surface, 1 seen, 2 partial, 3 unseen
@@ -341,8 +352,16 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		}
 		surface++
 		var f [3]float64
-		for k := range 3 {
-			f = add3(f, scale3(fill[t.mesh][t.idx[k]], bw[k]))
+		orig, a, haveOrig := base.at(t, bw)
+		if opts.Fill == ProjectFillOriginal && haveOrig {
+			f = orig
+		} else {
+			for k := range 3 {
+				f = add3(f, scale3(fill[t.mesh][t.idx[k]], bw[k]))
+			}
+		}
+		if alpha != nil {
+			alpha[3*o], alpha[3*o+1], alpha[3*o+2] = float32(a), float32(a), float32(a)
 		}
 		w := float64(wsum[o])
 		for ch := range 3 {
@@ -374,6 +393,9 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	img, _ := finishProjectAtlas(size, lin, owner)
 	if opts.Posterize > 0 {
 		res.Palette = posterizeAtlas(img, opts.Posterize, class)
+	}
+	if alpha != nil {
+		applyProjectAlpha(img, size, alpha, owner)
 	}
 	res.BaseColor = img
 	res.Coverage = projectCoverageImage(size, class)
@@ -557,11 +579,13 @@ func stripTextureMaps(parts []projectPart) {
 	}
 }
 
-// projectBVH builds the occlusion BVH over the parts' world triangles and returns it with their bounds.
+// projectBVH builds the occlusion BVH over the parts' world triangles and returns it with their bounds. A cutout or blended part bounds the model but hides nothing: where its alpha lets the surface behind show, a view sees that surface.
 func projectBVH(parts []projectPart) (*bakeBVH, math3d.AABB) {
 	bvh := &bakeBVH{minB: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, maxB: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}}
+	bounds, boundsMax := bvh.minB, bvh.maxB
 	for _, pp := range parts {
 		m := &pp.p.Mesh
+		occludes := pp.p.Material.AlphaMode == render3d.AlphaOpaque
 		for t := range projectTriCount(m) {
 			var idx [3]int
 			for k := range 3 {
@@ -581,22 +605,27 @@ func projectBVH(parts []projectPart) (*bakeBVH, math3d.AABB) {
 				tri.minB[k] = min(v0[k], v1[k], v2[k])
 				tri.maxB[k] = max(v0[k], v1[k], v2[k])
 				tri.centroid[k] = (v0[k] + v1[k] + v2[k]) / 3
-				bvh.minB[k] = min(bvh.minB[k], tri.minB[k])
-				bvh.maxB[k] = max(bvh.maxB[k], tri.maxB[k])
+				bounds[k] = min(bounds[k], tri.minB[k])
+				boundsMax[k] = max(boundsMax[k], tri.maxB[k])
 			}
-			bvh.tris = append(bvh.tris, tri)
+			if occludes {
+				bvh.tris = append(bvh.tris, tri)
+			}
 		}
 	}
-	if len(bvh.tris) == 0 {
+	if math.IsInf(bounds[0], 1) {
 		return bvh, math3d.AABB{}
 	}
+	bvh.minB, bvh.maxB = bounds, boundsMax
 	bvh.diag = norm3(sub3(bvh.maxB, bvh.minB))
-	bvh.triIndices = make([]int, len(bvh.tris))
-	for i := range bvh.triIndices {
-		bvh.triIndices[i] = i
+	if len(bvh.tris) > 0 {
+		bvh.triIndices = make([]int, len(bvh.tris))
+		for i := range bvh.triIndices {
+			bvh.triIndices[i] = i
+		}
+		bvh.nodes = make([]bakeBVHNode, 0, 2*len(bvh.tris))
+		bvh.buildNode(0, len(bvh.tris))
 	}
-	bvh.nodes = make([]bakeBVHNode, 0, 2*len(bvh.tris))
-	bvh.buildNode(0, len(bvh.tris))
 	f := func(v [3]float64) math3d.Vec3 {
 		return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
 	}
