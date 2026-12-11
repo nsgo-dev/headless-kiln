@@ -161,12 +161,17 @@ func (p *characterRun) run(ctx context.Context) error {
 				doc.NeedsKey = &genNeedsKey{Provider: pr.Name, Env: pr.KeyEnv, KeyPage: pr.KeyPage, Command: "kiln gen keys set " + pr.Name}
 			}
 			doc.Error = fmt.Sprintf("step %s: %v", s.name, err)
+			a.printWarnings(doc.Warnings, o.asJSON)
 			return a.finish(o.asJSON, doc, &doc.result)
 		}
 		doc.Steps = append(doc.Steps, st)
 		p.report(st)
 	}
 	doc.DryRun = o.dryRun
+	a.printWarnings(doc.Warnings, o.asJSON)
+	if o.dryRun {
+		a.printPreviews(doc.Requests, o.asJSON)
+	}
 	return a.finish(o.asJSON, doc, &doc.result)
 }
 
@@ -251,7 +256,6 @@ func (p *characterRun) mesh(ctx context.Context, r *gen.Runner) (characterStep, 
 		return st, err
 	}
 	p.doc.Warnings = append(p.doc.Warnings, warnings...)
-	p.a.printWarnings(warnings, p.o.asJSON)
 	if p.o.dryRun {
 		req, err := r.PreviewMesh(s)
 		if err != nil {
@@ -360,7 +364,9 @@ func (p *characterRun) turntable() (characterStep, error) {
 		st.State, st.Outputs = "planned", []string{anim}
 		return st, nil
 	}
-	if err := p.sub("turntable", p.scene, "-o", p.turnDir, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-device", p.device); err != nil {
+	// Orbit the character alone: kiln import's ground plane would otherwise set the framing.
+	target := sanitizeFilePart(strings.TrimSuffix(filepath.Base(p.sceneModel()), filepath.Ext(p.sceneModel())))
+	if err := p.sub("turntable", p.scene, "-o", p.turnDir, "-target", target, flagAnim, "-frames", strconv.Itoa(p.frames), "-size", p.size.String(), "-device", p.device); err != nil {
 		return st, err
 	}
 	st.State, st.Outputs = "ran", []string{anim, filepath.Join(p.turnDir, "contact.png")}

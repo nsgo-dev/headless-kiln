@@ -88,7 +88,7 @@ func (r *Runner) Turnaround(ctx context.Context, t *Turnaround, dir string) ([]V
 				if err := os.MkdirAll(dir, 0o755); err != nil {
 					return outs, err
 				}
-				if err := writeFileAtomic(path, front); err != nil {
+				if err := writeOutput(path, front); err != nil {
 					return outs, err
 				}
 			}

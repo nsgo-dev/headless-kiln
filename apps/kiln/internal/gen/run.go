@@ -320,7 +320,7 @@ func (r *Runner) Mesh(ctx context.Context, s *MeshSpec, out string) (*Output, er
 		if f.Preview != "" {
 			if img, err := h.Download(ctx, Hunyuan, f.Preview); err == nil {
 				res.Preview = strings.TrimSuffix(out, extOf(out)) + ".preview" + imageExt(img)
-				if err := writeFileAtomic(res.Preview, img); err != nil {
+				if err := writeOutput(res.Preview, img); err != nil {
 					res.Preview = ""
 				}
 			}
