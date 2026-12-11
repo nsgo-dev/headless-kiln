@@ -1,0 +1,67 @@
+package autorig
+
+import "testing"
+
+// archerOBJ is clothedOBJ's body without its clothes, sculpted from testdata/archer.sculpt.yaml, holding in its left hand a bow fused to it, whose limbs run from the grip at (0.375, 0.80) up to (0.45, 1.20) and down to (0.45, 0.42), and in its right a staff of its own at x = -0.375 from y = 0.40 to 1.25, close beside the wrist.
+const archerOBJ = "testdata/archer.obj"
+
+func TestHeldPropsBindRigidly(t *testing.T) {
+	m := loadOBJ(t, archerOBJ)
+	r, err := Humanoid(m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Props) != 2 || r.Bones[r.Props[0].Bone].Name != "LeftHand" || r.Bones[r.Props[1].Bone].Name != "RightHand" {
+		t.Fatalf("props = %+v, want one in each hand", r.Props)
+	}
+	left, right := boneIndex(t, "LeftHand"), boneIndex(t, "RightHand")
+	var bow, staff int
+	for v, p := range m.Positions {
+		in := r.Influences[v]
+		var want uint16
+		switch {
+		case p[0] > 0.4 && (p[1] > 1 || p[1] < 0.6):
+			want = left
+			bow++
+		case p[0] < -0.35 && p[0] > -0.4 && (p[1] > 1.05 || p[1] < 0.6):
+			want = right
+			staff++
+		default:
+			continue
+		}
+		if in.Joints[0] != want || in.Weights[0] != 1 {
+			t.Fatalf("held vertex %v has influence %+v, want all on %s", p, in, r.Bones[want].Name)
+		}
+	}
+	if bow < 50 || staff < 50 {
+		t.Fatalf("found %d bow and %d staff vertices away from the hands", bow, staff)
+	}
+	for _, p := range r.Props {
+		if p.Vertices < 100 {
+			t.Errorf("%s holds %d vertices", r.Bones[p.Bone].Name, p.Vertices)
+		}
+	}
+	// The arms end at the hands rather than running out along what they hold.
+	lm := landmarks(r)
+	for name, want := range map[string][3]float64{
+		"elbow.L": {0.25, 1.07, 0}, "wrist.L": {0.34, 0.88, 0.02}, "handTip.L": {0.38, 0.76, 0.03},
+		"elbow.R": {-0.25, 1.07, 0}, "wrist.R": {-0.34, 0.88, 0.02}, "handTip.R": {-0.38, 0.76, 0.03},
+	} {
+		if d := length(sub(lm[name].Pos, want)); d > 0.1 {
+			t.Errorf("%s at %v, %.3f m from %v", name, lm[name].Pos, d, want)
+		}
+	}
+}
+
+func TestNoHeldProps(t *testing.T) {
+	// Hands that hang beside a skirt, rest within its layers or hold nothing hold no prop.
+	for _, path := range []string{humanOBJ, clothedOBJ, layeredOBJ, "testdata/ipose.obj"} {
+		r, err := Humanoid(loadOBJ(t, path), Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Props) > 0 {
+			t.Errorf("%s: props = %+v", path, r.Props)
+		}
+	}
+}

@@ -1,0 +1,293 @@
+package autorig
+
+import (
+	"maps"
+	"math"
+	"slices"
+)
+
+// handReach is how far a hand reaches from its wrist, as a share of the body's height; armReach is the farthest an arm runs from the shoulder to the finger tips along its medial path, a human's being about 0.45. What a hand holds lies past them.
+const (
+	handReach = 0.1
+	armReach  = 0.5
+)
+
+// Prop is a rigid part a hand holds, such as a weapon or a staff, that Fit separated from the body and bound wholly to the hand's bone.
+type Prop struct {
+	// Bone indexes Result.Bones: the hand that holds the prop.
+	Bone int
+	// Vertices counts the mesh vertices bound to it; Min and Max bound them, in metres.
+	Vertices int
+	Min, Max [3]float64
+}
+
+// props finds what each hand holds in m, a rigid part such as a weapon or a staff, and returns each vertex's holding side plus one (0 for none, nil when no hand holds anything) and the voxels of what is held, which the fit takes away from the body. Around the wrist of each arm the fit does not doubt, it cuts away the surface's triangles within handReach and holds every piece left that the cut parted from the body: the surface joins it to the body only at the hand. A separate part the hand closes round is held too when it runs on past the hand and meets the body nowhere else (see meetsOnlyNear). Being cut where the surface parts, rather than through the solid, a part fused to the hand that only rests against the body elsewhere, as a bow's tip on the thigh, is still held. Within the reach, each vertex goes with the nearer, along the surface, of a held piece and the body, so the wrist stays the arm's and the grip the part's.
+func (f *fitter) props(m Mesh) (held []int8, cut []bool) {
+	g := f.g
+	weld, nw := weldVertices(m, g.h*1e-3)
+	pos := make([][3]float64, nw)
+	for v, w := range weld {
+		pos[w] = m.Positions[v]
+	}
+	adj := make([][]int32, nw)
+	for _, t := range m.Triangles {
+		for e := range 3 {
+			a, b := weld[t[e]], weld[t[(e+1)%3]]
+			if a != b {
+				adj[a] = append(adj[a], b)
+				adj[b] = append(adj[b], a)
+			}
+		}
+	}
+	// whole is each vertex's part of the whole surface, uncut.
+	whole := newUnionFind(nw)
+	for _, t := range m.Triangles {
+		whole.join(weld[t[0]], weld[t[1]])
+		whole.join(weld[t[0]], weld[t[2]])
+	}
+	heldW := make([]int8, nw)
+	any := false
+	r := handReach * f.height()
+	for s := range 2 {
+		if f.lm["shoulder"+sideName(s)].Source == Estimated {
+			// The fit doubts this is an arm, so it cannot tell what the hand holds.
+			continue
+		}
+		wrist := f.lm["wrist"+sideName(s)].Pos
+		alone := map[int32]bool{}
+		in := make([]bool, nw)
+		for w, p := range pos {
+			in[w] = length(sub(p, wrist)) <= r
+		}
+		piece := newUnionFind(nw)
+		tris := map[int32]int{}
+		touching := map[int32]bool{}
+		for _, t := range m.Triangles {
+			if a, b, c := weld[t[0]], weld[t[1]], weld[t[2]]; !in[a] && !in[b] && !in[c] {
+				piece.join(a, b)
+				piece.join(a, c)
+			}
+		}
+		for _, t := range m.Triangles {
+			a, b, c := weld[t[0]], weld[t[1]], weld[t[2]]
+			if !in[a] && !in[b] && !in[c] {
+				tris[piece.find(a)]++
+				continue
+			}
+			for _, w := range [3]int32{a, b, c} {
+				if !in[w] {
+					touching[piece.find(w)] = true
+				}
+			}
+		}
+		body, most := int32(-1), 0
+		for root, n := range tris {
+			if n > most || n == most && root < body {
+				body, most = root, n
+			}
+		}
+		// A piece the cut parted from the body is held, and so is a part of its own that meets the body only within the reach.
+		isHeld := func(root int32) bool {
+			if root == body || !touching[root] {
+				return false
+			}
+			part := whole.find(root)
+			if part == whole.find(body) {
+				return true
+			}
+			apart, ok := alone[part]
+			if !ok {
+				apart = meetsOnlyNear(g, m, weld, whole, part, whole.find(body), wrist, r)
+				alone[part] = apart
+			}
+			return apart
+		}
+		// label is 1 for a held piece and 2 for the body or anything else beside the hand, outside the reach; 0 elsewhere.
+		label := make([]int8, nw)
+		found := false
+		verdict := map[int32]bool{}
+		for w := range pos {
+			if in[w] {
+				continue
+			}
+			root := piece.find(int32(w))
+			h, ok := verdict[root]
+			if !ok {
+				h = isHeld(root)
+				verdict[root] = h
+			}
+			switch {
+			case h:
+				label[w], found = 1, true
+			case root == body || touching[root]:
+				label[w] = 2
+			}
+		}
+		if !found {
+			continue
+		}
+		// Each vertex within the reach takes the label of the labelled vertex nearest it along the surface.
+		dist := make([]float64, nw)
+		var hp minHeap
+		for w := range dist {
+			dist[w] = math.Inf(1)
+			if label[w] != 0 {
+				dist[w] = 0
+				hp.push(hitem{0, int32(w)})
+			}
+		}
+		for len(hp) > 0 {
+			it := hp.pop()
+			a := it.v
+			if it.d > dist[a] {
+				continue
+			}
+			for _, b := range adj[a] {
+				if !in[b] {
+					continue
+				}
+				if d := it.d + length(sub(pos[a], pos[b])); d < dist[b] || d == dist[b] && label[a] > label[b] {
+					dist[b], label[b] = d, label[a]
+					hp.push(hitem{d, b})
+				}
+			}
+		}
+		for w, l := range label {
+			if l == 1 && heldW[w] == 0 {
+				heldW[w], any = int8(s+1), true
+			}
+		}
+	}
+	if !any {
+		return nil, nil
+	}
+	held = make([]int8, len(m.Positions))
+	for v, w := range weld {
+		held[v] = heldW[w]
+	}
+	// The held part's voxels are those nearer, through the solid, its own surface than the body's.
+	var partTris, bodyTris [][3]int32
+	for _, t := range m.Triangles {
+		if held[t[0]] > 0 && held[t[1]] > 0 && held[t[2]] > 0 {
+			partTris = append(partTris, t)
+		} else {
+			bodyTris = append(bodyTris, t)
+		}
+	}
+	partSurf, bodySurf := make([]bool, len(g.solid)), make([]bool, len(g.solid))
+	g.mark(m, partTris, partSurf)
+	g.mark(m, bodyTris, bodySurf)
+	var partSeeds, bodySeeds []seed
+	for v, on := range g.solid {
+		switch {
+		case !on:
+		case bodySurf[v]:
+			bodySeeds = append(bodySeeds, seed{v, 0})
+		case partSurf[v]:
+			partSeeds = append(partSeeds, seed{v, 0})
+		}
+	}
+	dp := g.geodesic(g.solid, partSeeds, nil, nil)
+	db := g.geodesic(g.solid, bodySeeds, nil, nil)
+	cut = make([]bool, len(g.solid))
+	for v, on := range g.solid {
+		cut[v] = on && dp[v] < db[v]
+	}
+	return held, cut
+}
+
+// meetsOnlyNear says the triangles of part, a part of m's surface apart from body (both sets of whole, over welded vertices weld), reach farther than one and a half times r from at, yet touch those of body, at the grid's resolution, only within that: a staff the hand closes round runs on past the hand and meets the body only at the hand and the wrist beside it, while a skirt or a sleeve also lies on the body elsewhere, and a cuff or a glove ends at the hand.
+func meetsOnlyNear(g *grid, m Mesh, weld []int32, whole unionFind, part, body int32, at [3]float64, r float64) bool {
+	var pt, bt [][3]int32
+	for _, t := range m.Triangles {
+		switch whole.find(weld[t[0]]) {
+		case part:
+			pt = append(pt, t)
+		case body:
+			bt = append(bt, t)
+		}
+	}
+	ps, bs := make([]bool, len(g.solid)), make([]bool, len(g.solid))
+	g.mark(m, pt, ps)
+	g.mark(m, bt, bs)
+	beyond := false
+	for v, on := range ps {
+		if !on || length(sub(g.center(v), at)) <= 1.5*r {
+			continue
+		}
+		beyond = true
+		touch := bs[v]
+		g.neighbours26(v, func(u int, _ float64) { touch = touch || bs[u] })
+		if touch {
+			return false
+		}
+	}
+	return beyond
+}
+
+// weldVertices numbers the distinct positions of m, those within tol of each other on a grid of cells tol wide being one, and returns each vertex's number and how many there are.
+func weldVertices(m Mesh, tol float64) ([]int32, int) {
+	ids := map[[3]int64]int32{}
+	out := make([]int32, len(m.Positions))
+	for v, p := range m.Positions {
+		k := [3]int64{int64(math.Round(p[0] / tol)), int64(math.Round(p[1] / tol)), int64(math.Round(p[2] / tol))}
+		id, ok := ids[k]
+		if !ok {
+			id = int32(len(ids))
+			ids[k] = id
+		}
+		out[v] = id
+	}
+	return out, len(ids)
+}
+
+// pin binds every vertex pinned to a bone (see bindWeights) wholly to it, and returns a Prop for each bone it pinned vertices to, in bone order.
+func pin(m Mesh, pinned []int, infl []Influence) []Prop {
+	if pinned == nil {
+		return nil
+	}
+	byBone := map[int]*Prop{}
+	for v, b := range pinned {
+		if b < 0 {
+			continue
+		}
+		infl[v] = Influence{Joints: [4]uint16{uint16(b)}, Weights: [4]float32{1}}
+		p := m.Positions[v]
+		pr := byBone[b]
+		if pr == nil {
+			pr = &Prop{Bone: b, Min: p, Max: p}
+			byBone[b] = pr
+		}
+		pr.Vertices++
+		for a := range 3 {
+			pr.Min[a], pr.Max[a] = math.Min(pr.Min[a], p[a]), math.Max(pr.Max[a], p[a])
+		}
+	}
+	var out []Prop
+	for _, b := range slices.Sorted(maps.Keys(byBone)) {
+		out = append(out, *byBone[b])
+	}
+	return out
+}
+
+// unionFind joins numbered elements into sets.
+type unionFind []int32
+
+func newUnionFind(n int) unionFind {
+	u := make(unionFind, n)
+	for i := range u {
+		u[i] = int32(i)
+	}
+	return u
+}
+
+// find returns the element that stands for the set holding w.
+func (u unionFind) find(w int32) int32 {
+	for u[w] != w {
+		u[w] = u[u[w]]
+		w = u[w]
+	}
+	return w
+}
+
+func (u unionFind) join(a, b int32) { u[u.find(b)] = u.find(a) }

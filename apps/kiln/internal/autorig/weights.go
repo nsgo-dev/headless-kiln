@@ -26,8 +26,8 @@ func regionCost(own, at int8) float64 {
 	}
 }
 
-// bindWeights weights every vertex of m to bones by geodesic voxel binding: Dijkstra through the solid from the voxels each bone passes through, each step costing more in a body region other than the bone's own (regionCost, with region the region of every voxel and owners every bone's), gives every voxel its distance to the bone, a vertex extends that by its straight-line distance to the nearest centres of the eight voxels around it, and the four nearest bones share the vertex by how much farther each is than the nearest (see falloffShare). Vertices on parts no bone passes through use straight-line distances to the bones' segments instead; fallback counts them. Below armpit, the shoulder bones reach only a quarter as far, so they take the top of the shoulder and not the side of the torso below it.
-func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height, armpit float64) (out []Influence, fallback int) {
+// bindWeights weights every vertex of m to bones by geodesic voxel binding: Dijkstra through the solid from the voxels each bone passes through, each step costing more in a body region other than the bone's own (regionCost, with region the region of every voxel and owners every bone's), gives every voxel its distance to the bone, a vertex extends that by its straight-line distance to the nearest centres of the eight voxels around it, and the four nearest bones share the vertex by how much farther each is than the nearest (see falloffShare). Vertices on parts no bone passes through use straight-line distances to the bones' segments instead; fallback counts them. Below armpit, the shoulder bones reach only a quarter as far, so they take the top of the shoulder and not the side of the torso below it. Vertices pinned to a bone (pinned at or above 0; nil pins none) are left for pin.
+func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, height, armpit float64, pinned []int) (out []Influence, fallback int) {
 	nb := len(bones)
 	dist := make([][]float64, nb)
 	costs := map[int8][]float64{}
@@ -63,6 +63,9 @@ func bindWeights(g *grid, m Mesh, bones []Bone, region []int8, owners []int8, he
 	ds := make([]float64, nb)
 	floor := g.h / 4
 	for v, p := range m.Positions {
+		if pinned != nil && pinned[v] >= 0 {
+			continue
+		}
 		reached := false
 		for b := range nb {
 			ds[b] = dist[b][v]

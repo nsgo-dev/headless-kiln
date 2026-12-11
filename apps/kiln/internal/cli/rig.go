@@ -263,6 +263,9 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			fmt.Fprintf(a.stdout, "%s (%d bones, %d vertices, %d landmarks estimated)\n", out, len(rep.Bones), rep.Vertices, estimated)
+			for _, pr := range rep.Props {
+				fmt.Fprintf(a.stdout, "  %s holds a rigid part of %d vertices, from %v to %v, bound wholly to it\n", pr.Bone, pr.Vertices, pr.Min, pr.Max)
+			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.stdout, doc.Preview)
 				for _, b := range doc.Bones {

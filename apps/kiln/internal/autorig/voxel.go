@@ -115,9 +115,12 @@ func bounds(m Mesh) (lo, hi [3]float64) {
 }
 
 // rasterize marks every voxel a triangle of m overlaps, by the separating axis test.
-func (g *grid) rasterize(m Mesh) {
+func (g *grid) rasterize(m Mesh) { g.mark(m, m.Triangles, g.surf) }
+
+// mark sets every voxel of out that one of tris, triangles of m, overlaps, by the separating axis test.
+func (g *grid) mark(m Mesh, tris [][3]int32, out []bool) {
 	hs := g.h * (0.5 + 1e-9)
-	for _, t := range m.Triangles {
+	for _, t := range tris {
 		a, b, c := m.Positions[t[0]], m.Positions[t[1]], m.Positions[t[2]]
 		var lo, hi [3]int
 		for ax := range 3 {
@@ -131,11 +134,11 @@ func (g *grid) rasterize(m Mesh) {
 			for k := lo[2]; k <= hi[2]; k++ {
 				for i := lo[0]; i <= hi[0]; i++ {
 					v := g.idx(i, j, k)
-					if g.surf[v] {
+					if out[v] {
 						continue
 					}
 					if triBoxOverlap(g.center(v), hs, a, b, c) {
-						g.surf[v] = true
+						out[v] = true
 					}
 				}
 			}
