@@ -115,7 +115,7 @@ var sculptNotes = map[string]formspec.Note{
 	"SculptPrimitive.dir":           {Doc: "with length"},
 	"SculptPrimitive.length":        {Unit: "m"},
 	"SculptPrimitive.bend":          {Doc: "tip offset"},
-	"SculptPrimitive.segments":      {Default: "8", Doc: "generated points, 3..64"},
+	"SculptPrimitive.segments":      {Default: "8", Doc: "from tubes only: generated points, 3..64"},
 	"SculptPrimitive.width":         {Doc: "ribbon half-width"},
 	"SculptPrimitive.twist":         {Unit: "rad"},
 	"SculptPrimitive.profile":       {Doc: "leaf|quill|horn|blade or a profiles name"},
@@ -310,7 +310,7 @@ func buildFormats() {
 		{Name: "capsule", Params: []formspec.Param{formspec.PReq("a"), formspec.PReq("b"), {Name: "radius", Required: true, Type: formspec.Num()}, formspec.PDoc("radiusB", "at b"), formspec.P("rot", "")}},
 		{Name: "box", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("size"), formspec.P("round", "0"), formspec.P("rot", "")}},
 		{Name: "torus", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), {Name: "radius", Required: true, Type: formspec.Num(), Doc: "major"}, formspec.PReq("tubeRadius"), formspec.P("rot", "")}, Doc: "ring in XZ"},
-		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), formspec.P("segments", "8"), formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
+		{Name: "tube", Params: []formspec.Param{formspec.PDoc("points", "or:"), formspec.PDoc("from", "or:"), formspec.PDoc("to", "or:"), formspec.P("dir", ""), formspec.P("length", ""), formspec.P("profile", ""), formspec.P("radius", ""), formspec.P("width", "0"), formspec.P("twist", "0"), formspec.P("bend", ""), {Name: "segments", Default: "8", Doc: "from only"}, formspec.P("up", ""), formspec.P("closed", "false"), formspec.P("section", "stadium"), formspec.P("edge", "0.2"), formspec.P("rot", ""), formspec.P("gradient", ""), formspec.P("bones", ""), formspec.P("gather", ""), formspec.P("strands", ""), formspec.P("locks", ""), formspec.P("trim", "")}, Doc: "a profile fills keys left out"},
 		{Name: "panel", Params: []formspec.Param{formspec.P("pos", "[0,0,0]"), formspec.PReq("outline"), formspec.PReq("thickness"), formspec.P("wrap", ""), formspec.P("aspect", "1"), formspec.P("conform", ""), formspec.P("roll", "0"), formspec.P("trim", ""), formspec.P("rot", "")}},
 	}
 	sculptFormat = &formspec.Format{

@@ -158,11 +158,43 @@ type gameFormat struct {
 
 const gameTypes = "Types: s string, b bool, i integer, n number, [t] list, {name:t} mapping. ! required."
 
+// skyKindKeys are the colour and image keys of an environment sky each kind reads, in the order kiln spec scene lists them; sceneformat refuses them on the other kinds, except that physical accepts top and ignores it.
+var skyKindKeys = []struct {
+	Kind string
+	Keys []string
+}{
+	{"color", []string{"color"}},
+	{"gradient", []string{"zenith", "horizon", "ground"}},
+	{"hdr", []string{"hdr"}},
+	{"procedural", []string{"top", "horizon", "ground"}},
+	{"physical", nil},
+}
+
+// skyNote is the line of kiln spec scene that says which sky keys each kind reads.
+func skyNote() string {
+	var b strings.Builder
+	b.WriteString("Sky keys by kind:")
+	for i, k := range skyKindKeys {
+		if i > 0 {
+			b.WriteByte(';')
+		}
+		b.WriteString(" " + k.Kind)
+		if len(k.Keys) == 0 {
+			b.WriteString(" none")
+		}
+		for _, key := range k.Keys {
+			b.WriteString(" " + key)
+		}
+	}
+	b.WriteString(". horizonCurve shapes procedural skies, sunDiskScale procedural and physical ones, rotation every kind but color.")
+	return b.String()
+}
+
 var gameFormats = map[string]gameFormat{
 	"scene": {
 		root:  "Scene",
 		title: "kiln scene: *.scene.yaml, NSGo Game scenes (version 4) of objects, cameras, lights, materials and models; check with kiln check <file>, render with kiln render <file>",
-		notes: []string{"Axes: +Y up, +Z toward the default camera. Lengths m, rot* and angles rad unless named *Deg. " + gameTypes + " Full descriptions: kiln schema scene."},
+		notes: []string{"Axes: +Y up, +Z toward the default camera. Lengths m, rot* and angles rad unless named *Deg. " + gameTypes + " Full descriptions: kiln schema scene.", skyNote()},
 		schema: func() (*jsonschema.Schema, error) {
 			return sceneformat.SceneSchema(nil)
 		},
