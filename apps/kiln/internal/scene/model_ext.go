@@ -1,0 +1,73 @@
+package scene
+
+import (
+	"fmt"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// handledModelExtensions are the glTF extensions NSGo Game's loader reads, decodes or converts, so a model using them loses nothing Kiln renders or exports. Lights from KHR_lights_punctual are reported by checkModelObject instead, since they depend on modelLights.
+var handledModelExtensions = map[string]bool{
+	"KHR_materials_unlit":                  true,
+	"KHR_materials_emissive_strength":      true,
+	"KHR_materials_clearcoat":              true,
+	"KHR_materials_transmission":           true,
+	"KHR_materials_ior":                    true,
+	"KHR_materials_variants":               true,
+	"KHR_texture_basisu":                   true,
+	"KHR_texture_transform":                true,
+	"KHR_mesh_quantization":                true,
+	"KHR_draco_mesh_compression":           true,
+	"EXT_meshopt_compression":              true,
+	"KHR_meshopt_compression":              true,
+	"KHR_lights_punctual":                  true,
+	gltf.ExtMOZLightmap:                    true,
+	gltf.ExtLightmap:                       true,
+	gltf.ExtVRMCSpringBone:                 true,
+	gltf.ExtVRMCSpringBoneExtendedCollider: true,
+	gltf.ExtMaterialsPBRSpecularGlossiness: true,
+}
+
+// UnhandledModelExtensions returns the extensions doc declares in extensionsUsed that NSGo Game ignores, in the order the file lists them. Their data, such as KHR_materials_specular's specular colour, neither renders nor survives kiln mesh or kiln export.
+func UnhandledModelExtensions(doc *gltf.Document) []string {
+	if doc == nil {
+		return nil
+	}
+	var out []string
+	for _, ext := range doc.ExtensionsUsed {
+		if !handledModelExtensions[ext] {
+			out = append(out, ext)
+		}
+	}
+	return out
+}
+
+// checkModelExtensions warns about the glTF extensions o's model uses that Kiln drops, since a generated model's look can depend on them (a specular colour factor of 2, say) while nothing else would say they were lost.
+func (s *Scene) checkModelExtensions(o *sceneformat.ObjectDoc) (diag.Diagnostic, bool) {
+	doc, err := s.Assets.Model(o.Model)
+	if err != nil {
+		return diag.Diagnostic{}, false
+	}
+	exts := UnhandledModelExtensions(doc)
+	if len(exts) == 0 {
+		return diag.Diagnostic{}, false
+	}
+	noun, fix := "extension", "bake what the extension adds into the base colour, metallic-roughness and normal textures, or re-export the model without it"
+	if len(exts) > 1 {
+		noun, fix = "extensions", "bake what the extensions add into the base colour, metallic-roughness and normal textures, or re-export the model without them"
+	}
+	d := diag.Diagnostic{
+		Severity: diag.Warning,
+		Code:     diag.CodeModelDroppedContent,
+		Stage:    diag.StageBuild,
+		File:     s.Path,
+		Object:   o.ID,
+		Message:  fmt.Sprintf("model %q uses the glTF %s %s, which Kiln ignores when it renders the model and drops when it writes it", o.Model, noun, joinEnglish(exts)),
+		Fix:      fix,
+	}
+	d.Field, d.Line, d.Column = s.Locate(o.ID, "model")
+	return d, true
+}

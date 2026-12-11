@@ -29,6 +29,9 @@ func (s *Scene) checkModels() []diag.Diagnostic {
 		if d, ok := s.checkModelConverted(o); ok {
 			ds = append(ds, d)
 		}
+		if d, ok := s.checkModelExtensions(o); ok {
+			ds = append(ds, d)
+		}
 	})
 	return ds
 }
