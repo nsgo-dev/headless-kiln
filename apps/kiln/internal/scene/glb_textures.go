@@ -294,7 +294,7 @@ func CompactGLBTextures(glb []byte, opts TextureCompactOptions) (out []byte, cha
 	return packGLB(jb, nb), changes, skips, nil
 }
 
-// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other.
+// glbImageRoles maps each image index to how the materials sample it through their textures: one of the core material slots when every use agrees, else other. KHR_materials_clearcoat's normal map counts as a normal map, since clearcoat is among the extensions Kiln keeps.
 func glbImageRoles(doc map[string]json.RawMessage, n int) []string {
 	roles := make([]string, n)
 	var textures []struct {
@@ -309,10 +309,14 @@ func glbImageRoles(doc map[string]json.RawMessage, n int) []string {
 			BaseColor         *ref `json:"baseColorTexture"`
 			MetallicRoughness *ref `json:"metallicRoughnessTexture"`
 		} `json:"pbrMetallicRoughness"`
-		Normal     *ref            `json:"normalTexture"`
-		Occlusion  *ref            `json:"occlusionTexture"`
-		Emissive   *ref            `json:"emissiveTexture"`
-		Extensions json.RawMessage `json:"extensions"`
+		Normal     *ref `json:"normalTexture"`
+		Occlusion  *ref `json:"occlusionTexture"`
+		Emissive   *ref `json:"emissiveTexture"`
+		Extensions struct {
+			Clearcoat *struct {
+				Normal *ref `json:"clearcoatNormalTexture"`
+			} `json:"KHR_materials_clearcoat"`
+		} `json:"extensions"`
 	}
 	_ = json.Unmarshal(doc["materials"], &materials)
 	mark := func(r *ref, role string) {
@@ -338,6 +342,9 @@ func glbImageRoles(doc map[string]json.RawMessage, n int) []string {
 		mark(m.Normal, "normal")
 		mark(m.Occlusion, "occlusion")
 		mark(m.Emissive, "emissive")
+		if m.Extensions.Clearcoat != nil {
+			mark(m.Extensions.Clearcoat.Normal, "normal")
+		}
 	}
 	for i := range roles {
 		if roles[i] == "" {
