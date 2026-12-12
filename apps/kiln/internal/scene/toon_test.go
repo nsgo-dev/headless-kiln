@@ -288,7 +288,7 @@ func TestToonSubPartKeepsSkinAndTurnsNormals(t *testing.T) {
 	}
 	turned := make([]math3d.Vec3, 4)
 	turned[3] = math3d.Vec3{X: 1}
-	sub, ok := toonSubPart(&p, []int{0, 1}, 1, turned, true)
+	sub, ok := toonSubPart(&p, []int{0, 1}, 1, turned, true, nil)
 	if !ok {
 		t.Fatal("no part for triangle 1")
 	}
@@ -304,7 +304,7 @@ func TestToonSubPartKeepsSkinAndTurnsNormals(t *testing.T) {
 	if sub.Material.Roughness != 0.4 {
 		t.Error("material not kept")
 	}
-	if _, ok := toonSubPart(&p, []int{0, 0}, 1, nil, false); ok {
+	if _, ok := toonSubPart(&p, []int{0, 0}, 1, nil, false, nil); ok {
 		t.Error("made a part with no triangles")
 	}
 }

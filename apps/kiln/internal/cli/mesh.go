@@ -175,6 +175,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		toonFace      float64
 		toonRing      float64
 		toonLines     float64
+		toonFlat      float64
 		toonDebug     bool
 		asJSON        bool
 	)
@@ -211,10 +212,11 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	textures.define(fs)
 	fs.Var(&addShapes, "add-shape", "add a morph target `name=file` (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb output")
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
-	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; hair is opaque, and the face draws without its normal map; needs a .glb output; the decimation and -lods treat the parts as one surface, so -target-tris counts the whole model and -protect weights it as before")
+	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; the look carries a shade ramp, a rim colour and, on the face and hair, an outline width mask in the vertex colours' alpha, thicker under the chin, thinner at hair tips and none on lashes; the parts draw flat colours (-toon-flat) without metal-roughness or normal maps, which the .glb leaves out; hair is opaque; needs a .glb output; the decimation and -lods treat the parts as one surface, so -target-tris counts the whole model and -protect weights it as before")
 	fs.Float64Var(&toonFace, "toon-face", 0.85, "with -toon, the `share` (0-1) by which the face's normals turn toward an ellipsoid around the head, so bands cross the face as they cross a ball, without nose and cheek shadows, and the outline does not trace the nose and lips; the lips' groove, which no longer shades, is inked into the face's base colour by the same share")
 	fs.Float64Var(&toonRing, "toon-ring", 0.6, "with -toon, the `strength` (0-1) of the angel ring painted into the hair's base colour: a band of sheen around the crown, broken by the strands")
 	fs.Float64Var(&toonLines, "toon-lines", 0, "with -toon, the `strength` (0-1) of ink painted into the clothes' base colour along folds and hems")
+	fs.Float64Var(&toonFlat, "toon-flat", 1, "with -toon, the `share` (0-1) by which the base colour moves to flat cel colours: cloth snaps to a palette of its own colours, so trims, stripes and printed bands keep theirs while painted shading goes flat; skin, the face and hair take one colour each, and what lies far from it, painted eyes, blush or a hairpin, stays")
 	fs.BoolVar(&toonDebug, "toon-debug", false, "with -toon, paint each part a flat colour instead of its texture (face red, skin orange, hair green, cloth blue) to check the split")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -366,7 +368,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := checkToonFlags(fs, toon, format, toonFace, toonRing, toonLines, repair, subdivide, mirrorAxis, unwrapUV); err != nil {
+		if err := checkToonFlags(fs, toon, format, toonFace, toonRing, toonLines, toonFlat, repair, subdivide, mirrorAxis, unwrapUV); err != nil {
 			return err
 		}
 		decimating := decimate != 0 || targetTris != 0 || len(lodTargets) > 0
@@ -656,7 +658,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return true, a.finish(asJSON, &doc, &doc.result)
 		}
 		if toon {
-			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Debug: toonDebug})
+			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), Debug: toonDebug})
 			if terr != nil {
 				if done, ferr := refuse(terr); done {
 					return ferr
@@ -940,11 +942,11 @@ func uvSizeDiagnostic(err error, file string) (diag.Diagnostic, bool) {
 }
 
 // checkToonFlags refuses the -toon flags outside their range, without -toon, or with an output or a modifier -toon cannot work with: the parts it makes are materials of a .glb, and -repair, -subdivide, -mirror and -unwrap-uv, which run in the same pass, would fill holes at the parts' borders, split or move the UVs its paint follows, or mirror one side's paint onto the other.
-func checkToonFlags(fs *flag.FlagSet, toon bool, format string, face, ring, lines float64, repair bool, subdivide int, mirror string, unwrap bool) error {
+func checkToonFlags(fs *flag.FlagSet, toon bool, format string, face, ring, lines, flat float64, repair bool, subdivide int, mirror string, unwrap bool) error {
 	for _, f := range []struct {
 		name string
 		v    float64
-	}{{"-toon-face", face}, {"-toon-ring", ring}, {"-toon-lines", lines}} {
+	}{{"-toon-face", face}, {"-toon-ring", ring}, {"-toon-lines", lines}, {"-toon-flat", flat}} {
 		if math.IsNaN(f.v) || f.v < 0 || f.v > 1 {
 			return usagef("%s must be between 0 and 1, got %v", f.name, f.v)
 		}
