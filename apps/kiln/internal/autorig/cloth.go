@@ -106,9 +106,9 @@ func smoothstep(e0, e1, x float64) float64 {
 }
 
 // clothing finds the skirt and, when asked for chains, the hair, and fits the chains asked for. The skirt is the solid below the spine and above the knees, off the arms, outside the core of the body without its arms (opened by a ball of about 2% of its height, which keeps the torso and legs and drops thin sheets), in parts that hang at least 5% of the body's height; the hair is the head's solid outside the skull's core (the head opened by half the skull's depth), the parts of it hanging off the skull.
-func (f *fitter) clothing(region []int8, kinds []string, m Mesh, skin []bool) *clothing {
+func (f *fitter) clothing(region []int8, m Mesh, o Options) *clothing {
 	g := f.g
-	c := &clothing{class: make([]int8, len(f.body)), skin: skin}
+	c := &clothing{class: make([]int8, len(f.body)), skin: o.Skin}
 	// The core of the body without its arms, so cloth a hand rests on is not taken into the core through the hand.
 	trunk := make([]bool, len(f.body))
 	for v, on := range f.body {
@@ -204,11 +204,11 @@ func (f *fitter) clothing(region []int8, kinds []string, m Mesh, skin []bool) *c
 			}
 		}
 	}
-	if n > 0 && slices.Contains(kinds, ChainSkirt) {
-		c.fitSkirtChains(f)
+	if n > 0 && slices.Contains(o.Chains, ChainSkirt) {
+		c.fitSkirtChains(f, o.CompactSkirt)
 	}
-	if slices.Contains(kinds, ChainHair) {
-		c.fitHair(f, region, m)
+	if slices.Contains(o.Chains, ChainHair) {
+		c.fitHair(f, region, m, o.CompactHair)
 	}
 	return c
 }
@@ -301,10 +301,13 @@ func (f *fitter) sectorPoint(class []int8, kind int8, axis [2]float64, a, half, 
 	return scale(sum, 1/float64(n)), true
 }
 
-// fitSkirtChains fits a chain to each eighth of the skirt that has cloth: root at the skirt's top, middle and tip through the middle of the cloth halfway down and at the hem.
-func (c *clothing) fitSkirtChains(f *fitter) {
+// fitSkirtChains fits a chain to each selected eighth of the skirt that has cloth: root at the skirt's top, middle and tip through the middle of the cloth halfway down and at the hem.
+func (c *clothing) fitSkirtChains(f *fitter, compact bool) {
 	half := math.Pi / 8
 	for i, a := range skirtAngles {
+		if compact && i%2 == 0 {
+			continue
+		}
 		hem := c.hemAt(a)
 		if !(hem < c.top-2*f.g.h) {
 			continue
@@ -338,7 +341,7 @@ const (
 const lockReach = 3
 
 // fitHair marks the hair, what of the head stands out of the skull's core but skin (Options.Skin), and fits a chain to each eighth of it round the head whose hair hangs below the head's pivot (see hairHang), root halfway up the skull, middle and tip through the middle of the hair halfway down and at its ends; but the front, the face's, and the two either side of it, the locks lying against the cheeks, unless the skin marks the face. Once it has a chain, or the hair at the back hangs well below the pivot, it fits one more to the largest lock standing out from the upper half of the head (see lockReach), from its foot to its top, so the hair's locks, sides and back swing apart rather than as one piece; a bald head with no chain gets none, as its ears would pass for a lock.
-func (c *clothing) fitHair(f *fitter, region []int8, m Mesh) {
+func (c *clothing) fitHair(f *fitter, region []int8, m Mesh, compact bool) {
 	g := f.g
 	head := make([]bool, len(f.body))
 	deepest := 0.0
@@ -387,7 +390,7 @@ func (c *clothing) fitHair(f *fitter, region []int8, m Mesh) {
 	}
 	for i, a := range hairAngles {
 		lowY := lows[i]
-		if i == 0 || (!c.face && (i == 1 || i == 7)) || counts[i] < 20 || !(lowY < pivot[1]-margin) {
+		if i == 0 || ((compact || !c.face) && (i == 1 || i == 7)) || counts[i] < 20 || !(lowY < pivot[1]-margin) {
 			continue
 		}
 		var pts [3][3]float64
@@ -406,7 +409,7 @@ func (c *clothing) fitHair(f *fitter, region []int8, m Mesh) {
 			c.chains = append(c.chains, chainFit{kind: ChainHair, name: fmt.Sprintf("Hair%d", i), angle: a, parent: "Head", pts: pts})
 		}
 	}
-	if long || slices.ContainsFunc(c.chains, func(ch chainFit) bool { return ch.kind == ChainHair }) {
+	if !compact && (long || slices.ContainsFunc(c.chains, func(ch chainFit) bool { return ch.kind == ChainHair })) {
 		c.fitLock(f, skull, rootY, headLen)
 	}
 }

@@ -30,6 +30,10 @@ type Options struct {
 	Landmarks map[string][3]float64
 	// Chains asks a humanoid fit for secondary chains of the ChainKinds named, where the mesh has hair or a skirt hanging loose for them.
 	Chains []string
+	// CompactSkirt fits only the four diagonal skirt sectors.
+	CompactSkirt bool
+	// CompactHair omits the two cheek chains and the extra crown lock.
+	CompactHair bool
 	// Skin marks, by vertex of the mesh, its bare skin, such as the parts kiln mesh -toon names face and skin; nil marks none. The hair chains leave skin to the body, and only with the face marked does a humanoid's hair get chains for the locks either side of it, Hair1 and Hair7: those locks lie against the cheeks, and the face, which stands out of the skull as the hair does, cannot be told from them by its shape alone.
 	Skin []bool
 	// LandmarksOnly stops once the landmarks and bones are placed, leaving Result.Influences and Chains empty, for a caller that needs to know where the body is but not how to skin it.
@@ -273,7 +277,7 @@ func Fit(template string, m Mesh, o Options) (*Result, error) {
 			}
 		}
 		regions := f.regions()
-		fit = fitted{f.lm, f.warnings, regions, f.height(), f.clothing(regions, o.Chains, m, o.Skin), math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
+		fit = fitted{f.lm, f.warnings, regions, f.height(), f.clothing(regions, m, o), math.Min(f.lm["armpit.L"].Pos[1], f.lm["armpit.R"].Pos[1])}
 	}
 	out := &Result{VoxelSize: g.h, Open: open, Warnings: fit.warnings}
 	for _, s := range g.solid {

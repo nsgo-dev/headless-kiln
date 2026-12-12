@@ -816,6 +816,11 @@ func TestRigOutfitSkirtChains(t *testing.T) {
 			t.Fatalf("missing spring motion or skin weights on %+v", ch)
 		}
 	}
+	checkSkirtRun(t, dir, rig, 30)
+}
+
+func checkSkirtRun(t *testing.T, dir, rig string, fps int) {
+	t.Helper()
 	scPath := writeTestFile(t, filepath.Join(dir, "run.scene.yaml"), fmt.Sprintf("version: 4\nname: Run\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        posZ: 4\n        camera: {current: true}\n      - id: hero\n        model: %q\n", filepath.Base(rig)))
 	cut := writeTestFile(t, filepath.Join(dir, "run.cutscene.yaml"), `version: 2
 kind: timeline
@@ -828,13 +833,13 @@ tracks:
     clips:
       - {start: 0s, duration: 667ms, gltfClip: run}
 `)
-	code, out, msg := runCapture(t, "check", scPath, "-anim", cut, "-fps", "30", "-anim-contacts", "-json")
+	code, out, msg := runCapture(t, "check", scPath, "-anim", cut, "-fps", fmt.Sprint(fps), "-anim-contacts", "-json")
 	if code != ExitOK {
 		t.Fatalf("check: %d %s", code, msg)
 	}
 	var checked checkResult
 	decodeOne(t, out, &checked)
-	if c := checked.AnimContacts; c == nil || c.Frames != 20 || len(c.SkinIntersections)+len(c.SkinCollapses) > 0 {
+	if c := checked.AnimContacts; c == nil || c.Frames != fps*2/3 || len(c.SkinIntersections)+len(c.SkinCollapses) > 0 {
 		t.Fatalf("skirt playback: %+v", c)
 	}
 
@@ -910,6 +915,91 @@ tracks:
 		decodeOne(t, out, &checked)
 		if c := checked.AnimContacts; c == nil || c.Frames < 60 || len(c.SkinCollapses)+len(c.SkinIntersections) > 0 {
 			t.Fatalf("jump playback compact=%t: %+v", compact, c)
+		}
+	}
+}
+
+func TestRigCompactSkirt(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join("..", "autorig", "testdata", "clothed.obj")
+	if code, _, _ := runCapture(t, "rig", path, "-compact-hair", "-chains", "skirt"); code != ExitUsage {
+		t.Fatalf("compact hair without hair chains: %d", code)
+	}
+	if code, _, _ := runCapture(t, "rig", path, "-compact-skirt", "-chains", "hair"); code != ExitUsage {
+		t.Fatalf("compact skirt without skirt chains: %d", code)
+	}
+	// Separate the bob from the body so the skin mask leaves the five hair chains intact.
+	sc := loadRestScene(t, path)
+	for _, d := range sc.Built.Drawables {
+		body := d.Parts[0]
+		hair := body
+		body.Material.Name, hair.Material.Name = "skin", "hair"
+		hair.MeshID++
+		hair.MaterialID++
+		indices := body.Mesh.Indices
+		body.Mesh.Indices, hair.Mesh.Indices = nil, nil
+		for tri := range slices.Chunk(indices, 3) {
+			dst := &body
+			// The sculpt uses a 10 cm inner hair shell around the ellipsoid head.
+			p := body.Mesh.Positions[tri[0]]
+			if p.Y > 1.29 && (p.X*p.X+p.Z*p.Z > 0.095*0.095 || p.Y > 1.6) {
+				dst = &hair
+			}
+			dst.Mesh.Indices = append(dst.Mesh.Indices, tri...)
+		}
+		d.Parts[0] = body
+		d.Parts = append(d.Parts, hair)
+	}
+	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err = scene.WriteGLBToon(data, map[string]scene.ToonLook{"skin": {Part: "skin", Toon: scene.ToonBands{Bands: 3}}, "hair": {Part: "hair", Toon: scene.ToonBands{Bands: 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob := filepath.Join(dir, "bob.glb")
+	if err := os.WriteFile(bob, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		source      string
+		extra       []string
+		hair, bones int
+	}{
+		{path, nil, 5, len(autorig.HumanoidBones) + 31},
+		{bob, []string{"-body", "-compact-fingers", "-outfit", "skirt"}, 7, 69},
+		{bob, []string{"-body", "-compact-fingers", "-compact-hair", "-outfit", "skirt"}, 5, 63},
+		{plainToonRigSource(t, dir), []string{"-body", "-compact-fingers", "-outfit", "skirt"}, 0, 48},
+	} {
+		flags := append([]string{"-compact-skirt", "-chains", "hair,skirt"}, tc.extra...)
+		rig, r := rigModel(t, dir, tc.source, flags...)
+		if len(r.Chains) != 4+tc.hair || len(r.Bones) != tc.bones || r.SpringBones == nil {
+			t.Fatalf("got %d chains, %d bones, springs %t", len(r.Chains), len(r.Bones), r.SpringBones != nil)
+		}
+		if tc.bones == 63 {
+			if code, _, msg := runCapture(t, "check", rig, "-max-bones", "64"); code != ExitOK {
+				t.Fatalf("compact budget: %s", msg)
+			}
+		}
+		var helpers []string
+		for _, ch := range r.Chains {
+			if ch.Kind == "skirt" {
+				helpers = append(helpers, ch.Helper)
+			}
+		}
+		if !slices.Equal(helpers, []string{"Skirt1_root", "Skirt3_root", "Skirt5_root", "Skirt7_root"}) {
+			t.Fatalf("skirt helpers: %v", helpers)
+		}
+		if ds := checkInScene(t, rig); len(ds) != 0 {
+			t.Errorf("check: %+v", ds)
+		}
+		code, run := clipOn(t, rig, "run", "-fps", "60")
+		if code != ExitOK || run.Springs == nil || run.Springs.Chains != len(r.Chains) || (tc.source == bob && run.Springs.HairHits != 0) || run.Springs.Swing < .1 || run.Springs.SkirtHits != 0 {
+			t.Fatalf("run %d: %s %+v", code, run.Error, run.Springs)
+		}
+		if tc.bones == 63 {
+			checkSkirtRun(t, dir, rig, 60)
 		}
 	}
 }
