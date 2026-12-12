@@ -146,6 +146,8 @@ type characterRun struct {
 	scene, turnDir string
 	// inputs is the steps file: the inputs each local step last ran from.
 	inputs map[string]string
+	// projected is set once the texture step paints the concept views onto the model, which the toon step then keeps as painted (toonFlatKeep).
+	projected bool
 	// planned is set once a -dry-run step is planned, since the steps after it then cannot know their inputs.
 	planned bool
 }

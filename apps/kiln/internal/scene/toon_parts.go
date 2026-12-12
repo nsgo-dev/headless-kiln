@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
@@ -22,6 +23,9 @@ const (
 )
 
 var toonPartNames = [toonPartCount]string{"cloth", "skin", "face", "hair"}
+
+// IsToonPart reports whether name is one of the parts ToonCharacter makes: cloth, skin, face or hair.
+func IsToonPart(name string) bool { return slices.Contains(toonPartNames[:], name) }
 
 // toonPresets are the looks of the parts. Skin and face shadows are warm, the skin's a pale rose rather than peach, since a generator's albedo is already orange where the skin turns from its light and a peach shadow would deepen it to tan; and the face's darkest band starts past the terminator, so the face is mostly lit and its shadow is a soft blush rather than a grey patch; hair and cloth shadows are cool, as anime colour scripts paint them. Outline colours are filled in from each part's own colour.
 //
@@ -78,6 +82,8 @@ type ToonOptions struct {
 	Lines float32
 	// Flat is the share, 0 to 1, by which the base colour texture moves to flat cel colours: the painted lighting divided out, then a few flat colours per region of each part (flattenToonTextures).
 	Flat float32
+	// FlatKeep names the parts, of cloth, skin, face and hair, whose base colour Flat leaves as painted: a texture projected from concept views carries the design's own highlights and gradients, which delighting would flatten, so a surface that shows them keeps them, while one later steps rebuild from its colours is delit.
+	FlatKeep []string
 	// Debug paints each part a flat colour instead of its texture, to check the split.
 	Debug bool
 }
@@ -153,6 +159,17 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 		return rep, nil, fmt.Errorf("toon: nil scene")
 	}
 	opts.Face, opts.Ring, opts.Lines, opts.Flat = clamp32(opts.Face, 0, 1), clamp32(opts.Ring, 0, 1), clamp32(opts.Lines, 0, 1), clamp32(opts.Flat, 0, 1)
+	var flatShare [toonPartCount]float32
+	for k := range toonPartCount {
+		flatShare[k] = opts.Flat
+	}
+	for _, n := range opts.FlatKeep {
+		k := slices.Index(toonPartNames[:], n)
+		if k < 0 {
+			return rep, nil, fmt.Errorf("toon: unknown part %q to keep painted; the parts are %s", n, strings.Join(toonPartNames[:], ", "))
+		}
+		flatShare[k] = 0
+	}
 
 	srcIdx := map[*scenemodel.Part]int{}
 	var srcs []toonSrc
@@ -277,9 +294,9 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	// Flat cel colours, which the paint below then reads.
 	var flatColors [toonPartCount][]string
 	flattened := map[*scenemodel.Texture]bool{}
-	if opts.Flat > 0 && !opts.Debug {
+	if slices.Max(flatShare[:]) > 0 && !opts.Debug {
 		var flat map[*image.NRGBA]*image.NRGBA
-		flat, flatColors = flattenToonTextures(srcs, tris, opts.Flat)
+		flat, flatColors = flattenToonTextures(srcs, tris, flatShare)
 		for si := range srcs {
 			if f, ok := flat[srcs[si].tex]; ok {
 				srcs[si].tex = f

@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
@@ -48,7 +49,7 @@ func TestFlattenToonImageKeepsStripesAndFlattensShading(t *testing.T) {
 		}
 	}
 	srcs, tris := celQuad(tex, toonCloth)
-	flat, colors := flattenToonTextures(srcs, tris, 1)
+	flat, colors := flattenToonTextures(srcs, tris, flatShares(1))
 	out := flat[tex]
 	if out == nil || len(colors[toonCloth]) < 2 {
 		t.Fatalf("flat %v, cloth colours %v: want a texture and the cloth's own and the stripe's colour", out != nil, colors[toonCloth])
@@ -68,12 +69,12 @@ func TestFlattenToonImageKeepsStripesAndFlattensShading(t *testing.T) {
 		t.Errorf("stripe = %v, want it kept teal", c)
 	}
 	// The result depends only on the inputs.
-	again, _ := flattenToonTextures(srcs, tris, 1)
+	again, _ := flattenToonTextures(srcs, tris, flatShares(1))
 	if !bytes.Equal(again[tex].Pix, out.Pix) {
 		t.Error("a second flatten gave other texels")
 	}
 	// Strength 0 changes nothing.
-	if none, _ := flattenToonTextures(srcs, tris, 0); len(none) != 0 {
+	if none, _ := flattenToonTextures(srcs, tris, flatShares(0)); len(none) != 0 {
 		t.Error("strength 0 flattened")
 	}
 }
@@ -94,7 +95,7 @@ func TestFlattenToonImageDelightsSkinAndKeepsFeatures(t *testing.T) {
 		}
 	}
 	srcs, tris := celQuad(tex, toonSkin)
-	flat, _ := flattenToonTextures(srcs, tris, 1)
+	flat, _ := flattenToonTextures(srcs, tris, flatShares(1))
 	out := flat[tex]
 	if before, after := lumaAt(tex, 4, 50)-lumaAt(tex, 58, 50), lumaAt(out, 4, 50)-lumaAt(out, 58, 50); math.Abs(after) > before/4 {
 		t.Errorf("skin across the painted shadow differs by %.1f, was %.1f: want the shadow divided out", after, before)
@@ -308,5 +309,78 @@ func TestDecimateJoinedKeepsColoursToTheirParts(t *testing.T) {
 	}
 	if c := d.Parts[1].VertexColors; len(c) != len(d.Parts[1].Mesh.Positions) || c[0].W != 0.5 {
 		t.Errorf("the masked part's colours = %d for %d vertices", len(c), len(d.Parts[1].Mesh.Positions))
+	}
+}
+
+// flatShares gives every part the same flatten strength.
+func flatShares(s float32) [toonPartCount]float32 {
+	var out [toonPartCount]float32
+	for k := range out {
+		out[k] = s
+	}
+	return out
+}
+
+func TestFlattenToonImageLeavesKeptPartsPainted(t *testing.T) {
+	const n = 64
+	tex := image.NewNRGBA(image.Rect(0, 0, n, n))
+	for y := range n {
+		for x := range n {
+			// Shaded cloth in the upper half, shaded skin in the lower, each with a gradient the delighting would take out.
+			v := uint8(x)
+			c := color.NRGBA{R: 180 - v, G: 200 - v, B: 240 - v, A: 255}
+			if y >= n/2 {
+				c = color.NRGBA{R: 250 - v, G: 214 - v, B: 196 - v, A: 255}
+			}
+			tex.SetNRGBA(x, y, c)
+		}
+	}
+	// Two triangles over the upper half's texels are cloth, two over the lower half's are skin.
+	p := scenemodel.Part{Mesh: render3d.Mesh{
+		Positions: []math3d.Vec3{{}, {X: 1}, {Y: 0.5}, {X: 1, Y: 0.5}, {Y: 1}, {X: 1, Y: 1}},
+		UVs:       []math3d.Vec2{{}, {X: 1}, {Y: 0.5}, {X: 1, Y: 0.5}, {Y: 1}, {X: 1, Y: 1}},
+	}}
+	d := &scenemodel.Drawable{Parts: []scenemodel.Part{p}}
+	srcs := []toonSrc{{d: d, tex: tex, wpos: p.Mesh.Positions}}
+	tris := []toonTri{
+		{v: [3]uint32{0, 1, 2}, part: toonCloth}, {v: [3]uint32{1, 3, 2}, part: toonCloth},
+		{v: [3]uint32{2, 3, 4}, part: toonSkin}, {v: [3]uint32{3, 5, 4}, part: toonSkin},
+	}
+	all, _ := flattenToonTextures(srcs, tris, flatShares(1))
+	share := flatShares(1)
+	share[toonSkin] = 0
+	kept, colors := flattenToonTextures(srcs, tris, share)
+	if kept[tex] == nil {
+		t.Fatal("no texture with the cloth delit")
+	}
+	if colors[toonSkin] != nil || len(colors[toonCloth]) == 0 {
+		t.Errorf("colours skin %v, cloth %v: want the cloth's alone", colors[toonSkin], colors[toonCloth])
+	}
+	for _, y := range []int{4, 20} {
+		for x := range n {
+			if got, want := kept[tex].NRGBAAt(x, y), all[tex].NRGBAAt(x, y); got != want {
+				t.Fatalf("cloth texel (%d, %d) = %v, want %v as with every part delit", x, y, got, want)
+			}
+		}
+	}
+	for _, y := range []int{44, 60} {
+		for x := range n {
+			if got, want := kept[tex].NRGBAAt(x, y), tex.NRGBAAt(x, y); got != want {
+				t.Fatalf("kept skin texel (%d, %d) = %v, want it as painted, %v", x, y, got, want)
+			}
+		}
+	}
+	if lumaAt(all[tex], 4, 60)-lumaAt(all[tex], 58, 60) > (lumaAt(tex, 4, 60)-lumaAt(tex, 58, 60))/2 {
+		t.Error("the skin's gradient survived delighting every part, so keeping it proves nothing")
+	}
+}
+
+func TestToonCharacterRefusesUnknownFlatKeep(t *testing.T) {
+	b := colorBuilt(render3d.Mesh{Positions: []math3d.Vec3{{}, {X: 1}, {Y: 1}}, Indices: []uint32{0, 1, 2}}, nil)
+	if _, _, err := ToonCharacter(b, ToonOptions{Flat: 1, FlatKeep: []string{"cape"}}); err == nil || !strings.Contains(err.Error(), `"cape"`) {
+		t.Errorf("err = %v, want the unknown part named", err)
+	}
+	if !IsToonPart("hair") || IsToonPart("cape") {
+		t.Error("IsToonPart does not know the parts")
 	}
 }
