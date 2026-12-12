@@ -147,8 +147,15 @@ func fitFaceKit(b *scenemodel.Built, concept image.Image, blush bool) (*faceFit,
 	if hairIdx >= 0 {
 		cf.TintBrows(partColor(r, hairIdx))
 	}
-	// The face alone, wherever the hair hides it, for the head's depth.
-	only := &faceMesh{parts: []drawablePart{m.parts[faceIdx]}, world: [][][3]float64{m.world[faceIdx]}, normals: [][][3]float64{m.normals[faceIdx]}}
+	// The face alone, wherever the hair hides it, for the head's depth: with the toon look, every part that draws the face's, as a face texture splits the face's front from the rest of it.
+	only := &faceMesh{}
+	looks := partToonLooks(b, nil)
+	lookOf := func(dp drawablePart) string { return looks[dp.d.Parts[dp.pi].MaterialID].look.Part }
+	for k := range m.parts {
+		if k == faceIdx || lookOf(m.parts[k]) != "" && lookOf(m.parts[k]) == lookOf(m.parts[faceIdx]) {
+			only.parts, only.world, only.normals = append(only.parts, m.parts[k]), append(only.world, m.world[k]), append(only.normals, m.normals[k])
+		}
+	}
 	rf := newFaceRaster(r.x0, r.y0, px, w, h)
 	rf.draw(only, hf.neck-rasterBelow*hgt, top, false)
 	rep := &FacePartsReport{}

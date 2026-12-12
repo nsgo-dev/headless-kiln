@@ -40,6 +40,7 @@ type projectResult struct {
 	BaseColor string `json:"basecolor,omitempty"`
 	Coverage  string `json:"coverage,omitempty"`
 	PartsFile string `json:"partsMap,omitempty"`
+	FaceFile  string `json:"faceBasecolor,omitempty"`
 	scene.ProjectResult
 }
 
@@ -98,6 +99,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		parts     bool
 		match     bool
 		faceDens  float64
+		faceTex   bool
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output textured .glb `file` (default out/<model name>-projected.glb); the base colour and coverage maps are written beside it as <name>-basecolor.png and <name>-coverage.png")
@@ -118,6 +120,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&match, "match", true, "with -fill texture, move each colour region of the generator's texture towards the views' colours where they paint it, so the two meet without patches; -match=false keeps it")
 	fs.BoolVar(&parts, "parts", false, "split a character into hair, skin, face, eyes and cloth parts with a material each, paint each part only from the pixels of a view that show that part, fitted on their own, mend hair and skin colour painted across the hair line, and write <name>-parts.png")
 	fs.Float64Var(&faceDens, "face-density", 1, "texel density `F` of the face and eyes over the rest of the atlas (0.25..8), unwrapping the model; needs -parts")
+	fs.BoolVar(&faceTex, "face-texture", false, "paint the face into a texture of its own at twice the views' pixel density, written as <name>-face-basecolor.png, so the eyes, lashes, brows and mouth keep every pixel of the concept; the face is the face and eyes parts with -parts, else the front of the head; excludes -face-density")
 	fs.BoolVar(&mirror, "mirror", false, "the subject is mirror-symmetric across x = 0: a right or left view also paints the other side, flipped, when that side has no view of its own")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -138,7 +141,7 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-size must be a power of two kiln bakemaps accepts, got %d", size)
 		}
 		opts := scene.ProjectOptions{Size: size, UV: scene.ProjectUV(uv), Register: scene.ProjectRegister(register), MaxScale: maxScale, MaxRotate: maxRotate, Sharpness: sharp, MaxAngle: maxAngle, Feather: feather, Posterize: posterize, Flatten: float64(flatten), Fill: scene.ProjectFill(fill),
-			FillWeight: fillW, Delight: float64(delight), Parts: parts, FaceDensity: faceDens, KeepFill: !match}
+			FillWeight: fillW, Delight: float64(delight), Parts: parts, FaceDensity: faceDens, FaceTexture: faceTex, KeepFill: !match}
 		switch opts.UV {
 		case scene.ProjectUVAuto, scene.ProjectUVKeep, scene.ProjectUVUnwrap:
 		default:
@@ -152,6 +155,9 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if faceDens != 1 && !parts {
 			return usagef("-face-density needs -parts, which finds the face")
+		}
+		if faceTex && faceDens != 1 {
+			return usagef("-face-texture gives the face a density of its own, so it excludes -face-density")
 		}
 		if faceDens != 1 && opts.UV == scene.ProjectUVKeep {
 			return usagef("-face-density unwraps the model, so it excludes -uv keep")
@@ -314,6 +320,12 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err := writePNGFile(doc.Coverage, pres.Coverage); err != nil {
 			return err
 		}
+		if pres.FaceColor != nil {
+			doc.FaceFile = base + "-face-basecolor.png"
+			if err := writePNGFile(doc.FaceFile, pres.FaceColor); err != nil {
+				return err
+			}
+		}
 		if pres.PartsMap != nil {
 			doc.PartsFile = base + "-parts.png"
 			if err := writePNGFile(doc.PartsFile, pres.PartsMap); err != nil {
@@ -334,6 +346,9 @@ func defineProject(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if d := pres.Delight; d != nil {
 				fmt.Fprintf(a.stdout, "delight: light from %.2f,%.2f,%.2f, swing %.3g, occlusion %.3g, explains %.0f%% over %d regions\n", d.Light[0], d.Light[1], d.Light[2], d.Directional, d.Occlusion, d.Explained*100, d.Regions)
+			}
+			if pres.FaceColor != nil {
+				fmt.Fprintf(a.stdout, "face: %s, %dx%d, %.2f texels per view pixel\n", doc.FaceFile, pres.FaceSize, pres.FaceSize, pres.FaceTexelsPerPixel)
 			}
 			if len(pres.Palette) > 0 {
 				fmt.Fprintf(a.stdout, "palette: %s\n", strings.Join(pres.Palette, " "))
