@@ -115,10 +115,10 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 			a.keys = []actionKey{
 				{t: 0, elbow: restElbow, oelbow: restElbow},
 				{t: 0.12, flex: 30, abd: 15, elbow: 30, oelbow: 15, yaw: -6 * s, lean: 3, drop: 0.015, hand: 0.2, flow: true},
-				{t: 0.34, flex: 128, abd: 28, elbow: 75, wrist: -15, oflex: 25, oabd: 18, oelbow: 45, yaw: 16 * s, hipsYaw: 6 * s, lean: -9, drop: 0.03, shift: -0.035, headPitch: 6, hand: 0.5, ohand: -0.2, lookPitch: -2},
-				{t: 0.44, flex: 134, abd: 30, elbow: 82, wrist: -20, oflex: 28, oabd: 18, oelbow: 50, yaw: 18 * s, hipsYaw: 7 * s, lean: -11, drop: 0.035, shift: -0.04, headPitch: 7, hand: 0.5, ohand: -0.2, lookPitch: -2},
-				{t: 0.53, flex: 48, abd: 10, elbow: 8, wrist: 12, oflex: -18, oabd: 16, oelbow: 30, yaw: -12 * s, hipsYaw: -6 * s, lean: 20, drop: 0.09, shift: 0.07, headPitch: -6, hand: 0.5, ohand: -0.3, jaw: 8, blink: 0.35, lookPitch: 6, easeIn: true},
-				{t: 0.61, flex: 30, abd: 8, elbow: 14, wrist: 18, oflex: -22, oabd: 16, oelbow: 32, yaw: -15 * s, hipsYaw: -8 * s, lean: 25, drop: 0.105, shift: 0.075, headPitch: -8, hand: 0.5, ohand: -0.3, jaw: 9, blink: 0.2, lookPitch: 7, flow: true},
+				{t: 0.34, flex: 116, abd: 28, elbow: 75, wrist: -15, oflex: 25, oabd: 18, oelbow: 45, yaw: 16 * s, hipsYaw: 6 * s, lean: -9, drop: 0.03, shift: -0.035, headPitch: 6, hand: 0.5, ohand: -0.2, lookPitch: -2},
+				{t: 0.44, flex: 120, abd: 30, elbow: 82, wrist: -20, oflex: 28, oabd: 18, oelbow: 50, yaw: 18 * s, hipsYaw: 7 * s, lean: -11, drop: 0.035, shift: -0.04, headPitch: 7, hand: 0.5, ohand: -0.2, lookPitch: -2},
+				{t: 0.53, flex: 48, abd: 10, elbow: 8, wrist: 12, oflex: -18, oabd: 16, oelbow: 30, yaw: -12 * s, hipsYaw: -6 * s, lean: 20, drop: 0.09, shift: 0.07, headPitch: -6, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.35, lookPitch: 6, easeIn: true},
+				{t: 0.61, flex: 30, abd: 8, elbow: 14, wrist: 18, oflex: -22, oabd: 16, oelbow: 32, yaw: -15 * s, hipsYaw: -8 * s, lean: 25, drop: 0.105, shift: 0.075, headPitch: -8, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.2, lookPitch: 7, flow: true},
 				{t: 0.72, flex: 38, abd: 9, elbow: 18, wrist: 8, oflex: -14, oabd: 14, oelbow: 28, yaw: -12 * s, hipsYaw: -6 * s, lean: 20, drop: 0.09, shift: 0.07, headPitch: -5, hand: 0.45, ohand: -0.15, jaw: 3, lookPitch: 5, flow: true},
 				{t: 1, elbow: restElbow, oelbow: restElbow},
 			}
@@ -129,8 +129,8 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 				{t: 0.1, flex: 8, sweep: -6, elbow: 14, oelbow: 12, yaw: -5 * s, lean: 2, drop: 0.012, shift: 0.008, hand: 0.15, flow: true},
 				{t: 0.32, flex: 85, sweep: 85, elbow: 60, wrist: -20, oflex: 30, oabd: 10, oelbow: 60, yaw: 30 * s, hipsYaw: 10 * s, lean: -6, drop: 0.03, shift: -0.04, headYaw: -6 * s, hand: 0.5, ohand: 0.25, lookYaw: -4 * s},
 				{t: 0.40, flex: 90, sweep: 97, elbow: 70, wrist: -25, oflex: 30, oabd: 10, oelbow: 62, yaw: 35 * s, hipsYaw: 11 * s, lean: -7, drop: 0.032, shift: -0.042, headYaw: -7 * s, hand: 0.5, ohand: 0.25, lookYaw: -5 * s},
-				{t: 0.52, flex: 75, sweep: -5, elbow: 10, wrist: 15, oflex: -30, oabd: 15, oelbow: 30, yaw: -34 * s, hipsYaw: -12 * s, lean: 16, drop: 0.08, shift: 0.07, headYaw: 8 * s, hand: 0.5, ohand: -0.3, jaw: 8, lookYaw: 4 * s, easeIn: true},
-				{t: 0.60, flex: 64, sweep: -40, elbow: 20, wrist: 22, oflex: -28, oabd: 16, oelbow: 30, yaw: -44 * s, hipsYaw: -16 * s, lean: 20, drop: 0.1, shift: 0.075, headYaw: 10 * s, hand: 0.5, ohand: -0.3, jaw: 8, blink: 0.25, lookYaw: 5 * s, flow: true},
+				{t: 0.52, flex: 75, sweep: -5, elbow: 10, wrist: 15, oflex: -30, oabd: 15, oelbow: 30, yaw: -34 * s, hipsYaw: -12 * s, lean: 16, drop: 0.08, shift: 0.07, headYaw: 8 * s, hand: 0.5, ohand: -0.3, jaw: 5, lookYaw: 4 * s, easeIn: true},
+				{t: 0.60, flex: 64, sweep: -40, elbow: 20, wrist: 22, oflex: -28, oabd: 16, oelbow: 30, yaw: -44 * s, hipsYaw: -16 * s, lean: 20, drop: 0.1, shift: 0.075, headYaw: 10 * s, hand: 0.5, ohand: -0.3, jaw: 5, blink: 0.25, lookYaw: 5 * s, flow: true},
 				{t: 0.72, flex: 58, sweep: -32, elbow: 24, wrist: 10, oflex: -20, oabd: 14, oelbow: 28, yaw: -38 * s, hipsYaw: -13 * s, lean: 16, drop: 0.085, shift: 0.068, headYaw: 7 * s, hand: 0.4, ohand: -0.15, jaw: 2, lookYaw: 3 * s, flow: true},
 				{t: 1, elbow: restElbow, oelbow: restElbow},
 			}
@@ -144,9 +144,9 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 		a.both = true
 		a.keys = []actionKey{
 			{t: 0, elbow: restElbow},
-			{t: 0.08, flex: 22, abd: 16, elbow: 32, wrist: 12, yaw: 7, hipsYaw: 3, lean: -15, drop: 0.035, shift: -0.05, headPitch: 6, hand: -0.3, jaw: 10, blink: 1, easeIn: true},
-			{t: 0.2, flex: 30, abd: 22, elbow: 46, wrist: 20, yaw: 11, hipsYaw: 4, lean: -21, drop: 0.06, shift: -0.07, headPitch: 9, hand: -0.4, jaw: 14, blink: 1, flow: true},
-			{t: 0.45, flex: 12, abd: 12, elbow: 26, wrist: 8, yaw: 4, hipsYaw: 2, lean: -7, drop: 0.035, shift: -0.035, headPitch: 3, hand: 0.1, jaw: 4, blink: 0.2, lookPitch: -3, flow: true},
+			{t: 0.08, flex: 22, abd: 16, elbow: 32, wrist: 12, yaw: 7, hipsYaw: 3, lean: -15, drop: 0.035, shift: -0.05, headPitch: 6, hand: -0.3, jaw: 5, blink: 1, easeIn: true},
+			{t: 0.2, flex: 30, abd: 22, elbow: 46, wrist: 20, yaw: 11, hipsYaw: 4, lean: -21, drop: 0.06, shift: -0.07, headPitch: 9, hand: -0.4, jaw: 6, blink: 1, flow: true},
+			{t: 0.45, flex: 12, abd: 12, elbow: 26, wrist: 8, yaw: 4, hipsYaw: 2, lean: -7, drop: 0.035, shift: -0.035, headPitch: 3, hand: 0.1, jaw: 2, blink: 0.2, lookPitch: -3, flow: true},
 			{t: 1, elbow: restElbow},
 		}
 		a.duration = o.Duration
@@ -161,8 +161,8 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 			{t: 0.10, flex: -6, abd: 8, elbow: 20, lean: -2, drop: 0.015, hand: 0.15, flow: true},
 			{t: 0.27, flex: -22, abd: 16, elbow: 68, wrist: 25, lean: -6, drop: 0.06, shift: -0.025, headPitch: -4, hand: 0.55, lookPitch: 2},
 			{t: 0.38, flex: -25, abd: 17, elbow: 74, wrist: 28, lean: -7, drop: 0.065, shift: -0.03, headPitch: -5, hand: 0.5, lookPitch: 2},
-			{t: 0.47, flex: 92, abd: 12, elbow: 10, wrist: -18, lean: 10, drop: 0.02, shift: 0.05, headPitch: 5, hand: -0.45, jaw: 9, lookPitch: 5, easeIn: true},
-			{t: 0.55, flex: 104, abd: 14, elbow: 6, wrist: -24, lean: 13, drop: 0.015, shift: 0.06, headPitch: 7, hand: -0.45, jaw: 7, lookPitch: 6, flow: true},
+			{t: 0.47, flex: 92, abd: 12, elbow: 10, wrist: -18, lean: 10, drop: 0.02, shift: 0.05, headPitch: 5, hand: -0.45, jaw: 5, lookPitch: 5, easeIn: true},
+			{t: 0.55, flex: 104, abd: 14, elbow: 6, wrist: -24, lean: 13, drop: 0.015, shift: 0.06, headPitch: 7, hand: -0.45, jaw: 4, lookPitch: 6, flow: true},
 			{t: 0.80, flex: 90, abd: 12, elbow: 12, wrist: -14, lean: 8, drop: 0.02, shift: 0.045, headPitch: 4, hand: -0.4, jaw: 2, lookPitch: 4},
 			{t: 1, elbow: restElbow},
 		}
@@ -283,10 +283,10 @@ func (a *action) quantize(fps float64) float64 {
 	a.keys = []actionKey{
 		{t: 0, elbow: restElbow},
 		{t: a.crouchEnd, flex: -45, elbow: 25, wrist: 20, lean: 28, hand: 0.5, jaw: 4, lookPitch: 6},
-		{t: a.takeoff, flex: 120, abd: 12, elbow: 20, wrist: -10, lean: 4, hand: 0.1, jaw: 8, lookPitch: 2, easeIn: true},
+		{t: a.takeoff, flex: 120, abd: 12, elbow: 20, wrist: -10, lean: 4, hand: 0.1, jaw: 5, lookPitch: 2, easeIn: true},
 		{t: top, flex: 100, abd: 25, elbow: 20, wrist: -15, hand: -0.4, jaw: 3, lookPitch: -4},
 		{t: a.land, flex: 40, abd: 20, elbow: 30, wrist: 5, lean: 10, hand: -0.3, lookPitch: -6},
-		{t: a.absorbEnd, flex: 25, abd: 10, elbow: 35, wrist: 12, lean: 24, hand: -0.1, blink: 0.6, jaw: 6, lookPitch: 4},
+		{t: a.absorbEnd, flex: 25, abd: 10, elbow: 35, wrist: 12, lean: 24, hand: -0.1, blink: 0.6, jaw: 4, lookPitch: 4},
 		{t: settle, flex: 8, abd: 6, elbow: 22, wrist: 6, lean: 12, headPitch: -3, flow: true},
 		{t: a.duration, elbow: restElbow},
 	}
