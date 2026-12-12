@@ -39,8 +39,30 @@ type animContactsInfo struct {
 	Slides        []animSlide     `json:"slides"`
 	Pops          []animPop       `json:"pops"`
 	// SkinCollapses and SkinIntersections are the skin-collapse and skin-self-intersect findings.
-	SkinCollapses     []animSkinCollapse  `json:"skinCollapses"`
-	SkinIntersections []animSkinIntersect `json:"skinIntersections"`
+	SkinCollapses      []animSkinCollapse   `json:"skinCollapses"`
+	SkinIntersections  []animSkinIntersect  `json:"skinIntersections"`
+	ClothIntersections []animClothIntersect `json:"clothIntersections,omitempty"`
+}
+
+// animClothIntersect counts strict crossings between nonadjacent cloth triangles. Point is a world-space witness on the first peak frame.
+type animClothIntersect struct {
+	Object   string    `json:"object"`
+	Frames   [][2]int  `json:"frames"`
+	MaxPairs int       `json:"maxPairs"`
+	MaxFrame int       `json:"maxFrame"`
+	Point    scene.Vec `json:"point"`
+	frames   []int
+}
+
+func (h *animClothIntersect) measure(m scene.WorldMesh, frame int) {
+	pairs, point := toPolyMesh(m).SelfIntersections()
+	if pairs == 0 {
+		return
+	}
+	h.frames = append(h.frames, frame)
+	if pairs > h.MaxPairs {
+		h.MaxPairs, h.MaxFrame, h.Point = pairs, frame, v6(point)
+	}
 }
 
 // animIntersect is a pair of objects whose meshes overlap in some frames though they do not at rest: the frames, and the deepest vertex of either inside the other, with its frame and where it is.
@@ -154,6 +176,7 @@ type animPlant struct {
 //   - anim-slide: a vertex planted on the ground drifts along it before it lifts, as a foot that slides.
 //   - anim-pop: an object moves or turns between two frames by far more than over the frames around them.
 //   - skin-collapse: the skin around a joint shrinks under 40% of its rest cross-section, as linear blend skinning pinches a joint twisted far about its length.
+//   - cloth-self-intersect: nonadjacent triangles of a cloth3d grid cross in a simulated pose.
 //   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
@@ -210,6 +233,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 		index[id] = i
 	}
 	skins := newSkinChecks(sc)
+	cloth := map[string]*animClothIntersect{}
 	restHit := map[pairKey]bool{}
 	for i, a := range order {
 		for _, b := range order[i+1:] {
@@ -278,6 +302,12 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 			f := newAnimFrameMesh(m)
 			if r := rest[f.id]; r == nil || !slices.Equal(r.m.Verts, f.m.Verts) {
 				f.moved = true
+			}
+			if f.moved && sc.Built.Cloths[f.id] != nil {
+				if cloth[f.id] == nil {
+					cloth[f.id] = &animClothIntersect{Object: f.id}
+				}
+				cloth[f.id].measure(m, n)
 			}
 			frame[f.id] = f
 			ids = append(ids, f.id)
@@ -440,6 +470,17 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string)
 				fmt.Sprintf("%q jumps between frames: it %s in one frame, over %d times as far as in the frames around it", id, strings.Join(jump, " and "), popFactor),
 				fmt.Sprintf("spread the change of %q over several frames: add keys around the jump, or space its keys further apart", id), frames))
 		}
+	}
+	for _, id := range order {
+		h := cloth[id]
+		if h == nil || len(h.frames) == 0 {
+			continue
+		}
+		h.Frames = diag.Ranges(h.frames)
+		info.ClothIntersections = append(info.ClothIntersections, *h)
+		ds = append(ds, c.Warning(diag.CodeClothSelfIntersect, id,
+			fmt.Sprintf("cloth %q crosses itself in %d of %d frames, up to %d triangle pairs at frame %d near %s", id, len(h.frames), c.Frames, h.MaxPairs, h.MaxFrame, fmtVec(h.Point)),
+			"adjust the pins or wind, or increase bending stiffness to keep folds apart", h.frames))
 	}
 	var sds []diag.Diagnostic
 	info.SkinCollapses, info.SkinIntersections, sds = skinFindings(c, skins)
