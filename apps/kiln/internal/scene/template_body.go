@@ -167,7 +167,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 			return rep, err
 		}
 		rep.Outfit = &OutfitReport{Measures: meas}
-		rep.Outfit.GeneratedKept = replacedClothing(parts, replaced, pieces, slices.Contains(o.Outfit, PieceGenerated))
+		rep.Outfit.GeneratedKept = replacedClothing(parts, replaced, pieces, slices.Contains(o.Outfit, PieceGenerated), sk.Pos("Neck")[1]+0.02*sk.Height/1.55)
 		kept = make([][]bool, len(parts))
 		outfitTop = outfitTris(pieces, true)
 	}

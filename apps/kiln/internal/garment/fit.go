@@ -31,13 +31,13 @@ type Measures struct {
 
 // Tier is one layer of the skirt: its hem's height at the front, the sides and the back, its half widths at the hem across X and Z, how many folds it has round and how deep they go, its colour, and whether it is sheer.
 type Tier struct {
-	Name                        string
-	HemFront, HemSide, HemBack  float64
-	HalfX, HalfZ                float64
-	Folds                       int
-	Ruffle                      float64
-	Color                       [3]float64
-	Sheer                       bool
+	Name                       string
+	HemFront, HemSide, HemBack float64
+	HalfX, HalfZ               float64
+	Folds                      int
+	Ruffle                     float64
+	Color                      [3]float64
+	Sheer                      bool
 	// Waves trims the tier's hem with the wave band, the tier's height of it in metres; 0 has none.
 	Waves float64
 }

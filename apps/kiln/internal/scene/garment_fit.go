@@ -195,13 +195,14 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 			lowest = y
 			widest = math.Max(widest, centreRun(front, cx, y, px))
 		}
-		// Between the legs, the petticoat's hem: the lowest cloth in the middle.
+		// Between the legs, the petticoat's hem: where the cloth down the middle first gives way, the shade between the thighs below it not counting.
 		mid := math.Inf(1)
 		for y := m.SashBottom - 0.02; y > knee; y -= px {
 			p := [3]float64{cx, y, 0}
-			if _, ok := front.labAt(p); ok && !front.skinAt(p) {
-				mid = y
+			if _, ok := front.labAt(p); !ok || front.skinAt(p) {
+				break
 			}
+			mid = y
 		}
 		if !math.IsInf(lowest, 0) && !math.IsInf(mid, 0) && len(m.Tiers) == 4 {
 			over, ruffle, waves, petti := &m.Tiers[0], &m.Tiers[1], &m.Tiers[2], &m.Tiers[3]
@@ -209,6 +210,33 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 			over.HalfX = widest
 			over.HalfZ = 0.85 * widest
 			petti.HemFront, petti.HemSide, petti.HemBack = mid, mid+0.01, mid
+			// Over the thighs the petticoat's hem rides up: where the skin first shows down each thigh's column, in front and behind.
+			legX := (math.Abs(sk.Pos("LeftUpperLeg")[0]-cx) + math.Abs(sk.Pos("RightUpperLeg")[0]-cx)) / 2
+			thighHem := func(v *conceptView) (float64, bool) {
+				var thigh []float64
+				for _, x := range []float64{cx - legX, cx + legX} {
+					for y := m.SashBottom - 0.02; y > knee; y -= v.fr.S {
+						if v.skinAt([3]float64{x, y, 0}) {
+							thigh = append(thigh, y)
+							break
+						}
+					}
+				}
+				if len(thigh) < 2 {
+					return 0, false
+				}
+				return (thigh[0] + thigh[1]) / 2, true
+			}
+			if t, ok := thighHem(front); ok && t > mid {
+				petti.HemFront = t
+				note("petticoatFrontHem", t)
+			}
+			if back != nil {
+				if t, ok := thighHem(back); ok && t > mid {
+					petti.HemBack = t
+					note("petticoatBackHem", t)
+				}
+			}
 			note("overskirtSideHem", lowest)
 			note("overskirtHalfX", widest)
 			note("petticoatHem", mid)
@@ -238,6 +266,8 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 				ruffle.HemFront, ruffle.HemSide, ruffle.HemBack = top, top, top
 				note("wavesHem", hem)
 				note("ruffleHem", top)
+				// The bow's tails end over the wave tier, above its hem.
+				m.BowTail = lerp(hem, top, 0.5)
 				// The tiers' widths at their hems: the cloth across the row, inside the sheer.
 				w := 0.0
 				for _, sgn := range []float64{1, -1} {
@@ -259,9 +289,9 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 				petti.HalfX, petti.HalfZ = 0.92*waves.HalfX, 0.92*waves.HalfZ
 				note("wavesHalfX", waves.HalfX)
 			}
-			// The sheer layer's front: well above its sides, as the concept draws it swept up.
+			// The sheer layer's front and back: well above its sides, as the concept draws it swept up, behind no lower than the petticoat.
 			over.HemFront = lerp(ruffle.HemFront, m.SashBottom, 0.15)
-			over.HemBack = lerp(over.HemSide, waves.HemBack, 0.4)
+			over.HemBack = lerp(over.HemSide, waves.HemBack, 0.75)
 		}
 	}
 	// The sleeves: down each arm from the shoulder in the front view, the cloth before the skin; the cuff the cyan run that ends it.
@@ -306,7 +336,8 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 				// The bone runs near the sleeve's inner side in the view, so the puff round it is about half again the arm's radius short of the reach.
 				puff = math.Max(puff, 0.6*d)
 			}
-			ends = append(ends, (end-cuffLen)/L)
+			// The sleeve's measure is its cuff's middle, which the cuff spans 0.35 of its length above and 0.65 below: its lower edge meets the skin, a little past for the edge's slant across the arm.
+			ends = append(ends, (end-0.65*cuffLen+0.006)/L)
 			cuffs = append(cuffs, cuffLen)
 			puffs = append(puffs, puff)
 		}

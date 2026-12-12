@@ -7,6 +7,8 @@ import (
 
 // The boots' ease over the leg, and their rings' points round.
 const (
+	// bootSlant is how much higher the cuff stands at the back than at the front.
+	bootSlant = 0.013
 	bootEase = 0.005
 	bootSegs = 36
 )
@@ -55,7 +57,9 @@ func (f *fitter) bootRing(k int, y, ease float64) []V3 {
 		d := dirAt(a)
 		sx, cz := d[0]/(hx+ease), d[2]/(hz+ease)
 		r := 1 / math.Sqrt(sx*sx+cz*cz)
-		row = append(row, add(V3{leg.C[0], y, leg.C[2]}, scale(d, r)))
+		// The cuff's rim rises toward the back, as boots' do; the shaft below it eases into the slant.
+		lift := bootSlant * (1 - d[2]) / 2 * clamp((y-f.m.BootCuff+0.06)/0.06, 0, 1)
+		row = append(row, add(V3{leg.C[0], y + lift, leg.C[2]}, scale(d, r)))
 	}
 	return row
 }

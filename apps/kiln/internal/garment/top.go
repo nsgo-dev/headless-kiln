@@ -318,6 +318,10 @@ func (f *fitter) sailorCollar() []Part {
 			}
 			p := lerp3(h0.p, h1.p, w)
 			n := norm(lerp3(h0.n, h1.n, w))
+			// Between two hits the chord can cut under the sleeves' puffs: the collar lies on the outermost surface along the chord point's ray.
+			if q, qn, ok := farthestHit(f.shell, centre, norm(sub(p, centre)), 0.4); ok {
+				p, n = q, qn
+			}
 			// The collar's inner edge stands a little off the neck.
 			lift := collarLift + 0.003*(1-t)
 			col = append(col, add(p, scale(n, lift)))

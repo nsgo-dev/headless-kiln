@@ -204,7 +204,7 @@ func (f *fitter) bow() []Part {
 	y := (f.m.SashBottom + f.m.BlouseHem) / 2
 	sec := f.torsoAt(y)
 	backD := V3{0, 0, -1}
-	knot := add(V3{sec.C[0], y, sec.C[2]}, scale(backD, sec.radius(backD)+0.03))
+	knot := add(V3{sec.C[0], y, sec.C[2]}, scale(backD, sec.radius(backD)+0.02))
 	out := backD
 	var m Mesh
 	m.appendMesh(ellipsoid(knot, V3{1, 0, 0}, V3{0, 1, 0}, out, V3{0.02, 0.022, 0.013}, 6, 14))
@@ -219,7 +219,7 @@ func (f *fitter) bow() []Part {
 // bowLoop is one loop of the bow, toward side sd (+1 the character's left): a ribbon bent round from the knot out and back, its face toward out, wider at its far end.
 func bowLoop(knot V3, sd float64, out V3) Mesh {
 	const cols, rows = 36, 4
-	L, D := 0.085, 0.022
+	L, D := 0.075, 0.02
 	x := V3{sd, 0, 0}
 	up := V3{0, 1, 0}
 	g := grid{closed: true}
@@ -230,7 +230,9 @@ func bowLoop(knot V3, sd float64, out V3) Mesh {
 		for c := range cols {
 			s := 2 * math.Pi * float64(c) / cols
 			reach := (1 - math.Cos(s)) / 2
-			w := lerp(0.012, 0.036, reach)
+			// Pinched at the knot, rounded at the far end.
+			k := (reach - 0.55) / 0.47
+			w := 0.009 + 0.026*math.Sqrt(math.Max(0, 1-k*k))
 			p := add(knot, add(add(scale(x, L*reach), scale(out, D*math.Sin(s)*(0.4+reach))), scale(up, w*v+0.026*reach)))
 			row = append(row, p)
 			uv = append(uv, [2]float64{float64(c) / cols, (v + 1) / 2})
@@ -250,7 +252,7 @@ func (f *fitter) bowTail(knot V3, sd float64) Mesh {
 	for r := 0; r <= rows; r++ {
 		t := float64(r) / rows
 		y := lerp(y0, y1, t)
-		w := lerp(0.02, 0.026, t)
+		w := lerp(0.011, 0.015, t)
 		xc := sd * (0.01 + 0.045*t)
 		var row []V3
 		var uv [][2]float64
