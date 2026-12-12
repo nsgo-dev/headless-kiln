@@ -136,7 +136,7 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 			if b, lv, ok := gltf.ParseLODNodeName(base); ok && lv == 0 {
 				base = b
 			}
-			if plain && bi != body && parent[bi] == parent[body] && isFaceDecalsName(base) {
+			if plain && bi != body && parent[bi] == parent[body] && isCodeFaceName(base) {
 				under[bi] = body
 			}
 		}
