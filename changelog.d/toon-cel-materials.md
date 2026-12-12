@@ -1,6 +1,6 @@
 ### Added
 
-- Add `kiln mesh -toon-flat` to move toon parts' base colours to flat cel colours, keeping cloth trims, stripes and printed bands. (#247 by @houko)
+- Add `kiln mesh -toon-flat` to delight toon parts' base colours, so cel bands come from the shader while stripes, trims and painted details stay. (#247 by @houko)
 - Give toon looks a shade ramp, a rim colour and a face and hair outline width mask, written to MToon's rim and `outlineWidthMultiplyTexture`. (#247 by @houko)
 
 ### Changed
