@@ -10,6 +10,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -77,31 +78,35 @@ func TestFlattenToonImageKeepsStripesAndFlattensShading(t *testing.T) {
 	}
 }
 
-func TestFlattenToonImageSkinTakesOneColourAndKeepsFeatures(t *testing.T) {
+func TestFlattenToonImageDelightsSkinAndKeepsFeatures(t *testing.T) {
 	const n = 64
 	tex := image.NewNRGBA(image.Rect(0, 0, n, n))
+	eye := color.NRGBA{R: 30, G: 60, B: 140, A: 255}
 	for y := range n {
 		for x := range n {
-			// Skin with a soft shadow painted along it, and a dark painted eye.
-			d := uint8(x / 6)
+			// Skin with a shadow painted along it, darkening by a third, and a dark painted eye.
+			d := uint8(x)
 			c := color.NRGBA{R: 250 - d, G: 214 - d, B: 196 - d, A: 255}
 			if x >= 40 && x < 48 && y >= 20 && y < 28 {
-				c = color.NRGBA{R: 30, G: 60, B: 140, A: 255}
+				c = eye
 			}
 			tex.SetNRGBA(x, y, c)
 		}
 	}
 	srcs, tris := celQuad(tex, toonFace)
-	flat, colors := flattenToonTextures(srcs, tris, 1)
+	flat, _ := flattenToonTextures(srcs, tris, 1)
 	out := flat[tex]
-	if len(colors[toonFace]) != 1 {
-		t.Errorf("face colours = %v, want one", colors[toonFace])
+	if before, after := lumaAt(tex, 4, 50)-lumaAt(tex, 58, 50), lumaAt(out, 4, 50)-lumaAt(out, 58, 50); math.Abs(after) > before/4 {
+		t.Errorf("skin across the painted shadow differs by %.1f, was %.1f: want the shadow divided out", after, before)
 	}
-	if a, b := out.NRGBAAt(4, 50), out.NRGBAAt(36, 50); absInt(int(a.R)-int(b.R)) > 1 || absInt(int(a.G)-int(b.G)) > 1 {
-		t.Errorf("skin across the painted shadow = %v and %v, want one colour", a, b)
+	// Every step along the shadow is small, so no edge follows its lightness.
+	for x := 1; x < n; x++ {
+		if d := math.Abs(lumaAt(out, x, 50) - lumaAt(out, x-1, 50)); d > 4 {
+			t.Fatalf("skin steps by %.1f at x %d", d, x)
+		}
 	}
-	if c := out.NRGBAAt(44, 24); c != (color.NRGBA{R: 30, G: 60, B: 140, A: 255}) {
-		t.Errorf("painted eye = %v, want it kept", c)
+	if c := out.NRGBAAt(44, 24); c.B < c.R+60 || lumaAt(out, 44, 24) > 120 {
+		t.Errorf("painted eye = %v, want it kept dark blue", c)
 	}
 }
 
@@ -179,8 +184,20 @@ func TestEncodeGLBToonLeavesOutPBRMapsAndBakesTheOutlineMask(t *testing.T) {
 	if _, ok := meshes[0].Primitives[0].Attributes["TANGENT"]; ok {
 		t.Error("toon part exported its tangents")
 	}
-	if _, ok := meshes[0].Primitives[0].Attributes["COLOR_0"]; !ok {
-		t.Error("toon part lost the vertex colours its outline mask lives in")
+	ci, ok := meshes[0].Primitives[0].Attributes["COLOR_0"]
+	if !ok {
+		t.Fatal("toon part lost the vertex colours its outline mask lives in")
+	}
+	// The white colours that only carry the mask are stored as normalized bytes, and read back as they were.
+	gd, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatalf("the shrunk file does not load: %v", err)
+	}
+	if a := gd.Accessors[ci]; a.ComponentType != 5121 || !a.Normalized {
+		t.Errorf("COLOR_0 component type %d normalized %v, want normalized unsigned bytes", a.ComponentType, a.Normalized)
+	}
+	if got, err := gd.ReadVec4(ci); err != nil || len(got) != 3 || got[1] != (math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}) || math.Abs(float64(got[2].W)-0.5) > 1.0/255 || got[0].W != 0 {
+		t.Errorf("COLOR_0 read back = %v (%v)", got, err)
 	}
 	var back ToonLook
 	if err := json.Unmarshal(mats[0].Extras[ToonExtrasKey], &back); err != nil || back.RimColor != "#ffffff" || back.Ramp == nil || back.Ramp.Row != 3 || back.OutlineMask == nil || back.OutlineMask.Max != 1.5 {

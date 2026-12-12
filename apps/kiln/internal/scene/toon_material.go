@@ -501,7 +501,7 @@ func WriteGLBToon(glb []byte, looks map[string]ToonLook) ([]byte, error) {
 	return writeGLBToon(glb, looks, nil, nil)
 }
 
-// writeGLBToon is WriteGLBToon that adds masks, PNG images by material name, to the file as the outlineWidthMultiplyTexture of those materials' MToon, then renames each material rename names to the name it maps to, or when another material of the file has that name, the name with the first free ".001", ".002", ... suffix.
+// writeGLBToon is WriteGLBToon that adds masks, PNG images by material name, to the file as the outlineWidthMultiplyTexture of those materials' MToon and, when masks is not nil, stores the toon materials' data in fewer bytes (shrinkGLBToon), then renames each material rename names to the name it maps to, or when another material of the file has that name, the name with the first free ".001", ".002", ... suffix.
 func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]string, masks map[string][]byte) ([]byte, error) {
 	if len(looks) == 0 {
 		return glb, nil
@@ -533,7 +533,8 @@ func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]strin
 		}
 	}
 	changed := false
-	for _, m := range materials {
+	toonMats, maskedMats := map[int]bool{}, map[int]bool{}
+	for mi, m := range materials {
 		var name string
 		if raw, ok := m["name"]; ok {
 			_ = json.Unmarshal(raw, &name)
@@ -572,7 +573,9 @@ func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]strin
 				return nil, err
 			}
 			maskTex = json.RawMessage(fmt.Sprintf(`{"index":%d}`, idx))
+			maskedMats[mi] = true
 		}
+		toonMats[mi] = true
 		if exts[extMToon], err = json.Marshal(mtoonOf(l, baseColorTextureInfo(m), maskTex)); err != nil {
 			return nil, err
 		}
@@ -616,6 +619,12 @@ func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]strin
 	var err error
 	if doc["materials"], err = json.Marshal(materials); err != nil {
 		return nil, err
+	}
+	// The export EncodeGLBToon writes, which bakes masks, is stored in fewer bytes; WriteGLBToon, which only adds looks, leaves the rest of the file as it is.
+	if masks != nil {
+		if bin, err = shrinkGLBToon(doc, bin, toonMats, maskedMats); err != nil {
+			return nil, err
+		}
 	}
 	var used []string
 	if raw, ok := doc["extensionsUsed"]; ok {
