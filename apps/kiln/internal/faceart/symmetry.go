@@ -169,3 +169,28 @@ func (f *Face) RoundInnerCorners() {
 		e.Inner = c
 	}
 }
+
+// browDrop is how much of a brow's height above its eye's lash line it comes down: a thin stroke on the 3D brow ridge reads higher from the front than the concept's brow.
+const browDrop = 0.25
+
+// LowerBrows brings each brow browDrop of its height above its eye's lash line down toward it.
+func (f *Face) LowerBrows() {
+	for k := range f.Brows {
+		e, b := &f.Eyes[k], &f.Brows[k]
+		if len(b.Line) == 0 {
+			continue
+		}
+		top := math.Inf(1)
+		for i, p := range e.Upper {
+			top = min(top, p.Y-e.Lash[i])
+		}
+		by := 0.0
+		for _, p := range b.Line {
+			by += p.Y
+		}
+		dy := browDrop * (top - by/float64(len(b.Line)))
+		for i := range b.Line {
+			b.Line[i].Y += dy
+		}
+	}
+}
