@@ -53,11 +53,14 @@ type FacePartsReport struct {
 // isFacePartsName reports whether name is one AddFaceParts gives its node.
 func isFacePartsName(name string) bool { return name == facePartsName }
 
-// AddFaceParts replaces the model's face with the parts design's: a head template fitted to the model's head, its eyes, lashes, brows and mouth drawn from the concept's front view, concept, as meshes of their own on a crisp atlas, moved by the shapes of sets on themselves alone. The model's hair and body stay; the face triangles the template covers go.
-func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string) ([]AddedShape, *FacePartsReport, error) {
+// AddFaceParts replaces the model's face with the parts design's: a head template fitted to the model's head, its eyes, lashes, brows and mouth drawn from the concept's front view, concept, as meshes of their own on a crisp atlas, moved by the shapes of sets on themselves alone; blush paints the concept's blush on the skin. The model's hair and body stay; the face triangles the template covers go.
+func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush bool) ([]AddedShape, *FacePartsReport, error) {
 	cf, err := faceart.Detect(concept)
 	if err != nil {
 		return nil, nil, fmt.Errorf("face parts: the concept's face: %w", err)
+	}
+	if !blush {
+		cf.BlushR = 0
 	}
 	m := restFaceMesh(b)
 	hf, err := paintedHead(b, m.world)

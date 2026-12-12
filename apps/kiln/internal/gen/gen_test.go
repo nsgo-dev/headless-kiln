@@ -764,6 +764,16 @@ func TestCharacterSourceAndGame(t *testing.T) {
 	if !g.ExpressionsDefaulted {
 		t.Error("expressions left out are not marked as defaulted, so kiln character would not add vrm to a painted face")
 	}
+	if c.Parts.Face != nil {
+		t.Errorf("parts.face left out = %+v", c.Parts.Face)
+	}
+	c, ds = ParseCharacter(file, []byte("version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  face: {blush: false}\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	if f := c.Parts.Face; f == nil || f.Eyes != FaceAuto || f.Brows != FaceAuto || f.Mouth != FaceAuto || f.HasBlush() {
+		t.Errorf("parts.face = %+v, want auto eyes, brows and mouth and no blush", f)
+	}
 	if c, _ := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource: {mesh: mv.glb}\ngame: {expressions: [visemes, arkit]}\n")); c.Game.ExpressionsDefaulted {
 		t.Error("expressions given are marked as defaulted")
 	}
@@ -780,6 +790,9 @@ func TestCharacterSourceAndGame(t *testing.T) {
 		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {export: [fbx]}\n", "game.export"},
 		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {look: noir}\n", "game.look"},
 		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {authors: [Mira, \" \"]}\n", "game.authors"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  face: {eyes: round}\n", "parts.face.eyes"},
+		{"version: 1\nname: A\nsource: {mesh: mv.glb}\nparts:\n  face: {}\n", "parts.face"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  face: {}\ngame: {rig: false}\n", "parts.face"},
 	} {
 		_, ds := ParseCharacter(file, []byte(tc.src))
 		if len(ds) != 1 || ds[0].Field != tc.field || ds[0].Line == 0 {

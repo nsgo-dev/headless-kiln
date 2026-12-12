@@ -50,8 +50,28 @@ type Character struct {
 	Image       CharacterImage  `yaml:"image"`
 	Mesh        CharacterMesh   `yaml:"mesh"`
 	Source      CharacterSource `yaml:"source"`
+	Parts       CharacterParts  `yaml:"parts"`
 	Game        CharacterGame   `yaml:"game"`
 }
+
+// CharacterParts names the parts kiln character builds itself rather than takes from the generated model.
+type CharacterParts struct {
+	Face *CharacterFace `yaml:"face"`
+}
+
+// CharacterFace builds the face from a head template and the front view's eyes, brows and mouth drawn again as layered parts, in place of the generated model's face and its decals.
+type CharacterFace struct {
+	Eyes  string `yaml:"eyes"`
+	Brows string `yaml:"brows"`
+	Mouth string `yaml:"mouth"`
+	Blush *bool  `yaml:"blush"`
+}
+
+// FaceAuto is the one value a face part's eyes, brows and mouth take: read from the front view.
+const FaceAuto = "auto"
+
+// HasBlush reports whether the face parts paint the front view's blush.
+func (f *CharacterFace) HasBlush() bool { return f.Blush == nil || *f.Blush }
 
 // CharacterSource points at a model and concept images made elsewhere, such as an earlier Hunyuan job, so kiln character builds from them without generating anything. Paths are relative to the character file; ParseCharacter resolves them.
 type CharacterSource struct {
@@ -235,6 +255,7 @@ func ParseCharacter(file string, data []byte) (*Character, []diag.Diagnostic) {
 	}
 	parseSource(&c, file, bad)
 	parseGame(&c, bad)
+	parseParts(&c, bad)
 	if len(ds) > 0 {
 		diag.Sort(ds)
 		return nil, ds
@@ -322,6 +343,34 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 			bad("game.authors", "name each author, or leave game.authors out", "game.authors lists an empty author")
 			break
 		}
+	}
+}
+
+// parseParts fills the parts' defaults and checks them.
+func parseParts(c *Character, bad func(field, fix, format string, args ...any)) {
+	f := c.Parts.Face
+	if f == nil {
+		return
+	}
+	for _, w := range []struct {
+		field string
+		v     *string
+	}{{"parts.face.eyes", &f.Eyes}, {"parts.face.brows", &f.Brows}, {"parts.face.mouth", &f.Mouth}} {
+		if *w.v == "" {
+			*w.v = FaceAuto
+		}
+		if *w.v != FaceAuto {
+			bad(w.field, "use auto: the front view's are read", "%s is %q; only auto is supported", w.field, *w.v)
+		}
+	}
+	if c.Local() && c.Source.Views.Front == "" {
+		bad("parts.face", "add source.views.front, the concept the face is read from", "parts.face reads the front view, and source.views has none")
+	}
+	if g := &c.Game; g.Rig != nil && !*g.Rig {
+		bad("parts.face", "leave game.rig on, or drop parts.face", "parts.face needs the rig's head joint, and game.rig is off")
+	}
+	if c.Game.Expressions != nil && len(c.Game.Expressions) == 0 && !c.Game.ExpressionsDefaulted {
+		bad("parts.face", "leave game.expressions out or list a set, or drop parts.face", "parts.face is built in the expressions step, and game.expressions is []")
 	}
 }
 
@@ -438,6 +487,11 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterMesh.pbr":         {Default: "true", Doc: "PBR materials"},
 			"CharacterSource.mesh":      {Doc: "a model already generated, relative to this file; kiln character then calls no provider"},
 			"CharacterSource.views":     {Doc: "concept images by view, relative to this file; they replace views and are painted onto the model"},
+			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
+			"CharacterFace.eyes":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
+			"CharacterFace.brows":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
+			"CharacterFace.mouth":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
+			"CharacterFace.blush":       {Default: "true", Doc: "paint the front view's blush"},
 			"CharacterGame.tris":        {Default: strconv.Itoa(DefaultGameTris), Doc: "triangle budget of the full-detail mesh, 1000-1000000"},
 			"CharacterGame.lods":        {Type: formspec.List(formspec.Num()), Default: "[1,0.5,0.25]", Doc: "decreasing triangle ratios of the exported LOD chain; [] exports one level"},
 			"CharacterGame.texture":     {Default: strconv.Itoa(DefaultGameTexture), Unit: "px", Doc: "atlas size the views are painted into, a power of two"},

@@ -162,6 +162,16 @@ func mixRGBs(a, b RGB, t float64) RGB {
 	return RGB{lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)}
 }
 
+// saturate pushes c's channels away from their mean by f, clamped to [0, 1].
+func saturate(c RGB, f float64) RGB {
+	m := (c[0] + c[1] + c[2]) / 3
+	var out RGB
+	for i := range 3 {
+		out[i] = min(max(m+(c[i]-m)*f, 0), 1)
+	}
+	return out
+}
+
 // Atlas draws every cell of the kit into the face parts atlas.
 func (k *Kit) Atlas() *image.RGBA {
 	out := image.NewRGBA(image.Rect(0, 0, AtlasSize, AtlasSize))
@@ -220,15 +230,27 @@ func (k *Kit) drawWhite(p *pen, e *Eye) {
 	}
 }
 
+// irisSaturation is how much more saturated the iris is drawn than the concept's averages read.
+const irisSaturation = 1.4
+
 func (k *Kit) drawIris(p *pen, e *Eye) {
 	ir := e.Iris
+	// The colours the concept's iris was read as are its averages, duller than the paint they average: drawn back more saturated, the top deeper and the bottom brighter, as anime irises are.
+	top := saturate(mixRGBs(e.IrisTop, RGB{}, 0.15), irisSaturation)
+	bottom := saturate(e.IrisBottom, irisSaturation)
 	// The gradient, top to bottom, as bands.
 	const bands = 40
 	for i := range bands {
 		y0 := ir.C.Y - ir.RY + 2*ir.RY*float64(i)/bands
 		y1 := ir.C.Y - ir.RY + 2*ir.RY*float64(i+1)/bands + 0.02
 		t := (float64(i) + 0.5) / bands
-		p.poly(ellipseBand(ir, y0, y1), rgba(mixRGBs(e.IrisTop, e.IrisBottom, t*t), 1))
+		p.poly(ellipseBand(ir, y0, y1), rgba(mixRGBs(top, bottom, t*t), 1))
+	}
+	// The glow in its lower half, where light comes through the iris.
+	glow := mixRGBs(bottom, RGB{1, 1, 1}, 0.35)
+	for i := range 6 {
+		f := 0.75 - 0.08*float64(i)
+		p.poly(ellipse(Ellipse{Pt{ir.C.X, ir.C.Y + 0.42*ir.RY}, ir.RX * f, ir.RY * f * 0.6}, 64), rgba(glow, 0.12))
 	}
 	// The darker ring inside the rim, then the rim.
 	ring := func(outer, inner Ellipse, c core.Color) {
@@ -256,9 +278,10 @@ func (k *Kit) drawIris(p *pen, e *Eye) {
 		p.d.SetFillColor(c)
 		p.d.Fill()
 	}
-	rim := max(0.08*ir.RX, 0.9)
-	ring(ir, Ellipse{ir.C, ir.RX - 2.2*rim, ir.RY - 2.2*rim}, rgba(e.IrisRim, 0.35))
-	ring(ir, Ellipse{ir.C, ir.RX - rim, ir.RY - rim}, rgba(e.IrisRim, 1))
+	rim := max(0.09*ir.RX, 0.9)
+	rc := mixRGBs(saturate(e.IrisRim, irisSaturation), RGB{}, 0.3)
+	ring(ir, Ellipse{ir.C, ir.RX - 2.2*rim, ir.RY - 2.2*rim}, rgba(rc, 0.35))
+	ring(ir, Ellipse{ir.C, ir.RX - rim, ir.RY - rim}, rgba(rc, 1))
 	// The pupil, and its soft edge.
 	pu := e.Pupil
 	p.poly(ellipse(Ellipse{pu.C, pu.RX * 1.25, pu.RY * 1.25}, 64), rgba(e.PupilColor, 0.4))
