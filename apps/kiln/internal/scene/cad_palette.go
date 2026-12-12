@@ -11,8 +11,15 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
+// CADVertexAO controls the optional visibility bake. Zero distance uses the model diagonal and zero triangles keeps the original tessellation.
+type CADVertexAO struct {
+	Strength  float32
+	Distance  float64
+	Triangles int
+}
+
 // PackCADPalette takes the rigid, identity-transformed parts of an unwrapped CAD build. It leaves the part scene intact for topology diagnostics and collision fitting.
-func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, vertexAO float32) (*scenemodel.Built, error) {
+func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CADVertexAO) (*scenemodel.Built, error) {
 	type swatch struct{ base, orm color.NRGBA }
 	var parts []scenemodel.Part
 	var cells []int
@@ -74,7 +81,10 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, verte
 		MetallicRoughnessTexture: &scenemodel.Texture{Name: name + "_orm", Image: orm},
 	}
 	packed := WrapSculptAsScene(name, []scenemodel.Part{merged}).Built
-	if vertexAO > 0 {
+	if ao.Triangles > 0 && ao.Triangles < len(merged.Mesh.Indices)/3 {
+		return nil, fmt.Errorf("-ao-triangles %d is below the input's %d triangles", ao.Triangles, len(merged.Mesh.Indices)/3)
+	}
+	if ao.Strength > 0 {
 		// Palette UVs overlap. Bake on the packed mesh so neighbouring parts shadow one another without changing the shared swatches.
 		surfaces := collectProjectParts(packed)
 		bvh, _ := projectBVH(surfaces)
@@ -82,13 +92,25 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, verte
 			return nil, fmt.Errorf("vertex occlusion needs a nondegenerate opaque surface")
 		}
 		span := max(bvh.diag, 1e-4)
-		visibility, err := projectVertexAO(ctx, surfaces, bvh, delightAOReach*span, 1e-4*span)
+		reach := ao.Distance
+		if reach == 0 {
+			reach = delightAOReach * span
+		}
+		eps := min(1e-4*span, reach*.01)
+		visibility, err := projectVertexAO(ctx, surfaces, bvh, reach, eps)
 		if err != nil {
 			return nil, err
 		}
-		colors := make([]math3d.Vec4, len(visibility[0]))
-		for i, visible := range visibility[0] {
-			value := 1 - vertexAO*(1-visible)
+		values := visibility[0]
+		if ao.Triangles > len(merged.Mesh.Indices)/3 {
+			values, err = refineCADVisibility(ctx, &surfaces[0].p.Mesh, bvh, values, reach, eps, ao.Triangles)
+			if err != nil {
+				return nil, err
+			}
+		}
+		colors := make([]math3d.Vec4, len(values))
+		for i, visible := range values {
+			value := 1 - ao.Strength*(1-visible)
 			colors[i] = math3d.Vec4{X: value, Y: value, Z: value, W: 1}
 		}
 		surfaces[0].p.VertexColors = colors

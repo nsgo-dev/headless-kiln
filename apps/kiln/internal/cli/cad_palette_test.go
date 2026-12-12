@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
 )
 
 func TestCADPaletteAtlas(t *testing.T) {
@@ -148,5 +149,96 @@ parts:
 	plain, err := gltf.Load(bake("0"), nil)
 	if err != nil || len(plain.Meshes[0].Primitives[0].Colors0) != 0 {
 		t.Fatalf("unexpected default colors: %v", err)
+	}
+}
+
+func TestCADPaletteAdaptiveAO(t *testing.T) {
+	dir := t.TempDir()
+	src, out := filepath.Join(dir, "shade.cad.yaml"), filepath.Join(dir, "shade.glb")
+	const shade = `version: 1
+units: m
+parts:
+  - name: floor
+    primitive: box
+    size: [2, 0.1, 2]
+  - name: canopy
+    primitive: box
+    size: [0.5, 0.1, 0.5]
+    move: [0, 0.15, 0]
+`
+	if err := os.WriteFile(src, []byte(shade), 0644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (int, string, string) {
+		return runCLIForTest(t, append([]string{"cad", "-json", "-palette-atlas", "-o", out, src}, args...)...)
+	}
+	for _, args := range [][]string{
+		{"-ao-triangles", "81"}, {"-ao-distance", "0.3"},
+		{"-vertex-ao", "1", "-ao-distance", "NaN"}, {"-vertex-ao", "1", "-ao-distance", "+Inf"},
+		{"-vertex-ao", "1", "-ao-distance", "-1"}, {"-vertex-ao", "1", "-ao-triangles", "-1"},
+		{"-vertex-ao", "1", "-ao-triangles", "23"},
+	} {
+		if code, _, _ := run(args...); code != ExitUsage {
+			t.Fatalf("invalid flags %v returned %d", args, code)
+		}
+	}
+	bake := func(distance string) ([]byte, cadResult) {
+		t.Helper()
+		code, stdout, stderr := run("-vertex-ao", "0.8", "-ao-distance", distance, "-ao-triangles", "81")
+		if code != ExitOK {
+			t.Fatalf("cad: %s %s", stdout, stderr)
+		}
+		var result cadResult
+		decodeOne(t, stdout, &result)
+		raw, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw, result
+	}
+	if _, near := bake("0.01"); near.Triangles != 24 {
+		t.Fatalf("unoccluded surface gained triangles: %d", near.Triangles)
+	}
+	raw, result := bake("0.32")
+	if again, _ := bake("0.32"); !bytes.Equal(raw, again) {
+		t.Fatal("nondeterministic refinement")
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := doc.Meshes[0].Primitives[0]
+	if n := len(p.Indices) / 3; n <= 24 || n > 81 || n != result.Triangles {
+		t.Fatalf("triangles %d, reported %d", n, result.Triangles)
+	}
+	if n := len(p.Positions); n != result.Vertices || n != len(p.Normals) || n != len(p.TexCoords0) || n != len(p.TexCoords1) || n != len(p.Colors0) {
+		t.Fatalf("inconsistent vertex streams for %d vertices", n)
+	}
+	shaded := false
+	for i, v := range p.Positions {
+		if v.X == 0 && v.Z == 0 && v.Y < .1 && p.Normals[i].Y > .99 && p.Colors0[i].X < .5 {
+			shaded = true
+		}
+	}
+	if !shaded {
+		t.Fatal("missing contact shadow in the interior of the floor")
+	}
+	// Weld only positions so a hanging midpoint at a UV or normal seam fails this check.
+	type edge struct{ a, b math3d.Vec3 }
+	seen := map[edge]int{}
+	for i := 0; i < len(p.Indices); i += 3 {
+		tri := p.Indices[i : i+3]
+		a, b, c := p.Positions[tri[0]], p.Positions[tri[1]], p.Positions[tri[2]]
+		if b.Sub(a).Cross(c.Sub(a)).LenSq() == 0 {
+			t.Fatal("degenerate face")
+		}
+		for k, j := range tri {
+			seen[edge{p.Positions[j], p.Positions[tri[(k+1)%3]]}]++
+		}
+	}
+	for e, n := range seen {
+		if n != 1 || seen[edge{e.b, e.a}] != 1 {
+			t.Fatalf("unpaired edge %v", e)
+		}
 	}
 }

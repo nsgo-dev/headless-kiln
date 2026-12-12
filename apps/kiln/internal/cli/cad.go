@@ -78,6 +78,8 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		unwrapUV     bool
 		paletteAtlas bool
 		vertexAO     float64
+		aoDistance   float64
+		aoTriangles  int
 		uvSize       int
 		center       bool
 		ground       bool
@@ -89,6 +91,8 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum vertex occlusion ray length in `metres` (0 uses 8% of the diagonal)")
+	fs.IntVar(&aoTriangles, "ao-triangles", 0, "refine vertex occlusion up to `N` total GLB triangles without smoothing the shape (0 off)")
 	fs.Float64Var(&vertexAO, "vertex-ao", 0, "bake ambient occlusion into linear COLOR_0 on a palette atlas, with `strength` from 0 (off) to 1")
 	fs.BoolVar(&paletteAtlas, "palette-atlas", false, "pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them")
@@ -151,6 +155,12 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(vertexAO) || vertexAO < 0 || vertexAO > 1 {
 			return usagef("-vertex-ao must be in [0,1]")
 		}
+		if aoDistance < 0 || math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoTriangles < 0 {
+			return usagef("-ao-distance and -ao-triangles must be finite and nonnegative")
+		}
+		if (aoDistance != 0 || aoTriangles != 0) && float32(vertexAO) == 0 {
+			return usagef("-ao-distance and -ao-triangles need -vertex-ao")
+		}
 		if vertexAO > 0 && !paletteAtlas {
 			return usagef("-vertex-ao needs -palette-atlas")
 		}
@@ -203,10 +213,14 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			scene.NameMaterials(sc.Built, sc.MaterialNames)
 			built := sc.Built
 			if paletteAtlas {
-				built, err = scene.PackCADPalette(context.Background(), sc.Built, parsed.Name, float32(vertexAO))
+				built, err = scene.PackCADPalette(context.Background(), sc.Built, parsed.Name, scene.CADVertexAO{Strength: float32(vertexAO), Distance: aoDistance, Triangles: aoTriangles})
 				if err != nil {
 					return usagef("-palette-atlas: %v", err)
 				}
+			}
+			if aoTriangles > 0 {
+				mesh := built.Drawables[0].Parts[0].Mesh
+				doc.Triangles, doc.Vertices = len(mesh.Indices)/3, len(mesh.Positions)
 			}
 			if outBytes, err = scene.EncodeGLBFull(built, nil); err != nil {
 				return err
@@ -270,8 +284,10 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Format = format
 		doc.Bytes = len(outBytes)
 		doc.Units = asm.Units
-		doc.Triangles = asm.Triangles
-		doc.Vertices = asm.Vertices
+		if aoTriangles == 0 {
+			doc.Triangles = asm.Triangles
+			doc.Vertices = asm.Vertices
+		}
 		doc.Volume = sig6(asm.Volume)
 		doc.SurfaceArea = sig6(asm.SurfaceArea)
 		// The exported mesh, welded by position, is the one source of truth for watertightness: the top-level flag, each part's flag and topology always agree, and a part that only breaks once exported fails here.
