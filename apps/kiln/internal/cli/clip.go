@@ -39,7 +39,7 @@ var clipFlags = map[string][]string{
 	anim.EditReverse: {"clip"},
 	anim.EditRetime:  {"clip", "speed", "trim"},
 	anim.EditLoop:    {"clip", "map", "blend"},
-	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor"},
+	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
 	clipSprings:      {"clip", "map"},
 	clipGraph:        {"graph", "state", "set", "duration"},
 }
@@ -82,6 +82,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join: the rig's clip `name` to edit")
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join: align `hips`, a planted foot (left or right), or auto-detect shared support")
+	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
@@ -168,6 +169,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !gen && !graph && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
+		}
+		if e.Match < 0 || math.IsNaN(e.Match) || math.IsInf(e.Match, 0) {
+			return usagef("-match must be finite and nonnegative")
 		}
 		if e.Anchor != "auto" && e.Anchor != "hips" && e.Anchor != "left" && e.Anchor != "right" {
 			return usagef("-anchor must be auto, hips, left or right")
@@ -328,6 +332,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			rep.Op = op
 			if op == anim.EditJoin {
 				src += " and " + e.Next
+				if e.Match > 0 {
+					src += fmt.Sprintf(" from %.6g s", rep.NextStart)
+				}
 			}
 			doc.Edit = &rep
 			summary = fmt.Sprintf("%s of %s, %.4g s, %d frames", op, src, rep.Duration, rep.Frames)

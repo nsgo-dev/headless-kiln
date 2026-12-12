@@ -34,6 +34,7 @@ type EditOptions struct {
 	Clip   string
 	Next   string
 	Anchor string
+	Match  float64
 	// Map maps the humanoid roles to the rig's bone names, pairing the left and right bones a mirror swaps; nil uses VRM 1.0 roles with name inference for missing joints. Bones with no role pair by their names' side markers (Left/Right, _l/_r, .L/.R).
 	Map *anim3d.BoneMap
 	// FPS is the key rate of the result.
@@ -56,6 +57,7 @@ type EditReport struct {
 	Source         string  `json:"source"`
 	Next           string  `json:"next,omitempty"`
 	Anchor         string  `json:"anchor,omitempty"`
+	NextStart      float64 `json:"nextStart,omitempty"`
 	Overlap        float64 `json:"overlap,omitempty"`
 	SourceDuration float64 `json:"sourceDuration"`
 	Duration       float64 `json:"duration"`
@@ -398,6 +400,55 @@ func (p *rigPose) loop(c sampledClip, blend float64, hips int) (turn, move, trav
 	return r6(turn), r6(move), r6(travel)
 }
 
+// Compare model-space pose and travel at equal time intervals across the overlap. Remove horizontal offsets once per candidate so differences in stride speed still count.
+func (p *rigPose) matchStart(m *anim3d.BoneMap, hips, fps int, blend, limit float64, outgoing, incoming func(float64) []math3d.Transform) float64 {
+	var joints []int
+	for _, role := range anim3d.HumanoidBones {
+		if name := m.Bones[role]; name != "" {
+			j, _ := p.rig.BoneIndex(name)
+			joints = append(joints, j)
+		}
+	}
+	var ref [5][]math3d.Transform
+	step := blend / float64(len(ref)-1)
+	for i := range ref {
+		ref[i] = p.globals(outgoing(float64(i) * step))
+	}
+	// Weight rotation by the displacement it would produce a quarter of a hip height away.
+	radius := float64(p.restG[hips].Pos.Y) * .25
+	best, cost := 0., math.Inf(1)
+	for _, at := range frameTimes(limit, fps) {
+		var score float64
+		var offset math3d.Vec3
+		var prev []math3d.Transform
+		for i, a := range ref {
+			b := p.globals(incoming(at + float64(i)*step))
+			if i == 0 {
+				offset = a[hips].Pos.Sub(b[hips].Pos)
+				offset.Y = 0
+			}
+			for _, j := range joints {
+				d := a[j].Pos.Sub(b[j].Pos).Sub(offset)
+				dot := min(1, math.Abs(float64(a[j].Rot.Dot(b[j].Rot))))
+				score += float64(d.LenSq()) + 4*radius*radius*(1-dot*dot)
+				if i > 0 {
+					da := a[j].Pos.Sub(ref[i-1][j].Pos)
+					db := b[j].Pos.Sub(prev[j].Pos)
+					score += float64(da.Sub(db).LenSq())
+				}
+			}
+			if score >= cost {
+				break
+			}
+			prev = b
+		}
+		if score < cost {
+			best, cost = at, score
+		}
+	}
+	return best
+}
+
 // Inspect the poses that survive on either side of the seam. A shared support foot must remain low and nearly stationary in both clips, independently of their horizontal root offsets.
 func (p *rigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outgoing, incoming func(float64) []math3d.Transform) string {
 	var feet [2]int
@@ -496,6 +547,14 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		second.Seek(time.Duration(math.Round(t * float64(time.Second))))
 		return slices.Clone(second.LocalTransforms())
 	}
+	offset := 0.0
+	if o.Match > 0 {
+		raw := sampleNext
+		offset = p.matchStart(m, hips, o.FPS, blend, min(o.Match, length-blend), func(t float64) []math3d.Transform { return first(start + t) }, raw)
+		rep.NextStart = r6(offset)
+		length -= offset
+		sampleNext = func(t float64) []math3d.Transform { return raw(t + offset) }
+	}
 	if o.Anchor == "auto" {
 		o.Anchor = p.supportAnchor(m, hips, blend, func(t float64) []math3d.Transform { return first(start + t) }, sampleNext)
 	}
@@ -575,7 +634,7 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 	}
 	var events []scene.GLBClipEvent
 	for _, ev := range next.Events {
-		t := float64(ev.Time)
+		t := float64(ev.Time) - offset
 		if t >= -1e-6 && t <= length+1e-6 {
 			events = append(events, scene.GLBClipEvent{Time: float32(r6(start + min(length, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
 		}
