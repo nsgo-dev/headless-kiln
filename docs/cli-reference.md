@@ -18,6 +18,23 @@ kiln init [flags] [dir]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), skinned (boned sculpt with a scene and a walk cutscene: build rig.glb with kiln sculpt rig.sculpt.yaml -o rig.glb, then check -anim walk.cutscene.yaml), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble) |
 
+## kiln score
+
+Score a character's face against its concept's front view: face decals, iris sharpness, a clean blink, VRM presets bound and where the eyes and mouth sit.
+
+```sh
+kiln score [flags] <character.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-concept image` |  | the concept's front view image the face is scored against (required) |
+| `-device device` | `auto` | render device, as kiln render takes it |
+| `-dir dir` |  | keep the renders the score is measured on in this dir |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | write the score to this JSON file, such as review/score.json |
+| `-vrm file` |  | count the VRM presets bound in this .vrm file, the character's export, rather than the shapes the model carries |
+
 ## kiln render
 
 Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG.
@@ -592,6 +609,8 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-cleanup passes` |  | comma-separated cleanup passes run before the other modifiers, for the debris image-to-3D generators leave: duplicates (degenerate and repeated triangles), islands (shells smaller than -min-island), enclosed (shells wholly inside another closed shell) and hidden (triangles no ray from outside reaches at rest, such as those inside where a generated surface runs into itself; it opens the surface there, which a pose may reveal and which holds decimation and kiln rig back, so it is best left for a model that is not decimated further); they only drop triangles, so they run on skinned parts and parts with morph targets |
 | `-collision shape` |  | add game collision to the .glb as collision-only nodes NSGo Game's glTF loader reads: shape hull (one convex hull), box (an oriented box), capsule, decompose\[:N\] (an approximate convex decomposition into at most N hulls, default 32, at most 64), or bones\[:capsule\|box\] (for a skinned model, a hitbox per bone fitted to the vertices whose largest weight is that bone's, as a child of the joint named \<bone>-capsulecolonly or \<bone>-boxcolonly); every hull keeps at most 256 corners |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) (excludes -target-tris and -lods) |
+| `-face-blush` | `true` | with -face-parts, paint the concept's blush on the face's skin |
+| `-face-parts image` |  | replace the face of a rigged character facing +Z with the parts design's, from the concept's front view image: a head template fitted to the model's head, under its hair, with eyes, lashes, brows and a mouth redrawn from the concept as meshes of their own on a crisp atlas, jaw and eye joints under the Head joint, and the -add-shapes sets moving those parts alone (vrm also adds neutral); needs -add-shapes and a .glb output |
 | `-free-seams` |  | decimate across UV seams and give each new triangle the UVs of the source chart under it, so a model cut into many small charts, as image-to-3D generators unwrap theirs, reaches small budgets with its own textures; the texture stretches a little along seams where decimation moved the surface |
 | `-ground` |  | shift world-space geometry vertically so minY == 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |

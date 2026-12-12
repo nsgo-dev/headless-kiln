@@ -270,14 +270,21 @@ func (k *Kit) strip(ek *eyeKit, rest []V3, anchors []anchor, lid basebody.Lid, s
 		return out
 	}
 	// A shut eye's line is drawn thinner than its open lashes: the strip narrows toward its margin as the lid closes.
-	thin := 1.0
+	// The lower lash line, which a shut eye's single line replaces, narrows to nothing.
+	thin := 1 - min(max(shut, 0), 1)
 	if upper {
 		thin = 1 - closedThin*min(max(shut, 0), 1)
 	}
+	dir := math.Copysign(1, ek.outer[0]-ek.inner[0])
 	for v, a := range anchors {
 		to, at := move(a.u), from(a.u)
 		p := rest[v]
 		x, y := p[0]+to[0]-at[0], to[1]+(p[1]-at[1])*thin
+		// The wing past the outer corner folds into it as the eye shuts, so a shut eye's line ends at the corner rather than flicking up from it.
+		if upper && dir*(p[0]-ek.outer[0]) > 0 {
+			f := 1 - wingFold*min(max(shut, 0), 1)
+			x, y = ek.outer[0]+(x-ek.outer[0])*f, ek.outer[1]+(y-ek.outer[1])*f
+		}
 		s0, _ := k.skinAt(p[0], p[1])
 		s1, _ := k.skinAt(x, y)
 		out[v] = V3{x, y, p[2] + s1[2] - s0[2]}
@@ -285,8 +292,11 @@ func (k *Kit) strip(ek *eyeKit, rest []V3, anchors []anchor, lid basebody.Lid, s
 	return out
 }
 
-// closedThin is how much of its width the upper lash strip loses when the eye is shut.
-const closedThin = 0.55
+// closedThin is how much of its width the upper lash strip loses when the eye is shut, and wingFold how much of its reach past the outer corner.
+const (
+	closedThin = 0.65
+	wingFold   = 0.8
+)
 
 // sinkDepth is how far toward the eyeball's centre, in radii, a shut eye's parts sink.
 const sinkDepth = 0.6

@@ -23,7 +23,7 @@ type Pose struct {
 var (
 	upperFollow = []float64{1, 0.72, 0.36}
 	lowerFollow = []float64{1, 0.45}
-	lipFollow   = []float64{1, 0.7, 0.4, 0.15}
+	lipFollow   = []float64{1, 0.85, 0.6, 0.3}
 )
 
 // Posed is where every vertex of the head lies in pose p.
