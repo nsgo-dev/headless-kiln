@@ -80,7 +80,7 @@ func (k *Kit) addMouth() {
 			x := mk.cx + mk.hw*1.25*(-1+2*float64(i)/cols)
 			y := mk.y0 + mk.hw*(0.5-1.6*float64(j)/rows)
 			s, _ := k.skinAt(x, y)
-			return V3{x, y, s[2] - 0.004}, V3{0, 0, 1}, V2{float64(i) / cols, float64(j) / rows}
+			return V3{x, y, s[2] - cavityDepth}, V3{0, 0, 1}, V2{float64(i) / cols, float64(j) / rows}
 		})
 		p.bind(base, BoneHead)
 		p.faceFront()
@@ -115,6 +115,12 @@ func (k *Kit) mouthShape(st State) MouthShape {
 	return st.Mouth
 }
 
+// cavityDepth is how far behind the skin the mouth's cavity lies, deeper than the skin round the corners sinks as the lips part.
+const cavityDepth = 0.008
+
+// lipsOpen is how much of the drawn opening's height the template's lips part, short of it so the art always covers the hole.
+const lipsOpen = 0.85
+
 // lips is the template's lips for mouth shape ms: parted inside the drawn opening, so the art always covers the hole; nil when the mouth is closed.
 func (mk *mouthKit) lips(ms MouthShape) func(u float64) (V2, V2) {
 	if ms.Up == 0 && ms.Down == 0 {
@@ -122,10 +128,10 @@ func (mk *mouthKit) lips(ms MouthShape) func(u float64) (V2, V2) {
 	}
 	return func(u float64) (V2, V2) {
 		c := 2*u - 1
-		x := mk.cx + 0.88*c*mk.hw*ms.widthOr()
+		x := mk.cx + c*mk.hw*ms.widthOr()
 		yu, yl := mk.edges(c, ms)
 		mid, _ := mk.edges(c, MouthShape{Width: ms.Width, Lift: ms.Lift})
-		return V2{x, mid + 0.55*(yu-mid)}, V2{x, mid + 0.55*(yl-mid)}
+		return V2{x, mid + lipsOpen*(yu-mid)}, V2{x, mid + lipsOpen*(yl-mid)}
 	}
 }
 

@@ -24,6 +24,9 @@ const facePartsName = "FaceParts"
 // facePartsSkin is the material of the head template's skin, the one face part with an outline.
 const facePartsSkin = facePartsName + "Skin"
 
+// facePartsSkinFront is the template's skin round the eyes and mouth, drawn without an outline.
+const facePartsSkinFront = facePartsName + "SkinFront"
+
 // The joints AddFaceParts adds under the head when the rig has none: the jaw and the eyes, by the names VRM's humanoid bones take.
 const (
 	jawJoint      = "Jaw"
@@ -117,13 +120,21 @@ func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush
 	if hairIdx >= 0 {
 		rep.Conformed = conformUnderHair(skin, kit.Head.Spec.Origin, m.world[hairIdx], m.parts[hairIdx])
 	}
-	rep.Removed = removeCoveredFace(m.parts[faceIdx], m.world[faceIdx], kit.Head, chin, eyeRegion(cf, fr))
-	if hairIdx >= 0 {
-		rep.Removed += removeStrayHair(m.parts[hairIdx], m.world[hairIdx], partColor(r, hairIdx), kit.Head.Spec.Origin, eyeRegion(cf, fr))
+	boxes := [][4]float64{eyeRegion(cf, fr), mouthRegion(cf, fr)}
+	for i := range m.parts {
+		switch i {
+		case faceIdx:
+			rep.Removed += removeCoveredFace(m.parts[i], m.world[i], kit.Head, chin, boxes, true)
+		case hairIdx:
+			rep.Removed += removeStrayHair(m.parts[i], m.world[i], partColor(r, hairIdx), kit.Head.Spec.Origin, boxes[0])
+		default:
+			// The model's split into parts by colour may give the face's edges to the skin: what lies on the template's eyes and mouth goes too.
+			rep.Removed += removeCoveredFace(m.parts[i], m.world[i], kit.Head, chin, boxes, false)
+		}
 	}
 	face := m.parts[faceIdx].d.Parts[m.parts[faceIdx].pi].Material
 	// The skin colour is read before the face's triangles go, from the raster drawn with them.
-	parts, err := addFacePartsDrawable(b, kit, skin, face, r, faceIdx, hairIdx, hairline)
+	parts, err := addFacePartsDrawable(b, kit, skin, face, r, faceIdx, hairIdx, hairline, boxes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -461,7 +472,7 @@ func eyeRegion(cf *faceart.Face, fr faceart.Frame) [4]float64 {
 	return [4]float64{box[0] - m, box[1] - m, box[2] + m, box[3] + m}
 }
 
-func removeCoveredFace(dp drawablePart, world [][3]float64, head *basebody.Head, chin float64, eyes [4]float64) int {
+func removeCoveredFace(dp drawablePart, world [][3]float64, head *basebody.Head, chin float64, boxes [][4]float64, whole bool) int {
 	p := &dp.d.Parts[dp.pi]
 	o := head.Spec.Origin
 	var keep []uint32
@@ -471,15 +482,19 @@ func removeCoveredFace(dp drawablePart, world [][3]float64, head *basebody.Head,
 		cen := scale3(add3(add3(a, b), c), 1.0/3)
 		d := sub3(cen, o)
 		dist := norm3(d)
-		gone := false
-		if dist > 0 {
-			s := head.Spec.Shape.Cast(o, scale3(d, 1/dist))
-			surf := norm3(sub3(s, o))
-			gone = dist < surf || dist < surf+faceReach && cen[1] > chin-0.004
+		if dist == 0 {
+			keep = append(keep, p.Mesh.Indices[t], p.Mesh.Indices[t+1], p.Mesh.Indices[t+2])
+			continue
 		}
-		// Around the eyes the template's lids move over whatever the model has there, so none of it stays.
-		if cen[0] > eyes[0] && cen[0] < eyes[2] && cen[1] > eyes[1] && cen[1] < eyes[3] && cen[2] > o[2] {
-			gone = true
+		s := head.Spec.Shape.Cast(o, scale3(d, 1/dist))
+		surf := norm3(sub3(s, o))
+		near := dist < surf+faceReach
+		gone := whole && (dist < surf || near && cen[1] > chin-0.004)
+		// Over the eyes and mouth the template's lids and lips move over whatever the model has there, so none of it stays.
+		for _, bx := range boxes {
+			if cen[0] > bx[0] && cen[0] < bx[2] && cen[1] > bx[1] && cen[1] < bx[3] && cen[2] > o[2] && (whole || near) {
+				gone = true
+			}
 		}
 		if gone {
 			removed++
@@ -489,6 +504,17 @@ func removeCoveredFace(dp drawablePart, world [][3]float64, head *basebody.Head,
 	}
 	p.Mesh.Indices = keep
 	return removed
+}
+
+// mouthRegion is the world box, x0, y0, x1, y1, around the concept's mouth, with room for it to open.
+func mouthRegion(cf *faceart.Face, fr faceart.Frame) [4]float64 {
+	box := [4]float64{math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)}
+	for _, q := range cf.Mouth.Line {
+		w := fr.World(q)
+		box = [4]float64{min(box[0], w[0]), min(box[1], w[1]), max(box[2], w[0]), max(box[3], w[1])}
+	}
+	wd := box[2] - box[0]
+	return [4]float64{box[0] - 0.35*wd, box[1] - 0.6*wd, box[2] + 0.35*wd, box[3] + 0.3*wd}
 }
 
 // removeStrayHair drops the hair's triangles in front of the eyes whose texels are not the hair's colour, hair: the generated model paints the concept's eyes onto strands that cross them, and the template's eyes move under that paint.
@@ -535,10 +561,12 @@ type facePart struct {
 	part   *scenemodel.Part
 	kit    []int
 	offset []int
+	// verts are the kit part's vertices the part holds, in order, nil for all of them.
+	verts [][]int
 }
 
 // addFacePartsDrawable adds the kit to b as the FaceParts drawable, a part per layer, skinned to the head, jaw and eye joints it adds under the head joint, and returns its parts.
-func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.V3, face scenemodel.Material, r *faceRaster, faceIdx, hairIdx int, hairline float64) ([]facePart, error) {
+func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.V3, face scenemodel.Material, r *faceRaster, faceIdx, hairIdx int, hairline float64, boxes [][4]float64) ([]facePart, error) {
 	var body *scenemodel.Drawable
 	head := -1
 	for _, dr := range b.Drawables {
@@ -642,18 +670,31 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 		look = toonLookOfMaterial(face)
 		look.Part = "face"
 	}
+	// The skin round the eyes and mouth draws without an outline: its lids and lips fold as they move, and an outline would ink every fold.
+	skinRest := kit.Parts[0].Pos
+	inFront := func(t [3]int) bool {
+		c := scale3(add3(add3(skinRest[t[0]], skinRest[t[1]]), skinRest[t[2]]), 1.0/3)
+		for _, bx := range boxes {
+			if c[0] > bx[0] && c[0] < bx[2] && c[1] > bx[1] && c[1] < bx[3] && c[2] > kit.Head.Spec.Origin[2] {
+				return true
+			}
+		}
+		return false
+	}
 	layers := []struct {
 		name  string
 		layer faceart.Layer
 		tex   *scenemodel.Texture
 		alpha render3d.AlphaMode
+		front bool
 	}{
-		{facePartsSkin, faceart.LayerSkin, skinTex, render3d.AlphaOpaque},
-		{facePartsName + "Cavity", faceart.LayerCavity, atlas, render3d.AlphaOpaque},
-		{facePartsName + "White", faceart.LayerWhite, atlas, render3d.AlphaOpaque},
-		{facePartsName + "Iris", faceart.LayerIris, atlas, render3d.AlphaBlend},
-		{facePartsName + "Mouth", faceart.LayerMouth, atlas, render3d.AlphaBlend},
-		{facePartsName + "Lines", faceart.LayerLines, atlas, render3d.AlphaBlend},
+		{facePartsSkin, faceart.LayerSkin, skinTex, render3d.AlphaOpaque, false},
+		{facePartsSkinFront, faceart.LayerSkin, skinTex, render3d.AlphaOpaque, true},
+		{facePartsName + "Cavity", faceart.LayerCavity, atlas, render3d.AlphaOpaque, false},
+		{facePartsName + "White", faceart.LayerWhite, atlas, render3d.AlphaOpaque, false},
+		{facePartsName + "Iris", faceart.LayerIris, atlas, render3d.AlphaBlend, false},
+		{facePartsName + "Mouth", faceart.LayerMouth, atlas, render3d.AlphaBlend, false},
+		{facePartsName + "Lines", faceart.LayerLines, atlas, render3d.AlphaBlend, false},
 	}
 	dd := &scenemodel.Drawable{Node: node, Object: body.Object, Skin: sk}
 	var out []facePart
@@ -666,13 +707,47 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 				continue
 			}
 			base := len(mesh.Positions)
-			fp.kit = append(fp.kit, ki)
-			fp.offset = append(fp.offset, base)
 			pos := kp.Pos
 			if ki == 0 {
 				pos = skin
 			}
-			for v, q := range pos {
+			// The skin is split in two by its triangles; each half keeps the vertices its triangles use.
+			tris := kp.Tris
+			var verts []int
+			if kp.Layer == faceart.LayerSkin {
+				tris = nil
+				for _, t := range kp.Tris {
+					if inFront(t) == l.front {
+						tris = append(tris, t)
+					}
+				}
+				at := make([]int, len(pos))
+				for i := range at {
+					at[i] = -1
+				}
+				for i, t := range tris {
+					for c, v := range t {
+						if at[v] < 0 {
+							at[v] = len(verts)
+							verts = append(verts, v)
+						}
+						t[c] = at[v]
+					}
+					tris[i] = t
+				}
+			} else {
+				for v := range pos {
+					verts = append(verts, v)
+				}
+			}
+			if len(tris) == 0 {
+				continue
+			}
+			fp.kit = append(fp.kit, ki)
+			fp.offset = append(fp.offset, base)
+			fp.verts = append(fp.verts, verts)
+			for _, v := range verts {
+				q := pos[v]
 				mesh.Positions = append(mesh.Positions, inv.TransformPoint(v32(q)))
 				n, _ := normalToWorld(inv, math3d.Vec3{X: float32(kp.Nrm[v][0]), Y: float32(kp.Nrm[v][1]), Z: float32(kp.Nrm[v][2])})
 				mesh.Normals = append(mesh.Normals, n)
@@ -681,7 +756,7 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 				ps.Joints = append(ps.Joints, [4]uint16{uint16(bones[kp.Bones[v][0]]), uint16(bones[kp.Bones[v][1]])})
 				ps.Weights = append(ps.Weights, math3d.Vec4{X: float32(bw[0]), Y: float32(bw[1])})
 			}
-			for _, t := range kp.Tris {
+			for _, t := range tris {
 				mesh.Indices = append(mesh.Indices, uint32(base+t[0]), uint32(base+t[1]), uint32(base+t[2]))
 			}
 		}
@@ -690,10 +765,10 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 		}
 		meshID++
 		matID++
-		mat := scenemodel.Material{Name: l.name, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: l.tex, Roughness: 1, AlphaMode: l.alpha, DoubleSided: l.layer != faceart.LayerSkin}
+		mat := scenemodel.Material{Name: l.name, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: l.tex, Roughness: 1, AlphaMode: l.alpha, DoubleSided: l.name != facePartsSkin}
 		if toon {
 			ll := look
-			if l.layer != faceart.LayerSkin {
+			if l.name != facePartsSkin {
 				ll.Outline = nil
 			}
 			ll.apply(&mat)
@@ -771,13 +846,13 @@ func facePartsShapes(kit *faceart.Kit, rest [][]faceart.V3, parts []facePart, se
 			n := len(fp.part.Mesh.Positions)
 			d := make([][3]float64, n)
 			for i, ki := range fp.kit {
-				for v, q := range posed[ki] {
-					dv := sub3(q, rest[ki][v])
+				for j, v := range fp.verts[i] {
+					dv := sub3(posed[ki][v], rest[ki][v])
 					// A shape for one side of the mouth moves that side alone.
 					if side != 0 {
 						dv = scale3(dv, smoothstep(-0.35*hw, 0.35*hw, side*(rest[ki][v][0]-mx)))
 					}
-					d[fp.offset[i]+v] = dv
+					d[fp.offset[i]+j] = dv
 				}
 			}
 			out[fp.part] = d
