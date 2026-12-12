@@ -81,7 +81,7 @@ const (
 var Surfaces = []string{SurfaceParts, SurfaceModel}
 
 // Hands are the values parts.hands takes, the default first.
-var Hands = []string{scene.HandsModel, scene.HandsTemplate}
+var Hands = []string{scene.HandsTemplate, scene.HandsModel}
 
 // TemplateHands reports whether the template body's hands stand in for the generated model's bare hands on a model whose surface the parts keep.
 func (c *Character) TemplateHands() bool {
@@ -466,7 +466,7 @@ func parseSurface(c *Character, bad func(field, fix, format string, args ...any)
 		return
 	}
 	if pt.Hands == "" {
-		pt.Hands = scene.HandsModel
+		pt.Hands = scene.HandsTemplate
 	}
 	if !slices.Contains(Hands, pt.Hands) {
 		bad("parts.hands", "use "+strings.Join(Hands, " or "), "parts.hands is %q", pt.Hands)
@@ -736,7 +736,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterParts.clothFrom":  {Enum: ClothFroms, Doc: "experimental: mesh rebuilds the generated model's own clothing as clean cel clothing, its shards dropped, its shading smoothed and its texture redrawn in flat colours with clean trim; needs parts.body, not parts.outfit"},
 			"CharacterParts.outfitFit":  {Enum: OutfitFits, Doc: "experimental: mesh shapes the outfit's pieces after the generated model's clothing, its volume, hems, folds and sizes, keeping their clean meshes and colours; needs parts.outfit and source.mesh or a generated model"},
 			"CharacterParts.surface":    {Default: SurfaceParts, Enum: Surfaces, Doc: "experimental: model keeps the generated model's own textured skin, face, hair and clothing, which the parts only rig: parts.body gives them its skeleton and weights, and parts.hair from: mesh hangs its chains along the model's own locks; needs parts.body, not parts.outfit or parts.clothFrom"},
-			"CharacterParts.hands":      {Default: scene.HandsModel, Enum: Hands, Doc: "with parts.surface: model, template replaces the model's bare hands, from the wrist on, with the template body's, their fingers apart on their own bones, welded to the model's wrist and painted from its texture; model keeps the model's own"},
+			"CharacterParts.hands":      {Default: scene.HandsTemplate, Enum: Hands, Doc: "with parts.surface: model, template replaces the model's bare hands, from the wrist on, with the template body's, their fingers apart on their own bones, welded to the model's wrist and painted from its texture; model keeps the model's own"},
 			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
 			"CharacterParts.hair":       {Doc: "build the hair from the front and back views as anime clumps on the face parts' head, one per tip the views show, with a cel hair material and a spring chain down each clump, in place of the model's hair; needs parts.face and source.views.back"},
 			"CharacterHair.kind":        {Enum: HairKinds, Doc: "the ahoge, the fringe, the side locks or the back layers; with from: mesh, leave it out to keep every kind"},
