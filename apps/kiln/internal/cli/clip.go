@@ -30,8 +30,8 @@ var clipCommand = &command{
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs"},
-	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs"},
+	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
 	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
 	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
@@ -69,15 +69,15 @@ type clipResult struct {
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out, name, src, mapFile, trim string
-		graphFile, state              string
-		groundScene, ground           string
-		springs, springLoop           string
-		sets                          graphSettings
-		fps, cycles                   int
-		g                             anim.GaitOptions
-		e                             anim.EditOptions
-		asJSON                        bool
+		out, name, src, mapFile, trim     string
+		graphFile, state                  string
+		groundScene, ground, platformAnim string
+		springs, springLoop               string
+		sets                              graphSettings
+		fps, cycles                       int
+		g                                 anim.GaitOptions
+		e                                 anim.EditOptions
+		asJSON                            bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's)")
@@ -88,8 +88,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.StringVar(&platformAnim, "platform-anim", "", "walk, run: timeline cutscene `file` carrying the rig with the rigid motion of -ground")
 	fs.BoolVar(&g.Stairs, "stairs", false, "walk, run: fit footfalls to level treads and clear risers on -ground")
-	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: static terrain scene `file` in rig coordinates, with -ground")
+	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: rest terrain scene `file` in rig coordinates, with -ground")
 	fs.StringVar(&ground, "ground", "", "walk, run: visible support mesh `id` in -ground-scene, incompatible with -in-place")
 	fs.Float64Var(&g.TravelSpeed, "travel-speed", 0, "walk, run: target ground speed in `m/s` before in-place removal, instead of -stride; optionally set -cadence")
 	fs.Float64Var(&g.Stride, "stride", 0, "walk, run: `metres` one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running)")
@@ -165,6 +166,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
+		}
+		if platformAnim != "" && ground == "" {
+			return usagef("-platform-anim requires -ground-scene and -ground")
 		}
 		if g.Stairs && ground == "" {
 			return usagef("-stairs requires -ground-scene and -ground")
@@ -318,17 +322,28 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				if diag.HasErrors(ds) {
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				for _, m := range scene.WorldMeshes(sc) {
-					if m.Object == ground {
-						surface := newAnimFrameMesh(m).mesh()
-						if !surface.Empty() {
-							g.Ground = surface.HeightAt
-						}
-						break
-					}
-				}
-				if g.Ground == nil {
+				mesh := scene.ObjectWorldMesh(sc, ground)
+				surface := newAnimFrameMesh(mesh).mesh()
+				if surface.Empty() {
 					return fail(fmt.Errorf("-ground %q must name a visible object with triangles", ground))
+				}
+				g.Ground = surface.HeightAt
+				if platformAnim != "" {
+					motion, ds, err := anim.Load(platformAnim, sc, anim.Options{FPS: fps})
+					doc.Diagnostics = append(doc.Diagnostics, ds...)
+					if err != nil {
+						return fail(err)
+					}
+					if diag.HasErrors(ds) || motion == nil {
+						return a.finish(asJSON, &doc, &doc.result)
+					}
+					defer motion.Reset()
+					motion.Reset()
+					support, err := newPlatform(sc, mesh)
+					if err != nil {
+						return fail(err)
+					}
+					g.Platform = support.sampler(sc, motion)
 				}
 			}
 			var rep anim.GaitReport
