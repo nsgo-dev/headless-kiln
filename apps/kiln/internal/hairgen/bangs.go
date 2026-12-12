@@ -161,7 +161,7 @@ func (f *face) ribbonAlong(kind Kind, n int, xy func(t float64) (float64, float6
 	return sweepRibbon(kind, rings)
 }
 
-// buildFace builds what hangs over the face: the fringe swept from the parting across the forehead into pointed strands ending at the brows, a couple of thin strands between the eyes, and a lock down each temple in front of the ears. The parting is on the side where the front view shows more forehead.
+// buildFace builds what hangs over the face: the fringe swept from the parting across the forehead into pointed strands ending at the brows, a couple of thin strands between the eyes, and a lock down the far temple in front of the ear. The parting is on the side where the front view shows more forehead.
 func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, partSide float64) {
 	fv := h.front
 	s := h.shell
@@ -203,33 +203,47 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 	rootY := top - 0.16*headM
 	lift := 0.1 * thick
 	// The fringe: broad strands leaving the parting level, sweeping across the forehead away from it and bending down into points, the ones rooted farther back along the parting reaching farther round toward the far temple and lower. Each lies over the shell at the root and settles onto the forehead toward its tip.
-	// Rooted along the parting at the top of the head, fanning away from it over the front of the head: the front ones end over the brow on the far side, the ones behind sweep farther round to the far temple, and two run down the parting's own side along the hairline, leaving the forehead between bare.
+	// Rooted along the parting at the top of the head, fanning away from it: on the far side diagonally across the forehead into points of varying length at the brow and the far temple; on the parting's own side one along the hairline and two over the dome down to the temple, leaving the forehead between bare.
 	hl := sp.Hairline
 	if hl == 0 {
 		hl = brow + 0.25*headM
 	}
-	tips := []struct{ x, y, w float64 }{
-		{0.0, hl - 0.012*headM, 0.1},
-		{0.08, brow + 0.04*headM, 0.11},
-		{0.17, brow, 0.14},
-		{0.27, eye + 0.06*headM, 0.15},
-		{0.36, eye - 0.02*headM, 0.13},
-		{-0.22, hl - 0.01*headM, 0.13},
-		{-0.33, eye + 0.05*headM, 0.1},
+	const (
+		across = iota // diagonally across the forehead
+		along         // down the parting's side along the hairline
+		over          // over the dome, then down to the temple
+	)
+	tips := []struct {
+		x, y, w float64
+		path    int
+	}{
+		{0.0, hl - 0.012*headM, 0.1, across},
+		{0.07, brow + 0.07*headM, 0.11, across},
+		{0.15, brow - 0.01*headM, 0.14, across},
+		{0.23, brow + 0.035*headM, 0.13, across},
+		{0.31, eye + 0.03*headM, 0.15, across},
+		{0.38, eye - 0.05*headM, 0.13, across},
+		{-0.3, eye + 0.1*headM, 0.17, over},
+		{-0.37, eye + 0.02*headM, 0.15, over},
 	}
 	for i, tp := range tips {
 		x1, y1 := s.ax-f.partSide*tp.x*headM, tp.y
-		x0 := f.part - f.partSide*0.015*headM*float64(min(i, 4))
+		x0 := f.part - f.partSide*0.012*headM*float64(min(i, 5))
 		y0 := top - 0.05*headM
 		if tp.x < 0 {
 			x0 = f.part + f.partSide*0.02*headM
 		}
-		// Out of the parting across the dome first, then down into the point; down the parting's own side, down over the hairline first, then out to the temple.
-		p1 := [2]float64{lerp(x0, x1, 0.75), lerp(y0, y1, 0.08)}
-		p2 := [2]float64{x1 + math.Copysign(0.03*headM, x0-x1), lerp(y0, y1, 0.55)}
-		if tp.x < 0 {
+		var p1, p2 [2]float64
+		switch tp.path {
+		case across:
+			p1 = [2]float64{lerp(x0, x1, 0.45), lerp(y0, y1, 0.1)}
+			p2 = [2]float64{lerp(x0, x1, 0.82), lerp(y0, y1, 0.6)}
+		case along:
 			p1 = [2]float64{lerp(x0, x1, 0.1), hl + 0.07*headM}
 			p2 = [2]float64{lerp(x0, x1, 0.55), hl + 0.02*headM}
+		case over:
+			p1 = [2]float64{lerp(x0, x1, 0.75), lerp(y0, y1, 0.05)}
+			p2 = [2]float64{x1 + math.Copysign(0.02*headM, x0-x1), lerp(y0, y1, 0.5)}
 		}
 		xy := func(t float64) (float64, float64) {
 			a, b, c, d := (1-t)*(1-t)*(1-t), 3*(1-t)*(1-t)*t, 3*(1-t)*t*t, t*t*t
@@ -259,8 +273,8 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		w := func(t float64) float64 { return 0.04 * headM * (1 - smoothstep(0.4, 1, t)*0.95) }
 		out = append(out, f.ribbonAlong(KindFringe, 20, xy, r, w, 0.012*headM, 0.006*headM, 0.1))
 	}
-	// A lock down each temple, over the face's edge, in front of the ear, ending above the chin.
-	for _, side := range []float64{-1, 1} {
+	// A lock down the far temple, over the face's edge, in front of the ear, ending above the chin; on the parting's side the ear shows beside the pin, as in an anime side part.
+	for _, side := range []float64{-f.partSide} {
 		xe := f.innerR
 		if side < 0 {
 			xe = f.innerL
@@ -275,19 +289,19 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 			return f.scalpAt(th, y) + 0.035*headM - 0.015*headM*smoothstep(0.3, 1, t)
 		}
 		w := func(t float64) float64 {
-			return 0.12 * headM * (0.5 + 0.5*smoothstep(0, 0.3, t)) * (1 - smoothstep(0.55, 1, t)*0.96)
+			return 0.08 * headM * (0.5 + 0.5*smoothstep(0, 0.3, t)) * (1 - smoothstep(0.5, 1, t)*0.96)
 		}
-		out = append(out, f.ribbonAlong(KindSide, 24, xy, r, w, 0.025*headM, 0.012*headM, 0.15))
+		out = append(out, f.ribbonAlong(KindSide, 24, xy, r, w, 0.014*headM, 0.008*headM, 0.15))
 	}
 	return out, f.part, f.partSide
 }
 
-// buildAhogeStrands curls one or two thin strands up off the crown beside the parting, as an anime head carries them.
+// buildAhogeStrands curls a thin strand up off the crown beside the parting, as an anime head carries it.
 func (h *Hair) buildAhogeStrands(partX, partSide, headM float64) []Clump {
 	s := h.shell
 	yTop := s.y(s.top)
 	var out []Clump
-	for i, sc := range []float64{1, 0.65} {
+	for i, sc := range []float64{1} {
 		// Rooted just into the crown, the second strand a little behind the first.
 		base := V3{partX, yTop - 0.02*headM - 0.03*headM*float64(i), s.az - 0.05*headM - 0.1*headM*float64(i)}
 		// A hook: up, over toward the side away from the parting, and down a little.

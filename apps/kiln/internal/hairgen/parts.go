@@ -1,6 +1,7 @@
 package hairgen
 
 import (
+	"cmp"
 	"math"
 	"slices"
 )
@@ -8,7 +9,7 @@ import (
 // capCols is how many columns the cap has round the head.
 const capCols = 180
 
-// buildCap lays the darker layer under the clumps: the shell sunk under their inner faces, from the crown down to the line joining the valleys between tips, never lower than the hair hangs, so it shows only in the gaps between clumps. Over the forehead it ends a little under hairline instead, when that is set, covering the head template's painted hair there and leaving the forehead to the fringe's strands. It returns the cap's lowest height at each of its columns too.
+// buildCap lays the darker layer under the clumps: the shell sunk under their inner faces, from the crown down to the line joining the valleys between tips, never lower than the hair hangs, so it shows only in the gaps between clumps. Over the forehead it ends at hairline less capMargin instead, when that is set, leaving the forehead to the fringe's strands. It returns the cap's lowest height at each of its columns too.
 func buildCap(s *shell, scalp *cylMap, tips []tip, thick, inner, hairline float64) (Mesh, []float64) {
 	var m Mesh
 	valley := func(th float64) float64 {
@@ -167,14 +168,17 @@ func buildPin(h *Hair, sp Spec, headM float64) (Mesh, int, bool) {
 	if len(pcs) > 0 {
 		h.Pearl = medianRGB(pcs)
 	}
-	slices.SortFunc(pearls, func(a, b pearl) int {
-		if a.x < b.x {
-			return -1
-		}
-		return 1
-	})
-	if len(pearls) > 4 {
-		pearls = pearls[:4]
+	// The pearls nearest the gem's foot, a small cluster drawn in toward it as the concept's sit against the drop.
+	foot := [2]float64{float64(x0+x1) / 2, float64(y1)}
+	dist := func(p pearl) float64 { return math.Hypot(p.x-foot[0], p.y-foot[1]) }
+	slices.SortFunc(pearls, func(a, b pearl) int { return cmp.Compare(dist(a), dist(b)) })
+	if len(pearls) > 3 {
+		pearls = pearls[:3]
+	}
+	for i := range pearls {
+		pearls[i].x = lerp(foot[0], pearls[i].x, 0.7)
+		pearls[i].y = lerp(foot[1], pearls[i].y, 0.7)
+		pearls[i].r *= 0.75
 	}
 	px := sp.Frame.Scale()
 	// Where on the hair: the shell's front point at the gem's place, off the clumps' surface.
@@ -264,7 +268,7 @@ func buildPin(h *Hair, sp Spec, headM float64) (Mesh, int, bool) {
 	for _, p := range pearls {
 		wx, wy := sp.Frame.World(p.x, p.y)
 		pc, pn := front(wx, wy)
-		r := max(p.r*px, 0.004*headM)
+		r := max(p.r*px, 0.003*headM)
 		pc = add(pc, scale(pn, out+r))
 		sphere(&m, pc, r)
 	}
