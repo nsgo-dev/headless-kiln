@@ -243,10 +243,11 @@ func TestLoadEmbeddedGLTFAnimation(t *testing.T) {
   "asset": { "version": "2.0" },
   "scene": 0,
   "scenes": [{ "nodes": [0] }],
-  "nodes": [{ "name": "mover", "mesh": 0, "translation": [0, 0, 0] }],
+  "nodes": [{ "name": "mover", "mesh": 0, "weights": [0.25], "translation": [0, 0, 0] }],
   "meshes": [{
     "primitives": [{
-      "attributes": { "POSITION": 0 }
+      "attributes": { "POSITION": 0 },
+      "targets": [{ "POSITION": 0 }]
     }]
   }],
   "buffers": [{ "uri": %q, "byteLength": %d }],
@@ -262,8 +263,8 @@ func TestLoadEmbeddedGLTFAnimation(t *testing.T) {
   ],
   "animations": [{
     "name": "slide",
-    "samplers": [{ "input": 1, "output": 2, "interpolation": "LINEAR" }],
-    "channels": [{ "sampler": 0, "target": { "node": 0, "path": "translation" } }]
+    "samplers": [{ "input": 1, "output": 2, "interpolation": "LINEAR" }, { "input": 1, "output": 1 }],
+    "channels": [{ "sampler": 0, "target": { "node": 0, "path": "translation" } }, { "sampler": 1, "target": { "node": 0, "path": "weights" } }]
   }]
 }`, uri, len(buf))
 
@@ -285,6 +286,19 @@ func TestLoadEmbeddedGLTFAnimation(t *testing.T) {
 		t.Fatalf("Animation.Duration() = %v, want 2s", asset.Animation.Duration())
 	}
 
+	asset.Animation.Seek(time.Second)
+	d := asset.Scene.Built().Drawables[0]
+	checkWeight := func(w float32) {
+		t.Helper()
+		if got := d.MorphWeights(); len(got) != 1 || got[0] != w {
+			t.Fatalf("morph weights %v want %g", got, w)
+		}
+	}
+	checkWeight(1)
+	asset.Animation.Seek(500 * time.Millisecond)
+	checkWeight(.5)
+	asset.Animation.Reset()
+	checkWeight(.25)
 	asset.Animation.Seek(time.Second)
 	var movedX float32
 	for _, m := range asset.Scene.Built().Models {
