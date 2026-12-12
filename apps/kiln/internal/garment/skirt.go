@@ -187,8 +187,9 @@ func (f *fitter) skirt() []Part {
 		m.Bind = BindSkirt
 		mat := f.mat("Skirt"+s.t.Name, s.t.Color)
 		if s.t.Sheer {
+			// No outline: its hull's far side would show through the sheer as a grey veil.
 			mat.Alpha = 0.42
-			mat.Outline = 0.6
+			mat.Outline = 0
 		}
 		if s.t.Waves > 0 {
 			mat.Texture = waveBand(s.t.Color, f.m.White)

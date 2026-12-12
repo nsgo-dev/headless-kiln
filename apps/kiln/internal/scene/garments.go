@@ -410,10 +410,14 @@ func garmentMat(gm garment.Material, look ToonLook) scenemodel.Material {
 		m.BaseColorTexture = &scenemodel.Texture{Name: m.Name, Image: gm.Texture, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	}
 	if gm.Alpha < 1 {
+		// A sheer piece shows its outside alone: its inside's faces, shaded away from the light, would grey it a second time through itself.
 		m.AlphaMode = render3d.AlphaBlend
+		m.DoubleSided = false
 	}
 	l := look
-	if l.Outline != nil {
+	if gm.Outline == 0 {
+		l.Outline = nil
+	} else if l.Outline != nil {
 		o := *l.Outline
 		o.Width *= float32(gm.Outline)
 		l.Outline = &o

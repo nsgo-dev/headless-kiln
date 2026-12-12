@@ -9,8 +9,8 @@ import (
 const (
 	// bootSlant is how much higher the cuff stands at the back than at the front.
 	bootSlant = 0.013
-	bootEase = 0.005
-	bootSegs = 36
+	bootEase  = 0.005
+	bootSegs  = 36
 )
 
 // legAt is side k's leg's cross-section at height y.
@@ -188,11 +188,13 @@ func (f *fitter) bootFoot(k int) Mesh {
 		if d := math.Hypot(s.C[0]-ankle[0], s.C[2]-ankle[2]); d < 0.06 {
 			lift = (ankle[1] - s.C[1]) * (1 - smoothstep(0.02, 0.06, d))
 		}
-		g.rows = append(g.rows, ring(s, 1, ease, math.Max(lift, 0)))
+		// Slimmer toward the toe, for a boot's tapered vamp rather than the foot's round toes.
+		t := float64(i) / float64(n-1)
+		g.rows = append(g.rows, ring(s, lerp(1, 0.78, smoothstep(0.3, 1, t)), ease, math.Max(lift, 0)))
 	}
 	tip := at(n - 1)
 	tdir := norm(sub(st[n-1].C, st[n-2].C))
-	g.rows = append(g.rows, ring(section{add(tip.C, scale(tdir, 0.006)), tip.U, tip.V, tip.A, tip.B, tip.N}, 0.6, ease*0.8, 0), pole(tip, tdir, 0.01))
+	g.rows = append(g.rows, ring(section{add(tip.C, scale(tdir, 0.008)), tip.U, tip.V, tip.A, tip.B, tip.N}, 0.5, ease*0.8, 0), pole(tip, tdir, 0.016))
 	for r := range g.rows {
 		g.uv = append(g.uv, ringUV(bootSegs, float64(r)/float64(len(g.rows)-1)))
 	}
