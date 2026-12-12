@@ -69,6 +69,20 @@ func (b *worldMeshBuilder) add(d *scenemodel.Drawable) {
 
 // WorldMeshes returns one WorldMesh per visible object that draws triangles, owned as AnalyzeTopology owns them (the drawable's object, else its node's name), in the order the scene first draws each.
 func WorldMeshes(s *Scene) []WorldMesh {
+	return worldMeshes(s, "")
+}
+
+// ObjectWorldMesh evaluates just one visible object's triangles, excluding separately owned children.
+func ObjectWorldMesh(s *Scene, id string) WorldMesh {
+	if id != "" {
+		if meshes := worldMeshes(s, id); len(meshes) > 0 {
+			return meshes[0]
+		}
+	}
+	return WorldMesh{}
+}
+
+func worldMeshes(s *Scene, only string) []WorldMesh {
 	if s == nil || s.Built == nil {
 		return nil
 	}
@@ -82,7 +96,7 @@ func WorldMeshes(s *Scene) []WorldMesh {
 		if id == "" {
 			id = d.Node.Name
 		}
-		if id == "" {
+		if id == "" || (only != "" && id != only) {
 			continue
 		}
 		b := byObj[id]

@@ -104,12 +104,13 @@ const (
 	CodeCycleSeam       = "cycle-seam"
 	CodeExtrapolateHeld = "extrapolate-held"
 	// per-frame spatial checks, opt-in through kiln check -anim-contacts
-	CodeAnimIntersect     = "anim-intersect"
-	CodeAnimBelowGround   = "anim-below-ground"
-	CodeAnimSlide         = "anim-slide"
-	CodeAnimPop           = "anim-pop"
-	CodeSkinCollapse      = "skin-collapse"
-	CodeSkinSelfIntersect = "skin-self-intersect"
+	CodeAnimIntersect      = "anim-intersect"
+	CodeAnimBelowGround    = "anim-below-ground"
+	CodeAnimSlide          = "anim-slide"
+	CodeAnimPop            = "anim-pop"
+	CodeSkinCollapse       = "skin-collapse"
+	CodeSkinSelfIntersect  = "skin-self-intersect"
+	CodeClothSelfIntersect = "cloth-self-intersect"
 
 	// render
 	CodeEmptyRender        = "empty-render"

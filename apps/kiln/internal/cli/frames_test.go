@@ -441,3 +441,72 @@ func TestParseSelection(t *testing.T) {
 		}
 	}
 }
+
+// The timeline holds the light still so only the cloth can change the pixels.
+func TestClothFrames(t *testing.T) {
+	dir := t.TempDir()
+	src := writeTestFile(t, filepath.Join(dir, "fabric.scene.yaml"), `version: 4
+name: Fabric
+layers:
+  - name: main
+    objects:
+      - id: cam
+        "y": 1.5
+        posZ: 3
+        rotX: -0.2
+        camera: {fov: 45, current: true}
+      - id: sun
+        rotX: -0.8
+        light: {kind: directional}
+      - id: sheet
+        "y": 1.2
+        components:
+          cloth3d: {width: 1.6, height: 1.4, cols: 8, rows: 8, pins: [topLeft, topRight]}
+`)
+	writeTestFile(t, filepath.Join(dir, "hold.animation.yaml"), `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "x"
+    keys: [{time: 0, value: 0}, {time: 1, value: 0}]
+`)
+	cut := writeTestFile(t, filepath.Join(dir, "fabric.cutscene.yaml"), `version: 2
+kind: timeline
+scene: fabric.scene.yaml
+length: 1s
+tracks:
+  - id: hold
+    kind: animation
+    target: sun
+    clips:
+      - {start: 0s, duration: 1s, animation: hold.animation.yaml}
+`)
+	run := func(op, out string, args ...string) {
+		t.Helper()
+		code, _, msg := runCapture(t, append([]string{op, src, "-anim", cut, "-fps", "4", "-size", "96x64", "-device", "cpu", "-o", out}, args...)...)
+		if code != ExitOK {
+			t.Fatalf("%s: %d %s", op, code, msg)
+		}
+	}
+	one, many := t.TempDir(), t.TempDir()
+	run("frames", one, "-workers", "1")
+	run("frames", many, "-workers", "3")
+	single := filepath.Join(dir, "pose.png")
+	run("render", single, "-t", "0.5")
+	frames := frameFiles(t, one)
+	if len(frames) != 4 {
+		t.Fatalf("frames: %v", frames)
+	}
+	for _, name := range frames {
+		if !reflect.DeepEqual(readPNG(t, filepath.Join(one, name)), readPNG(t, filepath.Join(many, name))) {
+			t.Fatalf("%s depends on worker count", name)
+		}
+	}
+	posed := readPNG(t, single)
+	if !reflect.DeepEqual(posed, readPNG(t, filepath.Join(one, frames[2]))) {
+		t.Fatal("single frame differs from sequential rendering")
+	}
+	if reflect.DeepEqual(posed, readPNG(t, filepath.Join(one, frames[0]))) {
+		t.Fatal("cloth stayed at rest")
+	}
+}

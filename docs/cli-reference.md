@@ -794,10 +794,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Generate a humanoid rig's walk, run, idle or idle\_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Bake facial expressions, generate a humanoid rig's walk, run, idle or idle\_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|springs|graph <rig.glb>
+kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|springs|graph|face <model.glb>
 ```
 
 | Flag | Default | Description |
@@ -811,12 +811,13 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mi
 | `-cycles N` | `1` | walk, run: N cycles of two steps |
 | `-distance metres` |  | jump: metres forward the jump lands (default 0.8 leg lengths) |
 | `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift; idle\_alt: seconds of its two looks round (default 6); attack, attack1, attack2, hit, cast: seconds from standing to standing (default 1, 1.3, 1.4, 0.9 and 1.5 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays |
+| `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or alone with clip face |
 | `-flat-feet` |  | walk, run: keep each foot flat for its whole contact instead of rolling it heel to toe |
 | `-foot-roll degrees` |  | walk, run: degrees the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running) |
 | `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |
 | `-graph file` |  | graph: the NSGo Game animation graph file (\*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it |
 | `-ground id` |  | walk, run: visible support mesh id in -ground-scene, incompatible with -in-place |
-| `-ground-scene file` |  | walk, run: static terrain scene file in rig coordinates, with -ground |
+| `-ground-scene file` |  | walk, run: rest terrain scene file in rig coordinates, with -ground |
 | `-height metres` |  | jump: metres the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air |
 | `-in-place` |  | walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump: jump straight up |
 | `-intensity factor` | `1` | attack, attack1, attack2, jump, hit, cast: factor scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths |
@@ -827,6 +828,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mi
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's) |
 | `-next name` |  | join: second clip name on the same rig |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
+| `-platform-anim file` |  | walk, run: timeline cutscene file carrying the rig with the rigid motion of -ground |
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
 | `-side left` |  | attack, attack1, attack2: the arm that swings, left or right (default right, left for attack2's overhead chop); jump -land one: the foot that lands first (default right) |
 | `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
@@ -854,7 +856,10 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | `-body-back file` |  | with -body, fit the body's visible skin to the concept's back view, image file, too; -body-front and -body-back go together |
 | `-body-front file` |  | with -body, fit the body's visible skin to the concept's front view, image file, as the model stands in it |
 | `-body-overlay prefix` |  | with -body-front, also write the visible skin's comparison with the concept's to prefix-front.png and -back.png: grey where both show skin, red where only the model does, blue where only the concept does |
-| `-chains kinds` |  | add secondary bone kinds to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair\<k>\_0 to \_2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9\_0 to \_2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt\<n>\_0 to \_2 down a skirt or dress all round, each under a helper Skirt\<n>\_root under Hips that kiln clip turns to follow the thighs), for spring tracks to swing; the output carries them as the VRMC\_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders |
+| `-chains kinds` |  | add secondary bone kinds to a humanoid, comma-separated, where the mesh has them hanging loose: hair (chains Hair\<k>\_0 to \_2 under Head down the hair every eighth of the way round the head but the face, k eighths of a turn from the front toward the character's left, the locks either side of the face only where kiln mesh -toon named the face and skin parts, and Hair9\_0 to \_2 up a lock standing out from the top, such as an ahoge) and skirt (chains Skirt\<n>\_0 to \_2 down a skirt or dress all round, each under a helper Skirt\<n>\_root under Hips that kiln clip turns to follow the thighs; -outfit skirt supplies missing sectors from the fitted tiers), for spring tracks to swing; the output carries them as the VRMC\_springBone springs kiln clip bakes and kiln vrm exports, kept out of the head, chest and legs by colliders |
+| `-compact-fingers` |  | with -body, add only one joint per finger, keeping existing joints |
+| `-compact-hair` |  | with hair chains, fit up to five side and back chains without separate cheek or crown chains |
+| `-compact-skirt` |  | with skirt chains, fit four diagonal sectors instead of eight |
 | `-front axis` | `+z` | axis the character faces in the loaded model: +x, -x, +y, -y, +z or -z; the output faces +Z |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-landmark name=x,y,z` |  | place a landmark at name=x,y,z metres in the loaded model's frame instead of where the fit finds it: a humanoid's crotch, armpit.L/R, hips, spine, chest, neck, head, headTop, clavicle, shoulder, elbow, wrist, handTip, hip, knee, ankle or toe, a quadruped's pelvis, spine, chest, neck, head, nose, tailBase, tail1, tail2, tailTip, scapula, shoulder, elbow, wrist, frontPaw, frontToe, hip, knee, hock, hindPaw or hindToe, limbs with .L or .R (the character's left and right); repeatable |
@@ -1073,8 +1078,9 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
-| `-anim-contacts` |  | with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself |
+| `-anim-contacts` |  | with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself, and on cloth3d folds that cross themselves |
 | `-anim-ground string` |  | with -anim-contacts, measure foot sliding and penetration against the upper surface of a static scene mesh by object ID |
+| `-anim-platform string` |  | with -anim-contacts, measure sliding and penetration relative to a moving rigid mesh by object ID |
 | `-budget preset` |  | game-asset budget preset: mobile (5k tris, 10k verts, 2 mats, 8 draw calls, 64 bones, 1024 texels, 4 MiB textures), desktop (30k, 60k, 8, 32, 128, 2048, 32 MiB) or hero (100k, 200k, 16, 64, 256, 4096, 128 MiB); each also requires UVs and checks -pbr-ranges |
 | `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
 | `-collider-tolerance metres` |  | how far, in metres, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side) |

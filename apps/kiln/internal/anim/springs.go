@@ -583,7 +583,12 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 	if m == nil {
 		m = inferredBoneMap(doc, rig)
 	}
-	followLegs(rp, frames, springChainsOf(sb), m)
+	follow := legFollow
+	if scene.HasOutfitSkirt(doc) {
+		// The fitted tiers share their chains down to the hem. Lift them together to clear the leading thigh.
+		follow = .75
+	}
+	followLegs(rp, frames, springChainsOf(sb), m, follow)
 	if o.Live {
 		rep.Loop = false
 		return finishSprings(rp, an, frames, rep)
@@ -718,7 +723,7 @@ const legStep = 0.2
 func skirtHelper(chain string) string { return chain + "_root" }
 
 // followLegs turns every skirt chain in frames about the hips' left-right axis by a share of the thighs' forward or backward swing relative to the hips, so a raised knee lifts the skirt in front of it instead of passing through it, and the springs swing the skirt about that. It turns the chain's helper joint, <chain>_root, which no spring simulates, so every engine plays it; on a rig without helpers it turns the chain's root. The share varies smoothly all round the skirt: a chain takes each thigh's swing more the farther it hangs to that thigh's side, by legSide, and a forward swing most in front of the hips, half as much at the sides and none behind, a backward one the other way round, and no chain turns more than legStep from its neighbours, so the layers of cloth between them do not shear; a thigh's twist and sideways swing, which push the skirt along itself, are left to the springs and colliders.
-func followLegs(rp *rigPose, frames [][]math3d.Transform, chains []springChain, m *anim3d.BoneMap) {
+func followLegs(rp *rigPose, frames [][]math3d.Transform, chains []springChain, m *anim3d.BoneMap, followShare float64) {
 	bone := func(role string) int {
 		if j, ok := rp.rig.BoneIndex(m.Bones[role]); ok && m.Bones[role] != "" {
 			return j
@@ -771,6 +776,21 @@ func followLegs(rp *rigPose, frames [][]math3d.Transform, chains []springChain, 
 	if len(fs) == 0 {
 		return
 	}
+	// The two diagonal chains share each centre fold on a compact skirt. Restore the forward projection lost when interpolating between them.
+	if len(fs) == 4 {
+		diagonal := true
+		for ci := range at {
+			if chainNumber(chains[ci].name)%2 != 1 {
+				diagonal = false
+				break
+			}
+		}
+		if diagonal {
+			for i := range fs {
+				fs[i].front = max(-1, min(1, math.Sqrt2*fs[i].front))
+			}
+		}
+	}
 	// nbs[i] indexes the follows of the chains beside fs[i]'s.
 	nbs := make([][]int, len(fs))
 	for ci, i := range at {
@@ -803,7 +823,7 @@ func followLegs(rp *rigPose, frames [][]math3d.Transform, chains []springChain, 
 				if pitch[i] > 0 {
 					push = -push
 				}
-				turns[n] += legFollow * fl.share[i] * (1 + push) / 2 * pitch[i]
+				turns[n] += followShare * fl.share[i] * (1 + push) / 2 * pitch[i]
 			}
 		}
 		boundTurns(turns, nbs)

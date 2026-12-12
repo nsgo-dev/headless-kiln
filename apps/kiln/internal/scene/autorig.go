@@ -27,6 +27,10 @@ type AutoRigOptions struct {
 	OrientBone bool
 	// Chains asks a humanoid for secondary chains of the autorig.ChainKinds named.
 	Chains []string
+	// CompactSkirt fits only the four diagonal skirt sectors.
+	CompactSkirt bool
+	// CompactHair omits the two cheek chains and the extra crown lock.
+	CompactHair bool
 }
 
 // AutoRigChain is one secondary chain AutoRig added, for a spring track to swing from its root joint to its tip joint. Helper is a skirt chain's root's parent, a joint under Hips at the root's place that no spring turns, which kiln clip keys to make the skirt follow the thighs.
@@ -269,7 +273,7 @@ func AutoRig(sc *Scene, root string, o AutoRigOptions) (AutoRigReport, error) {
 	if !anySkin {
 		bareSkin = nil
 	}
-	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over, Chains: o.Chains, Skin: bareSkin})
+	fit, err := autorig.Fit(template, mesh, autorig.Options{Resolution: o.Resolution, Landmarks: over, Chains: o.Chains, CompactSkirt: o.CompactSkirt, CompactHair: o.CompactHair, Skin: bareSkin})
 	if err != nil {
 		return rep, err
 	}

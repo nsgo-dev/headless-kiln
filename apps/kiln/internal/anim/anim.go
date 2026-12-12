@@ -106,6 +106,7 @@ type Clip struct {
 	sc     *scene.Scene
 	aspect float32 // Options.Aspect
 	player *cutscene.TimelinePlayer
+	morphs []*morphBinding
 	anims  map[string]*AnimFile // by the clean path the cutscene names
 	by     map[string][]string  // object id -> what moves it
 	// modelNodes holds the node-path ids of glTF model nodes the cutscene names, in the order it first names them.
@@ -232,6 +233,7 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 		return nil, l.sorted(), nil
 	}
 	clip.player = p
+	clip.bindMorphs()
 	return clip, l.sorted(), nil
 }
 
@@ -251,20 +253,28 @@ func (c *Clip) Time(n int) time.Duration {
 // ParticleStep is the fixed step Pose replays the scene's particles3d emitters with, the 60 Hz NSGo Game's player steps a control track's particles3d clips with.
 const ParticleStep = time.Second / 60
 
-// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains and Built.SeekParticles, which replays every particles3d emitter from t = 0, so the pose stays a function of t alone. The emitters of control tracks are the player's; ActiveParticles3D returns them.
+// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains, fixed-step cloth simulation and particle replay. The emitters of control tracks are the player's; ActiveParticles3D returns them.
 func (c *Clip) Pose(t time.Duration) {
+	c.resetMorphs()
 	c.player.Seek(t)
+	for _, m := range c.morphs {
+		m.pose(min(max(t, 0), c.Length()), c.Length())
+	}
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(t)
-		c.sc.Built.SeekParticles(min(max(t, 0), c.Length()), ParticleStep)
+		at := min(max(t, 0), c.Length())
+		c.sc.Built.SimulateTo(at)
+		c.sc.Built.SeekParticles(at, ParticleStep)
 	}
 }
 
 // Reset puts the scene back in the pose it had when Load bound the cutscene.
 func (c *Clip) Reset() {
 	c.player.Reset()
+	c.resetMorphs()
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(0)
+		c.sc.Built.SimulateTo(0)
 		c.sc.Built.SeekParticles(0, ParticleStep)
 	}
 }

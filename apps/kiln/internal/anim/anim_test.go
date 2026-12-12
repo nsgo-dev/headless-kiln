@@ -499,3 +499,71 @@ func TestVRMRolePrecedence(t *testing.T) {
 		t.Fatalf("explicit map overridden: %v, %v", got, err)
 	}
 }
+
+func TestTimelineCloth(t *testing.T) {
+	dir := project(t, map[string]string{"pedal.animation.yaml": pedalling, "test.cutscene.yaml": header + pedalTrack})
+	src := strings.Replace(readFile(t, sweepScene), "      - id: bike", `      - id: curtain
+        "y": 2
+        rotX: 1.5707963
+        components:
+          cloth3d:
+            width: 1.5
+            height: 1.2
+            cols: 12
+            rows: 12
+            mass: 0.8
+            bendCompliance: 0.02
+            pins: [topLeft, topRight]
+            wind: [0, 0, 6]
+      - id: bike`, 1)
+	path := filepath.Join(dir, "sweep.scene.yaml")
+	if err := os.WriteFile(path, []byte(src), 0644); err != nil {
+		t.Fatal(err)
+	}
+	sc := loadScene(t, path)
+	c, ds, err := Load(filepath.Join(dir, "test.cutscene.yaml"), sc, Options{FPS: 24})
+	if err != nil || c == nil || diag.HasErrors(ds) {
+		t.Fatalf("load timeline: %v %v", err, ds)
+	}
+	cloth := sc.Built.Cloths["curtain"]
+	if cloth == nil {
+		t.Fatal("curtain missing")
+	}
+	vertices := func() [][3]float64 { return scene.ObjectWorldMesh(sc, "curtain").Verts }
+	rest := vertices()
+	if len(rest) == 0 {
+		t.Fatal("curtain mesh missing")
+	}
+	pin := cloth.Grid.Index(0, 0)
+	corner := cloth.SoftWorld.Particles[pin].Pos
+	c.Pose(time.Second)
+	posed := vertices()
+	if cloth.Steps() != int64(cloth.Rate) || slices.Equal(posed, rest) {
+		t.Fatalf("cloth did not advance: %d steps", cloth.Steps())
+	}
+	if cloth.SoftWorld.Particles[pin].Pos != corner {
+		t.Fatal("pinned corner moved")
+	}
+	rev := cloth.Revision()
+	c.Pose(time.Second)
+	if cloth.Revision() != rev {
+		t.Fatal("repeated pose re-simulated")
+	}
+	c.Pose(3 * time.Second)
+	if cloth.Steps() != int64(2*cloth.Rate) {
+		t.Fatal("pose exceeded timeline length")
+	}
+	c.Pose(time.Second)
+	if !slices.Equal(posed, vertices()) {
+		t.Fatal("rewinding changed the drape")
+	}
+	c.Pose(-time.Second)
+	if cloth.Steps() != 0 || !slices.Equal(rest, vertices()) {
+		t.Fatal("negative time did not restore rest mesh")
+	}
+	c.Pose(time.Second / 2)
+	c.Reset()
+	if cloth.Steps() != 0 || !slices.Equal(rest, vertices()) {
+		t.Fatal("reset left cloth deformed")
+	}
+}

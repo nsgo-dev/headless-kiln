@@ -252,3 +252,137 @@ func TestCheckAnimContactsGroundMesh(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckAnimContactsPlatform(t *testing.T) {
+	sc, cut := writeAnimContactsFixture(t)
+	// Move the ground out from under the stationary crate and raise it during the second half.
+	writeTestFile(t, cut, `version: 2
+kind: timeline
+scene: drop.scene.yaml
+length: 1s
+tracks:
+  - id: lift
+    kind: animation
+    target: ground
+    clips:
+      - {start: 0s, duration: 1s, animation: lift.animation.yaml}
+`)
+	writeTestFile(t, filepath.Join(filepath.Dir(sc), "lift.animation.yaml"), `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "x"
+    keys: [{time: 0, value: 0}, {time: 0.5, value: -0.3}, {time: 1, value: -0.3}]
+  - property: "y"
+    keys: [{time: 0, value: -0.05}, {time: 0.5, value: -0.05}, {time: 0.9, value: 0.05}, {time: 1, value: 0.05}]
+`)
+	args := []string{"check", sc, "-anim", cut, "-anim-contacts", "-anim-platform", "ground"}
+	code, out, msg := runCapture(t, append(args, "-json")...)
+	if code != ExitOK {
+		t.Fatalf("check: %d %s", code, msg)
+	}
+	var result checkResult
+	decodeOne(t, out, &result)
+	info := result.AnimContacts
+	if info == nil || len(info.Slides) != 1 || info.Slides[0].Object != "crate" || math.Abs(info.Slides[0].Drift-.3) > 1e-4 {
+		t.Fatalf("relative drift: %+v", info)
+	}
+	if len(info.BelowGround) != 1 || info.BelowGround[0].Object != "crate" || math.Abs(info.BelowGround[0].Depth-.1) > 1e-4 || info.BelowGround[0].Point[0] > -1.34 {
+		t.Fatalf("penetration in world coordinates: %+v", info.BelowGround)
+	}
+	for _, extra := range [][]string{{"-anim-ground", "ground"}, {"-anim-platform", "missing"}} {
+		if code, _, msg := runCapture(t, append(args, extra...)...); code != ExitUsage || !strings.Contains(msg, "-anim-platform") {
+			t.Fatalf("%v: %d %s", extra, code, msg)
+		}
+	}
+}
+
+func TestClothCrossings(t *testing.T) {
+	sheet := scene.WorldMesh{Object: "flag", Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {.25, .25, -1}, {.25, .25, 1}, {.5, .25, 0}}, Tris: [][3]int32{{0, 1, 2}, {2, 1, 3}, {4, 5, 6}}}
+	var hit animClothIntersect
+	hit.measure(sheet, 2)
+	hit.measure(sheet, 3)
+	sheet.Verts[4][2] = 1
+	hit.measure(sheet, 4)
+	sheet.Verts[4][2] = -1
+	hit.measure(sheet, 5)
+	if hit.MaxPairs != 1 || hit.MaxFrame != 2 || hit.Point[2] != 0 || len(hit.frames) != 3 || hit.frames[2] != 5 {
+		t.Fatalf("crossings: %+v", hit)
+	}
+}
+
+func TestCheckAnimContactsCloth(t *testing.T) {
+	dir := t.TempDir()
+	const sheet = `version: 4
+name: Fold
+layers:
+  - name: main
+    objects:
+      - id: cam
+        posZ: 5
+        camera: {current: true}
+      - id: flag
+        "y": 2
+        rotX: -1.56
+        components:
+          cloth3d:
+            width: 1
+            height: 1.5
+            cols: 8
+            rows: 12
+            disableBending: true
+            pins: [topLeft, topRight]
+`
+	cut := writeTestFile(t, filepath.Join(dir, "fold.cutscene.yaml"), `version: 2
+kind: timeline
+scene: fold.scene.yaml
+length: 1s
+tracks:
+  - id: pan
+    kind: animation
+    target: cam
+    clips:
+      - {start: 0s, duration: 1s, animation: pan.animation.yaml}
+`)
+	writeTestFile(t, filepath.Join(dir, "pan.animation.yaml"), `type: animation
+version: 1
+length: 1
+tracks:
+  - property: x
+    keys: [{time: 0, value: 0}, {time: 1, value: 0.1}]
+`)
+	check := func(src string) []animClothIntersect {
+		t.Helper()
+		path := writeTestFile(t, filepath.Join(dir, "fold.scene.yaml"), src)
+		code, out, msg := runCLIForTest(t, "check", path, "-anim", cut, "-anim-contacts", "-fps", "24", "-json")
+		if code != ExitOK {
+			t.Fatalf("check %d: %s", code, msg)
+		}
+		var doc checkResult
+		decodeOne(t, out, &doc)
+		if doc.AnimContacts == nil {
+			t.Fatal("missing contact sweep")
+		}
+		hits := doc.AnimContacts.ClothIntersections
+		warnings := 0
+		for _, d := range doc.Diagnostics {
+			if d.Code == diag.CodeClothSelfIntersect {
+				warnings++
+				if d.Object != "flag" || d.Severity != diag.Warning {
+					t.Fatalf("cloth warning: %+v", d)
+				}
+			}
+		}
+		if warnings != len(hits) {
+			t.Fatalf("got %d warnings for %+v", warnings, hits)
+		}
+		return hits
+	}
+	if hits := check(strings.Replace(sheet, "-1.56", "1.56", 1)); len(hits) != 0 {
+		t.Fatalf("hanging sheet: %+v", hits)
+	}
+	hits := check(sheet)
+	if len(hits) != 1 || hits[0].Object != "flag" || hits[0].MaxPairs < 1 || len(hits[0].Frames) == 0 || hits[0].Frames[0][0] <= 1 || hits[0].MaxFrame < hits[0].Frames[0][0] || hits[0].MaxFrame > 24 || hits[0].Point[1] <= 0 {
+		t.Fatalf("folding sheet: %+v", hits)
+	}
+}

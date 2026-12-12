@@ -23,15 +23,15 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|springs|graph <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run, idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk, run, idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs"},
-	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs"},
+	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
+	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs", "platform-anim"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
 	anim.GaitIdleAlt: {"map", "duration"},
 	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
@@ -46,6 +46,7 @@ var clipFlags = map[string][]string{
 	anim.EditLoop:    {"clip", "map", "blend"},
 	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
 	clipSprings:      {"clip", "map"},
+	clipFace:         {},
 	clipGraph:        {"graph", "state", "set", "duration"},
 }
 
@@ -54,39 +55,42 @@ var clipGenerated = []string{anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.Ga
 
 // clipGraph is the clip operation that samples an animation graph, and clipSprings the one that only bakes a clip's springs.
 const (
+	clipFace    = "face"
 	clipGraph   = "graph"
 	clipSprings = "springs"
 )
 
 // clipCommon are the flags every clip operation takes.
-var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop"}
+var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", "expressions"}
 
 type clipResult struct {
 	result
-	Op       string            `json:"op"`
-	Input    string            `json:"input"`
-	Output   string            `json:"output,omitempty"`
-	Clip     string            `json:"clip,omitempty"`
-	Replaced []string          `json:"replaced,omitempty"`
-	Gait     *anim.GaitReport  `json:"gait,omitempty"`
-	Edit     *anim.EditReport  `json:"edit,omitempty"`
-	Graph    *anim.GraphReport `json:"graph,omitempty"`
+	Op          string            `json:"op"`
+	Input       string            `json:"input"`
+	Output      string            `json:"output,omitempty"`
+	Clip        string            `json:"clip,omitempty"`
+	Replaced    []string          `json:"replaced,omitempty"`
+	Expressions int               `json:"expressions,omitempty"`
+	Gait        *anim.GaitReport  `json:"gait,omitempty"`
+	Edit        *anim.EditReport  `json:"edit,omitempty"`
+	Graph       *anim.GraphReport `json:"graph,omitempty"`
 	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
 	Springs *anim.SpringReport `json:"springs,omitempty"`
 }
 
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out, name, src, mapFile, trim string
-		graphFile, state              string
-		groundScene, ground           string
-		springs, springLoop           string
-		sets                          graphSettings
-		fps, cycles                   int
-		g                             anim.GaitOptions
-		e                             anim.EditOptions
-		asJSON                        bool
+		out, name, src, mapFile, trim     string
+		graphFile, state, expressions     string
+		groundScene, ground, platformAnim string
+		springs, springLoop               string
+		sets                              graphSettings
+		fps, cycles                       int
+		g                                 anim.GaitOptions
+		e                                 anim.EditOptions
+		asJSON                            bool
 	)
+	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join: the rig's clip `name` to edit")
@@ -96,8 +100,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.StringVar(&platformAnim, "platform-anim", "", "walk, run: timeline cutscene `file` carrying the rig with the rigid motion of -ground")
 	fs.BoolVar(&g.Stairs, "stairs", false, "walk, run: fit footfalls to level treads and clear risers on -ground")
-	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: static terrain scene `file` in rig coordinates, with -ground")
+	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: rest terrain scene `file` in rig coordinates, with -ground")
 	fs.StringVar(&ground, "ground", "", "walk, run: visible support mesh `id` in -ground-scene, incompatible with -in-place")
 	fs.Float64Var(&g.TravelSpeed, "travel-speed", 0, "walk, run: target ground speed in `m/s` before in-place removal, instead of -stride; optionally set -cadence")
 	fs.Float64Var(&g.Stride, "stride", 0, "walk, run: `metres` one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running)")
@@ -146,6 +151,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if f.Name == "travel-speed" {
 				travelSpeedSet = true
 			}
+			if op == clipFace && (f.Name == "springs" || f.Name == "spring-loop") {
+				wrong = append(wrong, "-"+f.Name)
+			}
 			if !slices.Contains(clipCommon, f.Name) && !slices.Contains(allowed, f.Name) {
 				wrong = append(wrong, "-"+f.Name)
 			}
@@ -174,6 +182,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
 		}
+		if platformAnim != "" && ground == "" {
+			return usagef("-platform-anim requires -ground-scene and -ground")
+		}
 		if g.Stairs && ground == "" {
 			return usagef("-stairs requires -ground-scene and -ground")
 		}
@@ -185,7 +196,10 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if graph && graphFile == "" {
 			return usagef("clip graph needs -graph, the animation graph to play")
 		}
-		if !gen && !graph && src == "" {
+		if op == clipFace && expressions == "" {
+			return usagef("clip face needs -expressions")
+		}
+		if !gen && !graph && op != clipFace && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
 		}
 		if e.Match < 0 || math.IsNaN(e.Match) || math.IsInf(e.Match, 0) {
@@ -258,7 +272,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if name == "" {
 			switch {
-			case gen:
+			case gen || op == clipFace:
 				name = op
 			case op == anim.EditJoin:
 				name = src + "_" + e.Next
@@ -294,6 +308,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		var an scene.GLBNodeAnimation
 		var summary string
 		switch {
+		case op == clipFace:
+			springs = anim.SpringsOff
 		case graph:
 			data, err := os.ReadFile(graphFile)
 			if err != nil {
@@ -326,17 +342,28 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				if diag.HasErrors(ds) {
 					return a.finish(asJSON, &doc, &doc.result)
 				}
-				for _, m := range scene.WorldMeshes(sc) {
-					if m.Object == ground {
-						surface := newAnimFrameMesh(m).mesh()
-						if !surface.Empty() {
-							g.Ground = surface.HeightAt
-						}
-						break
-					}
-				}
-				if g.Ground == nil {
+				mesh := scene.ObjectWorldMesh(sc, ground)
+				surface := newAnimFrameMesh(mesh).mesh()
+				if surface.Empty() {
 					return fail(fmt.Errorf("-ground %q must name a visible object with triangles", ground))
+				}
+				g.Ground = surface.HeightAt
+				if platformAnim != "" {
+					motion, ds, err := anim.Load(platformAnim, sc, anim.Options{FPS: fps})
+					doc.Diagnostics = append(doc.Diagnostics, ds...)
+					if err != nil {
+						return fail(err)
+					}
+					if diag.HasErrors(ds) || motion == nil {
+						return a.finish(asJSON, &doc, &doc.result)
+					}
+					defer motion.Reset()
+					motion.Reset()
+					support, err := newPlatform(sc, mesh)
+					if err != nil {
+						return fail(err)
+					}
+					g.Platform = support.sampler(sc, motion)
 				}
 			}
 			var rep anim.GaitReport
@@ -421,6 +448,21 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				summary += ")"
 			}
+		}
+		if expressions != "" {
+			data, err := os.ReadFile(expressions)
+			if err != nil {
+				return fail(err)
+			}
+			count, err := anim.BakeExpressions(model, &an, data, fps)
+			if err != nil {
+				return fail(fmt.Errorf("%s: %w", expressions, err))
+			}
+			if op == clipFace {
+				summary = fmt.Sprintf("%.4g s, %d frames", an.Times[len(an.Times)-1], len(an.Times))
+			}
+			summary += fmt.Sprintf(", %d expression tracks", count)
+			doc.Expressions = count
 		}
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
 		if err != nil {

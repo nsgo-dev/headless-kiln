@@ -57,6 +57,8 @@ type GaitOptions struct {
 	Ground func(x, z float64) (float64, bool)
 	// Stairs fits each plant to a level tread instead of a tangent plane.
 	Stairs bool
+	// Platform maps the support mesh's rest world space to its rigid pose at each key time in seconds.
+	Platform func(seconds float64) (math3d.Transform, error)
 	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
 	InPlace bool
 	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
@@ -185,6 +187,7 @@ func (l gaitLeg) toeZ() float64  { return float64(l.sole[len(l.sole)-1].Z - l.an
 
 // gaitArm is one arm's joints and the rest correction that hangs it.
 type gaitArm struct {
+	shoulder     int
 	side         float64
 	upper, lower int // lower is -1 when the rig has no LowerArm
 	hang         math3d.Quat
@@ -194,6 +197,9 @@ type gaitArm struct {
 func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport, error) {
 	rep := GaitReport{Kind: o.Kind}
 	var none scene.GLBNodeAnimation
+	if o.Platform != nil && o.Ground == nil {
+		return none, rep, errors.New("clip: platform motion requires a support mesh")
+	}
 	if o.Ground != nil && (o.InPlace || (o.Kind != GaitWalk && o.Kind != GaitRun)) {
 		return none, rep, errors.New("clip: terrain requires a travelling walk or run")
 	}
@@ -248,13 +254,27 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	}
 	rep.LegLength = r6(S)
 
+	// Estimate the hanging skirt's lateral envelope from its fitted joints, in the same space as the shoulders.
+	skirtRadius := 0.0
+	if scene.HasOutfitSkirt(doc) {
+		for _, chain := range rigChains(rig) {
+			if chain.kind == "Skirt" {
+				for _, j := range chain.joints {
+					skirtRadius = max(skirtRadius, math.Abs(float64(rp.restG[j].Pos.X-rp.restG[hips].Pos.X)))
+				}
+			}
+		}
+	}
 	var arms []gaitArm
 	for _, side := range []string{"Left", "Right"} {
 		up, ok := idx[side+"UpperArm"]
 		if !ok {
 			continue
 		}
-		a := gaitArm{side: 1, upper: up, lower: -1, hang: math3d.QuatIdentity()}
+		a := gaitArm{side: 1, upper: up, shoulder: -1, lower: -1, hang: math3d.QuatIdentity()}
+		if p := rp.parents[up]; p >= 0 && rp.rig.BoneName(p) == side+"Shoulder" {
+			a.shoulder = p
+		}
 		if side == "Right" {
 			a.side = -1
 		}
@@ -267,6 +287,15 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		if aim >= 0 {
 			dir := rp.restG[aim].Pos.Sub(rp.restG[up].Pos)
 			tilt := 8 * math.Pi / 180
+			if hand, ok := idx[side+"Hand"]; ok && skirtRadius > 0 {
+				shoulder := rp.restG[up].Pos
+				reach := float64(rp.restG[hand].Pos.Sub(shoulder).Len())
+				// Allow for the hand, flounces and sway. Cap the correction at 30 degrees for small rigs.
+				gap := skirtRadius + .13*S - math.Abs(float64(shoulder.X-rp.restG[hips].Pos.X))
+				if reach > 1e-6 && gap > 0 {
+					tilt = max(tilt, math.Asin(min(.5, gap/reach)))
+				}
+			}
 			hang := math3d.Vec3{X: float32(a.side * math.Sin(tilt)), Y: float32(-math.Cos(tilt))}
 			// A T-pose arm, more than 55 degrees out from hanging, is first brought down to hang at the side; an A-pose arm keeps its rest angle, which suits the body it was modelled beside.
 			if dir.LenSq() > 1e-12 && float64(dir.Norm().Dot(hang)) < math.Cos(55*math.Pi/180) {
@@ -400,6 +429,9 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 			}
 		}
 	}
+	if o.Platform != nil && o.Ground == nil {
+		return none, rep, errors.New("clip: platform motion requires a support mesh")
+	}
 	if o.Ground != nil && g.drop >= maxDrop {
 		return none, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
 	}
@@ -425,6 +457,18 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 				at = gl[l.foot].TransformPoint(feet[i].pivot)
 			}
 			rep.PlantError = max(rep.PlantError, float64(at.Sub(feet[i].contact).Len()))
+		}
+		if o.Platform != nil {
+			delta, err := o.Platform(t)
+			if err != nil {
+				return none, rep, err
+			}
+			// Apply the same rigid change of basis to every rig root after IK, including any separate accessory roots.
+			for j, parent := range rp.parents {
+				if parent < 0 {
+					local[j] = delta.Mul(local[j])
+				}
+			}
 		}
 		clip.frames = append(clip.frames, local)
 	}
@@ -506,7 +550,7 @@ type footPose struct {
 type bodyPose struct {
 	hipsPos                                       math3d.Vec3
 	hipsRot, spine, chest, upperChest, neck, head math3d.Quat
-	armRot                                        func(a gaitArm) math3d.Quat
+	armRot, shoulderRot                           func(a gaitArm) math3d.Quat
 	elbowOf                                       func(a gaitArm) float64
 	detail                                        func(d *detailState)
 }
@@ -766,7 +810,14 @@ func (g *gaitPose) apply(b bodyPose) []math3d.Transform {
 		b.detail(&g.state)
 	}
 	for _, a := range g.arms {
-		set[a.upper] = delta{b.armRot(a).Mul(a.hang), false}
+		turn := b.armRot(a).Mul(a.hang)
+		if a.shoulder >= 0 && b.shoulderRot != nil {
+			// Share the lift without changing the arm's world orientation.
+			lift := b.shoulderRot(a)
+			set[a.shoulder] = delta{lift, false}
+			turn = lift.Inverse().Mul(turn).Norm()
+		}
+		set[a.upper] = delta{turn, false}
 		if a.lower >= 0 {
 			set[a.lower] = delta{a.hang.Inverse().Mul(rotX(-b.elbowOf(a))).Mul(a.hang), false}
 		}

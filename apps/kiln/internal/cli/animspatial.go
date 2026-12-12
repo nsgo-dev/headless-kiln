@@ -42,8 +42,30 @@ type animContactsInfo struct {
 	SkinCollapses     []animSkinCollapse  `json:"skinCollapses"`
 	SkinIntersections []animSkinIntersect `json:"skinIntersections"`
 	// ChainHits are the frames in which a skin's hair or skirt chains pass into the colliders of their spring setup, and Timing the spacing of the skinned bodies' motion, absent without a skin.
-	ChainHits []animChainHits `json:"chainHits"`
-	Timing    *animTiming     `json:"timing,omitempty"`
+	ChainHits          []animChainHits      `json:"chainHits"`
+	Timing             *animTiming          `json:"timing,omitempty"`
+	ClothIntersections []animClothIntersect `json:"clothIntersections,omitempty"`
+}
+
+// animClothIntersect counts strict crossings between nonadjacent cloth triangles. Point is a world-space witness on the first peak frame.
+type animClothIntersect struct {
+	Object   string    `json:"object"`
+	Frames   [][2]int  `json:"frames"`
+	MaxPairs int       `json:"maxPairs"`
+	MaxFrame int       `json:"maxFrame"`
+	Point    scene.Vec `json:"point"`
+	frames   []int
+}
+
+func (h *animClothIntersect) measure(m scene.WorldMesh, frame int) {
+	pairs, point := toPolyMesh(m).SelfIntersections()
+	if pairs == 0 {
+		return
+	}
+	h.frames = append(h.frames, frame)
+	if pairs > h.MaxPairs {
+		h.MaxPairs, h.MaxFrame, h.Point = pairs, frame, v6(point)
+	}
 }
 
 // animIntersect is a pair of objects whose meshes overlap in some frames though they do not at rest: the frames, and the deepest vertex of either inside the other, with its frame and where it is.
@@ -178,10 +200,11 @@ func nearestVert(verts [][3]float64, at [3]float64) (int, float64) {
 //   - anim-slide: a vertex planted on the ground drifts along it before it lifts, as a foot that slides.
 //   - anim-pop: an object moves or turns between two frames by far more than over the frames around them.
 //   - skin-collapse: the skin around a joint shrinks under 40% of its rest cross-section, as linear blend skinning pinches a joint twisted far about its length.
+//   - cloth-self-intersect: nonadjacent triangles of a cloth3d grid cross in a simulated pose.
 //   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
-func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animContactsInfo, []diag.Diagnostic, error) {
+func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string) (*animContactsInfo, []diag.Diagnostic, error) {
 	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}, ChainHits: []animChainHits{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
 		return info, nil, nil
@@ -198,6 +221,18 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		order = append(order, f.id)
 	}
 	var surface *cad.SpatialMesh
+	var support rigidPlatform
+	if platform != "" {
+		ground = platform
+		if rest[ground] == nil {
+			return nil, nil, usagef("-anim-platform %q needs a visible scene mesh", ground)
+		}
+		var err error
+		support, err = newPlatform(sc, rest[ground].m)
+		if err != nil {
+			return nil, nil, usagef("-anim-platform: %v", err)
+		}
+	}
 	label := "y = 0"
 	if ground != "" {
 		g := rest[ground]
@@ -207,6 +242,9 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		surface = g.mesh()
 		info.Ground = ground
 		label = fmt.Sprintf("mesh %q", ground)
+		if platform != "" {
+			label = fmt.Sprintf("moving platform %q", ground)
+		}
 	}
 	restGap := make(map[string]float64, len(rest))
 	for _, id := range order {
@@ -221,6 +259,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 	skins := newSkinChecks(sc)
 	chains := newChainChecks(sc, skins)
 	var speeds []float64
+	cloth := map[string]*animClothIntersect{}
 	restHit := map[pairKey]bool{}
 	for i, a := range order {
 		for _, b := range order[i+1:] {
@@ -299,10 +338,27 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 			if r := rest[f.id]; r == nil || !slices.Equal(r.m.Verts, f.m.Verts) {
 				f.moved = true
 			}
+			if f.moved && sc.Built.Cloths[f.id] != nil {
+				if cloth[f.id] == nil {
+					cloth[f.id] = &animClothIntersect{Object: f.id}
+				}
+				cloth[f.id].measure(m, n)
+			}
 			frame[f.id] = f
 			ids = append(ids, f.id)
 		}
-		if ground != "" {
+		var toRest math3d.Transform
+		if platform != "" {
+			g := frame[platform]
+			if g == nil {
+				return nil, nil, usagef("-anim-platform %q disappeared at frame %d", platform, n)
+			}
+			delta, err := support.delta(g.m)
+			if err != nil {
+				return nil, nil, usagef("-anim-platform at frame %d: %v", n, err)
+			}
+			toRest = delta.Inverse()
+		} else if ground != "" {
 			g := frame[ground]
 			if g == nil || g.moved || !slices.Equal(g.m.Tris, rest[ground].m.Tris) {
 				return nil, nil, usagef("-anim-ground %q must remain static and visible throughout the clip (frame %d)", ground, n)
@@ -346,6 +402,17 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 			if r == nil || id == ground || restGap[id] < -groundTol {
 				continue
 			}
+			// Keep intersection tests and reported positions in world space. Only the ground queries and planted coordinates follow the support.
+			worldVerts := f.m.Verts
+			if platform != "" {
+				relative := *f
+				relative.m.Verts = make([][3]float64, len(worldVerts))
+				for i, v := range worldVerts {
+					point := toRest.TransformPoint(platformPoint(v))
+					relative.m.Verts[i] = [3]float64{float64(point.X), float64(point.Y), float64(point.Z)}
+				}
+				f = &relative
+			}
 			// Below the ground.
 			vertex, gap := f.groundContact(surface)
 			if vertex < 0 {
@@ -361,7 +428,8 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 				}
 				h.frames = append(h.frames, n)
 				if -gap > h.depth {
-					h.depth, h.frame, h.point = -gap, n, cad.Vec3{X: low[0], Y: low[1], Z: low[2]}
+					world := worldVerts[vertex]
+					h.depth, h.frame, h.point = -gap, n, cad.Vec3{X: world[0], Y: world[1], Z: world[2]}
 				}
 			}
 			// Planted vertices that drift.
@@ -464,6 +532,17 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		fps = anim.DefaultFPS
 	}
 	info.Timing = timingOf(speeds, fps, c.Frames)
+	for _, id := range order {
+		h := cloth[id]
+		if h == nil || len(h.frames) == 0 {
+			continue
+		}
+		h.Frames = diag.Ranges(h.frames)
+		info.ClothIntersections = append(info.ClothIntersections, *h)
+		ds = append(ds, c.Warning(diag.CodeClothSelfIntersect, id,
+			fmt.Sprintf("cloth %q crosses itself in %d of %d frames, up to %d triangle pairs at frame %d near %s", id, len(h.frames), c.Frames, h.MaxPairs, h.MaxFrame, fmtVec(h.Point)),
+			"adjust the pins or wind, or increase bending stiffness to keep folds apart", h.frames))
+	}
 	var sds []diag.Diagnostic
 	info.SkinCollapses, info.SkinIntersections, sds = skinFindings(c, skins)
 	ds = append(ds, sds...)

@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -794,5 +795,245 @@ func TestClipStairs(t *testing.T) {
 	writeTestFile(t, path, prefix+"      - id: flight\n        csg: {shape: box, size: [1, 0.2, 0.05]}\n")
 	if code, _, msg := runCapture(t, "clip", "walk", "-stairs", "-ground-scene", path, "-ground", "flight", rig); code == ExitOK || !strings.Contains(msg, "no level tread") {
 		t.Fatalf("narrow tread: exit %d: %s", code, msg)
+	}
+}
+
+func TestClipPlatform(t *testing.T) {
+	dir := clipRig(t)
+	prefix, _, _ := strings.Cut(animContactsScene, "      - id: ground")
+	scenePath := writeTestFile(t, filepath.Join(dir, "ride.scene.yaml"), prefix+`      - id: deck
+        x: 0.35
+        "y": -0.05
+        csg: {shape: box, size: [5, 0.1, 7]}
+`)
+	motion := `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "x"
+    keys: [{time: 0, value: 0.35}, {time: 1, value: 1.35}]
+  - property: "y"
+    keys: [{time: 0, value: -0.05}, {time: 1, value: 0.45}]
+  - property: rotY
+    keys: [{time: 0, value: 0}, {time: 1, value: 1.2}]
+  - property: rotZ
+    keys: [{time: 0, value: 0}, {time: 1, value: 0.16}]
+`
+	motionPath := writeTestFile(t, filepath.Join(dir, "lift.animation.yaml"), motion)
+	cut := `version: 2
+kind: timeline
+scene: ride.scene.yaml
+length: 1s
+tracks:
+  - id: moving
+    kind: animation
+    target: deck
+    clips:
+      - {start: 0s, duration: 1s, animation: lift.animation.yaml}
+`
+	cutPath := writeTestFile(t, filepath.Join(dir, "ride.cutscene.yaml"), cut)
+	args := []string{"walk", "-flat-feet", "-cadence", "120", "-stride", "1", "-ground-scene", scenePath, "-ground", "deck", "-platform-anim", cutPath}
+	clipRun(t, dir, args...)
+	deck, err := os.ReadFile(scenePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, scenePath, string(deck)+`      - id: hero
+        model: rig.glb
+`)
+	writeTestFile(t, cutPath, cut+`  - id: play
+    kind: animation
+    target: hero
+    clips:
+      - {start: 0s, duration: 1s, gltfClip: walk}
+`)
+	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("load: %v %v", err, ds)
+	}
+	c, ds, err := anim.Load(cutPath, sc, anim.Options{FPS: 30})
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("animation: %v %v", err, ds)
+	}
+	var planted, world math3d.Vec3
+	for n := 1; n <= 18; n++ {
+		c.Pose(c.Time(n))
+		foot := heroJoints(sc)["foot_l"]
+		inv, ok := sc.Built.Objects["deck"].WorldMatrix().Inverse()
+		if !ok {
+			t.Fatal("singular deck")
+		}
+		v := inv.TransformPoint(foot)
+		if n == 1 {
+			planted, world = v, foot
+		}
+		if v.Sub(planted).Len() > .0001 {
+			t.Fatalf("foot slid at %d: %v to %v", n, planted, v)
+		}
+		if n == 18 && foot.Sub(world).Len() < .35 {
+			t.Fatal("deck did not carry foot")
+		}
+	}
+	c.Reset()
+	code, out, msg := runCapture(t, "check", scenePath, "-anim", cutPath, "-fps", "30", "-anim-contacts", "-anim-platform", "deck", "-json")
+	if code != ExitOK {
+		t.Fatalf("check: %d %s", code, msg)
+	}
+	var result checkResult
+	decodeOne(t, out, &result)
+	info := result.AnimContacts
+	if info == nil || info.Ground != "deck" || len(info.BelowGround)+len(info.Slides) > 0 {
+		t.Fatalf("contacts: %+v", info)
+	}
+	rig := filepath.Join(dir, "rig.glb")
+	writeTestFile(t, cutPath, cut)
+	cmd := append([]string{"clip"}, args...)
+	if code, _, msg := runCapture(t, append(cmd, "-cycles", "2", rig)...); code == ExitOK || !strings.Contains(msg, "shorter") {
+		t.Fatalf("short cut: %d %s", code, msg)
+	}
+	writeTestFile(t, motionPath, motion+`  - property: scaleX
+    keys: [{time: 0, value: 1}, {time: 1, value: 1.5}]
+`)
+	if code, _, msg := runCapture(t, append(cmd, rig)...); code == ExitOK || !strings.Contains(msg, "rigid") {
+		t.Fatalf("scaled deck: %d %s", code, msg)
+	}
+}
+
+func TestClipMorphEdits(t *testing.T) {
+	dir := clipRig(t)
+	path := filepath.Join(dir, "rig.glb")
+	sculpt := filepath.Join(dir, "rig.sculpt.yaml")
+	src, err := os.ReadFile(sculpt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, sculpt, strings.Replace(string(src), "shape: sphere, pos: [0, 1.6", "name: face, shape: sphere, pos: [0, 1.6", 1)+`
+shapes:
+  - name: blinkLeft
+    primitives:
+      face: {move: [0.01, 0, 0]}
+  - name: blinkRight
+    primitives:
+      face: {move: [-0.01, 0, 0]}
+  - name: jawOpen
+    primitives:
+      face: {move: [0, -0.015, 0]}
+`)
+	if code, _, msg := runCapture(t, "sculpt", sculpt, "-o", path); code != ExitOK {
+		t.Fatal(msg)
+	}
+	doc := loadGLBDoc(t, path)
+	node := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Mesh >= 0 })
+	if node < 0 || len(gltf.ResolveWeights(doc, node)) != 3 {
+		t.Fatal("missing sculpt shapes")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	face := scene.GLBNodeAnimation{Name: "face", Times: []float32{0, .5, 1}, Channels: []scene.GLBNodeChannel{{Node: node, Path: "weights", Values: []float32{0, 0, 0, 1, 0, .2, 0, .5, 1}}}}
+	data, _, err = scene.AppendGLBAnimations(data, []scene.GLBNodeAnimation{face})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	cutPath, sc, _ := playClip(t, dir, "face", 2*time.Second)
+	writeTestFile(t, cutPath, `version: 2
+kind: timeline
+scene: skinned.scene.yaml
+length: 2s
+tracks:
+  - id: play
+    kind: animation
+    target: hero
+    clips:
+      - {start: 0s, duration: 750ms, gltfClip: face, speed: 2, loop: true, easeIn: 500ms, hold: true}
+      - {start: 1500ms, duration: 250ms, gltfClip: face, clipOffset: 500ms}
+`)
+	c, ds, err := anim.Load(cutPath, sc, anim.Options{FPS: 30})
+	if err != nil || c == nil || diag.HasErrors(ds) {
+		t.Fatalf("timeline: %v %v", err, ds)
+	}
+	di := slices.IndexFunc(sc.Built.Drawables, func(d *scenemodel.Drawable) bool { return d.Node == sc.Built.Models["hero"].Nodes[node] })
+	if di < 0 {
+		t.Fatal("missing face drawable")
+	}
+	for _, sample := range []struct {
+		ms   int
+		left float32
+	}{{1000, 1}, {250, .5}, {1500, 1}, {1800, 0}, {625, .5}} {
+		c.Pose(time.Duration(sample.ms) * time.Millisecond)
+		if got := sc.Built.Drawables[di].MorphWeights()[0]; math.Abs(float64(got-sample.left)) > 1e-5 {
+			t.Fatalf("at %dms got %g want %g", sample.ms, got, sample.left)
+		}
+	}
+	c.Reset()
+	curve := writeTestFile(t, filepath.Join(dir, "face.animation.yaml"), `type: animation
+version: 1
+length: 1
+tracks:
+  - property: morph.jawOpen
+    keys: [{time: 0, value: 0}, {time: 0.5, value: 0.8}, {time: 1, value: 0}]
+`)
+	if code, _, _ := runCapture(t, "clip", "face", path); code != ExitUsage {
+		t.Fatalf("missing expressions: %d", code)
+	}
+	clipRun(t, dir, "walk", "-cadence", "120")
+	for _, tc := range []struct {
+		args []string
+		at   float32
+		want [3]float32
+	}{
+		{[]string{"face", "-expressions", curve}, .5, [3]float32{0, 0, .8}},
+		{[]string{"reverse", "-expressions", curve}, .5, [3]float32{1, 0, .8}},
+		{[]string{"reverse"}, 0, [3]float32{0, .5, 1}},
+		{[]string{"mirror"}, .5, [3]float32{0, 1, .2}},
+		{[]string{"retime", "-speed", "2"}, .25, [3]float32{1, 0, .2}},
+		{[]string{"loop"}, 1, [3]float32{}},
+		{[]string{"join", "-next", "walk", "-blend", "0.2"}, .9, [3]float32{.1, .2, .42}},
+	} {
+		args := tc.args
+		if args[0] != "face" {
+			args = append(args, "-clip", "face")
+		}
+		r := clipRun(t, dir, append(args, "-fps", "60", "-name", "edited")...)
+		_, sc, timeline := playClip(t, dir, r.Clip, time.Second)
+		for _, d := range sc.Built.Drawables {
+			if d.Node != sc.Built.Models["hero"].Nodes[node] {
+				continue
+			}
+			rest := d.MorphWeights()
+			timeline.Pose(time.Second)
+			timeline.Pose(time.Duration(float64(tc.at) * float64(time.Second)))
+			got := d.MorphWeights()
+			if len(got) != 3 {
+				t.Fatalf("missing morph weights: %v", got)
+			}
+			for j, w := range tc.want {
+				if math.Abs(float64(got[j]-w)) > 1e-5 {
+					t.Fatalf("play %v: got %v want %v", tc.args, got, tc.want)
+				}
+			}
+			timeline.Reset()
+			if !slices.Equal(d.MorphWeights(), rest) {
+				t.Fatal("reset did not restore facial pose")
+			}
+		}
+		edited := loadGLBDoc(t, path)
+		ai := slices.IndexFunc(edited.Animations, func(a gltf.Animation) bool { return a.Name == r.Clip })
+		if ai < 0 {
+			t.Fatal("missing edited animation")
+		}
+		values, ok := gltf.SampleMorphWeights(edited.Animations[ai], node, tc.at, nil)
+		if !ok || len(values) != 3 {
+			t.Fatalf("%v dropped weights: %v", tc.args, values)
+		}
+		for j, w := range tc.want {
+			if math.Abs(float64(values[j]-w)) > 1e-5 {
+				t.Fatalf("%v at %g: %v, want %v", tc.args, tc.at, values, tc.want)
+			}
+		}
 	}
 }

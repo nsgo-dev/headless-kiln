@@ -404,9 +404,10 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&limits.RequireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	fs.BoolVar(&limits.PBRRanges, "pbr-ranges", false, "warn on materials whose mean base colour is outside the PBR albedo range (sRGB 30 to 240) or whose metalness is mostly neither 0 nor 1")
 	var animContacts bool
-	var animGround string
+	var animGround, animPlatform string
+	fs.StringVar(&animPlatform, "anim-platform", "", "with -anim-contacts, measure sliding and penetration relative to a moving rigid mesh by object ID")
 	fs.StringVar(&animGround, "anim-ground", "", "with -anim-contacts, measure foot sliding and penetration against the upper surface of a static scene mesh by object ID")
-	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself")
+	fs.BoolVar(&animContacts, "anim-contacts", false, "with -anim, pose every frame and warn on objects that intersect though apart at rest, dip under y=0, slide while planted on it, or jump between frames, and on skin that collapses around a twisted joint or passes through itself, and on cloth3d folds that cross themselves")
 	var colliderTol float64
 	fs.Float64Var(&colliderTol, "collider-tolerance", 0, "how far, in `metres`, a model's collision node may reach past its visual mesh before a collider-overshoots warning (0: 5% of the model's longest side)")
 	var sf spatialFlags
@@ -414,8 +415,11 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 	var pf printFlags
 	pf.define(fs, &sf)
 	checkOne := func(a *app, path string) error {
-		if animGround != "" && (!animContacts || c.anim == "" || isModelFile(path) || scene.IsScene2DFile(path) || anim.IsGraphFile(path)) {
-			return usagef("-anim-ground needs a 3D scene, -anim and -anim-contacts")
+		if animPlatform != "" && animGround != "" {
+			return usagef("choose either -anim-platform or -anim-ground")
+		}
+		if (animGround != "" || animPlatform != "") && (!animContacts || c.anim == "" || isModelFile(path) || scene.IsScene2DFile(path) || anim.IsGraphFile(path)) {
+			return usagef("-anim-ground or -anim-platform needs a 3D scene, -anim and -anim-contacts")
 		}
 		if err := requireModelVars(sf.vars, path); err != nil {
 			return err
@@ -506,7 +510,7 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 				_, sds := anim.Sweep(in.clip, nil)
 				doc.Diagnostics = append(doc.Diagnostics, sds...)
 				if animContacts {
-					info, cds, err := animContactFindings(in.clip, in.sc, animGround)
+					info, cds, err := animContactFindings(in.clip, in.sc, animGround, animPlatform)
 					if err != nil {
 						return err
 					}

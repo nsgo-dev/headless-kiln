@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
@@ -30,6 +31,11 @@ const PieceGenerated = "generated"
 
 // isGarmentMaterial reports whether name is an outfit piece's material.
 func isGarmentMaterial(name string) bool { return strings.HasPrefix(name, garmentMaterial) }
+
+// HasOutfitSkirt identifies the fitted tiers, which share the skirt chains across layers.
+func HasOutfitSkirt(doc *gltf.Document) bool {
+	return slices.ContainsFunc(doc.Materials, func(m gltf.Material) bool { return strings.HasPrefix(m.Name, garmentMaterial+"Skirt") })
+}
 
 // OutfitReport says what the outfit built.
 type OutfitReport struct {
@@ -161,7 +167,7 @@ type skirtChain struct {
 }
 
 // skirtChains finds the rig's skirt chains in skin, Skirt<n>_root and Skirt<n>_0 to _2, and their angles about axis, the hips' (x, z), by their first joints' rest places.
-func skirtChains(skin *scenemodel.Skin, axis [2]float64) []skirtChain {
+func skirtChains(skin *scenemodel.Skin, axis [2]float64, compact bool) []skirtChain {
 	byName := map[string]int{}
 	for i, j := range skin.Joints {
 		if j != nil {
@@ -190,6 +196,10 @@ func skirtChains(skin *scenemodel.Skin, axis [2]float64) []skirtChain {
 		}
 		p := skin.Joints[c.joints[1]].WorldMatrix().TransformPoint(math3d.Vec3{})
 		c.angle = math.Mod(math.Atan2(float64(p.X)-axis[0], float64(p.Z)-axis[1])+2*math.Pi, 2*math.Pi)
+		if compact {
+			// Use the authored sector to avoid treating rounded 90-degree spans as missing cloth.
+			c.angle = float64(n) * math.Pi / 4
+		}
 		out = append(out, c)
 	}
 	slices.SortFunc(out, func(a, b skirtChain) int {
@@ -204,7 +214,7 @@ func skirtChains(skin *scenemodel.Skin, axis [2]float64) []skirtChain {
 	return out
 }
 
-// skirtWeights are the weights of a skirt vertex at angle a about the hips and u of the way down the skirt, hung from chains as package autorig hangs a generated skirt: shared between the chains either side by angle, the root fifth of the way blending from each chain's helper into it, and its three joints shared by depth; with no chains, the hips alone.
+// skirtWeights are the weights of a skirt vertex at angle a about the hips and u of the way down the skirt, hung from chains as package autorig hangs a generated skirt: shared between the chains either side by angle, the upper quarter blending from each chain's helper into it, and its three joints shared by depth; with no chains, the hips alone.
 func skirtWeights(chains []skirtChain, hips uint16, a, u float64) map[uint16]float64 {
 	w := map[uint16]float64{}
 	if len(chains) == 0 {
@@ -238,7 +248,8 @@ func skirtWeights(chains []skirtChain, hips uint16, a, u float64) map[uint16]flo
 	}
 	w[hips] += rest
 	deep := u * (1 - rest) * (1 - rest)
-	root := smoothstep(0, 0.2, u)
+	// Spread the helper-to-spring blend over the upper folds so the layers bend without pinching.
+	root := smoothstep(0, 0.27, u)
 	b1, b2 := smoothstep(0.4, 0.6, deep), smoothstep(0.85, 1, deep)
 	along := [3]float64{1 - b1, b1 * (1 - b2), b1 * b2}
 	for k, ci := range idx {
@@ -272,7 +283,7 @@ func garmentLook(cloth scenemodel.Material) ToonLook {
 }
 
 // addOutfit adds the pieces as drawables beside host's, skinned to host's skin: a piece bound to the body takes the body's weights nearest each vertex, a rigid one its bone's alone, and the skirt hangs from the rig's skirt chains. cloth is the model's clothing material, whose toon look the pieces take. It reports the rigid vertices and those of them bound to more than one bone.
-func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.Piece, surf *bodySurface, cloth scenemodel.Material, rep *OutfitReport) error {
+func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.Piece, surf *bodySurface, cloth scenemodel.Material, rep *OutfitReport, compact bool) error {
 	skin := host.Skin
 	byName := map[string]uint16{}
 	for i, j := range skin.Joints {
@@ -295,7 +306,7 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 	}
 	hp := skin.Joints[hips].WorldMatrix().TransformPoint(math3d.Vec3{})
 	axis := [2]float64{float64(hp.X), float64(hp.Z)}
-	chains := skirtChains(skin, axis)
+	chains := skirtChains(skin, axis, compact)
 	parent := host.Node.Parent()
 	if parent == nil {
 		parent = host.Node
@@ -377,12 +388,20 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 				case garment.BindSkirt:
 					a := math.Mod(math.Atan2(p[0]-axis[0], p[2]-axis[1])+2*math.Pi, 2*math.Pi)
 					cw := skirtWeights(chains, hips, a, gm.Hang[v])
-					// The waistband goes with the body under the sash, as the sash does, and hands over to the chains a little way down.
-					if k := smoothstep(0, 0.25, gm.Hang[v]); k < 1 {
-						_, bw := surf.at(p)
-						for jt := range bw {
-							if armJoint[jt] {
-								delete(bw, jt)
+					// Keep the waistband on the body. Finish the handoff before the first swinging folds so the four-weight limit does not split a fold across the hips and two moving chains.
+					transition := .25
+					if len(chains) > 0 {
+						transition = .13
+					}
+					if k := smoothstep(0, transition, gm.Hang[v]); k < 1 {
+						// Anchor both compact layers to the same pelvis transform instead of sampling different thighs through the waistband.
+						bw := map[uint16]float64{hips: 1}
+						if !compact {
+							_, bw = surf.at(p)
+							for jt := range bw {
+								if armJoint[jt] {
+									delete(bw, jt)
+								}
 							}
 						}
 						sum := 0.0
@@ -557,4 +576,85 @@ func outfitIoU(views []*conceptView, parts []mvPart, body *basebody.Body, covere
 		over[vi] = media.DrawSilhouetteOverlay(cv.img, cv.img.Bounds(), all, allRef, c)
 	}
 	return out, over
+}
+
+// outfitSkirtJoints completes the selected sectors used by autorig when the input model had little or no skirt. Sample the fitted garment in its own hang coordinates so a layered or asymmetric hem determines the chain length.
+func outfitSkirtJoints(skin *scenemodel.Skin, sk *basebody.Skeleton, pieces []garment.Piece, compact bool) ([]basebody.Joint, []AutoRigChain, error) {
+	hips := slices.IndexFunc(sk.Joints, func(j basebody.Joint) bool { return j.Name == "Hips" })
+	if hips < 0 {
+		return nil, nil, errors.New("template body: missing Hips")
+	}
+	axis := sk.Joints[hips].Pos
+	const sectors = 8
+	const step = 2 * math.Pi / sectors
+	type sample struct{ radius, y, weight float64 }
+	var ring [sectors][3]sample
+	for _, piece := range pieces {
+		for _, part := range piece.Parts {
+			m := part.Mesh
+			if m.Bind != garment.BindSkirt {
+				continue
+			}
+			for i, p := range m.Pos {
+				x, z := p[0]-axis[0], p[2]-axis[2]
+				sector := int(math.Round(math.Atan2(x, z)/step)+sectors) % sectors
+				for k, depth := range [3]float64{.08, .5, .97} {
+					w := 1 - math.Abs(m.Hang[i]-depth)/.12
+					if w <= 0 {
+						continue
+					}
+					s := &ring[sector][k]
+					s.radius += w * math.Hypot(x, z)
+					s.y += w * p[1]
+					s.weight += w
+				}
+			}
+		}
+	}
+	taken := map[string]bool{}
+	for _, j := range skin.Joints {
+		if j == nil || j.Name != "Hips" {
+			continue
+		}
+		root := j
+		for root.Parent() != nil {
+			root = root.Parent()
+		}
+		root.Walk(func(n *scene3d.Node) bool {
+			taken[n.Name] = true
+			return true
+		})
+		break
+	}
+	joints := slices.Clone(sk.Joints)
+	var added []AutoRigChain
+	for n, sector := range ring {
+		if compact && n%2 == 0 {
+			continue
+		}
+		if sector[0].weight == 0 || sector[1].weight == 0 || sector[2].weight == 0 {
+			continue
+		}
+		prefix := fmt.Sprintf("Skirt%d", n)
+		chain := AutoRigChain{Kind: "skirt", Helper: prefix + "_root"}
+		if slices.ContainsFunc(skin.Joints, func(node *scene3d.Node) bool { return node != nil && node.Name == chain.Helper }) {
+			continue
+		}
+		angle := float64(n) * step
+		for q, s := range sector {
+			name := fmt.Sprintf("%s_%d", prefix, q)
+			if taken[name] || taken[chain.Helper] {
+				return nil, nil, fmt.Errorf("template body: node name conflicts with %s skirt chain", prefix)
+			}
+			radius := s.radius / s.weight
+			pos := basebody.V3{axis[0] + math.Sin(angle)*radius, s.y / s.weight, axis[2] + math.Cos(angle)*radius}
+			if q == 0 {
+				joints = append(joints, basebody.Joint{Name: chain.Helper, Parent: hips, Pos: pos})
+			}
+			joints = append(joints, basebody.Joint{Name: name, Parent: len(joints) - 1, Pos: pos})
+			chain.Joints = append(chain.Joints, name)
+		}
+		added = append(added, chain)
+	}
+	return joints, added, nil
 }

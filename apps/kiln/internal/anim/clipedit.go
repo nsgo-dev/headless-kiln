@@ -183,6 +183,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		rep.SeamTurn, rep.SeamMove, rep.Travel = rp.loop(c, blend, hips)
 	}
 	an := rp.animation("", c)
+	editMorphs(&an, doc, ai, o, rep, c.times, at)
 	for _, ev := range srcClip.Events {
 		t, ok := event(float64(ev.Time))
 		if !ok {
@@ -640,4 +641,85 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		}
 	}
 	return sample, start + length, events, nil
+}
+
+// editMorphs samples facial and other shape keys on the same time grid as the bones. An absent join partner contributes the node's default weights.
+func editMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, o EditOptions, rep EditReport, times []float64, at func(float64) float64) {
+	first := &doc.Animations[ai]
+	var next *gltf.Animation
+	if o.Op == EditJoin {
+		idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
+		next = &doc.Animations[idx]
+	}
+	var nodes []int
+	for _, a := range []*gltf.Animation{first, next} {
+		if a == nil {
+			continue
+		}
+		for _, ch := range a.Channels {
+			if ch.Path == gltf.PathWeights && !slices.Contains(nodes, ch.TargetNode) {
+				nodes = append(nodes, ch.TargetNode)
+			}
+		}
+	}
+	for _, node := range nodes {
+		rest := gltf.ResolveWeights(doc, node)
+		width := len(rest)
+		if width == 0 {
+			continue
+		}
+		var pairs [][2]int
+		if o.Op == EditMirror {
+			names := doc.Meshes[doc.Nodes[node].Mesh].MorphTargetNames()
+			for i, name := range names {
+				if other, left := mirrorName(name); left {
+					if j := slices.Index(names, other); j >= 0 && i < width && j < width {
+						pairs = append(pairs, [2]int{i, j})
+					}
+				}
+			}
+		}
+		ch := scene.GLBNodeChannel{Node: node, Path: "weights", Values: make([]float32, 0, width*len(times))}
+		var a, b []float32
+		for _, t := range times {
+			var ok bool
+			a, ok = gltf.SampleMorphWeights(*first, node, float32(at(t)), a)
+			if !ok {
+				a = append(a[:0], rest...)
+			}
+			if next != nil {
+				u := t - (rep.SourceDuration - rep.Overlap)
+				if u > 0 {
+					b, ok = gltf.SampleMorphWeights(*next, node, float32(u+rep.NextStart), b)
+					if !ok {
+						b = append(b[:0], rest...)
+					}
+					w := float32(smoothstep(0, rep.Overlap, u))
+					for i := range a {
+						a[i] = math3d.Lerp(a[i], b[i], w)
+					}
+				}
+			}
+			for _, pair := range pairs {
+				i, j := pair[0], pair[1]
+				a[i], a[j] = a[j], a[i]
+			}
+			ch.Values = append(ch.Values, a...)
+		}
+		if o.Op == EditLoop {
+			end := times[len(times)-1]
+			blend := o.Blend
+			if blend <= 0 {
+				blend = end / 4
+			}
+			for k, t := range times {
+				w := float32(smoothstep(end-blend, end, t))
+				for j := range width {
+					i := k*width + j
+					ch.Values[i] = math3d.Lerp(ch.Values[i], ch.Values[j], w)
+				}
+			}
+		}
+		out.Channels = append(out.Channels, ch)
+	}
 }

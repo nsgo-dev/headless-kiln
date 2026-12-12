@@ -153,11 +153,19 @@ func (f *fitter) skirt() []Part {
 		}
 		return lo
 	}
+	// Give every layer the same ease through the widest part of the pelvis. Fade to zero at the sash and below the hips so the tiers keep their spacing and hem measurements.
+	hipY := f.sk.Pos("Hips")[1]
+	ease := func(y float64) float64 {
+		if y >= top || hipY >= top {
+			return 0
+		}
+		return .007 * f.H * smoothstep(top, hipY, y) * smoothstep(hipY-.045*f.H, hipY, y)
+	}
 	f.skirtEnv = func(a, y float64) float64 {
 		r := 0.0
 		for _, s := range shapes {
 			if s.covers(a, y) {
-				r = math.Max(r, s.radius(a, y)+s.amp(a, y))
+				r = math.Max(r, s.radius(a, y)+ease(y)+s.amp(a, y))
 			}
 		}
 		return r
@@ -180,7 +188,7 @@ func (f *fitter) skirt() []Part {
 					hem += 0.006 * f.H * math.Sin(2*float64(s.t.Folds)*a+0.4)
 				}
 				y := lerp(s.top, hem, math.Pow(t, 0.9))
-				p := add(centre(y), scale(dirAt(a), s.radius(a, y)))
+				p := add(centre(y), scale(dirAt(a), s.radius(a, y)+ease(y)))
 				row = append(row, p)
 				// The wave band's coordinate: across in repeats round the skirt, and up from the hem in band heights, clamped to the plain cyan above it.
 				v := 0.0
