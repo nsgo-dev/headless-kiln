@@ -832,6 +832,7 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|spri
 | `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
 | `-spring-loop auto` | `auto` | -springs bake: auto, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle and loop as cycles, attack and jump not, and other clips by whether their last pose is their first |
 | `-springs bake` | `bake` | the springs of the rig's VRMC\_springBone setup, which kiln rig -chains writes for its hair and skirt chains: bake simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them |
+| `-stairs` |  | walk, run: fit footfalls to level treads and clear risers on -ground |
 | `-state name` |  | graph: start every machine layer that has the state name in it, instead of at its entry |
 | `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |
 | `-stride metres` |  | walk, run: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running) |

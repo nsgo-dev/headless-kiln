@@ -30,8 +30,8 @@ var clipCommand = &command{
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground"},
-	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground"},
+	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs"},
+	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground", "stairs"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
 	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
 	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
@@ -88,6 +88,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.BoolVar(&g.Stairs, "stairs", false, "walk, run: fit footfalls to level treads and clear risers on -ground")
 	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: static terrain scene `file` in rig coordinates, with -ground")
 	fs.StringVar(&ground, "ground", "", "walk, run: visible support mesh `id` in -ground-scene, incompatible with -in-place")
 	fs.Float64Var(&g.TravelSpeed, "travel-speed", 0, "walk, run: target ground speed in `m/s` before in-place removal, instead of -stride; optionally set -cadence")
@@ -164,6 +165,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
+		}
+		if g.Stairs && ground == "" {
+			return usagef("-stairs requires -ground-scene and -ground")
 		}
 		if (groundScene == "") != (ground == "") || (ground != "" && g.InPlace) {
 			return usagef("-ground-scene and -ground must be used together without -in-place")

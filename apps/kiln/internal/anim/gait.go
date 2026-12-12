@@ -40,6 +40,8 @@ type GaitOptions struct {
 	TravelSpeed float64
 	// Ground returns the static terrain height at world X,Z for travelling walks and runs.
 	Ground func(x, z float64) (float64, bool)
+	// Stairs fits each plant to a level tread instead of a tangent plane.
+	Stairs bool
 	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
 	InPlace bool
 	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
@@ -143,8 +145,9 @@ type gaitLeg struct {
 	ankle        math3d.Vec3 // rest model-space ankle
 	phaseOffset  float64
 	// sole is the foot's side view in rest model space, the lower convex hull of its skin from heel to toe tip; soleLocal is the same points in the foot joint's frame and soleY the lowest height of them, the ground the foot stands on.
-	sole, soleLocal []math3d.Vec3
-	soleY           float32
+	sole, soleLocal       []math3d.Vec3
+	soleY                 float32
+	leftWidth, rightWidth float32 // Lateral spans from the ankle along +X and -X.
 }
 
 // rolled returns where the ankle is when the foot is moved by off from rest and pitched pitch radians toe up, standing on the point of its sole lowest at that pitch, with that point, which stays where it would touch the ground with the foot flat, in model space and in the foot joint's frame. Each point of the sole so touches down where it lands when the foot rolls flat, and the foot never dips below the ground.
@@ -345,6 +348,14 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	rep.Duration, rep.Frames = r6(total), len(times)
 
 	g := &gaitPose{rp: rp, p: p, idx: idx, hips: hips, legs: legs, arms: arms, inPlace: o.InPlace, ground: o.Ground, S: S, act: act}
+	if o.Stairs {
+		if o.Ground == nil {
+			return none, rep, errors.New("clip: stairs require a ground mesh")
+		}
+		if err := g.planStairs(o.Cycles); err != nil {
+			return none, rep, err
+		}
+	}
 	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape.
 	maxDrop := math.Inf(1)
 	for _, t := range times {
@@ -433,6 +444,7 @@ type gaitPose struct {
 	arms    []gaitArm
 	inPlace bool
 	ground  func(x, z float64) (float64, bool)
+	stairs  []stairPlant
 	S       float64
 	// act is the attack or jump being posed, nil for a gait.
 	act *action
@@ -442,11 +454,12 @@ type gaitPose struct {
 
 // footPose is where a foot is at a time: its ankle target and its pitch in radians toe up; while down, the point it is held on, and that point in the foot joint's frame, zero for the ankle.
 type footPose struct {
-	ankle   math3d.Vec3
-	pitch   float64
-	down    bool
-	contact math3d.Vec3
-	pivot   math3d.Vec3
+	ankle         math3d.Vec3
+	pitch         float64
+	incline, bank float64 // Terrain rotation, applied after the foot's own roll.
+	down          bool
+	contact       math3d.Vec3
+	pivot         math3d.Vec3
 }
 
 // bodyPose is the pose of everything above the legs: the hips' model-space position and turn, the absolute turns of the spine to the head, and each arm's turn and elbow bend.
@@ -536,7 +549,9 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error
 			travel = 0
 		}
 		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(p.lateral * side), Y: float32(p.bounce*mid - drop), Z: float32(travel)})
-		if g.ground != nil {
+		if g.stairs != nil {
+			g.climb(t, &b, &feet)
+		} else if g.ground != nil {
 			if err := g.followTerrain(t, &b, &feet, travelZ); err != nil {
 				return nil, feet, err
 			}
@@ -593,19 +608,34 @@ func (g *gaitPose) followTerrain(t float64, b *bodyPose, feet *[2]footPose, trav
 		if back+front > 1e-6 {
 			grade = (toe - heel) / (back + front)
 		}
+		left, err := height(x+float64(l.leftWidth), z)
+		if err != nil {
+			return err
+		}
+		right, err := height(x-float64(l.rightWidth), z)
+		if err != nil {
+			return err
+		}
+		cross := (left - right) / (float64(l.leftWidth) + float64(l.rightWidth))
 		angle := math.Atan(grade)
 		pivot := math3d.Vec3{X: l.ankle.X, Y: l.soleY, Z: float32(z)}
 		at := pivot
-		at.Y = float32(max(center, heel+grade*back))
-		tilt := rotX(-angle)
+		at.Y = float32(max(center, heel+grade*back, right+cross*float64(l.rightWidth)))
+		// Rx(-incline) Rz(bank) maps +Y to the plane normal (-cross,1,-grade) while the foot's forward vector stays in the YZ plane.
 		f := &feet[i]
+		f.incline = angle
+		f.bank = math.Atan(cross * math.Cos(angle))
+		tilt := f.terrainRotation()
 		f.ankle = at.Add(tilt.RotateVec3(f.ankle.Sub(pivot)))
 		if f.down {
 			f.contact = at.Add(tilt.RotateVec3(f.contact.Sub(pivot)))
 		}
-		f.pitch += angle
 	}
 	return nil
+}
+
+func (f footPose) terrainRotation() math3d.Quat {
+	return rotX(-f.incline).Mul(rotZ(f.bank))
 }
 
 // rollFoot places a rolling foot at phase ph of its step, planted with its ankle plant metres ahead of rest while flat. Down, it rolls about its heel, stands flat, then rolls about its toe; in the swing it travels from its toe-off pose to its heel-strike pose on the next plant, lifting by the step height early in the swing.
@@ -704,6 +734,9 @@ func (g *gaitPose) solveLegs(local []math3d.Transform, feet [2]footPose) {
 		footRot := rp.restG[l.foot].Rot
 		if feet[i].pitch != 0 {
 			footRot = rotX(-feet[i].pitch).Mul(footRot)
+		}
+		if feet[i].incline != 0 || feet[i].bank != 0 {
+			footRot = feet[i].terrainRotation().Mul(footRot)
 		}
 		local[l.foot].Rot = rp.parentG(gl, l.foot).Rot.Inverse().Mul(footRot).Norm()
 	}

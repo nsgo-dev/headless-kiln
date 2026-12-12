@@ -661,13 +661,15 @@ func TestClipTerrain(t *testing.T) {
 	dir := clipRig(t)
 	path := filepath.Join(dir, "slope.scene.yaml")
 	for _, tc := range []struct {
-		kind  string
-		slope float64
-		extra []string
+		kind        string
+		slope, bank float64
+		extra       []string
 	}{
-		{"walk", 0.18, nil}, {"run", -0.14, []string{"-flat-feet"}},
+		{"walk", 0.18, 0, nil}, {"run", -0.14, 0, []string{"-flat-feet"}},
+		{"walk", 0, 0.24, nil}, {"run", 0, -0.2, []string{"-flat-feet"}},
+		{"walk", 0.23, -0.19, nil}, {"run", -0.16, 0.17, nil},
 	} {
-		body := strings.Replace(animContactsScene, `"y": -0.05`, fmt.Sprintf("\"y\": 0.25\n        rotX: %g", -tc.slope), 1)
+		body := strings.Replace(animContactsScene, `"y": -0.05`, fmt.Sprintf("\"y\": 0.25\n        rotX: %g\n        rotZ: %g", -tc.slope, tc.bank), 1)
 		writeTestFile(t, path, strings.Replace(body, "[4, 0.1, 4]", "[4, 0.1, 12]", 1))
 		args := []string{tc.kind, "-cadence", "120", "-stride", "1", "-ground-scene", path, "-ground", "ground"}
 		r := clipRun(t, dir, append(args, tc.extra...)...)
@@ -682,12 +684,14 @@ func TestClipTerrain(t *testing.T) {
 			for _, m := range scene.WorldMeshes(sc) {
 				if m.Object == "hero" {
 					for _, v := range m.Verts {
-						low = min(low, (v[1]-.25)*math.Cos(tc.slope)-v[2]*math.Sin(tc.slope)-.05)
+						// Undo the scene's Z then X rotation to measure distance to the top face.
+						y := (v[1]-.25)*math.Cos(tc.bank) - v[0]*math.Sin(tc.bank)
+						low = min(low, y*math.Cos(tc.slope)-v[2]*math.Sin(tc.slope)-.05)
 					}
 				}
 			}
 			if low < -1e-3 {
-				t.Fatalf("%s frame %d: penetrated ramp by %g", tc.kind, n, -low)
+				t.Fatalf("%s slope %g bank %g frame %d: penetrated ramp by %g", tc.kind, tc.slope, tc.bank, n, -low)
 			}
 			if low < 1e-3 {
 				contacts++
@@ -710,5 +714,85 @@ func TestClipTerrain(t *testing.T) {
 	code, _, errOut := runCapture(t, "clip", "walk", "-stride", "1.2", "-ground-scene", path, "-ground", "ground", rig)
 	if code == ExitOK || !strings.Contains(errOut, "ankle above") {
 		t.Fatalf("steep ramp: exit %d: %s", code, errOut)
+	}
+}
+
+func TestClipStairs(t *testing.T) {
+	dir := clipRig(t)
+	prefix, _, _ := strings.Cut(animContactsScene, "      - id: ground")
+	path := filepath.Join(dir, "route.scene.yaml")
+	writeTestFile(t, path, prefix+"      - id: flight\n        model: steps.glb\n")
+	for _, tc := range []struct {
+		op   string
+		rise float64
+	}{{"walk", .14}, {"run", -.1}, {"walk", -.14}, {"run", .12}} {
+		var body strings.Builder
+		body.WriteString(prefix)
+		// Place the nominal foot near the next riser so that each plant has to move back.
+		for i := -3; i <= 8; i++ {
+			fmt.Fprintf(&body, "      - id: step%d\n        posZ: %g\n        \"y\": %g\n        csg: {shape: box, size: [2, 0.6, 0.4]}\n", i+3, float64(i)*.4+.06, float64(i)*tc.rise-.3)
+		}
+		boxes := writeTestFile(t, filepath.Join(dir, "boxes.scene.yaml"), body.String())
+		if code, _, msg := runCapture(t, "export", boxes, "-o", filepath.Join(dir, "steps.glb")); code != ExitOK {
+			t.Fatal(msg)
+		}
+		args := []string{tc.op, "-fps", "60", "-cadence", "120", "-stride", "0.8", "-cycles", "2", "-ground-scene", path, "-ground", "flight", "-stairs"}
+		r := clipRun(t, dir, args...)
+		if r.Gait.PlantError > 1e-5 {
+			t.Fatalf("%s error %g", tc.op, r.Gait.PlantError)
+		}
+		_, sc, c := playClip(t, dir, tc.op, 2*time.Second)
+		var lastY float32
+		// Sample the flat interval before toe-off, which starts earlier when running.
+		mid := 133 * time.Millisecond
+		if tc.op == "run" {
+			mid = 84 * time.Millisecond
+		}
+		c.Pose(mid)
+		planted := heroJoints(sc)["foot_l"]
+		c.Pose(mid + 16*time.Millisecond)
+		if heroJoints(sc)["foot_l"].Sub(planted).Len() > 1e-4 {
+			t.Fatalf("%s sliding stance", tc.op)
+		}
+		c.Reset()
+		var contacts int
+		const frames = 120
+		for n := 1; n <= frames; n++ {
+			c.Pose(time.Duration(n-1) * time.Second / 60)
+			joints := heroJoints(sc)
+			y := joints["pelvis"].Y
+			if n > 1 && math.Abs(float64(y-lastY)) > .075 {
+				t.Fatalf("%s hips popped at %d: %g", tc.op, n, y-lastY)
+			}
+			lastY = y
+			low := math.Inf(1)
+			for _, m := range scene.WorldMeshes(sc) {
+				if m.Object != "hero" {
+					continue
+				}
+				for _, v := range m.Verts {
+					floor := math.Floor((v[2]+.14)/.4) * tc.rise
+					low = min(low, v[1]-floor)
+				}
+			}
+			if low < -1e-6 {
+				t.Fatalf("%s rise %g frame %d penetrated by %g", tc.op, tc.rise, n, -low)
+			}
+			if low < .001 {
+				contacts++
+			}
+		}
+		c.Reset()
+		if contacts < frames/2 {
+			t.Fatalf("%s only %d planted frames", tc.op, contacts)
+		}
+	}
+	rig := filepath.Join(dir, "rig.glb")
+	if code, _, _ := runCapture(t, "clip", "walk", "-stairs", rig); code != ExitUsage {
+		t.Fatalf("stairs without mesh: exit %d", code)
+	}
+	writeTestFile(t, path, prefix+"      - id: flight\n        csg: {shape: box, size: [1, 0.2, 0.05]}\n")
+	if code, _, msg := runCapture(t, "clip", "walk", "-stairs", "-ground-scene", path, "-ground", "flight", rig); code == ExitOK || !strings.Contains(msg, "no level tread") {
+		t.Fatalf("narrow tread: exit %d: %s", code, msg)
 	}
 }
