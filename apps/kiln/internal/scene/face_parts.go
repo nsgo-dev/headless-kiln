@@ -62,6 +62,8 @@ func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush
 	if err != nil {
 		return nil, nil, fmt.Errorf("face parts: the concept's face: %w", err)
 	}
+	cf.Symmetrize()
+	cf.RoundInnerCorners()
 	if !blush {
 		cf.BlushR = 0
 	}
@@ -80,6 +82,9 @@ func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush
 	faceIdx, hairIdx := frontParts(r, hf)
 	if faceIdx < 0 {
 		return nil, nil, errors.New("face parts: no surface faces forward between the eyes")
+	}
+	if hairIdx >= 0 {
+		cf.TintBrows(partColor(r, hairIdx))
 	}
 	// The face alone, wherever the hair hides it, for the head's depth.
 	only := &faceMesh{parts: []drawablePart{m.parts[faceIdx]}, world: [][][3]float64{m.world[faceIdx]}, normals: [][][3]float64{m.normals[faceIdx]}}

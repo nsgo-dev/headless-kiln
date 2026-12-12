@@ -235,3 +235,42 @@ func TestAtlasDrawsCells(t *testing.T) {
 		t.Errorf("the iris's lower half is %v, want blue", px)
 	}
 }
+
+// The eyeball's parts go under the skin wherever they lie outside the opening, in every look, and stay on the eyeball inside it.
+func TestEyePartsHideOutsideTheOpening(t *testing.T) {
+	k := testKit(t)
+	ek := &k.eyes[0]
+	// ball is how far p lies in front of the eyeball's front seen from the front, which ends at the rim the white's margin is laid on.
+	ball := func(p V3) float64 {
+		dx, dy := p[0]-ek.center[0], p[1]-ek.center[1]
+		rim := 0.98 * ek.r
+		return p[2] - ek.center[2] - math.Sqrt(ek.r*ek.r-min(dx*dx+dy*dy, rim*rim))
+	}
+	check := func(what string, pos []V3, depth, margin float64) {
+		t.Helper()
+		var in, out int
+		for _, p := range pos {
+			q := V2{p[0], p[1]}
+			switch {
+			case inPoly(ek.fissure, q):
+				in++
+				if ball(p) < -1e-4 {
+					t.Fatalf("%s: a vertex inside the opening lies %.4f under the eyeball", what, -ball(p))
+				}
+			case polyDist(ek.fissure, q) > margin*ek.px:
+				out++
+				if ball(p) > -0.9*depth {
+					t.Fatalf("%s: a vertex outside the opening lies only %.4f under the eyeball", what, -ball(p))
+				}
+			}
+		}
+		if in == 0 || out == 0 {
+			t.Fatalf("%s: %d vertices inside the opening and %d outside", what, in, out)
+		}
+	}
+	check("white", k.Parts[ek.white].Pos, whiteUnder, whiteMargin)
+	check("iris at rest", k.Parts[ek.iris].Pos, irisUnder, irisMargin)
+	var st State
+	st.Look[0] = [2]float64{-0.6, 0}
+	check("iris looking aside", k.Posed(st)[ek.iris], irisUnder, irisMargin)
+}

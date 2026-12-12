@@ -187,7 +187,7 @@ func (k *Kit) Atlas() *image.RGBA {
 		case cellLashes:
 			k.drawLashes(p, &k.Face.Eyes[c.Eye])
 		case cellBrow:
-			k.drawBrow(p, &k.Face.Brows[c.Eye])
+			k.drawBrow(p, &k.Face.Brows[c.Eye], k.Face.Eyes[c.Eye].Width())
 		case cellMouthInside:
 			k.drawMouthInside(p)
 		case cellMouthLine:
@@ -246,11 +246,40 @@ func (k *Kit) drawIris(p *pen, e *Eye) {
 		t := (float64(i) + 0.5) / bands
 		p.poly(ellipseBand(ir, y0, y1), rgba(mixRGBs(top, bottom, t*t), 1))
 	}
-	// The glow in its lower half, where light comes through the iris.
-	glow := mixRGBs(bottom, RGB{1, 1, 1}, 0.35)
+	// Streaks out from the pupil, a little lighter and darker in turn, so the iris is not one smooth gradient.
+	const streaks = 18
+	for i := range streaks {
+		a0 := 2 * math.Pi * (float64(i) + 0.15) / streaks
+		a1 := 2 * math.Pi * (float64(i) + 0.75) / streaks
+		r0, r1 := 0.33, 0.66
+		c := mixRGBs(bottom, RGB{1, 1, 1}, 0.4)
+		if i%2 == 1 {
+			c = mixRGBs(top, RGB{}, 0.3)
+		}
+		at := func(a, r float64) Pt { return Pt{ir.C.X + ir.RX*r*math.Cos(a), ir.C.Y + ir.RY*r*math.Sin(a)} }
+		p.poly([]Pt{at(a0, r0), at(a1, r0), at((a0+a1)/2+0.04, r1), at((a0+a1)/2-0.04, r1)}, rgba(c, 0.13))
+	}
+	// The bright crescent in the lower half, where light comes through the iris: along the iris's lower edge, inset, thickest at the bottom and tapering to points up its sides, in layers that brighten toward the edge.
+	{
+		glow := mixRGBs(bottom, RGB{1, 1, 1}, 0.4)
+		const m = 40
+		for _, l := range []struct{ th, a float64 }{{0.34, 0.3}, {0.24, 0.4}, {0.14, 0.5}} {
+			var out, in []Pt
+			for i := 0; i <= m; i++ {
+				a := math.Pi * (0.04 + 0.92*float64(i)/m)
+				x, y := ir.C.X-0.84*ir.RX*math.Cos(a), ir.C.Y+0.84*ir.RY*math.Sin(a)
+				out = append(out, Pt{x, y})
+				in = append(in, Pt{x, y - l.th*ir.RY*math.Pow(math.Sin(a), 2)})
+			}
+			slices.Reverse(in)
+			p.poly(append(out, in...), rgba(glow, l.a))
+		}
+	}
+	// The upper lid's shadow: a dark band across the iris's top, fading down.
+	shadow := mixRGBs(top, RGB{}, 0.55)
 	for i := range 6 {
-		f := 0.75 - 0.08*float64(i)
-		p.poly(ellipse(Ellipse{Pt{ir.C.X, ir.C.Y + 0.42*ir.RY}, ir.RX * f, ir.RY * f * 0.6}, 64), rgba(glow, 0.12))
+		y1 := ir.C.Y - ir.RY + ir.RY*(0.25+0.08*float64(i))
+		p.poly(ellipseBand(ir, ir.C.Y-ir.RY, y1), rgba(shadow, 0.16))
 	}
 	// The darker ring inside the rim, then the rim.
 	ring := func(outer, inner Ellipse, c core.Color) {
@@ -279,45 +308,120 @@ func (k *Kit) drawIris(p *pen, e *Eye) {
 		p.d.Fill()
 	}
 	rim := max(0.09*ir.RX, 0.9)
-	rc := mixRGBs(saturate(e.IrisRim, irisSaturation), RGB{}, 0.3)
-	ring(ir, Ellipse{ir.C, ir.RX - 2.2*rim, ir.RY - 2.2*rim}, rgba(rc, 0.35))
+	rc := mixRGBs(saturate(e.IrisRim, irisSaturation), RGB{}, 0.4)
+	ring(ir, Ellipse{ir.C, ir.RX - 2.4*rim, ir.RY - 2.4*rim}, rgba(rc, 0.45))
 	ring(ir, Ellipse{ir.C, ir.RX - rim, ir.RY - rim}, rgba(rc, 1))
 	// The pupil, and its soft edge.
 	pu := e.Pupil
 	p.poly(ellipse(Ellipse{pu.C, pu.RX * 1.25, pu.RY * 1.25}, 64), rgba(e.PupilColor, 0.4))
 	p.poly(ellipse(pu, 64), rgba(e.PupilColor, 1))
-	for _, hl := range e.Highlights {
-		if dx, dy := (hl.C.X-ir.C.X)/ir.RX, (hl.C.Y-ir.C.Y)/ir.RY; dx*dx+dy*dy > 0.8 {
-			continue
-		}
+	for _, hl := range irisHighlights(e) {
 		p.poly(ellipse(Ellipse{hl.C, hl.RX * 1.3, hl.RY * 1.3}, 48), rgba(RGB{1, 1, 1}, 0.35))
 		p.poly(ellipse(hl, 48), rgba(RGB{1, 1, 1}, 1))
 	}
 }
 
-func (k *Kit) drawLashes(p *pen, e *Eye) {
-	// The upper lash line: its lower edge the fissure's top, its upper the lashes' thickness above it, flicking out to the wing past the outer corner.
-	var ps []Pt
-	ps = append(ps, e.Upper...)
-	if e.Wing != e.Outer {
-		ps = append(ps, e.Wing)
-	}
-	for i := len(e.Upper) - 1; i >= 0; i-- {
-		ps = append(ps, Pt{e.Upper[i].X, e.Upper[i].Y - e.Lash[i]})
-	}
-	p.poly(smoothClosed(ps, 3), rgba(e.LashColor, 1))
-	// The lower lash line, where the concept draws one.
-	var lo []Pt
-	drawn := false
-	for i, q := range e.Lower {
-		lo = append(lo, q)
-		drawn = drawn || e.LowerLash[i] > 0
-	}
-	if drawn {
-		for i := len(e.Lower) - 1; i >= 0; i-- {
-			lo = append(lo, Pt{e.Lower[i].X, e.Lower[i].Y + e.LowerLash[i]})
+// The highlights' sizes in the iris's half width: the primary's least radius, and the sparkles'.
+const (
+	primaryHighlight = 0.24
+	sparkle          = 0.08
+)
+
+// irisHighlights is what an iris shows of the light: the concept's highlights inside the iris, the largest grown to a clear primary on the iris's upper side, and small sparkles where the concept shows fewer than two besides it.
+func irisHighlights(e *Eye) []Ellipse {
+	ir := e.Iris
+	var hs []Ellipse
+	for _, h := range e.Highlights {
+		if dx, dy := (h.C.X-ir.C.X)/ir.RX, (h.C.Y-ir.C.Y)/ir.RY; dx*dx+dy*dy <= 0.8 {
+			hs = append(hs, h)
 		}
-		p.poly(smoothClosed(lo, 2), rgba(e.LowerLashColor, 0.9))
+	}
+	slices.SortStableFunc(hs, func(a, b Ellipse) int { return cmpF(b.RX*b.RY, a.RX*a.RY) })
+	if len(hs) == 0 {
+		hs = append(hs, Ellipse{Pt{ir.C.X + 0.3*ir.RX, ir.C.Y - 0.45*ir.RY}, 0, 0})
+	}
+	if hs[0].RX < primaryHighlight*ir.RX {
+		hs[0].RX, hs[0].RY = primaryHighlight*ir.RX, primaryHighlight*ir.RX
+	}
+	if hs[0].C.Y > ir.C.Y-0.2*ir.RY {
+		hs[0].C.Y = ir.C.Y - 0.45*ir.RY
+	}
+	// The sparkles: one low on the side away from the primary, one beside the primary.
+	side := math.Copysign(1, hs[0].C.X-ir.C.X)
+	extra := []Ellipse{
+		{Pt{ir.C.X - side*0.38*ir.RX, ir.C.Y + 0.42*ir.RY}, sparkle * ir.RX, sparkle * ir.RX},
+		{Pt{hs[0].C.X - side*0.45*ir.RX, hs[0].C.Y + 0.12*ir.RY}, 0.7 * sparkle * ir.RX, 0.7 * sparkle * ir.RX},
+	}
+	for len(hs) < 3 {
+		hs = append(hs, extra[len(hs)-1])
+	}
+	return hs
+}
+
+// The drawn lash line's proportions, in the eye's widths: the line's thickness at its outer end, what it keeps of that at the inner end, the spikes' length, and the lower lash hint's thickness.
+const (
+	lashThick     = 0.07
+	lashInnerKeep = 0.3
+	lashSpike     = 0.1
+	lowerHint     = 0.028
+)
+
+// lashProfile is the upper lash line's thickness at s of the way from the inner corner to the outer one: thin at the inner corner, swelling toward the outer.
+func lashProfile(w, s float64) float64 {
+	t := s * s * (3 - 2*s)
+	return w * lashThick * (lashInnerKeep + (1-lashInnerKeep)*t)
+}
+
+func (k *Kit) drawLashes(p *pen, e *Eye) {
+	// The upper lash line: a stroke whose lower edge overlaps the fissure's top a little, so the lid's edge never shows below it, tapering from the outer corner to a flick at the wing and thin toward the inner corner.
+	w := e.Width()
+	n := len(e.Upper)
+	dir := outward(e)
+	const overlap = 0.7
+	var top, bot []Pt
+	for i, q := range e.Upper {
+		s := float64(i) / float64(n-1)
+		top = append(top, Pt{q.X, q.Y - lashProfile(w, s)})
+		bot = append(bot, Pt{q.X, q.Y + overlap})
+	}
+	wing := e.Wing
+	if math.Hypot(wing.X-e.Outer.X, wing.Y-e.Outer.Y) < 0.05*w {
+		wing = Pt{e.Outer.X + dir*0.12*w, e.Outer.Y - 0.08*w}
+	}
+	ps := append([]Pt{}, bot...)
+	ps = append(ps, wing)
+	for i := n - 1; i >= 0; i-- {
+		ps = append(ps, top[i])
+	}
+	p.poly(smoothClosed(ps, 2), rgba(e.LashColor, 1))
+	// A few short lashes off the line's outer third, leaning outward.
+	for _, s := range []float64{0.6, 0.75, 0.9} {
+		f := s * float64(n-1)
+		i := min(int(f), n-2)
+		a := f - float64(i)
+		base := lerpPt(top[i], top[i+1], a)
+		th := lashProfile(w, s)
+		l := lashSpike * w * (0.7 + 0.6*s)
+		ang := (25 + 40*s) * math.Pi / 180
+		tip := Pt{base.X + dir*l*math.Sin(ang), base.Y - l*math.Cos(ang)}
+		half := 0.45 * th
+		p.poly([]Pt{{base.X - dir*half, base.Y + 0.6*th}, {base.X + dir*half, base.Y + 0.6*th}, tip}, rgba(e.LashColor, 1))
+	}
+	// The lower lash hint: a short thin line under the outer third, fading out at both ends.
+	var lo, hi []Pt
+	for i, q := range e.Lower {
+		s := float64(i) / float64(len(e.Lower)-1)
+		if s < 0.55 {
+			continue
+		}
+		env := math.Sin(math.Pi * (s - 0.55) / 0.45)
+		th := lowerHint * w * max(env, 0)
+		lo = append(lo, Pt{q.X, q.Y - 0.2})
+		hi = append(hi, Pt{q.X, q.Y + th})
+	}
+	if len(lo) > 1 {
+		slices.Reverse(hi)
+		p.poly(smoothClosed(append(lo, hi...), 2), rgba(e.LowerLashColor, 0.85))
 	}
 }
 
@@ -334,19 +438,24 @@ func smoothClosed(ps []Pt, n int) []Pt {
 	return ps
 }
 
-func (k *Kit) drawBrow(p *pen, b *Brow) {
+// browThick is the most a brow is drawn thick, in its eye's widths: anime brows are thin strokes, thinner than a concept's soft-edged paint reads.
+const browThick = 0.065
+
+func (k *Kit) drawBrow(p *pen, b *Brow, eyeW float64) {
 	line := basebodyLine(b.Line)
 	var top, bot []Pt
 	const n = 48
 	for i := 0; i <= n; i++ {
 		t := float64(i) / n
 		q, nrm := line(t)
-		th := sampleThick(b.Thick, t) / 2
+		// Blunt at the inner end, tapering to a point at the outer.
+		env := math.Sqrt(min(t/0.12, 1)) * math.Pow(min((1-t)/0.45, 1), 0.7)
+		th := min(sampleThick(b.Thick, t), browThick*eyeW) / 2 * max(env, 0.04)
 		top = append(top, Pt{q.X + nrm.X*th, q.Y + nrm.Y*th})
 		bot = append(bot, Pt{q.X - nrm.X*th, q.Y - nrm.Y*th})
 	}
 	slices.Reverse(bot)
-	p.poly(append(top, bot...), rgba(b.Color, 1))
+	p.poly(smoothClosed(append(top, bot...), 1), rgba(b.Color, 1))
 }
 
 // sampleThick is a profile's value at t of the way along it.
@@ -388,18 +497,26 @@ func (k *Kit) drawMouthInside(p *pen) {
 	p.poly([]Pt{{-0.72, 0}, {0.72, 0}, {0.66, 0.13}, {-0.66, 0.13}}, rgba(teethColor, 1))
 }
 
+// mouthDarken is how far the drawn mouth line goes from the concept's line colour, an average of a thin line and the skin around it, toward the line's paint.
+const mouthDarken = 0.4
+
 func (k *Kit) drawMouthLine(p *pen) {
 	m := &k.Face.Mouth
+	c := rgba(mixRGBs(m.Color, RGB{0.5, 0.22, 0.22}, mouthDarken), 1)
 	var top, bot []Pt
 	const n = 64
 	for i := 0; i <= n; i++ {
-		c := -1.02 + 2.04*float64(i)/n
-		t := 0.55 * math.Pow(max(1-math.Pow(math.Abs(c), 4), 0), 0.6)
-		top = append(top, Pt{c, -t * lineV})
-		bot = append(bot, Pt{c, t * lineV})
+		x := -1.02 + 2.04*float64(i)/n
+		t := 0.62 * math.Pow(max(1-math.Pow(math.Abs(x), 4), 0), 0.6)
+		top = append(top, Pt{x, -t * lineV})
+		bot = append(bot, Pt{x, t * lineV})
 	}
 	slices.Reverse(bot)
-	p.poly(append(top, bot...), rgba(m.Color, 1))
+	p.poly(append(top, bot...), c)
+	// The corners' tucks: short ticks curling up from each end.
+	for _, s := range []float64{-1, 1} {
+		p.poly([]Pt{{s * 0.93, 0.25 * lineV}, {s * 1.0, -0.1 * lineV}, {s * 1.05, -0.95 * lineV}, {s * 0.97, -0.3 * lineV}, {s * 0.9, -0.1 * lineV}}, c)
+	}
 }
 
 // SkinTexture paints the head's skin: colour skin on the face and under the jaw, with the concept's blush on the face's front island, and colour hair above hairline, the world height where the hair starts on the forehead, and over the back, top and upper sides of the head, which show only through gaps in the hair.
@@ -463,12 +580,16 @@ func (k *Kit) SkinTexture(skin, hair RGB, hairline float64, size int) *image.RGB
 			}
 		}
 	}
-	// The nose: a faint shade under its tip.
+	// The nose: a small shade tick under its tip, soft-edged, toward the side the light falls away from.
 	nose := f.Nose
-	r := 0.08 * f.Eyes[0].Width()
-	for i := range 6 {
-		rr := r * float64(6-i) / 6
-		poly(ellipse(Ellipse{Pt{nose.X, nose.Y + 0.3*r}, rr * 1.4, rr * 0.7}, 32), rgba(mixRGBs(skin, f.Mouth.Color, 0.5), 0.08))
+	ew := (f.Eyes[0].Width() + f.Eyes[1].Width()) / 2
+	shade := mixRGBs(skin, f.Mouth.Color, 0.6)
+	shade = mixRGBs(shade, RGB{0.45, 0.25, 0.22}, 0.3)
+	tick := Ellipse{Pt{nose.X - 0.02*ew, nose.Y + 0.02*ew}, 0.06 * ew, 0.035 * ew}
+	for i := range 5 {
+		sc := 1.6 - 0.15*float64(i)
+		poly(ellipse(Ellipse{tick.C, tick.RX * sc, tick.RY * sc}, 32), rgba(shade, 0.08))
 	}
+	poly(ellipse(tick, 32), rgba(shade, 0.45))
 	return render.RasterDrawing(&d, size, size, atlasSS, rgba(skin, 1))
 }

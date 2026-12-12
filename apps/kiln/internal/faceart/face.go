@@ -93,3 +93,14 @@ const EyeSamples = 17
 
 // HeadHeight is the distance from the top of the figure to the chin, the scale the score tool measures face positions in.
 func (f *Face) HeadHeight() float64 { return f.Chin.Y - f.Top.Y }
+
+// browShade is how much darker than the hair a hair-tinted brow is drawn.
+const browShade = 0.18
+
+// TintBrows colours both brows from hair, the hair's colour a little darker and deeper, as anime brows are drawn: a concept's thin brows read as a blend of their paint and the skin around them, too grey to redraw.
+func (f *Face) TintBrows(hair RGB) {
+	c := saturate(mixRGBs(hair, RGB{}, browShade), 1.4)
+	for k := range f.Brows {
+		f.Brows[k].Color = c
+	}
+}
