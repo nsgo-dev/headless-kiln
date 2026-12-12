@@ -17,13 +17,13 @@ type eyeKit struct {
 	center           V3
 	r                float64
 	white, iris      int
-	// fissure is the opening's outline in world X and Y, the upper margin then the lower back; irisBall is the iris's vertices on the eyeball before any is pushed under the skin.
-	fissure  []V2
-	irisBall []V3
-	px       float64
 	lash, low        int
 	lashAnchor       []anchor
 	lowAnchor        []anchor
+	// fissure is the opening's outline in world X and Y, the upper margin then the lower back; irisBall is the iris's vertices on the eyeball before any is pushed under the skin; px is a concept pixel's size in the world.
+	fissure  []V2
+	irisBall []V3
+	px       float64
 }
 
 // anchor ties a strip vertex to the margin: the point at u on it, or a corner for a vertex past the fissure's end.
