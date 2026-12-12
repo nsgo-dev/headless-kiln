@@ -2,12 +2,14 @@ package cli
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 const animContactsScene = `version: 4
@@ -189,5 +191,64 @@ func TestCheckAnimContactsOptIn(t *testing.T) {
 	code, _, errOut := runCLIForTest(t, "check", sc, "-anim-contacts")
 	if code != ExitUsage || !strings.Contains(errOut, "-anim-contacts needs -anim") {
 		t.Fatalf("-anim-contacts without -anim: exit %d, %s", code, errOut)
+	}
+}
+
+func TestAnimGroundSlopeAndGaps(t *testing.T) {
+	// A steep ramp over a second, lower face. The deepest vertex isn't the one lowest in world space.
+	ramp := newAnimFrameMesh(scene.WorldMesh{
+		Verts: [][3]float64{{0, 0, 0}, {2, 2, 0}, {0, 0, 2}, {0, -1, 0}, {2, -1, 0}, {0, -1, 2}},
+		Tris:  [][3]int32{{0, 2, 1}, {3, 5, 4}},
+	}).mesh()
+	foot := newAnimFrameMesh(scene.WorldMesh{Verts: [][3]float64{{.1, .1, .25}, {1, .89, .25}, {1.5, -2, 1.5}}})
+	i, d := foot.groundContact(ramp)
+	if i != 1 || math.Abs(d+.11) > 1e-8 {
+		t.Fatalf("deepest vertex %d, clearance %g", i, d)
+	}
+	if d := groundGap(ramp, [3]float64{1.5, 0, 1.5}); !math.IsInf(d, 1) {
+		t.Fatalf("false ground across a gap: %v", d)
+	}
+	if i, d := foot.groundContact(nil); i != 2 || d != -2 {
+		t.Fatalf("fallback vertex %d, clearance %g", i, d)
+	}
+}
+
+func TestCheckAnimContactsGroundMesh(t *testing.T) {
+	sc, cut := writeAnimContactsFixture(t)
+	// Raise the platform and the sliding crate by 30 cm. The falling box still follows the original trajectory.
+	body := strings.NewReplacer(`"y": -0.05`, `"y": 0.25`, `"y": 0.15`, `"y": 0.45`).Replace(animContactsScene)
+	if err := os.WriteFile(sc, []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	check := func(extra ...string) *animContactsInfo {
+		t.Helper()
+		code, out, errOut := runCLIForTest(t, append([]string{"check", sc, "-anim", cut, "-anim-contacts", "-json"}, extra...)...)
+		if code != ExitOK {
+			t.Fatalf("check exit %d: %s", code, errOut)
+		}
+		var result checkResult
+		decodeOne(t, out, &result)
+		if result.AnimContacts == nil {
+			t.Fatal("missing sweep")
+		}
+		return result.AnimContacts
+	}
+	flat := check()
+	raised := check("-anim-ground", "ground")
+	if flat.Ground != "" || len(flat.Slides) != 0 || raised.Ground != "ground" || len(raised.Slides) != 1 || raised.Slides[0].Object != "crate" || raised.Slides[0].Drift < .25 {
+		t.Fatalf("unexpected slides: %v, %v", flat.Slides, raised.Slides)
+	}
+	if len(flat.BelowGround) != 1 || len(raised.BelowGround) != 1 || raised.BelowGround[0].Object != "box" || math.Abs(raised.BelowGround[0].Depth-flat.BelowGround[0].Depth-.3) > 1e-5 {
+		t.Fatalf("unexpected penetrations: %v, %v", flat.BelowGround, raised.BelowGround)
+	}
+	for _, flags := range [][]string{
+		{"-anim-ground", "ground"},
+		{"-anim-contacts", "-anim-ground", "missing"},
+		{"-anim-contacts", "-anim-ground", "crate"},
+	} {
+		code, _, msg := runCLIForTest(t, append([]string{"check", sc, "-anim", cut}, flags...)...)
+		if code != ExitUsage || !strings.Contains(msg, "-anim-ground") {
+			t.Fatalf("flags %v: exit %d, %s", flags, code, msg)
+		}
 	}
 }

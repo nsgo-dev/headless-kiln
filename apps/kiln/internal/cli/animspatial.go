@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// Thresholds of check -anim-contacts. The ground is the plane y = 0, as -require-grounded takes it.
+// Thresholds of check -anim-contacts. The default ground is y = 0.
 const (
 	// groundTol is how far below the ground an object may dip, and how far below it an object may rest at rest and still count as above it.
 	groundTol = 1e-3
@@ -32,6 +32,7 @@ const (
 
 // animContactsInfo is what check -anim-contacts found over every frame of the clip, one entry per finding.
 type animContactsInfo struct {
+	Ground        string          `json:"ground,omitempty"`
 	Frames        int             `json:"frames"`
 	Intersections []animIntersect `json:"intersections"`
 	BelowGround   []animDepth     `json:"belowGround"`
@@ -114,6 +115,31 @@ func (f *animFrameMesh) overlaps(g *animFrameMesh) bool {
 		f.lo.Z <= g.hi.Z+contactTol && g.lo.Z <= f.hi.Z+contactTol
 }
 
+// Outside the named mesh no surface supports the vertex. In particular, never fall back to a phantom plane at the edge of a bridge.
+func groundGap(surface *cad.SpatialMesh, v [3]float64) float64 {
+	if surface == nil {
+		return v[1]
+	}
+	y, ok := surface.HeightAt(v[0], v[2])
+	if !ok {
+		return math.Inf(1)
+	}
+	return v[1] - y
+}
+
+func (f *animFrameMesh) groundContact(surface *cad.SpatialMesh) (int, float64) {
+	if surface == nil {
+		return f.low, f.lo.Y
+	}
+	index, gap := -1, math.Inf(1)
+	for i, v := range f.m.Verts {
+		if d := groundGap(surface, v); d < gap {
+			index, gap = i, d
+		}
+	}
+	return index, gap
+}
+
 // animPlant is a run of frames in which one vertex of an object stays planted on the ground.
 type animPlant struct {
 	vert, nverts int
@@ -124,17 +150,17 @@ type animPlant struct {
 
 // animContactFindings poses every frame of the clip and reports, as sweep warnings located on the track that moves the object:
 //   - anim-intersect: two objects whose meshes are apart at rest overlap in some frames; an object and one under it are not compared, as a joint and its bone overlap by design.
-//   - anim-below-ground: an object at or above y = 0 at rest dips under it.
+//   - anim-below-ground: an object at or above its support surface at rest dips under it.
 //   - anim-slide: a vertex planted on the ground drifts along it before it lifts, as a foot that slides.
 //   - anim-pop: an object moves or turns between two frames by far more than over the frames around them.
 //   - skin-collapse: the skin around a joint shrinks under 40% of its rest cross-section, as linear blend skinning pinches a joint twisted far about its length.
 //   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
-func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []diag.Diagnostic) {
+func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animContactsInfo, []diag.Diagnostic, error) {
 	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
-		return info, nil
+		return info, nil, nil
 	}
 	c.Reset()
 	defer c.Reset()
@@ -146,6 +172,23 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 		f := newAnimFrameMesh(m)
 		rest[f.id] = f
 		order = append(order, f.id)
+	}
+	var surface *cad.SpatialMesh
+	label := "y = 0"
+	if ground != "" {
+		g := rest[ground]
+		if g == nil || g.mesh().Empty() {
+			return nil, nil, usagef("-anim-ground %q must name a visible object with triangles", ground)
+		}
+		surface = g.mesh()
+		info.Ground = ground
+		label = fmt.Sprintf("mesh %q", ground)
+	}
+	restGap := make(map[string]float64, len(rest))
+	for _, id := range order {
+		if id != ground {
+			_, restGap[id] = rest[id].groundContact(surface)
+		}
 	}
 	index := map[string]int{}
 	for i, id := range order {
@@ -224,6 +267,12 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 			frame[f.id] = f
 			ids = append(ids, f.id)
 		}
+		if ground != "" {
+			g := frame[ground]
+			if g == nil || g.moved || !slices.Equal(g.m.Tris, rest[ground].m.Tris) {
+				return nil, nil, usagef("-anim-ground %q must remain static and visible throughout the clip (frame %d)", ground, n)
+			}
+		}
 		for _, id := range order {
 			if nd := node(id); nd != nil {
 				poses[id] = append(poses[id], nd.WorldTransform())
@@ -259,24 +308,30 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 		}
 		for _, id := range ids {
 			f, r := frame[id], rest[id]
-			if r == nil || r.lo.Y < -groundTol {
+			if r == nil || id == ground || restGap[id] < -groundTol {
 				continue
 			}
 			// Below the ground.
-			if low := f.m.Verts[f.low]; low[1] < -groundTol {
+			vertex, gap := f.groundContact(surface)
+			if vertex < 0 {
+				closePlant(id)
+				continue
+			}
+			low := f.m.Verts[vertex]
+			if gap < -groundTol {
 				h := below[id]
 				if h == nil {
 					h = &hit{depth: -1}
 					below[id] = h
 				}
 				h.frames = append(h.frames, n)
-				if -low[1] > h.depth {
-					h.depth, h.frame, h.point = -low[1], n, cad.Vec3{X: low[0], Y: low[1], Z: low[2]}
+				if -gap > h.depth {
+					h.depth, h.frame, h.point = -gap, n, cad.Vec3{X: low[0], Y: low[1], Z: low[2]}
 				}
 			}
 			// Planted vertices that drift.
 			if p := plants[id]; p != nil {
-				if len(f.m.Verts) == p.nverts && p.last == n-1 && math.Abs(f.m.Verts[p.vert][1]) <= plantTol {
+				if len(f.m.Verts) == p.nverts && p.last == n-1 && math.Abs(groundGap(surface, f.m.Verts[p.vert])) <= plantTol {
 					v := f.m.Verts[p.vert]
 					p.last = n
 					p.drift = max(p.drift, math.Hypot(v[0]-p.x, v[2]-p.z))
@@ -284,8 +339,8 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 				}
 				closePlant(id)
 			}
-			if low := f.m.Verts[f.low]; math.Abs(low[1]) <= plantTol {
-				plants[id] = &animPlant{vert: f.low, nverts: len(f.m.Verts), x: low[0], z: low[2], first: n, last: n}
+			if math.Abs(gap) <= plantTol {
+				plants[id] = &animPlant{vert: vertex, nverts: len(f.m.Verts), x: low[0], z: low[2], first: n, last: n}
 			}
 		}
 	}
@@ -317,7 +372,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 		}
 		info.BelowGround = append(info.BelowGround, animDepth{Object: id, Frames: diag.Ranges(h.frames), Depth: r6(h.depth), DeepestFrame: h.frame, Point: v6(h.point)})
 		ds = append(ds, c.Warning(diag.CodeAnimBelowGround, id,
-			fmt.Sprintf("%q dips under the ground (y = 0) in %d of %d frames, %s m deep at frame %d, at %s", id, len(h.frames), c.Frames, num(r6(h.depth)), h.frame, fmtVec(v6(h.point))),
+			fmt.Sprintf("%q dips under the ground (%s) in %d of %d frames, %s m deep at frame %d, at %s", id, label, len(h.frames), c.Frames, num(r6(h.depth)), h.frame, fmtVec(v6(h.point))),
 			fmt.Sprintf("raise %q by at least %s m in those frames", id, num(r6(h.depth))), h.frames))
 	}
 	for _, id := range order {
@@ -351,7 +406,7 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene) (*animContactsInfo, []di
 	var sds []diag.Diagnostic
 	info.SkinCollapses, info.SkinIntersections, sds = skinFindings(c, skins)
 	ds = append(ds, sds...)
-	return info, ds
+	return info, ds, nil
 }
 
 // popsOf finds the steps between consecutive poses that are popFactor times the median of the up to four steps around them, and at least the smallest pop for an object of rest's size. It returns nil when there is none, else the pop and its frames, both frames of each step.

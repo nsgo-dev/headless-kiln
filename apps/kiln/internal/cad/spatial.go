@@ -19,6 +19,20 @@ func NewSpatialMesh(m *PolyMesh) *SpatialMesh {
 // Empty reports whether the mesh has no triangles.
 func (s *SpatialMesh) Empty() bool { return len(s.bvh.tris) == 0 }
 
+// HeightAt returns the topmost world-space surface under (x,z). Gaps in an open surface have no height.
+func (s *SpatialMesh) HeightAt(x, z float64) (float64, bool) {
+	if s.Empty() {
+		return 0, false
+	}
+	b := s.bvh.nodes[0].bounds
+	if x < b.Min.X || x > b.Max.X || z < b.Min.Z || z > b.Max.Z {
+		return 0, false
+	}
+	from := Vec3{X: x, Y: b.Max.Y + max(1, b.Max.Y-b.Min.Y), Z: z}
+	h := s.bvh.Raycast(from, Vec3{Y: -1}, 0, math.Inf(1))
+	return h.Point.Y, h.Hit
+}
+
 // ClosestPoint returns the point of the mesh's surface nearest p.
 func (s *SpatialMesh) ClosestPoint(p Vec3) Vec3 {
 	_, q := s.bvh.closestPoint(p)
