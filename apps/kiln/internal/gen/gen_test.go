@@ -806,6 +806,12 @@ func TestCharacterSourceAndGame(t *testing.T) {
 	if !c.KeepsSurface() || c.Game.ToonFlat == nil || *c.Game.ToonFlat != 0 || strings.Join(c.Game.Chains, ",") != "skirt" {
 		t.Errorf("parts.surface model = %+v, game %+v, want the model's surface kept, toonFlat 0 and the hair chains left to parts.hair", c.Parts, c.Game)
 	}
+	if !c.TemplateHands() {
+		t.Errorf("parts.hands defaults to %q with parts.surface: model, want %q", c.Parts.Hands, "template")
+	}
+	if c, ds := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  surface: model\n  hands: model\n  body: {}\n")); len(ds) > 0 || c.TemplateHands() {
+		t.Errorf("parts.hands: model = %q, %v, want the model's own hands", c.Parts.Hands, ds)
+	}
 	if c, _ := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\n")); c.KeepsSurface() || c.Parts.Surface != SurfaceParts {
 		t.Errorf("parts.surface defaults to %q, want %q", c.Parts.Surface, SurfaceParts)
 	}
@@ -845,6 +851,8 @@ func TestCharacterSourceAndGame(t *testing.T) {
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  surface: model\n  body: {}\n  clothFrom: mesh\n", "parts.surface"},
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  surface: model\n  body: {}\n  face: {}\n", "parts.face"},
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  surface: model\n  body: {}\n  face: {}\n  hair: [{kind: back}]\n", "parts.hair"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\n  hands: template\n", "parts.hands"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  surface: model\n  hands: mitten\n  body: {}\n", "parts.hands"},
 		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {toonFlat: 1.5}\n", "game.toonFlat"},
 		{"version: 1\nname: A\nsource: {mesh: mv.glb}\ngame: {toonFlat: 0, look: pbr}\n", "game.toonFlat"},
 	} {

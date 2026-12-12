@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
@@ -59,17 +60,37 @@ func (e *bodyFitEval) splice([]float64) ([]byte, error)     { return nil, nil }
 func (e *bodyFitEval) formatNum(v float64) string           { return fmt.Sprint(v) }
 func (e *bodyFitEval) label() string                        { return "template body" }
 
-// appendBodyBones adds to bones the joints the template body added, each from its rest place to its first child's, or a little past its own when it has none.
+// appendBodyBones adds to bones the joints the template body added, each from its rest place to its first child's, or a little past its own when it has none, and moves those it moved, such as the hands template hands put at the model's wrists, along with the tails that ended at them.
 func appendBodyBones(bones []scene.AutoRigBone, sc *scene.Scene) []scene.AutoRigBone {
-	have := map[string]bool{}
-	for _, b := range bones {
-		have[b.Name] = true
+	have := map[string]int{}
+	for i, b := range bones {
+		have[b.Name] = i
+	}
+	type move struct{ from, to scene.Vec }
+	var moved []move
+	far := func(a, b scene.Vec) bool {
+		return math.Abs(a[0]-b[0]) > 1e-4 || math.Abs(a[1]-b[1]) > 1e-4 || math.Abs(a[2]-b[2]) > 1e-4
 	}
 	for _, j := range scene.SkinJointRests(sc.Built) {
-		if have[j.Name] {
+		i, ok := have[j.Name]
+		if !ok {
+			bones = append(bones, j)
 			continue
 		}
-		bones = append(bones, j)
+		if b := &bones[i]; far(b.Head, j.Head) {
+			moved = append(moved, move{b.Head, j.Head})
+			for k := range 3 {
+				b.Tail[k] += j.Head[k] - b.Head[k]
+			}
+			b.Head = j.Head
+		}
+	}
+	for i := range bones {
+		for _, m := range moved {
+			if !far(bones[i].Tail, m.from) {
+				bones[i].Tail = m.to
+			}
+		}
 	}
 	return bones
 }

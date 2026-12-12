@@ -1053,3 +1053,46 @@ func TestRigBodyKeepSurface(t *testing.T) {
 		}
 	}
 }
+
+func TestRigBodyTemplateHands(t *testing.T) {
+	dir := t.TempDir()
+	path := plainToonRigSource(t, dir)
+	kept, r := rigModel(t, dir, path, "-body", "-body-keep-surface", "-body-hands", "template")
+	if r.Body == nil || r.Body.Hands != 2 || r.Body.Replaced == 0 {
+		t.Fatalf("body %+v, want both hands replaced", r.Body)
+	}
+	hands := map[string]int{}
+	for _, p := range scene.SkinPoses(loadRestScene(t, kept)) {
+		for _, s := range p.Surfaces {
+			if s.Name != "BodyHands" {
+				continue
+			}
+			for v, js := range s.Joints {
+				for i, j := range js {
+					if s.Weights[v][i] > 0 {
+						hands[filepath.Base(p.Joints[j].ID)]++
+					}
+				}
+			}
+		}
+	}
+	for _, j := range []string{"LeftHand", "RightHand", "LeftIndexDistal", "RightThumbProximal", "LeftLittleIntermediate"} {
+		if hands[j] == 0 {
+			t.Errorf("no vertex of the template hands weighs on %s; weighted %v", j, hands)
+		}
+	}
+	for _, b := range r.Bones {
+		if b.Name == "LeftHand" || b.Name == "RightHand" {
+			for _, p := range r.Bones {
+				if p.Name == b.Parent && p.Tail != b.Head {
+					t.Errorf("%s's tail %v does not end at %s's head %v", p.Name, p.Tail, b.Name, b.Head)
+				}
+			}
+		}
+	}
+	for _, flags := range [][]string{{"-body", "-body-hands", "template"}, {"-body", "-body-keep-surface", "-body-hands", "mitten"}} {
+		if code, _, _ := runCapture(t, append([]string{"rig", path, "-o", filepath.Join(dir, "bad.glb")}, flags...)...); code != ExitUsage {
+			t.Errorf("rig %v: exit %d, want a usage error", flags, code)
+		}
+	}
+}
