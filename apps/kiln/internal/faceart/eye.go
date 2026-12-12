@@ -289,7 +289,7 @@ func (k *Kit) strip(ek *eyeKit, rest []V3, anchors []anchor, lid basebody.Lid, s
 const closedThin = 0.55
 
 // sinkDepth is how far toward the eyeball's centre, in radii, a shut eye's parts sink.
-const sinkDepth = 0.35
+const sinkDepth = 0.6
 
 // sink pulls eye part points toward the eyeball's centre as the lids close by c, deepest when shut.
 func (ek *eyeKit) sink(pos []V3, c float64) []V3 {

@@ -77,8 +77,8 @@ func (k *Kit) addMouth() {
 		k.Cells = append(k.Cells, Cell{Name: p.Name, Kind: cellCavity, Win: [4]float64{0, 0, 1, 1}, K: 16})
 		const cols, rows = 12, 8
 		base := p.grid(cols, rows, func(i, j int) (V3, V3, V2) {
-			x := mk.cx + mk.hw*1.4*(-1+2*float64(i)/cols)
-			y := mk.y0 + mk.hw*(0.6-2.0*float64(j)/rows)
+			x := mk.cx + mk.hw*1.25*(-1+2*float64(i)/cols)
+			y := mk.y0 + mk.hw*(0.5-1.6*float64(j)/rows)
 			s, _ := k.skinAt(x, y)
 			return V3{x, y, s[2] - 0.004}, V3{0, 0, 1}, V2{float64(i) / cols, float64(j) / rows}
 		})

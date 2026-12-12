@@ -115,17 +115,28 @@ func (p *characterRun) expressionsStep() (characterStep, error) {
 	g := &p.c.Game
 	out := p.file("-face.glb")
 	sets := g.Expressions
-	key := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}
+	inputs := []string{p.cur}
+	// A face built from parts carries every VRM expression, and its shapes move it alone.
+	var parts []string
+	if f := p.c.Parts.Face; f != nil {
+		if !slices.Contains(sets, "vrm") {
+			sets = append([]string{"vrm"}, sets...)
+		}
+		front := gen.ViewPath(p.viewsDir, "front")
+		parts = []string{"-face-parts", front, "-face-blush=" + strconv.FormatBool(f.HasBlush())}
+		inputs = append(inputs, front)
+	}
+	key := append([]string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}, parts...)
 	// Whether the face is painted follows from the model alone, so it is looked for only when the step runs, not on every run that finds the step's output current.
 	detect := g.ExpressionsDefaulted && !slices.Contains(sets, "vrm")
 	if detect {
 		key = append(key, "vrm if painted")
 	}
-	st, err := p.local(stepExpressions, inputsOf(key, p.cur), "", []string{out}, func() error {
+	st, err := p.local(stepExpressions, inputsOf(key, inputs...), "", []string{out}, func() error {
 		if detect && paintedFace(p.cur) {
 			sets = append([]string{"vrm"}, sets...)
 		}
-		args := []string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}
+		args := append([]string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}, parts...)
 		if err := p.sub(args...); err != nil {
 			return err
 		}
@@ -463,6 +474,15 @@ func (p *characterRun) reviewStep() (characterStep, error) {
 	if p.c.Game.Rigged() {
 		reads = append(reads, p.rigReport())
 	}
+	// The face's score against the front view, for a character exported as a .glb with a face to score.
+	front := gen.ViewPath(p.viewsDir, "front")
+	exported := filepath.Join(p.dir, "export", p.name+".glb")
+	score := filepath.Join(dir, "score.json")
+	scored := p.c.Game.Rigged() && slices.Contains(p.c.Game.Export, "glb") && allExist(front)
+	if scored {
+		reads = append(reads, front)
+		outputs = append(outputs, score)
+	}
 	target := p.target()
 	aa := p.antialias()
 	settings := append([]string{"size=" + p.size.String(), "target=" + target, "fps=" + strconv.Itoa(reviewFPS)}, aa...)
@@ -486,6 +506,15 @@ func (p *characterRun) reviewStep() (characterStep, error) {
 			}
 			eye, at := p.clipCamera(c, frameSize)
 			if err := p.sub(append([]string{"frames", p.scene, "-anim", cut, "-o", filepath.Join(dir, "clips", c.Name), "-fps", strconv.Itoa(reviewFPS), "-size", frameSize.String(), "-cam-pos", eye, "-look-at", at, "-device", p.device}, aa...)...); err != nil {
+				return err
+			}
+		}
+		if scored {
+			args := []string{"score", exported, "-concept", front, "-o", score, "-device", p.device}
+			if vrm := filepath.Join(p.dir, "export", p.name+".vrm"); allExist(vrm) {
+				args = append(args, "-vrm", vrm)
+			}
+			if err := p.sub(args...); err != nil {
 				return err
 			}
 		}
