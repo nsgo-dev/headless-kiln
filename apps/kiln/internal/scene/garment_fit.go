@@ -272,8 +272,9 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 				w := 0.0
 				for _, sgn := range []float64{1, -1} {
 					gap, d, last := 0.0, 0.0, 0.0
-					for ; d < 0.4 && gap < 0.012; d += px {
-						if c, ok := front.labAt([3]float64{cx + sgn*d, hem + 0.02, 0}); ok && isDeepCyan(c) {
+					// Any cyan, with gaps for the waves' white and the sheer's paler tint over the tier's sides.
+					for ; d < 0.4 && gap < 0.03; d += px {
+						if c, ok := front.labAt([3]float64{cx + sgn*d, hem + 0.02, 0}); ok && isCyan(c) {
 							last, gap = d, 0
 						} else {
 							gap += px

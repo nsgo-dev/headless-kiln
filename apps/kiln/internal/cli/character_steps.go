@@ -99,6 +99,9 @@ func (p *characterRun) rigStep() (characterStep, error) {
 	if p.c.Parts.Body != nil {
 		front, back := gen.ViewPath(p.viewsDir, "front"), gen.ViewPath(p.viewsDir, "back")
 		args = append(args, "-body", "-body-front", front, "-body-back", back)
+		if len(p.c.Parts.Outfit) > 0 {
+			args = append(args, "-outfit", strings.Join(p.c.Parts.Outfit, ","))
+		}
 		inputs = append(inputs, front, back)
 	}
 	// The springs' version stands for the rig's chains and weights: a work dir rigged before they changed is rigged again.

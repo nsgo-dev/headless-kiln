@@ -41,7 +41,7 @@ const (
 	BindSkirt
 )
 
-// Material is a piece's surface: a flat sRGB colour, times Texture's texels when there is one, its alpha below 1 for a sheer cloth, and its outline as a share of the clothing's.
+// Material is a piece's surface: a flat sRGB colour, times Texture's texels when there is one, its alpha below 1 for a sheer cloth, and its outline as a share of the clothing's, none at zero.
 type Material struct {
 	Name    string
 	Color   [3]float64

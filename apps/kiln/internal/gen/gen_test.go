@@ -792,6 +792,13 @@ func TestCharacterSourceAndGame(t *testing.T) {
 	if strings.Join(c.Game.Chains, ",") != "skirt" {
 		t.Errorf("chains with parts.hair = %v, want kiln rig's hair chains dropped for the clumps' own", c.Game.Chains)
 	}
+	c, ds = ParseCharacter(file, []byte("version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\n  outfit: [skirt, boots, generated]\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	if o := c.Parts.Outfit; len(o) != 3 {
+		t.Errorf("parts.outfit = %v, want skirt, boots and generated", o)
+	}
 	if c, _ := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource: {mesh: mv.glb}\ngame: {expressions: [visemes, arkit]}\n")); c.Game.ExpressionsDefaulted {
 		t.Error("expressions given are marked as defaulted")
 	}
@@ -820,6 +827,9 @@ func TestCharacterSourceAndGame(t *testing.T) {
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  face: {}\n  hair: [{kind: back}]\n", "parts.hair"},
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  hair: [{kind: back}]\n", "parts.hair"},
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  face: {}\n  hair: [{kind: back}]\ngame: {chains: [hair]}\n", "game.chains"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  outfit: [skirt]\n", "parts.outfit"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\n  outfit: [cape]\n", "parts.outfit"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\n  outfit: [skirt, skirt]\n", "parts.outfit"},
 	} {
 		_, ds := ParseCharacter(file, []byte(tc.src))
 		if len(ds) != 1 || ds[0].Field != tc.field || ds[0].Line == 0 {

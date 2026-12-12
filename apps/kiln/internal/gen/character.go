@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/formspec"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
@@ -56,10 +57,14 @@ type Character struct {
 
 // CharacterParts names the parts kiln character builds itself rather than takes from the generated model.
 type CharacterParts struct {
-	Body *CharacterBody  `yaml:"body"`
-	Face *CharacterFace  `yaml:"face"`
-	Hair []CharacterHair `yaml:"hair"`
+	Body   *CharacterBody  `yaml:"body"`
+	Face   *CharacterFace  `yaml:"face"`
+	Hair   []CharacterHair `yaml:"hair"`
+	Outfit []string        `yaml:"outfit"`
 }
+
+// OutfitPieces are the pieces parts.outfit names: the garment library's, and generated, which keeps the generated model's clothing where no library piece stands in for it.
+var OutfitPieces = append(slices.Clone(garment.Pieces), scene.PieceGenerated)
 
 // CharacterBody builds the body from a template fitted to the concept's front and back views, with a full VRM skeleton, in place of the generated model's skin; the generated clothing stays on it as shells.
 type CharacterBody struct {
@@ -373,6 +378,7 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 func parseParts(c *Character, bad func(field, fix, format string, args ...any)) {
 	parseBody(c, bad)
 	parseHair(c, bad)
+	parseOutfit(c, bad)
 	f := c.Parts.Face
 	if f == nil {
 		return
@@ -468,6 +474,27 @@ func (c *Character) HairKindsOf() []string {
 		out = append(out, h.Kind)
 	}
 	return out
+}
+
+// parseOutfit checks the outfit's pieces: known, each once, on the template body.
+func parseOutfit(c *Character, bad func(field, fix, format string, args ...any)) {
+	o := c.Parts.Outfit
+	if o == nil {
+		return
+	}
+	if c.Parts.Body == nil {
+		bad("parts.outfit", "add parts.body, the body the outfit is fitted to", "parts.outfit is fitted to the template body, and parts.body is absent")
+	}
+	if len(o) == 0 {
+		bad("parts.outfit", "name its pieces: "+strings.Join(OutfitPieces, ", "), "parts.outfit is empty")
+	}
+	for i, n := range o {
+		if !slices.Contains(OutfitPieces, n) {
+			bad("parts.outfit", "use "+strings.Join(OutfitPieces, ", "), "parts.outfit names %q", n)
+		} else if slices.Contains(o[:i], n) {
+			bad("parts.outfit", "name it once", "parts.outfit names %q twice", n)
+		}
+	}
 }
 
 // checkWords checks that a list holds known words, each once.
@@ -585,6 +612,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterSource.views":     {Doc: "concept images by view, relative to this file; they replace views and are painted onto the model"},
 			"CharacterParts.body":       {Doc: "build the body from a template fitted to the front and back views, with a full VRM skeleton down to the fingers, in place of the model's skin; the model's clothing stays as shells over it"},
 			"CharacterBody.template":    {Default: "anime-female", Enum: BodyTemplates},
+			"CharacterParts.outfit":     {Type: formspec.List(formspec.Enum(OutfitPieces...)), Doc: "build these garments over the template body from a piece library, fitted to the front and back views, in place of the model's clothing; generated keeps the model's clothing no piece covers"},
 			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
 			"CharacterParts.hair":       {Doc: "build the hair from the front and back views as anime clumps on the face parts' head, one per tip the views show, with a cel hair material and a spring chain down each clump, in place of the model's hair; needs parts.face and source.views.back"},
 			"CharacterHair.kind":        {Enum: HairKinds, Doc: "the ahoge, the fringe, the side locks or the back layers"},
