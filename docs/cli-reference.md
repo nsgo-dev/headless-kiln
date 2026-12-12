@@ -794,10 +794,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Bake facial expressions, generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|springs|graph <rig.glb>
+kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|springs|graph|face <model.glb>
 ```
 
 | Flag | Default | Description |
@@ -811,6 +811,7 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|spri
 | `-cycles N` | `1` | walk, run: N cycles of two steps |
 | `-distance metres` |  | jump: metres forward the jump lands (default 0.8 leg lengths) |
 | `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift; attack: seconds from standing to standing (default 1 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays |
+| `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or alone with clip face |
 | `-flat-feet` |  | walk, run: keep each foot flat for its whole contact instead of rolling it heel to toe |
 | `-foot-roll degrees` |  | walk, run: degrees the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running) |
 | `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |

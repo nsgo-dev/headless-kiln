@@ -1398,6 +1398,22 @@ primitives:
 
 ### Shape keys
 
+Bake a standalone facial clip with `kiln clip face head.glb -expressions face.animation.yaml -name smile -o talking.glb`. No skeleton is needed. To combine it with motion, pass the same `-expressions` file to a clip operation such as `kiln clip idle hero.glb -expressions face.animation.yaml -o idle.glb`.
+
+<!-- kiln: face.animation.yaml -->
+```yaml
+type: animation
+version: 1
+length: 1
+tracks:
+  - property: morph.blink
+    keys: [{time: 0, value: 0}, {time: 0.36, value: 0}, {time: 0.43, value: 1}, {time: 0.54, value: 0}]
+  - property: morph.jawOpen
+    keys: [{time: 0, value: 0}, {time: 0.25, value: 0.7}, {time: 0.6, value: 0}]
+```
+
+Use numeric morph tracks only. An optional `target` selects a glTF node by name. Otherwise a track applies to every mesh node with that shape. Kiln samples the file in seconds at the output frame rate, looping it when `loop: true` or holding the last key. A body clip keeps its own duration and unkeyed shapes. Reverse and retime follow source time, mirror swaps recognized left and right shape names, loop eases back to the first weights, and join blends toward the next clip’s weights or the model defaults. Spring baking preserves the shape tracks.
+
 A blink, a smile or an open jaw that an animation dials in by weight is a shape: a named change to the sculpt's frames and primitives, which `kiln sculpt` writes into the `.glb` as a morph target of the same name, at weight 0. Here the lids grow down over the eyes and the jaw frame turns open:
 
 <!-- kiln: face.sculpt.yaml -->

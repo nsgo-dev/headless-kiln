@@ -9,7 +9,7 @@ import (
 	"slices"
 )
 
-// GLBNodeChannel is one sampled node track of a GLBNodeAnimation: Path "rotation" holds four values (x, y, z, w) per time, "translation" three.
+// GLBNodeChannel is one sampled node track of a GLBNodeAnimation: Path "rotation" holds four values (x, y, z, w) per time, "translation" and "scale" three, and "weights" one scalar per morph target.
 type GLBNodeChannel struct {
 	Node   int
 	Path   string
@@ -116,6 +116,10 @@ func AppendGLBAnimations(glb []byte, anims []GLBNodeAnimation) ([]byte, []string
 		accessors = append(accessors, ab)
 		return len(accessors) - 1
 	}
+	// Decode morph metadata only for weight tracks. glTF stores their frame vectors as one flat SCALAR accessor.
+	var meshes []struct {
+		Primitives []struct{ Targets []json.RawMessage }
+	}
 	for _, a := range anims {
 		if len(a.Times) == 0 {
 			return nil, nil, fmt.Errorf("append glb animations: %q has no keyframes", a.Name)
@@ -137,19 +141,37 @@ func AppendGLBAnimations(glb []byte, anims []GLBNodeAnimation) ([]byte, []string
 		var samplers []sampler
 		var channels []channel
 		for _, ch := range a.Channels {
+			if ch.Node < 0 || ch.Node >= len(nodes) {
+				return nil, nil, fmt.Errorf("append glb animations: %q: node %d is out of range", a.Name, ch.Node)
+			}
 			typ, comps := "VEC3", 3
 			switch ch.Path {
 			case "translation", "scale":
 			case "rotation":
 				typ, comps = "VEC4", 4
+			case "weights":
+				if meshes == nil {
+					if err := json.Unmarshal(doc["meshes"], &meshes); err != nil {
+						return nil, nil, fmt.Errorf("append glb animations: morph meshes: %w", err)
+					}
+				}
+				var node struct{ Mesh *int }
+				if err := json.Unmarshal(nodes[ch.Node], &node); err != nil || node.Mesh == nil || *node.Mesh < 0 || *node.Mesh >= len(meshes) {
+					return nil, nil, fmt.Errorf("append glb animations: node %d has no morph mesh", ch.Node)
+				}
+				prims := meshes[*node.Mesh].Primitives
+				if len(prims) == 0 || len(prims[0].Targets) == 0 {
+					return nil, nil, fmt.Errorf("append glb animations: node %d has no morph targets", ch.Node)
+				}
+				typ, comps = "SCALAR", len(prims[0].Targets)
 			default:
 				return nil, nil, fmt.Errorf("append glb animations: %q: unsupported path %q", a.Name, ch.Path)
 			}
-			if ch.Node < 0 || ch.Node >= len(nodes) {
-				return nil, nil, fmt.Errorf("append glb animations: %q: node %d is out of range", a.Name, ch.Node)
-			}
 			if len(ch.Values) != comps*len(a.Times) {
 				return nil, nil, fmt.Errorf("append glb animations: %q: node %d %s has %d values for %d times", a.Name, ch.Node, ch.Path, len(ch.Values), len(a.Times))
+			}
+			if typ == "SCALAR" {
+				comps = 1
 			}
 			samplers = append(samplers, sampler{Input: input, Output: addAccessor(ch.Values, typ, comps, false), Interpolation: "LINEAR"})
 			channels = append(channels, channel{Sampler: len(samplers) - 1, Target: target{Node: ch.Node, Path: ch.Path}})
