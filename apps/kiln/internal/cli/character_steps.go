@@ -150,6 +150,9 @@ func (p *characterRun) rigStep() (characterStep, error) {
 		}
 		if p.c.KeepsSurface() {
 			args = append(args, "-body-keep-surface")
+			if p.c.TemplateHands() {
+				args = append(args, "-body-hands", scene.HandsTemplate)
+			}
 		}
 		inputs = append(inputs, front, back)
 	}

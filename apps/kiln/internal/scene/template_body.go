@@ -25,8 +25,8 @@ const bodyName = "Body"
 // bodySkinMaterial is the template body's one material: the skin, a flat colour.
 const bodySkinMaterial = bodyName + "Skin"
 
-// isBodyMaterial reports whether name is the template body's material.
-func isBodyMaterial(name string) bool { return name == bodySkinMaterial }
+// isBodyMaterial reports whether name is the template body's material, or its hands' on a model that keeps its surface.
+func isBodyMaterial(name string) bool { return name == bodySkinMaterial || name == handsMaterial }
 
 // rigChainJoint matches the secondary chains' joints and the skirt's helpers, which the body leaves to the springs.
 var rigChainJoint = regexp.MustCompile(`^(Hair|Skirt)\d+_(\d+|root)$`)
@@ -53,6 +53,8 @@ type TemplateBodyOptions struct {
 	CompactFingers bool
 	// KeepSurface keeps the model's own textured skin and clothing: the fitted body lends them its skeleton and weights and adds no surface of its own. It takes neither Outfit nor ClothFrom.
 	KeepSurface bool
+	// TemplateHands, with KeepSurface, replaces the model's bare hands, from the wrist on, with the template body's, whose fingers stand apart and bend on their own bones: welded to the model's wrist and painted from the model's texture where its hand lay.
+	TemplateHands bool
 }
 
 // TemplateBodyReport says what AddTemplateBody built.
@@ -70,6 +72,8 @@ type TemplateBodyReport struct {
 	Covered    int `json:"covered"`
 	Replaced   int `json:"replaced"`
 	Reweighted int `json:"reweighted"`
+	// Hands counts the model's hands the template's replaced, with TemplateHands.
+	Hands int `json:"hands,omitempty"`
 	// Skin is the body's skin colour, sRGB #rrggbb.
 	Skin string `json:"skin"`
 	// Fit is how the body's visible skin matches the concept's, when it was fitted.
@@ -160,6 +164,17 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	if skinMat == nil {
 		return rep, errors.New("template body: the model has no skin part; give it toon parts with kiln mesh -toon first")
 	}
+	if o.KeepSurface && o.TemplateHands {
+		// The template's hands start at the model's own wrists, which the rig's may lie past.
+		for _, sfx := range []string{".L", ".R"} {
+			if p, ok := modelWrist(parts, lm["elbow"+sfx], lm["wrist"+sfx]); ok {
+				lm["wrist"+sfx] = p
+			}
+		}
+		if sk, err = basebody.NewSkeleton(lm); err != nil {
+			return rep, fmt.Errorf("template body: %w", err)
+		}
+	}
 	tubes := basebody.Layout(sk)
 	var views []*conceptView
 	if o.Front != nil && o.Back != nil {
@@ -171,7 +186,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 		if len(o.Outfit) > 0 || o.ClothFrom != "" {
 			return rep, errors.New("template body: keeping the model's surface takes neither an outfit nor rebuilt clothing")
 		}
-		return rigModelSurface(rep, skin, sk, tubes, parts, o.CompactFingers)
+		return rigModelSurface(rep, b, skin, sk, tubes, parts, o.CompactFingers, o.TemplateHands)
 	}
 	if o.ClothFrom == ClothFromMesh {
 		rep.Cloth = rebuildCloth(parts, views, sk.Pos("Neck")[1]+0.02*sk.Height/1.55, sk.Pos("Hips")[1], sk.Pos("LeftLowerLeg")[1])
@@ -315,9 +330,24 @@ func mergeCompactInfluences(infl []basebody.Influence, jointOf []uint16) {
 }
 
 // rigModelSurface gives the model's own skin and clothing the fitted body's skeleton and weights without building the body's surface: the joints the body adds (UpperChest, fingers, toes) join the skin, the clothing near the body takes its weights as with a built body, and the model's skin takes them outright where it lies on the body, so its painted texture stays while its limbs, hands and feet bend as the template's do.
-func rigModelSurface(rep TemplateBodyReport, skin *scenemodel.Skin, sk *basebody.Skeleton, tubes []basebody.Tube, parts []mvPart, compact bool) (TemplateBodyReport, error) {
-	// Inside the model's skin and clothing, so the weights the surfaces read come from the body just under them.
-	keepInside(tubes, coverSurface(parts, make([][]bool, len(parts)), nil))
+func rigModelSurface(rep TemplateBodyReport, b *scenemodel.Built, skin *scenemodel.Skin, sk *basebody.Skeleton, tubes []basebody.Tube, parts []mvPart, compact, hands bool) (TemplateBodyReport, error) {
+	var cut *handSurgery
+	if hands {
+		cut = cutModelHands(parts, sk, tubes)
+		// The hands bend where the template's start.
+		for _, side := range []string{"Left", "Right"} {
+			moveSkinJoint(skin, side+"Hand", sk.Pos(side+"Hand"))
+		}
+	}
+	removed := make([][]bool, len(parts))
+	if cut != nil {
+		removed = cut.removed(len(parts))
+	}
+	// Inside the model's skin and clothing, so the weights the surfaces read come from the body just under them; the hands the template's replace do not hold theirs in.
+	keepInside(tubes, coverSurface(parts, removed, nil))
+	if cut != nil {
+		cut.fitWrists(parts, tubes)
+	}
 	body, err := basebody.Build(tubes)
 	if err != nil {
 		return rep, err
@@ -340,6 +370,9 @@ func rigModelSurface(rep TemplateBodyReport, skin *scenemodel.Skin, sk *basebody
 	hips, knee := sk.Pos("Hips")[1], max(sk.Pos("LeftLowerLeg")[1], sk.Pos("RightLowerLeg")[1])
 	rep.Reweighted = reweighClothing(parts, skin, surf, had, func(p [3]float64) bool { return p[1] < hips && p[1] > knee }) + reweighSkin(parts, skin, surf)
 	rep.Skin = hexRGB(skinColour(parts))
+	if cut != nil {
+		rep.Hands, rep.Replaced = cut.replaceHands(b, parts, body, infl, jointOf)
+	}
 	return rep, nil
 }
 
