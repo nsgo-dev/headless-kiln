@@ -360,8 +360,8 @@ func irisHighlights(e *Eye) []Ellipse {
 
 // The drawn lash line's proportions, in the eye's widths: the line's thickness at its outer end, what it keeps of that at the inner end, the spikes' length, and the lower lash hint's thickness.
 const (
-	lashThick     = 0.07
-	lashInnerKeep = 0.3
+	lashThick     = 0.1
+	lashInnerKeep = 0.35
 	lashSpike     = 0.1
 	lowerHint     = 0.028
 )
