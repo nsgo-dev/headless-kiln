@@ -40,6 +40,8 @@ type Row struct {
 type Shape struct {
 	CX   float64
 	Rows []Row
+	// slopes caches each row's tangents, the spline's, once the shape is first read.
+	slopes [][4]float64
 }
 
 // row is the cross-section at y, a cubic Hermite spline through the rows so the surface has no creases along them; false outside them.
@@ -56,29 +58,10 @@ func (s *Shape) row(y float64) (Row, bool) {
 		return b, true
 	}
 	t := (y - a.Y) / h
-	vals := func(r Row) [4]float64 { return [4]float64{r.HalfWidth, r.Front, r.Back, r.N} }
-	// slope is each value's rate of change along Y at row k: Fritsch and Carlson's monotone tangents, flat at a row that is a peak or a dip, so the spline never overshoots the rows.
-	secant := func(k, c int) float64 {
-		return (vals(rs[k+1])[c] - vals(rs[k])[c]) / max(rs[k+1].Y-rs[k].Y, 1e-9)
+	if len(s.slopes) != n {
+		s.slopes = tangents(rs)
 	}
-	slope := func(k int) [4]float64 {
-		var d [4]float64
-		for c := range 4 {
-			switch {
-			case k == 0:
-				d[c] = secant(0, c)
-			case k == n-1:
-				d[c] = secant(n-2, c)
-			default:
-				s0, s1 := secant(k-1, c), secant(k, c)
-				if s0*s1 > 0 {
-					d[c] = math.Copysign(min((math.Abs(s0)+math.Abs(s1))/2, 3*min(math.Abs(s0), math.Abs(s1))), s0)
-				}
-			}
-		}
-		return d
-	}
-	va, vb, ma, mb := vals(a), vals(b), slope(i-1), slope(i)
+	va, vb, ma, mb := rowValues(a), rowValues(b), s.slopes[i-1], s.slopes[i]
 	t2, t3 := t*t, t*t*t
 	h00, h10, h01, h11 := 2*t3-3*t2+1, t3-2*t2+t, -2*t3+3*t2, t3-t2
 	var v [4]float64
@@ -86,6 +69,33 @@ func (s *Shape) row(y float64) (Row, bool) {
 		v[c] = h00*va[c] + h10*h*ma[c] + h01*vb[c] + h11*h*mb[c]
 	}
 	return Row{y, max(v[0], 0), v[1], v[2], v[3]}, true
+}
+
+func rowValues(r Row) [4]float64 { return [4]float64{r.HalfWidth, r.Front, r.Back, r.N} }
+
+// tangents are each row's values' rates of change along Y: Fritsch and Carlson's monotone tangents, flat at a row that is a peak or a dip, so the spline never overshoots the rows.
+func tangents(rs []Row) [][4]float64 {
+	n := len(rs)
+	secant := func(k, c int) float64 {
+		return (rowValues(rs[k+1])[c] - rowValues(rs[k])[c]) / max(rs[k+1].Y-rs[k].Y, 1e-9)
+	}
+	out := make([][4]float64, n)
+	for k := range n {
+		for c := range 4 {
+			switch {
+			case k == 0:
+				out[k][c] = secant(0, c)
+			case k == n-1:
+				out[k][c] = secant(n-2, c)
+			default:
+				s0, s1 := secant(k-1, c), secant(k, c)
+				if s0*s1 > 0 {
+					out[k][c] = math.Copysign(min((math.Abs(s0)+math.Abs(s1))/2, 3*min(math.Abs(s0), math.Abs(s1))), s0)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // field is negative inside the head and positive outside: the cross-section's superellipse norm of p, less one.
@@ -110,7 +120,7 @@ func (s *Shape) field(p V3) float64 {
 func (s *Shape) cast(o, d V3) V3 {
 	lo, hi := 0.0, 0.5
 	// Step out to bracket the last crossing: the head is star-shaped about o, so there is one.
-	const steps = 200
+	const steps = 96
 	last := 0.0
 	for i := 1; i <= steps; i++ {
 		t := hi * float64(i) / steps
@@ -119,7 +129,7 @@ func (s *Shape) cast(o, d V3) V3 {
 		}
 	}
 	lo, hi = last, min(last+hi/steps, hi)
-	for range 40 {
+	for range 32 {
 		m := (lo + hi) / 2
 		if s.field(add(o, scale(d, m))) <= 0 {
 			lo = m
@@ -145,3 +155,6 @@ func (s *Shape) normal(p V3) V3 {
 	}
 	return norm(g)
 }
+
+// At is the head's cross-section at height y, false outside its rows.
+func (s *Shape) At(y float64) (Row, bool) { return s.row(y) }

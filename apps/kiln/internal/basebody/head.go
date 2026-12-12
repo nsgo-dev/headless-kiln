@@ -33,6 +33,29 @@ type HeadSpec struct {
 	NoseHeight float64
 	// EyeRecess is how far behind the skin at the fissure's centre each eyeball's front lies, EyeRadius the eyeball's radius.
 	EyeRecess, EyeRadius float64
+	// front caches the front face's points on a coarse grid, where FrontAB starts its search.
+	front *frontGrid
+}
+
+// frontGrid is the front face's skin at (n+1) x (n+1) even steps of a and b.
+type frontGrid struct {
+	n   int
+	pts []V3
+}
+
+const frontGridN = 32
+
+func (s *HeadSpec) frontGrid() *frontGrid {
+	if s.front == nil {
+		g := &frontGrid{n: frontGridN}
+		for j := 0; j <= g.n; j++ {
+			for i := 0; i <= g.n; i++ {
+				g.pts = append(g.pts, s.FrontPoint(-1+2*float64(i)/float64(g.n), -1+2*float64(j)/float64(g.n)))
+			}
+		}
+		s.front = g
+	}
+	return s.front
 }
 
 // Loops are the edge loops of an eye or the mouth: Rings[0] is the eyelids' margin or the lips' seam, each later ring one step out, the last on the face's grid; every ring has the same count of vertices, point j of each lying on one line out from the opening. U is each point's place along the opening from the inner corner (the right corner of the mouth) at 0 to the outer one at 1, and Upper says which lid or lip it is on; the two corners, Corner, are on both.
@@ -115,13 +138,12 @@ func (s *HeadSpec) FrontPoint(a, b float64) V3 {
 // FrontAB finds the front-face coordinates of the skin seen at world (x, y) from the front, by Newton's method from the nearest point of a coarse grid.
 func (s *HeadSpec) FrontAB(x, y float64) (V2, error) {
 	best, bd := V2{}, math.Inf(1)
-	const n = 24
-	for i := 0; i <= n; i++ {
-		for j := 0; j <= n; j++ {
-			a, b := -1+2*float64(i)/n, -1+2*float64(j)/n
-			p := s.FrontPoint(a, b)
+	g := s.frontGrid()
+	for j := 0; j <= g.n; j++ {
+		for i := 0; i <= g.n; i++ {
+			p := g.pts[j*(g.n+1)+i]
 			if d := math.Hypot(p[0]-x, p[1]-y); d < bd {
-				best, bd = V2{a, b}, d
+				best, bd = V2{-1 + 2*float64(i)/float64(g.n), -1 + 2*float64(j)/float64(g.n)}, d
 			}
 		}
 	}
@@ -195,6 +217,8 @@ func NewHead(s HeadSpec) (*Head, error) {
 	if len(s.Mouth.Seam) < 3 {
 		return nil, errors.New("basebody: the mouth needs a seam")
 	}
+	s.front = nil
+	s.frontGrid()
 	h := &Head{Spec: s}
 	N := s.N
 	// The patches: grid cells of the front face that the eyes and mouth replace.
@@ -419,7 +443,10 @@ func (h *Head) addVertex(p V3, front bool, ab V2) int {
 }
 
 // polyline returns the point at fraction u along ps by length.
-func polyline(ps []V2) func(u float64) V2 {
+func polyline(ps []V2) func(u float64) V2 { return Polyline(ps) }
+
+// Polyline is the point at share u of the way along ps by length, u clamped to [0, 1].
+func Polyline(ps []V2) func(u float64) V2 {
 	cum := []float64{0}
 	for i := 1; i < len(ps); i++ {
 		cum = append(cum, cum[i-1]+math.Hypot(ps[i][0]-ps[i-1][0], ps[i][1]-ps[i-1][1]))

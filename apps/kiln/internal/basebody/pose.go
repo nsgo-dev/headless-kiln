@@ -7,9 +7,11 @@ type Lid struct {
 	Upper, Lower func(u float64) V2
 }
 
-// Pose is a state of the head's skin: the lids, the jaw turned down by Jaw radians, Puff pushing the cheeks out by that many metres and Sneer lifting the nose's sides.
+// Pose is a state of the head's skin: the lids, the lips, the jaw turned down by Jaw radians, Puff pushing the cheeks out by that many metres and Sneer lifting the nose's sides.
 type Pose struct {
-	Lids  [2]Lid
+	Lids [2]Lid
+	// Lips gives where the lips' seam point at u (0 the right corner, 1 the left) goes on the upper and the lower lip, in world X and Y; the corners take the upper. The rings behind follow part of the way, and the jaw leaves them to it; nil leaves the lips to the jaw.
+	Lips  func(u float64) (upper, lower V2)
 	Jaw   float64
 	JawX  float64 // turn about Y, radians, toward the character's left
 	JawZ  float64 // forward, metres
@@ -21,6 +23,7 @@ type Pose struct {
 var (
 	upperFollow = []float64{1, 0.72, 0.36}
 	lowerFollow = []float64{1, 0.45}
+	lipFollow   = []float64{1, 0.7, 0.4, 0.15}
 )
 
 // Posed is where every vertex of the head lies in pose p.
@@ -120,9 +123,36 @@ func (h *Head) Posed(p Pose) []V3 {
 			}
 		}
 	}
+	var lips map[int]bool
+	if p.Lips != nil {
+		lips = map[int]bool{}
+		l := &h.Mouth
+		seam := polyline(s.Mouth.Seam)
+		for j := range l.Rings[0] {
+			u := l.U[j]
+			up, lo := p.Lips(u)
+			to := lo
+			if l.Upper[j] {
+				to = up
+			}
+			from := seam(u)
+			ab0, err0 := s.FrontAB(from[0], from[1])
+			ab1, err1 := s.FrontAB(to[0], to[1])
+			if err0 != nil || err1 != nil {
+				continue
+			}
+			d := V2{ab1[0] - ab0[0], ab1[1] - ab0[1]}
+			for rk, f := range lipFollow {
+				v := l.Rings[rk][j]
+				ab := l.ab[rk][j]
+				out[v] = s.FrontPoint(ab[0]+d[0]*f, ab[1]+d[1]*f)
+				lips[v] = true
+			}
+		}
+	}
 	if p.Jaw != 0 || p.JawX != 0 || p.JawZ != 0 {
 		for v := range out {
-			if w := h.Jaw[v]; w > 0 {
+			if w := h.Jaw[v]; w > 0 && !lips[v] {
 				out[v] = add(out[v], scale(sub(h.JawTurn(out[v], p.Jaw, p.JawX, p.JawZ), out[v]), w))
 			}
 		}
