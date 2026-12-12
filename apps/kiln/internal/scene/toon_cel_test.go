@@ -93,7 +93,7 @@ func TestFlattenToonImageDelightsSkinAndKeepsFeatures(t *testing.T) {
 			tex.SetNRGBA(x, y, c)
 		}
 	}
-	srcs, tris := celQuad(tex, toonFace)
+	srcs, tris := celQuad(tex, toonSkin)
 	flat, _ := flattenToonTextures(srcs, tris, 1)
 	out := flat[tex]
 	if before, after := lumaAt(tex, 4, 50)-lumaAt(tex, 58, 50), lumaAt(out, 4, 50)-lumaAt(out, 58, 50); math.Abs(after) > before/4 {
