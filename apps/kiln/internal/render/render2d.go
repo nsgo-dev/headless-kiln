@@ -46,8 +46,14 @@ func Frame2D(b *sceneformat.BuiltScene, o Options2D) (*image.RGBA, core.Color) {
 	} else {
 		b.Draw(&d)
 	}
-	img := softraster.RenderOps(w, h, &d, softraster.Options{Background: rgba8(bg)})
-	return downsample(img, ss), bg
+	return RasterDrawing(&d, o.W, o.H, ss, bg), bg
+}
+
+// RasterDrawing rasterizes d, drawn in pixels of a w*ss x h*ss frame, with the softraster rasterizer Frame2D uses, over bg, and box-averages each ss x ss block down to w x h. It draws art made in code, such as a face's parts, at the resolution it is used at.
+func RasterDrawing(d *core.Drawing, w, h, ss int, bg core.Color) *image.RGBA {
+	ss = max(ss, 1)
+	img := softraster.RenderOps(w*ss, h*ss, d, softraster.Options{Background: rgba8(bg)})
+	return downsample(img, ss)
 }
 
 // Blank2D reports whether every pixel of img is bg, the background Frame2D cleared it to: the frame drew nothing.
