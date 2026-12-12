@@ -5,6 +5,12 @@ import (
 )
 
 // Kind is what a clump is by where it hangs.
+// underFan is how far under the chin a lock takes to fan forward to the full reach of the hair there.
+const underFan = 0.04
+
+// strandWidth is about how wide one strand of a clump is.
+const strandWidth = 0.028
+
 type Kind int
 
 const (
@@ -108,13 +114,8 @@ func buildClump(s *shell, t tip, kind Kind, st clumpStyle, overlap float64, phas
 	// A wide clump forks: notches rise between its strands, a share of the way from the tip to its valleys.
 	mid := (t.y + yValley) / 2
 	width := (to - from) * s.rhoAt(at, mid)
-	n := 1
-	switch {
-	case width > 0.085:
-		n = 3
-	case width > 0.05:
-		n = 2
-	}
+	// Locks a few centimetres wide, as anime hair is drawn.
+	n := min(max(int(math.Round(width/strandWidth)), 1), 5)
 	bounds := make([]float64, n+1)
 	for k := range bounds {
 		bounds[k] = lerp(from, to, float64(k)/float64(n))
@@ -160,7 +161,7 @@ func buildClump(s *shell, t tip, kind Kind, st clumpStyle, overlap float64, phas
 		if k%2 == 1 {
 			sst.lift += 0.25 * st.inner
 		}
-		strand := sweepStrand(s, tipAt, tipY, a, b, ovA, ovB, notched, sst, phase+float64(k)*2.1)
+		strand := sweepStrand(s, tipAt, tipY, a, b, ovA, ovB, [2]bool{kind == KindSide && k == 0, kind == KindSide && k == n-1}, notched, sst, phase+float64(k)*2.1)
 		base := len(c.Mesh.Pos)
 		c.Mesh.Pos = append(c.Mesh.Pos, strand.mesh.Pos...)
 		c.Mesh.UV = append(c.Mesh.UV, strand.mesh.UV...)
@@ -202,12 +203,20 @@ type strand struct {
 }
 
 // sweepStrand sweeps a lens from the shell's top down to its tip at angle at and height yTip: rings across the angles within [from, to] where bottom hangs at least that low, nearest the tip, widened above the strand's valleys by ovA and ovB of its span to either side.
-func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, bottom func(th float64) float64, st clumpStyle, phase float64) strand {
+// open says whether the strand's from and to edges are its clump's outer edges.
+func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, open [2]bool, bottom func(th float64) float64, st clumpStyle, phase float64) strand {
 	yTop := s.y(s.top)
 	yValley := max(bottom(from), bottom(to))
 	// The edge either side of the tip, at height y: the nearest angles from the tip whose hair ends above y.
 	const dth = 0.25 * math.Pi / 180
-	edge := func(y float64, dir float64, end float64) float64 {
+	edge := func(y float64, dir float64, end float64, open bool) float64 {
+		bottom := bottom
+		// Under the chin an outer edge facing the front follows the locks reaching round under the face, fanning out over a few centimetres so the lock sweeps forward rather than stepping.
+		if y < s.chin && open && math.Cos(end+dir*0.01) > math.Cos(end) {
+			end += dir * math.Pi / 3 * smoothstep(0, underFan, s.chin-y)
+			notched := bottom
+			bottom = func(th float64) float64 { return min(notched(th), s.underAt(th)) }
+		}
 		th := at
 		for {
 			next := th + dir*dth
@@ -226,7 +235,7 @@ func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, bottom func(th 
 		}
 	}
 	span := func(y float64) (float64, float64, float64) {
-		l, r := edge(y, -1, from), edge(y, 1, to)
+		l, r := edge(y, -1, from, open[0]), edge(y, 1, to, open[1])
 		w := smoothstep(yValley-0.01, yValley+0.03, y)
 		l -= w * ovA * (to - from)
 		r += w * ovB * (to - from)

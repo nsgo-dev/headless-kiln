@@ -205,6 +205,18 @@ type shell struct {
 	hair []bool
 	// bottom is, at each angle, the lowest height the hair hangs to without a break from the crown.
 	bottom []float64
+	// under is, at each angle, how low the hair hangs under the chin, where locks reaching round from the sides fill angles the face breaks from the crown; chin is that height.
+	under []float64
+	chin  float64
+}
+
+// underAt is the hair's lowest height under the chin at angle th, interpolated.
+func (s *shell) underAt(th float64) float64 {
+	ft := th/(2*math.Pi)*float64(s.nt) - 0.5
+	i := int(math.Floor(ft))
+	ft -= float64(i)
+	get := func(i int) float64 { return s.under[((i%s.nt)+s.nt)%s.nt] }
+	return lerp(get(i), get(i+1), ft)
 }
 
 // rhoAt is the shell's distance at angle th and height y, interpolated.
@@ -247,12 +259,22 @@ type shellSpec struct {
 	backVolume float64
 	// frontVolume is how deep in front the cross-section reaches, as a share of its half-width: the face side of a bob hugs the cheeks.
 	frontVolume float64
+	outset      float64
+	// chin is the face's lowest height, under which locks may reach round to the front.
+	chin float64
 }
 
 // buildShell lays the hair's outer surface over the scalp: at each height a cross-section as wide as the views' hair to either side, as deep in front as the scalp plus the hair's thickness and behind as round as the hair is wide, never under the scalp or the body plus that thickness; then reads at each angle how far down the views see hair on it.
 func buildShell(sp shellSpec) *shell {
 	c := newCylMap(sp.ax, sp.az, sp.yLo, sp.yHi, sp.scalp.dy)
 	s := &shell{cylMap: c, top: -1, hair: make([]bool, c.nt*c.ny), bottom: make([]float64, c.nt)}
+	// The hair over the crown is about as thick as anywhere: what the views show higher, flyaway strands drawn over the top, no clump follows.
+	crown := math.Inf(-1)
+	for k, ok := range sp.scalp.present {
+		if ok {
+			crown = max(crown, sp.scalp.y(k/sp.scalp.nt))
+		}
+	}
 	base := func(th, y float64) float64 {
 		r := 0.0
 		if v, ok := sp.scalp.at(th, y); ok {
@@ -268,6 +290,9 @@ func buildShell(sp shellSpec) *shell {
 	have := make([]bool, c.ny)
 	for j := range c.ny {
 		y := c.y(j)
+		if y > crown+sp.thick {
+			continue
+		}
 		var los, his []float64
 		for _, m := range []*worldMask{sp.front, sp.back} {
 			if lo, hi, ok := m.rowExtent(y); ok {
@@ -282,7 +307,8 @@ func buildShell(sp shellSpec) *shell {
 			lo += los[k] / float64(len(los))
 			hi += his[k] / float64(len(his))
 		}
-		wl[j], wr[j], have[j] = max(sp.ax-lo, 0), max(hi-sp.ax, 0), true
+		// The clumps stand proud of the shell by outset, so the shell sits that far inside the silhouette.
+		wl[j], wr[j], have[j] = max(sp.ax-lo-sp.outset, 0), max(hi-sp.ax-sp.outset, 0), true
 		s.top = j
 	}
 	// Smooth the widths over a few rows; single rows of the views' paint step.
@@ -304,6 +330,16 @@ func buildShell(sp shellSpec) *shell {
 		return out
 	}
 	wl, wr = smooth(wl, 3), smooth(wr, 3)
+	// The top rounds over the crown rather than ending in a flat row.
+	if s.top >= 0 {
+		hb := 1.5 * sp.thick
+		for j := range c.ny {
+			if d := c.y(s.top) - c.y(j); have[j] && d < hb {
+				f := math.Sqrt(max(1-math.Pow(1-d/hb, 2), 0.04))
+				wl[j], wr[j] = wl[j]*f, wr[j]*f
+			}
+		}
+	}
 	for j := range c.ny {
 		if !have[j] {
 			continue
@@ -331,6 +367,10 @@ func buildShell(sp shellSpec) *shell {
 			r := e
 			if bb := base(th, y); bb > 0 {
 				r = max(r, bb+sp.thick)
+			}
+			// Over the crown's top the scalp has no rows: the hair there rounds over it as a cap of its thickness.
+			if d := y - crown; d > 0 {
+				r = max(r, math.Sqrt(max(sp.thick*sp.thick-d*d, 0)))
 			}
 			c.rho[j*c.nt+i], c.present[j*c.nt+i] = r, true
 		}
@@ -382,8 +422,8 @@ func buildShell(sp shellSpec) *shell {
 		}
 		for i := range c.nt {
 			th := c.angle(i)
-			// A little inside the shell, so its outermost cells, on the views' outline, read as hair.
-			p := c.point(th, c.y(j), 0.94*c.rho[j*c.nt+i])
+			// A little inside the clumps over the shell, so its outermost cells, on the views' outline, read as hair.
+			p := c.point(th, c.y(j), 0.94*(c.rho[j*c.nt+i]+sp.outset))
 			cz := math.Cos(th)
 			var on bool
 			switch {
@@ -419,14 +459,57 @@ func buildShell(sp shellSpec) *shell {
 		}
 		s.bottom[i] = c.y(last)
 	}
-	// Smooth the bottom edge over a couple of degrees.
-	b := slices.Clone(s.bottom)
+	// Under the chin the hair is no longer broken by the face: cells there reached from the hair hanging from the crown, down or round the head, hang too.
+	s.chin = sp.chin
+	s.under = slices.Clone(s.bottom)
+	reach := make([]bool, c.nt*c.ny)
+	lastRow := make([]int, c.nt)
+	jChin := min(int(math.Floor((sp.chin-c.y0)/c.dy)), c.ny-1)
 	for i := range c.nt {
-		acc := 0.0
-		for d := -2; d <= 2; d++ {
-			acc += b[(i+d+c.nt)%c.nt]
+		lastRow[i] = -1
+	}
+	for j := jChin; j >= 0; j-- {
+		y := c.y(j)
+		for i := range c.nt {
+			k := j*c.nt + i
+			if !s.hair[k] {
+				continue
+			}
+			// Hanging straight down from the crown, or within a gap under a reached cell.
+			reach[k] = s.bottom[i] <= y+float64(gap)*c.dy || lastRow[i] >= 0 && lastRow[i]-j <= gap+1
 		}
-		s.bottom[i] = acc / 5
+		// Round the head along the row, both ways.
+		for range 2 {
+			for i := range 2 * c.nt {
+				a, b := i%c.nt, (i+1)%c.nt
+				if reach[j*c.nt+a] && s.hair[j*c.nt+b] {
+					reach[j*c.nt+b] = true
+				}
+			}
+			for i := 2*c.nt - 1; i >= 0; i-- {
+				a, b := (i+1)%c.nt, i%c.nt
+				if reach[j*c.nt+a] && s.hair[j*c.nt+b] {
+					reach[j*c.nt+b] = true
+				}
+			}
+		}
+		for i := range c.nt {
+			if reach[j*c.nt+i] {
+				lastRow[i] = j
+				s.under[i] = min(s.under[i], y)
+			}
+		}
+	}
+	// Smooth both edges over a couple of degrees.
+	for _, e := range [][]float64{s.bottom, s.under} {
+		b := slices.Clone(e)
+		for i := range c.nt {
+			acc := 0.0
+			for d := -2; d <= 2; d++ {
+				acc += b[(i+d+c.nt)%c.nt]
+			}
+			e[i] = acc / 5
+		}
 	}
 	return s
 }

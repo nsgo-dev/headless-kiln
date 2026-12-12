@@ -263,3 +263,27 @@ func medianRGB(cs []RGB) RGB {
 	}
 	return out
 }
+
+// hairMid is the median, over rows y0 to y1, of the middle of the hair's extent across each row.
+func (v *view) hairMid(y0, y1 float64) (float64, bool) {
+	var mids []float64
+	for j := max(int(y0), 0); j < min(int(y1), v.h); j++ {
+		lo, hi := -1, -1
+		for i := range v.w {
+			if v.hair[j*v.w+i] {
+				if lo < 0 {
+					lo = i
+				}
+				hi = i
+			}
+		}
+		if lo >= 0 {
+			mids = append(mids, float64(lo+hi+1)/2)
+		}
+	}
+	if len(mids) == 0 {
+		return 0, false
+	}
+	slices.Sort(mids)
+	return mids[len(mids)/2], true
+}

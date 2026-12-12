@@ -155,7 +155,8 @@ func buildAhoge(full, opened *worldMask, s *shell, headM float64) (Clump, bool) 
 			}
 		}
 	}
-	if far < 6 {
+	// A stub over the crown is the views' brushwork, not a lock that stands up.
+	if float64(far)*full.px < 0.1*headM {
 		return Clump{}, false
 	}
 	// The middle: the mean of each band of distance, and the width the band's area over its length.
