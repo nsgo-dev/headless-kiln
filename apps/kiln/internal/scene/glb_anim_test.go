@@ -42,3 +42,37 @@ func TestSetGLBExtension(t *testing.T) {
 		glb = out
 	}
 }
+
+// TestAppendGLBAnimationsWeights writes a weights channel as one SCALAR accessor of keys times targets and rejects values that do not split evenly into the keys.
+func TestAppendGLBAnimationsWeights(t *testing.T) {
+	glb := packGLB([]byte(`{"asset":{"version":"2.0"},"nodes":[{"name":"face"}]}`), nil)
+	an := GLBNodeAnimation{Name: "blink", Times: []float32{0, 0.5}, Channels: []GLBNodeChannel{{Node: 0, Path: "weights", Values: []float32{0, 0, 0, 1, 0, 0}}}}
+	out, _, err := AppendGLBAnimations(glb, []GLBNodeAnimation{an})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := binary.LittleEndian.Uint32(out[12:16])
+	var doc struct {
+		Accessors []struct {
+			Count int    `json:"count"`
+			Type  string `json:"type"`
+		} `json:"accessors"`
+		Animations []struct {
+			Channels []struct {
+				Target struct{ Path string } `json:"target"`
+			} `json:"channels"`
+			Samplers []struct{ Output int } `json:"samplers"`
+		} `json:"animations"`
+	}
+	if err := json.Unmarshal(out[20:20+n], &doc); err != nil {
+		t.Fatal(err)
+	}
+	a := doc.Animations[0]
+	if acc := doc.Accessors[a.Samplers[0].Output]; a.Channels[0].Target.Path != "weights" || acc.Type != "SCALAR" || acc.Count != 6 {
+		t.Errorf("weights channel %+v with output %+v, want a SCALAR accessor of 6", a.Channels[0], acc)
+	}
+	an.Channels[0].Values = an.Channels[0].Values[:5]
+	if _, _, err := AppendGLBAnimations(glb, []GLBNodeAnimation{an}); err == nil {
+		t.Error("5 weights for 2 keys accepted")
+	}
+}

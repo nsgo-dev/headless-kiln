@@ -310,3 +310,54 @@ func TestClipEditEvents(t *testing.T) {
 		}
 	}
 }
+
+// TestClipM6Actions generates idle_alt, attack2, hit and cast on the skinned template's rig: each reports its length and events, holds both feet where they stand, passes check -anim-contacts, and its timing shows a key pose whose neighbouring spans' speed peaks differ by more than twice, an anticipation or a follow-through.
+func TestClipM6Actions(t *testing.T) {
+	dir := clipRig(t)
+	for _, c := range []struct {
+		op, event string
+		frames    int
+	}{{"idle_alt", "", 181}, {"attack2", "hit", 34}, {"hit", "", 24}, {"cast", "cast", 44}} {
+		g := clipRun(t, dir, c.op).Gait
+		if g.Frames != c.frames || g.PlantError > 1e-5 {
+			t.Errorf("%s report = %+v, want %d frames with the feet planted", c.op, g, c.frames)
+		}
+		if (c.event == "") != (len(g.Events) == 0) || (c.event != "" && g.Events[0].Name != c.event) {
+			t.Errorf("%s events = %+v, want %q", c.op, g.Events, c.event)
+		}
+		cut, sc, cl := playClip(t, dir, c.op, time.Duration(g.Duration*float64(time.Second)))
+		cl.Pose(0)
+		feet := heroJoints(sc)
+		for n := 1; n <= cl.Frames; n++ {
+			cl.Pose(cl.Time(n))
+			j := heroJoints(sc)
+			for _, foot := range []string{"foot_l", "foot_r"} {
+				if !j[foot].ApproxEqual(feet[foot], 1e-4) {
+					t.Errorf("%s frame %d: %s at %v, want it held at %v", c.op, n, foot, j[foot], feet[foot])
+				}
+			}
+		}
+		if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
+			t.Errorf("%s: check -anim-contacts:\n%s", c.op, strings.Join(codes, "\n"))
+		}
+		_, st, _ := runCapture(t, "check", filepath.Join(dir, "skinned.scene.yaml"), "-anim", cut, "-anim-contacts", "-fps", "30", "-json")
+		var r checkResult
+		decodeOne(t, st, &r)
+		if r.AnimContacts == nil || r.AnimContacts.Timing == nil || r.AnimContacts.Timing.PeakRatio <= 2 {
+			t.Errorf("%s animContacts %+v, want a timing peak ratio above 2", c.op, r.AnimContacts)
+		}
+	}
+}
+
+// TestTimingOf finds the key poses at the dips between speed peaks and the largest ratio of neighbouring peaks, merging a shallow dip into the spans around it.
+func TestTimingOf(t *testing.T) {
+	// A slow wind-up, a hold, a fast strike with a wobble in it, and a settle.
+	speeds := []float64{0.1, 0.2, 0.1, 0.01, 0.5, 1, 0.9, 1, 0.4, 0.02, 0.1, 0.05}
+	tm := timingOf(speeds, 30, 13)
+	if want := []int{1, 5, 11, 13}; len(tm.KeyPoses) != len(want) || tm.KeyPoses[0] != want[0] || tm.KeyPoses[1] != want[1] || tm.KeyPoses[2] != want[2] || tm.KeyPoses[3] != want[3] {
+		t.Errorf("key poses %v, want %v", tm.KeyPoses, want)
+	}
+	if math.Abs(tm.PeakRatio-10) > 1e-6 || len(tm.Peaks) != 3 {
+		t.Errorf("peaks %v ratio %g, want three spans and 1/0.1", tm.Peaks, tm.PeakRatio)
+	}
+}
