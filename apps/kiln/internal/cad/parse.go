@@ -174,6 +174,7 @@ type PartDecl struct {
 	Sections         [][]Vec3Expr
 	Path             []Vec3Expr
 	PathCurve        CurveSpec
+	Sag              Expr
 	Closed           bool
 	Angle            Expr
 	AngleDeg         Expr
@@ -1186,6 +1187,8 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.AngleDeg = p.parseExpr(vn, kf)
 		case "profileAxis":
 			part.ProfileAxis, _ = p.parseVec3Expr(vn, kf)
+		case "sag":
+			part.Sag = p.parseExpr(vn, kf)
 		case "pathScales":
 			if vn.Kind != yaml.SequenceNode || len(vn.Content) == 0 {
 				p.schemaErr(vn, kf, "pathScales needs one [width, height] multiplier per path point", "")
@@ -1316,6 +1319,9 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 		p.schemaErr(n, field, "cannot set both pressureAngle and pressureAngleDeg", "")
 	}
 
+	if part.Sag.Set && !strings.EqualFold(strings.TrimSpace(part.Primitive), "sweep") {
+		p.schemaErr(n, field, "sag requires a sweep", "")
+	}
 	kinds := 0
 	if part.Primitive != "" {
 		kinds++

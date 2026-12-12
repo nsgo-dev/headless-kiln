@@ -28,7 +28,7 @@ const (
 type GaitOptions struct {
 	// Kind is GaitWalk, GaitRun, GaitIdle, GaitAttack or GaitJump.
 	Kind string
-	// Map maps the humanoid roles to the rig's bone names; nil guesses one with anim3d.GuessBoneMap.
+	// Map maps the humanoid roles to the rig's bone names; nil uses VRM 1.0 roles with name inference for missing joints.
 	Map *anim3d.BoneMap
 	// FPS is the key rate; a walk or run cycle and an idle are rounded to whole frames of it, so the clip loops on a frame.
 	FPS int
@@ -36,6 +36,8 @@ type GaitOptions struct {
 	Cycles int
 	// Stride is the distance in metres one foot travels per cycle, Cadence the steps per minute, StepHeight how high in metres a swinging foot lifts, Bounce the hips' rise and fall in metres and ArmSwing the arms' swing either side of hanging, in degrees.
 	Stride, Cadence, StepHeight, Bounce, ArmSwing float64
+	// TravelSpeed targets metres per second before in-place removal. Zero preserves the authored stride.
+	TravelSpeed float64
 	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
 	InPlace bool
 	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
@@ -182,7 +184,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	if err != nil {
 		return none, rep, fmt.Errorf("clip: %w", err)
 	}
-	m, err := boneMap(rig, o.Map, "rig")
+	m, err := boneMap(doc, rig, o.Map, "rig")
 	if err != nil {
 		return none, rep, err
 	}
@@ -312,9 +314,20 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 			rep.FootRoll, rep.HeelStrike = r6(p.foot.toe*180/math.Pi), r6(p.foot.heel*180/math.Pi)
 			rep.Heel, rep.Toe = r6(legs[0].heelZ()), r6(legs[0].toeZ())
 		}
+		if o.TravelSpeed > 0 && o.Cadence == 0 {
+			// Prefer the rig's natural stride. At low speeds shorten the steps instead of stretching the cycle indefinitely.
+			p.cadence = max(p.cadence/2, 120*o.TravelSpeed/p.stride)
+		}
 		frames := max(4, int(math.Round(120/p.cadence*fps)))
 		p.duration = float64(frames) / fps
 		p.cadence = 120 / p.duration
+		if o.TravelSpeed > 0 {
+			// Derive distance after frame quantisation so the planted foot cancels external root motion.
+			p.stride = o.TravelSpeed * p.duration
+			if p.stride > 4*S || !(p.stride > 0) {
+				return none, rep, fmt.Errorf("clip %s: -travel-speed requires a shorter stride; raise -cadence or lower -travel-speed", o.Kind)
+			}
+		}
 		total = p.duration * float64(o.Cycles)
 		rep.Stride, rep.Cadence, rep.StepHeight, rep.Bounce = r6(p.stride), r6(p.cadence), r6(p.stepH), r6(p.bounce)
 		rep.ArmSwing = r6(p.arm * 180 / math.Pi)
@@ -337,7 +350,11 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 			reach := l.length * p.reach
 			dh := math.Hypot(float64(d.X), float64(d.Z))
 			if dh >= reach {
-				return none, rep, fmt.Errorf("clip %s: a foot lands %.3g m from its hip, beyond the leg's %.3g m reach; lower -stride", o.Kind, dh, reach)
+				hint := "lower -stride"
+				if o.TravelSpeed > 0 {
+					hint = "raise -cadence or lower -travel-speed"
+				}
+				return none, rep, fmt.Errorf("clip %s: a foot lands %.3g m from its hip, beyond the leg's %.3g m reach; %s", o.Kind, dh, reach, hint)
 			}
 			if need := -float64(d.Y) - math.Sqrt(reach*reach-dh*dh); need > g.drop {
 				g.drop = need

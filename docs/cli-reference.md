@@ -826,6 +826,7 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|springs|g
 | `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |
 | `-stride metres` |  | walk, run: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running) |
 | `-sway metres` |  | idle: metres the hips shift side to side (default 0.015 leg lengths) |
+| `-travel-speed m/s` |  | walk, run: target ground speed in m/s before in-place removal, instead of -stride; optionally set -cadence |
 | `-trim start,end` |  | retime: start,end seconds of the clip to keep (default all of it) |
 
 ## kiln rig

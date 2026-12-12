@@ -1,11 +1,13 @@
 package anim
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/anim3d"
@@ -17,7 +19,7 @@ import (
 
 // RetargetOptions configures Retarget.
 type RetargetOptions struct {
-	// SourceMap and TargetMap map the humanoid roles to each rig's bone names; nil guesses one with anim3d.GuessBoneMap from the rig's joint names.
+	// SourceMap and TargetMap map the humanoid roles to each rig's bone names; nil uses VRM 1.0 roles with name inference for missing joints.
 	SourceMap, TargetMap *anim3d.BoneMap
 	// Clips names the source animations to carry over, every named one when empty.
 	Clips []string
@@ -69,11 +71,44 @@ func rigBones(rig *anim3d.Rig) []string {
 	return names
 }
 
-// boneMap returns m, or a map guessed from rig's bone names when m is nil, after checking that every role is humanoid and every bone is on rig. which names the rig in errors.
-func boneMap(rig *anim3d.Rig, m *anim3d.BoneMap, which string) (*anim3d.BoneMap, error) {
+// inferredBoneMap trusts indexed VRM 1.0 roles over naming conventions. BVH sources have no document.
+func inferredBoneMap(doc *gltf.Document, rig *anim3d.Rig) *anim3d.BoneMap {
+	g, _ := anim3d.GuessBoneMap(rigBones(rig))
+	if doc == nil || doc.Extensions["VRMC_vrm"] == nil {
+		return &g
+	}
+	var ext struct {
+		Humanoid struct {
+			HumanBones map[string]struct{ Node *int }
+		}
+	}
+	if json.Unmarshal(doc.Extensions["VRMC_vrm"], &ext) != nil {
+		return &g
+	}
+	for _, role := range anim3d.HumanoidBones {
+		node := ext.Humanoid.HumanBones[strings.ToLower(role[:1])+role[1:]].Node
+		if node == nil {
+			continue
+		}
+		name := rig.BoneName(*node)
+		if j, ok := rig.BoneIndex(name); !ok || j != *node {
+			continue
+		}
+		// Discard any conflicting name guess, e.g. swapped left/right labels.
+		for other, guessed := range g.Bones {
+			if guessed == name {
+				delete(g.Bones, other)
+			}
+		}
+		g.Bones[role] = name
+	}
+	return &g
+}
+
+// boneMap validates explicit maps and infers missing maps from the document and joint names.
+func boneMap(doc *gltf.Document, rig *anim3d.Rig, m *anim3d.BoneMap, which string) (*anim3d.BoneMap, error) {
 	if m == nil {
-		g, _ := anim3d.GuessBoneMap(rigBones(rig))
-		m = &g
+		m = inferredBoneMap(doc, rig)
 	}
 	for _, role := range slices.Sorted(maps.Keys(m.Bones)) {
 		if !slices.Contains(anim3d.HumanoidBones, role) {
@@ -88,6 +123,7 @@ func boneMap(rig *anim3d.Rig, m *anim3d.BoneMap, which string) (*anim3d.BoneMap,
 
 // retargetSource is the rig and clips Retarget reads: a glTF document's, or a BVH file's one motion.
 type retargetSource struct {
+	doc   *gltf.Document
 	rig   *anim3d.Rig
 	clips []retargetSourceClip
 }
@@ -118,7 +154,7 @@ func Retarget(src, dst *gltf.Document, o RetargetOptions) ([]scene.GLBNodeAnimat
 			local[i] = player.LocalTransform(i)
 		}
 	})
-	s := retargetSource{rig: sr}
+	s := retargetSource{rig: sr, doc: src}
 	found := map[string]bool{}
 	for ai, a := range src.Animations {
 		if a.Name == "" || found[a.Name] {
@@ -151,11 +187,11 @@ func retarget(src retargetSource, dst *gltf.Document, o RetargetOptions) ([]scen
 	if err != nil {
 		return nil, rep, fmt.Errorf("retarget: target: %w", err)
 	}
-	sMap, err := boneMap(sr, o.SourceMap, "source")
+	sMap, err := boneMap(src.doc, sr, o.SourceMap, "source")
 	if err != nil {
 		return nil, rep, err
 	}
-	tMap, err := boneMap(tr, o.TargetMap, "target")
+	tMap, err := boneMap(dst, tr, o.TargetMap, "target")
 	if err != nil {
 		return nil, rep, err
 	}
