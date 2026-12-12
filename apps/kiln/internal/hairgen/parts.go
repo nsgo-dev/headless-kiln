@@ -256,6 +256,21 @@ func buildPin(h *Hair, sp Spec, headM float64) (Mesh, int, bool) {
 	gem := make([]bool, fv.w*fv.h)
 	_, chinPx := sp.Frame.Pixel(0, sp.Chin)
 	eyeRow := fv.top + 0.55*(chinPx-fv.top)
+	// The gem stands out of the hair: well more saturated than the hair's own colour, and small.
+	var sats []float64
+	for y := int(fv.top); y < int(eyeRow); y++ {
+		for x := range fv.w {
+			if i := y*fv.w + x; fv.hair[i] {
+				_, s, _ := hsv(fv.px[i])
+				sats = append(sats, s)
+			}
+		}
+	}
+	if len(sats) == 0 {
+		return Mesh{}, 0, false
+	}
+	slices.Sort(sats)
+	minS := max(0.45, sats[len(sats)/2]+0.2)
 	for y := int(fv.top); y < int(eyeRow); y++ {
 		for x := range fv.w {
 			i := y*fv.w + x
@@ -263,7 +278,7 @@ func buildPin(h *Hair, sp Spec, headM float64) (Mesh, int, bool) {
 				continue
 			}
 			hh, s, v := hsv(fv.px[i])
-			gem[i] = s > 0.45 && v > 0.7 && hh > 185 && hh < 225
+			gem[i] = s > minS && v > 0.7 && hh > 185 && hh < 225
 		}
 	}
 	lab, sizes := label(fv.w, fv.h, gem)
@@ -273,7 +288,7 @@ func buildPin(h *Hair, sp Spec, headM float64) (Mesh, int, bool) {
 			best = l
 		}
 	}
-	if best == 0 || sizes[best] < 40 {
+	if best == 0 || sizes[best] < 40 || float64(sizes[best]) > 0.03*float64(len(sats)) {
 		return Mesh{}, 0, false
 	}
 	x0, y0, x1, y1 := fv.w, fv.h, -1, -1

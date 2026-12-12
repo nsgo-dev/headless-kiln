@@ -69,7 +69,7 @@ type CharacterBody struct {
 // BodyTemplates are the bodies parts.body.template names.
 var BodyTemplates = []string{"anime-female"}
 
-// CharacterHair is one kind of hair clump built from the front and back views in place of the generated model's hair: the clumps of a kind and their waves are read from the views.
+// CharacterHair is one kind of hair clump built from the front and back views in place of the generated model's hair: the clumps of a kind are read from the views.
 type CharacterHair struct {
 	Kind   string `yaml:"kind"`
 	Clumps string `yaml:"clumps"`
@@ -589,7 +589,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterParts.hair":       {Doc: "build the hair from the front and back views as anime clumps on the face parts' head, one per tip the views show, with a cel hair material and a spring chain down each clump, in place of the model's hair; needs parts.face and source.views.back"},
 			"CharacterHair.kind":        {Enum: HairKinds, Doc: "the ahoge, the fringe, the side locks or the back layers"},
 			"CharacterHair.clumps":      {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "one clump per tip the views show"},
-			"CharacterHair.wave":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the views"},
+			"CharacterHair.wave":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "a gentle wave down each clump, sized to the head"},
 			"CharacterFace.eyes":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
 			"CharacterFace.brows":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
 			"CharacterFace.mouth":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
