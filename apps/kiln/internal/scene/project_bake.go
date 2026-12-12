@@ -85,6 +85,8 @@ type ProjectOptions struct {
 	FaceDensity float64
 	// FaceTexture paints the face into a texture of its own at twice the finest view's pixel density, from the views as drawn rather than flattened, so the concept's eyes, lashes, brows and mouth keep every pixel however few texels the atlas gives the head; the rest of the atlas stays as it is. The face is the face and eyes parts with Parts, else the surface about the eyes, brows and mouth found painted in the atlas, which takes a material of its own. It cannot be combined with FaceDensity.
 	FaceTexture bool
+	// FaceEyes redraws the front view's eyes into the face texture as faceart.EyeArt draws them, every edge of the lash line, iris and highlights a curve anti-aliased over the texel, and paints the texture at twice its density about them, so a close-up shows them sharp where the concept gives an eye too few pixels. It needs FaceTexture and a front view.
+	FaceEyes bool
 	// Name prefixes the baked texture's name (default "projected").
 	Name string
 }
@@ -219,6 +221,9 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	}
 	if opts.FaceTexture && opts.FaceDensity != 1 {
 		return ProjectResult{}, errors.New("project: a face texture gives the face a density of its own, so it cannot be combined with a face density")
+	}
+	if opts.FaceEyes && !opts.FaceTexture {
+		return ProjectResult{}, errors.New("project: redrawn eyes are painted into the face texture, so they need one")
 	}
 	for i, v := range views {
 		if v.Image == nil {
@@ -663,7 +668,13 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 				}
 				return partGroup(partLabel[mesh])
 			}
-			fr, err := bakeProjectFace(ctx, parts, faceMats, tex, pr, group, faceFill, opts, res.Palette)
+			var eyes *projectEyes
+			if opts.FaceEyes {
+				var ds []diag.Diagnostic
+				eyes, ds = newProjectEyes(views, cams)
+				res.Diagnostics = append(res.Diagnostics, ds...)
+			}
+			fr, err := bakeProjectFace(ctx, parts, faceMats, tex, pr, group, faceFill, opts, res.Palette, eyes)
 			if err != nil {
 				return ProjectResult{}, err
 			}

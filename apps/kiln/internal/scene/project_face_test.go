@@ -6,10 +6,13 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // faceStripesView is a front view of testCharacter at 1 mm a pixel: skin over the face, a dark mouth and two eyes, at testCharacter's, drawn in dark and light blue stripes two pixels wide, finer than a 256-texel atlas over the whole character holds, and hair above. stripe is the stripe's grey level at world x, and inEye whether world point (x, y) lies well inside an eye.
@@ -185,5 +188,36 @@ func TestProjectFaceSkinFlips(t *testing.T) {
 	}
 	if keep := projectFaceSkinFlips(atlas, atlas, mesh, [][]math3d.Vec2{uvs}, tris); keep != nil {
 		t.Fatalf("kept %v where the textures agree", keep)
+	}
+}
+
+// TestProjectBakeFaceEyesNeedsFaceTexture refuses redrawn eyes without a face texture to paint them into.
+func TestProjectBakeFaceEyesNeedsFaceTexture(t *testing.T) {
+	view, _, _ := faceStripesView()
+	if _, err := ProjectBake(context.Background(), testCharacter(), []ProjectView{view}, ProjectOptions{Size: 256, Register: ProjectRegisterNone, FaceEyes: true}); err == nil {
+		t.Fatal("redrawn eyes without a face texture were accepted")
+	}
+}
+
+// TestProjectBakeFaceEyesUnread keeps the eyes as projected, with a warning, when the front view's are not an anime eye's lash line, white and iris, and paints the face texture as without them.
+func TestProjectBakeFaceEyesUnread(t *testing.T) {
+	view, _, _ := faceStripesView()
+	bake := func(eyes bool) ProjectResult {
+		res, err := ProjectBake(context.Background(), testCharacter(), []ProjectView{view}, ProjectOptions{Size: 256, Register: ProjectRegisterNone, FaceTexture: true, FaceEyes: eyes})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	plain, eyes := bake(false), bake(true)
+	warned := false
+	for _, d := range eyes.Diagnostics {
+		warned = warned || (d.Code == diag.CodeBakeInputIgnored && strings.Contains(d.Message, "eyes are not redrawn"))
+	}
+	if !warned {
+		t.Errorf("no warning that the eyes are not redrawn; diagnostics %v", eyes.Diagnostics)
+	}
+	if eyes.FaceColor == nil || eyes.FaceSize != plain.FaceSize || !bytes.Equal(eyes.FaceColor.Pix, plain.FaceColor.Pix) {
+		t.Error("the face texture changed with eyes that were not redrawn")
 	}
 }
