@@ -24,12 +24,41 @@ const (
 var toonPartNames = [toonPartCount]string{"cloth", "skin", "face", "hair"}
 
 // toonPresets are the looks of the parts. Skin and face shadows are warm, the skin's a pale rose rather than peach, since a generator's albedo is already orange where the skin turns from its light and a peach shadow would deepen it to tan; and the face's darkest band starts past the terminator, so the face is mostly lit and its shadow is a soft blush rather than a grey patch; hair and cloth shadows are cool, as anime colour scripts paint them. Outline colours are filled in from each part's own colour.
+//
+// Each part has a row of the model's ramp, the same two bands with, on skin and face, a warmer band just short of the terminator where light scattered under the skin reddens it, and a rim tinted as the part is lit: cool on hair and cloth, warm on skin. The hair's outline thins toward the strands' ends and the face's thickens under the chin (toonOutlineAlpha).
 var toonPresets = [toonPartCount]ToonLook{
-	toonCloth: {Toon: ToonBands{Bands: 2, Smoothness: 0.06, Threshold: 0.05, ShadowColor: "#b8a6d0", Rim: 0.15}, Outline: &ToonOutline{Width: 1.5}},
-	toonSkin:  {Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#e2c4d4", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2}},
-	toonFace:  {Toon: ToonBands{Bands: 2, Smoothness: 0.1, Threshold: -0.3, ShadowColor: "#f2cbbf", Rim: 0.05}, Outline: &ToonOutline{Width: 0.7}},
-	toonHair:  {Toon: ToonBands{Bands: 2, Smoothness: 0.05, Threshold: 0.05, ShadowColor: "#a9b2dc", Rim: 0.2}, Outline: &ToonOutline{Width: 1.6}},
+	toonCloth: {
+		Toon: ToonBands{Bands: 2, Smoothness: 0.06, Threshold: 0.05, ShadowColor: "#b8a6d0", Rim: 0.15}, Outline: &ToonOutline{Width: 1.5},
+		Ramp:     &ToonRamp{Row: toonCloth, Stops: []ToonRampStop{{At: -1, Color: "#b8a6d0"}, {At: 0.05, Color: "#ffffff"}}},
+		RimColor: "#e6ecff",
+	},
+	toonSkin: {
+		Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#e2c4d4", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2},
+		Ramp:     &ToonRamp{Row: toonSkin, Stops: []ToonRampStop{{At: -1, Color: "#e2c4d4"}, {At: -0.06, Color: "#f4c6bc"}, {At: 0, Color: "#ffffff"}}},
+		RimColor: "#ffe6dc",
+	},
+	toonFace: {
+		Toon: ToonBands{Bands: 2, Smoothness: 0.1, Threshold: -0.3, ShadowColor: "#f2cbbf", Rim: 0.05}, Outline: &ToonOutline{Width: 0.7},
+		Ramp:        &ToonRamp{Row: toonFace, Stops: []ToonRampStop{{At: -1, Color: "#f2cbbf"}, {At: -0.36, Color: "#f8c8bc"}, {At: -0.3, Color: "#ffffff"}}},
+		RimColor:    "#ffe8e0",
+		OutlineMask: &ToonOutlineMask{Max: toonChinOutline},
+	},
+	toonHair: {
+		Toon: ToonBands{Bands: 2, Smoothness: 0.05, Threshold: 0.05, ShadowColor: "#a9b2dc", Rim: 0.2}, Outline: &ToonOutline{Width: 1.6},
+		Ramp:        &ToonRamp{Row: toonHair, Stops: []ToonRampStop{{At: -1, Color: "#a9b2dc"}, {At: 0.05, Color: "#ffffff"}}},
+		RimColor:    "#dcf0ff",
+		OutlineMask: &ToonOutlineMask{Max: 1},
+	},
 }
+
+// Outline mask shapes: the face's outline under the chin is toonChinOutline times its width, fading to its width over the lower toonChinReach of the face below its centre; the hair's thins to toonHairTipOutline of its width over the lowest toonHairTipReach of the hair's height; the face's painted lines darker than toonInkLuma, lashes and brows, draw none.
+const (
+	toonChinOutline    = 1.4
+	toonChinReach      = 0.35
+	toonHairTipOutline = 0.35
+	toonHairTipReach   = 0.4
+	toonInkLuma        = 0.3
+)
 
 // toonDebugColors are the flat sRGB colours ToonOptions.Debug paints the parts.
 var toonDebugColors = [toonPartCount][3]float32{
@@ -47,6 +76,8 @@ type ToonOptions struct {
 	Ring float32
 	// Lines is the strength, 0 to 1, of the ink painted into the clothes' base colour texture along creases.
 	Lines float32
+	// Flat is the share, 0 to 1, by which the base colour texture moves to flat cel colours: the painted lighting divided out, then a few flat colours per region of each part (flattenToonTextures).
+	Flat float32
 	// Debug paints each part a flat colour instead of its texture, to check the split.
 	Debug bool
 }
@@ -57,6 +88,8 @@ type ToonPartReport struct {
 	Material  string   `json:"material"`
 	Triangles int      `json:"triangles"`
 	Look      ToonLook `json:"look"`
+	// Colors are the part's flat cel colours, as #rrggbb.
+	Colors []string `json:"colors,omitempty"`
 }
 
 // ToonHead is the head ToonCharacter found, in rest world coordinates.
@@ -119,7 +152,7 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	if b == nil {
 		return rep, nil, fmt.Errorf("toon: nil scene")
 	}
-	opts.Face, opts.Ring, opts.Lines = clamp32(opts.Face, 0, 1), clamp32(opts.Ring, 0, 1), clamp32(opts.Lines, 0, 1)
+	opts.Face, opts.Ring, opts.Lines, opts.Flat = clamp32(opts.Face, 0, 1), clamp32(opts.Ring, 0, 1), clamp32(opts.Lines, 0, 1), clamp32(opts.Flat, 0, 1)
 
 	srcIdx := map[*scenemodel.Part]int{}
 	var srcs []toonSrc
@@ -241,6 +274,24 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 		}
 	}
 
+	// Flat cel colours, which the paint below then reads.
+	var flatColors [toonPartCount][]string
+	flattened := map[*scenemodel.Texture]bool{}
+	if opts.Flat > 0 && !opts.Debug {
+		var flat map[*image.NRGBA]*image.NRGBA
+		flat, flatColors = flattenToonTextures(srcs, tris, opts.Flat)
+		for si := range srcs {
+			if f, ok := flat[srcs[si].tex]; ok {
+				srcs[si].tex = f
+			}
+		}
+		for t, img := range texCache {
+			if f, ok := flat[img]; ok {
+				texCache[t], flattened[t] = f, true
+			}
+		}
+	}
+
 	// Texture paint: the angel ring into hair texels and crease ink into cloth texels, read from the original images and written to copies, so texels two triangles share are painted once.
 	painted := map[*image.NRGBA]*image.NRGBA{}
 	copyOf := func(img *image.NRGBA) *image.NRGBA {
@@ -324,13 +375,18 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	}
 	newTex := map[*scenemodel.Texture]*scenemodel.Texture{}
 	for t, img := range texCache {
-		if c, ok := painted[img]; ok {
+		c, ok := painted[img]
+		if !ok && flattened[t] {
+			c, ok = img, true
+		}
+		if ok {
 			nt := *t
 			nt.Image = c
 			nt.Name = t.Name + " (toon)"
 			newTex[t] = &nt
 		}
 	}
+	alpha := toonOutlineAlpha(srcs, tris, head)
 
 	// Looks, with outline colours from the parts' own colours.
 	var looks [toonPartCount]ToonLook
@@ -379,7 +435,11 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 			triPart[t] = int(tris[s.tri0+t].part)
 		}
 		for k := range uint8(toonPartCount) {
-			sub, ok := toonSubPart(p, triPart, int(k), faceNormals[si], k == toonFace)
+			var a []float32
+			if looks[k].OutlineMask != nil {
+				a = alpha[k][si]
+			}
+			sub, ok := toonSubPart(p, triPart, int(k), faceNormals[si], k == toonFace, a)
 			if !ok {
 				continue
 			}
@@ -397,6 +457,9 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 				// A face drawn without its normal map keeps the smooth shading the turned normals give it.
 				m.NormalTexture = nil
 			}
+			// A cel-shaded part draws neither metalness, roughness nor a normal map.
+			m.MetallicRoughnessTexture, m.RoughnessTexture, m.NormalTexture, m.NormalScale = nil, nil, nil, 0
+			sub.Mesh.Tangents = nil
 			if opts.Debug {
 				c := toonDebugColors[k]
 				m.BaseColorTexture = nil
@@ -452,7 +515,11 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	}
 	slices.Sort(names)
 	for _, n := range names {
-		rep.Parts = append(rep.Parts, ToonPartReport{Part: outLooks[n].Part, Material: n, Triangles: counts[n], Look: outLooks[n]})
+		pr := ToonPartReport{Part: outLooks[n].Part, Material: n, Triangles: counts[n], Look: outLooks[n]}
+		if k := slices.Index(toonPartNames[:], pr.Part); k >= 0 {
+			pr.Colors = flatColors[k]
+		}
+		rep.Parts = append(rep.Parts, pr)
 	}
 	return rep, byID, nil
 }
@@ -1246,13 +1313,29 @@ func paintToonTriangleBary(s *toonSrc, tr *toonTri, dst *image.NRGBA, fn func(b 
 	if len(uvs) <= int(max(tr.v[0], tr.v[1], tr.v[2])) {
 		return 0
 	}
-	w, h := float32(s.tex.Rect.Dx()), float32(s.tex.Rect.Dy())
+	changed := 0
+	rasterUVTriangle([3]math3d.Vec2{uvs[tr.v[0]], uvs[tr.v[1]], uvs[tr.v[2]]}, s.tex.Rect.Dx(), s.tex.Rect.Dy(), func(tx, ty int, bary [3]float32) {
+		o := ty*s.tex.Stride + tx*4
+		c := [3]float32{float32(s.tex.Pix[o]) / 255, float32(s.tex.Pix[o+1]) / 255, float32(s.tex.Pix[o+2]) / 255}
+		nc, ok := fn(bary, c)
+		if !ok {
+			return
+		}
+		for k := range 3 {
+			dst.Pix[o+k] = byte(clamp32(nc[k], 0, 1)*255 + 0.5)
+		}
+		changed++
+	})
+	return changed
+}
+
+// rasterUVTriangle calls fn with every texel of an iw x ih image that the triangle of texture coordinates uv covers, widened by three quarters of a texel so neighbouring charts leave no unpainted seam, and the texel's barycentric coordinates, clamped into the triangle. A triangle off the unit square is drawn where it wraps to.
+func rasterUVTriangle(uv [3]math3d.Vec2, iw, ih int, fn func(tx, ty int, bary [3]float32)) {
+	w, h := float32(iw), float32(ih)
 	var px, py [3]float32
 	for k := range 3 {
-		uv := uvs[tr.v[k]]
-		px[k], py[k] = uv.X*w, uv.Y*h
+		px[k], py[k] = uv[k].X*w, uv[k].Y*h
 	}
-	// A triangle off the unit square is drawn where it wraps to.
 	ox := float32(math.Floor(float64(min(px[0], px[1], px[2]) / w)))
 	oy := float32(math.Floor(float64(min(py[0], py[1], py[2]) / h)))
 	for k := range 3 {
@@ -1261,18 +1344,16 @@ func paintToonTriangleBary(s *toonSrc, tr *toonTri, dst *image.NRGBA, fn func(b 
 	}
 	area := (px[1]-px[0])*(py[2]-py[0]) - (px[2]-px[0])*(py[1]-py[0])
 	if math.Abs(float64(area)) < 1e-9 {
-		return 0
+		return
 	}
 	x0, x1 := int(math.Floor(float64(min(px[0], px[1], px[2])-1))), int(math.Ceil(float64(max(px[0], px[1], px[2])+1)))
 	y0, y1 := int(math.Floor(float64(min(py[0], py[1], py[2])-1))), int(math.Ceil(float64(max(py[0], py[1], py[2])+1)))
-	iw, ih := s.tex.Rect.Dx(), s.tex.Rect.Dy()
 	// The signed distance in texels from each edge, positive inside.
 	edgeLen := [3]float32{}
 	for k := range 3 {
 		a, b := (k+1)%3, (k+2)%3
 		edgeLen[k] = float32(math.Hypot(float64(px[b]-px[a]), float64(py[b]-py[a])))
 	}
-	changed := 0
 	for y := y0; y <= y1; y++ {
 		for x := x0; x <= x1; x++ {
 			cx, cy := float32(x)+0.5, float32(y)+0.5
@@ -1296,21 +1377,9 @@ func paintToonTriangleBary(s *toonSrc, tr *toonTri, dst *image.NRGBA, fn func(b 
 			if sum <= 0 {
 				continue
 			}
-			bary = [3]float32{bary[0] / sum, bary[1] / sum, bary[2] / sum}
-			tx, ty := ((x%iw)+iw)%iw, ((y%ih)+ih)%ih
-			o := ty*s.tex.Stride + tx*4
-			c := [3]float32{float32(s.tex.Pix[o]) / 255, float32(s.tex.Pix[o+1]) / 255, float32(s.tex.Pix[o+2]) / 255}
-			nc, ok := fn(bary, c)
-			if !ok {
-				continue
-			}
-			for k := range 3 {
-				dst.Pix[o+k] = byte(clamp32(nc[k], 0, 1)*255 + 0.5)
-			}
-			changed++
+			fn(((x%iw)+iw)%iw, ((y%ih)+ih)%ih, [3]float32{bary[0] / sum, bary[1] / sum, bary[2] / sum})
 		}
 	}
-	return changed
 }
 
 // creaseInkStart and creaseInkFull are the groove depths, as a share of creaseField's radius, at which ink begins and reaches full strength, on the clothes and, as mouthInkStart and mouthInkFull, at the mouth.
@@ -1384,8 +1453,8 @@ func creaseField(srcs []toonSrc, tris []toonTri, weld [][]int32, nWeld int, triW
 	return field
 }
 
-// toonSubPart is the triangles of p whose triPart entry is k, as a part of their own with the vertices they use renumbered in first-use order, their skin influences and vertex colours following them; normals, when not nil, replaces the normals of the vertices it has an entry for. It reports false when no triangle is k.
-func toonSubPart(p *scenemodel.Part, triPart []int, k int, normals []math3d.Vec3, useNormals bool) (scenemodel.Part, bool) {
+// toonSubPart is the triangles of p whose triPart entry is k, as a part of their own with the vertices they use renumbered in first-use order, their skin influences and vertex colours following them; normals, when not nil, replaces the normals of the vertices it has an entry for, and alpha, when not nil, the vertex colours' alpha, the vertices without colours taking white. It reports false when no triangle is k.
+func toonSubPart(p *scenemodel.Part, triPart []int, k int, normals []math3d.Vec3, useNormals bool, alpha []float32) (scenemodel.Part, bool) {
 	m := p.Mesh
 	n := len(m.Positions)
 	remap := make([]int32, n)
@@ -1431,7 +1500,15 @@ func toonSubPart(p *scenemodel.Part, triPart []int, k int, normals []math3d.Vec3
 				if len(m.LinearColors) == n {
 					out.LinearColors = append(out.LinearColors, m.LinearColors[src])
 				}
-				if len(p.VertexColors) == n {
+				switch {
+				case len(alpha) == n:
+					c := math3d.Vec4{X: 1, Y: 1, Z: 1}
+					if len(p.VertexColors) == n {
+						c = p.VertexColors[src]
+					}
+					c.W = alpha[src]
+					vc = append(vc, c)
+				case len(p.VertexColors) == n:
 					vc = append(vc, p.VertexColors[src])
 				}
 				if sk != nil {
@@ -1447,4 +1524,63 @@ func toonSubPart(p *scenemodel.Part, triPart []int, k int, normals []math3d.Vec3
 	}
 	// A fresh part: the source's resource keys name its whole mesh and its material, which this part no longer is.
 	return scenemodel.Part{Mesh: out, VertexColors: vc, Material: p.Material, Lightmap: p.Lightmap, Skin: sk}, true
+}
+
+// toonOutlineAlpha is, for the parts whose look has an outline mask, each source vertex's outline width as that mask's vertex alpha (ToonOutlineMask), by part and source: the hair's thins toward its lowest ends, the face's widens under the chin, and a vertex of the face's painted ink, a lash or a brow, has none. A vertex no triangle of the part uses keeps 1.
+func toonOutlineAlpha(srcs []toonSrc, tris []toonTri, head toonHeadShape) [toonPartCount][][]float32 {
+	var out [toonPartCount][][]float32
+	hairTop, hairLow := float32(math.Inf(-1)), float32(math.Inf(1))
+	for t := range tris {
+		if tris[t].part != toonHair {
+			continue
+		}
+		for _, v := range tris[t].v {
+			y := srcs[tris[t].src].wpos[v].Y
+			hairTop, hairLow = max(hairTop, y), min(hairLow, y)
+		}
+	}
+	for _, k := range []uint8{toonFace, toonHair} {
+		m := toonPresets[k].OutlineMask
+		if m == nil || m.Max <= 0 {
+			continue
+		}
+		out[k] = make([][]float32, len(srcs))
+		for si := range srcs {
+			a := make([]float32, len(srcs[si].wpos))
+			for i := range a {
+				a[i] = 1
+			}
+			out[k][si] = a
+		}
+		for t := range tris {
+			tr := &tris[t]
+			if tr.part != k {
+				continue
+			}
+			s := &srcs[tr.src]
+			for _, v := range tr.v {
+				y := s.wpos[v].Y
+				var w float32
+				switch k {
+				case toonHair:
+					tip := float32(0)
+					if hairTop > hairLow {
+						tip = smoothstep32(1-toonHairTipReach, 1, (hairTop-y)/(hairTop-hairLow))
+					}
+					w = 1 - (1-toonHairTipOutline)*tip
+				case toonFace:
+					w = 1 + (toonChinOutline-1)*(1-smoothstep32(head.chinY, head.chinY+toonChinReach*(head.center.Y-head.chinY), y))
+				}
+				a := w / m.Max
+				if k == toonFace && toonLuma(tr.color) < toonInkLuma {
+					a = 0
+				}
+				// A vertex shared with ink keeps none; otherwise every triangle gives it the same.
+				if out[k][tr.src][v] != 0 {
+					out[k][tr.src][v] = a
+				}
+			}
+		}
+	}
+	return out
 }

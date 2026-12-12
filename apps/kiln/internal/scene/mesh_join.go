@@ -44,26 +44,26 @@ func joinedTargets(b *scenemodel.Built, budget int) map[*scenemodel.Drawable]int
 	return out
 }
 
-// joinable reports whether d's parts can be decimated as one mesh: more than one part, all skinned or all not, with indices and the same vertex attributes, and none using Mesh.Colors, which carries each vertex's part through the decimation.
+// joinable reports whether d's parts can be decimated as one mesh: more than one part, all skinned or all not, with indices and the same vertex attributes but for vertex colours, which decimateJoined gives the parts without them as white, and none using Mesh.Colors, which carries each vertex's part through the decimation.
 func joinable(d *scenemodel.Drawable) bool {
 	if len(d.Parts) < 2 || len(d.Parts) > 255 {
 		return false
 	}
-	attrs := func(p *scenemodel.Part) [7]bool {
+	attrs := func(p *scenemodel.Part) [6]bool {
 		m := &p.Mesh
-		return [7]bool{len(m.Normals) > 0, len(m.UVs) > 0, len(m.UV2s) > 0, len(m.Tangents) > 0, len(m.LinearColors) > 0, len(p.VertexColors) > 0, partSkinned(d, p)}
+		return [6]bool{len(m.Normals) > 0, len(m.UVs) > 0, len(m.UV2s) > 0, len(m.Tangents) > 0, len(m.LinearColors) > 0, partSkinned(d, p)}
 	}
 	want := attrs(&d.Parts[0])
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
-		if len(p.Mesh.Indices) == 0 || len(p.Mesh.Colors) > 0 || !skinLengthsMatch(p) || attrs(p) != want {
+		if len(p.Mesh.Indices) == 0 || len(p.Mesh.Colors) > 0 || !skinLengthsMatch(p) || (len(p.VertexColors) > 0 && len(p.VertexColors) != len(p.Mesh.Positions)) || attrs(p) != want {
 			return false
 		}
 	}
 	return true
 }
 
-// decimateJoined QEM-decimates d's parts as one mesh, so the decimation spends its budget across them as across one surface, and splits the result back into the parts: each vertex carries its part as a Mesh.Colors tag, which makes the border between two parts an attribute seam the decimator keeps, both sides moving together, so the parts still meet without gaps. A part the decimation would leave with no triangles keeps the geometry it had.
+// decimateJoined QEM-decimates d's parts as one mesh, so the decimation spends its budget across them as across one surface, and splits the result back into the parts: each vertex carries its part as a Mesh.Colors tag, which makes the border between two parts an attribute seam the decimator keeps, both sides moving together, so the parts still meet without gaps. When some parts have vertex colours, such as the outline width masks -toon gives the face and hair, the others decimate as white and come back without colours. A part the decimation would leave with no triangles keeps the geometry it had.
 func decimateJoined(d *scenemodel.Drawable, sopts render3d.SimplifyOptions, mm *meshMutator, label string) error {
 	skinned := partSkinned(d, &d.Parts[0])
 	var in render3d.Mesh
@@ -71,6 +71,10 @@ func decimateJoined(d *scenemodel.Drawable, sopts render3d.SimplifyOptions, mm *
 	var skin *scenemodel.PartSkin
 	if skinned {
 		skin = &scenemodel.PartSkin{}
+	}
+	colored := false
+	for pi := range d.Parts {
+		colored = colored || len(d.Parts[pi].VertexColors) > 0
 	}
 	for pi := range d.Parts {
 		p := &d.Parts[pi]
@@ -83,6 +87,11 @@ func decimateJoined(d *scenemodel.Drawable, sopts render3d.SimplifyOptions, mm *
 		in.Tangents = append(in.Tangents, m.Tangents...)
 		in.LinearColors = append(in.LinearColors, m.LinearColors...)
 		vc = append(vc, p.VertexColors...)
+		if colored && len(p.VertexColors) == 0 {
+			for range m.Positions {
+				vc = append(vc, math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
+			}
+		}
 		tag := partTag(pi)
 		for range m.Positions {
 			in.Colors = append(in.Colors, tag)
@@ -117,11 +126,14 @@ func decimateJoined(d *scenemodel.Drawable, sopts render3d.SimplifyOptions, mm *
 	}
 	joined := scenemodel.Part{Mesh: res, VertexColors: resVC, Skin: resSk}
 	for pi := range d.Parts {
-		sub, ok := toonSubPart(&joined, triPart, pi, nil, false)
+		sub, ok := toonSubPart(&joined, triPart, pi, nil, false, nil)
 		if !ok {
 			continue
 		}
 		sub.Mesh.Colors = nil
+		if len(d.Parts[pi].VertexColors) == 0 {
+			sub.VertexColors = nil
+		}
 		if err := mm.set(d, pi, sub.Mesh, sub.VertexColors, sub.Skin, label); err != nil {
 			return err
 		}

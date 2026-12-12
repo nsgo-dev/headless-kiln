@@ -290,8 +290,11 @@ func TestMeshToonCLI(t *testing.T) {
 	if a := string(mats["hair"]["alphaMode"]); a != "" && a != `"OPAQUE"` {
 		t.Errorf("hair alphaMode = %s, want opaque", a)
 	}
-	if mats["face"]["normalTexture"] != nil || mats["cloth"]["normalTexture"] == nil {
-		t.Errorf("normal maps: face %s, cloth %s; want the face's dropped and the cloth's kept", mats["face"]["normalTexture"], mats["cloth"]["normalTexture"])
+	// Cel shading reads neither normal nor metal-roughness maps, so no part carries them.
+	for name, m := range mats {
+		if m["normalTexture"] != nil || strings.Contains(string(m["pbrMetallicRoughness"]), "metallicRoughnessTexture") {
+			t.Errorf("%s kept a normal %s or metal-roughness map: %s", name, m["normalTexture"], m["pbrMetallicRoughness"])
+		}
 	}
 
 	// kiln import stages the model for toon shading with its own looks, laying no material over them, and Kiln draws each part with its look.

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"math"
 	"slices"
 	"strings"
@@ -23,12 +25,36 @@ const ToonExtrasKey = "kilnToon"
 // extMToon is the VRM 1.0 toon material extension, which Kiln writes beside the extras so VRM and MToon renderers draw the same look.
 const extMToon = "VRMC_materials_mtoon"
 
-// ToonLook is the cel shading of one glTF material, in the terms of an NSGo Game material file's shading: toon, toon and outline blocks.
+// ToonLook is the cel shading of one glTF material, in the terms of an NSGo Game material file's shading: toon, toon and outline blocks. Ramp, RimColor and OutlineMask go beyond what NSGo Game's toon shading draws: Kiln keeps them in the extras and writes them into VRMC_materials_mtoon, so MToon renderers draw them now and NSGo Game can read them once it can.
 type ToonLook struct {
 	// Part names what the material covers, such as face, skin, hair or cloth.
 	Part    string       `json:"part,omitempty"`
 	Toon    ToonBands    `json:"toon"`
 	Outline *ToonOutline `json:"outline,omitempty"`
+	Ramp    *ToonRamp    `json:"ramp,omitempty"`
+	// RimColor is the sRGB colour of the rim light, as #rrggbb, at the strength Toon.Rim gives it; NSGo Game's rim is white.
+	RimColor string `json:"rimColor,omitempty"`
+	// OutlineMask, when set, says the outline's width varies over the material by its vertex colour's alpha.
+	OutlineMask *ToonOutlineMask `json:"outlineMask,omitempty"`
+}
+
+// ToonRamp is the colour the light takes across the lit side to the shadow side, one row of a character's ramp texture: a cel renderer that reads it shades with these colours instead of Toon's bands, such as a warm band at the skin's terminator.
+type ToonRamp struct {
+	// Row is the material's row in the ramp texture of the model, which holds one row per part.
+	Row int `json:"row"`
+	// Stops are the ramp's colours from the darkest, each starting at its N·L.
+	Stops []ToonRampStop `json:"stops"`
+}
+
+// ToonRampStop is a colour of a ramp, from N·L At on: the sRGB share of the light a surface turned that far toward it receives, as #rrggbb. The steps between stops are as soft as Toon.Smoothness.
+type ToonRampStop struct {
+	At    float32 `json:"at"`
+	Color string  `json:"color"`
+}
+
+// ToonOutlineMask is an outline whose width follows the alpha of the material's vertex colour (glTF COLOR_0), which for an opaque material shades nothing: at each vertex the width is Outline.Width times alpha times Max, so alpha 0 draws none, as on lashes, 1/Max the width Outline gives and 1 the widest, as under a chin. NSGo Game draws one width per material, Outline.Width.
+type ToonOutlineMask struct {
+	Max float32 `json:"max"`
 }
 
 // ToonBands is a material file's toon block.
@@ -285,19 +311,26 @@ func ExportedMaterialName(name string) string {
 	return name
 }
 
-// EncodeGLBToon runs encode, which writes b to a binary glTF, and writes into the result the looks b's parts draw with (partToonLooks of extra): each exported material gets its part's look in its extras and as VRMC_materials_mtoon. The exporter writes no material extras and renames materials that share a name, so the parts are exported under names that carry their MaterialID, matched to their looks by those, then given back their own names, a material that shares one taking the next free ".001", ".002", ... suffix as the exporter does. An encode nested in another keeps the names the outer one gave, which writes the looks.
+// EncodeGLBToon runs encode, which writes b to a binary glTF, and writes into the result the looks b's parts draw with (partToonLooks of extra): each exported material gets its part's look in its extras and as VRMC_materials_mtoon, with the outline width mask of a look that has one baked from its parts' vertex colours (outlineMaskImage). The exporter writes no material extras and renames materials that share a name, so the parts are exported under names that carry their MaterialID, matched to their looks by those, then given back their own names, a material that shares one taking the next free ".001", ".002", ... suffix as the exporter does. An encode nested in another keeps the names the outer one gave, which writes the looks.
+//
+// A cel-shaded part draws neither metalness, roughness nor a normal map, so while encode runs those parts lose them and the tangents only a normal map reads, and the file carries none of them; b keeps them.
 func EncodeGLBToon(b *scenemodel.Built, extra map[uint32]ToonLook, encode func() ([]byte, error)) ([]byte, error) {
 	looks := partToonLooks(b, extra)
 	if len(looks) == 0 {
 		return encode()
 	}
 	type saved struct {
-		m    *scenemodel.Material
+		p    *scenemodel.Part
 		name string
+		mat  scenemodel.Material
+		tan  []math3d.Vec4
+		lods [][]math3d.Vec4
 	}
 	var restore []saved
 	byName := map[string]ToonLook{}
 	rename := map[string]string{}
+	masked := map[string][]*scenemodel.Part{}
+	var maskNames []string
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -313,30 +346,163 @@ func EncodeGLBToon(b *scenemodel.Built, extra map[uint32]ToonLook, encode func()
 				base = fmt.Sprintf("material_%d", p.MaterialID)
 			}
 			marked := fmt.Sprintf("%s%s%d", base, toonNameMark, p.MaterialID)
-			restore = append(restore, saved{&p.Material, p.Material.Name})
+			sv := saved{p: p, name: p.Material.Name, mat: p.Material, tan: p.Mesh.Tangents}
+			for li := range p.LODs {
+				sv.lods = append(sv.lods, p.LODs[li].Mesh.Tangents)
+				p.LODs[li].Mesh.Tangents = nil
+			}
+			restore = append(restore, sv)
 			p.Material.Name = marked
+			p.Material.MetallicRoughnessTexture, p.Material.RoughnessTexture = nil, nil
+			p.Material.NormalTexture, p.Material.NormalScale = nil, 0
+			p.Mesh.Tangents = nil
 			byName[marked], rename[marked] = tm.look, base
+			if tm.look.OutlineMask != nil {
+				if _, ok := masked[marked]; !ok {
+					maskNames = append(maskNames, marked)
+				}
+				masked[marked] = append(masked[marked], p)
+			}
 		}
 	}
 	defer func() {
 		for _, s := range restore {
-			s.m.Name = s.name
+			s.mat.Name = s.name
+			s.p.Material = s.mat
+			s.p.Mesh.Tangents = s.tan
+			for li, t := range s.lods {
+				s.p.LODs[li].Mesh.Tangents = t
+			}
 		}
 	}()
 	glb, err := encode()
 	if err != nil || len(byName) == 0 {
 		return glb, err
 	}
-	return writeGLBToon(glb, byName, rename)
+	masks := map[string][]byte{}
+	for _, name := range maskNames {
+		img := outlineMaskImage(masked[name], outlineMaskSize)
+		if img == nil {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, err
+		}
+		masks[name] = buf.Bytes()
+	}
+	return writeGLBToon(glb, byName, rename, masks)
+}
+
+// outlineMaskSize is the side of the outline width masks EncodeGLBToon bakes: the alpha varies smoothly between vertices, so it needs far fewer texels than the base colour.
+const outlineMaskSize = 512
+
+// outlineMaskGutter is how many texels outlineMaskImage grows the charts by, so filtering at a chart's edge reads its own width.
+const outlineMaskGutter = 4
+
+// outlineMaskImage bakes the vertex colour alpha of parts into their texture space, size texels square, as grey (MToon reads the green channel), grown by outlineMaskGutter texels into the space around the charts, which is otherwise 1, the full width. It is nil when no part has both vertex colours and texture coordinates.
+func outlineMaskImage(parts []*scenemodel.Part, size int) *image.Gray {
+	img := image.NewGray(image.Rect(0, 0, size, size))
+	set := make([]bool, size*size)
+	any := false
+	for _, p := range parts {
+		m := p.Mesh
+		n := len(m.Positions)
+		if len(p.VertexColors) != n || len(m.UVs) != n {
+			continue
+		}
+		any = true
+		for t := 0; t+2 < len(m.Indices); t += 3 {
+			v := [3]uint32{m.Indices[t], m.Indices[t+1], m.Indices[t+2]}
+			rasterUVTriangle([3]math3d.Vec2{m.UVs[v[0]], m.UVs[v[1]], m.UVs[v[2]]}, size, size, func(x, y int, bary [3]float32) {
+				o := y*size + x
+				if set[o] {
+					return
+				}
+				a := bary[0]*p.VertexColors[v[0]].W + bary[1]*p.VertexColors[v[1]].W + bary[2]*p.VertexColors[v[2]].W
+				img.Pix[o] = uint8(clamp32(a, 0, 1)*255 + 0.5)
+				set[o] = true
+			})
+		}
+	}
+	if !any {
+		return nil
+	}
+	for range outlineMaskGutter {
+		grown := slices.Clone(set)
+		next := slices.Clone(img.Pix)
+		for y := range size {
+			for x := range size {
+				o := y*size + x
+				if set[o] {
+					continue
+				}
+				for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+					nx, ny := x+d[0], y+d[1]
+					if nx >= 0 && nx < size && ny >= 0 && ny < size && set[ny*size+nx] {
+						next[o], grown[o] = img.Pix[ny*size+nx], true
+						break
+					}
+				}
+			}
+		}
+		set, img.Pix = grown, next
+	}
+	for o, ok := range set {
+		if !ok {
+			img.Pix[o] = 255
+		}
+	}
+	return img
+}
+
+// appendGLBImage adds a PNG image, with a texture that samples it, to the glTF document doc whose binary chunk is bin, and returns the texture's index.
+func appendGLBImage(doc map[string]json.RawMessage, bin *[]byte, data []byte) (int, error) {
+	var views, images, textures []json.RawMessage
+	for _, f := range []struct {
+		key string
+		dst *[]json.RawMessage
+	}{{"bufferViews", &views}, {"images", &images}, {"textures", &textures}} {
+		if raw, ok := doc[f.key]; ok {
+			if err := json.Unmarshal(raw, f.dst); err != nil {
+				return 0, fmt.Errorf("write glb toon: %s: %w", f.key, err)
+			}
+		}
+	}
+	for len(*bin)%4 != 0 {
+		*bin = append(*bin, 0)
+	}
+	off := len(*bin)
+	*bin = append(*bin, data...)
+	views = append(views, json.RawMessage(fmt.Sprintf(`{"buffer":0,"byteOffset":%d,"byteLength":%d}`, off, len(data))))
+	images = append(images, json.RawMessage(fmt.Sprintf(`{"bufferView":%d,"mimeType":"image/png"}`, len(views)-1)))
+	textures = append(textures, json.RawMessage(fmt.Sprintf(`{"source":%d}`, len(images)-1)))
+	var buffers []map[string]json.RawMessage
+	if raw, ok := doc["buffers"]; ok {
+		if err := json.Unmarshal(raw, &buffers); err != nil {
+			return 0, fmt.Errorf("write glb toon: buffers: %w", err)
+		}
+	}
+	if len(buffers) == 0 {
+		buffers = append(buffers, map[string]json.RawMessage{})
+	}
+	buffers[0]["byteLength"] = json.RawMessage(fmt.Sprint(len(*bin)))
+	var err error
+	for key, v := range map[string]any{"bufferViews": views, "images": images, "textures": textures, "buffers": buffers} {
+		if doc[key], err = json.Marshal(v); err != nil {
+			return 0, err
+		}
+	}
+	return len(textures) - 1, nil
 }
 
 // WriteGLBToon writes looks into the binary glTF glb, by material name: each named material gets the look in its extras, merged with the extras it has, and a VRMC_materials_mtoon extension, so it keeps its look through Kiln and draws the same in MToon renderers. Materials without a look, and every other part of the file, stay as they are.
 func WriteGLBToon(glb []byte, looks map[string]ToonLook) ([]byte, error) {
-	return writeGLBToon(glb, looks, nil)
+	return writeGLBToon(glb, looks, nil, nil)
 }
 
-// writeGLBToon is WriteGLBToon that then renames each material rename names to the name it maps to, or when another material of the file has that name, the name with the first free ".001", ".002", ... suffix.
-func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]string) ([]byte, error) {
+// writeGLBToon is WriteGLBToon that adds masks, PNG images by material name, to the file as the outlineWidthMultiplyTexture of those materials' MToon, then renames each material rename names to the name it maps to, or when another material of the file has that name, the name with the first free ".001", ".002", ... suffix.
+func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]string, masks map[string][]byte) ([]byte, error) {
 	if len(looks) == 0 {
 		return glb, nil
 	}
@@ -353,7 +519,8 @@ func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]strin
 		if 8+bLen > len(rest) || binary.LittleEndian.Uint32(rest[4:8]) != 0x004E4942 {
 			return nil, errors.New("write glb toon: malformed BIN chunk")
 		}
-		bin = rest[8 : 8+bLen]
+		// Clipped, so an image appended to it never writes into glb.
+		bin = slices.Clip(rest[8 : 8+bLen])
 	}
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
@@ -398,7 +565,15 @@ func writeGLBToon(glb []byte, looks map[string]ToonLook, rename map[string]strin
 				exts = map[string]json.RawMessage{}
 			}
 		}
-		if exts[extMToon], err = json.Marshal(mtoonOf(l, baseColorTextureInfo(m))); err != nil {
+		var maskTex json.RawMessage
+		if img, ok := masks[name]; ok && l.OutlineMask != nil {
+			idx, err := appendGLBImage(doc, &bin, img)
+			if err != nil {
+				return nil, err
+			}
+			maskTex = json.RawMessage(fmt.Sprintf(`{"index":%d}`, idx))
+		}
+		if exts[extMToon], err = json.Marshal(mtoonOf(l, baseColorTextureInfo(m), maskTex)); err != nil {
 			return nil, err
 		}
 		if m["extensions"], err = json.Marshal(exts); err != nil {
@@ -485,6 +660,7 @@ type mtoon struct {
 	RimLightingMixFactor            float32         `json:"rimLightingMixFactor"`
 	OutlineWidthMode                string          `json:"outlineWidthMode"`
 	OutlineWidthFactor              float32         `json:"outlineWidthFactor,omitempty"`
+	OutlineWidthMultiplyTexture     json.RawMessage `json:"outlineWidthMultiplyTexture,omitempty"`
 	OutlineColorFactor              [3]float32      `json:"outlineColorFactor"`
 	OutlineLightingMixFactor        float32         `json:"outlineLightingMixFactor"`
 }
@@ -492,8 +668,8 @@ type mtoon struct {
 // mtoonReferenceHeight is the screen height in pixels a ToonOutline's width is converted at: MToon's screen-coordinate outline width is a share of the screen height, where NSGo Game's is pixels.
 const mtoonReferenceHeight = 1080
 
-// mtoonOf is l in MToon's terms. MToon's shade colour replaces the lit colour where NSGo Game's shadow colour scales the light, so the base colour texture multiplies the shade colour; MToon's lit-to-shade edge sits at N·L = -shadingShift, and its width, 2(1 - toony) in N·L, follows the band smoothness.
-func mtoonOf(l ToonLook, baseTex json.RawMessage) mtoon {
+// mtoonOf is l in MToon's terms. MToon's shade colour replaces the lit colour where NSGo Game's shadow colour scales the light, so the base colour texture multiplies the shade colour; MToon's lit-to-shade edge sits at N·L = -shadingShift, and its width, 2(1 - toony) in N·L, follows the band smoothness. maskTex, the textureInfo of the outline mask baked from l.OutlineMask's vertex alpha, or nil, multiplies the outline's width, which the mask's Max then widens to its widest.
+func mtoonOf(l ToonLook, baseTex, maskTex json.RawMessage) mtoon {
 	shade, ok := linearRGB(l.Toon.ShadowColor)
 	if !ok {
 		shade = [3]float32{}
@@ -514,11 +690,18 @@ func mtoonOf(l ToonLook, baseTex json.RawMessage) mtoon {
 		OutlineWidthMode:                "none",
 		OutlineLightingMixFactor:        1,
 	}
+	if c, ok := linearRGB(l.RimColor); ok {
+		mt.ParametricRimColorFactor = [3]float32{c[0] * rim, c[1] * rim, c[2] * rim}
+	}
 	if o := l.Outline; o != nil && o.Width > 0 {
 		if c, ok := linearRGB(o.Color); ok {
 			mt.OutlineWidthMode = "screenCoordinates"
 			mt.OutlineWidthFactor = o.Width / mtoonReferenceHeight
 			mt.OutlineColorFactor = c
+			if m := l.OutlineMask; m != nil && m.Max > 0 && len(maskTex) > 0 {
+				mt.OutlineWidthFactor *= m.Max
+				mt.OutlineWidthMultiplyTexture = maskTex
+			}
 		}
 	}
 	return mt
