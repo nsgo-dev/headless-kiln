@@ -15,6 +15,8 @@ type Spec struct {
 	Frame Frame
 	// Chin is the face's chin height, which sets the hair's scale; Eyes the eyes' height, where the fringe and the side locks part, or zero to take it at a share of the head.
 	Chin, Eyes float64
+	// Hairline is the height above which the head template is painted the hair's colour on the forehead, which the cap covers; zero leaves the cap to the views' hair.
+	Hairline float64
 	// Scalp is the head template's skin, which the hair lies on; Body is the rest of the character the hair clears and hides behind.
 	Scalp, Body []Tri
 	// Kinds are the clump kinds to build; nil builds all.
@@ -62,6 +64,8 @@ type Hair struct {
 	neckR, shoulder, chin float64
 	// backCX is the back view's column the front's centre maps to.
 	backCX float64
+	// capBottom is the cap's lowest height at each of its columns.
+	capBottom []float64
 }
 
 // Report is how well the hair matches the views.
@@ -217,6 +221,7 @@ func Build(sp Spec) (*Hair, error) {
 		KindSide:   {bulge: 0.026 * headM, inner: 0.012 * headM, lift: 0.006 * headM, wave: 0.01 * headM, flick: 0.018 * headM},
 		KindFringe: {bulge: 0.02 * headM, inner: 0.01 * headM, lift: 0.012 * headM, wave: 0, flick: 0.008 * headM},
 	}
+	h.Cap, h.capBottom = buildCap(sh, scalp, tips, thick, styles[KindBack].inner, sp.Hairline)
 	// The fringe is swept from the parting rather than hung from the crown.
 	front, partX, partSide := h.buildFace(sp, headM, thick)
 	for i, t := range tips {
@@ -240,7 +245,6 @@ func Build(sp Spec) (*Hair, error) {
 		h.Clumps = append(h.Clumps, h.buildAhogeStrands(partX, partSide, headM)...)
 		h.Report.Ahoge = true
 	}
-	h.Cap = buildCap(sh, tips, thick, styles[KindBack].inner)
 	h.paint(sp)
 	h.rig(sp, scalp, body, headM)
 	h.Pin, h.GemTris, h.Report.Pin = buildPin(h, sp, headM)
@@ -282,3 +286,4 @@ func (h *Hair) Hides(p V3) bool {
 	// Behind the neck the model's hair hangs down to the shoulders, within the hair there now.
 	return y >= h.shoulder+0.03 && math.Cos(th) < -0.3 && r > max(1.25*h.neckR, h.neckR+0.015) && r < s.rhoAt(th, y)+0.02
 }
+

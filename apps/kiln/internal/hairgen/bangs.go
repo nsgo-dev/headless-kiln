@@ -57,13 +57,15 @@ func sweepRibbon(kind Kind, rings []ring) Clump {
 
 // face is what the front strands are laid out by: the front view's hair over the forehead and the face's heights.
 type face struct {
-	h               *Hair
-	top, brow, eye  float64
-	chin, headM     float64
-	centre          V3
-	part, partSide  float64
-	innerL, innerR  float64
-	thick           float64
+	h              *Hair
+	top, brow, eye float64
+	chin, headM    float64
+	centre         V3
+	part, partSide float64
+	innerL, innerR float64
+	thick          float64
+	// clear is how far over the cap the strands lie to clear the clumps hung from the crown.
+	clear           float64
 	foreheadReached bool
 }
 
@@ -109,6 +111,27 @@ func (f *face) scalpAt(th, y float64) float64 {
 	return max(f.h.shell.rhoAt(th, y)-f.thick, 0.01)
 }
 
+// capBottomAt is the cap's lowest height at th.
+func (f *face) capBottomAt(th float64) float64 {
+	cb := f.h.capBottom
+	if len(cb) == 0 {
+		return f.h.shell.bottomAt(th)
+	}
+	ft := th/(2*math.Pi)*float64(len(cb)) - 0.5
+	i := int(math.Floor(ft))
+	ft -= float64(i)
+	get := func(i int) float64 { return cb[((i%len(cb))+len(cb))%len(cb)] }
+	return lerp(get(i), get(i+1), ft)
+}
+
+// lieAt is how far off the axis a strand lies at th and y: over the clumps hung from the crown where the cap reaches, close over the skin below it, layer more for the strands lying over others.
+func (f *face) lieAt(th, y, layer float64) float64 {
+	on := f.scalpAt(th, y) + 0.004 + 0.3*layer
+	cb := f.capBottomAt(th)
+	over := max(f.h.shell.rhoAt(th, y)-capSink, f.scalpAt(th, y)) + f.clear + layer
+	return lerp(on, max(on, over), smoothstep(cb-0.004, cb+0.025, y))
+}
+
 // ribbonAlong lays a ribbon down the front-view curve xy(t), t from 0 at the root to 1 at the tip, at r(th, y, t) off the axis, width w(t), faces bulging by bulge and inner at full width.
 func (f *face) ribbonAlong(kind Kind, n int, xy func(t float64) (float64, float64), r func(th, y, t float64) float64, w func(t float64) float64, bulge, inner, v0 float64) Clump {
 	pts := make([]V3, n+1)
@@ -148,7 +171,7 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 	_, top := sp.Frame.World(fv.cx, fv.top)
 	eye := sp.eyeY(fv.top, headPx)
 	brow := eye + 0.075*headM
-	f := &face{h: h, top: top, brow: brow, eye: eye, chin: sp.Chin, headM: headM, thick: thick}
+	f := &face{h: h, top: top, brow: brow, eye: eye, chin: sp.Chin, headM: headM, thick: thick, clear: 0.05 * headM}
 	f.centre = V3{s.ax, top - 0.45*headM, s.az}
 	half := 0.3 * headM
 	// The side the forehead shows more of is the parting's.
@@ -180,39 +203,39 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 	var out []Clump
 	rootY := top - 0.16*headM
 	lift := 0.1 * thick
-	// The fringe: strands from the parting, each lying over the shell at the root and settling onto the forehead toward its tip.
-	far := s.ax - f.partSide*0.36*headM
-	tips := []struct{ x, w, drop float64 }{
-		{lerp(f.part, far, 0.12), 0.1, 0.25},
-		{lerp(f.part, far, 0.38), 0.13, 0},
-		{lerp(f.part, far, 0.62), 0.12, 0.12},
-		{lerp(f.part, far, 0.86), 0.1, 0.04},
-		{lerp(f.part, far, 1.05), 0.08, 0.3},
+	// The fringe: broad strands leaving the parting level, sweeping across the forehead away from it and bending down into points, the ones rooted farther back along the parting reaching farther round toward the far temple and lower. Each lies over the shell at the root and settles onto the forehead toward its tip.
+	// Rooted along the parting at the top of the head, fanning away from it over the front of the head: the front ones end over the middle of the forehead, the ones behind sweep farther round to the far temple, and one falls down the parting's own side.
+	tips := []struct{ x, y, w float64 }{
+		{0.02, brow + 0.03*headM, 0.13},
+		{0.13, brow - 0.005*headM, 0.16},
+		{0.25, eye + 0.06*headM, 0.16},
+		{0.36, eye - 0.02*headM, 0.14},
+		{-0.32, eye + 0.02*headM, 0.2},
 	}
 	for i, tp := range tips {
-		// The strands reaching farther root farther back along the parting, and end at or a little above the brows.
-		x1 := tp.x
-		y1 := brow + tp.drop*0.25*(top-brow)
-		x0 := f.part + f.partSide*0.01*headM
-		y0 := top - lerp(0.1, 0.32, float64(i)/float64(len(tips)-1))*headM
-		cx, cy := lerp(x0, x1, 0.7), lerp(y0, y1, 0.2)
-		xy := func(t float64) (float64, float64) {
-			a, b, c := (1-t)*(1-t), 2*(1-t)*t, t*t
-			return a*x0 + b*cx + c*x1, a*y0 + b*cy + c*y1
+		x1, y1 := s.ax-f.partSide*tp.x*headM, tp.y
+		x0 := f.part - f.partSide*0.015*headM*float64(min(i, 3))
+		y0 := top - 0.05*headM
+		if tp.x < 0 {
+			x0 = f.part + f.partSide*0.02*headM
 		}
-		layer := float64(len(tips)-i) * 0.04 * thick
+		// Out of the parting across the dome first, then down into the point.
+		p1 := [2]float64{lerp(x0, x1, 0.75), lerp(y0, y1, 0.08)}
+		p2 := [2]float64{x1 + math.Copysign(0.03*headM, x0-x1), lerp(y0, y1, 0.55)}
+		xy := func(t float64) (float64, float64) {
+			a, b, c, d := (1-t)*(1-t)*(1-t), 3*(1-t)*(1-t)*t, 3*(1-t)*t*t, t*t*t
+			return a*x0 + b*p1[0] + c*p2[0] + d*x1, a*y0 + b*p1[1] + c*p2[1] + d*y1
+		}
+		layer := float64(len(tips)-i) * 0.05 * thick
 		r := func(th, y, t float64) float64 {
-			sh := s.rhoAt(th, y) + lift + layer
-			on := f.scalpAt(th, y) + 0.004 + 0.3*layer
-			rr := lerp(sh, max(on, sh-1.5*thick), smoothstep(0.25, 1, t))
-			// The root rises out of the crown's cover.
-			return rr - (1-smoothstep(0, 0.15, t))*(lift+layer+capSink)
+			// The root sinks into the cap.
+			return f.lieAt(th, y, layer+lift) - (1-smoothstep(0, 0.08, t))*(lift+layer+0.003)
 		}
 		wmax := tp.w * headM
 		w := func(t float64) float64 {
-			return wmax * (0.55 + 0.45*math.Sin(math.Pi*min(t*1.4, 1))) * (1 - smoothstep(0.5, 1, t)*0.97)
+			return wmax * (0.3 + 0.7*smoothstep(0, 0.3, t)) * (1 - 0.97*smoothstep(0.6, 1, t))
 		}
-		out = append(out, f.ribbonAlong(KindFringe, 24, xy, r, w, 0.016*headM, 0.008*headM, 0.1))
+		out = append(out, f.ribbonAlong(KindFringe, 28, xy, r, w, 0.018*headM, 0.008*headM, 0.1))
 	}
 	// Two thin strands fall between the eyes.
 	for i, tx := range []float64{s.ax - f.partSide*0.01*headM, s.ax + f.partSide*0.035*headM} {
@@ -222,9 +245,7 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 			return lerp(x0, x1, math.Pow(t, 0.7)), lerp(y0, y1, t)
 		}
 		r := func(th, y, t float64) float64 {
-			sh := s.rhoAt(th, y) + lift
-			rr := lerp(sh, max(f.scalpAt(th, y)+0.006, sh-1.5*thick), smoothstep(0.2, 0.9, t))
-			return rr - (1-smoothstep(0, 0.15, t))*(lift+capSink)
+			return f.lieAt(th, y, 0.002) - (1-smoothstep(0, 0.15, t))*0.008
 		}
 		w := func(t float64) float64 { return 0.04 * headM * (1 - smoothstep(0.4, 1, t)*0.95) }
 		out = append(out, f.ribbonAlong(KindFringe, 20, xy, r, w, 0.012*headM, 0.006*headM, 0.1))
@@ -243,7 +264,9 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		r := func(th, y, t float64) float64 {
 			return f.scalpAt(th, y) + 0.08*headM*(1-smoothstep(0, 0.4, t)) + 0.02*headM
 		}
-		w := func(t float64) float64 { return 0.09 * headM * (0.6 + 0.4*math.Sin(math.Pi*min(t*1.5, 1))) * (1 - smoothstep(0.55, 1, t)*0.96) }
+		w := func(t float64) float64 {
+			return 0.09 * headM * (0.6 + 0.4*math.Sin(math.Pi*min(t*1.5, 1))) * (1 - smoothstep(0.55, 1, t)*0.96)
+		}
 		out = append(out, f.ribbonAlong(KindSide, 24, xy, r, w, 0.025*headM, 0.012*headM, 0.15))
 	}
 	return out, f.part, f.partSide

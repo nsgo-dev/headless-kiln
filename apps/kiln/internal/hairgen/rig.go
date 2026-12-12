@@ -254,17 +254,22 @@ func fitColliders(sp Spec, scalp *cylMap, headM float64) []Collider {
 			}
 		}
 	}
+	// The shoulders' capsule rides the upper chest where the skeleton has one, as the template body's does, so it turns with the shoulders rather than the waist.
+	chest := "Chest"
+	if _, ok := j["UpperChest"]; ok {
+		chest = "UpperChest"
+	}
 	if l, ok := j["LeftUpperArm"]; ok {
 		if r, ok := j["RightUpperArm"]; ok {
 			if rad := segRadius(l, r, 0.5*headM); rad > 0 {
-				out = append(out, Collider{Bone: "Chest", A: l, B: r, Radius: rad})
+				out = append(out, Collider{Bone: chest, A: l, B: r, Radius: rad})
 			}
 		}
 	}
-	if c, ok := j["Chest"]; ok {
+	if c, ok := j[chest]; ok {
 		if n, ok := j["Neck"]; ok {
 			if r := segRadius(c, n, 0.6*headM); r > 0 {
-				out = append(out, Collider{Bone: "Chest", A: c, B: n, Radius: r})
+				out = append(out, Collider{Bone: chest, A: c, B: n, Radius: r})
 			}
 		}
 	}

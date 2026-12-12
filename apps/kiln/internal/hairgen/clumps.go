@@ -97,6 +97,8 @@ const (
 	crownArc  = 0.035
 	crownFade = 0.03
 	capSink   = 0.003
+	// capMargin is how far under the head template's painted hairline the cap reaches over the forehead.
+	capMargin = 0.01
 )
 
 // buildClump sweeps the clump for t over s: one to three strands side by side across its span, forked at its end as anime locks are, the strand holding the tip reaching it and the others ending higher, each a lens swept from the shell's top down to its end.

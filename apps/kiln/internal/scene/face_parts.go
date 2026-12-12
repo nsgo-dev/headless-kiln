@@ -42,6 +42,8 @@ type FacePartsReport struct {
 	IoU   float64 `json:"iou"`
 	Chin  float64 `json:"chin"`
 	Crown float64 `json:"crown"`
+	// Hairline is the height above which the head template's skin is painted the hair's colour on the forehead.
+	Hairline float64 `json:"hairline"`
 	// EyeRight, EyeLeft and Mouth are the features' centres seen from the front, in metres.
 	EyeRight [2]float64 `json:"eyeRight"`
 	EyeLeft  [2]float64 `json:"eyeLeft"`
@@ -104,7 +106,7 @@ func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush
 	if err != nil {
 		return nil, nil, err
 	}
-	rep.Chin, rep.Crown = r6s(chin), r6s(crown)
+	rep.Chin, rep.Crown, rep.Hairline = r6s(chin), r6s(crown), r6s(hairline)
 	kit, err := faceart.NewKit(faceart.KitSpec{Face: cf, Frame: fr, Shape: shape})
 	if err != nil {
 		return nil, nil, fmt.Errorf("face parts: %w", err)
