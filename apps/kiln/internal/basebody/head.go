@@ -547,13 +547,17 @@ func (h *Head) finish() {
 		}
 		c := sub(front, scale(n, t))
 		h.EyeRadius[k] = r
-		// Push it back until the skin beyond the lids' roll covers it.
+		// Push it back until the skin covers it: the lids, which tuck onto it after, and the skin beyond their roll. Where the face turns away toward the outer corner a lid can lie behind a sphere fitted to the whole margin; the eyeball would show in front of it there.
 		K := len(l.Rings) - 1
-		for rk := 3; rk <= K; rk++ {
+		for rk := 0; rk <= K; rk++ {
+			gap := 0.0008
+			if rk < len(lidRoll) {
+				gap = lidGap
+			}
 			for _, v := range l.Rings[rk] {
 				p := h.Pos[v]
-				if z, ok := sphereZ(c, r, p[0], p[1]); ok && z+0.0008 > p[2] {
-					c[2] -= z + 0.0008 - p[2]
+				if z, ok := sphereZ(c, r, p[0], p[1]); ok && z+gap > p[2] {
+					c[2] -= z + gap - p[2]
 				}
 			}
 		}

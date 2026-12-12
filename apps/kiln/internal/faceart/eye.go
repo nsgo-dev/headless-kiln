@@ -17,6 +17,10 @@ type eyeKit struct {
 	center           V3
 	r                float64
 	white, iris      int
+	// fissure is the opening's outline in world X and Y, the upper margin then the lower back; irisBall is the iris's vertices on the eyeball before any is pushed under the skin.
+	fissure  []V2
+	irisBall []V3
+	px       float64
 	lash, low        int
 	lashAnchor       []anchor
 	lowAnchor        []anchor
@@ -43,6 +47,11 @@ func (k *Kit) addEye(e int) error {
 	ek.hh, ek.hw = (ek.y1-ek.y0)/2, (x1-x0)/2
 	ek.center, ek.r = h.EyeCenter[e], h.EyeRadius[e]
 	px := fr.Scale()
+	ek.px = px
+	ek.fissure = append([]V2{}, spec.Upper...)
+	for i := len(spec.Lower) - 2; i > 0; i-- {
+		ek.fissure = append(ek.fissure, spec.Lower[i])
+	}
 	onBall := func(x, y, lift float64) (V3, V3) {
 		dx, dy := x-ek.center[0], y-ek.center[1]
 		if d := math.Hypot(dx, dy); d > 0.98*ek.r {
@@ -67,6 +76,7 @@ func (k *Kit) addEye(e int) error {
 		})
 		p.bind(base, BoneHead)
 		p.faceFront()
+		p.Pos = ek.under(p.Pos, whiteUnder, whiteMargin)
 		ek.white = len(k.Parts)
 		k.Parts = append(k.Parts, p)
 	}
@@ -89,6 +99,8 @@ func (k *Kit) addEye(e int) error {
 		})
 		p.bind(base, bone)
 		p.faceFront()
+		ek.irisBall = p.Pos
+		p.Pos = ek.under(p.Pos, irisUnder, irisMargin)
 		ek.iris = len(k.Parts)
 		k.Parts = append(k.Parts, p)
 	}
@@ -144,33 +156,32 @@ func (k *Kit) addEye(e int) error {
 			return add3(pos, scale3(n, lashLift)), n, V2{s.X, s.Y}
 		})
 		p.bind(base, BoneHead)
-		// The lower lash line, where the concept draws one.
+		// The lower lash line.
 		maxLow := 0.0
 		for _, t := range ce.LowerLash {
 			maxLow = max(maxLow, t)
 		}
-		if maxLow > 0 {
+		// The lower lash hint is drawn on every eye, whether or not the concept draws a lower lid line.
+		maxLow = max(maxLow, lowerHint*ce.Width())
+		{
 			ek.lowAnchor = nil
 			first := len(p.Pos)
 			lx0, lx1 := ce.Inner.X-dir*1, ce.Outer.X+dir*2
+			// The strip's near edge lies above the margin's highest point nearby and its far edge below its lowest, so it covers the line where the margin runs steep.
 			below := func(x float64, far bool) float64 {
-				y := math.Inf(-1)
+				lo, hi := math.Inf(-1), math.Inf(1)
 				for i, q := range ce.Lower {
 					if math.Abs(q.X-x) < 3 {
-						t := 0.0
-						if far {
-							t = ce.LowerLash[i]
-						}
-						y = max(y, q.Y+t)
+						lo, hi = max(lo, q.Y+ce.LowerLash[i]), min(hi, q.Y)
 					}
 				}
-				if math.IsInf(y, -1) {
-					y = ce.Outer.Y
+				if math.IsInf(lo, -1) {
+					lo, hi = ce.Outer.Y, ce.Outer.Y
 				}
 				if far {
-					return y + maxLow*0.5 + 2
+					return lo + maxLow*0.5 + 2
 				}
-				return y - 1.5
+				return hi - 1.5
 			}
 			p.grid(cols, 2, func(i, j int) (V3, V3, V2) {
 				x := lerp(lx0, lx1, float64(i)/cols)
@@ -294,9 +305,58 @@ func (k *Kit) strip(ek *eyeKit, rest []V3, anchors []anchor, lid basebody.Lid, s
 
 // closedThin is how much of its width the upper lash strip loses when the eye is shut, and wingFold how much of its reach past the outer corner.
 const (
-	closedThin = 0.65
+	closedThin = 0.15
 	wingFold   = 0.8
 )
+
+// How far back the white's and the iris's vertices lying outside the opening go, so no part of the eyeball shows through the skin around it, where the lids' facets cut under the eyeball's curve; and the margins outside the opening, in concept pixels, within which a vertex stays where it is, so what pushing back slopes lies under the skin. The iris's is wider: its triangles that slope back would fall behind the white, which would show in notches along the lid.
+const (
+	whiteUnder  = 0.008
+	irisUnder   = 0.008
+	whiteMargin = 0.8
+	irisMargin  = 1.6
+)
+
+// under is pos with every point lying more than margin concept pixels outside the opening, seen from the front, moved back by depth.
+func (ek *eyeKit) under(pos []V3, depth, margin float64) []V3 {
+	out := make([]V3, len(pos))
+	m := margin * ek.px
+	for v, p := range pos {
+		out[v] = p
+		if q := (V2{p[0], p[1]}); !inPoly(ek.fissure, q) && polyDist(ek.fissure, q) > m {
+			out[v][2] -= depth
+		}
+	}
+	return out
+}
+
+// inPoly reports whether q lies inside the closed polygon ps.
+func inPoly(ps []V2, q V2) bool {
+	in := false
+	for i, j := 0, len(ps)-1; i < len(ps); j, i = i, i+1 {
+		a, b := ps[i], ps[j]
+		if (a[1] > q[1]) != (b[1] > q[1]) && q[0] < a[0]+(q[1]-a[1])*(b[0]-a[0])/(b[1]-a[1]) {
+			in = !in
+		}
+	}
+	return in
+}
+
+// polyDist is q's distance to the closed polygon ps's outline.
+func polyDist(ps []V2, q V2) float64 {
+	d := math.Inf(1)
+	for i, j := 0, len(ps)-1; i < len(ps); j, i = i, i+1 {
+		a, b := ps[j], ps[i]
+		ab := V2{b[0] - a[0], b[1] - a[1]}
+		l2 := ab[0]*ab[0] + ab[1]*ab[1]
+		t := 0.0
+		if l2 > 0 {
+			t = min(max(((q[0]-a[0])*ab[0]+(q[1]-a[1])*ab[1])/l2, 0), 1)
+		}
+		d = min(d, math.Hypot(q[0]-a[0]-t*ab[0], q[1]-a[1]-t*ab[1]))
+	}
+	return d
+}
 
 // sinkDepth is how far toward the eyeball's centre, in radii, a shut eye's parts sink.
 const sinkDepth = 0.6
