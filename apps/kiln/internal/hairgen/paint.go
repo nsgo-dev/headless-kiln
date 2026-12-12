@@ -52,7 +52,8 @@ func (h *Hair) paint(sp Spec) {
 		return medianRGB(cs[int(a*float64(len(cs))):max(int(b*float64(len(cs))), int(a*float64(len(cs)))+1)])
 	}
 	h.Base = band(all, 0.55, 0.85)
-	h.Under = mixRGB(band(all, 0.12, 0.3), h.Base, 0.35)
+	// The under-face is the hair's shade, a little darker than its lit colour rather than its darkest.
+	h.Under = mixRGB(h.Base, band(all, 0.2, 0.4), 0.55)
 	var top, low []RGB
 	for _, r := range byRow {
 		if r.f < 0.2 {

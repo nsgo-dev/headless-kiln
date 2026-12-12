@@ -128,6 +128,9 @@ func (f *face) lieAt(th, y, layer float64) float64 {
 	on := f.scalpAt(th, y) + 0.004 + 0.3*layer
 	cb := f.capBottomAt(th)
 	over := max(f.h.shell.rhoAt(th, y)-capSink, f.scalpAt(th, y)) + f.clear + layer
+	if st := f.h.style; st != nil {
+		over = st.env(th, y) + 0.012*f.headM + layer
+	}
 	return lerp(on, max(on, over), smoothstep(cb-0.004, cb+0.025, y))
 }
 
@@ -161,8 +164,8 @@ func (f *face) ribbonAlong(kind Kind, n int, xy func(t float64) (float64, float6
 	return sweepRibbon(kind, rings)
 }
 
-// buildFace builds what hangs over the face: the fringe swept from the parting across the forehead into pointed strands ending at the brows, a couple of thin strands between the eyes, and a lock down the far temple in front of the ear. The parting is on the side where the front view shows more forehead.
-func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, partSide float64) {
+// newFace measures what hangs over the face is laid out by, for buildFace to build: the fringe swept from the parting across the forehead into pointed strands ending at the brows, a couple of thin strands between the eyes, and a lock down the far temple in front of the ear. The parting is on the side where the front view shows more forehead.
+func (h *Hair) newFace(sp Spec, headM, thick float64) *face {
 	fv := h.front
 	s := h.shell
 	_, chinPx := sp.Frame.Pixel(0, sp.Chin)
@@ -199,6 +202,13 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 			break
 		}
 	}
+	return f
+}
+
+// buildFace builds what hangs over the face, as f lays it out.
+func (h *Hair) buildFace(sp Spec, f *face) []Clump {
+	s := h.shell
+	headM, thick, top, brow, eye := f.headM, f.thick, f.top, f.brow, f.eye
 	var out []Clump
 	rootY := top - 0.16*headM
 	lift := 0.1 * thick
@@ -293,7 +303,7 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		}
 		out = append(out, f.ribbonAlong(KindSide, 24, xy, r, w, 0.014*headM, 0.008*headM, 0.15))
 	}
-	return out, f.part, f.partSide
+	return out
 }
 
 // buildAhogeStrands curls a thin strand up off the crown beside the parting, as an anime head carries it.

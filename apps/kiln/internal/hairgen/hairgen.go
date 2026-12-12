@@ -66,6 +66,8 @@ type Hair struct {
 	backCX float64
 	// capBottom is the cap's lowest height at each of its columns.
 	capBottom []float64
+	// style lays the template's locks.
+	style *styler
 }
 
 // Report is how well the hair matches the views.
@@ -199,50 +201,15 @@ func Build(sp Spec) (*Hair, error) {
 	h.shell, h.scalp, h.chin = sh, scalp, sp.Chin
 	tips := findTips(sh, 0.018*headM)
 	h.Report.Tips = len(tips)
-	onScalp := func(p V3) bool {
-		th, y, r := scalp.polar(p)
-		v, ok := scalp.at(th, y)
-		return ok && r-v < 2.2*thick
-	}
-	// The eyes' height parts the fringe from the side locks: what hangs in front no lower than a little under it is fringe.
-	eyeY := sp.eyeY(fv.top, headPx)
-	kindOf := func(t tip) Kind {
-		c := math.Cos(t.at)
-		switch {
-		case c > 0.35 && t.y > eyeY-0.1*headM:
-			return KindFringe
-		case c < -0.2:
-			return KindBack
-		default:
-			return KindSide
-		}
-	}
-	styles := map[Kind]clumpStyle{
-		KindBack:   {bulge: 0.04 * headM, inner: 0.016 * headM, lift: 0, wave: 0.012 * headM, flick: 0.025 * headM},
-		KindSide:   {bulge: 0.04 * headM, inner: 0.016 * headM, lift: 0.006 * headM, wave: 0.01 * headM, flick: 0.018 * headM},
-		KindFringe: {bulge: 0.02 * headM, inner: 0.01 * headM, lift: 0.012 * headM, wave: 0, flick: 0.008 * headM},
-	}
-	h.Cap, h.capBottom = buildCap(sh, scalp, tips, thick, styles[KindBack].inner, sp.Hairline)
-	// The fringe is swept from the parting rather than hung from the crown.
-	front, partX, partSide := h.buildFace(sp, headM, thick)
-	for i, t := range tips {
-		k := kindOf(t)
-		if k == KindFringe || !sp.wants(k) {
-			continue
-		}
-		st := styles[k]
-		// Neighbours alternate a hair's breadth in and out, so where they overlap one lies cleanly over the other.
-		if i%2 == 1 {
-			st.lift += 0.006 * headM
-		}
-		h.Clumps = append(h.Clumps, buildClump(sh, t, k, st, 0.18, float64(i)*1.7, onScalp))
-		h.Report.Hung++
-	}
-	for _, c := range front {
+	// The hair is laid out by the style template, fitted to the head and the views; the fringe is swept from the parting.
+	f := h.newFace(sp, headM, thick)
+	h.buildStyle(sp, scalp, headM, thick, f.partSide, sp.Hairline)
+	for _, c := range h.buildFace(sp, f) {
 		if sp.wants(c.Kind) {
 			h.Clumps = append(h.Clumps, c)
 		}
 	}
+	partX, partSide := f.part, f.partSide
 	if sp.wants(KindAhoge) {
 		h.Clumps = append(h.Clumps, h.buildAhogeStrands(partX, partSide, headM)...)
 		h.Report.Ahoge = true
