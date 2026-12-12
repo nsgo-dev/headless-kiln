@@ -41,13 +41,13 @@ type action struct {
 //
 // A key is a hold: the motion stops on it, easing out of the one before and into the one after. A flow key is passed through, the motion carrying on at the speed of the keys around it, which is how overshoot and follow-through settle. easeIn makes the span ending at the key accelerate into it, as a strike does.
 type actionKey struct {
-	t                                          float64
-	flex, abd, sweep, elbow, wrist             float64
-	oflex, oabd, oelbow, owrist                float64
-	yaw, hipsYaw, roll, lean, drop, shift      float64
-	sway, headYaw, headPitch                   float64
+	t                                           float64
+	flex, abd, sweep, elbow, wrist              float64
+	oflex, oabd, oelbow, owrist                 float64
+	yaw, hipsYaw, roll, lean, drop, shift       float64
+	sway, headYaw, headPitch                    float64
 	hand, ohand, jaw, blink, lookYaw, lookPitch float64
-	easeIn, flow                               bool
+	easeIn, flow                                bool
 }
 
 // keyFields is how many numbers an actionKey keys.
@@ -117,7 +117,7 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 				{t: 0.12, flex: 30, abd: 15, elbow: 30, oelbow: 15, yaw: -6 * s, lean: 3, drop: 0.015, hand: 0.2, flow: true},
 				{t: 0.34, flex: 128, abd: 28, elbow: 75, wrist: -15, oflex: 25, oabd: 18, oelbow: 45, yaw: 16 * s, hipsYaw: 6 * s, lean: -9, drop: 0.03, shift: -0.035, headPitch: 6, hand: 0.5, ohand: -0.2, lookPitch: -2},
 				{t: 0.44, flex: 134, abd: 30, elbow: 82, wrist: -20, oflex: 28, oabd: 18, oelbow: 50, yaw: 18 * s, hipsYaw: 7 * s, lean: -11, drop: 0.035, shift: -0.04, headPitch: 7, hand: 0.5, ohand: -0.2, lookPitch: -2},
-				{t: 0.53, flex: 48, abd: 10, elbow: 8, wrist: 12, oflex: -18, oabd: 16, oelbow: 30, yaw: -12 * s, hipsYaw: -6 * s, lean: 20, drop: 0.09, shift: 0.07, headPitch: -6, hand: 0.5, ohand: -0.3, jaw: 12, blink: 0.35, lookPitch: 6, easeIn: true},
+				{t: 0.53, flex: 48, abd: 10, elbow: 8, wrist: 12, oflex: -18, oabd: 16, oelbow: 30, yaw: -12 * s, hipsYaw: -6 * s, lean: 20, drop: 0.09, shift: 0.07, headPitch: -6, hand: 0.5, ohand: -0.3, jaw: 8, blink: 0.35, lookPitch: 6, easeIn: true},
 				{t: 0.61, flex: 30, abd: 8, elbow: 14, wrist: 18, oflex: -22, oabd: 16, oelbow: 32, yaw: -15 * s, hipsYaw: -8 * s, lean: 25, drop: 0.105, shift: 0.075, headPitch: -8, hand: 0.5, ohand: -0.3, jaw: 9, blink: 0.2, lookPitch: 7, flow: true},
 				{t: 0.72, flex: 38, abd: 9, elbow: 18, wrist: 8, oflex: -14, oabd: 14, oelbow: 28, yaw: -12 * s, hipsYaw: -6 * s, lean: 20, drop: 0.09, shift: 0.07, headPitch: -5, hand: 0.45, ohand: -0.15, jaw: 3, lookPitch: 5, flow: true},
 				{t: 1, elbow: restElbow, oelbow: restElbow},
@@ -129,7 +129,7 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 				{t: 0.1, flex: 8, sweep: -6, elbow: 14, oelbow: 12, yaw: -5 * s, lean: 2, drop: 0.012, shift: 0.008, hand: 0.15, flow: true},
 				{t: 0.32, flex: 85, sweep: 85, elbow: 60, wrist: -20, oflex: 30, oabd: 10, oelbow: 60, yaw: 30 * s, hipsYaw: 10 * s, lean: -6, drop: 0.03, shift: -0.04, headYaw: -6 * s, hand: 0.5, ohand: 0.25, lookYaw: -4 * s},
 				{t: 0.40, flex: 90, sweep: 97, elbow: 70, wrist: -25, oflex: 30, oabd: 10, oelbow: 62, yaw: 35 * s, hipsYaw: 11 * s, lean: -7, drop: 0.032, shift: -0.042, headYaw: -7 * s, hand: 0.5, ohand: 0.25, lookYaw: -5 * s},
-				{t: 0.52, flex: 75, sweep: -5, elbow: 10, wrist: 15, oflex: -30, oabd: 15, oelbow: 30, yaw: -34 * s, hipsYaw: -12 * s, lean: 16, drop: 0.08, shift: 0.07, headYaw: 8 * s, hand: 0.5, ohand: -0.3, jaw: 12, lookYaw: 4 * s, easeIn: true},
+				{t: 0.52, flex: 75, sweep: -5, elbow: 10, wrist: 15, oflex: -30, oabd: 15, oelbow: 30, yaw: -34 * s, hipsYaw: -12 * s, lean: 16, drop: 0.08, shift: 0.07, headYaw: 8 * s, hand: 0.5, ohand: -0.3, jaw: 8, lookYaw: 4 * s, easeIn: true},
 				{t: 0.60, flex: 64, sweep: -40, elbow: 20, wrist: 22, oflex: -28, oabd: 16, oelbow: 30, yaw: -44 * s, hipsYaw: -16 * s, lean: 20, drop: 0.1, shift: 0.075, headYaw: 10 * s, hand: 0.5, ohand: -0.3, jaw: 8, blink: 0.25, lookYaw: 5 * s, flow: true},
 				{t: 0.72, flex: 58, sweep: -32, elbow: 24, wrist: 10, oflex: -20, oabd: 14, oelbow: 28, yaw: -38 * s, hipsYaw: -13 * s, lean: 16, drop: 0.085, shift: 0.068, headYaw: 7 * s, hand: 0.4, ohand: -0.15, jaw: 2, lookYaw: 3 * s, flow: true},
 				{t: 1, elbow: restElbow, oelbow: restElbow},

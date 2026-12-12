@@ -117,7 +117,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&graphFile, "graph", "", "graph: the NSGo Game animation graph `file` (*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it")
 	fs.StringVar(&state, "state", "", "graph: start every machine layer that has the state `name` in it, instead of at its entry")
 	fs.Var(&sets, "set", "graph: give a parameter a value, `name=value`, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires")
-	fs.Float64Var(&g.Sway, "sway", 0, "idle: `metres` the hips shift side to side (default 0.015 leg lengths)")
+	fs.Float64Var(&g.Sway, "sway", 0, "idle: `metres` the hips shift side to side (default 0.025 leg lengths)")
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length)")

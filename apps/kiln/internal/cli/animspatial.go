@@ -143,12 +143,33 @@ func (f *animFrameMesh) groundContact(surface *cad.SpatialMesh) (int, float64) {
 	return index, gap
 }
 
-// animPlant is a run of frames in which one vertex of an object stays planted on the ground.
+// animPlant is a run of frames in which one vertex of an object stays planted on the ground: where it was planted, and where it was last.
 type animPlant struct {
 	vert, nverts int
 	x, z         float64
+	at           [3]float64
 	first, last  int
 	drift        float64
+}
+
+// plantStep is how far in metres a planted vertex's index may land from where the vertex was a frame before before the plant looks for it by position: WorldMeshes welds vertices by position, so a skinned mesh's vertex indices shift whenever a pose makes two of them meet or part, and a vertex then within plantStep of the last position is taken for the planted one.
+const plantStep = 0.02
+
+// dist3 is the distance between a and b.
+func dist3(a, b [3]float64) float64 {
+	return math.Sqrt((a[0]-b[0])*(a[0]-b[0]) + (a[1]-b[1])*(a[1]-b[1]) + (a[2]-b[2])*(a[2]-b[2]))
+}
+
+// nearestVert returns the index of the vertex of verts nearest at and its distance.
+func nearestVert(verts [][3]float64, at [3]float64) (int, float64) {
+	best, bd := -1, math.Inf(1)
+	for i, v := range verts {
+		dx, dy, dz := v[0]-at[0], v[1]-at[1], v[2]-at[2]
+		if d := dx*dx + dy*dy + dz*dz; d < bd {
+			best, bd = i, d
+		}
+	}
+	return best, math.Sqrt(bd)
 }
 
 // animContactFindings poses every frame of the clip and reports, as sweep warnings located on the track that moves the object:
@@ -345,16 +366,25 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 			}
 			// Planted vertices that drift.
 			if p := plants[id]; p != nil {
-				if len(f.m.Verts) == p.nverts && p.last == n-1 && math.Abs(groundGap(surface, f.m.Verts[p.vert])) <= plantTol {
-					v := f.m.Verts[p.vert]
-					p.last = n
+				vi := -1
+				if len(f.m.Verts) == p.nverts {
+					vi = p.vert
+				}
+				if vi < 0 || dist3(f.m.Verts[vi], p.at) > plantStep {
+					if near, d := nearestVert(f.m.Verts, p.at); d <= plantStep {
+						vi = near
+					}
+				}
+				if vi >= 0 && p.last == n-1 && math.Abs(groundGap(surface, f.m.Verts[vi])) <= plantTol {
+					v := f.m.Verts[vi]
+					p.last, p.at, p.vert, p.nverts = n, v, vi, len(f.m.Verts)
 					p.drift = max(p.drift, math.Hypot(v[0]-p.x, v[2]-p.z))
 					continue
 				}
 				closePlant(id)
 			}
 			if math.Abs(gap) <= plantTol {
-				plants[id] = &animPlant{vert: vertex, nverts: len(f.m.Verts), x: low[0], z: low[2], first: n, last: n}
+				plants[id] = &animPlant{vert: vertex, nverts: len(f.m.Verts), x: low[0], z: low[2], at: low, first: n, last: n}
 			}
 		}
 	}

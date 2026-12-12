@@ -453,13 +453,22 @@ func gaitDefaults(kind string, S float64) *gaitParams {
 			arm: 32 * deg, elbow: 80 * deg, elbowSwing: 10 * deg, yaw: 8 * deg, roll: 3 * deg, lean: 10 * deg, run: true,
 			foot: &footRoll{heel: 10 * deg, toe: 40 * deg, heelEnd: 0.2, toeStart: 0.35, liftPeak: 0.4}}
 	case GaitIdle:
-		return &gaitParams{idle: true, reach: 0.99, duration: 4, sway: 0.015 * S, breath: 1.5 * deg, roll: 1.5 * deg, elbow: 8 * deg, kneeBend: 0.02 * S}
+		return &gaitParams{idle: true, reach: 0.99, duration: 4, sway: 0.025 * S, breath: 1.5 * deg, roll: 1.5 * deg, elbow: 8 * deg, kneeBend: 0.02 * S}
 	}
 	return nil
 }
 
-// idleSettle is how sharply the idle's weight crosses from one leg to the other: the higher, the longer it rests on each leg and the quicker it crosses.
-const idleSettle = 2.5
+// idleShift is where the idle's weight is at tau of its loop, from 1 over the left leg to -1 over the right: it rests on the left leg, leans a little further onto it as it gathers itself, crosses quickly past the right leg and settles back onto it, then does the same the other way.
+func idleShift(tau float64) float64 {
+	keys := [][2]float64{{0, 1}, {0.12, 1.12}, {0.25, -1.08}, {0.36, -1}, {0.5, -1}, {0.62, -1.12}, {0.75, 1.08}, {0.86, 1}, {1, 1}}
+	tau -= math.Floor(tau)
+	for i := 1; i < len(keys); i++ {
+		if a, b := keys[i-1], keys[i]; tau <= b[0] {
+			return a[1] + (b[1]-a[1])*ease((tau-a[0])/(b[0]-a[0]))
+		}
+	}
+	return 1
+}
 
 // gaitPose poses a rig for a gait at a time.
 type gaitPose struct {
@@ -526,14 +535,15 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error
 		// Idle: weight shifts side to side once, settling on each leg for a moment, and the chest rises with two breaths, the upper chest most.
 		tau := t / p.duration
 		breath := (1 - math.Cos(4*math.Pi*tau)) / 2
-		shift := math.Tanh(idleSettle*math.Sin(2*math.Pi*tau)) / math.Tanh(idleSettle)
+		shift := idleShift(tau)
 		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(p.sway * shift), Y: float32(-p.kneeBend - drop - 0.003*S*breath)})
 		b.hipsRot = rotZ(p.roll * shift)
 		b.spine = rotX(-0.4 * p.breath * breath).Mul(rotZ(-0.5 * p.roll * shift))
 		b.chest = rotX(-p.breath * breath)
 		b.upperChest = rotX(-1.8 * p.breath * breath)
 		b.neck = rotX(0.3 * p.breath * breath)
-		headYaw := 3 * math.Pi / 180 * math.Sin(2*math.Pi*tau+0.6)
+		// The head turns a little toward the leg the weight settles on, a beat after the hips.
+		headYaw := 3 * math.Pi / 180 * idleShift(tau-0.03)
 		b.head = rotY(headYaw)
 		for i, l := range g.legs {
 			feet[i] = footPose{ankle: l.ankle, down: true, contact: l.ankle}
@@ -545,11 +555,11 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error
 		D := p.duration
 		b.detail = func(d *detailState) {
 			d.hand = [2]float64{relaxedCurl + 0.04*math.Sin(2*math.Pi*tau), relaxedCurl + 0.04*math.Sin(2*math.Pi*tau+2)}
-			// The eyes wander between a few points, blinking as they set off on two of the shifts, and hold them against the head's turn.
-			y, pt := gazeAt(t, []fixation{{0, 0, 0}, {0.3 * D, 4, -1}, {0.55 * D, -3, 1}, {0.85 * D, 0, 0}})
+			// The eyes wander between a few points, blinking as the weight sets off across, and hold them against the head's turn.
+			y, pt := gazeAt(t, []fixation{{0, 0, 0}, {0.13 * D, -4, -1}, {0.42 * D, -1, 0}, {0.63 * D, 3, 1}, {0.93 * D, 0, 0}})
 			d.yaw, d.pitch = y-0.5*headYaw, pt
 			if D >= 2 {
-				d.blink = blinkAt(t, []float64{0.3*D - 0.02, 0.85*D - 0.02})
+				d.blink = blinkAt(t, []float64{0.13*D - 0.02, 0.63*D - 0.02})
 			}
 		}
 	} else {
