@@ -131,6 +131,12 @@ func (p *characterRun) expressionsStep() (characterStep, error) {
 		front := gen.ViewPath(p.viewsDir, "front")
 		parts = []string{"-face-parts", front, "-face-blush=" + strconv.FormatBool(f.HasBlush())}
 		inputs = append(inputs, front)
+		// The hair is built on the face's head template, in the same pass that lays it, from where its registration placed the concept.
+		if len(p.c.Parts.Hair) > 0 {
+			back := gen.ViewPath(p.viewsDir, "back")
+			parts = append(parts, "-hair-parts", back, "-hair-kinds", strings.Join(p.c.HairKindsOf(), ","))
+			inputs = append(inputs, back)
+		}
 	}
 	key := append([]string{"mesh", p.cur, "-o", out, "-add-shapes", strings.Join(sets, ",")}, parts...)
 	// Whether the face is painted follows from the model alone, so it is looked for only when the step runs, not on every run that finds the step's output current.

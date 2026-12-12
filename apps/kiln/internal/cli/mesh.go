@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,9 +15,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -76,6 +79,8 @@ type meshResult struct {
 	Face *scene.FaceLandmarks `json:"face,omitempty"`
 	// FaceParts is where -face-parts placed the concept's face and what it replaced.
 	FaceParts *scene.FacePartsReport `json:"faceParts,omitempty"`
+	// HairParts is what -hair-parts built in place of the model's hair.
+	HairParts *scene.HairPartsReport `json:"hairParts,omitempty"`
 	// Deviation is how far -decimate or -target-tris moved the surface.
 	Deviation *scene.Deviation `json:"deviation,omitempty"`
 	// Report is the -report sheet.
@@ -176,6 +181,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		presetsStr    string
 		facePartsPath string
 		faceBlush     bool
+		hairPartsPath string
+		hairKinds     string
 		toon          bool
 		toonFace      float64
 		toonRing      float64
@@ -219,6 +226,8 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&presetsStr, "add-shapes", "", "add preset morph target `sets`, comma-separated: visemes (the 15 Oculus viseme_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb output")
 	fs.StringVar(&facePartsPath, "face-parts", "", "replace the face of a rigged character facing +Z with the parts design's, from the concept's front view `image`: a head template fitted to the model's head, under its hair, with eyes, lashes, brows and a mouth redrawn from the concept as meshes of their own on a crisp atlas, jaw and eye joints under the Head joint, and the -add-shapes sets moving those parts alone (vrm also adds neutral); needs -add-shapes and a .glb output")
 	fs.BoolVar(&faceBlush, "face-blush", true, "with -face-parts, paint the concept's blush on the face's skin")
+	fs.StringVar(&hairPartsPath, "hair-parts", "", "with -face-parts, replace the model's hair with the parts design's, from the concept's front view and this back view `image`: anime clumps swept over the face's head template, one per tip along the views' hair, over a darker cap, with a cel hair material, the hairpin the front view wears, and a spring chain Hair<n>_0 to _2 down each clump with colliders fitted to the head, neck and shoulders, written as the VRMC_springBone setup; needs a rig without hair chains (kiln rig -chains skirt)")
+	fs.StringVar(&hairKinds, "hair-kinds", "", "with -hair-parts, the clump `kinds` to build, comma-separated, of ahoge, fringe, side and back; all when empty")
 	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; the look carries a shade ramp, a rim colour and, on the face and hair, an outline width mask in the vertex colours' alpha, thicker under the chin, thinner at hair tips and none on lashes; the parts draw a delit albedo (-toon-flat) without metal-roughness or normal maps, which the .glb leaves out; hair is opaque; needs a .glb output; the decimation and -lods treat the parts as one surface, so -target-tris counts the whole model and -protect weights it as before")
 	fs.Float64Var(&toonFace, "toon-face", 0.85, "with -toon, the `share` (0-1) by which the face's normals turn toward an ellipsoid around the head, so bands cross the face as they cross a ball, without nose and cheek shadows, and the outline does not trace the nose and lips; the lips' groove, which no longer shades, is inked into the face's base colour by the same share")
 	fs.Float64Var(&toonRing, "toon-ring", 0.6, "with -toon, the `strength` (0-1) of the angel ring painted into the hair's base colour: a band of sheen around the crown, broken by the strands")
@@ -425,7 +434,26 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		if len(presets) > 0 && format != "glb" {
 			return usagef("-add-shapes needs a .glb output, which alone carries morph targets")
 		}
-		var concept image.Image
+		var concept, backView image.Image
+		var hairLooks map[uint32]scene.ToonLook
+		if hairPartsPath != "" {
+			if facePartsPath == "" {
+				return usagef("-hair-parts needs -face-parts, the head template the hair lies on")
+			}
+			var err error
+			if backView, err = readImage(hairPartsPath); err != nil {
+				return usagef("-hair-parts: %v", err)
+			}
+		}
+		var kinds []string
+		if hairKinds != "" {
+			for _, k := range strings.Split(hairKinds, ",") {
+				if _, ok := scene.HairPartsKinds[k]; !ok {
+					return usagef("-hair-kinds takes ahoge, fringe, side and back, got %q", k)
+				}
+				kinds = append(kinds, k)
+			}
+		}
 		if facePartsPath != "" {
 			if len(presets) == 0 {
 				return usagef("-face-parts needs -add-shapes, the shapes that move the parts")
@@ -494,6 +522,16 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.Shapes = append(doc.Shapes, added...)
 			doc.FaceParts = parts
+			if backView != nil {
+				hrep, looks, err := scene.AddHairParts(sc.Built, concept, backView, parts, kinds)
+				if err != nil {
+					return usagef("-hair-parts %s: %v", hairPartsPath, err)
+				}
+				doc.HairParts, hairLooks = hrep, looks
+				if err := writeHairOverlays(out, hrep); err != nil {
+					return err
+				}
+			}
 		} else if len(presets) > 0 {
 			added, face, err := scene.AddFaceShapes(sc.Built, presets)
 			if err != nil {
@@ -583,7 +621,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		// toonLooks are the looks -toon gave the parts it made, by MaterialID; every .glb written also keeps the looks the input's materials carry.
-		var toonLooks map[uint32]scene.ToonLook
+		toonLooks := maps.Clone(hairLooks)
 		if format == "glb" {
 			encodeMeshes := encodeCurrent
 			encodeCurrent = func() ([]byte, error) {
@@ -630,6 +668,17 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 					return b, nil
 				}
 				return carried, nil
+			}
+		}
+		// The hair parts' chains are new joints the input's springs know nothing of: the setup is fitted again over the output, the hair's colliders the ones fitted to its template.
+		if hp := doc.HairParts; hp != nil && format == "glb" {
+			encodeMeshes := encodeCurrent
+			encodeCurrent = func() ([]byte, error) {
+				b, err := encodeMeshes()
+				if err != nil {
+					return nil, err
+				}
+				return hairSpringSetup(b, hp)
 			}
 		}
 		fitColliders := func() error {
@@ -689,6 +738,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				return terr
 			}
+			maps.Copy(looks, hairLooks)
 			doc.Toon, toonLooks = &trep, looks
 			if !asJSON {
 				for _, p := range trep.Parts {
@@ -999,6 +1049,37 @@ func checkToonFlags(fs *flag.FlagSet, toon bool, format string, face, ring, line
 		return usagef("-toon cannot run with -mirror; mirror the model in an earlier kiln mesh pass")
 	case unwrap:
 		return usagef("-toon cannot run with -unwrap-uv, which would move the UVs of its painted texture")
+	}
+	return nil
+}
+
+// hairSpringSetup writes the spring setup of data, a model -hair-parts built hair on, fitted over its chains with the hair's colliders, its fringe and side chains stiffer beside the face.
+func hairSpringSetup(data []byte, hp *scene.HairPartsReport) ([]byte, error) {
+	gd, err := gltf.Load(data, nil)
+	if err != nil {
+		return nil, err
+	}
+	o := anim.SpringSetupOptions{FaceLocks: hp.FaceLocks}
+	for _, c := range hp.Colliders {
+		o.HairColliders = append(o.HairColliders, anim.ExplicitCollider{Bone: c.Bone, A: c.A, B: c.B, Radius: c.Radius})
+	}
+	sb, err := anim.SpringSetup(gd, nil, o)
+	if err != nil || sb == nil {
+		return data, err
+	}
+	return scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, sb)
+}
+
+// writeHairOverlays writes, beside out, each view's hair drawn over the hair -hair-parts built.
+func writeHairOverlays(out string, hp *scene.HairPartsReport) error {
+	stem := strings.TrimSuffix(out, filepath.Ext(out))
+	for k, name := range []string{"front", "back"} {
+		if hp.Overlays[k] == nil {
+			continue
+		}
+		if err := media.WritePNG(stem+"-hair-"+name+".png", hp.Overlays[k]); err != nil {
+			return err
+		}
 	}
 	return nil
 }

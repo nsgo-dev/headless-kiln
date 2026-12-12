@@ -56,8 +56,9 @@ type Character struct {
 
 // CharacterParts names the parts kiln character builds itself rather than takes from the generated model.
 type CharacterParts struct {
-	Body *CharacterBody `yaml:"body"`
-	Face *CharacterFace `yaml:"face"`
+	Body *CharacterBody  `yaml:"body"`
+	Face *CharacterFace  `yaml:"face"`
+	Hair []CharacterHair `yaml:"hair"`
 }
 
 // CharacterBody builds the body from a template fitted to the concept's front and back views, with a full VRM skeleton, in place of the generated model's skin; the generated clothing stays on it as shells.
@@ -67,6 +68,16 @@ type CharacterBody struct {
 
 // BodyTemplates are the bodies parts.body.template names.
 var BodyTemplates = []string{"anime-female"}
+
+// CharacterHair is one kind of hair clump built from the front and back views in place of the generated model's hair: the clumps of a kind and their waves are read from the views.
+type CharacterHair struct {
+	Kind   string `yaml:"kind"`
+	Clumps string `yaml:"clumps"`
+	Wave   string `yaml:"wave"`
+}
+
+// HairKinds are the hair clump kinds parts.hair lists: the ahoge over the crown, the fringe over the brow, the side locks beside the face and the back layers.
+var HairKinds = []string{"ahoge", "fringe", "side", "back"}
 
 // CharacterFace builds the face from a head template and the front view's eyes, brows and mouth drawn again as layered parts, in place of the generated model's face and its decals.
 type CharacterFace struct {
@@ -131,6 +142,8 @@ type CharacterGame struct {
 	Authors []string `yaml:"authors"`
 	// ExpressionsDefaulted records that game.expressions was left out, so kiln character may add vrm when the model's face is painted in its texture.
 	ExpressionsDefaulted bool `yaml:"-"`
+	// ChainsDefaulted records that game.chains was left out, so parts.hair may take the hair chains off it.
+	ChainsDefaulted bool `yaml:"-"`
 }
 
 // Game defaults: a commercial anime hero's budget, a three-level LOD chain, a 2K atlas and every rig, face, clip and export kiln makes.
@@ -326,6 +339,7 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 	}
 	if g.Chains == nil {
 		g.Chains = slices.Clone(autorig.ChainKinds)
+		g.ChainsDefaulted = true
 	}
 	checkWords(bad, "game.chains", g.Chains, autorig.ChainKinds)
 	if g.Expressions == nil {
@@ -358,6 +372,7 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 // parseParts fills the parts' defaults and checks them.
 func parseParts(c *Character, bad func(field, fix, format string, args ...any)) {
 	parseBody(c, bad)
+	parseHair(c, bad)
 	f := c.Parts.Face
 	if f == nil {
 		return
@@ -402,6 +417,57 @@ func parseBody(c *Character, bad func(field, fix, format string, args ...any)) {
 	if g := &c.Game; g.Rig != nil && !*g.Rig {
 		bad("parts.body", "leave game.rig on, or drop parts.body", "parts.body is built in the rig step, and game.rig is off")
 	}
+}
+
+// parseHair fills the hair clumps' defaults and checks them, and takes kiln rig's hair chains off the rig, since the clumps hang their own.
+func parseHair(c *Character, bad func(field, fix, format string, args ...any)) {
+	hs := c.Parts.Hair
+	if len(hs) == 0 {
+		return
+	}
+	seen := map[string]bool{}
+	for i := range hs {
+		h := &hs[i]
+		field := fmt.Sprintf("parts.hair[%d]", i)
+		if !slices.Contains(HairKinds, h.Kind) {
+			bad(field+".kind", "use "+strings.Join(HairKinds, ", "), "hair kind %q is not one of %s", h.Kind, strings.Join(HairKinds, ", "))
+		} else if seen[h.Kind] {
+			bad(field+".kind", "list each kind once", "hair kind %q is listed twice", h.Kind)
+		}
+		seen[h.Kind] = true
+		for _, w := range []struct {
+			name string
+			v    *string
+		}{{"clumps", &h.Clumps}, {"wave", &h.Wave}} {
+			if *w.v == "" {
+				*w.v = FaceAuto
+			}
+			if *w.v != FaceAuto {
+				bad(field+"."+w.name, "use auto: the views' are read", "%s.%s is %q; only auto is supported", field, w.name, *w.v)
+			}
+		}
+	}
+	if c.Parts.Face == nil {
+		bad("parts.hair", "add parts.face: {}, whose head template the hair lies on", "parts.hair lies on the face parts' head, and parts has no face")
+	}
+	if c.Local() && c.Source.Views.Back == "" {
+		bad("parts.hair", "add source.views.back, the concept the back of the hair is read from", "parts.hair reads the back view, and source.views has none")
+	}
+	g := &c.Game
+	if g.ChainsDefaulted {
+		g.Chains = slices.DeleteFunc(g.Chains, func(k string) bool { return k == "hair" })
+	} else if slices.Contains(g.Chains, "hair") {
+		bad("game.chains", "drop hair from game.chains: the clumps hang their own chains", "parts.hair hangs a chain down each clump, and game.chains adds kiln rig's hair chains too")
+	}
+}
+
+// HairKindsOf are the kinds parts.hair lists, in its order.
+func (c *Character) HairKindsOf() []string {
+	var out []string
+	for _, h := range c.Parts.Hair {
+		out = append(out, h.Kind)
+	}
+	return out
 }
 
 // checkWords checks that a list holds known words, each once.
@@ -520,6 +586,10 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterParts.body":       {Doc: "build the body from a template fitted to the front and back views, with a full VRM skeleton down to the fingers, in place of the model's skin; the model's clothing stays as shells over it"},
 			"CharacterBody.template":    {Default: "anime-female", Enum: BodyTemplates},
 			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
+			"CharacterParts.hair":       {Doc: "build the hair from the front and back views as anime clumps on the face parts' head, one per tip the views show, with a cel hair material and a spring chain down each clump, in place of the model's hair; needs parts.face and source.views.back"},
+			"CharacterHair.kind":        {Enum: HairKinds, Doc: "the ahoge, the fringe, the side locks or the back layers"},
+			"CharacterHair.clumps":      {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "one clump per tip the views show"},
+			"CharacterHair.wave":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the views"},
 			"CharacterFace.eyes":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
 			"CharacterFace.brows":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
 			"CharacterFace.mouth":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
