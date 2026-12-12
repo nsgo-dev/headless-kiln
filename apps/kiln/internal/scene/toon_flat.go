@@ -19,9 +19,9 @@ const (
 	flatRegionsMax   = 12
 	flatChromaWeight = 5.0
 	flatBin          = 0.004
-	flatShadeRadius  = 8
+	flatShadeRadius  = 20
 	flatLitShare     = 0.7
-	flatRatioMin     = 0.55
+	flatRatioMin     = 0.85
 	flatRatioMax     = 1.8
 	flatHairSheen    = 0.2
 	flatGutter       = 3
@@ -30,8 +30,8 @@ const (
 // flatRegionMerge is, by part, how near in flatKey space two of its colours may lie before they are one region. Cloth keeps its trims apart from the cloth they edge; hair and skin, one colour each in the design, split only for what differs in hue, a gem or painted eyes, since a lighter or darker strand or the shadow painted on a knee is the shading the delighting takes out.
 var flatRegionMerge = [toonPartCount]float64{toonCloth: 0.1, toonSkin: 0.14, toonFace: 0.1, toonHair: 0.3}
 
-// flatRegionLight is, by part, how much lightness counts, against hue and chroma in flatKey space, when colours cluster into regions: little on cloth and hair, so the lighter and darker sides of one cloth, which is the shading the delighting takes out, are one region and not islands normalized apart; fully on skin and the face, whose blush and painted features differ from the skin around them in lightness as much as in hue.
-var flatRegionLight = [toonPartCount]float64{toonCloth: 0.3, toonSkin: 1, toonFace: 1, toonHair: 0.3}
+// flatRegionLight is, by part, how much lightness counts, against hue and chroma in flatKey space, when colours cluster into regions: little on cloth and hair, so the lighter and darker sides of one cloth, which is the shading the delighting takes out, are one region and not islands normalized apart; half on skin, whose painted shadows otherwise split a limb; fully on the face, whose blush differs from the skin around it in lightness as much as in hue.
+var flatRegionLight = [toonPartCount]float64{toonCloth: 0.3, toonSkin: 0.5, toonFace: 1, toonHair: 0.3}
 
 // flatSpillHue is how far toward red and yellow, Oklab a and b both, a region of the hair's colours lies before it counts as skin spilled into the hair by the projection.
 const flatSpillHue = 0.015
@@ -196,6 +196,10 @@ func flattenToonImage(img *image.NRGBA, srcs []toonSrc, tris []toonTri, strength
 			ratio := 1.0
 			if shade[o] > 1e-5 {
 				ratio = min(max(lit[r]/shade[o], flatRatioMin), flatRatioMax)
+				// Brightened no further than takes the texel's brightest channel, at the shading around it, to 1: a clipped channel would flatten the detail the ratio is meant to keep, such as a brooch's ridges.
+				if mc := max(lin[o][0], lin[o][1], lin[o][2]); mc > 0 && lum[o] > 0 {
+					ratio = max(min(ratio, 1/(shade[o]*mc/lum[o])), min(ratio, 1))
+				}
 			}
 			l := lum[o] * ratio
 			if owner[o] == int8(toonHair) && l > lit[r] {
@@ -266,28 +270,49 @@ func flattenToonImage(img *image.NRGBA, srcs []toonSrc, tris []toonTri, strength
 	return dst, hex
 }
 
-// flatEvenRegions gives each texel of a region whose delit colour c lies within flatEven's near reach of the region's mean colour that mean, one past its far reach keeps its own, and one between blends, so the plain areas of a region, which after delighting differ from its colour only by noise, store as one colour, while a detail drawn in it, a ridge, a gem or a highlight in an eye, keeps its colours. A texel within flatEvenEdge texels of another region keeps its own too, so the edge between two colours keeps the smoothing it was drawn with. Both read the colours before any changes, so the result depends only on the inputs.
+// flatEvenRegions gives each texel of a region whose delit colour c lies within flatEven's near reach of the mean colour of its connected piece of the region that mean, one past its far reach keeps its own, and one between blends, so the plain areas of a region, which after delighting differ from its colour only by noise, store as one colour, while a detail drawn in it, a ridge, a gem or a highlight in an eye, keeps its colours. A texel within flatEvenEdge texels of another region keeps its own too, so the edge between two colours keeps the smoothing it was drawn with. Both read the colours before any changes, so the result depends only on the inputs.
 func flatEvenRegions(c [][3]float64, region []int16, regionPart []int, w, h int) [][3]float64 {
-	regions := len(regionPart)
-	mean := make([][3]float64, regions)
-	cnt := make([]float64, regions)
-	for o, r := range region {
-		if r >= 0 {
-			mean[r] = add3(mean[r], c[o])
-			cnt[r]++
-		}
+	// comp numbers the connected pieces of each region, four-neighbour, in scan order; each piece takes its own mean, so a region whose pieces differ, a shadow-toned spill here and there, is not snapped to one colour across the model.
+	comp := make([]int32, len(c))
+	for i := range comp {
+		comp[i] = -1
 	}
-	for r := range mean {
-		if cnt[r] > 0 {
-			mean[r] = scale3(mean[r], 1/cnt[r])
+	var mean [][3]float64
+	var stack []int
+	for o0, r := range region {
+		if r < 0 || comp[o0] >= 0 {
+			continue
 		}
+		id := int32(len(mean))
+		var sum [3]float64
+		cnt := 0.0
+		comp[o0] = id
+		stack = append(stack[:0], o0)
+		for len(stack) > 0 {
+			o := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			sum = add3(sum, c[o])
+			cnt++
+			x, y := o%w, o/w
+			for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				nx, ny := x+d[0], y+d[1]
+				if nx < 0 || nx >= w || ny < 0 || ny >= h {
+					continue
+				}
+				if no := ny*w + nx; region[no] == r && comp[no] < 0 {
+					comp[no] = id
+					stack = append(stack, no)
+				}
+			}
+		}
+		mean = append(mean, scale3(sum, 1/cnt))
 	}
-	// detail is each texel's distance from its region's colour, the largest within flatEvenEdge texels and every texel near another region's edge counted as far.
+	// detail is each texel's distance from its piece's colour, the largest within flatEvenEdge texels and every texel near another region's edge counted as far.
 	far := make([]float64, len(c))
 	parallelChunks(len(c), func(lo, hi int) {
 		for o := lo; o < hi; o++ {
-			if r := region[o]; r >= 0 {
-				far[o] = flatDist(c[o], mean[r])
+			if region[o] >= 0 {
+				far[o] = flatDist(c[o], mean[comp[o]])
 			}
 		}
 	})
@@ -327,7 +352,8 @@ func flatEvenRegions(c [][3]float64, region []int16, regionPart []int, w, h int)
 			if r := region[o]; r >= 0 {
 				e := flatEven[regionPart[r]]
 				keep := smoothstep32(e[0], e[1], float32(min(detail[o], 1)))
-				out[o] = add3(mean[r], scale3(sub3(c[o], mean[r]), float64(keep)))
+				m := mean[comp[o]]
+				out[o] = add3(m, scale3(sub3(c[o], m), float64(keep)))
 			}
 		}
 	})
@@ -516,7 +542,7 @@ func flatUnkey(c [3]float64) [3]float64 {
 
 // Denoising: flatDenoisePasses passes of a bilateral filter over each texel and its eight neighbours of the same part, weighted by exp(-d²/2σ²) of their distance d in flatKey space, σ flatDenoiseRange. Its reach of one texel a pass keeps a stripe or a ridge two texels wide.
 const (
-	flatDenoisePasses = 8
+	flatDenoisePasses = 2
 	flatDenoiseRange  = 0.04
 )
 
