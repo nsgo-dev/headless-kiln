@@ -9,7 +9,7 @@ import (
 const underFan = 0.04
 
 // strandWidth is about how wide one strand of a clump is.
-const strandWidth = 0.028
+const strandWidth = 0.05
 
 type Kind int
 
