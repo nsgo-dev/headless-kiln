@@ -172,6 +172,7 @@ func (l gaitLeg) toeZ() float64  { return float64(l.sole[len(l.sole)-1].Z - l.an
 
 // gaitArm is one arm's joints and the rest correction that hangs it.
 type gaitArm struct {
+	shoulder     int
 	side         float64
 	upper, lower int // lower is -1 when the rig has no LowerArm
 	hang         math3d.Quat
@@ -255,7 +256,10 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		if !ok {
 			continue
 		}
-		a := gaitArm{side: 1, upper: up, lower: -1, hang: math3d.QuatIdentity()}
+		a := gaitArm{side: 1, upper: up, shoulder: -1, lower: -1, hang: math3d.QuatIdentity()}
+		if p := rp.parents[up]; p >= 0 && rp.rig.BoneName(p) == side+"Shoulder" {
+			a.shoulder = p
+		}
 		if side == "Right" {
 			a.side = -1
 		}
@@ -506,7 +510,7 @@ type footPose struct {
 type bodyPose struct {
 	hipsPos                           math3d.Vec3
 	hipsRot, spine, chest, neck, head math3d.Quat
-	armRot                            func(a gaitArm) math3d.Quat
+	armRot, shoulderRot               func(a gaitArm) math3d.Quat
 	elbowOf                           func(a gaitArm) float64
 }
 
@@ -725,7 +729,14 @@ func (g *gaitPose) apply(b bodyPose) []math3d.Transform {
 		}
 	}
 	for _, a := range g.arms {
-		set[a.upper] = delta{b.armRot(a).Mul(a.hang), false}
+		turn := b.armRot(a).Mul(a.hang)
+		if a.shoulder >= 0 && b.shoulderRot != nil {
+			// Share the lift without changing the arm's world orientation.
+			lift := b.shoulderRot(a)
+			set[a.shoulder] = delta{lift, false}
+			turn = lift.Inverse().Mul(turn).Norm()
+		}
+		set[a.upper] = delta{turn, false}
 		if a.lower >= 0 {
 			set[a.lower] = delta{a.hang.Inverse().Mul(rotX(-b.elbowOf(a))).Mul(a.hang), false}
 		}

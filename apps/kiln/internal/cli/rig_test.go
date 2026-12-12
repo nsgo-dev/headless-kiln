@@ -751,9 +751,8 @@ func TestRigChains(t *testing.T) {
 	noBleed(back, "hair", "hair", 7)
 }
 
-// A template outfit can supply the first skirt on a model with no loose cloth of its own.
-func TestRigOutfitSkirtChains(t *testing.T) {
-	dir := t.TempDir()
+func plainToonRigSource(t *testing.T, dir string) string {
+	t.Helper()
 	sc := loadRestScene(t, rigHuman)
 	for _, d := range sc.Built.Drawables {
 		for i := range d.Parts {
@@ -772,6 +771,13 @@ func TestRigOutfitSkirtChains(t *testing.T) {
 	if err := os.WriteFile(path, data, 0644); err != nil {
 		t.Fatal(err)
 	}
+	return path
+}
+
+// A template outfit can supply the first skirt on a model with no loose cloth of its own.
+func TestRigOutfitSkirtChains(t *testing.T) {
+	dir := t.TempDir()
+	path := plainToonRigSource(t, dir)
 	_, static := rigModel(t, dir, path, "-body", "-outfit", "skirt")
 	if len(static.Chains) != 0 || static.SpringBones != nil {
 		t.Fatal("skirt chains must be opt-in")
@@ -832,4 +838,78 @@ tracks:
 		t.Fatalf("skirt playback: %+v", c)
 	}
 
+}
+
+func TestRigDressedJump(t *testing.T) {
+	dir := t.TempDir()
+	path := plainToonRigSource(t, dir)
+	if code, _, _ := runCapture(t, "rig", path, "-compact-fingers"); code != ExitUsage {
+		t.Fatalf("compact fingers without body: %d", code)
+	}
+	for _, compact := range []bool{false, true} {
+		args := []string{"-body", "-outfit", "skirt", "-chains", "skirt"}
+		if compact {
+			args = append(args, "-compact-fingers")
+		}
+		rig, r := rigModel(t, dir, path, args...)
+		if compact {
+			for _, p := range scene.SkinPoses(loadRestScene(t, rig)) {
+				names := map[string]bool{}
+				for _, j := range p.Joints {
+					names[filepath.Base(j.ID)] = true
+				}
+				for _, side := range []string{"Left", "Right"} {
+					if !names[side+"ThumbMetacarpal"] || !names[side+"IndexProximal"] || names[side+"ThumbProximal"] || names[side+"IndexDistal"] {
+						t.Fatalf("unexpected compact hand: %v", names)
+					}
+				}
+				for _, s := range p.Surfaces {
+					for v, js := range s.Joints {
+						for i, j := range js {
+							if s.Weights[v][i] == 0 {
+								continue
+							}
+							for k, prev := range js[:i] {
+								if j == prev && s.Weights[v][k] > 0 {
+									t.Fatalf("duplicate influence %d at vertex %d", j, v)
+								}
+							}
+						}
+					}
+				}
+			}
+			if r.Body.Joints != 64 || len(r.Bones) != 64 || len(r.Chains) != 8 {
+				t.Fatalf("compact: %d joints, %d bones, %d chains", r.Body.Joints, len(r.Bones), len(r.Chains))
+			}
+			if code, _, msg := runCapture(t, "check", rig, "-max-bones", "64"); code != ExitOK {
+				t.Fatalf("bone budget: %d %s", code, msg)
+			}
+		}
+		code, jump := clipOn(t, rig, "jump", "-fps", "60")
+		if code != ExitOK || jump.Springs == nil || jump.Springs.SkirtHits != 0 || jump.Gait.PlantError > 1e-5 {
+			t.Fatalf("jump %d: %s %+v", code, jump.Error, jump.Springs)
+		}
+		dur := fmt.Sprintf("%gs", jump.Gait.Duration)
+		scenePath := writeTestFile(t, filepath.Join(dir, "jump.scene.yaml"), fmt.Sprintf("version: 4\nname: Jump\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        posZ: 4\n        camera: {current: true}\n      - id: hero\n        model: %q\n", filepath.Base(rig)))
+		cut := writeTestFile(t, filepath.Join(dir, "jump.cutscene.yaml"), fmt.Sprintf(`version: 2
+kind: timeline
+scene: jump.scene.yaml
+length: %[1]s
+tracks:
+  - id: play
+    kind: animation
+    target: hero
+    clips:
+      - {start: 0s, duration: %[1]s, gltfClip: jump}
+`, dur))
+		code, out, msg := runCapture(t, "check", scenePath, "-anim", cut, "-fps", "60", "-anim-contacts", "-json")
+		if code != ExitOK {
+			t.Fatalf("check: %d %s", code, msg)
+		}
+		var checked checkResult
+		decodeOne(t, out, &checked)
+		if c := checked.AnimContacts; c == nil || c.Frames < 60 || len(c.SkinCollapses)+len(c.SkinIntersections) > 0 {
+			t.Fatalf("jump playback compact=%t: %+v", compact, c)
+		}
+	}
 }

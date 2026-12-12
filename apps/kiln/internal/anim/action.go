@@ -243,6 +243,12 @@ func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
 	var b bodyPose
 	var feet [2]footPose
 	hips0 := g.rp.restG[g.hips].Pos
+	if a.kind == GaitJump {
+		rise := smoothstep(math.Pi/6, 2*math.Pi/3, k.flex)
+		b.shoulderRot = func(arm gaitArm) math3d.Quat {
+			return rotY(-arm.side * 0.28 * rise).Mul(rotZ(arm.side * 0.18 * rise)).Mul(rotX(-0.45 * rise))
+		}
+	}
 	b.armRot = func(arm gaitArm) math3d.Quat {
 		if a.kind == GaitJump || arm.side == a.side {
 			return rotY(arm.side * k.sweep).Mul(rotZ(arm.side * k.abd)).Mul(rotX(-k.flex))
