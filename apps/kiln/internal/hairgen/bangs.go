@@ -204,18 +204,23 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 	rootY := top - 0.16*headM
 	lift := 0.1 * thick
 	// The fringe: broad strands leaving the parting level, sweeping across the forehead away from it and bending down into points, the ones rooted farther back along the parting reaching farther round toward the far temple and lower. Each lies over the shell at the root and settles onto the forehead toward its tip.
-	// Rooted along the parting at the top of the head, fanning away from it over the front of the head: the front ones end over the middle of the forehead, the ones behind sweep farther round to the far temple, and one falls down the parting's own side.
+	// Rooted along the parting at the top of the head, fanning away from it over the front of the head: the front ones end over the brow on the far side, the ones behind sweep farther round to the far temple, and two run down the parting's own side along the hairline, leaving the forehead between bare.
+	hl := sp.Hairline
+	if hl == 0 {
+		hl = brow + 0.25*headM
+	}
 	tips := []struct{ x, y, w float64 }{
-		{0.02, brow + 0.03*headM, 0.13},
-		{0.13, brow - 0.005*headM, 0.16},
-		{0.25, eye + 0.06*headM, 0.16},
-		{0.36, eye - 0.02*headM, 0.14},
-		{-0.17, brow + 0.07*headM, 0.15},
-		{-0.31, eye + 0.03*headM, 0.17},
+		{0.0, hl - 0.012*headM, 0.1},
+		{0.08, brow + 0.04*headM, 0.11},
+		{0.17, brow, 0.14},
+		{0.27, eye + 0.06*headM, 0.15},
+		{0.36, eye - 0.02*headM, 0.13},
+		{-0.22, hl - 0.01*headM, 0.13},
+		{-0.33, eye + 0.05*headM, 0.1},
 	}
 	for i, tp := range tips {
 		x1, y1 := s.ax-f.partSide*tp.x*headM, tp.y
-		x0 := f.part - f.partSide*0.015*headM*float64(min(i, 3))
+		x0 := f.part - f.partSide*0.015*headM*float64(min(i, 4))
 		y0 := top - 0.05*headM
 		if tp.x < 0 {
 			x0 = f.part + f.partSide*0.02*headM
@@ -224,8 +229,8 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		p1 := [2]float64{lerp(x0, x1, 0.75), lerp(y0, y1, 0.08)}
 		p2 := [2]float64{x1 + math.Copysign(0.03*headM, x0-x1), lerp(y0, y1, 0.55)}
 		if tp.x < 0 {
-			p1 = [2]float64{lerp(x0, x1, 0.25), lerp(y0, y1, 0.45)}
-			p2 = [2]float64{lerp(x0, x1, 0.7), lerp(y0, y1, 0.85)}
+			p1 = [2]float64{lerp(x0, x1, 0.1), hl + 0.07*headM}
+			p2 = [2]float64{lerp(x0, x1, 0.55), hl + 0.02*headM}
 		}
 		xy := func(t float64) (float64, float64) {
 			a, b, c, d := (1-t)*(1-t)*(1-t), 3*(1-t)*(1-t)*t, 3*(1-t)*t*t, t*t*t
@@ -262,10 +267,6 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 			xe = f.innerL
 		}
 		// Rooted under the fringe at the hairline, close over the ear and the face's edge.
-		hl := sp.Hairline
-		if hl == 0 {
-			hl = brow + 0.25*headM
-		}
 		x0, y0 := xe+side*0.01*headM, hl-0.01*headM
 		x1, y1 := xe-side*0.03*headM, sp.Chin+0.12*headM
 		xy := func(t float64) (float64, float64) {
