@@ -1067,6 +1067,20 @@ func TestRigBodyTemplateHands(t *testing.T) {
 			if s.Name != "BodyHands" {
 				continue
 			}
+			// The hands meet the wrist without slivers, whose outline hull the toon look turns inside out into dark flecks along the weld.
+			for _, tr := range s.Tris {
+				a, b, c := s.Verts[tr[0]], s.Verts[tr[1]], s.Verts[tr[2]]
+				var ab, ac, bc [3]float64
+				for i := range 3 {
+					ab[i], ac[i], bc[i] = b[i]-a[i], c[i]-a[i], c[i]-b[i]
+				}
+				n := [3]float64{ab[1]*ac[2] - ab[2]*ac[1], ab[2]*ac[0] - ab[0]*ac[2], ab[0]*ac[1] - ab[1]*ac[0]}
+				l := func(v [3]float64) float64 { return math.Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]) }
+				if long := max(l(ab), l(ac), l(bc)); long > 0 && l(n)/long < 1e-5 {
+					t.Errorf("template hands' triangle %v is a sliver %g m thin", tr, l(n)/long)
+					break
+				}
+			}
 			for v, js := range s.Joints {
 				for i, j := range js {
 					if s.Weights[v][i] > 0 {

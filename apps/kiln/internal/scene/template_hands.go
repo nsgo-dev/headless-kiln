@@ -77,6 +77,8 @@ const (
 	handMinLength = 0.6
 	// handBand is how far up the wrist, in the hand's lengths, the texture that paints the template hand reaches.
 	handBand = 0.3
+	// handOnPlane is how near the cut's plane, in metres, a vertex counts as on it.
+	handOnPlane = 0.0015
 )
 
 // cutModelHands cuts each of the model's bare hands off at the template body's wrist: the skin triangles across the wrist's plane are split along it, and those past it that join the cut make up the hand. It returns nil when no hand is bare.
@@ -169,13 +171,16 @@ func (h *handSurgery) cut(parts []mvPart, c *handCut, L, rCut float64) bool {
 			m.Indices = append(m.Indices, uint32(i))
 		}
 	}
-	sOf := func(v int) float64 {
-		s := dot3(sub3(mp.world[v], c.w), c.n)
-		// A vertex on the plane stays with the wrist, so no sliver of a triangle is cut off at it.
-		if s == 0 {
-			return -1e-9
+	sOf := func(v int) float64 { return dot3(sub3(mp.world[v], c.w), c.n) }
+	// side is which side of the plane a vertex lies on: 1 past it, -1 on the wrist's side and 0 on it, within handOnPlane. The cut runs through a vertex on it rather than beside it, so it cuts off no sliver of a triangle, whose outline hull the toon look would turn inside out into a dark fleck.
+	side := func(v int) int {
+		switch s := sOf(v); {
+		case s > handOnPlane:
+			return 1
+		case s < -handOnPlane:
+			return -1
 		}
-		return s
+		return 0
 	}
 	near := func(v int) bool {
 		d := sub3(mp.world[v], c.w)
@@ -183,6 +188,13 @@ func (h *handSurgery) cut(parts []mvPart, c *handCut, L, rCut float64) bool {
 	}
 	ps := mp.d.Parts[mp.pi].Skin
 	edge := map[[2]int]int{}
+	onLoop := map[int]bool{}
+	addLoop := func(v int) {
+		if !onLoop[v] {
+			onLoop[v] = true
+			c.loop = append(c.loop, v)
+		}
+	}
 	cutAt := func(a, b int) int {
 		key := [2]int{min(a, b), max(a, b)}
 		if v, ok := edge[key]; ok {
@@ -191,7 +203,7 @@ func (h *handSurgery) cut(parts []mvPart, c *handCut, L, rCut float64) bool {
 		sa, sb := sOf(a), sOf(b)
 		v := lerpVertex(mp, ps, a, b, sa/(sa-sb))
 		edge[key] = v
-		c.loop = append(c.loop, v)
+		addLoop(v)
 		return v
 	}
 	idx := m.Indices
@@ -210,42 +222,47 @@ func (h *handSurgery) cut(parts []mvPart, c *handCut, L, rCut float64) bool {
 	for t := 0; t+2 < len(idx); t += 3 {
 		tri := [3]int{int(idx[t]), int(idx[t+1]), int(idx[t+2])}
 		hs, bs := hand[t/3], band[t/3]
-		var s [3]float64
-		pos, neg := 0, 0
+		var s [3]int
+		over, under := 0, 0
 		for i, v := range tri {
-			s[i] = sOf(v)
-			if s[i] > 0 {
-				pos++
-			} else {
-				neg++
+			s[i] = side(v)
+			switch s[i] {
+			case 1:
+				over++
+			case -1:
+				under++
 			}
 		}
-		if pos == 0 || neg == 0 || hs >= 0 || (!near(tri[0]) && !near(tri[1]) && !near(tri[2])) {
+		if over == 0 || over == 3 || hs >= 0 || (!near(tri[0]) && !near(tri[1]) && !near(tri[2])) {
 			emit(tri[0], tri[1], tri[2], hs, bs, false)
 			continue
 		}
-		// Clip the triangle to each side of the plane, keeping its winding.
-		var over, under, at []int
+		// Clip the triangle to each side of the plane, keeping its winding; a vertex on the plane goes to both.
+		var ov, un, at []int
 		for i := range 3 {
 			a, b := tri[i], tri[(i+1)%3]
-			if s[i] > 0 {
-				over = append(over, a)
-			} else {
-				under = append(under, a)
+			switch s[i] {
+			case 1:
+				ov = append(ov, a)
+			case -1:
+				un = append(un, a)
+			default:
+				ov, un, at = append(ov, a), append(un, a), append(at, a)
+				addLoop(a)
 			}
-			if (s[i] > 0) != (s[(i+1)%3] > 0) {
+			if s[i]*s[(i+1)%3] < 0 {
 				x := cutAt(a, b)
-				over, under, at = append(over, x), append(under, x), append(at, x)
+				ov, un, at = append(ov, x), append(un, x), append(at, x)
 			}
 		}
 		if len(at) == 2 {
 			segs = append(segs, [2]int{at[0], at[1]})
 		}
-		for i := 1; i+1 < len(under); i++ {
-			emit(under[0], under[i], under[i+1], hs, bs, false)
+		for i := 1; i+1 < len(un); i++ {
+			emit(un[0], un[i], un[i+1], hs, bs, false)
 		}
-		for i := 1; i+1 < len(over); i++ {
-			emit(over[0], over[i], over[i+1], hs, bs, true)
+		for i := 1; i+1 < len(ov); i++ {
+			emit(ov[0], ov[i], ov[i+1], hs, bs, true)
 		}
 	}
 	m.Indices = outIdx
@@ -285,7 +302,7 @@ func (h *handSurgery) cut(parts []mvPart, c *handCut, L, rCut float64) bool {
 	past := func(t int) bool {
 		for i := range 3 {
 			v := int(outIdx[3*t+i])
-			if sOf(v) < -1e-7 || vec3Len(sub3(mp.world[v], c.w)) > handReach*L {
+			if side(v) < 0 || vec3Len(sub3(mp.world[v], c.w)) > handReach*L {
 				return false
 			}
 		}
@@ -365,8 +382,7 @@ func (h *handSurgery) cut(parts []mvPart, c *handCut, L, rCut float64) bool {
 		ok := true
 		for i := range 3 {
 			v := int(outIdx[3*t+i])
-			s := sOf(v)
-			if s > 1e-7 || s < -handBand*L || !near(v) {
+			if side(v) > 0 || sOf(v) < -handBand*L || !near(v) {
 				ok = false
 				break
 			}
@@ -704,7 +720,8 @@ func (h *handSurgery) replaceHands(b *scenemodel.Built, parts []mvPart, body *ba
 			}
 			if ti == c.tube {
 				lo := min(body.Station[q[0]], body.Station[q[1]], body.Station[q[2]], body.Station[q[3]])
-				if lo < c.iw || (body.Cap[qi] && lo != last) {
+				// The rings start past the wrist's, whose place the model's loop takes.
+				if lo <= c.iw || (body.Cap[qi] && lo != last) {
 					continue
 				}
 			}
@@ -851,20 +868,53 @@ func (h *handSurgery) snapWrist(c handCut, mp *mvPart, body *basebody.Body) {
 			body.Nrm[v] = unit3(n)
 		}
 	}
-	// The palm's first rings lean toward the wrist's shape, carried along the hand, so the model's wrist runs into the template's palm without a step.
+	// The palm's first rings, up to the wristWeld'th past the wrist's, run along a curve for each place round the ring, which leaves the wrist along the model's skin in the forearm's direction and meets the palm in the palm's, so the arm bends into the palm without a crease or a notch the toon outline would draw.
 	sts := body.Tubes[c.tube].Stations
-	for i, wgt := range wristBlend {
-		si := c.iw + 1 + i
-		if si >= len(sts) {
-			break
+	end := c.iw + wristWeld
+	if c.iw < 1 || end+1 >= len(sts) {
+		return
+	}
+	arm := unit3(sub3(st.C, sts[c.iw-1].C))
+	// Each ring's share of the way from the wrist's to the last's, by the distance between their middles.
+	ts := make([]float64, wristWeld+1)
+	for i := 1; i <= wristWeld; i++ {
+		ts[i] = ts[i-1] + vec3Len(sub3(sts[c.iw+i].C, sts[c.iw+i-1].C))
+	}
+	for i := range ts {
+		ts[i] /= max(ts[wristWeld], 1e-9)
+	}
+	for k := 0; k <= R; k++ {
+		p0, n0 := body.Pos[body.Vertex(c.tube, c.iw, k)], body.Nrm[body.Vertex(c.tube, c.iw, k)]
+		p1 := body.Pos[body.Vertex(c.tube, end, k)]
+		d := vec3Len(sub3(p1, p0))
+		t0 := sub3(arm, scale3(n0, dot3(arm, n0)))
+		if vec3Len(t0) < 1e-9 {
+			t0 = arm
 		}
-		shift := sub3(sts[si].C, st.C)
+		t0 = scale3(unit3(t0), d)
+		t1 := scale3(unit3(sub3(body.Pos[body.Vertex(c.tube, end+1, k)], body.Pos[body.Vertex(c.tube, end-1, k)])), d)
+		for i := 1; i < wristWeld; i++ {
+			t := ts[i]
+			t2, t3 := t*t, t*t*t
+			p := add3(add3(scale3(p0, 2*t3-3*t2+1), scale3(t0, t3-2*t2+t)), add3(scale3(p1, -2*t3+3*t2), scale3(t1, t3-t2)))
+			body.Pos[body.Vertex(c.tube, c.iw+i, k)] = p
+		}
+	}
+	// Their normals, and the last's, follow the curves' surface.
+	for si := c.iw + 1; si <= end; si++ {
 		for k := 0; k <= R; k++ {
-			q, v := body.Vertex(c.tube, c.iw, k), body.Vertex(c.tube, si, k)
-			body.Pos[v] = add3(scale3(add3(body.Pos[q], shift), wgt), scale3(body.Pos[v], 1-wgt))
-			if n := add3(scale3(body.Nrm[q], wgt), scale3(body.Nrm[v], 1-wgt)); vec3Len(n) > 1e-6 {
-				body.Nrm[v] = unit3(n)
+			v := body.Vertex(c.tube, si, k)
+			kp, kn := (k-1+R)%R, (k+1)%R
+			along := sub3(body.Pos[body.Vertex(c.tube, si+1, k)], body.Pos[body.Vertex(c.tube, si-1, k)])
+			round := sub3(body.Pos[body.Vertex(c.tube, si, kn)], body.Pos[body.Vertex(c.tube, si, kp)])
+			n := cross3(along, round)
+			if vec3Len(n) < 1e-12 {
+				continue
 			}
+			if dot3(n, body.Nrm[v]) < 0 {
+				n = scale3(n, -1)
+			}
+			body.Nrm[v] = unit3(n)
 		}
 	}
 }
@@ -872,8 +922,8 @@ func (h *handSurgery) snapWrist(c handCut, mp *mvPart, body *basebody.Body) {
 // wristFlare counts the palm's rings from the wrist's to the first at its full width, the knuckles'.
 const wristFlare = 3
 
-// wristBlend is how far each of the palm's first rings past the wrist takes the wrist's shape.
-var wristBlend = []float64{0.9, 0.5, 0.15}
+// wristWeld counts the palm's rings from the wrist's that snapWrist curves from the arm into the palm.
+const wristWeld = 2
 
 // handTubes are the body's tubes that make up c's hand: its arm tube, of which the hand takes the stations from the wrist ring on, then the thumb and the four fingers.
 func (h *handSurgery) handTubes(c handCut, body *basebody.Body) []int {
@@ -998,12 +1048,24 @@ func sampleSRGB(img image.Image, uv math3d.Vec2) [3]float64 {
 	return add3(scale3(top, 1-ay), scale3(bot, ay))
 }
 
-// bridge is the strip of triangles from the cut's loop on the model's wrist to the template's wrist ring, both taken round the wrist in order, each triangle facing out. The loop's vertices take their place round the ring, u, for the texture.
+// bridge is the strip of triangles from the cut's loop on the model's wrist to the template's first ring past the wrist's, both taken round the wrist in order, each triangle facing out. The loop stands in for the wrist's ring, so the hand shares the model's vertices there rather than meeting them along a strip of slivers, whose outline hull the toon look would turn inside out into a dashed line. The loop's vertices take their place round the ring, u, for the texture.
 func (h *handSurgery) bridge(c handCut, mp *mvPart, body *basebody.Body) [][3]handVertex {
 	st := body.Tubes[c.tube].Stations[c.iw]
 	R := body.Tubes[c.tube].Ring
-	angle := func(p [3]float64) float64 {
-		d := sub3(p, st.C)
+	si := c.iw + 1
+	// Angles round the wrist, each ring's about its own middle.
+	var mid [3]float64
+	for k := range R {
+		mid = add3(mid, body.Pos[body.Vertex(c.tube, si, k)])
+	}
+	mid = scale3(mid, 1/float64(R))
+	var lc [3]float64
+	for _, v := range c.loop {
+		lc = add3(lc, mp.world[v])
+	}
+	lc = scale3(lc, 1/float64(max(len(c.loop), 1)))
+	angleAbout := func(p, o [3]float64) float64 {
+		d := sub3(p, o)
 		a := math.Atan2(dot3(d, st.V), dot3(d, st.U))
 		if a < 0 {
 			a += 2 * math.Pi
@@ -1016,21 +1078,20 @@ func (h *handSurgery) bridge(c handCut, mp *mvPart, body *basebody.Body) [][3]ha
 	}
 	var ring []at
 	for k := range R {
-		v := body.Vertex(c.tube, c.iw, k)
-		ring = append(ring, at{handVertex{body: v, loop: -1}, angle(body.Pos[v])})
+		v := body.Vertex(c.tube, si, k)
+		ring = append(ring, at{handVertex{body: v, loop: -1}, angleAbout(body.Pos[v], mid)})
 	}
-	// The ring's angles rise round it from its first vertex, at angle 0 of its own; a loop vertex's u is its place between the two it falls between.
+	// A loop vertex's u is its place between the two of the ring it falls between.
+	// Angles are taken from the ring's first vertex on, which need not lie at the wrist's angle 0 once the palm's first ring curves and turns away from the wrist's.
+	rel := func(a float64) float64 { return math.Mod(a-ring[0].a+4*math.Pi, 2*math.Pi) }
 	uOf := func(a float64) float64 {
+		aa := rel(a)
 		for k := range R {
-			a0, a1 := ring[k].a, ring[(k+1)%R].a
-			if k+1 == R {
-				a1 += 2 * math.Pi
+			a0, a1 := rel(ring[k].a), 2*math.Pi
+			if k+1 < R {
+				a1 = rel(ring[k+1].a)
 			}
-			aa := a
-			if aa < a0 {
-				aa += 2 * math.Pi
-			}
-			if aa >= a0 && aa <= a1 {
+			if aa >= a0 && aa <= a1 && a1 > a0 {
 				return (float64(k) + (aa-a0)/(a1-a0)) / float64(R)
 			}
 		}
@@ -1045,7 +1106,7 @@ func (h *handSurgery) bridge(c handCut, mp *mvPart, body *basebody.Body) [][3]ha
 			continue
 		}
 		seen[k] = true
-		a := angle(p)
+		a := angleAbout(p, lc)
 		model = append(model, at{handVertex{body: -1, loop: v, u: uOf(a)}, a})
 	}
 	if len(model) < 3 {
@@ -1063,7 +1124,7 @@ func (h *handSurgery) bridge(c handCut, mp *mvPart, body *basebody.Body) [][3]ha
 	add := func(a, b, cc handVertex) {
 		pa, pb, pc := pos(a), pos(b), pos(cc)
 		nrm := cross3(sub3(pb, pa), sub3(pc, pa))
-		dir := sub3(scale3(add3(add3(pa, pb), pc), 1.0/3), st.C)
+		dir := sub3(scale3(add3(add3(pa, pb), pc), 1.0/3), scale3(add3(lc, mid), 0.5))
 		dir = sub3(dir, scale3(c.n, dot3(dir, c.n)))
 		if dot3(nrm, dir) < 0 {
 			b, cc = cc, b
@@ -1083,7 +1144,7 @@ func (h *handSurgery) bridge(c handCut, mp *mvPart, body *basebody.Body) [][3]ha
 				if x.loop >= 0 && x.u < 0.5 {
 					x.u = 1
 				} else if x.loop < 0 && body.K[x.body] == 0 {
-					x.body = body.Vertex(c.tube, c.iw, R)
+					x.body = body.Vertex(c.tube, si, R)
 				}
 			}
 		}
@@ -1341,6 +1402,9 @@ const (
 	handWide = 1.15
 )
 
+// handPronate is how far, in radians, fitHand turns the model's palm's plane about the hand toward the back.
+const handPronate = 0.4
+
 // handFlat is how much thinner than wide, by variance, the model's hand must be for its palm's plane to set the template's.
 const handFlat = 0.6
 
@@ -1402,6 +1466,12 @@ func fitHand(sk *basebody.Skeleton, tubes []basebody.Tube, c *handCut) {
 		if dot3(pm, toward) < 0 {
 			pm = scale3(pm, -1)
 		}
+		// A relaxed hand turns its palm further back than a generated hand's lies flat against the thigh, so neither a front nor a back view sees it edge on.
+		if a, b := rotateAboutAxis(pm, dm, handPronate), rotateAboutAxis(pm, dm, -handPronate); a[2] < b[2] {
+			pm = a
+		} else {
+			pm = b
+		}
 	}
 	ft := [3][3]float64{dt, pt, cross3(dt, pt)}
 	fm := [3][3]float64{dm, pm, cross3(dm, pm)}
@@ -1460,6 +1530,60 @@ func fitHand(sk *basebody.Skeleton, tubes []basebody.Tube, c *handCut) {
 	}
 	hf.Along, hf.Thumb, hf.Palm = unit3(vec(hf.Along)), unit3(vec(hf.Thumb)), unit3(vec(hf.Palm))
 	hf.Length *= fl
+	relaxHand(sk, tubes, side, sfx)
+}
+
+// A hanging hand's fingers at rest as the model's hands take them, on top of the template's: each joint of each, index to little, bends toward the palm by fingerRelax radians, the index least and the little finger most, as a relaxed hand's fingers fall in a cascade, and each fans out by fingerFan radians toward the thumb, the others away from it the further they lie from the index, so the fingers seen along the knuckles part rather than stack edge to edge. The index, which the thumb folds against in a fist, neither fans toward the thumb nor bends as far as the middle finger, so the clips' fists close without the fingers passing through each other or the thumb.
+var (
+	fingerRelax = [4][3]float64{{0.07, 0.12, 0.05}, {0.12, 0.2, 0.08}, {0.18, 0.26, 0.1}, {0.24, 0.32, 0.12}}
+	fingerFan   = [4]float64{0, -0.07, -0.11, -0.17}
+)
+
+// relaxHand poses the template's fingers on side sfx at rest as fingerRelax and fingerFan say, each turned about its joints, their rings and the joints past them with it.
+func relaxHand(sk *basebody.Skeleton, tubes []basebody.Tube, side, sfx string) {
+	hf := sk.Hand[map[string]int{"Left": 0, "Right": 1}[side]]
+	// turn turns the rings of tube ti past joint j of the chain, and the joints past it, by angle about the axis through joint j.
+	turn := func(ti int, prefix string, segs []string, j int, axis [3]float64, angle float64) {
+		ji := sk.Index(prefix + segs[j])
+		if ji < 0 || vec3Len(axis) < 1e-9 {
+			return
+		}
+		axis = unit3(axis)
+		pivot := sk.Joints[ji].Pos
+		rot := func(p [3]float64) [3]float64 { return add3(pivot, rotateAboutAxis(sub3(p, pivot), axis, angle)) }
+		st := tubes[ti].Stations
+		for si := range st {
+			seg := slices.Index(segs, strings.TrimPrefix(st[si].Bone, prefix))
+			if seg > j || (seg == j && st[si].T > 0) {
+				st[si].C, st[si].U, st[si].V = rot(st[si].C), rotateAboutAxis(st[si].U, axis, angle), rotateAboutAxis(st[si].V, axis, angle)
+			}
+		}
+		for k := j + 1; k < len(segs); k++ {
+			if i := sk.Index(prefix + segs[k]); i >= 0 {
+				sk.Joints[i].Pos = rot(sk.Joints[i].Pos)
+			}
+		}
+	}
+	dirOf := func(prefix string, segs []string, j int) [3]float64 {
+		a, b := sk.Index(prefix+segs[j]), sk.Index(prefix+segs[j+1])
+		if a < 0 || b < 0 {
+			return [3]float64{}
+		}
+		return unit3(sub3(sk.Joints[b].Pos, sk.Joints[a].Pos))
+	}
+	segs := basebody.FingerSegments
+	for fi, name := range basebody.Fingers {
+		ti := slices.IndexFunc(tubes, func(t basebody.Tube) bool { return t.Name == strings.ToLower(name)+sfx })
+		if ti < 0 {
+			continue
+		}
+		prefix := side + name
+		turn(ti, prefix, segs, 0, cross3(dirOf(prefix, segs, 0), hf.Thumb), fingerFan[fi])
+		// The four bend about one axis, in parallel planes, as the clips' fists do, so neighbours fold beside each other rather than into each other.
+		for j := range segs {
+			turn(ti, prefix, segs, j, cross3(hf.Along, hf.Palm), fingerRelax[fi][j])
+		}
+	}
 }
 
 // spread is how far xs spread, from their 3rd to their 97th percentile, past the stray few.
