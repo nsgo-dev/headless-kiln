@@ -632,6 +632,11 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 				}
 				if b.Bone != a.Bone && strings.HasSuffix(a.Bone, "LowerArm") {
 					b.A, b.B = 0.94*a.A, 0.94*a.B
+					// The palm narrows from the wrist without a ledge.
+					if i+1 < len(t.Stations) {
+						n := &t.Stations[i+1]
+						n.A, n.B = math.Max(n.A, 0.9*b.A), math.Max(n.B, 0.75*b.B)
+					}
 					break
 				}
 			}
@@ -661,7 +666,7 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 	x := start
 	if o.Fit != nil {
 		lo := []float64{0.8, 0.8, 0.8, 0.75, 0}
-		hi := []float64{1.2, 1.2, 1.3, 1.3, 1.4}
+		hi := []float64{1.2, 1.2, 1.3, 1.5, 1.4}
 		step := []float64{0.08, 0.08, 0.1, 0.1, 0.3}
 		x = o.Fit(func(v []float64) float64 {
 			rep.Evals++
