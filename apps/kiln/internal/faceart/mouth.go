@@ -250,7 +250,12 @@ func (k *Kit) Posed(st State) [][]V3 {
 		ek := &k.eyes[e]
 		lid := ek.lids(st.Lids[e])
 		ir := k.Frame.World(k.Face.Eyes[e].Iris.C)
-		out[ek.iris] = ek.under(ek.eyeLook(ek.irisBall, st.Look[e], st.Iris, ir), irisUnder, irisMargin)
+		// The eyeball's parts go under the skin outside the opening as the lids leave it, which a lid half closed over a sideways look would otherwise show above it.
+		opening := ek.opening(lid)
+		out[ek.iris] = ek.under(ek.eyeLook(ek.irisBall, st.Look[e], st.Iris, ir), opening, irisUnder, irisMargin)
+		if lid.Upper != nil || lid.Lower != nil {
+			out[ek.white] = ek.under(ek.whiteBall, opening, whiteUnder, whiteMargin)
+		}
 		// Closing, the eye sinks into its socket, so no part of it shows between the lid's facets once shut.
 		if c := st.Lids[e].Close; c > 0 {
 			out[ek.white] = ek.sink(out[ek.white], c)

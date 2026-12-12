@@ -20,10 +20,10 @@ type eyeKit struct {
 	lash, low        int
 	lashAnchor       []anchor
 	lowAnchor        []anchor
-	// fissure is the opening's outline in world X and Y, the upper margin then the lower back; irisBall is the iris's vertices on the eyeball before any is pushed under the skin; px is a concept pixel's size in the world.
-	fissure  []V2
-	irisBall []V3
-	px       float64
+	// fissure is the opening's outline in world X and Y, the upper margin then the lower back; whiteBall and irisBall are the white's and the iris's vertices on the eyeball before any is pushed under the skin; px is a concept pixel's size in the world.
+	fissure             []V2
+	whiteBall, irisBall []V3
+	px                  float64
 }
 
 // anchor ties a strip vertex to the margin: the point at u on it, or a corner for a vertex past the fissure's end.
@@ -76,7 +76,8 @@ func (k *Kit) addEye(e int) error {
 		})
 		p.bind(base, BoneHead)
 		p.faceFront()
-		p.Pos = ek.under(p.Pos, whiteUnder, whiteMargin)
+		ek.whiteBall = p.Pos
+		p.Pos = ek.under(p.Pos, ek.fissure, whiteUnder, whiteMargin)
 		ek.white = len(k.Parts)
 		k.Parts = append(k.Parts, p)
 	}
@@ -100,7 +101,7 @@ func (k *Kit) addEye(e int) error {
 		p.bind(base, bone)
 		p.faceFront()
 		ek.irisBall = p.Pos
-		p.Pos = ek.under(p.Pos, irisUnder, irisMargin)
+		p.Pos = ek.under(p.Pos, ek.fissure, irisUnder, irisMargin)
 		ek.iris = len(k.Parts)
 		k.Parts = append(k.Parts, p)
 	}
@@ -317,13 +318,13 @@ const (
 	irisMargin  = 1.6
 )
 
-// under is pos with every point lying more than margin concept pixels outside the opening, seen from the front, moved back by depth.
-func (ek *eyeKit) under(pos []V3, depth, margin float64) []V3 {
+// under is pos with every point lying more than margin concept pixels outside opening, an eye's opening's outline, seen from the front, moved back by depth.
+func (ek *eyeKit) under(pos []V3, opening []V2, depth, margin float64) []V3 {
 	out := make([]V3, len(pos))
 	m := margin * ek.px
 	for v, p := range pos {
 		out[v] = p
-		if q := (V2{p[0], p[1]}); !inPoly(ek.fissure, q) && polyDist(ek.fissure, q) > m {
+		if q := (V2{p[0], p[1]}); !inPoly(opening, q) && polyDist(opening, q) > m {
 			out[v][2] -= depth
 		}
 	}
@@ -356,6 +357,29 @@ func polyDist(ps []V2, q V2) float64 {
 		d = min(d, math.Hypot(q[0]-a[0]-t*ab[0], q[1]-a[1]-t*ab[1]))
 	}
 	return d
+}
+
+// opening is the eye's opening's outline with its lids posed by lid, in world X and Y.
+func (ek *eyeKit) opening(lid basebody.Lid) []V2 {
+	if lid.Upper == nil && lid.Lower == nil {
+		return ek.fissure
+	}
+	up, lo := ek.upper, ek.lower
+	if lid.Upper != nil {
+		up = lid.Upper
+	}
+	if lid.Lower != nil {
+		lo = lid.Lower
+	}
+	const n = 32
+	var out []V2
+	for i := 0; i <= n; i++ {
+		out = append(out, up(float64(i)/n))
+	}
+	for i := n - 1; i > 0; i-- {
+		out = append(out, lo(float64(i)/n))
+	}
+	return out
 }
 
 // sinkDepth is how far toward the eyeball's centre, in radii, a shut eye's parts sink.
