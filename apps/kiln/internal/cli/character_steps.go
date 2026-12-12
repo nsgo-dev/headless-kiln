@@ -79,17 +79,51 @@ func (p *characterRun) textureStep() (characterStep, error) {
 	if p.c.Game.Look != "toon" {
 		args = append(args, "-parts")
 	}
+	p.projected = true
 	return p.chainStep(stepTexture, out, "", args, views...)
 }
 
 // toonStep splits the model into face, skin, hair and cloth, each with a toon material of its own, before the rig, so every later file carries them.
 func (p *characterRun) toonStep() (characterStep, error) {
 	out := p.file("-toon.glb")
-	args := []string{"mesh", p.cur, "-o", out, "-toon"}
+	return p.chainStep(stepToon, out, "", p.toonArgs(p.cur, out))
+}
+
+// toonArgs is the kiln mesh -toon command the toon step runs from in to out.
+func (p *characterRun) toonArgs(in, out string) []string {
+	args := []string{"mesh", in, "-o", out, "-toon"}
 	if f := p.c.Game.ToonFlat; f != nil {
 		args = append(args, "-toon-flat", num(*f))
+	} else if keep := toonFlatKeep(p.c, p.projected); len(keep) == len(toonParts) {
+		args = append(args, "-toon-flat", "0")
+	} else if len(keep) > 0 {
+		args = append(args, "-toon-flat-keep", strings.Join(keep, ","))
 	}
-	return p.chainStep(stepToon, out, "", args)
+	return args
+}
+
+// toonParts are the parts kiln mesh -toon splits a model into.
+var toonParts = []string{"cloth", "skin", "face", "hair"}
+
+// toonFlatKeep is the toon parts whose base colour the toon step leaves as painted when game.toonFlat is left out. The delit albedo is for light a generator baked into its own texture; the concept views projected over it are the design's painting, already flattened by kiln project, whose highlights, sheen and gradients delighting would wipe out. So with the views projected, every part the character shows keeps them, and only the parts the parts pipeline rebuilds, which read their colours off the model, are delit, as their flat colours then come out cleaner.
+func toonFlatKeep(c *gen.Character, projected bool) []string {
+	if !projected {
+		return nil
+	}
+	rebuilt := map[string]bool{}
+	if pt := c.Parts; !c.KeepsSurface() {
+		rebuilt["cloth"] = pt.ClothFrom != "" || len(pt.Outfit) > 0 && !slices.Contains(pt.Outfit, scene.PieceGenerated)
+		rebuilt["skin"] = pt.Body != nil
+		rebuilt["face"] = pt.Face != nil
+		rebuilt["hair"] = len(pt.Hair) > 0
+	}
+	var keep []string
+	for _, k := range toonParts {
+		if !rebuilt[k] {
+			keep = append(keep, k)
+		}
+	}
+	return keep
 }
 
 // rigReport is the file the rig step keeps kiln rig's report in, which the review step frames the face from.

@@ -455,6 +455,8 @@ func TestMeshToonDebugAndFlagsCLI(t *testing.T) {
 		{"-toon", "-mirror", "x"},
 		{"-toon", "-unwrap-uv"},
 		{"-toon", "-free-seams", "-target-tris", "500"},
+		{"-toon-flat-keep", "skin"},
+		{"-toon", "-toon-flat-keep", "skin,cape"},
 	} {
 		full := append([]string{"mesh", in}, args...)
 		if !strings.Contains(strings.Join(args, " "), "-o") {
@@ -474,5 +476,21 @@ func TestMeshToonDebugAndFlagsCLI(t *testing.T) {
 	decodeOne(t, stdout, &res)
 	if res.Toon == nil || res.Toon.MouthTexels != 0 || res.Toon.FaceVertices != 0 {
 		t.Errorf("-toon-face 0 report = %+v, want no face normals and no mouth ink", res.Toon)
+	}
+
+	// The parts -toon-flat-keep names keep their painted colours, so the report lists flat colours for the others alone.
+	code, stdout, stderr = runCapture(t, "mesh", in, "-toon", "-toon-flat-keep", "skin, face", "-o", filepath.Join(dir, "keep.glb"), "-json")
+	if code != ExitOK {
+		t.Fatalf("mesh -toon -toon-flat-keep: exit %d, %s", code, stderr)
+	}
+	res = meshResult{}
+	decodeOne(t, stdout, &res)
+	if res.Toon == nil || len(res.Toon.Parts) != 4 {
+		t.Fatalf("-toon-flat-keep report = %+v", res.Toon)
+	}
+	for _, p := range res.Toon.Parts {
+		if kept := p.Part == "skin" || p.Part == "face"; kept != (len(p.Colors) == 0) {
+			t.Errorf("%s flat colours %v, want none on the kept parts and some on the others", p.Part, p.Colors)
+		}
 	}
 }

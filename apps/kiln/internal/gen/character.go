@@ -735,7 +735,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterGame.chains":      {Type: words, Default: "[hair,skirt]", Doc: "secondary bone chains kiln rig adds; [] adds none"},
 			"CharacterGame.expressions": {Type: words, Default: "[visemes,arkit]", Doc: "face shape sets, with vrm first when left out and the face is painted in the texture; [] adds none"},
 			"CharacterGame.look":        {Default: DefaultGameLook, Enum: GameLooks},
-			"CharacterGame.toonFlat":    {Default: "1", Doc: "with the toon look, the share (0-1) by which the base colour moves to a delit cel albedo; 0 keeps the painted shading, sheen and highlights of the projected views"},
+			"CharacterGame.toonFlat":    {Doc: "with the toon look, the share (0-1) by which every part's base colour moves to a delit cel albedo; left out, the projected views keep their painted shading, sheen and highlights wherever the character shows them, and only the surfaces the parts rebuild are delit"},
 			"CharacterGame.clips":       {Type: formspec.List(formspec.Enum(GameClips...)), Default: "[idle,idle_alt,walk,run,jump,attack1,attack2,hit,cast]", Doc: "motions written into the rig, attack the same swing as attack1 under the older name; [] writes none"},
 			"CharacterGame.export":      {Type: formspec.List(formspec.Enum(GameExports...)), Default: "[glb,vrm,usd]", Doc: "deliverables in export/: glb with LODs, vrm, and usd, a glTF for Apple's USDZ converter"},
 		},

@@ -44,11 +44,11 @@ type flatPoint struct {
 
 func flatDist(a, b [3]float64) float64 { d := sub3(a, b); return math.Sqrt(dot3(d, d)) }
 
-// flattenToonTextures returns, for each base colour image the triangles of tris draw from, a copy whose texels each triangle covers have moved by strength, 0 to 1, to their delit colours (flattenToonImage), and the lit colour of each region of each part as #rrggbb.
-func flattenToonTextures(srcs []toonSrc, tris []toonTri, strength float32) (map[*image.NRGBA]*image.NRGBA, [toonPartCount][]string) {
+// flattenToonTextures returns, for each base colour image the triangles of tris draw from, a copy whose texels each triangle covers have moved by their part's strength, 0 to 1, to their delit colours (flattenToonImage), and the lit colour of each region of each part with a strength as #rrggbb.
+func flattenToonTextures(srcs []toonSrc, tris []toonTri, strength [toonPartCount]float32) (map[*image.NRGBA]*image.NRGBA, [toonPartCount][]string) {
 	out := map[*image.NRGBA]*image.NRGBA{}
 	var colors [toonPartCount][]string
-	if strength <= 0 {
+	if slices.Max(strength[:]) <= 0 {
 		return out, colors
 	}
 	var imgs []*image.NRGBA
@@ -71,8 +71,8 @@ func flattenToonTextures(srcs []toonSrc, tris []toonTri, strength float32) (map[
 	return out, colors
 }
 
-// flattenToonImage delights img, the base colour of the triangles of tris that draw from it, as the flat constants describe, and returns the lit colour of each region of each part as #rrggbb. Every loop runs in a fixed order or writes only its own texels, so the result depends only on the inputs.
-func flattenToonImage(img *image.NRGBA, srcs []toonSrc, tris []toonTri, strength float32) (*image.NRGBA, [toonPartCount][]string) {
+// flattenToonImage delights img, the base colour of the triangles of tris that draw from it, as the flat constants describe, by each part's strength, and returns the lit colour of each region of each part with a strength as #rrggbb. A part without one keeps its texels as they were; its regions are still found, so the others' come out as they would with every part delit. Every loop runs in a fixed order or writes only its own texels, so the result depends only on the inputs.
+func flattenToonImage(img *image.NRGBA, srcs []toonSrc, tris []toonTri, strength [toonPartCount]float32) (*image.NRGBA, [toonPartCount][]string) {
 	w, h := img.Rect.Dx(), img.Rect.Dy()
 	n := w * h
 	owner := make([]int8, n)
@@ -214,6 +214,9 @@ func flattenToonImage(img *image.NRGBA, srcs []toonSrc, tris []toonTri, strength
 		litColor[r] = flatUnkey([3]float64{centres[r][0] / flatRegionLight[regionPart[r]], centres[r][1], centres[r][2]})
 	}
 	for r, k := range regionPart {
+		if strength[k] <= 0 {
+			continue
+		}
 		l := oklabToLinear(litColor[r])
 		hex[k] = append(hex[k], fmt.Sprintf("#%02x%02x%02x", linearToSRGBByte(l[0]), linearToSRGBByte(l[1]), linearToSRGBByte(l[2])))
 	}
@@ -232,14 +235,14 @@ func flattenToonImage(img *image.NRGBA, srcs []toonSrc, tris []toonTri, strength
 	copy(dst.Pix, img.Pix)
 	parallelChunks(n, func(lo, hi int) {
 		for o := lo; o < hi; o++ {
-			if !mask[o] {
+			if !mask[o] || strength[owner[o]] <= 0 {
 				continue
 			}
 			to := oklabToLinear(flatUnkey(olab[o]))
 			p := dst.Pix[(o/w)*dst.Stride+(o%w)*4:]
 			for c := range 3 {
 				from := lin[o][c]
-				p[c] = linearToSRGBByte(from + (to[c]-from)*float64(strength))
+				p[c] = linearToSRGBByte(from + (to[c]-from)*float64(strength[owner[o]]))
 			}
 		}
 	})

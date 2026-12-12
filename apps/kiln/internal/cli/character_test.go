@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/gen"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // sourceCharacter builds from a model and views already on disk, as a Hunyuan job's output and its concept art are.
@@ -265,6 +266,34 @@ func TestCharacterVRMArgs(t *testing.T) {
 	c.Game.Authors = nil
 	if args, why := p.vrmArgs("in.glb", "out.vrm"); args != nil || !strings.Contains(why, "game.authors") {
 		t.Errorf("no authors: %v %q", args, why)
+	}
+}
+
+// TestCharacterToonFlatKeep keeps the projected views' painting on every surface the character shows and delights only what the parts rebuild, unless game.toonFlat says otherwise.
+func TestCharacterToonFlatKeep(t *testing.T) {
+	half := 0.5
+	allParts := gen.CharacterParts{Body: &gen.CharacterBody{}, Face: &gen.CharacterFace{}, Hair: []gen.CharacterHair{{From: "mesh"}}, ClothFrom: scene.ClothFromMesh}
+	modelSurface := allParts
+	modelSurface.ClothFrom, modelSurface.Surface = "", gen.SurfaceModel
+	for _, tc := range []struct {
+		name      string
+		c         gen.Character
+		projected bool
+		want      string
+	}{
+		{"projected model", gen.Character{}, true, "-toon-flat 0"},
+		{"generator's own texture", gen.Character{}, false, ""},
+		{"all parts", gen.Character{Parts: allParts}, true, ""},
+		{"body only", gen.Character{Parts: gen.CharacterParts{Body: &gen.CharacterBody{}}}, true, "-toon-flat-keep cloth,face,hair"},
+		{"library outfit", gen.Character{Parts: gen.CharacterParts{Body: &gen.CharacterBody{}, Face: &gen.CharacterFace{}, Outfit: []string{"blouse"}}}, true, "-toon-flat-keep hair"},
+		{"outfit keeping the model's clothing", gen.Character{Parts: gen.CharacterParts{Body: &gen.CharacterBody{}, Outfit: []string{"blouse", scene.PieceGenerated}}}, true, "-toon-flat-keep cloth,face,hair"},
+		{"model surface", gen.Character{Parts: modelSurface}, true, "-toon-flat 0"},
+		{"explicit share", gen.Character{Parts: modelSurface, Game: gen.CharacterGame{ToonFlat: &half}}, true, "-toon-flat 0.5"},
+	} {
+		p := &characterRun{c: &tc.c, projected: tc.projected}
+		if got, want := strings.Join(p.toonArgs("in.glb", "out.glb"), " "), strings.TrimSpace("mesh in.glb -o out.glb -toon "+tc.want); got != want {
+			t.Errorf("%s: toon step %q, want %q", tc.name, got, want)
+		}
 	}
 }
 

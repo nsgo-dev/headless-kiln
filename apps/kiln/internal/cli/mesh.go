@@ -190,6 +190,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		toonRing      float64
 		toonLines     float64
 		toonFlat      float64
+		toonFlatKeep  string
 		toonDebug     bool
 		asJSON        bool
 	)
@@ -237,6 +238,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&toonRing, "toon-ring", 0.6, "with -toon, the `strength` (0-1) of the angel ring painted into the hair's base colour: a band of sheen around the crown, broken by the strands")
 	fs.Float64Var(&toonLines, "toon-lines", 0, "with -toon, the `strength` (0-1) of ink painted into the clothes' base colour along folds and hems")
 	fs.Float64Var(&toonFlat, "toon-flat", 1, "with -toon, the `share` (0-1) by which the base colour moves to a delit cel albedo: the shading the generator painted in divided out within each colour region, so the toon bands are the only shading, while stripes, trims, a gem or painted eyes keep theirs; the plain area of each region takes one colour and hair loses its painted sheen")
+	fs.StringVar(&toonFlatKeep, "toon-flat-keep", "", "with -toon, the `parts`, of cloth, skin, face and hair, comma-separated, whose base colour -toon-flat leaves as painted, such as a texture projected from concept views whose highlights and gradients are the design's")
 	fs.BoolVar(&toonDebug, "toon-debug", false, "with -toon, paint each part a flat colour instead of its texture (face red, skin orange, hair green, cloth blue) to check the split")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -390,6 +392,15 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if err := checkToonFlags(fs, toon, format, toonFace, toonRing, toonLines, toonFlat, repair, subdivide, mirrorAxis, unwrapUV); err != nil {
 			return err
+		}
+		var flatKeep []string
+		if toonFlatKeep != "" {
+			for n := range strings.SplitSeq(toonFlatKeep, ",") {
+				if n = strings.TrimSpace(n); !scene.IsToonPart(n) {
+					return usagef("-toon-flat-keep takes cloth, skin, face and hair, got %q", n)
+				}
+				flatKeep = append(flatKeep, n)
+			}
 		}
 		decimating := decimate != 0 || targetTris != 0 || len(lodTargets) > 0
 		if freeSeams && !decimating {
@@ -759,7 +770,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return true, a.finish(asJSON, &doc, &doc.result)
 		}
 		if toon {
-			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), Debug: toonDebug})
+			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), FlatKeep: flatKeep, Debug: toonDebug})
 			if terr != nil {
 				if done, ferr := refuse(terr); done {
 					return ferr
