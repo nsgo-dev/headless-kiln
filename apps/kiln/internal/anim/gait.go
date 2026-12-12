@@ -238,6 +238,17 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	}
 	rep.LegLength = r6(S)
 
+	// Estimate the hanging skirt's lateral envelope from its fitted joints, in the same space as the shoulders.
+	skirtRadius := 0.0
+	if scene.HasOutfitSkirt(doc) {
+		for _, chain := range rigChains(rig) {
+			if chain.kind == "Skirt" {
+				for _, j := range chain.joints {
+					skirtRadius = max(skirtRadius, math.Abs(float64(rp.restG[j].Pos.X-rp.restG[hips].Pos.X)))
+				}
+			}
+		}
+	}
 	var arms []gaitArm
 	for _, side := range []string{"Left", "Right"} {
 		up, ok := idx[side+"UpperArm"]
@@ -257,6 +268,15 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		if aim >= 0 {
 			dir := rp.restG[aim].Pos.Sub(rp.restG[up].Pos)
 			tilt := 8 * math.Pi / 180
+			if hand, ok := idx[side+"Hand"]; ok && skirtRadius > 0 {
+				shoulder := rp.restG[up].Pos
+				reach := float64(rp.restG[hand].Pos.Sub(shoulder).Len())
+				// Allow for the hand, flounces and sway. Cap the correction at 30 degrees for small rigs.
+				gap := skirtRadius + .13*S - math.Abs(float64(shoulder.X-rp.restG[hips].Pos.X))
+				if reach > 1e-6 && gap > 0 {
+					tilt = max(tilt, math.Asin(min(.5, gap/reach)))
+				}
+			}
 			hang := math3d.Vec3{X: float32(a.side * math.Sin(tilt)), Y: float32(-math.Cos(tilt))}
 			// A T-pose arm, more than 55 degrees out from hanging, is first brought down to hang at the side; an A-pose arm keeps its rest angle, which suits the body it was modelled beside.
 			if dir.LenSq() > 1e-12 && float64(dir.Norm().Dot(hang)) < math.Cos(55*math.Pi/180) {

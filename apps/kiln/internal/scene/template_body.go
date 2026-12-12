@@ -41,11 +41,15 @@ type TemplateBodyOptions struct {
 	Fit func(cost func([]float64) float64, start, lo, hi, step []float64) []float64
 	// Outfit names the garment library's pieces (package garment) to build over the body in place of the model's clothing; PieceGenerated among them keeps the model's clothing no piece stands in for. Empty keeps the model's clothing as shells, as before.
 	Outfit []string
+	// SkirtChains fills missing secondary chains from the fitted skirt when requested by the rig command.
+	SkirtChains bool
 }
 
 // TemplateBodyReport says what AddTemplateBody built.
 type TemplateBodyReport struct {
-	// Joints counts the skin's joints, Added those the body added: UpperChest, the fingers and the toes.
+	// AddedChains are the fitted skirt chains appended to the rig report.
+	AddedChains []AutoRigChain `json:"-"`
+	// Joints counts the skin's joints, Added those the template body and outfit added.
 	Joints int `json:"joints"`
 	Added  int `json:"added"`
 	// Quads and Triangles count the body's faces once the covered ones are gone; QuadRatio is the share of them that are quads.
@@ -182,7 +186,14 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 		return rep, err
 	}
 	had := len(skin.Joints)
-	jointOf, added, err := addBodyJoints(skin, sk)
+	joints := sk.Joints
+	if o.SkirtChains && len(pieces) > 0 {
+		joints, rep.AddedChains, err = outfitSkirtJoints(skin, sk, pieces)
+		if err != nil {
+			return rep, err
+		}
+	}
+	jointOf, added, err := addBodyJoints(skin, joints)
 	if err != nil {
 		return rep, err
 	}
@@ -244,7 +255,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 }
 
 // addBodyJoints gives skin the skeleton's joints it lacks, at their rest places with the world rotation of their parents' rest, bound so the body lies at rest where it was built: UpperChest goes between the chest and the neck and shoulders, the fingers under the hands and the toes under the feet. It returns each skeleton joint's index in the skin and how many it added.
-func addBodyJoints(skin *scenemodel.Skin, sk *basebody.Skeleton) ([]uint16, int, error) {
+func addBodyJoints(skin *scenemodel.Skin, joints []basebody.Joint) ([]uint16, int, error) {
 	byName := map[string]int{}
 	for i, j := range skin.Joints {
 		if j != nil {
@@ -254,9 +265,9 @@ func addBodyJoints(skin *scenemodel.Skin, sk *basebody.Skeleton) ([]uint16, int,
 	for len(skin.InverseBind) < len(skin.Joints) {
 		skin.InverseBind = append(skin.InverseBind, math3d.Mat4Identity())
 	}
-	out := make([]uint16, len(sk.Joints))
+	out := make([]uint16, len(joints))
 	added := 0
-	for i, j := range sk.Joints {
+	for i, j := range joints {
 		if at, ok := byName[j.Name]; ok {
 			out[i] = uint16(at)
 			continue

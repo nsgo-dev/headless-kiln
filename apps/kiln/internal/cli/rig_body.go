@@ -10,8 +10,8 @@ import (
 const bodyFitEvals = 400
 
 // addRigBody builds the template body on the rig rep describes, fitted to the concept's front and back views when they are given, and dressed in the outfit's pieces.
-func addRigBody(sc *scene.Scene, rep scene.AutoRigReport, front, back string, outfit []string) (*scene.TemplateBodyReport, error) {
-	o := scene.TemplateBodyOptions{Landmarks: map[string][3]float64{}, Outfit: outfit}
+func addRigBody(sc *scene.Scene, rep scene.AutoRigReport, front, back string, outfit []string, skirtChains bool) (*scene.TemplateBodyReport, error) {
+	o := scene.TemplateBodyOptions{Landmarks: map[string][3]float64{}, Outfit: outfit, SkirtChains: skirtChains}
 	for _, l := range rep.Landmarks {
 		o.Landmarks[l.Name] = l.Pos
 	}
