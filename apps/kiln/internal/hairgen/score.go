@@ -18,7 +18,7 @@ func (h *Hair) silhouette(sp Spec, back bool) media.Mask {
 	project := func(p V3) (float64, float64, float64) {
 		x, y := sp.Frame.Pixel(p[0], p[1])
 		if back {
-			return bv.cx - (x-fv.cx)/s, bv.top + (y-fv.top)/s, -p[2]
+			return h.backCX - (x-fv.cx)/s, bv.top + (y-fv.top)/s, -p[2]
 		}
 		return x, y, p[2]
 	}

@@ -50,16 +50,18 @@ type Hair struct {
 	// Colliders keep the chains off the head, neck and shoulders.
 	Colliders []Collider
 	// Texture is the hair's colour by its UV: U across a clump, its outer face left of 0.5 and its under face right, V down it from the crown.
-	Texture         *image.RGBA
-	Base, Under     RGB
-	Gem, Pearl      RGB
-	Report          Report
-	shell           *shell
-	front, back     *view
-	wFront, wBack   *worldMask
-	frontS, frontCX float64
-	scalp           *cylMap
-	neckR, shoulder float64
+	Texture               *image.RGBA
+	Base, Under           RGB
+	Gem, Pearl            RGB
+	Report                Report
+	shell                 *shell
+	front, back           *view
+	wFront, wBack         *worldMask
+	frontS, frontCX       float64
+	scalp                 *cylMap
+	neckR, shoulder, chin float64
+	// backCX is the back view's column the front's centre maps to.
+	backCX float64
 }
 
 // Report is how well the hair matches the views.
@@ -103,8 +105,9 @@ func Build(sp Spec) (*Hair, error) {
 	// The back view is the front's figure seen from behind: its own pixels map to the front's by the figures' heights and centres, mirrored.
 	s := (fv.bottom - fv.top) / (bv.bottom - bv.top)
 	bandF := chinPx + 0.85*headPx
-	bv2f := func(x, y float64) (float64, float64) { return fv.cx - (x-bv.cx)*s, fv.top + (y-bv.top)*s }
-	f2bv := func(x, y float64) (float64, float64) { return bv.cx - (x-fv.cx)/s, bv.top + (y-fv.top)/s }
+	bcx := bv.cx
+	bv2f := func(x, y float64) (float64, float64) { return fv.cx - (x-bcx)*s, fv.top + (y-bv.top)*s }
+	f2bv := func(x, y float64) (float64, float64) { return bcx - (x-fv.cx)/s, bv.top + (y-fv.top)/s }
 	H := bv.bottom - bv.top
 	collar := bv.collarColor(bv.top+0.17*H, bv.top+0.26*H)
 	if err := fv.readHair(bandF, collar); err != nil {
@@ -115,6 +118,15 @@ func Build(sp Spec) (*Hair, error) {
 		return nil, fmt.Errorf("back view: %w", err)
 	}
 	_ = bv2f
+	// A silhouette is the same from in front and behind, mirrored: centre the back's hair on the front's, which the figures' own centres, with their arms and hems, need not.
+	if mf, okF := fv.hairMid(fv.top, chinPx); okF {
+		_, b0 := f2bv(0, fv.top)
+		_, b1 := f2bv(0, chinPx)
+		if mb, okB := bv.hairMid(b0, b1); okB {
+			bcx = mb - (fv.cx-mf)/s
+		}
+	}
+	h.backCX = bcx
 	// The views' hair on a world grid a millimetre a cell.
 	topX, topY := sp.Frame.World(fv.cx, fv.top)
 	_, botY := sp.Frame.World(fv.cx, bandF)
@@ -164,11 +176,13 @@ func Build(sp Spec) (*Hair, error) {
 		body.draw(t, 0.11*headM/0.2)
 	}
 	thick := 0.045 * headM
-	sh := buildShell(shellSpec{ax: ax, az: az, front: of, back: ob, frontFull: h.wFront, backFull: h.wBack, scalp: scalp, cl: body, thick: thick, yLo: botY, yHi: topY + 0.01, backVolume: 0.95, frontVolume: 0.55})
+	// The clumps stand about this far proud of the shell on average.
+	outset := 0.025 * headM
+	sh := buildShell(shellSpec{ax: ax, az: az, front: of, back: ob, frontFull: h.wFront, backFull: h.wBack, scalp: scalp, cl: body, thick: thick, yLo: botY, yHi: topY + 0.01, backVolume: 0.95, frontVolume: 0.55, outset: outset, chin: sp.Chin})
 	if sh.top < 0 {
 		return nil, errors.New("hairgen: the views' hair has no rows")
 	}
-	h.shell, h.scalp = sh, scalp
+	h.shell, h.scalp, h.chin = sh, scalp, sp.Chin
 	tips := findTips(sh, 0.018*headM)
 	h.Report.Tips = len(tips)
 	onScalp := func(p V3) bool {
@@ -231,24 +245,24 @@ func Build(sp Spec) (*Hair, error) {
 }
 
 // DebugProfile is the shell's lower edge, the height the hair hangs to, at each degree round the head from the front toward +X, for tuning.
-func (h *Hair) DebugProfile() []float64 {
-	out := make([]float64, len(h.shell.bottom))
-	copy(out, h.shell.bottom)
-	return out
-}
 
 // Hides reports whether p, a point of the model the hair replaces, lies where the hair now is: outside the scalp over the head, as the model's own hair and ears do, or behind the neck within the hair hanging there, above the shoulders.
 func (h *Hair) Hides(p V3) bool {
 	s := h.shell
 	th, y, r := s.polar(p)
-	if y > s.y(s.top)+0.02 || y < s.bottomAt(th)-0.01 {
+	if y > s.y(s.top)+0.02 || y < min(s.bottomAt(th), s.underAt(th))-0.01 {
 		return false
 	}
 	if v, ok := h.scalp.at(th, y); ok && v > 0 {
 		return r > v-0.002
 	}
-	if y < h.shoulder+0.03 || math.Cos(th) > -0.3 {
+	// Behind the neck the model's hair hangs down to the shoulders, within the hair there now.
+	if y >= h.shoulder+0.03 && math.Cos(th) < -0.3 && r > max(1.25*h.neckR, h.neckR+0.015) && r < s.rhoAt(th, y)+0.02 {
+		return true
+	}
+	// Round the rest of the neck under the chin, clear of the collar, the model's hair stands a little off the neck in front and out to the hair at the sides.
+	if y <= h.shoulder+0.06 || y >= h.chin+0.01 || r <= h.neckR+0.004 {
 		return false
 	}
-	return r > max(1.25*h.neckR, h.neckR+0.015) && r < s.rhoAt(th, y)+0.02
+	return r < h.neckR+0.02 || y > h.shoulder+0.08 && math.Cos(th) < 0.3 && r < s.rhoAt(th, y)+0.02
 }

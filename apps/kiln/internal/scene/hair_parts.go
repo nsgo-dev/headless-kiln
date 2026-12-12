@@ -1,7 +1,6 @@
 package scene
 
 import (
-	"os"
 	"errors"
 	"fmt"
 	"image"
@@ -121,12 +120,6 @@ func AddHairParts(b *scenemodel.Built, front, back image.Image, face *FacePartsR
 	for ci, ch := range hair.Chains {
 		if ch.Kind == hairgen.KindFringe || ch.Kind == hairgen.KindSide {
 			rep.FaceLocks = append(rep.FaceLocks, fmt.Sprintf("Hair%d", ci+1))
-		}
-	}
-	if os.Getenv("KILN_HAIR_DEBUG") != "" {
-		prof := hair.DebugProfile()
-		for i := 0; i < len(prof); i += 3 {
-			fmt.Fprintf(os.Stderr, "%d %.4f\n", i, prof[i])
 		}
 	}
 	// The model's own hair left in its other parts, its ears and what pokes through behind the neck go: the clumps hold that place now.
