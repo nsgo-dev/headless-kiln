@@ -38,6 +38,8 @@ type GaitOptions struct {
 	Stride, Cadence, StepHeight, Bounce, ArmSwing float64
 	// TravelSpeed targets metres per second before in-place removal. Zero preserves the authored stride.
 	TravelSpeed float64
+	// Ground returns the static terrain height at world X,Z for travelling walks and runs.
+	Ground func(x, z float64) (float64, bool)
 	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
 	InPlace bool
 	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
@@ -170,10 +172,13 @@ type gaitArm struct {
 	hang         math3d.Quat
 }
 
-// Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. The cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
+// Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.
 func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport, error) {
 	rep := GaitReport{Kind: o.Kind}
 	var none scene.GLBNodeAnimation
+	if o.Ground != nil && (o.InPlace || (o.Kind != GaitWalk && o.Kind != GaitRun)) {
+		return none, rep, errors.New("clip: terrain requires a travelling walk or run")
+	}
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip: fps must be positive")
 	}
@@ -339,14 +344,19 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 	times := frameTimes(total, o.FPS)
 	rep.Duration, rep.Frames = r6(total), len(times)
 
-	g := &gaitPose{rp: rp, p: p, idx: idx, hips: hips, legs: legs, arms: arms, inPlace: o.InPlace, S: S, act: act}
+	g := &gaitPose{rp: rp, p: p, idx: idx, hips: hips, legs: legs, arms: arms, inPlace: o.InPlace, ground: o.Ground, S: S, act: act}
 	// The hips sit low enough that every foot placement is in reach: the deepest any frame needs sets the drop for all, so the bounce keeps its shape.
+	maxDrop := math.Inf(1)
 	for _, t := range times {
-		local, feet := g.body(t, 0)
+		local, feet, err := g.body(t, 0)
+		if err != nil {
+			return none, rep, err
+		}
 		gl := rp.globals(local)
 		for i, l := range legs {
 			u := gl[l.upper].Pos
 			d := feet[i].ankle.Sub(u)
+			maxDrop = min(maxDrop, -float64(d.Y))
 			reach := l.length * p.reach
 			dh := math.Hypot(float64(d.X), float64(d.Z))
 			if dh >= reach {
@@ -361,11 +371,17 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 			}
 		}
 	}
+	if o.Ground != nil && g.drop >= maxDrop {
+		return none, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
+	}
 	rep.HipDrop = r6(g.drop + p.kneeBend)
 
 	clip := sampledClip{times: times}
 	for _, t := range times {
-		local, feet := g.body(t, g.drop)
+		local, feet, err := g.body(t, g.drop)
+		if err != nil {
+			return none, rep, err
+		}
 		g.solveLegs(local, feet)
 		gl := rp.globals(local)
 		for i, l := range legs {
@@ -416,6 +432,7 @@ type gaitPose struct {
 	legs    [2]gaitLeg
 	arms    []gaitArm
 	inPlace bool
+	ground  func(x, z float64) (float64, bool)
 	S       float64
 	// act is the attack or jump being posed, nil for a gait.
 	act *action
@@ -450,13 +467,14 @@ func ease(x float64) float64 { return (1 - math.Cos(math.Pi*x)) / 2 }
 func frac(x float64) float64 { return x - math.Floor(x) }
 
 // body returns the local transforms of the pose at t with the hips drop metres lower and the legs still at rest, and where each foot is.
-func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose) {
+func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error) {
 	if g.act != nil {
 		b, feet := g.act.pose(g, t, drop)
-		return g.apply(b), feet
+		return g.apply(b), feet, nil
 	}
 	p, S := g.p, g.S
 	var feet [2]footPose
+	var travelZ [2]float64
 	var b bodyPose
 	hips0 := g.rp.restG[g.hips].Pos
 	if p.idle {
@@ -486,14 +504,17 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose) {
 			k := math.Floor(u)
 			ph := u - k
 			plant := (k-l.phaseOffset)*p.stride + p.duty*p.stride/2
+			travelZ[i] = plant
+			if ph >= p.duty {
+				travelZ[i] += p.stride * smoothCycle((ph-p.duty)/(1-p.duty))
+			}
 			if p.foot != nil {
 				feet[i] = g.rollFoot(l, ph, plant, t)
 				continue
 			}
-			z, y := plant, 0.0
+			z, y := travelZ[i], 0.0
 			if ph >= p.duty {
 				s := (ph - p.duty) / (1 - p.duty)
-				z = plant + p.stride*smoothCycle(s)
 				y = p.stepH * (1 - math.Cos(2*math.Pi*s)) / 2
 			} else {
 				feet[i].down = true
@@ -515,6 +536,11 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose) {
 			travel = 0
 		}
 		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(p.lateral * side), Y: float32(p.bounce*mid - drop), Z: float32(travel)})
+		if g.ground != nil {
+			if err := g.followTerrain(t, &b, &feet, travelZ); err != nil {
+				return nil, feet, err
+			}
+		}
 		// The pelvis turns its left side forward as the left foot lands and rises on the side of the planted foot; the chest counters the turn.
 		yaw := -p.yaw * math.Cos(2*math.Pi*phi)
 		b.hipsRot = rotY(yaw).Mul(rotZ(p.roll * side))
@@ -531,7 +557,55 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose) {
 			return p.elbow + p.elbowSwing*max(0, fwd)
 		}
 	}
-	return g.apply(b), feet
+	return g.apply(b), feet, nil
+}
+
+// followTerrain tilts the entire rolling pose about a fixed point under the resting ankle. Moving the reference with the rolling ankle instead would slide the planted heel and toe.
+func (g *gaitPose) followTerrain(t float64, b *bodyPose, feet *[2]footPose, travelZ [2]float64) error {
+	height := func(x, z float64) (float64, error) {
+		y, ok := g.ground(x, z)
+		if !ok || math.IsNaN(y) || math.IsInf(y, 0) {
+			return 0, fmt.Errorf("clip: no ground at x=%.4g z=%.4g at %.4g s", x, z, t)
+		}
+		return y, nil
+	}
+	y, err := height(float64(b.hipsPos.X), float64(b.hipsPos.Z))
+	if err != nil {
+		return err
+	}
+	b.hipsPos.Y += float32(y)
+	for i, l := range g.legs {
+		x, z := float64(l.ankle.X), float64(l.ankle.Z)+travelZ[i]
+		back, front := max(0, l.heelZ()), max(0, l.toeZ())
+		heel, err := height(x, z-back)
+		if err != nil {
+			return err
+		}
+		toe, err := height(x, z+front)
+		if err != nil {
+			return err
+		}
+		center, err := height(x, z)
+		if err != nil {
+			return err
+		}
+		grade := 0.0
+		if back+front > 1e-6 {
+			grade = (toe - heel) / (back + front)
+		}
+		angle := math.Atan(grade)
+		pivot := math3d.Vec3{X: l.ankle.X, Y: l.soleY, Z: float32(z)}
+		at := pivot
+		at.Y = float32(max(center, heel+grade*back))
+		tilt := rotX(-angle)
+		f := &feet[i]
+		f.ankle = at.Add(tilt.RotateVec3(f.ankle.Sub(pivot)))
+		if f.down {
+			f.contact = at.Add(tilt.RotateVec3(f.contact.Sub(pivot)))
+		}
+		f.pitch += angle
+	}
+	return nil
 }
 
 // rollFoot places a rolling foot at phase ph of its step, planted with its ankle plant metres ahead of rest while flat. Down, it rolls about its heel, stands flat, then rolls about its toe; in the swing it travels from its toe-off pose to its heel-strike pose on the next plant, lifting by the step height early in the swing.

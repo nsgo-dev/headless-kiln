@@ -656,3 +656,59 @@ func TestClipJoin(t *testing.T) {
 		}
 	}
 }
+
+func TestClipTerrain(t *testing.T) {
+	dir := clipRig(t)
+	path := filepath.Join(dir, "slope.scene.yaml")
+	for _, tc := range []struct {
+		kind  string
+		slope float64
+		extra []string
+	}{
+		{"walk", 0.18, nil}, {"run", -0.14, []string{"-flat-feet"}},
+	} {
+		body := strings.Replace(animContactsScene, `"y": -0.05`, fmt.Sprintf("\"y\": 0.25\n        rotX: %g", -tc.slope), 1)
+		writeTestFile(t, path, strings.Replace(body, "[4, 0.1, 4]", "[4, 0.1, 12]", 1))
+		args := []string{tc.kind, "-cadence", "120", "-stride", "1", "-ground-scene", path, "-ground", "ground"}
+		r := clipRun(t, dir, append(args, tc.extra...)...)
+		if r.Gait.PlantError > 1e-5 {
+			t.Fatalf("%s: plant error %g", tc.kind, r.Gait.PlantError)
+		}
+		_, sc, c := playClip(t, dir, tc.kind, time.Second)
+		contacts := 0
+		for n := 1; n <= c.Frames; n++ {
+			c.Pose(c.Time(n))
+			low := math.Inf(1)
+			for _, m := range scene.WorldMeshes(sc) {
+				if m.Object == "hero" {
+					for _, v := range m.Verts {
+						low = min(low, (v[1]-.25)*math.Cos(tc.slope)-v[2]*math.Sin(tc.slope)-.05)
+					}
+				}
+			}
+			if low < -1e-3 {
+				t.Fatalf("%s frame %d: penetrated ramp by %g", tc.kind, n, -low)
+			}
+			if low < 1e-3 {
+				contacts++
+			}
+		}
+		c.Reset()
+		if contacts < c.Frames/2 {
+			t.Fatalf("%s: only %d planted frames", tc.kind, contacts)
+		}
+	}
+	rig := filepath.Join(dir, "rig.glb")
+	for _, args := range [][]string{{"-ground", "ground"}, {"-ground-scene", path}, {"-ground-scene", path, "-ground", "cam"}, {"-ground-scene", path, "-ground", "ground", "-in-place"}, {"-ground-scene", path, "-ground", "ground", "-cycles", "12"}} {
+		code, _, _ := runCapture(t, append(append([]string{"clip", "walk"}, args...), rig)...)
+		if code == ExitOK {
+			t.Errorf("accepted %v", args)
+		}
+	}
+	steep := strings.Replace(animContactsScene, `"y": -0.05`, "rotX: -1.3", 1)
+	writeTestFile(t, path, strings.Replace(steep, "[4, 0.1, 4]", "[4, 0.1, 40]", 1))
+	code, _, errOut := runCapture(t, "clip", "walk", "-stride", "1.2", "-ground-scene", path, "-ground", "ground", rig)
+	if code == ExitOK || !strings.Contains(errOut, "ankle above") {
+		t.Fatalf("steep ramp: exit %d: %s", code, errOut)
+	}
+}
