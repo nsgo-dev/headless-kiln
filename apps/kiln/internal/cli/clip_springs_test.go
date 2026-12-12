@@ -356,3 +356,107 @@ func TestClipSpringsOutdated(t *testing.T) {
 		t.Errorf("vrm on an old rig: exit %d, diagnostics %+v", code, vr.Diagnostics)
 	}
 }
+
+// TestSpringSetupExplicitColliders gives the hair chains the colliders and face locks parts.hair measured: they replace the ones fitted to the skin and kiln rig's face locks, and a still clip touches none of them.
+func TestSpringSetupExplicitColliders(t *testing.T) {
+	doc := loadDoc(t, clothedRig(t, t.TempDir()))
+	head := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "Head" })
+	if head < 0 {
+		t.Fatal("no Head")
+	}
+	setup, err := anim.SpringSetup(doc, nil, anim.SpringSetupOptions{
+		HairColliders: []anim.ExplicitCollider{{Bone: "Head", A: [3]float64{0, 1.5, 0}, B: [3]float64{0, 1.5, 0}, Radius: 0.05}},
+		FaceLocks:     []string{"Hair2"},
+	})
+	if err != nil || setup == nil {
+		t.Fatalf("setup: %v", err)
+	}
+	var sb struct {
+		Colliders []struct {
+			Node  int `json:"node"`
+			Shape struct {
+				Sphere  *struct{ Radius float32 } `json:"sphere"`
+				Capsule *struct{ Radius float32 } `json:"capsule"`
+			} `json:"shape"`
+		} `json:"colliders"`
+		ColliderGroups []struct {
+			Name      string `json:"name"`
+			Colliders []int  `json:"colliders"`
+		} `json:"colliderGroups"`
+		Springs []struct {
+			Name   string `json:"name"`
+			Joints []struct {
+				Stiffness float32 `json:"stiffness"`
+			} `json:"joints"`
+		} `json:"springs"`
+	}
+	if err := json.Unmarshal(setup, &sb); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range sb.ColliderGroups {
+		if g.Name != "Hair" {
+			continue
+		}
+		if len(g.Colliders) != 1 {
+			t.Fatalf("hair colliders = %v, want only the one given", g.Colliders)
+		}
+		c := sb.Colliders[g.Colliders[0]]
+		if c.Node != head || c.Shape.Sphere == nil || math.Abs(float64(c.Shape.Sphere.Radius)-0.05) > 1e-6 {
+			t.Errorf("hair collider = %+v, want the given sphere on the head", c)
+		}
+	}
+	stiff := map[string]float32{}
+	for _, s := range sb.Springs {
+		stiff[s.Name] = s.Joints[0].Stiffness
+	}
+	if !(stiff["Hair2"] > stiff["Hair3"]) || stiff["Hair3"] != stiff["Hair6"] {
+		t.Errorf("root stiffness = %v, want Hair2 alone locked stiffer", stiff)
+	}
+}
+
+// TestClipSpringsCountHits counts the keys a hair chain's vertices spend inside its colliders: kiln rig's own head sphere, as wide as the head skin's median reach, takes in the hair's roots at every key of a still clip, and a collider far off the body none.
+func TestClipSpringsCountHits(t *testing.T) {
+	rig := clothedRig(t, t.TempDir())
+	data, err := os.ReadFile(rig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	far := []anim.ExplicitCollider{{Bone: "Head", A: [3]float64{0, 10, 0}, B: [3]float64{0, 10, 0}, Radius: 0.01}}
+	for _, tc := range []struct {
+		colliders []anim.ExplicitCollider
+		hits      int
+	}{{nil, 31}, {far, 0}} {
+		withSetup := data
+		if tc.colliders != nil {
+			doc, err := gltf.Load(data, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			setup, err := anim.SpringSetup(doc, nil, anim.SpringSetupOptions{HairColliders: tc.colliders})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if withSetup, err = scene.SetGLBExtension(data, gltf.ExtVRMCSpringBone, setup); err != nil {
+				t.Fatal(err)
+			}
+		}
+		doc, err := gltf.Load(withSetup, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hips := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "Hips" })
+		q := doc.Nodes[hips].Rotation
+		an := scene.GLBNodeAnimation{Name: "still", Channels: []scene.GLBNodeChannel{{Node: hips, Path: "rotation"}}}
+		for k := range 31 {
+			an.Times = append(an.Times, float32(k)/30)
+			an.Channels[0].Values = append(an.Channels[0].Values, q.X, q.Y, q.Z, q.W)
+		}
+		_, rep, err := anim.BakeSprings(doc, an, anim.SpringOptions{Loop: true})
+		if err != nil || rep == nil {
+			t.Fatalf("bake: %v %+v", err, rep)
+		}
+		if rep.HairHits != tc.hits {
+			t.Errorf("colliders %+v: %d hair hits, want %d", tc.colliders, rep.HairHits, tc.hits)
+		}
+	}
+}
