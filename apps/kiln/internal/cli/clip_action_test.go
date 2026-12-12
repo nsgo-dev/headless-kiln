@@ -311,13 +311,13 @@ func TestClipEditEvents(t *testing.T) {
 	}
 }
 
-// TestClipM6Actions generates idle_alt, attack2, hit and cast on the skinned template's rig: each reports its length and events, holds both feet where they stand, passes check -anim-contacts, and its timing shows a key pose whose neighbouring spans' speed peaks differ by more than twice, an anticipation or a follow-through.
+// TestClipM6Actions generates idle_alt, attack1, attack2, hit and cast on the skinned template's rig: each reports its length and events and passes check -anim-contacts; the feet hold where they stand but for the attacks' front foot, which steps well ahead, stands still there and steps back to where it started, so a foot on the ground never slides; and its timing shows a key pose whose neighbouring spans' speed peaks differ by more than twice, an anticipation or a follow-through.
 func TestClipM6Actions(t *testing.T) {
 	dir := clipRig(t)
 	for _, c := range []struct {
-		op, event string
-		frames    int
-	}{{"idle_alt", "", 181}, {"attack2", "hit", 34}, {"hit", "", 24}, {"cast", "cast", 44}} {
+		op, event, step string
+		frames          int
+	}{{"idle_alt", "", "", 181}, {"attack1", "hit", "foot_l", 38}, {"attack2", "hit", "foot_r", 41}, {"hit", "", "", 27}, {"cast", "cast", "", 44}} {
 		g := clipRun(t, dir, c.op).Gait
 		if g.Frames != c.frames || g.PlantError > 1e-5 {
 			t.Errorf("%s report = %+v, want %d frames with the feet planted", c.op, g, c.frames)
@@ -328,14 +328,30 @@ func TestClipM6Actions(t *testing.T) {
 		cut, sc, cl := playClip(t, dir, c.op, time.Duration(g.Duration*float64(time.Second)))
 		cl.Pose(0)
 		feet := heroJoints(sc)
+		prev, reach := feet, float32(0)
 		for n := 1; n <= cl.Frames; n++ {
 			cl.Pose(cl.Time(n))
 			j := heroJoints(sc)
 			for _, foot := range []string{"foot_l", "foot_r"} {
-				if !j[foot].ApproxEqual(feet[foot], 1e-4) {
-					t.Errorf("%s frame %d: %s at %v, want it held at %v", c.op, n, foot, j[foot], feet[foot])
+				if foot != c.step {
+					if !j[foot].ApproxEqual(feet[foot], 1e-4) {
+						t.Errorf("%s frame %d: %s at %v, want it held at %v", c.op, n, foot, j[foot], feet[foot])
+					}
+					continue
+				}
+				reach = max(reach, j[foot].Z-feet[foot].Z)
+				grounded := func(v math3d.Vec3) bool { return math.Abs(float64(v.Y-feet[foot].Y)) < 1e-4 }
+				if grounded(j[foot]) && grounded(prev[foot]) && !j[foot].ApproxEqual(prev[foot], 1e-4) {
+					t.Errorf("%s frame %d: %s slides on the ground from %v to %v", c.op, n, foot, prev[foot], j[foot])
+				}
+				if n == cl.Frames && !j[foot].ApproxEqual(feet[foot], 1e-4) {
+					t.Errorf("%s: %s ends at %v, want it back at %v", c.op, foot, j[foot], feet[foot])
 				}
 			}
+			prev = j
+		}
+		if c.step != "" && reach < 0.15 {
+			t.Errorf("%s: %s steps %.3g m ahead, want over 0.15 m", c.op, c.step, reach)
 		}
 		if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
 			t.Errorf("%s: check -anim-contacts:\n%s", c.op, strings.Join(codes, "\n"))

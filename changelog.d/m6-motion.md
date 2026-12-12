@@ -1,6 +1,6 @@
 ### Added
 
-- Add `kiln clip idle_alt`, `attack1`, `attack2`, `hit` and `cast`, keyed with anticipation, overshoot and follow-through. (#PR by @houko)
+- Add `kiln clip idle_alt`, `attack1`, `attack2`, `hit` and `cast`, keyed with anticipation, a forward step on the strikes, overshoot and follow-through. (#PR by @houko)
 - Add hand poses, eye gaze and blinks, jaw and upper-chest breathing to every generated clip. (#PR by @houko)
 - Add spring chain penetration counts and a key-pose timing ratio to `kiln check -anim-contacts`. (#PR by @houko)
 
