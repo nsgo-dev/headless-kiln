@@ -74,7 +74,7 @@ func TestPathtraceCLI(t *testing.T) {
 		{"render", spinScene, "-seed", "3", "-o", filepath.Join(t.TempDir(), "a.png")},
 		{"render", spinScene, "-renderer", "pathtrace", "-msaa", "4", "-o", filepath.Join(t.TempDir(), "a.png")},
 		{"render", spinScene, "-renderer", "pathtrace", "-shading", "unlit", "-o", filepath.Join(t.TempDir(), "a.png")},
-		{"render", spinScene, "-renderer", "pathtrace", "-transparent", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-transparent", "-format", "exr", "-o", filepath.Join(t.TempDir(), "a.exr")},
 		{"render", spinScene, "-renderer", "pathtrace", "-format", "png16", "-o", filepath.Join(t.TempDir(), "a.png")},
 		{"render", spinScene, "-renderer", "pathtrace", "-spp", "0", "-o", filepath.Join(t.TempDir(), "a.png")},
 		{"render", spinScene, "-renderer", "pathtrace", "-bounces", "-1", "-o", filepath.Join(t.TempDir(), "a.png")},
@@ -121,6 +121,48 @@ func TestPathtraceCLI(t *testing.T) {
 	}
 	if man.Renderer != "pathtrace" || man.SPP != 2 || man.Seed != 3 {
 		t.Errorf("manifest pathtrace = %+v", man)
+	}
+}
+
+func TestPathtraceTransparent(t *testing.T) {
+	plain := filepath.Join(t.TempDir(), "plain.png")
+	args := []string{"render", "testdata/spin.scene.yaml", "-renderer", "pathtrace", "-size", "48x32", "-spp", "16", "-o", plain}
+	if code, _, stderr := runCapture(t, args...); code != ExitOK {
+		t.Fatal(stderr)
+	}
+	opaque := readPNG(t, plain)
+	var coverage []byte
+	for _, denoise := range []string{"-denoise=false", "-denoise=true"} {
+		out := filepath.Join(t.TempDir(), "alpha.png")
+		cmd := append(args[:len(args)-1:len(args)-1], out, "-transparent", denoise)
+		if code, _, stderr := runCapture(t, cmd...); code != ExitOK {
+			t.Fatal(stderr)
+		}
+		img := readPNG(t, out)
+		var mask []byte
+		var clear, edge, solid bool
+		for i := 0; i < len(img.Pix); i += 4 {
+			a := img.Pix[i+3]
+			mask = append(mask, a)
+			switch a {
+			case 0:
+				clear = true
+			case 255:
+				solid = true
+				if coverage == nil && !bytes.Equal(img.Pix[i:i+4], opaque.Pix[i:i+4]) {
+					t.Fatalf("solid color changed at %d", i/4)
+				}
+			default:
+				edge = true
+			}
+		}
+		if !clear || !edge || !solid {
+			t.Fatalf("clear=%t edge=%t solid=%t", clear, edge, solid)
+		}
+		if coverage != nil && !bytes.Equal(coverage, mask) {
+			t.Fatal("denoising changed coverage")
+		}
+		coverage = mask
 	}
 }
 

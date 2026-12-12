@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"math"
 	"os"
 	"path/filepath"
@@ -115,7 +116,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		wireColor:  render.DefaultWireframeColor,
 		ipd:        render.DefaultIPD,
 	}
-	fs.BoolVar(&o.transparent, "transparent", false, "write the background (sky and clear color) as alpha 0 in RGBA PNG; the sky still lights the scene through IBL")
+	fs.BoolVar(&o.transparent, "transparent", false, "write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL")
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
 	fs.StringVar(&o.bgImagePath, "bg-image", "", "composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate `file`; excludes -transparent and -bg-color")
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
@@ -215,7 +216,10 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 			}
 		}
 	case rendererPathtrace:
-		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "transparent", "bg-color", "bg-image", "panorama", "probes", "depth-range", "passes"} {
+		if o.transparent && o.format != render.FormatPNG {
+			return usagef("transparent path tracing requires -format png")
+		}
+		for _, name := range []string{"msaa", "ss", "fxaa", "shading", "fog-shadow-samples", "bg-color", "bg-image", "panorama", "probes", "depth-range", "passes"} {
 			if set[name] {
 				return usagef("-%s does not apply to -renderer pathtrace", name)
 			}
@@ -1225,12 +1229,27 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				DirectOnly: o.bounces == 0,
 				Seed:       o.seed,
 			}
-			ci, err := lightbake.RenderCamera(sc.Built, ptCam, ptOpts)
+			var ci *lightbake.CameraImage
+			var mask *image.Alpha
+			var err error
+			if o.transparent {
+				ci, mask, err = render.TraceTransparent(sc.Built, ptCam, ptOpts)
+			} else {
+				ci, err = lightbake.RenderCamera(sc.Built, ptCam, ptOpts)
+			}
 			if err != nil {
 				return nil, nil, nil, render.Stats{}, err
 			}
 			if o.denoise {
 				ci = render.DenoiseCameraImage(sc.Built, cam, c.size.W, c.size.H, o.region, ci)
+			}
+			if mask != nil {
+				img := ci.ToneMap(sc.Built.Environment.ToneMap)
+				if o.tonemap == render.ToneMapFalseColor {
+					img = render.FalseColorImage(render.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
+				}
+				draw.DrawMask(img, img.Bounds(), img, image.Point{}, mask, image.Point{}, draw.Src)
+				return img, nil, img, render.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, Elapsed: time.Since(t0)}, nil
 			}
 			if isLinear || o.tonemap == render.ToneMapFalseColor {
 				lin := render.LinearFromCameraImage(ci)
