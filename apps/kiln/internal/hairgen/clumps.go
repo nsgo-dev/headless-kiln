@@ -213,7 +213,7 @@ func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, open [2]bool, b
 		bottom := bottom
 		// Under the chin an outer edge facing the front follows the locks reaching round under the face, fanning out over a few centimetres so the lock sweeps forward rather than stepping.
 		if y < s.chin && open && math.Cos(end+dir*0.01) > math.Cos(end) {
-			end += dir * math.Pi / 3 * smoothstep(0, underFan, s.chin-y)
+			end += dir * math.Pi / 4 * smoothstep(0, underFan, s.chin-y)
 			notched := bottom
 			bottom = func(th float64) float64 { return min(notched(th), s.underAt(th)) }
 		}
@@ -288,7 +288,7 @@ func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, open [2]bool, b
 		root := smoothstep(0.04, 0.3, sArc/max(L, 1e-6))
 		bulge := st.bulge * taper * (0.15 + 0.85*root)
 		inner := st.inner * taper * root
-		curl := st.flick * math.Pow(1-toTip, 3)
+		curl := 0.5 * st.flick * math.Pow(1-toTip, 3)
 		// Over the crown the strand lies under the cap and rises out of it, so the locks part from a smooth crown.
 		emerge := smoothstep(crownArc, crownArc+crownFade, sArc)
 		if L < 2*(crownArc+crownFade) {
@@ -296,9 +296,18 @@ func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, open [2]bool, b
 		}
 		curl -= (1 - emerge) * (st.lift + st.bulge + capSink)
 		bulge *= emerge
-		wave := st.wave * math.Sin(2*math.Pi*sArc/0.07+phase) * smoothstep(0.15, 0.4, sArc/max(L, 1e-6))
+		// A lock hangs straight from the crown and waves only toward its end, in a long S rather than a ripple, its tip curling aside one way or the other.
+		fl := sArc / max(L, 1e-6)
+		wave := st.wave * math.Sin(2*math.Pi*sArc/0.13+phase) * smoothstep(0.35, 0.85, fl)
+		side := 1.0
+		if math.Sin(3.7*phase) < 0 {
+			side = -1
+		}
+		wave += side * 1.6 * st.flick * math.Pow(1-toTip, 2.5)
 		sway := wave / max(s.rhoAt(mth, y), 0.03)
-		l, r = l+sway, r+sway
+		// The lock narrows to a point at its tip.
+		nw := 0.1 + 0.9*smoothstep(0, 0.45, toTip)
+		l, r = mth+(l-mth)*nw+sway, mth+(r-mth)*nw+sway
 		v := sArc / vScale
 		ringStart[ri] = len(m.Pos)
 		for k := range outerCols {

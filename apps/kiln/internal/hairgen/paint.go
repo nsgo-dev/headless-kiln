@@ -19,7 +19,7 @@ func mixRGB(a, b RGB, t float64) RGB {
 	return RGB{lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)}
 }
 
-// paint reads the hair's flat colours off the views and paints the texture: the lit colour, the light at the roots, the deeper colour the ends turn, and the darker colour of the hair's underside, each a median over a band of the views' hair by lightness or height, so the shading painted into the views drops out; and over them a jagged band of light round the crown, the angel ring, as anime hair is painted, since NSGo Game's toon shading draws no highlight (https://github.com/nsgo-dev/nsgo-game/issues/3914).
+// paint reads the hair's flat colours off the views and paints the texture: the lit colour, the light at the roots, the deeper colour the ends turn, and the darker colour of the hair's underside, each a median over a band of the views' hair by lightness or height, so the shading painted into the views drops out; and over them a soft broken streak of light round the crown, the angel ring, as anime hair is painted, since NSGo Game's toon shading draws no highlight (https://github.com/nsgo-dev/nsgo-game/issues/3914).
 func (h *Hair) paint(sp Spec) {
 	var all []RGB
 	type rowed struct {
@@ -79,7 +79,7 @@ func (h *Hair) paint(sp Spec) {
 	if len(low) > 20 {
 		tipc = band(low, 0.25, 0.6)
 	}
-	ring := mixRGB(h.Base, RGB{1, 1, 1}, 0.55)
+	ring := mixRGB(h.Base, RGB{1, 1, 1}, 0.45)
 	img := image.NewRGBA(image.Rect(0, 0, texW, texH))
 	headM := 0.22
 	ringV := 0.5 * headM / vScale
@@ -95,12 +95,9 @@ func (h *Hair) paint(sp Spec) {
 				uu := u / 0.5
 				// Each strand's edges darken toward the under colour, the shadow between locks.
 				c = mixRGB(outer, under, 0.55*(1-smoothstep(0, 0.12, math.Min(uu, 1-uu))))
-				// The ring: a band across each strand, its lower edge cut in two teeth, fading toward the strand's edges.
-				zig := 0.03 * math.Abs(math.Mod(uu*2, 1)*2-1)
-				top, low := ringV-0.018, ringV+0.006+zig
-				if v > top-0.006 && v < low+0.004 {
-					a := smoothstep(top-0.006, top, v) * (1 - smoothstep(low, low+0.004, v))
-					c = mixRGB(c, ring, 0.8*a*math.Pow(math.Sin(math.Pi*uu), 0.35))
+				// The ring: a soft, narrow streak of light across each strand, off its middle, so it breaks from lock to lock as it follows the head round.
+				if a := math.Exp(-math.Pow((v-ringV)/0.012, 2)) * smoothstep(0.15, 0.3, uu) * (1 - smoothstep(0.45, 0.62, uu)); a > 0.01 {
+					c = mixRGB(c, ring, 0.6*a)
 				}
 			} else {
 				c = under
