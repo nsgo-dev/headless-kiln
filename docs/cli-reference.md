@@ -706,6 +706,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them |
 | `-uv-size texels` | `1024` | scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv |
+| `-vertex-ao strength` |  | bake ambient occlusion into linear COLOR\_0 on a palette atlas, with strength from 0 (off) to 1 |
 
 ## kiln assemble
 

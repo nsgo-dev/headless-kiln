@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,6 +77,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		fast         bool
 		unwrapUV     bool
 		paletteAtlas bool
+		vertexAO     float64
 		uvSize       int
 		center       bool
 		ground       bool
@@ -86,6 +89,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.Float64Var(&vertexAO, "vertex-ao", 0, "bake ambient occlusion into linear COLOR_0 on a palette atlas, with `strength` from 0 (off) to 1")
 	fs.BoolVar(&paletteAtlas, "palette-atlas", false, "pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them")
 	fs.IntVar(&uvSize, "uv-size", defaultUVSize, "scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv")
@@ -144,6 +148,12 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
+		if math.IsNaN(vertexAO) || vertexAO < 0 || vertexAO > 1 {
+			return usagef("-vertex-ao must be in [0,1]")
+		}
+		if vertexAO > 0 && !paletteAtlas {
+			return usagef("-vertex-ao needs -palette-atlas")
+		}
 		if paletteAtlas && format != "glb" {
 			return usagef("-palette-atlas needs .glb output")
 		}
@@ -193,7 +203,7 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 			scene.NameMaterials(sc.Built, sc.MaterialNames)
 			built := sc.Built
 			if paletteAtlas {
-				built, err = scene.PackCADPalette(sc.Built, parsed.Name)
+				built, err = scene.PackCADPalette(context.Background(), sc.Built, parsed.Name, float32(vertexAO))
 				if err != nil {
 					return usagef("-palette-atlas: %v", err)
 				}
