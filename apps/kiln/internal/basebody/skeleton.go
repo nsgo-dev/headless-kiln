@@ -78,10 +78,10 @@ type fingerShape struct {
 
 // fingerShapes are the index to the little finger's.
 var fingerShapes = [4]fingerShape{
-	{0.13, 0.03, 0.50, 0.056},
-	{0.043, 0.0, 0.55, 0.058},
-	{-0.045, -0.03, 0.52, 0.054},
-	{-0.128, -0.07, 0.42, 0.049},
+	{0.13, 0.02, 0.50, 0.061},
+	{0.043, 0.0, 0.55, 0.063},
+	{-0.045, -0.02, 0.52, 0.058},
+	{-0.128, -0.045, 0.42, 0.053},
 }
 
 // fingerSplit is each finger bone's share of its finger's length, and thumbSplit the thumb's, as shares of the hand's length.
@@ -232,9 +232,9 @@ func fingerJoints(wrist V3, hf HandFrame, f fingerShape) [3]V3 {
 	return [3]V3{pl[0], pl[1], pl[2]}
 }
 
-// thumbDir is the thumb's direction at its base: along the hand and toward the thumb, a little out of the palm.
+// thumbDir is the thumb's direction at its base: along the hand, toward the thumb's side and out of the palm, so a relaxed thumb lies in front of the index finger rather than apart from the hand.
 func thumbDir(hf HandFrame) V3 {
-	return norm(add(add(scale(hf.Along, 0.8), scale(hf.Thumb, 0.5)), scale(hf.Palm, 0.3)))
+	return norm(add(add(scale(hf.Along, 0.75), scale(hf.Thumb, 0.3)), scale(hf.Palm, 0.55)))
 }
 
 // thumbPolyline is the thumb's points from its metacarpal's base to its tip.
@@ -245,7 +245,8 @@ func thumbPolyline(wrist V3, hf HandFrame) [4]V3 {
 	out[0] = p
 	for i := range 3 {
 		if i > 0 {
-			d = norm(add(scale(d, math.Cos(0.15)), scale(hf.Along, math.Sin(0.15))))
+			// Each joint bends the thumb toward the fingers.
+			d = norm(add(scale(d, math.Cos(0.25)), scale(norm(sub(hf.Along, scale(hf.Thumb, 0.6))), math.Sin(0.25))))
 		}
 		p = add(p, scale(d, thumbSplit[i]*hf.Length))
 		out[i+1] = p

@@ -131,6 +131,9 @@ func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush
 		switch i {
 		case faceIdx:
 			rep.Removed += removeCoveredFace(m.parts[i], m.world[i], kit.Head, chin, boxes, true)
+			if HasTemplateBody(b) {
+				rep.Removed += removeUnderChin(m.parts[i], m.world[i], kit.Head, chin)
+			}
 		case hairIdx:
 			rep.Removed += removeStrayHair(m.parts[i], m.world[i], partColor(r, hairIdx), kit.Head.Spec.Origin, boxes[0])
 		default:
@@ -505,6 +508,31 @@ func removeCoveredFace(dp drawablePart, world [][3]float64, head *basebody.Head,
 		if gone {
 			removed++
 			continue
+		}
+		keep = append(keep, p.Mesh.Indices[t], p.Mesh.Indices[t+1], p.Mesh.Indices[t+2])
+	}
+	p.Mesh.Indices = keep
+	return removed
+}
+
+// underChinReach is how far out from the head template's surface, below the chin, the model's face is the jaw's underside.
+const underChinReach = 0.06
+
+// removeUnderChin drops the face's triangles below the chin and within underChinReach of the head template, and returns how many went: the generated jaw's underside and the top of its neck, which the template's chin leaves showing as slivers when a template body's neck stands there.
+func removeUnderChin(dp drawablePart, world [][3]float64, head *basebody.Head, chin float64) int {
+	p := &dp.d.Parts[dp.pi]
+	o := head.Spec.Origin
+	var keep []uint32
+	removed := 0
+	for t := 0; t+2 < len(p.Mesh.Indices); t += 3 {
+		a, b, c := world[p.Mesh.Indices[t]], world[p.Mesh.Indices[t+1]], world[p.Mesh.Indices[t+2]]
+		cen := scale3(add3(add3(a, b), c), 1.0/3)
+		d := sub3(cen, o)
+		if dist := norm3(d); dist > 0 && cen[1] < chin {
+			if s := head.Spec.Shape.Cast(o, scale3(d, 1/dist)); dist < norm3(sub3(s, o))+underChinReach {
+				removed++
+				continue
+			}
 		}
 		keep = append(keep, p.Mesh.Indices[t], p.Mesh.Indices[t+1], p.Mesh.Indices[t+2])
 	}

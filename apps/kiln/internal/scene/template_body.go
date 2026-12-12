@@ -149,7 +149,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	if err != nil {
 		return rep, err
 	}
-	replaced := replacedSkin(parts, newBodySurface(first, nil, nil, nil), fingerTriangles(first, tubes), views)
+	replaced, kept := replacedSkin(parts, newBodySurface(first, nil, nil, nil), triangleTubes(first, tubes), sleeveEnds(parts, sk), sk.Pos("Head")[1], views)
 	cover := coverSurface(parts, replaced)
 	keepInside(tubes, cover)
 	body, err := basebody.Build(tubes)
@@ -172,6 +172,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	// The body's surface whole, weighted, before the covered faces go: the clothing reads its weights.
 	surf := newBodySurface(body, infl, jointOf, covered)
 	rep.Reweighted = reweighClothing(parts, skin, surf, had)
+	recolourKept(parts, kept)
 	rep.Replaced = removeSkin(parts, replaced)
 	rep.Covered = 0
 	for _, c := range covered {
@@ -503,14 +504,134 @@ func top4Joints(w map[uint16]float64) ([4]uint16, math3d.Vec4) {
 // replacedNear is how close to the body a skin vertex of the model must lie to count toward its patch being replaced.
 const replacedNear = 0.03
 
+// Skin the replaced patches leave within neckSpill of the body's neck goes: slivers between the neck, the collar and the hair. The face's downward triangles and the hair's skin-coloured ones below the head joint within jawSpill of the neck go too: the generated jaw's underside, which a built face's chin leaves showing as slivers, and skin spilt onto the hair beside the neck.
+const (
+	neckSpill = 0.04
+	jawSpill  = 0.06
+	// warmSpill is how much redder than blue a hair texel must be to be skin the texture spilt onto the hair.
+	warmSpill = 0.12
+)
+
+// underJaw marks the face part's downward-facing triangles, or the hair part's warm ones, below head and within jawSpill of the body's neck, nearest giving a point's distance to the body and the tube it is nearest; nil when there are none.
+func underJaw(mp mvPart, nearest func([3]float64) (float64, string), head float64) []bool {
+	var out []bool
+	found := false
+	forTris(mp, func(a, b, c int) {
+		p := scale3(add3(add3(mp.world[a], mp.world[b]), mp.world[c]), 1.0/3)
+		hit := false
+		// Of the face, the underside alone, a triangle facing down; of the hair, what the texture coloured warm as skin.
+		n := cross3(sub3(mp.world[b], mp.world[a]), sub3(mp.world[c], mp.world[a]))
+		l := vec3Len(n)
+		pick := l > 0 && n[1]/l < -0.3
+		if mp.kind == "hair" {
+			col, ok := texelAt(mp, a, b, c)
+			pick = ok && col[0]-col[2] > warmSpill
+		}
+		if p[1] < head && pick {
+			d, tn := nearest(p)
+			hit = tn == basebody.TubeNeck && d < jawSpill
+		}
+		found = found || hit
+		out = append(out, hit)
+	})
+	if !found {
+		return nil
+	}
+	return out
+}
+
+// sleeveReach is how far from an arm's bones the clothing counts as its sleeve, and sleeveBin the steps along the arm its extent is read in.
+const (
+	sleeveReach = 0.05
+	sleeveBin   = 0.01
+)
+
+// sleeveEnd is how far down one arm, from the shoulder along its bones, its sleeve reaches unbroken.
+type sleeveEnd struct {
+	bones [3][3]float64
+	end   float64
+}
+
+// along is p's distance down the arm's bones to its nearest point on them, and its distance from that point.
+func (e sleeveEnd) along(p [3]float64) (float64, float64) {
+	best, at, s := math.Inf(1), 0.0, 0.0
+	for k := range 2 {
+		a, b := e.bones[k], e.bones[k+1]
+		ab := sub3(b, a)
+		l := vec3Len(ab)
+		if l < 1e-9 {
+			continue
+		}
+		t := math.Max(0, math.Min(l, dot3(sub3(p, a), ab)/l))
+		if d := vec3Len(sub3(p, add3(a, scale3(ab, t/l)))); d < best {
+			best, at = d, s+t
+		}
+		s += l
+	}
+	return at, best
+}
+
+// covers reports whether a triangle lies within the sleeve: all its corners above its end and within sleeveReach of the arm's bones. Skin the generated texture painted on a sleeve's cuff stays there, as clothing, rather than leaving the cuff torn along the colours' edge.
+func (e sleeveEnd) covers(ps ...[3]float64) bool {
+	if e.end <= 0 {
+		return false
+	}
+	for _, p := range ps {
+		if s, d := e.along(p); s >= e.end || d > sleeveReach {
+			return false
+		}
+	}
+	return true
+}
+
+// sleeveEnds reads each arm's sleeve off the clothing: the run of sleeveBin steps down the arm from the shoulder in which some clothing lies within sleeveReach of its bones, so a bracelet further down is not taken for it.
+func sleeveEnds(parts []mvPart, sk *basebody.Skeleton) [2]sleeveEnd {
+	var out [2]sleeveEnd
+	for k, side := range []string{"Left", "Right"} {
+		e := sleeveEnd{bones: [3][3]float64{sk.Pos(side + "UpperArm"), sk.Pos(side + "LowerArm"), sk.Pos(side + "Hand")}}
+		bins := map[int]bool{}
+		for _, mp := range parts {
+			if mp.kind != "cloth" {
+				continue
+			}
+			for _, p := range mp.world {
+				if s, d := e.along(p); d <= sleeveReach && s > 0 {
+					bins[int(s/sleeveBin)] = true
+				}
+			}
+		}
+		n := 0
+		for bins[n] {
+			n++
+		}
+		e.end = float64(n) * sleeveBin
+		out[k] = e
+	}
+	return out
+}
+
 // replacedSkin marks, by part and triangle, the model's skin the body stands in for: each connected patch of skin triangles, welded by position, most of whose vertices lie within replacedNear of the body and, when the concept's views are given, on the skin either view shows. A patch goes whole, so a generated limb wider than the body's leaves nothing outside it; what stays is skin colour the generated texture spilt onto the hair, a boot or a brooch.
 //
-// A small piece of the clothing the body's fingers are nearest to all over, within fingerStray, goes too: it is a generated hand's tip the texture coloured as cloth, which would stick out past the body's fingers.
-func replacedSkin(parts []mvPart, surf *bodySurface, finger []bool, views []*conceptView) [][]bool {
-	out := make([][]bool, len(parts))
+// A small piece of the clothing the body's fingers are nearest to all over, within fingerStray, goes too: it is a generated hand's tip the texture coloured as cloth, which would stick out past the body's fingers. tube names the tube of each of the body's surface triangles. kept marks, likewise, the triangles of replaced patches that stay as clothing.
+func replacedSkin(parts []mvPart, surf *bodySurface, tube []string, sleeves [2]sleeveEnd, head float64, views []*conceptView) (out, kept [][]bool) {
+	out, kept = make([][]bool, len(parts)), make([][]bool, len(parts))
+	// nearest is the distance from p to the body and the tube it is nearest.
+	nearest := func(p [3]float64) (float64, string) {
+		ti, _ := surf.bvh.closest(p, nil)
+		if ti < 0 {
+			return math.Inf(1), ""
+		}
+		t := surf.bvh.tris[ti]
+		q, _, _ := closestPointOnTri(p, t[0], t[1], t[2])
+		return vec3Len(sub3(p, q)), tube[ti]
+	}
 	for pi, mp := range parts {
 		if mp.kind == "cloth" {
-			out[pi] = strayFingerTips(mp, surf, finger)
+			out[pi] = strayFingerTips(mp, surf, func(ti int) bool { return isFingerTube(tube[ti]) })
+			continue
+		}
+		if mp.kind == "face" || mp.kind == "hair" {
+			out[pi] = underJaw(mp, nearest, head)
 			continue
 		}
 		if mp.kind != "skin" {
@@ -541,10 +662,20 @@ func replacedSkin(parts []mvPart, surf *bodySurface, finger []bool, views []*con
 		forTris(mp, func(a, b, c int) {
 			r := uf.find(weld[a])
 			hit := 2*near[r] > total[r] && (views == nil || 2*shown[r] > total[r])
+			keep := false
+			c3 := scale3(add3(add3(mp.world[a], mp.world[b]), mp.world[c]), 1.0/3)
+			d, tn := nearest(c3)
+			switch {
+			case hit && (sleeves[0].covers(mp.world[a], mp.world[b], mp.world[c]) || sleeves[1].covers(mp.world[a], mp.world[b], mp.world[c])):
+				hit, keep = false, true
+			case !hit && tn == basebody.TubeNeck && d < neckSpill:
+				hit = true
+			}
 			out[pi] = append(out[pi], hit)
+			kept[pi] = append(kept[pi], keep)
 		})
 	}
-	return out
+	return out, kept
 }
 
 // fingerStray is how far past the body's fingers a piece of clothing may reach and still be a generated hand's tip; fingerStrayVerts is the most vertices such a piece has.
@@ -554,7 +685,7 @@ const (
 )
 
 // strayFingerTips marks the cloth part's triangles in welded pieces of at most fingerStrayVerts vertices whose every vertex lies within fingerStray of the body and nearest one of its fingers, finger marking the body's surface triangles that are, or nil when none is.
-func strayFingerTips(mp mvPart, surf *bodySurface, finger []bool) []bool {
+func strayFingerTips(mp mvPart, surf *bodySurface, finger func(int) bool) []bool {
 	weld := weldPoints(mp.world)
 	uf := newIntUnionFind(len(mp.world))
 	forTris(mp, func(a, b, c int) {
@@ -569,7 +700,7 @@ func strayFingerTips(mp mvPart, surf *bodySurface, finger []bool) []bool {
 			continue
 		}
 		ti, _ := surf.bvh.closest(p, nil)
-		if ti < 0 || !finger[ti] {
+		if ti < 0 || !finger(int(ti)) {
 			off[r] = true
 			continue
 		}
@@ -591,15 +722,60 @@ func strayFingerTips(mp mvPart, surf *bodySurface, finger []bool) []bool {
 	return out
 }
 
-// fingerTriangles marks the body's surface triangles, in Triangles' order, on a finger's or thumb's tube.
-func fingerTriangles(body *basebody.Body, tubes []basebody.Tube) []bool {
-	var out []bool
+// triangleTubes names the tube of each of the body's surface triangles, in Triangles' order.
+func triangleTubes(body *basebody.Body, tubes []basebody.Tube) []string {
+	var out []string
 	for _, ti := range body.QuadTube {
-		n := tubes[ti].Name
-		f := !strings.HasPrefix(n, "arm") && !strings.HasPrefix(n, "leg") && !strings.HasPrefix(n, "foot") && n != basebody.TubeTorso && n != basebody.TubeNeck
-		out = append(out, f, f)
+		out = append(out, tubes[ti].Name, tubes[ti].Name)
 	}
 	return out
+}
+
+// isFingerTube reports whether a tube is a finger's or thumb's.
+func isFingerTube(n string) bool {
+	return !strings.HasPrefix(n, "arm") && !strings.HasPrefix(n, "leg") && !strings.HasPrefix(n, "foot") && n != basebody.TubeTorso && n != basebody.TubeNeck
+}
+
+// recolourKept gives the skin triangles kept marks, by part and triangle, the colour of the clothing nearest them: each of their vertices takes the texture coordinate of the nearest point of the clothing, whose texture the toon parts share.
+func recolourKept(parts []mvPart, kept [][]bool) {
+	type ref struct{ pi, a, b, c int }
+	var tris [][3][3]float64
+	var refs []ref
+	for pi, mp := range parts {
+		if mp.kind != "cloth" || len(mp.d.Parts[mp.pi].Mesh.UVs) != len(mp.world) {
+			continue
+		}
+		forTris(mp, func(a, b, c int) {
+			tris = append(tris, [3][3]float64{mp.world[a], mp.world[b], mp.world[c]})
+			refs = append(refs, ref{pi, a, b, c})
+		})
+	}
+	if len(tris) == 0 {
+		return
+	}
+	bvh := newSurfaceBVH(tris)
+	for pi, mp := range parts {
+		m := &mp.d.Parts[mp.pi].Mesh
+		if kept[pi] == nil || len(m.UVs) != len(mp.world) {
+			continue
+		}
+		t := 0
+		forTris(mp, func(a, b, c int) {
+			if kept[pi][t] {
+				for _, v := range [3]int{a, b, c} {
+					ti, _ := bvh.closest(mp.world[v], nil)
+					if ti < 0 {
+						continue
+					}
+					tr, r := bvh.tris[ti], refs[ti]
+					_, u, w := closestPointOnTri(mp.world[v], tr[0], tr[1], tr[2])
+					uv := parts[r.pi].d.Parts[parts[r.pi].pi].Mesh.UVs
+					m.UVs[v] = math3d.Vec2{X: uv[r.a].X*float32(1-u-w) + uv[r.b].X*float32(u) + uv[r.c].X*float32(w), Y: uv[r.a].Y*float32(1-u-w) + uv[r.b].Y*float32(u) + uv[r.c].Y*float32(w)}
+				}
+			}
+			t++
+		})
+	}
 }
 
 // removeSkin drops the triangles replaced marks, by part and triangle, and returns how many went.
@@ -748,14 +924,10 @@ func skinColour(parts []mvPart) [3]float64 {
 		if tex == nil || tex.Image == nil || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
 			continue
 		}
-		bnd := tex.Image.Bounds()
 		forTris(mp, func(a, b, c int) {
-			u := (p.Mesh.UVs[a].X + p.Mesh.UVs[b].X + p.Mesh.UVs[c].X) / 3
-			v := (p.Mesh.UVs[a].Y + p.Mesh.UVs[b].Y + p.Mesh.UVs[c].Y) / 3
-			x := bnd.Min.X + int(math.Floor(float64(u-float32(math.Floor(float64(u))))*float64(bnd.Dx())))
-			y := bnd.Min.Y + int(math.Floor(float64(v-float32(math.Floor(float64(v))))*float64(bnd.Dy())))
-			r, g, bb, _ := tex.Image.At(x, y).RGBA()
-			cs = append(cs, [3]float64{float64(r) / 65535, float64(g) / 65535, float64(bb) / 65535})
+			if col, ok := texelAt(mp, a, b, c); ok {
+				cs = append(cs, col)
+			}
 		})
 	}
 	if len(cs) < 8 {
@@ -771,6 +943,22 @@ func skinColour(parts []mvPart) [3]float64 {
 		out[k] = ch[len(ch)/2]
 	}
 	return out
+}
+
+// texelAt is the part's base colour texel, sRGB in 0..1, at the centre of the triangle a, b, c, false when it has no texture to read.
+func texelAt(mp mvPart, a, b, c int) ([3]float64, bool) {
+	p := &mp.d.Parts[mp.pi]
+	tex := p.Material.BaseColorTexture
+	if tex == nil || tex.Image == nil || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+		return [3]float64{}, false
+	}
+	bnd := tex.Image.Bounds()
+	u := (p.Mesh.UVs[a].X + p.Mesh.UVs[b].X + p.Mesh.UVs[c].X) / 3
+	v := (p.Mesh.UVs[a].Y + p.Mesh.UVs[b].Y + p.Mesh.UVs[c].Y) / 3
+	x := bnd.Min.X + int(math.Floor(float64(u-float32(math.Floor(float64(u))))*float64(bnd.Dx())))
+	y := bnd.Min.Y + int(math.Floor(float64(v-float32(math.Floor(float64(v))))*float64(bnd.Dy())))
+	r, g, bb, _ := tex.Image.At(x, y).RGBA()
+	return [3]float64{float64(r) / 65535, float64(g) / 65535, float64(bb) / 65535}, true
 }
 
 func hexRGB(c [3]float64) string {

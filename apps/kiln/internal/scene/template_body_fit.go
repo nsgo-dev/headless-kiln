@@ -11,6 +11,9 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
 
+// handPerHead is the shortest hand, wrist to fingertip, of the head's height above the neck joint: about 0.8 of the face's height in the anime style the template draws.
+const handPerHead = 0.35
+
 // BodyFitReport is how the template body's visible skin matches the concept's: in each view, below the head joint, the skin the model shows against the skin the concept shows, at the concept's own resolution once registered on the model's whole silhouette.
 type BodyFitReport struct {
 	IoUFront float64 `json:"iouFront"`
@@ -23,7 +26,7 @@ type BodyFitReport struct {
 	Rings    int `json:"rings"`
 	// Silhouette is how the whole model's and the concept's silhouettes overlap in each view once registered.
 	Silhouette [2]float64 `json:"silhouette"`
-	// Params are the search's widths of the arms, legs and neck and the hands' size, as shares of what the concept measured, and the hands' turn in radians.
+	// Params are the search's widths of the arms, legs and neck and the hands' size, as shares of what the concept measured, the hands' turn in radians and the wrists' bend toward the body in radians.
 	Params []float64 `json:"params"`
 	// Evals counts the search's evaluations.
 	Evals int `json:"evals"`
@@ -487,7 +490,8 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 		views = append(views, &conceptView{img: img, w: b.Dx(), h: b.Dy(), fr: fr, fg: fg, skin: skin})
 	}
 	top := lm["head"][1]
-	// The hands' length: from the wrist along the forearm's line to the end of the skin, in either view.
+	// The hands' length: from the wrist along the forearm's line to the end of the skin, in either view, and no shorter than handPerHead of the head's height, as long as the face is high: a hanging hand's fingers curl off the forearm's line, and the skin read along it stops short.
+	least := handPerHead * (lm["headTop"][1] - lm["neck"][1])
 	for k, s := range []string{"L", "R"} {
 		w, e := lm["wrist."+s], lm["elbow."+s]
 		dir := unit3(sub3(w, e))
@@ -507,9 +511,7 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 			best = max(best, t)
 		}
 		_ = k
-		if best > 0.04 {
-			lm["handTip."+s] = add3(w, scale3(dir, best))
-		}
+		lm["handTip."+s] = add3(w, scale3(dir, max(best, least)))
 	}
 	// The rings' measures, by tube and station, on the skeleton the hands' length gives.
 	sk, err = basebody.NewSkeleton(lm)
@@ -582,9 +584,13 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 		for k, v := range lm {
 			l2[k] = v
 		}
-		for _, s := range []string{"L", "R"} {
+		for k, s := range []string{"L", "R"} {
 			w := l2["wrist."+s]
-			l2["handTip."+s] = add3(w, scale3(sub3(l2["handTip."+s], w), x[3]))
+			d := scale3(sub3(l2["handTip."+s], w), x[3])
+			// The wrist bends the hand toward the body by x[5], about the axis out of the front.
+			a := x[5] * [2]float64{-1, 1}[k]
+			d = [3]float64{d[0]*math.Cos(a) - d[1]*math.Sin(a), d[0]*math.Sin(a) + d[1]*math.Cos(a), d[2]}
+			l2["handTip."+s] = add3(w, d)
 		}
 		sk, err := basebody.NewSkeletonWith(l2, basebody.SkeletonOptions{HandTurn: x[4]})
 		if err != nil {
@@ -660,14 +666,14 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 		}
 		return 2 - ious[0] - ious[1], ious
 	}
-	start := []float64{1, 1, 1, 1, basebody.HandTurn}
-	_, s0 := score([]float64{1, 1, 1, 1, basebody.HandTurn})
+	start := []float64{1, 1, 1, 1, basebody.HandTurn, 0}
+	_, s0 := score(start)
 	rep.StartFront, rep.StartBack = round4Topo(s0[0]), round4Topo(s0[1])
 	x := start
 	if o.Fit != nil {
-		lo := []float64{0.8, 0.8, 0.8, 0.75, 0}
-		hi := []float64{1.2, 1.2, 1.3, 1.5, 1.4}
-		step := []float64{0.08, 0.08, 0.1, 0.1, 0.3}
+		lo := []float64{0.8, 0.8, 0.8, 0.9, 0, -0.3}
+		hi := []float64{1.2, 1.2, 1.3, 1.15, 1.4, 0.8}
+		step := []float64{0.08, 0.08, 0.1, 0.05, 0.3, 0.15}
 		x = o.Fit(func(v []float64) float64 {
 			rep.Evals++
 			c, _ := score(v)
