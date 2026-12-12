@@ -8,8 +8,8 @@ import (
 // capCols is how many columns the cap has round the head.
 const capCols = 180
 
-// buildCap lays the darker layer under the clumps: the shell sunk under their inner faces, from the crown down to the line joining the valleys between tips, never lower than the hair hangs, so it shows only in the gaps between clumps.
-func buildCap(s *shell, tips []tip, thick, inner float64) Mesh {
+// buildCap lays the darker layer under the clumps: the shell sunk under their inner faces, from the crown down to the line joining the valleys between tips, never lower than the hair hangs, so it shows only in the gaps between clumps. Over the forehead it ends a little under hairline instead, when that is set, covering the head template's painted hair there and leaving the forehead to the fringe's strands. It returns the cap's lowest height at each of its columns too.
+func buildCap(s *shell, scalp *cylMap, tips []tip, thick, inner, hairline float64) (Mesh, []float64) {
 	var m Mesh
 	valley := func(th float64) float64 {
 		for _, t := range tips {
@@ -27,9 +27,18 @@ func buildCap(s *shell, tips []tip, thick, inner float64) Mesh {
 	_ = inner
 	sink := capSink
 	start := make([]int, capCols)
+	bottoms := make([]float64, capCols)
 	for i := range capCols {
 		th := (float64(i) + 0.5) / capCols * 2 * math.Pi
 		yb := max(s.bottomAt(th), valley(th)-0.25*thick)
+		if hairline != 0 {
+			hl := hairline - capMargin
+			yb = lerp(yb, hl, smoothstep(0.45, 0.8, math.Cos(th)))
+			if math.Cos(th) > 0 {
+				yb = min(yb, hl)
+			}
+		}
+		bottoms[i] = yb
 		start[i] = len(m.Pos)
 		arc := 0.0
 		var prev V3
@@ -37,6 +46,11 @@ func buildCap(s *shell, tips []tip, thick, inner float64) Mesh {
 			f := float64(r) / rows
 			y := lerp(yTop, yb, f)
 			p := s.point(th, y, max(s.rhoAt(th, y)-sink, 0.001))
+			if hairline != 0 {
+				if v, ok := scalp.at(th, y); ok {
+					p = s.point(th, y, max(s.rhoAt(th, y)-sink, v+0.002))
+				}
+			}
 			if r > 0 {
 				arc += length(sub(p, prev))
 			}
@@ -59,7 +73,7 @@ func buildCap(s *shell, tips []tip, thick, inner float64) Mesh {
 		}
 	}
 	m.smoothNormals(func(v int) V3 { return V3{0, 1, 0} })
-	return m
+	return m, bottoms
 }
 
 // buildAhoge sweeps the ahoge: the thin part of the front view's hair over the crown that the shell left out, a flat lens following its middle from where it leaves the head, as wide as the view shows it; false when the view has none.
