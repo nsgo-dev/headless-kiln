@@ -30,8 +30,8 @@ var clipCommand = &command{
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
-	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
+	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground"},
+	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place", "ground-scene", "ground"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
 	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
 	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
@@ -71,6 +71,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, src, mapFile, trim string
 		graphFile, state              string
+		groundScene, ground           string
 		springs, springLoop           string
 		sets                          graphSettings
 		fps, cycles                   int
@@ -87,6 +88,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: static terrain scene `file` in rig coordinates, with -ground")
+	fs.StringVar(&ground, "ground", "", "walk, run: visible support mesh `id` in -ground-scene, incompatible with -in-place")
 	fs.Float64Var(&g.TravelSpeed, "travel-speed", 0, "walk, run: target ground speed in `m/s` before in-place removal, instead of -stride; optionally set -cadence")
 	fs.Float64Var(&g.Stride, "stride", 0, "walk, run: `metres` one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running)")
 	fs.Float64Var(&g.Cadence, "cadence", 0, "walk, run: `steps` per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length)")
@@ -161,6 +164,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if fps < 1 || fps > 240 {
 			return usagef("-fps must be 1 to 240, got %d", fps)
+		}
+		if (groundScene == "") != (ground == "") || (ground != "" && g.InPlace) {
+			return usagef("-ground-scene and -ground must be used together without -in-place")
 		}
 		gen := op == anim.GaitWalk || op == anim.GaitRun || op == anim.GaitIdle || op == anim.GaitAttack || op == anim.GaitJump
 		graph := op == clipGraph
@@ -299,6 +305,28 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		case gen:
 			g.Kind, g.Map, g.FPS, g.Cycles = op, bm, fps, cycles
+			if ground != "" {
+				sc, ds, err := scene.Load(groundScene, scene.LoadOptions{})
+				doc.Diagnostics = append(doc.Diagnostics, ds...)
+				if err != nil {
+					return fail(err)
+				}
+				if diag.HasErrors(ds) {
+					return a.finish(asJSON, &doc, &doc.result)
+				}
+				for _, m := range scene.WorldMeshes(sc) {
+					if m.Object == ground {
+						surface := newAnimFrameMesh(m).mesh()
+						if !surface.Empty() {
+							g.Ground = surface.HeightAt
+						}
+						break
+					}
+				}
+				if g.Ground == nil {
+					return fail(fmt.Errorf("-ground %q must name a visible object with triangles", ground))
+				}
+			}
 			var rep anim.GaitReport
 			an, rep, err = anim.Gait(model, g)
 			if err != nil {
@@ -348,7 +376,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if springLoop == "auto" {
 				switch op {
 				case anim.GaitWalk, anim.GaitRun, anim.GaitIdle, anim.EditLoop:
-					loop = true
+					loop = g.Ground == nil
 				case anim.GaitAttack, anim.GaitJump:
 				default:
 					loop = anim.ClipLoops(model, an)

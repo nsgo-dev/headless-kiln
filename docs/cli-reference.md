@@ -813,6 +813,8 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|spri
 | `-foot-roll degrees` |  | walk, run: degrees the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running) |
 | `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |
 | `-graph file` |  | graph: the NSGo Game animation graph file (\*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it |
+| `-ground id` |  | walk, run: visible support mesh id in -ground-scene, incompatible with -in-place |
+| `-ground-scene file` |  | walk, run: static terrain scene file in rig coordinates, with -ground |
 | `-height metres` |  | jump: metres the hips rise above where they leave the ground (default 0.35 leg lengths), setting the time in the air |
 | `-in-place` |  | walk, run: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump: jump straight up |
 | `-intensity factor` | `1` | attack, jump: factor scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths |
