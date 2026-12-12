@@ -92,9 +92,11 @@ func (s *tierShape) radius(a, y float64) float64 {
 	if o := s.outside; o != nil && o.covers(a, y) {
 		r = math.Min(r, o.base(a, y)-o.amp(a, y)-tierGap)
 	}
+	// The sheer keeps clear of what it covers, but less at the waist, where it must stay inside the sash.
+	gap := 0.003 + (tierGap+0.003)*smoothstep(0, 0.15, clamp(s.depth(a, y), 0, 1))
 	for _, o := range s.opaque {
 		if o.covers(a, y) {
-			r = math.Max(r, o.base(a, y)+o.amp(a, y)+tierGap+0.002)
+			r = math.Max(r, o.base(a, y)+o.amp(a, y)+o.frill(a, y)+gap)
 		}
 	}
 	return r
@@ -102,7 +104,7 @@ func (s *tierShape) radius(a, y float64) float64 {
 
 // skirt is the skirt's tiers: the opaque ones from the outermost in, each lower one starting under the hem of the one outside it, and the sheer overskirt over them all, every vertex hung from the skirt's chains by how far down the skirt it lies.
 func (f *fitter) skirt() []Part {
-	top := f.m.SashBottom + 0.008
+	top := f.m.SashBottom + 0.004
 	waist := f.torsoAt(top)
 	centre := func(y float64) V3 {
 		hips := f.sk.Pos("Hips")
@@ -113,7 +115,7 @@ func (f *fitter) skirt() []Part {
 		}
 		return V3{c[0], y, c[2]}
 	}
-	waistR := func(a float64) float64 { return waist.radius(dirAt(a)) + 0.015 }
+	waistR := func(a float64) float64 { return waist.radius(dirAt(a)) + 0.007 }
 	var shapes []*tierShape
 	var opaque []*tierShape
 	var outside *tierShape
@@ -122,7 +124,7 @@ func (f *fitter) skirt() []Part {
 		switch {
 		case t.Sheer:
 			s.top = top
-			s.topR = func(a float64) float64 { return waistR(a) + 0.006 }
+			s.topR = func(a float64) float64 { return waistR(a) + 0.004 }
 		case outside == nil:
 			s.top = top
 			s.topR = waistR
@@ -218,10 +220,11 @@ func (f *fitter) skirt() []Part {
 
 // bow is the satin bow at the back of the waist: a knot, two loops out to the sides and two tails hanging over the skirt with notched ends, all on the hips.
 func (f *fitter) bow() []Part {
-	y := (f.m.SashBottom + f.m.BlouseHem) / 2
+	// Low on the sash, so its loops clear the sleeves above.
+	y := f.m.SashBottom + 0.006
 	sec := f.torsoAt(y)
 	backD := V3{0, 0, -1}
-	knot := add(V3{sec.C[0], y, sec.C[2]}, scale(backD, sec.radius(backD)+0.02))
+	knot := add(V3{sec.C[0], y, sec.C[2]}, scale(backD, sec.radius(backD)+0.028))
 	out := backD
 	var m Mesh
 	m.appendMesh(ellipsoid(knot, V3{1, 0, 0}, V3{0, 1, 0}, out, V3{0.024, 0.026, 0.016}, 6, 14))
@@ -236,7 +239,7 @@ func (f *fitter) bow() []Part {
 // bowLoop is one loop of the bow, toward side sd (+1 the character's left): a ribbon bent round from the knot out and back, its face toward out, wider at its far end.
 func bowLoop(knot V3, sd float64, out V3) Mesh {
 	const cols, rows = 36, 4
-	L, D := 0.092, 0.03
+	L, D := 0.08, 0.03
 	x := V3{sd, 0, 0}
 	up := V3{0, 1, 0}
 	g := grid{closed: true}
@@ -250,7 +253,7 @@ func bowLoop(knot V3, sd float64, out V3) Mesh {
 			// Pinched at the knot, rounded at the far end.
 			k := (reach - 0.55) / 0.47
 			w := 0.01 + 0.034*math.Sqrt(math.Max(0, 1-k*k))
-			p := add(knot, add(add(scale(x, L*reach), scale(out, D*math.Sin(s)*(0.4+reach))), scale(up, w*v+0.026*reach)))
+			p := add(knot, add(add(scale(x, L*reach), scale(out, D*math.Sin(s)*(0.4+reach))), scale(up, w*v+0.012*reach)))
 			row = append(row, p)
 			uv = append(uv, [2]float64{float64(c) / cols, (v + 1) / 2})
 		}

@@ -221,7 +221,7 @@ func (f *fitter) sleeve(k int) (Mesh, Mesh) {
 		u := clamp((s-start)/(cuffLo-start), 0, 1)
 		puff := f.m.Puff - cuffR(s)
 		bump := math.Pow(math.Sin(math.Pi*clamp((u-0.05)/0.95, 0, 1)), 0.5)
-		extra := 0.004 + 1.15*math.Max(puff, 0)*bump
+		extra := 0.008 + 1.15*math.Max(puff, 0)*bump
 		if u > 0.85 {
 			// Into the cuff, just inside it.
 			extra = lerp(extra, cuffEase-0.003, smoothstep(0.85, 1, u))
@@ -441,7 +441,7 @@ func (f *fitter) sailorCollar() []Part {
 			m.UV[v] = [2]float64{cols[c] / (2 * math.Pi), clamp(best/stripeSpan, 0.002, 0.998)}
 		}
 	}
-	m.Bind = BindBody
+	m.Bind, m.Overlies = BindBody, true
 	mat := f.mat("Collar", [3]float64{1, 1, 1})
 	mat.Texture = stripes(f.m.Trim, f.m.White)
 	return []Part{{Name: "Collar", Mesh: m, Material: mat, Covers: true}}
@@ -491,7 +491,7 @@ func (f *fitter) buttons() []Part {
 				continue
 			}
 			const r = 0.0075
-			m := sphere(add(p, scale(n, r*0.6)), r, 6, 12)
+			m := sphere(add(p, scale(n, r*1.1)), r, 6, 12)
 			m.Bind, m.Bone = BindBone, f.torsoBone(b[1])
 			parts = append(parts, Part{Name: "Button" + string(rune('A'+i)) + map[float64]string{1: "L", -1: "R"}[s], Mesh: m, Material: f.mat("Pearls", f.m.Pearl)})
 		}
