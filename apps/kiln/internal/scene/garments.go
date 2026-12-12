@@ -167,7 +167,7 @@ type skirtChain struct {
 }
 
 // skirtChains finds the rig's skirt chains in skin, Skirt<n>_root and Skirt<n>_0 to _2, and their angles about axis, the hips' (x, z), by their first joints' rest places.
-func skirtChains(skin *scenemodel.Skin, axis [2]float64) []skirtChain {
+func skirtChains(skin *scenemodel.Skin, axis [2]float64, compact bool) []skirtChain {
 	byName := map[string]int{}
 	for i, j := range skin.Joints {
 		if j != nil {
@@ -196,6 +196,10 @@ func skirtChains(skin *scenemodel.Skin, axis [2]float64) []skirtChain {
 		}
 		p := skin.Joints[c.joints[1]].WorldMatrix().TransformPoint(math3d.Vec3{})
 		c.angle = math.Mod(math.Atan2(float64(p.X)-axis[0], float64(p.Z)-axis[1])+2*math.Pi, 2*math.Pi)
+		if compact {
+			// Use the authored sector to avoid treating rounded 90-degree spans as missing cloth.
+			c.angle = float64(n) * math.Pi / 4
+		}
 		out = append(out, c)
 	}
 	slices.SortFunc(out, func(a, b skirtChain) int {
@@ -279,7 +283,7 @@ func garmentLook(cloth scenemodel.Material) ToonLook {
 }
 
 // addOutfit adds the pieces as drawables beside host's, skinned to host's skin: a piece bound to the body takes the body's weights nearest each vertex, a rigid one its bone's alone, and the skirt hangs from the rig's skirt chains. cloth is the model's clothing material, whose toon look the pieces take. It reports the rigid vertices and those of them bound to more than one bone.
-func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.Piece, surf *bodySurface, cloth scenemodel.Material, rep *OutfitReport) error {
+func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.Piece, surf *bodySurface, cloth scenemodel.Material, rep *OutfitReport, compact bool) error {
 	skin := host.Skin
 	byName := map[string]uint16{}
 	for i, j := range skin.Joints {
@@ -302,7 +306,7 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 	}
 	hp := skin.Joints[hips].WorldMatrix().TransformPoint(math3d.Vec3{})
 	axis := [2]float64{float64(hp.X), float64(hp.Z)}
-	chains := skirtChains(skin, axis)
+	chains := skirtChains(skin, axis, compact)
 	parent := host.Node.Parent()
 	if parent == nil {
 		parent = host.Node
@@ -390,10 +394,14 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 						transition = .13
 					}
 					if k := smoothstep(0, transition, gm.Hang[v]); k < 1 {
-						_, bw := surf.at(p)
-						for jt := range bw {
-							if armJoint[jt] {
-								delete(bw, jt)
+						// Anchor both compact layers to the same pelvis transform instead of sampling different thighs through the waistband.
+						bw := map[uint16]float64{hips: 1}
+						if !compact {
+							_, bw = surf.at(p)
+							for jt := range bw {
+								if armJoint[jt] {
+									delete(bw, jt)
+								}
 							}
 						}
 						sum := 0.0
@@ -570,8 +578,8 @@ func outfitIoU(views []*conceptView, parts []mvPart, body *basebody.Body, covere
 	return out, over
 }
 
-// outfitSkirtJoints completes the eight sectors used by autorig when the input model had little or no skirt. Sample the fitted garment in its own hang coordinates so a layered or asymmetric hem determines the chain length.
-func outfitSkirtJoints(skin *scenemodel.Skin, sk *basebody.Skeleton, pieces []garment.Piece) ([]basebody.Joint, []AutoRigChain, error) {
+// outfitSkirtJoints completes the selected sectors used by autorig when the input model had little or no skirt. Sample the fitted garment in its own hang coordinates so a layered or asymmetric hem determines the chain length.
+func outfitSkirtJoints(skin *scenemodel.Skin, sk *basebody.Skeleton, pieces []garment.Piece, compact bool) ([]basebody.Joint, []AutoRigChain, error) {
 	hips := slices.IndexFunc(sk.Joints, func(j basebody.Joint) bool { return j.Name == "Hips" })
 	if hips < 0 {
 		return nil, nil, errors.New("template body: missing Hips")
@@ -621,6 +629,9 @@ func outfitSkirtJoints(skin *scenemodel.Skin, sk *basebody.Skeleton, pieces []ga
 	joints := slices.Clone(sk.Joints)
 	var added []AutoRigChain
 	for n, sector := range ring {
+		if compact && n%2 == 0 {
+			continue
+		}
 		if sector[0].weight == 0 || sector[1].weight == 0 || sector[2].weight == 0 {
 			continue
 		}

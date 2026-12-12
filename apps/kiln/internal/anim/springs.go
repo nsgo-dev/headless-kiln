@@ -770,6 +770,21 @@ func followLegs(rp *rigPose, frames [][]math3d.Transform, chains []springChain, 
 	if len(fs) == 0 {
 		return
 	}
+	// The two diagonal chains share each centre fold on a compact skirt. Restore the forward projection lost when interpolating between them.
+	if len(fs) == 4 {
+		diagonal := true
+		for ci := range at {
+			if chainNumber(chains[ci].name)%2 != 1 {
+				diagonal = false
+				break
+			}
+		}
+		if diagonal {
+			for i := range fs {
+				fs[i].front = max(-1, min(1, math.Sqrt2*fs[i].front))
+			}
+		}
+	}
 	// nbs[i] indexes the follows of the chains beside fs[i]'s.
 	nbs := make([][]int, len(fs))
 	for ci, i := range at {

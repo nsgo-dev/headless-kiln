@@ -43,6 +43,8 @@ type TemplateBodyOptions struct {
 	Outfit []string
 	// SkirtChains fills missing secondary chains from the fitted skirt when requested by the rig command.
 	SkirtChains bool
+	// CompactSkirt uses the four diagonal sectors for fitted garments.
+	CompactSkirt bool
 	// CompactFingers adds only the root of each finger chain.
 	CompactFingers bool
 }
@@ -190,7 +192,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	had := len(skin.Joints)
 	joints := sk.Joints
 	if o.SkirtChains && len(pieces) > 0 {
-		joints, rep.AddedChains, err = outfitSkirtJoints(skin, sk, pieces)
+		joints, rep.AddedChains, err = outfitSkirtJoints(skin, sk, pieces, o.CompactSkirt)
 		if err != nil {
 			return rep, err
 		}
@@ -269,7 +271,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 				break
 			}
 		}
-		if err := addOutfit(b, host, pieces, surf, cloth, rep.Outfit); err != nil {
+		if err := addOutfit(b, host, pieces, surf, cloth, rep.Outfit, o.CompactSkirt); err != nil {
 			return rep, err
 		}
 	}
