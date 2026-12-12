@@ -89,3 +89,64 @@ func TestCADPaletteRefusesLoss(t *testing.T) {
 		}
 	}
 }
+
+func TestCADPaletteVertexAO(t *testing.T) {
+	dir := t.TempDir()
+	src, out := filepath.Join(dir, "cove.cad.yaml"), filepath.Join(dir, "cove.glb")
+	const cove = `version: 1
+units: m
+parts:
+  - name: shelf
+    primitive: box
+    size: [0.4, 0.1, 0.4]
+  - name: roof
+    primitive: box
+    size: [1, 0.1, 1]
+    move: [0, 0.12, 0]
+`
+	if err := os.WriteFile(src, []byte(cove), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"-vertex-ao", "1"}, {"-palette-atlas", "-vertex-ao", "NaN"}, {"-palette-atlas", "-vertex-ao", "1.1"}, {"-palette-atlas", "-vertex-ao", "-0.1"}} {
+		if code, _, _ := runCLIForTest(t, append(append([]string{"cad"}, args...), "-o", out, src)...); code != ExitUsage {
+			t.Fatalf("invalid flags %v returned %d", args, code)
+		}
+	}
+	bake := func(strength string) []byte {
+		t.Helper()
+		if code, stdout, stderr := runCLIForTest(t, "cad", "-palette-atlas", "-vertex-ao", strength, "-o", out, src); code != ExitOK {
+			t.Fatalf("cad: %s %s", stdout, stderr)
+		}
+		b, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	raw := bake("0.65")
+	if !bytes.Equal(raw, bake("0.65")) {
+		t.Fatal("nondeterministic vertex occlusion")
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prim := doc.Meshes[0].Primitives[0]
+	if len(prim.Colors0) != len(prim.Positions) {
+		t.Fatal("missing vertex colors")
+	}
+	low, high := float32(1), float32(0)
+	for _, c := range prim.Colors0 {
+		if c.W != 1 || c.X != c.Y || c.Y != c.Z || c.X < .349 || c.X > 1 {
+			t.Fatalf("bad AO %v", c)
+		}
+		low, high = min(low, c.X), max(high, c.X)
+	}
+	if low > .55 || high < .99 {
+		t.Fatalf("sheltered and exposed vertices: %v..%v", low, high)
+	}
+	plain, err := gltf.Load(bake("0"), nil)
+	if err != nil || len(plain.Meshes[0].Primitives[0].Colors0) != 0 {
+		t.Fatalf("unexpected default colors: %v", err)
+	}
+}

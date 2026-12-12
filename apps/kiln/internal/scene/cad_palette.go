@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,7 +12,7 @@ import (
 )
 
 // PackCADPalette takes the rigid, identity-transformed parts of an unwrapped CAD build. It leaves the part scene intact for topology diagnostics and collision fitting.
-func PackCADPalette(b *scenemodel.Built, name string) (*scenemodel.Built, error) {
+func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, vertexAO float32) (*scenemodel.Built, error) {
 	type swatch struct{ base, orm color.NRGBA }
 	var parts []scenemodel.Part
 	var cells []int
@@ -72,5 +73,25 @@ func PackCADPalette(b *scenemodel.Built, name string) (*scenemodel.Built, error)
 		BaseColorTexture:         &scenemodel.Texture{Name: name + "_base", Image: base},
 		MetallicRoughnessTexture: &scenemodel.Texture{Name: name + "_orm", Image: orm},
 	}
-	return WrapSculptAsScene(name, []scenemodel.Part{merged}).Built, nil
+	packed := WrapSculptAsScene(name, []scenemodel.Part{merged}).Built
+	if vertexAO > 0 {
+		// Palette UVs overlap. Bake on the packed mesh so neighbouring parts shadow one another without changing the shared swatches.
+		surfaces := collectProjectParts(packed)
+		bvh, _ := projectBVH(surfaces)
+		if len(surfaces) != 1 || len(bvh.tris) == 0 {
+			return nil, fmt.Errorf("vertex occlusion needs a nondegenerate opaque surface")
+		}
+		span := max(bvh.diag, 1e-4)
+		visibility, err := projectVertexAO(ctx, surfaces, bvh, delightAOReach*span, 1e-4*span)
+		if err != nil {
+			return nil, err
+		}
+		colors := make([]math3d.Vec4, len(visibility[0]))
+		for i, visible := range visibility[0] {
+			value := 1 - vertexAO*(1-visible)
+			colors[i] = math3d.Vec4{X: value, Y: value, Z: value, W: 1}
+		}
+		surfaces[0].p.VertexColors = colors
+	}
+	return packed, nil
 }
