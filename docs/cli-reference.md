@@ -819,6 +819,7 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|spri
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
+| `-match seconds` |  | join: search up to seconds into the next clip for the closest pose and motion, trimming earlier keys and events |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's) |
 | `-next name` |  | join: second clip name on the same rig |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |

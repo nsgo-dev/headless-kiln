@@ -363,6 +363,8 @@ func TestClipEdits(t *testing.T) {
 		{[]string{"run", "-travel-speed", "100", rig}, ExitFailed, "lower -travel-speed"},
 		{[]string{"mirror", rig}, ExitUsage, "needs -clip"},
 		{[]string{"join", "-clip", "walk", rig}, ExitUsage, "needs -next"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", "-match", "NaN", rig}, ExitUsage, "-match"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", "-match", "-1", rig}, ExitUsage, "-match"},
 		{[]string{"join", "-clip", "walk", "-next", "walk", "-anchor", "bad", rig}, ExitUsage, "-anchor"},
 		{[]string{"join", "-clip", "walk", "-next", "missing", rig}, ExitFailed, "no clip"},
 		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "1.1", rig}, ExitFailed, "overlap"},
@@ -541,6 +543,44 @@ func TestRetargetBVH(t *testing.T) {
 	decodeOne(t, st, &rr)
 	if code != ExitFailed || !strings.Contains(rr.Error, `line 80: want a number, got "zero"`) {
 		t.Errorf("malformed BVH: exit %d, error %q; want the line of the bad value", code, rr.Error)
+	}
+}
+
+func TestClipJoinMatch(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120", "-in-place")
+	clipRun(t, dir, "mirror", "-clip", "walk", "-name", "opposite")
+	out := clipRun(t, dir, "join", "-clip", "walk", "-next", "opposite", "-blend", "0.2", "-match", "0.6")
+	if out.Edit.NextStart != .3 || math.Abs(out.Edit.Duration-1.5) > 1e-5 {
+		t.Fatalf("opposite phase: %+v", out.Edit)
+	}
+	g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+	for i := range 20 {
+		at := .8 + float64(i)/30
+		got, want := g.pose(t, out.Clip, at), g.pose(t, "walk", math.Mod(at, 1))
+		for _, joint := range clipJoints {
+			if !got[joint].ApproxEqual(want[joint], .0002) {
+				t.Fatalf("%s at %.3f got %v want %v", joint, at, got[joint], want[joint])
+			}
+		}
+	}
+	clipRun(t, dir, "jump")
+	clipRun(t, dir, "retime", "-clip", "jump", "-trim", "0,0.8", "-name", "rise")
+	out = clipRun(t, dir, "join", "-clip", "rise", "-next", "jump", "-blend", "0.2", "-match", "1")
+	events := clipEvents(t, dir, out.Clip)
+	if len(events) != 2 || events[0].Name != "takeoff" || events[1].Name != "land" || math.Abs(float64(events[1].Time)-.9) > 1e-5 {
+		t.Fatalf("reconstructed jump events: %+v", events)
+	}
+	limited := clipRun(t, dir, "join", "-clip", "rise", "-next", "jump", "-blend", "0.2", "-match", "0.57", "-name", "limited")
+	if limited.Edit.NextStart > .57 || limited.Edit.Duration < 1.39666 {
+		t.Fatalf("search exceeded window: %+v", limited.Edit)
+	}
+	// Each clip contributes a landing at the same instant. The incoming one is exactly on the trim boundary.
+	clipRun(t, dir, "retime", "-clip", "jump", "-trim", "0.3,1.1", "-name", "descent")
+	edge := clipRun(t, dir, "join", "-clip", "descent", "-next", "jump", "-blend", "0.2", "-match", "2")
+	events = clipEvents(t, dir, edge.Clip)
+	if edge.Edit.NextStart != .9 || len(events) != 3 || events[1].Name != "land" || events[2].Name != "land" || math.Abs(float64(events[2].Time)-.6) > 1e-5 {
+		t.Fatalf("boundary: %+v, events %+v", edge.Edit, events)
 	}
 }
 
