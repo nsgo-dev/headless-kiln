@@ -165,14 +165,7 @@ func AddHairParts(b *scenemodel.Built, front, back image.Image, face *FacePartsR
 		rep.Removed += len(dp.d.Parts[dp.pi].Mesh.Indices) / 3
 		emptied = append(emptied, hairIdx)
 	}
-	// Later parts of a drawable go first, so the earlier ones keep their places.
-	slices.SortFunc(emptied, func(a, b int) int { return m.parts[b].pi - m.parts[a].pi })
-	for _, k := range emptied {
-		dp := m.parts[k]
-		dp.d.Parts = append(dp.d.Parts[:dp.pi], dp.d.Parts[dp.pi+1:]...)
-		b.Meshes--
-		b.Materials--
-	}
+	dropParts(b, m.parts, emptied)
 	looks, err := addHairDrawable(b, sk, head, hair)
 	if err != nil {
 		return nil, nil, err
@@ -387,4 +380,17 @@ func removeTris(p *scenemodel.Part, drop func(a, b, c int) bool) int {
 		p.LODs = nil
 	}
 	return n
+}
+
+// dropParts removes parts[k] for each k in ks from b, a part left with no triangles being an invalid mesh to render and write.
+func dropParts(b *scenemodel.Built, parts []drawablePart, ks []int) {
+	ks = slices.Clone(ks)
+	// Later parts of a drawable go first, so the earlier ones keep their places.
+	slices.SortFunc(ks, func(a, c int) int { return parts[c].pi - parts[a].pi })
+	for _, k := range ks {
+		dp := parts[k]
+		dp.d.Parts = slices.Delete(dp.d.Parts, dp.pi, dp.pi+1)
+		b.Meshes--
+		b.Materials--
+	}
 }
