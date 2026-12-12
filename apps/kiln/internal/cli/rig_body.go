@@ -9,9 +9,9 @@ import (
 // bodyFitEvals bounds the template body's search: each evaluation rasterizes the body in two views.
 const bodyFitEvals = 400
 
-// addRigBody builds the template body on the rig rep describes, fitted to the concept's front and back views when they are given.
-func addRigBody(sc *scene.Scene, rep scene.AutoRigReport, front, back string) (*scene.TemplateBodyReport, error) {
-	o := scene.TemplateBodyOptions{Landmarks: map[string][3]float64{}}
+// addRigBody builds the template body on the rig rep describes, fitted to the concept's front and back views when they are given, and dressed in the outfit's pieces.
+func addRigBody(sc *scene.Scene, rep scene.AutoRigReport, front, back string, outfit []string) (*scene.TemplateBodyReport, error) {
+	o := scene.TemplateBodyOptions{Landmarks: map[string][3]float64{}, Outfit: outfit}
 	for _, l := range rep.Landmarks {
 		o.Landmarks[l.Name] = l.Pos
 	}

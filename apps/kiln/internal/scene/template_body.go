@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
 )
 
 // bodyName names the drawable AddTemplateBody adds, and prefixes its material.
@@ -38,6 +39,8 @@ type TemplateBodyOptions struct {
 	Front, Back image.Image
 	// Fit, when not nil, searches the fit's parameters; it is given the cost of a set of them and their starting values, and returns the best. AddTemplateBody measures the concept itself; the search only refines it.
 	Fit func(cost func([]float64) float64, start, lo, hi, step []float64) []float64
+	// Outfit names the garment library's pieces (package garment) to build over the body in place of the model's clothing; PieceGenerated among them keeps the model's clothing no piece stands in for. Empty keeps the model's clothing as shells, as before.
+	Outfit []string
 }
 
 // TemplateBodyReport says what AddTemplateBody built.
@@ -59,6 +62,10 @@ type TemplateBodyReport struct {
 	Fit *BodyFitReport `json:"fit,omitempty"`
 	// Overlays are the front and back views' skin compared, the model's over the concept's, when the body was fitted.
 	Overlays [2]image.Image `json:"-"`
+	// Outfit is what the outfit built, when Outfit named pieces.
+	Outfit *OutfitReport `json:"outfit,omitempty"`
+	// OutfitOverlays are the front and back views' clothing compared with the concept's, as Overlays are, when the outfit was fitted.
+	OutfitOverlays [2]image.Image `json:"-"`
 }
 
 // mvPart is one part of the rigged model AddTemplateBody works on: its triangles' world positions, its toon part's name and its vertices' joints.
@@ -150,7 +157,21 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 		return rep, err
 	}
 	replaced, kept := replacedSkin(parts, newBodySurface(first, nil, nil, nil), triangleTubes(first, tubes), sleeveEnds(parts, sk), sk.Pos("Head")[1], views)
-	cover := coverSurface(parts, replaced)
+	// The outfit's pieces stand in for the model's clothing: they hide the body, and the model's clothing goes but for what a generated piece keeps.
+	var pieces []garment.Piece
+	var outfitM garment.Measures
+	var outfitTop [][3][3]float64
+	if len(o.Outfit) > 0 {
+		var meas OutfitMeasures
+		if pieces, outfitM, meas, err = buildOutfit(o.Outfit, sk, tubes, views); err != nil {
+			return rep, err
+		}
+		rep.Outfit = &OutfitReport{Measures: meas}
+		rep.Outfit.GeneratedKept = replacedClothing(parts, replaced, pieces, slices.Contains(o.Outfit, PieceGenerated))
+		kept = make([][]bool, len(parts))
+		outfitTop = outfitTris(pieces, true)
+	}
+	cover := coverSurface(parts, replaced, outfitTop)
 	keepInside(tubes, cover)
 	body, err := basebody.Build(tubes)
 	if err != nil {
@@ -173,6 +194,17 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	surf := newBodySurface(body, infl, jointOf, covered)
 	rep.Reweighted = reweighClothing(parts, skin, surf, had)
 	recolourKept(parts, kept)
+	if rep.Outfit != nil {
+		for pi, mp := range parts {
+			if mp.kind == "cloth" {
+				for _, r := range replaced[pi] {
+					if r {
+						rep.Outfit.GeneratedDropped++
+					}
+				}
+			}
+		}
+	}
 	rep.Replaced = removeSkin(parts, replaced)
 	rep.Covered = 0
 	for _, c := range covered {
@@ -181,15 +213,31 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 		}
 	}
 	if rep.Fit != nil {
-		iou, over := bodySkinIoU(views, parts, body, covered, lm["head"][1])
+		iou, over := bodySkinIoU(views, parts, body, covered, lm["head"][1], outfitTris(pieces, false))
 		rep.Fit.IoUFront, rep.Fit.IoUBack = iou[0], iou[1]
 		rep.Overlays = over
+		if rep.Outfit != nil {
+			rep.Outfit.IoU, rep.OutfitOverlays = outfitIoU(views, parts, body, covered, pieces, outfitM, sk)
+		}
 	}
 	col := skinColour(parts)
 	rep.Skin = hexRGB(col)
 	if err := addBodyDrawable(b, host, body, infl, jointOf, covered, *skinMat, col); err != nil {
 		return rep, err
 	}
+	if rep.Outfit != nil {
+		cloth := *skinMat
+		for _, mp := range parts {
+			if mp.kind == "cloth" {
+				cloth = mp.d.Parts[mp.pi].Material
+				break
+			}
+		}
+		if err := addOutfit(b, host, pieces, surf, cloth, rep.Outfit); err != nil {
+			return rep, err
+		}
+	}
+	dropEmptyParts(b)
 	rep.Quads = len(body.Quads) - rep.Covered
 	rep.QuadRatio = 1
 	return rep, nil
@@ -255,9 +303,9 @@ func addBodyJoints(skin *scenemodel.Skin, sk *basebody.Skeleton) ([]uint16, int,
 	return out, added, nil
 }
 
-// coverSurface is what hides the body in world space: the parts kiln mesh -toon calls cloth, and the skin parts' triangles the body does not replace, replaced marking them by part and triangle.
-func coverSurface(parts []mvPart, replaced [][]bool) *surfaceBVH {
-	var tris [][3][3]float64
+// coverSurface is what hides the body in world space: extra, the parts kiln mesh -toon calls cloth, and the skin parts' triangles the body does not replace, replaced marking them by part and triangle.
+func coverSurface(parts []mvPart, replaced [][]bool, extra [][3][3]float64) *surfaceBVH {
+	tris := slices.Clone(extra)
 	for pi, mp := range parts {
 		if mp.kind != "cloth" && mp.kind != "skin" {
 			continue
@@ -797,9 +845,25 @@ func removeSkin(parts []mvPart, replaced [][]bool) int {
 			t++
 		})
 		m.Indices = keep
+		if len(keep) == 0 {
+			// Gone whole: dropEmptyParts drops it once nothing indexes the drawable's parts.
+			m.Positions = nil
+		}
 		mp.d.Parts[mp.pi].LODs = nil
 	}
 	return n
+}
+
+// dropEmptyParts drops the parts removeSkin left without triangles.
+func dropEmptyParts(b *scenemodel.Built) {
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		n := len(d.Parts)
+		d.Parts = slices.DeleteFunc(d.Parts, func(p scenemodel.Part) bool { return len(p.Mesh.Positions) == 0 })
+		b.Meshes -= n - len(d.Parts)
+	}
 }
 
 // weldPoints maps each point to the first point at its place, to a tenth of a millimetre.

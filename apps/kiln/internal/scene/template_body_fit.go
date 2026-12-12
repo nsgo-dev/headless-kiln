@@ -691,13 +691,16 @@ func fitBodyToConcept(lm map[string]basebody.V3, parts []mvPart, o TemplateBodyO
 	return sk, tubes, rep, views, nil
 }
 
-// bodySkinIoU is each view's visible skin IoU of the finished model, its body less covered quads and what is left of its parts, at the concept's full resolution, and each view's overlay of the two: grey where both show skin, red where only the model does and blue where only the concept does.
-func bodySkinIoU(views []*conceptView, parts []mvPart, body *basebody.Body, covered []bool, top float64) ([2]float64, [2]image.Image) {
+// bodySkinIoU is each view's visible skin IoU of the finished model, its body less covered quads, what is left of its parts and the outfit's triangles, at the concept's full resolution, and each view's overlay of the two: grey where both show skin, red where only the model does and blue where only the concept does.
+func bodySkinIoU(views []*conceptView, parts []mvPart, body *basebody.Body, covered []bool, top float64, outfit [][3][3]float64) ([2]float64, [2]image.Image) {
 	var out [2]float64
 	var over [2]image.Image
 	for vi, cv := range views {
 		r := newBodyRaster(cv.fr, cv.w, cv.h, 1)
 		r.drawParts(parts, true)
+		for _, t := range outfit {
+			r.tri(t[0], t[1], t[2], rasterCover)
+		}
 		r.drawBody(body, covered)
 		model, ref := r.skin(top), below(cv.skin, cv.fr, 1, top)
 		c := media.CompareMasks(model, ref, 8)
