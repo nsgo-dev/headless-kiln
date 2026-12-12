@@ -25,7 +25,8 @@ jobs:
           - macos-latest
           - windows-latest
           - ubuntu-latest
-    runs-on: ${{ matrix.os }}
+    # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
     defaults:
       run:
         working-directory: apps/kiln
