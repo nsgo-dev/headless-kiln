@@ -252,3 +252,47 @@ func TestCheckAnimContactsGroundMesh(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckAnimContactsPlatform(t *testing.T) {
+	sc, cut := writeAnimContactsFixture(t)
+	// Move the ground out from under the stationary crate and raise it during the second half.
+	writeTestFile(t, cut, `version: 2
+kind: timeline
+scene: drop.scene.yaml
+length: 1s
+tracks:
+  - id: lift
+    kind: animation
+    target: ground
+    clips:
+      - {start: 0s, duration: 1s, animation: lift.animation.yaml}
+`)
+	writeTestFile(t, filepath.Join(filepath.Dir(sc), "lift.animation.yaml"), `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "x"
+    keys: [{time: 0, value: 0}, {time: 0.5, value: -0.3}, {time: 1, value: -0.3}]
+  - property: "y"
+    keys: [{time: 0, value: -0.05}, {time: 0.5, value: -0.05}, {time: 0.9, value: 0.05}, {time: 1, value: 0.05}]
+`)
+	args := []string{"check", sc, "-anim", cut, "-anim-contacts", "-anim-platform", "ground"}
+	code, out, msg := runCapture(t, append(args, "-json")...)
+	if code != ExitOK {
+		t.Fatalf("check: %d %s", code, msg)
+	}
+	var result checkResult
+	decodeOne(t, out, &result)
+	info := result.AnimContacts
+	if info == nil || len(info.Slides) != 1 || info.Slides[0].Object != "crate" || math.Abs(info.Slides[0].Drift-.3) > 1e-4 {
+		t.Fatalf("relative drift: %+v", info)
+	}
+	if len(info.BelowGround) != 1 || info.BelowGround[0].Object != "crate" || math.Abs(info.BelowGround[0].Depth-.1) > 1e-4 || info.BelowGround[0].Point[0] > -1.34 {
+		t.Fatalf("penetration in world coordinates: %+v", info.BelowGround)
+	}
+	for _, extra := range [][]string{{"-anim-ground", "ground"}, {"-anim-platform", "missing"}} {
+		if code, _, msg := runCapture(t, append(args, extra...)...); code != ExitUsage || !strings.Contains(msg, "-anim-platform") {
+			t.Fatalf("%v: %d %s", extra, code, msg)
+		}
+	}
+}

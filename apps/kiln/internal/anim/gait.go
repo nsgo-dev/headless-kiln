@@ -42,6 +42,8 @@ type GaitOptions struct {
 	Ground func(x, z float64) (float64, bool)
 	// Stairs fits each plant to a level tread instead of a tangent plane.
 	Stairs bool
+	// Platform maps the support mesh's rest world space to its rigid pose at each key time in seconds.
+	Platform func(seconds float64) (math3d.Transform, error)
 	// InPlace keeps the hips over the origin, so the planted feet slide back instead of the body travelling forward.
 	InPlace bool
 	// FootRoll is the walk's or run's toe-off pitch in degrees: each foot strikes with its heel, rolls flat and peels off its toe. FlatFeet instead keeps each foot flat for its whole contact.
@@ -179,6 +181,9 @@ type gaitArm struct {
 func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport, error) {
 	rep := GaitReport{Kind: o.Kind}
 	var none scene.GLBNodeAnimation
+	if o.Platform != nil && o.Ground == nil {
+		return none, rep, errors.New("clip: platform motion requires a support mesh")
+	}
 	if o.Ground != nil && (o.InPlace || (o.Kind != GaitWalk && o.Kind != GaitRun)) {
 		return none, rep, errors.New("clip: terrain requires a travelling walk or run")
 	}
@@ -382,6 +387,9 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 			}
 		}
 	}
+	if o.Platform != nil && o.Ground == nil {
+		return none, rep, errors.New("clip: platform motion requires a support mesh")
+	}
 	if o.Ground != nil && g.drop >= maxDrop {
 		return none, rep, fmt.Errorf("clip %s: terrain would put an ankle above its hip; shorten the stride or choose a gentler route", o.Kind)
 	}
@@ -404,6 +412,18 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 				at = gl[l.foot].TransformPoint(feet[i].pivot)
 			}
 			rep.PlantError = max(rep.PlantError, float64(at.Sub(feet[i].contact).Len()))
+		}
+		if o.Platform != nil {
+			delta, err := o.Platform(t)
+			if err != nil {
+				return none, rep, err
+			}
+			// Apply the same rigid change of basis to every rig root after IK, including any separate accessory roots.
+			for j, parent := range rp.parents {
+				if parent < 0 {
+					local[j] = delta.Mul(local[j])
+				}
+			}
 		}
 		clip.frames = append(clip.frames, local)
 	}

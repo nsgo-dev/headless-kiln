@@ -157,7 +157,7 @@ type animPlant struct {
 //   - skin-self-intersect: the triangles of a skinned object that one joint weighs most cross those of another joint that is neither the same nor its parent or child, or of another part of the object such as a garment, which they do not at rest.
 //
 // It leaves the scene in the pose Load found it in.
-func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animContactsInfo, []diag.Diagnostic, error) {
+func animContactFindings(c *anim.Clip, sc *scene.Scene, ground, platform string) (*animContactsInfo, []diag.Diagnostic, error) {
 	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
 		return info, nil, nil
@@ -174,6 +174,18 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		order = append(order, f.id)
 	}
 	var surface *cad.SpatialMesh
+	var support rigidPlatform
+	if platform != "" {
+		ground = platform
+		if rest[ground] == nil {
+			return nil, nil, usagef("-anim-platform %q needs a visible scene mesh", ground)
+		}
+		var err error
+		support, err = newPlatform(sc, rest[ground].m)
+		if err != nil {
+			return nil, nil, usagef("-anim-platform: %v", err)
+		}
+	}
 	label := "y = 0"
 	if ground != "" {
 		g := rest[ground]
@@ -183,6 +195,9 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		surface = g.mesh()
 		info.Ground = ground
 		label = fmt.Sprintf("mesh %q", ground)
+		if platform != "" {
+			label = fmt.Sprintf("moving platform %q", ground)
+		}
 	}
 	restGap := make(map[string]float64, len(rest))
 	for _, id := range order {
@@ -267,7 +282,18 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 			frame[f.id] = f
 			ids = append(ids, f.id)
 		}
-		if ground != "" {
+		var toRest math3d.Transform
+		if platform != "" {
+			g := frame[platform]
+			if g == nil {
+				return nil, nil, usagef("-anim-platform %q disappeared at frame %d", platform, n)
+			}
+			delta, err := support.delta(g.m)
+			if err != nil {
+				return nil, nil, usagef("-anim-platform at frame %d: %v", n, err)
+			}
+			toRest = delta.Inverse()
+		} else if ground != "" {
 			g := frame[ground]
 			if g == nil || g.moved || !slices.Equal(g.m.Tris, rest[ground].m.Tris) {
 				return nil, nil, usagef("-anim-ground %q must remain static and visible throughout the clip (frame %d)", ground, n)
@@ -311,6 +337,17 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 			if r == nil || id == ground || restGap[id] < -groundTol {
 				continue
 			}
+			// Keep intersection tests and reported positions in world space. Only the ground queries and planted coordinates follow the support.
+			worldVerts := f.m.Verts
+			if platform != "" {
+				relative := *f
+				relative.m.Verts = make([][3]float64, len(worldVerts))
+				for i, v := range worldVerts {
+					point := toRest.TransformPoint(platformPoint(v))
+					relative.m.Verts[i] = [3]float64{float64(point.X), float64(point.Y), float64(point.Z)}
+				}
+				f = &relative
+			}
 			// Below the ground.
 			vertex, gap := f.groundContact(surface)
 			if vertex < 0 {
@@ -326,7 +363,8 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 				}
 				h.frames = append(h.frames, n)
 				if -gap > h.depth {
-					h.depth, h.frame, h.point = -gap, n, cad.Vec3{X: low[0], Y: low[1], Z: low[2]}
+					world := worldVerts[vertex]
+					h.depth, h.frame, h.point = -gap, n, cad.Vec3{X: world[0], Y: world[1], Z: world[2]}
 				}
 			}
 			// Planted vertices that drift.

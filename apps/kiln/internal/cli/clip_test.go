@@ -796,3 +796,104 @@ func TestClipStairs(t *testing.T) {
 		t.Fatalf("narrow tread: exit %d: %s", code, msg)
 	}
 }
+
+func TestClipPlatform(t *testing.T) {
+	dir := clipRig(t)
+	prefix, _, _ := strings.Cut(animContactsScene, "      - id: ground")
+	scenePath := writeTestFile(t, filepath.Join(dir, "ride.scene.yaml"), prefix+`      - id: deck
+        x: 0.35
+        "y": -0.05
+        csg: {shape: box, size: [5, 0.1, 7]}
+`)
+	motion := `type: animation
+version: 1
+length: 1
+tracks:
+  - property: "x"
+    keys: [{time: 0, value: 0.35}, {time: 1, value: 1.35}]
+  - property: "y"
+    keys: [{time: 0, value: -0.05}, {time: 1, value: 0.45}]
+  - property: rotY
+    keys: [{time: 0, value: 0}, {time: 1, value: 1.2}]
+  - property: rotZ
+    keys: [{time: 0, value: 0}, {time: 1, value: 0.16}]
+`
+	motionPath := writeTestFile(t, filepath.Join(dir, "lift.animation.yaml"), motion)
+	cut := `version: 2
+kind: timeline
+scene: ride.scene.yaml
+length: 1s
+tracks:
+  - id: moving
+    kind: animation
+    target: deck
+    clips:
+      - {start: 0s, duration: 1s, animation: lift.animation.yaml}
+`
+	cutPath := writeTestFile(t, filepath.Join(dir, "ride.cutscene.yaml"), cut)
+	args := []string{"walk", "-flat-feet", "-cadence", "120", "-stride", "1", "-ground-scene", scenePath, "-ground", "deck", "-platform-anim", cutPath}
+	clipRun(t, dir, args...)
+	deck, err := os.ReadFile(scenePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, scenePath, string(deck)+`      - id: hero
+        model: rig.glb
+`)
+	writeTestFile(t, cutPath, cut+`  - id: play
+    kind: animation
+    target: hero
+    clips:
+      - {start: 0s, duration: 1s, gltfClip: walk}
+`)
+	sc, ds, err := scene.Load(scenePath, scene.LoadOptions{})
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("load: %v %v", err, ds)
+	}
+	c, ds, err := anim.Load(cutPath, sc, anim.Options{FPS: 30})
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("animation: %v %v", err, ds)
+	}
+	var planted, world math3d.Vec3
+	for n := 1; n <= 18; n++ {
+		c.Pose(c.Time(n))
+		foot := heroJoints(sc)["foot_l"]
+		inv, ok := sc.Built.Objects["deck"].WorldMatrix().Inverse()
+		if !ok {
+			t.Fatal("singular deck")
+		}
+		v := inv.TransformPoint(foot)
+		if n == 1 {
+			planted, world = v, foot
+		}
+		if v.Sub(planted).Len() > .0001 {
+			t.Fatalf("foot slid at %d: %v to %v", n, planted, v)
+		}
+		if n == 18 && foot.Sub(world).Len() < .35 {
+			t.Fatal("deck did not carry foot")
+		}
+	}
+	c.Reset()
+	code, out, msg := runCapture(t, "check", scenePath, "-anim", cutPath, "-fps", "30", "-anim-contacts", "-anim-platform", "deck", "-json")
+	if code != ExitOK {
+		t.Fatalf("check: %d %s", code, msg)
+	}
+	var result checkResult
+	decodeOne(t, out, &result)
+	info := result.AnimContacts
+	if info == nil || info.Ground != "deck" || len(info.BelowGround)+len(info.Slides) > 0 {
+		t.Fatalf("contacts: %+v", info)
+	}
+	rig := filepath.Join(dir, "rig.glb")
+	writeTestFile(t, cutPath, cut)
+	cmd := append([]string{"clip"}, args...)
+	if code, _, msg := runCapture(t, append(cmd, "-cycles", "2", rig)...); code == ExitOK || !strings.Contains(msg, "shorter") {
+		t.Fatalf("short cut: %d %s", code, msg)
+	}
+	writeTestFile(t, motionPath, motion+`  - property: scaleX
+    keys: [{time: 0, value: 1}, {time: 1, value: 1.5}]
+`)
+	if code, _, msg := runCapture(t, append(cmd, rig)...); code == ExitOK || !strings.Contains(msg, "rigid") {
+		t.Fatalf("scaled deck: %d %s", code, msg)
+	}
+}
