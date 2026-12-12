@@ -24,6 +24,12 @@ type Animation struct {
 	model    *scenemodel.Model
 	gltfAnim gltf.Animation
 	restPose []restNodeTRS
+	morphs   map[int][]restMorph
+}
+
+type restMorph struct {
+	drawable *scenemodel.Drawable
+	weights  []float32
 }
 
 type restNodeTRS struct {
@@ -80,10 +86,31 @@ func findEmbeddedGLTFAnimation(sc *kiln.Scene) *Animation {
 				model:    m,
 				gltfAnim: anim,
 				restPose: rest,
+				morphs:   captureMorphs(b, m, anim),
 			}
 		}
 	}
 	return nil
+}
+
+func captureMorphs(b *scenemodel.Built, m *scenemodel.Model, anim gltf.Animation) map[int][]restMorph {
+	var bindings map[int][]restMorph
+	for _, ch := range anim.Channels {
+		i := ch.TargetNode
+		if ch.Path != gltf.PathWeights || i < 0 || i >= len(m.Nodes) || m.Nodes[i] == nil || len(bindings[i]) > 0 {
+			continue
+		}
+		for _, d := range b.Drawables {
+			if d.Node != m.Nodes[i] {
+				continue
+			}
+			if bindings == nil {
+				bindings = make(map[int][]restMorph)
+			}
+			bindings[i] = append(bindings[i], restMorph{d, d.MorphWeights()})
+		}
+	}
+	return bindings
 }
 
 func captureRestPose(m *scenemodel.Model, anim gltf.Animation) []restNodeTRS {
@@ -160,6 +187,10 @@ func (a *Animation) Seek(t time.Duration) {
 			n.SetRotation(s.Rotation)
 		case gltf.PathScale:
 			n.SetScale(s.Scale)
+		case gltf.PathWeights:
+			for _, binding := range a.morphs[s.Node] {
+				_ = binding.drawable.SetMorphWeights(s.Weights)
+			}
 		}
 	}
 	a.syncScene()
@@ -175,6 +206,11 @@ func (a *Animation) Reset() {
 		return
 	}
 	a.applyRestPose()
+	for _, group := range a.morphs {
+		for _, binding := range group {
+			_ = binding.drawable.SetMorphWeights(binding.weights)
+		}
+	}
 	a.syncScene()
 }
 
