@@ -3,6 +3,7 @@ package garment
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/basebody"
@@ -106,7 +107,7 @@ func TestPiecesOutsideTheBody(t *testing.T) {
 	for _, p := range pieces {
 		for _, part := range p.Parts {
 			// The sleeves start inside the blouse, which hides their seam.
-			if part.Name == "Sleeves" {
+			if strings.HasPrefix(part.Name, "Sleeve") {
 				continue
 			}
 			for _, v := range part.Mesh.Pos {

@@ -39,6 +39,8 @@ const (
 	BindBone
 	// BindSkirt hangs each vertex from the skirt's chains by its angle round the hips and Mesh.Hang, how far down the skirt it lies.
 	BindSkirt
+	// BindBlend shares each vertex between Mesh.Bone, by Mesh.Hang, and Mesh.Parent, by the rest.
+	BindBlend
 )
 
 // Material is a piece's surface: a flat sRGB colour, times Texture's texels when there is one, its alpha below 1 for a sheer cloth, and its outline as a share of the clothing's, none at zero.
@@ -60,10 +62,12 @@ type Mesh struct {
 	Tris [][3]int
 	// Quads counts the quads the triangles were split from, two triangles each.
 	Quads int
-	// Bind is how the part is skinned, Bone its one bone for BindBone, and Hang each vertex's depth down the skirt for BindSkirt, 0 at the waist and 1 at the hem.
+	// Bind is how the part is skinned, Bone its one bone for BindBone, and Hang each vertex's depth down the skirt for BindSkirt, 0 at the waist and 1 at the hem, or Bone's share for BindBlend.
 	Bind Binding
 	Bone string
-	Hang []float64
+	// Parent is the second bone of BindBlend, which takes each vertex's share 1 - Hang.
+	Parent string
+	Hang   []float64
 }
 
 // Part is one mesh of a piece in one material.

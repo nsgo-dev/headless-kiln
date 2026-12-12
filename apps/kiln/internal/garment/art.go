@@ -151,3 +151,37 @@ func mix(a, b [3]float64, t float64) color.NRGBA {
 	c := func(k int) uint8 { return uint8(math.Round(clamp(lerp(a[k], b[k], t), 0, 1) * 255)) }
 	return color.NRGBA{c(0), c(1), c(2), 255}
 }
+
+// sheerBand is the sheer overskirt's tile, a repeat round the skirt across and its top to its hem down: the sheer's colour with a fine wave line along the hem and a few sparkles above it.
+func sheerBand(base, white [3]float64) image.Image {
+	const w, h = 512, 256
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// The sparkles: fixed points in (x, v), from a small linear congruential sequence.
+	var dots [][2]float64
+	seed := uint32(7)
+	next := func() float64 { seed = seed*1664525 + 1013904223; return float64(seed>>8) / (1 << 24) }
+	for range 14 {
+		dots = append(dots, [2]float64{next() * w, (0.35 + 0.4*next()) * h})
+	}
+	for y := range h {
+		v := (float64(y) + 0.5) / h
+		for x := range w {
+			// The wave line's distance in pixels, by its slope-corrected vertical gap.
+			k := 2 * math.Pi * 2 / w
+			lineV := 0.86 + 0.035*math.Sin(k*float64(x))
+			dy := (v - lineV) * h
+			slope := 0.035 * h * k * math.Cos(k*float64(x))
+			d := math.Abs(dy) / math.Sqrt(1+slope*slope)
+			cov := clamp(1.6-d, 0, 1) * 0.85
+			for _, p := range dots {
+				dx, dd := float64(x)-p[0], float64(y)-p[1]
+				// A four-pointed glint: bright at its centre, with thin arms.
+				r := math.Hypot(dx, dd)
+				arm := math.Min(math.Abs(dx), math.Abs(dd))
+				cov = math.Max(cov, clamp(2.2-r, 0, 1)+clamp(1-arm, 0, 1)*clamp(1-r/7, 0, 1)*0.7)
+			}
+			img.SetNRGBA(x, y, mix(base, white, clamp(cov, 0, 1)))
+		}
+	}
+	return img
+}

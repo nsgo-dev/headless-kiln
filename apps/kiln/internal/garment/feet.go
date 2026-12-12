@@ -42,7 +42,8 @@ func (f *fitter) bootHalf(k int, y float64) float64 {
 		a, b := hs[i-1], hs[i]
 		h = lerp(a[1], b[1], (y-a[0])/(b[0]-a[0]))
 	}
-	return math.Max(h, least)
+	// The concept's outline takes in its shading's soft edge: the boot is drawn a little inside it.
+	return math.Max(0.92*h, least)
 }
 
 // bootRing is side k's boot shaft's ring at height y, ease further out.
@@ -95,11 +96,18 @@ func (f *fitter) boots() []Part {
 		cuff := cg.mesh(outward)
 		// The trim along the cuff's lower edge.
 		tg := grid{closed: true}
-		for _, pr := range []struct{ y, e, v float64 }{{cuffLo + 0.007, 0.0105, 0}, {cuffLo - 0.001, 0.0095, 1}} {
+		for _, pr := range []struct{ y, e, v float64 }{{cuffLo + 0.008, 0.012, 0}, {cuffLo + 0.004, 0.0135, 0.5}, {cuffLo - 0.001, 0.0115, 1}} {
 			tg.rows = append(tg.rows, f.bootRing(k, pr.y, pr.e))
 			tg.uv = append(tg.uv, ringUV(bootSegs, pr.v))
 		}
 		trim := tg.mesh(outward)
+		// The piping round the cuff's top: a rolled white rim over its lip.
+		pg := grid{closed: true}
+		for _, pr := range []struct{ y, e, v float64 }{{top - 0.007, 0.0155, 0}, {top - 0.002, 0.0175, 0.5}, {top + 0.002, 0.014, 0.8}, {top - 0.003, 0.006, 1}} {
+			pg.rows = append(pg.rows, f.bootRing(k, pr.y, pr.e))
+			pg.uv = append(pg.uv, ringUV(bootSegs, pr.v))
+		}
+		trim.appendMesh(pg.mesh(outward))
 		// Two pearls on the cuff's outer front.
 		var pearls Mesh
 		d := norm(V3{0.75 * [2]float64{1, -1}[k], 0, 0.66})
@@ -190,11 +198,11 @@ func (f *fitter) bootFoot(k int) Mesh {
 		}
 		// Slimmer toward the toe, for a boot's tapered vamp rather than the foot's round toes.
 		t := float64(i) / float64(n-1)
-		g.rows = append(g.rows, ring(s, lerp(1, 0.78, smoothstep(0.3, 1, t)), ease, math.Max(lift, 0)))
+		g.rows = append(g.rows, ring(s, lerp(0.9, 0.6, smoothstep(0.2, 1, t)), ease, math.Max(lift, 0)))
 	}
 	tip := at(n - 1)
 	tdir := norm(sub(st[n-1].C, st[n-2].C))
-	g.rows = append(g.rows, ring(section{add(tip.C, scale(tdir, 0.008)), tip.U, tip.V, tip.A, tip.B, tip.N}, 0.5, ease*0.8, 0), pole(tip, tdir, 0.016))
+	g.rows = append(g.rows, ring(section{add(tip.C, scale(tdir, 0.008)), tip.U, tip.V, tip.A, tip.B, tip.N}, 0.45, ease*0.8, 0), pole(tip, tdir, 0.02))
 	for r := range g.rows {
 		g.uv = append(g.uv, ringUV(bootSegs, float64(r)/float64(len(g.rows)-1)))
 	}
