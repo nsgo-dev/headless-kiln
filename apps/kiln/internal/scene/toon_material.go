@@ -251,12 +251,16 @@ func partToonLooks(b *scenemodel.Built, extra map[uint32]ToonLook) map[uint32]to
 					out[p.MaterialID] = toonMaterial{look: l, name: p.Material.Name}
 					continue
 				}
-				// The face decals the vrm preset adds and the face parts carry the look of the face they lie on or replace, and the template body the look of the skin it replaces, which no glTF material of the model holds yet.
-				if _, done := out[p.MaterialID]; !done && (strings.HasPrefix(p.Material.Name, faceDecalsName) || strings.HasPrefix(p.Material.Name, facePartsName) || isBodyMaterial(p.Material.Name)) && p.Material.Shading == scenemodel.MaterialToon {
+				// The face decals the vrm preset adds and the face parts carry the look of the face they lie on or replace, the template body the look of the skin it replaces and the outfit's pieces the clothing's, which no glTF material of the model holds yet.
+				if _, done := out[p.MaterialID]; !done && (strings.HasPrefix(p.Material.Name, faceDecalsName) || strings.HasPrefix(p.Material.Name, facePartsName) || isBodyMaterial(p.Material.Name) || isGarmentMaterial(p.Material.Name)) && p.Material.Shading == scenemodel.MaterialToon {
 					l := toonLookOfMaterial(p.Material)
 					l.Part = "face"
-					if isBodyMaterial(p.Material.Name) {
+					switch {
+					case isBodyMaterial(p.Material.Name):
 						l.Part = "skin"
+					case isGarmentMaterial(p.Material.Name):
+						pr := toonPresets[toonCloth]
+						l.Part, l.Ramp, l.RimColor = "cloth", pr.Ramp, pr.RimColor
 					}
 					if drawsLook(p.Material, l) {
 						out[p.MaterialID] = toonMaterial{look: l, name: p.Material.Name}

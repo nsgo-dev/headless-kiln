@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/garment"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
@@ -95,6 +96,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		out, template, up, front, orient string
 		preview, view, chains            string
 		bodyFront, bodyBack, bodyOverlay string
+		outfit                           string
 		voxels                           int
 		landmarks                        landmarkFlag
 		asJSON, body                     bool
@@ -115,6 +117,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&bodyFront, "body-front", "", "with -body, fit the body's visible skin to the concept's front view, image `file`, as the model stands in it")
 	fs.StringVar(&bodyBack, "body-back", "", "with -body, fit the body's visible skin to the concept's back view, image `file`, too; -body-front and -body-back go together")
 	fs.StringVar(&bodyOverlay, "body-overlay", "", "with -body-front, also write the visible skin's comparison with the concept's to `prefix`-front.png and -back.png: grey where both show skin, red where only the model does, blue where only the concept does")
+	fs.StringVar(&outfit, "outfit", "", "with -body, build the outfit from the garment library's `pieces`, comma-separated, fitted to the body and, with -body-front, the concept, in place of the model's clothing: "+strings.Join(garment.Pieces, ", ")+"; "+scene.PieceGenerated+" keeps the model's clothing that lies away from every piece built. The body's faces under the opaque pieces go; the skirt hangs from the Skirt chains, the boots, cuffs, buttons, brooch, bow and bracelet each wholly from one bone. With -body-overlay, the outfit's comparison with the concept's clothing goes to prefix-outfit-front.png and -back.png")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -156,6 +159,21 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if bodyFront != "" && !body {
 			return usagef("-body-front and -body-back fit the template body, so they need -body")
+		}
+		var pieces []string
+		if outfit != "" {
+			if !body {
+				return usagef("-outfit dresses the template body, so it needs -body")
+			}
+			for _, p := range strings.Split(outfit, ",") {
+				p = strings.TrimSpace(p)
+				if !slices.Contains(garment.Pieces, p) && p != scene.PieceGenerated {
+					return usagef("-outfit takes %s or %s, got %q", strings.Join(garment.Pieces, ", "), scene.PieceGenerated, p)
+				}
+				if !slices.Contains(pieces, p) {
+					pieces = append(pieces, p)
+				}
+			}
 		}
 		if body && template != autorig.TemplateHumanoid {
 			return usagef("-body builds a humanoid's body, so it needs -template humanoid")
@@ -237,7 +255,7 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				Fix:     "rebuild the LOD chain from the rigged model with kiln mesh -lods"})
 		}
 		if body {
-			br, err := addRigBody(sc, rep, bodyFront, bodyBack)
+			br, err := addRigBody(sc, rep, bodyFront, bodyBack, pieces)
 			if err != nil {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeRigFitFailed, Stage: diag.StageMesh, File: inPath, Message: err.Error(), Fix: "check the rig's landmarks in a -preview, and set any that are off with -landmark name=x,y,z"})
 				return a.finish(asJSON, &doc, &doc.result)
@@ -247,6 +265,11 @@ func defineRig(a *app, fs *flag.FlagSet) func(args []string) error {
 				for i, v := range []string{"front", "back"} {
 					if err := writePNGFile(bodyOverlay+"-"+v+".png", br.Overlays[i]); err != nil {
 						return err
+					}
+					if br.Outfit != nil && br.OutfitOverlays[i] != nil {
+						if err := writePNGFile(bodyOverlay+"-outfit-"+v+".png", br.OutfitOverlays[i]); err != nil {
+							return err
+						}
 					}
 				}
 			}
