@@ -792,19 +792,20 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|springs|graph <rig.glb>
+kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|springs|graph <rig.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-anchor hips` | `hips` | join: align hips or a planted foot (left or right) through the overlap |
 | `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
-| `-blend seconds` |  | loop: seconds at the end eased into the first pose (default a quarter of the clip) |
+| `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length) |
 | `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |
 | `-cadence steps` |  | walk, run: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
-| `-clip name` |  | mirror, reverse, retime, loop: the rig's clip name to edit |
+| `-clip name` |  | mirror, reverse, retime, loop, join: the rig's clip name to edit |
 | `-cycles N` | `1` | walk, run: N cycles of two steps |
 | `-distance metres` |  | jump: metres forward the jump lands (default 0.8 leg lengths) |
 | `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift; attack: seconds from standing to standing (default 1 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays |
@@ -819,6 +820,7 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|springs|g
 | `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's) |
+| `-next name` |  | join: second clip name on the same rig |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
 | `-side left` | `right` | attack: the arm that swings, left or right; jump -land one: the foot that lands first |

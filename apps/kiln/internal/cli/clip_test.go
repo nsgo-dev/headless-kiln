@@ -362,6 +362,12 @@ func TestClipEdits(t *testing.T) {
 		{[]string{"idle", "-travel-speed", "1", rig}, ExitUsage, "does not take -travel-speed"},
 		{[]string{"run", "-travel-speed", "100", rig}, ExitFailed, "lower -travel-speed"},
 		{[]string{"mirror", rig}, ExitUsage, "needs -clip"},
+		{[]string{"join", "-clip", "walk", rig}, ExitUsage, "needs -next"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", "-anchor", "bad", rig}, ExitUsage, "-anchor"},
+		{[]string{"join", "-clip", "walk", "-next", "missing", rig}, ExitFailed, "no clip"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "1.1", rig}, ExitFailed, "overlap"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "0.01", rig}, ExitFailed, "two frame intervals"},
+		{[]string{"join", "-clip", "walk", "-next", "walk", "-blend", "NaN", rig}, ExitUsage, "-blend"},
 		{[]string{"walk", "-clip", "walk", rig}, ExitUsage, "does not take -clip"},
 		{[]string{"loop", "-clip", "nope", rig}, ExitFailed, `no clip "nope"`},
 		{[]string{"retime", "-clip", "walk", "-trim", "0.5,2", rig}, ExitFailed, "0 <= start < end <= 1"},
@@ -535,5 +541,66 @@ func TestRetargetBVH(t *testing.T) {
 	decodeOne(t, st, &rr)
 	if code != ExitFailed || !strings.Contains(rr.Error, `line 80: want a number, got "zero"`) {
 		t.Errorf("malformed BVH: exit %d, error %q; want the line of the bad value", code, rr.Error)
+	}
+}
+
+func TestClipJoin(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120")
+	clipRun(t, dir, "jump")
+	out := clipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2")
+	if out.Clip != "walk_jump" || len(out.Replaced) != 0 || out.Edit == nil || math.Abs(out.Edit.Duration-2.166667) > 1e-5 || out.Edit.Frames != 66 {
+		t.Fatalf("unexpected join: %+v", out)
+	}
+	g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+	offset := g.pose(t, "walk", .9)["pelvis"].Sub(g.pose(t, "jump", .1)["pelvis"])
+	offset.Y = 0
+	for _, at := range []float64{0, .6, .8, 1, 1.2, 1.5, 2.1} {
+		got := g.pose(t, out.Clip, at)
+		want := g.pose(t, "walk", min(at, .8))
+		if at >= 1 {
+			want = g.pose(t, "jump", at-.8)
+			for k, v := range want {
+				want[k] = v.Add(offset)
+			}
+		}
+		for _, name := range clipJoints {
+			if !got[name].ApproxEqual(want[name], 1e-4) {
+				t.Fatalf("join at %.3f %s: %v want %v", at, name, got[name], want[name])
+			}
+		}
+	}
+	a, b := g.pose(t, "walk", .9)["pelvis"], g.pose(t, "jump", .1)["pelvis"].Add(offset)
+	if mid := g.pose(t, out.Clip, .9)["pelvis"]; !mid.ApproxEqual(a.Lerp(b, .5), 1e-4) {
+		t.Fatalf("midpoint %v, want half of each pose", mid)
+	}
+	anchored := clipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2", "-anchor", "right", "-name", "planted")
+	clipRun(t, dir, "mirror", "-clip", "walk", "-name", "other_walk")
+	left := clipRun(t, dir, "join", "-clip", "other_walk", "-next", "jump", "-blend", "0.2", "-anchor", "left", "-name", "other_planted")
+	for _, joined := range []clipResult{anchored, left} {
+		cut, sc, c := playClip(t, dir, joined.Clip, 2167*time.Millisecond)
+		slip, low := groundContact(t, sc, c)
+		t.Logf("%s: slide %.6f m, lowest vertex %.6f m", joined.Edit.Anchor, slip, low)
+		if slip > .005 || low < -.001 {
+			t.Errorf("%s: slide %.6f m, lowest vertex %.6f m", joined.Edit.Anchor, slip, low)
+		}
+		if codes := animContactCodes(t, dir, cut); len(codes) > 0 {
+			t.Errorf("%s: %v", joined.Clip, codes)
+		}
+	}
+	auto := clipRun(t, dir, "join", "-clip", "jump", "-next", "walk")
+	if auto.Edit.Overlap != .25 || auto.Edit.Next != "walk" {
+		t.Fatalf("unexpected default overlap: %+v", auto.Edit)
+	}
+	both := clipRun(t, dir, "join", "-clip", "jump", "-next", "jump", "-blend", "0.3")
+	events := clipEvents(t, dir, both.Clip)
+	if len(events) != 4 {
+		t.Fatalf("lost jump events: %+v", events)
+	}
+	for i, ev := range events {
+		want := []float64{13. / 30, .9, 1.5, .9 + 32./30}[i]
+		if ev.Name != []string{"takeoff", "land"}[i%2] || math.Abs(float64(ev.Time)-want) > 1e-5 {
+			t.Fatalf("joined event %d: %+v", i, ev)
+		}
 	}
 }
