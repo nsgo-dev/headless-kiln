@@ -49,6 +49,9 @@ type SpringReport struct {
 	Seam float64 `json:"seam,omitempty"`
 	// Swing is the largest turn in degrees of a chain joint away from its keyed pose.
 	Swing float64 `json:"swing"`
+	// HairHits and SkirtHits are how many of the clip's keys pose a vertex swung by a hair or a skirt chain inside a collider its chain should clear, past hitTolerance.
+	HairHits  int `json:"hairHits"`
+	SkirtHits int `json:"skirtHits"`
 	// Outdated is set when the setup is on kiln rig's chains but older than SpringSetupVersion: a rig kiln rig -chains wrote before its springs were last tuned, whose chains and weights are older too.
 	Outdated bool `json:"outdated,omitempty"`
 }
@@ -203,8 +206,28 @@ func closestOnSegment(a, b, p math3d.Vec3) math3d.Vec3 {
 	return a.Add(d.Scale(t))
 }
 
-// AutoSpringSetup fits a VRMC_springBone setup to doc's Hair and Skirt chains, as kiln rig -chains names them, and returns it as the extension's JSON, nil when the rig has no chains. kiln rig -chains writes it into the rig, where kiln clip, kiln vrm and NSGo Game's spring bones all read it. Each chain gets its kind's stiffness, falling from root to tip, drag, gravity and hit radius, scaled to the rig's height. The skirt chains collide with capsules on the hips and the legs and the hair chains with a sphere on the head and capsules on the neck and chest, each as thick as the skin around its bone but never reaching a chain joint at rest, so the rest pose stays still.
+// SpringSetupOptions are what SpringSetup takes from the caller rather than fitting itself.
+type SpringSetupOptions struct {
+	// HairColliders, when set, are the colliders the hair chains swing clear of in place of the ones fitted to the skin: exact sizes from the template the hair was built on.
+	HairColliders []ExplicitCollider
+	// FaceLocks name the hair chains that hang beside the face, which swing stiffer and settle sooner; nil takes kiln rig's Hair1 and Hair7.
+	FaceLocks []string
+}
+
+// ExplicitCollider is a sphere, when A equals B, or a capsule from A to B, at rest in model space, on the joint of humanoid role Bone.
+type ExplicitCollider struct {
+	Bone   string
+	A, B   [3]float64
+	Radius float64
+}
+
+// AutoSpringSetup is SpringSetup with every collider fitted and kiln rig's face locks.
 func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, error) {
+	return SpringSetup(doc, m, SpringSetupOptions{})
+}
+
+// SpringSetup fits a VRMC_springBone setup to doc's Hair and Skirt chains, as kiln rig -chains names them, and returns it as the extension's JSON, nil when the rig has no chains. kiln rig -chains writes it into the rig, where kiln clip, kiln vrm and NSGo Game's spring bones all read it. Each chain gets its kind's stiffness, falling from root to tip, drag, gravity and hit radius, scaled to the rig's height. The skirt chains collide with capsules on the hips and the legs and the hair chains with a sphere on the head and capsules on the neck and chest, each as thick as the skin around its bone but never reaching a chain joint at rest, so the rest pose stays still.
+func SpringSetup(doc *gltf.Document, m *anim3d.BoneMap, o SpringSetupOptions) (json.RawMessage, error) {
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
 		return nil, fmt.Errorf("springs: %w", err)
@@ -276,8 +299,19 @@ func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, er
 		}
 		groups["Skirt"] = append(groups["Skirt"], &collider{joint: h, a: rp.restG[l].Pos, b: rp.restG[r].Pos, radius: thigh})
 	}
-	groups["Hair"] = append(groups["Hair"], capsule(bone("Neck"), bone("Head")), capsule(bone("Chest"), bone("Neck")))
-	if h := bone("Head"); h >= 0 && len(skin[h]) >= 8 {
+	if len(o.HairColliders) > 0 {
+		for _, c := range o.HairColliders {
+			if j := bone(c.Bone); j >= 0 {
+				v := func(p [3]float64) math3d.Vec3 {
+					return math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
+				}
+				groups["Hair"] = append(groups["Hair"], &collider{joint: j, a: v(c.A), b: v(c.B), radius: c.Radius})
+			}
+		}
+	} else {
+		groups["Hair"] = append(groups["Hair"], capsule(bone("Neck"), bone("Head")), capsule(bone("Chest"), bone("Neck")))
+	}
+	if h := bone("Head"); h >= 0 && len(skin[h]) >= 8 && len(o.HairColliders) == 0 {
 		// The skull: a sphere at the middle of the head's skin, as wide as its median reach.
 		var c math3d.Vec3
 		for _, p := range skin[h] {
@@ -345,7 +379,11 @@ func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, er
 	}
 	for ci, ch := range chains {
 		p := chainParams[ch.kind]
-		if ch.kind == "Hair" && (chainNumber(ch.name) == 1 || chainNumber(ch.name) == 7) {
+		faceLock := chainNumber(ch.name) == 1 || chainNumber(ch.name) == 7
+		if o.FaceLocks != nil {
+			faceLock = slices.Contains(o.FaceLocks, ch.name)
+		}
+		if ch.kind == "Hair" && faceLock {
 			p.stiffRoot, p.stiffTip, p.drag = p.stiffRoot*faceLockStiff, p.stiffTip*faceLockStiff, faceLockDrag
 		}
 		sp := vrmcSpring{Name: ch.name}
@@ -646,6 +684,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 		}
 	}
 	rep.Warmup, rep.Seam, rep.Swing = r6(rep.Warmup), r6(rep.Seam), r6(rep.Swing)
+	rep.HairHits, rep.SkirtHits = chainHits(doc, rp, frames, sb)
 	return finishSprings(rp, an, frames, rep)
 }
 
@@ -1021,4 +1060,167 @@ func OutdatedSetup(doc *gltf.Document) bool {
 		}
 	}
 	return false
+}
+
+// hitTolerance is how deep inside a collider a vertex may sit before chainHits counts it: the colliders are fitted inside the skin, so a millimetre in still clears the skin.
+const hitTolerance = 0.001
+
+// chainHits counts the frames that pose a vertex weighted mostly to a hair chain, or to a skirt chain, inside one of the colliders of its chain's groups.
+func chainHits(doc *gltf.Document, rp *rigPose, frames [][]math3d.Transform, sb *gltf.VRMCSpringBone) (hair, skirt int) {
+	rig := rp.rig
+	node := func(n int) int {
+		if n < 0 || n >= len(doc.Nodes) {
+			return -1
+		}
+		j, ok := rig.BoneIndex(doc.Nodes[n].Name)
+		if !ok {
+			return -1
+		}
+		return j
+	}
+	// Each chain's joints and colliders, by rig joint.
+	type chainCols struct {
+		hair bool
+		cols []gltf.VRMCCollider
+	}
+	byJoint := map[int]int{}
+	var chains []chainCols
+	for _, sp := range sb.Springs {
+		cc := chainCols{}
+		for _, g := range sp.ColliderGroups {
+			if g >= 0 && g < len(sb.ColliderGroups) {
+				for _, c := range sb.ColliderGroups[g].Colliders {
+					if c >= 0 && c < len(sb.Colliders) {
+						cc.cols = append(cc.cols, sb.Colliders[c])
+					}
+				}
+			}
+		}
+		for _, j := range sp.Joints {
+			if rj := node(j.Node); rj >= 0 {
+				if m := chainJoint.FindStringSubmatch(rig.BoneName(rj)); m != nil {
+					cc.hair = m[1] == "Hair"
+				}
+				byJoint[rj] = len(chains)
+			}
+		}
+		chains = append(chains, cc)
+	}
+	type vert struct {
+		pos   math3d.Vec3
+		js    [4]int
+		ws    [4]float32
+		chain int
+	}
+	var verts []vert
+	for si := range doc.Skins {
+		skin := &doc.Skins[si]
+		if len(skin.InverseBindMatrices) != len(skin.Joints) {
+			continue
+		}
+		rigJ := make([]int, len(skin.Joints))
+		bind := make([]math3d.Mat4, len(skin.Joints))
+		ok := true
+		for k, n := range skin.Joints {
+			if rigJ[k] = node(n); rigJ[k] < 0 {
+				ok = false
+				break
+			}
+			bind[k] = rp.restG[rigJ[k]].ToMat4().Mul(skin.InverseBindMatrices[k])
+		}
+		if !ok {
+			continue
+		}
+		seen := map[int]bool{}
+		for ni := range doc.Nodes {
+			nd := &doc.Nodes[ni]
+			if nd.Skin != si || nd.Mesh < 0 || nd.Mesh >= len(doc.Meshes) || seen[nd.Mesh] {
+				continue
+			}
+			seen[nd.Mesh] = true
+			for pi := range doc.Meshes[nd.Mesh].Primitives {
+				prim := &doc.Meshes[nd.Mesh].Primitives[pi]
+				if len(prim.Joints0) != len(prim.Positions) || len(prim.Weights0) != len(prim.Positions) {
+					continue
+				}
+				for v, pos := range prim.Positions {
+					js, ws := prim.Joints0[v], prim.Weights0[v]
+					w := [4]float32{ws.X, ws.Y, ws.Z, ws.W}
+					var vt vert
+					var on float32
+					vt.chain = -1
+					for c := range 4 {
+						vt.js[c] = -1
+						if w[c] <= 0 || int(js[c]) >= len(rigJ) {
+							continue
+						}
+						vt.js[c], vt.ws[c] = rigJ[js[c]], w[c]
+						vt.pos = vt.pos.Add(bind[js[c]].TransformPoint(pos).Scale(w[c]))
+						if ch, ok := byJoint[vt.js[c]]; ok {
+							on += w[c]
+							vt.chain = ch
+						}
+					}
+					if on >= 0.5 && vt.chain >= 0 {
+						verts = append(verts, vt)
+					}
+				}
+			}
+		}
+	}
+	if len(verts) == 0 {
+		return 0, 0
+	}
+	inv := make([]math3d.Mat4, len(rp.restG))
+	for j, g := range rp.restG {
+		inv[j] = g.Inverse().ToMat4()
+	}
+	skinM := make([]math3d.Mat4, len(rp.restG))
+	for _, f := range frames {
+		g := rp.globals(f)
+		for j := range g {
+			skinM[j] = g[j].ToMat4().Mul(inv[j])
+		}
+		var hitHair, hitSkirt bool
+		for _, vt := range verts {
+			cc := chains[vt.chain]
+			if (cc.hair && hitHair) || (!cc.hair && hitSkirt) || len(cc.cols) == 0 {
+				continue
+			}
+			var p math3d.Vec3
+			for c := range 4 {
+				if vt.js[c] >= 0 {
+					p = p.Add(skinM[vt.js[c]].TransformPoint(vt.pos).Scale(vt.ws[c]))
+				}
+			}
+			for _, col := range cc.cols {
+				cj := node(col.Node)
+				if cj < 0 {
+					continue
+				}
+				a := g[cj].TransformPoint(col.Shape.Offset)
+				b := a
+				if col.Shape.Kind == gltf.VRMCColliderCapsule {
+					b = g[cj].TransformPoint(col.Shape.Tail)
+				} else if col.Shape.Kind != gltf.VRMCColliderSphere {
+					continue
+				}
+				if float64(p.Sub(closestOnSegment(a, b, p)).Len()) < float64(col.Shape.Radius)-hitTolerance {
+					if cc.hair {
+						hitHair = true
+					} else {
+						hitSkirt = true
+					}
+					break
+				}
+			}
+		}
+		if hitHair {
+			hair++
+		}
+		if hitSkirt {
+			skirt++
+		}
+	}
+	return hair, skirt
 }
