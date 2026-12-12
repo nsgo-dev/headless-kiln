@@ -56,8 +56,17 @@ type Character struct {
 
 // CharacterParts names the parts kiln character builds itself rather than takes from the generated model.
 type CharacterParts struct {
+	Body *CharacterBody `yaml:"body"`
 	Face *CharacterFace `yaml:"face"`
 }
+
+// CharacterBody builds the body from a template fitted to the concept's front and back views, with a full VRM skeleton, in place of the generated model's skin; the generated clothing stays on it as shells.
+type CharacterBody struct {
+	Template string `yaml:"template"`
+}
+
+// BodyTemplates are the bodies parts.body.template names.
+var BodyTemplates = []string{"anime-female"}
 
 // CharacterFace builds the face from a head template and the front view's eyes, brows and mouth drawn again as layered parts, in place of the generated model's face and its decals.
 type CharacterFace struct {
@@ -348,6 +357,7 @@ func parseGame(c *Character, bad func(field, fix, format string, args ...any)) {
 
 // parseParts fills the parts' defaults and checks them.
 func parseParts(c *Character, bad func(field, fix, format string, args ...any)) {
+	parseBody(c, bad)
 	f := c.Parts.Face
 	if f == nil {
 		return
@@ -371,6 +381,26 @@ func parseParts(c *Character, bad func(field, fix, format string, args ...any)) 
 	}
 	if c.Game.Expressions != nil && len(c.Game.Expressions) == 0 && !c.Game.ExpressionsDefaulted {
 		bad("parts.face", "leave game.expressions out or list a set, or drop parts.face", "parts.face is built in the expressions step, and game.expressions is []")
+	}
+}
+
+// parseBody fills the body part's defaults and checks it.
+func parseBody(c *Character, bad func(field, fix, format string, args ...any)) {
+	b := c.Parts.Body
+	if b == nil {
+		return
+	}
+	if b.Template == "" {
+		b.Template = BodyTemplates[0]
+	}
+	if !slices.Contains(BodyTemplates, b.Template) {
+		bad("parts.body.template", "use "+strings.Join(BodyTemplates, " or "), "parts.body.template is %q", b.Template)
+	}
+	if c.Local() && (c.Source.Views.Front == "" || c.Source.Views.Back == "") {
+		bad("parts.body", "add source.views.front and source.views.back, the concept the body is fitted to", "parts.body is fitted to the front and back views, and source.views lacks one")
+	}
+	if g := &c.Game; g.Rig != nil && !*g.Rig {
+		bad("parts.body", "leave game.rig on, or drop parts.body", "parts.body is built in the rig step, and game.rig is off")
 	}
 }
 
@@ -487,6 +517,8 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterMesh.pbr":         {Default: "true", Doc: "PBR materials"},
 			"CharacterSource.mesh":      {Doc: "a model already generated, relative to this file; kiln character then calls no provider"},
 			"CharacterSource.views":     {Doc: "concept images by view, relative to this file; they replace views and are painted onto the model"},
+			"CharacterParts.body":       {Doc: "build the body from a template fitted to the front and back views, with a full VRM skeleton down to the fingers, in place of the model's skin; the model's clothing stays as shells over it"},
+			"CharacterBody.template":    {Default: "anime-female", Enum: BodyTemplates},
 			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
 			"CharacterFace.eyes":        {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},
 			"CharacterFace.brows":       {Default: FaceAuto, Enum: []string{FaceAuto}, Doc: "read from the front view"},

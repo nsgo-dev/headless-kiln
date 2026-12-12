@@ -669,6 +669,15 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 	if hairIdx >= 0 {
 		hair = partColor(r, hairIdx)
 	}
+	// A template body takes the face's skin colour, so the neck meets the jaw without a seam.
+	for _, dr := range b.Drawables {
+		if !isTemplateBody(dr) {
+			continue
+		}
+		for i := range dr.Parts {
+			dr.Parts[i].Material.BaseColor = math3d.Vec4{X: float32(srgbToLinear(skinColor[0])), Y: float32(srgbToLinear(skinColor[1])), Z: float32(srgbToLinear(skinColor[2])), W: 1}
+		}
+	}
 	skinTex := &scenemodel.Texture{Name: facePartsName + "_skin", Image: kit.SkinTexture(skinColor, hair, hairline, 1024), Sampler: render3d.SamplerLinearClamp()}
 	look := ToonLook{}
 	toon := face.Shading == scenemodel.MaterialToon
