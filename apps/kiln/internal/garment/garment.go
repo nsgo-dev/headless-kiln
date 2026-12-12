@@ -67,7 +67,9 @@ type Mesh struct {
 	Bone string
 	// Parent is the second bone of BindBlend, which takes each vertex's share 1 - Hang.
 	Parent string
-	Hang   []float64
+	// Overlies marks a BindBody mesh lying over BindBlend pieces, such as the collar over the sleeves: near them it takes their weights.
+	Overlies bool
+	Hang     []float64
 }
 
 // Part is one mesh of a piece in one material.

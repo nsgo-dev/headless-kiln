@@ -280,6 +280,15 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 			byName[j.Name] = uint16(i)
 		}
 	}
+	var blended []blendPoint
+	armJoint := map[uint16]bool{}
+	for name, i := range byName {
+		for _, k := range []string{"UpperArm", "LowerArm", "Hand", "Thumb", "Index", "Middle", "Ring", "Little"} {
+			if strings.Contains(name, k) {
+				armJoint[i] = true
+			}
+		}
+	}
 	hips, ok := byName["Hips"]
 	if !ok {
 		return errors.New("template body: the rig has no Hips joint")
@@ -364,13 +373,54 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 				case garment.BindBlend:
 					h := float32(gm.Hang[v])
 					j[0], j[1], w = bone, parent, math3d.Vec4{X: h, Y: 1 - h}
+					blended = append(blended, blendPoint{p, map[uint16]float64{bone: float64(h), parent: 1 - float64(h)}})
 				case garment.BindSkirt:
 					a := math.Mod(math.Atan2(p[0]-axis[0], p[2]-axis[1])+2*math.Pi, 2*math.Pi)
-					j, w = top4Joints(skirtWeights(chains, hips, a, gm.Hang[v]))
+					cw := skirtWeights(chains, hips, a, gm.Hang[v])
+					// The waistband goes with the body under the sash, as the sash does, and hands over to the chains a little way down.
+					if k := smoothstep(0, 0.25, gm.Hang[v]); k < 1 {
+						_, bw := surf.at(p)
+						for jt := range bw {
+							if armJoint[jt] {
+								delete(bw, jt)
+							}
+						}
+						sum := 0.0
+						for _, x := range bw {
+							sum += x
+						}
+						for jt := range cw {
+							cw[jt] *= k
+						}
+						for jt, x := range bw {
+							cw[jt] += (1 - k) * x / math.Max(sum, 1e-9)
+						}
+					}
+					j, w = top4Joints(cw)
 				default:
 					_, bw := surf.at(p)
+					// The torso's clothing never follows the arms: near the armpits the body's weights would drag the blouse into the sleeves as they swing.
+					for jt := range bw {
+						if armJoint[jt] {
+							delete(bw, jt)
+						}
+					}
 					if len(bw) == 0 {
 						bw = map[uint16]float64{hips: 1}
+					}
+					// Clothing lying over a sleeve, such as the collar on the shoulders, takes the sleeve's weights there, so the sleeve does not swing through it.
+					if bp, d := nearestBlend(blended, p); gm.Overlies && d < blendReach {
+						k := 1 - smoothstep(blendReach/3, blendReach, d)
+						sum := 0.0
+						for _, x := range bw {
+							sum += x
+						}
+						for jt := range bw {
+							bw[jt] *= (1 - k) / math.Max(sum, 1e-9)
+						}
+						for jt, x := range bp.w {
+							bw[jt] += k * x
+						}
 					}
 					j, w = top4Joints(bw)
 				}
@@ -404,6 +454,26 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 		}
 	}
 	return nil
+}
+
+// blendReach is how near a sleeve the clothing over it takes the sleeve's weights, wholly within a third of it.
+const blendReach = 0.024
+
+// blendPoint is a vertex of a piece bound between two bones, and its weights.
+type blendPoint struct {
+	p [3]float64
+	w map[uint16]float64
+}
+
+// nearestBlend is the point of ps nearest p and its distance.
+func nearestBlend(ps []blendPoint, p [3]float64) (blendPoint, float64) {
+	best, bd := blendPoint{}, math.Inf(1)
+	for _, q := range ps {
+		if d := vec3Len(sub3(p, q.p)); d < bd {
+			best, bd = q, d
+		}
+	}
+	return best, bd
 }
 
 // garmentMat is a piece's material in the outfit's toon look: its flat colour, times its texture when it has one, blended when sheer, drawn from both sides, as many pieces are single sheets.
