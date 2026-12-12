@@ -92,16 +92,40 @@ func outfitTris(pieces []garment.Piece, opaque bool) [][3][3]float64 {
 // generatedReach is how far from every library piece the generated model's clothing must lie for a generated piece to keep it.
 const generatedReach = 0.03
 
-// replacedClothing marks, by part and triangle, the generated model's clothing and leftover skin the outfit replaces: all of it, or with keep, the clothing within generatedReach of a library piece. It returns how many triangles it kept.
-func replacedClothing(parts []mvPart, replaced [][]bool, pieces []garment.Piece, keep bool) int {
+// strayReach is how near a piece hair below the neckline must lie to be taken for clothing.
+const strayReach = 0.06
+
+// replacedClothing marks, by part and triangle, the generated model's clothing and leftover skin the outfit replaces: all of it, or with keep, the clothing within generatedReach of a library piece. Hair centred below strayBelow and within strayReach of a piece goes too: it is clothing the generated model's segmentation took for hair, ribbons and shards lying on the blouse. It returns how many clothing triangles it kept.
+func replacedClothing(parts []mvPart, replaced [][]bool, pieces []garment.Piece, keep bool, strayBelow float64) int {
 	var near *surfaceBVH
-	if keep {
-		if tris := outfitTris(pieces, false); len(tris) > 0 {
-			near = newSurfaceBVH(tris)
-		}
+	if tris := outfitTris(pieces, false); len(tris) > 0 {
+		near = newSurfaceBVH(tris)
 	}
 	kept := 0
 	for pi, mp := range parts {
+		if mp.kind == "hair" && near != nil {
+			var out []bool
+			any := false
+			forTris(mp, func(a, b, c int) {
+				var p [3]float64
+				for _, v := range [3]int{a, b, c} {
+					for i := range p {
+						p[i] += mp.world[v][i] / 3
+					}
+				}
+				hit := p[1] < strayBelow
+				if hit {
+					_, d := near.closest(p, nil)
+					hit = d < strayReach
+				}
+				any = any || hit
+				out = append(out, hit)
+			})
+			if any {
+				replaced[pi] = out
+			}
+			continue
+		}
 		if mp.kind != "cloth" && mp.kind != "skin" {
 			continue
 		}
