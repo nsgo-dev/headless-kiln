@@ -612,7 +612,7 @@ var characterFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"CharacterSource.views":     {Doc: "concept images by view, relative to this file; they replace views and are painted onto the model"},
 			"CharacterParts.body":       {Doc: "build the body from a template fitted to the front and back views, with a full VRM skeleton down to the fingers, in place of the model's skin; the model's clothing stays as shells over it"},
 			"CharacterBody.template":    {Default: "anime-female", Enum: BodyTemplates},
-			"CharacterParts.outfit":     {Type: formspec.List(formspec.Enum(OutfitPieces...)), Doc: "build these garments over the template body from a piece library, fitted to the front and back views, in place of the model's clothing; generated keeps the model's clothing no piece covers"},
+			"CharacterParts.outfit":     {Type: formspec.List(formspec.Enum(OutfitPieces...)), Doc: "experimental: build these garments over the template body from a piece library, fitted to the front and back views, in place of the model's clothing; generated keeps the model's clothing no piece covers"},
 			"CharacterParts.face":       {Doc: "build the face from a head template and the front view's eyes, brows and mouth, with eye and jaw bones and every VRM expression, in place of the model's face"},
 			"CharacterParts.hair":       {Doc: "build the hair from the front and back views as anime clumps on the face parts' head, one per tip the views show, with a cel hair material and a spring chain down each clump, in place of the model's hair; needs parts.face and source.views.back"},
 			"CharacterHair.kind":        {Enum: HairKinds, Doc: "the ahoge, the fringe, the side locks or the back layers"},
