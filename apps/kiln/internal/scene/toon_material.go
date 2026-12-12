@@ -252,7 +252,7 @@ func partToonLooks(b *scenemodel.Built, extra map[uint32]ToonLook) map[uint32]to
 					continue
 				}
 				// The face decals the vrm preset adds carry the look of the face they lie on, which no glTF material of the model holds yet.
-				if _, done := out[p.MaterialID]; !done && strings.HasPrefix(p.Material.Name, faceDecalsName) && p.Material.Shading == scenemodel.MaterialToon {
+				if _, done := out[p.MaterialID]; !done && (strings.HasPrefix(p.Material.Name, faceDecalsName) || strings.HasPrefix(p.Material.Name, facePartsName)) && p.Material.Shading == scenemodel.MaterialToon {
 					l := toonLookOfMaterial(p.Material)
 					l.Part = "face"
 					if drawsLook(p.Material, l) {

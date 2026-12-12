@@ -359,7 +359,7 @@ func vrmMetaJSON(m VRMMeta) map[string]any {
 	return out
 }
 
-// vrmLookAt aims the eyes by the look expressions, from a point between the eyes: forward of the head joint and up from it by the share of the head's height anime eyes sit at. It is nil when the model has no look expressions.
+// vrmLookAt aims the eyes by the look expressions, from a point between the eyes: forward of the head joint and up from it by the share of the head's height anime eyes sit at; by the eye joints instead when the model has them. It is nil when the model has no look expressions.
 func vrmLookAt(b *scenemodel.Built, sk *scenemodel.Skin, preset map[string]any) map[string]any {
 	if preset["lookLeft"] == nil && preset["lookUp"] == nil {
 		return nil
@@ -383,6 +383,31 @@ func vrmLookAt(b *scenemodel.Built, sk *scenemodel.Skin, preset map[string]any) 
 		up = math.Max(0, neck[1]+0.5*(top-neck[1])-head[1])
 	}
 	rng := func(deg float64) map[string]any { return map[string]any{"inputMaxValue": deg, "outputScale": 1.0} }
+	// Eyes with joints of their own, as face parts give them, turn by those joints: a few degrees turn the iris across the opening.
+	var eyes [2][3]float64
+	found := 0
+	for _, j := range sk.Joints {
+		if j != nil && (j.Name == rightEyeJoint || j.Name == leftEyeJoint) {
+			k := 0
+			if j.Name == leftEyeJoint {
+				k = 1
+			}
+			eyes[k] = sceneJointWorld(j.WorldMatrix())
+			found |= 1 << k
+		}
+	}
+	if found == 3 {
+		turn := func(deg float64) map[string]any { return map[string]any{"inputMaxValue": 90.0, "outputScale": deg} }
+		mid := [3]float64{(eyes[0][0]+eyes[1][0])/2 - head[0], (eyes[0][1]+eyes[1][1])/2 - head[1], (eyes[0][2]+eyes[1][2])/2 - head[2]}
+		return map[string]any{
+			"type":                    "bone",
+			"offsetFromHeadBone":      []float64{r6s(mid[0]), r6s(mid[1]), r6s(mid[2])},
+			"rangeMapHorizontalInner": turn(8),
+			"rangeMapHorizontalOuter": turn(8),
+			"rangeMapVerticalDown":    turn(6),
+			"rangeMapVerticalUp":      turn(6),
+		}
+	}
 	return map[string]any{
 		"type":                    "expression",
 		"offsetFromHeadBone":      []float64{0, r6s(up), r6s(0.25 * (top - neck[1]))},
@@ -433,7 +458,7 @@ func addMToon(doc map[string]json.RawMessage, scene map[string]scenemodel.Materi
 				}
 			}
 		}
-		if strings.HasPrefix(name, faceDecalsName) {
+		if isCodeFaceMaterial(name) {
 			// The lids and the mouth lie on the face; an outline would ring them on it.
 			mode, width = "none", 0
 		}

@@ -158,3 +158,6 @@ func (s *Shape) normal(p V3) V3 {
 
 // At is the head's cross-section at height y, false outside its rows.
 func (s *Shape) At(y float64) (Row, bool) { return s.row(y) }
+
+// Cast is the head's surface along the ray from o, inside the head, in unit direction d.
+func (s *Shape) Cast(o, d V3) V3 { return s.cast(o, d) }

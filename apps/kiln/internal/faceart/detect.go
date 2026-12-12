@@ -184,7 +184,35 @@ func Detect(img image.Image) (*Face, error) {
 	}
 	r.readCheeks(f)
 	r.readChin(f, mask.Bits)
+	r.readHairline(f)
 	return f, nil
+}
+
+// readHairline follows the skin up the centre line from between the brows to where the hair starts.
+func (r *raster) readHairline(f *Face) {
+	x := int((f.Eyes[0].Center().X + f.Eyes[1].Center().X) / 2)
+	top := min(f.Eyes[0].Center().Y, f.Eyes[1].Center().Y)
+	for _, b := range f.Brows {
+		for _, q := range b.Line {
+			top = min(top, q.Y)
+		}
+	}
+	y := int(top)
+	miss, hl := 0, y
+	for ; y > int(f.Top.Y) && miss < 3; y-- {
+		n := 0
+		for dx := -2; dx <= 2; dx++ {
+			if isSkin(r.at(x+dx, y)) {
+				n++
+			}
+		}
+		if n >= 3 {
+			hl, miss = y, 0
+		} else {
+			miss++
+		}
+	}
+	f.Hairline = Pt{float64(x), float64(hl)}
 }
 
 // readEye reads the eye whose upper lash line has box lb; mid is the x between the eyes, which says which corner is inner.

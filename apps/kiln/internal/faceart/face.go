@@ -82,6 +82,8 @@ type Face struct {
 	Nose Pt
 	// Chin is the lowest point of the face's skin on its centre line, Top the top of the figure above it.
 	Chin, Top Pt
+	// Hairline is the highest skin on the centre line above the brows, where the hair starts on the forehead.
+	Hairline Pt
 	// Figure is the subject's box in the image.
 	Figure image.Rectangle
 }

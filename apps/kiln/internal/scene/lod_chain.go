@@ -238,7 +238,7 @@ func DropLODMorphs(siblings []*scenemodel.Drawable, keep int) error {
 			continue
 		}
 		base, level, ok := gltf.ParseLODNodeName(d.Node.Name)
-		if !ok || level < keep || isFaceDecalsName(base) {
+		if !ok || level < keep || isCodeFaceName(base) {
 			continue
 		}
 		for pi := range d.Parts {
@@ -256,5 +256,5 @@ func keepsLODShapes(d *scenemodel.Drawable) bool {
 	if b, _, ok := gltf.ParseLODNodeName(base); ok {
 		base = b
 	}
-	return isFaceDecalsName(base)
+	return isCodeFaceName(base)
 }
