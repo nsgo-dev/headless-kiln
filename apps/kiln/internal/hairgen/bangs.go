@@ -65,8 +65,7 @@ type face struct {
 	innerL, innerR float64
 	thick          float64
 	// clear is how far over the cap the strands lie to clear the clumps hung from the crown.
-	clear           float64
-	foreheadReached bool
+	clear float64
 }
 
 // edge is how far down the front view's hair reaches over the forehead at x: the lowest height hair hangs to without a break from the top of that column, never under the eyes.

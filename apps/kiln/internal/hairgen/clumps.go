@@ -305,10 +305,10 @@ func sweepStrand(s *shell, at, yTip, from, to, ovA, ovB float64, open [2]bool, b
 		if math.Sin(3.7*phase) < 0 {
 			side = -1
 		}
-		wave += side * 1.6 * st.flick * math.Pow(1-toTip, 2.5)
+		wave += side * 0.9 * st.flick * math.Pow(1-toTip, 2.5)
 		sway := wave / max(s.rhoAt(mth, y), 0.03)
 		// The lock narrows to a point at its tip.
-		nw := 0.1 + 0.9*smoothstep(0, 0.45, toTip)
+		nw := 0.18 + 0.82*smoothstep(0, 0.4, toTip)
 		l, r = mth+(l-mth)*nw+sway, mth+(r-mth)*nw+sway
 		v := sArc / vScale
 		ringStart[ri] = len(m.Pos)
