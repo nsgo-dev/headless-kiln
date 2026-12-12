@@ -77,22 +77,104 @@ func (f *fitter) blouse() []Part {
 	body := g.mesh(func(p, n V3) bool { return dot(n, sub(p, axis(p))) > 0 })
 	f.shell = append(f.shell, trisOf(body)...)
 	parts := []Part{{Name: "Blouse", Mesh: body, Material: f.mat("Blouse", f.m.White), Covers: true}}
-	var sleeves Mesh
 	var cuffs [2]Mesh
 	for k := range 2 {
 		s, c := f.sleeve(k)
-		sleeves.appendMesh(s)
 		f.shell = append(f.shell, trisOf(s)...)
 		cuffs[k] = c
+		// Each sleeve goes with its shoulder and upper arm alone, never the chest, so its inside does not fold into the torso as the arm swings.
+		parts = append(parts, Part{Name: "Sleeve" + [2]string{"L", "R"}[k], Mesh: s, Material: f.mat("Sleeves", f.m.White), Covers: true})
 	}
-	sleeves.Bind = BindBody
-	parts = append(parts, Part{Name: "Sleeves", Mesh: sleeves, Material: f.mat("Sleeves", f.m.White), Covers: true})
 	// The cuffs go wholly with the upper arms; one mesh per side, as a part has one bone.
 	for k, c := range cuffs {
 		c.Bind, c.Bone = BindBone, sides[k]+"UpperArm"
 		parts = append(parts, Part{Name: "Cuff" + [2]string{"L", "R"}[k], Mesh: c, Material: f.mat("Cuffs", f.m.Trim), Covers: true})
 	}
-	return parts
+	parts = append(parts, f.placket()...)
+	return append(parts, f.jabot())
+}
+
+// onFront is a point standing off the blouse's front by lift, x off its middle at height y, its normal, and its torso bone.
+func (f *fitter) onFront(x, y, lift float64) (V3, V3, bool) {
+	p, n, ok := f.onBlouse(x, y)
+	return add(p, scale(n, lift)), n, ok
+}
+
+// placket is the band down the blouse's front from under the jabot to its hem, standing a little off it, with a row of small pearl buttons, all on the torso.
+func (f *fitter) placket() []Part {
+	const half, lift, rows = 0.011, 0.0025, 16
+	top, bot := f.m.CollarV-0.05, f.m.BlouseHem+0.004
+	g := grid{}
+	for r := 0; r <= rows; r++ {
+		y := lerp(top, bot, float64(r)/rows)
+		var row []V3
+		var uv [][2]float64
+		for _, x := range []float64{-half, -half * 0.5, 0, half * 0.5, half} {
+			p, _, ok := f.onFront(x, y, lift)
+			if !ok {
+				return nil
+			}
+			row = append(row, p)
+			uv = append(uv, [2]float64{0.5, 0.5})
+		}
+		g.rows = append(g.rows, row)
+		g.uv = append(g.uv, uv)
+	}
+	m := g.mesh(func(p, n V3) bool { return n[2] > 0 })
+	bone := f.torsoBone((top + bot) / 2)
+	m.Bind, m.Bone = BindBone, bone
+	var pearls Mesh
+	for i := range 3 {
+		y := lerp(top-0.012, bot+0.012, float64(i)/2)
+		p, n, ok := f.onFront(0, y, lift)
+		if !ok {
+			continue
+		}
+		pearls.appendMesh(sphere(add(p, scale(n, 0.004)), 0.0055, 6, 12))
+	}
+	pearls.Bind, pearls.Bone = BindBone, bone
+	return []Part{
+		{Name: "Placket", Mesh: m, Material: f.mat("Blouse", f.m.White)},
+		{Name: "PlacketPearls", Mesh: pearls, Material: f.mat("Pearls", f.m.Pearl)},
+	}
+}
+
+// jabot is the frill under the collar's V: three gathered tiers of ruffle cascading down the chest, each wider than the one above, on the torso.
+func (f *fitter) jabot() Part {
+	var m Mesh
+	const cols, rows = 40, 5
+	for k := range 3 {
+		y0 := f.m.CollarV - 0.006 - 0.02*float64(k)
+		var g grid
+		for r := 0; r <= rows; r++ {
+			u := float64(r) / rows
+			y := y0 - 0.03*u
+			half := lerp(0.007, 0.024+0.006*float64(k), u)
+			var row []V3
+			var uv [][2]float64
+			for c := 0; c <= cols; c++ {
+				x := lerp(-half, half, float64(c)/cols)
+				// Gathers: the frill ripples out from the chest more toward its edge.
+				ripple := 0.5 + 0.5*math.Cos(7*math.Pi*float64(c)/cols+float64(k))
+				p, _, ok := f.onFront(x, y, 0.012+0.004*float64(2-k)+u*(0.004+0.008*ripple))
+				if !ok {
+					continue
+				}
+				row = append(row, p)
+				uv = append(uv, [2]float64{0.5, 0.5})
+			}
+			if len(row) != cols+1 {
+				break
+			}
+			g.rows = append(g.rows, row)
+			g.uv = append(g.uv, uv)
+		}
+		if len(g.rows) > 1 {
+			m.appendMesh(g.mesh(func(p, n V3) bool { return n[2] > 0 }))
+		}
+	}
+	m.Bind, m.Bone = BindBone, f.torsoBone(f.m.CollarV)
+	return Part{Name: "Jabot", Mesh: m, Material: f.mat("Jabot", f.m.White)}
 }
 
 // sleeveSegs is how many points a sleeve's rings have round the arm, and sleeveGathers how many gathers it has at each end.
@@ -138,26 +220,31 @@ func (f *fitter) sleeve(k int) (Mesh, Mesh) {
 		// The puff: none inside the blouse, swelling past the shoulder, gathered into the cuff.
 		u := clamp((s-start)/(cuffLo-start), 0, 1)
 		puff := f.m.Puff - cuffR(s)
-		bump := math.Pow(math.Sin(math.Pi*clamp((u-0.05)/0.95, 0, 1)), 0.7)
-		extra := 0.004 + math.Max(puff, 0)*bump
+		bump := math.Pow(math.Sin(math.Pi*clamp((u-0.05)/0.95, 0, 1)), 0.5)
+		extra := 0.004 + 1.15*math.Max(puff, 0)*bump
 		if u > 0.85 {
 			// Into the cuff, just inside it.
 			extra = lerp(extra, cuffEase-0.003, smoothstep(0.85, 1, u))
 		}
 		gather := 0.003 * (1 - bump) * smoothstep(0.1, 0.4, u)
 		row, uv := ring(s, extra, gather)
+		// The upper arm's share: the shoulder's inside the blouse, the arm's from just past the shoulder joint.
+		w := smoothstep(shoulder-0.02, shoulder+0.05, s)
+		hang := make([]float64, len(row))
 		for i := range uv {
 			uv[i][1] = t
+			hang[i] = w
 		}
 		g.rows = append(g.rows, row)
 		g.uv = append(g.uv, uv)
+		g.hang = append(g.hang, hang)
 	}
 	axisAt := func(p V3) V3 {
 		s := f.alongLimb(tube, p)
 		return stationsAt(st, keys, s).C
 	}
 	sleeve := g.mesh(func(p, n V3) bool { return dot(n, sub(p, axisAt(p))) > 0 })
-	sleeve.Bind = BindBody
+	sleeve.Bind, sleeve.Bone, sleeve.Parent = BindBlend, side+"UpperArm", side+"Shoulder"
 	// The cuff: a band round the arm with a rolled lip at each end turning in toward the arm.
 	cg := grid{closed: true}
 	profile := []struct{ s, e, v float64 }{
@@ -422,10 +509,10 @@ func (f *fitter) brooch() []Part {
 	if !ok {
 		return nil
 	}
-	const R = 0.026
-	base := add(p, scale(n, collarLift+0.006))
+	const R = 0.033
+	base := add(p, scale(n, collarLift+0.012))
 	m := shell(base, n, R)
-	pearl := sphere(add(add(base, V3{0, -0.016, 0}), scale(n, 0.004)), 0.0065, 6, 12)
+	pearl := sphere(add(add(base, V3{0, -0.02, 0}), scale(n, 0.005)), 0.0075, 6, 12)
 	m.Bind, m.Bone = BindBone, f.torsoBone(y)
 	pearl.Bind, pearl.Bone = BindBone, f.torsoBone(y)
 	return []Part{

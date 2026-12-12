@@ -48,6 +48,10 @@ func (t Tier) hem(a float64) float64 {
 	side := t.HemSide
 	if c >= 0 {
 		w := c * c
+		if t.Sheer {
+			// The sheer's front stays short across the front and drops only toward the sides.
+			w = math.Pow(c, 0.6)
+		}
 		return lerp(side, t.HemFront, w)
 	}
 	return lerp(side, t.HemBack, c*c)
@@ -84,10 +88,10 @@ func Defaults(sk *basebody.Skeleton) Measures {
 	}
 	hem := lerp(knee[1], hips[1], 0.45)
 	m.Tiers = []Tier{
-		{Name: "Overskirt", HemFront: hem + 0.07*H, HemSide: hem - 0.02*H, HemBack: hem + 0.02*H, HalfX: 0.2 * H, HalfZ: 0.17 * H, Folds: 7, Ruffle: 0.012 * H, Color: srgb(0xa6d6e6), Sheer: true},
-		{Name: "Ruffle", HemFront: hem + 0.05*H, HemSide: hem + 0.05*H, HemBack: hem + 0.05*H, HalfX: 0.15 * H, HalfZ: 0.13 * H, Folds: 13, Ruffle: 0.008 * H, Color: srgb(0xf3eef3)},
-		{Name: "Waves", HemFront: hem + 0.012*H, HemSide: hem + 0.012*H, HemBack: hem + 0.012*H, HalfX: 0.16 * H, HalfZ: 0.14 * H, Folds: 0, Color: srgb(0x74b6c8), Waves: 0.028 * H},
-		{Name: "Petticoat", HemFront: hem - 0.02*H, HemSide: hem - 0.02*H, HemBack: hem - 0.02*H, HalfX: 0.165 * H, HalfZ: 0.145 * H, Folds: 22, Ruffle: 0.005 * H, Color: srgb(0xebe6ec)},
+		{Name: "Overskirt", HemFront: hem + 0.07*H, HemSide: hem + 0.01*H, HemBack: hem + 0.005*H, HalfX: 0.17 * H, HalfZ: 0.15 * H, Folds: 9, Ruffle: 0.01 * H, Color: srgb(0xa6d6e6), Sheer: true},
+		{Name: "Ruffle", HemFront: hem + 0.05*H, HemSide: hem + 0.05*H, HemBack: hem + 0.05*H, HalfX: 0.135 * H, HalfZ: 0.12 * H, Folds: 18, Ruffle: 0.011 * H, Color: srgb(0xf3eef3)},
+		{Name: "Waves", HemFront: hem + 0.012*H, HemSide: hem + 0.012*H, HemBack: hem + 0.012*H, HalfX: 0.155 * H, HalfZ: 0.14 * H, Folds: 18, Ruffle: 0.01 * H, Color: srgb(0x74b6c8), Waves: 0.028 * H},
+		{Name: "Petticoat", HemFront: hem - 0.02*H, HemSide: hem - 0.02*H, HemBack: hem - 0.02*H, HalfX: 0.155 * H, HalfZ: 0.14 * H, Folds: 24, Ruffle: 0.008 * H, Color: srgb(0xebe6ec)},
 	}
 	return m
 }

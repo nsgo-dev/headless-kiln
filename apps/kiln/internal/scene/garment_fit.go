@@ -286,13 +286,16 @@ func measureOutfit(views []*conceptView, sk *basebody.Skeleton, m *garment.Measu
 					waves.HalfX, waves.HalfZ = math.Min(w, 0.9*over.HalfX), 0.85*math.Min(w, 0.9*over.HalfX)
 				}
 				waves.Waves = math.Min(0.9*(top-hem), waves.Waves)
-				ruffle.HalfX, ruffle.HalfZ = 1.02*waves.HalfX, 1.02*waves.HalfZ
-				petti.HalfX, petti.HalfZ = 0.92*waves.HalfX, 0.92*waves.HalfZ
+				// Each tier flares out from under the one above it: the top flounce narrower than the wave tier, the petticoat's frill as wide as it.
+				ruffle.HalfX, ruffle.HalfZ = 0.86*waves.HalfX, 0.86*waves.HalfZ
+				petti.HalfX, petti.HalfZ = waves.HalfX, waves.HalfZ
+				over.HalfX, over.HalfZ = 1.1*waves.HalfX, 1.05*waves.HalfZ
 				note("wavesHalfX", waves.HalfX)
 			}
-			// The sheer layer's front and back: well above its sides, as the concept draws it swept up, behind no lower than the petticoat.
+			// The sheer layer is short: swept up in front, at its sides and back a little below the wave tier, never hanging in long flaps.
 			over.HemFront = lerp(ruffle.HemFront, m.SashBottom, 0.15)
-			over.HemBack = lerp(over.HemSide, waves.HemBack, 0.75)
+			over.HemSide = waves.HemSide - 0.03
+			over.HemBack = waves.HemBack - 0.02
 		}
 	}
 	// The sleeves: down each arm from the shoulder in the front view, the cloth before the skin; the cuff the cyan run that ends it.

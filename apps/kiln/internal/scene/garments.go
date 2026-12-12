@@ -339,10 +339,15 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 			}
 			var mesh render3d.Mesh
 			ps := &scenemodel.PartSkin{}
-			bone, hasBone := uint16(0), false
-			if gm.Bind == garment.BindBone {
+			bone, parent, hasBone := uint16(0), uint16(0), false
+			if gm.Bind == garment.BindBone || gm.Bind == garment.BindBlend {
 				if bone, hasBone = byName[gm.Bone]; !hasBone {
 					return fmt.Errorf("template body: the rig has no %s joint for the %s", gm.Bone, pt.Name)
+				}
+			}
+			if gm.Bind == garment.BindBlend {
+				if parent, hasBone = byName[gm.Parent]; !hasBone {
+					return fmt.Errorf("template body: the rig has no %s joint for the %s", gm.Parent, pt.Name)
 				}
 			}
 			for v, p := range gm.Pos {
@@ -356,6 +361,9 @@ func addOutfit(b *scenemodel.Built, host *scenemodel.Drawable, pieces []garment.
 				case garment.BindBone:
 					j[0], w = bone, math3d.Vec4{X: 1}
 					rep.Rigid++
+				case garment.BindBlend:
+					h := float32(gm.Hang[v])
+					j[0], j[1], w = bone, parent, math3d.Vec4{X: h, Y: 1 - h}
 				case garment.BindSkirt:
 					a := math.Mod(math.Atan2(p[0]-axis[0], p[2]-axis[1])+2*math.Pi, 2*math.Pi)
 					j, w = top4Joints(skirtWeights(chains, hips, a, gm.Hang[v]))

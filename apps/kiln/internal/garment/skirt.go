@@ -6,12 +6,14 @@ import (
 
 // The skirt's resolution: columns round the hips and rows down each tier.
 const (
-	skirtCols = 240
-	skirtRows = 22
+	skirtCols = 216
+	skirtRows = 14
 	// tierTuck is how far above the tier outside it a lower tier starts, hidden under it.
 	tierTuck = 0.045
 	// tierGap is the least room between two layers of the skirt.
-	tierGap = 0.004
+	tierGap = 0.008
+	// frillKick is how far a tier's gathered edge flares out beyond its bell at the hem.
+	frillKick = 0.016
 	// waveRepeats is how many times the wave band's motif goes round the skirt.
 	waveRepeats = 9
 )
@@ -69,6 +71,15 @@ func (s *tierShape) fold(a float64) float64 {
 	return math.Cos(float64(s.t.Folds)*a + s.phase)
 }
 
+// frill is how far the tier's gathered edge stands out at angle a and height y: a kick out over its last fifth, rippled three times as finely as its folds.
+func (s *tierShape) frill(a, y float64) float64 {
+	if s.t.Sheer || s.t.Folds == 0 {
+		return 0
+	}
+	k := smoothstep(0.78, 1, clamp(s.depth(a, y), 0, 1))
+	return k * (frillKick + 0.004*math.Cos(3*float64(s.t.Folds)*a+2*s.phase))
+}
+
 // covers reports whether the tier hangs at height y at angle a.
 func (s *tierShape) covers(a, y float64) bool {
 	d := s.depth(a, y)
@@ -77,7 +88,7 @@ func (s *tierShape) covers(a, y float64) bool {
 
 // radius is the tier's radius at angle a and height y with its folds, kept inside the tier outside it and outside the opaque tiers a sheer one covers.
 func (s *tierShape) radius(a, y float64) float64 {
-	r := s.base(a, y) + s.amp(a, y)*s.fold(a)
+	r := s.base(a, y) + s.amp(a, y)*s.fold(a) + s.frill(a, y)
 	if o := s.outside; o != nil && o.covers(a, y) {
 		r = math.Min(r, o.base(a, y)-o.amp(a, y)-tierGap)
 	}
@@ -102,7 +113,7 @@ func (f *fitter) skirt() []Part {
 		}
 		return V3{c[0], y, c[2]}
 	}
-	waistR := func(a float64) float64 { return waist.radius(dirAt(a)) + 0.008 }
+	waistR := func(a float64) float64 { return waist.radius(dirAt(a)) + 0.015 }
 	var shapes []*tierShape
 	var opaque []*tierShape
 	var outside *tierShape
@@ -160,10 +171,11 @@ func (f *fitter) skirt() []Part {
 			var hang []float64
 			for c := range skirtCols {
 				a := 2 * math.Pi * float64(c) / skirtCols
-				hem := s.hemAt(a) - 0.45*s.t.Ruffle*s.fold(a)
+				// The hem rises over each fold's crest and falls in its trough, as gathered cloth hangs.
+				hem := s.hemAt(a) - 0.6*s.t.Ruffle*s.fold(a)
 				if s.t.Sheer {
-					// The sheer layer's hem rises and falls in long swags.
-					hem += 0.012 * f.H * math.Sin(3*a+0.4)
+					// The sheer layer's hem waves in short scallops.
+					hem += 0.006 * f.H * math.Sin(2*float64(s.t.Folds)*a+0.4)
 				}
 				y := lerp(s.top, hem, math.Pow(t, 0.9))
 				p := add(centre(y), scale(dirAt(a), s.radius(a, y)))
@@ -174,7 +186,7 @@ func (f *fitter) skirt() []Part {
 					up := (y - hem) / s.t.Waves
 					v = clamp(1-up/2.2, 0.01, 0.99)
 				} else {
-					v = t
+					v = clamp(t, 0.01, 0.99)
 				}
 				uv = append(uv, [2]float64{waveRepeats * float64(c) / skirtCols, v})
 				hang = append(hang, clamp((top-y)/math.Max(top-lowest(a), 1e-3), 0, 1))
@@ -186,10 +198,14 @@ func (f *fitter) skirt() []Part {
 		m := g.mesh(func(p, n V3) bool { return dot(n, sub(p, centre(p[1]))) > 0 })
 		m.Bind = BindSkirt
 		mat := f.mat("Skirt"+s.t.Name, s.t.Color)
+		// A thinner outline: the folds' many silhouettes would otherwise draw dark lines down the tier.
+		mat.Outline = 0.5
 		if s.t.Sheer {
 			// No outline: its hull's far side would show through the sheer as a grey veil.
-			mat.Alpha = 0.42
+			mat.Alpha = 0.34
 			mat.Outline = 0
+			mat.Texture = sheerBand(s.t.Color, f.m.White)
+			mat.Color = [3]float64{1, 1, 1}
 		}
 		if s.t.Waves > 0 {
 			mat.Texture = waveBand(s.t.Color, f.m.White)
@@ -208,7 +224,7 @@ func (f *fitter) bow() []Part {
 	knot := add(V3{sec.C[0], y, sec.C[2]}, scale(backD, sec.radius(backD)+0.02))
 	out := backD
 	var m Mesh
-	m.appendMesh(ellipsoid(knot, V3{1, 0, 0}, V3{0, 1, 0}, out, V3{0.02, 0.022, 0.013}, 6, 14))
+	m.appendMesh(ellipsoid(knot, V3{1, 0, 0}, V3{0, 1, 0}, out, V3{0.024, 0.026, 0.016}, 6, 14))
 	for _, sd := range []float64{1, -1} {
 		m.appendMesh(bowLoop(knot, sd, out))
 		m.appendMesh(f.bowTail(knot, sd))
@@ -220,7 +236,7 @@ func (f *fitter) bow() []Part {
 // bowLoop is one loop of the bow, toward side sd (+1 the character's left): a ribbon bent round from the knot out and back, its face toward out, wider at its far end.
 func bowLoop(knot V3, sd float64, out V3) Mesh {
 	const cols, rows = 36, 4
-	L, D := 0.075, 0.02
+	L, D := 0.092, 0.03
 	x := V3{sd, 0, 0}
 	up := V3{0, 1, 0}
 	g := grid{closed: true}
@@ -233,7 +249,7 @@ func bowLoop(knot V3, sd float64, out V3) Mesh {
 			reach := (1 - math.Cos(s)) / 2
 			// Pinched at the knot, rounded at the far end.
 			k := (reach - 0.55) / 0.47
-			w := 0.009 + 0.026*math.Sqrt(math.Max(0, 1-k*k))
+			w := 0.01 + 0.034*math.Sqrt(math.Max(0, 1-k*k))
 			p := add(knot, add(add(scale(x, L*reach), scale(out, D*math.Sin(s)*(0.4+reach))), scale(up, w*v+0.026*reach)))
 			row = append(row, p)
 			uv = append(uv, [2]float64{float64(c) / cols, (v + 1) / 2})
@@ -253,7 +269,7 @@ func (f *fitter) bowTail(knot V3, sd float64) Mesh {
 	for r := 0; r <= rows; r++ {
 		t := float64(r) / rows
 		y := lerp(y0, y1, t)
-		w := lerp(0.011, 0.015, t)
+		w := lerp(0.013, 0.018, t)
 		xc := sd * (0.01 + 0.045*t)
 		var row []V3
 		var uv [][2]float64
