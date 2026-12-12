@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|springs|graph <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop one of its clips with its events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|springs|graph <rig.glb>",
+	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -39,6 +39,7 @@ var clipFlags = map[string][]string{
 	anim.EditReverse: {"clip"},
 	anim.EditRetime:  {"clip", "speed", "trim"},
 	anim.EditLoop:    {"clip", "map", "blend"},
+	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor"},
 	clipSprings:      {"clip", "map"},
 	clipGraph:        {"graph", "state", "set", "duration"},
 }
@@ -79,7 +80,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's)")
-	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop: the rig's clip `name` to edit")
+	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join: the rig's clip `name` to edit")
+	fs.StringVar(&e.Anchor, "anchor", "hips", "join: align `hips` or a planted foot (left or right) through the overlap")
+	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
@@ -104,7 +107,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&g.Sway, "sway", 0, "idle: `metres` the hips shift side to side (default 0.015 leg lengths)")
 	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
 	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it)")
-	fs.Float64Var(&e.Blend, "blend", 0, "loop: `seconds` at the end eased into the first pose (default a quarter of the clip)")
+	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length)")
 	fs.StringVar(&springs, "springs", anim.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
 	fs.StringVar(&springLoop, "spring-loop", "auto", "-springs bake: `auto`, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle and loop as cycles, attack and jump not, and other clips by whether their last pose is their first")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -166,6 +169,15 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !gen && !graph && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
 		}
+		if e.Anchor != "hips" && e.Anchor != "left" && e.Anchor != "right" {
+			return usagef("-anchor must be hips, left or right")
+		}
+		if op == anim.EditJoin && e.Next == "" {
+			return usagef("clip join needs -next, the second clip")
+		}
+		if math.IsNaN(e.Blend) || math.IsInf(e.Blend, 0) {
+			return usagef("-blend must be finite")
+		}
 		if cycles < 1 || cycles > 100 {
 			return usagef("-cycles must be 1 to 100, got %d", cycles)
 		}
@@ -226,6 +238,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			switch {
 			case gen:
 				name = op
+			case op == anim.EditJoin:
+				name = src + "_" + e.Next
 			case graph && state != "":
 				name = state
 			case graph:
@@ -312,6 +326,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				return fail(err)
 			}
 			rep.Op = op
+			if op == anim.EditJoin {
+				src += " and " + e.Next
+			}
 			doc.Edit = &rep
 			summary = fmt.Sprintf("%s of %s, %.4g s, %d frames", op, src, rep.Duration, rep.Frames)
 			for _, e := range rep.Events {

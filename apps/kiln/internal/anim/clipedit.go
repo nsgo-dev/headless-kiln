@@ -23,21 +23,24 @@ const (
 	EditReverse = "reverse"
 	EditRetime  = "retime"
 	EditLoop    = "loop"
+	EditJoin    = "join"
 )
 
 // EditOptions configures EditClip.
 type EditOptions struct {
-	// Op is EditMirror, EditReverse, EditRetime or EditLoop.
+	// Op is EditMirror, EditReverse, EditRetime, EditLoop or EditJoin.
 	Op string
 	// Clip names the document's animation to edit.
-	Clip string
+	Clip   string
+	Next   string
+	Anchor string
 	// Map maps the humanoid roles to the rig's bone names, pairing the left and right bones a mirror swaps; nil uses VRM 1.0 roles with name inference for missing joints. Bones with no role pair by their names' side markers (Left/Right, _l/_r, .L/.R).
 	Map *anim3d.BoneMap
 	// FPS is the key rate of the result.
 	FPS int
 	// Speed scales a retime's playback rate, and Start and End trim it to that span of the source in seconds (End 0: the clip's end).
 	Speed, Start, End float64
-	// Blend is how many seconds at a loop's end ease into its first pose (0: a quarter of the clip).
+	// Blend is the duration of a loop seam or the overlap with Next. Zero uses a quarter of the shorter duration.
 	Blend float64
 }
 
@@ -51,6 +54,9 @@ type MirrorPair struct {
 type EditReport struct {
 	Op             string  `json:"op"`
 	Source         string  `json:"source"`
+	Next           string  `json:"next,omitempty"`
+	Anchor         string  `json:"anchor,omitempty"`
+	Overlap        float64 `json:"overlap,omitempty"`
 	SourceDuration float64 `json:"sourceDuration"`
 	Duration       float64 `json:"duration"`
 	Frames         int     `json:"frames"`
@@ -64,7 +70,7 @@ type EditReport struct {
 	Events []GaitEvent `json:"events,omitempty"`
 }
 
-// EditClip returns the named clip of doc mirrored left to right, reversed, retimed or made to loop, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
+// EditClip returns the named clip of doc mirrored left to right, reversed, retimed, made to loop or joined to a second clip, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
 func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditReport, error) {
 	rep := EditReport{Op: o.Op, Source: o.Clip}
 	var none scene.GLBNodeAnimation
@@ -101,14 +107,20 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 	rep.SourceDuration = r6(src)
 	rp := newRigPose(rig)
 	sample := func(t float64) []math3d.Transform {
-		player.Seek(time.Duration(math.Round(t * float64(time.Second))))
+		player.Seek(time.Duration(math.Round(min(src, max(0, t)) * float64(time.Second))))
 		return slices.Clone(player.LocalTransforms())
 	}
 
 	// at maps a time of the result to the source's; event maps a source event's time to the result's, false for an event the edit drops.
 	dur, at := src, func(t float64) float64 { return t }
 	event := func(t float64) (float64, bool) { return t, t >= -1e-6 && t <= src+1e-6 }
+	var joinedEvents []scene.GLBClipEvent
 	switch o.Op {
+	case EditJoin:
+		sample, dur, joinedEvents, err = rp.join(doc, o, src, sample, &rep)
+		if err != nil {
+			return none, rep, err
+		}
 	case EditMirror, EditLoop:
 	case EditReverse:
 		at = func(t float64) float64 { return src - t }
@@ -128,14 +140,14 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		at = func(t float64) float64 { return start + t*speed }
 		event = func(t float64) (float64, bool) { return (t - start) / speed, t >= start-1e-6 && t <= end+1e-6 }
 	default:
-		return none, rep, fmt.Errorf("clip: unknown edit %q (want mirror, reverse, retime or loop)", o.Op)
+		return none, rep, fmt.Errorf("clip: unknown edit %q (want mirror, reverse, retime, loop or join)", o.Op)
 	}
 	if dur <= 0 {
 		return none, rep, fmt.Errorf("clip %s: %q has no length", o.Op, o.Clip)
 	}
 	c := sampledClip{times: frameTimes(dur, o.FPS)}
 	for _, t := range c.times {
-		c.frames = append(c.frames, sample(min(src, max(0, at(t)))))
+		c.frames = append(c.frames, sample(at(t)))
 	}
 	rep.Duration, rep.Frames = r6(dur), len(c.times)
 
@@ -183,7 +195,8 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		}
 		an.Events = append(an.Events, e)
 	}
-	// A reverse plays the events in the opposite order; the stable sort keeps the order of events at one time.
+	an.Events = append(an.Events, joinedEvents...)
+	// Keep source order for simultaneous events, including ties in the overlap.
 	slices.SortStableFunc(an.Events, func(a, b scene.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
 	for _, e := range an.Events {
 		rep.Events = append(rep.Events, GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
@@ -383,4 +396,136 @@ func (p *rigPose) loop(c sampledClip, blend float64, hips int) (turn, move, trav
 		}
 	}
 	return r6(turn), r6(move), r6(travel)
+}
+
+// Align hips at mid-blend or match a foot at the two boundaries. Translating the root preserves the bone lengths.
+func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scene.GLBClipEvent, error) {
+	idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
+	if idx < 0 || o.Next == "" {
+		return nil, 0, nil, fmt.Errorf("clip join: the model has no clip %q", o.Next)
+	}
+	second, err := anim3d.NewPlayer(doc)
+	if err == nil {
+		err = second.Play(idx)
+	}
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("clip join: %w", err)
+	}
+	second.SetLoop(false)
+	next, err := anim3d.ClipFromGLTF(doc, idx)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("clip join: %w", err)
+	}
+	length := second.Duration().Seconds()
+	limit := min(src, length)
+	blend := o.Blend
+	if blend == 0 {
+		blend = limit * .25
+	}
+	if !(blend > 0 && blend <= limit) {
+		return nil, 0, nil, fmt.Errorf("clip join: overlap must be positive and at most %.6g seconds", limit)
+	}
+	if blend*float64(o.FPS) < 2-1e-6 {
+		return nil, 0, nil, errors.New("clip join: overlap needs at least two frame intervals, increase -blend or -fps")
+	}
+	m, err := boneMap(doc, p.rig, o.Map, "rig")
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	hips, ok := p.rig.BoneIndex(m.Bones["Hips"])
+	if !ok || m.Bones["Hips"] == "" {
+		return nil, 0, nil, errors.New("clip join: supply a Hips bone with -map to align root motion")
+	}
+	root := hips
+	for p.parents[root] >= 0 {
+		root = p.parents[root]
+	}
+	rep.Next, rep.Overlap = o.Next, r6(blend)
+	start := src - blend
+	sampleNext := func(t float64) []math3d.Transform {
+		second.Seek(time.Duration(math.Round(t * float64(time.Second))))
+		return slices.Clone(second.LocalTransforms())
+	}
+	anchor := hips
+	var swing gaitLeg
+	rep.Anchor = "hips"
+	if o.Anchor != "" && o.Anchor != "hips" {
+		role := map[string]string{"left": "LeftFoot", "right": "RightFoot"}[o.Anchor]
+		anchor, ok = p.rig.BoneIndex(m.Bones[role])
+		if !ok || role == "" || !p.rig.IsDescendant(hips, anchor) {
+			return nil, 0, nil, fmt.Errorf("clip join: -anchor %s needs %s below Hips", o.Anchor, role)
+		}
+		side := "Left"
+		if o.Anchor == "left" {
+			side = "Right"
+		}
+		for _, role := range []string{"UpperLeg", "LowerLeg", "Foot"} {
+			if m.Bones[side+role] == "" {
+				return nil, 0, nil, fmt.Errorf("clip join: -anchor %s needs %s%s", o.Anchor, side, role)
+			}
+		}
+		swing.upper, _ = p.rig.BoneIndex(m.Bones[side+"UpperLeg"])
+		swing.lower, _ = p.rig.BoneIndex(m.Bones[side+"LowerLeg"])
+		swing.foot, _ = p.rig.BoneIndex(m.Bones[side+"Foot"])
+		if !p.rig.IsDescendant(hips, swing.upper) || !p.rig.IsDescendant(swing.upper, swing.lower) || !p.rig.IsDescendant(swing.lower, swing.foot) {
+			return nil, 0, nil, fmt.Errorf("clip join: invalid %s leg chain", side)
+		}
+		rep.Anchor = o.Anchor
+	}
+	phase := .5
+	if anchor != hips {
+		phase = 0
+	}
+	from := p.globals(first(start + blend*phase))
+	to := p.globals(sampleNext(blend * (1 - phase)))
+	delta := from[anchor].Pos.Sub(to[anchor].Pos)
+	delta.Y = 0
+	sample := func(t float64) []math3d.Transform {
+		if t <= start {
+			return first(t)
+		}
+		b := sampleNext(min(length, t-start))
+		b[root].Pos = b[root].Pos.Add(delta)
+		if t >= src {
+			return b
+		}
+		a := first(t)
+		u := float32((t - start) / blend)
+		w := u * u * (3 - 2*u)
+		for j := range a {
+			a[j] = a[j].Lerp(b[j], w)
+		}
+		if anchor != hips {
+			// Interpolating local angles moves a planted foot in an arc. Restore its model-space path and orientation without stretching bones.
+			target := from[anchor].Lerp(to[anchor], w)
+			target.Pos = target.Pos.Add(delta.Scale(w))
+			g := p.globals(a)
+			a[root].Pos = a[root].Pos.Add(target.Pos.Sub(g[anchor].Pos))
+			a[anchor].Rot = p.parentG(g, anchor).Rot.Inverse().Mul(target.Rot).Norm()
+			// Let the free foot step into the incoming stance instead of dragging across the floor.
+			end := to[swing.foot]
+			end.Pos = end.Pos.Add(delta)
+			free := from[swing.foot].Lerp(end, w)
+			stride := end.Pos.Sub(from[swing.foot].Pos)
+			stride.Y = 0
+			free.Pos.Y += min(.1*stride.Len(), .08*max(0, p.restG[hips].Pos.Y)) * 4 * w * (1 - w)
+			g = p.globals(a)
+			thigh, knee, ankle := g[swing.upper], g[swing.lower], g[swing.foot]
+			_, _, upper, lower := anim3d.SolveTwoBoneIK(thigh.Pos, knee.Pos, ankle.Pos, free.Pos, knee.Pos)
+			a[swing.upper].Rot = p.parentG(g, swing.upper).Rot.Inverse().Mul(upper).Mul(thigh.Rot).Norm()
+			g = p.globals(a)
+			a[swing.lower].Rot = p.parentG(g, swing.lower).Rot.Inverse().Mul(lower).Mul(upper).Mul(knee.Rot).Norm()
+			g = p.globals(a)
+			a[swing.foot].Rot = p.parentG(g, swing.foot).Rot.Inverse().Mul(free.Rot).Norm()
+		}
+		return a
+	}
+	var events []scene.GLBClipEvent
+	for _, ev := range next.Events {
+		t := float64(ev.Time)
+		if t >= -1e-6 && t <= length+1e-6 {
+			events = append(events, scene.GLBClipEvent{Time: float32(r6(start + min(length, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data})
+		}
+	}
+	return sample, start + length, events, nil
 }
