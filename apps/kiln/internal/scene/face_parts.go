@@ -63,6 +63,7 @@ func AddFaceParts(b *scenemodel.Built, concept image.Image, sets []string, blush
 		return nil, nil, fmt.Errorf("face parts: the concept's face: %w", err)
 	}
 	cf.Symmetrize()
+	cf.LowerBrows()
 	cf.RoundInnerCorners()
 	if !blush {
 		cf.BlushR = 0

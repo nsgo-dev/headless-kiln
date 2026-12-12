@@ -113,3 +113,13 @@ func TestRoundInnerCornersPointsTowardTheNose(t *testing.T) {
 		}
 	}
 }
+
+func TestLowerBrowsBringsThemTowardTheEyes(t *testing.T) {
+	f, _, _ := testFace()
+	gap := f.Eyes[0].Upper[EyeSamples/2].Y - f.Brows[0].Line[4].Y
+	f.LowerBrows()
+	got := f.Eyes[0].Upper[EyeSamples/2].Y - f.Brows[0].Line[4].Y
+	if got >= gap || got < 0.6*gap {
+		t.Errorf("brow %v above the eye, was %v", got, gap)
+	}
+}
