@@ -750,3 +750,86 @@ func TestRigChains(t *testing.T) {
 	}
 	noBleed(back, "hair", "hair", 7)
 }
+
+// A template outfit can supply the first skirt on a model with no loose cloth of its own.
+func TestRigOutfitSkirtChains(t *testing.T) {
+	dir := t.TempDir()
+	sc := loadRestScene(t, rigHuman)
+	for _, d := range sc.Built.Drawables {
+		for i := range d.Parts {
+			d.Parts[i].Material.Name = "skin"
+		}
+	}
+	data, err := scene.EncodeGLBFull(sc.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err = scene.WriteGLBToon(data, map[string]scene.ToonLook{"skin": {Part: "skin", Toon: scene.ToonBands{Bands: 3}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "plain.glb")
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	_, static := rigModel(t, dir, path, "-body", "-outfit", "skirt")
+	if len(static.Chains) != 0 || static.SpringBones != nil {
+		t.Fatal("skirt chains must be opt-in")
+	}
+	rig, r := rigModel(t, dir, path, "-body", "-outfit", "skirt", "-chains", "skirt")
+	if len(r.Chains) != 8 || r.SpringBones == nil {
+		t.Fatalf("got %d skirt chains, springs %t", len(r.Chains), r.SpringBones != nil)
+	}
+	if r.Body.Joints != len(r.Bones) || r.Body.Joints != static.Body.Joints+32 {
+		t.Fatalf("body joints %d, reported bones %d, original %d", r.Body.Joints, len(r.Bones), static.Body.Joints)
+	}
+	code, run := clipOn(t, rig, "run", "-cadence", "180")
+	if code != ExitOK || run.Springs == nil || run.Springs.Chains != 8 || run.Springs.Swing < .1 || run.Springs.SkirtHits != 0 {
+		t.Fatalf("run: %d %s %+v", code, run.Error, run.Springs)
+	}
+	doc := loadDoc(t, rig)
+	rot := keyedNodes(t, doc, "run")
+	weighted := map[string]bool{}
+	for _, p := range scene.SkinPoses(loadRestScene(t, rig)) {
+		for _, s := range p.Surfaces {
+			for v, js := range s.Joints {
+				for i, j := range js {
+					if s.Weights[v][i] > 0 {
+						weighted[filepath.Base(p.Joints[j].ID)] = true
+					}
+				}
+			}
+		}
+	}
+	// The front helper lifts with the knees. A stationary rear helper needs no rotation channel.
+	if !slices.Contains(rot, "Skirt0_root") {
+		t.Fatal("missing thigh lift")
+	}
+	for _, ch := range r.Chains {
+		if !slices.Contains(rot, ch.Joints[0]) || !weighted[ch.Joints[1]] {
+			t.Fatalf("missing spring motion or skin weights on %+v", ch)
+		}
+	}
+	scPath := writeTestFile(t, filepath.Join(dir, "run.scene.yaml"), fmt.Sprintf("version: 4\nname: Run\nlayers:\n  - name: main\n    objects:\n      - id: cam\n        posZ: 4\n        camera: {current: true}\n      - id: hero\n        model: %q\n", filepath.Base(rig)))
+	cut := writeTestFile(t, filepath.Join(dir, "run.cutscene.yaml"), `version: 2
+kind: timeline
+scene: run.scene.yaml
+length: 667ms
+tracks:
+  - id: play
+    kind: animation
+    target: hero
+    clips:
+      - {start: 0s, duration: 667ms, gltfClip: run}
+`)
+	code, out, msg := runCapture(t, "check", scPath, "-anim", cut, "-fps", "30", "-anim-contacts", "-json")
+	if code != ExitOK {
+		t.Fatalf("check: %d %s", code, msg)
+	}
+	var checked checkResult
+	decodeOne(t, out, &checked)
+	if c := checked.AnimContacts; c == nil || c.Frames != 20 || len(c.SkinIntersections)+len(c.SkinCollapses) > 0 {
+		t.Fatalf("skirt playback: %+v", c)
+	}
+
+}
