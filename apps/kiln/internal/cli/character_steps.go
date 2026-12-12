@@ -95,9 +95,15 @@ func (p *characterRun) rigStep() (characterStep, error) {
 	if len(p.c.Game.Chains) > 0 {
 		args = append(args, "-chains", strings.Join(p.c.Game.Chains, ","))
 	}
+	inputs := []string{p.cur}
+	if p.c.Parts.Body != nil {
+		front, back := gen.ViewPath(p.viewsDir, "front"), gen.ViewPath(p.viewsDir, "back")
+		args = append(args, "-body", "-body-front", front, "-body-back", back)
+		inputs = append(inputs, front, back)
+	}
 	// The springs' version stands for the rig's chains and weights: a work dir rigged before they changed is rigged again.
 	settings := append(slices.Clone(args), fmt.Sprintf("springs=%d", anim.SpringSetupVersion))
-	st, err := p.local(stepRig, inputsOf(settings, p.cur), "", []string{out, p.rigReport()}, func() error {
+	st, err := p.local(stepRig, inputsOf(settings, inputs...), "", []string{out, p.rigReport()}, func() error {
 		data, err := p.subOut(args...)
 		if err != nil {
 			return err

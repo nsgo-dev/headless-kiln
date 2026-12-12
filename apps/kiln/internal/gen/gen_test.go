@@ -774,6 +774,13 @@ func TestCharacterSourceAndGame(t *testing.T) {
 	if f := c.Parts.Face; f == nil || f.Eyes != FaceAuto || f.Brows != FaceAuto || f.Mouth != FaceAuto || f.HasBlush() {
 		t.Errorf("parts.face = %+v, want auto eyes, brows and mouth and no blush", f)
 	}
+	c, ds = ParseCharacter(file, []byte("version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	if b := c.Parts.Body; b == nil || b.Template != "anime-female" {
+		t.Errorf("parts.body = %+v, want the anime-female template", b)
+	}
 	if c, _ := ParseCharacter(file, []byte("version: 1\nname: Healer\nsource: {mesh: mv.glb}\ngame: {expressions: [visemes, arkit]}\n")); c.Game.ExpressionsDefaulted {
 		t.Error("expressions given are marked as defaulted")
 	}
@@ -793,6 +800,9 @@ func TestCharacterSourceAndGame(t *testing.T) {
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  face: {eyes: round}\n", "parts.face.eyes"},
 		{"version: 1\nname: A\nsource: {mesh: mv.glb}\nparts:\n  face: {}\n", "parts.face"},
 		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  face: {}\ngame: {rig: false}\n", "parts.face"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {template: chibi}\n", "parts.body.template"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png}\nparts:\n  body: {}\n", "parts.body"},
+		{"version: 1\nname: A\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {}\ngame: {rig: false}\n", "parts.body"},
 	} {
 		_, ds := ParseCharacter(file, []byte(tc.src))
 		if len(ds) != 1 || ds[0].Field != tc.field || ds[0].Line == 0 {

@@ -160,6 +160,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	if err != nil {
 		return rep, err
 	}
+	had := len(skin.Joints)
 	jointOf, added, err := addBodyJoints(skin, sk)
 	if err != nil {
 		return rep, err
@@ -170,7 +171,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	hideShodFeet(body, tubes, views, covered)
 	// The body's surface whole, weighted, before the covered faces go: the clothing reads its weights.
 	surf := newBodySurface(body, infl, jointOf, covered)
-	rep.Reweighted = reweighClothing(parts, skin, surf)
+	rep.Reweighted = reweighClothing(parts, skin, surf, had)
 	rep.Replaced = removeSkin(parts, replaced)
 	rep.Covered = 0
 	for _, c := range covered {
@@ -409,8 +410,8 @@ const (
 	reweighFar  = 0.07
 )
 
-// reweighClothing blends the weights of the clothing near the body toward the body's, leaving the hair's and skirt's chains to their springs. It returns how many vertices it changed.
-func reweighClothing(parts []mvPart, skin *scenemodel.Skin, surf *bodySurface) int {
+// reweighClothing blends the weights of the clothing near the body toward the body's, leaving the hair's and skirt's chains to their springs. Of the body's joints a vertex takes only its own and those the body added, the first of them at index had: a sleeve then moves with the upper chest and a cuff with the fingers, while a skirt's waist the rig gave the hips alone does not start following a thigh. It returns how many vertices it changed.
+func reweighClothing(parts []mvPart, skin *scenemodel.Skin, surf *bodySurface, had int) int {
 	n := 0
 	for _, mp := range parts {
 		if mp.kind != "cloth" {
@@ -436,8 +437,19 @@ func reweighClothing(parts []mvPart, skin *scenemodel.Skin, surf *bodySurface) i
 					w[ps.Joints[v][k]] += float64(own[k]) * (1 - f)
 				}
 			}
+			mine := map[uint16]float64{}
+			sum := 0.0
 			for j, x := range bw {
-				w[j] += x * f
+				if _, ok := w[j]; ok || int(j) >= had {
+					mine[j] = x
+					sum += x
+				}
+			}
+			if sum < 1e-6 {
+				continue
+			}
+			for j, x := range mine {
+				w[j] += x / sum * f
 			}
 			ps.Joints[v], ps.Weights[v] = top4Joints(w)
 			n++
@@ -504,7 +516,7 @@ func replacedSkin(parts []mvPart, surf *bodySurface, finger []bool, views []*con
 		if mp.kind != "skin" {
 			continue
 		}
-		weld := weldByPosition(mp.world)
+		weld := weldPoints(mp.world)
 		uf := newIntUnionFind(len(mp.world))
 		forTris(mp, func(a, b, c int) {
 			uf.join(weld[a], weld[b])
@@ -528,7 +540,8 @@ func replacedSkin(parts []mvPart, surf *bodySurface, finger []bool, views []*con
 		}
 		forTris(mp, func(a, b, c int) {
 			r := uf.find(weld[a])
-			out[pi] = append(out[pi], 2*near[r] > total[r] && (views == nil || 2*shown[r] > total[r]))
+			hit := 2*near[r] > total[r] && (views == nil || 2*shown[r] > total[r])
+			out[pi] = append(out[pi], hit)
 		})
 	}
 	return out
@@ -542,7 +555,7 @@ const (
 
 // strayFingerTips marks the cloth part's triangles in welded pieces of at most fingerStrayVerts vertices whose every vertex lies within fingerStray of the body and nearest one of its fingers, finger marking the body's surface triangles that are, or nil when none is.
 func strayFingerTips(mp mvPart, surf *bodySurface, finger []bool) []bool {
-	weld := weldByPosition(mp.world)
+	weld := weldPoints(mp.world)
 	uf := newIntUnionFind(len(mp.world))
 	forTris(mp, func(a, b, c int) {
 		uf.join(weld[a], weld[b])
@@ -613,8 +626,8 @@ func removeSkin(parts []mvPart, replaced [][]bool) int {
 	return n
 }
 
-// weldByPosition maps each point to the first point at its place, to a tenth of a millimetre.
-func weldByPosition(ps [][3]float64) []int {
+// weldPoints maps each point to the first point at its place, to a tenth of a millimetre.
+func weldPoints(ps [][3]float64) []int {
 	out := make([]int, len(ps))
 	seen := map[[3]int64]int{}
 	for i, p := range ps {
@@ -853,12 +866,12 @@ func addBodyDrawable(b *scenemodel.Built, host *scenemodel.Drawable, body *baseb
 
 // HasTemplateBody reports whether b carries the template body.
 func HasTemplateBody(b *scenemodel.Built) bool {
-	for _, d := range b.Drawables {
-		if d != nil && d.Node != nil && d.Node.Name == bodyName {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(b.Drawables, isTemplateBody)
+}
+
+// isTemplateBody reports whether d is the template body: the drawable AddTemplateBody names, of one untextured part.
+func isTemplateBody(d *scenemodel.Drawable) bool {
+	return d != nil && d.Node != nil && d.Node.Name == bodyName && len(d.Parts) == 1 && d.Parts[0].Material.BaseColorTexture == nil
 }
 
 // SkinJointRests is every joint of b's first skin as a bone at rest: from its place to its first child joint's, or on past its own along its parent's bone when it has none.

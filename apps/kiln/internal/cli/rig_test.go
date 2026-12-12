@@ -414,7 +414,7 @@ func TestRigTurned(t *testing.T) {
 	}
 }
 
-// TestRigDiagnostics holds what kiln rig refuses and reports: a joint placed off the mesh with -landmark is skin-joint-outside, a mesh already skinned is rig-fit-failed, a bad flag is a usage error, and on a rigged skin with zeroed weights and with vertices shared by a hand and a foot kiln check's skin checks report skin-vertex-unweighted and skin-weight-bleed.
+// TestRigDiagnostics holds what kiln rig refuses and reports: a joint placed off the mesh with -landmark is skin-joint-outside, a mesh already skinned is rig-fit-failed, a bad flag or -body flags that do not go together are a usage error, and on a rigged skin with zeroed weights and with vertices shared by a hand and a foot kiln check's skin checks report skin-vertex-unweighted and skin-weight-bleed.
 func TestRigDiagnostics(t *testing.T) {
 	dir := t.TempDir()
 	out, rr := rigModel(t, dir, rigHuman, "-landmark", "elbow.L=0.45,1.75,0")
@@ -427,7 +427,7 @@ func TestRigDiagnostics(t *testing.T) {
 	if code == ExitOK || !hasDiagCode(again.Diagnostics, diag.CodeRigFitFailed) {
 		t.Errorf("rigging a skinned model: exit %d, diagnostics %+v", code, again.Diagnostics)
 	}
-	for _, flags := range [][]string{{"-template", "biped"}, {"-template", "quadruped", "-landmark", "crotch=0,0,0"}, {"-landmark", "nose=0,0,0"}, {"-preview", "x.jpg"}, {"-view", "front"}, {"-up", "+y", "-front", "+y"}, {"-landmark", "elbow=0,0,0"}, {"-voxels", "8"}, {"-orient", "joint"}} {
+	for _, flags := range [][]string{{"-template", "biped"}, {"-template", "quadruped", "-landmark", "crotch=0,0,0"}, {"-landmark", "nose=0,0,0"}, {"-preview", "x.jpg"}, {"-view", "front"}, {"-up", "+y", "-front", "+y"}, {"-landmark", "elbow=0,0,0"}, {"-voxels", "8"}, {"-orient", "joint"}, {"-body", "-body-front", "f.png"}, {"-body-front", "f.png", "-body-back", "b.png"}, {"-body", "-body-overlay", "ov"}, {"-body", "-template", "quadruped"}} {
 		if code, _, _ := runCapture(t, append([]string{"rig", rigHuman, "-o", filepath.Join(dir, "x.glb")}, flags...)...); code != ExitUsage {
 			t.Errorf("rig %v: exit %d, want a usage error", flags, code)
 		}
