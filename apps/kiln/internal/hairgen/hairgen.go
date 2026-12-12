@@ -218,8 +218,8 @@ func Build(sp Spec) (*Hair, error) {
 		}
 	}
 	styles := map[Kind]clumpStyle{
-		KindBack:   {bulge: 0.028 * headM, inner: 0.012 * headM, lift: 0, wave: 0.012 * headM, flick: 0.025 * headM},
-		KindSide:   {bulge: 0.026 * headM, inner: 0.012 * headM, lift: 0.006 * headM, wave: 0.01 * headM, flick: 0.018 * headM},
+		KindBack:   {bulge: 0.04 * headM, inner: 0.016 * headM, lift: 0, wave: 0.012 * headM, flick: 0.025 * headM},
+		KindSide:   {bulge: 0.04 * headM, inner: 0.016 * headM, lift: 0.006 * headM, wave: 0.01 * headM, flick: 0.018 * headM},
 		KindFringe: {bulge: 0.02 * headM, inner: 0.01 * headM, lift: 0.012 * headM, wave: 0, flick: 0.008 * headM},
 	}
 	h.Cap, h.capBottom = buildCap(sh, scalp, tips, thick, styles[KindBack].inner, sp.Hairline)

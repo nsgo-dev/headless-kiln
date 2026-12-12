@@ -97,8 +97,8 @@ const (
 	crownArc  = 0.035
 	crownFade = 0.03
 	capSink   = 0.003
-	// capMargin is how far under the head template's painted hairline the cap reaches over the forehead.
-	capMargin = 0.01
+	// capMargin is how far under the head template's painted hairline the cap reaches over the forehead; negative stops it short, over the paint fading in above the hairline, so no hard cap edge crosses the forehead between the fringe's strands.
+	capMargin = -0.008
 )
 
 // buildClump sweeps the clump for t over s: one to three strands side by side across its span, forked at its end as anime locks are, the strand holding the tip reaching it and the others ending higher, each a lens swept from the shell's top down to its end.
@@ -122,7 +122,7 @@ func buildClump(s *shell, t tip, kind Kind, st clumpStyle, overlap float64, phas
 	for k := range bounds {
 		bounds[k] = lerp(from, to, float64(k)/float64(n))
 	}
-	depth := 0.4 * (yValley - t.y)
+	depth := 0.55 * (yValley - t.y)
 	hw := 0.45 * (to - from) / float64(n)
 	notched := func(th float64) float64 {
 		b := s.bottomAt(th)
