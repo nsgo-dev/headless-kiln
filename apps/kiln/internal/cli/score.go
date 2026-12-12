@@ -237,11 +237,13 @@ func (s *scorer) score(vrm []byte) (*faceScore, error) {
 	}
 	sc.Positions = positions(s.concept, full, cf, mf)
 
-	// The close-up: the same view k times larger, cropped to the head.
-	hh := mf.HeadHeight()
+	// The close-up: the same view k times larger, cropped to the head. The head's height is the concept's scaled by the eyes' spacing, not the model's own chin, which a neck lit as flat as the face hides.
+	hh := cf.HeadHeight() * eyeSpacing(mf) / eyeSpacing(cf)
 	k := float64(scoreCloseUp) / (1.5 * hh)
 	ec := midPt(mf.Eyes[0].Center(), mf.Eyes[1].Center())
-	x0, y0 := int(ec.X*k)-scoreCloseUp/2, int((mf.Top.Y+0.62*hh)*k)-scoreCloseUp/2
+	cc := midPt(cf.Eyes[0].Center(), cf.Eyes[1].Center())
+	cy := ec.Y + (cf.Top.Y+0.62*cf.HeadHeight()-cc.Y)*hh/cf.HeadHeight()
+	x0, y0 := int(ec.X*k)-scoreCloseUp/2, int(cy*k)-scoreCloseUp/2
 	region := image.Rect(x0, y0, x0+scoreCloseUp, y0+scoreCloseUp)
 	W, H := int(math.Round(float64(cb.Dx())*k)), int(math.Round(float64(cb.Dy())*k))
 	toClose := func(p faceart.Pt) faceart.Pt {
@@ -527,7 +529,9 @@ func eyeBox(e faceart.Eye, toClose func(faceart.Pt) faceart.Pt, k float64) image
 // closeIris finds an iris in img's box: the widest run of iris blue gives its width and bottom, and its height is aspect times its width.
 func closeIris(img image.Image, box image.Rectangle, aspect float64) (faceart.Ellipse, bool) {
 	box = box.Intersect(img.Bounds())
-	x0, x1, y1 := math.MaxInt, -1, -1
+	// How many of the iris's rows are blue in each column: the iris is the run of columns around the bluest, where its rows stack up; blue hair at the box's edge, beyond the white, is a run of its own.
+	cols := make([]int, box.Dx())
+	y1 := -1
 	for y := box.Min.Y; y < box.Max.Y; y++ {
 		n := 0
 		for x := box.Min.X; x < box.Max.X; x++ {
@@ -541,12 +545,41 @@ func closeIris(img image.Image, box image.Rectangle, aspect float64) (faceart.El
 		}
 		for x := box.Min.X; x < box.Max.X; x++ {
 			if irisBlue(img.At(x, y)) {
-				x0, x1 = min(x0, x), max(x1, x)
+				cols[x-box.Min.X]++
 			}
 		}
-		y1 = y
 	}
-	if x1 < 0 {
+	peak := 0
+	for i, c := range cols {
+		if c > cols[peak] {
+			peak = i
+		}
+	}
+	if cols[peak] == 0 {
+		return faceart.Ellipse{}, false
+	}
+	floor := max(cols[peak]/5, 1)
+	i0, i1 := peak, peak
+	for i0 > 0 && cols[i0-1] >= floor {
+		i0--
+	}
+	for i1 < len(cols)-1 && cols[i1+1] >= floor {
+		i1++
+	}
+	x0, x1 := box.Min.X+i0, box.Min.X+i1
+	// The iris's bottom: the lowest row blue within its columns.
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		n := 0
+		for x := x0; x <= x1; x++ {
+			if irisBlue(img.At(x, y)) {
+				n++
+			}
+		}
+		if n >= (x1-x0+1)/12+1 {
+			y1 = y
+		}
+	}
+	if y1 < 0 {
 		return faceart.Ellipse{}, false
 	}
 	rx := float64(x1-x0+1) / 2
@@ -729,4 +762,10 @@ func listOf(v any) []map[string]any {
 		}
 	}
 	return out
+}
+
+// eyeSpacing is the distance between f's eyes' centres.
+func eyeSpacing(f *faceart.Face) float64 {
+	a, b := f.Eyes[0].Center(), f.Eyes[1].Center()
+	return math.Hypot(b.X-a.X, b.Y-a.Y)
 }
