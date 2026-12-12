@@ -214,8 +214,7 @@ func AutoSpringSetup(doc *gltf.Document, m *anim3d.BoneMap) (json.RawMessage, er
 		return nil, nil
 	}
 	if m == nil {
-		g, _ := anim3d.GuessBoneMap(rigBones(rig))
-		m = &g
+		m = inferredBoneMap(doc, rig)
 	}
 	rp := newRigPose(rig)
 	bone := func(role string) int {
@@ -544,8 +543,7 @@ func BakeSprings(doc *gltf.Document, an scene.GLBNodeAnimation, o SpringOptions)
 	}
 	m := o.Map
 	if m == nil {
-		g, _ := anim3d.GuessBoneMap(rigBones(rig))
-		m = &g
+		m = inferredBoneMap(doc, rig)
 	}
 	followLegs(rp, frames, springChainsOf(sb), m)
 	if o.Live {
@@ -961,7 +959,7 @@ func ClipLoops(doc *gltf.Document, an scene.GLBNodeAnimation) bool {
 		}
 	}
 	hips := -1
-	if g, _ := anim3d.GuessBoneMap(rigBones(rig)); g.Bones["Hips"] != "" {
+	if g := inferredBoneMap(doc, rig); g.Bones["Hips"] != "" {
 		hips, _ = rig.BoneIndex(g.Bones["Hips"])
 	}
 	first, last := frames[0], frames[len(frames)-1]

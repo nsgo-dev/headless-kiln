@@ -700,6 +700,32 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 			}
 			opts.PathScales = scales
 		}
+		if pd.Sag.Set {
+			sag, ok := c.eval(pd.Sag, vars, "sag", obj)
+			if !ok {
+				return nil, false
+			}
+			if sag < 0 || math.IsNaN(sag) || math.IsInf(sag, 0) {
+				c.err(diag.CodeCADGeometry, pd.Sag.Span, "sag", obj, "sag must be finite and nonnegative", "")
+				return nil, false
+			}
+			if sag > 0 {
+				if closed || pd.PathCurve.Set || len(path) != 2 || (path[0].X == path[1].X && path[0].Z == path[1].Z) || len(opts.PathScales) != 0 {
+					c.err(diag.CodeCADGeometry, pd.Sag.Span, "sag", obj, "sag needs two horizontally separated endpoints on an open sweep without pathScales", "use endScale for taper")
+					return nil, false
+				}
+				// Keep the support points exact and sample the midpoint even on sloping spans.
+				const spans = 24
+				a, b := path[0], path[1]
+				path = make([]Vec3, spans+1)
+				path[0], path[spans] = a, b
+				for i := 1; i < spans; i++ {
+					t := float64(i) / spans
+					path[i] = a.Lerp(b, t)
+					path[i].Y -= 4 * t * (1 - t) * sag
+				}
+			}
+		}
 		mesh, err = Sweep(prof, path, opts)
 
 	case "gear":

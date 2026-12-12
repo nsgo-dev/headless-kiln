@@ -456,6 +456,39 @@ parts:
 	}
 }
 
+func TestSweepSag(t *testing.T) {
+	const src = "version: 1\nunits: m\nup: z\nparams: {drop: 0.4}\nparts:\n  - name: cable\n    primitive: sweep\n    radius: 0.03\n    segments: 8\n    "
+	const path = "path: [[-3,0,4],[3,0,5]]\n    "
+	doc, ds := Parse("cable.cad.yaml", []byte(src+path+"sag: drop"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	asm, ds := Compile(doc)
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	mesh := asm.Parts[0].Mesh
+	assertWatertight(t, "cable", mesh, 0)
+	for i, want := range map[int]Vec3{0: {X: -3, Y: 4}, 12: {Y: 4.1}, 24: {X: 3, Y: 5}} {
+		var center Vec3
+		for _, pt := range mesh.Verts[8*i : 8*(i+1)] {
+			center = center.Add(pt.Scale(1.0 / 8))
+		}
+		if center.Sub(want).Len() > 1e-8 {
+			t.Errorf("ring %d centered on %v, want %v", i, center, want)
+		}
+	}
+	for _, invalid := range []string{path + "sag: -1", path + "closed: true\n    sag: 1", path + "pathScales: [[1,1],[2,2]]\n    sag: 1", "path: [[0,0,0],[0,0,2]]\n    sag: 1", "path: [[0,0,0],[1,0,0],[2,0,0]]\n    sag: 1"} {
+		doc, ds := Parse("bad.cad.yaml", []byte(src+invalid))
+		if len(ds) == 0 {
+			_, ds = Compile(doc)
+		}
+		if len(ds) == 0 {
+			t.Errorf("accepted %q", invalid)
+		}
+	}
+}
+
 func TestSweepProfileFrameAndClosure(t *testing.T) {
 	doc, ds := Parse("z.cad.yaml", []byte(`version: 1
 units: m

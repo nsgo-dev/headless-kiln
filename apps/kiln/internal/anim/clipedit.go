@@ -31,7 +31,7 @@ type EditOptions struct {
 	Op string
 	// Clip names the document's animation to edit.
 	Clip string
-	// Map maps the humanoid roles to the rig's bone names, pairing the left and right bones a mirror swaps; nil guesses one with anim3d.GuessBoneMap. Bones with no role pair by their names' side markers (Left/Right, _l/_r, .L/.R).
+	// Map maps the humanoid roles to the rig's bone names, pairing the left and right bones a mirror swaps; nil uses VRM 1.0 roles with name inference for missing joints. Bones with no role pair by their names' side markers (Left/Right, _l/_r, .L/.R).
 	Map *anim3d.BoneMap
 	// FPS is the key rate of the result.
 	FPS int
@@ -141,7 +141,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 
 	switch o.Op {
 	case EditMirror:
-		m, err := boneMap(rig, o.Map, "rig")
+		m, err := boneMap(doc, rig, o.Map, "rig")
 		if err != nil {
 			return none, rep, err
 		}
@@ -161,8 +161,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scene.GLBNodeAnimation, EditRe
 		hips := -1
 		m := o.Map
 		if m == nil {
-			g, _ := anim3d.GuessBoneMap(rigBones(rig))
-			m = &g
+			m = inferredBoneMap(doc, rig)
 		}
 		if b, ok := m.Bones["Hips"]; ok {
 			hips, _ = rig.BoneIndex(b)

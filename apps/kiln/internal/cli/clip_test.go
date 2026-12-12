@@ -130,6 +130,18 @@ func animContactCodes(t *testing.T, dir, cut string) []string {
 	return codes
 }
 
+func TestClipTravelSpeed(t *testing.T) {
+	dir := clipRig(t)
+	walk := clipRun(t, dir, "walk", "-travel-speed", "1.07", "-cycles", "2").Gait
+	if walk.Speed != 1.07 || math.Abs(2*walk.Stride-1.07*walk.Duration) > 2e-6 || walk.PlantError > 1e-5 {
+		t.Fatalf("walk speed after frame rounding: %+v", walk)
+	}
+	run := clipRun(t, dir, "run", "-travel-speed", "1.9", "-cadence", "167", "-in-place").Gait
+	if run.Speed != 0 || run.Frames != 23 || math.Abs(run.Stride-1.9*run.Duration) > 2e-6 {
+		t.Fatalf("in-place run: %+v", run)
+	}
+}
+
 // TestClipWalk generates a travelling walk with flat feet on the skinned template's rig, as walks were before heel-toe roll, and plays it with a cutscene's gltfClip: each ankle holds still for the whole of its contact, the skin's planted vertices drift under 2 mm (the template's skin blend lets the turning shin pull the foot's vertices that much) and never sink, check -anim-contacts finds nothing, the last pose is the first moved one stride forward, the joints match testdata/golden/clip-walk.pose.json at 1e-4, and a 64x36 render of mid-stride matches testdata/golden/clip-walk.png.
 func TestClipWalk(t *testing.T) {
 	dir := clipRig(t)
@@ -344,6 +356,11 @@ func TestClipEdits(t *testing.T) {
 		code int
 		msg  string
 	}{
+		{[]string{"walk", "-travel-speed", "0", rig}, ExitUsage, "-travel-speed"},
+		{[]string{"walk", "-travel-speed", "NaN", rig}, ExitUsage, "-travel-speed"},
+		{[]string{"run", "-travel-speed", "1", "-stride", "1", rig}, ExitUsage, "-stride"},
+		{[]string{"idle", "-travel-speed", "1", rig}, ExitUsage, "does not take -travel-speed"},
+		{[]string{"run", "-travel-speed", "100", rig}, ExitFailed, "lower -travel-speed"},
 		{[]string{"mirror", rig}, ExitUsage, "needs -clip"},
 		{[]string{"walk", "-clip", "walk", rig}, ExitUsage, "does not take -clip"},
 		{[]string{"loop", "-clip", "nope", rig}, ExitFailed, `no clip "nope"`},

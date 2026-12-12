@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,8 +30,8 @@ var clipCommand = &command{
 
 // clipFlags are the flags each clip operation takes, besides -o, -name, -fps and -json.
 var clipFlags = map[string][]string{
-	anim.GaitWalk:    {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
-	anim.GaitRun:     {"map", "cycles", "stride", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
+	anim.GaitWalk:    {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
+	anim.GaitRun:     {"map", "cycles", "stride", "travel-speed", "cadence", "step-height", "bounce", "arm-swing", "foot-roll", "flat-feet", "in-place"},
 	anim.GaitIdle:    {"map", "duration", "sway"},
 	anim.GaitAttack:  {"map", "duration", "intensity", "side"},
 	anim.GaitJump:    {"map", "duration", "intensity", "height", "distance", "in-place", "land", "side"},
@@ -82,6 +83,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.Float64Var(&g.TravelSpeed, "travel-speed", 0, "walk, run: target ground speed in `m/s` before in-place removal, instead of -stride; optionally set -cadence")
 	fs.Float64Var(&g.Stride, "stride", 0, "walk, run: `metres` one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running)")
 	fs.Float64Var(&g.Cadence, "cadence", 0, "walk, run: `steps` per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length)")
 	fs.Float64Var(&g.StepHeight, "step-height", 0, "walk, run: `metres` a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running)")
@@ -123,7 +125,11 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("unknown clip operation %q: want %s", op, strings.Join(ops, ", "))
 		}
 		var wrong []string
+		var travelSpeedSet bool
 		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "travel-speed" {
+				travelSpeedSet = true
+			}
 			if !slices.Contains(clipCommon, f.Name) && !slices.Contains(allowed, f.Name) {
 				wrong = append(wrong, "-"+f.Name)
 			}
@@ -170,6 +176,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if v.val < 0 {
 				return usagef("-%s must not be negative, got %g", v.flag, v.val)
 			}
+		}
+		if travelSpeedSet && (!(g.TravelSpeed > 0) || math.IsInf(g.TravelSpeed, 0) || g.Stride != 0 || math.IsNaN(g.Cadence) || math.IsInf(g.Cadence, 0)) {
+			return usagef("-travel-speed needs a positive finite speed, a finite cadence and no -stride")
 		}
 		if g.Duration <= 0 || e.Speed <= 0 {
 			return usagef("-duration and -speed must be positive")
