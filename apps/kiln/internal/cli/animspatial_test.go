@@ -296,3 +296,93 @@ tracks:
 		}
 	}
 }
+
+func TestClothCrossings(t *testing.T) {
+	sheet := scene.WorldMesh{Object: "flag", Verts: [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}, {.25, .25, -1}, {.25, .25, 1}, {.5, .25, 0}}, Tris: [][3]int32{{0, 1, 2}, {2, 1, 3}, {4, 5, 6}}}
+	var hit animClothIntersect
+	hit.measure(sheet, 2)
+	hit.measure(sheet, 3)
+	sheet.Verts[4][2] = 1
+	hit.measure(sheet, 4)
+	sheet.Verts[4][2] = -1
+	hit.measure(sheet, 5)
+	if hit.MaxPairs != 1 || hit.MaxFrame != 2 || hit.Point[2] != 0 || len(hit.frames) != 3 || hit.frames[2] != 5 {
+		t.Fatalf("crossings: %+v", hit)
+	}
+}
+
+func TestCheckAnimContactsCloth(t *testing.T) {
+	dir := t.TempDir()
+	const sheet = `version: 4
+name: Fold
+layers:
+  - name: main
+    objects:
+      - id: cam
+        posZ: 5
+        camera: {current: true}
+      - id: flag
+        "y": 2
+        rotX: -1.56
+        components:
+          cloth3d:
+            width: 1
+            height: 1.5
+            cols: 8
+            rows: 12
+            disableBending: true
+            pins: [topLeft, topRight]
+`
+	cut := writeTestFile(t, filepath.Join(dir, "fold.cutscene.yaml"), `version: 2
+kind: timeline
+scene: fold.scene.yaml
+length: 1s
+tracks:
+  - id: pan
+    kind: animation
+    target: cam
+    clips:
+      - {start: 0s, duration: 1s, animation: pan.animation.yaml}
+`)
+	writeTestFile(t, filepath.Join(dir, "pan.animation.yaml"), `type: animation
+version: 1
+length: 1
+tracks:
+  - property: x
+    keys: [{time: 0, value: 0}, {time: 1, value: 0.1}]
+`)
+	check := func(src string) []animClothIntersect {
+		t.Helper()
+		path := writeTestFile(t, filepath.Join(dir, "fold.scene.yaml"), src)
+		code, out, msg := runCLIForTest(t, "check", path, "-anim", cut, "-anim-contacts", "-fps", "24", "-json")
+		if code != ExitOK {
+			t.Fatalf("check %d: %s", code, msg)
+		}
+		var doc checkResult
+		decodeOne(t, out, &doc)
+		if doc.AnimContacts == nil {
+			t.Fatal("missing contact sweep")
+		}
+		hits := doc.AnimContacts.ClothIntersections
+		warnings := 0
+		for _, d := range doc.Diagnostics {
+			if d.Code == diag.CodeClothSelfIntersect {
+				warnings++
+				if d.Object != "flag" || d.Severity != diag.Warning {
+					t.Fatalf("cloth warning: %+v", d)
+				}
+			}
+		}
+		if warnings != len(hits) {
+			t.Fatalf("got %d warnings for %+v", warnings, hits)
+		}
+		return hits
+	}
+	if hits := check(strings.Replace(sheet, "-1.56", "1.56", 1)); len(hits) != 0 {
+		t.Fatalf("hanging sheet: %+v", hits)
+	}
+	hits := check(sheet)
+	if len(hits) != 1 || hits[0].Object != "flag" || hits[0].MaxPairs < 1 || len(hits[0].Frames) == 0 || hits[0].Frames[0][0] <= 1 || hits[0].MaxFrame < hits[0].Frames[0][0] || hits[0].MaxFrame > 24 || hits[0].Point[1] <= 0 {
+		t.Fatalf("folding sheet: %+v", hits)
+	}
+}
