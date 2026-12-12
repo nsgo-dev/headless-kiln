@@ -680,11 +680,27 @@ func (c *compiler) buildPrimitive(pd PartDecl, vars map[string]float64, obj stri
 			}
 			twist = deg * math.Pi / 180.0
 		}
-		mesh, err = Sweep(prof, path, SweepOptions{
-			EndScale: endSc,
-			Twist:    twist,
-			Closed:   closed,
-		})
+		opts := SweepOptions{EndScale: endSc, Twist: twist, Closed: closed}
+		if pd.ProfileAxis.Set {
+			axis, ok := c.evalVec3(pd.ProfileAxis, vars, "profileAxis", obj)
+			if !ok {
+				return nil, false
+			}
+			axis = c.pt(axis)
+			opts.ProfileAxis = &axis
+		}
+		if len(pd.PathScales) > 0 {
+			if pd.EndScale.Set {
+				c.err(diag.CodeCADGeometry, pd.EndScale.Span, "endScale", obj, "sweep takes pathScales or endScale, not both", "")
+				return nil, false
+			}
+			scales, ok := c.evalVec2Slice(pd.PathScales, vars, "pathScales", obj)
+			if !ok {
+				return nil, false
+			}
+			opts.PathScales = scales
+		}
+		mesh, err = Sweep(prof, path, opts)
 
 	case "gear":
 		teeth, okTe := c.evalIntOpt(pd.Teeth, 12, vars, "teeth", obj)

@@ -419,3 +419,67 @@ parts:
 		t.Fatalf("mirrored_wedge topology invalid: %+v", mw.Topology)
 	}
 }
+
+func TestSweepProfileControls(t *testing.T) {
+	const src = `version: 1
+units: m
+params: {bulge: 2}
+parts:
+  - name: petal
+    primitive: sweep
+    profile: [[1,0],[0,1],[-1,0],[0,-1]]
+    path: [[0,0,0],[0,1,0],[0,2,0]]
+    profileAxis: [0, 1, 1]
+    pathScales: [[0.1,0.15],[bulge,0.5],[0.03,0.01]]
+`
+	doc, ds := Parse("petal.cad.yaml", []byte(src))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	asm, ds := Compile(doc)
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	p := asm.Parts[0]
+	assertWatertight(t, "petal", p.Mesh, 0)
+	if p.Bounds.Max.Z != 2 || p.Bounds.Max.X != .5 || p.Bounds.Min.Z != -2 || p.Bounds.Min.X != -.5 {
+		t.Fatalf("wrong profile frame or scale: %+v", p.Bounds)
+	}
+	for _, invalid := range []string{"    pathScales: []", "    pathScales: [[1, 1]]", "    pathScales: [[1,1],[-1,1]]", "    pathScales: [[1,1],[1,0]]", "    profileAxis: [0,1,0]", "    profileAxis: [0,0,0]", "    endScale: 2\n    pathScales: [[1,1],[1,1]]"} {
+		doc, ds := Parse("bad.cad.yaml", []byte("version: 1\nparts:\n  - name: stem\n    primitive: sweep\n    radius: 1\n    path: [[0,0,0],[0,1,0]]\n"+invalid+"\n"))
+		if len(ds) == 0 {
+			_, ds = Compile(doc)
+		}
+		if len(ds) == 0 {
+			t.Errorf("accepted %q", invalid)
+		}
+	}
+}
+
+func TestSweepProfileFrameAndClosure(t *testing.T) {
+	doc, ds := Parse("z.cad.yaml", []byte(`version: 1
+units: m
+up: z
+parts:
+  - name: ribbon
+    primitive: sweep
+    path: [[0,0,0],[0,0,1]]
+    profileAxis: [0,1,0]
+    profile: [[1,0],[0,0.1],[-1,0],[0,-0.1]]
+`))
+	if len(ds) != 0 {
+		t.Fatal(ds)
+	}
+	asm, ds := Compile(doc)
+	if len(ds) != 0 {
+		t.Fatal(ds)
+	}
+	if b := asm.Parts[0].Bounds; b.Max.Z != 1 || b.Max.Y != 1 || b.Max.X != .1 {
+		t.Fatalf("Z-up ribbon: %+v", b)
+	}
+	ring, err := Sweep([]Vec2{{.1, 0}, {0, .1}, {-.1, 0}, {0, -.1}}, []Vec3{{1, 0, 0}, {0, 1, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}, {1, 0, 0}}, SweepOptions{Closed: true, PathScales: []Vec2{{1, 1}, {2, 1}, {1, 1}, {2, 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertWatertight(t, "closed", ring, 1)
+}
