@@ -656,9 +656,11 @@ func alignRing3D(prev, curr []Vec3) []Vec3 {
 
 // SweepOptions configures Sweep along a 3D path.
 type SweepOptions struct {
-	EndScale float64 // scale multiplier at the end of the path; <=0 defaults to 1.0
-	Twist    float64 // total twist angle in radians along the path
-	Closed   bool    // connect last path point back to first as a closed loop
+	ProfileAxis *Vec3   // Optional direction of the first profile's X axis, projected onto its plane.
+	PathScales  []Vec2  // Positive local X/Y scale per cleaned path point, including on closed sweeps.
+	EndScale    float64 // scale multiplier at the end of the path; <=0 defaults to 1.0
+	Twist       float64 // total twist angle in radians along the path
+	Closed      bool    // connect last path point back to first as a closed loop
 }
 
 // Sweep sweeps a closed 2D profile along a 3D polyline path using a
@@ -700,6 +702,16 @@ func Sweep(profile []Vec2, path []Vec3, opts SweepOptions) (*PolyMesh, error) {
 	}
 
 	nPath := len(pts)
+	if len(opts.PathScales) > 0 {
+		if len(opts.PathScales) != nPath {
+			return nil, fmt.Errorf("sweep pathScales has %d pairs for %d distinct path points", len(opts.PathScales), nPath)
+		}
+		for i, sc := range opts.PathScales {
+			if !(sc.X > 0 && sc.Y > 0) || math.IsInf(sc.X, 0) || math.IsInf(sc.Y, 0) {
+				return nil, fmt.Errorf("sweep pathScales[%d] needs two positive finite factors", i)
+			}
+		}
+	}
 	// Compute unit tangents along the path.
 	tangents := make([]Vec3, nPath)
 	for i := range nPath {
@@ -727,6 +739,12 @@ func Sweep(profile []Vec2, path []Vec3, opts SweepOptions) (*PolyMesh, error) {
 	ref := Vec3{0, 1, 0}
 	if math.Abs(t0.Dot(ref)) > 0.9 {
 		ref = Vec3{1, 0, 0}
+	}
+	if opts.ProfileAxis != nil {
+		ref = opts.ProfileAxis.Norm()
+		if t0.Cross(ref).LenSq() < 1e-18 {
+			return nil, fmt.Errorf("sweep profileAxis must be nonzero and not parallel to the first tangent")
+		}
 	}
 	r0 := ref.Sub(t0.Scale(ref.Dot(t0))).Norm()
 
@@ -799,6 +817,10 @@ func Sweep(profile []Vec2, path []Vec3, opts SweepOptions) (*PolyMesh, error) {
 		if opts.Closed {
 			sc = 1.0
 		}
+		scale := Vec2{sc, sc}
+		if len(opts.PathScales) > 0 {
+			scale = opts.PathScales[i]
+		}
 		tw := opts.Twist*u + closureTwist*u
 		ct, st := math.Cos(tw), math.Sin(tw)
 		rVec := rights[i].Scale(ct).Add(ups[i].Scale(st))
@@ -806,7 +828,7 @@ func Sweep(profile []Vec2, path []Vec3, opts SweepOptions) (*PolyMesh, error) {
 
 		ring := make([]Vec3, len(prof))
 		for j, p := range prof {
-			ring[j] = pts[i].Add(rVec.Scale(p.X * sc)).Add(uVec.Scale(p.Y * sc))
+			ring[j] = pts[i].Add(rVec.Scale(p.X * scale.X)).Add(uVec.Scale(p.Y * scale.Y))
 		}
 		sections[i] = ring
 	}

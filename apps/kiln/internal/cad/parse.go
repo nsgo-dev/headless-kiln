@@ -178,6 +178,8 @@ type PartDecl struct {
 	Angle            Expr
 	AngleDeg         Expr
 	EndScale         Expr
+	PathScales       []Vec2Expr
+	ProfileAxis      Vec3Expr
 	Twist            Expr
 	TwistDeg         Expr
 	Teeth            Expr
@@ -1182,6 +1184,18 @@ func (p *yamlParser) parsePart(n *yaml.Node, field string) (PartDecl, bool) {
 			part.Angle = p.parseExpr(vn, kf)
 		case "angleDeg":
 			part.AngleDeg = p.parseExpr(vn, kf)
+		case "profileAxis":
+			part.ProfileAxis, _ = p.parseVec3Expr(vn, kf)
+		case "pathScales":
+			if vn.Kind != yaml.SequenceNode || len(vn.Content) == 0 {
+				p.schemaErr(vn, kf, "pathScales needs one [width, height] multiplier per path point", "")
+				continue
+			}
+			for i, n := range vn.Content {
+				if v, ok := p.parseVec2Expr(n, loaderr.Join(kf, i)); ok {
+					part.PathScales = append(part.PathScales, v)
+				}
+			}
 		case "endScale":
 			part.EndScale = p.parseExpr(vn, kf)
 		case "twist":
