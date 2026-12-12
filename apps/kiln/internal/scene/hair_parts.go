@@ -109,7 +109,7 @@ func AddHairParts(b *scenemodel.Built, front, back image.Image, face *FacePartsR
 		}
 	}
 	spec := hairgen.Spec{
-		Front: front, Back: back, Frame: hairgen.Frame{A: face.Frame}, Chin: face.Chin,
+		Front: front, Back: back, Frame: hairgen.Frame{A: face.Frame}, Chin: face.Chin, Eyes: (face.EyeRight[1] + face.EyeLeft[1]) / 2,
 		Scalp: scalp, Body: body, Kinds: ks, MaxChains: max(free/3, 0), Joints: joints,
 	}
 	hair, err := hairgen.Build(spec)

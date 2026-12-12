@@ -13,8 +13,8 @@ type Spec struct {
 	Front, Back image.Image
 	// Frame maps the front view's pixels to world X and Y, as the face parts registered it.
 	Frame Frame
-	// Chin is the face's chin height, which sets the hair's scale.
-	Chin float64
+	// Chin is the face's chin height, which sets the hair's scale; Eyes the eyes' height, where the fringe and the side locks part, or zero to take it at a share of the head.
+	Chin, Eyes float64
 	// Scalp is the head template's skin, which the hair lies on; Body is the rest of the character the hair clears and hides behind.
 	Scalp, Body []Tri
 	// Kinds are the clump kinds to build; nil builds all.
@@ -78,6 +78,15 @@ type Report struct {
 	BackIoU   float64 `json:"backIoU"`
 	Triangles int     `json:"triangles"`
 	Pin       bool    `json:"pin"`
+}
+
+// eyeY is the eyes' height: Eyes, or a share of the way from the figure's top, at pixel row top, down the head's headPx.
+func (s Spec) eyeY(top, headPx float64) float64 {
+	if s.Eyes != 0 {
+		return s.Eyes
+	}
+	_, y := s.Frame.World(0, top+0.62*headPx)
+	return y
 }
 
 func (s Spec) wants(k Kind) bool { return s.Kinds == nil || slices.Contains(s.Kinds, k) }
@@ -191,7 +200,7 @@ func Build(sp Spec) (*Hair, error) {
 		return ok && r-v < 2.2*thick
 	}
 	// The eyes' height parts the fringe from the side locks: what hangs in front no lower than a little under it is fringe.
-	_, eyeY := sp.Frame.World(fv.cx, fv.top+0.55*headPx)
+	eyeY := sp.eyeY(fv.top, headPx)
 	kindOf := func(t tip) Kind {
 		c := math.Cos(t.at)
 		switch {
@@ -208,23 +217,28 @@ func Build(sp Spec) (*Hair, error) {
 		KindSide:   {bulge: 0.026 * headM, inner: 0.012 * headM, lift: 0.006 * headM, wave: 0.01 * headM, flick: 0.018 * headM},
 		KindFringe: {bulge: 0.02 * headM, inner: 0.01 * headM, lift: 0.012 * headM, wave: 0, flick: 0.008 * headM},
 	}
+	// The fringe is swept from the parting rather than hung from the crown.
+	front, partX, partSide := h.buildFace(sp, headM, thick)
 	for i, t := range tips {
 		k := kindOf(t)
-		if !sp.wants(k) {
+		if k == KindFringe || !sp.wants(k) {
 			continue
 		}
 		st := styles[k]
 		// Neighbours alternate a hair's breadth in and out, so where they overlap one lies cleanly over the other.
 		if i%2 == 1 {
-			st.lift += 0.016 * headM
+			st.lift += 0.006 * headM
 		}
 		h.Clumps = append(h.Clumps, buildClump(sh, t, k, st, 0.18, float64(i)*1.7, onScalp))
 	}
-	if sp.wants(KindAhoge) {
-		if c, ok := buildAhoge(h.wFront, of, sh, headM); ok {
+	for _, c := range front {
+		if sp.wants(c.Kind) {
 			h.Clumps = append(h.Clumps, c)
-			h.Report.Ahoge = true
 		}
+	}
+	if sp.wants(KindAhoge) {
+		h.Clumps = append(h.Clumps, h.buildAhogeStrands(partX, partSide, headM)...)
+		h.Report.Ahoge = true
 	}
 	h.Cap = buildCap(sh, tips, thick, styles[KindBack].inner)
 	h.paint(sp)
@@ -250,19 +264,21 @@ func Build(sp Spec) (*Hair, error) {
 func (h *Hair) Hides(p V3) bool {
 	s := h.shell
 	th, y, r := s.polar(p)
-	if y > s.y(s.top)+0.02 || y < min(s.bottomAt(th), s.underAt(th))-0.01 {
+	if y > s.y(s.top)+0.02 {
+		return false
+	}
+	// Round the neck under the chin, clear of the collar, the model's hair stands a little off the neck all round and out over the shoulders at the sides, however high the hair now ends there.
+	if y > h.shoulder+0.06 && y < h.chin+0.01 && r > h.neckR+0.004 {
+		if r < h.neckR+0.02 || y > h.shoulder+0.08 && math.Cos(th) < 0.3 && r < 0.11 {
+			return true
+		}
+	}
+	if y < min(s.bottomAt(th), s.underAt(th))-0.01 {
 		return false
 	}
 	if v, ok := h.scalp.at(th, y); ok && v > 0 {
 		return r > v-0.002
 	}
 	// Behind the neck the model's hair hangs down to the shoulders, within the hair there now.
-	if y >= h.shoulder+0.03 && math.Cos(th) < -0.3 && r > max(1.25*h.neckR, h.neckR+0.015) && r < s.rhoAt(th, y)+0.02 {
-		return true
-	}
-	// Round the rest of the neck under the chin, clear of the collar, the model's hair stands a little off the neck in front and out to the hair at the sides.
-	if y <= h.shoulder+0.06 || y >= h.chin+0.01 || r <= h.neckR+0.004 {
-		return false
-	}
-	return r < h.neckR+0.02 || y > h.shoulder+0.08 && math.Cos(th) < 0.3 && r < s.rhoAt(th, y)+0.02
+	return y >= h.shoulder+0.03 && math.Cos(th) < -0.3 && r > max(1.25*h.neckR, h.neckR+0.015) && r < s.rhoAt(th, y)+0.02
 }
