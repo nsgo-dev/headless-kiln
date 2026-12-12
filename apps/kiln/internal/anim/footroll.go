@@ -62,10 +62,15 @@ func footPivots(doc *gltf.Document, rp *rigPose, l *gaitLeg, S float64) {
 							at = at.Add(mats[js[c]].TransformPoint(pos).Scale(w[c]))
 						}
 					}
+					l.leftWidth = max(l.leftWidth, at.X-l.ankle.X)
+					l.rightWidth = max(l.rightWidth, l.ankle.X-at.X)
 					pts = append(pts, math3d.Vec3{X: l.ankle.X, Y: at.Y, Z: at.Z})
 				}
 			}
 		}
+	}
+	if l.leftWidth+l.rightWidth < 1e-6 {
+		l.leftWidth, l.rightWidth = float32(.055*S), float32(.055*S)
 	}
 	l.sole = lowerHull(pts)
 	if len(l.sole) < 2 || l.sole[0].Z > l.ankle.Z || l.sole[len(l.sole)-1].Z < l.ankle.Z {
