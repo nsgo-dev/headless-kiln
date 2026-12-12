@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// TestCADAndSculptGLBKeepCoatSheenSubsurface builds a CAD file and a sculpt whose materials set clearcoat, sheen and a thin subsurface, and checks the .glb each writes carries them as KHR_materials_clearcoat, KHR_materials_sheen and KHR_materials_diffuse_transmission, and that kiln check warns about a sculpt's solid subsurface, which the .glb drops.
+// TestCADAndSculptGLBKeepCoatSheenSubsurface builds a CAD file and a sculpt whose materials set clearcoat, sheen and a thin subsurface, and checks the .glb each writes carries them as KHR_materials_clearcoat, KHR_materials_sheen and KHR_materials_diffuse_transmission, and that a sculpt's solid subsurface reaches its .glb as KHR_materials_volume without a warning.
 func TestCADAndSculptGLBKeepCoatSheenSubsurface(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
@@ -69,13 +69,19 @@ primitives:
 	_, stdout, _ := runCapture(t, "check", filepath.Join(dir, "pouch.sculpt.yaml"), "-json")
 	var res struct{ Diagnostics []diag.Diagnostic }
 	decodeOne(t, stdout, &res)
-	var drops []diag.Diagnostic
 	for _, d := range res.Diagnostics {
 		if d.Code == diag.CodeExportAttributeDropped {
-			drops = append(drops, d)
+			t.Errorf("check warns %+v, want the solid subsurface kept", d)
 		}
 	}
-	if len(drops) != 1 || drops[0].Field != "materials[0].subsurface.radius" || drops[0].Line != 4 || drops[0].Fix == "" {
-		t.Errorf("check drops = %+v, want one on materials[0].subsurface.radius at line 4", drops)
+	if code, out, errOut := runCapture(t, "sculpt", filepath.Join(dir, "pouch.sculpt.yaml"), "-o", filepath.Join(dir, "pouch.glb")); code != ExitOK {
+		t.Fatalf("sculpt: exit %d\n%s\n%s", code, out, errOut)
+	}
+	gdoc, err := gltf.LoadFS(os.DirFS(dir), "pouch.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gdoc.Materials) == 0 || gdoc.Materials[0].DiffuseTransmission == nil || gdoc.Materials[0].Volume == nil {
+		t.Errorf("pouch materials = %+v, want diffuse transmission with a volume", gdoc.Materials)
 	}
 }
