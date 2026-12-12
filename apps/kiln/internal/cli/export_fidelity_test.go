@@ -318,8 +318,8 @@ func TestExportGLBKeepsModelMorphClips(t *testing.T) {
 	}
 }
 
-// TestExportGLBKeepsCoatSheenAndThinSubsurface exports material files with clearcoat, sheen and a thin subsurface, which the .glb keeps as KHR_materials_clearcoat, KHR_materials_sheen and KHR_materials_diffuse_transmission without a warning, and a solid subsurface, which it drops with one warning naming the material.
-func TestExportGLBKeepsCoatSheenAndThinSubsurface(t *testing.T) {
+// TestExportGLBKeepsCoatSheenAndSubsurface exports material files with clearcoat, sheen, a thin subsurface and a solid one, which the .glb keeps as KHR_materials_clearcoat, KHR_materials_sheen, KHR_materials_diffuse_transmission and, for the solid one, KHR_materials_volume, without a warning.
+func TestExportGLBKeepsCoatSheenAndSubsurface(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"paint.material.yaml": "type: material\nversion: 1\nname: Paint\nbaseColor: '#c02020'\nclearcoat: 0.8\nclearcoatRoughness: 0.1\n",
@@ -355,8 +355,8 @@ layers:
 			drops = append(drops, d)
 		}
 	}
-	if len(drops) != 1 || drops[0].Severity != diag.Warning || !strings.Contains(drops[0].Message, "subsurface") || drops[0].Object != "wax.material.yaml" {
-		t.Errorf("material drops = %+v, want one subsurface warning on wax.material.yaml", drops)
+	if len(drops) != 0 {
+		t.Errorf("material drops = %+v, want none", drops)
 	}
 	byName := map[string]gltf.Material{}
 	for _, m := range gdoc.Materials {
@@ -367,5 +367,8 @@ layers:
 	}
 	if m := byName["felt.material.yaml"]; m.Sheen == nil || m.Sheen.RoughnessFactor != 0.6 || m.DiffuseTransmission == nil || m.DiffuseTransmission.Factor != 0.2 {
 		t.Errorf("felt sheen = %+v, diffuse transmission = %+v, want roughness 0.6 and factor 0.2", m.Sheen, m.DiffuseTransmission)
+	}
+	if m := byName["wax.material.yaml"]; m.DiffuseTransmission == nil || m.DiffuseTransmission.Factor != 0.5 || m.Volume == nil {
+		t.Errorf("wax diffuse transmission = %+v, volume = %+v, want factor 0.5 and a volume", m.DiffuseTransmission, m.Volume)
 	}
 }
