@@ -251,12 +251,14 @@ func (c *Clip) Time(n int) time.Duration {
 // ParticleStep is the fixed step Pose replays the scene's particles3d emitters with, the 60 Hz NSGo Game's player steps a control track's particles3d clips with.
 const ParticleStep = time.Second / 60
 
-// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains and Built.SeekParticles, which replays every particles3d emitter from t = 0, so the pose stays a function of t alone. The emitters of control tracks are the player's; ActiveParticles3D returns them.
+// Pose sets the scene to the cutscene's pose at t, clamped to [0, Length]: cutscene.TimelinePlayer.Seek, which evaluates all 3D timeline tracks and depends only on t, plus Built.SeekTime for smoke domains, fixed-step cloth simulation and particle replay. The emitters of control tracks are the player's; ActiveParticles3D returns them.
 func (c *Clip) Pose(t time.Duration) {
 	c.player.Seek(t)
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(t)
-		c.sc.Built.SeekParticles(min(max(t, 0), c.Length()), ParticleStep)
+		at := min(max(t, 0), c.Length())
+		c.sc.Built.SimulateTo(at)
+		c.sc.Built.SeekParticles(at, ParticleStep)
 	}
 }
 
@@ -265,6 +267,7 @@ func (c *Clip) Reset() {
 	c.player.Reset()
 	if c.sc != nil && c.sc.Built != nil {
 		c.sc.Built.SeekTime(0)
+		c.sc.Built.SimulateTo(0)
 		c.sc.Built.SeekParticles(0, ParticleStep)
 	}
 }
