@@ -14,10 +14,11 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
-// A face texture is painted at projectFaceTexelsPerPixel texels for every pixel of the finest view across, so it holds every pixel the concept draws of the eyes, lashes, brows and mouth with room for the bicubic read between them, and a close-up enlarges only the concept, never the atlas too. It is the smallest power of two from projectFaceMinSize that reaches that density, and no larger than the atlas.
+// A face texture is painted at projectFaceTexelsPerPixel texels for every pixel of the finest view across, so it holds every pixel the concept draws of the eyes, lashes, brows and mouth with room for the bicubic read between them, and a close-up enlarges only the concept, never the atlas too. It is the smallest power of two from projectFaceMinSize that reaches that density, and no larger than the atlas. With redrawn eyes it is painted at projectFaceEyesTexelsPerPixel, so a close-up shows the eyes' drawn edges at the texture's own density rather than enlarged.
 const (
-	projectFaceTexelsPerPixel = 2
-	projectFaceMinSize        = 256
+	projectFaceTexelsPerPixel     = 2
+	projectFaceEyesTexelsPerPixel = 4
+	projectFaceMinSize            = 256
 )
 
 // The face region a face texture holds on a model not split into parts is two boxes about the eyes and mouth found painted in the atlas, in their sizes. The eyes' runs out past each eye's corner by projectFaceSide of its half width, up over its top by projectFaceBrows of its height to take the brows, and down under its bottom by projectFaceSide of its height to take the lower lashes. The mouth's runs out past its corners by projectFaceSide of its half width, up over it by projectFaceSide of its half width and down under it by projectFaceChin of its half width. Both take only triangles turned towards the front by at least projectFaceFacing, the cosine of their normal with +Z, no further back than projectFaceDepth of the head's height behind the face between the eyes. A triangle belongs when all three corners lie within one box, so the region's edge runs along triangle edges. The cheeks and the jaw's sides stay in the atlas: a generator often joins locks of hair to them, and painting them apart moves the line kiln mesh -toon draws between hair and face, so a lock swinging on its chain tears from the cheek.
@@ -180,7 +181,7 @@ type projectFaceResult struct {
 }
 
 // bakeProjectFace moves the parts whose material IDs faceMats holds out of the atlas main into a texture of their own: unwrapped afresh and packed at projectFaceTexelsPerPixel texels per pixel of the finest view, every texel takes the views' colour at its surface point, read as drawn rather than flattened, over the colour main painted there, which hands over to the views as their weight passes the fill weight prior, just as the atlas's texels hand over from their fill. So the face is as sharp as the concept and, where no view sees it, as the atlas. The parts' other texture maps are carried over as an unwrap carries them, and the parts then sample the new textures.
-func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint32]bool, main *scenemodel.Texture, pr *projector, group func(int) int, prior float64, opts ProjectOptions, palette []string) (projectFaceResult, error) {
+func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint32]bool, main *scenemodel.Texture, pr *projector, group func(int) int, prior float64, opts ProjectOptions, palette []string, eyes *projectEyes) (projectFaceResult, error) {
 	var res projectFaceResult
 	var idx []int
 	for i, pp := range parts {
@@ -254,6 +255,10 @@ func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint
 	}
 
 	// The smallest size whose packing reaches the target density.
+	target := float64(projectFaceTexelsPerPixel)
+	if eyes != nil {
+		target = projectFaceEyesTexelsPerPixel
+	}
 	fuv := make([]render3d.Mesh, len(idx))
 	for size := min(projectFaceMinSize, opts.Size); ; size *= 2 {
 		ptrs := make([]*render3d.Mesh, len(idx))
@@ -274,7 +279,7 @@ func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint
 		}
 		res.size = size
 		res.texelsPerPixel = round4Topo(math.Sqrt(uvArea/2/worldArea) * mpp)
-		if res.texelsPerPixel >= projectFaceTexelsPerPixel || size >= opts.Size {
+		if res.texelsPerPixel >= target || size >= opts.Size {
 			break
 		}
 	}
@@ -299,6 +304,11 @@ func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint
 	lin := make([]float32, 3*n)
 	atlas := make([]float32, 3*n)
 	alpha := make([]float32, 3*n)
+	// The redrawn eyes' linear colour and coverage over each texel.
+	var art []float32
+	if eyes != nil {
+		art = make([]float32, 4*n)
+	}
 	if err := parallelCtx(ctx, size, func(y int) {
 		for x := range size {
 			o := y*size + x
@@ -332,6 +342,11 @@ func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint
 				atlas[3*o+ch] = float32(was[ch])
 			}
 			alpha[3*o] = float32(was[3])
+			if eyes != nil {
+				if c, a, wf := eyes.sample(pr, p, unit3(nn), unit3(gn), group(i), mpp/res.texelsPerPixel); a > 0 && wf > 0 {
+					art[4*o], art[4*o+1], art[4*o+2], art[4*o+3] = float32(c[0]), float32(c[1]), float32(c[2]), float32(a*min(wf/(w+f), 1))
+				}
+			}
 		}
 	}); err != nil {
 		return res, err
@@ -344,13 +359,41 @@ func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint
 		return img
 	}
 	img := finish()
-	if keep := projectFaceSkinFlips(img, toNRGBA(main.Image), fuv, oldUV, tris); keep != nil {
+	keep := projectFaceSkinFlips(img, toNRGBA(main.Image), fuv, oldUV, tris)
+	if keep != nil {
 		for o, own := range owner {
 			if own != atlasUncovered && keep[atlasOwnerTri(own)] {
 				copy(lin[3*o:3*o+3], atlas[3*o:3*o+3])
 			}
 		}
 		img = finish()
+	}
+	// The eyes go over the views' colours, except on the triangles the skin check hands back to the atlas, and then on those whose skin reading the eyes would turn, which keep the views' colours: the sharper lash line can darken a triangle's samples where the views' blur did not.
+	if art != nil {
+		before := slices.Clone(lin)
+		paint := func(skip []bool) {
+			for o, own := range owner {
+				a := art[4*o+3]
+				if a <= 0 || own == atlasUncovered || keep != nil && keep[atlasOwnerTri(own)] || skip != nil && skip[atlasOwnerTri(own)] {
+					continue
+				}
+				for ch := range 3 {
+					lin[3*o+ch] = before[3*o+ch] + a*(art[4*o+ch]-before[3*o+ch])
+				}
+			}
+		}
+		paint(nil)
+		img = finish()
+		if turned := projectFaceSkinFlips(img, toNRGBA(main.Image), fuv, oldUV, tris); turned != nil {
+			for k := range turned {
+				if keep != nil && keep[k] {
+					turned[k] = false
+				}
+			}
+			copy(lin, before)
+			paint(turned)
+			img = finish()
+		}
 	}
 	applyProjectAlpha(img, size, alpha, owner)
 	res.img = img

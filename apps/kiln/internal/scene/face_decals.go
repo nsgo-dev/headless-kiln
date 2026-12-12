@@ -37,9 +37,10 @@ const (
 	mouthCols, mouthRows = 16, 8
 	// lidReach is how far past the eye's corners, in its half widths, a lid may reach, so it covers lashes painted out past the white; each lid reaches only as far as its eye's lashes do (eyeFrame).
 	lidReach = 1.25
-	// decalTexelsPerHead is how many texels the decal texture gives the head's height: about the pixels a 1200-pixel close-up of the face shows it at.
-	decalTexelsPerHead = 1440
-	decalPad           = 2
+	// decalTexelsPerHead is how many texels the decal texture gives the head's height: about the pixels a 1200-pixel close-up of the face shows it at. The iris patches, the eyes as a close-up shows them at rest, take decalEyeTexelsPerHead, and the face they copy is drawn at that density too, so the two reads between the face's texture and the screen blur no more of the eyes than the face's texture holds.
+	decalTexelsPerHead    = 1440
+	decalEyeTexelsPerHead = 2880
+	decalPad              = 2
 	// smileLift is how far the mouth's corners stand above its middle at rest, in its half widths.
 	smileLift = 0.22
 )
@@ -336,7 +337,8 @@ func (f *paintedFace) newDecal() *decal {
 		fy0 = min(fy0, ef.lo(0)-e.hh)
 		fy1 = max(fy1, bhi+e.hh)
 	}
-	d.fine = newFaceRaster(fx0, fy1, tp, int(math.Ceil((fx1-fx0)/tp)), int(math.Ceil((fy1-fy0)/tp)))
+	etp := f.hgt / decalEyeTexelsPerHead
+	d.fine = newFaceRaster(fx0, fy1, etp, int(math.Ceil((fx1-fx0)/etp)), int(math.Ceil((fy1-fy0)/etp)))
 	d.fine.draw(f.mesh, fy0-f.hgt*0.05, fy1+f.hgt*0.05, true)
 	d.own = f.ownSurface(d.frames)
 	d.lidOwn = f.lidSurface(d.own, d.frames)
@@ -354,6 +356,7 @@ func (f *paintedFace) newDecal() *decal {
 		return len(d.blocks) - 1
 	}
 	texels := func(metres float64) int { return max(8, int(math.Ceil(metres/tp))) }
+	eyeTexels := func(metres float64) int { return max(8, int(math.Ceil(metres/etp))) }
 
 	// Iris patches.
 	for k, e := range f.eyes {
@@ -369,7 +372,7 @@ func (f *paintedFace) newDecal() *decal {
 		}
 		// The patch's edge fades into the eye painted under it, which it copies, so it leaves no seam.
 		fu, fs := patchFeather*f.r.px/(2*e.hw), patchFeather*f.r.px/max(yhi-ylo, f.r.px)
-		blk := addBlock(decalBlock{w: texels(2 * e.hw), h: texels(yhi - ylo), px: func(pu, pv float64) ([3]float64, float64) {
+		blk := addBlock(decalBlock{w: eyeTexels(2 * e.hw), h: eyeTexels(yhi - ylo), px: func(pu, pv float64) ([3]float64, float64) {
 			x, y := at(-1+2*pu, 1-pv)
 			return d.fine.colorAt(x, y), d.ownAlpha(x, y) * edgeFade(pu, pv, fu, fs)
 		}, on: func(pu, pv float64) (float64, float64) { return at(-1+2*pu, 1-pv) }})

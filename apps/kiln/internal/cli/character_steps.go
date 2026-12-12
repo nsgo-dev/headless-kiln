@@ -81,7 +81,7 @@ func (p *characterRun) textureStep() (characterStep, error) {
 	}
 	// The face takes a texture of its own at the concept's resolution, as a generated model's atlas gives the head few texels; not where the parts' own face replaces the model's.
 	if p.c.Parts.Face == nil || p.c.KeepsSurface() {
-		args = append(args, "-face-texture")
+		args = append(args, "-face-texture", "-face-eyes")
 	}
 	p.projected = true
 	return p.chainStep(stepTexture, out, "", args, views...)
