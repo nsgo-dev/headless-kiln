@@ -132,8 +132,8 @@ func TestBuildFitsTheViews(t *testing.T) {
 	if r.Tips < 4 {
 		t.Errorf("tips = %d, want the scalloped hem's several", r.Tips)
 	}
-	if n := r.Clumps - r.Kinds["ahoge"]; math.Abs(float64(n-r.Tips)) > 2 {
-		t.Errorf("clumps = %d for %d tips, want within two", n, r.Tips)
+	if r.Hung > r.Tips || r.Hung < r.Tips-2 {
+		t.Errorf("hung clumps = %d for %d tips, want one for each tip outside the fringe", r.Hung, r.Tips)
 	}
 	if r.Kinds["back"] == 0 || r.Kinds["side"] == 0 {
 		t.Errorf("kinds = %v, want back layers and side locks", r.Kinds)

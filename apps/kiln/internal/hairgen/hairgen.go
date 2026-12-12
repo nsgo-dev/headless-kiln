@@ -70,8 +70,9 @@ type Hair struct {
 
 // Report is how well the hair matches the views.
 type Report struct {
-	// Tips is how many tips the views' hair shows along its lower edge round the head, Ahoge whether it shows an ahoge; Clumps how many clumps the hair has, the ahoge's included, by kind in Kinds.
+	// Tips is how many tips the views' hair shows along its lower edge round the head, and Hung how many clumps hang from them, one each outside the fringe, which is swept from the parting instead; Ahoge whether the hair has an ahoge; Clumps how many clumps the hair has, the fringe's strands and the ahoge's included, by kind in Kinds.
 	Tips   int            `json:"tips"`
+	Hung   int            `json:"hung"`
 	Ahoge  bool           `json:"ahoge"`
 	Clumps int            `json:"clumps"`
 	Kinds  map[string]int `json:"kinds"`
@@ -235,6 +236,7 @@ func Build(sp Spec) (*Hair, error) {
 			st.lift += 0.006 * headM
 		}
 		h.Clumps = append(h.Clumps, buildClump(sh, t, k, st, 0.18, float64(i)*1.7, onScalp))
+		h.Report.Hung++
 	}
 	for _, c := range front {
 		if sp.wants(c.Kind) {
