@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// relaxedCurl is how far a hand at rest curls its fingers toward a fist: a hanging hand's fingers fall loosely bent, the little finger most.
+// relaxedCurl is how far a hand at rest curls its fingers toward a fist: a hanging hand's fingers fall loosely bent.
 const relaxedCurl = 0.3
 
 // detailState is what the detail layer poses at one time: each hand's curl toward a fist ([0] the left; below 0 the hand opens and spreads its fingers) and its wrist's swing back from the forearm in radians, the eyes' turn to the rig's left and up in radians, the jaw's opening in radians and the eyelids' blink from 0 to 1.
@@ -51,8 +51,8 @@ var (
 	detailFingers     = []string{"Thumb", "Index", "Middle", "Ring", "Little"}
 	detailFingerJoint = []string{"Proximal", "Intermediate", "Distal"}
 	detailThumbJoint  = []string{"Metacarpal", "Proximal", "Distal"}
-	fingerFist        = []float64{62, 78, 48}
-	thumbFist         = []float64{12, 22, 30}
+	fingerFist        = []float64{48, 58, 38}
+	thumbFist         = []float64{0, 6, 10}
 	// fingerFan is how far each finger after the thumb fans out from the middle finger in an open hand, toward the thumb for a positive angle.
 	fingerFan = []float64{0, 7, 0, -5, -10}
 )
@@ -100,12 +100,12 @@ func newDetail(doc *gltf.Document, rp *rigPose, arms []gaitArm) *detail {
 		if palm.Dot(thumb.Sub(wrist)) < 0 {
 			palm = palm.Scale(-1)
 		}
-		// The thumb curls across the palm toward the little finger.
-		thumbTo := palm.Scale(0.55).Sub(across.Scale(0.85)).Norm()
+		// The four fingers curl about one axis, in parallel planes, so neighbours fold beside each other instead of converging; the thumb folds toward the palm about its own.
+		curl := along.Cross(palm).Norm()
 		for f, name := range detailFingers {
-			segs, fist, to := detailFingerJoint, fingerFist, palm
+			segs, fist := detailFingerJoint, fingerFist
 			if f == 0 {
-				segs, fist, to = detailThumbJoint, thumbFist, thumbTo
+				segs, fist = detailThumbJoint, thumbFist
 			}
 			var fr fingerRig
 			for _, s := range segs {
@@ -124,7 +124,10 @@ func newDetail(doc *gltf.Document, rp *rigPose, arms []gaitArm) *detail {
 				if k+1 < len(fr.joints) {
 					dir = rp.restG[fr.joints[k+1]].Pos.Sub(rp.restG[j].Pos)
 				}
-				ax := dir.Cross(to)
+				ax := curl
+				if f == 0 {
+					ax = dir.Cross(palm)
+				}
 				if ax.LenSq() < 1e-12 {
 					fr.joints = nil
 					break
@@ -185,12 +188,8 @@ func (d *detail) apply(local []math3d.Transform, s detailState) {
 		}
 		c := s.hand[i]
 		open := min(1, max(0, -c/0.15))
-		for f, fr := range h.fingers {
-			// A relaxed hand cascades, each finger curled a little more than the one before it.
+		for _, fr := range h.fingers {
 			cf := c
-			if c > 0 && f > 0 {
-				cf = min(1.05, c*(1+0.12*float64(f-1)))
-			}
 			for k, j := range fr.joints {
 				q := math3d.QuatFromAxisAngle(fr.axes[k], float32(cf*fr.fist[k]))
 				if k == 0 && fr.fan != 0 && open > 0 {

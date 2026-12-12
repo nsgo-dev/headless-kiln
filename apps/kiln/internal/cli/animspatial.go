@@ -41,6 +41,9 @@ type animContactsInfo struct {
 	// SkinCollapses and SkinIntersections are the skin-collapse and skin-self-intersect findings.
 	SkinCollapses     []animSkinCollapse  `json:"skinCollapses"`
 	SkinIntersections []animSkinIntersect `json:"skinIntersections"`
+	// ChainHits are the frames in which a skin's hair or skirt chains pass into the colliders of their spring setup, and Timing the spacing of the skinned bodies' motion, absent without a skin.
+	ChainHits []animChainHits `json:"chainHits"`
+	Timing    *animTiming     `json:"timing,omitempty"`
 }
 
 // animIntersect is a pair of objects whose meshes overlap in some frames though they do not at rest: the frames, and the deepest vertex of either inside the other, with its frame and where it is.
@@ -158,7 +161,7 @@ type animPlant struct {
 //
 // It leaves the scene in the pose Load found it in.
 func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animContactsInfo, []diag.Diagnostic, error) {
-	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}}
+	info := &animContactsInfo{Frames: c.Frames, Intersections: []animIntersect{}, BelowGround: []animDepth{}, Slides: []animSlide{}, Pops: []animPop{}, SkinCollapses: []animSkinCollapse{}, SkinIntersections: []animSkinIntersect{}, ChainHits: []animChainHits{}}
 	if sc == nil || sc.Built == nil || c.Frames < 1 {
 		return info, nil, nil
 	}
@@ -195,6 +198,8 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		index[id] = i
 	}
 	skins := newSkinChecks(sc)
+	chains := newChainChecks(sc, skins)
+	var speeds []float64
 	restHit := map[pairKey]bool{}
 	for i, a := range order {
 		for _, b := range order[i+1:] {
@@ -256,6 +261,15 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 		c.Pose(c.Time(n))
 		for _, k := range skins {
 			k.frame(n)
+		}
+		if len(chains) > 0 {
+			speed := 0.0
+			for _, ch := range chains {
+				speed += ch.frame(n)
+			}
+			if n > 1 {
+				speeds = append(speeds, speed/float64(len(chains)))
+			}
 		}
 		frame := map[string]*animFrameMesh{}
 		var ids []string
@@ -403,6 +417,23 @@ func animContactFindings(c *anim.Clip, sc *scene.Scene, ground string) (*animCon
 				fmt.Sprintf("spread the change of %q over several frames: add keys around the jump, or space its keys further apart", id), frames))
 		}
 	}
+	info.ChainHits = chainFindings(chains)
+	for _, h := range info.ChainHits {
+		var frames []int
+		for _, r := range h.Frames {
+			for f := r[0]; f <= r[1]; f++ {
+				frames = append(frames, f)
+			}
+		}
+		ds = append(ds, c.Warning(diag.CodeAnimIntersect, h.Object,
+			fmt.Sprintf("%q: its %s chains pass into their spring colliders in %d of %d frames", h.Object, h.Kind, h.Count, c.Frames),
+			fmt.Sprintf("give the %s colliders room in those frames, or move the body less there", h.Kind), frames))
+	}
+	fps := float64(c.FPS)
+	if fps <= 0 {
+		fps = anim.DefaultFPS
+	}
+	info.Timing = timingOf(speeds, fps, c.Frames)
 	var sds []diag.Diagnostic
 	info.SkinCollapses, info.SkinIntersections, sds = skinFindings(c, skins)
 	ds = append(ds, sds...)

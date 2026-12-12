@@ -458,6 +458,9 @@ func gaitDefaults(kind string, S float64) *gaitParams {
 	return nil
 }
 
+// idleSettle is how sharply the idle's weight crosses from one leg to the other: the higher, the longer it rests on each leg and the quicker it crosses.
+const idleSettle = 2.5
+
 // gaitPose poses a rig for a gait at a time.
 type gaitPose struct {
 	rp      *rigPose
@@ -523,8 +526,7 @@ func (g *gaitPose) body(t, drop float64) ([]math3d.Transform, [2]footPose, error
 		// Idle: weight shifts side to side once, settling on each leg for a moment, and the chest rises with two breaths, the upper chest most.
 		tau := t / p.duration
 		breath := (1 - math.Cos(4*math.Pi*tau)) / 2
-		sw := math.Sin(2 * math.Pi * tau)
-		shift := math.Copysign(math.Pow(math.Abs(sw), 0.6), sw)
+		shift := math.Tanh(idleSettle*math.Sin(2*math.Pi*tau)) / math.Tanh(idleSettle)
 		b.hipsPos = hips0.Add(math3d.Vec3{X: float32(p.sway * shift), Y: float32(-p.kneeBend - drop - 0.003*S*breath)})
 		b.hipsRot = rotZ(p.roll * shift)
 		b.spine = rotX(-0.4 * p.breath * breath).Mul(rotZ(-0.5 * p.roll * shift))
