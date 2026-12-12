@@ -696,6 +696,12 @@ func finishSprings(rp *rigPose, an scene.GLBNodeAnimation, frames [][]math3d.Tra
 	}
 	out := rp.animation(an.Name, c)
 	out.Events = an.Events
+	// The springs move joints only; the clip's morph weights pass through.
+	for _, ch := range an.Channels {
+		if ch.Path == "weights" {
+			out.Channels = append(out.Channels, ch)
+		}
+	}
 	return out, rep, nil
 }
 
@@ -955,6 +961,9 @@ func clipFrames(rp *rigPose, an scene.GLBNodeAnimation) ([][]math3d.Transform, e
 		frames[k] = slices.Clone(rp.restLocal)
 	}
 	for _, ch := range an.Channels {
+		if ch.Path == "weights" {
+			continue
+		}
 		if ch.Node < 0 || ch.Node >= len(rp.restLocal) {
 			return nil, fmt.Errorf("springs: channel node %d is not a joint of the rig", ch.Node)
 		}

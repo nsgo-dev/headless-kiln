@@ -9,7 +9,7 @@ import (
 	"slices"
 )
 
-// GLBNodeChannel is one sampled node track of a GLBNodeAnimation: Path "rotation" holds four values (x, y, z, w) per time, "translation" three.
+// GLBNodeChannel is one sampled node track of a GLBNodeAnimation: Path "rotation" holds four values (x, y, z, w) per time, "translation" and "scale" three, and "weights" one per morph target of the node's mesh.
 type GLBNodeChannel struct {
 	Node   int
 	Path   string
@@ -142,6 +142,15 @@ func AppendGLBAnimations(glb []byte, anims []GLBNodeAnimation) ([]byte, []string
 			case "translation", "scale":
 			case "rotation":
 				typ, comps = "VEC4", 4
+			case "weights":
+				// One weight per morph target of the node's mesh at each key, as a SCALAR accessor of keys times targets.
+				typ, comps = "SCALAR", 0
+				if len(a.Times) > 0 && len(ch.Values) > 0 && len(ch.Values)%len(a.Times) == 0 {
+					comps = len(ch.Values) / len(a.Times)
+				}
+				if comps == 0 {
+					return nil, nil, fmt.Errorf("append glb animations: %q: node %d weights has %d values for %d times", a.Name, ch.Node, len(ch.Values), len(a.Times))
+				}
 			default:
 				return nil, nil, fmt.Errorf("append glb animations: %q: unsupported path %q", a.Name, ch.Path)
 			}
@@ -151,7 +160,11 @@ func AppendGLBAnimations(glb []byte, anims []GLBNodeAnimation) ([]byte, []string
 			if len(ch.Values) != comps*len(a.Times) {
 				return nil, nil, fmt.Errorf("append glb animations: %q: node %d %s has %d values for %d times", a.Name, ch.Node, ch.Path, len(ch.Values), len(a.Times))
 			}
-			samplers = append(samplers, sampler{Input: input, Output: addAccessor(ch.Values, typ, comps, false), Interpolation: "LINEAR"})
+			out := comps
+			if ch.Path == "weights" {
+				out = 1
+			}
+			samplers = append(samplers, sampler{Input: input, Output: addAccessor(ch.Values, typ, out, false), Interpolation: "LINEAR"})
 			channels = append(channels, channel{Sampler: len(samplers) - 1, Target: target{Node: ch.Node, Path: ch.Path}})
 		}
 		type extras struct {
