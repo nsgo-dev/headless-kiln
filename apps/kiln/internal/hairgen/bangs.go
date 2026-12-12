@@ -210,7 +210,8 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		{0.13, brow - 0.005*headM, 0.16},
 		{0.25, eye + 0.06*headM, 0.16},
 		{0.36, eye - 0.02*headM, 0.14},
-		{-0.32, eye + 0.02*headM, 0.2},
+		{-0.17, brow + 0.07*headM, 0.15},
+		{-0.31, eye + 0.03*headM, 0.17},
 	}
 	for i, tp := range tips {
 		x1, y1 := s.ax-f.partSide*tp.x*headM, tp.y
@@ -219,9 +220,13 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		if tp.x < 0 {
 			x0 = f.part + f.partSide*0.02*headM
 		}
-		// Out of the parting across the dome first, then down into the point.
+		// Out of the parting across the dome first, then down into the point; down the parting's own side, down over the hairline first, then out to the temple.
 		p1 := [2]float64{lerp(x0, x1, 0.75), lerp(y0, y1, 0.08)}
 		p2 := [2]float64{x1 + math.Copysign(0.03*headM, x0-x1), lerp(y0, y1, 0.55)}
+		if tp.x < 0 {
+			p1 = [2]float64{lerp(x0, x1, 0.25), lerp(y0, y1, 0.45)}
+			p2 = [2]float64{lerp(x0, x1, 0.7), lerp(y0, y1, 0.85)}
+		}
 		xy := func(t float64) (float64, float64) {
 			a, b, c, d := (1-t)*(1-t)*(1-t), 3*(1-t)*(1-t)*t, 3*(1-t)*t*t, t*t*t
 			return a*x0 + b*p1[0] + c*p2[0] + d*x1, a*y0 + b*p1[1] + c*p2[1] + d*y1
@@ -256,16 +261,21 @@ func (h *Hair) buildFace(sp Spec, headM, thick float64) (clumps []Clump, part, p
 		if side < 0 {
 			xe = f.innerL
 		}
-		x0, y0 := xe-side*0.01*headM, brow+0.25*headM
-		x1, y1 := xe-side*0.05*headM, sp.Chin+0.12*headM
+		// Rooted under the fringe at the hairline, close over the ear and the face's edge.
+		hl := sp.Hairline
+		if hl == 0 {
+			hl = brow + 0.25*headM
+		}
+		x0, y0 := xe+side*0.01*headM, hl-0.01*headM
+		x1, y1 := xe-side*0.03*headM, sp.Chin+0.12*headM
 		xy := func(t float64) (float64, float64) {
 			return lerp(x0, x1, t) + side*0.03*headM*math.Sin(math.Pi*t), lerp(y0, y1, t)
 		}
 		r := func(th, y, t float64) float64 {
-			return f.scalpAt(th, y) + 0.08*headM*(1-smoothstep(0, 0.4, t)) + 0.02*headM
+			return f.scalpAt(th, y) + 0.035*headM - 0.015*headM*smoothstep(0.3, 1, t)
 		}
 		w := func(t float64) float64 {
-			return 0.09 * headM * (0.6 + 0.4*math.Sin(math.Pi*min(t*1.5, 1))) * (1 - smoothstep(0.55, 1, t)*0.96)
+			return 0.12 * headM * (0.5 + 0.5*smoothstep(0, 0.3, t)) * (1 - smoothstep(0.55, 1, t)*0.96)
 		}
 		out = append(out, f.ribbonAlong(KindSide, 24, xy, r, w, 0.025*headM, 0.012*headM, 0.15))
 	}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -123,15 +124,27 @@ func AddHairParts(b *scenemodel.Built, front, back image.Image, face *FacePartsR
 		}
 	}
 	// The model's own hair left in its other parts, its ears and what pokes through behind the neck go: the clumps hold that place now.
+	// A part left with no triangles goes with the model's hair.
+	var emptied []int
+	// Over a template body of its own the model's neck is the body's, so what the model leaves pressed to the neck goes too.
+	ownBody := false
+	for _, dp := range m.parts {
+		ownBody = ownBody || dp.d.Node != nil && dp.d.Node.Name == bodyName
+	}
 	for k, dp := range m.parts {
 		p := &dp.d.Parts[dp.pi]
 		if k == hairIdx || strings.HasPrefix(p.Material.Name, facePartsName) || dp.d.Node != nil && isFacePartsName(dp.d.Node.Name) {
 			continue
 		}
+		neck := ownBody && dp.d.Node != nil && dp.d.Node.Name != bodyName
 		rep.Removed += removeTris(p, func(a, b, c int) bool {
 			w := m.world[k]
-			return hair.Hides(hairgen.V3{(w[a][0] + w[b][0] + w[c][0]) / 3, (w[a][1] + w[b][1] + w[c][1]) / 3, (w[a][2] + w[b][2] + w[c][2]) / 3})
+			q := hairgen.V3{(w[a][0] + w[b][0] + w[c][0]) / 3, (w[a][1] + w[b][1] + w[c][1]) / 3, (w[a][2] + w[b][2] + w[c][2]) / 3}
+			return hair.Hides(q) || neck && hair.HidesOnNeck(q)
 		})
+		if len(p.Mesh.Indices) == 0 {
+			emptied = append(emptied, k)
+		}
 	}
 	// The hair is scored against the views as the model now stands, its own hair gone.
 	spec.Body = spec.Body[:0]
@@ -150,6 +163,12 @@ func AddHairParts(b *scenemodel.Built, front, back image.Image, face *FacePartsR
 	if hairIdx >= 0 {
 		dp := m.parts[hairIdx]
 		rep.Removed += len(dp.d.Parts[dp.pi].Mesh.Indices) / 3
+		emptied = append(emptied, hairIdx)
+	}
+	// Later parts of a drawable go first, so the earlier ones keep their places.
+	slices.SortFunc(emptied, func(a, b int) int { return m.parts[b].pi - m.parts[a].pi })
+	for _, k := range emptied {
+		dp := m.parts[k]
 		dp.d.Parts = append(dp.d.Parts[:dp.pi], dp.d.Parts[dp.pi+1:]...)
 		b.Meshes--
 		b.Materials--

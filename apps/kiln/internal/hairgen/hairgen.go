@@ -264,6 +264,12 @@ func Build(sp Spec) (*Hair, error) {
 
 // DebugProfile is the shell's lower edge, the height the hair hangs to, at each degree round the head from the front toward +X, for tuning.
 
+// HidesOnNeck reports whether p lies round the neck between the collar and the chin, where the concept shows bare neck or hair: what a body of its own leaves of the model there, the model's own hair and clothing pressed to the neck, goes.
+func (h *Hair) HidesOnNeck(p V3) bool {
+	th, y, r := h.shell.polar(p)
+	return y > h.shoulder+0.075 && y < h.chin+0.01 && r < 0.11 && (r < h.neckR+0.02 || math.Cos(th) < 0.75)
+}
+
 // Hides reports whether p, a point of the model the hair replaces, lies where the hair now is: outside the scalp over the head, as the model's own hair and ears do, or behind the neck within the hair hanging there, above the shoulders.
 func (h *Hair) Hides(p V3) bool {
 	s := h.shell
@@ -273,7 +279,7 @@ func (h *Hair) Hides(p V3) bool {
 	}
 	// Round the neck under the chin, clear of the collar, the model's hair stands a little off the neck all round and out over the shoulders at the sides, however high the hair now ends there.
 	if y > h.shoulder+0.06 && y < h.chin+0.01 && r > h.neckR+0.004 {
-		if r < h.neckR+0.02 || y > h.shoulder+0.08 && math.Cos(th) < 0.3 && r < 0.11 {
+		if r < h.neckR+0.02 || math.Cos(th) < 0.75 && r < 0.11 {
 			return true
 		}
 	}
@@ -286,4 +292,3 @@ func (h *Hair) Hides(p V3) bool {
 	// Behind the neck the model's hair hangs down to the shoulders, within the hair there now.
 	return y >= h.shoulder+0.03 && math.Cos(th) < -0.3 && r > max(1.25*h.neckR, h.neckR+0.015) && r < s.rhoAt(th, y)+0.02
 }
-
