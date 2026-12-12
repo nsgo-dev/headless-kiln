@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|springs|graph <rig.glb>",
-	summary: "Generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk, run or idle with planted feet or its attack or jump with hit, takeoff and landing events, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -41,28 +41,31 @@ var clipFlags = map[string][]string{
 	anim.EditLoop:    {"clip", "map", "blend"},
 	anim.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
 	clipSprings:      {"clip", "map"},
+	clipFace:         {},
 	clipGraph:        {"graph", "state", "set", "duration"},
 }
 
 // clipGraph is the clip operation that samples an animation graph, and clipSprings the one that only bakes a clip's springs.
 const (
+	clipFace    = "face"
 	clipGraph   = "graph"
 	clipSprings = "springs"
 )
 
 // clipCommon are the flags every clip operation takes.
-var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop"}
+var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", "expressions"}
 
 type clipResult struct {
 	result
-	Op       string            `json:"op"`
-	Input    string            `json:"input"`
-	Output   string            `json:"output,omitempty"`
-	Clip     string            `json:"clip,omitempty"`
-	Replaced []string          `json:"replaced,omitempty"`
-	Gait     *anim.GaitReport  `json:"gait,omitempty"`
-	Edit     *anim.EditReport  `json:"edit,omitempty"`
-	Graph    *anim.GraphReport `json:"graph,omitempty"`
+	Op          string            `json:"op"`
+	Input       string            `json:"input"`
+	Output      string            `json:"output,omitempty"`
+	Clip        string            `json:"clip,omitempty"`
+	Replaced    []string          `json:"replaced,omitempty"`
+	Expressions int               `json:"expressions,omitempty"`
+	Gait        *anim.GaitReport  `json:"gait,omitempty"`
+	Edit        *anim.EditReport  `json:"edit,omitempty"`
+	Graph       *anim.GraphReport `json:"graph,omitempty"`
 	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
 	Springs *anim.SpringReport `json:"springs,omitempty"`
 }
@@ -70,7 +73,7 @@ type clipResult struct {
 func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, src, mapFile, trim     string
-		graphFile, state                  string
+		graphFile, state, expressions     string
 		groundScene, ground, platformAnim string
 		springs, springLoop               string
 		sets                              graphSettings
@@ -79,6 +82,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		e                                 anim.EditOptions
 		asJSON                            bool
 	)
+	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for walk, run, idle, attack and jump, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join: the rig's clip `name` to edit")
@@ -139,6 +143,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			if f.Name == "travel-speed" {
 				travelSpeedSet = true
 			}
+			if op == clipFace && (f.Name == "springs" || f.Name == "spring-loop") {
+				wrong = append(wrong, "-"+f.Name)
+			}
 			if !slices.Contains(clipCommon, f.Name) && !slices.Contains(allowed, f.Name) {
 				wrong = append(wrong, "-"+f.Name)
 			}
@@ -181,7 +188,10 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if graph && graphFile == "" {
 			return usagef("clip graph needs -graph, the animation graph to play")
 		}
-		if !gen && !graph && src == "" {
+		if op == clipFace && expressions == "" {
+			return usagef("clip face needs -expressions")
+		}
+		if !gen && !graph && op != clipFace && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
 		}
 		if e.Match < 0 || math.IsNaN(e.Match) || math.IsInf(e.Match, 0) {
@@ -254,7 +264,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if name == "" {
 			switch {
-			case gen:
+			case gen || op == clipFace:
 				name = op
 			case op == anim.EditJoin:
 				name = src + "_" + e.Next
@@ -290,6 +300,8 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		var an scene.GLBNodeAnimation
 		var summary string
 		switch {
+		case op == clipFace:
+			springs = anim.SpringsOff
 		case graph:
 			data, err := os.ReadFile(graphFile)
 			if err != nil {
@@ -428,6 +440,21 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				}
 				summary += ")"
 			}
+		}
+		if expressions != "" {
+			data, err := os.ReadFile(expressions)
+			if err != nil {
+				return fail(err)
+			}
+			count, err := anim.BakeExpressions(model, &an, data, fps)
+			if err != nil {
+				return fail(fmt.Errorf("%s: %w", expressions, err))
+			}
+			if op == clipFace {
+				summary = fmt.Sprintf("%.4g s, %d frames", an.Times[len(an.Times)-1], len(an.Times))
+			}
+			summary += fmt.Sprintf(", %d expression tracks", count)
+			doc.Expressions = count
 		}
 		outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
 		if err != nil {
