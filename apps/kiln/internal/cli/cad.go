@@ -70,21 +70,23 @@ func isCADFile(path string) bool {
 func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 	prevSz := size{W: 480, H: 480}
 	var (
-		out      string
-		preview  string
-		fast     bool
-		unwrapUV bool
-		uvSize   int
-		center   bool
-		ground   bool
-		critique bool
-		colStr   string
-		asJSON   bool
+		out          string
+		preview      string
+		fast         bool
+		unwrapUV     bool
+		paletteAtlas bool
+		uvSize       int
+		center       bool
+		ground       bool
+		critique     bool
+		colStr       string
+		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>.glb)")
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
 	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.BoolVar(&paletteAtlas, "palette-atlas", false, "pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb and .obj output always has them")
 	fs.IntVar(&uvSize, "uv-size", defaultUVSize, "scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv")
 	fs.BoolVar(&center, "center", false, "center assembly at X=0, Z=0 (and Y=0 unless -ground)")
@@ -142,6 +144,9 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return usagef("-o %q must end with %s", out, meshFormatExts)
 		}
+		if paletteAtlas && format != "glb" {
+			return usagef("-palette-atlas needs .glb output")
+		}
 		if colMode != nil && format != "glb" {
 			return usagef("-collision needs a .glb output, which alone carries collision nodes")
 		}
@@ -186,7 +191,14 @@ func defineCAD(a *app, fs *flag.FlagSet) func(args []string) error {
 		switch format {
 		case "glb":
 			scene.NameMaterials(sc.Built, sc.MaterialNames)
-			if outBytes, err = scene.EncodeGLBFull(sc.Built, nil); err != nil {
+			built := sc.Built
+			if paletteAtlas {
+				built, err = scene.PackCADPalette(sc.Built, parsed.Name)
+				if err != nil {
+					return usagef("-palette-atlas: %v", err)
+				}
+			}
+			if outBytes, err = scene.EncodeGLBFull(built, nil); err != nil {
 				return err
 			}
 			if colMode != nil {
