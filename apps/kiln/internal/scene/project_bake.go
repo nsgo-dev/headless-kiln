@@ -83,6 +83,8 @@ type ProjectOptions struct {
 	KeepFill bool
 	// FaceDensity multiplies the texel density an unwrap gives the face and eyes parts over the rest (default 1); it needs Parts, forces an unwrap under ProjectUVAuto and cannot be combined with ProjectUVKeep.
 	FaceDensity float64
+	// FaceTexture paints the face into a texture of its own at twice the finest view's pixel density, from the views as drawn rather than flattened, so the concept's eyes, lashes, brows and mouth keep every pixel however few texels the atlas gives the head; the rest of the atlas stays as it is. The face is the face and eyes parts with Parts, else the surface about the eyes, brows and mouth found painted in the atlas, which takes a material of its own. It cannot be combined with FaceDensity.
+	FaceTexture bool
 	// Name prefixes the baked texture's name (default "projected").
 	Name string
 }
@@ -141,8 +143,12 @@ type ProjectResult struct {
 	BaseColor *image.NRGBA `json:"-"`
 	Coverage  *image.NRGBA `json:"-"`
 	// PartsMap draws each texel's part, with ProjectOptions.Parts.
-	PartsMap    *image.NRGBA      `json:"-"`
-	Diagnostics []diag.Diagnostic `json:"-"`
+	PartsMap *image.NRGBA `json:"-"`
+	// FaceSize is the width and height of the face's own texture, FaceColor, with ProjectOptions.FaceTexture, and FaceTexelsPerPixel the texels it gives each pixel of the finest view across.
+	FaceSize           int               `json:"faceSize,omitempty"`
+	FaceTexelsPerPixel float64           `json:"faceTexelsPerPixel,omitempty"`
+	FaceColor          *image.NRGBA      `json:"-"`
+	Diagnostics        []diag.Diagnostic `json:"-"`
 }
 
 // projectPart is one visible part being painted, with its vertices' rest world positions and unit normals.
@@ -162,8 +168,10 @@ type projectCam struct {
 	mpp       float64
 	reg       projectSimilarity
 	lin       []float32 // linear RGB, 3 per pixel
-	mask      []bool
-	feather   []float32 // weight from the subject's outline, 0..1
+	// unflat is lin before Flatten smoothed it, kept for a face texture.
+	unflat  []float32
+	mask    []bool
+	feather []float32 // weight from the subject's outline, 0..1
 	// With grouped, masks, feathers and regs hold each part group's pixels, their feather and their fit; group groupAll is the whole subject.
 	grouped  bool
 	masks    [groupCount][]bool
@@ -208,6 +216,9 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 	}
 	if opts.FaceDensity != 1 && opts.UV == ProjectUVKeep {
 		return ProjectResult{}, errors.New("project: a face density repacks the UVs, which keeping the model's UVs forbids; unwrap them instead")
+	}
+	if opts.FaceTexture && opts.FaceDensity != 1 {
+		return ProjectResult{}, errors.New("project: a face texture gives the face a density of its own, so it cannot be combined with a face density")
 	}
 	for i, v := range views {
 		if v.Image == nil {
@@ -619,6 +630,47 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []ProjectView, 
 		p.Mesh.Colors = nil
 		p.Mesh.LinearColors = nil
 	}
+	if opts.FaceTexture {
+		// The face texture's parts, by material ID: the face and eyes parts, or the region about the eyes and mouth now painted, split off.
+		var faceMats map[uint32]bool
+		if seg != nil {
+			faceMats = map[uint32]bool{}
+			for _, pp := range parts {
+				if n := pp.p.Material.Name; n == ProjectPartNames[partFace] || n == ProjectPartNames[partEyes] {
+					faceMats[pp.p.MaterialID] = true
+				}
+			}
+		} else {
+			fm, ds, err := projectFaceRegion(b, parts)
+			if err != nil {
+				return ProjectResult{}, err
+			}
+			res.Diagnostics = append(res.Diagnostics, ds...)
+			if fm != nil {
+				faceMats = fm
+				parts = collectProjectParts(b)
+			}
+		}
+		if faceMats != nil {
+			// Without parts every texel takes the fill weight and any pixel of a view, as the atlas's do.
+			faceFill := opts.FillWeight
+			if seg != nil {
+				faceFill = min(prior, projectFaceFillWeight)
+			}
+			group := func(mesh int) int {
+				if seg == nil {
+					return groupAll
+				}
+				return partGroup(partLabel[mesh])
+			}
+			fr, err := bakeProjectFace(ctx, parts, faceMats, tex, pr, group, faceFill, opts, res.Palette)
+			if err != nil {
+				return ProjectResult{}, err
+			}
+			res.Diagnostics = append(res.Diagnostics, fr.ds...)
+			res.FaceSize, res.FaceTexelsPerPixel, res.FaceColor = fr.size, fr.texelsPerPixel, fr.img
+		}
+	}
 	if res.Unseen > 0.25 && opts.Fill != ProjectFillTexture {
 		res.Diagnostics = append(res.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeProjectUnseen, Stage: diag.StageBake,
 			Message: fmt.Sprintf("no view sees %.1f%% of the surface, so its colour there comes only from the fill", res.Unseen*100),
@@ -1027,6 +1079,9 @@ func prepareProjectView(ctx context.Context, v ProjectView, parts []projectPart,
 		return nil, rep, err
 	}
 	c.lin = imageLinear(v.Image)
+	if opts.FaceTexture && opts.Flatten > 0 {
+		c.unflat = slices.Clone(c.lin)
+	}
 	if opts.Flatten > 0 {
 		flattenImage(c.lin, v.Mask, nil, w, h, opts.Flatten)
 	}

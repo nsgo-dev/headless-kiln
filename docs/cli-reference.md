@@ -470,6 +470,7 @@ kiln project [flags] <model> [<file.reference.yaml>]
 | --- | --- | --- |
 | `-delight S` |  | divide the lighting a generator baked into the model's own colour out of it before it fills, by a fit of its brightness to the surface's facing and ambient occlusion per colour region; alone full strength, or -delight=S from 0 to 1; needs -fill original or texture |
 | `-face-density F` | `1` | texel density F of the face and eyes over the rest of the atlas (0.25..8), unwrapping the model; needs -parts |
+| `-face-texture` |  | paint the face into a texture of its own at twice the views' pixel density, written as \<name>-face-basecolor.png, so the eyes, lashes, brows and mouth keep every pixel of the concept; the face is the face and eyes parts with -parts, else the front of the head; excludes -face-density |
 | `-feather pixels` | `4` | pixels in from a subject's outline over which its view's weight fades in |
 | `-fill mode` | `diffuse` | mode for what the surface no view sees takes: diffuse (the seen colours spread over the mesh), original (the model's own colour at each vertex, such as a sculpt's painted colours) or texture (the model's own texture at each texel, through the UVs it had, such as a generated model's) |
 | `-fill-weight W` |  | weight W of the fill against a view's facing weight, 1 head-on: views take over entirely by twice it (0 means 0.15 with -fill texture, else 0.01) |
