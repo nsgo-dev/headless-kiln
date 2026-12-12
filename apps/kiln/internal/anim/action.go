@@ -154,16 +154,16 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 			a.duration = actionDefaults[o.Kind] * froude
 		}
 	case GaitCast:
-		// Anticipation: the body sinks and draws the arms back with the hands closing, holds the charge, then thrusts both arms forward and up with the hands flung open as it leans in, overshoots, holds the spell out and lowers the arms back to standing.
+		// Anticipation: the body sinks and draws the arms back with the hands closing, holds the charge, then thrusts both arms forward and apart at chest height with the hands flung open, clear of the face as it leans in, overshoots, holds the spell out and lowers the arms back to standing.
 		a.both, a.event, a.eventKey = true, "cast", 4
 		a.keys = []actionKey{
 			{t: 0, elbow: restElbow},
 			{t: 0.10, flex: -6, abd: 8, elbow: 20, lean: -2, drop: 0.015, hand: 0.15, flow: true},
 			{t: 0.27, flex: -22, abd: 16, elbow: 68, wrist: 25, lean: -6, drop: 0.06, shift: -0.025, headPitch: -4, hand: 0.55, lookPitch: 2},
 			{t: 0.38, flex: -25, abd: 17, elbow: 74, wrist: 28, lean: -7, drop: 0.065, shift: -0.03, headPitch: -5, hand: 0.5, lookPitch: 2},
-			{t: 0.47, flex: 92, abd: 12, elbow: 10, wrist: -18, lean: 10, drop: 0.02, shift: 0.05, headPitch: 5, hand: -0.45, jaw: 5, lookPitch: 5, easeIn: true},
-			{t: 0.55, flex: 104, abd: 14, elbow: 6, wrist: -24, lean: 13, drop: 0.015, shift: 0.06, headPitch: 7, hand: -0.45, jaw: 4, lookPitch: 6, flow: true},
-			{t: 0.80, flex: 90, abd: 12, elbow: 12, wrist: -14, lean: 8, drop: 0.02, shift: 0.045, headPitch: 4, hand: -0.4, jaw: 2, lookPitch: 4},
+			{t: 0.47, flex: 80, abd: 22, elbow: 10, wrist: -18, lean: 10, drop: 0.02, shift: 0.05, headPitch: 5, hand: -0.45, jaw: 5, lookPitch: 5, easeIn: true},
+			{t: 0.55, flex: 88, abd: 24, elbow: 6, wrist: -24, lean: 13, drop: 0.015, shift: 0.06, headPitch: 7, hand: -0.45, jaw: 4, lookPitch: 6, flow: true},
+			{t: 0.80, flex: 78, abd: 20, elbow: 12, wrist: -14, lean: 8, drop: 0.02, shift: 0.045, headPitch: 4, hand: -0.4, jaw: 2, lookPitch: 4},
 			{t: 1, elbow: restElbow},
 		}
 		a.duration = o.Duration
