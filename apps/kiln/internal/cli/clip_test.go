@@ -577,7 +577,19 @@ func TestClipJoin(t *testing.T) {
 	anchored := clipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2", "-anchor", "right", "-name", "planted")
 	clipRun(t, dir, "mirror", "-clip", "walk", "-name", "other_walk")
 	left := clipRun(t, dir, "join", "-clip", "other_walk", "-next", "jump", "-blend", "0.2", "-anchor", "left", "-name", "other_planted")
-	for _, joined := range []clipResult{anchored, left} {
+	autoRight := clipRun(t, dir, "join", "-clip", "walk", "-next", "jump", "-blend", "0.2", "-anchor", "auto", "-name", "auto_right")
+	autoLeft := clipRun(t, dir, "join", "-clip", "other_walk", "-next", "jump", "-blend", "0.2", "-anchor", "auto", "-name", "auto_left")
+	if autoRight.Edit.Anchor != "right" || autoLeft.Edit.Anchor != "left" {
+		t.Errorf("selected %s and %s, want right and left", autoRight.Edit.Anchor, autoLeft.Edit.Anchor)
+	}
+	clipRun(t, dir, "retime", "-clip", "jump", "-trim", "0.5,0.8", "-name", "air")
+	for _, pair := range [][2]string{{"air", "jump"}, {"walk", "air"}, {"jump", "jump"}} {
+		out := clipRun(t, dir, "join", "-clip", pair[0], "-next", pair[1], "-blend", "0.2", "-anchor", "auto", "-name", "fallback")
+		if out.Edit.Anchor != "hips" {
+			t.Errorf("%v selected %s, want hips", pair, out.Edit.Anchor)
+		}
+	}
+	for _, joined := range []clipResult{anchored, left, autoRight, autoLeft} {
 		cut, sc, c := playClip(t, dir, joined.Clip, 2167*time.Millisecond)
 		slip, low := groundContact(t, sc, c)
 		t.Logf("%s: slide %.6f m, lowest vertex %.6f m", joined.Edit.Anchor, slip, low)

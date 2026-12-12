@@ -800,7 +800,7 @@ kiln clip [flags] walk|run|idle|attack|jump|mirror|reverse|retime|loop|join|spri
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anchor hips` | `hips` | join: align hips or a planted foot (left or right) through the overlap |
+| `-anchor hips` | `hips` | join: align hips, a planted foot (left or right), or auto-detect shared support |
 | `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
 | `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length) |
 | `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |

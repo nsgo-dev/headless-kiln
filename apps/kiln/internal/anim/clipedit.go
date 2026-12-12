@@ -398,6 +398,56 @@ func (p *rigPose) loop(c sampledClip, blend float64, hips int) (turn, move, trav
 	return r6(turn), r6(move), r6(travel)
 }
 
+// Inspect the poses that survive on either side of the seam. A shared support foot must remain low and nearly stationary in both clips, independently of their horizontal root offsets.
+func (p *rigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outgoing, incoming func(float64) []math3d.Transform) string {
+	var feet [2]int
+	for i, side := range []string{"Left", "Right"} {
+		parent := hips
+		for _, part := range []string{"UpperLeg", "LowerLeg", "Foot"} {
+			name := m.Bones[side+part]
+			j, ok := p.rig.BoneIndex(name)
+			if name == "" || !ok || !p.rig.IsDescendant(parent, j) {
+				return "hips"
+			}
+			parent = j
+		}
+		feet[i] = parent
+	}
+	if feet[0] == feet[1] {
+		return "hips"
+	}
+	stable := [2]bool{true, true}
+	window := min(.08, blend*.5)
+	for n, sample := range []func(float64) []math3d.Transform{outgoing, incoming} {
+		var start [2]math3d.Vec3
+		for k := range 5 {
+			t := window * float64(k) / 4
+			if n == 1 {
+				t = blend - t
+			}
+			g := p.globals(sample(t))
+			for i, j := range feet {
+				pos := g[j].Pos
+				if k == 0 {
+					start[i] = pos
+				}
+				scale := p.restG[hips].Pos.Y - p.restG[j].Pos.Y
+				lift := pos.Y - p.restG[j].Pos.Y
+				if scale <= 0 || lift > scale*.035 || lift < -scale*.035 || pos.Sub(start[i]).Len() > scale*.025 {
+					stable[i] = false
+				}
+			}
+		}
+	}
+	if stable[0] == stable[1] {
+		return "hips"
+	}
+	if stable[0] {
+		return "left"
+	}
+	return "right"
+}
+
 // Align hips at mid-blend or match a foot at the two boundaries. Translating the root preserves the bone lengths.
 func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scene.GLBClipEvent, error) {
 	idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
@@ -445,6 +495,9 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 	sampleNext := func(t float64) []math3d.Transform {
 		second.Seek(time.Duration(math.Round(t * float64(time.Second))))
 		return slices.Clone(second.LocalTransforms())
+	}
+	if o.Anchor == "auto" {
+		o.Anchor = p.supportAnchor(m, hips, blend, func(t float64) []math3d.Transform { return first(start + t) }, sampleNext)
 	}
 	anchor := hips
 	var swing gaitLeg
