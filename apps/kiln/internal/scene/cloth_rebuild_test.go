@@ -208,3 +208,73 @@ func TestDistanceTransform(t *testing.T) {
 		t.Errorf("no seed: %v, want +Inf", d[0])
 	}
 }
+
+// A patch of the clothing kiln mesh -toon took for hair, lying on the clothing below the neck, rejoins the clothing; a lock hanging off it, and hair above the neck, stay hair.
+func TestClothFromHairTakesPatchesNotLocks(t *testing.T) {
+	mp, _ := clothSheet()
+	var hm render3d.Mesh
+	quad := func(x, y, z, s float32) {
+		a := uint32(len(hm.Positions))
+		for _, p := range [][2]float32{{0, 0}, {s, 0}, {0, s}, {s, s}} {
+			hm.Positions = append(hm.Positions, math3d.Vec3{X: x + p[0], Y: y + p[1], Z: z})
+			hm.UVs = append(hm.UVs, math3d.Vec2{X: 0.5, Y: 0.5})
+			hm.Normals = append(hm.Normals, math3d.Vec3{Z: 1})
+		}
+		hm.Indices = append(hm.Indices, a, a+1, a+2, a+1, a+3, a+2)
+	}
+	quad(0.1, 0.7, 0.001, 0.05) // a patch on the clothing
+	quad(0.2, 0.7, 0.06, 0.05)  // a lock standing off it
+	quad(0.1, 0.9, 0.001, 0.05) // on the clothing, but above the neck
+	img := mp.d.Parts[0].Material.BaseColorTexture.Image
+	mp.d.Parts = append(mp.d.Parts, scenemodel.Part{Mesh: hm, Material: scenemodel.Material{BaseColorTexture: &scenemodel.Texture{Image: img}}, VertexColors: make([]math3d.Vec4, len(hm.Positions))})
+	hair := mvPart{d: mp.d, pi: 1, kind: "hair"}
+	for _, v := range hm.Positions {
+		hair.world = append(hair.world, [3]float64{float64(v.X), float64(v.Y), float64(v.Z)})
+	}
+	parts := []mvPart{mp, hair}
+	before := len(clothTris(&parts[0]))
+	if n := clothFromHair(parts, 0.85); n != 2 {
+		t.Fatalf("moved %d triangles, want the patch's 2", n)
+	}
+	if got := len(clothTris(&parts[0])); got != before+2 {
+		t.Errorf("the clothing has %d triangles, want %d", got, before+2)
+	}
+	if got := len(clothTris(&parts[1])); got != 4 {
+		t.Errorf("the hair kept %d triangles, want the lock's and the one above the neck's 4", got)
+	}
+	cm := &mp.d.Parts[0]
+	if n := len(cm.Mesh.Positions); len(cm.Mesh.UVs) != n || len(cm.Mesh.Normals) != n || len(parts[0].world) != n {
+		t.Errorf("the clothing's attributes disagree: %d positions, %d uvs, %d normals, %d world", n, len(cm.Mesh.UVs), len(cm.Mesh.Normals), len(parts[0].world))
+	}
+	if cm.VertexColors != nil {
+		t.Error("the clothing gained vertex colours it did not have")
+	}
+}
+
+// The brooch's shell, which the library stands upright, turns to face the way the clothing under it slopes.
+func TestLayBroochFacesTheClothing(t *testing.T) {
+	mp, _ := clothSheet()
+	m := &mp.d.Parts[0].Mesh
+	// The sheet leans back 45 degrees as it rises, as a collar does toward the neck.
+	for i, p := range mp.world {
+		mp.world[i][2] = -(p[1] - 0.6)
+		m.Positions[i].Z = float32(mp.world[i][2])
+	}
+	ref := newClothReference([]mvPart{mp}, [][]bool{nil})
+	shell := garment.Mesh{
+		Pos:  []garment.V3{{0.15, 0.75, 0}, {0.25, 0.75, 0}, {0.15, 0.85, 0}, {0.25, 0.85, 0}},
+		Nrm:  []garment.V3{{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}},
+		Tris: [][3]int{{0, 1, 2}, {1, 3, 2}},
+	}
+	pc := garment.Piece{Name: garment.PieceBrooch, Parts: []garment.Part{{Name: "Shell", Mesh: shell}}}
+	layBrooch(pc, ref, -0.6)
+	s := pc.Parts[0].Mesh
+	n := cross3(sub3(s.Pos[1], s.Pos[0]), sub3(s.Pos[2], s.Pos[0]))
+	n = scale3(n, 1/vec3Len(n))
+	if want := (garment.V3{0, math.Sqrt2 / 2, math.Sqrt2 / 2}); vec3Len(sub3(n, want)) > 0.02 {
+		t.Errorf("the shell faces %v, want %v", n, want)
+	}
+	if got := s.Nrm[0]; vec3Len(sub3(got, n)) > 0.02 {
+		t.Errorf("the shell's normals face %v, not with it %v", got, n)
+	}
+}

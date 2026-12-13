@@ -19,6 +19,8 @@ const ClothFromMesh = "mesh"
 type ClothReport struct {
 	// Dropped counts the shard triangles removed.
 	Dropped int `json:"dropped"`
+	// FromHair counts the triangles of patches of the clothing taken for hair that rejoined it.
+	FromHair int `json:"fromHair"`
 	// Regions are the flat colours the clothing was redrawn in, with the triangles each covers.
 	Regions []ClothRegion `json:"regions"`
 	// SkinOnCloth counts the model's skin triangles showing through the clothing's folds that were given its colours.
@@ -33,6 +35,8 @@ type ClothReport struct {
 	Sheer int `json:"sheer"`
 	// Flattened counts the vertices standing out under the brooch pressed back onto the clothing.
 	Flattened int `json:"flattened"`
+	// Filled counts the triangles of the model's own brooch kept in the clothing to fill the hole it would leave.
+	Filled int `json:"filled"`
 	// labels holds each cloth part's triangles' regions, -1 where a triangle keeps its texture; swatches holds where in the atlas each region's flat colour is drawn alone, or nil.
 	labels   map[int][]int
 	swatches map[int][][]float32
@@ -40,6 +44,8 @@ type ClothReport struct {
 	whites map[int][3]float64
 	// splits are the triangles drawn apart from their parts.
 	splits []clothSplit
+	// filled holds, by cloth part, its first triangle fillUnder moved into it from the skin.
+	filled map[int]int
 }
 
 // ClothRegion is one flat colour of the rebuilt clothing.
@@ -72,6 +78,159 @@ func rebuildCloth(parts []mvPart, views []*conceptView, neck, waist, hips, knee 
 		redrawCloth(parts, i, views, neck, waist, hips, knee, skin, rep)
 	}
 	return rep
+}
+
+// hairOnCloth is how near the clothing's surface most of a piece of the hair part lies when it is a patch of the clothing's own surface, not a lock resting on it.
+const hairOnCloth = 0.005
+
+// clothFromHair moves into the clothing the pieces of the hair part below neck that lie on the clothing's surface: patches of the clothing, such as a sailor collar's blue, that kiln mesh -toon took for hair by their colour. As hair they would neither hide the body under them, nor stay, the hair step dropping what of the hair is not a lock, so the body would show through the holes they leave. It returns how many triangles moved.
+func clothFromHair(parts []mvPart, neck float64) int {
+	ci := -1
+	for i := range parts {
+		if parts[i].kind == "cloth" {
+			ci = i
+			break
+		}
+	}
+	if ci < 0 {
+		return 0
+	}
+	cp := &parts[ci]
+	var surf [][3][3]float64
+	forTris(*cp, func(a, b, c int) { surf = append(surf, [3][3]float64{cp.world[a], cp.world[b], cp.world[c]}) })
+	if len(surf) == 0 {
+		return 0
+	}
+	bvh := newSurfaceBVH(surf)
+	moved := 0
+	for hi := range parts {
+		hp := &parts[hi]
+		// Moving a triangle keeps its vertices' local positions, so only between parts of one drawable.
+		if hp.kind != "hair" || hp.d != cp.d {
+			continue
+		}
+		tris := clothTris(hp)
+		low := func(t [3]int) bool {
+			return hp.world[t[0]][1] < neck && hp.world[t[1]][1] < neck && hp.world[t[2]][1] < neck
+		}
+		// The pieces are read among the hair's triangles below the neck alone: a sliver of the clothing's edge can weld them to the hair above.
+		w := weldPoints(hp.world)
+		u := newIntUnionFind(len(w))
+		for _, t := range tris {
+			if low(t) {
+				u.join(w[t[0]], w[t[1]])
+				u.join(w[t[1]], w[t[2]])
+			}
+		}
+		total, near := map[int]int{}, map[int]int{}
+		seen := make([]bool, len(hp.world))
+		for _, t := range tris {
+			if !low(t) {
+				continue
+			}
+			for _, v := range t {
+				if seen[v] {
+					continue
+				}
+				seen[v] = true
+				r := u.find(w[v])
+				total[r]++
+				if _, d := bvh.closest(hp.world[v], nil); d < hairOnCloth {
+					near[r]++
+				}
+			}
+		}
+		var move, keep [][3]int
+		for _, t := range tris {
+			if r := u.find(w[t[0]]); low(t) && 2*near[r] > total[r] {
+				move = append(move, t)
+			} else {
+				keep = append(keep, t)
+			}
+		}
+		if len(move) == 0 {
+			continue
+		}
+		moveTris(hp, cp, move)
+		setClothTris(hp, keep)
+		moved += len(move)
+	}
+	return moved
+}
+
+// moveTris appends triangles tris of part from to part to, with their vertices' attributes and weights; from keeps them until the caller drops them. Both parts must belong to one drawable.
+func moveTris(from, to *mvPart, tris [][3]int) {
+	src, dst := &from.d.Parts[from.pi], &to.d.Parts[to.pi]
+	sm, dm := &src.Mesh, &dst.Mesh
+	out := clothTris(to)
+	at := map[int]int{}
+	for _, t := range tris {
+		var nt [3]int
+		for k, v := range t {
+			if j, ok := at[v]; ok {
+				nt[k] = j
+				continue
+			}
+			j := len(dm.Positions)
+			at[v] = j
+			nt[k] = j
+			dm.Positions = append(dm.Positions, sm.Positions[v])
+			to.world = append(to.world, from.world[v])
+			if len(dm.Normals) == j {
+				var nv math3d.Vec3
+				if v < len(sm.Normals) {
+					nv = sm.Normals[v]
+				}
+				dm.Normals = append(dm.Normals, nv)
+			}
+			if len(dm.UVs) == j {
+				var uv math3d.Vec2
+				if v < len(sm.UVs) {
+					uv = sm.UVs[v]
+				}
+				dm.UVs = append(dm.UVs, uv)
+			}
+			if len(dm.UV2s) == j {
+				var uv math3d.Vec2
+				if v < len(sm.UV2s) {
+					uv = sm.UV2s[v]
+				}
+				dm.UV2s = append(dm.UV2s, uv)
+			}
+			if len(dm.Tangents) == j {
+				t := math3d.Vec4{X: 1, W: 1}
+				if v < len(sm.Tangents) {
+					t = sm.Tangents[v]
+				}
+				dm.Tangents = append(dm.Tangents, t)
+			}
+			if len(dm.LinearColors) == j {
+				c := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+				if v < len(sm.LinearColors) {
+					c = sm.LinearColors[v]
+				}
+				dm.LinearColors = append(dm.LinearColors, c)
+			}
+			if len(dst.VertexColors) == j {
+				c := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+				if v < len(src.VertexColors) {
+					c = src.VertexColors[v]
+				}
+				dst.VertexColors = append(dst.VertexColors, c)
+			}
+			if dst.Skin != nil && len(dst.Skin.Joints) == j {
+				jv, wv := [4]uint16{}, math3d.Vec4{X: 1}
+				if src.Skin != nil && v < len(src.Skin.Joints) {
+					jv, wv = src.Skin.Joints[v], src.Skin.Weights[v]
+				}
+				dst.Skin.Joints = append(dst.Skin.Joints, jv)
+				dst.Skin.Weights = append(dst.Skin.Weights, wv)
+			}
+		}
+		out = append(out, nt)
+	}
+	setClothTris(to, out)
+	src.LODs, dst.LODs = nil, nil
 }
 
 // clothTris lists a part's triangles.
