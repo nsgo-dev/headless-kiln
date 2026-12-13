@@ -85,7 +85,6 @@ func pathtraceFindings(ds []diag.Diagnostic) map[string]diag.Diagnostic {
 
 func TestPathtraceDiagnosticsCLI(t *testing.T) {
 	sc := pathtraceScene(t)
-	want := map[string]string{}
 
 	code, stdout, stderr := runCapture(t, "render", sc, "-renderer", "pathtrace", "-spp", "1", "-bounces", "0", "-size", "16x9", "-o", filepath.Join(t.TempDir(), "pt.png"), "-json")
 	if code != ExitOK {
@@ -94,20 +93,8 @@ func TestPathtraceDiagnosticsCLI(t *testing.T) {
 	var doc renderResult
 	decodeOne(t, stdout, &doc)
 	got := pathtraceFindings(doc.Diagnostics)
-	for field, obj := range want {
-		d, ok := got[field]
-		if !ok {
-			t.Errorf("pathtrace: no %s warning; diagnostics: %+v", field, doc.Diagnostics)
-			continue
-		}
-		if d.Severity != diag.Warning || d.Object != obj || !strings.Contains(d.Message, `"`+obj+`"`) {
-			t.Errorf("pathtrace %s warning = %+v, want a warning about %q", field, d, obj)
-		}
-	}
-	for field := range got {
-		if _, ok := want[field]; !ok {
-			t.Errorf("pathtrace: unexpected %s warning: %+v", field, got[field])
-		}
+	if len(got) > 0 {
+		t.Errorf("unexpected pathtrace diagnostics: %v", got)
 	}
 
 	code, stdout, stderr = runCapture(t, "render", sc, "-size", "16x9", "-o", filepath.Join(t.TempDir(), "raster.png"), "-json")
@@ -128,8 +115,8 @@ func TestPathtraceDiagnosticsCLI(t *testing.T) {
 	}
 	var fdoc framesResult
 	decodeOne(t, stdout, &fdoc)
-	if got := pathtraceFindings(fdoc.Diagnostics); len(got) != len(want) {
-		t.Errorf("frames pathtrace warnings = %v, want %d", slices.Collect(maps.Keys(got)), len(want))
+	if got := pathtraceFindings(fdoc.Diagnostics); len(got) != 0 {
+		t.Errorf("frames pathtrace warnings = %v, want %d", slices.Collect(maps.Keys(got)), 0)
 	}
 }
 
@@ -167,9 +154,39 @@ func TestPathtraceDiagnosticsBatchCLI(t *testing.T) {
 	if len(got) != 0 {
 		t.Errorf("batch pathtrace warnings = %v, want none", slices.Collect(maps.Keys(got)))
 	}
-	for _, d := range got {
-		if !strings.HasPrefix(d.Message, "traced: ") {
-			t.Errorf("batch warning %q does not name the traced job", d.Message)
+
+}
+
+func TestPathtraceFocusAndHighlights(t *testing.T) {
+	sc := pathtraceScene(t)
+	out := filepath.Join(t.TempDir(), "frame.png")
+	frame := func() string {
+		t.Helper()
+		if code, _, stderr := runCapture(t, "render", sc, "-device", "cpu", "-renderer", "pathtrace", "-size", "48x27", "-spp", "8", "-o", out); code != ExitOK {
+			t.Fatal(stderr)
 		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	change := func(file, before, after string) {
+		t.Helper()
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeTestFile(t, file, strings.Replace(string(data), before, after, 1))
+	}
+	original := frame()
+	change(sc, "maxBlur: 6", "maxBlur: 0")
+	sharp := frame()
+	if original == sharp {
+		t.Fatal("changing camera aperture did not change the render")
+	}
+	change(filepath.Join(filepath.Dir(sc), "materials", "gold.material.yaml"), "strength: 0.6", "strength: 0")
+	if sharp == frame() {
+		t.Fatal("changing brushed material did not change the render")
 	}
 }
