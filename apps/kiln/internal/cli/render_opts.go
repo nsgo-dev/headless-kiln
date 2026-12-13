@@ -123,7 +123,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading)")
-	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline CPU path tracer)")
+	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with GPU ray traversal and CPU shading)")
 	fs.IntVar(&o.spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
@@ -1222,6 +1222,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				ptCam = &rcam
 			}
 			ptOpts := lightbake.CameraRenderOptions{
+				Hardware:   c.pathDevice,
 				Width:      ptW,
 				Height:     ptH,
 				Samples:    o.spp,

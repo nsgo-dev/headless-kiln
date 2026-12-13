@@ -269,7 +269,15 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.MSAA = 1
 			c.pinDevice(c.cpuDevice(reasonFast))
 		} else {
-			c.pinDevice(c.cpuDevice(reasonPathtrace))
+			hw, info, openErr := render.OpenPathDevice(c.sessionDevice())
+			if openErr != nil {
+				return openErr
+			}
+			c.pathDevice = hw
+			if hw != nil {
+				defer hw.Close()
+			}
+			c.pinDevice(info)
 		}
 		doc.deviceDoc = deviceDocOf(*c.pinned)
 		a.warnDevice(*c.pinned)

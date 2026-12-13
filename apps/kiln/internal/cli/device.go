@@ -10,9 +10,8 @@ import (
 
 // Why a render that could take -device gpu runs on the cpu.
 const (
-	reasonPathtrace = "-renderer pathtrace is kiln's CPU path tracer"
-	reasonFast      = "-fast is kiln's CPU tile rasterizer"
-	reason2D        = "2D scenes render with NSGo Game's CPU canvas rasterizer"
+	reasonFast = "-fast is kiln's CPU tile rasterizer"
+	reason2D   = "2D scenes render with NSGo Game's CPU canvas rasterizer"
 )
 
 // deviceDoc records the device that rendered in render -json, inspect -render and the frames manifest.

@@ -557,8 +557,22 @@ func runBatchJob(
 	}
 
 	var sess *render.Session
-	info := c.cpuDevice(reasonPathtrace)
-	if o.renderer != rendererPathtrace {
+	var info render.DeviceInfo
+	if o.renderer == rendererPathtrace {
+		hw, selected, openErr := render.OpenPathDevice(c.sessionDevice())
+		if openErr != nil {
+			return batchJobResult{Name: name, Scene: scenePath}, openErr
+		}
+		if hw != nil {
+			defer hw.Close()
+		}
+		c.pathDevice = hw
+		info = selected
+		if runDevice.pinned == nil {
+			runDevice.pinDevice(info)
+			a.warnDevice(info)
+		}
+	} else {
 		sess, err = render.NewSession(in.sc.Built, withParticles(o.sessionOptions(c), in.clip))
 		if err != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, err

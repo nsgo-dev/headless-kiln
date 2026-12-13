@@ -91,6 +91,7 @@ func TestRenderRecordsDevice(t *testing.T) {
 	}{
 		{"default auto without a GPU", nil, render.DeviceCPU, true},
 		{"cpu", []string{"-device", "cpu"}, render.DeviceCPU, false},
+		{"pathtrace auto without a GPU", []string{"-renderer", "pathtrace", "-spp", "1", "-device", "auto"}, render.DeviceCPU, true},
 		{"auto without a GPU", []string{"-device", "auto"}, render.DeviceCPU, true},
 		{"gpu with -fast", []string{"-device", "gpu", "-fast"}, render.DeviceCPU, true},
 	} {
@@ -159,5 +160,12 @@ func TestGPUFramesUseOneReplica(t *testing.T) {
 	}
 	if n := framesWorkers(3, in.sc, c, o, 24); n != 3 {
 		t.Errorf("framesWorkers on the gpu with -workers 3 = %d, want 3", n)
+	}
+}
+
+func TestPathtraceRequiresRequestedGPU(t *testing.T) {
+	code, stdout, stderr := runCapture(t, "render", spinScene, "-renderer", "pathtrace", "-spp", "1", "-size", "32x18", "-device", "gpu", "-json", "-o", filepath.Join(t.TempDir(), "r.png"))
+	if code != ExitFailed || !strings.Contains(stdout, "-device gpu: no hardware GPU is available") {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
 	}
 }

@@ -157,3 +157,23 @@ func hardwareGap(dev *gpu.Device, o Options, w, h, msaa int, depth gpu.TextureFo
 	}
 	return ""
 }
+
+// OpenPathDevice keeps one renderer for the entire shot. The path tracer owns its transient hit buffers and the caller closes the renderer.
+func OpenPathDevice(request string) (*gpu.HardwareRenderer, DeviceInfo, error) {
+	if request == DeviceCPU || request == "" {
+		return nil, CPUDeviceInfo(request, ""), nil
+	}
+	hw, err := newHardwareRenderer(1, 1, gpu.FormatUndefined)
+	if err == nil && !hw.Device().Features().StorageBuffers {
+		hw.Close()
+		err = errors.New("path traversal requires fragment storage buffers")
+	}
+	if err != nil {
+		if request == DeviceGPU {
+			return nil, DeviceInfo{}, fmt.Errorf("%w: %v", ErrNoHardwareGPU, err)
+		}
+		return nil, CPUDeviceInfo(request, err.Error()), nil
+	}
+	a := hw.Device().Adapter()
+	return hw, DeviceInfo{Requested: request, Device: DeviceGPU, Backend: string(a.API), Adapter: a.Description}, nil
+}
