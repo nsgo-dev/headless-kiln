@@ -2,151 +2,26 @@ package scene
 
 import (
 	"fmt"
-	"image"
 	"math"
 	"sort"
 
-	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
-	"github.com/nsgo-dev/nsgo/gpu"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
-// bakeTex holds a pre-extracted 8-bit image for fast, allocation-free sampling during baking, with what of its sampler the renderer reads it through: how coordinates outside [0, 1] wrap on each axis, and whether magnification reads the nearest texel.
-type bakeTex struct {
-	w, h         int
-	pix          []uint8 // 4 bytes per pixel (NRGBA)
-	addrU, addrV gpu.AddressMode
-	nearest      bool
-}
+type bakeTex texsample.Sampler
 
-// newBakeTex extracts tex's pixels, decoding a KTX2 texture's base level with NSGo Game's ktx2 package. It returns nil without an error when tex carries no image, and nil with the decode error when its KTX2 data cannot be decoded.
 func newBakeTex(tex *scenemodel.Texture) (*bakeTex, error) {
-	if tex == nil {
-		return nil, nil
-	}
-	img := tex.Image
-	if img == nil && tex.KTX2 != nil {
-		dec, err := ktx2.DecodeRGBA(tex.KTX2.Bytes, 0)
-		if err != nil {
-			return nil, err
-		}
-		img = dec
-	}
-	if img == nil {
-		return nil, nil
-	}
-	b := img.Bounds()
-	w, h := b.Dx(), b.Dy()
-	if w <= 0 || h <= 0 {
-		return nil, nil
-	}
-	bt := &bakeTex{w: w, h: h, addrU: tex.Sampler.AddressU, addrV: tex.Sampler.AddressV, nearest: tex.Sampler.MagFilter == gpu.FilterNearest}
-	if nrgba, ok := img.(*image.NRGBA); ok && b.Min.X == 0 && b.Min.Y == 0 && nrgba.Stride == w*4 {
-		bt.pix = nrgba.Pix
-		return bt, nil
-	}
-	pix := make([]uint8, w*h*4)
-	for y := range h {
-		for x := range w {
-			r, g, bl, a := img.At(b.Min.X+x, b.Min.Y+y).RGBA()
-			o := (y*w + x) * 4
-			if a == 0 {
-				pix[o], pix[o+1], pix[o+2], pix[o+3] = 0, 0, 0, 0
-			} else if a == 0xffff {
-				pix[o], pix[o+1], pix[o+2], pix[o+3] = uint8(r>>8), uint8(g>>8), uint8(bl>>8), 255
-			} else {
-				// Un-premultiply to straight alpha for NRGBA consistency.
-				pix[o] = uint8(min((r*0xffff/a)>>8, 255))
-				pix[o+1] = uint8(min((g*0xffff/a)>>8, 255))
-				pix[o+2] = uint8(min((bl*0xffff/a)>>8, 255))
-				pix[o+3] = uint8(a >> 8)
-			}
-		}
-	}
-	bt.pix = pix
-	return bt, nil
+	t, err := texsample.New(tex)
+	return (*bakeTex)(t), err
 }
 
-// texelIndex wraps texel index i on an axis n texels long by mode: repeating, mirroring every other repeat, or clamping to the edge texel.
-func texelIndex(i, n int, mode gpu.AddressMode) int {
-	switch mode {
-	case gpu.AddressRepeat:
-		i %= n
-		if i < 0 {
-			i += n
-		}
-	case gpu.AddressMirrorRepeat:
-		i %= 2 * n
-		if i < 0 {
-			i += 2 * n
-		}
-		if i >= n {
-			i = 2*n - 1 - i
-		}
-	default:
-		i = min(max(i, 0), n-1)
-	}
-	return i
-}
-
-// sampleBilinear samples the texture at glTF UV (u, v) as its sampler does: wrapped by its address modes, reading the nearest texel when it magnifies by nearest and else blending the four nearest.
-// If srgb is true, RGB channels are decoded from sRGB to linear.
 func (t *bakeTex) sampleBilinear(u, v float64, srgb bool) [4]float64 {
-	if t.addrU == gpu.AddressRepeat {
-		u = u - math.Floor(u)
-	}
-	if t.addrV == gpu.AddressRepeat {
-		v = v - math.Floor(v)
-	}
-	if t.nearest {
-		return t.read(texelIndex(int(math.Floor(u*float64(t.w))), t.w, t.addrU), texelIndex(int(math.Floor(v*float64(t.h))), t.h, t.addrV), srgb)
-	}
-	fx := u*float64(t.w) - 0.5
-	fy := v*float64(t.h) - 0.5
-	x0 := int(math.Floor(fx))
-	y0 := int(math.Floor(fy))
-	tx := fx - float64(x0)
-	ty := fy - float64(y0)
-	ix0, ix1 := texelIndex(x0, t.w, t.addrU), texelIndex(x0+1, t.w, t.addrU)
-	iy0, iy1 := texelIndex(y0, t.h, t.addrV), texelIndex(y0+1, t.h, t.addrV)
-
-	c00 := t.read(ix0, iy0, srgb)
-	c10 := t.read(ix1, iy0, srgb)
-	c01 := t.read(ix0, iy1, srgb)
-	c11 := t.read(ix1, iy1, srgb)
-	var out [4]float64
-	w00 := (1 - tx) * (1 - ty)
-	w10 := tx * (1 - ty)
-	w01 := (1 - tx) * ty
-	w11 := tx * ty
-	for k := range 4 {
-		out[k] = w00*c00[k] + w10*c10[k] + w01*c01[k] + w11*c11[k]
-	}
-	return out
-}
-
-// read returns texel (x, y), its RGB decoded from sRGB to linear when srgb is true.
-func (t *bakeTex) read(x, y int, srgb bool) [4]float64 {
-	o := (y*t.w + x) * 4
-	r, g, b, a := t.pix[o], t.pix[o+1], t.pix[o+2], t.pix[o+3]
-	if srgb {
-		return [4]float64{
-			float64(srgbByteToLinear(r)),
-			float64(srgbByteToLinear(g)),
-			float64(srgbByteToLinear(b)),
-			float64(a) / 255.0,
-		}
-	}
-	return [4]float64{
-		float64(r) / 255.0,
-		float64(g) / 255.0,
-		float64(b) / 255.0,
-		float64(a) / 255.0,
-	}
+	return (*texsample.Sampler)(t).Sample(u, v, srgb)
 }
 
 // bakeCoord is where a hit reads its material's textures: one UV, or for a triplanar material the three box-projection UVs and their blend weights.

@@ -12,8 +12,12 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
 // ShadingSilhouette renders a high-contrast foreground/background silhouette in FastPreview.
@@ -57,6 +61,8 @@ func ValidateFastShading(s string) error {
 }
 
 type fpPartInfo struct {
+	albedo      *texsample.Sampler
+	uvTransform render3d.UVTransform
 	nmap        *lookdevNormalMap
 	baseColor   [3]float32
 	hasVCol     bool
@@ -154,6 +160,9 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 	out := image.NewRGBA(image.Rect(0, 0, w, h))
 	if !opts.Transparent {
 		bg := rgba8(ClearColor)
+		if shading == ShadingLit && b.Environment.SkyKind == sceneformat.SkyColor {
+			bg = rgba8(b.Environment.SkyClearColor)
+		}
 		for i := 0; i < len(out.Pix); i += 4 {
 			out.Pix[i+0], out.Pix[i+1], out.Pix[i+2], out.Pix[i+3] = bg.R, bg.G, bg.B, bg.A
 		}
@@ -175,6 +184,23 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 	fw, fh := float32(opts.W), float32(opts.H)
 	offX, offY := float32(region.Min.X), float32(region.Min.Y)
 
+	if !opts.Transparent && shading == ShadingLit && b.Environment.SkyCubemap != nil {
+		if inv, ok := vp.Inverse(); ok {
+			parallelRange(h, workers, func(lo, hi int) {
+				for y := lo; y < hi; y++ {
+					for x := range w {
+						ndc := math3d.Vec3{X: 2*(float32(x)+offX+0.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+0.5)/fh}
+						near := inv.TransformPoint(ndc)
+						ndc.Z = 1
+						dir := inv.TransformPoint(ndc).Sub(near).Norm()
+						sky := b.Environment.SkyCubemap.Sample(dir)
+						c := render3d.ApplyToneMap(math3d.Vec3{X: sky[0], Y: sky[1], Z: sky[2]}, b.Environment.ToneMap)
+						out.SetRGBA(x, y, color.RGBA{R: clampByte(float64(c.X) * 255), G: clampByte(float64(c.Y) * 255), B: clampByte(float64(c.Z) * 255), A: 255})
+					}
+				}
+			})
+		}
+	}
 	useNormalMap := shading == ShadingMatcap || shading == ShadingClay || shading == ShadingNormal || shading == ShadingLit
 	useColor := shading == ShadingLit || shading == ShadingUnlit
 	useCavity := true
@@ -193,6 +219,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 	}
 
 	maps := lookdevNormalMaps{}
+	albedos := make(map[*scenemodel.Texture]*texsample.Sampler)
 	var parts []fpPartInfo
 	var tris []fpTri
 	var jointMats []math3d.Mat4
@@ -229,6 +256,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 			jointMats = d.Skin.JointMatrices(jointMats[:0], nil)
 		}
 
+		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := p.Mesh
@@ -257,15 +285,34 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 				nmap = maps.get(p)
 			}
 			hasNorm := len(m.Normals) == nv
-			hasUV := nmap != nil && len(m.UVs) == nv
+			var albedo *texsample.Sampler
+			if tex := p.Material.BaseColorTexture; useColor && tex != nil && !p.Material.Triplanar && len(m.UVs) == nv {
+				var cached bool
+				albedo, cached = albedos[tex]
+				if !cached {
+					var err error
+					albedo, err = texsample.New(tex)
+					if err != nil {
+						return nil, Stats{}, fmt.Errorf("render: %s base color: %w", d.Object, err)
+					}
+					albedos[tex] = albedo
+				}
+			}
+			hasUV := (nmap != nil || albedo != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv && (d.Skin == nil || p.Skin == nil)
 			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
 
 			bc := partLinearBaseColor(p.Material.BaseColor)
+			if useColor && tinted {
+				bc[0] *= tint.X
+				bc[1] *= tint.Y
+				bc[2] *= tint.Z
+			}
 			partIdx := int32(len(parts))
 			parts = append(parts, fpPartInfo{
-				nmap:        nmap,
+				nmap:   nmap,
+				albedo: albedo, uvTransform: p.Material.UVTransform.Normalized(),
 				baseColor:   bc,
 				hasVCol:     hasVCol,
 				doubleSided: p.Material.DoubleSided,
@@ -842,22 +889,27 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 									B: clampByte((float64(norm.Z)*0.5 + 0.5) * 255),
 									A: 255,
 								}
-							case ShadingUnlit:
+							case ShadingUnlit, ShadingLit:
 								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
 								if part.hasVCol {
 									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
 									g *= t.g0*a0 + t.g1*a1 + t.g2*a2
 									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
 								}
-								c = linearToSRGB8(r, g, bl)
-							default: // ShadingLit
-								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
-								if part.hasVCol {
-									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
-									g *= t.g0*a0 + t.g1*a1 + t.g2*a2
-									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
+								if part.albedo != nil {
+									uv := part.uvTransform
+									u := (t.u0*a0+t.u1*a1+t.u2*a2)*uv.Scale[0] + uv.Offset[0]
+									v := (t.v0*a0+t.v1*a1+t.v2*a2)*uv.Scale[1] + uv.Offset[1]
+									sample := part.albedo.Sample(float64(u), float64(v), true)
+									r *= float32(sample[0])
+									g *= float32(sample[1])
+									bl *= float32(sample[2])
 								}
-								c = sampleFastLit(vn, r, g, bl)
+								if shading == ShadingUnlit {
+									c = linearToSRGB8(r, g, bl)
+								} else {
+									c = sampleFastLit(vn, r, g, bl)
+								}
 							}
 						}
 

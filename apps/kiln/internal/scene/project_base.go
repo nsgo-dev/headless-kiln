@@ -118,7 +118,7 @@ func (s *projectBaseSource) rgba(t int, bw [3]float64) ([3]float64, float64) {
 
 // dilateBaseTex is a copy of t whose texels outside every UV triangle of srcs take, over projectBaseDilation passes, the mean of their covered 8-neighbours, so bilinear samples inside a chart never reach the gutter. Triangles reaching outside the unit square, which a repeating sampler wraps, are left out of the coverage.
 func dilateBaseTex(t *bakeTex, srcs []*projectBaseSource) *bakeTex {
-	w, h := t.w, t.h
+	w, h := t.Width, t.Height
 	cov := make([]bool, w*h)
 	for _, s := range srcs {
 		for tri := range s.tris {
@@ -149,8 +149,8 @@ func dilateBaseTex(t *bakeTex, srcs []*projectBaseSource) *bakeTex {
 			}
 		}
 	}
-	pix := make([]uint8, len(t.pix))
-	copy(pix, t.pix)
+	pix := make([]uint8, len(t.Pixels))
+	copy(pix, t.Pixels)
 	next := make([]bool, len(cov))
 	for range projectBaseDilation {
 		copy(next, cov)
@@ -187,7 +187,7 @@ func dilateBaseTex(t *bakeTex, srcs []*projectBaseSource) *bakeTex {
 		cov, next = next, cov
 	}
 	dt := *t
-	dt.pix = pix
+	dt.Pixels = pix
 	return &dt
 }
 
