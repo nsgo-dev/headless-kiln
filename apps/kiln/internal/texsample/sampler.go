@@ -50,18 +50,23 @@ func New(tex *scenemodel.Texture) (*Sampler, error) {
 		}
 		img = dec
 	}
+	return FromImage(img, tex.Sampler.AddressU, tex.Sampler.AddressV, tex.Sampler.MagFilter == gpu.FilterNearest), nil
+}
+
+// FromImage prepares an already decoded image for concurrent texture lookups.
+func FromImage(img image.Image, u, v gpu.AddressMode, nearest bool) *Sampler {
 	if img == nil {
-		return nil, nil
+		return nil
 	}
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
-		return nil, nil
+		return nil
 	}
-	bt := &Sampler{Width: w, Height: h, addrU: tex.Sampler.AddressU, addrV: tex.Sampler.AddressV, nearest: tex.Sampler.MagFilter == gpu.FilterNearest}
+	bt := &Sampler{Width: w, Height: h, addrU: u, addrV: v, nearest: nearest}
 	if nrgba, ok := img.(*image.NRGBA); ok && b.Min.X == 0 && b.Min.Y == 0 && nrgba.Stride == w*4 {
 		bt.Pixels = nrgba.Pix
-		return bt, nil
+		return bt
 	}
 	pix := make([]uint8, w*h*4)
 	for y := range h {
@@ -82,7 +87,7 @@ func New(tex *scenemodel.Texture) (*Sampler, error) {
 		}
 	}
 	bt.Pixels = pix
-	return bt, nil
+	return bt
 }
 
 // texelIndex wraps texel index i on an axis n texels long by mode: repeating, mirroring every other repeat, or clamping to the edge texel.

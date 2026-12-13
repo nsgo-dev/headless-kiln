@@ -61,8 +61,8 @@ func ValidateFastShading(s string) error {
 }
 
 type fpPartInfo struct {
-	animeTag      float32
-	animeMaterial *scenemodel.Material
+	terrain       *previewTerrain
+	anime         animeSurface
 	alpha, cutoff float32
 	albedo        *texsample.Sampler
 	uvTransform   render3d.UVTransform
@@ -300,7 +300,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	var jointMats []math3d.Mat4
 	var verts []fpVertex
 
-	for _, d := range b.Drawables {
+	for _, d := range previewDrawables(b, cam.Pos, vp) {
 		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
 			continue
 		}
@@ -338,6 +338,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			jointMats = d.Skin.JointMatrices(jointMats[:0], nil)
 		}
 
+		var terrain *previewTerrain
+		if t := b.Terrains[d.Object]; t != nil && target == nil && (useColor || useNormalMap) {
+			terrain = newPreviewTerrain(t.Material, vp)
+		}
 		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
@@ -380,7 +384,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					albedos[tex] = albedo
 				}
 			}
-			hasUV := (nmap != nil || albedo != nil) && len(m.UVs) == nv
+			hasUV := (nmap != nil || albedo != nil || terrain != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv
 			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
@@ -405,7 +409,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			}
 			partIdx := int32(len(parts))
 			parts = append(parts, fpPartInfo{
-				animeMaterial: &p.Material, animeTag: tag,
+				terrain:     terrain,
+				anime:       animeSurface{tag: tag, metallic: p.Material.Metallic, roughness: p.Material.Roughness, emissive: p.Material.Emissive},
 				nmap:        nmap,
 				alpha:       p.Material.BaseColor.W,
 				cutoff:      cutoff,
@@ -956,6 +961,13 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 								norm = norm.Norm()
 							}
 							part := &parts[t.partIdx]
+							var surface render3d.TerrainEvalResult
+							if part.terrain != nil {
+								uv := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
+								ndc := math3d.Vec3{X: 2*(float32(xStart+lx)+offX+.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+.5)/fh, Z: tileZ[li]}
+								surface = part.terrain.evaluate(uv, norm, ndc)
+								norm = surface.Normal
+							}
 							if part.nmap != nil {
 								uv := math3d.Vec2{
 									X: t.u0*a0 + t.u1*a1 + t.u2*a2,
@@ -991,6 +1003,11 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 								}
 							case ShadingUnlit, ShadingLit, ShadingAnime:
 								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
+								if part.terrain != nil {
+									r *= surface.BaseColor.X
+									g *= surface.BaseColor.Y
+									bl *= surface.BaseColor.Z
+								}
 								if part.hasVCol {
 									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
 									g *= t.g0*a0 + t.g1*a1 + t.g2*a2
@@ -1003,7 +1020,11 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 									bl *= float32(sample[2])
 								}
 								if shading == ShadingAnime {
-									c = anime.shade(float32(xStart+lx)+offX, float32(y)+offY, tileZ[li], norm, math3d.Vec3{X: r, Y: g, Z: bl}, part)
+									paint := part.anime
+									if part.terrain != nil {
+										paint.metallic, paint.roughness = surface.Metallic, surface.Roughness
+									}
+									c = anime.shade(float32(xStart+lx)+offX, float32(y)+offY, tileZ[li], norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint)
 								} else if shading == ShadingUnlit {
 									c = linearToSRGB8(r, g, bl)
 								} else {
