@@ -60,7 +60,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
-| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading) |
+| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading) |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
@@ -92,7 +92,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive), and the seed of a \*.sculpt.yaml or \*.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint) |
+| `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
@@ -133,7 +133,7 @@ kiln frames [flags] <scene.yaml>
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
 | `-exposure EV` |  | color management exposure compensation in stops EV (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x) |
-| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading) |
+| `-fast` |  | use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading) |
 | `-focal-length mm` |  | override perspective camera lens focal length in mm (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait) |
 | `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
 | `-format format` | `png` | output image format: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr) |
@@ -166,7 +166,7 @@ kiln frames [flags] <scene.yaml>
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint) |
+| `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
@@ -214,7 +214,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-o file` |  | output labelled sheet PNG file (default out/\<scene name>-views.png) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
+| `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size WxH` | `320x240` | size WxH of each view tile; the sheet is -cols tiles wide and as many rows as the views need, with 2 px between tiles, and its labels grow with the tiles |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
@@ -256,7 +256,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-o dir` |  | output dir (default out/\<scene name>-turntable) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
+| `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |
 | `-sheet` | `true` | write contact.png with every turntable frame labelled by number |
 | `-size WxH` | `480x270` | output size WxH |
@@ -304,7 +304,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-points names` |  | comma-separated object ids or bone names projected into every frame as named points (meta.slices in the TexturePacker atlas, which sprite.LoadAtlas reads as Frame.Point) |
 | `-pot` |  | round the sheet's width and height up to powers of two |
 | `-ppm N` |  | -fit scale for every subject: pixels per metre N, or shared for the largest at which every subject fits (default each subject's own) |
-| `-shading mode` | `lit` | shading mode: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
+| `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-size WxH` | `64x64` | per-frame sprite cell size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-start-angle degrees` |  | azimuth angle in degrees of direction 0 (0 = +Z front) |

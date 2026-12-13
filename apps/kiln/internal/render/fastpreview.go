@@ -37,7 +37,7 @@ type FastPreviewOptions struct {
 	W, H int
 	// Region optionally crops output to a sub-rectangle of W x H. Empty renders the full frame.
 	Region image.Rectangle
-	// Shading selects "lit" (default), "clay", "matcap", "normal", "silhouette", "unlit", or "depth".
+	// Shading selects "lit" (default), "anime", "clay", "matcap", "normal", "silhouette", "unlit", or "depth".
 	Shading string
 	// Matcap selects the MatCap preset ("clay", "pearl", "chrome", "normal") when Shading == ShadingMatcap.
 	Matcap string
@@ -53,14 +53,16 @@ type FastPreviewOptions struct {
 // ValidateFastShading reports whether s is a shading mode accepted by FastPreview.
 func ValidateFastShading(s string) error {
 	switch s {
-	case "", ShadingLit, ShadingClay, ShadingMatcap, ShadingNormal, ShadingSilhouette, ShadingUnlit, ShadingDepth:
+	case "", ShadingLit, ShadingAnime, ShadingClay, ShadingMatcap, ShadingNormal, ShadingSilhouette, ShadingUnlit, ShadingDepth:
 		return nil
 	default:
-		return fmt.Errorf("render: fast preview shading %q must be lit, clay, matcap, normal, silhouette, unlit or depth", s)
+		return fmt.Errorf("render: fast preview shading %q must be lit, anime, clay, matcap, normal, silhouette, unlit or depth", s)
 	}
 }
 
 type fpPartInfo struct {
+	animeTag      float32
+	animeMaterial *scenemodel.Material
 	alpha, cutoff float32
 	albedo        *texsample.Sampler
 	uvTransform   render3d.UVTransform
@@ -161,6 +163,27 @@ const (
 // goroutine scheduling. Returns ErrEmptyRender alongside the cleared image when no geometry
 // is visible.
 func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptions) (*image.RGBA, Stats, error) {
+	// Keep the same tile origins and one neighbouring pixel for the ink edge filter when cropping.
+	frame := image.Rect(0, 0, opts.W, opts.H)
+	crop := opts.Region
+	if opts.Shading != ShadingAnime || crop.Empty() || crop == frame || !crop.In(frame) {
+		return fastRaster(b, cam, opts, nil, crop)
+	}
+	opts.Region = crop.Inset(-1).Intersect(frame)
+	opts.Region.Min = opts.Region.Min.Div(fastTileSize).Mul(fastTileSize)
+	img, stats, err := fastRaster(b, cam, opts, nil, crop)
+	if img == nil {
+		return nil, stats, err
+	}
+	rect := crop.Sub(opts.Region.Min)
+	result := img.SubImage(rect).(*image.RGBA)
+	result.Rect = rect.Sub(rect.Min)
+	stats.Width, stats.Height = rect.Dx(), rect.Dy()
+	return result, stats, err
+}
+
+// A non-nil target uses the same skinned geometry, clipping and masked coverage for a light-space depth pass.
+func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptions, target *animeShadow, crop image.Rectangle) (*image.RGBA, Stats, error) {
 	start := time.Now()
 	if b == nil {
 		return nil, Stats{}, errors.New("render: nil scene")
@@ -193,11 +216,23 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 		return nil, Stats{}, fmt.Errorf("render: %w", err)
 	}
 
+	var anime animeFrame
+	if shading == ShadingAnime {
+		var err error
+		anime, err = newAnimeFrame(b, cam, opts)
+		if err != nil {
+			return nil, Stats{}, err
+		}
+	}
+	lit := shading == ShadingLit || shading == ShadingAnime
 	w, h := region.Dx(), region.Dy()
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	var out *image.RGBA
+	if target == nil {
+		out = image.NewRGBA(image.Rect(0, 0, w, h))
+	}
 	if !opts.Transparent {
 		bg := rgba8(ClearColor)
-		if shading == ShadingLit && b.Environment.SkyKind == sceneformat.SkyColor {
+		if lit && b.Environment.SkyKind == sceneformat.SkyColor {
 			bg = rgba8(b.Environment.SkyClearColor)
 		}
 		for i := 0; i < len(out.Pix); i += 4 {
@@ -214,14 +249,17 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 	}
 
 	vp := cam.ViewProj()
-	frustum := cam.Frustum()
+	if target != nil {
+		vp = target.uniforms.LightViewProj
+	}
+	frustum := math3d.FrustumFromMat4(vp)
 	camRight := cam.Right().Norm()
 	camUp := cam.Up().Norm()
 	camBack := cam.Forward().Scale(-1).Norm()
 	fw, fh := float32(opts.W), float32(opts.H)
 	offX, offY := float32(region.Min.X), float32(region.Min.Y)
 
-	if !opts.Transparent && shading == ShadingLit && b.Environment.SkyCubemap != nil {
+	if !opts.Transparent && lit && b.Environment.SkyCubemap != nil {
 		if inv, ok := vp.Inverse(); ok {
 			parallelRange(h, workers, func(lo, hi int) {
 				for y := lo; y < hi; y++ {
@@ -238,8 +276,8 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 			})
 		}
 	}
-	useNormalMap := shading == ShadingMatcap || shading == ShadingClay || shading == ShadingNormal || shading == ShadingLit
-	useColor := shading == ShadingLit || shading == ShadingUnlit
+	useNormalMap := shading == ShadingMatcap || shading == ShadingClay || shading == ShadingNormal || lit
+	useColor := lit || shading == ShadingUnlit
 	useCavity := true
 	if opts.Cavity != nil {
 		useCavity = *opts.Cavity
@@ -264,6 +302,13 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
+			continue
+		}
+		if target != nil {
+			if d.Shadow == render3d.ShadowOff || d.Node.Layer&target.mask == 0 {
+				continue
+			}
+		} else if shading == ShadingAnime && d.Shadow == render3d.ShadowOnly {
 			continue
 		}
 		stats.TotalItems += len(d.Parts)
@@ -323,7 +368,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 			}
 			hasNorm := len(m.Normals) == nv
 			var albedo *texsample.Sampler
-			if tex := p.Material.BaseColorTexture; useColor && tex != nil && !p.Material.Triplanar && len(m.UVs) == nv {
+			if tex := p.Material.BaseColorTexture; useColor && (target == nil || p.Material.AlphaMode == render3d.AlphaMask) && tex != nil && !p.Material.Triplanar && len(m.UVs) == nv {
 				var cached bool
 				albedo, cached = albedos[tex]
 				if !cached {
@@ -350,8 +395,17 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 			if useColor && p.Material.AlphaMode == render3d.AlphaMask {
 				cutoff = p.Material.AlphaCutoff
 			}
+			var tag float32
+			if shading == ShadingAnime {
+				kind, err := animeKind(b, d, p)
+				if err != nil {
+					return nil, Stats{}, err
+				}
+				tag = render3d.PackAnimeCustomTag(kind, 0)
+			}
 			partIdx := int32(len(parts))
 			parts = append(parts, fpPartInfo{
+				animeMaterial: &p.Material, animeTag: tag,
 				nmap:        nmap,
 				alpha:       p.Material.BaseColor.W,
 				cutoff:      cutoff,
@@ -434,8 +488,8 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 					if clip.W > fastNearEps {
 						invW := 1 / clip.W
 						v.invW = invW
-						v.scrX = (clip.X*invW+1)*0.5*fw - offX
-						v.scrY = (1-clip.Y*invW)*0.5*fh - offY
+						v.scrX = (clip.X*invW + 1) * 0.5 * fw
+						v.scrY = (1 - clip.Y*invW) * 0.5 * fh
 						v.scrZ = clip.Z * invW
 					}
 					if hasUV {
@@ -462,7 +516,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 			}
 
 			flipWinding := !skinned && flipRigid
-			cullBack := !p.Material.DoubleSided
+			cullBack := !p.Material.DoubleSided && (target == nil || d.Shadow != render3d.ShadowDoubleSided)
 			wantPositiveArea := p.Material.CullFront != flipWinding
 
 			// Assemble triangles, frustum-cull, near-clip, and backface-cull.
@@ -528,10 +582,10 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 						maxXf := max(v0.scrX, max(v1.scrX, v2.scrX))
 						minYf := min(v0.scrY, min(v1.scrY, v2.scrY))
 						maxYf := max(v0.scrY, max(v1.scrY, v2.scrY))
-						minX := max(0, int(math.Floor(float64(minXf))))
-						maxX := min(w-1, int(math.Ceil(float64(maxXf))))
-						minY := max(0, int(math.Floor(float64(minYf))))
-						maxY := min(h-1, int(math.Ceil(float64(maxYf))))
+						minX := max(0, int(math.Floor(float64(minXf)))-region.Min.X)
+						maxX := min(w-1, int(math.Ceil(float64(maxXf)))-region.Min.X)
+						minY := max(0, int(math.Floor(float64(minYf)))-region.Min.Y)
+						maxY := min(h-1, int(math.Ceil(float64(maxYf)))-region.Min.Y)
 						if minX > maxX || minY > maxY {
 							continue
 						}
@@ -581,9 +635,9 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 					for k := 1; k+1 < nClip; k++ {
 						c0, c1, c2 := &clipBuf[0], &clipBuf[k], &clipBuf[k+1]
 						invW0, invW1, invW2 := 1/c0.clipW, 1/c1.clipW, 1/c2.clipW
-						x0, y0, z0 := (c0.clipX*invW0+1)*0.5*fw-offX, (1-c0.clipY*invW0)*0.5*fh-offY, c0.clipZ*invW0
-						x1, y1, z1 := (c1.clipX*invW1+1)*0.5*fw-offX, (1-c1.clipY*invW1)*0.5*fh-offY, c1.clipZ*invW1
-						x2, y2, z2 := (c2.clipX*invW2+1)*0.5*fw-offX, (1-c2.clipY*invW2)*0.5*fh-offY, c2.clipZ*invW2
+						x0, y0, z0 := (c0.clipX*invW0+1)*0.5*fw, (1-c0.clipY*invW0)*0.5*fh, c0.clipZ*invW0
+						x1, y1, z1 := (c1.clipX*invW1+1)*0.5*fw, (1-c1.clipY*invW1)*0.5*fh, c1.clipZ*invW1
+						x2, y2, z2 := (c2.clipX*invW2+1)*0.5*fw, (1-c2.clipY*invW2)*0.5*fh, c2.clipZ*invW2
 						area := (x1-x0)*(y2-y0) - (y1-y0)*(x2-x0)
 						if area > -1e-4 && area < 1e-4 {
 							continue
@@ -599,10 +653,10 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 								}
 							}
 						}
-						minX := max(0, int(math.Floor(float64(min(x0, min(x1, x2))))))
-						maxX := min(w-1, int(math.Ceil(float64(max(x0, max(x1, x2))))))
-						minY := max(0, int(math.Floor(float64(min(y0, min(y1, y2))))))
-						maxY := min(h-1, int(math.Ceil(float64(max(y0, max(y1, y2))))))
+						minX := max(0, int(math.Floor(float64(min(x0, min(x1, x2)))))-region.Min.X)
+						maxX := min(w-1, int(math.Ceil(float64(max(x0, max(x1, x2)))))-region.Min.X)
+						minY := max(0, int(math.Floor(float64(min(y0, min(y1, y2)))))-region.Min.Y)
+						maxY := min(h-1, int(math.Ceil(float64(max(y0, max(y1, y2)))))-region.Min.Y)
 						if minX > maxX || minY > maxY {
 							continue
 						}
@@ -815,8 +869,8 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 						dW1dx := (t.y2 - t.y0) * invArea
 						dW1dy := (t.x0 - t.x2) * invArea
 
-						px0 := float32(minX) + 0.5
-						py0 := float32(minY) + 0.5
+						px0 := float32(minX+region.Min.X) + 0.5
+						py0 := float32(minY+region.Min.Y) + 0.5
 						w0Row := ((t.x1-px0)*(t.y2-py0) - (t.y1-py0)*(t.x2-px0)) * invArea
 						w1Row := ((t.x2-px0)*(t.y0-py0) - (t.y2-py0)*(t.x0-px0)) * invArea
 
@@ -851,6 +905,19 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 					}
 				}
 
+				if target != nil {
+					for ly := range th {
+						start := (yStart+ly)*w + xStart
+						for lx := range tw {
+							i := ly*tw + lx
+							if tileTri[i] >= 0 {
+								target.grid.Depths[start+lx] = tileZ[i]
+								localDrew = true
+							}
+						}
+					}
+					continue
+				}
 				// Deferred shading pass: shade each visible pixel at most once.
 				for ly := range th {
 					y := yStart + ly
@@ -863,7 +930,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 						if triID < 0 {
 							continue
 						}
-						localDrew = true
+						localDrew = localDrew || shading != ShadingAnime || crop.Empty() || image.Pt(xStart+lx, y).Add(region.Min).In(crop)
 						t := &tris[triID]
 						w0 := tileW0[li]
 						w1 := tileW1[li]
@@ -922,7 +989,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 									B: clampByte((float64(norm.Z)*0.5 + 0.5) * 255),
 									A: 255,
 								}
-							case ShadingUnlit, ShadingLit:
+							case ShadingUnlit, ShadingLit, ShadingAnime:
 								r, g, bl := part.baseColor[0], part.baseColor[1], part.baseColor[2]
 								if part.hasVCol {
 									r *= t.r0*a0 + t.r1*a1 + t.r2*a2
@@ -935,7 +1002,9 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 									g *= float32(sample[1])
 									bl *= float32(sample[2])
 								}
-								if shading == ShadingUnlit {
+								if shading == ShadingAnime {
+									c = anime.shade(float32(xStart+lx)+offX, float32(y)+offY, tileZ[li], norm, math3d.Vec3{X: r, Y: g, Z: bl}, part)
+								} else if shading == ShadingUnlit {
 									c = linearToSRGB8(r, g, bl)
 								} else {
 									c = sampleFastLit(vn, r, g, bl)

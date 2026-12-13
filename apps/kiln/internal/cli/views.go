@@ -77,7 +77,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&viewsStr, "views", strings.Join(scene.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
-	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
+	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
 	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
@@ -102,10 +102,10 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		shading = strings.ToLower(strings.TrimSpace(shading))
 		if fast {
 			if err := render.ValidateFastShading(shading); err != nil {
-				return usagef("-shading with -fast must be lit, clay, matcap, normal, silhouette, unlit or depth, got %q", shading)
+				return usagef("-shading with -fast must be lit, anime, clay, matcap, normal, silhouette, unlit or depth, got %q", shading)
 			}
 		} else if _, err := render.ParseShading(shading); err != nil {
-			return usagef("-shading must be lit, clay, unlit, depth, normal or id, got %q", shading)
+			return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", shading)
 		}
 		matcap = strings.ToLower(strings.TrimSpace(matcap))
 		if matcap != "" {

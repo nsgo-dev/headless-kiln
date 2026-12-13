@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"image/png"
 	"os"
@@ -209,5 +210,32 @@ parts:
 	}
 	if _, err := os.Stat(asmPrev); err != nil {
 		t.Fatalf("assemble preview missing: %v", err)
+	}
+}
+
+func TestCLIAnime(t *testing.T) {
+	scene := filepath.Join("testdata", "spin.scene.yaml")
+	dir := t.TempDir()
+	var first []byte
+	for _, name := range []string{"regular", "fast"} {
+		out := filepath.Join(dir, name+".png")
+		args := []string{"render", scene, "-shading", "anime", "-exposure", "-1", "-size", "96x64", "-o", out}
+		if name == "fast" {
+			args = append(args, "-fast")
+		}
+		if code, _, stderr := runCapture(t, args...); code != 0 {
+			t.Fatalf("anime %s: %d %s", name, code, stderr)
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first != nil && !bytes.Equal(first, data) {
+			t.Fatal("different anime output with -fast")
+		}
+		first = data
+	}
+	if code, _, _ := runCapture(t, "render", scene, "-shading", "anime", "-format", "hdr", "-o", filepath.Join(dir, "bad.hdr")); code != ExitUsage {
+		t.Fatalf("anime HDR exit %d", code)
 	}
 }

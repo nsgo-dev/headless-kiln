@@ -482,3 +482,112 @@ func TestFastPreviewCutoutDepth(t *testing.T) {
 		t.Errorf("vertex transparency hid the rear surface: %v", got)
 	}
 }
+
+func TestSessionAnime(t *testing.T) {
+	b := makeBuiltSceneFromMesh(makeTestSphereMesh(24, 16, .8), scenemodel.Material{BaseColor: math3d.Vec4{X: .9, Y: .55, Z: .2, W: 1}})
+	cam := makeTestCamera(false, 1)
+	opts := Options{W: 96, H: 96, Device: DeviceAuto, Transparent: true, Shading: ShadingAnime}
+	s, err := NewSession(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	img, st, err := s.Frame(cam)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Device != DeviceCPU || img.RGBAAt(0, 0).A != 0 || img.RGBAAt(48, 48).A != 255 {
+		t.Fatalf("unexpected coverage or device: %+v", st)
+	}
+	fast := FastPreviewOptions{W: 96, H: 96, Workers: 1, Transparent: true, Shading: ShadingAnime}
+	preview, _, err := FastPreview(b, cam, fast)
+	if err != nil || PixelHash(img) != PixelHash(preview) {
+		t.Fatalf("session and preview differ: %v", err)
+	}
+	fast.Region = image.Rect(37, 39, 82, 79)
+	fast.Workers = 4
+	crop, _, err := FastPreview(b, cam, fast)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := range crop.Rect.Dy() {
+		for x := range crop.Rect.Dx() {
+			if crop.RGBAAt(x, y) != img.RGBAAt(x+fast.Region.Min.X, y+fast.Region.Min.Y) {
+				t.Fatalf("crop differs at %d,%d", x, y)
+			}
+		}
+	}
+	opts.Region = fast.Region
+	opts.SS = 2
+	ss, err := NewSession(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ss.Close()
+	aa, _, err := ss.Frame(cam)
+	if err != nil || aa.Bounds() != crop.Bounds() {
+		t.Fatalf("supersampled crop: %v", err)
+	}
+	opts.Format = FormatHDR
+	if _, err := NewSession(b, opts); err == nil {
+		t.Fatal("accepted HDR output")
+	}
+}
+
+func TestAnimeMaterialKinds(t *testing.T) {
+	b := makeBuiltSceneFromMesh(makeTestSphereMesh(24, 16, .8), scenemodel.Material{BaseColor: math3d.Vec4{X: .9, Y: .55, Z: .2, W: 1}})
+	cam := makeTestCamera(true, 1)
+	opts := FastPreviewOptions{W: 80, H: 80, Shading: ShadingAnime}
+	doc := &sceneformat.ObjectDoc{Properties: map[string]any{}}
+	d := b.Drawables[0]
+	d.Node.Parent().UserData = doc
+	hashes := map[string]string{}
+	for _, kind := range []string{"gouache_arch", "gouache_ground", "gouache_foliage", "cel_subject", "luminous"} {
+		doc.Properties["animeKind"] = kind
+		img, _, err := FastPreview(b, cam, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hash := PixelHash(img)
+		if first, found := hashes[hash]; found {
+			t.Fatalf("%s looks identical to %s", kind, first)
+		}
+		hashes[hash] = kind
+	}
+	doc.Properties["animeKind"] = "typo"
+	if _, _, err := FastPreview(b, cam, opts); err == nil {
+		t.Fatal("accepted invalid animeKind")
+	}
+	opts.Shading = ShadingLit
+	if _, _, err := FastPreview(b, cam, opts); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnimeShadowCasters(t *testing.T) {
+	b := makeBuiltSceneFromMesh(makeTestSphereMesh(24, 16, .8), scenemodel.Material{BaseColor: math3d.Vec4{W: 1}})
+	cam := makeTestCamera(false, 1)
+	light := render3d.DirectionalLight{Direction: math3d.Vec3{Y: -1}}
+	d := b.Drawables[0]
+	for _, mode := range []render3d.ShadowMode{render3d.ShadowOn, render3d.ShadowDoubleSided, render3d.ShadowOnly, render3d.ShadowOff} {
+		d.Shadow = mode
+		target, err := newAnimeShadow(b, cam, light, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode == render3d.ShadowOff {
+			if target != nil {
+				t.Fatal("disabled caster draws depth")
+			}
+			continue
+		}
+		if target == nil || render3d.EvaluateDirectionalShadow(math3d.Vec3{}, math3d.Vec3{Y: 1}, target.uniforms, target.grid) >= 1 {
+			t.Fatalf("no shadow for %s", mode)
+		}
+	}
+	d.Shadow = render3d.ShadowOn
+	light.ShadowMask = 2
+	if target, err := newAnimeShadow(b, cam, light, 1); err != nil || target != nil {
+		t.Fatalf("excluded layer: %v", err)
+	}
+}

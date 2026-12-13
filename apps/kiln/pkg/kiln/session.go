@@ -49,6 +49,7 @@ func fromInternalFXAA(m render.FXAAMode) FXAAMode {
 // Shading modes accepted by SessionOptions.Shading.
 const (
 	ShadingLit             = render.ShadingLit
+	ShadingAnime           = render.ShadingAnime
 	ShadingClay            = render.ShadingClay
 	ShadingUnlit           = render.ShadingUnlit
 	ShadingDepth           = render.ShadingDepth
