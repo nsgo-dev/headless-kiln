@@ -492,17 +492,17 @@ func (s *Session) open(msaa int) error {
 	return nil
 }
 
-// dofFor returns the camera's resolved depth-of-field config when cam matches a built camera object that enables DOF.
-func (s *Session) dofFor(cam *scene3d.Camera) (render3d.DepthOfFieldConfig, bool) {
-	if s.built == nil || cam == nil {
+// CameraDOF returns the camera's resolved depth-of-field config when cam matches a built camera object that enables DOF.
+func CameraDOF(built *scenemodel.Built, cam *scene3d.Camera, scale float32) (render3d.DepthOfFieldConfig, bool) {
+	if built == nil || cam == nil {
 		return render3d.DepthOfFieldConfig{}, false
 	}
-	for _, c := range s.built.Cameras {
+	for _, c := range built.Cameras {
 		if c == nil || c.Doc.DOF == nil || c.Doc.DOF.MaxBlur <= 0 || c.Node == nil {
 			continue
 		}
 		if c.Node.WorldTransform().Pos == cam.Pos {
-			return c.DepthOfField(cam, float32(s.opts.SS))
+			return c.DepthOfField(cam, scale)
 		}
 	}
 	return render3d.DepthOfFieldConfig{}, false
@@ -573,7 +573,7 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	var dof render3d.DepthOfFieldConfig
 	var hasDOF bool
 	if s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay {
-		dof, hasDOF = s.dofFor(rcam)
+		dof, hasDOF = CameraDOF(s.built, rcam, float32(s.opts.SS))
 	}
 	switch {
 	case s.opts.Transparent:
