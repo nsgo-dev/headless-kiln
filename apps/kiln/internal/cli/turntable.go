@@ -40,6 +40,7 @@ type turntableResult struct {
 }
 
 func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
+	assetRoot := fs.String("asset-root", "", assetRootUsage)
 	sz := size{W: 480, H: 270}
 	params := defineParam(fs)
 	noCache := fs.Bool("no-cache", false, noCacheUsage)
@@ -207,12 +208,15 @@ func defineTurntable(a *app, fs *flag.FlagSet) func(args []string) error {
 			use buildCacheUse
 		)
 		if isModelFile(scenePath) {
+			if *assetRoot != "" {
+				return usagef("-asset-root requires a 3D scene")
+			}
 			// The orbit frames the model itself, so the staged camera's aspect does not matter.
 			if sc, ds, use, err = loadModelScene(scenePath, "", 1, modelVars{params: *params, noCache: *noCache}); err != nil {
 				return err
 			}
 		} else {
-			sc, ds, err = scene.Load(scenePath, scene.LoadOptions{})
+			sc, ds, err = loadProjectScene(scenePath, "", *assetRoot)
 			if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
 				return err
 			}

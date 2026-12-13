@@ -607,6 +607,34 @@ func (in *renderInputs) poseFindings(ds []diag.Diagnostic) []diag.Diagnostic {
 	})
 }
 
+func loadProjectScene(path, camera, root string) (*scene.Scene, []diag.Diagnostic, error) {
+	opts := scene.LoadOptions{Camera: camera}
+	if root != "" {
+		info, err := os.Stat(root)
+		if err != nil {
+			return nil, nil, usagef("-asset-root: %v", err)
+		}
+		if !info.IsDir() {
+			return nil, nil, usagef("-asset-root %q must be a directory", root)
+		}
+		absRoot, err := filepath.Abs(root)
+		if err != nil {
+			return nil, nil, err
+		}
+		absPath, err := filepath.Abs(path)
+		if err != nil {
+			return nil, nil, err
+		}
+		rel, err := filepath.Rel(absRoot, absPath)
+		if err != nil || !filepath.IsLocal(rel) {
+			return nil, nil, usagef("scene %q must be inside -asset-root %q", path, root)
+		}
+		opts.AssetRoot = root
+		opts.ProjectPath = filepath.ToSlash(rel)
+	}
+	return scene.Load(path, opts)
+}
+
 // loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
 func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 	// kiln's other YAML files would only fail the scene schema with every top-level key unknown, which hides the mistake.
@@ -629,11 +657,14 @@ func loadRenderInputs(scenePath string, c *common) (*renderInputs, error) {
 		err error
 	)
 	if isModelFile(scenePath) {
+		if c.assetRoot != "" {
+			return nil, usagef("-asset-root requires a 3D scene")
+		}
 		if sc, ds, use, err = loadModelScene(scenePath, c.camera, float32(c.size.W)/float32(c.size.H), c.vars); err != nil {
 			return nil, err
 		}
 	} else {
-		sc, ds, err = scene.Load(scenePath, scene.LoadOptions{Camera: c.camera})
+		sc, ds, err = loadProjectScene(scenePath, c.camera, c.assetRoot)
 		if err != nil && !errors.Is(err, scene.ErrNotBuilt) {
 			return nil, err
 		}
