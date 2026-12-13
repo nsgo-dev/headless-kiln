@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/gametest"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/autorig"
@@ -753,6 +754,12 @@ func TestRigChains(t *testing.T) {
 
 func plainToonRigSource(t *testing.T, dir string) string {
 	t.Helper()
+	return toonRigSource(t, dir, scene.ToonLook{Part: "skin", Toon: scene.ToonBands{Bands: 3}})
+}
+
+// toonRigSource writes rigHuman to dir with one material, skin, carrying look.
+func toonRigSource(t *testing.T, dir string, look scene.ToonLook) string {
+	t.Helper()
 	sc := loadRestScene(t, rigHuman)
 	for _, d := range sc.Built.Drawables {
 		for i := range d.Parts {
@@ -763,7 +770,7 @@ func plainToonRigSource(t *testing.T, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err = scene.WriteGLBToon(data, map[string]scene.ToonLook{"skin": {Part: "skin", Toon: scene.ToonBands{Bands: 3}}})
+	data, err = scene.WriteGLBToon(data, map[string]scene.ToonLook{"skin": look})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1056,8 +1063,32 @@ func TestRigBodyKeepSurface(t *testing.T) {
 
 func TestRigBodyTemplateHands(t *testing.T) {
 	dir := t.TempDir()
-	path := plainToonRigSource(t, dir)
+	path := toonRigSource(t, dir, scene.ToonLook{Part: "skin", Toon: scene.ToonBands{Bands: 3}, Outline: &scene.ToonOutline{Color: "#603020", Width: 1.2}})
 	kept, r := rigModel(t, dir, path, "-body", "-body-keep-surface", "-body-hands", "template")
+	// The hands' outline is scaled by their vertex colours' alpha: none on the weld's loop, thinner on the fingers, whole on the back of the hand.
+	var hands0 *scenemodel.Part
+	for _, d := range loadRestScene(t, kept).Built.Drawables {
+		if d.Node != nil && d.Node.Name == "BodyHands" {
+			hands0 = &d.Parts[0]
+		}
+	}
+	if hands0 == nil || hands0.Material.OutlineWidthSource.VertexChannel != scenemodel.ColorChannelA || len(hands0.VertexColors) != len(hands0.Mesh.Positions) {
+		t.Fatal("the template hands' outline is not scaled by their vertex colours")
+	}
+	var none, finger, whole int
+	for _, c := range hands0.VertexColors {
+		switch {
+		case c.W < 0.01:
+			none++
+		case math.Abs(float64(c.W)-0.7) < 0.01:
+			finger++
+		case c.W > 0.99:
+			whole++
+		}
+	}
+	if none == 0 || finger == 0 || whole == 0 {
+		t.Errorf("hand outline widths: %d none, %d at 0.7, %d whole; want none on the weld, the whole width on the palm and 0.7 on the fingers", none, finger, whole)
+	}
 	if r.Body == nil || r.Body.Hands != 2 || r.Body.Replaced == 0 {
 		t.Fatalf("body %+v, want both hands replaced", r.Body)
 	}
