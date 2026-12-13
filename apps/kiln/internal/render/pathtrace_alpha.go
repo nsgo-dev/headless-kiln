@@ -35,6 +35,9 @@ func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.C
 	if err != nil {
 		return nil, nil, err
 	}
+	// Matching sample prefixes keep noise in the foreground from leaking into the alpha difference.
+	opts.AdaptiveError = 0
+	opts.SamplePlan = black.SamplePlan
 	env.SkyColor = math3d.Vec3One()
 	white, err := lightbake.RenderCamera(&studio, cam, opts)
 	if err != nil {

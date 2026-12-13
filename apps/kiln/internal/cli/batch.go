@@ -49,6 +49,9 @@ type batchResult struct {
 }
 
 type batchJobResult struct {
+	AdaptiveError float64 `json:"adaptiveError,omitempty"`
+	SamplesTraced uint64  `json:"samplesTraced,omitempty"`
+
 	Name  string `json:"name"`
 	Scene string `json:"scene,omitempty"`
 	// Build, Variant, Params, Seed and SHA256 describe a build job's output: the file built, the variant's name, the params and seed it was built with, and the output's content hash.
@@ -427,6 +430,15 @@ func runBatchJob(
 			return batchJobResult{Name: name, Scene: scenePath}, fmt.Errorf("renderer must be raster or pathtrace, got %q", jb.Renderer)
 		}
 	}
+	if jb.Adaptive != nil {
+		if o.renderer != rendererPathtrace {
+			return batchJobResult{Name: name, Scene: scenePath}, errors.New("adaptive requires renderer: pathtrace")
+		}
+		o.adaptive = *jb.Adaptive
+		if err := validateAdaptive(o.adaptive); err != nil {
+			return batchJobResult{Name: name, Scene: scenePath}, err
+		}
+	}
 	if jb.SPP > 0 {
 		o.spp = jb.SPP
 	}
@@ -636,6 +648,8 @@ func runBatchJob(
 		deviceDoc: deviceDocOf(info),
 	}
 	if o.renderer == rendererPathtrace {
+		res.AdaptiveError = o.adaptive
+		res.SamplesTraced = sf.stats.SamplesTraced
 		res.ds = scene.PathtraceDiagnostics(in.sc, false)
 	}
 	if len(o.passes) > 0 {

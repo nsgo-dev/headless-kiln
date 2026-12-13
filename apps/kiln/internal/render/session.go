@@ -192,6 +192,8 @@ func (o Options) normalized() (Options, error) {
 
 // Stats describes one rendered frame.
 type Stats struct {
+	// SamplesTraced counts primary samples across adaptive passes.
+	SamplesTraced uint64
 	// Width and Height are the output size; SS and MSAA are the supersampling factor and multisample count it was rendered with; FXAA reports whether the FXAA pass ran.
 	Width, Height, SS, MSAA int
 	FXAA                    bool

@@ -194,6 +194,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 
 		var sess *render.Session
 		if o.renderer == rendererPathtrace {
+			m.AdaptiveError = o.adaptive
 			m.Renderer, m.SPP, m.Bounces, m.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
 			hw, info, openErr := render.OpenPathDevice(c.sessionDevice())
 			if openErr != nil {
@@ -290,7 +291,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			baseName := media.FrameName(n)
 			name := strings.TrimSuffix(baseName, ".png") + ext
-			mf := media.ManifestFrame{Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
+			mf := media.ManifestFrame{SamplesTraced: sf.stats.SamplesTraced, Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
 			if exrPasses {
 				var auxImgs map[string]*image.RGBA
 				if len(auxList) > 0 {

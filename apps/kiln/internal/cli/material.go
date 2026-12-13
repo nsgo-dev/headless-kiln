@@ -26,6 +26,9 @@ var materialCommand = &command{
 }
 
 type materialResult struct {
+	AdaptiveError float64 `json:"adaptiveError,omitempty"`
+	SamplesTraced uint64  `json:"samplesTraced,omitempty"`
+
 	result
 	Material string `json:"material"`
 	Preset   string `json:"preset,omitempty"`
@@ -58,6 +61,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		tonemap      string
 		renderer     string
 		spp          int
+		adaptive     float64
 		bounces      int
 		denoise      bool
 		asJSON       bool
@@ -80,6 +84,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
 	fs.StringVar(&tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor")
 	fs.StringVar(&renderer, "renderer", rendererRaster, "renderer `backend`: raster or pathtrace (offline path tracer with CPU shading and optional GPU traversal. Explicit -device gpu also traces shadows on the GPU)")
+	fs.Float64Var(&adaptive, "adaptive", 0, adaptiveHelp)
 	fs.IntVar(&spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.BoolVar(&denoise, "denoise", false, "apply edge-stopping denoiser (needs -renderer pathtrace)")
@@ -133,8 +138,11 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 		if renderer != rendererRaster && renderer != rendererPathtrace {
 			return usagef("-renderer must be raster or pathtrace, got %q", renderer)
 		}
+		if err := validateAdaptive(adaptive); err != nil {
+			return err
+		}
 		if renderer == rendererRaster {
-			for _, f := range []string{"spp", "bounces", "denoise"} {
+			for _, f := range []string{"spp", "adaptive", "bounces", "denoise"} {
 				if set[f] {
 					return usagef("-%s needs -renderer pathtrace", f)
 				}
@@ -309,6 +317,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 				Width:           sz.W,
 				Height:          sz.H,
 				Samples:         spp,
+				AdaptiveError:   adaptive,
 				Bounces:         bounces,
 				DirectOnly:      bounces == 0,
 				Seed:            1,
@@ -316,6 +325,8 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			if perr != nil {
 				return perr
 			}
+			doc.AdaptiveError = adaptive
+			doc.SamplesTraced = sampleTotal(ci.SamplePlan)
 			if denoise {
 				ci = render.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
 			}

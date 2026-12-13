@@ -190,3 +190,60 @@ func TestPathtraceFocusAndHighlights(t *testing.T) {
 		t.Fatal("changing brushed material did not change the render")
 	}
 }
+
+func TestPathtraceAdaptive(t *testing.T) {
+	sc := pathtraceScene(t)
+	dir := filepath.Dir(sc)
+	out := t.TempDir()
+	check := func(total uint64, passes uint64) {
+		t.Helper()
+		if total < 16*16*24*passes || total > 16*16*48*passes {
+			t.Fatalf("unexpected sample count %d for %d passes", total, passes)
+		}
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		code, stdout, stderr := runCapture(t, args...)
+		if code != ExitOK {
+			t.Fatalf("%v: %d %s %s", args, code, stdout, stderr)
+		}
+		return stdout
+	}
+	base := []string{"-renderer", "pathtrace", "-spp", "48", "-adaptive", "0.05", "-size", "16x16", "-json"}
+	var r renderResult
+	decodeOne(t, run(append([]string{"render", sc, "-o", filepath.Join(out, "r.png")}, base...)...), &r)
+	check(r.SamplesTraced, 1)
+	if r.AdaptiveError != 0.05 || r.SPP != 48 {
+		t.Fatalf("wrong settings %+v", r)
+	}
+	var transparent renderResult
+	decodeOne(t, run(append([]string{"render", spinScene, "-transparent", "-o", filepath.Join(out, "alpha.png")}, base...)...), &transparent)
+	check(transparent.SamplesTraced, 2)
+	var mat materialResult
+	decodeOne(t, run(append([]string{"material", filepath.Join(dir, "materials", "gold.material.yaml"), "-o", filepath.Join(out, "mat.png")}, base...)...), &mat)
+	check(mat.SamplesTraced, 1)
+	var f framesResult
+	decodeOne(t, run(append([]string{"frames", sc, "-anim", filepath.Join(dir, "pt.cutscene.yaml"), "-fps", "4", "-o", filepath.Join(out, "frames")}, base...)...), &f)
+	if f.Manifest == nil || f.Manifest.AdaptiveError != 0.05 || len(f.Manifest.Rendered) == 0 {
+		t.Fatal("missing adaptive frame metadata")
+	}
+	for _, frame := range f.Manifest.Rendered {
+		check(frame.SamplesTraced, 1)
+	}
+	job := filepath.Join(dir, "adaptive.yaml")
+	if err := os.WriteFile(job, []byte("scene: pt.scene.yaml\nsize: 16x16\njobs:\n  - name: traced\n    renderer: pathtrace\n    spp: 48\n    adaptive: 0.05\n    o: "+filepath.ToSlash(filepath.Join(out, "job.png"))+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	var batch batchResult
+	decodeOne(t, run("batch", job, "-json"), &batch)
+	if len(batch.Jobs) != 1 || batch.Jobs[0].AdaptiveError != 0.05 {
+		t.Fatal("missing adaptive batch result")
+	}
+	check(batch.Jobs[0].SamplesTraced, 1)
+	for _, v := range []string{"-0.1", "1.01", "NaN", "+Inf"} {
+		code, _, stderr := runCapture(t, "render", sc, "-renderer", "pathtrace", "-adaptive", v, "-o", filepath.Join(out, "bad.png"))
+		if code != ExitUsage || !strings.Contains(stderr, "-adaptive") {
+			t.Fatalf("adaptive %s: exit %d %s", v, code, stderr)
+		}
+	}
+}

@@ -195,6 +195,7 @@ func (a *sampleAccumulator) add(img image.Image, lin *render.LinearImage, prev *
 	if errors.Is(err, render.ErrEmptyRender) {
 		a.empty++
 	}
+	st.SamplesTraced += a.last.SamplesTraced
 	a.last = st
 	if a.lin != nil {
 		a.lin.Add(lin, prev)

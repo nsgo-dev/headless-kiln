@@ -102,6 +102,7 @@ type BatchJob struct {
 	IPD            *float64 `yaml:"ipd"`
 	Convergence    float64  `yaml:"convergence"`
 	Renderer       string   `yaml:"renderer"`
+	Adaptive       *float64 `yaml:"adaptive"`
 	SPP            int      `yaml:"spp"`
 	Bounces        int      `yaml:"bounces"`
 	// Seed is the path tracer's seed in a render job and the file's seed in a build job.

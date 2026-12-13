@@ -33,6 +33,9 @@ var renderCommand = &command{
 
 // renderResult is the JSON document kiln render -json writes.
 type renderResult struct {
+	AdaptiveError float64 `json:"adaptiveError,omitempty"`
+	SamplesTraced uint64  `json:"samplesTraced,omitempty"`
+
 	result
 	Scene string `json:"scene"`
 	Anim  string `json:"anim,omitempty"`
@@ -99,6 +102,8 @@ type renderResult struct {
 
 // cameraRenderResult records one camera's output when -all-cameras is set.
 type cameraRenderResult struct {
+	SamplesTraced uint64 `json:"samplesTraced,omitempty"`
+
 	Camera      string            `json:"camera"`
 	File        string            `json:"file"`
 	PixelSHA256 string            `json:"pixelSha256,omitempty"`
@@ -206,6 +211,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Shading = o.shading
 		}
 		if o.renderer == rendererPathtrace {
+			doc.AdaptiveError = o.adaptive
 			doc.Renderer, doc.SPP, doc.Bounces, doc.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
 		}
 		if o.motionBlur > 1 {
@@ -375,7 +381,8 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				restoreCam()
 
 				camOut := filepath.Join(out, sanitizeFilePart(camName)+render.FormatExt(o.format))
-				cr := cameraRenderResult{Camera: camName, File: camOut, MS: sf.stats.Elapsed.Milliseconds()}
+				doc.SamplesTraced += sf.stats.SamplesTraced
+				cr := cameraRenderResult{SamplesTraced: sf.stats.SamplesTraced, Camera: camName, File: camOut, MS: sf.stats.Elapsed.Milliseconds()}
 				if len(o.passes) > 0 {
 					cr.Passes = make(map[string]string, len(o.passes))
 				}
@@ -457,6 +464,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			sf.cam, sf.track, ok = resolveCamera(in.sc, in.clip, sess, t, float32(c.size.W)/float32(c.size.H), o)
 			sf.noCam = !ok
 		}
+		doc.SamplesTraced = sf.stats.SamplesTraced
 		doc.CameraTrack = sf.track
 		if len(sf.extra) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, sf.extra...)
