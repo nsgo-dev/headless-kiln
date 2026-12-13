@@ -752,15 +752,16 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 	skinTex := &scenemodel.Texture{Name: facePartsName + "_skin", Image: kit.SkinTexture(skinColor, hair, hairline, 1024), Sampler: render3d.SamplerLinearClamp()}
 	look := ToonLook{}
 	toon := face.Shading == scenemodel.MaterialToon
+	faceShadow := false
 	if toon {
 		look = toonLookOfMaterial(face)
 		look.Part = "face"
-		// The template's parts have neither vertex colours nor the face's UVs: they draw the face's outline at its own width rather than the width its mask widens to, and shade with N·L rather than the face's shadow map.
+		// The template's parts have neither vertex colours nor the face's UVs: they draw the face's outline at its own width rather than the width its mask widens to, and take a face shadow map of their own (templateFaceShadow) rather than the face's.
 		if look.OutlineMask != nil && look.Outline != nil {
 			look.Outline.Width /= toonPresets[toonFace].OutlineMask.Max
 			look.OutlineMask = nil
 		}
-		look.FaceShadow = nil
+		faceShadow, look.FaceShadow = look.FaceShadow != nil, nil
 	}
 	// The skin round the eyes and mouth draws without an outline: its lids and lips fold as they move, and an outline would ink every fold.
 	skinRest := kit.Parts[0].Pos
@@ -874,7 +875,55 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 	b.Drawables = append(b.Drawables, dd)
 	b.Meshes += len(dd.Parts)
 	b.Materials += len(dd.Parts)
+	if faceShadow {
+		templateFaceShadow(b, dd, skin, kit.Frame.World(kit.Face.Chin)[1], hairline, look)
+	}
 	return out, nil
+}
+
+// templateFaceShadow shades the head template's skin, dd's parts on its skin texture, from a face shadow map of its own, as the model's face it replaces was. The skin's UVs are not symmetric about U = 0.5, as the map needs: the face's front island fills [0, 0.5]², mirrored about U = 0.25, and the head's other sides are tiles in the rest, one of them where the island's mirror falls. So the skin texture, which nothing else draws, moves whole into the left half of one twice as wide, as toonFaceShadow moves a face texture of its own. The thresholds come from the template's own head, measured as findToonHead measures a model's, facing +Z, the way the template is built, its front island laid out along Z, rather than the model's face's measured facing: a few degrees off, as a generated face is measured, puts the shadow's line further across the face for a light on one side than for one on the other.
+func templateFaceShadow(b *scenemodel.Built, dd *scenemodel.Drawable, skin []faceart.V3, chin, hairline float64, look ToonLook) {
+	h, ok := templateHeadShape(skin, chin, hairline, math3d.Vec3{Z: 1})
+	if !ok {
+		return
+	}
+	face := map[string]bool{facePartsSkin: true, facePartsSkinFront: true}
+	got, ok := toonFaceShadow(b, face, h, look.Toon.Threshold)
+	if !ok {
+		return
+	}
+	look.FaceShadow = &got
+	for pi := range dd.Parts {
+		if m := &dd.Parts[pi].Material; face[m.Name] {
+			l := look
+			if m.Name != facePartsSkin {
+				l.Outline = nil
+			}
+			l.apply(m)
+		}
+	}
+}
+
+// templateHeadShape is the head ellipsoid of a template's skin at rest, facing forward, as findToonHead fits one to a model: round across the facing about the skull's vertical axis, half as wide as the skin between the chin and top, the face's top where the hair starts on the forehead, and as tall as the face or as wide, whichever is more.
+func templateHeadShape(skin []faceart.V3, chin, top float64, forward math3d.Vec3) (toonHeadShape, bool) {
+	right := normalize3(math3d.Vec3{Y: 1}.Cross(forward))
+	r0, r1, f0, f1 := math.Inf(1), math.Inf(-1), math.Inf(1), math.Inf(-1)
+	for _, q := range skin {
+		if q[1] < chin || q[1] > top {
+			continue
+		}
+		p := v32(q)
+		r, f := float64(p.Dot(right)), float64(p.Dot(forward))
+		r0, r1, f0, f1 = min(r0, r), max(r1, r), min(f0, f), max(f1, f)
+	}
+	if r1 <= r0 || f1 <= f0 || top <= chin {
+		return toonHeadShape{}, false
+	}
+	rx := (r1 - r0) / 2
+	ry := max((top-chin)/2, rx)
+	c := right.Scale(float32((r0 + r1) / 2)).Add(forward.Scale(float32((f0 + f1) / 2)))
+	c.Y = float32((top + chin) / 2)
+	return toonHeadShape{center: c, radii: math3d.Vec3{X: float32(rx), Y: float32(ry), Z: float32(rx)}, facing: forward}, true
 }
 
 func v32(p [3]float64) math3d.Vec3 {

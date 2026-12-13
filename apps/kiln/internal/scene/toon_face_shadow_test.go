@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
@@ -196,5 +197,111 @@ func TestFaceShadowFromFaceFollowsTheFace(t *testing.T) {
 	mp := faceShadowFromFace(16, 16, []uint32{0, 1, 2, 0, 2, 3}, uvs, pos, []faceShadowSurface{face}, fm)
 	if r, l := mp.GrayAt(4, 8).Y, mp.GrayAt(11, 8).Y; r != 200 || l != 40 {
 		t.Errorf("decal thresholds %d on the right and %d on the left, want the face's 200 and 40", r, l)
+	}
+}
+
+func TestTemplateHeadShapeIsRoundAboutTheSkull(t *testing.T) {
+	// A head 0.16 wide and 0.2 deep about (0.01, 1.5, -0.02), with a crown above the top and a neck below the chin that stay out of the measure.
+	var skin [][3]float64
+	for k := range 36 {
+		a := 2 * math.Pi * float64(k) / 36
+		for _, y := range []float64{1.42, 1.5, 1.58} {
+			skin = append(skin, [3]float64{0.01 + 0.08*math.Sin(a), y, -0.02 + 0.1*math.Cos(a)})
+		}
+	}
+	skin = append(skin, [3]float64{0.3, 1.7, 0}, [3]float64{-0.3, 1.3, 0})
+	h, ok := templateHeadShape(skin, 1.4, 1.6, math3d.Vec3{Z: 1})
+	if !ok {
+		t.Fatal("no head")
+	}
+	near := func(a, b float32) bool { return math.Abs(float64(a-b)) < 1e-3 }
+	if !near(h.center.X, 0.01) || !near(h.center.Y, 1.5) || !near(h.center.Z, -0.02) || !near(h.radii.X, 0.08) || !near(h.radii.Z, 0.08) || !near(h.radii.Y, 0.1) || h.facing != (math3d.Vec3{Z: 1}) {
+		t.Errorf("head %+v", h)
+	}
+	if _, ok := templateHeadShape(skin, 1.8, 1.9, math3d.Vec3{Z: 1}); ok {
+		t.Error("measured a head with no skin between the chin and the top")
+	}
+}
+
+func TestTemplateFaceShadowShadesTheSkinAlone(t *testing.T) {
+	// The template's layout: the face's front island in [0, 0.5]², the sides' tiles in [0.5, 1] x [0, 0.25] where the island's mirror about U = 0.5 falls, both on the skin texture, and an iris on an atlas of its own.
+	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i)
+	}
+	skinTex := &scenemodel.Texture{Name: "skin", Image: img, Sampler: render3d.SamplerLinearClamp()}
+	atlas := solidTexture("atlas")
+	front := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -0.06, Y: 1.44, Z: 0.08}, {X: 0.06, Y: 1.44, Z: 0.08}, {X: 0.06, Y: 1.56, Z: 0.08}, {X: -0.06, Y: 1.56, Z: 0.08}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}, {Z: 1}},
+		UVs:       []math3d.Vec2{{X: 0, Y: 0.5}, {X: 0.5, Y: 0.5}, {X: 0.5, Y: 0}, {X: 0, Y: 0}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+	side := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0.08, Y: 1.44, Z: 0.04}, {X: 0.08, Y: 1.44, Z: -0.1}, {X: 0.08, Y: 1.56, Z: -0.1}, {X: 0.08, Y: 1.56, Z: 0.04}, {X: -0.08, Y: 1.44, Z: -0.1}, {X: -0.08, Y: 1.44, Z: 0.04}, {X: -0.08, Y: 1.56, Z: 0.04}, {X: -0.08, Y: 1.56, Z: -0.1}},
+		Normals:   []math3d.Vec3{{X: 1}, {X: 1}, {X: 1}, {X: 1}, {X: -1}, {X: -1}, {X: -1}, {X: -1}},
+		UVs:       []math3d.Vec2{{X: 0.5, Y: 0.25}, {X: 0.75, Y: 0.25}, {X: 0.75, Y: 0}, {X: 0.5, Y: 0}, {X: 0.75, Y: 0.25}, {X: 1, Y: 0.25}, {X: 1, Y: 0}, {X: 0.75, Y: 0}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7},
+	}
+	iris := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0.03, Y: 1.5, Z: 0.085}, {X: 0.04, Y: 1.5, Z: 0.085}, {X: 0.03, Y: 1.51, Z: 0.085}},
+		UVs:       []math3d.Vec2{{X: 0.1, Y: 0.1}, {X: 0.2, Y: 0.1}, {X: 0.1, Y: 0.2}},
+		Indices:   []uint32{0, 1, 2},
+	}
+	look := toonPresets[toonFace]
+	look.Outline = &ToonOutline{Color: "#000000", Width: 0.5}
+	mat := func(name string, tex *scenemodel.Texture, outline bool) scenemodel.Material {
+		m := scenemodel.Material{Name: name, BaseColorTexture: tex}
+		l := look
+		if !outline {
+			l.Outline = nil
+		}
+		l.apply(&m)
+		return m
+	}
+	root := scene3d.NewNode("root")
+	n := scene3d.NewNode(facePartsName)
+	_ = root.AddChild(n)
+	dd := &scenemodel.Drawable{Node: n, Object: "body", Parts: []scenemodel.Part{
+		{Mesh: front, MeshID: 1, MaterialID: 1, Material: mat(facePartsSkinFront, skinTex, false)},
+		{Mesh: side, MeshID: 2, MaterialID: 2, Material: mat(facePartsSkin, skinTex, true)},
+		{Mesh: iris, MeshID: 3, MaterialID: 3, Material: mat(facePartsName+"Iris", atlas, false)},
+	}}
+	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{dd}, Objects: map[string]*scene3d.Node{"body": n}}
+	var skin [][3]float64
+	for _, p := range append(slices.Clone(front.Positions), side.Positions...) {
+		skin = append(skin, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
+	}
+	templateFaceShadow(b, dd, skin, 1.44, 1.56, look)
+
+	fm, sm, im := dd.Parts[0].Material, dd.Parts[1].Material, dd.Parts[2].Material
+	if fm.Toon.FaceShadow.Map == nil || fm.Toon.FaceShadow.Map != sm.Toon.FaceShadow.Map || fm.OcclusionStrength != 0 {
+		t.Fatal("the skin's parts want one face shadow map at strength 0")
+	}
+	if got := fm.Toon.FaceShadow; got.Node != toonFaceShadowNode || got.Forward != (math3d.Vec3{Z: 1}) || got.Right != (math3d.Vec3{X: -1}) {
+		t.Errorf("face shadow %+v", got)
+	}
+	if fm.HasOutline() || !sm.HasOutline() {
+		t.Error("the skin round the eyes and mouth wants no outline, the rest of the skin its own")
+	}
+	if im.Toon.FaceShadow.Map != nil || im.OcclusionTexture != nil || im.BaseColorTexture != atlas {
+		t.Error("the iris changed")
+	}
+	tex := fm.BaseColorTexture
+	if tex == skinTex || sm.BaseColorTexture != tex || tex.Image.Bounds() != image.Rect(0, 0, 64, 32) {
+		t.Fatalf("skin texture %v, want the two skin parts on one twice as wide", tex.Image.Bounds())
+	}
+	// The front, now in [0, 16) x [0, 16) of the map, is lit by a light on the right at a texel as by one on the left at its mirror across the face, which the map holds at the mirror's own mirror in U; the side tiles no longer lie where the front's mirror is read.
+	mp := fm.Toon.FaceShadow.Map.Image.(*image.Gray)
+	for _, x := range []int{2, 5, 9} {
+		onRight, onLeft := mp.GrayAt(x, 8).Y, mp.GrayAt(64-1-(15-x), 8).Y
+		if math.Abs(float64(onRight)-float64(onLeft)) > 6 {
+			t.Errorf("texel %d: %d for a light on the right, its mirror %d for one on the left", x, onRight, onLeft)
+		}
+	}
+	for _, uv := range dd.Parts[1].Mesh.UVs {
+		if uv.X > 0.5 {
+			t.Errorf("side tiles at u %v, want the left half", uv.X)
+		}
 	}
 }
