@@ -61,6 +61,7 @@ type Manifest struct {
 	ExposureEV       *float64          `json:"exposureEv,omitempty"`
 	Gamma            float64           `json:"gamma,omitempty"`
 	Stereo           string            `json:"stereo,omitempty"`
+	AdaptiveError    float64           `json:"adaptiveError,omitempty"`
 	SPP              int               `json:"spp,omitempty"`
 	Bounces          int               `json:"bounces,omitempty"`
 	Seed             uint64            `json:"seed,omitempty"`
@@ -90,6 +91,8 @@ type InputFile struct {
 
 // ManifestFrame is one rendered frame.
 type ManifestFrame struct {
+	SamplesTraced uint64 `json:"samplesTraced,omitempty"`
+
 	// Frame is the 1-based frame number and T its pose time in seconds.
 	Frame int     `json:"frame"`
 	T     float64 `json:"t"`

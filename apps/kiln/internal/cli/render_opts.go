@@ -41,6 +41,7 @@ type outputFlags struct {
 	shading        string
 	renderer       string
 	spp            int
+	adaptive       float64
 	bounces        int
 	seed           uint64
 	probes         string
@@ -124,6 +125,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with CPU shading and optional GPU traversal. Explicit -device gpu also traces shadows on the GPU)")
+	fs.Float64Var(&o.adaptive, "adaptive", 0, adaptiveHelp)
 	fs.IntVar(&o.spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
@@ -210,7 +212,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	}
 	switch o.renderer {
 	case rendererRaster:
-		for _, name := range []string{"spp", "bounces", "seed", "denoise"} {
+		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise"} {
 			if set[name] && (name != "seed" || !o.seedModel) {
 				return usagef("-%s needs -renderer pathtrace", name)
 			}
@@ -226,6 +228,9 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		}
 		if o.format == render.FormatPNG16 {
 			return usagef("-format png16 does not apply to -renderer pathtrace (use png, hdr or exr)")
+		}
+		if err := validateAdaptive(o.adaptive); err != nil {
+			return err
 		}
 		if o.spp < 1 || o.spp > lightbake.MaxCameraSamples {
 			return usagef("-spp must be between 1 and %d, got %d", lightbake.MaxCameraSamples, o.spp)
@@ -928,6 +933,25 @@ func panoramaCameraCheck(sc *scene.Scene, cam *scene3d.Camera, track string, war
 	return diag.Diagnostic{}, false, false
 }
 
+const adaptiveHelp = "relative RGB standard error target (0 disables, up to 1, earliest stop at 24 samples, -spp sets the cap, needs -renderer pathtrace)"
+
+func validateAdaptive(target float64) error {
+	if !(target >= 0 && target <= 1) {
+		return usagef("-adaptive must be finite and between 0 and 1, got %v", target)
+	}
+	return nil
+}
+
+func sampleTotal(plan *lightbake.CameraSamplePlan) uint64 {
+	var total uint64
+	if plan != nil {
+		for _, n := range plan.Counts {
+			total += uint64(n)
+		}
+	}
+	return total
+}
+
 // sampledFrame is the output of renderSampledFrame for one frame time t.
 type sampledFrame struct {
 	img     image.Image
@@ -1227,6 +1251,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				Width:           ptW,
 				Height:          ptH,
 				Samples:         o.spp,
+				AdaptiveError:   o.adaptive,
 				Bounces:         o.bounces,
 				DirectOnly:      o.bounces == 0,
 				Seed:            o.seed,
@@ -1245,6 +1270,10 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 			if err != nil {
 				return nil, nil, nil, render.Stats{}, err
 			}
+			samples := sampleTotal(ci.SamplePlan)
+			if mask != nil {
+				samples *= 2
+			}
 			if o.denoise {
 				ci = render.DenoiseCameraImage(sc.Built, cam, c.size.W, c.size.H, o.region, ci)
 			}
@@ -1254,26 +1283,26 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 					img = render.FalseColorImage(render.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
 				}
 				draw.DrawMask(img, img.Bounds(), img, image.Point{}, mask, image.Point{}, draw.Src)
-				return img, nil, img, render.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, Elapsed: time.Since(t0)}, nil
+				return img, nil, img, render.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, Elapsed: time.Since(t0)}, nil
 			}
 			if isLinear || o.tonemap == render.ToneMapFalseColor {
 				lin := render.LinearFromCameraImage(ci)
 				if o.tonemap == render.ToneMapFalseColor {
 					fc := render.FalseColorImage(lin, sc.Built.Environment.ToneMap.Exposure)
 					return fc, nil, fc, render.Stats{
-						Width: ptW, Height: ptH, SS: 1, MSAA: 1,
+						Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples,
 						Elapsed: time.Since(t0),
 					}, nil
 				}
 				prev := ci.ToneMap(sc.Built.Environment.ToneMap)
 				return nil, lin, prev, render.Stats{
-					Width: ptW, Height: ptH, SS: 1, MSAA: 1,
+					Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples,
 					Elapsed: time.Since(t0),
 				}, nil
 			}
 			ptImg := ci.ToneMap(sc.Built.Environment.ToneMap)
 			return ptImg, nil, ptImg, render.Stats{
-				Width: ptW, Height: ptH, SS: 1, MSAA: 1,
+				Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples,
 				Elapsed: time.Since(t0),
 			}, nil
 		}
@@ -1323,6 +1352,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 		outW, outH := o.outputSize(c)
 		st := lSt
 		st.Width, st.Height = outW, outH
+		st.SamplesTraced += rSt.SamplesTraced
 		st.DrawCalls += rSt.DrawCalls
 		st.Triangles += rSt.Triangles
 		st.Elapsed += rSt.Elapsed
