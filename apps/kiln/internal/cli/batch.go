@@ -49,8 +49,10 @@ type batchResult struct {
 }
 
 type batchJobResult struct {
-	AdaptiveError float64 `json:"adaptiveError,omitempty"`
-	SamplesTraced uint64  `json:"samplesTraced,omitempty"`
+	AdaptiveError   float64 `json:"adaptiveError,omitempty"`
+	GPUReadbacks    int     `json:"gpuReadbacks,omitempty"`
+	GPULightSamples uint64  `json:"gpuLightSamples,omitempty"`
+	SamplesTraced   uint64  `json:"samplesTraced,omitempty"`
 
 	Name  string `json:"name"`
 	Scene string `json:"scene,omitempty"`
@@ -650,6 +652,7 @@ func runBatchJob(
 	if o.renderer == rendererPathtrace {
 		res.AdaptiveError = o.adaptive
 		res.SamplesTraced = sf.stats.SamplesTraced
+		res.GPUReadbacks, res.GPULightSamples = sf.stats.GPUReadbacks, sf.stats.GPULightSamples
 		res.ds = scene.PathtraceDiagnostics(in.sc, false)
 	}
 	if len(o.passes) > 0 {

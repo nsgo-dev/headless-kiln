@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"image"
 	"os"
 	"path/filepath"
 	"slices"
@@ -190,5 +191,15 @@ func TestParallelSubframesGate(t *testing.T) {
 	withSubframeMode(t, subframeSerial)
 	if got := parallelSubframes(pool, rig, small, &outputFlags{motionBlur: 8}); got != 0 {
 		t.Errorf("forced serial: %d replicas, want 0", got)
+	}
+}
+
+func TestSubframeGPUWork(t *testing.T) {
+	a := newSampleAccumulator(1, 1, render.FormatPNG)
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	a.add(img, nil, img, render.Stats{GPUReadbacks: 2, GPULightSamples: 4, SamplesTraced: 10}, nil)
+	a.add(img, nil, img, render.Stats{GPUReadbacks: 3, GPULightSamples: 20, SamplesTraced: 16}, nil)
+	if a.last.GPUReadbacks != 5 || a.last.GPULightSamples != 24 || a.last.SamplesTraced != 26 {
+		t.Fatalf("lost subframe work: %+v", a.last)
 	}
 }

@@ -124,7 +124,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
 	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading)")
-	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with CPU shading and optional GPU traversal. Explicit -device gpu also traces shadows on the GPU)")
+	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
 	fs.Float64Var(&o.adaptive, "adaptive", 0, adaptiveHelp)
 	fs.IntVar(&o.spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
@@ -1248,6 +1248,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 			ptOpts := lightbake.CameraRenderOptions{
 				Hardware:        c.pathDevice,
 				HardwareShadows: c.device == render.DeviceGPU,
+				HardwareShading: c.device == render.DeviceGPU,
 				Width:           ptW,
 				Height:          ptH,
 				Samples:         o.spp,
@@ -1270,6 +1271,7 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 			if err != nil {
 				return nil, nil, nil, render.Stats{}, err
 			}
+			readbacks, lightSamples := ci.HardwareReadbacks, ci.HardwareLightSamples
 			samples := sampleTotal(ci.SamplePlan)
 			if mask != nil {
 				samples *= 2
@@ -1283,26 +1285,26 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 					img = render.FalseColorImage(render.LinearFromCameraImage(ci), sc.Built.Environment.ToneMap.Exposure)
 				}
 				draw.DrawMask(img, img.Bounds(), img, image.Point{}, mask, image.Point{}, draw.Src)
-				return img, nil, img, render.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, Elapsed: time.Since(t0)}, nil
+				return img, nil, img, render.Stats{Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples, Elapsed: time.Since(t0)}, nil
 			}
 			if isLinear || o.tonemap == render.ToneMapFalseColor {
 				lin := render.LinearFromCameraImage(ci)
 				if o.tonemap == render.ToneMapFalseColor {
 					fc := render.FalseColorImage(lin, sc.Built.Environment.ToneMap.Exposure)
 					return fc, nil, fc, render.Stats{
-						Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples,
+						Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 						Elapsed: time.Since(t0),
 					}, nil
 				}
 				prev := ci.ToneMap(sc.Built.Environment.ToneMap)
 				return nil, lin, prev, render.Stats{
-					Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples,
+					Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 					Elapsed: time.Since(t0),
 				}, nil
 			}
 			ptImg := ci.ToneMap(sc.Built.Environment.ToneMap)
 			return ptImg, nil, ptImg, render.Stats{
-				Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples,
+				Width: ptW, Height: ptH, SS: 1, MSAA: 1, SamplesTraced: samples, GPUReadbacks: readbacks, GPULightSamples: lightSamples,
 				Elapsed: time.Since(t0),
 			}, nil
 		}
@@ -1353,6 +1355,8 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 		st := lSt
 		st.Width, st.Height = outW, outH
 		st.SamplesTraced += rSt.SamplesTraced
+		st.GPUReadbacks += rSt.GPUReadbacks
+		st.GPULightSamples += rSt.GPULightSamples
 		st.DrawCalls += rSt.DrawCalls
 		st.Triangles += rSt.Triangles
 		st.Elapsed += rSt.Elapsed

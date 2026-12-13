@@ -91,7 +91,9 @@ type InputFile struct {
 
 // ManifestFrame is one rendered frame.
 type ManifestFrame struct {
-	SamplesTraced uint64 `json:"samplesTraced,omitempty"`
+	GPUReadbacks    int    `json:"gpuReadbacks,omitempty"`
+	GPULightSamples uint64 `json:"gpuLightSamples,omitempty"`
+	SamplesTraced   uint64 `json:"samplesTraced,omitempty"`
 
 	// Frame is the 1-based frame number and T its pose time in seconds.
 	Frame int     `json:"frame"`
