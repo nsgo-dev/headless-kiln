@@ -195,7 +195,15 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		var sess *render.Session
 		if o.renderer == rendererPathtrace {
 			m.Renderer, m.SPP, m.Bounces, m.Seed = rendererPathtrace, o.spp, o.bounces, o.seed
-			c.pinDevice(c.cpuDevice(reasonPathtrace))
+			hw, info, openErr := render.OpenPathDevice(c.sessionDevice())
+			if openErr != nil {
+				return openErr
+			}
+			c.pathDevice = hw
+			if hw != nil {
+				defer hw.Close()
+			}
+			c.pinDevice(info)
 		} else if o.fast {
 			m.Renderer = "fast"
 			m.MSAA = 1

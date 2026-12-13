@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo/gpu"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/assets"
@@ -367,8 +368,9 @@ type common struct {
 	camera           string
 	json             bool
 	// device is -device as given; pinned is the device the run's first session chose (see pinDevice).
-	device string
-	pinned *render.DeviceInfo
+	device     string
+	pinned     *render.DeviceInfo
+	pathDevice *gpu.HardwareRenderer
 
 	// renders is whether rendering flags (-ss, -msaa, -fxaa, -fog-shadow-samples) are defined.
 	renders bool
