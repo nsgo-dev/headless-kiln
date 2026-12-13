@@ -567,3 +567,53 @@ func TestTimelineCloth(t *testing.T) {
 		t.Fatal("reset left cloth deformed")
 	}
 }
+
+func TestTimelineRigidBody(t *testing.T) {
+	dir := project(t, map[string]string{"test.cutscene.yaml": header + `  - id: falling
+    kind: simulation
+    clips:
+      - {start: 0s, duration: 2s}
+`})
+	src := strings.Replace(readFile(t, sweepScene), "      - id: bike", `      - id: platform
+        mesh: box
+        components:
+          body3d: {kind: static}
+          collider3d: {shape: box, width: 10, height: 1, depth: 10}
+      - id: ball
+        mesh: sphere
+        "y": 3
+        components:
+          body3d: {kind: dynamic, mass: 1}
+          collider3d: {shape: sphere, radius: 0.5}
+      - id: bike`, 1)
+	path := filepath.Join(dir, "sweep.scene.yaml")
+	if err := os.WriteFile(path, []byte(src), 0644); err != nil {
+		t.Fatal(err)
+	}
+	sc := loadScene(t, path)
+	c, ds, err := Load(filepath.Join(dir, "test.cutscene.yaml"), sc, Options{})
+	if err != nil || c == nil {
+		t.Fatalf("load: %v %v", err, ds)
+	}
+	if !slices.Contains(c.AnimatedBy("ball"), BySimulation) || slices.Contains(c.AnimatedBy("platform"), BySimulation) {
+		t.Fatal("wrong physics bindings")
+	}
+	y := func() float32 { return sc.Built.Objects["ball"].WorldTransform().Pos.Y }
+	c.Pose(300 * time.Millisecond)
+	fall := y()
+	if fall >= 3 || fall <= 1 {
+		t.Fatalf("fall: %v", fall)
+	}
+	c.Pose(1800 * time.Millisecond)
+	if math.Abs(float64(y()-1)) > 0.04 {
+		t.Fatalf("contact: %v", y())
+	}
+	c.Pose(300 * time.Millisecond)
+	if y() != fall {
+		t.Fatalf("seek: %v != %v", y(), fall)
+	}
+	c.Reset()
+	if y() != 3 {
+		t.Fatalf("reset: %v", y())
+	}
+}
