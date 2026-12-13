@@ -1,6 +1,6 @@
 # Rendering and determinism
 
-Kiln renders headless without a window. By default (`-device auto`) it rasterizes on NSGo's headless hardware renderer (`gpu.NewHardwareRenderer`) where there is a GPU, and otherwise, or with `-device cpu`, on NSGo's software GPU device (`gpu.NewSoftwareRendererWithConfig`); offline path tracing (`-renderer pathtrace`) uses NSGo Game’s `lightbake.RenderCameraImage` with optional GPU traversal for primary and bounced rays and CPU shading and shadows.
+Kiln renders headless without a window. By default (`-device auto`) it rasterizes on NSGo's headless hardware renderer (`gpu.NewHardwareRenderer`) where there is a GPU, and otherwise, or with `-device cpu`, on NSGo's software GPU device (`gpu.NewSoftwareRendererWithConfig`); offline path tracing (`-renderer pathtrace`) uses NSGo Game’s `lightbake.RenderCameraImage` with CPU shading and optional GPU traversal for primary and bounced rays. Explicit `-device gpu` also traces shadow rays on the GPU. The original device request controls shadows even when an automatic batch pins its first job to hardware.
 
 ## Render devices
 
