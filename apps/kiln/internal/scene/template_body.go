@@ -190,8 +190,11 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 	}
 	if o.ClothFrom == ClothFromMesh {
 		hips, chest := sk.Pos("Hips")[1], sk.Pos("Chest")[1]
+		neck := sk.Pos("Neck")[1] + 0.02*sk.Height/1.55
+		fromHair := clothFromHair(parts, neck)
 		// The waist, where the skirt starts under the sash, most of the way from the hips to the chest.
-		rep.Cloth = rebuildCloth(parts, views, sk.Pos("Neck")[1]+0.02*sk.Height/1.55, hips+0.8*(chest-hips), hips, sk.Pos("LeftLowerLeg")[1])
+		rep.Cloth = rebuildCloth(parts, views, neck, hips+0.8*(chest-hips), hips, sk.Pos("LeftLowerLeg")[1])
+		rep.Cloth.FromHair = fromHair
 		rep.Cloth.smoothCollar(parts)
 	}
 	// Which of the model's skin the body replaces, read off the body before it is kept inside the clothing; the skin it leaves, spilt onto the clothing, covers the body as the clothing does.
@@ -218,6 +221,7 @@ func AddTemplateBody(sc *Scene, o TemplateBodyOptions) (TemplateBodyReport, erro
 			pieces = append(pieces, pl)
 		}
 		if c, r, ok := broochAt(pieces); ok {
+			rep.Cloth.Filled = rep.Cloth.fillUnder(parts, replaced, c, r)
 			rep.Cloth.Flattened = rep.Cloth.flattenUnder(parts, c, r, newBodySurface(first, nil, nil, nil))
 		}
 		seatTrinkets(pieces, newClothReference(parts, replaced), sk.Pos("Hips")[2])

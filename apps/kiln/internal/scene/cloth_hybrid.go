@@ -2,6 +2,7 @@ package scene
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -186,10 +187,13 @@ func (r *ClothReport) cutSplits(parts []mvPart, replaced [][]bool) ([]meshPiece,
 	return out, n
 }
 
-// trinketGap is how far off the clothing a trinket's nearest point sits.
-const trinketGap = 0.002
+// trinketGap is how far off the clothing a trinket's nearest point sits; tailGap how far the brooch's tails lie off it, further, as their wide triangles span its folds.
+const (
+	trinketGap = 0.002
+	tailGap    = 0.004
+)
 
-// seatTrinkets moves each rigid trinket on the chest or the back along the body's facing, as a whole, until its deepest point sits trinketGap off the outside of ref, the model's clothing: the library places them on its own blouse, which the model's clothing may stand out from or fall inside. The brooch moves as one; each button alone; the bow back from the clothing behind.
+// seatTrinkets moves each rigid trinket on the chest or the back along the body's facing, as a whole, until its deepest point sits trinketGap off the outside of ref, the model's clothing: the library places them on its own blouse, which the model's clothing may stand out from or fall inside. The brooch's shell moves as one and its tails lie on the clothing; each button moves alone; the bow back from the clothing behind.
 func seatTrinkets(pieces []garment.Piece, ref *clothReference, axisZ float64) {
 	if ref == nil {
 		return
@@ -216,6 +220,13 @@ func seatTrinkets(pieces []garment.Piece, ref *clothReference, axisZ float64) {
 			}
 		}
 	}
+	drape := func(m *garment.Mesh) {
+		for i, p := range m.Pos {
+			if hs := ref.Hits(garment.V3{p[0], p[1], axisZ}, garment.V3{0, 0, 1}, 0.4); len(hs) > 0 {
+				m.Pos[i][2] = axisZ + hs[len(hs)-1].T + tailGap
+			}
+		}
+	}
 	for _, pc := range pieces {
 		var ms []*garment.Mesh
 		for i := range pc.Parts {
@@ -223,7 +234,17 @@ func seatTrinkets(pieces []garment.Piece, ref *clothReference, axisZ float64) {
 		}
 		switch pc.Name {
 		case garment.PieceBrooch:
-			seat(ms, 1)
+			layBrooch(pc, ref, axisZ)
+			// The shell and its pearl move as one; the tails, a sheet, lie on the clothing point by point, so they follow it down the chest rather than standing off it where it falls away.
+			var rigid []*garment.Mesh
+			for i := range pc.Parts {
+				if pc.Parts[i].Name == "BroochTails" {
+					drape(&pc.Parts[i].Mesh)
+				} else {
+					rigid = append(rigid, &pc.Parts[i].Mesh)
+				}
+			}
+			seat(rigid, 1)
 		case garment.PieceButtons:
 			for _, m := range ms {
 				seat([]*garment.Mesh{m}, 1)
@@ -232,16 +253,183 @@ func seatTrinkets(pieces []garment.Piece, ref *clothReference, axisZ float64) {
 	}
 }
 
-// flattenUnder smooths the model's clothing round the brooch at c, of radius R, into a plain surface: the reconstruction's jabot and ribbons under its own brooch, which it renders as white sticks the library's brooch would sit among. The welded surface there is relaxed toward its neighbours' mean, the clothing outside the zone and the collar holding it in place and the body holding it out, so thin folds and slabs shrink into the surface between; the zone's triangles but the collar's are then drawn apart in the clothing's white, taking the reconstruction's specks of the brooch's colours with them. It returns how many vertices moved.
+// broochZone reports whether a point lies in the zone flattenUnder relaxes about the brooch at c, of radius R: the chest's front below the collar's point, where the reconstruction hangs its jabot and ribbons.
+func broochZone(c [3]float64, R float64) func([3]float64) bool {
+	return func(p [3]float64) bool {
+		return math.Abs(p[0]-c[0]) < 2.4*R && p[1] > c[1]-3.5*R && p[1] < c[1]+0.8*R && p[2] > c[2]-0.08
+	}
+}
+
+// fillUnder moves into the clothing the model's own brooch: the separate pieces of its skin, marked in replaced, within 1.5 R of the brooch at c, of radius R, across the chest's front, and in its zone. The reconstruction made them part of the clothing's surface, so dropped they leave a hole wider than the library's shell, through which the body shows. In the clothing, flattenUnder relaxes them into its surface and draws them in its white. It returns how many triangles moved.
+func (r *ClothReport) fillUnder(parts []mvPart, replaced [][]bool, c [3]float64, R float64) int {
+	ci := -1
+	for i := range parts {
+		if parts[i].kind == "cloth" {
+			ci = i
+			break
+		}
+	}
+	if ci < 0 {
+		return 0
+	}
+	in := broochZone(c, R)
+	moved := 0
+	for pi := range parts {
+		mp := &parts[pi]
+		if mp.kind != "skin" || mp.d != parts[ci].d || replaced[pi] == nil {
+			continue
+		}
+		tris := clothTris(mp)
+		w := weldPoints(mp.world)
+		u := newIntUnionFind(len(w))
+		for ti, t := range tris {
+			if replaced[pi][ti] {
+				u.join(w[t[0]], w[t[1]])
+				u.join(w[t[1]], w[t[2]])
+			}
+		}
+		type piece struct {
+			area   float64
+			c      [3]float64
+			inside bool
+		}
+		pcs := map[int]*piece{}
+		for ti, t := range tris {
+			if !replaced[pi][ti] {
+				continue
+			}
+			k := u.find(w[t[0]])
+			pc := pcs[k]
+			if pc == nil {
+				pc = &piece{inside: true}
+				pcs[k] = pc
+			}
+			a := triArea3(mp.world[t[0]], mp.world[t[1]], mp.world[t[2]])
+			pc.area += a
+			for _, v := range t {
+				pc.c = add3(pc.c, scale3(mp.world[v], a/3))
+				pc.inside = pc.inside && in(mp.world[v])
+			}
+		}
+		var move [][3]int
+		for ti, t := range tris {
+			if !replaced[pi][ti] {
+				continue
+			}
+			pc := pcs[u.find(w[t[0]])]
+			if pc.area == 0 || !pc.inside {
+				continue
+			}
+			o := scale3(pc.c, 1/pc.area)
+			if math.Hypot(o[0]-c[0], o[1]-c[1]) < 1.5*R {
+				move = append(move, t)
+			}
+		}
+		if len(move) == 0 {
+			continue
+		}
+		start := len(clothTris(&parts[ci]))
+		moveTris(mp, &parts[ci], move)
+		// The skin keeps them marked to drop; in the clothing they keep no colour of their own until flattenUnder whitens them.
+		if replaced[ci] != nil {
+			replaced[ci] = append(replaced[ci], make([]bool, len(move))...)
+		}
+		if l, ok := r.labels[ci]; ok {
+			for range move {
+				l = append(l, -1)
+			}
+			r.labels[ci] = l
+		}
+		if r.filled == nil {
+			r.filled = map[int]int{}
+		}
+		if _, ok := r.filled[ci]; !ok {
+			r.filled[ci] = start
+		}
+		moved += len(move)
+	}
+	return moved
+}
+
+// broochTilt is the most layBrooch turns the brooch.
+const broochTilt = 50 * math.Pi / 180
+
+// layBrooch turns the brooch about its shell's middle so the shell faces the way the clothing under it does, the library standing it upright: on the collar's point, where the collar slopes back toward the neck, an upright shell stands off the collar at its top. The facing is the mean of the clothing's outermost normals along the body's facing over the shell's span.
+func layBrooch(pc garment.Piece, ref *clothReference, axisZ float64) {
+	var shell *garment.Mesh
+	for i := range pc.Parts {
+		if pc.Parts[i].Name == "Shell" {
+			shell = &pc.Parts[i].Mesh
+		}
+	}
+	if shell == nil || len(shell.Pos) == 0 {
+		return
+	}
+	lo, hi := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, p := range shell.Pos {
+		for k := range 3 {
+			lo[k], hi[k] = math.Min(lo[k], p[k]), math.Max(hi[k], p[k])
+		}
+	}
+	mid := scale3(add3(lo, hi), 0.5)
+	// The shell faces where its front's triangles, its dome, face on average; its flat back faces the other way.
+	var face [3]float64
+	for _, t := range shell.Tris {
+		n := cross3(sub3(shell.Pos[t[1]], shell.Pos[t[0]]), sub3(shell.Pos[t[2]], shell.Pos[t[0]]))
+		if n[2] > 0 {
+			face = add3(face, n)
+		}
+	}
+	var want [3]float64
+	const steps = 4
+	for i := 0; i <= steps; i++ {
+		for j := 0; j <= steps; j++ {
+			x := lo[0] + (hi[0]-lo[0])*float64(i)/steps
+			y := lo[1] + (hi[1]-lo[1])*float64(j)/steps
+			hs := ref.Hits(garment.V3{x, y, axisZ}, garment.V3{0, 0, 1}, 0.4)
+			if len(hs) == 0 {
+				continue
+			}
+			n := hs[len(hs)-1].N
+			if n[2] < 0 {
+				n = scale3(n, -1)
+			}
+			want = add3(want, n)
+		}
+	}
+	lf, lw := vec3Len(face), vec3Len(want)
+	if lf == 0 || lw == 0 {
+		return
+	}
+	face, want = scale3(face, 1/lf), scale3(want, 1/lw)
+	axis := cross3(face, want)
+	la := vec3Len(axis)
+	if la < 1e-9 {
+		return
+	}
+	axis = scale3(axis, 1/la)
+	angle := math.Min(math.Acos(math.Max(-1, math.Min(1, dot3(face, want)))), broochTilt)
+	for i := range pc.Parts {
+		m := &pc.Parts[i].Mesh
+		for k, p := range m.Pos {
+			m.Pos[k] = add3(mid, rotateAboutAxis(sub3(p, mid), axis, angle))
+		}
+		for k, n := range m.Nrm {
+			m.Nrm[k] = rotateAboutAxis(n, axis, angle)
+		}
+	}
+}
+
+// flattenUnder smooths the model's clothing round the brooch at c, of radius R, into a plain surface: the reconstruction's jabot and ribbons under its own brooch, which it renders as white sticks the library's brooch would sit among. The welded surface there is relaxed toward its neighbours' mean, the clothing outside the zone and the collar where it lies plain holding it in place and the body holding it out, so thin folds and slabs shrink into the surface between; the zone's triangles but the collar's are then drawn apart in the clothing's white, taking the reconstruction's specks of the brooch's colours with them. It returns how many vertices moved.
 func (r *ClothReport) flattenUnder(parts []mvPart, c [3]float64, R float64, body *bodySurface) int {
 	const (
 		iterations = 60
 		// clearance is the least the relaxed clothing keeps off the body, as the blouse there does.
 		clearance = 0.045
+		// collarHold is the most a point of the collar moves, relaxed with the rest, and still holds still.
+		collarHold = 0.004
 	)
-	in := func(p [3]float64) bool {
-		return math.Abs(p[0]-c[0]) < 2.4*R && p[1] > c[1]-3.5*R && p[1] < c[1]+0.8*R && p[2] > c[2]-0.08
-	}
+	in := broochZone(c, R)
 	moved := 0
 	for pi := range parts {
 		mp := &parts[pi]
@@ -284,31 +472,47 @@ func (r *ClothReport) flattenUnder(parts []mvPart, c [3]float64, R float64, body
 				}
 			}
 		}
-		var free []int
 		for v, p := range mp.world {
 			pos[w[v]] = p
-			if w[v] == v && in(p) && !fixed[v] {
-				free = append(free, v)
+		}
+		relax := func(held map[int]bool) ([]int, map[int][3]float64) {
+			var free []int
+			at := maps.Clone(pos)
+			for v, p := range mp.world {
+				if w[v] == v && in(p) && !held[v] {
+					free = append(free, v)
+				}
+			}
+			for range iterations {
+				next := map[int][3]float64{}
+				for _, v := range free {
+					var mean [3]float64
+					for u := range nb[v] {
+						mean = add3(mean, at[u])
+					}
+					if k := len(nb[v]); k > 0 {
+						next[v] = add3(scale3(at[v], 0.5), scale3(mean, 0.5/float64(k)))
+					}
+				}
+				for v, p := range next {
+					at[v] = p
+				}
+			}
+			return free, at
+		}
+		// The collar holds still, but not where the reconstruction's ribbons, hanging below the shell, run under its outline and would hold them out: relaxed with the rest first, its points there that move further than collarHold relax again with the rest.
+		_, first := relax(nil)
+		held := map[int]bool{}
+		for v := range fixed {
+			if pos[v][1] > c[1]-0.5*R || vec3Len(sub3(first[v], pos[v])) < collarHold {
+				held[v] = true
 			}
 		}
+		free, relaxed := relax(held)
 		if len(free) == 0 {
 			continue
 		}
-		for range iterations {
-			next := map[int][3]float64{}
-			for _, v := range free {
-				var mean [3]float64
-				for u := range nb[v] {
-					mean = add3(mean, pos[u])
-				}
-				if k := len(nb[v]); k > 0 {
-					next[v] = add3(scale3(pos[v], 0.5), scale3(mean, 0.5/float64(k)))
-				}
-			}
-			for v, p := range next {
-				pos[v] = p
-			}
-		}
+		pos = relaxed
 		movedV := make([]bool, len(mp.world))
 		n := 0
 		// Relaxing shrinks the chest's curve too: a point it moves nearer the body than clearance goes only as far as keeps it clear.
@@ -346,7 +550,7 @@ func (r *ClothReport) flattenUnder(parts []mvPart, c [3]float64, R float64, body
 		if wc, ok := r.whites[pi]; ok {
 			sp := clothSplit{pi: pi, mat: garment.Material{Name: "ClothWhite", Color: wc, Alpha: 1, Outline: 1}}
 			for ti, t := range tris {
-				if !inSplit[ti] && (movedV[t[0]] || movedV[t[1]] || movedV[t[2]]) {
+				if from, ok := r.filled[pi]; !inSplit[ti] && (movedV[t[0]] || movedV[t[1]] || movedV[t[2]] || ok && ti >= from) {
 					sp.tris = append(sp.tris, ti)
 					sp.uv = append(sp.uv, [3][2]float32{})
 				}
