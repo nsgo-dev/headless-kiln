@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 )
 
@@ -371,5 +372,86 @@ func BenchmarkSessionRender200kLit(b *testing.B) {
 		if _, _, err := sess.Frame(cam); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestFastPreviewAlbedo(t *testing.T) {
+	mesh := makeTestSphereMesh(24, 16, 0.8)
+	for i := range mesh.UVs {
+		mesh.UVs[i] = math3d.Vec2{X: 0.25, Y: 0.5}
+	}
+	tex := image.NewNRGBA(image.Rect(4, 7, 6, 8))
+	tex.SetNRGBA(4, 7, color.NRGBA{R: 128, A: 255})
+	tex.SetNRGBA(5, 7, color.NRGBA{G: 255, A: 255})
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.5, Y: 1, Z: 1, W: 1}, BaseColorTexture: &scenemodel.Texture{Image: tex}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+	p := &b.Drawables[0].Parts[0]
+	p.VertexColors = make([]math3d.Vec4, len(mesh.Positions))
+	for i := range p.VertexColors {
+		p.VertexColors[i] = math3d.Vec4{X: 0.5, Y: 1, Z: 1, W: 1}
+	}
+	cam := makeTestCamera(false, 1)
+	draw := func(mode string, workers int) *image.RGBA {
+		t.Helper()
+		img, _, err := FastPreview(b, cam, FastPreviewOptions{W: 96, H: 96, Shading: mode, Workers: workers})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	if got, want := draw(ShadingUnlit, 1).RGBAAt(48, 48), linearToSRGB8(srgbToLinear(128.0/255)*0.25, 0, 0); got != want {
+		t.Errorf("linear texture and factors: got %v want %v", got, want)
+	}
+	clay := draw(ShadingClay, 1)
+	p.Material.UVTransform.Offset[0] = 0.5
+	if got := draw(ShadingUnlit, 2).RGBAAt(48, 48); got != (color.RGBA{G: 255, A: 255}) {
+		t.Errorf("UV offset: %v", got)
+	}
+	lit := draw(ShadingLit, 1)
+	if c := lit.RGBAAt(48, 48); c.G <= c.R || c.G <= c.B {
+		t.Errorf("lit albedo: %v", c)
+	}
+	if PixelHash(lit) != PixelHash(draw(ShadingLit, 4)) {
+		t.Fatal("worker-dependent texture sampling")
+	}
+	p.Material.BaseColorTexture = nil
+	if PixelHash(clay) != PixelHash(draw(ShadingClay, 2)) {
+		t.Fatal("clay depends on the base map")
+	}
+}
+
+func TestFastPreviewTintAndSky(t *testing.T) {
+	b := makeBuiltSceneFromMesh(makeTestSphereMesh(16, 12, 0.65), scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}})
+	b.Drawables[0].Node.UserData = &sceneformat.ObjectDoc{Tint: "#00ff00"}
+	cube, err := render3d.GradientSkyHDRCubemap([3]float32{0, 0, 1}, [3]float32{0, 0.5, 1}, [3]float32{1, 0, 0}, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Environment.SkyCubemap = cube
+	b.Environment.ToneMap = render3d.DefaultToneMapOptions()
+	cam := makeTestCamera(false, 1)
+	opts := FastPreviewOptions{W: 96, H: 96, Shading: ShadingLit}
+	draw := func() *image.RGBA {
+		t.Helper()
+		img, _, err := FastPreview(b, cam, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	img := draw()
+	if c := img.RGBAAt(48, 48); c.G <= c.R || c.G <= c.B {
+		t.Fatalf("tint lost: %v", c)
+	}
+	if c := img.RGBAAt(0, 0); c.B <= c.R || c.B < 100 {
+		t.Fatalf("sky lost: %v", c)
+	}
+	opts.Region = image.Rect(12, 8, 84, 84)
+	if got := draw().RGBAAt(0, 0); got != img.RGBAAt(12, 8) {
+		t.Fatalf("cropped sky changed: %v", got)
+	}
+	opts.Transparent = true
+	if draw().RGBAAt(0, 0).A != 0 {
+		t.Fatal("sky overwrote transparent background")
 	}
 }

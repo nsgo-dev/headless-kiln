@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
 // SculptVersion is the only *.sculpt.yaml format version kiln reads.
@@ -533,13 +534,7 @@ func parseSculptColor(field, s string) (math3d.Vec4, error) {
 	return math3d.Vec4{X: srgbByteToLinear(uint8(v >> 16)), Y: srgbByteToLinear(uint8(v >> 8)), Z: srgbByteToLinear(uint8(v)), W: 1}, nil
 }
 
-func srgbByteToLinear(v uint8) float32 {
-	x := float64(v) / 255.0
-	if x <= 0.04045 {
-		return float32(x / 12.92)
-	}
-	return float32(math.Pow((x+0.055)/1.055, 2.4))
-}
+func srgbByteToLinear(v uint8) float32 { return texsample.Linear(v) }
 
 // sculptUnit checks an optional roughness or metallic value and returns it, or def when v is nil.
 func sculptUnit(field string, v *float64, def float32) (float32, error) {
