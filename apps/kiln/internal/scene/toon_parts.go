@@ -323,9 +323,16 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	if (opts.Lines > 0 || opts.Face > 0) && !opts.Debug {
 		crease = creaseField(srcs, tris, weld, nWeld, triWeld, box.Max.Y-box.Min.Y)
 	}
-	// The mouth: turning the face's normals toward the ellipsoid takes away the shading that drew the groove of the lips, so the groove is inked into the face's base colour as the line an anime face draws, in proportion to opts.Face.
+	pf, pfErr := findPaintedFace(b)
+	// The mouth: turning the face's normals toward the ellipsoid takes away the shading that drew the groove of the lips, so the groove is inked into the face's base colour as the line an anime face draws, in proportion to opts.Face. Only below the painted eyes, when there are any: a generated eye socket folds into grooves as deep as the lips', and inked they draw dark wedges across the iris.
 	if opts.Face > 0 && !opts.Debug {
 		right := normalize3(math3d.Vec3{Y: 1}.Cross(head.facing))
+		top := head.center.Y
+		if pfErr == nil {
+			for _, e := range pf.eyes {
+				top = min(top, float32(e.cy-e.hh))
+			}
+		}
 		for t := range tris {
 			tr := &tris[t]
 			s := &srcs[tr.src]
@@ -334,7 +341,7 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 			}
 			c := tr.centroid
 			off := c.Sub(head.center)
-			if c.Y <= head.chinY || c.Y >= head.center.Y || off.Dot(head.facing) <= 0 || float32(math.Abs(float64(off.Dot(right)))) > 0.45*head.radii.X {
+			if c.Y <= head.chinY || c.Y >= top || off.Dot(head.facing) <= 0 || float32(math.Abs(float64(off.Dot(right)))) > 0.45*head.radii.X {
 				continue
 			}
 			w := weld[tr.src]
@@ -389,7 +396,7 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	}
 	// Painted eyes and mouth, about which the face draws no outline; a model without them keeps the face's outline whole.
 	var features []toonFeature
-	if pf, err := findPaintedFace(b); err == nil {
+	if pfErr == nil {
 		for _, f := range append(pf.eyes[:], pf.mouth) {
 			features = append(features, toonFeature{cx: float32(f.cx), cy: float32(f.cy), hw: float32(f.hw), hh: float32(f.hh)})
 		}

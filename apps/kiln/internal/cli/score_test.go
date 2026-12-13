@@ -68,6 +68,25 @@ func TestScoreEditsGLB(t *testing.T) {
 	}
 }
 
+// TestScoreFinestLevel draws only the finest level of a model exported with levels of detail: the coarser levels' nodes lose their meshes, skins and weights, the finest keeps them.
+func TestScoreFinestLevel(t *testing.T) {
+	doc := map[string]any{"nodes": []any{
+		map[string]any{"name": "node_0", "mesh": 0, "skin": 0},
+		map[string]any{"name": "node_0_LOD1", "mesh": 1, "skin": 0, "weights": []any{0}},
+		map[string]any{"name": "FaceDecals_LOD2", "mesh": 2},
+		map[string]any{"name": "FaceDecals", "mesh": 3},
+	}}
+	finestLevel(doc)
+	for i, n := range listOf(doc["nodes"]) {
+		_, hasMesh := n["mesh"]
+		_, hasSkin := n["skin"]
+		_, hasWeights := n["weights"]
+		if coarse := i == 1 || i == 2; hasMesh == coarse || (coarse && (hasSkin || hasWeights)) {
+			t.Errorf("node %s: mesh %v, skin %v, weights %v", n["name"], hasMesh, hasSkin, hasWeights)
+		}
+	}
+}
+
 func TestScorePresetsBound(t *testing.T) {
 	targets := map[string]bool{}
 	for _, n := range scene.VRMPresetExpressions {

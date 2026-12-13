@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/gltf"
 	"golang.org/x/image/draw"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/faceart"
@@ -354,6 +355,7 @@ func (sc *faceScore) finish() {
 // render renders the model from the front, its shapes at weights and the materials named black drawn black, at w x h or the region of it, and keeps it in the scorer's dir as name.png.
 func (s *scorer) render(name string, weights map[string]float64, w, h int, region *image.Rectangle, black ...string) (image.Image, error) {
 	glb, err := editGLB(s.glb, func(doc map[string]any) error {
+		finestLevel(doc)
 		if err := setWeights(doc, weights); err != nil {
 			return err
 		}
@@ -721,6 +723,18 @@ func setWeights(doc map[string]any, weights map[string]float64) error {
 		}
 	}
 	return nil
+}
+
+// finestLevel takes the meshes off the nodes of a model's coarser levels, named <name>_LOD<n> as kiln mesh -lods writes them, so every render draws the finest, which a close-up shows. Drawn with every level, the close-up, a region of a frame many times the concept's size, keeps the level the whole frame picks, a coarser one whose decimated eyes differ from the finest's, and the front view at the concept's size another again, so the eyes were found in one level and measured in another, differently on each device.
+func finestLevel(doc map[string]any) {
+	for _, n := range listOf(doc["nodes"]) {
+		name, _ := n["name"].(string)
+		if _, level, ok := gltf.ParseLODNodeName(name); ok && level > 0 {
+			delete(n, "mesh")
+			delete(n, "skin")
+			delete(n, "weights")
+		}
+	}
 }
 
 // blacken draws the materials named black: their base colour factor set to black, their emission off.

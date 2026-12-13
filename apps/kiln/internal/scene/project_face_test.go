@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
@@ -219,5 +220,43 @@ func TestProjectBakeFaceEyesUnread(t *testing.T) {
 	}
 	if eyes.FaceColor == nil || eyes.FaceSize != plain.FaceSize || !bytes.Equal(eyes.FaceColor.Pix, plain.FaceColor.Pix) {
 		t.Error("the face texture changed with eyes that were not redrawn")
+	}
+}
+
+// TestProjectFaceRegionTakesEyeSlivers gives the face texture a sliver turned almost edge on to the front within a painted eye, where a generated eye socket folds, and leaves the same sliver above the eye, beside the brow, in the atlas.
+func TestProjectFaceRegionTakesEyeSlivers(t *testing.T) {
+	parts := testCharacterParts()
+	white := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}
+	// A sliver at (x, y), in front of the head, its normal turned 84° from the front.
+	sliver := func(name string, x, y float32) scenemodel.Part {
+		const z = 0.0905
+		m := render3d.Mesh{Positions: []math3d.Vec3{{X: x, Y: y - 0.004, Z: z}, {X: x, Y: y + 0.004, Z: z}, {X: x - 0.0002, Y: y, Z: z - 0.002}}, Indices: []uint32{0, 1, 2}}
+		n := math3d.Vec3{X: -0.995, Z: 0.0995}
+		m.Normals = []math3d.Vec3{n, n, n}
+		mat := white
+		mat.Name = name
+		return scenemodel.Part{Mesh: m, Material: mat, VertexColors: testPaint(m, testSkin)}
+	}
+	parts = append(parts, sliver("in-eye", 0.024, 1.613), sliver("above-eye", 0.024, 1.638))
+	b := WrapSculptAsScene("character", parts).Built
+	view, _, _ := faceStripesView()
+	res, err := ProjectBake(context.Background(), b, []ProjectView{view}, ProjectOptions{Size: 256, Register: ProjectRegisterNone, FaceTexture: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.FaceColor == nil {
+		t.Fatalf("no face texture; diagnostics %v", res.Diagnostics)
+	}
+	onFace := map[string]bool{}
+	for _, pp := range collectProjectParts(b) {
+		if tex := pp.p.Material.BaseColorTexture; tex != nil && tex.Image == res.FaceColor {
+			onFace[strings.TrimSuffix(pp.p.Material.Name, "-face")] = true
+		}
+	}
+	if !onFace["in-eye"] {
+		t.Error("the sliver within the eye stayed in the atlas")
+	}
+	if onFace["above-eye"] {
+		t.Error("the sliver above the eye moved into the face texture")
 	}
 }
