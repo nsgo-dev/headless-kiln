@@ -41,7 +41,7 @@ type FastPreviewOptions struct {
 	Shading string
 	// Matcap selects the MatCap preset ("clay", "pearl", "chrome", "normal") when Shading == ShadingMatcap.
 	Matcap string
-	// Transparent leaves background pixels at alpha 0 instead of filling with ClearColor.
+	// Transparent leaves background pixels at alpha 0, including scenes with a sky.
 	Transparent bool
 	// Cavity enables a lightweight screen-space cavity and depth-silhouette accent for clay/matcap/lit.
 	// Nil defaults to true.
@@ -61,13 +61,14 @@ func ValidateFastShading(s string) error {
 }
 
 type fpPartInfo struct {
-	albedo      *texsample.Sampler
-	uvTransform render3d.UVTransform
-	nmap        *lookdevNormalMap
-	baseColor   [3]float32
-	hasVCol     bool
-	doubleSided bool
-	cullFront   bool
+	alpha, cutoff float32
+	albedo        *texsample.Sampler
+	uvTransform   render3d.UVTransform
+	nmap          *lookdevNormalMap
+	baseColor     [3]float32
+	hasVCol       bool
+	doubleSided   bool
+	cullFront     bool
 }
 
 type fpVertex struct {
@@ -76,7 +77,7 @@ type fpVertex struct {
 	nx, ny, nz                 float32
 	u, v                       float32
 	tx, ty, tz, tw             float32
-	r, g, b                    float32
+	r, g, b, alpha             float32
 	outcode                    uint8
 }
 
@@ -93,13 +94,49 @@ type fpTri struct {
 	tx0, ty0, tz0, tw0 float32
 	tx1, ty1, tz1, tw1 float32
 	tx2, ty2, tz2, tw2 float32
-	r0, g0, b0         float32
-	r1, g1, b1         float32
-	r2, g2, b2         float32
+	r0, g0, b0, alpha0 float32
+	r1, g1, b1, alpha1 float32
+	r2, g2, b2, alpha2 float32
 	area               float32
 	minX, maxX         int32
 	minY, maxY         int32
 	partIdx            int32
+}
+
+func (t *fpTri) perspective(w0, w1, w2 float32) (float32, float32, float32) {
+	p0 := w0 * t.invW0
+	p1 := w1 * t.invW1
+	p2 := w2 * t.invW2
+	denom := p0 + p1 + p2
+
+	if denom > 1e-12 {
+		invD := 1 / denom
+		return p0 * invD, p1 * invD, p2 * invD
+	}
+	return w0, w1, w2
+}
+
+func (part *fpPartInfo) sampleAlbedo(t *fpTri, a0, a1, a2 float32) [4]float64 {
+	uv := part.uvTransform
+	u := (t.u0*a0+t.u1*a1+t.u2*a2)*uv.Scale[0] + uv.Offset[0]
+	v := (t.v0*a0+t.v1*a1+t.v2*a2)*uv.Scale[1] + uv.Offset[1]
+	return part.albedo.Sample(float64(u), float64(v), true)
+}
+
+// Reject cutout fragments before updating depth so geometry behind a hole remains visible.
+func (part *fpPartInfo) covered(t *fpTri, w0, w1, w2 float32) bool {
+	if part.cutoff <= 0 {
+		return true
+	}
+	a0, a1, a2 := t.perspective(w0, w1, w2)
+	alpha := part.alpha
+	if part.hasVCol {
+		alpha *= t.alpha0*a0 + t.alpha1*a1 + t.alpha2*a2
+	}
+	if part.albedo != nil {
+		alpha *= float32(part.sampleAlbedo(t, a0, a1, a2)[3])
+	}
+	return alpha >= part.cutoff
 }
 
 type fpClipVert struct {
@@ -107,7 +144,7 @@ type fpClipVert struct {
 	nx, ny, nz                 float32
 	u, v                       float32
 	tx, ty, tz, tw             float32
-	r, g, b                    float32
+	r, g, b, alpha             float32
 }
 
 const (
@@ -300,7 +337,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 			}
 			hasUV := (nmap != nil || albedo != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
-			hasVCol := useColor && len(p.VertexColors) == nv && (d.Skin == nil || p.Skin == nil)
+			hasVCol := useColor && len(p.VertexColors) == nv
 			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
 
 			bc := partLinearBaseColor(p.Material.BaseColor)
@@ -309,10 +346,17 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 				bc[1] *= tint.Y
 				bc[2] *= tint.Z
 			}
+			var cutoff float32
+			if useColor && p.Material.AlphaMode == render3d.AlphaMask {
+				cutoff = p.Material.AlphaCutoff
+			}
 			partIdx := int32(len(parts))
 			parts = append(parts, fpPartInfo{
-				nmap:   nmap,
-				albedo: albedo, uvTransform: p.Material.UVTransform.Normalized(),
+				nmap:        nmap,
+				alpha:       p.Material.BaseColor.W,
+				cutoff:      cutoff,
+				albedo:      albedo,
+				uvTransform: p.Material.UVTransform.Normalized(),
 				baseColor:   bc,
 				hasVCol:     hasVCol,
 				doubleSided: p.Material.DoubleSided,
@@ -403,9 +447,9 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 					}
 					if hasVCol {
 						vc := p.VertexColors[vi]
-						v.r, v.g, v.b = vc.X, vc.Y, vc.Z
+						v.r, v.g, v.b, v.alpha = vc.X, vc.Y, vc.Z, vc.W
 					} else {
-						v.r, v.g, v.b = 1, 1, 1
+						v.r, v.g, v.b, v.alpha = 1, 1, 1, 1
 					}
 					verts[vi] = v
 				}
@@ -502,9 +546,9 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 							tx0: v0.tx, ty0: v0.ty, tz0: v0.tz, tw0: v0.tw,
 							tx1: v1.tx, ty1: v1.ty, tz1: v1.tz, tw1: v1.tw,
 							tx2: v2.tx, ty2: v2.ty, tz2: v2.tz, tw2: v2.tw,
-							r0: v0.r, g0: v0.g, b0: v0.b,
-							r1: v1.r, g1: v1.g, b1: v1.b,
-							r2: v2.r, g2: v2.g, b2: v2.b,
+							r0: v0.r, g0: v0.g, b0: v0.b, alpha0: v0.alpha,
+							r1: v1.r, g1: v1.g, b1: v1.b, alpha1: v1.alpha,
+							r2: v2.r, g2: v2.g, b2: v2.b, alpha2: v2.alpha,
 							area:    area,
 							minX:    int32(minX),
 							maxX:    int32(maxX),
@@ -575,9 +619,9 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 							tx0: c0.tx, ty0: c0.ty, tz0: c0.tz, tw0: c0.tw,
 							tx1: c1.tx, ty1: c1.ty, tz1: c1.tz, tw1: c1.tw,
 							tx2: c2.tx, ty2: c2.ty, tz2: c2.tz, tw2: c2.tw,
-							r0: c0.r, g0: c0.g, b0: c0.b,
-							r1: c1.r, g1: c1.g, b1: c1.b,
-							r2: c2.r, g2: c2.g, b2: c2.b,
+							r0: c0.r, g0: c0.g, b0: c0.b, alpha0: c0.alpha,
+							r1: c1.r, g1: c1.g, b1: c1.b, alpha1: c1.alpha,
+							r2: c2.r, g2: c2.g, b2: c2.b, alpha2: c2.alpha,
 							area:    area,
 							minX:    int32(minX),
 							maxX:    int32(maxX),
@@ -790,7 +834,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 									if z >= 0 && z <= 1 {
 										li := rowOff + (x - xStart)
 										// Strict '<' preserves deterministic tie-breaking by triangle order.
-										if z < tileZ[li] {
+										if z < tileZ[li] && parts[t.partIdx].covered(t, w0, w1, w2) {
 											tileZ[li] = z
 											tileTri[li] = triID
 											tileW0[li] = w0
@@ -825,18 +869,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 						w1 := tileW1[li]
 						w2 := 1 - w0 - w1
 
-						p0 := w0 * t.invW0
-						p1 := w1 * t.invW1
-						p2 := w2 * t.invW2
-						denom := p0 + p1 + p2
-						var a0, a1, a2 float32
-						if denom > 1e-12 {
-							invD := 1 / denom
-							a0, a1, a2 = p0*invD, p1*invD, p2*invD
-						} else {
-							a0, a1, a2 = w0, w1, w2
-						}
-
+						a0, a1, a2 := t.perspective(w0, w1, w2)
 						var c color.RGBA
 						var vn math3d.Vec3
 
@@ -897,10 +930,7 @@ func FastPreview(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOptio
 									bl *= t.b0*a0 + t.b1*a1 + t.b2*a2
 								}
 								if part.albedo != nil {
-									uv := part.uvTransform
-									u := (t.u0*a0+t.u1*a1+t.u2*a2)*uv.Scale[0] + uv.Offset[0]
-									v := (t.v0*a0+t.v1*a1+t.v2*a2)*uv.Scale[1] + uv.Offset[1]
-									sample := part.albedo.Sample(float64(u), float64(v), true)
+									sample := part.sampleAlbedo(t, a0, a1, a2)
 									r *= float32(sample[0])
 									g *= float32(sample[1])
 									bl *= float32(sample[2])
@@ -1129,7 +1159,7 @@ func fpVertexToClip(v *fpVertex, useFaceN bool, fnx, fny, fnz float32) fpClipVer
 		nx: v.nx, ny: v.ny, nz: v.nz,
 		u: v.u, v: v.v,
 		tx: v.tx, ty: v.ty, tz: v.tz, tw: v.tw,
-		r: v.r, g: v.g, b: v.b,
+		r: v.r, g: v.g, b: v.b, alpha: v.alpha,
 	}
 	if useFaceN {
 		cv.nx, cv.ny, cv.nz = fnx, fny, fnz
@@ -1168,6 +1198,7 @@ func clipNearFast(tri [3]fpClipVert, out *[4]fpClipVert) int {
 				r:     a.r*u + b.r*t,
 				g:     a.g*u + b.g*t,
 				b:     a.b*u + b.b*t,
+				alpha: a.alpha*u + b.alpha*t,
 			}
 			n++
 		}

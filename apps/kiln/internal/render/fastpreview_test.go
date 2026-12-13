@@ -455,3 +455,30 @@ func TestFastPreviewTintAndSky(t *testing.T) {
 		t.Fatal("sky overwrote transparent background")
 	}
 }
+
+func TestFastPreviewCutoutDepth(t *testing.T) {
+	tex := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	mat := scenemodel.Material{BaseColor: math3d.Vec4{X: 1, W: 0.5}, AlphaMode: render3d.AlphaMask, AlphaCutoff: 0.5, BaseColorTexture: &scenemodel.Texture{Image: tex}}
+	b := makeBuiltSceneFromMesh(makeTestSphereMesh(24, 16, 0.8), mat)
+	d := b.Drawables[0]
+	d.Parts = append(d.Parts, scenemodel.Part{Mesh: makeTestSphereMesh(24, 16, 0.6), Material: scenemodel.Material{BaseColor: math3d.Vec4{Z: 1, W: 1}}})
+	draw := func() color.RGBA {
+		t.Helper()
+		img, _, err := FastPreview(b, makeTestCamera(false, 1), FastPreviewOptions{W: 96, H: 96, Shading: ShadingUnlit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img.RGBAAt(48, 48)
+	}
+	if got := draw(); got.B != 255 {
+		t.Errorf("hole hid the rear surface: %v", got)
+	}
+	tex.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	if got := draw(); got.R != 255 {
+		t.Errorf("cutoff equality hid the front surface: %v", got)
+	}
+	d.Parts[0].VertexColors = make([]math3d.Vec4, len(d.Parts[0].Mesh.Positions))
+	if got := draw(); got.B != 255 {
+		t.Errorf("vertex transparency hid the rear surface: %v", got)
+	}
+}
