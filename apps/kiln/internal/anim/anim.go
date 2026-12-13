@@ -178,7 +178,12 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 	if sc == nil || sc.Built == nil {
 		return nil, l.sorted(), nil
 	}
-	states := l.check()
+	defer func() {
+		for _, restore := range l.restoreGraphs {
+			restore()
+		}
+	}()
+	states := l.check(o.FPS)
 	if diag.HasErrors(l.ds) {
 		return nil, l.sorted(), nil
 	}
@@ -345,6 +350,8 @@ func trackLabel(tr cutscene.Track, i int) string {
 
 // loader collects what Load finds.
 type loader struct {
+	restoreGraphs []func()
+
 	file    string
 	data    []byte
 	fsys    fs.FS
@@ -504,7 +511,7 @@ func (l *loader) moves(id, kind string) {
 }
 
 // check checks every track against the scene.
-func (l *loader) check() []cutscene.Track {
+func (l *loader) check(fps int) []cutscene.Track {
 	var states []cutscene.Track
 	explicit := map[string]bool{}
 	for _, tr := range l.c.Tracks {
@@ -516,12 +523,22 @@ func (l *loader) check() []cutscene.Track {
 		tr := &l.c.Tracks[ti]
 		tp := loaderr.Path("tracks", ti)
 		var playback []cutscene.Clip
+		graph := false
+		if tr.Kind == cutscene.TrackActor && !explicit[tr.Target] {
+			name, err := l.bindActorGraph(tr, fps)
+			if err != nil {
+				l.errorf(diag.CodeAnimRejected, tp, tr.Target, "check the actor graph and state names", "actor graph: %v", err)
+			} else if name != "" {
+				graph = true
+				playback = []cutscene.Clip{{Duration: l.c.Length, GLTFClip: name}}
+			}
+		}
 		for ci, cl := range tr.Clips {
 			if cl.Action.Is2DOnly() {
 				l.errorf(diag.CodeAnimRejected, loaderr.Join(tp, "clips", ci, "action"), tr.Target, "use the 3D actions: shot, move, orbit, dolly or useCamera on camera tracks, move3d on actor tracks",
 					"action %q is a 2D action; kiln plays cutscenes on 3D scenes", cl.Action)
 			}
-			if tr.Kind == cutscene.TrackActor && cl.State != "" {
+			if tr.Kind == cutscene.TrackActor && !graph && cl.State != "" {
 				if !explicit[tr.Target] && cl.Crossfade == 0 && l.hasModelClip(tr.Target, cl.State) {
 					playback = append(playback, cutscene.Clip{Start: cl.Start, Duration: cl.Duration, GLTFClip: cl.State})
 				} else {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/cutscene"
 	"github.com/nsgo-dev/game/pkg/gltf"
 	"github.com/nsgo-dev/game/pkg/loaderr"
 	"github.com/nsgo-dev/game/pkg/resource"
@@ -145,6 +146,10 @@ type GraphReport struct {
 
 // GraphClip plays g, bound to doc, from its first pose for o.Duration seconds, updating it every 1/o.FPS seconds with the o.Set values (a ramp at its value for each frame time, a trigger fired on the first frame at or after its time), and returns the poses as a LINEAR glTF animation on doc's nodes: what the game would see with those inputs, so a cutscene's gltfClip previews a state, a blend-space sample or a sweep across one. Modifiers, which need the game's targets and rays, are not applied.
 func GraphClip(doc *gltf.Document, g *anim3d.Graph, o GraphOptions) (scene.GLBNodeAnimation, GraphReport, error) {
+	return sampleGraph(doc, g, o, nil)
+}
+
+func sampleGraph(doc *gltf.Document, g *anim3d.Graph, o GraphOptions, commands []cutscene.Clip) (scene.GLBNodeAnimation, GraphReport, error) {
 	var none scene.GLBNodeAnimation
 	rep := GraphReport{}
 	if o.FPS <= 0 || o.Duration <= 0 {
@@ -198,6 +203,16 @@ func GraphClip(doc *gltf.Document, g *anim3d.Graph, o GraphOptions) (scene.GLBNo
 	}
 	rp := newRigPose(rig)
 	times := frameTimes(o.Duration, o.FPS)
+	for _, cl := range commands {
+		if !g.HasState(cl.State) {
+			return none, rep, fmt.Errorf("no machine layer has state %q", cl.State)
+		}
+		times = append(times, time.Duration(cl.Start).Seconds())
+	}
+	if len(commands) > 0 {
+		slices.Sort(times)
+		times = slices.CompactFunc(times, func(a, b float64) bool { return float32(a) == float32(b) })
+	}
 	fired := map[string]bool{}
 	apply := func(t float64) {
 		for _, s := range o.Set {
@@ -239,6 +254,16 @@ func GraphClip(doc *gltf.Document, g *anim3d.Graph, o GraphOptions) (scene.GLBNo
 			pose = g.Update(0)
 		} else {
 			pose = g.Update(time.Duration(math.Round((t - prev) * float64(time.Second))))
+		}
+		for len(commands) > 0 && float32(time.Duration(commands[0].Start).Seconds()) <= float32(t) {
+			cl := commands[0]
+			for _, layer := range machines {
+				if m := g.Machine(layer); m != nil && m.HasState(cl.State) {
+					m.SetState(cl.State, time.Duration(cl.Crossfade))
+				}
+			}
+			pose = g.Update(0)
+			commands = commands[1:]
 		}
 		// A source timestamp repeats on each loop and has no unique mapping through a blend. Record the frame that received the event.
 		for _, fired := range g.DrainEvents() {
@@ -309,4 +334,62 @@ func directGraphClip(g *anim3d.Graph) curvePlayback {
 		}
 	}
 	return curvePlayback{}
+}
+
+// bindActorGraph samples the graph once, letting the native glTF player handle seeking, morph weights, IK and export without mutating the shared asset.
+func (l *loader) bindActorGraph(tr *cutscene.Track, fps int) (string, error) {
+	model := l.sc.Built.Models[tr.Target]
+	if model == nil || model.Doc == nil || strings.ContainsAny(tr.Target, "/\\:") {
+		return "", nil
+	}
+	var commands []cutscene.Clip
+	for _, cl := range tr.Clips {
+		if cl.State != "" {
+			commands = append(commands, cl)
+		}
+	}
+	if len(commands) == 0 {
+		return "", nil
+	}
+	stem := strings.TrimSuffix(l.file, filepath.Ext(l.file))
+	file := strings.TrimSuffix(stem, ".cutscene") + "." + tr.Target + ".animgraph.yaml"
+	var data []byte
+	var err error
+	if l.fsys != nil {
+		data, err = fs.ReadFile(l.fsys, file)
+	} else {
+		data, err = os.ReadFile(file)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	doc := model.Doc
+	g, err := anim3d.ParseGraph(data, doc)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", file, err)
+	}
+	o := GraphOptions{Duration: time.Duration(l.c.Length).Seconds(), FPS: max(60, fps)}
+	// Bound the in-memory pose grid before allocating it, including large rigs.
+	if (o.Duration*float64(o.FPS)+float64(len(commands))+2)*float64(max(1, len(doc.Nodes))) > 4000000 {
+		return "", fmt.Errorf("graph pose grid too large: split the timeline into smaller takes")
+	}
+	a, _, err := sampleGraph(doc, g, o, commands)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", file, err)
+	}
+	clip := gltf.Animation{Name: "__kiln_graph", Duration: float32(o.Duration)}
+	for slices.ContainsFunc(doc.Animations, func(existing gltf.Animation) bool { return existing.Name == clip.Name }) {
+		clip.Name += "_"
+	}
+	for _, ch := range a.Channels {
+		clip.Channels = append(clip.Channels, gltf.AnimationChannel{TargetNode: ch.Node, Path: gltf.TargetPath(ch.Path), Interpolation: gltf.InterpolationLinear, Times: a.Times, Values: ch.Values, Stride: len(ch.Values) / len(a.Times)})
+	}
+	private := *doc
+	private.Animations = append(slices.Clip(doc.Animations), clip)
+	model.Doc = &private
+	l.restoreGraphs = append(l.restoreGraphs, func() { model.Doc = doc })
+	return clip.Name, nil
 }

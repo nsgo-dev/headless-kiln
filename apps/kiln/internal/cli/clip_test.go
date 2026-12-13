@@ -1114,3 +1114,51 @@ func TestActorStateKeepsExplicitAnimation(t *testing.T) {
 		t.Fatalf("expected only the explicit animation to play: %v %v", err, ds)
 	}
 }
+
+func TestActorTimelineGraph(t *testing.T) {
+	dir := graphRig(t)
+	file := filepath.Join(dir, "take.cutscene.yaml")
+	graph := filepath.Join(dir, "take.hero.animgraph.yaml")
+	writeTestFile(t, graph, strings.Replace(heroGraph, "clip: idle\n        transitions:", "clip: run\n        transitions:", 1))
+	writeTestFile(t, file, `version: 2
+kind: timeline
+scene: skinned.scene.yaml
+length: 1s
+tracks:
+  - kind: actor
+    target: hero
+    clips:
+      - {start: 0s, duration: 0.5s, action: state, state: locomotion}
+      - {start: 0.5s, duration: 0.5s, action: state, state: resting, crossfade: 200ms}
+`)
+	sc, ds, err := scene.Load(filepath.Join(dir, "skinned.scene.yaml"), scene.LoadOptions{})
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("scene %v %v", err, ds)
+	}
+	doc := sc.Built.Models["hero"].Doc
+	c, ds, err := anim.Load(file, sc, anim.Options{FPS: 60})
+	if err != nil || c == nil || len(ds) > 0 {
+		t.Fatalf("load graph %v %v", err, ds)
+	}
+	if sc.Built.Models["hero"].Doc != doc {
+		t.Fatal("leaked playback model")
+	}
+	c.Pose(800 * time.Millisecond)
+	after := heroJoints(sc)
+	c.Pose(200 * time.Millisecond)
+	before := heroJoints(sc)
+	if after["foot_l"].Sub(before["foot_l"]).Len() < 0.01 {
+		t.Fatal("state transition did not move the foot")
+	}
+	c.Pose(800 * time.Millisecond)
+	for name, v := range heroJoints(sc) {
+		if v != after[name] {
+			t.Fatalf("non-deterministic joint %s", name)
+		}
+	}
+	c.Reset()
+	writeTestFile(t, graph, strings.ReplaceAll(heroGraph, "resting", "other"))
+	if c, ds, _ := anim.Load(file, sc, anim.Options{}); c != nil || !diag.HasErrors(ds) {
+		t.Fatal("unknown graph state accepted")
+	}
+}
