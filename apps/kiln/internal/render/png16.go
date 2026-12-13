@@ -170,7 +170,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, Stat
 			}
 			readTex = ssrOut.Color
 		}
-		if dof, hasDOF := s.dofFor(rcam); hasDOF && (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) {
+		if dof, hasDOF := CameraDOF(s.built, rcam, float32(s.opts.SS)); hasDOF && (s.opts.Shading == ShadingLit || s.opts.Shading == ShadingClay) {
 			dofPass, err := render3d.NewDepthOfFieldPass(nil, dev, render3d.DepthOfFieldPassOptions{
 				Label: "kiln.png16.dof", Width: uint32(rw), Height: uint32(rh),
 				ColorFormat: gpu.FormatRGBA16Float, OutputFormat: gpu.FormatRGBA16Float, Config: dof,

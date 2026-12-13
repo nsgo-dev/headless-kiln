@@ -4,13 +4,15 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
 )
 
 // pathtraceListMax is how many object ids a path tracer diagnostic names before it counts the rest.
 const pathtraceListMax = 5
 
-// PathtraceDiagnostics warns about what -renderer pathtrace draws differently from the rasterizer in s as it stands (after visibility, -camera and -studio changes): NSGo Game's lightbake.RenderCamera shades the rasterizer's metallic-roughness BSDF with its textures, alpha, vertex colors, area lights and the current skin and morph pose, sheen and subsurface included, but not anisotropy, and ignores depth of field. allCameras checks every camera's depth of field instead of only the active camera's. Each finding is one warning naming the objects it affects, in Built order.
+// PathtraceDiagnostics reports authored effects outside the path tracer's supported material and focus ranges.
 func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 	if s == nil || s.Built == nil {
 		return nil
@@ -22,8 +24,8 @@ func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 		seen                map[string]bool
 	}
 	findings := []*finding{
-		{field: "anisotropy", message: "anisotropy is not traced under -renderer pathtrace, so anisotropic highlights render isotropic", fix: "use the raster renderer for anisotropic materials"},
-		{field: "dof", message: "depth of field is not modeled under -renderer pathtrace, so the render stays sharp at every distance", fix: "use the raster renderer for depth of field, or remove the camera's dof"},
+		{field: "anisotropy", message: "anisotropy requires an opaque PBR surface", fix: "use a lit opaque PBR material"},
+		{field: "dof", message: "the focus plane is on or behind the near clip plane", fix: "move the focus plane beyond the near clip plane"},
 	}
 	const (
 		fAnisotropy = iota
@@ -46,7 +48,7 @@ func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			if p.Material.Anisotropy.Strength != 0 {
+			if m := p.Material; m.Anisotropy.Strength != 0 && (m.Unlit || m.Shader != nil || m.Transmission > 0 || m.Shading == scenemodel.MaterialToon) {
 				add(fAnisotropy, d.Object)
 			}
 		}
@@ -56,7 +58,7 @@ func PathtraceDiagnostics(s *Scene, allCameras bool) []diag.Diagnostic {
 		if c == nil || c.Doc.DOF == nil || c.Doc.DOF.MaxBlur <= 0 {
 			continue
 		}
-		if allCameras || c == active {
+		if dof, ok := c.DepthOfField(c.SceneCamera(1), 1); ok && dof.FocusDistance <= dof.Near && (allCameras || c == active) {
 			add(fDOF, c.Object)
 		}
 	}

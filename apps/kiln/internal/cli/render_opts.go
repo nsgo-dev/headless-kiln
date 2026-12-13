@@ -1229,6 +1229,9 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				DirectOnly: o.bounces == 0,
 				Seed:       o.seed,
 			}
+			if dof, ok := render.CameraDOF(sc.Built, ptCam, 1); ok {
+				ptOpts.DepthOfField = &dof
+			}
 			var ci *lightbake.CameraImage
 			var mask *image.Alpha
 			var err error
