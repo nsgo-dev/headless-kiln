@@ -1,3 +1,3 @@
 ### Added
 
-- Path-traced cameras resolve depth of field and anisotropic highlights (#PR by @houko).
+- Path-traced cameras resolve depth of field and anisotropic highlights (#305 by @houko).
