@@ -613,10 +613,14 @@ func recolourScalp(b *scenemodel.Built, base hairgen.RGB) {
 				r, g, bb, _ := src.At(bd.Min.X+x, bd.Min.Y+y).RGBA()
 				return [3]float64{float64(r) / 65535, float64(g) / 65535, float64(bb) / 65535}
 			}
-			// The scalp's middle at the back, where the face parts paint the hair's colour alone.
-			old := at(bd.Dx()*5/8, bd.Dy()/8)
+			// The scalp's middle at the back, where the face parts paint the hair's colour alone. A skin with a face shadow map holds its colours in the left half of a texture twice as wide (templateFaceShadow).
+			w := bd.Dx()
+			if m.Toon.FaceShadow.Map != nil {
+				w /= 2
+			}
+			old := at(w*5/8, bd.Dy()/8)
 			if !found {
-				skin = at(bd.Dx()/8, bd.Dy()*7/8)
+				skin = at(w/8, bd.Dy()*7/8)
 			}
 			axis := sub3(old, skin)
 			l2 := dot3(axis, axis)
