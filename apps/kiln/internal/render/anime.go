@@ -82,7 +82,12 @@ func animeKind(b *scenemodel.Built, d *scenemodel.Drawable, p *scenemodel.Part) 
 	return render3d.AnimeKindGouacheArch, nil
 }
 
-func (a *animeFrame) shade(x, y, z float32, n, base math3d.Vec3, part *fpPartInfo) color.RGBA {
+type animeSurface struct {
+	tag, metallic, roughness float32
+	emissive                 math3d.Vec3
+}
+
+func (a *animeFrame) shade(x, y, z float32, n, base math3d.Vec3, m animeSurface) color.RGBA {
 	// Reconstruct in the original frame so crops and near-plane clipping preserve the world-space brush pattern.
 	ndc := math3d.Vec3{X: (x+0.5)*a.dx - 1, Y: 1 - (y+0.5)*a.dy, Z: z}
 	world := a.inv.TransformPoint(ndc)
@@ -107,11 +112,10 @@ func (a *animeFrame) shade(x, y, z float32, n, base math3d.Vec3, part *fpPartInf
 	if a.shadow != nil {
 		vis = render3d.EvaluateDirectionalShadow(world, n, a.shadow.uniforms, a.shadow.grid)
 	}
-	m := part.animeMaterial
 	c := render3d.EvaluateAnimeSurface(render3d.AnimeSurfaceInput{
 		WorldPos: world, GeomNormal: n, ViewDir: view, Dist: eye.Len(), BaseColor: base,
-		Metallic: m.Metallic, Roughness: m.Roughness, Emissive: m.Emissive,
-		CustomTag: part.animeTag, ShadowVis: vis, AmbientOcc: 1, LocalLights: local,
+		Metallic: m.metallic, Roughness: m.roughness, Emissive: m.emissive,
+		CustomTag: m.tag, ShadowVis: vis, AmbientOcc: 1, LocalLights: local,
 		WorldUVFilterWidth: footprint, BandFilterWidth: a.dy,
 	}, a.env)
 	// Roll the evaluator's HDR carry into display RGB with one scale to preserve hue.

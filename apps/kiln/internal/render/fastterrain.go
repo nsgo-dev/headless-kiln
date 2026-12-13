@@ -1,0 +1,145 @@
+package render
+
+import (
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/game/pkg/world3d"
+	"github.com/nsgo-dev/nsgo/gpu"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
+)
+
+// Build a fresh selection per pass so preview order cannot change the renderer's LOD hysteresis or cached meshes.
+func previewDrawables(b *scenemodel.Built, eye math3d.Vec3, vp math3d.Mat4) []*scenemodel.Drawable {
+	if len(b.TerrainList) == 0 {
+		return b.Drawables
+	}
+	out := make([]*scenemodel.Drawable, len(b.Drawables), len(b.Drawables)+len(b.TerrainList))
+	copy(out, b.Drawables)
+	for _, t := range b.TerrainList {
+		if t == nil || t.Node == nil || t.Heightmap == nil || !nodeVisible(t.Node) {
+			continue
+		}
+		model := t.Node.WorldMatrix()
+		inv, ok := model.Inverse()
+		if !ok {
+			continue
+		}
+		f := math3d.FrustumFromMat4(vp.Mul(model))
+		var cfg world3d.TerrainLODConfig
+		if t.Doc != nil {
+			cfg = t.Doc.LODConfig()
+		}
+		lod := world3d.NewTerrainLOD(t.Heightmap, cfg)
+		d := &scenemodel.Drawable{Object: t.Object, Node: t.Node}
+		for _, ch := range lod.Update(inv.TransformPoint(eye), &f) {
+			if ch.Mesh == nil || len(ch.Mesh.Indices) == 0 || t.LOD != nil && !t.LOD.IsChunkActive(ch.Coord) {
+				continue
+			}
+			d.Parts = append(d.Parts, scenemodel.Part{Mesh: render3d.MeshFromTerrainMesh(*ch.Mesh), Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}})
+		}
+		if len(d.Parts) > 0 {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+type terrainLayerMaps struct {
+	color, normal, mr, height *texsample.Sampler
+	scale                     math3d.Vec2
+}
+
+type previewTerrain struct {
+	material render3d.TerrainMaterial
+	weights  [2]*texsample.Sampler
+	layers   []terrainLayerMaps
+	inv      math3d.Mat4
+}
+
+func newPreviewTerrain(m render3d.TerrainMaterial, vp math3d.Mat4) *previewTerrain {
+	t := &previewTerrain{material: m}
+	t.inv, _ = vp.Inverse()
+	t.weights[0] = texsample.FromImage(m.SplatMap0, gpu.AddressClampToEdge, gpu.AddressClampToEdge, false)
+	t.weights[1] = texsample.FromImage(m.SplatMap1, gpu.AddressClampToEdge, gpu.AddressClampToEdge, false)
+	for _, l := range m.Layers {
+		s := l.UVScale
+		if s.X == 0 {
+			s.X = 1
+		}
+		if s.Y == 0 {
+			s.Y = 1
+		}
+		t.layers = append(t.layers, terrainLayerMaps{
+			color:  texsample.FromImage(l.AlbedoImage, gpu.AddressRepeat, gpu.AddressRepeat, false),
+			normal: texsample.FromImage(l.NormalImage, gpu.AddressRepeat, gpu.AddressRepeat, false),
+			mr:     texsample.FromImage(l.MetallicRoughnessImage, gpu.AddressRepeat, gpu.AddressRepeat, false),
+			height: texsample.FromImage(l.HeightImage, gpu.AddressRepeat, gpu.AddressRepeat, false), scale: s})
+	}
+	return t
+}
+
+func (l *terrainLayerMaps) sample(x, y float32) render3d.TerrainEvalLayerSample {
+	u, v := float64(x*l.scale.X), float64(y*l.scale.Y)
+	var s render3d.TerrainEvalLayerSample
+	if l.color != nil {
+		c := l.color.Sample(u, v, true)
+		s.HasAlbedo = true
+		s.AlbedoLinear = [3]float32{float32(c[0]), float32(c[1]), float32(c[2])}
+	}
+	if l.normal != nil {
+		c := l.normal.Sample(u, v, false)
+		s.HasNormal = true
+		s.NormalSample = [3]float32{float32(c[0]), float32(c[1]), float32(c[2])}
+	}
+	if l.mr != nil {
+		c := l.mr.Sample(u, v, false)
+		s.HasMetallicRoughness = true
+		s.RoughnessSample = float32(c[1])
+		s.MetallicSample = float32(c[2])
+	}
+	if l.height != nil {
+		s.HasHeight = true
+		s.HeightSample = float32(l.height.Sample(u, v, false)[0])
+	}
+	return s
+}
+
+func (t *previewTerrain) evaluate(uv math3d.Vec2, n, ndc math3d.Vec3) render3d.TerrainEvalResult {
+	in := render3d.TerrainEvalInput{Material: t.material, Normal: n}
+	for i, s := range t.weights {
+		if s != nil {
+			c := s.Sample(float64(uv.X), float64(uv.Y), false)
+			dst := &in.Splat0
+			if i == 1 {
+				dst = &in.Splat1
+			}
+			for j := range c {
+				dst[j] = float32(c[j])
+			}
+		}
+	}
+	var samples [render3d.MaxTerrainLayers]render3d.TerrainEvalLayerSample
+	in.Samples = samples[:len(t.layers)]
+	for i := range t.layers {
+		samples[i] = t.layers[i].sample(uv.X, uv.Y)
+	}
+	if render3d.EvaluateTerrainTriplanarFactor(n, t.material.Triplanar) > 0 {
+		var x, y, z [render3d.MaxTerrainLayers]render3d.TerrainEvalLayerSample
+		in.WorldPos = t.inv.TransformPoint(ndc)
+		scale := t.material.Triplanar.Scale
+		if scale == 0 {
+			scale = render3d.DefaultTerrainTriplanarScale
+		}
+		p := in.WorldPos.Scale(scale)
+		for i := range t.layers {
+			l := &t.layers[i]
+			x[i] = l.sample(p.Z, -p.Y)
+			y[i] = l.sample(p.X, p.Z)
+			z[i] = l.sample(p.X, -p.Y)
+		}
+		in.TriplanarX, in.TriplanarY, in.TriplanarZ = x[:], y[:], z[:]
+	}
+	return render3d.EvaluateTerrainMaterial(in)
+}

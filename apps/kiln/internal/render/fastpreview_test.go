@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/game/pkg/world3d"
 )
 
 // makeTestSphereMesh builds an indexed UV sphere with normals, UVs, and tangents.
@@ -589,5 +590,84 @@ func TestAnimeShadowCasters(t *testing.T) {
 	light.ShadowMask = 2
 	if target, err := newAnimeShadow(b, cam, light, 1); err != nil || target != nil {
 		t.Fatalf("excluded layer: %v", err)
+	}
+}
+
+func TestFastPreviewTerrain(t *testing.T) {
+	h := world3d.NewHeightmap(17, 17, .2, 1)
+	h.Origin = math3d.Vec3{X: -1.6, Z: -1.6}
+	ground := scene3d.NewNode("hill")
+	ground.SetLocalBounds(h.Bounds())
+	grass, path := render3d.DefaultTerrainLayer("grass"), render3d.DefaultTerrainLayer("path")
+	grass.BaseColorFactor = [3]float32{0, 1, 0}
+	path.BaseColorFactor = [3]float32{1, 0, 0}
+	weights := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	weights.SetNRGBA(0, 0, color.NRGBA{R: 255})
+	weights.SetNRGBA(1, 0, color.NRGBA{G: 255})
+	tr := &scenemodel.Terrain{Node: ground, Object: "hill", Heightmap: h, Material: render3d.TerrainMaterial{Layers: []render3d.TerrainLayer{grass, path}, SplatMap0: weights}}
+	tr.LOD = world3d.NewTerrainLOD(h, world3d.TerrainLODConfig{})
+	b := &scenemodel.Built{TerrainList: []*scenemodel.Terrain{tr}, Terrains: map[string]*scenemodel.Terrain{"hill": tr}}
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3{Y: 4}, 3, 1, .1, 20)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Z: -1})
+	opts := FastPreviewOptions{W: 96, H: 96, Shading: ShadingUnlit, Workers: 1}
+	img, _, err := FastPreview(b, cam, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left, right := img.RGBAAt(10, 48), img.RGBAAt(85, 48); left.G < 240 || right.R < 240 || left.R > 10 || right.G > 10 {
+		t.Fatalf("splat weights lost: %v %v", left, right)
+	}
+	for _, mode := range []string{ShadingAnime, ShadingLit, ShadingNormal, ShadingDepth, ShadingSilhouette} {
+		opts.Shading = mode
+		opts.Workers = 1
+		a, _, err := FastPreview(b, cam, opts)
+		if err != nil {
+			t.Fatalf("%s: %v", mode, err)
+		}
+		opts.Workers = 4
+		other, _, err := FastPreview(b, cam, opts)
+		if err != nil || PixelHash(a) != PixelHash(other) {
+			t.Fatalf("%s worker mismatch: %v", mode, err)
+		}
+	}
+	if len(b.Drawables) != 0 {
+		t.Fatal("preview modified scene drawables")
+	}
+	chunks := tr.LOD.Update(cam.Pos, nil)
+	if len(chunks) != 1 {
+		t.Fatalf("got %d chunks, want one", len(chunks))
+	}
+	coord := chunks[0].Coord
+	tr.LOD.SetChunkActive(coord, false)
+	if _, _, err := FastPreview(b, cam, opts); err != ErrEmptyRender {
+		t.Fatalf("inactive chunk: %v", err)
+	}
+	tr.LOD.SetChunkActive(coord, true)
+	ground.SetVisible(false)
+	if _, _, err := FastPreview(b, cam, opts); err != ErrEmptyRender {
+		t.Fatalf("hidden terrain: %v", err)
+	}
+}
+
+func TestFastPreviewTerrainLayerMaps(t *testing.T) {
+	layers := make([]render3d.TerrainLayer, 5)
+	for i := range layers {
+		layers[i] = render3d.DefaultTerrainLayer("rock")
+	}
+	tex := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	tex.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	tex.SetNRGBA(1, 0, color.NRGBA{B: 255, A: 255})
+	layers[4].AlbedoImage = tex
+	weights := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	weights.SetNRGBA(0, 0, color.NRGBA{R: 255})
+	mat := render3d.TerrainMaterial{Layers: layers, SplatMap1: weights, Triplanar: render3d.DefaultTerrainTriplanar()}
+	mat.Triplanar.Scale = 1
+	terrain := newPreviewTerrain(mat, math3d.Mat4Identity())
+	uv := math3d.Vec2{X: .25, Y: .5}
+	pos := math3d.Vec3{Z: .75}
+	flat := terrain.evaluate(uv, math3d.Vec3{Y: 1}, pos)
+	steep := terrain.evaluate(uv, math3d.Vec3{X: 1}, pos)
+	if flat.BaseColor.X < .99 || flat.BaseColor.Z > .01 || steep.BaseColor.X > .01 || steep.BaseColor.Z < .99 {
+		t.Fatalf("fifth layer projections: flat %v, steep %v", flat.BaseColor, steep.BaseColor)
 	}
 }
