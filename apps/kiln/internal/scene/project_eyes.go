@@ -42,11 +42,10 @@ func newProjectEyes(views []ProjectView, cams []*projectCam) (*projectEyes, []di
 	return nil, skip("no front view")
 }
 
-// sample is the eyes' linear colour and coverage at surface point p, with unit shading normal n and unit geometric normal gn, of part group g, for a texel foot metres across, and the front view's weight there as projector.sample weighs it: the eyes cover the texel by that weight's share of the texel's colour, so they land only where the front view painted it.
+// sample is the eyes' linear colour and coverage at surface point p, with unit shading normal n and unit geometric normal gn, of part group g, for a texel foot metres across, and the front view's weight there as projector.sample weighs it, which the eyes' share of the texel follows, so they land only where the front view outweighs any other. Unlike projector.sample it takes a surface however steeply it turns from the front, as long as it faces the front and nothing hides it: a generated model's eye sockets fold, and slivers of them seen almost edge on would otherwise keep the generator's colours, which show from the front as pale lines across the iris and lash line. Their weight is then 0.
 func (pe *projectEyes) sample(pr *projector, p, n, gn [3]float64, g int, foot float64) ([3]float64, float64, float64) {
 	c := pe.cam
-	f := dot3(n, c.toCam)
-	if f <= pr.cosMax || dot3(gn, c.toCam) <= 0 {
+	if dot3(gn, c.toCam) <= 0 {
 		return [3]float64{}, 0, 0
 	}
 	x, y := c.pixel(p, g)
@@ -67,6 +66,9 @@ func (pe *projectEyes) sample(pr *projector, p, n, gn [3]float64, g int, foot fl
 	if !ok || fe <= 0 || pr.bvh.anyHit(add3(p, scale3(gn, pr.eps)), c.toCam, pr.eps, pr.far) {
 		return [3]float64{}, 0, 0
 	}
-	w := math.Pow(f, pr.k) * smoothstep(pr.cosMax, pr.cosFade, f) * fe
+	w := 0.0
+	if f := dot3(n, c.toCam); f > pr.cosMax {
+		w = math.Pow(f, pr.k) * smoothstep(pr.cosMax, pr.cosFade, f) * fe
+	}
 	return [3]float64{srgbToLinear(col[0]), srgbToLinear(col[1]), srgbToLinear(col[2])}, math.Min(cov, 1), w
 }

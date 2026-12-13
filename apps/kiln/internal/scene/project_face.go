@@ -21,13 +21,15 @@ const (
 	projectFaceMinSize            = 256
 )
 
-// The face region a face texture holds on a model not split into parts is two boxes about the eyes and mouth found painted in the atlas, in their sizes. The eyes' runs out past each eye's corner by projectFaceSide of its half width, up over its top by projectFaceBrows of its height to take the brows, and down under its bottom by projectFaceSide of its height to take the lower lashes. The mouth's runs out past its corners by projectFaceSide of its half width, up over it by projectFaceSide of its half width and down under it by projectFaceChin of its half width. Both take only triangles turned towards the front by at least projectFaceFacing, the cosine of their normal with +Z, no further back than projectFaceDepth of the head's height behind the face between the eyes. A triangle belongs when all three corners lie within one box, so the region's edge runs along triangle edges. The cheeks and the jaw's sides stay in the atlas: a generator often joins locks of hair to them, and painting them apart moves the line kiln mesh -toon draws between hair and face, so a lock swinging on its chain tears from the cheek.
+// The face region a face texture holds on a model not split into parts is two boxes about the eyes and mouth found painted in the atlas, in their sizes. The eyes' runs out past each eye's corner by projectFaceSide of its half width, up over its top by projectFaceBrows of its height to take the brows, and down under its bottom by projectFaceSide of its height to take the lower lashes. The mouth's runs out past its corners by projectFaceSide of its half width, up over it by projectFaceSide of its half width and down under it by projectFaceChin of its half width. Both take only triangles turned towards the front by at least projectFaceFacing, the cosine of their normal with +Z, or within an eye's own box by projectFaceEyeFacing, no further back than projectFaceDepth of the head's height behind the face between the eyes. A triangle belongs when all three corners lie within one box, so the region's edge runs along triangle edges. The cheeks and the jaw's sides stay in the atlas: a generator often joins locks of hair to them, and painting them apart moves the line kiln mesh -toon draws between hair and face, so a lock swinging on its chain tears from the cheek.
 const (
 	projectFaceSide   = 0.4
 	projectFaceBrows  = 1.2
 	projectFaceChin   = 1.5
 	projectFaceFacing = 0.2
-	projectFaceDepth  = 0.15
+	// A generated eye socket folds, and its slivers turned almost edge on still show from the front as lines across the iris and lash line, so within an eye they take the face texture, and with -face-eyes its redrawn eye, rather than the atlas's coarser colours.
+	projectFaceEyeFacing = 0.01
+	projectFaceDepth     = 0.15
 )
 
 // projectFaceRegion gives the face region of parts, a painted character standing along +Y and facing +Z and not split into parts, materials of their own, so a face texture can sample them apart from the atlas: a part with triangles on both sides splits in two, its face triangles taking a copy of its material, and a part wholly within takes a new material ID, as its material will sample other textures from then on. It returns the face parts' material IDs, or nil with a diagnostic when no painted face is found. It refuses skinned and morphed parts, whose skins and morph targets the face texture's unwrap would have to follow.
@@ -43,6 +45,10 @@ func projectFaceRegion(b *scenemodel.Built, parts []projectPart) (map[uint32]boo
 	for _, e := range pf.eyes {
 		eyes.x0, eyes.x1 = min(eyes.x0, e.cx-(1+projectFaceSide)*e.hw), max(eyes.x1, e.cx+(1+projectFaceSide)*e.hw)
 		eyes.y0, eyes.y1 = min(eyes.y0, e.cy-e.hh-projectFaceSide*2*e.hh), max(eyes.y1, e.cy+e.hh+projectFaceBrows*2*e.hh)
+	}
+	var eyeBoxes [2]box
+	for k, e := range pf.eyes {
+		eyeBoxes[k] = box{e.cx - e.hw, e.cx + e.hw, e.cy - e.hh, e.cy + e.hh}
 	}
 	m := pf.mouth
 	mouth := box{m.cx - (1+projectFaceSide)*m.hw, m.cx + (1+projectFaceSide)*m.hw, m.cy - projectFaceChin*m.hw, m.cy + projectFaceSide*m.hw}
@@ -92,7 +98,11 @@ func projectFaceRegion(b *scenemodel.Built, parts []projectPart) (map[uint32]boo
 			if dot3(gn, add3(add3(pp.nrm[c[0]], pp.nrm[c[1]]), pp.nrm[c[2]])) < 0 {
 				gn = scale3(gn, -1)
 			}
-			if unit3(gn)[2] >= projectFaceFacing {
+			facing := projectFaceFacing
+			if within(eyeBoxes[0], a, bb, cc) || within(eyeBoxes[1], a, bb, cc) {
+				facing = projectFaceEyeFacing
+			}
+			if unit3(gn)[2] >= facing {
 				tri[t], hit = 1, true
 			}
 		}
@@ -343,8 +353,13 @@ func bakeProjectFace(ctx context.Context, parts []projectPart, faceMats map[uint
 			}
 			alpha[3*o] = float32(was[3])
 			if eyes != nil {
-				if c, a, wf := eyes.sample(pr, p, unit3(nn), unit3(gn), group(i), mpp/res.texelsPerPixel); a > 0 && wf > 0 {
-					art[4*o], art[4*o+1], art[4*o+2], art[4*o+3] = float32(c[0]), float32(c[1]), float32(c[2]), float32(a*min(wf/(w+f), 1))
+				// The eyes take the front view's share of the views' weight, not of the fill's too: the generator's eye sits elsewhere, so wherever the front view sees the eye, even too steeply to weigh, the redrawn eye replaces what the generator painted there.
+				if c, a, wf := eyes.sample(pr, p, unit3(nn), unit3(gn), group(i), mpp/res.texelsPerPixel); a > 0 {
+					share := 1.0
+					if w > 0 {
+						share = min(wf/w, 1)
+					}
+					art[4*o], art[4*o+1], art[4*o+2], art[4*o+3] = float32(c[0]), float32(c[1]), float32(c[2]), float32(a*share)
 				}
 			}
 		}
