@@ -455,8 +455,8 @@ func defineCheck(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		bOpts = bOpts.Merge(limits)
-		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-print, -anim-contacts, or model -budget).
-		if !animContacts && ps == nil && (!bOpts.Active() || !isModelFile(path)) {
+		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-asset-root, -print, -anim-contacts, or model -budget).
+		if (c.assetRoot == "" || isModelFile(path)) && !animContacts && ps == nil && (!bOpts.Active() || !isModelFile(path)) {
 			if isModelFile(path) {
 				if err := rejectSceneFlags(fs, path); err != nil {
 					return err

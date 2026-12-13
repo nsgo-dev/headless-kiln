@@ -353,8 +353,11 @@ const (
 	maxSS   = 3    // largest -ss factor
 )
 
-// common holds the flags render, frames, inspect and check share; addCommon defines them.
+const assetRootUsage = "resolve 3D scene assets from project `directory` (defaults to the scene directory)"
+
+// common holds the flags shared by render, frames, views, inspect and check.
 type common struct {
+	assetRoot        string
 	size             size
 	ss               int
 	msaa             int
@@ -386,6 +389,7 @@ type common struct {
 // addCommon adds the shared flags to fs. With renders it adds -ss, -msaa, -fxaa and -fog-shadow-samples and describes -size as the output size; without it (check, which never renders) -size is only the viewport the framing checks measure against. With pose it also adds -t and -frame, which pick the pose time for render and inspect. None of them is named h, so -h always shows help.
 func addCommon(fs *flag.FlagSet, pose, renders bool) *common {
 	c := &common{size: size{W: 960, H: 540}, ss: 1, fxaa: "auto", fogShadowSamples: 4, pose: pose, renders: renders}
+	fs.StringVar(&c.assetRoot, "asset-root", "", assetRootUsage)
 	if renders {
 		fs.Var(&c.size, "size", "output size `WxH`. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute")
 		fs.IntVar(&c.ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu", maxSS))

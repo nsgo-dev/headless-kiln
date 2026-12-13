@@ -28,6 +28,8 @@ A model built to match drawings has its own step before any of these: `kiln comp
 
 ## Scene files
 
+By default, 3D scene assets resolve from the directory containing the scene. For a scene under `game/scenes/` that names `assets/tree.glb` under `game/`, use `kiln render game/scenes/town.scene.yaml -asset-root game`. The project directory must contain the scene. The same flag works with `check`, `inspect`, `frames`, `views` and `turntable`. Automatic lightmap sidecars stay beside the scene.
+
 A scene is NSGo Game's scene format, version 4, unchanged: `kiln schema` prints its JSON Schema. A scene that passes `kiln check` also loads in NSGo Game.
 
 <!-- kiln: pedal.scene.yaml -->

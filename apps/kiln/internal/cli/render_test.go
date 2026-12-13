@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bytes"
 	"math"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -182,6 +184,56 @@ func TestSceneBase(t *testing.T) {
 	} {
 		if got := sceneBase(in); got != want {
 			t.Errorf("sceneBase(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAssetRoot(t *testing.T) {
+	root := t.TempDir()
+	nested := filepath.Join(root, "scenes", "town.scene.yaml")
+	if err := os.MkdirAll(filepath.Dir(nested), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(filepath.Join(root, "materials"), os.DirFS("testdata/materials")); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(spinScene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(nested, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := runCapture(t, "check", nested); code == ExitOK {
+		t.Fatal("default lookup escaped the scene directory")
+	}
+	for _, cmd := range []string{"inspect", "check"} {
+		if code, stdout, stderr := runCapture(t, cmd, nested, "-asset-root", root); code != ExitOK {
+			t.Fatalf("%s: %d %s %s", cmd, code, stdout, stderr)
+		}
+	}
+	var original []byte
+	for i, path := range []string{spinScene, nested} {
+		out := filepath.Join(root, filepath.Base(path)+".png")
+		args := []string{"render", path, "-fast", "-size", tinySize, "-o", out}
+		if i == 1 {
+			args = append(args, "-asset-root", root)
+		}
+		if code, _, stderr := runCapture(t, args...); code != ExitOK {
+			t.Fatalf("render: %d %s", code, stderr)
+		}
+		png, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 && !bytes.Equal(original, png) {
+			t.Fatal("nested scene materials differ")
+		}
+		original = png
+	}
+	for _, bad := range []string{nested, filepath.Join(root, "missing"), filepath.Join(root, "materials")} {
+		if code, _, stderr := runCapture(t, "inspect", nested, "-asset-root", bad); code != ExitUsage || !strings.Contains(stderr, "-asset-root") {
+			t.Fatalf("invalid root: %d %s", code, stderr)
 		}
 	}
 }

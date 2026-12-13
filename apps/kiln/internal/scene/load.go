@@ -76,6 +76,8 @@ type Scene struct {
 
 // LoadOptions configures Load.
 type LoadOptions struct {
+	// AssetRoot and ProjectPath identify an explicit project directory and its slash-separated scene path for sidecar discovery.
+	AssetRoot, ProjectPath string
 	// Camera, when set, names the camera to look through: a camera object of the scene, or a camera on a glTF node of a model by the ID NSGo Game gives it ("<object>/<name>" or "<object>/#<index>", see CameraIDs). It becomes the only current camera.
 	Camera string
 	// FS, when non-nil, replaces os.DirFS(filepath.Dir(path)) as the asset filesystem for resolving materials, models, lightmaps and instanced scenes.
@@ -105,6 +107,9 @@ func Load(path string, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
 // LoadBytes parses, lints and builds an in-memory scene YAML document whose logical file path is path.
 func LoadBytes(path string, data []byte, o LoadOptions) (*Scene, []diag.Diagnostic, error) {
 	dir := filepath.Dir(path)
+	if o.AssetRoot != "" {
+		dir = o.AssetRoot
+	}
 	fsys := o.FS
 	if fsys == nil {
 		fsys = os.DirFS(dir)
@@ -158,6 +163,9 @@ func (s *Scene) load(o LoadOptions) ([]diag.Diagnostic, error) {
 
 	world := scene3d.NewScene()
 	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path)}
+	if o.ProjectPath != "" {
+		buildOpts.ScenePath = o.ProjectPath
+	}
 	if o.SkipAutoLightmaps {
 		buildOpts.ScenePath = ""
 	}
@@ -481,7 +489,7 @@ func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f buildFailure, err error) 
 		d.Fix = "correct the CSG shape's parameters"
 	case errors.Is(err, fs.ErrNotExist):
 		d.Code = diag.CodeMissingAsset
-		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the scene's directory %q", filepath.ToSlash(s.Dir))
+		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the asset directory %q", filepath.ToSlash(s.Dir))
 		if f.asset != "" {
 			what := strings.ReplaceAll(f.field, ".", " ")
 			d.Message = fmt.Sprintf("%s file %q does not exist", what, f.asset)
