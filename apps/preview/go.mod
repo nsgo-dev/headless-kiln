@@ -3,7 +3,7 @@ module github.com/nsgo-dev/kiln-app/apps/preview
 go 1.27.5
 
 require (
-	github.com/nsgo-dev/game v0.5.5-0.20261213085259-ad481d574042
+	github.com/nsgo-dev/game v0.5.5-0.20261213091312-2554f5ed699c
 	github.com/nsgo-dev/kiln-app/apps/kiln v0.0.0
 	github.com/nsgo-dev/nsgo v0.6.0
 )
