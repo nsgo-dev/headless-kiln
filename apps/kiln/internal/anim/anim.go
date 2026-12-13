@@ -178,7 +178,7 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 	if sc == nil || sc.Built == nil {
 		return nil, l.sorted(), nil
 	}
-	l.check()
+	states := l.check()
 	if diag.HasErrors(l.ds) {
 		return nil, l.sorted(), nil
 	}
@@ -214,6 +214,8 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 			cutsceneRel = filepath.ToSlash(r)
 		}
 	}
+	// Keep generated tracks private to playback so diagnostics and exports retain the authored track indices.
+	c.Tracks = slices.Concat(c.Tracks, states)
 	p, err := cutscene.NewTimelinePlayer(c, cutscene.TimelineTarget{
 		Scene3D:      target,
 		FS:           playerFS,
@@ -224,7 +226,7 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 			}
 			return nil, fmt.Errorf("animation %q was not loaded", p)
 		},
-		// A scene file attaches no state machine, so the player would refuse every state clip; actorState already warns about each, and the rest of the clip plays.
+		// Model states play through the extra animation tracks. Unresolved states were diagnosed during loading.
 		OnActorState: func(string, string) {},
 	})
 	if err != nil {
@@ -498,17 +500,29 @@ func (l *loader) moves(id, kind string) {
 }
 
 // check checks every track against the scene.
-func (l *loader) check() {
+func (l *loader) check() []cutscene.Track {
+	var states []cutscene.Track
+	explicit := map[string]bool{}
+	for _, tr := range l.c.Tracks {
+		if tr.Kind == cutscene.TrackAnimation {
+			explicit[tr.Target] = true
+		}
+	}
 	for ti := range l.c.Tracks {
 		tr := &l.c.Tracks[ti]
 		tp := loaderr.Path("tracks", ti)
+		var playback []cutscene.Clip
 		for ci, cl := range tr.Clips {
 			if cl.Action.Is2DOnly() {
 				l.errorf(diag.CodeAnimRejected, loaderr.Join(tp, "clips", ci, "action"), tr.Target, "use the 3D actions: shot, move, orbit, dolly or useCamera on camera tracks, move3d on actor tracks",
 					"action %q is a 2D action; kiln plays cutscenes on 3D scenes", cl.Action)
 			}
-			if tr.Kind == cutscene.TrackActor {
-				l.actorState(tp, ci, tr.Target, cl)
+			if tr.Kind == cutscene.TrackActor && cl.State != "" {
+				if !explicit[tr.Target] && cl.Crossfade == 0 && l.hasModelClip(tr.Target, cl.State) {
+					playback = append(playback, cutscene.Clip{Start: cl.Start, Duration: cl.Duration, GLTFClip: cl.State})
+				} else {
+					l.actorState(tp, ci, tr.Target, cl)
+				}
 			}
 			if (tr.Kind == cutscene.TrackSound || tr.Kind == cutscene.TrackMusic) && cl.Source != "" {
 				l.audio(cl.Source, loaderr.Join(tp, "clips", ci, "source"))
@@ -580,10 +594,29 @@ func (l *loader) check() {
 		case cutscene.TrackIK:
 			l.ikTrack(ti, tr)
 		}
+		if len(playback) > 0 {
+			states = append(states, cutscene.Track{Kind: cutscene.TrackAnimation, Target: tr.Target, Clips: playback})
+			l.moves(tr.Target, ByAnimation)
+		}
 	}
+	return states
 }
 
-// actorState reports the state an actor clip asks of an anim3d state machine or animation graph: a game attaches those in code, never in a scene file, so NSGo Game's player has none to drive and the clip changes nothing.
+// A state name is a safe clip selector only when it identifies one embedded animation.
+func (l *loader) hasModelClip(target, name string) bool {
+	m := l.sc.Built.Models[target]
+	if m == nil || m.Doc == nil {
+		return false
+	}
+	matches := 0
+	for _, a := range m.Doc.Animations {
+		if a.Name == name {
+			matches++
+		}
+	}
+	return matches == 1
+}
+
 func (l *loader) actorState(tp string, ci int, target string, cl cutscene.Clip) {
 	cp := loaderr.Join(tp, "clips", ci)
 	switch {

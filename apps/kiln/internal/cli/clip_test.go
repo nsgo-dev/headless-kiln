@@ -1044,3 +1044,73 @@ tracks:
 		}
 	}
 }
+
+func TestActorModelState(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120", "-flat-feet")
+	_, ref, walk := playClip(t, dir, "walk", time.Second)
+	for _, move := range []bool{false, true} {
+		action := "state"
+		if move {
+			action = "move3d, toPos: [2, 0, 0], toYaw: 0"
+		}
+		file := filepath.Join(dir, "actor.cutscene.yaml")
+		writeTestFile(t, file, fmt.Sprintf(`version: 2
+kind: timeline
+scene: skinned.scene.yaml
+length: 1s
+tracks:
+  - kind: actor
+    target: hero
+    clips:
+      - {start: 0s, duration: 1s, action: %s, state: walk}
+`, action))
+		sc, ds, err := scene.Load(filepath.Join(dir, "skinned.scene.yaml"), scene.LoadOptions{})
+		if err != nil || diag.HasErrors(ds) {
+			t.Fatalf("scene: %v %v", err, ds)
+		}
+		player, ds, err := anim.Load(file, sc, anim.Options{FPS: 30})
+		if err != nil || player == nil || len(ds) != 0 {
+			t.Fatalf("actor: %v %v", err, ds)
+		}
+		if len(player.Cutscene.Tracks) != 1 {
+			t.Fatal("modified authored tracks")
+		}
+		for _, ms := range []int{750, 250, 750} {
+			at := time.Duration(ms) * time.Millisecond
+			walk.Pose(at)
+			player.Pose(at)
+			got := heroJoints(sc)
+			if len(got) == 0 {
+				t.Fatal("no joints")
+			}
+			for name, want := range heroJoints(ref) {
+				if move {
+					want.X += float32(ms) * 0.002
+				}
+				if got[name].Sub(want).Len() > 1e-4 {
+					t.Fatalf("%s at %v: %s = %v, want %v", action, at, name, got[name], want)
+				}
+			}
+		}
+	}
+}
+
+func TestActorStateKeepsExplicitAnimation(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120")
+	file, sc, _ := playClip(t, dir, "walk", time.Second)
+	body, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, file, string(body)+`  - kind: actor
+    target: hero
+    clips:
+      - {start: 0s, duration: 1s, action: state, state: walk}
+`)
+	player, ds, err := anim.Load(file, sc, anim.Options{})
+	if err != nil || player == nil || diag.HasErrors(ds) || !hasCode(ds, diag.CodeAnimUnsupported) {
+		t.Fatalf("expected only the explicit animation to play: %v %v", err, ds)
+	}
+}
