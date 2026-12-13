@@ -191,6 +191,9 @@ func loadBytes(file string, data []byte, fsys fs.FS, sc *scene.Scene, o Options)
 		clip.Anims = append(clip.Anims, l.anims[p])
 	}
 	target := &cutscene.Scene3DTarget{Built: sc.Built, Doc: sc.Doc, Aspect: o.Aspect}
+	if l.physics != nil {
+		target.Physics, target.PhysicsBodies = l.physics.World, l.physics.Bodies
+	}
 	if _, ok := sc.Built.ActiveCamera(o.Aspect); ok {
 		// blendOut blends into the camera kiln renders through without a cutscene camera: the scene's current one, as the cutscene poses it.
 		target.GameplayCamera = func() scene3d.Camera {
@@ -342,16 +345,17 @@ func trackLabel(tr cutscene.Track, i int) string {
 
 // loader collects what Load finds.
 type loader struct {
-	file  string
-	data  []byte
-	fsys  fs.FS
-	c     *cutscene.Cutscene
-	sc    *scene.Scene
-	root  string
-	anims map[string]*AnimFile // nil for a file that failed
-	order []string             // anims keys in the order the cutscene names them
-	by    map[string][]string
-	ds    []diag.Diagnostic
+	file    string
+	data    []byte
+	fsys    fs.FS
+	c       *cutscene.Cutscene
+	sc      *scene.Scene
+	physics *scenemodel.Physics
+	root    string
+	anims   map[string]*AnimFile // nil for a file that failed
+	order   []string             // anims keys in the order the cutscene names them
+	by      map[string][]string
+	ds      []diag.Diagnostic
 	// modelNodes holds the node-path ids of glTF model nodes resolved so far, in the order the cutscene first names them.
 	modelNodes []string
 }
@@ -576,9 +580,24 @@ func (l *loader) check() []cutscene.Track {
 				}
 			}
 		case cutscene.TrackSimulation:
-			// NSGo Game's player replays a physics3d world the game supplies; a scene file cannot declare dynamic bodies, so kiln has none to give it.
-			l.errorf(diag.CodeAnimUnsupported, tp, "", "remove the simulation track, or key the falling objects with an animation track; a scene file cannot declare dynamic rigid bodies",
-				"simulation track %q replays a physics world the game supplies; kiln has none, so nothing would move", trackLabel(*tr, ti))
+			if l.physics == nil {
+				world, err := scenemodel.BuildPhysics(l.sc.Built, nil, nil)
+				if err != nil {
+					l.errorf(diag.CodeAnimRejected, tp, "", "check the scene's body3d and collider3d components", "cannot build simulation: %v", err)
+					continue
+				}
+				l.physics = world
+				dynamic := false
+				for id, body := range world.Bodies {
+					if !body.Static && !body.Kinematic && body.InvMass > 0 {
+						l.moves(id, BySimulation)
+						dynamic = true
+					}
+				}
+				if !dynamic {
+					l.errorf(diag.CodeAnimUnsupported, tp, "", "add dynamic rigid bodies with body3d and collider3d to the scene", "simulation track %q has no dynamic rigid bodies", trackLabel(*tr, ti))
+				}
+			}
 		case cutscene.TrackAnimation:
 			l.animationTrack(ti, tr)
 		case cutscene.TrackControl:
