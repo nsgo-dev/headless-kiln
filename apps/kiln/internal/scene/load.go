@@ -489,7 +489,10 @@ func (s *Scene) buildDiag(doc *sceneformat.SceneDoc, f buildFailure, err error) 
 		d.Fix = "correct the CSG shape's parameters"
 	case errors.Is(err, fs.ErrNotExist):
 		d.Code = diag.CodeMissingAsset
-		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the asset directory %q", filepath.ToSlash(s.Dir))
+		d.Fix = fmt.Sprintf("create the file, or correct the path: it is relative to the scene's directory %q", filepath.ToSlash(s.Dir))
+		if s.Dir != filepath.Dir(s.Path) {
+			d.Fix = fmt.Sprintf("create the file, or correct the path relative to -asset-root %q", filepath.ToSlash(s.Dir))
+		}
 		if f.asset != "" {
 			what := strings.ReplaceAll(f.field, ".", " ")
 			d.Message = fmt.Sprintf("%s file %q does not exist", what, f.asset)
