@@ -157,3 +157,29 @@ layers:
 		t.Errorf("frames exr manifest = %+v", man)
 	}
 }
+
+// FFmpeg's ZIP16 encoder wrote the FLOAT RGB fixture with one full chunk and a final single row.
+func TestScopesCompressedEXR(t *testing.T) {
+	path := filepath.Join("testdata", "scopes-zip.exr")
+	code, stdout, stderr := runCapture(t, "scopes", path, "-json")
+	if code != ExitOK {
+		t.Fatalf("scopes exit %d: %s", code, stderr)
+	}
+	var got scopesResult
+	decodeOne(t, stdout, &got)
+	const want = 0.2126*2 + 0.7152*0.5 + 0.0722*0.5
+	if !got.Linear || got.Width != 16 || got.Height != 17 || got.MeanLuma != want || got.MaxRadiance != 2 || got.ClippedHighPct != 100 {
+		t.Fatalf("expected 16x17 linear RGB (2, 0.5, 0.5), got %+v", got.ScopesReport)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	truncated := filepath.Join(t.TempDir(), "truncated.exr")
+	if err := os.WriteFile(truncated, data[:len(data)-1], 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := runCapture(t, "scopes", truncated, "-json"); code == ExitOK {
+		t.Fatal("scopes accepted a truncated final chunk")
+	}
+}
