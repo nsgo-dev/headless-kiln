@@ -33,8 +33,10 @@ var renderCommand = &command{
 
 // renderResult is the JSON document kiln render -json writes.
 type renderResult struct {
-	AdaptiveError float64 `json:"adaptiveError,omitempty"`
-	SamplesTraced uint64  `json:"samplesTraced,omitempty"`
+	AdaptiveError   float64 `json:"adaptiveError,omitempty"`
+	GPUReadbacks    int     `json:"gpuReadbacks,omitempty"`
+	GPULightSamples uint64  `json:"gpuLightSamples,omitempty"`
+	SamplesTraced   uint64  `json:"samplesTraced,omitempty"`
 
 	result
 	Scene string `json:"scene"`
@@ -102,7 +104,9 @@ type renderResult struct {
 
 // cameraRenderResult records one camera's output when -all-cameras is set.
 type cameraRenderResult struct {
-	SamplesTraced uint64 `json:"samplesTraced,omitempty"`
+	GPUReadbacks    int    `json:"gpuReadbacks,omitempty"`
+	GPULightSamples uint64 `json:"gpuLightSamples,omitempty"`
+	SamplesTraced   uint64 `json:"samplesTraced,omitempty"`
 
 	Camera      string            `json:"camera"`
 	File        string            `json:"file"`
@@ -382,7 +386,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 
 				camOut := filepath.Join(out, sanitizeFilePart(camName)+render.FormatExt(o.format))
 				doc.SamplesTraced += sf.stats.SamplesTraced
-				cr := cameraRenderResult{SamplesTraced: sf.stats.SamplesTraced, Camera: camName, File: camOut, MS: sf.stats.Elapsed.Milliseconds()}
+				doc.GPUReadbacks += sf.stats.GPUReadbacks
+				doc.GPULightSamples += sf.stats.GPULightSamples
+				cr := cameraRenderResult{GPUReadbacks: sf.stats.GPUReadbacks, GPULightSamples: sf.stats.GPULightSamples, SamplesTraced: sf.stats.SamplesTraced, Camera: camName, File: camOut, MS: sf.stats.Elapsed.Milliseconds()}
 				if len(o.passes) > 0 {
 					cr.Passes = make(map[string]string, len(o.passes))
 				}
@@ -465,6 +471,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			sf.noCam = !ok
 		}
 		doc.SamplesTraced = sf.stats.SamplesTraced
+		doc.GPUReadbacks, doc.GPULightSamples = sf.stats.GPUReadbacks, sf.stats.GPULightSamples
 		doc.CameraTrack = sf.track
 		if len(sf.extra) > 0 {
 			doc.Diagnostics = append(doc.Diagnostics, sf.extra...)

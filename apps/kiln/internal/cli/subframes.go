@@ -196,6 +196,8 @@ func (a *sampleAccumulator) add(img image.Image, lin *render.LinearImage, prev *
 		a.empty++
 	}
 	st.SamplesTraced += a.last.SamplesTraced
+	st.GPUReadbacks += a.last.GPUReadbacks
+	st.GPULightSamples += a.last.GPULightSamples
 	a.last = st
 	if a.lin != nil {
 		a.lin.Add(lin, prev)

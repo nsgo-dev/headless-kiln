@@ -192,6 +192,9 @@ func (o Options) normalized() (Options, error) {
 
 // Stats describes one rendered frame.
 type Stats struct {
+	// GPUReadbacks and GPULightSamples count path query batches and individual light samples evaluated by hardware.
+	GPUReadbacks    int
+	GPULightSamples uint64
 	// SamplesTraced counts primary samples across adaptive passes.
 	SamplesTraced uint64
 	// Width and Height are the output size; SS and MSAA are the supersampling factor and multisample count it was rendered with; FXAA reports whether the FXAA pass ran.

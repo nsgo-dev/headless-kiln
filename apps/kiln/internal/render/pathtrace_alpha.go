@@ -43,6 +43,8 @@ func TraceTransparent(b *scenemodel.Built, cam *scene3d.Camera, opts lightbake.C
 	if err != nil {
 		return nil, nil, err
 	}
+	black.HardwareReadbacks += white.HardwareReadbacks
+	black.HardwareLightSamples += white.HardwareLightSamples
 	alpha := image.NewAlpha(image.Rect(0, 0, black.Width, black.Height))
 	for i, c := range black.Pix {
 		diff := white.Pix[i].Sub(c)

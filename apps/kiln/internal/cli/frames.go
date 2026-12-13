@@ -291,7 +291,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			baseName := media.FrameName(n)
 			name := strings.TrimSuffix(baseName, ".png") + ext
-			mf := media.ManifestFrame{SamplesTraced: sf.stats.SamplesTraced, Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
+			mf := media.ManifestFrame{GPUReadbacks: sf.stats.GPUReadbacks, GPULightSamples: sf.stats.GPULightSamples, SamplesTraced: sf.stats.SamplesTraced, Frame: n, T: t.Seconds(), CameraTrack: sf.track, MS: sf.stats.Elapsed.Milliseconds()}
 			if exrPasses {
 				var auxImgs map[string]*image.RGBA
 				if len(auxList) > 0 {

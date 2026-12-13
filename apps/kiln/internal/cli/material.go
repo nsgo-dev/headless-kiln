@@ -26,8 +26,10 @@ var materialCommand = &command{
 }
 
 type materialResult struct {
-	AdaptiveError float64 `json:"adaptiveError,omitempty"`
-	SamplesTraced uint64  `json:"samplesTraced,omitempty"`
+	AdaptiveError   float64 `json:"adaptiveError,omitempty"`
+	GPUReadbacks    int     `json:"gpuReadbacks,omitempty"`
+	GPULightSamples uint64  `json:"gpuLightSamples,omitempty"`
+	SamplesTraced   uint64  `json:"samplesTraced,omitempty"`
 
 	result
 	Material string `json:"material"`
@@ -83,7 +85,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
 	fs.StringVar(&tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor")
-	fs.StringVar(&renderer, "renderer", rendererRaster, "renderer `backend`: raster or pathtrace (offline path tracer with CPU shading and optional GPU traversal. Explicit -device gpu also traces shadows on the GPU)")
+	fs.StringVar(&renderer, "renderer", rendererRaster, "renderer `backend`: raster or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
 	fs.Float64Var(&adaptive, "adaptive", 0, adaptiveHelp)
 	fs.IntVar(&spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
@@ -314,6 +316,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			ci, perr := lightbake.RenderCamera(sc.Built, cam, lightbake.CameraRenderOptions{
 				Hardware:        hw,
 				HardwareShadows: device == render.DeviceGPU,
+				HardwareShading: device == render.DeviceGPU,
 				Width:           sz.W,
 				Height:          sz.H,
 				Samples:         spp,
@@ -327,6 +330,7 @@ func defineMaterial(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.AdaptiveError = adaptive
 			doc.SamplesTraced = sampleTotal(ci.SamplePlan)
+			doc.GPUReadbacks, doc.GPULightSamples = ci.HardwareReadbacks, ci.HardwareLightSamples
 			if denoise {
 				ci = render.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
 			}
