@@ -33,6 +33,7 @@ const (
 	FormatEXR = "exr"
 	// Shading modes matching scenemodel.Shading plus clay override.
 	ShadingLit    = "lit"
+	ShadingAnime  = "anime"
 	ShadingClay   = "clay"
 	ShadingUnlit  = "unlit"
 	ShadingDepth  = "depth"
@@ -43,7 +44,7 @@ const (
 // ParseShading converts a -shading flag value into a scenemodel.Shading.
 func ParseShading(s string) (scenemodel.Shading, error) {
 	switch s {
-	case "", ShadingLit, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
+	case "", ShadingLit, ShadingAnime, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
 		return scenemodel.ShadingLit, nil
 	case ShadingUnlit:
 		return scenemodel.ShadingUnlit, nil
@@ -54,7 +55,7 @@ func ParseShading(s string) (scenemodel.Shading, error) {
 	case ShadingID:
 		return scenemodel.ShadingObjectID, nil
 	default:
-		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights", s)
+		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights", s)
 	}
 }
 
@@ -156,6 +157,9 @@ func (o Options) normalized() (Options, error) {
 	if o.Shading == "" {
 		o.Shading = ShadingLit
 	}
+	if o.Shading == ShadingAnime && (o.Format != FormatPNG || o.ToneMap != "" || o.Gamma != 0) {
+		return o, errors.New("render: anime shading requires PNG output with its built-in display transform")
+	}
 	if _, err := ParseShading(o.Shading); err != nil {
 		return o, err
 	}
@@ -252,6 +256,10 @@ func NewSession(b *scenemodel.Built, o Options) (*Session, error) {
 		}
 	}
 	s.restoreColor = ApplyColorManagementOverride(b, o)
+	if o.Shading == ShadingAnime {
+		s.opts.MSAA = 1
+		return s, nil
+	}
 	if o.Shading == ShadingClay {
 		s.restoreClay = ApplyClayOverride(b)
 	}
@@ -525,6 +533,20 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 	}
 	if cam == nil {
 		return nil, Stats{}, errors.New("render: nil camera")
+	}
+	if s.opts.Shading == ShadingAnime {
+		start := time.Now()
+		ss := s.opts.SS
+		region := s.opts.Region
+		region.Min = region.Min.Mul(ss)
+		region.Max = region.Max.Mul(ss)
+		img, st, err := FastPreview(s.built, cam, FastPreviewOptions{W: s.opts.W * ss, H: s.opts.H * ss, Region: region, Shading: ShadingAnime, Transparent: s.opts.Transparent})
+		if img != nil {
+			img = downsample(img, ss)
+		}
+		st.Width, st.Height, st.SS = s.outW(), s.outH(), ss
+		st.Device, st.Backend, st.Elapsed = s.info.Device, s.info.Backend, time.Since(start)
+		return img, st, err
 	}
 	switch s.opts.Shading {
 	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:

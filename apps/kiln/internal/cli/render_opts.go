@@ -121,9 +121,9 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
 	fs.StringVar(&o.bgImagePath, "bg-image", "", "composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate `file`; excludes -transparent and -bg-color")
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
-	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
+	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
-	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, clay, matcap, normal, silhouette, unlit and depth shading)")
+	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
 	fs.Float64Var(&o.adaptive, "adaptive", 0, adaptiveHelp)
 	fs.IntVar(&o.spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
@@ -177,12 +177,15 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		return usagef("-transparent cannot be used with -format hdr (Radiance HDR has no alpha channel; use png, png16 or exr)")
 	}
 	o.shading = strings.ToLower(strings.TrimSpace(o.shading))
+	if o.shading == render.ShadingAnime && o.format != render.FormatPNG {
+		return usagef("-shading anime requires -format png")
+	}
 	if o.fast {
 		if err := render.ValidateFastShading(o.shading); err != nil {
-			return usagef("-shading with -fast must be lit, clay, matcap, normal, silhouette, unlit or depth, got %q", o.shading)
+			return usagef("-shading with -fast must be lit, anime, clay, matcap, normal, silhouette, unlit or depth, got %q", o.shading)
 		}
 	} else if _, err := render.ParseShading(o.shading); err != nil {
-		return usagef("-shading must be lit, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", o.shading)
+		return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", o.shading)
 	}
 	o.matcap = strings.ToLower(strings.TrimSpace(o.matcap))
 	if o.matcap != "" {
@@ -399,6 +402,9 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		return usagef("-exposure must be a finite EV value, got %v", o.exposureEV)
 	}
 	o.tonemap = strings.ToLower(strings.TrimSpace(o.tonemap))
+	if o.shading == render.ShadingAnime && (o.tonemap != "" || set["gamma"]) {
+		return usagef("-shading anime uses its own display transform and cannot be combined with -tonemap or -gamma")
+	}
 	if o.tonemap != "" {
 		if _, _, err := render.ParseToneMap(o.tonemap); err != nil {
 			return usagef("-%v", err)
@@ -1217,6 +1223,10 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 	isLinear := render.IsLinearFormat(o.format)
 	renderOne := func(cam *scene3d.Camera) (image.Image, *render.LinearImage, *image.RGBA, render.Stats, error) {
 		if o.fast {
+			if o.shading == render.ShadingAnime && o.exposureSet {
+				restore := render.ApplyColorManagementOverride(sc.Built, o.sessionOptions(c))
+				defer restore()
+			}
 			img, st, err := render.FastPreview(sc.Built, cam, render.FastPreviewOptions{
 				W:           c.size.W,
 				H:           c.size.H,
