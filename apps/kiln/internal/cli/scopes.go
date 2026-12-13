@@ -53,14 +53,12 @@ func defineScopes(a *app, fs *flag.FlagSet) func(args []string) error {
 			lHist, rHist, gHist, bHist [256]int
 		)
 		switch ext {
-		case ".exr":
-			lin, derr := media.DecodeEXR(f)
-			if derr != nil {
-				return fmt.Errorf("decode %s: %w", imgPath, derr)
+		case ".exr", ".hdr", ".pic":
+			decode := render3d.DecodeHDR
+			if ext == ".exr" {
+				decode = render3d.DecodeEXR
 			}
-			rep, lHist, rHist, gHist, bHist = media.AnalyzeLinearScopes(lin)
-		case ".hdr", ".pic":
-			hdrImg, derr := render3d.DecodeHDR(f)
+			hdrImg, derr := decode(f)
 			if derr != nil {
 				return fmt.Errorf("decode %s: %w", imgPath, derr)
 			}
