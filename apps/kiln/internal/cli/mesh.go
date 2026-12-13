@@ -192,6 +192,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		toonFlat      float64
 		toonFlatKeep  string
 		toonDebug     bool
+		toonShadow    bool
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-processed.glb, or out/<name>-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
@@ -233,12 +234,13 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&hairFrom, "hair-from", "views", "with -hair-parts, what the clumps are built from: `views`, the front and back views' outline, or mesh, the model's own hair, rebuilt as clean clumps that follow its locks")
 	fs.BoolVar(&keepSurface, "parts-keep-surface", false, "with -face-parts, -hair-parts and -hair-from mesh, keep the model's own painted face and textured hair: the head template is only fitted, to place the hair's chains, which are traced along the model's locks as -hair-from mesh traces them, join the rig under the Head joint with their colliders and spring setup, and weight the model's hair to the lock nearest each vertex; the -add-shapes sets move the painted face as without -face-parts")
 	fs.StringVar(&hairKinds, "hair-kinds", "", "with -hair-parts, the clump `kinds` to build, comma-separated, of ahoge, fringe, side and back; all when empty")
-	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; the look carries a shade ramp, a rim colour and, on the face and hair, an outline width mask in the vertex colours' alpha, thicker under the chin, thinner at hair tips and none on lashes; the parts draw a delit albedo (-toon-flat) without metal-roughness or normal maps, which the .glb leaves out; hair is opaque; needs a .glb output; the decimation and -lods treat the parts as one surface, so -target-tris counts the whole model and -protect weights it as before")
+	fs.BoolVar(&toon, "toon", false, "before decimation, split a generated character's one material into face, skin, hair and cloth by its texture colours and the head found at the top of the model, each with a toon look of its own (warm skin shadows, cool hair and cloth shadows, outlines in the part's own hue) in the material's extras and as VRMC_materials_mtoon, which kiln render and import read; the look carries a shade ramp, a rim colour and, on the skin, face and hair, an outline width mask in the vertex colours' alpha, thicker under the chin, thinner at hair tips and none on lashes or about the painted eyes and mouth; the parts draw a delit albedo (-toon-flat) without metal-roughness or normal maps, which the .glb leaves out; hair is opaque; needs a .glb output; the decimation and -lods treat the parts as one surface, so -target-tris counts the whole model and -protect weights it as before")
 	fs.Float64Var(&toonFace, "toon-face", 0.85, "with -toon, the `share` (0-1) by which the face's normals turn toward an ellipsoid around the head, so bands cross the face as they cross a ball, without nose and cheek shadows, and the outline does not trace the nose and lips; the lips' groove, which no longer shades, is inked into the face's base colour by the same share")
 	fs.Float64Var(&toonRing, "toon-ring", 0.6, "with -toon, the `strength` (0-1) of the hair's angel ring, a toon strand highlight that rings the crown and moves with the view")
 	fs.Float64Var(&toonLines, "toon-lines", 0, "with -toon, the `strength` (0-1) of ink painted into the clothes' base colour along folds and hems")
 	fs.Float64Var(&toonFlat, "toon-flat", 1, "with -toon, the `share` (0-1) by which the base colour moves to a delit cel albedo: the shading the generator painted in divided out within each colour region, so the toon bands are the only shading, while stripes, trims, a gem or painted eyes keep theirs; the plain area of each region takes one colour and hair loses its painted sheen")
 	fs.StringVar(&toonFlatKeep, "toon-flat-keep", "", "with -toon, the `parts`, of cloth, skin, face and hair, comma-separated, whose base colour -toon-flat leaves as painted, such as a texture projected from concept views whose highlights and gradients are the design's")
+	fs.BoolVar(&toonShadow, "toon-face-shadow", true, "with -toon, shade the face from a threshold map of the light's angle about the head, NSGo Game's toon.faceShadow on the head joint, instead of its normals, so its shadow sweeps across it in one clean line as the light turns: the face moves into a texture twice as wide whose left half holds its colours texel for texel and whose map's right half holds the thresholds for a light on the left, as the map is read mirrored for one; the map rides in the face's occlusion texture at strength 0")
 	fs.BoolVar(&toonDebug, "toon-debug", false, "with -toon, paint each part a flat colour instead of its texture (face red, skin orange, hair green, cloth blue) to check the split")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -770,7 +772,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			return true, a.finish(asJSON, &doc, &doc.result)
 		}
 		if toon {
-			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), FlatKeep: flatKeep, Debug: toonDebug})
+			trep, looks, terr := scene.ToonCharacter(sc.Built, scene.ToonOptions{Face: float32(toonFace), Ring: float32(toonRing), Lines: float32(toonLines), Flat: float32(toonFlat), FlatKeep: flatKeep, Debug: toonDebug, FaceShadow: toonShadow})
 			if terr != nil {
 				if done, ferr := refuse(terr); done {
 					return ferr

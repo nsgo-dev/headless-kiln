@@ -1145,6 +1145,14 @@ func (f *paintedFace) addDecals(b *scenemodel.Built, d *decal) (*scenemodel.Part
 		}
 	}
 	img, mr, uvs := d.texture()
+	fm, hasFace := f.faceMaterial()
+	// Over a face shaded from a face shadow map the decal takes a map of its own, read from the face's beneath it, in the left half of textures twice as wide (widenForFaceShadow), so a copied patch falls into shadow with the face around it.
+	var shadow *image.Gray
+	if fs := fm.Toon.FaceShadow; hasFace && fm.Shading == scenemodel.MaterialToon && fs.Map != nil && fs.Map.Image != nil {
+		wide, moved := widenForFaceShadow([]*image.NRGBA{img, mr}, uvs)
+		img, mr, uvs = wide[0], wide[1], moved
+		shadow = faceShadowFromFace(img.Bounds().Dx(), img.Bounds().Dy(), mesh.Indices, uvs, rest, f.faceShadowSurfaces(fs.Map), toGray(fs.Map.Image))
+	}
 	mesh.UVs = uvs
 	f.report.DecalTexture = fmt.Sprintf("%dx%d", img.Bounds().Dx(), img.Bounds().Dy())
 	tex := &scenemodel.Texture{Name: name + "_baseColor", Image: img, Sampler: render3d.SamplerLinearClamp()}
@@ -1152,9 +1160,14 @@ func (f *paintedFace) addDecals(b *scenemodel.Built, d *decal) (*scenemodel.Part
 	mrTex := &scenemodel.Texture{Name: name + "_metallicRoughness", Image: mr, Sampler: render3d.SamplerLinearClamp()}
 	mat := scenemodel.Material{Name: name, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: tex, MetallicRoughnessTexture: mrTex, Roughness: 1, Metallic: 1, DoubleSided: true, AlphaMode: render3d.AlphaBlend}
 	// The decal shades as the face it lies on, so a patch of the face copied onto it matches the face around it.
-	if fm, ok := f.faceMaterial(); ok && fm.Shading == scenemodel.MaterialToon {
+	if hasFace && fm.Shading == scenemodel.MaterialToon {
 		l := toonLookOfMaterial(fm)
-		l.Part, l.Outline = "face", nil
+		l.Part, l.Outline, l.OutlineMask = "face", nil, nil
+		if shadow != nil {
+			mat.OcclusionTexture = &scenemodel.Texture{Name: name + "_faceShadow", Image: shadow, Sampler: render3d.SamplerLinearClamp()}
+		} else {
+			l.FaceShadow = nil
+		}
 		l.apply(&mat)
 	}
 	part := scenemodel.Part{Mesh: mesh, MeshID: meshID + 1, MaterialID: matID + 1, Skin: skin, Material: mat}
@@ -1166,6 +1179,19 @@ func (f *paintedFace) addDecals(b *scenemodel.Built, d *decal) (*scenemodel.Part
 	b.Meshes++
 	b.Materials++
 	return &dd.Parts[0], nil
+}
+
+// faceShadowSurfaces are the parts of the face that draw with the face shadow map m, at rest.
+func (f *paintedFace) faceShadowSurfaces(m *scenemodel.Texture) []faceShadowSurface {
+	var out []faceShadowSurface
+	for k, dp := range f.mesh.parts {
+		p := &dp.d.Parts[dp.pi]
+		if p.Material.Toon.FaceShadow.Map != m || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+			continue
+		}
+		out = append(out, faceShadowSurface{world: f.mesh.world[k], uvs: p.Mesh.UVs, idx: p.Mesh.Indices})
+	}
+	return out
 }
 
 // faceMaterial is the material of the surface between the eyes.

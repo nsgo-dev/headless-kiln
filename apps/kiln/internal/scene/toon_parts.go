@@ -29,7 +29,7 @@ func IsToonPart(name string) bool { return slices.Contains(toonPartNames[:], nam
 
 // toonPresets are the looks of the parts. Skin and face shadows are warm, the skin's a pale rose rather than peach, since a generator's albedo is already orange where the skin turns from its light and a peach shadow would deepen it to tan; and the face's darkest band starts past the terminator, so the face is mostly lit and its shadow is a soft blush rather than a grey patch; hair and cloth shadows are cool, as anime colour scripts paint them. Outline colours are filled in from each part's own colour.
 //
-// Each part has a row of the model's ramp, the same two bands with, on skin and face, a warmer band just short of the terminator where light scattered under the skin reddens it, and a rim tinted as the part is lit: cool on hair and cloth, warm on skin. The hair's outline thins toward the strands' ends and the face's thickens under the chin (toonOutlineAlpha).
+// Each part has a row of the model's ramp, the same two bands with, on skin and face, a warmer band just short of the terminator where light scattered under the skin reddens it, and a rim tinted as the part is lit: cool on hair and cloth, warm on skin. The hair's outline thins toward the strands' ends, the face's thickens under the chin and vanishes about the eyes and mouth (toonOutlineAlpha), and the skin's carries a mask a later step thins, as the rig's template hands do at the wrist.
 var toonPresets = [toonPartCount]ToonLook{
 	toonCloth: {
 		Toon: ToonBands{Bands: 2, Smoothness: 0.06, Threshold: 0.05, ShadowColor: "#b8a6d0", Rim: 0.15}, Outline: &ToonOutline{Width: 1.5},
@@ -38,8 +38,9 @@ var toonPresets = [toonPartCount]ToonLook{
 	},
 	toonSkin: {
 		Toon: ToonBands{Bands: 2, Smoothness: 0.08, Threshold: 0, ShadowColor: "#e2c4d4", Rim: 0.1}, Outline: &ToonOutline{Width: 1.2},
-		Ramp:     &ToonRamp{Row: toonSkin, Stops: []ToonRampStop{{At: -1, Color: "#e2c4d4"}, {At: -0.06, Color: "#f4c6bc"}, {At: 0, Color: "#ffffff"}}},
-		RimColor: "#ffe6dc",
+		Ramp:        &ToonRamp{Row: toonSkin, Stops: []ToonRampStop{{At: -1, Color: "#e2c4d4"}, {At: -0.06, Color: "#f4c6bc"}, {At: 0, Color: "#ffffff"}}},
+		RimColor:    "#ffe6dc",
+		OutlineMask: &ToonOutlineMask{Max: 1},
 	},
 	toonFace: {
 		Toon: ToonBands{Bands: 2, Smoothness: 0.1, Threshold: -0.3, ShadowColor: "#f2cbbf", Rim: 0.05}, Outline: &ToonOutline{Width: 0.7},
@@ -55,13 +56,15 @@ var toonPresets = [toonPartCount]ToonLook{
 	},
 }
 
-// Outline mask shapes: the face's outline under the chin is toonChinOutline times its width, fading to its width over the lower toonChinReach of the face below its centre; the hair's thins to toonHairTipOutline of its width over the lowest toonHairTipReach of the hair's height; the face's painted lines darker than toonInkLuma, lashes and brows, draw none.
+// Outline mask shapes: the face's outline under the chin is toonChinOutline times its width, fading to its width over the lower toonChinReach of the face below its centre; the hair's thins to toonHairTipOutline of its width over the lowest toonHairTipReach of the hair's height; the face's painted lines darker than toonInkLuma, lashes and brows, draw none, and neither does the face within toonFeatureReach of the painted eyes and mouth, measured in their half sizes, fading in over toonFeatureFade more.
 const (
 	toonChinOutline    = 1.4
 	toonChinReach      = 0.35
 	toonHairTipOutline = 0.35
 	toonHairTipReach   = 0.4
 	toonInkLuma        = 0.3
+	toonFeatureReach   = 1.4
+	toonFeatureFade    = 0.6
 )
 
 // toonDebugColors are the flat sRGB colours ToonOptions.Debug paints the parts.
@@ -86,6 +89,8 @@ type ToonOptions struct {
 	FlatKeep []string
 	// Debug paints each part a flat colour instead of its texture, to check the split.
 	Debug bool
+	// FaceShadow shades the face from a threshold map of the light's angle about the head instead of N·L, so the shadow sweeps across it in one clean line as the light turns (toonFaceShadow).
+	FaceShadow bool
 }
 
 // ToonPartReport is one part ToonCharacter made.
@@ -115,6 +120,8 @@ type ToonReport struct {
 	FaceVertices int              `json:"faceVertices,omitempty"`
 	LineTexels   int              `json:"lineTexels,omitempty"`
 	MouthTexels  int              `json:"mouthTexels,omitempty"`
+	// FaceShadow is the size of the face texture laid out for the face shadow map, as WxH, when the face has one.
+	FaceShadow string `json:"faceShadow,omitempty"`
 }
 
 // toonSrc is one part of b ToonCharacter splits, with its vertices at their rest world placement.
@@ -380,7 +387,14 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 			newTex[t] = &nt
 		}
 	}
-	alpha := toonOutlineAlpha(srcs, tris, head)
+	// Painted eyes and mouth, about which the face draws no outline; a model without them keeps the face's outline whole.
+	var features []toonFeature
+	if pf, err := findPaintedFace(b); err == nil {
+		for _, f := range append(pf.eyes[:], pf.mouth) {
+			features = append(features, toonFeature{cx: float32(f.cx), cy: float32(f.cy), hw: float32(f.hw), hh: float32(f.hh)})
+		}
+	}
+	alpha := toonOutlineAlpha(srcs, tris, head, features)
 
 	// Looks, with outline colours from the parts' own colours.
 	var looks [toonPartCount]ToonLook
@@ -504,6 +518,34 @@ func ToonCharacter(b *scenemodel.Built, opts ToonOptions) (ToonReport, map[uint3
 	}
 	b.Meshes, b.Materials = len(meshes), len(mats)
 
+	if opts.FaceShadow && !opts.Debug {
+		face := map[string]bool{}
+		for n, l := range outLooks {
+			if l.Part == toonPartNames[toonFace] {
+				face[n] = true
+			}
+		}
+		if fs, ok := toonFaceShadow(b, face, head, looks[toonFace].Toon.Threshold); ok {
+			for n := range face {
+				l := outLooks[n]
+				l.FaceShadow = &fs
+				outLooks[n] = l
+			}
+			for _, d := range b.Drawables {
+				if d == nil {
+					continue
+				}
+				for pi := range d.Parts {
+					if m := &d.Parts[pi].Material; face[m.Name] {
+						outLooks[m.Name].apply(m)
+						if img := m.BaseColorTexture.Image; img != nil {
+							rep.FaceShadow = fmt.Sprintf("%dx%d", img.Bounds().Dx(), img.Bounds().Dy())
+						}
+					}
+				}
+			}
+		}
+	}
 	names := make([]string, 0, len(outLooks))
 	byID := make(map[uint32]ToonLook, len(outLooks))
 	for n := range outLooks {
@@ -1423,8 +1465,28 @@ func toonSubPart(p *scenemodel.Part, triPart []int, k int, normals []math3d.Vec3
 	return scenemodel.Part{Mesh: out, VertexColors: vc, Material: p.Material, Lightmap: p.Lightmap, Skin: sk}, true
 }
 
-// toonOutlineAlpha is, for the parts whose look has an outline mask, each source vertex's outline width as that mask's vertex alpha (ToonOutlineMask), by part and source: the hair's thins toward its lowest ends, the face's widens under the chin, and a vertex of the face's painted ink, a lash or a brow, has none. A vertex no triangle of the part uses keeps 1.
-func toonOutlineAlpha(srcs []toonSrc, tris []toonTri, head toonHeadShape) [toonPartCount][][]float32 {
+// toonFeature is a painted eye or mouth seen from the front: its centre and half sizes in world X and Y.
+type toonFeature struct{ cx, cy, hw, hh float32 }
+
+// outlineShare is the share of its outline a face point p facing along n keeps near the features: none within toonFeatureReach of one, in its half sizes, on the front of the face, all of it toonFeatureFade further out. The hull of the eyes' and mouth's folds would otherwise draw lines across the face wherever they turn from the view.
+func outlineShare(features []toonFeature, facing, p, n math3d.Vec3) float32 {
+	if n.Dot(facing) <= 0 {
+		return 1
+	}
+	share := float32(1)
+	for _, f := range features {
+		if f.hw <= 0 || f.hh <= 0 {
+			continue
+		}
+		dx, dy := (p.X-f.cx)/f.hw, (p.Y-f.cy)/f.hh
+		r := float32(math.Sqrt(float64(dx*dx + dy*dy)))
+		share = min(share, smoothstep32(toonFeatureReach, toonFeatureReach+toonFeatureFade, r))
+	}
+	return share
+}
+
+// toonOutlineAlpha is, for the parts whose look has an outline mask, each source vertex's outline width as that mask's vertex alpha (ToonOutlineMask), by part and source: the hair's thins toward its lowest ends, the face's widens under the chin and has none about the painted eyes and mouth (outlineShare of features), a vertex of the face's painted ink, a lash or a brow, has none, and the skin's is whole. A vertex no triangle of the part uses keeps 1.
+func toonOutlineAlpha(srcs []toonSrc, tris []toonTri, head toonHeadShape, features []toonFeature) [toonPartCount][][]float32 {
 	var out [toonPartCount][][]float32
 	hairTop, hairLow := float32(math.Inf(-1)), float32(math.Inf(1))
 	for t := range tris {
@@ -1436,7 +1498,7 @@ func toonOutlineAlpha(srcs []toonSrc, tris []toonTri, head toonHeadShape) [toonP
 			hairTop, hairLow = max(hairTop, y), min(hairLow, y)
 		}
 	}
-	for _, k := range []uint8{toonFace, toonHair} {
+	for _, k := range []uint8{toonSkin, toonFace, toonHair} {
 		m := toonPresets[k].OutlineMask
 		if m == nil || m.Max <= 0 {
 			continue
@@ -1457,7 +1519,7 @@ func toonOutlineAlpha(srcs []toonSrc, tris []toonTri, head toonHeadShape) [toonP
 			s := &srcs[tr.src]
 			for _, v := range tr.v {
 				y := s.wpos[v].Y
-				var w float32
+				w := float32(1)
 				switch k {
 				case toonHair:
 					tip := float32(0)
@@ -1467,6 +1529,9 @@ func toonOutlineAlpha(srcs []toonSrc, tris []toonTri, head toonHeadShape) [toonP
 					w = 1 - (1-toonHairTipOutline)*tip
 				case toonFace:
 					w = 1 + (toonChinOutline-1)*(1-smoothstep32(head.chinY, head.chinY+toonChinReach*(head.center.Y-head.chinY), y))
+					if len(features) > 0 {
+						w *= outlineShare(features, head.facing, s.wpos[v], s.wnrm[v])
+					}
 				}
 				a := w / m.Max
 				if k == toonFace && toonLuma(tr.color) < toonInkLuma {

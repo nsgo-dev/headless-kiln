@@ -605,6 +605,8 @@ func (h *handSurgery) replaceHands(b *scenemodel.Built, parts []mvPart, body *ba
 		mesh render3d.Mesh
 		ps   scenemodel.PartSkin
 		mat  scenemodel.Material
+		// vc is each vertex's colour, white with its outline width in alpha (handOutline).
+		vc []math3d.Vec4
 	}
 	byPart := map[int]*built{}
 	var order []int
@@ -669,6 +671,8 @@ func (h *handSurgery) replaceHands(b *scenemodel.Built, parts []mvPart, body *ba
 		if !ok {
 			continue
 		}
+		h.thinWristOutline(c, mp)
+		outline := h.handOutline(c, body, tubes)
 		made := map[handVertex]uint32{}
 		vert := func(hv handVertex) uint32 {
 			if v, ok := made[hv]; ok {
@@ -708,6 +712,7 @@ func (h *handSurgery) replaceHands(b *scenemodel.Built, parts []mvPart, body *ba
 			bp.mesh.UVs = append(bp.mesh.UVs, uv)
 			bp.ps.Joints = append(bp.ps.Joints, j)
 			bp.ps.Weights = append(bp.ps.Weights, w)
+			bp.vc = append(bp.vc, math3d.Vec4{X: 1, Y: 1, Z: 1, W: outline(hv)})
 			made[hv] = v
 			return v
 		}
@@ -804,17 +809,99 @@ func (h *handSurgery) replaceHands(b *scenemodel.Built, parts []mvPart, body *ba
 		if m.Shading == scenemodel.MaterialToon {
 			l := toonLookOfMaterial(bp.mat)
 			l.Part = "skin"
+			if l.Outline != nil && l.OutlineMask == nil {
+				l.OutlineMask = &ToonOutlineMask{Max: 1}
+			}
 			l.apply(&m)
 		}
 		meshID++
 		ps := bp.ps
 		dd := &scenemodel.Drawable{Node: bp.node, Object: mp.d.Object, Skin: mp.d.Skin}
-		dd.Parts = append(dd.Parts, scenemodel.Part{Mesh: bp.mesh, MeshID: meshID, MaterialID: matID, Skin: &ps, Material: m})
+		bp.mesh.LinearColors = bp.vc
+		dd.Parts = append(dd.Parts, scenemodel.Part{Mesh: bp.mesh, VertexColors: bp.vc, MeshID: meshID, MaterialID: matID, Skin: &ps, Material: m})
 		b.Drawables = append(b.Drawables, dd)
 		b.Meshes++
 	}
 	b.Materials++
 	return hands, removed
+}
+
+// Outline widths of the template hands, as shares of the skin's: the hull draws none on the weld's loop, where the arm's open edge and the hand's meet, rising to the whole width by the palm's next ring and, up the arm, over handWeldFade of the wrist's radius, short enough that the silhouette across the wrist only narrows there; the fingers and thumb draw handFingerOutline of it, and nothing on the half of a finger toward its root where it faces its neighbour, fading in as a point turns from it (handFingerInner, the cosine between its direction from the finger's axis and the neighbour's) and toward the tip from handFingerRoot of its length, so no line runs between fingers where they press together while their spread tips keep theirs.
+const (
+	handWeldFade      = 0.25
+	handFingerOutline = 0.7
+	handFingerInner0  = 0.3
+	handFingerInner1  = 0.7
+	handFingerRoot0   = 0.35
+	handFingerRoot1   = 0.6
+)
+
+// thinWristOutline thins the outline of the arm's skin, whose look carries an outline mask in its vertex colours' alpha, to nothing at c's loop, fading in up the arm.
+func (h *handSurgery) thinWristOutline(c handCut, mp *mvPart) {
+	p := &mp.d.Parts[mp.pi]
+	if len(p.VertexColors) != len(p.Mesh.Positions) || len(c.loop) == 0 {
+		return
+	}
+	var r float64
+	for _, v := range c.loop {
+		r += vec3Len(sub3(mp.world[v], c.w))
+	}
+	reach := handWeldFade * r / float64(len(c.loop))
+	if reach <= 0 {
+		return
+	}
+	for v := range p.VertexColors {
+		d := sub3(mp.world[v], c.w)
+		up := -dot3(d, c.n)
+		if up >= reach || vec3Len(sub3(d, scale3(c.n, dot3(d, c.n)))) > 2*reach+r {
+			continue
+		}
+		p.VertexColors[v].W = min(p.VertexColors[v].W, float32(smoothstep(0, reach, up)))
+	}
+	p.Mesh.LinearColors = p.VertexColors
+}
+
+// handOutline returns the outline width, as a share of the skin's, of each vertex of c's template hand, whose tubes are tubes: the palm's first, then the thumb's and the fingers' from the index to the little finger.
+func (h *handSurgery) handOutline(c handCut, body *basebody.Body, tubes []int) func(handVertex) float32 {
+	// Each finger's neighbours, by tube.
+	neighbours := map[int][]int{}
+	for i := 2; i < len(tubes); i++ {
+		for _, j := range []int{i - 1, i + 1} {
+			if j >= 2 && j < len(tubes) {
+				neighbours[tubes[i]] = append(neighbours[tubes[i]], tubes[j])
+			}
+		}
+	}
+	return func(hv handVertex) float32 {
+		if hv.loop >= 0 {
+			return 0
+		}
+		ti, si := body.Tube[hv.body], body.Station[hv.body]
+		if ti == c.tube {
+			return float32(min(max(float64(si-c.iw), 0), 1))
+		}
+		w := handFingerOutline
+		st := body.Tubes[ti].Stations
+		root := 1 - smoothstep(handFingerRoot0, handFingerRoot1, float64(si)/float64(max(len(st)-1, 1)))
+		cen := st[min(si, len(st)-1)].C
+		radial := sub3(body.Pos[hv.body], cen)
+		if l := vec3Len(radial); l > 0 {
+			radial = scale3(radial, 1/l)
+			axis := sub3(st[len(st)-1].C, st[0].C)
+			if al := vec3Len(axis); al > 0 {
+				axis = scale3(axis, 1/al)
+			}
+			for _, nb := range neighbours[ti] {
+				ns := body.Tubes[nb].Stations
+				to := sub3(ns[min(si, len(ns)-1)].C, cen)
+				to = sub3(to, scale3(axis, dot3(to, axis)))
+				if tl := vec3Len(to); tl > 0 {
+					w *= 1 - root*smoothstep(handFingerInner0, handFingerInner1, dot3(radial, scale3(to, 1/tl)))
+				}
+			}
+		}
+		return float32(w)
+	}
 }
 
 // snapWrist moves the template's wrist ring onto the cut's loop, each ring vertex to the loop's point at its angle round the wrist, so the strip between them lies flat on the model's wrist rather than standing out of it as a lip.

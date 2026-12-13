@@ -755,6 +755,12 @@ func addFacePartsDrawable(b *scenemodel.Built, kit *faceart.Kit, skin []faceart.
 	if toon {
 		look = toonLookOfMaterial(face)
 		look.Part = "face"
+		// The template's parts have neither vertex colours nor the face's UVs: they draw the face's outline at its own width rather than the width its mask widens to, and shade with N·L rather than the face's shadow map.
+		if look.OutlineMask != nil && look.Outline != nil {
+			look.Outline.Width /= toonPresets[toonFace].OutlineMask.Max
+			look.OutlineMask = nil
+		}
+		look.FaceShadow = nil
 	}
 	// The skin round the eyes and mouth draws without an outline: its lids and lips fold as they move, and an outline would ink every fold.
 	skinRest := kit.Parts[0].Pos

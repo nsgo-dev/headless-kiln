@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -121,7 +122,7 @@ func TestToonOutlineAlpha(t *testing.T) {
 		{v: [3]uint32{6, 7, 8}, part: toonFace, color: [3]float32{0.05, 0.05, 0.08}},
 	}
 	head := toonHeadShape{center: math3d.Vec3{Y: 1.8}, chinY: 1.5}
-	a := toonOutlineAlpha(srcs, tris, head)
+	a := toonOutlineAlpha(srcs, tris, head, nil)
 	hair, face := a[toonHair][0], a[toonFace][0]
 	hairMax, faceMax := toonPresets[toonHair].OutlineMask.Max, toonPresets[toonFace].OutlineMask.Max
 	if crown, end := hair[0]*hairMax, hair[2]*hairMax; math.Abs(float64(crown-1)) > 1e-6 || math.Abs(float64(end-toonHairTipOutline)) > 1e-6 {
@@ -133,8 +134,36 @@ func TestToonOutlineAlpha(t *testing.T) {
 	if face[6] != 0 || face[8] != 0 {
 		t.Errorf("ink widths = %v, want none", face[6:9])
 	}
-	if a[toonCloth] != nil || a[toonSkin] != nil {
-		t.Error("parts without an outline mask got widths")
+	if a[toonCloth] != nil {
+		t.Error("cloth, which has no outline mask, got widths")
+	}
+	if skin := a[toonSkin][0]; slices.ContainsFunc(skin, func(w float32) bool { return w != 1 }) {
+		t.Errorf("skin widths = %v, want all whole", skin)
+	}
+}
+
+func TestToonOutlineAlphaClearsTheFeatures(t *testing.T) {
+	// A face facing +Z with an eye painted about (0.3, 1.8): its vertices on the eye draw no outline, those well clear of it all of theirs, and so does the back of the head behind it.
+	pos := []math3d.Vec3{{X: 0.3, Y: 1.8, Z: 1}, {X: 0.32, Y: 1.82, Z: 1}, {X: 0.3, Y: 1.83, Z: 1}, {X: -0.8, Y: 1.8, Z: 0.5}, {X: -0.8, Y: 1.9, Z: 0.5}, {X: -0.7, Y: 1.8, Z: 0.5}, {X: 0.3, Y: 1.8, Z: -1}, {X: 0.32, Y: 1.82, Z: -1}, {X: 0.3, Y: 1.83, Z: -1}}
+	nrm := make([]math3d.Vec3, len(pos))
+	for i := range nrm {
+		nrm[i] = math3d.Vec3{Z: 1}
+		if pos[i].Z < 0 {
+			nrm[i] = math3d.Vec3{Z: -1}
+		}
+	}
+	srcs := []toonSrc{{wpos: pos, wnrm: nrm}}
+	skin := [3]float32{0.95, 0.8, 0.72}
+	tris := []toonTri{{v: [3]uint32{0, 1, 2}, part: toonFace, color: skin}, {v: [3]uint32{3, 4, 5}, part: toonFace, color: skin}, {v: [3]uint32{6, 7, 8}, part: toonFace, color: skin}}
+	head := toonHeadShape{center: math3d.Vec3{Y: 1.8}, facing: math3d.Vec3{Z: 1}, chinY: 1.2}
+	face := toonOutlineAlpha(srcs, tris, head, []toonFeature{{cx: 0.3, cy: 1.8, hw: 0.1, hh: 0.05}})[toonFace][0]
+	if face[0] != 0 || face[1] != 0 {
+		t.Errorf("eye widths = %v, want none", face[0:3])
+	}
+	for _, v := range []int{3, 4, 5, 6, 7, 8} {
+		if w := face[v] * toonPresets[toonFace].OutlineMask.Max; math.Abs(float64(w-1)) > 1e-6 {
+			t.Errorf("width of vertex %d away from the eye = %v, want 1", v, w)
+		}
 	}
 }
 

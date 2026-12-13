@@ -259,7 +259,15 @@ func TestMeshToonCLI(t *testing.T) {
 		t.Errorf("face vertices %d, mouth texels %d, want both", res.Toon.FaceVertices, res.Toon.MouthTexels)
 	}
 
-	cells := partCells(t, out)
+	if res.Toon.FaceShadow == "" {
+		t.Errorf("toon report = %+v, want the face laid out for its shadow map", res.Toon)
+	}
+	// The face shadow lays the face out on a texture of its own, so the atlas cells each part samples are read from a run without it.
+	flat := filepath.Join(dir, "flat.glb")
+	if code, stdout, stderr := runCapture(t, "mesh", in, "-toon", "-toon-face-shadow=false", "-o", flat); code != ExitOK {
+		t.Fatalf("mesh -toon -toon-face-shadow=false: exit %d, %s %s", code, stdout, stderr)
+	}
+	cells := partCells(t, flat)
 	t.Logf("cells by part: %v", cells)
 	if c := cells["face"]; c[cellEye] == 0 || c[cellSkin] == 0 || c[cellHair]+c[cellCloth] > 0 {
 		t.Errorf("face = %v, want the face's skin and its painted eyes only", c)
@@ -319,7 +327,7 @@ func TestMeshToonCLI(t *testing.T) {
 	if err != nil || diag.HasErrors(ds) {
 		t.Fatalf("load: %v %v", err, ds)
 	}
-	widths := map[float32]bool{}
+	widths, shadowed := map[float32]bool{}, 0
 	for _, d := range sc.Built.Drawables {
 		if d.Object != "toon" {
 			continue
@@ -329,10 +337,16 @@ func TestMeshToonCLI(t *testing.T) {
 				t.Errorf("a part draws with shading %v, want toon", p.Material.Shading)
 			}
 			widths[p.Material.OutlineWidth] = true
+			if p.Material.Toon.FaceShadow.Map != nil {
+				shadowed++
+			}
 		}
 	}
 	if len(widths) != 4 {
 		t.Errorf("outline widths %v, want the four parts' own", widths)
+	}
+	if shadowed != 1 {
+		t.Errorf("%d parts draw a face shadow, want the face alone", shadowed)
 	}
 
 	// The hair's angel ring is a toon strand highlight the shader draws: it lights a band of the hair beyond its plain cel shading.

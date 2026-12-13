@@ -25,7 +25,7 @@ const ToonExtrasKey = "kilnToon"
 // extMToon is the VRM 1.0 toon material extension, which Kiln writes beside the extras so VRM and MToon renderers draw the same look.
 const extMToon = "VRMC_materials_mtoon"
 
-// ToonLook is the cel shading of one glTF material, in the terms of an NSGo Game material file's shading: toon, toon and outline blocks. Ramp, RimColor and OutlineMask go beyond what NSGo Game's toon shading draws: Kiln keeps them in the extras and writes them into VRMC_materials_mtoon, so MToon renderers draw them now and NSGo Game can read them once it can.
+// ToonLook is the cel shading of one glTF material, in the terms of an NSGo Game material file's shading: toon, toon and outline blocks. Ramp and RimColor go beyond what NSGo Game's toon shading draws: Kiln keeps them in the extras and writes them into VRMC_materials_mtoon, so MToon renderers draw them now and NSGo Game can read them once it can.
 type ToonLook struct {
 	// Part names what the material covers, such as face, skin, hair or cloth.
 	Part    string       `json:"part,omitempty"`
@@ -36,6 +36,18 @@ type ToonLook struct {
 	RimColor string `json:"rimColor,omitempty"`
 	// OutlineMask, when set, says the outline's width varies over the material by its vertex colour's alpha.
 	OutlineMask *ToonOutlineMask `json:"outlineMask,omitempty"`
+	// FaceShadow, when set, shades the material from the face shadow threshold map in its occlusion texture instead of N·L.
+	FaceShadow *ToonFaceShadow `json:"faceShadow,omitempty"`
+}
+
+// ToonFaceShadow is a material file's toon.faceShadow without its texture: the threshold map rides in the glTF material's occlusionTexture at strength 0, which NSGo Game's toon shading never samples as occlusion and a PBR renderer draws as no occlusion, so the map survives every re-export of the model as an ordinary glTF texture.
+type ToonFaceShadow struct {
+	// Forward and Right are the head's facing and right-hand directions in the space of Node, which for Kiln's rigs, whose joints rest unrotated, is the model's.
+	Forward [3]float32 `json:"forward"`
+	Right   [3]float32 `json:"right"`
+	Node    string     `json:"node,omitempty"`
+	// Smoothness softens the shadow's edge, in the map's units on each side of it.
+	Smoothness float32 `json:"smoothness,omitempty"`
 }
 
 // ToonRamp is the colour the light takes across the lit side to the shadow side, one row of a character's ramp texture: a cel renderer that reads it shades with these colours instead of Toon's bands, such as a warm band at the skin's terminator.
@@ -52,7 +64,7 @@ type ToonRampStop struct {
 	Color string  `json:"color"`
 }
 
-// ToonOutlineMask is an outline whose width follows the alpha of the material's vertex colour (glTF COLOR_0), which for an opaque material shades nothing: at each vertex the width is Outline.Width times alpha times Max, so alpha 0 draws none, as on lashes, 1/Max the width Outline gives and 1 the widest, as under a chin. NSGo Game draws one width per material, Outline.Width.
+// ToonOutlineMask is an outline whose width follows the alpha of the material's vertex colour (glTF COLOR_0), which for an opaque material shades nothing: at each vertex the width is Outline.Width times alpha times Max, so alpha 0 draws none, as on lashes and along a weld, 1/Max the width Outline gives and 1 the widest, as under a chin. NSGo Game draws it as an outline Max times as wide scaled by the alpha channel (outline.widthVertexChannel), and a part without vertex colours at that full width.
 type ToonOutlineMask struct {
 	Max float32 `json:"max"`
 }
@@ -98,11 +110,24 @@ func (l ToonLook) apply(m *scenemodel.Material) {
 		m.Toon.Specular = math3d.Vec3{X: c[0], Y: c[1], Z: c[2]}
 		m.Toon.SpecularSize, m.Toon.SpecularSmoothness, m.Toon.SpecularStrands = clamp32(l.Toon.SpecularSize, 0, 1), clamp32(l.Toon.SpecularSmoothness, 0, 0.5), l.Toon.SpecularStrands
 	}
-	m.OutlineColor, m.OutlineWidth, m.OutlineScreen = math3d.Vec4{}, 0, false
+	if f := l.FaceShadow; f != nil && m.OcclusionTexture != nil {
+		m.Toon.FaceShadow = scenemodel.ToonFaceShadow{
+			Map:        m.OcclusionTexture,
+			Forward:    math3d.Vec3{X: f.Forward[0], Y: f.Forward[1], Z: f.Forward[2]},
+			Right:      math3d.Vec3{X: f.Right[0], Y: f.Right[1], Z: f.Right[2]},
+			Node:       f.Node,
+			Smoothness: clamp32(f.Smoothness, 0, 0.5),
+		}
+	}
+	m.OutlineColor, m.OutlineWidth, m.OutlineScreen, m.OutlineWidthSource = math3d.Vec4{}, 0, false, scenemodel.OutlineWidthSource{}
 	if o := l.Outline; o != nil && o.Width > 0 {
 		if c, ok := linearRGB(o.Color); ok {
 			m.OutlineColor = math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: 1}
 			m.OutlineWidth, m.OutlineScreen = o.Width, true
+			if mk := l.OutlineMask; mk != nil && mk.Max > 0 {
+				m.OutlineWidth *= mk.Max
+				m.OutlineWidthSource.VertexChannel = scenemodel.ColorChannelA
+			}
 		}
 	}
 }
@@ -298,6 +323,13 @@ func toonLookOfMaterial(m scenemodel.Material) ToonLook {
 	}
 	if m.HasOutline() && m.OutlineScreen {
 		l.Outline = &ToonOutline{Color: srgbHex(m.OutlineColor.X, m.OutlineColor.Y, m.OutlineColor.Z), Width: m.OutlineWidth}
+		// The mask's Max is already in the width, so the look draws the same outline with a Max of 1.
+		if m.OutlineWidthSource.VertexChannel == scenemodel.ColorChannelA {
+			l.OutlineMask = &ToonOutlineMask{Max: 1}
+		}
+	}
+	if f := m.Toon.FaceShadow; f.Map != nil {
+		l.FaceShadow = &ToonFaceShadow{Forward: [3]float32{f.Forward.X, f.Forward.Y, f.Forward.Z}, Right: [3]float32{f.Right.X, f.Right.Y, f.Right.Z}, Node: f.Node, Smoothness: f.Smoothness}
 	}
 	return l
 }
@@ -311,7 +343,7 @@ func srgbHex(r, g, b float32) string {
 func drawsLook(m scenemodel.Material, l ToonLook) bool {
 	want := m
 	l.apply(&want)
-	if m.Shading != want.Shading || m.OutlineColor != want.OutlineColor || m.OutlineWidth != want.OutlineWidth || m.OutlineScreen != want.OutlineScreen {
+	if m.Shading != want.Shading || m.OutlineColor != want.OutlineColor || m.OutlineWidth != want.OutlineWidth || m.OutlineScreen != want.OutlineScreen || m.OutlineWidthSource != want.OutlineWidthSource {
 		return false
 	}
 	a, w := m.Toon, want.Toon
