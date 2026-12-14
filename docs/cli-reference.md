@@ -10031,6 +10031,29 @@ kiln meshskirt [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-taper taper` |  | horizontal skirt bottom taper in \[-0.5, 0.5\] (> 0 flares outward, \< 0 tucks inward) |
 
+## kiln texsmoke
+
+Synthesize volumetric smoke puff, exhaust plume, dust cloud, and explosion VFX sprites.
+
+```sh
+kiln texsmoke [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density density` | `0.75` | peak smoke opacity density (0.1..1) |
+| `-height height` | `256` | output sprite height in pixels (32..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light #RRGGBB` | `#E2E8F0` | lit highlight smoke tint #RRGGBB hex color |
+| `-mode mode` | `puff` | volumetric smoke mode (puff, plume, dust, explosion) |
+| `-o file` |  | output volumetric smoke sprite PNG file (required) |
+| `-phase phase` |  | periodic swirling turbulence phase in \[0, 1) (0.0 and 1.0 match bit-for-bit) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-shadow #RRGGBB` | `#334155` | shadowed underside smoke tint #RRGGBB hex color |
+| `-softness softness` | `0.4` | outer edge feather softness (0.05..1) |
+| `-turbulence turbulence` | `0.6` | curl/fBm billow turbulence distortion (0..2) |
+| `-width width` | `256` | output sprite width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
