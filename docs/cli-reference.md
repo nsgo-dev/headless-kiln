@@ -14751,6 +14751,27 @@ kiln meshhourglass [flags]
 | `-sand-color color` |  | sand material base color in #RRGGBB hex (default depends on style) |
 | `-style style` | `brass` | hourglass style: brass, wood, gothic, giant, or modern |
 
+## kiln meshclock
+
+Generate procedural grandfather, street, wall, mantel, and alarm clock GLBs with poseable 3D hands.
+
+```sh
+kiln meshclock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-case-color color` |  | case material color in #RRGGBB hex (default depends on style) |
+| `-dial-color color` | `#f5eedc` | dial face color in #RRGGBB hex |
+| `-hand-color color` | `#c89d4c` | hands and brass hardware color in #RRGGBB hex |
+| `-height height` |  | overall height in meters (0 uses style default: 2.15 grandfather, 3.2 street, 0.42 wall, 0.28 mantel, 0.16 alarm) |
+| `-hour value` | `10` | clock hour hand value in 0..12 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | illuminate dial face (defaults to true for street) |
+| `-minute value` | `10` | clock minute hand value in 0..60 |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `grandfather` | clock style: grandfather, street, wall, mantel, or alarm |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
