@@ -12882,6 +12882,30 @@ kiln texwaternormal [flags]
 | `-waves drops` | `12` | number of harmonic wave components or rain drops (2..48) |
 | `-wind-angle angle` | `30` | dominant wave travel angle in degrees |
 
+## kiln texhexgrid
+
+Synthesize seamless tileable hexagonal energy-shield, beveled armor, honeycomb, heightmap, and grid-mask textures.
+
+```sh
+kiln texhexgrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel width` | `0.15` | edge bevel or glow falloff width in \[0, 0.5\] |
+| `-cell-color #RRGGBB` |  | optional #RRGGBB hex cell interior color override |
+| `-cols columns` | `8` | horizontal hex columns (2..64; odd values round up to even for seamless tiling) |
+| `-height height` | `256` | output texture height in pixels (32..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-color #RRGGBB` |  | optional #RRGGBB hex border or groove color override |
+| `-line-width width` | `0.12` | normalized hex groove or border width in (0, 0.5) |
+| `-out file` |  | output hex-grid texture PNG file (required) |
+| `-rows rows` | `8` | vertical hex rows (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `shield` | hex-grid visual style (shield, armor, honeycomb, height, mask) |
+| `-variation variation` | `0.25` | per-cell deterministic brightness and color variation in \[0, 1\] |
+| `-width width` | `256` | output texture width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
