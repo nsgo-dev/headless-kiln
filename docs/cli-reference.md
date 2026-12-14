@@ -12509,6 +12509,23 @@ kiln texcolorblind [flags]
 | `-severity severity` | `1` | deficiency or correction severity in \[0..1\] |
 | `-type type` | `deuteranopia` | deficiency type: protanopia, deuteranopia, tritanopia, or achromatopsia |
 
+## kiln animresample
+
+Bake and resample glTF animation tracks onto a uniform game framerate.
+
+```sh
+kiln animresample [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | target animation clip name or 0-based index (default all clips) |
+| `-fps fps` | `30` | target uniform sampling rate in fps (1..240) |
+| `-include-end` | `true` | append exact clip endTime as final keyframe when duration is not a multiple of 1/fps |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-step` |  | preserve STEP interpolation channels untouched instead of resampling to LINEAR |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

@@ -1,0 +1,90 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+)
+
+var animresampleCommand = &command{
+	name:    "animresample",
+	args:    "<input.glb>",
+	summary: "Bake and resample glTF animation tracks onto a uniform game framerate",
+	define:  arsmDefineCommand,
+}
+
+type arsmResult struct {
+	result
+	*anim.AnimResampleFPSReport
+}
+
+func arsmDefineCommand(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out        string
+		fps        float64
+		clip       string
+		includeEnd bool
+		keepStep   bool
+		asJSON     bool
+	)
+	defaults := anim.DefaultAnimResampleFPSOptions()
+	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
+	fs.Float64Var(&fps, "fps", defaults.FPS, "target uniform sampling rate in `fps` (1..240)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (default all clips)")
+	fs.BoolVar(&includeEnd, "include-end", defaults.IncludeEnd, "append exact clip endTime as final keyframe when duration is not a multiple of 1/fps")
+	fs.BoolVar(&keepStep, "keep-step", defaults.KeepStep, "preserve STEP interpolation channels untouched instead of resampling to LINEAR")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("animresample takes one .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("animresample input %q must be a .glb file", in)
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("animresample requires -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < 1 || fps > 240 {
+			return usagef("-fps must be finite and in [1, 240], got %g", fps)
+		}
+
+		doc := arsmResult{
+			result: result{Version: jsonVersion, Command: "animresample"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := anim.ResampleAnimFPSGLB(in, out, anim.AnimResampleFPSOptions{
+			FPS:        fps,
+			Clip:       clip,
+			IncludeEnd: includeEnd,
+			KeepStep:   keepStep,
+		})
+		if err != nil {
+			return fail(err)
+		}
+
+		doc.AnimResampleFPSReport = &rep
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "animresample: fps=%g clips=%d keys=%d->%d\n",
+				rep.FPS, rep.ProcessedClips, rep.InputKeyframes, rep.OutputKeyframes)
+			for _, c := range rep.Clips {
+				fmt.Fprintf(a.stdout, "  %q duration=%.3fs channels=%d keys=%d->%d samples=%d\n",
+					c.Name, c.Duration, c.Channels, c.InputKeyframes, c.OutputKeyframes, c.SamplesPerChannel)
+			}
+			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
