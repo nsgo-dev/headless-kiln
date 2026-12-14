@@ -8728,6 +8728,32 @@ kiln texedge [flags] <input.png>
 | `-threshold floor` |  | soft-threshold noise floor below which weak gradients are suppressed (0..1) |
 | `-wrap` |  | wrap border sampling seamlessly for tileable textures |
 
+## kiln texradial
+
+Synthesize procedural radial particle, shockwave ring, starburst flare, vortex, and magic halo VFX sprites.
+
+```sh
+kiln texradial [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha` | `true` | write intensity to alpha channel (false outputs additive RGB on opaque black) |
+| `-falloff exponent` | `2.2` | radial falloff exponent (0.2..16) |
+| `-height height` | `256` | output sprite height in pixels (16..4096) |
+| `-inner #RRGGBB` | `#FFFFFF` | hot core #RRGGBB hex color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-noise noise` |  | organic angular/radial noise modulation (0..1) |
+| `-o file` |  | output radial VFX sprite PNG file (required) |
+| `-outer #RRGGBB` | `#38BDF8` | outer glow tint #RRGGBB hex color |
+| `-radius radius` | `0.65` | ring or halo peak radius in normalized \[0, 1\] (0.05..0.95) |
+| `-rays count` | `6` | ray or arm count for starburst, vortex, and halo (1..32) |
+| `-seed seed` | `1` | deterministic RNG seed for noise modulation |
+| `-shape shape` | `glow` | radial VFX shape (glow, ring, starburst, vortex, halo) |
+| `-thickness thickness` | `0.12` | ring or halo radial thickness (0.01..0.5) |
+| `-twist twist` | `3` | spiral twist factor for vortex (-20..20) |
+| `-width width` | `256` | output sprite width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
