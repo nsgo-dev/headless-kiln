@@ -1447,6 +1447,38 @@ kiln decal [flags] <target>
 | `-subdiv N` | `16` | grid subdivision N producing an NxN quad grid (1-256) |
 | `-texture file` |  | PNG or JPEG decal sticker texture file (uses alpha blend) |
 
+## kiln vfx
+
+Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura).
+
+```sh
+kiln vfx [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arc-deg degrees` | `160` | slash sweep angle in degrees in (0, 360\] |
+| `-color #rrggbb` | `#44ddff` | sRGB material base and emissive color #rrggbb or \`#rrggbbaa\` |
+| `-crossed` |  | build beam as a classic 2-card crossed X-beam instead of a tube |
+| `-emissive multiplier` | `2` | emissive intensity multiplier (>= 0) |
+| `-height metres` |  | dome lift for shockwave (default 0) or funnel height for vortex (default 2.5) in metres |
+| `-hemi` |  | build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell |
+| `-jagged amplitude` |  | lightning displacement amplitude in metres along the beam spine |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | beam length in metres along +Z (default 3.0) |
+| `-name name` |  | node and material name (defaults to vfx\_\<type>) |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` |  | primary radius in metres (slash/shockwave/aura default 1.0, beam default 0.15) |
+| `-radius-bottom metres` |  | vortex bottom radius in metres (default 0.25) |
+| `-radius-top metres` |  | vortex top radius in metres (default 1.0) |
+| `-rings N` |  | secondary rings N (vortex default 24, aura 16, tubular beam radial sides 12) |
+| `-seed seed` | `1` | deterministic PRNG seed for jagged beam lightning displacement |
+| `-segments N` |  | primary subdivisions N (slash/vortex/aura default 32, shockwave 48, beam 24) |
+| `-taper factor` | `1` | slash tip taper factor in \[0, 1\] (1 tapers both ends to sharp points) |
+| `-twist-deg degrees` | `360` | vortex spiral twist angle in degrees from bottom to top |
+| `-type type` |  | VFX primitive type: slash, shockwave, beam, vortex or aura (required) |
+| `-width metres` |  | blade or ring radial width in metres (slash default 0.35, shockwave default 0.3) |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
