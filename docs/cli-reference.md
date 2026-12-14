@@ -13302,6 +13302,29 @@ kiln texwoodplank [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshbarrel
+
+Generate procedural wooden barrels, oil drums, explosive barrels, kegs, and sci-fi canisters.
+
+```sh
+kiln meshbarrel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | body material base color in #RRGGBB hex (empty uses style default) |
+| `-bulge bulge` | `-1` | belly bulge factor 0..0.4 (-1 uses style default: 0.15 for wooden/keg, 0.0 for oildrum/explosive/scifi) |
+| `-height height` | `0.9` | overall barrel height in meters (> 0) |
+| `-hoop-color color` |  | hoop/rim material base color in #RRGGBB hex (empty uses style default) |
+| `-hoops hoops` | `4` | number of metal hoops or ribs (0..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open-top` |  | remove top lid and carve a hollow interior cavity |
+| `-radius radius` | `0.3` | base radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for stave/dent variation |
+| `-segments segments` | `20` | radial segments (6..128) |
+| `-style style` | `wooden` | barrel style: wooden, oildrum, explosive, keg, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
