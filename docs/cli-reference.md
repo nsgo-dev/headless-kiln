@@ -11762,6 +11762,24 @@ kiln meshdecal [flags] <surface.glb>
 | `-roll degrees` |  | in-plane decal rotation in degrees around projection direction |
 | `-width width` | `1` | decal box width (> 0) along local right axis in metres |
 
+## kiln texstats
+
+Inspect game texture dimensions, block alignment, alpha usage, seamlessness, VRAM and budget gates.
+
+```sh
+kiln texstats [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-seam-error [0,1]` |  | maximum allowed wrap-edge seam error in \[0,1\] (0 disables) |
+| `-max-size pixels` |  | maximum allowed texture width or height in pixels (0 disables) |
+| `-require-mul4` |  | fail if width or height is not a multiple of 4 (required for BCn/ETC2 block compression) |
+| `-require-opaque` |  | fail if the texture contains any non-opaque pixels |
+| `-require-pot` |  | fail if width or height is not a power of two |
+| `-require-square` |  | fail if width does not equal height |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
