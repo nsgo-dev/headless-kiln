@@ -13756,6 +13756,28 @@ kiln texroofing [flags]
 | `-wear variation` | `0.2` | surface chipping and weathering variation (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshportal
+
+Generate procedural stargate, arcane, obsidian, sci-fi, and telepad portal GLBs.
+
+```sh
+kiln meshportal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent trim and rune color in #RRGGBB hex (empty uses style default) |
+| `-active` | `true` | generate glowing double-sided portal energy vortex submesh |
+| `-chevrons count` | `7` | radial chevron or rune block count (4..12) |
+| `-frame-color color` |  | frame material color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `1.5` | portal opening radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic stone variation |
+| `-steps` | `true` | add stepped entrance dais or ramp at the base |
+| `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad |
+| `-vortex-color color` |  | vortex energy color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
