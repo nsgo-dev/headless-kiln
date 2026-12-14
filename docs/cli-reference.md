@@ -2356,7 +2356,7 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln uv
 
-Project, unwrap, rectify, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
+Project, unwrap, rectify, align, fix overlaps, pack, transform, UDIM-pack, manage UV0/UV1 lightmap channels and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify and axis alignment, overlap detection and auto-repack, mipmap margin bleed audit, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, non-overlapping lightmap UV2 generation, channel copy/swap/drop, coverage, lightmap readiness and stretch heatmap).
 
 ```sh
 kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -2364,12 +2364,14 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-align-islands` |  | rotate each UV island around its centroid to align its minimum-area oriented bounding box to U/V axes |
 | `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart and -project lscm |
 | `-audit-uv2` |  | audit TEXCOORD\_1 (UV2s) lightmap readiness (shorthand for -channel 1) |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
 | `-channel 0` |  | UV channel to audit and render (0 = TEXCOORD\_0, \`1\` = TEXCOORD\_1) |
 | `-copy-uv src:dst` |  | copy UV channel src:dst (0:1 or 1:0) |
 | `-drop-uv2` |  | strip TEXCOORD\_1 (UV2s) from meshes to save VRAM |
+| `-fix-overlaps` |  | detect cross-island UV triangle overlaps and repack colliding islands into non-overlapping \[0,1\]^2 space with -margin padding |
 | `-flip-u` |  | mirror UVs horizontally around u=0.5 (u' = 1 - u) |
 | `-flip-v` |  | mirror UVs vertically around v=0.5 (v' = 1 - v) |
 | `-generate-uv2` |  | generate non-overlapping \[0,1\]^2 lightmap UVs in TEXCOORD\_1 (UV2s), preserving TEXCOORD\_0 (UVs) intact |
@@ -2378,6 +2380,8 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
+| `-margin-audit` |  | audit minimum pixel gutter between distinct UV islands and from the \[0,1\]^2 border against -min-gutter-px at -tex-size |
+| `-min-gutter-px pixels` | `4` | minimum required mipmap bleed margin in pixels for -margin-audit |
 | `-no-rotate` |  | lock UV island orientation during packing |
 | `-normalize-uv` |  | fit all UVs tightly into \[0,1\]^2 preserving aspect ratio (respects -margin and -uv-size) |
 | `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb when modifying UVs) |
@@ -2389,6 +2393,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
 | `-stretch` |  | render stretch heatmap PNG (shorthand for -heatmap stretch) |
 | `-swap-uv` |  | swap UV0 (TEXCOORD\_0) and UV1 (TEXCOORD\_1) and regenerate tangents for the new UV0 |
+| `-tex-size pixels` | `1024` | texture size in pixels (64-8192) for -margin-audit |
 | `-texel-density px/m` |  | target texel density in px/m for packing (0 maximizes atlas fill) |
 | `-udim N` |  | pack UV islands across N UDIM tiles (1001, 1002, ...) balanced by island area |
 | `-udim-by-material` |  | pack UV islands into one UDIM tile per material (1001, 1002, ...) |
