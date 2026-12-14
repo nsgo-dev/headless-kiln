@@ -6083,6 +6083,24 @@ kiln explode [flags] <input.glb>
 | `-uniform` |  | displace every part by a uniform distance (factor \* globalDiag \* 0.5) |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for island adjacency (> 0) |
 
+## kiln police
+
+Generate procedural police precinct, detective office and evidence room prop assets.
+
+```sh
+kiln police [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kind kind` | `detective-desk` | police precinct prop kind: detective-desk, evidence-board, mugshot-wall, holding-bench, dispatch-radio, locker-evidence, barricade-horse, precinct-bullpen |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
