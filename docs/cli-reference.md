@@ -3165,6 +3165,33 @@ kiln portal [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-occluder .glb` |  | export greedy-meshed conservative occluder proxy .glb \`file\` |
 | `-shrink metres` | `0.05` | conservative inward erosion margin for the occluder proxy in metres |
 
+## kiln waterbody
+
+Generate procedural game river, waterfall or pond mesh with flow and foam data.
+
+```sh
+kiln waterbody [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank-width metres` | `1.2` | river bank width per side in metres for -with-bed (>= 0) |
+| `-depth metres` | `1.5` | water channel, pool or pond depth in metres (> 0) |
+| `-drop-curve ratio` | `0.35` | waterfall forward plunge throw ratio ratio in (0, 4\] |
+| `-flowmap .png` |  | optional output top-down 2D RG flowmap + B foam .png texture |
+| `-height metres` | `8` | waterfall drop height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required unless -flowmap is set) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z or 2D \`x,z\` spline points for river (optional; defaults to a meandering river) |
+| `-pool-radius metres` |  | waterfall splash pool radius in metres (0 auto-scales from width) |
+| `-radius metres` | `8` | pond radius in metres (> 0) |
+| `-roughness [0,1]` | `0.35` | pond shoreline irregularity in \[0,1\] |
+| `-seed seed` |  | deterministic integer seed for shoreline noise and ripples |
+| `-subdiv N` | `32` | mesh subdivision resolution N (4-256) |
+| `-type type` | `river` | waterbody type: river, waterfall, pond |
+| `-width metres` | `4` | river or waterfall surface width in metres (> 0) |
+| `-with-bed` |  | include sunken riverbed/bank channel or shoreline basin mesh |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

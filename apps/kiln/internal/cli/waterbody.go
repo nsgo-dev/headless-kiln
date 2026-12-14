@@ -1,0 +1,178 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// waterbodyCommand generates procedural game rivers, waterfalls and ponds with
+// baked COLOR_0 foam/depth/speed/fade, TEXCOORD_1 flow vectors, optional riverbed/basin
+// geometry and an optional top-down RG flowmap + B foam PNG texture.
+var waterbodyCommand = &command{
+	name:    "waterbody",
+	summary: "Generate procedural game river, waterfall or pond mesh with flow and foam data",
+	define:  defineWaterbody,
+}
+
+type waterbodyResult struct {
+	result
+	File       string               `json:"file,omitempty"`
+	Bytes      int                  `json:"bytes,omitempty"`
+	Meshes     int                  `json:"meshes,omitempty"`
+	Materials  int                  `json:"materials,omitempty"`
+	FlowmapOut string               `json:"flowmapOut,omitempty"`
+	Stats      scene.WaterbodyStats `json:"stats"`
+}
+
+func defineWaterbody(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		wbType     string
+		pointsStr  string
+		width      float64
+		bankWidth  float64
+		height     float64
+		dropCurve  float64
+		poolRadius float64
+		depth      float64
+		radius     float64
+		roughness  float64
+		subdiv     int
+		withBed    bool
+		flowmapOut string
+		seed       int64
+		out        string
+		asJSON     bool
+	)
+
+	fs.StringVar(&wbType, "type", string(scene.DefaultWaterbodyType),
+		fmt.Sprintf("waterbody `type`: %s", strings.Join(scene.WaterbodyTypes(), ", ")))
+	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D `x,y,z` or 2D `x,z` spline points for river (optional; defaults to a meandering river)")
+	fs.Float64Var(&width, "width", scene.DefaultWaterbodyWidth, "river or waterfall surface width in `metres` (> 0)")
+	fs.Float64Var(&bankWidth, "bank-width", scene.DefaultWaterbodyBankWidth, "river bank width per side in `metres` for -with-bed (>= 0)")
+	fs.Float64Var(&height, "height", scene.DefaultWaterbodyHeight, "waterfall drop height in `metres` (> 0)")
+	fs.Float64Var(&dropCurve, "drop-curve", scene.DefaultWaterbodyDropCurve, "waterfall forward plunge throw ratio `ratio` in (0, 4]")
+	fs.Float64Var(&poolRadius, "pool-radius", 0, "waterfall splash pool radius in `metres` (0 auto-scales from width)")
+	fs.Float64Var(&depth, "depth", scene.DefaultWaterbodyDepth, "water channel, pool or pond depth in `metres` (> 0)")
+	fs.Float64Var(&radius, "radius", scene.DefaultWaterbodyRadius, "pond radius in `metres` (> 0)")
+	fs.Float64Var(&roughness, "roughness", scene.DefaultWaterbodyRoughness, "pond shoreline irregularity in `[0,1]`")
+	fs.IntVar(&subdiv, "subdiv", scene.DefaultWaterbodySubdiv,
+		fmt.Sprintf("mesh subdivision resolution `N` (%d-%d)", scene.MinWaterbodySubdiv, scene.MaxWaterbodySubdiv))
+	fs.BoolVar(&withBed, "with-bed", false, "include sunken riverbed/bank channel or shoreline basin mesh")
+	fs.StringVar(&flowmapOut, "flowmap", "", "optional output top-down 2D RG flowmap + B foam `.png` texture")
+	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for shoreline noise and ripples")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -flowmap is set)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("waterbody takes no positional arguments, got %d", len(args))
+		}
+		if out == "" && flowmapOut == "" {
+			return usagef("waterbody needs at least one output: -o <out.glb> or -flowmap <flowmap.png>")
+		}
+		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if flowmapOut != "" && !strings.EqualFold(filepath.Ext(flowmapOut), ".png") {
+			return usagef("-flowmap must end in .png, got %q", flowmapOut)
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		var pts [][3]float64
+		if strings.TrimSpace(pointsStr) != "" {
+			var err error
+			pts, err = scene.ParseRoadPointsFlag(pointsStr)
+			if err != nil {
+				return usagef("-points: %v", err)
+			}
+		}
+
+		name := "waterbody"
+		if out != "" {
+			name = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		}
+
+		opts := scene.WaterbodyOptions{
+			Name:        name,
+			Type:        scene.WaterbodyType(wbType),
+			Points:      pts,
+			Width:       width,
+			BankWidth:   bankWidth,
+			Height:      height,
+			DropCurve:   dropCurve,
+			PoolRadius:  poolRadius,
+			Depth:       depth,
+			Radius:      radius,
+			Subdiv:      subdiv,
+			WithBed:     withBed,
+			WantFlowmap: flowmapOut != "",
+			Seed:        seed,
+		}
+		if set["roughness"] {
+			r := roughness
+			opts.Roughness = &r
+		}
+
+		res, err := scene.BuildWaterbody(opts)
+		if err != nil {
+			return err
+		}
+
+		doc := waterbodyResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "waterbody",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			File:       out,
+			FlowmapOut: flowmapOut,
+			Stats:      res.Stats,
+		}
+
+		if out != "" {
+			glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, glbBytes); err != nil {
+				return err
+			}
+			doc.Bytes = len(glbBytes)
+			doc.Meshes = report.Meshes
+			doc.Materials = report.Materials
+		}
+
+		if flowmapOut != "" && res.FlowMap != nil {
+			if err := os.MkdirAll(filepath.Dir(flowmapOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WritePNG(flowmapOut, res.FlowMap); err != nil {
+				return err
+			}
+		}
+
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			if out != "" {
+				fmt.Fprintf(w, "generated %s waterbody (%d parts, %d verts, %d tris, mean foam %.2f) -> %s (%d bytes)\n",
+					doc.Stats.Type, doc.Stats.Parts, doc.Stats.Vertices, doc.Stats.Triangles,
+					doc.Stats.MeanFoam, out, doc.Bytes)
+			}
+			if flowmapOut != "" {
+				fmt.Fprintf(w, "  flowmap (%dx%d) -> %s\n", doc.Stats.FlowmapSize, doc.Stats.FlowmapSize, flowmapOut)
+			}
+		})
+	}
+}
