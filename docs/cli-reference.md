@@ -11141,6 +11141,27 @@ kiln textrim [flags]
 | `-square` |  | expand trimmed canvas symmetrically to max(w, h) x max(w, h), centered |
 | `-tolerance tolerance` |  | per-channel RGB tolerance in \[0, 255\] for color mode |
 
+## kiln texflip
+
+Flip, transpose, or rotate textures by 90-degree increments with tangent-space normal map vector correction.
+
+```sh
+kiln texflip [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-directx` |  | interpret normal map green channel using DirectX (-Y) convention instead of OpenGL (+Y) |
+| `-horizontal` |  | mirror horizontally (left-right) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-map` |  | transform tangent-space normal (nx, ny) vectors consistently with the spatial operation |
+| `-out file` |  | output PNG file (required) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270; negative multiples of 90 accepted) |
+| `-swap-normal-y` |  | invert green channel (G = 255 - G) to convert OpenGL \<-> DirectX normal maps |
+| `-transpose` |  | swap X and Y axes (WxH -> HxW) |
+| `-vertical` |  | mirror vertically (top-bottom) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
