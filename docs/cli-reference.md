@@ -12643,6 +12643,30 @@ kiln texchannelmix [flags]
 | `-preset preset` | `custom` | color-matrix preset (custom, sepia, nightvision, infrared, cross-process, swap-rb, cyber-teal, warm-amber, bleached) |
 | `-red r,g,b` | `1,0,0` | output red row weights r,g,b (overrides preset) |
 
+## kiln meshterrain
+
+Generate seeded procedural 3D terrain chunk GLBs.
+
+```sh
+kiln meshterrain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-biome-colors` | `true` | bake elevation and slope biome shading into COLOR\_0 |
+| `-depth depth` | `20` | chunk depth along Z in meters (> 0) |
+| `-freq frequency` | `2` | base procedural noise frequency (> 0) |
+| `-height relief` | `5` | maximum vertical relief in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-octaves octaves` | `5` | noise octaves (1..8) |
+| `-preset preset` | `hills` | terrain preset: hills, mountains, canyon, island, crater, or dunes |
+| `-seed seed` | `1` | deterministic heightfield seed |
+| `-segs N` | `64` | grid resolution N producing N x N quads (4..256) |
+| `-skirt depth` |  | downward perimeter chunk skirt depth in meters (>= 0) |
+| `-uv-tile tiling` | `4` | world-space UV tiling factor (> 0) |
+| `-width width` | `20` | chunk width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
