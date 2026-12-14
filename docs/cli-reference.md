@@ -11652,6 +11652,29 @@ kiln texcubemap [flags]
 | `-prefix prefix` | `sky` | filename prefix for faces layout (\<prefix>\_px.png, ...) |
 | `-yaw degrees` |  | horizontal skybox rotation in degrees |
 
+## kiln meshstrip
+
+Strip unused vertex attributes, animations, skins, textures, or extras from a GLB and compact its binary buffer.
+
+```sh
+kiln meshstrip [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-compact` |  | garbage-collect unreferenced accessors/bufferViews and repack the BIN buffer even without a -drop-\* flag |
+| `-drop-anims` |  | remove the animations array and its keyframe buffers |
+| `-drop-colors` |  | remove COLOR\_0 vertex attributes |
+| `-drop-extras` |  | remove extras metadata and cameras |
+| `-drop-normals` |  | remove NORMAL vertex attributes |
+| `-drop-skins` |  | remove JOINTS\_\*/WEIGHTS\_\* attributes, skins array, and node skin references |
+| `-drop-tangents` |  | remove TANGENT vertex attributes |
+| `-drop-textures` |  | remove images, textures, samplers, and material texture references while keeping PBR scalar factors |
+| `-drop-uv0` |  | remove TEXCOORD\_0 vertex attributes |
+| `-drop-uv1` |  | remove TEXCOORD\_1 vertex attributes |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
