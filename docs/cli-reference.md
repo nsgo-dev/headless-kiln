@@ -14351,6 +14351,30 @@ kiln meshbook [flags]
 | `-trim-color #RRGGBB` | `#c89d46` | brass clasp, bezel, or wax seal sRGB #RRGGBB base color |
 | `-width width` | `0.18` | single book width in metres (> 0) |
 
+## kiln meshscaffolding
+
+Generate procedural modular scaffolding (steel, timber, bamboo, rolling, stage) with decks, guardrails, and climbing ladder.
+
+```sh
+kiln meshscaffolding [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bay-width width` | `2.2` | modular bay width along X in metres (> 0) |
+| `-bays count` | `2` | horizontal bay count along X in \[1, 6\] |
+| `-depth depth` | `1.2` | platform depth along Z in metres (> 0) |
+| `-floor-height height` | `2` | vertical tier height in metres (> 0) |
+| `-floors count` | `2` | vertical floor tier count along Y in \[1, 6\] |
+| `-frame-color #RRGGBB` |  | frame material sRGB #RRGGBB base color (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-ladder` | `true` | add vertical climbing access ladder connecting all floors |
+| `-o file` |  | output GLB file (required) |
+| `-plank-color #RRGGBB` |  | deck plank material sRGB #RRGGBB base color (empty uses style default) |
+| `-rails` | `true` | add safety guardrails and toe-boards along outer deck edges |
+| `-seed seed` |  | deterministic seed for subtle plank variation |
+| `-style style` | `steel` | scaffolding style: steel, timber, bamboo, rolling, or stage |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
