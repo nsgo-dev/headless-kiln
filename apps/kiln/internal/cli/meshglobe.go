@@ -1,0 +1,103 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshglobeCommand = &command{
+	name:    "meshglobe",
+	summary: "Generate grounded antique desk/floor globes, armillary spheres, orreries, and holo-planet GLBs",
+	define:  mglbDefine,
+}
+
+type mglbResult struct {
+	result
+	author.MeshGlobeReport
+}
+
+func mglbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshGlobeOptions()
+	var (
+		outPath    string
+		style      string
+		radius     float64
+		tilt       float64
+		glow       bool
+		globeColor string
+		metalColor string
+		standColor string
+		asJSON     bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "globe prop `style`: desk, floor, armillary, orrery, or holo")
+	fs.Float64Var(&radius, "radius", defaults.Radius, "globe sphere `radius` in meters (0 uses style default: 0.16 desk/armillary, 0.28 floor/orrery/holo)")
+	fs.Float64Var(&tilt, "tilt", defaults.Tilt, "axial `tilt` in degrees (0..45)")
+	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate emissive planet/sun material (defaults true for holo and orrery)")
+	fs.StringVar(&globeColor, "globe-color", "", "globe sphere base `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&metalColor, "metal-color", "", "metal ring/hardware base `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&standColor, "stand-color", "", "stand/pedestal base `color` in #RRGGBB hex (default depends on style)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshglobe takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshglobe needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case "desk", "floor", "armillary", "orrery", "holo":
+		default:
+			return usagef("-style must be desk, floor, armillary, orrery, or holo, got %q", style)
+		}
+
+		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
+			return usagef("-radius must be finite and >= 0, got %v", radius)
+		}
+		if math.IsNaN(tilt) || math.IsInf(tilt, 0) || tilt < 0 || tilt > 45 {
+			return usagef("-tilt must be between 0 and 45 degrees, got %v", tilt)
+		}
+
+		glowSet := false
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name == "glow" {
+				glowSet = true
+			}
+		})
+
+		opts := author.MeshGlobeOptions{
+			Style:      style,
+			Radius:     radius,
+			Tilt:       tilt,
+			Glow:       glow,
+			GlowSet:    glowSet,
+			GlobeColor: globeColor,
+			MetalColor: metalColor,
+			StandColor: standColor,
+		}
+		rep, err := author.WriteMeshGlobeGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mglbResult{
+			result:          result{Version: jsonVersion, Command: "meshglobe"},
+			MeshGlobeReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, radius=%.2fm, tilt=%.1fdeg, glow=%t, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Style, rep.Radius, rep.Tilt, rep.Glow,
+				rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
