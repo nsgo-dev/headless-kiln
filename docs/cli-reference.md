@@ -13778,6 +13778,28 @@ kiln meshportal [flags]
 | `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad |
 | `-vortex-color color` |  | vortex energy color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshpottery
+
+Generate a procedural RPG clay pot, Greek amphora, dungeon urn, ceramic vase, or terracotta planter GLB mesh.
+
+```sh
+kiln meshpottery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` | `#B85D3B` | main clay/ceramic body PBR hex color (#RRGGBB) |
+| `-handles` | `true` | add curved twin side loop handles (defaults to true for amphora and urn, false for others) |
+| `-height meters` | `0.65` | overall vessel body height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lid` |  | add a fitted domed knobbed lid atop the vessel rim |
+| `-o file` |  | output GLB file (required) |
+| `-radius meters` | `0.24` | maximum belly radius in meters (> 0) |
+| `-seed seed` |  | deterministic seed for subtle handmade ceramic profile variation (0 for canonical) |
+| `-segments N` | `24` | radial lathe segments N (6..128) |
+| `-style style` | `amphora` | vessel silhouette style: amphora, urn, pot, vase, planter |
+| `-trim-color color` | `#D4A373` | decorative collar/glaze band PBR hex color (#RRGGBB) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
