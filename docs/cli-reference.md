@@ -2941,6 +2941,23 @@ kiln cable [flags]
 | `-style style` | `cable` | cable style: cable, powerline, chain, rope, pipe, or bunting |
 | `-wind metres` |  | lateral wind sway displacement at mid-span in metres |
 
+## kiln biome
+
+Compose a complete procedural game biome level (.scene.yaml + GLB asset bundle).
+
+```sh
+kiln biome [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-biome preset` | `alpine` | biome preset: alpine, desert, swamp, volcanic, coastal, ruins |
+| `-density multiplier` | `1` | prop and foliage placement density multiplier (0.1-4.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` | `./biome` | output directory for biome.scene.yaml, biome.json and GLB assets |
+| `-seed seed` | `42` | deterministic RNG seed |
+| `-size metres` | `64` | terrain extent in metres (16-512) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
