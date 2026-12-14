@@ -12928,6 +12928,28 @@ kiln texcrosshair [flags]
 | `-style style` | `cross` | reticle style (cross, dot, circle, chevron, shotgun, sniper) |
 | `-thickness thickness` | `3` | bar or stroke thickness in pixels (> 0) |
 
+## kiln meshwindow
+
+Generate modular casement, arched, shuttered, industrial, and porthole window GLBs.
+
+```sh
+kiln meshwindow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.2` | frame depth in meters (> 0) |
+| `-frame-color color` | `#5a4432` | frame material color in #RRGGBB hex |
+| `-glass` | `true` | include translucent glass submesh |
+| `-glass-color color` | `#99cce6` | glass material color in #RRGGBB hex |
+| `-height height` | `1.2` | window height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-panes-x panes` | `2` | horizontal mullion panes (1..8) |
+| `-panes-y panes` | `2` | vertical mullion panes (1..8) |
+| `-style style` | `casement` | window style: casement, arched, shuttered, industrial, or porthole |
+| `-width width` | `1.4` | window width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
