@@ -1,0 +1,162 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+)
+
+func TestRootMotionCLIModesAndCurveManifest(t *testing.T) {
+	dir := clipRig(t)
+	// Generate a traveling walk clip (default is traveling root motion, not -in-place).
+	clipRun(t, dir, "walk", "-fps", "30")
+	inPath := filepath.Join(dir, "rig.glb")
+
+	// 1. Read-only curve mode with -curve <motion.json> and -json.
+	curvePath := filepath.Join(dir, "walk_curve.json")
+	code, stdout, stderr := runCapture(t, "rootmotion", inPath, "-mode", "curve", "-curve", curvePath, "-json")
+	if code != ExitOK {
+		t.Fatalf("rootmotion curve failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	var curveRes rootmotionResult
+	decodeOne(t, stdout, &curveRes)
+	if !curveRes.OK || curveRes.Command != "rootmotion" || curveRes.RootMotionCurveManifest == nil {
+		t.Fatalf("unexpected curve result: %+v", curveRes)
+	}
+	if curveRes.Output != "" {
+		t.Errorf("curve mode must not produce a GLB output, got %q", curveRes.Output)
+	}
+	if curveRes.Mode != anim.RootMotionExtCurve || curveRes.Frames < 5 || len(curveRes.Samples) != curveRes.Frames {
+		t.Fatalf("unexpected curve manifest: mode=%q frames=%d samples=%d", curveRes.Mode, curveRes.Frames, len(curveRes.Samples))
+	}
+	if curveRes.TotalDistanceXZ <= 0.1 {
+		t.Errorf("expected positive traveling distanceXZ on walk clip, got %g", curveRes.TotalDistanceXZ)
+	}
+
+	// Verify -curve JSON file matches manifest structure.
+	curveRaw, err := os.ReadFile(curvePath)
+	if err != nil {
+		t.Fatalf("read curve json: %v", err)
+	}
+	var diskManifest anim.RootMotionCurveManifest
+	if err := json.Unmarshal(curveRaw, &diskManifest); err != nil {
+		t.Fatalf("decode curve json: %v", err)
+	}
+	if diskManifest.Frames != curveRes.Frames || diskManifest.RootBone != curveRes.RootBone {
+		t.Fatalf("disk curve manifest mismatch: %+v vs %+v", diskManifest.Frames, curveRes.Frames)
+	}
+
+	// 2. In-place mode: converts traveling walk clip to ~0 net XZ displacement while preserving Y bounce.
+	inplacePath := filepath.Join(dir, "walk.inplace.glb")
+	code, stdout, stderr = runCapture(t, "rootmotion", inPath, "-mode", "inplace", "-o", inplacePath, "-json")
+	if code != ExitOK {
+		t.Fatalf("rootmotion inplace failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	var inplaceRes rootmotionResult
+	decodeOne(t, stdout, &inplaceRes)
+	if !inplaceRes.OK || inplaceRes.Output != inplacePath {
+		t.Fatalf("unexpected inplace result: %+v", inplaceRes)
+	}
+
+	// Re-analyze the in-place GLB with curve mode to confirm ~0 XZ travel.
+	code, stdout, stderr = runCapture(t, "rootmotion", inplacePath, "-mode", "curve", "-json")
+	if code != ExitOK {
+		t.Fatalf("re-analyze inplace failed (exit %d): %s", code, stderr)
+	}
+	var afterInplace rootmotionResult
+	decodeOne(t, stdout, &afterInplace)
+	if afterInplace.TotalDistanceXZ > 1e-3 {
+		t.Errorf("in-place GLB should have ~0 XZ travel, got totalDistanceXZ=%g", afterInplace.TotalDistanceXZ)
+	}
+
+	// 3. Extract mode: moves XZ travel onto ground-level Root bone (y=0).
+	extractPath := filepath.Join(dir, "walk.rootmotion.glb")
+	code, stdout, stderr = runCapture(t, "rootmotion", inPath, "-mode", "extract", "-o", extractPath, "-json")
+	if code != ExitOK {
+		t.Fatalf("rootmotion extract failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	var extractRes rootmotionResult
+	decodeOne(t, stdout, &extractRes)
+	if !extractRes.OK || extractRes.TargetRootBone != "Root" {
+		t.Fatalf("unexpected extract result: %+v", extractRes)
+	}
+	outBytes, err := os.ReadFile(extractPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outDoc, err := gltf.Load(outBytes, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load extract GLB failed: %v", err)
+	}
+	rootIdx := -1
+	for i, nd := range outDoc.Nodes {
+		if nd.Name == "Root" {
+			rootIdx = i
+			break
+		}
+	}
+	if rootIdx < 0 {
+		t.Fatal("extract output GLB missing Root node")
+	}
+	foundRootPos := false
+	for _, ch := range outDoc.Animations[0].Channels {
+		if ch.TargetNode == rootIdx && ch.Path == gltf.PathTranslation {
+			foundRootPos = true
+			for k := range len(ch.Times) {
+				if y := ch.Values[k*3+1]; math.Abs(float64(y)) > 1e-4 {
+					t.Errorf("frame %d: Root Y must be 0, got %g", k, y)
+				}
+			}
+		}
+	}
+	if !foundRootPos {
+		t.Error("extract output GLB missing Root translation channel")
+	}
+
+	// 4. Determinism check: second run produces byte-identical GLB.
+	extractPath2 := filepath.Join(dir, "walk.rootmotion2.glb")
+	code, _, stderr = runCapture(t, "rootmotion", inPath, "-mode", "extract", "-o", extractPath2)
+	if code != ExitOK {
+		t.Fatalf("second extract failed: %s", stderr)
+	}
+	outBytes2, err := os.ReadFile(extractPath2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(outBytes, outBytes2) {
+		t.Fatal("kiln rootmotion output is not deterministic")
+	}
+}
+
+func TestRootMotionCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	glb := filepath.Join(dir, "a.glb")
+
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{"no args", []string{"rootmotion"}},
+		{"bad ext", []string{"rootmotion", filepath.Join(dir, "a.yaml")}},
+		{"bad mode", []string{"rootmotion", glb, "-mode", "teleport"}},
+		{"curve with -o", []string{"rootmotion", glb, "-mode", "curve", "-o", filepath.Join(dir, "out.glb")}},
+		{"bad -o ext", []string{"rootmotion", glb, "-o", filepath.Join(dir, "out.obj")}},
+		{"bad -curve ext", []string{"rootmotion", glb, "-curve", filepath.Join(dir, "out.txt")}},
+		{"negative fps", []string{"rootmotion", glb, "-fps", "-1"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			code, _, _ := runCapture(t, tc.args...)
+			if code != ExitUsage {
+				t.Fatalf("args %v: exit=%d, want ExitUsage(%d)", tc.args, code, ExitUsage)
+			}
+		})
+	}
+}
