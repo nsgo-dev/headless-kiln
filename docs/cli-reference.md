@@ -1655,6 +1655,32 @@ kiln terrain [flags]
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
 
+## kiln splat
+
+Generate 4-channel terrain splatmaps from heightmaps and bake height-lerp PBR composite textures.
+
+```sh
+kiln splat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bake` |  | also bake height-lerp albedo.png, normal.png and orm.png when generating a splatmap from -heightmap |
+| `-biome preset` | `alpine` | built-in biome preset for splatmap rules and procedural PBR layers: alpine, desert, volcanic, coastal, forest |
+| `-contrast N` | `0.2` | height-lerp blend sharpness N (0.01-1.00; lower is sharper, 1.0 approaches linear) |
+| `-height-scale scale` | `16` | vertical elevation scale (> 0) for heightmap slope, concavity and macro normal derivation |
+| `-heightmap .png` |  | input 8-bit or 16-bit grayscale heightmap .png to generate a normalized RGBA splatmap (and optional macro normals for baking) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layer-size pixels` | `128` | procedural biome PBR tile resolution in pixels (16-1024) |
+| `-layers albedo=...;height=...;orm=...;normal=...` |  | optional comma-separated custom PBR layers (up to 4, R/G/B/A): a directory with albedo/height/normal/orm PNGs, albedo=...;height=...;orm=...;normal=..., \`albedo;height;orm\[;normal\]\`, or a single albedo image |
+| `-noise N` | `0.15` | organic multi-octave fBM edge breakup strength N (0.00-1.00) |
+| `-normal-strength multiplier` | `1` | tangent-space normal slope multiplier (>= 0) |
+| `-out-dir directory` |  | output directory for splatmap.png, albedo.png, normal.png, orm.png and splat.json (required) |
+| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]]` |  | optional comma-separated overrides for up to 4 splatmap layer rules: \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\] |
+| `-seed seed` | `42` | deterministic integer seed for edge breakup noise and procedural biome layers |
+| `-splatmap .png` |  | input 4-channel RGBA splatmap .png to bake height-lerp PBR composite textures (albedo, normal, ORM) |
+| `-tiling factor` | `4` | material layer UV repeat factor (> 0) across the terrain |
+
 ## kiln road
 
 Generate a terrain-conforming spline road, path or river and carve terrain corridors.
