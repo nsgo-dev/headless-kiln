@@ -9507,6 +9507,28 @@ kiln mesharray [flags] <input.glb>
 | `-step-rot-y degrees` |  | incremental Y rotation in degrees per linear step |
 | `-step-scale scale` | `1` | incremental uniform scale multiplier per linear step (0.1..5.0) |
 
+## kiln texcobble
+
+Synthesize seamless procedural cobblestone, flagstone, street sett, and medieval ashlar stone textures.
+
+```sh
+kiln texcobble [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map with domed stones bright and mortar joints dark |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mortar width` | `0.12` | mortar joint width (0.02..0.4) |
+| `-moss amount` |  | moss growth amount in mortar joints (0..1; preset mossy-ruin defaults to 0.55) |
+| `-o file` |  | output cobblestone texture PNG file (required) |
+| `-pattern pattern` | `cobble` | stone paving pattern (cobble, flagstone, sett, ashlar) |
+| `-preset preset` | `granite` | stone color preset (granite, sandstone, mossy-ruin, basalt-wet, dungeon-slate, roman-travertine) |
+| `-scale count` | `6` | periodic stone count across tile (2..32) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
