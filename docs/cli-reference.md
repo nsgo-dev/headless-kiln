@@ -5309,6 +5309,23 @@ kiln animclip [flags] <model.glb>
 | `-split name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.5,walk:1.5-2.5,attack:2.5-3.4) |
 | `-start seconds` |  | trim start time in seconds |
 
+## kiln lightmapuv
+
+Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD\_1 (UV2) lightmap coordinates while keeping TEXCOORD\_0 untouched.
+
+```sh
+kiln lightmapuv [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `66` | normal angle threshold in degrees in (0, 90) for planar chart partitioning |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin pixels` | `4` | gutter padding in pixels between charts and along the \[0,1\] border (>= 0) |
+| `-o file` |  | output GLB file (required, must end with .glb) |
+| `-overwrite` | `true` | overwrite existing TEXCOORD\_1 coordinates (set false to skip primitives that already have TEXCOORD\_1) |
+| `-resolution pixels` | `1024` | target lightmap atlas pixels per side (8-16384) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
