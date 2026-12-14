@@ -539,6 +539,23 @@ kiln sky [flags]
 | `-sun-size degrees` | `0.545` | angular diameter of the solar disc in degrees (default 0.545) |
 | `-tonemap curve` | `aces` | tone-mapping curve for .png output: none, reinhard, aces, neutral, agx or falsecolor |
 
+## kiln mood
+
+Apply a calibrated game-environment atmosphere, lighting and look preset to a scene YAML.
+
+```sh
+kiln mood [flags] [scene.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fog multiplier` | `1` | fog strength multiplier (>= 0; 0 disables fog) |
+| `-intensity multiplier` | `1` | light and ambient intensity multiplier (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list available atmosphere presets and exit |
+| `-o file` |  | output scene YAML file (default out/\<name>-\<preset>.scene.yaml; '-' writes YAML to stdout; may be the input path for atomic in-place rewrite) |
+| `-preset preset` |  | atmosphere preset: dungeon, forest, desert, cyberpunk, snow, sunset, horror |
+
 ## kiln ibl
 
 Bake PBR IBL assets: L2 SH9 irradiance, diffuse irradiance map, GGX prefiltered specular mips and BRDF LUT.
