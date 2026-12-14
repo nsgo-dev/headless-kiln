@@ -13864,6 +13864,28 @@ kiln meshgear [flags]
 | `-teeth teeth` | `16` | number of gear teeth (6..64) |
 | `-thickness thickness` | `0.14` | face width thickness in meters (> 0) |
 
+## kiln meshchain
+
+Generate procedural interlocking hanging, catenary, anchor, shackle, and coiled iron chain GLBs.
+
+```sh
+kiln meshchain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chain-color color` | `#4a4e54` | forged iron chain color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2` | total chain length or catenary span in meters (> 0) |
+| `-link-size length` | `0.14` | single link outer length in meters (> 0) |
+| `-mount-color color` | `#2c2f35` | contrasting mount plate, stud, and cuff color in #RRGGBB hex |
+| `-mounts` | `true` | add end anchor rings, wall mounting plates, or anchor shackles |
+| `-o file` |  | output GLB file (required) |
+| `-sag droop` | `0.45` | catenary vertical droop in meters for catenary style (>= 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for natural link twist jitter |
+| `-style style` | `hanging` | chain style: hanging, catenary, anchor, shackle, or coiled |
+| `-thickness radius` | `0.018` | wire/bar cross-section radius in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
