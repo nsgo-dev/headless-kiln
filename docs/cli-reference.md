@@ -4397,6 +4397,24 @@ kiln arena [flags]
 | `-spawns N` | `4` | symmetric spawn point count N (2-16) |
 | `-type layout` | `colosseum` | arena layout: colosseum, courtyard, temple-ring, scifi-deck, lava-pit, rooftop |
 
+## kiln ecosystem
+
+Scatter a multi-layer procedural ecosystem onto a terrain mesh (.scene.yaml + GPU manifest).
+
+```sh
+kiln ecosystem [flags] <terrain.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density multiplier` | `1` | placement density multiplier (0.1-5.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-instances instances` | `500` | maximum total scattered instances across all layers (1-50000) |
+| `-out-dir directory` | `./ecosystem` | output directory for ecosystem.scene.yaml, ecosystem.json and prototype GLBs |
+| `-preset preset` | `temperate-forest` | ecological preset: temperate-forest, alpine-meadow, arid-scrub, swamp-marsh, boreal-taiga, tropical-jungle |
+| `-seed seed` | `42` | deterministic RNG seed |
+| `-water-level metres` |  | waterline Y elevation in metres; excludes submerged terrain below this height |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
