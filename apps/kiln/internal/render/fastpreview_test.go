@@ -31,6 +31,28 @@ func TestFastPreviewNearClip(t *testing.T) {
 	}
 }
 
+// The lower half of the viewport sees the plane, even though its back edge lies behind the eye.
+func TestFastPreviewNearClipCoverage(t *testing.T) {
+	mesh := render3d.Mesh{Positions: []math3d.Vec3{{X: -52, Z: -102}, {X: 52, Z: -102}, {X: 52, Z: 2}, {X: -52, Z: 2}}, Indices: []uint32{0, 2, 1, 0, 3, 2}}
+	b := makeBuiltSceneFromMesh(mesh, scenemodel.Material{BaseColor: math3d.Vec4{X: 1, W: 1}, DoubleSided: true})
+	// A submerged green quad should never show through the red surface.
+	bed := render3d.Mesh{Positions: []math3d.Vec3{{X: -42, Y: -.4, Z: -49}, {X: 42, Y: -.4, Z: -49}, {X: 42, Y: -.4, Z: -5}, {X: -42, Y: -.4, Z: -5}}, Indices: mesh.Indices}
+	b.Drawables[0].Parts = append(b.Drawables[0].Parts, scenemodel.Part{Mesh: bed, MeshID: 2, MaterialID: 2, Material: scenemodel.Material{BaseColor: math3d.Vec4{Y: 1, W: 1}, DoubleSided: true}})
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{Y: 6}, math.Pi/4, 16.0/9, .15, 380)
+	cam.LookAt(math3d.Vec3{X: -2, Z: -38}, math3d.Vec3{Y: 1})
+	img, _, err := FastPreview(b, cam, FastPreviewOptions{W: 320, H: 180, Shading: ShadingUnlit, Transparent: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := img.Bounds().Dy() / 2; y < img.Bounds().Dy(); y++ {
+		for x := range img.Bounds().Dx() {
+			if c := img.RGBAAt(x, y); c.A != 255 || c.G >= c.R {
+				t.Fatalf("gap at %d,%d", x, y)
+			}
+		}
+	}
+}
+
 // makeTestSphereMesh builds an indexed UV sphere with normals, UVs, and tangents.
 // Total triangles = 2 * uSegs * vSegs.
 func makeTestSphereMesh(uSegs, vSegs int, radius float32) render3d.Mesh {
