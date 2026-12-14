@@ -22,14 +22,15 @@ import (
 var bakemapsCommand = &command{
 	name:    "bakemaps",
 	args:    "<high-poly-file>",
-	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space/object/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb",
+	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space/object/world/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive, opacity, combined, diffuse-light and shadow PBR maps embedded in .glb",
 	define:  defineBakemaps,
 }
 
 type bakemapsResult struct {
 	result
-	Input    string `json:"input"`
-	LowInput string `json:"lowInput,omitempty"`
+	Input     string `json:"input"`
+	LowInput  string `json:"lowInput,omitempty"`
+	CageInput string `json:"cageInput,omitempty"`
 	// Protected are the spheres -protect weighted the auto low-poly decimation toward, presets resolved.
 	Protected      []scene.ProtectRegion `json:"protected,omitempty"`
 	File           string                `json:"file,omitempty"`
@@ -43,6 +44,8 @@ type bakemapsResult struct {
 	Misses         int                   `json:"misses"`
 	CageOffset     float64               `json:"cageOffset"`
 	MaxRayDist     float64               `json:"maxRayDist"`
+	CustomCage     bool                  `json:"customCage,omitempty"`
+	BakeToVColor   string                `json:"bakeToVColor,omitempty"`
 	MeanAO         float64               `json:"meanAO,omitempty"`
 	Margin         int                   `json:"margin,omitempty"`
 	BitDepth       int                   `json:"bitDepth,omitempty"`
@@ -102,6 +105,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out           string
 		lowPath       string
+		cagePath      string
+		bakeToVColor  string
 		protectStr    string
 		targetTris    int
 		decimate      float64
@@ -132,11 +137,13 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
 	fs.StringVar(&lowPath, "low", "", "explicit low-poly target mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input")
+	fs.StringVar(&cagePath, "cage", "", "optional custom cage mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml) with matching -low topology for skew-free ray projection")
+	fs.StringVar(&bakeToVColor, "bake-to-vcolor", "", "optional baked `map` (ao, curvature, thickness, or combined) to sample onto the low-poly mesh's COLOR_0 vertex colors")
 	fs.IntVar(&targetTris, "target-tris", 0, "QEM decimation target triangle count `N` when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low)")
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
 	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
-	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
+	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
 	fs.Float64Var(&maxRayDist, "max-ray-dist", 0, "maximum inward ray distance beyond the low-poly surface in `metres` (0 auto-computes from cage offset and diagonal)")
@@ -215,6 +222,13 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return usagef("%v", err)
 		}
+		vcolMap, err := scene.ParseBakeVColorMap(bakeToVColor)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		if cagePath != "" && lowPath == "" {
+			return usagef("-cage requires an explicit -low mesh with matching topology")
+		}
 		if aa != 1 && aa != 2 && aa != 4 {
 			return usagef("-aa must be 1, 2 or 4, got %d", aa)
 		}
@@ -280,9 +294,10 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := bakemapsResult{
-			result:   result{Version: jsonVersion, Command: "bakemaps", Diagnostics: ds},
-			Input:    inPath,
-			LowInput: lowPath,
+			result:    result{Version: jsonVersion, Command: "bakemaps", Diagnostics: ds},
+			Input:     inPath,
+			LowInput:  lowPath,
+			CageInput: cagePath,
 		}
 		if diag.HasErrors(ds) || highSc == nil || highSc.Built == nil {
 			return a.finish(asJSON, &doc, &doc.result)
@@ -354,6 +369,19 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			packedSize = rep.UVAtlasSize
 		}
 
+		var cageBuilt *scenemodel.Built
+		if cagePath != "" {
+			cageSc, cageDS, _, cerr := loadBakeInput(cagePath)
+			if cerr != nil && cageSc == nil {
+				return cerr
+			}
+			doc.Diagnostics = append(doc.Diagnostics, cageDS...)
+			if diag.HasErrors(cageDS) || cageSc == nil || cageSc.Built == nil {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			cageBuilt = cageSc.Built
+		}
+
 		if procOpts != nil {
 			// Ensure AO, curvature, and tangent-space normal maps are baked to drive procedural weathering and RNM normal blending.
 			mapSet.AO = true
@@ -377,6 +405,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			Margin:            margin,
 			MarginSet:         set["margin"],
 			BitDepth:          bitDepth,
+			Cage:              cageBuilt,
+			BakeToVColor:      vcolMap,
 			Name:              sanitizeFilePart(stem),
 		})
 		if err != nil {
@@ -479,6 +509,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.Misses = bakeRes.Misses
 		doc.CageOffset = bakeRes.CageOffset
 		doc.MaxRayDist = bakeRes.MaxRayDist
+		doc.CustomCage = bakeRes.CustomCage
+		doc.BakeToVColor = bakeRes.BakeToVColor
 		doc.MeanAO = bakeRes.MeanAO
 		doc.Margin = bakeRes.Margin
 		doc.BitDepth = bakeRes.BitDepth
