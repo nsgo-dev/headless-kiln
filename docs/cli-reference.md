@@ -14007,6 +14007,28 @@ kiln meshboat [flags]
 | `-style string` | `rowboat` | watercraft style: rowboat, canoe, longboat, raft, or skiff |
 | `-trim-color #RRGGBB` | `#4A2E1B` | sRGB #RRGGBB gunwale, rib, and trim colour |
 
+## kiln meshtower
+
+Generate a procedural castle, watchtower, wizard spire, lighthouse, or sci-fi guard tower GLB.
+
+```sh
+kiln meshtower [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional trim/accent sRGB #RRGGBB material colour override |
+| `-height metres` | `8` | total tower height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-merlons int` | `10` | number of battlement merlons around the castle parapet in \[6, 24\] |
+| `-o file` |  | output GLB file (required) |
+| `-radius metres` | `2` | base tower radius in metres (> 0) |
+| `-roof` | `true` | add conical/pitched/domed roof cap; false leaves open battlement or lookout deck |
+| `-roof-color #RRGGBB` |  | optional roof sRGB #RRGGBB material colour override |
+| `-seed seed` | `1` | deterministic seed for organic architectural variation |
+| `-style style` | `castle` | tower style: castle, watchtower, wizard, lighthouse, or scifi |
+| `-wall-color #RRGGBB` |  | optional wall sRGB #RRGGBB material colour override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
