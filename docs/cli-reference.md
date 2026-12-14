@@ -10756,6 +10756,28 @@ kiln meshinfo [flags] <input.glb>
 | `-require-uvs` |  | fail if mesh has no UV coordinates |
 | `-require-watertight` |  | fail if mesh is not watertight |
 
+## kiln texcurvature
+
+Derive convex edge-wear and concave cavity curvature masks from a tangent-space normal map.
+
+```sh
+kiln texcurvature [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blur radius` |  | optional Gaussian post-smoothing radius in pixels (>=0) |
+| `-flip-y` |  | flip normal map green channel for DirectX (-Y) normal maps |
+| `-in file` |  | input tangent-space normal map file (required) |
+| `-invert` |  | invert output mask |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `both` | curvature output mode: both (0.5 flat), convex (edge wear), or concave (cavity) |
+| `-multi-scale` |  | combine dyadic sample scales (1, 2, 4, ...) up to -radius |
+| `-out file` |  | output 8-bit grayscale RGBA PNG file (required) |
+| `-radius radius` | `1` | sample step radius in pixels (1..16) |
+| `-strength strength` | `1` | curvature contrast strength multiplier (>0) |
+| `-wrap` | `true` | enable seamless toroidal border sampling |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
