@@ -14893,6 +14893,26 @@ kiln meshglobe [flags]
 | `-style style` | `desk` | globe prop style: desk, floor, armillary, orrery, or holo |
 | `-tilt tilt` | `23.5` | axial tilt in degrees (0..45) |
 
+## kiln meshbeehive
+
+Generate procedural Langstroth, woven skep, wild, hollow-log, and garden bee hotel GLBs.
+
+```sh
+kiln meshbeehive [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | hive body base color in #RRGGBB hex (empty uses style default) |
+| `-boxes boxes` | `2` | number of stacked hive super boxes on langstroth (1..4) |
+| `-honey` | `true` | include glossy golden dripping honey accents around entrance and base |
+| `-honey-color color` |  | dripping honey accent color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color color` |  | roof, lid, stand, or branch base color in #RRGGBB hex (empty uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation |
+| `-style style` | `langstroth` | beehive style: langstroth, skep, wild, log, or hotel |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
