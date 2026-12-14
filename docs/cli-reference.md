@@ -11119,6 +11119,28 @@ kiln texquantize [flags]
 | `-palette colors` |  | comma-separated #RRGGBB hex colors when -preset custom |
 | `-preset preset` | `median-cut` | palette preset: median-cut, gameboy, pico8, cga, grayscale, or custom |
 
+## kiln textrim
+
+Auto-crop transparent or solid-color margins from sprites and UI icons with padding, canvas snapping, and pivot reporting.
+
+```sh
+kiln textrim [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold value` |  | alpha cutoff value in \[0, 254\] for alpha mode; pixels with alpha \<= threshold are trimmed |
+| `-bg-color color` |  | background hex color (#RRGGBB or #RGB) for color mode; defaults to top-left pixel when empty |
+| `-even` |  | round output width and height up to even numbers |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `alpha` | trim mode: alpha or color |
+| `-out file` |  | output PNG file (required) |
+| `-padding pixels` |  | uniform transparent border in pixels (>= 0) around the trimmed sprite |
+| `-pot` |  | round output width and height up to the next power of two, centered |
+| `-square` |  | expand trimmed canvas symmetrically to max(w, h) x max(w, h), centered |
+| `-tolerance tolerance` |  | per-channel RGB tolerance in \[0, 255\] for color mode |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
