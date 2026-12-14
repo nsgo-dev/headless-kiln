@@ -13194,6 +13194,31 @@ kiln mesharch [flags]
 | `-style style` | `roman` | archway style: roman, gothic, torii, ruin, or scifi |
 | `-trim-color color` |  | optional trim/keystone/glow color override in #RRGGBB hex |
 
+## kiln meshtent
+
+Generate procedural camp tents, tournament pavilions, yurts, market stalls, and survival tarp shelters.
+
+```sh
+kiln meshtent [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` | `3.2` | footprint depth along Z in metres (> 0) |
+| `-fabric-color #RRGGBB` | `#d8ccb8` | canvas cloth #RRGGBB hex color |
+| `-height metres` | `2.1` | peak height along +Y in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-open-front` | `true` | leave front entry opening or folded-back flaps |
+| `-out .glb` |  | output .glb or \`.json\` scene \`file\` (required) |
+| `-ropes` | `true` | generate angled guy-ropes and ground stakes |
+| `-sag 0..0.4` | `0.12` | catenary fabric sag between poles and ridges in 0..0.4 |
+| `-seed seed` | `1` | deterministic RNG seed for organic cloth ripple and stake variation |
+| `-segments count` | `12` | cloth panel tessellation count (2..64) |
+| `-stripe-color #RRGGBB` | `#8c2f27` | accent stripe and trim #RRGGBB hex color |
+| `-style style` | `aframe` | shelter style: aframe, pavilion, yurt, stall, tarp |
+| `-width metres` | `2.6` | footprint width along X in metres (> 0) |
+| `-wood-color #RRGGBB` | `#6e4b30` | wooden poles and frame #RRGGBB hex color |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
