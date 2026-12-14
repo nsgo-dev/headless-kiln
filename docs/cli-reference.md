@@ -10416,6 +10416,33 @@ kiln texnormalblend [flags] <base.png> <detail.png>
 | `-method method` | `rnm` | blend method (rnm, whiteout, udn or linear) |
 | `-o file` |  | output normal map PNG file (required) |
 
+## kiln texormpack
+
+Pack or unpack PBR channel maps in glTF/Unreal ORM, MRA or Unity Mask layouts.
+
+```sh
+kiln texormpack [flags] [packed.png]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao file` |  | ambient occlusion input PNG/JPEG file (for -mode pack) |
+| `-ao-val [0..1]` | `1` | constant AO value in \[0..1\] when -ao is omitted |
+| `-height file` |  | height, detail or alpha input PNG/JPEG file (for -mode pack) |
+| `-height-px height` |  | explicit output height in pixels for -mode pack (0 = largest input or 256) |
+| `-height-val [0..1]` | `1` | constant height/alpha value in \[0..1\] when -height is omitted |
+| `-invert-roughness` |  | invert roughness \<-> smoothness on the fly |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `orm` | channel layout (orm, mra or unity-mask) |
+| `-metallic file` |  | metallic input PNG/JPEG file (for -mode pack) |
+| `-metallic-val [0..1]` |  | constant metallic value in \[0..1\] when -metallic is omitted |
+| `-mode mode` | `pack` | operation mode (pack or unpack) |
+| `-o file` |  | output packed PNG file (required for -mode pack) |
+| `-out-dir directory` |  | output directory for unpacked grayscale PNGs (required for -mode unpack) |
+| `-roughness file` |  | roughness input PNG/JPEG file (for -mode pack) |
+| `-roughness-val [0..1]` | `0.5` | constant roughness value in \[0..1\] when -roughness is omitted |
+| `-width width` |  | explicit output width in pixels for -mode pack (0 = largest input or 256) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
