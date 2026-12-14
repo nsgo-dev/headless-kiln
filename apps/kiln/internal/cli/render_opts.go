@@ -81,6 +81,10 @@ type outputFlags struct {
 	grid                bool
 	bounds              bool
 	guides              bool
+	guideStyleStr       string
+	passepartout        float64
+	passepartoutSet     bool
+	guideOpts           media.GuideOptions
 	stamp               bool
 	skeleton            bool
 	gizmos              bool
@@ -158,6 +162,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		bloomThreshold: render.DefaultBloomThreshold,
 		bloomRadius:    render.DefaultBloomRadius,
 		saturation:     1.0,
+		passepartout:   media.DefaultPassepartoutOpacity,
 	}
 	fs.BoolVar(&o.transparent, "transparent", false, "write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL")
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
@@ -194,6 +199,8 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.BoolVar(&o.grid, "grid", false, "overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue)")
 	fs.BoolVar(&o.bounds, "bounds", false, "overlay world-space AABB wireframes around every visible drawable object")
 	fs.BoolVar(&o.guides, "guides", false, "overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames")
+	fs.StringVar(&o.guideStyleStr, "guide-style", "", "comma-separated composition guide `styles`: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides)")
+	fs.Float64Var(&o.passepartout, "passepartout", media.DefaultPassepartoutOpacity, "dimmed outer border `opacity` in [0, 1] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides)")
 	fs.BoolVar(&o.stamp, "stamp", false, "burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame")
 	fs.BoolVar(&o.skeleton, "skeleton", false, "overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links)")
 	fs.BoolVar(&o.gizmos, "gizmos", false, "overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras")
@@ -641,11 +648,33 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	if o.compositorOptions().Active() && render.IsLinearFormat(o.format) {
 		return usagef("color management -look and compositor post-processing (-bloom, -vignette, -lift, -gain, -saturation, -sharpen, -chromatic-aberration, -lut) cannot be used with linear HDR -format %s", o.format)
 	}
+	o.passepartoutSet = set["passepartout"]
+	if o.passepartoutSet && (math.IsNaN(o.passepartout) || math.IsInf(o.passepartout, 0) || o.passepartout < 0 || o.passepartout > 1) {
+		return usagef("-passepartout must be in [0, 1], got %v", o.passepartout)
+	}
+	if strings.TrimSpace(o.guideStyleStr) != "" {
+		gopts, gerr := media.ParseGuideStyles(o.guideStyleStr)
+		if gerr != nil {
+			return usagef("-%v", gerr)
+		}
+		o.guideOpts = gopts
+	} else if o.guides {
+		o.guideOpts = media.DefaultGuideOptions()
+	}
+	if o.passepartoutSet {
+		if o.passepartout > 0 {
+			o.guideOpts.Passepartout = true
+			o.guideOpts.PassepartoutOpacity = o.passepartout
+		} else {
+			o.guideOpts.Passepartout = false
+			o.guideOpts.PassepartoutOpacity = 0
+		}
+	}
 	if (o.grid || o.bounds || o.skeleton || o.gizmos || o.colliders) && o.panorama != "" {
 		return usagef("-grid, -bounds, -skeleton, -gizmos and -colliders cannot be used with -panorama")
 	}
-	if (o.grid || o.bounds || o.guides || o.stamp || o.skeleton || o.gizmos || o.colliders) && render.IsLinearFormat(o.format) {
-		return usagef("viewport overlays (-grid, -bounds, -guides, -stamp, -skeleton, -gizmos, -colliders) cannot be used with linear HDR -format %s", o.format)
+	if (o.grid || o.bounds || o.guidesActive() || o.stamp || o.skeleton || o.gizmos || o.colliders) && render.IsLinearFormat(o.format) {
+		return usagef("viewport overlays (-grid, -bounds, -guides, -guide-style, -passepartout, -stamp, -skeleton, -gizmos, -colliders) cannot be used with linear HDR -format %s", o.format)
 	}
 	var verr error
 	if o.isolateIDs, verr = parseListFlag("-isolate", o.isolateStr); verr != nil {
@@ -779,6 +808,20 @@ func (o *outputFlags) studioActive() bool {
 	return o.studio || o.studioPreset != ""
 }
 
+func (o *outputFlags) guidesActive() bool {
+	return o.effectiveGuideOptions().Active()
+}
+
+func (o *outputFlags) effectiveGuideOptions() media.GuideOptions {
+	if o.guideOpts.Active() {
+		return o.guideOpts
+	}
+	if o.guides {
+		return media.DefaultGuideOptions()
+	}
+	return media.GuideOptions{}
+}
+
 func (o *outputFlags) lightingActive() bool {
 	return o.studioActive() || o.hdriPath != ""
 }
@@ -840,7 +883,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		return
 	}
 	compOpts := o.compositorOptions()
-	needCopy := compOpts.Active() || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guides || o.stamp
+	needCopy := compOpts.Active() || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.stamp
 	if !needCopy {
 		return
 	}
@@ -927,8 +970,10 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 			media.DrawMotionPaths(dst, paths, mopts)
 		})
 	}
-	if o.guides {
-		drawBoth(media.DrawGuides)
+	if gopts := o.effectiveGuideOptions(); gopts.Active() {
+		drawBoth(func(dst image.Image) {
+			media.DrawGuidesWith(dst, gopts)
+		})
 	}
 	if o.stamp {
 		camName := sf.track
