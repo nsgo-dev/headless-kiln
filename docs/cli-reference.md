@@ -10672,6 +10672,26 @@ kiln texchannel [flags]
 | `-r expr` |  | output R channel expr (default "r": r, g, b, a, luma, avg, min, max, constant in \[0,1\], or 1-/! prefix) |
 | `-swizzle swizzle` |  | 4-character channel swizzle from r,g,b,a,0,1 (e.g. bgra, rrr1, grb1) overriding unset -r/-g/-b/-a |
 
+## kiln texnormal2height
+
+Reconstruct a grayscale height or displacement map from a tangent-space normal map via multi-scale Poisson integration.
+
+```sh
+kiln texnormal2height [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flip-y` |  | invert normal green channel for DirectX (-Y) normal maps |
+| `-in file` |  | input tangent-space normal map PNG or JPEG file (required) |
+| `-invert` |  | invert final grayscale heightmap |
+| `-iterations iterations` | `64` | Gauss-Seidel relaxation iterations per pyramid level (1..1024) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normalize` | `true` | stretch reconstructed height to \[0, 1\] (false centers around 0.5 scaled by -scale) |
+| `-out file` |  | output grayscale heightmap PNG or JPEG file (required) |
+| `-scale multiplier` | `1` | height scale multiplier (>0) before clamping to \[0, 1\] |
+| `-wrap` | `true` | use seamless toroidal boundary conditions |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
