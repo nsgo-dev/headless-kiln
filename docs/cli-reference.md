@@ -6197,6 +6197,32 @@ kiln skatepark [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-width metres` |  | override prop width in metres (0 uses kind default) |
 
+## kiln texvoronoi
+
+Generate 2D-seamless procedural Voronoi and cellular textures modeled after Blender's Voronoi Texture node.
+
+```sh
+kiln texvoronoi [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a #RRGGBB` | `#000000` | low-value #RRGGBB hex tint for grayscale modes |
+| `-color-b #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for grayscale modes |
+| `-exponent exponent` | `2` | Minkowski distance exponent (0.25..16) |
+| `-feature feature` | `f1` | Voronoi feature (f1, f2, smooth-f1, distance-to-edge, cell-color, crackle) |
+| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-invert` |  | invert output values (1 - v) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metric metric` | `euclidean` | distance metric (euclidean, manhattan, chebyshev, minkowski) |
+| `-o file` |  | output Voronoi PNG file (required) |
+| `-randomness amount` | `1` | cell point jitter amount (0..1) |
+| `-scale frequency` | `8` | integer periodic cell grid frequency (1..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
+| `-smoothness radius` | `0.25` | polynomial smoothing radius for smooth-f1 (0..1) |
+| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
