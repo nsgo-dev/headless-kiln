@@ -11317,6 +11317,24 @@ kiln texcolorgrade [flags]
 | `-tint shift` |  | white-balance tint shift (-1 green .. +1 magenta) |
 | `-vibrance boost` |  | vibrance boost (-1..1; boosts muted colors more than vivid colors) |
 
+## kiln meshuvpack
+
+Repack GLB UV islands into \[0, 1\] with gutter margins, optional 90-degree rotation, and uniform texel-density normalization.
+
+```sh
+kiln meshuvpack [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-copy-from-uv0` |  | copy UV0 into UV1 before packing when -uv-channel=1 and UV1 is missing |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin float` | `0.01` | normalized UV gutter margin in \[0, 0.25) between islands and around borders |
+| `-normalize-scale` | `true` | normalize each island scale by sqrt(worldArea / uvArea) for uniform texel density |
+| `-o file` |  | output GLB file (required) |
+| `-rotate` | `true` | allow 90-degree island rotation during packing to improve utilization |
+| `-uv-channel int` |  | UV channel to pack: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
