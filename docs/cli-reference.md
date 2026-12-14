@@ -5742,22 +5742,24 @@ kiln texblur [flags] <input-image>
 | `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
 | `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
-## kiln texseam
+## kiln posebake
 
-Make textures seamlessly tileable or audit border seam error.
+Bake an animated, skinned, or morphed .glb at a target pose time or frame into a static .glb mesh.
 
 ```sh
-kiln texseam [flags] <input-image>
+kiln posebake [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-audit` |  | measure border seam error without writing an output image |
-| `-axis axis` | `xy` | tiling axis (xy, x or y) |
+| `-clip name` |  | animation clip name to evaluate (default first animation, or bind/rest pose if none) |
+| `-fps rate` | `30` | frames per second rate used with -frame (> 0) |
+| `-frame index` | `-1` | 0-based frame index evaluated at frame/fps (>= 0); mutually exclusive with -time |
+| `-ground` |  | translate the baked static mesh vertically so its minimum Y sits at 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `blend` | seamless synthesis mode (blend, mirror or edge) |
-| `-o file` |  | output PNG or JPEG file (required unless -audit) |
-| `-overlap fraction` | `0.25` | border feathering overlap fraction (0.05..0.5) |
+| `-o file` |  | output static file (.glb), required |
+| `-recalc-normals` |  | recompute smooth area-weighted vertex normals from baked triangle positions |
+| `-time seconds` |  | sample time in seconds (>= 0); mutually exclusive with -frame |
 
 ## kiln skill
 
