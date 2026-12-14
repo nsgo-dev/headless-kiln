@@ -9303,6 +9303,31 @@ kiln texcircuit [flags]
 | `-trace-width pixels` | `2.5` | trace line width in pixels (0.8..16) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texdots
+
+Synthesize seamless procedural dot, perforation, raised grip stud, concentric ring, and scatter textures.
+
+```sh
+kiln texdots [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` | `#1E293B` | background #RRGGBB or \`#RRGGBBAA\` hex color (ignored with -transparent) |
+| `-cols columns` | `12` | dot grid columns across the tile (2..128) |
+| `-dot-color #RRGGBB` | `#F8FAFC` | dot foreground #RRGGBB or \`#RRGGBBAA\` hex color |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output a grayscale height/bump map (raised dots bright, background dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output texture PNG file (required) |
+| `-pattern pattern` | `hex-dots` | dot pattern (hex-dots, grid-dots, rings, studs, scatter) |
+| `-radius radius` | `0.32` | dot radius as a fraction of cell pitch (0.05..0.48) |
+| `-rows rows` | `12` | dot grid rows across the tile (2..128; odd counts round up to even for hex-stagger) |
+| `-seed seed` | `1` | deterministic RNG seed for scatter positions and subtle dot-size variation |
+| `-softness softness` | `0.04` | anti-alias edge softness fraction (0..0.5) |
+| `-transparent` |  | render on a transparent alpha background for UI and decal overlays |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
