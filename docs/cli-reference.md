@@ -15211,6 +15211,32 @@ kiln meshfireplace [flags]
 | `-trim-color color` |  | mantel/trim material base color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `1.8` | overall fireplace width in meters (> 0; auto-scaled compact for stove when unset) |
 
+## kiln texasphalt
+
+Synthesize seamless procedural urban asphalt, cracked tarmac, highway, dashed, crosswalk, and wet puddle PBR maps.
+
+```sh
+kiln texasphalt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color #RRGGBB` | `#3a3d42` | base asphalt #RRGGBB hex color |
+| `-cracks density` | `0.25` | Voronoi fissure road crack density (0..1) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-o file` |  | output primary asphalt PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | optional extra grayscale paint-marking and puddle mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-paint-color #RRGGBB` | `#e6e2d5` | road marking paint #RRGGBB hex color |
+| `-puddles coverage` |  | rain puddle wet coverage (0..1) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk) |
+| `-wear intensity` | `0.3` | paint chipping and tire-track wear intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
