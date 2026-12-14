@@ -9371,6 +9371,26 @@ kiln meshdisplace [flags] <input.glb>
 | `-uv-scale scale` | `1` | UV tiling scale multiplier (> 0) |
 | `-wrap` | `true` | wrap UVs modulo 1.0 for seamless tiling (false clamps to \[0, 1\]) |
 
+## kiln meshmirror
+
+Mirror a mesh across X, Y and/or Z planes with optional seam clipping, UV flipping and normal recomputation.
+
+```sh
+kiln meshmirror [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axes axes` | `x` | mirror axes: combination of x, y, z (e.g. x, xz, xyz) |
+| `-clip` |  | snap vertices within -merge-threshold of the mirror plane onto the exact plane |
+| `-flip-u` |  | mirror TEXCOORD\_0.u -> 1 - u on mirrored copies |
+| `-flip-v` |  | mirror TEXCOORD\_0.v -> 1 - v on mirrored copies |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-merge-threshold distance` | `0.001` | center-plane snap/clip distance in metres (>= 0) |
+| `-o file` |  | output GLB file (required) |
+| `-plane offset` |  | mirror plane offset along the mirrored axis in metres |
+| `-recompute-normals` |  | recompute smooth normals across the center seam after mirroring |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
