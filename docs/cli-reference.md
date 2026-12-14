@@ -13706,6 +13706,28 @@ kiln meshcrystal [flags]
 | `-sides sides` | `6` | prism cross-section sides (4..8) |
 | `-style style` | `cluster` | crystal style: cluster, spire, geode, ore or floating |
 
+## kiln meshladder
+
+Generate procedural wooden, steel, caged, rope, and step ladder GLBs.
+
+```sh
+kiln meshladder [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brackets` | `true` | add wall standoff mounting brackets on steel and caged ladders |
+| `-height height` | `3` | overall vertical ladder height in meters (0.6..30.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lean degrees` |  | lean angle in degrees for wood and steel ladders (0..25) |
+| `-o file` |  | output GLB file (required) |
+| `-rail-color color` |  | rail material base color in #RRGGBB hex (empty uses style default) |
+| `-rung-color color` |  | rung material base color in #RRGGBB hex (empty uses style default) |
+| `-rungs rungs` |  | number of rungs (0 auto-calculates at ~0.3m spacing; 2..100) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic variation on wood and rope ladders |
+| `-style style` | `wood` | ladder style: wood, steel, caged, rope, or step |
+| `-width width` | `0.5` | ladder width between rail centers in meters (0.25..2.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
