@@ -10815,6 +10815,26 @@ kiln texseamless [flags]
 | `-out file` |  | output 8-bit RGBA PNG file (required) |
 | `-sharpness sharpness` | `1` | mask transition curve sharpness (> 0) |
 
+## kiln meshslice
+
+Bisect a GLB mesh along an axis or custom plane with optional cut-face capping and half separation.
+
+```sh
+kiln meshslice [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | cutting plane normal axis: x, y, z or custom (case-insensitive) |
+| `-cap` | `true` | cap closed cut-plane cross-section loops with outward normals and planar UVs |
+| `-gap gap` |  | separation gap (>= 0) along +/-normal when -keep both |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep half` | `above` | which half to keep: above, below or both |
+| `-normal nx,ny,nz` |  | custom cutting plane normal as nx,ny,nz (normalized automatically; implies -axis custom) |
+| `-o file` |  | output GLB file (required) |
+| `-offset offset` |  | signed plane offset along the plane normal in metres |
+| `-recompute-normals` |  | recompute vertex normals after slicing |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
