@@ -13886,6 +13886,36 @@ kiln meshchain [flags]
 | `-style style` | `hanging` | chain style: hanging, catenary, anchor, shackle, or coiled |
 | `-thickness radius` | `0.018` | wire/bar cross-section radius in meters (> 0) |
 
+## kiln texchainmail
+
+Synthesize seamless procedural chainmail, Japanese kusari, brigandine, and scale-mail PBR textures.
+
+```sh
+kiln texchainmail [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg-color color` | `#221D1A` | backing leather or cloth hex RGB color (e.g. #221D1A) |
+| `-cols columns` | `12` | ring or scale repeat columns (1..64) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` | `#B8C0C8` | base metal hex RGB color (e.g. #B8C0C8) |
+| `-mode mode` | `albedo` | primary output PBR mode (albedo, height, metallic, roughness, mask) |
+| `-o file` |  | primary output chainmail texture PNG file (required) |
+| `-out-height file` |  | optional auxiliary seamless heightmap PNG file |
+| `-out-mask file` |  | optional auxiliary opacity/cutout mask PNG file |
+| `-out-metallic file` |  | optional auxiliary metallic map PNG file |
+| `-out-roughness file` |  | optional auxiliary roughness map PNG file |
+| `-pattern pattern` | `european` | armor weave pattern (european, japanese, scale, brigandine, ringmesh) |
+| `-rows rows` | `12` | ring or scale repeat rows (1..64) |
+| `-rust amount` | `0.1` | rust and tarnish weathering amount (0..1) |
+| `-rust-color color` | `#8B421E` | rust and oxidation hex RGB color (e.g. #8B421E) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-transparent` |  | emit transparent alpha (A=0) in open gaps between rings for alpha-cutout armor |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+| `-wire ratio` | `0.24` | wire or ring thickness ratio (0.1..0.45) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
