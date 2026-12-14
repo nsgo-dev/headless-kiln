@@ -7157,6 +7157,26 @@ kiln animdecimate [flags] <input.glb>
 | `-scale-tol tolerance` | `0.001` | maximum scale Euclidean error tolerance |
 | `-weight-tol tolerance` | `0.001` | maximum morph-weight per-target absolute error tolerance |
 
+## kiln barbershop
+
+Generate procedural classic barbershop, chrome swivel chair, striped pole and mirror station prop assets.
+
+```sh
+kiln barbershop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched parlor lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `brooklyn-crimson` | material and lighting style: brooklyn-crimson, vintage-mint, london-walnut, noir-chrome |
+| `-type preset` | `barber-chair` | barbershop prop preset: barber-chair, barber-pole, mirror-station, towel-warmer, waiting-sofa, shampoo-basin, coat-rack, classic-barbershop |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
