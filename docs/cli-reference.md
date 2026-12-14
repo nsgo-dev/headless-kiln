@@ -12289,6 +12289,25 @@ kiln texspritetint [flags]
 | `-preset preset` | `custom` | status-effect preset: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette |
 | `-strength strength` | `0.75` | effect blend strength in \`\[0..1\]\` |
 
+## kiln meshexplode
+
+Separate loose parts, submeshes, or faces radially or along an axis for bake separation and exploded views.
+
+```sh
+kiln meshexplode [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | world axis for -mode axis: x, y, or z |
+| `-distance distance` | `0.5` | explosion separation distance (>= 0) |
+| `-group mode` | `loose` | part grouping mode: loose, submesh, or face |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-center` |  | keep the part closest to the assembly center stationary |
+| `-mode mode` | `radial` | displacement mode: radial or axis |
+| `-o file` |  | output GLB file (required) |
+| `-proportional` |  | scale radial push proportionally to initial distance from assembly center |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
