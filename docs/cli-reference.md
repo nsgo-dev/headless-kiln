@@ -14446,6 +14446,26 @@ kiln texcircuitry [flags]
 | `-trace-color #RRGGBB` |  | optional conductive trace #RRGGBB hex color override |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshhydrant
+
+Generate procedural urban fire hydrant, standpipe, and bollard GLBs (american, european, industrial, bollard, vintage).
+
+```sh
+kiln meshhydrant [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` | `#c42820` | painted cast-iron body color in #RRGGBB hex |
+| `-bolts` | `true` | add hex bolt heads around base and bonnet flanges |
+| `-cap-color color` | `#c8cdd2` | metallic nozzle cap, bolt, and hardware color in #RRGGBB hex |
+| `-height height` | `0.82` | overall prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
+| `-segments segments` | `20` | radial lathe segments (8..64) |
+| `-style style` | `american` | hydrant style: american, european, industrial, bollard, or vintage |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
