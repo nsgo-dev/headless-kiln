@@ -1,0 +1,168 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// greenhouseCommand generates procedural botanical greenhouse and conservatory prop assets.
+var greenhouseCommand = &command{
+	name:    "greenhouse",
+	summary: "Generate procedural botanical greenhouse and conservatory prop assets (glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, and conservatory)",
+	define:  grnhDefine,
+}
+
+type grnhResult struct {
+	result
+	Type        string     `json:"type"`
+	Style       string     `json:"style"`
+	Width       float64    `json:"width"`
+	Depth       float64    `json:"depth"`
+	Height      float64    `json:"height"`
+	Seed        int64      `json:"seed"`
+	Output      string     `json:"output"`
+	File        string     `json:"file"`
+	SceneFile   string     `json:"sceneFile,omitempty"`
+	Bytes       int        `json:"bytes"`
+	Meshes      int        `json:"meshes"`
+	Materials   []string   `json:"materials"`
+	Vertices    int        `json:"vertices"`
+	Triangles   int        `json:"triangles"`
+	Bounds      *scene.Box `json:"bounds"`
+	HasTangents bool       `json:"hasTangents"`
+}
+
+func grnhDefine(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		assetType string
+		style     string
+		width     float64
+		depth     float64
+		height    float64
+		scenePath string
+		seed      int64
+		out       string
+		asJSON    bool
+	)
+
+	fs.StringVar(&assetType, "type", scene.DefaultGreenhouseType,
+		fmt.Sprintf("botanical greenhouse `preset`: %s", strings.Join(scene.GreenhouseTypes(), ", ")))
+	fs.StringVar(&style, "style", scene.DefaultGreenhouseStyle,
+		fmt.Sprintf("botanical material `style`: %s", strings.Join(scene.GreenhouseStyles(), ", ")))
+	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
+	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
+	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")
+	fs.StringVar(&scenePath, "scene", "", "optional companion `.scene.yaml` path with botanical lighting and hero framing")
+	fs.Int64Var(&seed, "seed", scene.DefaultGreenhouseSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("greenhouse takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("greenhouse needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		if set["width"] && width <= 0 {
+			return usagef("-width must be positive, got %v", width)
+		}
+		if set["depth"] && depth <= 0 {
+			return usagef("-depth must be positive, got %v", depth)
+		}
+		if set["height"] && height <= 0 {
+			return usagef("-height must be positive, got %v", height)
+		}
+
+		opts := scene.GreenhouseOptions{
+			Type:   assetType,
+			Style:  style,
+			Width:  width,
+			Depth:  depth,
+			Height: height,
+			Seed:   seed,
+		}
+		built, rep, err := scene.BuildGreenhouse(opts)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		sceneOut := strings.TrimSpace(scenePath)
+		if sceneOut != "" {
+			relModel, relErr := filepath.Rel(filepath.Dir(sceneOut), out)
+			if relErr != nil || relModel == "" {
+				relModel = filepath.Base(out)
+			}
+			relModel = filepath.ToSlash(relModel)
+			sceneYAML, err := scene.BuildGreenhouseSceneYAML(relModel, rep)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(sceneOut, sceneYAML); err != nil {
+				return err
+			}
+		}
+
+		bounds := rep.Bounds
+		doc := grnhResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "greenhouse",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Type:        rep.Type,
+			Style:       rep.Style,
+			Width:       rep.Width,
+			Depth:       rep.Depth,
+			Height:      rep.Height,
+			Seed:        rep.Seed,
+			Output:      out,
+			File:        out,
+			SceneFile:   sceneOut,
+			Bytes:       len(glbBytes),
+			Meshes:      report.Meshes,
+			Materials:   rep.Materials,
+			Vertices:    rep.Vertices,
+			Triangles:   rep.Triangles,
+			Bounds:      &bounds,
+			HasTangents: rep.HasTangents,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			if sceneOut != "" {
+				fmt.Fprintf(w, "generated greenhouse %s (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes) + %s\n",
+					rep.Type, rep.Style, rep.Seed, rep.Triangles, strings.Join(rep.Materials, ","), out, len(glbBytes), sceneOut)
+				return
+			}
+			fmt.Fprintf(w, "generated greenhouse %s (%s, seed=%d, %d tris, materials: %s) -> %s (%d bytes)\n",
+				rep.Type, rep.Style, rep.Seed, rep.Triangles, strings.Join(rep.Materials, ","), out, len(glbBytes))
+		})
+	}
+}
