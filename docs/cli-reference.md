@@ -5781,52 +5781,51 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln textransform
+## kiln heightbake
 
-Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
+Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
 
 ```sh
-kiln textransform [flags] <input-image>
+kiln heightbake [flags] <heightmap-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
-| `-flip-h` |  | flip image horizontally |
-| `-flip-v` |  | flip image vertically |
+| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
+| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
+| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
+| `-directx` |  | invert green channel for DirectX -Y normal convention |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
-| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
-| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
-| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
+| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
+| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
+| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
 
-## kiln islands
+## kiln texhist
 
-Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
+Compute texture histograms, audit PBR albedo limits and normalize levels.
 
 ```sh
-kiln islands [flags] <input.glb>
+kiln texhist [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
+| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
+| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
+| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-largest-only` |  | keep only the single largest passing shell by triangle count |
-| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
-| `-min-tris N` | `1` | drop shells with fewer than N triangles |
-| `-o file` |  | output file (.glb) containing all kept shells merged together |
-| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
-| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
+| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
+| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
+| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
+| `-strict` |  | exit non-zero when the PBR histogram audit fails |
+| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
 
-## kiln planetarium
+## kiln circus
 
-Generate procedural planetarium, space-museum and rocket-launch prop assets.
+Generate procedural vintage big-top circus tents, arena rings, trapeze rigs, cannon props, performer wagons, pedestals, spotlights and circus grounds.
 
 ```sh
-kiln planetarium [flags]
+kiln circus [flags]
 ```
 
 | Flag | Default | Description |
@@ -5835,51 +5834,51 @@ kiln planetarium [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched observatory lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `apollo-retro` | material and lighting style: apollo-retro, deep-cosmos, modern-white, brass-orrery |
-| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit |
+| `-style style` | `vintage-scarlet` | visual style: vintage-scarlet, royal-gold, midnight-troupe, faded-creepy |
+| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln glbbudget
+## kiln pyramid
 
-Audit GLB file size, VRAM, draw calls and rigging against game platform budgets.
+Generate procedural Ancient Egyptian pyramids, obelisks, sarcophagi, Anubis statues, lotus pillars, canopic altars, hieroglyph steles and tomb chambers.
 
 ```sh
-kiln glbbudget [flags] <input.glb>
+kiln pyramid [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-bones count` |  | override maximum skin joint count (0 uses profile) |
-| `-max-draw-calls count` |  | override maximum draw call count (0 uses profile) |
-| `-max-file-mb MB` |  | override maximum GLB file size in MB (0 uses profile) |
-| `-max-materials count` |  | override maximum material count (0 uses profile) |
-| `-max-tex-dim pixels` |  | override maximum texture dimension in pixels (0 uses profile) |
-| `-max-tris count` |  | override maximum triangle count (0 uses profile) |
-| `-max-vram-mb MB` |  | override maximum total VRAM budget in MB (0 uses profile) |
-| `-profile profile` | `web` | target platform budget profile: mobile, web, desktop or hero |
-| `-strict` |  | return a non-zero exit code when any budget limit is exceeded |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert sun or tomb chamber lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `sandstone-sun` | visual style: sandstone-sun, royal-lapis, obsidian-curse, alabaster-temple |
+| `-type preset` | `stepped-pyramid` | pyramid preset: stepped-pyramid, granite-obelisk, sarcophagus, anubis-statue, lotus-pillar, canopic-altar, hieroglyph-stele, tomb-chamber |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln weld
+## kiln factory
 
-Weld coincident vertices by distance while preserving hard-edge normals and UV seams.
+Generate procedural assembly-line factory props: conveyor belts, 6-axis robot arms, stamping presses, pallet jacks, overhead gantries, safety barriers, control booths and assembly lines.
 
 ```sh
-kiln weld [flags] <input.glb>
+kiln factory [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-dist meters` | `0.0001` | spatial merge threshold in meters (>0) |
-| `-ignore-uv` |  | weld vertices across UV seams regardless of -uv-tol |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
-| `-o file` |  | output GLB file (required) |
-| `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
-| `-recalc-tangents` | `true` | recompute glTF tangents after welding |
-| `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with industrial high-bay lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `safety-yellow` | visual style: safety-yellow, robotics-orange, cleanroom-white, rust-foundry |
+| `-type preset` | `conveyor-belt` | factory preset: conveyor-belt, robot-arm, stamping-press, pallet-jack, overhead-gantry, safety-barrier, control-booth, assembly-line |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
