@@ -5798,23 +5798,105 @@ kiln skinprune [flags] <input.glb>
 | `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
 | `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
 
-## kiln trimtex
+## kiln orm
 
-Generate horizontally-seamless procedural PBR trim-sheet texture sets and UV band layout.
+Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
 
 ```sh
-kiln trimtex [flags]
+kiln orm [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-directx` |  | flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
+| `-a expr` |  | alpha channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-albedo file` |  | albedo RGB PNG file (albedo-alpha preset) |
+| `-alpha file` |  | alpha grayscale PNG file (albedo-alpha preset) |
+| `-ao file` |  | ambient occlusion grayscale PNG file |
+| `-b expr` |  | blue channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-detail file` |  | detail mask grayscale PNG file (unity-hdrp B channel) |
+| `-emit-roughness` |  | also write roughness.png (inverted smoothness) when unpacking unity-hdrp or unity-urp |
+| `-g expr` |  | green channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-height file` |  | height grayscale PNG file (fallback for unity-hdrp B channel when -detail is unset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for PBR maps and trimsheet.json (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
-| `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
-| `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
+| `-metallic file` |  | metallic grayscale PNG file |
+| `-o file` |  | output packed RGBA PNG file (pack mode) |
+| `-out-dir directory` |  | output directory for unpacked PNG maps (unpack mode) |
+| `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
+| `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
+| `-size WxH` |  | target output WxH or square \`N\` in pixels (defaults to largest input map) |
+| `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
+| `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
+
+## kiln dilate
+
+Extend UV island colors into empty margins (Blender bake padding and alpha bleed).
+
+```sh
+kiln dilate [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold 0..254` |  | alpha threshold 0..254 for alpha mode (pixels with A > threshold are foreground) |
+| `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
+| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
+| `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
+| `-mask file` |  | foreground mask PNG file for mask mode (luminance > 0.5 is foreground) |
+| `-method method` | `diffusion` | color propagation method: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi) |
+| `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
+| `-o file` |  | output PNG file (required) |
+| `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
+
+## kiln heightmap
+
+Convert an 8-bit or 16-bit PNG heightmap into a 3D terrain or relief mesh with optional albedo texture, edge skirts or solid slab base.
+
+```sh
+kiln heightmap [flags] <height.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-albedo .png` |  | optional albedo .png texture embedded as the glTF material's baseColorTexture |
+| `-color #RRGGBB` |  | optional sRGB hex fallback material colour #RRGGBB when -albedo is omitted (default #a8a298) |
+| `-depth metres` | `20` | terrain extent along Z in metres (> 0) |
+| `-height metres` | `5` | peak elevation in metres for luminance 1.0 (> 0) |
+| `-invert` |  | invert normalized height values (1 - h) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-resolution N` | `64` | subdivided grid cells N per axis (clamped 4-256) |
+| `-roughness f` | `0.85` | PBR roughness factor f in \[0, 1\] |
+| `-skirt metres` |  | downward vertical border skirt depth in metres (>= 0; mutually exclusive with -solid-base) |
+| `-smooth N` |  | Laplacian heightfield smoothing passes N before mesh emission (clamped 0-10) |
+| `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
+| `-width metres` | `20` | terrain extent along X in metres (> 0) |
+
+## kiln texgrade
+
+Color-grade PBR textures with HSV, levels, brightness/contrast, gamma, temperature, tint and invert.
+
+```sh
+kiln texgrade [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brightness offset` |  | additive brightness offset (-1..1) |
+| `-contrast multiplier` | `1` | contrast multiplier pivoted around 0.5 (0..3) |
+| `-gamma exponent` | `1` | gamma exponent pow(c, gamma) (0.1..5; >1 darkens, \<1 brightens) |
+| `-hue degrees` |  | hue rotation in degrees (-180..180) |
+| `-invert` |  | invert RGB channels while preserving alpha |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels-in min,max` | `0,1` | input levels remap min,max in 0..1 |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-saturation multiplier` | `1` | HSV saturation multiplier (0..3) |
+| `-temp shift` |  | color temperature shift (-1 cool .. +1 warm) |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex multiply tint |
+| `-tint-strength strength` | `0.5` | tint blend strength (0..1) |
+| `-value multiplier` | `1` | HSV value multiplier (0..3) |
 
 ## kiln skill
 
