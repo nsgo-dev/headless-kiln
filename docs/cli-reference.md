@@ -3069,6 +3069,27 @@ kiln spline [flags]
 | `-uv-scale scale` | `1` | world-meter arc-length UV tiling scale |
 | `-width metres` |  | cross-section width in metres (0 uses profile default) |
 
+## kiln destruct
+
+Generate a game-ready destructible prop kit (intact.glb, COM-centered Voronoi fractured.glb and destruct.json).
+
+```sh
+kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chunks N` | `12` | number of Voronoi fracture chunks N (>= 1) |
+| `-explode-preview metres` |  | optional outward exploded-view spacing in metres (>= 0) for inspection |
+| `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster finer shards and orient explosion directions |
+| `-inner-color #rrggbb` |  | optional sRGB hex #rrggbb color for interior cut faces (defaults to material preset) |
+| `-inner-roughness float` |  | optional PBR roughness in \[0, 1\] for interior cut faces (defaults to material preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `wood` | material physics preset: wood, stone, glass, metal, ceramic, concrete |
+| `-out-dir directory` |  | output directory for intact.glb, fractured.glb and destruct.json (default out/\<name>-destruct) |
+| `-radial-bias float` | `0.7` | clustering strength in \[0, 1\] concentrating finer shards near -impact |
+| `-seed seed` | `1` | deterministic RNG seed for Voronoi chunk placement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
