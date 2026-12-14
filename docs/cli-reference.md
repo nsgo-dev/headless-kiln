@@ -15120,6 +15120,28 @@ kiln meshbathtub [flags]
 | `-water-color color` |  | bathwater surface color in #RRGGBB hex (empty uses style default) |
 | `-width width` | `0.78` | outer tub width along Z in meters (0.45..3.0) |
 
+## kiln meshdoghouse
+
+Generate procedural backyard wooden doghouse, cottage kennel, chicken coop, rabbit hutch, and modern pet pavilion GLBs.
+
+```sh
+kiln meshdoghouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bowl` | `true` | include a pet food/water bowl near the front entrance |
+| `-depth depth` |  | structure depth in meters (0 uses style default; otherwise 0.3..6.0) |
+| `-height height` |  | structure height in meters (0 uses style default; otherwise 0.3..6.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color color` |  | roof base color in #RRGGBB hex (empty uses style default) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle plank variation |
+| `-style style` | `classic` | shelter style: classic, cottage, coop, hutch, or modern |
+| `-trim-color color` |  | trim/frame base color in #RRGGBB hex (empty uses style default) |
+| `-wall-color color` |  | wall base color in #RRGGBB hex (empty uses style default) |
+| `-width width` |  | structure width in meters (0 uses style default; otherwise 0.3..6.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
