@@ -4508,6 +4508,28 @@ kiln pathplace [flags] <asset.glb>
 | `-yaw-jitter +/-deg` |  | uniform random yaw jitter range +/-deg |
 | `-yaw-offset degrees` |  | constant additional yaw in degrees applied to every instance |
 
+## kiln daylight
+
+Generate 24-hour solar ephemeris, sky, fog and exposure keyframe curves and optional time-of-day scene snapshots.
+
+```sh
+kiln daylight [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-biome biome` | `temperate` | atmospheric biome: temperate, desert, arctic, tropical, alien |
+| `-day-of-year N` | `172` | ordinal day of the year N (1-365; 172 is summer solstice) |
+| `-hour hour` | `12` | single local solar hour (0-24) to evaluate instead of a full cycle |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lat degrees` | `35` | observer latitude in degrees (-90 to 90) |
+| `-list` |  | list available daylight biomes and exit |
+| `-o file` |  | output keyframe curve JSON file (default out/daynight.json when no scene output or -json is set; '-' writes curve JSON to stdout) |
+| `-scene-in file` |  | input scene YAML file to stamp with time-of-day sun, moon, sky, fog and exposure |
+| `-scene-out file` |  | output scene YAML file for a single time-of-day snapshot (requires -scene-in) |
+| `-scenes-dir directory` |  | output directory for multi-hour tod\_XXh.scene.yaml snapshots (requires -scene-in) |
+| `-steps N` | `24` | number of evenly spaced keyframes N across 0-24h (1-1440) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
