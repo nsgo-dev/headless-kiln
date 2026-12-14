@@ -2816,6 +2816,28 @@ kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-weighted-normals` |  | compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle |
 | `-weld eps` | `-1` | weld vertices within eps (metres) using spatial hashing (0 welds exact duplicates; negative disables unless -all is set) |
 
+## kiln cave
+
+Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto.
+
+```sh
+kiln cave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-branches N` | `1` | number of side branch tunnels N (0-8) |
+| `-height metres` | `4` | nominal passage height in metres (2.2-30) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `24` | cave spine length in metres (4-200) |
+| `-o .glb` |  | output .glb file (required) |
+| `-roughness strength` | `0.35` | 3D fBM rock wall displacement strength (0-1.5; omit for style default) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-stalactites N` | `12` | count of ceiling stalactites and floor stalagmites N (0-200) |
+| `-style style` | `tunnel` | cave style: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
+| `-voxel-size metres` | `0.4` | Marching Cubes voxel resolution in metres (0.1-2.0) |
+| `-width metres` | `5` | nominal passage width in metres (2-40) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
