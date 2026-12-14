@@ -5442,6 +5442,25 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-steepness steepness` | `0.5` | horizontal crest-pinching steepness in \[0, 1\] for -mode gerstner |
 | `-wavelength metres` | `2` | distance between consecutive crests in metres (> 0) |
 
+## kiln triplanar
+
+Project distortion-free world-scale triplanar (Blender Cube/Box) UVs onto a mesh.
+
+```sh
+kiln triplanar [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normalize` |  | remap projected UVs into \[0, 1\] while preserving aspect ratio |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-triplanar.glb) |
+| `-offset u,v` | `0,0` | UV offset as u,v |
+| `-recalc-tangents` | `true` | regenerate glTF tangents so normal maps align with projected UVs |
+| `-rotate degrees` |  | UV rotation in degrees |
+| `-tile-size metres` | `1` | world-space metres per 0..1 UV tile (must be > 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
