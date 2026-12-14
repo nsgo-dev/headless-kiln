@@ -10692,6 +10692,33 @@ kiln texnormal2height [flags]
 | `-scale multiplier` | `1` | height scale multiplier (>0) before clamping to \[0, 1\] |
 | `-wrap` | `true` | use seamless toroidal boundary conditions |
 
+## kiln meshscatter
+
+Scatter instanced prop GLBs across a surface mesh with Poisson-disk spacing and slope/elevation filters.
+
+```sh
+kiln meshscatter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align-normal [0, 1]` |  | blend prop +Y from world +Y (0) to surface normal (1) in \[0, 1\] |
+| `-count instances` | `32` | target number of prop instances (>= 1) |
+| `-include-surface` |  | include the original surface mesh alongside scattered props |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-slope degrees` | `90` | maximum surface slope angle from +Y in degrees (\[0, 180\]) |
+| `-max-y metres` |  | optional maximum world-Y elevation in metres |
+| `-min-dist metres` |  | Poisson-disk minimum Euclidean spacing in metres (>= 0) |
+| `-min-y metres` |  | optional minimum world-Y elevation in metres |
+| `-o file` |  | output GLB file (required) |
+| `-prop file` |  | prop GLB file to instance across the surface (required) |
+| `-random-yaw` | `true` | apply random \[0, 360) degree rotation around local up axis |
+| `-scale-max factor` | `1.2` | maximum uniform random scale factor (>= scale-min) |
+| `-scale-min factor` | `0.8` | minimum uniform random scale factor (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-sink metres` |  | offset along surface normal in metres (negative sinks prop into surface) |
+| `-surface file` |  | surface terrain or mesh GLB file to scatter onto (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
