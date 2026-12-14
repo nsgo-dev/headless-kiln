@@ -13445,6 +13445,35 @@ kiln texmetalplate [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texcobblestone
+
+Synthesize seamless procedural cobblestone, flagstone, fan-paver, ashlar, and riverstone PBR street textures.
+
+```sh
+kiln texcobblestone [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` | `#8e8a82` | primary stone #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#5b5852` | secondary stone #RRGGBB hex color |
+| `-gap width` | `0.08` | mortar joint width (0..0.3) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-jitter amount` | `0.75` | Voronoi and stone irregularity amount (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-mortar-color #RRGGBB` | `#3b3730` | recessed mortar #RRGGBB hex color |
+| `-moss moss` |  | green moss growth inside mortar crevices (0..1) |
+| `-o file` |  | primary output texture PNG file (required) |
+| `-out-height file` |  | optional companion grayscale heightmap PNG file |
+| `-out-mask file` |  | optional companion stone-vs-joint mask PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness PNG file |
+| `-pattern pattern` | `cobble` | paving pattern (cobble, flagstone, fan, ashlar, riverstone) |
+| `-roundness rounding` | `0.5` | stone crown dome and bevel rounding (0..1) |
+| `-scale count` | `8` | tile cell grid count for seamless tiling (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
