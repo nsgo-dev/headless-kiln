@@ -2838,6 +2838,25 @@ kiln cave [flags]
 | `-voxel-size metres` | `0.4` | Marching Cubes voxel resolution in metres (0.1-2.0) |
 | `-width metres` | `5` | nominal passage width in metres (2-40) |
 
+## kiln socket
+
+Inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model.
+
+```sh
+kiln socket [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-add name[:parent][:x,y,z[:rx,ry,rz]]` |  | insert or update a named socket empty node as name\[:parent\]\[:x,y,z\[:rx,ry,rz\]\] (positions in metres, rotations in XYZ degrees); repeatable |
+| `-auto preset` |  | auto-place standard game-engine hardpoints for preset: character, weapon, vehicle, prop |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list all empty/socket nodes with their parent bone/node, local TRS and world position/forward/up vectors |
+| `-manifest file` |  | export an engine-ready JSON socket manifest to file |
+| `-o .glb` |  | output .glb \`file\` (default out/\<name>-sockets.glb when modifying sockets) |
+| `-remove name` |  | remove the named socket empty node name; repeatable |
+| `-validate` |  | validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
