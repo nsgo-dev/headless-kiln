@@ -12252,6 +12252,24 @@ kiln meshboundsfix [flags] <input.glb>
 | `-o path` |  | output GLB path (required unless -check-only) |
 | `-pad metres` |  | symmetric world-space padding in metres (>= 0) added to POSITION bounds for frustum-culling safety |
 
+## kiln animmirrorx
+
+Mirror GLB skeletal animations across the X plane with automatic Left/Right bone pairing.
+
+```sh
+kiln animmirrorx [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-append` |  | append mirrored clip(s) alongside the original clip(s) instead of replacing them |
+| `-clip name` |  | target animation clip name or 0-based index (default all clips) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+| `-rename name` |  | new clip name when mirroring a single clip |
+| `-suffix suffix` |  | optional suffix appended to each mirrored clip name (e.g. \_mirrored) |
+| `-swap-lr` | `true` | swap animation channel targets between matched Left/Right bone pairs |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
