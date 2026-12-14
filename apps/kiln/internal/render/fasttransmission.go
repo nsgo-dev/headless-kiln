@@ -125,50 +125,35 @@ type glassRay struct {
 	sky                 bool
 }
 
-// Trace closed glass to its exit. Open surfaces and missed intersections use the authored parallel slab.
-func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32, shell *glassShell) glassRay {
-	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
-	px, py := float32(x), float32(y)
-	ndc := math3d.Vec3{X: 2*(px+.5)/float32(w) - 1, Y: 1 - 2*(py+.5)/float32(h), Z: z}
-	pos := f.inv.TransformPoint(ndc)
-	ray := math3d.Vec3{Z: -1}
-	if !f.ortho {
-		ray = pos.Norm()
-	}
+// Both screen and scene rays use the same entry angle, exit direction and optical distance. The intermediate direction also lets the screen pass clip a slab against known depth.
+func glassInterface(pos, ray, n math3d.Vec3, ior, thickness float32, shell *glassShell) (glassRay, math3d.Vec3, bool) {
 	cos := -n.Dot(ray)
 	if cos < 0 {
 		n = n.Scale(-1)
 		cos = -cos
 	}
 	cos = clamp01f32(cos)
-	result := glassRay{entry: pos, exit: pos, u: px, v: py, cos: cos, outgoing: ray, reflected: ray.Add(n.Scale(2 * cos))}
-	_, bg := f.behind(x, y, z, -1)
-	result.sky = bg > 1
+	result := glassRay{entry: pos, exit: pos, cos: cos, outgoing: ray, reflected: ray.Add(n.Scale(2 * cos))}
+
 	if (shell == nil && thickness == 0) || (thickness < 0 && ior == 1) {
-		return result
+		return result, math3d.Vec3{}, false
 	}
 	eta := 1 / ior
 	k := 1 - eta*eta*(1-cos*cos)
 	if k <= 0 {
 		result.cos = 0
-		return result
+		return result, math3d.Vec3{}, false
 	}
 	cosT := float32(math.Sqrt(float64(k)))
 	dir := ray.Scale(eta).Add(n.Scale(eta*cos - cosT))
 	path := max(0, thickness) / cosT
-	hasDepth := bg <= 1 && bg > z
-	ndc.Z = bg
-	depth := float32(0)
-	if hasDepth {
-		depth = f.inv.TransformPoint(ndc).Z
-	}
 	traced := false
 	if shell != nil {
 		exit, out, length, ok := shell.trace(pos, dir, ior)
 		if ok {
 			if out.LenSq() == 0 {
 				result.cos, result.path = 0, length
-				return result
+				return result, math3d.Vec3{}, false
 			}
 			pos, dir, path = exit, out, length
 			traced = true
@@ -180,6 +165,36 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		result.outgoing = dir
 	} else {
 		result.exit = pos.Add(dir.Scale(path))
+	}
+	return result, dir, traced
+}
+
+// Trace closed glass to its exit. Open surfaces and missed intersections use the authored parallel slab.
+func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32, shell *glassShell) glassRay {
+	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
+	px, py := float32(x), float32(y)
+	ndc := math3d.Vec3{X: 2*(px+.5)/float32(w) - 1, Y: 1 - 2*(py+.5)/float32(h), Z: z}
+	pos := f.inv.TransformPoint(ndc)
+	ray := math3d.Vec3{Z: -1}
+	if !f.ortho {
+		ray = pos.Norm()
+	}
+	result, dir, traced := glassInterface(pos, ray, n, ior, thickness, shell)
+	result.u, result.v = px, py
+	_, bg := f.behind(x, y, z, -1)
+	result.sky = bg > 1
+	if dir.LenSq() == 0 {
+		return result
+	}
+	if traced {
+		pos = result.exit
+	}
+	path := result.path
+	hasDepth := bg <= 1 && bg > z
+	ndc.Z = bg
+	depth := float32(0)
+	if hasDepth {
+		depth = f.inv.TransformPoint(ndc).Z
 	}
 	if !hasDepth || dir.Z >= -1e-5 {
 		result.sky = true
@@ -228,12 +243,29 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 	}
 }
 
-func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, glass *previewGlass, paint animeSurface, amount, thickness float32, part int32) color.RGBA {
+func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, glass *previewGlass, paint animeSurface, amount, thickness float32, part int32, ray *sceneSample) color.RGBA {
 	if amount <= 0 {
 		return src
 	}
 	ior := max(1, glass.ior)
-	hit := f.refract(x, y, z, n, ior, thickness, glass.shell)
+	var hit glassRay
+	var bg math3d.Vec3
+	roughness := clamp01f32(paint.roughness)
+	depth := 0
+	if ray == nil {
+		hit = f.refract(x, y, z, n, ior, thickness, glass.shell)
+		bg = f.glassBackground(hit, x, y, z, roughness, part, glass.shell != nil)
+	} else {
+		depth = ray.depth
+		hit, _, _ = glassInterface(ray.point, ray.direction, n, ior, thickness, glass.shell)
+		bg = ray.fallback
+		if f.environment != nil {
+			bg = f.skyLight(hit.outgoing, roughness)
+		}
+		if hit.cos > 0 {
+			bg, _ = f.scene.sample(hit.exit, hit.outgoing, bg, roughness, part, depth)
+		}
+	}
 	cos, path := hit.cos, hit.path
 	metal := clamp01f32(paint.metallic)
 	r := (ior - 1) / (ior + 1)
@@ -242,13 +274,12 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 		m = 0
 	}
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
-	roughness := clamp01f32(paint.roughness)
-	bg := f.glassBackground(hit, x, y, z, roughness, part, glass.shell != nil)
+
 	reflection := math3d.Vec3{X: float32(previewLinear[src.R]), Y: float32(previewLinear[src.G]), Z: float32(previewLinear[src.B])}
 	if f.environment != nil {
 		reflection = f.skyLight(hit.reflected, roughness)
 	}
-	reflection, reflectedScene := f.scene.sample(hit.entry, hit.reflected, reflection, roughness)
+	reflection, reflectedScene := f.scene.sample(hit.entry, hit.reflected, reflection, roughness, part, depth)
 	// Beer-Lambert attenuation applies only to light that traverses the medium.
 	if volume := glass.volume; path > 0 && volume.AttenuationDistance > 0 && !math.IsInf(float64(volume.AttenuationDistance), 1) {
 		exponent := float64(path) / float64(volume.AttenuationDistance)

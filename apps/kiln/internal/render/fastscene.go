@@ -11,10 +11,16 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
-type sceneSample struct{ point, direction math3d.Vec3 }
+// Keep the roughness cone on the primary rays only. Each subsequent glass hit can spawn a reflected and a transmitted ray.
+const maxGlassBounces = 2
+
+type sceneSample struct {
+	point, direction, fallback math3d.Vec3
+	depth                      int
+}
 type sceneShader func(fpTri, float32, float32, sceneSample) (color.RGBA, float32)
 
-// Only non-transmissive surfaces participate, so the shader cannot launch recursive rays.
+// Tile workers share the immutable scene. Bounce counters are local to each ray.
 type glassScene struct {
 	faces    []cad.BVHTri
 	indices  [][3]int
@@ -34,7 +40,7 @@ func (s *glassScene) reserve(b *scenemodel.Built, anime bool) {
 		}
 		for i := range d.Parts {
 			p := &d.Parts[i]
-			if transmits(&p.Material) || len(p.Mesh.Positions) < 3 {
+			if len(p.Mesh.Positions) < 3 {
 				continue
 			}
 			vertices += len(p.Mesh.Positions)
@@ -93,7 +99,7 @@ func (s *glassScene) prepare(parts []fpPartInfo, toWorld math3d.Mat4, shade scen
 	s.tree = cad.NewTriBVH(s.faces)
 }
 
-func (s *glassScene) trace(origin, dir, fallback math3d.Vec3) (math3d.Vec3, bool) {
+func (s *glassScene) trace(origin, dir, fallback math3d.Vec3, source int32, depth int) (math3d.Vec3, bool) {
 	if s == nil {
 		return fallback, false
 	}
@@ -114,6 +120,10 @@ func (s *glassScene) trace(origin, dir, fallback math3d.Vec3) (math3d.Vec3, bool
 		// Advance past masks and shared edges without skipping a thin layer farther away.
 		near = math.Nextafter(hit.Dist, math.Inf(1))
 		face := &s.faces[hit.TriIndex]
+		// Ignore reconstruction error at the emitting surface, but keep distant sheets of the same mesh.
+		if int32(face.Index) == source && hit.Dist < 1e-4*max(1, o.Len()) {
+			continue
+		}
 		part := &s.parts[face.Index]
 		back := hit.Normal.Dot(d) > 0
 		if !part.doubleSided && back != part.cullFront {
@@ -143,8 +153,14 @@ func (s *glassScene) trace(origin, dir, fallback math3d.Vec3) (math3d.Vec3, bool
 			t.nx1, t.ny1, t.nz1 = -t.nx1, -t.ny1, -t.nz1
 			t.nx2, t.ny2, t.nz2 = -t.nx2, -t.ny2, -t.nz2
 		}
-		src, alpha := s.shade(t, u, v, sceneSample{glassVec(hit.Point), dir})
-		if !part.blended {
+		if part.glass != nil {
+			if depth >= maxGlassBounces {
+				break
+			}
+			depth++
+		}
+		src, alpha := s.shade(t, u, v, sceneSample{point: glassVec(hit.Point), direction: dir, fallback: fallback, depth: depth})
+		if !part.blended || part.glass != nil && !part.glass.alphaBlend {
 			composite.rgb = [3]float64{previewLinear[src.R], previewLinear[src.G], previewLinear[src.B]}
 			found = true
 			break
@@ -159,12 +175,12 @@ func (s *glassScene) trace(origin, dir, fallback math3d.Vec3) (math3d.Vec3, bool
 }
 
 // Match the screen filter's quadratic roughness response with a deterministic cone in view space.
-func (s *glassScene) sample(origin, dir, fallback math3d.Vec3, roughness float32) (math3d.Vec3, bool) {
+func (s *glassScene) sample(origin, dir, fallback math3d.Vec3, roughness float32, source int32, depth int) (math3d.Vec3, bool) {
 	if s == nil {
 		return fallback, false
 	}
-	center, found := s.trace(origin, dir, fallback)
-	if roughness <= .08 {
+	center, found := s.trace(origin, dir, fallback, source, depth)
+	if depth > 0 || roughness <= .08 {
 		return center, found
 	}
 	axis := math3d.Vec3{Y: 1}
@@ -177,7 +193,7 @@ func (s *glassScene) sample(origin, dir, fallback math3d.Vec3, roughness float32
 	sum := center.Scale(2)
 	for _, offset := range [...]math3d.Vec3{u, v, u.Add(v).Scale(.45), u.Sub(v).Scale(.45)} {
 		for _, ray := range [...]math3d.Vec3{dir.Add(offset), dir.Sub(offset)} {
-			c, ok := s.trace(origin, ray.Norm(), fallback)
+			c, ok := s.trace(origin, ray.Norm(), fallback, source, depth)
 			found = found || ok
 			sum = sum.Add(c)
 		}
