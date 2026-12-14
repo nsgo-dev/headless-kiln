@@ -6223,6 +6223,26 @@ kiln texvoronoi [flags]
 | `-smoothness radius` | `0.25` | polynomial smoothing radius for smooth-f1 (0..1) |
 | `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
 
+## kiln submarine
+
+Generate procedural submarine control room, torpedo bay and naval bridge prop assets.
+
+```sh
+kiln submarine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched naval interior lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `cold-war-steel` | material and lighting style: cold-war-steel, diesel-brass, stealth-black, red-alert |
+| `-type preset` | `periscope-station` | submarine prop preset: periscope-station, helm-console, torpedo-rack, bulkhead-hatch, sonar-desk, bunk-bay, ballast-manifold, sub-bridge |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
