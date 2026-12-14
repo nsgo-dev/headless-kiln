@@ -9570,6 +9570,28 @@ kiln meshwireframe [flags] <input.glb>
 | `-replace` | `true` | replace original mesh faces with the wireframe cage (false overlays struts on original mesh) |
 | `-sides sides` | `6` | cross-section polygon sides per strut (3..24) |
 
+## kiln texsand
+
+Synthesize seamless tileable procedural desert sand ripples, wet beach sand, cracked dry mudflats, and riverbed gravel PBR/height textures.
+
+```sh
+kiln texsand [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grain amplitude` | `0.25` | fine mineral sand grain micro-noise amplitude (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map (ripple crests and pebbles bright, troughs and cracks dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `ripples` | terrain synthesis mode (ripples, beach, cracked-mud, gravel) |
+| `-o file` |  | output sand texture PNG file (required) |
+| `-preset preset` | `sahara` | mineral color preset (sahara, red-mars, white-coral, black-volcanic, dry-clay, river-pebble) |
+| `-scale frequency` | `8` | integer periodic ripple or plate frequency for seamless tiling (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-warp distortion` | `0.6` | wind-drift domain-warp distortion (0..4) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
