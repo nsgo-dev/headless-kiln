@@ -1,0 +1,182 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var unwrapCommand = &command{
+	name:    "unwrap",
+	args:    "<input.glb>",
+	summary: "Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping",
+	define:  defineUnwrap,
+}
+
+type unwrapResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.UVUnwrapReport
+}
+
+func defineUnwrap(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		mode           string
+		axis           string
+		seamAngleDeg   float64
+		tileStr        string
+		tileSize       float64
+		channel        int
+		recalcTangents bool
+		out            string
+		asJSON         bool
+	)
+	fs.StringVar(&mode, "mode", author.UVUnwrapModeCylinder, "UV projection `mode`: cylinder, sphere, or planar")
+	fs.StringVar(&axis, "axis", author.UVUnwrapAxisY, "projection `axis`: y, x, or z")
+	fs.Float64Var(&seamAngleDeg, "seam-angle", 0, "seam azimuth rotation around -axis in `degrees` (cylinder/sphere)")
+	fs.StringVar(&tileStr, "tile", "1,1", "UV repeat multiplier as `u,v` or single float")
+	fs.Float64Var(&tileSize, "tile-size", 0, "world-space `metres` per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to [0, 1])")
+	fs.IntVar(&channel, "channel", 0, "target UV `channel`: 0 (TEXCOORD_0) or 1 (TEXCOORD_1)")
+	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "regenerate glTF tangents when -channel is 0")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("unwrap takes one input model file, got %d arguments", len(args))
+		}
+		normMode := strings.ToLower(strings.TrimSpace(mode))
+		switch normMode {
+		case author.UVUnwrapModeCylinder, author.UVUnwrapModeSphere, author.UVUnwrapModePlanar:
+		default:
+			return usagef("-mode must be cylinder, sphere, or planar, got %q", mode)
+		}
+		normAxis := strings.ToLower(strings.TrimSpace(axis))
+		switch normAxis {
+		case author.UVUnwrapAxisX, author.UVUnwrapAxisY, author.UVUnwrapAxisZ:
+		default:
+			return usagef("-axis must be x, y, or z, got %q", axis)
+		}
+		if math.IsNaN(seamAngleDeg) || math.IsInf(seamAngleDeg, 0) {
+			return usagef("-seam-angle must be finite, got %v", seamAngleDeg)
+		}
+		tile, err := author.ParseUVUnwrapTile(tileStr)
+		if err != nil {
+			return usagef("-tile: %v", err)
+		}
+		if math.IsNaN(tileSize) || math.IsInf(tileSize, 0) || tileSize < 0 {
+			return usagef("-tile-size must be >= 0, got %v", tileSize)
+		}
+		if channel != 0 && channel != 1 {
+			return usagef("-channel must be 0 or 1, got %d", channel)
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("-o is required")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+
+		doc := unwrapResult{
+			result: result{Version: jsonVersion, Command: "unwrap"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.UnwrapBuiltUV(sc.Built, author.UVUnwrapOptions{
+			Mode:           normMode,
+			Axis:           normAxis,
+			SeamAngleDeg:   seamAngleDeg,
+			Tile:           tile,
+			TileSize:       tileSize,
+			Channel:        channel,
+			RecalcTangents: recalcTangents,
+		})
+		if err != nil {
+			return err
+		}
+		doc.UVUnwrapReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (mode=%s, axis=%s, ch=%d, verts %d->%d, tris %d, seam-fixed %d, uv [%.3f,%.3f]..[%.3f,%.3f], %d bytes)\n",
+				out,
+				rep.Mode, rep.Axis, rep.Channel,
+				rep.VerticesBefore, rep.VerticesAfter,
+				rep.Triangles, rep.SeamTrianglesFixed,
+				rep.UVBoundsMin[0], rep.UVBoundsMin[1],
+				rep.UVBoundsMax[0], rep.UVBoundsMax[1],
+				doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

@@ -5699,6 +5699,26 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
+## kiln unwrap
+
+Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
+
+```sh
+kiln unwrap [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | projection axis: y, x, or z |
+| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
+| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
+| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
+| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
+| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
