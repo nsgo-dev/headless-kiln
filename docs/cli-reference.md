@@ -13132,6 +13132,27 @@ kiln meshflag [flags]
 | `-wave amplitude` | `0.12` | sinusoidal cloth ripple amplitude (0..1) |
 | `-wind-colors` | `true` | write COLOR\_0 cloth flutter weights (0 at pinned edge to 1 at free edge) |
 
+## kiln texminimap
+
+Render a top-down 2D game minimap and topographic contour map from a grayscale heightmap.
+
+```sh
+kiln texminimap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-contours bands` | `10` | number of topographic contour bands in \`\[0..64\]\` (\`0\` disables) |
+| `-grid divisions` |  | tactical map grid divisions in \`\[0..32\]\` (\`0\` disables) |
+| `-height-scale scale` | `16` | relief gradient height scale (> 0) |
+| `-hillshade strength` | `0.55` | directional sun relief shading strength in \`\[0..1\]\` |
+| `-in file` |  | input grayscale heightmap PNG/JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output 8-bit opaque RGBA PNG minimap file (required) |
+| `-style style` | `topo` | cartography style (topo, parchment, tactical or satellite) |
+| `-sun-azimuth azimuth` | `315` | sun light azimuth in degrees (\`315\` = NW) |
+| `-water-level threshold` | `0.25` | sea-level elevation threshold in \`\[0..1\]\` |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
