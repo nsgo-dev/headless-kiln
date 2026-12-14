@@ -13393,6 +13393,29 @@ kiln meshcampfire [flags]
 | `-style style` | `campfire` | campfire style: campfire, cookfire, brazier, bonfire, or firepit |
 | `-wood-color #RRGGBB` | `#6e472b` | wood material sRGB #RRGGBB color |
 
+## kiln meshcart
+
+Generate procedural handcart, covered wagon, minecart, wheelbarrow, and flatbed GLBs.
+
+```sh
+kiln meshcart [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canopy` | `true` | add arched canvas tarp canopy over wagon hoops |
+| `-canopy-color color` | `#d9cfb8` | canopy material base color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.8` | bed length in meters (> 0) |
+| `-metal-color color` | `#3e434a` | metal material base color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-spokes spokes` | `8` | wheel spokes count for spoked-wheel styles (3..32) |
+| `-style style` | `handcart` | cart style: handcart, wagon, minecart, wheelbarrow, or flatbed |
+| `-wheel-radius radius` | `0.42` | wheel radius in meters (> 0) |
+| `-width width` | `1` | bed width in meters (> 0) |
+| `-wood-color color` | `#8b5a2b` | wood material base color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
