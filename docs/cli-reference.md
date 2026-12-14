@@ -9741,6 +9741,32 @@ kiln texsnow [flags]
 | `-sparkle density` | `0.3` | crystalline ice-glint sparkle density (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln textile
+
+Synthesize seamless procedural architectural ceramic subway, square, hex, checkerboard, and Moroccan zellige tile PBR textures.
+
+```sh
+kiln textile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel width` | `0.08` | beveled tile edge profile width (0..0.3) |
+| `-cols columns` | `6` | tile columns across X (2..64) |
+| `-grout fraction` | `0.06` | grout line width fraction (0.01..0.25) |
+| `-grout-color #RRGGBB` |  | optional grout #RRGGBB hex color override |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output ceramic tile texture PNG file (required) |
+| `-pattern pattern` | `subway` | tile layout pattern (subway, square, hex, checker, moroccan) |
+| `-preset preset` | `white-subway` | ceramic tile color preset (white-subway, pool-aqua, terracotta, diner-bw, emerald-zellige, slate-modern) |
+| `-rows rows` | `12` | tile rows across Y (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-tile-color #RRGGBB` |  | optional primary tile #RRGGBB hex color override |
+| `-variation amount` | `0.12` | per-tile glaze shade jitter and surface micro-glaze amount (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
