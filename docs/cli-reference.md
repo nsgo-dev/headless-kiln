@@ -15569,6 +15569,27 @@ kiln meshchariot [flags]
 | `-trim-color color` |  | bronze/gilded/iron trim color in #RRGGBB hex (empty uses style default) |
 | `-wheel-color color` |  | spoked wheel/runner base color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshship
+
+Generate procedural pirate galleon, caravel, freighter, patrol boat or sci-fi starfighter GLB.
+
+```sh
+kiln meshship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glow` |  | illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter) |
+| `-hull-color #RRGGBB` |  | hull sRGB #RRGGBB colour (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | overall ship length in metres (0 uses style default: 18m galleon/freighter, 12m caravel/patrol, 10m starfighter) |
+| `-o .glb` |  | output .glb file (required) |
+| `-sail-color #RRGGBB` |  | sail or wing accent sRGB #RRGGBB colour (empty uses style default) |
+| `-sails` | `true` | include billowing canvas sails on masts (defaults true for galleon/caravel) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `galleon` | ship style: galleon, caravel, freighter, patrol, starfighter |
+| `-trim-color #RRGGBB` |  | trim, mast or thruster sRGB #RRGGBB colour (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
