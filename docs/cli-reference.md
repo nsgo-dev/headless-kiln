@@ -10461,6 +10461,26 @@ kiln meshuvproject [flags] <input.glb>
 | `-recompute-tangents` | `true` | recompute per-vertex TANGENT attributes after projecting UVs |
 | `-scale scale` | `1` | world-space UV tiling scale in tiles per metre (> 0) |
 
+## kiln animdedup
+
+Remove redundant constant holds and collinear intermediate keyframes from glTF animations.
+
+```sh
+kiln animdedup [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels channels` | `all` | comma-separated target channels: all, translation, rotation, scale, weights |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-drop-static` |  | drop constant channels whose value matches the node rest pose |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+| `-pos-tol meters` | `0.0001` | maximum translation Euclidean error in meters (>= 0) |
+| `-rot-tol degrees` | `0.05` | maximum rotation SLERP angular error in degrees (>= 0) |
+| `-scale-tol error` | `0.0001` | maximum scale component error (>= 0) |
+| `-weight-tol error` | `0.0001` | maximum morph target weight error (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
