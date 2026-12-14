@@ -12075,6 +12075,27 @@ kiln meshlodcheck [flags] <lod0.glb> <lod1.glb> [lod2.glb ...]
 | `-require-same-materials` |  | fail if any LOD's material count differs from LOD0 |
 | `-samples count` | `512` | deterministic surface sample count per LOD (16-8192) |
 
+## kiln texgradientmap
+
+Remap a grayscale, luminance, or channel texture through a multi-stop color ramp or game-art preset.
+
+```sh
+kiln texgradientmap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-in file` |  | input grayscale or color image file (required) |
+| `-interp interpolation` | `linear` | stop interpolation mode (linear, smooth or constant) |
+| `-invert` |  | reverse ramp lookup direction (t = 1 - t) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | interpolate stops and mix in linear RGB instead of sRGB |
+| `-mix factor` | `1` | blend factor in \[0, 1\] between original RGB (0) and remapped ramp (1) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-preset preset` | `custom` | built-in ramp preset (custom, fire, ice, thermal, terrain, gold, toxic or sunset) |
+| `-source channel` | `luma` | input scalar channel (luma, r, g, b or a) |
+| `-stops stops` |  | custom ramp stops as pos:#RRGGBB,... or evenly spaced #RRGGBB,... (at least 2) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
