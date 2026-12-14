@@ -11,12 +11,12 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
-// Keep the roughness cone on the primary rays only. Each subsequent glass hit can spawn a reflected and a transmitted ray.
-const maxGlassBounces = 2
+// Each primary cone sample has its own allowance. A glass hit consumes one visit and partitions the remainder among its children, bounding the whole tree rather than just its depth.
+const glassVisitBudget = 20
 
 type sceneSample struct {
 	point, direction, fallback math3d.Vec3
-	depth                      int
+	remaining                  int
 }
 type sceneShader func(fpTri, float32, float32, sceneSample) (color.RGBA, float32)
 
@@ -99,7 +99,7 @@ func (s *glassScene) prepare(parts []fpPartInfo, toWorld math3d.Mat4, shade scen
 	s.tree = cad.NewTriBVH(s.faces)
 }
 
-func (s *glassScene) trace(origin, dir, fallback math3d.Vec3, source int32, depth int) (math3d.Vec3, bool) {
+func (s *glassScene) trace(origin, dir, fallback math3d.Vec3, source int32, remaining int) (math3d.Vec3, bool) {
 	if s == nil {
 		return fallback, false
 	}
@@ -153,14 +153,33 @@ func (s *glassScene) trace(origin, dir, fallback math3d.Vec3, source int32, dept
 			t.nx1, t.ny1, t.nz1 = -t.nx1, -t.ny1, -t.nz1
 			t.nx2, t.ny2, t.nz2 = -t.nx2, -t.ny2, -t.nz2
 		}
+		children := 0
 		if part.glass != nil {
-			if depth >= maxGlassBounces {
+			share := float32(1)
+			if part.glass.alphaBlend {
+				switch part.blend {
+				case scenemodel.MaterialBlendNormal, scenemodel.MaterialBlendAdd:
+					share = clamp01f32(part.alphaAt(&t, u, v, 1-u-v))
+					if share == 0 {
+						continue
+					}
+					if part.blend == scenemodel.MaterialBlendAdd {
+						share *= .5
+					}
+				default:
+					// Multiply and screen both depend on the destination even at zero alpha.
+					share = .5
+				}
+			}
+			if remaining == 0 {
 				break
 			}
-			depth++
+			remaining--
+			children = int(float32(remaining)*share + .5)
+			remaining -= children
 		}
-		src, alpha := s.shade(t, u, v, sceneSample{point: glassVec(hit.Point), direction: dir, fallback: fallback, depth: depth})
-		if !part.blended || part.glass != nil && !part.glass.alphaBlend {
+		src, alpha := s.shade(t, u, v, sceneSample{point: glassVec(hit.Point), direction: dir, fallback: fallback, remaining: children})
+		if !part.blended || part.glass != nil && !part.glass.alphaBlend || part.blend == scenemodel.MaterialBlendNormal && alpha >= 1 {
 			composite.rgb = [3]float64{previewLinear[src.R], previewLinear[src.G], previewLinear[src.B]}
 			found = true
 			break
@@ -175,12 +194,12 @@ func (s *glassScene) trace(origin, dir, fallback math3d.Vec3, source int32, dept
 }
 
 // Match the screen filter's quadratic roughness response with a deterministic cone in view space.
-func (s *glassScene) sample(origin, dir, fallback math3d.Vec3, roughness float32, source int32, depth int) (math3d.Vec3, bool) {
+func (s *glassScene) sample(origin, dir, fallback math3d.Vec3, roughness float32, source int32) (math3d.Vec3, bool) {
 	if s == nil {
 		return fallback, false
 	}
-	center, found := s.trace(origin, dir, fallback, source, depth)
-	if depth > 0 || roughness <= .08 {
+	center, found := s.trace(origin, dir, fallback, source, glassVisitBudget)
+	if roughness <= .08 {
 		return center, found
 	}
 	axis := math3d.Vec3{Y: 1}
@@ -193,7 +212,7 @@ func (s *glassScene) sample(origin, dir, fallback math3d.Vec3, roughness float32
 	sum := center.Scale(2)
 	for _, offset := range [...]math3d.Vec3{u, v, u.Add(v).Scale(.45), u.Sub(v).Scale(.45)} {
 		for _, ray := range [...]math3d.Vec3{dir.Add(offset), dir.Sub(offset)} {
-			c, ok := s.trace(origin, ray.Norm(), fallback, source, depth)
+			c, ok := s.trace(origin, ray.Norm(), fallback, source, glassVisitBudget)
 			found = found || ok
 			sum = sum.Add(c)
 		}

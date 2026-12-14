@@ -251,35 +251,48 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 	var hit glassRay
 	var bg math3d.Vec3
 	roughness := clamp01f32(paint.roughness)
-	depth := 0
 	if ray == nil {
 		hit = f.refract(x, y, z, n, ior, thickness, glass.shell)
 		bg = f.glassBackground(hit, x, y, z, roughness, part, glass.shell != nil)
 	} else {
-		depth = ray.depth
 		hit, _, _ = glassInterface(ray.point, ray.direction, n, ior, thickness, glass.shell)
 		bg = ray.fallback
 		if f.environment != nil {
 			bg = f.skyLight(hit.outgoing, roughness)
-		}
-		if hit.cos > 0 {
-			bg, _ = f.scene.sample(hit.exit, hit.outgoing, bg, roughness, part, depth)
 		}
 	}
 	cos, path := hit.cos, hit.path
 	metal := clamp01f32(paint.metallic)
 	r := (ior - 1) / (ior + 1)
 	m := 1 - cos
-	if f.environment != nil && ior == 1 && cos > 0 {
+	if ior == 1 && cos > 0 {
 		m = 0
 	}
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
 
-	reflection := math3d.Vec3{X: float32(previewLinear[src.R]), Y: float32(previewLinear[src.G]), Z: float32(previewLinear[src.B])}
-	if f.environment != nil {
-		reflection = f.skyLight(hit.reflected, roughness)
+	// Partition visits using dielectric Fresnel reflectance. Keep tint and absorption in the per-channel evaluation below.
+	fresnel := r*r + (1-r*r)*m*m*m*m*m
+	reflected := 0
+	if ray != nil {
+		reflected = int(float32(ray.remaining)*fresnel + .5)
+		if through > 0 {
+			bg, _ = f.scene.trace(hit.exit, hit.outgoing, bg, part, ray.remaining-reflected)
+		}
 	}
-	reflection, reflectedScene := f.scene.sample(hit.entry, hit.reflected, reflection, roughness, part, depth)
+	var reflection math3d.Vec3
+	reflectedScene := false
+	if fresnel > 0 || metal > 0 {
+		if f.environment != nil {
+			reflection = f.skyLight(hit.reflected, roughness)
+		} else {
+			reflection = math3d.Vec3{X: float32(previewLinear[src.R]), Y: float32(previewLinear[src.G]), Z: float32(previewLinear[src.B])}
+		}
+		if ray == nil {
+			reflection, reflectedScene = f.scene.sample(hit.entry, hit.reflected, reflection, roughness, part)
+		} else {
+			reflection, reflectedScene = f.scene.trace(hit.entry, hit.reflected, reflection, part, reflected)
+		}
+	}
 	// Beer-Lambert attenuation applies only to light that traverses the medium.
 	if volume := glass.volume; path > 0 && volume.AttenuationDistance > 0 && !math.IsInf(float64(volume.AttenuationDistance), 1) {
 		exponent := float64(path) / float64(volume.AttenuationDistance)

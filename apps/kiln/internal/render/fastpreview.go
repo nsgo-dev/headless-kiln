@@ -148,9 +148,10 @@ func (part *fpPartInfo) sampleUV(t *fpTri, a0, a1, a2, w0, w1, w2 float32) [4]fl
 
 // Reject cutout fragments before updating depth so geometry behind a hole remains visible.
 func (part *fpPartInfo) covered(t *fpTri, w0, w1, w2 float32) bool {
-	if part.cutoff <= 0 {
-		return true
-	}
+	return part.cutoff <= 0 || part.alphaAt(t, w0, w1, w2) >= part.cutoff
+}
+
+func (part *fpPartInfo) alphaAt(t *fpTri, w0, w1, w2 float32) float32 {
 	a0, a1, a2 := t.perspective(w0, w1, w2)
 	alpha := part.alpha
 	if part.hasVCol {
@@ -159,7 +160,7 @@ func (part *fpPartInfo) covered(t *fpTri, w0, w1, w2 float32) bool {
 	if part.albedo != nil {
 		alpha *= float32(part.sampleAlbedo(t, a0, a1, a2, w0, w1, w2)[3])
 	}
-	return alpha >= part.cutoff
+	return alpha
 }
 
 type fpClipVert struct {
