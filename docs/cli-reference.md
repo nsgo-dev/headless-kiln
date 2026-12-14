@@ -15098,6 +15098,28 @@ kiln meshkitchen [flags]
 | `-top-color color` | `#8c6239` | countertop or ledge base color in #RRGGBB hex |
 | `-width width` |  | unit width in meters (0 uses style default) |
 
+## kiln meshbathtub
+
+Generate procedural Victorian clawfoot, Japanese hinoki ofuro, modern freestanding, medieval wooden stave, and Roman marble bathtub GLBs.
+
+```sh
+kiln meshbathtub [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-faucet` | `true` | include metallic faucet spout and valve handles |
+| `-height height` | `0.62` | tub rim height along Y in meters (0.30..2.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.65` | outer tub length along X in meters (0.60..4.0) |
+| `-metal-color color` |  | faucet, feet, hoops, and drain metal color in #RRGGBB hex (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `clawfoot` | bathtub style: clawfoot, hinoki, modern, wooden, or roman |
+| `-tub-color color` |  | tub body base color in #RRGGBB hex (empty uses style default) |
+| `-water` |  | fill the tub interior with a glossy translucent bathwater surface |
+| `-water-color color` |  | bathwater surface color in #RRGGBB hex (empty uses style default) |
+| `-width width` | `0.78` | outer tub width along Z in meters (0.45..3.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
