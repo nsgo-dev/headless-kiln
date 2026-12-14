@@ -1,0 +1,129 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+)
+
+var animposeCommand = &command{
+	name:    "animpose",
+	args:    "<input.glb>",
+	summary: "Extract a single animation pose as a static pose clip or baked rest pose",
+	define:  aposDefine,
+}
+
+type aposResult struct {
+	result
+	*anim.AnimPoseReport
+}
+
+func aposDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		clip       string
+		sampleTime float64
+		phase      float64
+		modeStr    string
+		name       string
+		duration   float64
+		appendTo   bool
+		stripAnims bool
+		out        string
+		asJSON     bool
+	)
+	fs.StringVar(&clip, "clip", "", "source animation clip `name` (clip 0 when omitted)")
+	fs.Float64Var(&sampleTime, "time", 0, "sample instant in `seconds` (clamped to [0, duration]; excludes -phase)")
+	fs.Float64Var(&phase, "phase", 0, "normalized sample phase in `[0,1]` (e.g. 0.5 for mid-pose; excludes -time)")
+	fs.StringVar(&modeStr, "mode", string(anim.AnimPoseModeClip), "output `mode`: clip or rest")
+	fs.StringVar(&name, "name", "", "output clip `name` in clip mode (default <clip>_pose)")
+	fs.Float64Var(&duration, "duration", 0.033333, "static pose clip duration in `seconds` in clip mode (1 frame at 30fps)")
+	fs.BoolVar(&appendTo, "append", true, "keep existing clips and append pose clip in clip mode (false replaces clips)")
+	fs.BoolVar(&stripAnims, "strip-anims", false, "strip all animations when baking rest pose in rest mode")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("animpose takes one .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("animpose input %q must be a .glb file", in)
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("animpose requires -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+
+		var hasTime, hasPhase bool
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "time":
+				hasTime = true
+			case "phase":
+				hasPhase = true
+			}
+		})
+
+		if hasTime && hasPhase {
+			return usagef("-time and -phase are mutually exclusive")
+		}
+		if math.IsNaN(sampleTime) || math.IsInf(sampleTime, 0) {
+			return usagef("-time must be finite, got %v", sampleTime)
+		}
+		if math.IsNaN(phase) || math.IsInf(phase, 0) || (hasPhase && (phase < 0 || phase > 1)) {
+			return usagef("-phase must be finite and in [0, 1], got %v", phase)
+		}
+		if math.IsNaN(duration) || math.IsInf(duration, 0) || duration < 0 {
+			return usagef("-duration must be finite and >= 0, got %v", duration)
+		}
+		mode, err := anim.ParseAnimPoseMode(modeStr)
+		if err != nil {
+			return usagef("%v", err)
+		}
+
+		doc := aposResult{
+			result: result{Version: jsonVersion, Command: "animpose"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := anim.ExtractAnimPoseGLB(in, out, anim.AnimPoseOptions{
+			Clip:           clip,
+			Time:           sampleTime,
+			HasTime:        hasTime,
+			Phase:          phase,
+			HasPhase:       hasPhase,
+			Mode:           mode,
+			Name:           name,
+			Duration:       duration,
+			Append:         appendTo,
+			AppendExplicit: true,
+			StripAnims:     stripAnims,
+		})
+		if err != nil {
+			return fail(err)
+		}
+
+		doc.AnimPoseReport = &rep
+		if !asJSON {
+			if rep.Mode == anim.AnimPoseModeClip {
+				fmt.Fprintf(a.stdout, "animpose: mode=clip clip=%s t=%.3fs (phase=%.3f) -> %s (dur=%.6gs append=%t channels=%d nodes=%d total=%d)\n",
+					rep.SourceClip, rep.SampleTime, rep.SamplePhase, rep.OutputClip, rep.OutputDuration, rep.Append, rep.ChannelsPosed, rep.NodesPosed, rep.TotalAnimations)
+			} else {
+				fmt.Fprintf(a.stdout, "animpose: mode=rest clip=%s t=%.3fs (phase=%.3f) stripAnims=%t channels=%d nodes=%d total=%d\n",
+					rep.SourceClip, rep.SampleTime, rep.SamplePhase, rep.StripAnims, rep.ChannelsPosed, rep.NodesPosed, rep.TotalAnimations)
+			}
+			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

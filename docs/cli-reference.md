@@ -7286,6 +7286,27 @@ kiln texemboss [flags] <input-image>
 | `-strength strength` | `2` | relief normal gradient strength multiplier (>0) |
 | `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
+## kiln animpose
+
+Extract a single animation pose as a static pose clip or baked rest pose.
+
+```sh
+kiln animpose [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-append` | `true` | keep existing clips and append pose clip in clip mode (false replaces clips) |
+| `-clip name` |  | source animation clip name (clip 0 when omitted) |
+| `-duration seconds` | `0.033333` | static pose clip duration in seconds in clip mode (1 frame at 30fps) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `clip` | output mode: clip or rest |
+| `-name name` |  | output clip name in clip mode (default \<clip>\_pose) |
+| `-o file` |  | output file (.glb), required |
+| `-phase [0,1]` |  | normalized sample phase in \[0,1\] (e.g. 0.5 for mid-pose; excludes -time) |
+| `-strip-anims` |  | strip all animations when baking rest pose in rest mode |
+| `-time seconds` |  | sample instant in seconds (clamped to \[0, duration\]; excludes -phase) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
