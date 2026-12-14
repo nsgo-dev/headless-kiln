@@ -1392,6 +1392,36 @@ kiln rock [flags]
 | `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for preset default) |
 | `-subdiv N` | `3` | geodesic icosphere subdivision level N (2-5) |
 
+## kiln arch
+
+Generate grid-snapped modular game architecture pieces or a full 10-piece level kit.
+
+```sh
+kiln arch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-door-height metres` |  | doorway or archway opening height in metres (0 uses default) |
+| `-door-width metres` |  | doorway or archway opening width in metres (0 uses default) |
+| `-floor-color #rrggbb` | `#9e988e` | floor and roof material base sRGB #rrggbb color |
+| `-grid metres` | `2` | modular grid cell width in metres |
+| `-height metres` | `3` | story wall and stair height in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-no-trim` |  | omit baseboard, crown, frame, stringer and fascia trim moldings |
+| `-o .glb` |  | output .glb file (required for single-piece export) |
+| `-out-dir directory` |  | output directory for -piece kit batch export |
+| `-piece piece` | `wall` | architectural piece: wall, wall-door, wall-window, corner, floor, stairs, pillar, archway, roof-gable, fence, or kit (all 10 pieces) |
+| `-roof-pitch degrees` | `35` | gable roof pitch angle in degrees (5-75) |
+| `-segments N` | `12` | radial segment count N for archway curve and pillar shaft (4-64) |
+| `-sill-height metres` |  | window sill height above floor in metres (0 uses default) |
+| `-steps N` | `12` | stair step count N (2-64) |
+| `-thickness metres` | `0.25` | wall and floor slab thickness in metres |
+| `-trim-color #rrggbb` | `#8c7d6b` | trim material base sRGB #rrggbb color |
+| `-wall-color #rrggbb` | `#d4cfc5` | wall material base sRGB #rrggbb color |
+| `-window-height metres` |  | window opening height in metres (0 uses default) |
+| `-window-width metres` |  | window opening width in metres (0 uses default) |
+
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
