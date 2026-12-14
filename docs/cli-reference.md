@@ -14398,6 +14398,27 @@ kiln meshchandelier [flags]
 | `-style style` | `wheel` | fixture style: wheel, gothic, crystal, candelabra, or industrial |
 | `-tiers tiers` | `1` | number of stacked rings for gothic and crystal tiers (1..3) |
 
+## kiln meshcrane
+
+Generate procedural structural cranes (tower, harbor, gantry, jib, derrick) with multi-material PBR and slewable hoist.
+
+```sh
+kiln meshcrane [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | accent/counterweight material sRGB #RRGGBB base color (empty = style default) |
+| `-frame-color #RRGGBB` |  | primary frame material sRGB #RRGGBB base color (empty = style default) |
+| `-height height` |  | mast height in metres (0 = style default: 12.0 tower, 5.5 harbor/gantry/derrick, 3.5 jib) |
+| `-hook-drop drop` | `2.5` | hanging hoist cable drop in metres (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-reach reach` |  | boom/jib horizontal reach in metres (0 = style default: 10.0 tower, 4.0 harbor, 6.0 gantry, 3.5 jib, 6.5 derrick) |
+| `-seed seed` |  | deterministic variation seed |
+| `-style style` | `tower` | crane style: tower, harbor, gantry, jib, or derrick |
+| `-yaw degrees` |  | upper jib/spreader slew rotation degrees around +Y |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
