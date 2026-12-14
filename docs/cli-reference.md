@@ -8704,6 +8704,30 @@ kiln texdither [flags] <input.png>
 | `-serpentine` | `true` | alternate scanline direction on odd rows for error diffusion |
 | `-strength strength` | `1` | error diffusion or ordered dither strength (0..1) |
 
+## kiln texedge
+
+Extract edge-wear masks, ink contours, or stylized line-art overlays from a texture.
+
+```sh
+kiln texedge [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` | `#FFFFFF` | background #RRGGBB hex color for ink style |
+| `-color-edges` | `true` | compute max gradient across R, G, B channels instead of luminance only |
+| `-edge-color #RRGGBB` | `#111111` | edge line #RRGGBB hex color for ink, overlay, and alpha styles |
+| `-invert` |  | invert extracted edge mask intensity |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-method method` | `sobel` | edge detection method: sobel, scharr, laplacian, or dog |
+| `-mix opacity` | `1` | edge overlay opacity in overlay style (0..1) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-sigma sigma` | `1.2` | base Gaussian sigma in pixels for dog mode (0.3..8.0) |
+| `-strength multiplier` | `1.5` | edge gain multiplier (0.1..20.0) |
+| `-style style` | `mask` | output style: mask, ink, overlay, or alpha |
+| `-threshold floor` |  | soft-threshold noise floor below which weak gradients are suppressed (0..1) |
+| `-wrap` |  | wrap border sampling seamlessly for tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
