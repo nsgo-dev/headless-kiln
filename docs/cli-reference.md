@@ -337,6 +337,7 @@ kiln sprite [flags] [<scene.yaml>]
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene (\*.cutscene.yaml) to bake every frame of per direction: one file, or repeat as name=file to put several clips in one atlas, their frames and tags named \<name>\_\<direction> |
 | `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (TexturePacker JSON Hash with Aseprite meta.frameTags per clip and direction and meta.slices for -points), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln (every frame with its subject, clip, direction, points and boxes) |
+| `-depth-map` |  | bake a pixel-aligned companion linear depth-map spritesheet (\<out>\_depth.png) with alpha matching the beauty sprite and record depthAtlas in the atlas JSON |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-dirs N` | `8` | number of evenly spaced azimuth directions N (1, 2, 4, 8 or 16) |
 | `-dither` |  | ordered (4x4 Bayer) dithering when mapping to -palette |
@@ -347,12 +348,15 @@ kiln sprite [flags] [<scene.yaml>]
 | `-fps N` | `12` | frames per second N of -anim (1-240) |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-hitboxes ids` |  | comma-separated object ids whose projected bounding box every frame records (rectangles in frame shapes, in this order) |
+| `-impostor N` |  | bake an NxN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs |
+| `-impostor-mode mode` | `hemi` | octahedral mapping mode for -impostor: hemi (upper hemisphere) or full (full unit sphere) |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once |
 | `-margin N` | `1` | -fit: pixels N kept clear around the subject on every side of a cell |
 | `-mirror` |  | render only the directions left of the front and record those right of it as flipX frames that reuse the mirrored pixels; for subjects symmetric left to right |
 | `-msaa N` | `4` | multisample count N, 1 or 4 |
+| `-normal-map` |  | bake a pixel-aligned companion camera-space normal-map spritesheet (\<out>\_normal.png) with alpha matching the beauty sprite and record normalAtlas in the atlas JSON |
 | `-o file` |  | output spritesheet PNG file (default out/\<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas |
 | `-ortho` | `true` | use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov) |
 | `-outline #rrggbb` |  | -pixel-art 1px outline colour #rrggbb drawn around each sprite's opaque pixels |

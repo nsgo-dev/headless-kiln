@@ -53,6 +53,8 @@ type Frame struct {
 type Atlas struct {
 	Version      int     `json:"version"`
 	Image        string  `json:"image"`
+	NormalAtlas  string  `json:"normalAtlas,omitempty"`
+	DepthAtlas   string  `json:"depthAtlas,omitempty"`
 	Width        int     `json:"width"`
 	Height       int     `json:"height"`
 	CellWidth    int     `json:"cellWidth"`
@@ -77,8 +79,9 @@ type Atlas struct {
 	// Subjects are the -subjects, in the order their frames are listed; empty for a sprite of one subject.
 	Subjects []SubjectInfo `json:"subjects,omitempty"`
 	// Points and Hitboxes name the -points and -hitboxes in the order given.
-	Points   []string `json:"points,omitempty"`
-	Hitboxes []string `json:"hitboxes,omitempty"`
+	Points   []string      `json:"points,omitempty"`
+	Hitboxes []string      `json:"hitboxes,omitempty"`
+	Impostor *ImpostorInfo `json:"impostor,omitempty"`
 	Renderer
 	Frames []Frame `json:"frames"`
 }
@@ -115,6 +118,12 @@ func (f *Frame) Rendered() bool { return !f.FlipX }
 
 // Layout lays the cells of grid, whose rendered frames a lists at their grid places, out on the sheet it returns, and sets each frame's place and trim and the sheet's size in a. Without trim the sheet is the grid and trim is each cell's opaque bounding box; with it each frame is cropped to that box (a 1x1 pixel for an empty frame) and the frames are packed in order into rows as wide as the grid. pot rounds the sheet's sides up to powers of two. A mirrored frame takes the place and trim of the frame it mirrors.
 func Layout(grid *image.RGBA, a *Atlas, trim, pot bool) *image.RGBA {
+	sheet, _, _ := layoutSheets(grid, nil, nil, a, trim, pot)
+	return sheet
+}
+
+// layoutSheets runs Layout on grid and packs any companion normal and depth grids using the exact same packed rectangles and sheet dimensions.
+func layoutSheets(grid, normalGrid, depthGrid *image.RGBA, a *Atlas, trim, pot bool) (sheet, normalSheet, depthSheet *image.RGBA) {
 	type placed struct{ src, dst image.Rectangle }
 	parts := make([]placed, 0, len(a.Frames))
 	rowW := grid.Rect.Dx()
@@ -163,17 +172,23 @@ func Layout(grid *image.RGBA, a *Atlas, trim, pot bool) *image.RGBA {
 	}
 	a.Width, a.Height = w, h
 	if !trim && !pot {
-		return grid
+		return grid, normalGrid, depthGrid
 	}
-	sheet := image.NewRGBA(image.Rect(0, 0, w, h))
-	for _, p := range parts {
-		for row := 0; row < p.src.Dy(); row++ {
-			s := grid.PixOffset(p.src.Min.X, p.src.Min.Y+row)
-			d := sheet.PixOffset(p.dst.Min.X, p.dst.Min.Y+row)
-			copy(sheet.Pix[d:d+4*p.src.Dx()], grid.Pix[s:s+4*p.src.Dx()])
+	pack := func(src *image.RGBA) *image.RGBA {
+		if src == nil {
+			return nil
 		}
+		out := image.NewRGBA(image.Rect(0, 0, w, h))
+		for _, p := range parts {
+			for row := 0; row < p.src.Dy(); row++ {
+				s := src.PixOffset(p.src.Min.X, p.src.Min.Y+row)
+				d := out.PixOffset(p.dst.Min.X, p.dst.Min.Y+row)
+				copy(out.Pix[d:d+4*p.src.Dx()], src.Pix[s:s+4*p.src.Dx()])
+			}
+		}
+		return out
 	}
-	return sheet
+	return pack(grid), pack(normalGrid), pack(depthGrid)
 }
 
 // NextPow2 returns the smallest power of two at least n (1 for n <= 1).
@@ -268,14 +283,17 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		Keys  []key  `json:"keys"`
 	}
 	type meta struct {
-		App       string  `json:"app"`
-		Version   string  `json:"version"`
-		Image     string  `json:"image"`
-		Format    string  `json:"format"`
-		Size      wh      `json:"size"`
-		Scale     string  `json:"scale"`
-		FrameTags []tag   `json:"frameTags,omitempty"`
-		Slices    []slice `json:"slices,omitempty"`
+		App         string        `json:"app"`
+		Version     string        `json:"version"`
+		Image       string        `json:"image"`
+		NormalAtlas string        `json:"normalAtlas,omitempty"`
+		DepthAtlas  string        `json:"depthAtlas,omitempty"`
+		Format      string        `json:"format"`
+		Size        wh            `json:"size"`
+		Scale       string        `json:"scale"`
+		FrameTags   []tag         `json:"frameTags,omitempty"`
+		Slices      []slice       `json:"slices,omitempty"`
+		Impostor    *ImpostorInfo `json:"impostor,omitempty"`
 		Renderer
 	}
 	duration := 0
@@ -351,7 +369,7 @@ func texturePacker(a *Atlas) ([]byte, error) {
 		}
 	}
 	buf.WriteString("\n  },\n  \"meta\": ")
-	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Renderer: a.Renderer}, "  ", "  ")
+	m, err := json.MarshalIndent(meta{App: "kiln", Version: "1", Image: a.Image, NormalAtlas: a.NormalAtlas, DepthAtlas: a.DepthAtlas, Format: "RGBA8888", Size: wh{a.Width, a.Height}, Scale: "1", FrameTags: tags, Slices: slices, Impostor: a.Impostor, Renderer: a.Renderer}, "  ", "  ")
 	if err != nil {
 		return nil, err
 	}

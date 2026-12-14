@@ -32,6 +32,8 @@ type spriteResult struct {
 	Scene        string `json:"scene"`
 	Anim         string `json:"anim,omitempty"`
 	File         string `json:"file,omitempty"`
+	NormalAtlas  string `json:"normalAtlas,omitempty"`
+	DepthAtlas   string `json:"depthAtlas,omitempty"`
 	Atlas        string `json:"atlas,omitempty"`
 	Width        int    `json:"width"`
 	Height       int    `json:"height"`
@@ -50,6 +52,8 @@ type spriteResult struct {
 	ImportSidecar string `json:"importSidecar,omitempty"`
 	// Palette is the -pixel-art palette, #rrggbb.
 	Palette []string `json:"palette,omitempty"`
+	// Impostor describes the octahedral impostor grid baked by -impostor.
+	Impostor *spritesheet.ImpostorInfo `json:"impostor,omitempty"`
 	// Workers is how many cells rendered at once, each on its own copy of the scene (1 when the scene's rendering depends on the frames before, or with -workers 1).
 	Workers int   `json:"workers,omitempty"`
 	MS      int64 `json:"ms"`
@@ -122,42 +126,46 @@ func isSceneFileArg(s string) bool {
 func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	sz := size{W: 64, H: 64}
 	var (
-		out         string
-		clips       animFlag
-		loop        loopFlag
-		fps         int
-		dirs        int
-		elevation   float64
-		startAngle  float64
-		ortho       bool
-		fov         float64
-		ss          int
-		msaa        int
-		transparent bool
-		studio      bool
-		shading     string
-		target      string
-		isolateStr  string
-		hideStr     string
-		subjectsStr string
-		pointsStr   string
-		hitboxesStr string
-		mirror      bool
-		asJSON      bool
-		pixelArt    bool
-		oversample  int
-		filter      string
-		paletteArg  string
-		dither      bool
-		outlineArg  string
-		trim        bool
-		pot         bool
-		atlasFormat string
-		fit         bool
-		margin      int
-		ppmArg      string
-		workers     int
-		device      string
+		out          string
+		clips        animFlag
+		loop         loopFlag
+		fps          int
+		dirs         int
+		elevation    float64
+		startAngle   float64
+		ortho        bool
+		fov          float64
+		ss           int
+		msaa         int
+		transparent  bool
+		studio       bool
+		shading      string
+		target       string
+		isolateStr   string
+		hideStr      string
+		subjectsStr  string
+		pointsStr    string
+		hitboxesStr  string
+		mirror       bool
+		asJSON       bool
+		pixelArt     bool
+		oversample   int
+		filter       string
+		paletteArg   string
+		dither       bool
+		outlineArg   string
+		trim         bool
+		pot          bool
+		atlasFormat  string
+		fit          bool
+		margin       int
+		ppmArg       string
+		workers      int
+		device       string
+		normalMap    bool
+		depthMap     bool
+		impostor     int
+		impostorMode string
 	)
 	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas")
@@ -196,6 +204,10 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 	addAssetDeviceFlag(fs, &device)
 	fs.IntVar(&workers, "workers", 0, fmt.Sprintf("cells rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d; 1 renders them one after another); the sheet is the same for every N", maxRenderReplicas))
 	fs.StringVar(&atlasFormat, "atlas-format", spritesheet.FormatTexturePacker, "atlas JSON `format`: texturepacker (TexturePacker JSON Hash with Aseprite meta.frameTags per clip and direction and meta.slices for -points), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln (every frame with its subject, clip, direction, points and boxes)")
+	fs.BoolVar(&normalMap, "normal-map", false, "bake a pixel-aligned companion camera-space normal-map spritesheet (<out>_normal.png) with alpha matching the beauty sprite and record normalAtlas in the atlas JSON")
+	fs.BoolVar(&depthMap, "depth-map", false, "bake a pixel-aligned companion linear depth-map spritesheet (<out>_depth.png) with alpha matching the beauty sprite and record depthAtlas in the atlas JSON")
+	fs.IntVar(&impostor, "impostor", 0, "bake an `N`xN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs")
+	fs.StringVar(&impostorMode, "impostor-mode", spritesheet.ImpostorModeHemi, "octahedral mapping `mode` for -impostor: hemi (upper hemisphere) or full (full unit sphere)")
 	return func(args []string) error {
 		if len(args) > 1 {
 			return usagef("sprite takes one scene file, got %d arguments; pack several with -subjects", len(args))
@@ -214,7 +226,7 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		if !ortho && fit && fitSet {
 			return usagef("-fit, -margin and -ppm apply to orthographic sprites; with -ortho=false the camera frames the bounding sphere")
 		}
-		fit = fit && ortho
+		fit = fit && ortho && impostor == 0
 		if device, err = parseDeviceFlag(device); err != nil {
 			return err
 		}
@@ -297,37 +309,41 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		cLoad := &common{size: sz, ss: ss, msaa: msaa}
 		t0 := time.Now()
 		res, err := spritesheet.Bake(spritesheet.Options{
-			Subjects:    subjects,
-			Clips:       clips,
-			W:           sz.W,
-			H:           sz.H,
-			FPS:         fps,
-			Dirs:        dirs,
-			Elevation:   elevation,
-			StartAngle:  startAngle,
-			Ortho:       ortho,
-			FOV:         fov,
-			SS:          ss,
-			MSAA:        msaa,
-			Transparent: transparent,
-			Studio:      studio,
-			Shading:     strings.ToLower(strings.TrimSpace(shading)),
-			Target:      target,
-			Isolate:     lists["-isolate"],
-			Hide:        lists["-hide"],
-			PixelArt:    pa,
-			Trim:        trim,
-			POT:         pot,
-			Fit:         fit,
-			Margin:      margin,
-			PPM:         ppm,
-			SharedScale: shared,
-			Points:      lists["-points"],
-			Hitboxes:    lists["-hitboxes"],
-			Mirror:      mirror,
-			Device:      device,
-			Workers:     workers,
-			Image:       filepath.Base(out),
+			Subjects:     subjects,
+			Clips:        clips,
+			W:            sz.W,
+			H:            sz.H,
+			FPS:          fps,
+			Dirs:         dirs,
+			Elevation:    elevation,
+			StartAngle:   startAngle,
+			Ortho:        ortho,
+			FOV:          fov,
+			SS:           ss,
+			MSAA:         msaa,
+			Transparent:  transparent,
+			Studio:       studio,
+			Shading:      strings.ToLower(strings.TrimSpace(shading)),
+			Target:       target,
+			Isolate:      lists["-isolate"],
+			Hide:         lists["-hide"],
+			PixelArt:     pa,
+			Trim:         trim,
+			POT:          pot,
+			Fit:          fit,
+			Margin:       margin,
+			PPM:          ppm,
+			SharedScale:  shared,
+			Points:       lists["-points"],
+			Hitboxes:     lists["-hitboxes"],
+			Mirror:       mirror,
+			NormalMap:    normalMap,
+			DepthMap:     depthMap,
+			Impostor:     impostor,
+			ImpostorMode: strings.ToLower(strings.TrimSpace(impostorMode)),
+			Device:       device,
+			Workers:      workers,
+			Image:        filepath.Base(out),
 			Load: func(path string) (*scene.Scene, []diag.Diagnostic, error) {
 				in, err := loadRenderInputs(path, cLoad)
 				if err != nil {
@@ -358,9 +374,17 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.File = out
+		if res.NormalSheet != nil {
+			doc.NormalAtlas = spritesheet.NormalAtlasPath(out)
+		}
+		if res.DepthSheet != nil {
+			doc.DepthAtlas = spritesheet.DepthAtlasPath(out)
+		}
 		doc.Width, doc.Height = at.Width, at.Height
+		doc.Directions = at.Directions
 		doc.FramesPerDir = at.FramesPerDir
 		doc.Frames = len(at.Frames)
+		doc.Impostor = at.Impostor
 		doc.deviceDoc = deviceDocOf(res.Device)
 		doc.Workers = res.Workers
 		if at.PixelArt != nil {
@@ -370,6 +394,12 @@ func defineSprite(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {
 			fmt.Fprintf(a.stdout, "%s (%dx%d, %d frames)\n%s\n", out, at.Width, at.Height, len(at.Frames), doc.Atlas)
+			if doc.NormalAtlas != "" {
+				fmt.Fprintln(a.stdout, doc.NormalAtlas)
+			}
+			if doc.DepthAtlas != "" {
+				fmt.Fprintln(a.stdout, doc.DepthAtlas)
+			}
 			if doc.ImportSidecar != "" {
 				fmt.Fprintln(a.stdout, doc.ImportSidecar)
 			}

@@ -80,9 +80,15 @@ type Options struct {
 	// Points are object ids or bones projected into every frame; Hitboxes are object ids whose projected bounding boxes every frame records.
 	Points, Hitboxes []string
 	// Mirror renders only the directions on one side of the front and mirrors them for the other.
-	Mirror  bool
-	Device  string
-	Workers int
+	Mirror bool
+	// NormalMap and DepthMap bake pixel-aligned companion camera-space normal and linear depth atlases alongside the beauty sheet.
+	NormalMap bool
+	DepthMap  bool
+	// Impostor, when > 0, bakes an Impostor x Impostor octahedral impostor grid instead of azimuth -dirs.
+	Impostor     int
+	ImpostorMode string
+	Device       string
+	Workers      int
 	// Image is the sheet's file name the atlas records.
 	Image string
 	Load  Loader
@@ -93,6 +99,8 @@ type Options struct {
 // Result is a baked sheet.
 type Result struct {
 	Sheet       *image.RGBA
+	NormalSheet *image.RGBA
+	DepthSheet  *image.RGBA
 	Atlas       *Atlas
 	Diagnostics []diag.Diagnostic
 	Device      render.DeviceInfo
@@ -139,10 +147,34 @@ func (o *Options) validate() error {
 	if len(o.Clips) > 0 && len(scenes) > 1 {
 		return usagef("-anim plays a cutscene bound to one scene; subjects from other scene files cannot share it")
 	}
-	switch o.Dirs {
-	case 1, 2, 4, 8, 16:
-	default:
-		return usagef("-dirs must be 1, 2, 4, 8 or 16, got %d", o.Dirs)
+	if o.ImpostorMode != "" && o.ImpostorMode != ImpostorModeHemi && o.ImpostorMode != ImpostorModeFull {
+		return usagef("-impostor-mode must be %s or %s, got %q", ImpostorModeHemi, ImpostorModeFull, o.ImpostorMode)
+	}
+	if o.Impostor != 0 {
+		if o.Impostor < MinImpostorGrid || o.Impostor > MaxImpostorGrid {
+			return usagef("-impostor must be between %d and %d, got %d", MinImpostorGrid, MaxImpostorGrid, o.Impostor)
+		}
+		if o.Trim {
+			return usagef("-impostor requires a uniform grid and cannot be combined with -trim")
+		}
+		if o.Mirror {
+			return usagef("-impostor cannot be combined with -mirror")
+		}
+		if len(o.Clips) > 0 {
+			return usagef("-impostor bakes a static octahedral atlas and cannot be combined with -anim")
+		}
+		if len(o.Subjects) > 1 {
+			return usagef("-impostor bakes one subject per atlas and cannot be combined with multiple -subjects")
+		}
+		if !o.Ortho {
+			return usagef("-impostor requires orthographic projection (-ortho)")
+		}
+	} else {
+		switch o.Dirs {
+		case 1, 2, 4, 8, 16:
+		default:
+			return usagef("-dirs must be 1, 2, 4, 8 or 16, got %d", o.Dirs)
+		}
 	}
 	if o.W < 1 || o.H < 1 {
 		return usagef("-size must be positive, got %dx%d", o.W, o.H)
@@ -271,15 +303,17 @@ func (o *Options) load(path string) (*world, []diag.Diagnostic, error) {
 
 // plan is how one subject is framed.
 type plan struct {
-	subj    Subject
-	target  string
-	isolate []string
-	anchor  math3d.Vec3
-	cams    []*scene3d.Camera
-	ext     extents
-	place   fitPlace
-	placed  bool
-	frames  []int // indices into the atlas's frames
+	subj         Subject
+	target       string
+	isolate      []string
+	anchor       math3d.Vec3
+	sphereCenter math3d.Vec3
+	sphereRadius float32
+	cams         []*scene3d.Camera
+	ext          extents
+	place        fitPlace
+	placed       bool
+	frames       []int // indices into the atlas's frames
 }
 
 // mirrorOf returns, for each direction, the direction whose mirror image it is when -mirror renders only the other side: itself for a rendered direction. The mirror is taken about the front (azimuth 0, +Z), so a subject must be symmetric left to right.
@@ -329,23 +363,34 @@ func Bake(o Options) (*Result, error) {
 		return w, true, nil
 	}
 
-	azimuths := make([]float64, o.Dirs)
-	step := 360.0 / float64(o.Dirs)
-	for d := range azimuths {
-		az := math.Mod(o.StartAngle+float64(d)*step, 360)
-		if az < 0 {
-			az += 360
+	impostorMode := o.ImpostorMode
+	if impostorMode == "" {
+		impostorMode = ImpostorModeHemi
+	}
+	var octDirs []math3d.Vec3
+	var azimuths []float64
+	var mirror []int
+	if o.Impostor > 0 {
+		octDirs = OctahedralGridDirections(o.Impostor, impostorMode)
+	} else {
+		azimuths = make([]float64, o.Dirs)
+		step := 360.0 / float64(o.Dirs)
+		for d := range azimuths {
+			az := math.Mod(o.StartAngle+float64(d)*step, 360)
+			if az < 0 {
+				az += 360
+			}
+			azimuths[d] = az
 		}
-		azimuths[d] = az
-	}
-	mirror := make([]int, o.Dirs)
-	for d := range mirror {
-		mirror[d] = d
-	}
-	if o.Mirror {
-		var err error
-		if mirror, err = mirrorOf(azimuths); err != nil {
-			return nil, err
+		mirror = make([]int, o.Dirs)
+		for d := range mirror {
+			mirror[d] = d
+		}
+		if o.Mirror {
+			var err error
+			if mirror, err = mirrorOf(azimuths); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -406,20 +451,34 @@ func Bake(o Options) (*Result, error) {
 		}
 		// The ground anchor, centre X/Z and bottom Y, is each frame's pivot.
 		p.anchor = math3d.Vec3{X: (bounds.Min.X + bounds.Max.X) * 0.5, Y: bounds.Min.Y, Z: (bounds.Min.Z + bounds.Max.Z) * 0.5}
-		p.cams = make([]*scene3d.Camera, o.Dirs)
-		for d, az := range azimuths {
-			if o.Ortho {
-				p.cams[d] = scene.OrbitOrthoCamera(bounds, float32(az), float32(o.Elevation), aspect)
-			} else {
-				p.cams[d] = scene.OrbitCamera(bounds, float32(az), float32(o.Elevation), 0, float32(o.FOV), aspect)
+		if o.Impostor > 0 {
+			p.sphereCenter, p.sphereRadius, err = boundingSphere(w.sc.Built, p.target, bounds)
+			if err != nil {
+				restore()
+				return res, usagef("-target: %v", err)
 			}
-		}
-		if o.Fit {
-			for _, ps := range poses {
-				w.pose(ps.clip, ps.n)
-				if err := p.ext.measure(w.sc.Built, p.target, p.cams, p.anchor); err != nil {
-					restore()
-					return res, usagef("-target: %v", err)
+			p.cams = make([]*scene3d.Camera, len(octDirs))
+			for d, dir := range octDirs {
+				p.cams[d] = ImpostorCamera(p.sphereCenter, p.sphereRadius, dir, aspect)
+			}
+		} else {
+			p.sphereCenter = bounds.Center()
+			p.sphereRadius = bounds.Size().Len() * 0.5
+			p.cams = make([]*scene3d.Camera, o.Dirs)
+			for d, az := range azimuths {
+				if o.Ortho {
+					p.cams[d] = scene.OrbitOrthoCamera(bounds, float32(az), float32(o.Elevation), aspect)
+				} else {
+					p.cams[d] = scene.OrbitCamera(bounds, float32(az), float32(o.Elevation), 0, float32(o.FOV), aspect)
+				}
+			}
+			if o.Fit {
+				for _, ps := range poses {
+					w.pose(ps.clip, ps.n)
+					if err := p.ext.measure(w.sc.Built, p.target, p.cams, p.anchor); err != nil {
+						restore()
+						return res, usagef("-target: %v", err)
+					}
 				}
 			}
 		}
@@ -430,7 +489,7 @@ func Bake(o Options) (*Result, error) {
 
 	// Scale: each subject's own, the largest every subject fits at, or -ppm. A subject with no extent on screen keeps the bounding-sphere framing.
 	var shared float64
-	if o.Fit {
+	if o.Fit && o.Impostor == 0 {
 		switch {
 		case o.PPM > 0:
 			shared = o.PPM
@@ -499,89 +558,129 @@ func Bake(o Options) (*Result, error) {
 		Hitboxes:   o.Hitboxes,
 	}
 	at.FramesPerDir = 1
-	if len(o.Clips) > 0 {
-		at.FPS, at.Loop = o.FPS, true
-		for ci, c := range o.Clips {
-			frames := cur.clips[ci].Frames
-			at.Clips = append(at.Clips, ClipInfo{Name: c.Name, Frames: frames, Loop: c.Loop})
-			at.FramesPerDir = max(at.FramesPerDir, frames)
-			at.Loop = at.Loop && c.Loop
+	if o.Impostor > 0 {
+		p := plans[0]
+		at.Directions = len(octDirs)
+		dirList := make([][3]float64, len(octDirs))
+		for i, d := range octDirs {
+			dirList[i] = [3]float64{round6(float64(d.X)), round6(float64(d.Y)), round6(float64(d.Z))}
 		}
-		if len(o.Clips) == 1 && o.Clips[0].Name == "" {
-			at.Clips = nil
+		at.Impostor = &ImpostorInfo{
+			Grid:           o.Impostor,
+			Mode:           impostorMode,
+			BoundingRadius: round6(float64(p.sphereRadius)),
+			Center: [3]float64{
+				round6(float64(p.sphereCenter.X)),
+				round6(float64(p.sphereCenter.Y)),
+				round6(float64(p.sphereCenter.Z)),
+			},
+			Directions: dirList,
 		}
-	}
-	if o.Fit {
-		at.Fit = &FitInfo{Margin: o.Margin}
-		if shared > 0 {
-			at.Fit.PixelsPerMetre = round4(shared)
-		} else if len(plans) == 1 && plans[0].placed {
-			at.Fit.PixelsPerMetre = round4(float64(float32(plans[0].place.pxPerMetre)))
-		}
-	}
-	type clipRun struct {
-		name   string
-		frames int
-		loop   bool
-	}
-	runs := []clipRun{{frames: 1}}
-	if len(o.Clips) > 0 {
-		runs = runs[:0]
-		for ci, c := range o.Clips {
-			runs = append(runs, clipRun{c.Name, cur.clips[ci].Frames, c.Loop})
-		}
-	}
-	for _, p := range plans {
-		if subjectsMode {
-			info := SubjectInfo{ID: p.subj.ID}
-			if p.placed {
-				info.PixelsPerMetre = round4(float64(float32(p.place.pxPerMetre)))
-			}
-			at.Subjects = append(at.Subjects, info)
-		}
-		for _, run := range runs {
-			first := len(at.Frames)
-			for d := range o.Dirs {
-				dir := DirectionName(d, o.Dirs)
-				if subjectsMode && o.Dirs == 1 {
-					dir = ""
+		for row := range o.Impostor {
+			for col := range o.Impostor {
+				idx := row*o.Impostor + col
+				name := fmt.Sprintf("oct_%02d_%02d", row, col)
+				f := Frame{
+					Name:      name,
+					Subject:   p.subj.ID,
+					Direction: name,
+					DirIndex:  idx,
+					Frame:     1,
+					W:         o.W,
+					H:         o.H,
+					PivotX:    0.5,
+					PivotY:    0.5,
+					source:    -1,
 				}
-				px, py := projectAnchorPivot(p.cams[d], p.anchor, o.W, o.H)
-				for n := 1; n <= run.frames; n++ {
-					num := n
-					if subjectsMode && len(o.Clips) == 0 {
-						num = 0
-					}
-					f := Frame{
-						Name:      frameName(num, p.subj.ID, run.name, dir),
-						Subject:   p.subj.ID,
-						Clip:      run.name,
-						Direction: DirectionName(d, o.Dirs),
-						DirIndex:  d,
-						AngleDeg:  round4(float64(float32(azimuths[d]))),
-						Frame:     n,
-						W:         o.W,
-						H:         o.H,
-						PivotX:    px,
-						PivotY:    py,
-						source:    -1,
-						loop:      run.loop,
-					}
-					if len(o.Clips) > 0 {
-						f.tag = frameName(0, p.subj.ID, run.name, dir)
-					}
-					if m := mirror[d]; m != d {
-						f.FlipX = true
-						f.source = first + m*run.frames + n - 1
-					}
-					p.frames = append(p.frames, len(at.Frames))
-					at.Frames = append(at.Frames, f)
-				}
+				p.frames = append(p.frames, len(at.Frames))
+				at.Frames = append(at.Frames, f)
 			}
-			for i := first; i < len(at.Frames); i++ {
-				if f := &at.Frames[i]; f.FlipX {
-					src := at.Frames[f.source]
-					f.PivotX, f.PivotY, f.Source = src.PivotX, src.PivotY, src.Name
+		}
+	} else {
+		if len(o.Clips) > 0 {
+			at.FPS, at.Loop = o.FPS, true
+			for ci, c := range o.Clips {
+				frames := cur.clips[ci].Frames
+				at.Clips = append(at.Clips, ClipInfo{Name: c.Name, Frames: frames, Loop: c.Loop})
+				at.FramesPerDir = max(at.FramesPerDir, frames)
+				at.Loop = at.Loop && c.Loop
+			}
+			if len(o.Clips) == 1 && o.Clips[0].Name == "" {
+				at.Clips = nil
+			}
+		}
+		if o.Fit {
+			at.Fit = &FitInfo{Margin: o.Margin}
+			if shared > 0 {
+				at.Fit.PixelsPerMetre = round4(shared)
+			} else if len(plans) == 1 && plans[0].placed {
+				at.Fit.PixelsPerMetre = round4(float64(float32(plans[0].place.pxPerMetre)))
+			}
+		}
+		type clipRun struct {
+			name   string
+			frames int
+			loop   bool
+		}
+		runs := []clipRun{{frames: 1}}
+		if len(o.Clips) > 0 {
+			runs = runs[:0]
+			for ci, c := range o.Clips {
+				runs = append(runs, clipRun{c.Name, cur.clips[ci].Frames, c.Loop})
+			}
+		}
+		for _, p := range plans {
+			if subjectsMode {
+				info := SubjectInfo{ID: p.subj.ID}
+				if p.placed {
+					info.PixelsPerMetre = round4(float64(float32(p.place.pxPerMetre)))
+				}
+				at.Subjects = append(at.Subjects, info)
+			}
+			for _, run := range runs {
+				first := len(at.Frames)
+				for d := range o.Dirs {
+					dir := DirectionName(d, o.Dirs)
+					if subjectsMode && o.Dirs == 1 {
+						dir = ""
+					}
+					px, py := projectAnchorPivot(p.cams[d], p.anchor, o.W, o.H)
+					for n := 1; n <= run.frames; n++ {
+						num := n
+						if subjectsMode && len(o.Clips) == 0 {
+							num = 0
+						}
+						f := Frame{
+							Name:      frameName(num, p.subj.ID, run.name, dir),
+							Subject:   p.subj.ID,
+							Clip:      run.name,
+							Direction: DirectionName(d, o.Dirs),
+							DirIndex:  d,
+							AngleDeg:  round4(float64(float32(azimuths[d]))),
+							Frame:     n,
+							W:         o.W,
+							H:         o.H,
+							PivotX:    px,
+							PivotY:    py,
+							source:    -1,
+							loop:      run.loop,
+						}
+						if len(o.Clips) > 0 {
+							f.tag = frameName(0, p.subj.ID, run.name, dir)
+						}
+						if m := mirror[d]; m != d {
+							f.FlipX = true
+							f.source = first + m*run.frames + n - 1
+						}
+						p.frames = append(p.frames, len(at.Frames))
+						at.Frames = append(at.Frames, f)
+					}
+				}
+				for i := first; i < len(at.Frames); i++ {
+					if f := &at.Frames[i]; f.FlipX {
+						src := at.Frames[f.source]
+						f.PivotX, f.PivotY, f.Source = src.PivotX, src.PivotY, src.Name
+					}
 				}
 			}
 		}
@@ -595,7 +694,9 @@ func Bake(o Options) (*Result, error) {
 		}
 	}
 	cols := at.FramesPerDir
-	if subjectsMode && len(o.Clips) == 0 {
+	if o.Impostor > 0 {
+		cols = o.Impostor
+	} else if subjectsMode && len(o.Clips) == 0 {
 		cols = int(math.Ceil(math.Sqrt(float64(rendered))))
 	}
 	cols = max(1, min(cols, rendered))
@@ -607,6 +708,23 @@ func Bake(o Options) (*Result, error) {
 		}
 	}
 	grid := image.NewRGBA(image.Rect(0, 0, cols*o.W, (rendered+cols-1)/cols*o.H))
+	var normalGrid, depthGrid *image.RGBA
+	if o.NormalMap {
+		normalGrid = image.NewRGBA(grid.Rect)
+		if o.Image != "" {
+			at.NormalAtlas = NormalAtlasPath(o.Image)
+		} else {
+			at.NormalAtlas = "normal.png"
+		}
+	}
+	if o.DepthMap {
+		depthGrid = image.NewRGBA(grid.Rect)
+		if o.Image != "" {
+			at.DepthAtlas = DepthAtlasPath(o.Image)
+		} else {
+			at.DepthAtlas = "depth.png"
+		}
+	}
 
 	scale := 1
 	if o.PixelArt != nil {
@@ -639,7 +757,7 @@ func Bake(o Options) (*Result, error) {
 				cells = append(cells, i)
 			}
 		}
-		err = o.renderCells(p, cells, &pool, &rOpts, &deviceSet, res, at, grid, scale)
+		err = o.renderCells(p, cells, &pool, &rOpts, &deviceSet, res, at, grid, normalGrid, depthGrid, scale)
 		restore()
 		if err != nil {
 			return res, err
@@ -655,7 +773,7 @@ func Bake(o Options) (*Result, error) {
 		at.PixelArt = o.PixelArt.apply(grid, o.W, o.H)
 	}
 	at.Renderer = Renderer{Device: res.Device.Device, DeviceBackend: res.Device.Backend, DeviceAdapter: res.Device.Adapter, GOARCH: runtime.GOARCH}
-	res.Sheet = Layout(grid, at, o.Trim, o.POT)
+	res.Sheet, res.NormalSheet, res.DepthSheet = layoutSheets(grid, normalGrid, depthGrid, at, o.Trim, o.POT)
 	res.Atlas = at
 	return res, nil
 }
@@ -805,8 +923,8 @@ func projectAnchorPivot(cam *scene3d.Camera, anchor math3d.Vec3, w, h int) (floa
 	return round4(float64(float32(u))), round4(float64(float32(v)))
 }
 
-// renderCells renders the cells of p, which pool's first world holds posed at rest with p's visibility, side by side on that world and replicas of it, and blits them into grid. The first session fixes the device every later one opens on.
-func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *render.Options, deviceSet *bool, res *Result, at *Atlas, grid *image.RGBA, scale int) error {
+// renderCells renders the cells of p, which pool's first world holds posed at rest with p's visibility, side by side on that world and replicas of it, and blits them into grid (and any companion normal/depth grids). The first session fixes the device every later one opens on.
+func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *render.Options, deviceSet *bool, res *Result, at *Atlas, grid, normalGrid, depthGrid *image.RGBA, scale int) error {
 	if len(cells) == 0 {
 		return nil
 	}
@@ -888,8 +1006,10 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		ci[c.Name] = i
 	}
 	type cell struct {
-		img *image.RGBA
-		err error
+		img    *image.RGBA
+		normal *image.RGBA
+		depth  *image.RGBA
+		err    error
 	}
 	var renderErr error
 	parallel.Ordered(ws, len(cells), func(x worker, k int) cell {
@@ -906,7 +1026,11 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 			img = media.Downsample(img, scale, o.PixelArt.Filter == "nearest")
 			media.HardAlpha(img, img.Rect)
 		}
-		return cell{img: img}
+		var nImg, dImg *image.RGBA
+		if o.NormalMap || o.DepthMap {
+			nImg, dImg = renderCompanionCell(x.w.sc.Built, &cam, img, p.sphereCenter, p.sphereRadius, o.W, o.H, o.Transparent, o.NormalMap, o.DepthMap)
+		}
+		return cell{img: img, normal: nImg, depth: dImg}
 	}, func(k int, r cell) bool {
 		if r.err != nil {
 			renderErr = r.err
@@ -914,6 +1038,12 @@ func (o *Options) renderCells(p *plan, cells []int, pool *[]*world, rOpts *rende
 		}
 		f := at.Frames[cells[k]]
 		blit(grid, f.X, f.Y, r.img)
+		if normalGrid != nil {
+			blit(normalGrid, f.X, f.Y, r.normal)
+		}
+		if depthGrid != nil {
+			blit(depthGrid, f.X, f.Y, r.depth)
+		}
 		return true
 	})
 	res.Workers = max(res.Workers, nw)
