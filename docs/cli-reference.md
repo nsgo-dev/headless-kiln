@@ -13034,6 +13034,24 @@ kiln texdamage [flags]
 | `-size size` | `256` | square decal size in pixels (32..2048) |
 | `-style style` | `bullet` | damage decal style (bullet, scorch, crack, slash, splatter) |
 
+## kiln meshlamp
+
+Generate grounded game lighting prop GLBs with emissive glow materials.
+
+```sh
+kiln meshlamp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` | `#2a2e34` | body material base color in #RRGGBB hex |
+| `-glow-color color` |  | emissive glow color in #RRGGBB hex (default depends on style) |
+| `-glow-strength factor` | `2.5` | emissive intensity factor (>= 0) |
+| `-height height` |  | prop height in meters (0 uses style default: 3.5 streetlamp/scifi, 1.0 bollard, 0.6 torch, 0.4 lantern) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `streetlamp` | lighting prop style: streetlamp, torch, lantern, bollard, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
