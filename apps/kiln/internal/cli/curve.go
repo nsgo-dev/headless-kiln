@@ -13,22 +13,24 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
-// curveCommand sweeps a 3D spline with a bevel profile into a game-ready GLB mesh.
+// curveCommand sweeps a 3D spline with a bevel profile or deforms/arrays a mesh along a spline into a game-ready GLB.
 var curveCommand = &command{
 	name:    "curve",
 	args:    "[curve.yaml]",
-	summary: "Generate a 3D mesh by sweeping a bevel profile along a spline curve",
+	summary: "Sweep a bevel profile or deform/array a 3D mesh along a spline curve",
 	define:  defineCurve,
 }
 
 type curveResult struct {
 	result
-	Input     string               `json:"input,omitempty"`
-	File      string               `json:"file"`
-	Bytes     int                  `json:"bytes"`
-	Meshes    int                  `json:"meshes"`
-	Materials int                  `json:"materials"`
-	Stats     scene.CurveMeshStats `json:"stats"`
+	Input       string                  `json:"input,omitempty"`
+	DeformInput string                  `json:"deformInput,omitempty"`
+	File        string                  `json:"file"`
+	Bytes       int                     `json:"bytes"`
+	Meshes      int                     `json:"meshes"`
+	Materials   int                     `json:"materials"`
+	Stats       scene.CurveMeshStats    `json:"stats"`
+	DeformStats *scene.CurveDeformStats `json:"deformStats,omitempty"`
 }
 
 func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
@@ -50,6 +52,14 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 		uvScale         float64
 		vertexColorT    bool
 		color           string
+		deformPath      string
+		deformAxis      string
+		deformOffset    float64
+		stretchToFit    bool
+		arrayFitCurve   bool
+		arrayCount      int
+		arrayGap        float64
+		rigidInstances  bool
 		out             string
 		asJSON          bool
 	)
@@ -70,6 +80,14 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&uvScale, "uv-scale", 1, "V texture tiling `repeats` per metre of cumulative arc length")
 	fs.BoolVar(&vertexColorT, "vertex-color-t", false, "write normalized arc-length t in [0,1] to vertex color R (and profile u to G)")
 	fs.StringVar(&color, "color", scene.DefaultCurveColor, "material base sRGB `#rrggbb` color")
+	fs.StringVar(&deformPath, "deform", "", "deform an input `.glb`/`.gltf`/`.obj`/`.stl` mesh along the curve instead of sweeping a profile")
+	fs.StringVar(&deformAxis, "deform-axis", scene.CurveDeformAxisZ, "source mesh forward `axis` mapped along curve arc length: x, y or z (with -deform)")
+	fs.Float64Var(&deformOffset, "deform-offset", 0, "starting arc-length `offset` in metres along the curve (with -deform)")
+	fs.BoolVar(&stretchToFit, "stretch-to-fit", false, "stretch the deformed mesh or tiled array to span the full curve arc length (with -deform)")
+	fs.BoolVar(&arrayFitCurve, "array-fit-curve", false, "repeat the mesh along the curve to fill its arc length (with -deform)")
+	fs.IntVar(&arrayCount, "array-count", 0, "repeat the mesh `N` times along the curve, overriding -array-fit-curve (with -deform)")
+	fs.Float64Var(&arrayGap, "array-gap", 0, "spacing gap in `metres` between tiled instances along the curve (with -deform)")
+	fs.BoolVar(&rigidInstances, "rigid-instances", false, "place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -167,7 +185,68 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 			spec.Color = color
 		}
 
-		builtScene, stats, err := scene.BuildCurveMesh(spec)
+		if deformPath == "" {
+			for _, df := range []string{"deform-axis", "deform-offset", "stretch-to-fit", "array-fit-curve", "array-count", "array-gap", "rigid-instances"} {
+				if set[df] {
+					return usagef("-%s requires -deform <mesh>", df)
+				}
+			}
+
+			builtScene, stats, err := scene.BuildCurveMesh(spec)
+			if err != nil {
+				return err
+			}
+			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, glbBytes); err != nil {
+				return err
+			}
+
+			doc := curveResult{
+				result: result{
+					Version:     jsonVersion,
+					Command:     "curve",
+					Diagnostics: []diag.Diagnostic{},
+				},
+				Input:     inputPath,
+				File:      out,
+				Bytes:     len(glbBytes),
+				Meshes:    report.Meshes,
+				Materials: report.Materials,
+				Stats:     stats,
+			}
+			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+				fmt.Fprintf(w, "generated %s %s curve (%d verts, %d tris, len %.3f m) -> %s (%d bytes)\n",
+					stats.Spline, stats.Profile, stats.Vertices, stats.Triangles, stats.ArcLength, out, len(glbBytes))
+			})
+		}
+
+		ax := strings.ToLower(strings.TrimSpace(deformAxis))
+		if ax != scene.CurveDeformAxisX && ax != scene.CurveDeformAxisY && ax != scene.CurveDeformAxisZ {
+			return usagef("-deform-axis must be x, y or z, got %q", deformAxis)
+		}
+		if arrayCount < 0 {
+			return usagef("-array-count must be >= 0, got %d", arrayCount)
+		}
+
+		srcScene, err := scene.LoadDeformMesh(deformPath)
+		if err != nil {
+			return err
+		}
+		builtScene, dStats, err := scene.DeformMeshAlongCurve(srcScene, spec, scene.CurveDeformOptions{
+			Axis:           ax,
+			Offset:         deformOffset,
+			StretchToFit:   stretchToFit,
+			ArrayFitCurve:  arrayFitCurve,
+			ArrayCount:     arrayCount,
+			ArrayGap:       arrayGap,
+			RigidInstances: rigidInstances,
+		})
 		if err != nil {
 			return err
 		}
@@ -182,22 +261,40 @@ func defineCurve(a *app, fs *flag.FlagSet) func([]string) error {
 			return err
 		}
 
+		stats := scene.CurveMeshStats{
+			Spline:        dStats.Spline,
+			Profile:       "deform",
+			ControlPoints: dStats.ControlPoints,
+			SamplePoints:  dStats.SamplePoints,
+			ArcLength:     dStats.ArcLength,
+			Vertices:      dStats.Vertices,
+			Triangles:     dStats.Triangles,
+			Closed:        dStats.Closed,
+			HasTangents:   dStats.HasTangents,
+		}
 		doc := curveResult{
 			result: result{
 				Version:     jsonVersion,
 				Command:     "curve",
 				Diagnostics: []diag.Diagnostic{},
 			},
-			Input:     inputPath,
-			File:      out,
-			Bytes:     len(glbBytes),
-			Meshes:    report.Meshes,
-			Materials: report.Materials,
-			Stats:     stats,
+			Input:       inputPath,
+			DeformInput: deformPath,
+			File:        out,
+			Bytes:       len(glbBytes),
+			Meshes:      report.Meshes,
+			Materials:   report.Materials,
+			Stats:       stats,
+			DeformStats: &dStats,
 		}
 		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
-			fmt.Fprintf(w, "generated %s %s curve (%d verts, %d tris, len %.3f m) -> %s (%d bytes)\n",
-				stats.Spline, stats.Profile, stats.Vertices, stats.Triangles, stats.ArcLength, out, len(glbBytes))
+			mode := "deformed"
+			if dStats.RigidInstances {
+				mode = "instanced"
+			}
+			fmt.Fprintf(w, "%s %s along %s curve (%dx, axis %s, %d verts, %d tris, len %.3f m) -> %s (%d bytes)\n",
+				mode, filepath.Base(deformPath), dStats.Spline, dStats.ArrayCount, dStats.DeformAxis,
+				dStats.Vertices, dStats.Triangles, dStats.ArcLength, out, len(glbBytes))
 		})
 	}
 }

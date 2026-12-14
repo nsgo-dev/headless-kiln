@@ -1001,7 +1001,7 @@ kiln scatter [flags] <surface>
 
 ## kiln curve
 
-Generate a 3D mesh by sweeping a bevel profile along a spline curve.
+Sweep a bevel profile or deform/array a 3D mesh along a spline curve.
 
 ```sh
 kiln curve [flags] [curve.yaml]
@@ -1009,9 +1009,15 @@ kiln curve [flags] [curve.yaml]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-array-count N` |  | repeat the mesh N times along the curve, overriding -array-fit-curve (with -deform) |
+| `-array-fit-curve` |  | repeat the mesh along the curve to fill its arc length (with -deform) |
+| `-array-gap metres` |  | spacing gap in metres between tiled instances along the curve (with -deform) |
 | `-caps` | `true` | cap the start and end of closed profiles on open curves |
 | `-closed` |  | close the curve into a seamless loop |
 | `-color #rrggbb` | `#b8b8b8` | material base sRGB #rrggbb color |
+| `-deform .glb` |  | deform an input .glb/\`.gltf\`/\`.obj\`/\`.stl\` mesh along the curve instead of sweeping a profile |
+| `-deform-axis axis` | `z` | source mesh forward axis mapped along curve arc length: x, y or z (with -deform) |
+| `-deform-offset offset` |  | starting arc-length offset in metres along the curve (with -deform) |
 | `-double-sided` |  | mark the material double-sided (defaults to true for -profile ribbon) |
 | `-height metres` | `0.1` | cross-section height in metres for -profile rect |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1020,9 +1026,11 @@ kiln curve [flags] [curve.yaml]
 | `-profile profile` | `circle` | bevel cross-section profile: circle, rect, ribbon or custom |
 | `-profile-segments N` | `12` | radial segments N for -profile circle |
 | `-radius metres` | `0.05` | tube radius in metres for -profile circle |
+| `-rigid-instances` |  | place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform) |
 | `-sag metres` |  | catenary gravity droop in metres along -Y between control points |
 | `-segments N` | `16` | subdivisions N per control-point span |
 | `-spline type` | `catmull-rom` | spline interpolation type: catmull-rom, bezier or polyline |
+| `-stretch-to-fit` |  | stretch the deformed mesh or tiled array to span the full curve arc length (with -deform) |
 | `-taper factor` | `1` | end profile scale factor linearly interpolated from 1 at start to factor at end |
 | `-twist degrees` |  | total axial twist in degrees from start to end of the curve |
 | `-uv-scale repeats` | `1` | V texture tiling repeats per metre of cumulative arc length |
