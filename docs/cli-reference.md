@@ -12308,6 +12308,23 @@ kiln meshexplode [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-proportional` |  | scale radial push proportionally to initial distance from assembly center |
 
+## kiln animdrop
+
+Remove or filter animation clips in a .glb and compact orphaned binary buffers.
+
+```sh
+kiln animdrop [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all` |  | remove every animation clip from the .glb; excludes -drop and -keep |
+| `-drop patterns` |  | comma-separated clip patterns (names, 0-based indices, or globs) to remove; excludes -keep and -all |
+| `-drop-empty` |  | remove any animation clip with 0 channels or 0 duration |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep patterns` |  | comma-separated clip patterns (names, 0-based indices, or globs) to keep; excludes -drop and -all |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
