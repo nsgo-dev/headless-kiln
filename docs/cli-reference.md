@@ -11611,6 +11611,27 @@ kiln texhald [flags]
 | `-size size` | `16` | cube size in \[4..64\] for strip layout (produces size\*size x size, e.g. 16 -> 256x16) |
 | `-strength strength` | `1` | color-grading blend strength in \[0..1\] for apply mode |
 
+## kiln texpaletteswap
+
+Swap sprite or texture color palettes using explicit pairs, nearest-palette remapping, or luminance-preserving recoloring.
+
+```sh
+kiln texpaletteswap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-from-palette #RRGGBB` |  | comma-separated source #RRGGBB hex colors (paired with -to-palette) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map src=dst` |  | comma-separated src=dst hex color pairs (e.g. #ff0000=#0066ff,#880000=#002288) |
+| `-mode mode` | `exact` | swap mode: exact, nearest, or preserve-luma |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-softness width` |  | smooth edge feather width in \[0..1\] around tolerance |
+| `-strength weight` | `1` | blend weight in \[0..1\] between original and swapped color |
+| `-to-palette #RRGGBB` |  | comma-separated target #RRGGBB hex colors (paired with -from-palette) |
+| `-tolerance tolerance` | `0.05` | Euclidean RGB match tolerance in \[0..1.74\] for exact and preserve-luma modes |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
