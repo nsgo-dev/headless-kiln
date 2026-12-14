@@ -1,0 +1,216 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// vehicleCommand generates procedural hard-surface game vehicles or a full 5-vehicle kit.
+var vehicleCommand = &command{
+	name:    "vehicle",
+	summary: "Generate procedural hard-surface game vehicles or a full 5-vehicle kit",
+	define:  defineVehicle,
+}
+
+type vehicleItemOutput struct {
+	Type        string    `json:"type"`
+	File        string    `json:"file"`
+	Bytes       int       `json:"bytes"`
+	Meshes      int       `json:"meshes"`
+	Materials   []string  `json:"materials"`
+	Vertices    int       `json:"vertices"`
+	Triangles   int       `json:"triangles"`
+	Bounds      scene.Box `json:"bounds"`
+	HasTangents bool      `json:"hasTangents"`
+}
+
+type vehicleResult struct {
+	result
+	Type        string              `json:"type"`
+	Scale       float64             `json:"scale"`
+	Seed        int64               `json:"seed"`
+	File        string              `json:"file,omitempty"`
+	OutDir      string              `json:"outDir,omitempty"`
+	Bytes       int                 `json:"bytes,omitempty"`
+	Meshes      int                 `json:"meshes,omitempty"`
+	Materials   []string            `json:"materials,omitempty"`
+	Vertices    int                 `json:"vertices,omitempty"`
+	Triangles   int                 `json:"triangles,omitempty"`
+	Bounds      *scene.Box          `json:"bounds,omitempty"`
+	HasTangents bool                `json:"hasTangents,omitempty"`
+	Vehicles    []vehicleItemOutput `json:"vehicles,omitempty"`
+}
+
+func defineVehicle(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		vehicleType   string
+		scale         float64
+		seed          int64
+		primaryColor  string
+		accentColor   string
+		emissiveColor string
+		out           string
+		outDir        string
+		asJSON        bool
+	)
+	fs.StringVar(&vehicleType, "type", scene.VehicleTypeSpaceship, "vehicle `type`: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles)")
+	fs.Float64Var(&scale, "scale", scene.DefaultVehicleScale, "uniform scale `factor` applied to the vehicle")
+	fs.Int64Var(&seed, "seed", scene.DefaultVehicleSeed, "deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&primaryColor, "primary-color", scene.DefaultVehiclePrimaryColor, "hull material base sRGB `#rrggbb` color")
+	fs.StringVar(&accentColor, "accent-color", scene.DefaultVehicleAccentColor, "accent material base sRGB `#rrggbb` color")
+	fs.StringVar(&emissiveColor, "emissive-color", scene.DefaultVehicleEmissiveColor, "emissive material base sRGB `#rrggbb` color")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-vehicle export)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -type kit batch export")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("vehicle takes no positional arguments, got %d", len(args))
+		}
+		typeNorm := strings.ToLower(strings.TrimSpace(vehicleType))
+		if typeNorm == "" {
+			typeNorm = scene.VehicleTypeSpaceship
+		}
+
+		baseSpec := scene.VehicleSpec{
+			Scale:         scale,
+			Seed:          seed,
+			PrimaryColor:  primaryColor,
+			AccentColor:   accentColor,
+			EmissiveColor: emissiveColor,
+		}
+
+		if typeNorm == "kit" {
+			if outDir == "" {
+				return usagef("vehicle -type kit needs -out-dir <dir>")
+			}
+			if out != "" {
+				return usagef("vehicle -type kit uses -out-dir, not -o")
+			}
+			if err := os.MkdirAll(outDir, 0o755); err != nil {
+				return err
+			}
+
+			kitTypes := scene.VehicleKitTypes()
+			outputs := make([]vehicleItemOutput, 0, len(kitTypes))
+			totalBytes := 0
+			totalVerts := 0
+			totalTris := 0
+			var firstScale float64
+
+			for _, vt := range kitTypes {
+				spec := baseSpec
+				spec.Type = vt
+				builtScene, stats, err := scene.BuildVehicle(spec)
+				if err != nil {
+					return usagef("%v", err)
+				}
+				glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+				if err != nil {
+					return err
+				}
+				filePath := filepath.Join(outDir, strings.ReplaceAll(vt, "-", "_")+".glb")
+				if err := media.WriteFile(filePath, glbBytes); err != nil {
+					return err
+				}
+				if firstScale == 0 {
+					firstScale = stats.Scale
+				}
+				totalBytes += len(glbBytes)
+				totalVerts += stats.Vertices
+				totalTris += stats.Triangles
+				outputs = append(outputs, vehicleItemOutput{
+					Type:        stats.Type,
+					File:        filePath,
+					Bytes:       len(glbBytes),
+					Meshes:      report.Meshes,
+					Materials:   stats.Materials,
+					Vertices:    stats.Vertices,
+					Triangles:   stats.Triangles,
+					Bounds:      stats.Bounds,
+					HasTangents: stats.HasTangents,
+				})
+			}
+
+			doc := vehicleResult{
+				result: result{
+					Version:     jsonVersion,
+					Command:     "vehicle",
+					Diagnostics: []diag.Diagnostic{},
+				},
+				Type:      "kit",
+				Scale:     firstScale,
+				Seed:      seed,
+				OutDir:    outDir,
+				Bytes:     totalBytes,
+				Vertices:  totalVerts,
+				Triangles: totalTris,
+				Vehicles:  outputs,
+			}
+			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+				fmt.Fprintf(w, "generated %d-vehicle game kit (scale %.2f, seed %d, %d total tris) -> %s (%d bytes)\n",
+					len(outputs), firstScale, seed, totalTris, outDir, totalBytes)
+			})
+		}
+
+		// Single-vehicle export.
+		if outDir != "" {
+			return usagef("-out-dir is only valid with -type kit; use -o <out.glb> for a single vehicle")
+		}
+		if out == "" {
+			return usagef("vehicle needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		spec := baseSpec
+		spec.Type = typeNorm
+		builtScene, stats, err := scene.BuildVehicle(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		bounds := stats.Bounds
+		doc := vehicleResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "vehicle",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Type:        stats.Type,
+			Scale:       stats.Scale,
+			Seed:        stats.Seed,
+			File:        out,
+			Bytes:       len(glbBytes),
+			Meshes:      report.Meshes,
+			Materials:   stats.Materials,
+			Vertices:    stats.Vertices,
+			Triangles:   stats.Triangles,
+			Bounds:      &bounds,
+			HasTangents: stats.HasTangents,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated vehicle %s (scale %.2f, seed %d, %d tris, materials: %s) -> %s (%d bytes)\n",
+				stats.Type, stats.Scale, stats.Seed, stats.Triangles, strings.Join(stats.Materials, ","), out, len(glbBytes))
+		})
+	}
+}

@@ -1754,6 +1754,26 @@ kiln weapon [flags]
 | `-type type` | `sword` | weapon type: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons) |
 | `-wood-color #rrggbb` | `#7a4f2a` | wood shaft and limb material base sRGB #rrggbb color |
 
+## kiln vehicle
+
+Generate procedural hard-surface game vehicles or a full 5-vehicle kit.
+
+```sh
+kiln vehicle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #rrggbb` | `#d96b27` | accent material base sRGB #rrggbb color |
+| `-emissive-color #rrggbb` | `#33ddff` | emissive material base sRGB #rrggbb color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required for single-vehicle export) |
+| `-out-dir directory` |  | output directory for -type kit batch export |
+| `-primary-color #rrggbb` | `#4a6480` | hull material base sRGB #rrggbb color |
+| `-scale factor` | `1` | uniform scale factor applied to the vehicle |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `spaceship` | vehicle type: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles) |
+
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
