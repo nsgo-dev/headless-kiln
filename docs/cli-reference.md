@@ -15744,6 +15744,29 @@ kiln meshcabin [flags]
 | `-width metres` | `5.5` | footprint width along X in metres in \[2.4, 30.0\] |
 | `-window-color #RRGGBB` |  | base sRGB #RRGGBB colour for window glass panes (empty uses style default) |
 
+## kiln meshpyramid
+
+Generate procedural Egyptian pyramids, Mayan temples, ziggurats, ruined tombs and sci-fi monoliths.
+
+```sh
+kiln meshpyramid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | capstone and emissive accent hex color (#RRGGBB); defaults to style palette |
+| `-base metres` | `16` | base footprint width in metres |
+| `-capstone` | `true` | include golden pyramidion or levitating apex capstone |
+| `-glow` |  | illuminate apex capstone and edge energy channels (defaults true for scifi) |
+| `-height metres` | `11` | overall monument height in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for ruined block wear and rubble |
+| `-stone-color color` |  | primary stone or obsidian hex color (#RRGGBB); defaults to style palette |
+| `-style style` | `egyptian` | pyramid preset style: egyptian, mayan, ziggurat, ruined, scifi |
+| `-tiers int` | `6` | number of stepped terrace courses (3..12) |
+| `-trim-color color` |  | trim, balustrade and cornice hex color (#RRGGBB); defaults to style palette |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
