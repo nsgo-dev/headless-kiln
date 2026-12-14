@@ -5699,22 +5699,45 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
-## kiln topo
+## kiln unwrap
 
-Apply Blender Edit Mode mesh topology and shading operations (subdivide, poke, flat, smooth, flip).
+Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
 
 ```sh
-kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln unwrap [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-axis axis` | `y` | projection axis: y, x, or z |
+| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-topo.glb) |
-| `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
-| `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
+| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
+| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
+| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
+| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
+| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
+
+## kiln library
+
+Generate procedural fantasy library bookcases, brass orreries, refracting telescopes, scholar desks, grimoire lecterns, globe stands, scroll racks and observatory studies.
+
+```sh
+kiln library [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm candlelit/starlit study lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `mahogany` | material style: mahogany, arcane, royal-ivory, gothic |
+| `-type preset` | `grand-bookcase` | library preset: grand-bookcase, orrery, telescope, scholar-desk, lectern, globe-stand, scroll-rack, observatory-study |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
