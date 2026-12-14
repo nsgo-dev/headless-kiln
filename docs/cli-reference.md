@@ -9767,6 +9767,29 @@ kiln textile [flags]
 | `-variation amount` | `0.12` | per-tile glaze shade jitter and surface micro-glaze amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texsky
+
+Synthesize seamless 360-degree equirectangular skybox dome textures with Rayleigh/Mie scattering, sun, clouds, stars, and aurora.
+
+```sh
+kiln texsky [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clouds fraction` | `0.35` | upper-hemisphere cloud cover fraction (0..1) |
+| `-ground #RRGGBB` |  | lower-hemisphere ground bounce #RRGGBB hex color (defaults to preset) |
+| `-height height` | `512` | output skybox height in pixels (32..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output equirectangular skybox PNG file (required) |
+| `-preset preset` | `day` | sky dome preset (day, sunset, night, aurora, overcast, alien) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-stars density` | `-1` | starfield density (0..1, or -1 for preset default) |
+| `-sun-azimuth degrees` | `180` | sun compass heading degrees (0..360) |
+| `-sun-elevation degrees` |  | sun elevation degrees (-30..90; defaults per preset) |
+| `-turbidity turbidity` | `2.5` | atmospheric Mie haze turbidity (1..10) |
+| `-width width` | `1024` | output skybox width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
