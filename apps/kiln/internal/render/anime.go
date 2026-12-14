@@ -101,6 +101,10 @@ func (a *animeFrame) shade(x, y, z float32, n, base math3d.Vec3, m animeSurface)
 	}
 	ndc.X += a.dx
 	footprint := a.inv.TransformPoint(ndc).Sub(world).Len()
+	return a.shadeSurface(world, view, n, base, m, eye.Len(), footprint)
+}
+
+func (a *animeFrame) shadeSurface(world, view, n, base math3d.Vec3, m animeSurface, dist, footprint float32) color.RGBA {
 	var local math3d.Vec3
 	for _, light := range a.points {
 		l := light.Position.Sub(world)
@@ -116,7 +120,7 @@ func (a *animeFrame) shade(x, y, z float32, n, base math3d.Vec3, m animeSurface)
 		vis = render3d.EvaluateDirectionalShadow(world, n, a.shadow.uniforms, a.shadow.grid)
 	}
 	c := render3d.EvaluateAnimeSurface(render3d.AnimeSurfaceInput{
-		WorldPos: world, GeomNormal: n, ViewDir: view, Dist: eye.Len(), BaseColor: base,
+		WorldPos: world, GeomNormal: n, ViewDir: view, Dist: dist, BaseColor: base,
 		Metallic: m.metallic, Roughness: m.roughness, Emissive: m.emissive,
 		CustomTag: m.tag, ShadowVis: vis, AmbientOcc: 1, LocalLights: local,
 		WorldUVFilterWidth: footprint, BandFilterWidth: a.dy,

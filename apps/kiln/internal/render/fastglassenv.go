@@ -45,8 +45,18 @@ func (f *transmissionFrame) skyLight(viewDir math3d.Vec3, roughness float32) mat
 }
 
 func (f *transmissionFrame) glassBackground(hit glassRay, x, y int, z, roughness float32, part int32, closed bool) math3d.Vec3 {
-	if f.environment != nil && hit.sky {
-		return f.skyLight(hit.outgoing, roughness)
+	outside := func() math3d.Vec3 {
+		var fallback math3d.Vec3
+		if f.environment != nil {
+			fallback = f.skyLight(hit.outgoing, roughness)
+		} else {
+			fallback = f.sample(float32(x), float32(y), z, x, y, roughness, part)
+		}
+		c, _ := f.scene.sample(hit.exit, hit.outgoing, fallback, roughness)
+		return c
+	}
+	if hit.sky {
+		return outside()
 	}
 	u, v := hit.u, hit.v
 	bg := f.sample(u, v, z, x, y, roughness, part)
@@ -60,11 +70,5 @@ func (f *transmissionFrame) glassBackground(hit glassRay, x, y int, z, roughness
 		return bg
 	}
 	fade = fade * fade * (3 - 2*fade)
-	var fallback math3d.Vec3
-	if f.environment != nil {
-		fallback = f.skyLight(hit.outgoing, roughness)
-	} else {
-		fallback = f.sample(float32(x), float32(y), z, x, y, roughness, part)
-	}
-	return bg.Scale(fade).Add(fallback.Scale(1 - fade))
+	return bg.Scale(fade).Add(outside().Scale(1 - fade))
 }

@@ -341,6 +341,11 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	var tris []fpTri
 	var jointMats []math3d.Mat4
 	var verts []fpVertex
+	var scene glassScene
+	collectScene := target == nil && lit && hasPreviewGlass(b)
+	if collectScene {
+		scene.reserve(b, shading == ShadingAnime)
+	}
 
 	for item := range previewDrawables(b, cam.Pos, vp) {
 		d := item.drawable
@@ -356,6 +361,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		}
 		stats.TotalItems += len(d.Parts)
 
+		outside := false
 		// Drawable-level frustum culling for rigid objects with explicit non-empty bounds.
 		if !item.foliage && d.Skin == nil && d.Node.LocalBounds != (math3d.AABB{}) {
 			wb := d.Node.WorldBounds()
@@ -367,7 +373,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				}
 				if !frustum.IntersectsAABB(wb) {
 					stats.CulledItems += len(d.Parts)
-					continue
+					if !collectScene {
+						continue
+					}
+					outside = true
 				}
 			}
 		}
@@ -391,6 +400,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
+			if outside && transmits(&p.Material) {
+				continue
+			}
 			if target != nil && p.Material.AlphaMode == render3d.AlphaBlend {
 				continue
 			}
@@ -411,9 +423,11 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				continue
 			}
 
-			stats.VisibleItems++
-			stats.DrawCalls++
-			stats.Triangles += uint64(triCount)
+			if !outside {
+				stats.VisibleItems++
+				stats.DrawCalls++
+				stats.Triangles += uint64(triCount)
+			}
 
 			var nmap *lookdevNormalMap
 			triplanar := p.Material.Triplanar && terrain == nil
@@ -539,12 +553,13 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				verts = verts[:nv]
 			}
 
-			var exitPoints, exitNormals []math3d.Vec3
+			var viewPoints, exitNormals []math3d.Vec3
 			var view math3d.Mat4
-			if glass != nil && glass.volume.ThicknessFactor > 0 && !p.Material.CullFront && p.Material.AlphaMode != render3d.AlphaMask && triCount >= 4 {
+			captureShell := glass != nil && glass.volume.ThicknessFactor > 0 && !p.Material.CullFront && p.Material.AlphaMode != render3d.AlphaMask && triCount >= 4
+			if captureShell || collectScene && glass == nil {
 				view = cam.ViewMatrix()
-				exitPoints = make([]math3d.Vec3, nv)
-				if hasNorm {
+				viewPoints = make([]math3d.Vec3, nv)
+				if captureShell && hasNorm {
 					exitNormals = make([]math3d.Vec3, nv)
 				}
 			}
@@ -558,8 +573,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					if skinned {
 						jm := blendSkinMatrix(p.Skin.Joints[vi], p.Skin.Weights[vi], jointMats)
 						wp := jm.TransformPoint(pos)
-						if exitPoints != nil {
-							exitPoints[vi] = view.TransformPoint(wp)
+						if viewPoints != nil {
+							viewPoints[vi] = view.TransformPoint(wp)
 						}
 						clip = vp.MulVec4(wp.Vec4(1))
 						if hasNorm {
@@ -580,8 +595,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						}
 					} else {
 						clip = mvp.MulVec4(pos.Vec4(1))
-						if exitPoints != nil {
-							exitPoints[vi] = view.TransformPoint(wm.TransformPoint(pos))
+						if viewPoints != nil {
+							viewPoints[vi] = view.TransformPoint(wm.TransformPoint(pos))
 						}
 						if hasNorm {
 							wn = mulNormMat(nMat, m.Normals[vi])
@@ -664,8 +679,13 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 			flipWinding := !skinned && flipRigid
 			cullBack := !p.Material.DoubleSided && (target == nil || d.Shadow != render3d.ShadowDoubleSided)
-			if exitPoints != nil {
-				glass.shell = newGlassShell(exitPoints, exitNormals, m.Indices)
+			if collectScene && glass == nil {
+				scene.add(viewPoints, verts, m.Indices, partIdx, flipWinding)
+				if outside {
+					continue
+				}
+			} else if viewPoints != nil {
+				glass.shell = newGlassShell(viewPoints, exitNormals, m.Indices)
 				if glass.shell != nil {
 					cullBack = true
 				}
@@ -747,15 +767,6 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 							x0: v0.scrX, y0: v0.scrY, z0: v0.scrZ, invW0: v0.invW,
 							x1: v1.scrX, y1: v1.scrY, z1: v1.scrZ, invW1: v1.invW,
 							x2: v2.scrX, y2: v2.scrY, z2: v2.scrZ, invW2: v2.invW,
-							u0: v0.u, v0: v0.v,
-							u1: v1.u, v1: v1.v,
-							u2: v2.u, v2: v2.v,
-							tx0: v0.tx, ty0: v0.ty, tz0: v0.tz, tw0: v0.tw,
-							tx1: v1.tx, ty1: v1.ty, tz1: v1.tz, tw1: v1.tw,
-							tx2: v2.tx, ty2: v2.ty, tz2: v2.tz, tw2: v2.tw,
-							r0: v0.r, g0: v0.g, b0: v0.b, alpha0: v0.alpha,
-							r1: v1.r, g1: v1.g, b1: v1.b, alpha1: v1.alpha,
-							r2: v2.r, g2: v2.g, b2: v2.b, alpha2: v2.alpha,
 							area:    area,
 							minX:    int32(minX),
 							maxX:    int32(maxX),
@@ -763,14 +774,11 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 							maxY:    int32(maxY),
 							partIdx: partIdx,
 						}
+						ft.attributes(v0, v1, v2)
 						if needFaceN {
 							ft.nx0, ft.ny0, ft.nz0 = fnx, fny, fnz
 							ft.nx1, ft.ny1, ft.nz1 = fnx, fny, fnz
 							ft.nx2, ft.ny2, ft.nz2 = fnx, fny, fnz
-						} else {
-							ft.nx0, ft.ny0, ft.nz0 = v0.nx, v0.ny, v0.nz
-							ft.nx1, ft.ny1, ft.nz1 = v1.nx, v1.ny, v1.nz
-							ft.nx2, ft.ny2, ft.nz2 = v2.nx, v2.ny, v2.nz
 						}
 						*dst = append(*dst, ft)
 						continue
@@ -954,8 +962,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	}
 
 	// Both passes use the same material evaluation at the fragment's own depth.
-	shade := func(triID int32, z, w0, w1 float32, x, y int) (color.RGBA, math3d.Vec3, float32) {
-		t := &tris[triID]
+	shade := func(t *fpTri, z, w0, w1 float32, x, y int, ray *sceneSample) (color.RGBA, math3d.Vec3, float32) {
 		alpha := parts[t.partIdx].alpha
 		w2 := 1 - w0 - w1
 
@@ -983,6 +990,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			if part.terrain != nil {
 				uv := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
 				ndc := math3d.Vec3{X: 2*(float32(x)+offX+.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+.5)/fh, Z: z}
+				if ray != nil {
+					ndc = transmission.proj.TransformPoint(ray.point)
+				}
 				surface = part.terrain.evaluate(uv, norm, ndc, t.terrainFootprint(uv, w0, w1, w2, fw, fh))
 				norm = surface.Normal
 			}
@@ -1058,7 +1068,13 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 				}
 				if shading == ShadingAnime {
-					c = anime.shade(float32(x)+offX, float32(y)+offY, z, norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint)
+					if ray != nil {
+						world := cam.Pos.Add(transmission.toWorld.TransformDir(ray.point))
+						view := transmission.toWorld.TransformDir(ray.direction).Scale(-1)
+						c = anime.shadeSurface(world, view, norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint, world.Sub(cam.Pos).Len(), 0)
+					} else {
+						c = anime.shade(float32(x)+offX, float32(y)+offY, z, norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint)
+					}
 				} else if shading == ShadingUnlit {
 					c = linearToSRGB8(r, g, bl)
 				} else {
@@ -1238,7 +1254,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						z := tileZ[li]
 						drew := tileTri[li] >= 0
 						if drew {
-							c, vn, _ = shade(tileTri[li], z, tileW0[li], tileW1[li], x, y)
+							c, vn, _ = shade(&tris[tileTri[li]], z, tileW0[li], tileW1[li], x, y, nil)
 						}
 						if len(visible) > 0 {
 							if !drew {
@@ -1247,7 +1263,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 							var composite fpComposite
 							composite.over(c, float64(c.A)/255, scenemodel.MaterialBlendNormal)
 							for _, f := range visible {
-								src, n, alpha := shade(f.tri, f.z, f.w0, f.w1, x, y)
+								src, n, alpha := shade(&tris[f.tri], f.z, f.w0, f.w1, x, y, nil)
 								mode := parts[tris[f.tri].partIdx].blend
 								if !composite.blendVisible(src, alpha, mode) {
 									continue
@@ -1290,9 +1306,16 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		mixedLayers = blended > 1
 		transmission.tiles = make([]glassTile, numTiles)
 		transmission.columns = tilesX
+		transmission.toWorld = cam.ViewMatrix().Transpose()
+		if len(scene.faces) > 0 {
+			scene.prepare(parts, transmission.toWorld, func(t fpTri, u, v float32, ray sceneSample) (color.RGBA, float32) {
+				c, _, alpha := shade(&t, 0, u, v, 0, 0, &ray)
+				return c, alpha
+			})
+			transmission.scene = &scene
+		}
 		if !opts.Transparent && b.Environment.SkyCubemap != nil {
 			transmission.environment = &b.Environment
-			transmission.toWorld = cam.ViewMatrix().Transpose()
 		}
 		raster(true)
 		transmission.background = image.NewRGBA(out.Bounds())
@@ -1301,7 +1324,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	raster(false)
 	if transmission != nil {
 		transmission.resolve(workers, func(f *glassFragment, composite *fpComposite, x, y int) {
-			src, n, alpha := shade(f.tri, f.z, f.w0, f.w1, x, y)
+			src, n, alpha := shade(&tris[f.tri], f.z, f.w0, f.w1, x, y, nil)
 			if !composite.blendVisible(src, alpha, parts[f.part].blend) {
 				return
 			}
@@ -1609,4 +1632,41 @@ func abs32(x float32) float32 {
 		return -x
 	}
 	return x
+}
+
+func (t *fpTri) attributes(v0, v1, v2 *fpVertex) {
+	t.u0 = v0.u
+	t.v0 = v0.v
+	t.u1 = v1.u
+	t.v1 = v1.v
+	t.u2 = v2.u
+	t.v2 = v2.v
+	t.tx0 = v0.tx
+	t.ty0 = v0.ty
+	t.tz0 = v0.tz
+	t.tw0 = v0.tw
+	t.tx1 = v1.tx
+	t.ty1 = v1.ty
+	t.tz1 = v1.tz
+	t.tw1 = v1.tw
+	t.tx2 = v2.tx
+	t.ty2 = v2.ty
+	t.tz2 = v2.tz
+	t.tw2 = v2.tw
+	t.r0 = v0.r
+	t.g0 = v0.g
+	t.b0 = v0.b
+	t.alpha0 = v0.alpha
+	t.r1 = v1.r
+	t.g1 = v1.g
+	t.b1 = v1.b
+	t.alpha1 = v1.alpha
+	t.r2 = v2.r
+	t.g2 = v2.g
+	t.b2 = v2.b
+	t.alpha2 = v2.alpha
+
+	t.nx0, t.ny0, t.nz0 = v0.nx, v0.ny, v0.nz
+	t.nx1, t.ny1, t.nz1 = v1.nx, v1.ny, v1.nz
+	t.nx2, t.ny2, t.nz2 = v2.nx, v2.ny, v2.nz
 }
