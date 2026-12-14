@@ -1364,6 +1364,33 @@ kiln scatter [flags] <surface>
 | `-weights weights` |  | comma-separated non-negative selection weights matching -instance (default: uniform) |
 | `-yaw-random` | `true` | random yaw rotation (0-360 deg) around the aligned up-axis |
 
+## kiln settle
+
+Drop and settle rigid-body prop piles onto a ground mesh or flat floor.
+
+```sh
+kiln settle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count N` | `16` | number N of rigid-body prop instances to drop |
+| `-drop-height metres` | `2` | initial drop clearance in metres above the ground surface |
+| `-friction coefficient` | `0.6` | Coulomb friction coefficient (>= 0) |
+| `-ground file` |  | optional ground/terrain file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml); defaults to a flat Y=0 floor |
+| `-include-ground` |  | include the ground mesh in the exported .glb |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required unless -points-only) |
+| `-points-only` |  | simulate and report settled transforms without exporting a .glb |
+| `-prop file` |  | prop mesh files (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml, \*.sculpt.yaml), comma-separated or repeatable |
+| `-random-rot` | `true` | randomize initial 3D orientation of each spawned prop |
+| `-restitution e` | `0.15` | bounce restitution e in \[0, 1\] |
+| `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.7,1.3) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-spread metres` | `1.5` | horizontal spawn disk radius in metres |
+| `-steps steps` | `120` | maximum rigid-body simulation steps (stops early when max velocity \< 1e-3) |
+| `-weights weights` |  | comma-separated non-negative selection weights matching -prop (default: uniform) |
+
 ## kiln curve
 
 Sweep a bevel profile or deform/array a 3D mesh along a spline curve.
