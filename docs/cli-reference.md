@@ -12969,6 +12969,30 @@ kiln meshcrate [flags]
 | `-trim-color color` |  | optional trim or metal band color override in #RRGGBB hex |
 | `-width width` | `1` | prop width in meters (> 0) |
 
+## kiln meshroad
+
+Sweep 3D roads, paths, racetracks, and bridge decks along splines with curbs and lane UVs.
+
+```sh
+kiln meshroad [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-camber camber` |  | center road crown camber height in meters (0..0.5) |
+| `-closed` |  | close spline into a loop (loop preset defaults to true) |
+| `-color color` | `#3c3f44` | road surface base color in #RRGGBB hex |
+| `-curb-color color` | `#9a9690` | curb base color in #RRGGBB hex |
+| `-curbs` | `true` | add raised left and right sidewalk curbs in a separate curb material |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-points x,y,z` |  | semicolon-separated x,y,z control points (overrides -preset) |
+| `-preset preset` | `straight` | built-in path preset: straight, s-curve, turn90, loop, or bridge |
+| `-steps steps` | `12` | spline subdivision steps per control segment (1..64) |
+| `-thickness thickness` | `0.15` | road slab thickness below top surface in meters (> 0) |
+| `-uv-tile-v repeats` | `0.25` | UV V repeats per meter along arc length (> 0) |
+| `-width width` | `6` | roadbed lane width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
