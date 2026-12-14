@@ -3266,6 +3266,23 @@ kiln emitter [flags]
 | `-spread spread` |  | emission cone spread angle in degrees in \[0, 360\] (defaults to preset spread) |
 | `-time seconds` |  | snapshot simulation time in seconds (>= 0; defaults to preset-calibrated peak time) |
 
+## kiln retargetmap
+
+Detect humanoid skeleton naming conventions, rename rigs across engines (Mixamo, Unreal, Unity, Rigify, VRM) and build source-to-target retarget maps.
+
+```sh
+kiln retargetmap [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-inspect` |  | detect the skeleton's naming convention and map its joints to the 22 canonical humanoid slots and optional fingers (default when neither -to nor -target is given) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` |  | write the canonical bone map or source-to-target pair map JSON to file |
+| `-o file` |  | output file (.glb) for -to rename (default \<stem>.\<convention>.glb) |
+| `-target file` |  | target rigged file (.glb or .gltf) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
+| `-to convention` |  | rename mapped skeleton joints to target engine convention: mixamo, unreal, unity, rigify or vrm |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
