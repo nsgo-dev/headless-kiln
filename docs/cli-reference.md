@@ -5782,6 +5782,22 @@ kiln forge [flags]
 | `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln skinprune
+
+Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
+
+```sh
+kiln skinprune [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
+| `-o file` |  | output file (.glb) |
+| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
+| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
