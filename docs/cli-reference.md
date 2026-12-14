@@ -5781,25 +5781,25 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln windmill
+## kiln casino
 
-Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets.
+Generate procedural casino roulette tables, blackjack tables, slot machines, poker tables, chip cages, neon arches, bar stool sets and casino floors.
 
 ```sh
-kiln windmill [flags]
+kiln casino [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with casino lounge lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `dutch-brick` | architectural material style: dutch-brick, alpine-timber, stone-medieval, weathered-frontier |
-| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-style style` | `vegas-gold` | material and lighting style: vegas-gold, monte-carlo, cyber-neon, vintage-noir |
+| `-type preset` | `roulette-table` | casino prop preset: roulette-table, blackjack-table, slot-machine, poker-table, chip-cage, neon-arch, bar-stool-set, casino-floor |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
