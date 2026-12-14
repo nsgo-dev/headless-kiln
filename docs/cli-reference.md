@@ -11801,6 +11801,29 @@ kiln meshnavmesh [flags] <input.glb>
 | `-o file` |  | output NavMesh GLB file (required) |
 | `-y-offset metres` | `0.02` | upward +Y overlay lift in metres (>= 0) |
 
+## kiln texheightblend
+
+Blend two PBR textures using heightmaps, an optional weight mask, and adjustable transition contrast.
+
+```sh
+kiln texheightblend [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-a file` |  | material A texture image file (required) |
+| `-b file` |  | material B texture image file (required) |
+| `-contrast contrast` | `0.2` | height transition contrast width in \[0.001, 1.0\] (smaller is sharper) |
+| `-factor factor` | `0.5` | material B blend factor in \[0, 1\] |
+| `-height-a file` |  | optional heightmap image file for material A (defaults to material A luminance) |
+| `-height-b file` |  | optional heightmap image file for material B (defaults to material B luminance) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | blend RGB channels in linear light instead of sRGB |
+| `-mask file` |  | optional grayscale spatial blend mask file modulated by -factor |
+| `-mask-out file` |  | optional output PNG file for the computed grayscale height-blend mask |
+| `-offset offset` |  | height bias offset added to material A in \[-1, 1\] |
+| `-out file` |  | output blended 8-bit RGBA PNG file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
