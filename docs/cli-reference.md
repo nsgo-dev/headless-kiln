@@ -5683,59 +5683,21 @@ kiln uvfix [flags] <input.glb>
 | `-scale s` | `1,1` | UV scale as s or \`su,sv\` around pivot (default pivot 0,0) |
 | `-swap-channels` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive |
 
-## kiln cap
+## kiln swatch
 
-Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
+Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs.
 
 ```sh
-kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln swatch [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-cell-size pixels` | `8` | width and height in pixels of each swatch cell in the baked palette (>= 1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
-| `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
-| `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
-
-## kiln unwrap
-
-Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
-
-```sh
-kiln unwrap [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | projection axis: y, x, or z |
-| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
-| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
-| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
-| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
-| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
-
-## kiln texblend
-
-Composite two textures with Blender Mix modes or Reoriented Normal Mapping (RNM).
-
-```sh
-kiln texblend [flags] <base.png> <layer.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | treat normal maps as DirectX (-Y-up) in normal-rnm mode |
-| `-factor strength` | `1` | global blend strength in \[0, 1\] |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask mask` |  | optional grayscale PNG mask modulating per-pixel blend factor |
-| `-mode mode` | `mix` | blend mode: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm |
-| `-o file` |  | output PNG file (required) |
-| `-tile-layer factor` | `1` | repeat tiling factor for the layer texture (> 0) |
+| `-o file` |  | output single-draw-call GLB file (required, must end with .glb) |
+| `-pack-pbr` | `true` | bake a metallicRoughness palette texture (G=roughness, B=metallic) alongside baseColor |
+| `-palette-out file` |  | optional output PNG file for the baked baseColor color-palette texture |
 
 ## kiln skill
 
