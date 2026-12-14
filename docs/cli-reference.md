@@ -4552,6 +4552,27 @@ kiln rootmotion [flags] <model.glb>
 | `-root-bone name` |  | source hips or root bone name (default auto-detected via rig bone map) |
 | `-target-root name` | `Root` | ground-level root bone name created or reused in -mode extract |
 
+## kiln scaffold
+
+Generate procedural industrial factory, refinery, scaffolding, pipeline, and machinery props.
+
+```sh
+kiln scaffold [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path showcasing the asset |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-tiers N` | `2` | vertical tier count N for multi-tier presets (1-8) |
+| `-type preset` | `scaffolding` | industrial asset preset: scaffolding, storage-tank, generator, conveyor, pipe-rack, silo, pallet-stack, control-panel |
+| `-weathered factor` | `0.35` | rust/grime weathering factor in \[0, 1\] |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
