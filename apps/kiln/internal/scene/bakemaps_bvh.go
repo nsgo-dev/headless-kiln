@@ -169,6 +169,7 @@ type bakeBVHNode struct {
 // bakeBVH accelerates ray intersection, occlusion queries, and closest-point fallback over high-poly triangles.
 type bakeBVH struct {
 	tris       []bakeTri
+	triGroups  []string // normalized base name per triangle for MatchByName
 	mats       []bakeMaterial
 	extras     []bakeTriExtra
 	nodes      []bakeBVHNode
@@ -349,6 +350,7 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 				})
 			}
 		}
+		groupName := bakePartBaseName(bakeDrawableName(d))
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := &p.Mesh
@@ -570,6 +572,7 @@ func buildHighPolyBVH(high *scenemodel.Built) *bakeBVH {
 					}
 				}
 				bvh.tris = append(bvh.tris, tri)
+				bvh.triGroups = append(bvh.triGroups, groupName)
 			}
 		}
 	}

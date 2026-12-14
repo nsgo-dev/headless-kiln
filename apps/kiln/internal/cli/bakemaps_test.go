@@ -104,8 +104,8 @@ func TestBakemapsCADAutoDecimateAndRender(t *testing.T) {
 	if doc.RayHitRate < 0.98 {
 		t.Fatalf("expected rayHitRate >= 0.98, got %.4f (misses=%d)", doc.RayHitRate, doc.Misses)
 	}
-	if len(doc.Maps) != 9 || len(doc.MapFiles) != 9 {
-		t.Fatalf("expected 9 maps and 9 mapFiles, got maps=%v mapFiles=%v", doc.Maps, doc.MapFiles)
+	if len(doc.Maps) != 14 || len(doc.MapFiles) != 14 {
+		t.Fatalf("expected 14 maps and 14 mapFiles, got maps=%v mapFiles=%v", doc.Maps, doc.MapFiles)
 	}
 	for name, p := range doc.MapFiles {
 		f, err := os.Open(p)

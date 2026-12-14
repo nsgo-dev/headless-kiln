@@ -431,7 +431,7 @@ kiln bake [flags] <scene.yaml>
 
 ## kiln bakemaps
 
-Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb.
+Bake high-poly geometry and materials onto a low-poly mesh as tangent-space/object/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb.
 
 ```sh
 kiln bakemaps [flags] <high-poly-file>
@@ -442,6 +442,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-aa N` | `1` | anti-aliasing samples per texel N (1, 2 or 4) |
 | `-ao-distance metres` |  | maximum ambient occlusion ray length in metres (0 auto-computes 15% of diagonal) |
 | `-ao-samples N` | `32` | deterministic hemisphere ray samples per texel N for ambient occlusion (1..256) |
+| `-bit-depth N` | `8` | standalone map PNG bit depth N (8 or 16; 16 writes 16-bit PNGs to -maps-dir) |
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
@@ -451,8 +452,10 @@ kiln bakemaps [flags] <high-poly-file>
 | `-lod-layout layout` | `auto` | layout of a .glb -lods chain: msft lists each node's coarser levels as MSFT\_lod alternates the scene does not draw, which NSGo Game, reading the import sidecar instead, switches for the file's first drawable node only; siblings keeps each level as a \<node>\_LOD\<n> node beside its finest one in the scene, which NSGo Game pairs on every node but importers without LOD support draw on top of each other; auto writes msft unless that leaves NSGo Game drawing a node's real coarser levels at its finest level, and siblings then; face decals switch with the body they lie on under msft, and NSGo Game draws their finest level |
 | `-lods ratios` |  | comma-separated, decreasing triangle ratios in (0, 1\] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as \<node>\_LOD\<n> nodes (see -lod-layout) that share the baked atlas, with a \<file>.import.yaml giving NSGo Game the screen-ratio thresholds |
 | `-low file` |  | explicit low-poly target mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input |
-| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
+| `-maps maps` | `normal,ao,orm,basecolor` | comma-separated PBR maps to bake: normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha) |
 | `-maps-dir directory` |  | optional directory to also write standalone PNG files for every baked map |
+| `-margin pixels` | `4` | UV island dilation bleed radius in pixels (0..64) |
+| `-match-by-name` |  | match low-poly parts to high-poly parts by base name (stripping \_low/\_high/\_lp/\_hp suffixes) to prevent cross-part ray bleeding |
 | `-material-color #rrggbb` |  | optional hex base color override #rrggbb (needs -material-preset) |
 | `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
 | `-material-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -material-preset) |
@@ -463,6 +466,7 @@ kiln bakemaps [flags] <high-poly-file>
 | `-protect regions` |  | with the auto low-poly mesh, semicolon-separated regions whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15 |
 | `-size N` | `1024` | baked texture atlas size N in texels (power of two in 64..4096) |
 | `-target-tris N` |  | QEM decimation target triangle count N when auto-generating the low-poly mesh (default 4000 when high-poly exceeds 4000 tris; excludes -decimate and -low) |
+| `-thickness-distance metres` |  | maximum inward ray length in metres for thickness maps (0 auto-computes 50% of diagonal) |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
 ## kiln project

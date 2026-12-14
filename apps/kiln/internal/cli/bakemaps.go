@@ -22,7 +22,7 @@ import (
 var bakemapsCommand = &command{
 	name:    "bakemaps",
 	args:    "<high-poly-file>",
-	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space normal, AO, curvature, height, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb",
+	summary: "Bake high-poly geometry and materials onto a low-poly mesh as tangent-space/object/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive and opacity PBR maps embedded in .glb",
 	define:  defineBakemaps,
 }
 
@@ -44,6 +44,8 @@ type bakemapsResult struct {
 	CageOffset     float64               `json:"cageOffset"`
 	MaxRayDist     float64               `json:"maxRayDist"`
 	MeanAO         float64               `json:"meanAO,omitempty"`
+	Margin         int                   `json:"margin,omitempty"`
+	BitDepth       int                   `json:"bitDepth,omitempty"`
 	MaterialPreset string                `json:"materialPreset,omitempty"`
 	MapFiles       map[string]string     `json:"mapFiles,omitempty"`
 	LODs           []lodLevelResult      `json:"lods,omitempty"`
@@ -98,31 +100,35 @@ func loadBakeInput(inPath string) (*scene.Scene, []diag.Diagnostic, string, erro
 
 func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out          string
-		lowPath      string
-		protectStr   string
-		targetTris   int
-		decimate     float64
-		unwrapUV     bool
-		texSize      int
-		mapsSpec     string
-		mapsDir      string
-		cageOffset   float64
-		maxRayDist   float64
-		aa           int
-		aoSamples    int
-		aoDistance   float64
-		lodsStr      string
-		lodLayout    string
-		matPreset    string
-		matSeed      int64
-		matScale     float64
-		matColor     string
-		edgeWear     float64
-		creviceGrime float64
-		preview      string
-		fast         bool
-		asJSON       bool
+		out           string
+		lowPath       string
+		protectStr    string
+		targetTris    int
+		decimate      float64
+		unwrapUV      bool
+		texSize       int
+		mapsSpec      string
+		mapsDir       string
+		cageOffset    float64
+		maxRayDist    float64
+		aa            int
+		aoSamples     int
+		aoDistance    float64
+		thicknessDist float64
+		matchByName   bool
+		margin        int
+		bitDepth      int
+		lodsStr       string
+		lodLayout     string
+		matPreset     string
+		matSeed       int64
+		matScale      float64
+		matColor      string
+		edgeWear      float64
+		creviceGrime  float64
+		preview       string
+		fast          bool
+		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output baked .glb `file` (default out/<name>-baked.glb, or out/<name>-baked-lods/<name>.glb with -lods); with -lods also a directory for <name>.glb")
 	fs.StringVar(&lowPath, "low", "", "explicit low-poly target mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml); omitted auto-decimates and unwraps the high-poly input")
@@ -130,13 +136,17 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&decimate, "decimate", 0, "QEM decimation target triangle `ratio` in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low)")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping packed UV charts on an explicit -low mesh")
 	fs.IntVar(&texSize, "size", 1024, "baked texture atlas size `N` in texels (power of two in 64..4096)")
-	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, ao, curvature, height, basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
+	fs.StringVar(&mapsSpec, "maps", "normal,ao,orm,basecolor", "comma-separated PBR `maps` to bake: normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id (id), basecolor, orm, emissive, opacity, or all (the default adds emissive and opacity when a high-poly material gives off light or draws alpha)")
 	fs.StringVar(&mapsDir, "maps-dir", "", "optional `directory` to also write standalone PNG files for every baked map")
 	fs.Float64Var(&cageOffset, "cage-offset", 0, "outward ray origin offset along smoothed low-poly normals in `metres` (0 auto-computes 2% of high-poly bounding-box diagonal)")
 	fs.Float64Var(&maxRayDist, "max-ray-dist", 0, "maximum inward ray distance beyond the low-poly surface in `metres` (0 auto-computes from cage offset and diagonal)")
 	fs.IntVar(&aa, "aa", 1, "anti-aliasing samples per texel `N` (1, 2 or 4)")
 	fs.IntVar(&aoSamples, "ao-samples", 32, "deterministic hemisphere ray samples per texel `N` for ambient occlusion (1..256)")
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 auto-computes 15% of diagonal)")
+	fs.Float64Var(&thicknessDist, "thickness-distance", 0, "maximum inward ray length in `metres` for thickness maps (0 auto-computes 50% of diagonal)")
+	fs.BoolVar(&matchByName, "match-by-name", false, "match low-poly parts to high-poly parts by base name (stripping _low/_high/_lp/_hp suffixes) to prevent cross-part ray bleeding")
+	fs.IntVar(&margin, "margin", 4, "UV island dilation bleed radius in `pixels` (0..64)")
+	fs.IntVar(&bitDepth, "bit-depth", 8, "standalone map PNG bit depth `N` (8 or 16; 16 writes 16-bit PNGs to -maps-dir)")
 	fs.StringVar(&protectStr, "protect", "", "with the auto low-poly mesh, "+protectUsage)
 	fs.StringVar(&lodsStr, "lods", "", "comma-separated, decreasing triangle `ratios` in (0, 1] (e.g. 1.0,0.5,0.25) of a LOD chain: one .glb holding every level as <node>_LOD<n> nodes (see -lod-layout) that share the baked atlas, with a <file>.import.yaml giving NSGo Game the screen-ratio thresholds")
 	fs.StringVar(&lodLayout, "lod-layout", lodLayoutAuto, lodLayoutUsage)
@@ -219,6 +229,15 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(aoDistance) || math.IsInf(aoDistance, 0) || aoDistance < 0 {
 			return usagef("-ao-distance must be non-negative, got %v", aoDistance)
+		}
+		if math.IsNaN(thicknessDist) || math.IsInf(thicknessDist, 0) || thicknessDist < 0 {
+			return usagef("-thickness-distance must be non-negative, got %v", thicknessDist)
+		}
+		if margin < 0 || margin > 64 {
+			return usagef("-margin must be between 0 and 64, got %d", margin)
+		}
+		if bitDepth != 8 && bitDepth != 16 {
+			return usagef("-bit-depth must be 8 or 16, got %d", bitDepth)
 		}
 		if targetTris < 0 {
 			return usagef("-target-tris must be non-negative, got %d", targetTris)
@@ -345,15 +364,20 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		bakeRes, err := scene.BakeMaps(highSc.Built, lowSc.Built, scene.BakeMapsOptions{
-			Size:       texSize,
-			Maps:       mapSet,
-			AutoMaps:   !set["maps"],
-			AA:         aa,
-			CageOffset: cageOffset,
-			MaxRayDist: maxRayDist,
-			AOSamples:  aoSamples,
-			AODistance: aoDistance,
-			Name:       sanitizeFilePart(stem),
+			Size:              texSize,
+			Maps:              mapSet,
+			AutoMaps:          !set["maps"],
+			AA:                aa,
+			CageOffset:        cageOffset,
+			MaxRayDist:        maxRayDist,
+			AOSamples:         aoSamples,
+			AODistance:        aoDistance,
+			ThicknessDistance: thicknessDist,
+			MatchByName:       matchByName,
+			Margin:            margin,
+			MarginSet:         set["margin"],
+			BitDepth:          bitDepth,
+			Name:              sanitizeFilePart(stem),
 		})
 		if err != nil {
 			return err
@@ -379,6 +403,11 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			bakeRes.Images["basecolor"] = procRes.BaseColor
 			bakeRes.Images["normal"] = procRes.Normal
 			bakeRes.Images["orm"] = procRes.ORM
+			if bakeRes.Images16 != nil {
+				delete(bakeRes.Images16, "basecolor")
+				delete(bakeRes.Images16, "normal")
+				delete(bakeRes.Images16, "orm")
+			}
 			doc.MaterialPreset = string(procRes.Preset)
 		}
 		doc.Diagnostics = append(doc.Diagnostics, bakeRes.Diagnostics...)
@@ -451,6 +480,8 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 		doc.CageOffset = bakeRes.CageOffset
 		doc.MaxRayDist = bakeRes.MaxRayDist
 		doc.MeanAO = bakeRes.MeanAO
+		doc.Margin = bakeRes.Margin
+		doc.BitDepth = bakeRes.BitDepth
 		if bakeRes.Covered > 0 && doc.UVCoverage < minBakeUVCoverage {
 			doc.Diagnostics = append(doc.Diagnostics, lowUVCoverage(doc.UVCoverage, lowPath, texSize, packedSize))
 		}
@@ -461,7 +492,12 @@ func defineBakemaps(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			doc.MapFiles = make(map[string]string, len(bakeRes.Maps))
 			for _, name := range bakeRes.Maps {
-				img := bakeRes.Images[name]
+				var img image.Image
+				if bitDepth == 16 && bakeRes.Images16 != nil && bakeRes.Images16[name] != nil {
+					img = bakeRes.Images16[name]
+				} else if im := bakeRes.Images[name]; im != nil {
+					img = im
+				}
 				if img == nil {
 					continue
 				}
