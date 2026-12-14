@@ -5742,85 +5742,62 @@ kiln texblur [flags] <input-image>
 | `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
 | `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
-## kiln posebake
+## kiln texseam
 
-Bake an animated, skinned, or morphed .glb at a target pose time or frame into a static .glb mesh.
+Make textures seamlessly tileable or audit border seam error.
 
 ```sh
-kiln posebake [flags] <input.glb>
+kiln texseam [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | animation clip name to evaluate (default first animation, or bind/rest pose if none) |
-| `-fps rate` | `30` | frames per second rate used with -frame (> 0) |
-| `-frame index` | `-1` | 0-based frame index evaluated at frame/fps (>= 0); mutually exclusive with -time |
-| `-ground` |  | translate the baked static mesh vertically so its minimum Y sits at 0 |
+| `-audit` |  | measure border seam error without writing an output image |
+| `-axis axis` | `xy` | tiling axis (xy, x or y) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output static file (.glb), required |
-| `-recalc-normals` |  | recompute smooth area-weighted vertex normals from baked triangle positions |
-| `-time seconds` |  | sample time in seconds (>= 0); mutually exclusive with -frame |
+| `-mode mode` | `blend` | seamless synthesis mode (blend, mirror or edge) |
+| `-o file` |  | output PNG or JPEG file (required unless -audit) |
+| `-overlap fraction` | `0.25` | border feathering overlap fraction (0.05..0.5) |
 
-## kiln texdiff
+## kiln bathhouse
 
-Compare two PNG or JPEG images with regression metrics and visual diff output.
+Generate procedural hot-spring onsen and traditional bathhouse props (steaming pools, bamboo fences, hinoki tubs, wash stations, lantern posts, stone basins, waterfall rocks and onsen courtyards).
 
 ```sh
-kiln texdiff [flags] <image-a> <image-b>
+kiln bathhouse [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-amplify factor` | `8` | visual error amplification factor (1..64) |
-| `-compare-alpha` |  | include the alpha channel in metrics and mismatch detection |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-mismatch-pct P` | `0.5` | maximum mismatched pixel percentage P (0..100) for pass |
-| `-min-psnr dB` |  | minimum PSNR in dB for pass (0 disables) |
-| `-o file` |  | optional output PNG file for the visual diff image |
-| `-strict` |  | exit non-zero when the comparison fails thresholds |
-| `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
-| `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with thermal mist lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `hinoki-natural` | material and atmosphere style: hinoki-natural, snow-onsen, roman-marble, twilight-lantern |
+| `-type preset` | `steaming-pool` | bathhouse preset: steaming-pool, bamboo-fence, hinoki-tub, wash-station, lantern-post, stone-basin, waterfall-rock, onsen-courtyard |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln textransform
+## kiln powerplant
 
-Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
+Generate procedural industrial power plant, electrical substation and energy facility props (cooling towers, transformer banks, turbine generators, pylon towers, control panels, pipe manifolds, solar arrays and substation yards).
 
 ```sh
-kiln textransform [flags] <input-image>
+kiln powerplant [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
-| `-flip-h` |  | flip image horizontally |
-| `-flip-v` |  | flip image vertically |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
-| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
-| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
-| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
-
-## kiln texmask
-
-Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures.
-
-```sh
-kiln texmask [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-invert` |  | invert output mask values |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `sdf` | mask mode (sdf, threshold, sobel, erode or dilate) |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-radius pixels` | `2` | morphological disk kernel radius in pixels for erode/dilate modes (1..32) |
-| `-softness width` |  | smoothstep feather width for threshold mode (0..0.5) |
-| `-source source` | `luma` | input channel source (luma, alpha, r, g or b) |
-| `-spread pixels` | `16` | SDF max distance spread in pixels (1..128) |
-| `-threshold threshold` | `0.5` | foreground threshold (0..1) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with industrial lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `industrial-steel` | material and atmosphere style: industrial-steel, soviet-concrete, clean-solar, reactor-alert |
+| `-type preset` | `cooling-tower` | powerplant preset: cooling-tower, transformer-bank, turbine-generator, pylon-tower, control-panel, pipe-manifold, solar-array, substation-yard |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
