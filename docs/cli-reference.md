@@ -10443,6 +10443,24 @@ kiln texormpack [flags] [packed.png]
 | `-roughness-val [0..1]` | `0.5` | constant roughness value in \[0..1\] when -roughness is omitted |
 | `-width width` |  | explicit output width in pixels for -mode pack (0 = largest input or 256) |
 
+## kiln meshuvproject
+
+Project clean TEXCOORD\_0 UVs (box, planar, cylindrical, or spherical) onto GLB meshes with optional tangent recomputation.
+
+```sh
+kiln meshuvproject [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | primary projection axis: x, y, or z (used by planar, cylindrical, and spherical) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `box` | UV projection mode: box, planar, cylindrical, or spherical |
+| `-normalize` |  | remap projected UVs into \[0, 1\]^2 |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-tangents` | `true` | recompute per-vertex TANGENT attributes after projecting UVs |
+| `-scale scale` | `1` | world-space UV tiling scale in tiles per metre (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
