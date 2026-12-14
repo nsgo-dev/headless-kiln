@@ -14466,6 +14466,26 @@ kiln meshhydrant [flags]
 | `-segments segments` | `20` | radial lathe segments (8..64) |
 | `-style style` | `american` | hydrant style: american, european, industrial, bollard, or vintage |
 
+## kiln meshhammer
+
+Generate procedural RPG warhammer, dwarven maul, flanged mace, sledge, and sci-fi gravity hammer GLBs.
+
+```sh
+kiln meshhammer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grip-color color` | `#3b281c` | grip leather/wrap color in #RRGGBB hex |
+| `-head-color color` | `#8a929a` | head metal color in #RRGGBB hex |
+| `-head-size multiplier` | `1` | head scale multiplier (0.5..2.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `0.95` | total weapon length in meters (> 0; defaults to 1.35 for maul/scifi when unset) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle weapon variation |
+| `-shaft-color color` | `#6b4423` | shaft material color in #RRGGBB hex |
+| `-style style` | `warhammer` | weapon style: warhammer, maul, mace, sledge, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
