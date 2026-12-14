@@ -5741,46 +5741,105 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
 
-## kiln stadium
+## kiln hull
 
-Generate procedural sports stadium props: soccer goals, basketball hoops, bleachers, scoreboards, floodlight towers, dugouts, trophy podiums and mini stadiums.
+Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
 
 ```sh
-kiln stadium [flags]
+kiln hull [flags] <model.glb|.gltf|.obj|.stl>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `classic` | team color and lighting palette: classic, championship, night-neon, retro |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with stadium floodlight/daylight lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers rows` | `5` | seating rows for bleachers and mini-stadium (2..12) |
-| `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
+| `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
+| `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
+| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
+| `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
+| `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
+| `-per-part` |  | generate separate colliders per disconnected mesh part |
+| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
 
-## kiln canyon
+## kiln forge
 
-Generate procedural red-rock canyon formations, mesas, hoodoos, arches and frontier props.
+Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
 
 ```sh
-kiln canyon [flags]
+kiln forge [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert canyon lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `sedona-red` | rock strata and lighting style: sedona-red, utah-ochre, mars-rust, moonlit-slate |
-| `-type preset` | `mesa-butte` | canyon or frontier prop preset: mesa-butte, hoodoo-spire, canyon-arch, slot-wall, dry-gulch, water-tower, mine-trestle, canyon-diorama |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-style style` | `medieval` | masonry and metal style: medieval, dwarven, nordic, imperial |
+| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
+## kiln skinprune
+
+Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
+
+```sh
+kiln skinprune [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
+| `-o file` |  | output file (.glb) |
+| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
+| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
+
+## kiln trimtex
+
+Generate horizontally-seamless procedural PBR trim-sheet texture sets and UV band layout.
+
+```sh
+kiln trimtex [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-directx` |  | flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for PBR maps and trimsheet.json (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
+| `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
+| `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
+
+## kiln fitscale
+
+Calibrate real-world scale, bounding-box fit, axis orientation, grounding and centering of a GLB asset.
+
+```sh
+kiln fitscale [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center-xz` | `true` | translate X and Z so centerX and centerZ equal 0 |
+| `-center-y` |  | translate Y so centerY equals 0 (mutually exclusive with -ground) |
+| `-depth metres` |  | uniformly scale so resulting Z depth equals metres (> 0) |
+| `-fit metres` |  | uniformly scale so max(X, Y, Z) extent equals metres (> 0) |
+| `-fit-box W,H,D` |  | fit inside target W,H,D bounding box in metres (uniform unless -stretch is set) |
+| `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
+| `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
+| `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
+| `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
+| `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
+| `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
 
 ## kiln skill
 
