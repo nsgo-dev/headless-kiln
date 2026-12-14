@@ -12598,6 +12598,29 @@ kiln meshwall [flags]
 | `-uv-scale float` | `1` | metres per world-space UV repeat (> 0) |
 | `-width width` | `4` | wall width in metres (> 0) |
 
+## kiln meshstairs
+
+Generate procedural modular game staircases (straight, l-turn, u-turn, spiral) with world-space UVs and optional railings.
+
+```sh
+kiln meshstairs [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` | `#9a948c` | stairs material sRGB #RRGGBB base color |
+| `-depth depth` | `0.3` | per-step tread depth in metres (> 0) |
+| `-height height` | `3` | total vertical height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `straight` | staircase layout: straight, l-turn, u-turn, or spiral |
+| `-o file` |  | output GLB file (required) |
+| `-rail-color #RRGGBB` | `#3a3e44` | railing material sRGB #RRGGBB base color |
+| `-railings` |  | add side handrails and vertical support posts in a distinct railing material |
+| `-solid` | `true` | extrude solid underside down to Y=0 (false for floating treads) |
+| `-spiral-deg degrees` | `360` | total sweep degrees around +Y for spiral staircases (non-zero) |
+| `-steps steps` | `12` | number of stair steps in \[2, 128\] |
+| `-width width` | `1.5` | stair tread width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
