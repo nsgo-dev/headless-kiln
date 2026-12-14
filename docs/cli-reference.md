@@ -5781,103 +5781,80 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln heightbake
+## kiln manifold
 
-Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
+Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
 
 ```sh
-kiln heightbake [flags] <heightmap-image>
+kiln manifold [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
-| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
-| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
-| `-directx` |  | invert green channel for DirectX -Y normal convention |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
-| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
-| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
+| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
+| `-o file` |  | optional repaired output GLB file |
+| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
+| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
+| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
 
-## kiln texhist
+## kiln marina
 
-Compute texture histograms, audit PBR albedo limits and normalize levels.
+Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
 
 ```sh
-kiln texhist [flags] <input-image>
+kiln marina [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
-| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
-| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
-| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
-| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
-| `-strict` |  | exit non-zero when the PBR histogram audit fails |
-| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
-
-## kiln circus
-
-Generate procedural vintage big-top circus tents, arena rings, trapeze rigs, cannon props, performer wagons, pedestals, spotlights and circus grounds.
-
-```sh
-kiln circus [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vintage-scarlet` | visual style: vintage-scarlet, royal-gold, midnight-troupe, faded-creepy |
-| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-style style` | `new-england-cedar` | regional material style: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
+| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln texbounds
+## kiln collider
 
-Audit texture alpha bounds, recommend alpha mode and trim transparent borders.
+Fit lightweight game-engine physics collider primitives (aabb, obb, sphere, capsule, multi-box) to a mesh.
 
 ```sh
-kiln texbounds [flags] <input-image>
+kiln collider [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-threshold value` |  | alpha cutoff value (0..254); pixels with A > threshold count as visible |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin pixels` |  | transparent border padding in pixels (0..256) around the trimmed bounding box when writing -o |
-| `-o file` |  | optional output PNG file for the trimmed texture |
-| `-pow2` |  | expand trimmed canvas centered up to the next power-of-two width and height when writing -o |
-| `-square` |  | pad trimmed canvas centered to a square (max(w,h) x max(w,h)) when writing -o |
+| `-json-out .json` |  | optional engine-ready collider descriptor .json output file |
+| `-margin metres` |  | outward inflation margin in metres (>= 0) |
+| `-max-boxes N` | `8` | maximum number of boxes N for multi-box decomposition (>= 1) |
+| `-o .glb` |  | optional visual collider preview .glb output file |
+| `-segments segments` | `16` | radial tessellation segments for sphere and capsule preview meshes (>= 4) |
+| `-shape shape` | `aabb` | collider shape: aabb, obb, sphere, capsule, multi-box |
 
-## kiln truss
+## kiln mall
 
-Convert mesh edges into structural truss struts, cages and joint nodes.
+Generate procedural shopping mall, atrium and retail storefront prop assets (glass kiosks, mannequin displays, checkout lanes, atrium fountains, directory totems, food-court tables, planter benches and mall concourse vignettes).
 
 ```sh
-kiln truss [flags] <input.glb>
+kiln mall [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color #RRGGBB` | `#3a4048` | strut material sRGB hex colour #RRGGBB |
-| `-feature-angle degrees` |  | dihedral angle threshold in degrees (0-180); when > 0, skips interior edges between faces flatter than this angle |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-original` |  | retain the original solid mesh underneath the generated truss frame |
-| `-metallic f` | `0.75` | strut material PBR metallic factor f in \[0, 1\] |
-| `-node-scale f` | `1.25` | joint node radius multiplier f relative to -radius (0.5-3.0) |
-| `-nodes` | `true` | place spherical/octahedral joint connector nodes at vertices incident to kept edges |
-| `-o .glb` |  | output .glb file path (required) |
-| `-radius metres` | `0.025` | strut cylinder radius in metres (> 0) |
-| `-roughness f` | `0.35` | strut material PBR roughness factor f in \[0, 1\] |
-| `-sides N` | `6` | radial segments N per strut (3-12) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with mall atrium skylight and accent lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `modern-terrazzo` | mall material style: retro-80s-neon, modern-terrazzo, luxury-brass, abandoned-mall |
+| `-type preset` | `glass-kiosk` | shopping mall preset: glass-kiosk, mannequin-display, checkout-lane, atrium-fountain, directory-totem, foodcourt-table, planter-bench, mall-concourse |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
