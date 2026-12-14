@@ -7601,6 +7601,23 @@ kiln boxing [flags]
 | `-type preset` | `boxing-ring` | boxing gym prop preset: boxing-ring, heavy-bag-rack, speed-bag-stand, round-bell-desk, corner-stool, glove-shelf, ring-lights-rig, boxing-gym |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln meshbounds
+
+Analyze tight AABB, bounding sphere, PCA OBB, capsule footprint, surface area, and signed volume of a GLB mesh.
+
+```sh
+kiln meshbounds [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ground-tol metres` | `0.001` | maximum \|minY\| distance in metres considered grounded |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-extent metres` |  | fail if any AABB dimension exceeds this limit in metres (0 disables) |
+| `-max-radius metres` |  | fail if bounding sphere radius exceeds this limit in metres (0 disables) |
+| `-per-primitive` |  | include per-primitive bounds, sphere, surface area, and signed volume |
+| `-require-grounded` |  | fail if \|minY\| exceeds -ground-tol |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
