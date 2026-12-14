@@ -6774,6 +6774,26 @@ kiln texrough [flags] <input-image>
 | `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
 | `-variance-weight weight` | `0.35` | local micro-contrast variance weight (0..1) |
 
+## kiln spaceport
+
+Generate procedural sci-fi spaceport terminal, landing pad, cryo-cargo and customs prop assets.
+
+```sh
+kiln spaceport [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched orbital port lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `orbital-white` | material and lighting style: orbital-white, frontier-rust, syndicate-noir, solaris-gold |
+| `-type preset` | `landing-beacon` | spaceport prop preset: landing-beacon, cryo-container, customs-gate, boarding-gantry, fuel-pylon, flight-kiosk, cargo-hoverbed, spaceport-pad |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
