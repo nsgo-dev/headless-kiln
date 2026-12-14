@@ -5836,12 +5836,12 @@ kiln collider [flags] <input.glb>
 | `-segments segments` | `16` | radial tessellation segments for sphere and capsule preview meshes (>= 4) |
 | `-shape shape` | `aabb` | collider shape: aabb, obb, sphere, capsule, multi-box |
 
-## kiln mall
+## kiln jungle
 
-Generate procedural shopping mall, atrium and retail storefront prop assets (glass kiosks, mannequin displays, checkout lanes, atrium fountains, directory totems, food-court tables, planter benches and mall concourse vignettes).
+Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes).
 
 ```sh
-kiln mall [flags]
+kiln jungle [flags]
 ```
 
 | Flag | Default | Description |
@@ -5850,10 +5850,10 @@ kiln mall [flags]
 | `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with mall atrium skylight and accent lighting |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with jungle canopy sky and temple brazier lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `modern-terrazzo` | mall material style: retro-80s-neon, modern-terrazzo, luxury-brass, abandoned-mall |
-| `-type preset` | `glass-kiosk` | shopping mall preset: glass-kiosk, mannequin-display, checkout-lane, atrium-fountain, directory-totem, foodcourt-table, planter-bench, mall-concourse |
+| `-style style` | `mossy-mayan` | atmospheric material style: mossy-mayan, golden-eldorado, obsidian-aztec, twilight-jade |
+| `-type preset` | `step-ziggurat` | jungle temple preset: step-ziggurat, jaguar-statue, vine-pillar, sun-altar, rope-bridge, stone-totem, cenote-pool, jungle-sanctum |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
