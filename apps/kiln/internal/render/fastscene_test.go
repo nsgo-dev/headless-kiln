@@ -23,20 +23,7 @@ func TestGlassScene(t *testing.T) {
 	red := math3d.Vec4{X: 1, W: 1}
 	mirrorTarget := glassPanel(5, 5, red)
 	mirrorTarget.Material.AlphaMode = render3d.AlphaOpaque
-	draw := func(glass scenemodel.Part, targets ...scenemodel.Part) *image.RGBA {
-		t.Helper()
-		b := makeBuiltSceneFromMesh(glass.Mesh, glass.Material)
-		for _, p := range targets {
-			d := makeBuiltSceneFromMesh(p.Mesh, p.Material).Drawables[0]
-			d.Node.LocalBounds = p.Mesh.Bounds()
-			b.Drawables = append(b.Drawables, d)
-		}
-		img, _, err := FastPreview(b, cam, opts)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return img
-	}
+	draw := glassSceneRenderer(t, cam, &opts)
 	if c := draw(panel, mirrorTarget).RGBAAt(62, 62); int(c.R) <= int(c.G)+8 {
 		t.Errorf("missed reflection behind camera: %v", c)
 	}
@@ -90,5 +77,78 @@ func TestGlassScene(t *testing.T) {
 	opts.Workers = 4
 	if PixelHash(img) != PixelHash(draw(panel, side)) {
 		t.Error("worker-dependent scene rays")
+	}
+}
+
+func TestGlassBounces(t *testing.T) {
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3{Z: 4}, 2.5, 1, .1, 20)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	off := false
+	opts := FastPreviewOptions{W: 125, H: 125, Shading: ShadingLit, Workers: 1, Cavity: &off}
+	panel := glassPanel(0, 0, math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
+	panel.Material.AlphaMode = render3d.AlphaOpaque
+	panel.Material.Transmission = 1
+	draw := glassSceneRenderer(t, cam, &opts)
+	// The first pane reflects toward +Z. The tilted pane behind the camera turns that ray toward +X.
+	panel.Material.IOR = 4
+	turn := glassPanel(5, 7, panel.Material.BaseColor)
+	turn.Material = panel.Material
+	target := glassPanel(0, 0, math3d.Vec4{X: 1, W: 1})
+	target.Material.AlphaMode = render3d.AlphaOpaque
+	for i, p := range target.Mesh.Positions {
+		target.Mesh.Positions[i] = math3d.Vec3{X: 2, Y: p.Y, Z: 6 + p.X}
+	}
+	black := target
+	black.Material.BaseColor.X = 0
+	if draw(panel, target).RGBAAt(62, 62) != draw(panel, black).RGBAAt(62, 62) {
+		t.Fatal("side panel visible without the turning pane")
+	}
+	img := draw(panel, target, turn)
+	control := draw(panel, black, turn).RGBAAt(62, 62)
+	c := img.RGBAAt(62, 62)
+	// The two Schlick factors multiply in linear light. Subtract a black target to isolate the red contribution.
+	normal := math3d.Vec3{X: -1}
+	red := sampleFastLit(normal, 1, 0, 0)
+	dark := sampleFastLit(normal, 0, 0, 0)
+	want := .36 * (.36 + .64*math.Pow(1-math.Sqrt(.5), 5)) * (previewLinear[red.R] - previewLinear[dark.R])
+	if got := previewLinear[c.R] - previewLinear[control.R]; math.Abs(got-want) > .005 || c.G != control.G || c.B != control.B {
+		t.Errorf("reflected red contribution %g, want %g (red %v black %v)", got, want, c, control)
+	}
+	opts.Workers = 4
+	if PixelHash(img) != PixelHash(draw(panel, turn, target)) {
+		t.Error("reflection changed with worker or drawable order")
+	}
+
+	// A parallel second pane returns the reflection to the first. Its transmitted ray must sample the target behind it, including volume absorption.
+	parallel := glassPanel(6, 6, panel.Material.BaseColor)
+	parallel.Material = panel.Material
+	back := glassPanel(8, 8, math3d.Vec4{Y: 1, W: 1})
+	back.Material.AlphaMode = render3d.AlphaOpaque
+	clear := draw(panel, parallel, back)
+	opts.Workers = 1
+	if PixelHash(clear) != PixelHash(draw(panel, back, parallel)) {
+		t.Fatal("facing mirrors changed with worker or drawable order")
+	}
+	parallel.Material.Volume = scenemodel.MaterialVolume{ThicknessFactor: 1, AttenuationDistance: 1, AttenuationColor: math3d.Vec3{X: 1, Z: 1}}
+	filtered := draw(panel, parallel, back).RGBAAt(62, 62)
+	if bright := clear.RGBAAt(62, 62); bright.G <= filtered.G || bright.R != filtered.R || bright.B != filtered.B {
+		t.Errorf("secondary absorption leaked across channels: %v vs %v", bright, filtered)
+	}
+}
+
+func glassSceneRenderer(t *testing.T, cam *scene3d.Camera, opts *FastPreviewOptions) func(scenemodel.Part, ...scenemodel.Part) *image.RGBA {
+	return func(glass scenemodel.Part, targets ...scenemodel.Part) *image.RGBA {
+		t.Helper()
+		b := makeBuiltSceneFromMesh(glass.Mesh, glass.Material)
+		for _, p := range targets {
+			d := makeBuiltSceneFromMesh(p.Mesh, p.Material).Drawables[0]
+			d.Node.LocalBounds = p.Mesh.Bounds()
+			b.Drawables = append(b.Drawables, d)
+		}
+		img, _, err := FastPreview(b, cam, *opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
 	}
 }

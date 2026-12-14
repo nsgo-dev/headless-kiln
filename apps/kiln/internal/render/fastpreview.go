@@ -400,9 +400,6 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		tint, tinted := d.ObjectColor()
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			if outside && transmits(&p.Material) {
-				continue
-			}
 			if target != nil && p.Material.AlphaMode == render3d.AlphaBlend {
 				continue
 			}
@@ -556,7 +553,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			var viewPoints, exitNormals []math3d.Vec3
 			var view math3d.Mat4
 			captureShell := glass != nil && glass.volume.ThicknessFactor > 0 && !p.Material.CullFront && p.Material.AlphaMode != render3d.AlphaMask && triCount >= 4
-			if captureShell || collectScene && glass == nil {
+			if captureShell || collectScene {
 				view = cam.ViewMatrix()
 				viewPoints = make([]math3d.Vec3, nv)
 				if captureShell && hasNorm {
@@ -679,16 +676,17 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 			flipWinding := !skinned && flipRigid
 			cullBack := !p.Material.DoubleSided && (target == nil || d.Shadow != render3d.ShadowDoubleSided)
-			if collectScene && glass == nil {
+			if collectScene {
 				scene.add(viewPoints, verts, m.Indices, partIdx, flipWinding)
-				if outside {
-					continue
-				}
-			} else if viewPoints != nil {
+			}
+			if captureShell {
 				glass.shell = newGlassShell(viewPoints, exitNormals, m.Indices)
 				if glass.shell != nil {
 					cullBack = true
 				}
+			}
+			if outside {
+				continue
 			}
 			wantPositiveArea := p.Material.CullFront != flipWinding
 
@@ -1081,7 +1079,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					c = sampleFastLit(vn, r, g, bl)
 				}
 				if part.glass != nil {
-					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass, paint, part.transmissionAt(t, a0, a1, a2), part.worldThickness(t, norm, a0, a1, a2), t.partIdx)
+					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass, paint, part.transmissionAt(t, a0, a1, a2), part.worldThickness(t, norm, a0, a1, a2), t.partIdx, ray)
 					if !part.glass.alphaBlend {
 						alpha = 1
 					}
