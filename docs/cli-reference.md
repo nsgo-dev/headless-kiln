@@ -3931,6 +3931,31 @@ kiln weather [flags]
 | `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
 | `-with-texture` |  | embed procedural alpha streak/flake/ray PNG texture in the GLB |
 
+## kiln deform
+
+Apply direct Blender-style SimpleDeform and Displace modifiers (bend, taper, twist, inflate, spherify, wave, noise) with recomputed normals and tangents.
+
+```sh
+kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amplitude amplitude` | `0.1` | displacement amplitude in metres for wave and noise |
+| `-angle degrees` |  | angle in degrees for bend (default 45) and twist (default 90) |
+| `-axis axis` | `y` | primary deformation axis: x, y or z |
+| `-crease-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) for recomputing smooth/creased vertex normals |
+| `-factor factor` |  | strength factor for taper (default 0.5; >0 narrows top, \<0 flares), inflate (default 0.1) and spherify (default 1.0 in \[0, 1\]) |
+| `-frequency frequency` | `1` | spatial frequency in cycles per metre for wave and noise |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-grounded` |  | re-seat the deformed mesh's minimum Y back to its original floor height |
+| `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -axis to restrict deformation |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-\<op>.glb) |
+| `-op operation` |  | deformation operation: bend, taper, twist, inflate, spherify, wave or noise (required) |
+| `-phase radians` |  | phase offset in radians for wave |
+| `-radius radius` |  | target sphere radius in metres for spherify (0 uses the mesh bounding sphere radius) |
+| `-seed seed` | `1` | deterministic RNG seed for noise |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
