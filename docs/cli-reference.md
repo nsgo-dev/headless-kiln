@@ -3432,6 +3432,35 @@ kiln terraintile [flags]
 | `-tile-res N` | `32` | grid cells per tile per axis at LOD0 N (2-256) |
 | `-tiles N` | `2x2` | tile grid dimensions N or \`NxM\` (1-32 per axis) |
 
+## kiln vfxtrail
+
+Generate game weapon-slash, projectile ribbon trail, and shockwave VFX meshes.
+
+```sh
+kiln vfxtrail [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | arc sweep angle in degrees in (0, 360\] (slash-arc default 150, claw-swipe 135, shockwave-ring 360) |
+| `-blades int` |  | blade count for claw-swipe (default 3) or speed-line fins for thrust-cone (default 4) |
+| `-emissive multiplier` | `2.5` | emissive intensity multiplier (>= 0) |
+| `-head-color #rrggbb` | `#66eeff` | sRGB leading-edge color #rrggbb (alpha 1) |
+| `-height metres` |  | rise, thrust length, blade spread, or skirt height in metres |
+| `-inner-radius metres` |  | inner ribbon or cone radius in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-outer-radius metres` |  | outer ribbon or cone radius in metres |
+| `-points x,y,z;...` |  | semicolon-separated x,y,z;... spline waypoints for projectile-ribbon (defaults to a parabolic arc) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-segments N` |  | sweep subdivisions N (slash-arc/projectile-ribbon/claw-swipe default 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48) |
+| `-tail-color #rrggbb` | `#1144ff` | sRGB trailing-tail color #rrggbb (alpha 0) |
+| `-tilt degrees` |  | pitch tilt angle around X in degrees |
+| `-turns float` |  | helical turns for spin-vortex (default 1.5) |
+| `-twist degrees` |  | helical ribbon twist angle along the sweep in degrees |
+| `-type type` |  | trail VFX type: slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe or shockwave-ring (required) |
+| `-with-texture` |  | embed procedural streak/alpha-gradient PNG textures in the GLB |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
