@@ -2958,6 +2958,27 @@ kiln biome [flags]
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-size metres` | `64` | terrain extent in metres (16-512) |
 
+## kiln minimap
+
+Bake an orthographic top-down game minimap, elevation contour map, walkable mask and world-to-pixel HUD metadata.
+
+```sh
+kiln minimap [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-contour-interval metres` | `1` | elevation spacing between iso-contour lines in metres for topo style (0 auto-scales) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
+| `-meta file` |  | optional world-to-pixel and pixel-to-world affine transform metadata JSON file |
+| `-o file` |  | output styled minimap PNG file (default out/\<name>-minimap.png when no other output is set) |
+| `-padding float` | `0.05` | fractional margin on each side of the framed level (0-0.45) |
+| `-size pixels` | `512` | square output width and height in pixels (16-4096) |
+| `-style style` | `tactical` | minimap visual style: tactical, topo, radar or height |
+| `-walkable-mask file` |  | optional binary walkable floor vs impassable wall/void mask PNG file |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
