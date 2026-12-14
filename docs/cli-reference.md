@@ -1250,19 +1250,22 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln pose
 
-Save a rig's rest or sampled clip pose to a \*.pose.yaml pose library asset, apply a saved pose with blending, bone masks, L/R X-mirroring, clip export or rest-pose baking, rename skeleton bones cleanly across skins and animation channels, or inspect the skeleton hierarchy and symmetry.
+Save and apply \*.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll).
 
 ```sh
-kiln pose [flags] save|apply|rename|bones <rig.glb>
+kiln pose [flags] save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim string` |  | save: alias for -clip, naming the glTF clip to sample |
 | `-as-clip clip` |  | apply: write the pose as a named 1-second hold glTF animation clip instead of modifying rest nodes; excludes -bake-rest |
+| `-axis +y` | `+y` | align-roll: local bone primary axis aligned to head->tail (+y or \`+z\`) |
 | `-bake-rest` |  | apply: bake the pose into the model's rest pose, deforming skinned meshes and recomputing inverse bind matrices; excludes -as-clip |
 | `-blend factor` | `1` | apply: blend factor from rest pose (0) to target pose (1) |
+| `-bone name` |  | reparent: bone name to re-parent |
 | `-clip name` |  | save: glTF clip name to sample from the rig (default rest pose) |
+| `-dir +to-` | `+to-` | symmetrize: mirror direction across X=0 (+to- or \`-to+\`) |
 | `-fps N` | `12` | save: frame rate N used with -frame (1-240) |
 | `-frame frame` |  | save: 1-based frame within -clip at t=(frame-1)/fps; excludes -t |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1270,10 +1273,13 @@ kiln pose [flags] save|apply|rename|bones <rig.glb>
 | `-mask names` |  | apply: comma-separated bone names or presets (upper\_body, lower\_body, arms, legs, head, spine, left, right, all) |
 | `-mask-children` | `true` | apply: expand explicit bone names in -mask to their hierarchy descendants |
 | `-mirror` |  | apply: flip the pose left-to-right across the YZ plane (X=0) and swap L/R bone pairs |
-| `-name name` |  | save: pose name recorded in the \*.pose.yaml asset (default output stem or clip name) |
-| `-o file` |  | output file (save: \<stem>.pose.yaml; apply: \<stem>.posed.glb; rename: \<stem>.renamed.glb) |
+| `-name name` |  | save: pose name; add-bone: new bone/socket \`name\`; delete-bone: bone \`name\` to remove |
+| `-o file` |  | output file (save: \<stem>.pose.yaml; apply: \<stem>.posed.glb; rename: \<stem>.renamed.glb; armature edits: \<stem>.edited.glb) |
+| `-parent name` |  | add-bone: parent bone name (defaults to skeleton root); reparent: new parent bone \`name\` |
+| `-pos x,y,z` |  | add-bone: local translation x,y,z relative to -parent (default 0,0,0) |
 | `-pose file` |  | apply: input \*.pose.yaml file to apply |
 | `-preset preset` |  | rename: built-in bone naming preset (mixamo-to-vrm or vrm-to-unity) |
+| `-rot rx,ry,rz` |  | add-bone: local Euler XYZ rotation rx,ry,rz in degrees relative to -parent (default 0,0,0) |
 | `-t seconds` |  | save: sample time in seconds within -clip; excludes -frame |
 
 ## kiln vrm

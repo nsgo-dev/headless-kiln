@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
@@ -17,35 +18,50 @@ import (
 
 var poseCommand = &command{
 	name:    "pose",
-	args:    "save|apply|rename|bones <rig.glb>",
-	summary: "Save a rig's rest or sampled clip pose to a *.pose.yaml pose library asset, apply a saved pose with blending, bone masks, L/R X-mirroring, clip export or rest-pose baking, rename skeleton bones cleanly across skins and animation channels, or inspect the skeleton hierarchy and symmetry",
+	args:    "save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>",
+	summary: "Save and apply *.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll)",
 	define:  definePose,
 }
 
 const (
-	poseOpSave   = "save"
-	poseOpApply  = "apply"
-	poseOpRename = "rename"
-	poseOpBones  = "bones"
+	poseOpSave       = "save"
+	poseOpApply      = "apply"
+	poseOpRename     = "rename"
+	poseOpBones      = "bones"
+	poseOpAddBone    = "add-bone"
+	poseOpDeleteBone = "delete-bone"
+	poseOpReparent   = "reparent"
+	poseOpSymmetrize = "symmetrize"
+	poseOpAlignRoll  = "align-roll"
 )
 
 var poseOpFlags = map[string][]string{
-	poseOpSave:   {"o", "name", "clip", "anim", "t", "frame", "fps", "json"},
-	poseOpApply:  {"o", "pose", "blend", "mask", "mask-children", "mirror", "as-clip", "bake-rest", "json"},
-	poseOpRename: {"o", "map", "preset", "json"},
-	poseOpBones:  {"json"},
+	poseOpSave:       {"o", "name", "clip", "anim", "t", "frame", "fps", "json"},
+	poseOpApply:      {"o", "pose", "blend", "mask", "mask-children", "mirror", "as-clip", "bake-rest", "json"},
+	poseOpRename:     {"o", "map", "preset", "json"},
+	poseOpBones:      {"json"},
+	poseOpAddBone:    {"o", "name", "parent", "pos", "rot", "json"},
+	poseOpDeleteBone: {"o", "name", "json"},
+	poseOpReparent:   {"o", "bone", "parent", "json"},
+	poseOpSymmetrize: {"o", "dir", "json"},
+	poseOpAlignRoll:  {"o", "axis", "json"},
 }
 
 type poseResult struct {
 	result
-	Op       string                  `json:"op"`
-	Input    string                  `json:"input"`
-	Output   string                  `json:"output,omitempty"`
-	Bones    int                     `json:"bones,omitempty"`
-	Pose     *scene.PoseAsset        `json:"pose,omitempty"`
-	Apply    *scene.PoseApplyReport  `json:"apply,omitempty"`
-	Rename   *scene.BoneRenameReport `json:"rename,omitempty"`
-	Skeleton *scene.SkeletonReport   `json:"skeleton,omitempty"`
+	Op         string                     `json:"op"`
+	Input      string                     `json:"input"`
+	Output     string                     `json:"output,omitempty"`
+	Bones      int                        `json:"bones,omitempty"`
+	Pose       *scene.PoseAsset           `json:"pose,omitempty"`
+	Apply      *scene.PoseApplyReport     `json:"apply,omitempty"`
+	Rename     *scene.BoneRenameReport    `json:"rename,omitempty"`
+	Skeleton   *scene.SkeletonReport      `json:"skeleton,omitempty"`
+	AddBone    *scene.AddBoneReport       `json:"addBone,omitempty"`
+	DeleteBone *scene.DeleteBoneReport    `json:"deleteBone,omitempty"`
+	Reparent   *scene.ReparentBoneReport  `json:"reparent,omitempty"`
+	Symmetrize *scene.SymmetrizeRigReport `json:"symmetrize,omitempty"`
+	AlignRoll  *scene.AlignBoneRollReport `json:"alignRoll,omitempty"`
 }
 
 // renameMapFlag parses repeatable or comma-separated old=new bone rename pairs.
@@ -86,14 +102,16 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 		out, name, clipName, animName string
 		poseFile, mask, asClip        string
 		preset                        string
+		parentName, posStr, rotStr    string
+		boneName, dir, axis           string
 		renameMap                     renameMapFlag
 		tSec, blend                   float64
 		frame, fps                    int
 		maskChildren, mirror          bool
 		bakeRest, asJSON              bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` (save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb)")
-	fs.StringVar(&name, "name", "", "save: pose `name` recorded in the *.pose.yaml asset (default output stem or clip name)")
+	fs.StringVar(&out, "o", "", "output `file` (save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb)")
+	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket `name`; delete-bone: bone `name` to remove")
 	fs.StringVar(&clipName, "clip", "", "save: glTF clip `name` to sample from the rig (default rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
 	fs.Float64Var(&tSec, "t", 0, "save: sample time in `seconds` within -clip; excludes -frame")
@@ -108,10 +126,19 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&bakeRest, "bake-rest", false, "apply: bake the pose into the model's rest pose, deforming skinned meshes and recomputing inverse bind matrices; excludes -as-clip")
 	fs.Var(&renameMap, "map", "rename: comma-separated `old=new` bone rename pairs (repeatable; overrides -preset)")
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("rename: built-in bone naming `preset` (%s or %s)", scene.RenamePresetMixamoToVRM, scene.RenamePresetVRMToUnity))
+	fs.StringVar(&parentName, "parent", "", "add-bone: parent bone `name` (defaults to skeleton root); reparent: new parent bone `name`")
+	fs.StringVar(&posStr, "pos", "", "add-bone: local translation `x,y,z` relative to -parent (default 0,0,0)")
+	fs.StringVar(&rotStr, "rot", "", "add-bone: local Euler XYZ rotation `rx,ry,rz` in degrees relative to -parent (default 0,0,0)")
+	fs.StringVar(&boneName, "bone", "", "reparent: bone `name` to re-parent")
+	fs.StringVar(&dir, "dir", "+to-", "symmetrize: mirror direction across X=0 (`+to-` or `-to+`)")
+	fs.StringVar(&axis, "axis", "+y", "align-roll: local bone primary axis aligned to head->tail (`+y` or `+z`)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
-		ops := []string{poseOpSave, poseOpApply, poseOpRename, poseOpBones}
+		ops := []string{
+			poseOpSave, poseOpApply, poseOpRename, poseOpBones,
+			poseOpAddBone, poseOpDeleteBone, poseOpReparent, poseOpSymmetrize, poseOpAlignRoll,
+		}
 		if len(args) != 2 {
 			return usagef("pose takes an operation (%s) and a rig .glb, got %q", strings.Join(ops, ", "), args)
 		}
@@ -332,7 +359,184 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 				fmt.Fprint(a.stdout, scene.FormatSkeletonTree(rep))
 			}
 			return a.finish(asJSON, &doc, &doc.result)
+
+		case poseOpAddBone:
+			if strings.TrimSpace(name) == "" {
+				return usagef("pose add-bone needs -name <BoneName>")
+			}
+			var pos, rot [3]float64
+			if posStr != "" {
+				v, err := parsePoseFloat3Flag("-pos", posStr)
+				if err != nil {
+					return err
+				}
+				pos = v
+			}
+			if rotStr != "" {
+				v, err := parsePoseFloat3Flag("-rot", rotStr)
+				if err != nil {
+					return err
+				}
+				rot = v
+			}
+			if out == "" {
+				out = stem + ".edited.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			outGLB, rep, err := scene.AddBone(raw, scene.AddBoneOptions{
+				Name:   name,
+				Parent: parentName,
+				Pos:    pos,
+				Rot:    rot,
+			})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Bones = rep.TotalBones
+			doc.AddBone = &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (added %q under %q, joint %d, %d total bones)\n", out, rep.Name, rep.Parent, rep.JointIndex, rep.TotalBones)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case poseOpDeleteBone:
+			if strings.TrimSpace(name) == "" {
+				return usagef("pose delete-bone needs -name <BoneName>")
+			}
+			if out == "" {
+				out = stem + ".edited.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			outGLB, rep, err := scene.DeleteBone(raw, scene.DeleteBoneOptions{Name: name})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Bones = rep.TotalBones
+			doc.DeleteBone = &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (deleted %q -> merged weights into %q, %d vertices, %d children reparented, %d channels removed, %d total bones)\n",
+					out, rep.Deleted, rep.MergedInto, rep.ReweightedVertices, len(rep.ReparentedChildren), rep.RemovedChannels, rep.TotalBones)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case poseOpReparent:
+			if strings.TrimSpace(boneName) == "" {
+				return usagef("pose reparent needs -bone <Child>")
+			}
+			if strings.TrimSpace(parentName) == "" {
+				return usagef("pose reparent needs -parent <NewParent>")
+			}
+			if out == "" {
+				out = stem + ".edited.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			outGLB, rep, err := scene.ReparentBone(raw, scene.ReparentBoneOptions{
+				Bone:   boneName,
+				Parent: parentName,
+			})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Reparent = &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (reparented %q from %q to %q, %d skins updated)\n", out, rep.Bone, rep.OldParent, rep.NewParent, rep.AffectedSkins)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case poseOpSymmetrize:
+			if dir != "+to-" && dir != "-to+" {
+				return usagef("-dir must be +to- or -to+, got %q", dir)
+			}
+			if out == "" {
+				out = stem + ".symmetrized.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			outGLB, rep, err := scene.SymmetrizeRig(raw, scene.SymmetrizeRigOptions{Dir: dir})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Bones = rep.TotalBones
+			doc.Symmetrize = &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (symmetrized %s: %d created, %d aligned, %d total bones)\n", out, rep.Dir, len(rep.Created), len(rep.Aligned), rep.TotalBones)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
+		case poseOpAlignRoll:
+			if axis != "+y" && axis != "+z" {
+				return usagef("-axis must be +y or +z, got %q", axis)
+			}
+			if out == "" {
+				out = stem + ".aligned.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			outGLB, rep, err := scene.AlignBoneRoll(raw, scene.AlignBoneRollOptions{Axis: axis})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Bones = len(rep.AlignedBones)
+			doc.AlignRoll = &rep
+			if !asJSON {
+				fmt.Fprintf(a.stdout, "%s (aligned %d bones to %s, %d skins updated)\n", out, len(rep.AlignedBones), rep.Axis, rep.AffectedSkins)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
 		}
 		return nil
 	}
+}
+
+func parsePoseFloat3Flag(flagName, s string) ([3]float64, error) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 3 {
+		return [3]float64{}, usagef("%s expects three comma-separated numbers (e.g. 0,0.1,0), got %q", flagName, s)
+	}
+	var out [3]float64
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [3]float64{}, usagef("%s expects three finite numbers, got %q", flagName, s)
+		}
+		out[i] = v
+	}
+	return out, nil
 }
