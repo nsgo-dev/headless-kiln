@@ -5637,6 +5637,26 @@ kiln animmirror [flags] <input.glb>
 | `-name name` |  | explicit output name for the mirrored clip (default keeps source name, or \<clip>\_mirrored with -keep-original) |
 | `-o file` |  | output file (.glb), required |
 
+## kiln blendshape
+
+Pack deformed variant meshes as named glTF morph targets (Blender Join as Shapes), inspect targets, or bake weighted blendshapes into base geometry.
+
+```sh
+kiln blendshape [flags] <base.glb> [shape1.glb...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-add name=path.glb` |  | pack a deformed variant mesh as a named morph target name=path.glb; repeatable |
+| `-bake name=weight,...` |  | bake weighted morph targets into base mesh geometry (name=weight,..., e.g. damaged=0.75,bent=0.5) |
+| `-include-normals` | `true` | store NORMAL deltas alongside POSITION deltas when packing morph targets |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-existing` | `true` | preserve morph targets already present on the base model when packing |
+| `-list` |  | list every mesh's morph targets, default weights, and max vertex displacements |
+| `-o file` |  | output GLB file ending in .glb (default out/\<name>-blendshape.glb or out/\<name>-baked.glb) |
+| `-scale scale` | `1` | delta amplitude scale multiplier applied when packing morph targets |
+| `-strip-targets` | `true` | remove morph targets from the output mesh after baking with -bake |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
