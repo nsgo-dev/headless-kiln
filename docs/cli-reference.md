@@ -11462,6 +11462,23 @@ kiln meshground [flags] <input.glb>
 | `-terrain file` |  | optional target terrain GLB file (flat plane at -y when empty) |
 | `-y elevation` |  | target flat ground elevation in metres (fallback height outside terrain) |
 
+## kiln animinfo
+
+Inspect GLB animation clips, bone channels, keyframes, FPS, loop continuity, and CI budget gates.
+
+```sh
+kiln animinfo [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | inspect a single animation clip by name or index (all clips when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-duration seconds` |  | fail if any inspected clip duration exceeds seconds (0 disables) |
+| `-max-keyframes N` |  | fail if total keyframes across inspected clips exceeds N (0 disables) |
+| `-require-clips` |  | fail if the GLB contains no animation clips |
+| `-require-loop` |  | fail if any inspected clip is not loopable within 1e-3 tolerance |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
