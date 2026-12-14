@@ -5840,30 +5840,24 @@ kiln circus [flags]
 | `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln texnoise
+## kiln animtraj
 
-Generate strictly 2D-seamless procedural noise PNG textures.
+Extract world-space bone trajectories, velocities, and ground-contact events from an animated .glb.
 
 ```sh
-kiln texnoise [flags]
+kiln animtraj [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a color` | `#000000` | low-value hex color (#RRGGBB) |
-| `-color-b color` | `#ffffff` | high-value hex color (#RRGGBB) |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1..4) |
-| `-gain persistence` | `0.5` | amplitude persistence per octave (0.1..0.9) |
-| `-height pixels` | `256` | output height in pixels (16..2048) |
-| `-invert` |  | invert output values (1 - x) |
+| `-clip name` |  | target animation clip name to evaluate (default first animation) |
+| `-contact-height threshold` | `0.08` | Y threshold in meters at or below which a tracked node is considered in ground contact |
+| `-contact-speed speed` | `0.35` | maximum linear speed in m/s for ground-contact detection |
+| `-format format` | `json` | file export format used with -o (json or csv) |
+| `-fps rate` | `30` | sampling rate in frames per second (1-240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lacunarity multiplier` | `2` | integer frequency multiplier per octave (2..4) |
-| `-o file` |  | output PNG file (required) |
-| `-octaves octaves` | `4` | fractal octaves (1..8) |
-| `-scale frequency` | `4` | integer periodic cell frequency (1..64) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `fbm` | noise type (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings) |
-| `-width pixels` | `256` | output width in pixels (16..2048) |
+| `-nodes names` |  | comma-separated node names to track (default all animated or skin joint nodes) |
+| `-o file` |  | optional output file path for trajectory export (.json or .csv) |
 
 ## kiln skill
 
