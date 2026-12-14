@@ -1661,6 +1661,28 @@ kiln prop [flags]
 | `-type type` | `crate` | prop type: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props) |
 | `-wood-color #rrggbb` | `#8b5a2b` | wood material base sRGB #rrggbb color |
 
+## kiln weapon
+
+Generate procedural RPG/action game weapons or a full 8-weapon kit.
+
+```sh
+kiln weapon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive-color #rrggbb` | `#44ccff` | emissive crystal material base sRGB #rrggbb color |
+| `-grip-color #rrggbb` | `#4a2e1b` | grip and leather material base sRGB #rrggbb color |
+| `-guard-color #rrggbb` | `#c49a45` | guard and trim material base sRGB #rrggbb color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color #rrggbb` | `#b8c0c8` | metal material base sRGB #rrggbb color |
+| `-o .glb` |  | output .glb file (required for single-weapon export) |
+| `-out-dir directory` |  | output directory for -type kit batch export |
+| `-scale factor` | `1` | uniform scale factor applied to the weapon |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `sword` | weapon type: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons) |
+| `-wood-color #rrggbb` | `#7a4f2a` | wood shaft and limb material base sRGB #rrggbb color |
+
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
