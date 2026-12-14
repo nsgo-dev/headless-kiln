@@ -7804,6 +7804,26 @@ kiln animstat [flags] <input.glb>
 | `-max-keyframes N` |  | fail if any inspected clip total keyframes exceeds N (0 disables) |
 | `-require-loop` |  | fail if any inspected clip is not loop-closed within tolerances |
 
+## kiln jazzclub
+
+Generate procedural underground jazz club, grand piano stage, velvet booths, brass mic and speakeasy bar prop assets.
+
+```sh
+kiln jazzclub [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched moody jazz club lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `blue-note-indigo` | material and lighting style: blue-note-indigo, harlem-amber, velvet-crimson, noir-brass |
+| `-type preset` | `grand-piano` | jazz club prop preset: grand-piano, upright-bass-stand, drum-kit-riser, vintage-mic-stand, velvet-booth, cocktail-table, speakeasy-bar, jazz-club-stage |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
