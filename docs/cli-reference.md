@@ -5719,165 +5719,85 @@ kiln unwrap [flags] <input.glb>
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
 | `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
 
-## kiln bisect
+## kiln library
 
-Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
+Generate procedural fantasy library bookcases, brass orreries, refracting telescopes, scholar desks, grimoire lecterns, globe stands, scroll racks and observatory studies.
 
 ```sh
-kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln library [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
-| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
-| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
-| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
-| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
-| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
-| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
-
-## kiln hull
-
-Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
-
-```sh
-kiln hull [flags] <model.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
-| `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
-| `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
-| `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
-| `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
-| `-per-part` |  | generate separate colliders per disconnected mesh part |
-| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
-
-## kiln forge
-
-Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
-
-```sh
-kiln forge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval` | masonry and metal style: medieval, dwarven, nordic, imperial |
-| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln skinprune
-
-Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
-
-```sh
-kiln skinprune [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
-| `-o file` |  | output file (.glb) |
-| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
-| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
-
-## kiln trimtex
-
-Generate horizontally-seamless procedural PBR trim-sheet texture sets and UV band layout.
-
-```sh
-kiln trimtex [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for PBR maps and trimsheet.json (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
-| `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
-| `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
-
-## kiln fitscale
-
-Calibrate real-world scale, bounding-box fit, axis orientation, grounding and centering of a GLB asset.
-
-```sh
-kiln fitscale [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-center-xz` | `true` | translate X and Z so centerX and centerZ equal 0 |
-| `-center-y` |  | translate Y so centerY equals 0 (mutually exclusive with -ground) |
-| `-depth metres` |  | uniformly scale so resulting Z depth equals metres (> 0) |
-| `-fit metres` |  | uniformly scale so max(X, Y, Z) extent equals metres (> 0) |
-| `-fit-box W,H,D` |  | fit inside target W,H,D bounding box in metres (uniform unless -stretch is set) |
-| `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
-| `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
-| `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
-| `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
-| `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
-| `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
-
-## kiln airport
-
-Generate procedural airport terminal, hangar, and airfield prop assets.
-
-```sh
-kiln airport [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with airfield lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm candlelit/starlit study lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `intl-modern` | architectural and lighting style: intl-modern, regional-retro, military-airbase, night-tarmac |
-| `-type preset` | `control-tower` | airport or airfield prop preset: control-tower, baggage-carousel, check-in-desk, boarding-gate, radar-dish, runway-lights, hangar-bay, terminal-concourse |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-style style` | `mahogany` | material style: mahogany, arcane, royal-ivory, gothic |
+| `-type preset` | `grand-bookcase` | library preset: grand-bookcase, orrery, telescope, scholar-desk, lectern, globe-stand, scroll-rack, observatory-study |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln texquant
+## kiln carnival
 
-Quantize textures to N colors or retro console palettes with optional dithering.
+Generate procedural carnival carousels, ferris wheels, ticket booths, game tents, prize wheels, popcorn carts, string lights and fairground plazas.
 
 ```sh
-kiln texquant [flags] <input-image>
+kiln carnival [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-colors N` | `16` | target color count N for median-cut palette (2..256) |
-| `-dither mode` | `bayer4` | dithering mode (none, bayer4, bayer8 or floyd) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-palette palette` | `median-cut` | quantization palette (median-cut, gameboy, pico8, nes, cga, c64 or ps1-5bit) |
-| `-preserve-alpha` | `true` | preserve input alpha channel in output |
-| `-strength strength` | `1` | dithering strength (0..1) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with fairground dusk, summer, neon or haunted lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `classic-red` | material style: classic-red, pastel-summer, neon-night, haunted-faded |
+| `-type preset` | `carousel` | carnival preset: carousel, ferris-wheel, ticket-booth, game-tent, prize-wheel, popcorn-cart, string-lights, fairground-plaza |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
+## kiln snap
+
+Snap two or more GLB assets together with exact bounding-box contact along +Y (stack), +X/+Z (row), grid, or radial circle.
+
+```sh
+kiln snap [flags] <a.glb> <b.glb> [c.glb ...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align alignment` | `center` | cross-axis alignment: center, min, or max |
+| `-center-xz` | `true` | center the final combined scene XZ around the origin |
+| `-cols columns` |  | grid columns for -layout grid (0 = auto ceil(sqrt(N))) |
+| `-gap metres` |  | spacing in metres between consecutive bounding boxes (>= 0) |
+| `-ground` | `true` | keep the final combined scene grounded at minY = 0 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `stack-y` | arrangement layout: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring) |
+| `-o file` |  | output combined GLB file (required, must end with .glb) |
+| `-radius radius` |  | ring radius in metres for -layout circle (0 = auto from item width and count) |
+
+## kiln prison
+
+Generate procedural prison cell bars, bunk cots, guard towers, interrogation tables, security gates, cafeteria benches, searchlight posts and cellblock wings.
+
+```sh
+kiln prison [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with detention lighting and camera framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `concrete-modern` | material style: concrete-modern, iron-vintage, scifi-detention, rust-abandoned |
+| `-type preset` | `cell-bars` | prison preset: cell-bars, bunk-cot, guard-tower, interrogation-table, security-gate, cafeteria-bench, searchlight-post, cellblock-wing |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
