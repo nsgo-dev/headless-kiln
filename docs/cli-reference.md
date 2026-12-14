@@ -3027,6 +3027,25 @@ kiln stairs [flags]
 | `-type type` | `straight` | traversal type: straight, l-shaped, u-shaped, spiral, ramp, or ladder |
 | `-width metres` | `1.5` | flight, ramp, or ladder width in metres (0.55m default for ladders unless set) |
 
+## kiln armor
+
+Generate socket-aligned modular RPG armor and equipment pieces.
+
+```sh
+kiln armor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material style` | `steel` | PBR material style: iron, steel, gold, obsidian, leather, or scifi-composite |
+| `-o .glb` |  | output .glb file (required) |
+| `-ornate level` | `0.5` | ornateness level in \[0, 1\] controlling crests, trim, and rivets |
+| `-piece piece` | `helmet` | armor piece: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack |
+| `-scale factor` | `1` | uniform scale factor applied to the armor piece |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
