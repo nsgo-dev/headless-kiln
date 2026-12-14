@@ -5093,6 +5093,24 @@ kiln planar [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-planar.glb) |
 | `-recalc-normals` |  | recompute area-weighted vertex normals after planar decimation |
 
+## kiln uvchecker
+
+Generate Blender-style UV test grid, color grid, radial and coordinate gradient textures.
+
+```sh
+kiln uvchecker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-labels` | `true` | draw crisp alphanumeric tile coordinate labels (A1, B1, ...) in color-grid and uv-grid |
+| `-o .png` |  | output .png file (required) |
+| `-size pixels` | `1024` | square PNG width and height in pixels (64-4096) |
+| `-subtiles N` | `4` | fine sub-checker divisions per macro tile N (1-8) |
+| `-tiles N` | `8` | macro grid tiles per axis N (2-32) |
+| `-type style` | `color-grid` | UV diagnostic grid style: color-grid, uv-grid, radial, gradient |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
