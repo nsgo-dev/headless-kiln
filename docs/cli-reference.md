@@ -12178,6 +12178,29 @@ kiln texgrayscale [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color multiplied onto grayscale values |
 | `-weights r,g,b` | `0.2126,0.7152,0.0722` | comma-separated r,g,b channel-mixer weights for weights mode |
 
+## kiln texblur2d
+
+Apply premultiplied-alpha Gaussian, box, directional motion, radial zoom, or rotational spin blur to a 2D texture.
+
+```sh
+kiln texblur2d [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | motion direction or spin arc in degrees (spin defaults to 15 when 0) |
+| `-center-x x` | `0.5` | normalized horizontal origin x for zoom and spin modes |
+| `-center-y y` | `0.5` | normalized vertical origin y for zoom and spin modes |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-iterations passes` | `1` | box blur passes (1..8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `gaussian` | blur mode: gaussian, box, motion, zoom, or spin |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-radius pixels` | `3` | blur radius in pixels (> 0; sigma for gaussian, half-width for box, length for motion) |
+| `-samples samples` | `16` | bilinear samples for motion, zoom, and spin modes (2..128) |
+| `-strength strength` | `0.15` | radial zoom strength (0..1; must be > 0 for zoom) |
+| `-wrap` |  | wrap coordinates toroidally for seamless tiling textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
