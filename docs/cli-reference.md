@@ -9171,6 +9171,26 @@ kiln texscales [flags]
 | `-variation jitter` | `0.2` | per-scale color and value jitter (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshnormalize
+
+Sanitize and normalize GLB mesh geometry, normals, tangents, skin weights, UVs, and degenerate triangles.
+
+```sh
+kiln meshnormalize [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-area-eps float` | `1e-10` | degenerate triangle area threshold (>= 0) |
+| `-clamp-uvs` |  | clamp TEXCOORD\_0 coordinates into \[0, 1\] |
+| `-drop-degenerates` | `true` | remove triangles with repeated indices or area below -area-eps |
+| `-fix-nan` | `true` | replace NaN and Inf position or attribute values with 0.0 |
+| `-fix-normals` | `true` | normalize non-unit normals and replace zero or NaN normals with face normals |
+| `-fix-tangents` | `true` | orthonormalize existing TANGENT vectors against normals and enforce w in {-1, +1} |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normalize-weights` | `true` | normalize WEIGHTS\_0 skinning weights to sum to 1.0 |
+| `-o file` |  | output GLB file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
