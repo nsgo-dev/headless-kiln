@@ -10331,6 +10331,27 @@ kiln texneon [flags]
 | `-tube-width pixels` | `4` | neon glass tube core width in pixels (1..24) |
 | `-width width` | `512` | output texture width in pixels (64..4096) |
 
+## kiln texgold
+
+Synthesize seamless procedural hammered gold, ornate filigree, coin hoard, and Damascus forged steel PBR and heightmap textures.
+
+```sh
+kiln texgold [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (32..4096) |
+| `-heightmap` |  | output grayscale relief heightmap instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `hammered` | precious-metal synthesis mode (hammered, filigree, coins, damascus) |
+| `-o file` |  | output gold texture PNG file (required) |
+| `-preset preset` | `royal-gold` | metal alloy color preset (royal-gold, antique-bronze, rose-gold, sterling-silver, damascus-steel, eldorado-jade) |
+| `-scale scale` | `8` | integer periodic motif scale across the texture (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-tarnish amount` | `0.2` | antique oxidation and recess tarnish amount (0..1) |
+| `-width width` | `512` | output texture width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
