@@ -5781,22 +5781,25 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln animaudit
+## kiln windmill
 
-Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb.
+Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets.
 
 ```sh
-kiln animaudit [flags] <input.glb>
+kiln windmill [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-check-loop` |  | warn when start/end loop seam exceeds 0.01 m or 2.0 deg |
-| `-clip name` |  | target animation clip name to audit (default all clips) |
-| `-constant-tol tolerance` | `1e-05` | value tolerance for detecting constant/redundant channels |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-keys threshold` | `1000` | per-channel keyframe budget threshold before warning |
-| `-strict` |  | exit non-zero when the audit fails (for CI gating) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `dutch-brick` | architectural material style: dutch-brick, alpine-timber, stone-medieval, weathered-frontier |
+| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
