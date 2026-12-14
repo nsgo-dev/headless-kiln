@@ -8963,6 +8963,31 @@ kiln texswirl [flags] <input.png>
 | `-radius radius` | `0.5` | normalized effect radius for swirl and bulge modes (0.05..2) |
 | `-strength intensity` | `0.5` | warp intensity for bulge/pinch, ripple, or barrel/pincushion mode (-2..2) |
 
+## kiln texthreshold
+
+Extract binary or soft-feathered masks, alpha cutouts, and duotone ramps from a texture.
+
+```sh
+kiln texthreshold [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` | `#000000` | background #RRGGBB color for duotone output |
+| `-bias bias` |  | offset bias in \[-0.5, 0.5\] added to local mean in adaptive mode |
+| `-channel channel` | `luma` | source channel (luma, red, green, blue, alpha, saturation) |
+| `-cutoff cutoff` | `0.5` | normalized threshold cutoff in \[0, 1\] for fixed mode |
+| `-fg #RRGGBB` | `#FFFFFF` | foreground #RRGGBB color for duotone output |
+| `-high bound` | `0.75` | upper bandpass bound in (0, 1\] for range mode |
+| `-invert` |  | invert the resulting mask |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-low bound` | `0.25` | lower bandpass bound in \[0, 1) for range mode |
+| `-method method` | `fixed` | thresholding method (fixed, otsu, range, adaptive) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-output mode` | `mask` | output mode (mask, cutout, duotone) |
+| `-softness width` |  | smoothstep feather width in \[0, 0.5\] (0 for crisp binary) |
+| `-window width` | `15` | local neighborhood width (odd 3..127) for adaptive mode |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
