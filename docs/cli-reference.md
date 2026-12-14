@@ -11162,6 +11162,28 @@ kiln texflip [flags]
 | `-transpose` |  | swap X and Y axes (WxH -> HxW) |
 | `-vertical` |  | mirror vertically (top-bottom) |
 
+## kiln texshadow
+
+Generate drop shadows, outer glows and sticker outlines behind transparent 2D sprites and UI icons.
+
+```sh
+kiln texshadow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blur pixels` | `4` | separable Gaussian blur sigma in pixels (>= 0) |
+| `-color color` | `#000000` | shadow or glow RGB hex color (#RRGGBB) |
+| `-expand` |  | expand output canvas automatically so shadows are never clipped |
+| `-in file` |  | input transparent PNG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-offset-x pixels` | `4` | shadow horizontal displacement in pixels (0 for centered outer glow) |
+| `-offset-y pixels` | `4` | shadow vertical displacement in pixels (0 for centered outer glow) |
+| `-opacity [0..1]` | `0.65` | shadow opacity multiplier in \[0..1\] |
+| `-out file` |  | output PNG file (required) |
+| `-shadow-only` |  | output only the shadow layer without compositing the sprite on top |
+| `-spread pixels` |  | circular alpha dilation radius in pixels applied before blurring (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
