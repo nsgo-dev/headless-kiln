@@ -11738,6 +11738,30 @@ kiln meshskincheck [flags] <input.glb>
 | `-strict-weights` | `true` | fail on unnormalized, zero, negative, NaN weights or out-of-range joint indices |
 | `-tolerance float` | `0.001` | maximum allowed \|sum(weights) - 1.0\| per skinned vertex |
 
+## kiln meshdecal
+
+Project a surface-conforming decal mesh onto GLB geometry via 6-plane box clipping and UV projection.
+
+```sh
+kiln meshdecal [flags] <surface.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#ffffff` | decal material base color as sRGB #RRGGBB |
+| `-depth depth` | `1` | decal box depth (> 0) along projection direction in metres |
+| `-dir dx,dy,dz` | `0,-1,0` | projection ray dx,dy,dz direction (normalized automatically) |
+| `-height height` | `1` | decal box height (> 0) along local up axis in metres |
+| `-include-surface` |  | retain the original surface mesh alongside the projected decal submesh |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` | `decal` | material name assigned to the projected decal mesh |
+| `-max-angle angle` | `80` | maximum surface normal angle in (0, 180\] degrees against -dir |
+| `-o file` |  | output GLB file (required) |
+| `-offset offset` | `0.003` | normal push offset (>= 0) along surface normals in metres to prevent Z-fighting |
+| `-origin x,y,z` | `0,0,0` | world-space center x,y,z of the decal projection box |
+| `-roll degrees` |  | in-plane decal rotation in degrees around projection direction |
+| `-width width` | `1` | decal box width (> 0) along local right axis in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
