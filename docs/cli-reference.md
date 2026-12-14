@@ -6581,6 +6581,26 @@ kiln meshcut [flags] <input.glb>
 | `-offset offset` | `0.5` | plane offset: normalized \[0..1\] along bounds when -relative is true, or world-space distance in metres when -relative=false |
 | `-relative` | `true` | interpret -offset as a normalized fraction \[0..1\] along mesh bounds |
 
+## kiln lighthouse
+
+Generate procedural coastal lighthouse, Fresnel lens lantern room and foghorn station prop assets.
+
+```sh
+kiln lighthouse [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched coastal lighthouse lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `maine-striped` | material and lighting style: maine-striped, atlantic-stone, nordic-red, storm-weathered |
+| `-type preset` | `beacon-tower` | lighthouse prop preset: beacon-tower, fresnel-lantern, foghorn-shed, keeper-desk, lifeboat-davit, mooring-bollard, channel-buoy, coastal-station |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
