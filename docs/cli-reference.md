@@ -10858,6 +10858,23 @@ kiln texmip [flags]
 | `-strip file` |  | optional output PNG file packing all mip levels side-by-side horizontally |
 | `-wrap` | `true` | wrap coordinates toroidally at texture borders for tileable textures |
 
+## kiln meshtangent
+
+Compute Gram-Schmidt orthogonalized vertex tangents with bitangent handedness for normal-mapped GLB assets.
+
+```sh
+kiln meshtangent [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flip-handedness` |  | negate tangent handedness w (+1 \<-> -1) for opposite bitangent sign conventions |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
+| `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
+| `-weight mode` | `angle` | triangle tangent weighting mode: angle, area, or uniform |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
