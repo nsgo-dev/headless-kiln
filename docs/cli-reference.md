@@ -14832,6 +14832,26 @@ kiln meshscarecrow [flags]
 | `-style style` | `farm` | prop style: farm, pumpkin, dummy, armorstand, or archery |
 | `-wood-color color` | `#6b4c32` | timber material base color in #RRGGBB hex |
 
+## kiln meshswing
+
+Generate procedural park swing sets, garden porch swings, tire swings, seesaws, and playground slides.
+
+```sh
+kiln meshswing [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-frame-color color` |  | optional frame material color override in #RRGGBB hex |
+| `-height height` | `2.4` | overall frame height along +Y in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seat-color color` |  | optional seat, plank, tire, or chute color override in #RRGGBB hex |
+| `-seats seats` | `2` | number of suspended swing seats on park style (1..4) |
+| `-style style` | `park` | playground prop style: park, porch, tire, seesaw, slide |
+| `-swing-angle angle` |  | seat swing or seesaw tilt angle in degrees (-45..45) |
+| `-width width` | `3.4` | overall frame width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
