@@ -9699,6 +9699,26 @@ kiln texplaster [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshextrude
+
+Extrude individual GLB mesh faces along normals with optional inset tapering and greeble jitter.
+
+```sh
+kiln meshextrude [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-distance metres` | `0.1` | base extrusion distance in metres along each face normal (non-zero; positive protrudes, negative recesses) |
+| `-inset 0..0.95` |  | cap taper factor toward face centroid in 0..0.95 (0 straight prism, 0.5 frustum, 0.95 sharp spike) |
+| `-jitter 0..1` |  | seeded height variation factor in 0..1 (distance \* (1 + uniform(-jitter, +jitter))) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-dot 0..1` | `0.5` | world-Y normal alignment threshold in 0..1 for up/down selection |
+| `-o file` |  | output GLB file (required) |
+| `-ratio 0.01..1.0` | `0.5` | fraction of triangles extruded in 0.01..1.0 when -select random |
+| `-seed seed` | `1` | deterministic RNG seed for -select random and -jitter |
+| `-select filter` | `all` | face filter: all, up, down, sides, or random |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
