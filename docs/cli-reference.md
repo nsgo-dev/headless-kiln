@@ -7020,6 +7020,26 @@ kiln animoffset [flags] <input.glb>
 | `-phase [0,1)` |  | normalized cyclic phase offset in \[0,1) (wrapped modulo 1; excludes -shift-sec) |
 | `-shift-sec seconds` |  | cyclic time offset in seconds (wrapped modulo clip duration; excludes -phase) |
 
+## kiln postoffice
+
+Generate procedural vintage post office, brass P.O. box wall, sorting desk and mail-drop prop assets.
+
+```sh
+kiln postoffice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched post office lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `federal-brass` | material and lighting style: federal-brass, royal-crimson, parisian-cream, nordic-oak |
+| `-type preset` | `pobox-wall` | post office prop preset: pobox-wall, teller-window, sorting-rack, pillar-mailbox, parcel-scale, mail-cart, writing-desk, post-office-hall |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
