@@ -10508,6 +10508,27 @@ kiln meshuvtransform [flags] <input.glb>
 | `-scale-u factor` | `1` | horizontal UV tiling factor (non-zero) |
 | `-scale-v factor` | `1` | vertical UV tiling factor (non-zero) |
 
+## kiln meshcolorbake
+
+Bake procedural AO, height, slope or curvature into GLB COLOR\_0 vertex colors.
+
+```sh
+kiln meshcolorbake [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a #RRGGBB` | `#1E293B` | low/occluded/bottom #RRGGBB hex color |
+| `-color-b #RRGGBB` | `#FFFFFF` | high/exposed/top #RRGGBB hex color |
+| `-contrast exponent` | `1` | gamma exponent applied to baked scalar (0.1..8.0) |
+| `-invert` |  | invert baked scalar (t -> 1 - t) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor with existing COLOR\_0 or white (0.0..1.0) |
+| `-mode mode` | `ao` | bake mode: ao, height, slope, curvature or ao-height |
+| `-o file` |  | output GLB file (required) |
+| `-radius distance` |  | AO max ray distance in meters (0 = auto 0.5 \* bbox diagonal) |
+| `-samples count` | `32` | hemisphere ray count for ao and ao-height (8..128) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
