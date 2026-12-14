@@ -12906,6 +12906,28 @@ kiln texhexgrid [flags]
 | `-variation variation` | `0.25` | per-cell deterministic brightness and color variation in \[0, 1\] |
 | `-width width` | `256` | output texture width in pixels (32..4096) |
 
+## kiln texcrosshair
+
+Generate anti-aliased SDF FPS/TPS HUD crosshair and tactical reticle PNGs.
+
+```sh
+kiln texcrosshair [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center-dot` | `true` | include center aiming dot |
+| `-color color` | `#00ff66` | reticle fill hex color (#RRGGBB) |
+| `-gap gap` | `8` | center gap radius in pixels (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `18` | bar length or ring radius in pixels (> 0) |
+| `-out file` |  | output transparent RGBA PNG file (required) |
+| `-outline width` | `1.5` | contrast outline width in pixels (>= 0; 0 disables outline) |
+| `-outline-color color` | `#000000` | contrast outline hex color (#RRGGBB) |
+| `-size size` | `128` | output square size in pixels (16..1024) |
+| `-style style` | `cross` | reticle style (cross, dot, circle, chevron, shotgun, sniper) |
+| `-thickness thickness` | `3` | bar or stroke thickness in pixels (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
