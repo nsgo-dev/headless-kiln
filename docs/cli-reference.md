@@ -13052,6 +13052,25 @@ kiln meshlamp [flags]
 | `-o file` |  | output GLB file (required) |
 | `-style style` | `streetlamp` | lighting prop style: streetlamp, torch, lantern, bollard, or scifi |
 
+## kiln meshsword
+
+Generate grip-centered RPG melee weapon GLBs (broadsword, katana, greatsword, dagger, scifi).
+
+```sh
+kiln meshsword [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-color color` |  | blade color in #RRGGBB hex (default #d0d6dc, or #33ddff for scifi) |
+| `-blade-width width` |  | blade width in meters (0 uses style default) |
+| `-grip-color color` | `#4a2e1e` | grip color in #RRGGBB hex |
+| `-guard-color color` | `#c4a24c` | guard and pommel color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall length in meters (0 uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `broadsword` | weapon style: broadsword, katana, greatsword, dagger, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
