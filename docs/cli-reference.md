@@ -5270,6 +5270,23 @@ kiln swamp [flags]
 | `-type preset` | `cypress-tree` | swamp preset: cypress-tree, stilt-shack, boardwalk, glow-mushroom, mossy-log, swamp-skiff, bog-ruin, bayou-diorama |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln split
+
+Separate a GLB mesh into individual GLB parts by loose shells, material slots, or primitives.
+
+```sh
+kiln split [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-by mode` | `loose` | separation mode: loose, material, or primitive |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-tris count` | `1` | minimum triangle count to keep a split part |
+| `-out-dir directory` |  | output directory for split GLB files and manifest.json (default out/\<name>-split) |
+| `-prefix prefix` |  | filename prefix for emitted GLB parts (default input basename) |
+| `-recenter` |  | shift each part pivot to its own bottom-center (X/Z=0, minY=0) and record originalOffset |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
