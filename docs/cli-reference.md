@@ -11271,6 +11271,28 @@ kiln texrotate [flags]
 | `-pivot-x pivot` | `0.5` | normalized horizontal rotation pivot in \[0..1\] |
 | `-pivot-y pivot` | `0.5` | normalized vertical rotation pivot in \[0..1\] |
 
+## kiln texsplatmap
+
+Generate a normalized 4-layer RGBA terrain splatmap (sand, grass, rock slope, snow) from a grayscale heightmap.
+
+```sh
+kiln texsplatmap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend width` | `0.08` | smoothstep transition band width in \`(0..0.5\]\` |
+| `-height-scale scale` | `16` | Sobel gradient height scale factor (> 0) |
+| `-in file` |  | input grayscale heightmap PNG/JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-noise amount` | `0.05` | organic boundary noise breakup amount in \`\[0..0.5\]\` |
+| `-out file` |  | output 8-bit RGBA PNG splatmap file (required) |
+| `-rock-slope [0..1]` | `0.38` | minimum normalized slope for cliff/rock B layer in \[0..1\] |
+| `-sand-max [0..1]` | `0.25` | maximum normalized elevation for lowland/sand R layer in \[0..1\] |
+| `-seed seed` | `1` | deterministic noise seed |
+| `-snow-min [0..1]` | `0.78` | minimum normalized elevation for highland/snow A layer in \[0..1\] |
+| `-wrap` |  | wrap Sobel neighborhood across tile borders for seamless heightmaps |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
