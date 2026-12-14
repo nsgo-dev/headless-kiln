@@ -732,6 +732,44 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-weighted-normal-mode mode` | `area` | weighting mode for -weighted-normal: area, angle or area-angle |
 | `-weld distance` |  | merge vertices within distance (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles |
 
+## kiln transfer
+
+Transfer vertex normals, UV0 coordinates or vertex colours from a source mesh or bounding ellipsoid onto a target mesh.
+
+```sh
+kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors |
+| `-from file` |  | source mesh or scene file (.glb, .gltf, .obj, .stl or \*.scene.yaml) to sample attributes from |
+| `-from-bounds` |  | alias for -from-sphere |
+| `-from-sphere` |  | transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited) |
+| `-mix factor` | `1` | blend factor in \[0, 1\] (0 keeps target attributes, 1 replaces with transferred values) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-transferred.glb) |
+
+## kiln csg
+
+Run exact watertight polyhedral boolean (union, subtract, intersect) and edge bevel operations on arbitrary triangle meshes.
+
+```sh
+kiln csg [flags] <base.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel-angle degrees` | `30` | minimum dihedral angle in degrees for sharp-edge bevel selection |
+| `-bevel-segments N` | `1` | bevel profile segments N (1 = flat chamfer, >= 2 = circular fillet) |
+| `-bevel-width metres` |  | edge bevel offset width in metres (required for -op bevel; optional post-boolean bevel) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-\<op>.glb) |
+| `-op operation` |  | CSG operation: union, subtract, intersect or bevel |
+| `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before CSG |
+| `-tool file` |  | tool mesh file (.glb, .gltf, .obj or .stl) for union, subtract or intersect |
+
 ## kiln sculpt
 
 Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf or .step.
