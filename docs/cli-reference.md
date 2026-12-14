@@ -6853,6 +6853,26 @@ kiln meshflip [flags] <input.glb>
 | `-recompute-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for connected-shell adjacency (> 0) |
 
+## kiln catacomb
+
+Generate procedural underground catacomb, ossuary alcove, sarcophagus and torch brazier prop assets.
+
+```sh
+kiln catacomb [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched subterranean catacomb lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `paris-limestone` | material and lighting style: paris-limestone, gothic-slate, cursed-obsidian, damp-moss |
+| `-type preset` | `sarcophagus` | catacomb prop preset: sarcophagus, ossuary-alcove, crypt-gate, iron-brazier, ribbed-vault-bay, reliquary-pedestal, candle-shrine, catacomb-chamber |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
