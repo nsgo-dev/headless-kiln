@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshpagodaCommand = &command{
+	name:    "meshpagoda",
+	summary: "Generate procedural Japanese pagoda, Chinese octagonal tower, castle keep, stone stupa, and belltower GLBs",
+	define:  mpgdDefine,
+}
+
+type mpgdResult struct {
+	result
+	author.MeshPagodaReport
+}
+
+func mpgdDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshPagodaOptions()
+	var (
+		outPath   string
+		style     string
+		tiers     int
+		width     float64
+		height    float64
+		lit       bool
+		wallColor string
+		roofColor string
+		trimColor string
+		asJSON    bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "pagoda `style`: japanese, chinese, castle, stone, or belltower")
+	fs.IntVar(&tiers, "tiers", 0, "stacked roof `tiers` (2..7; 0 uses style default: 5 japanese/chinese, 3 castle/stone, 2 belltower)")
+	fs.Float64Var(&width, "width", 0, "base footprint `width` in meters (0.5..40.0; 0 uses style default: 6.0, or 1.6 for stone)")
+	fs.Float64Var(&height, "height", 0, "total spire `height` in meters (1.0..80.0; 0 uses style default: 16.0, or 3.6 for stone)")
+	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate warm glowing shoji paper window panels on each tier")
+	fs.StringVar(&wallColor, "wall-color", "", "wall/plaster base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&roofColor, "roof-color", "", "roof tile base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "pillar/railing/ridge trim `color` in #RRGGBB hex (empty uses style default)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshpagoda takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshpagoda needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case "japanese", "chinese", "castle", "stone", "belltower":
+		default:
+			return usagef("-style must be japanese, chinese, castle, stone, or belltower, got %q", style)
+		}
+
+		var tiersSet, widthSet, heightSet bool
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "tiers":
+				tiersSet = true
+			case "width":
+				widthSet = true
+			case "height":
+				heightSet = true
+			}
+		})
+
+		if tiersSet && (tiers < 2 || tiers > 7) {
+			return usagef("-tiers must be in [2, 7], got %d", tiers)
+		}
+		if widthSet && (math.IsNaN(width) || math.IsInf(width, 0) || width < 0.5 || width > 40.0) {
+			return usagef("-width must be finite and in [0.5, 40.0], got %v", width)
+		}
+		if heightSet && (math.IsNaN(height) || math.IsInf(height, 0) || height < 1.0 || height > 80.0) {
+			return usagef("-height must be finite and in [1.0, 80.0], got %v", height)
+		}
+
+		opts := author.MeshPagodaOptions{
+			Style:     style,
+			Tiers:     tiers,
+			Width:     width,
+			Height:    height,
+			Lit:       lit,
+			WallColor: wallColor,
+			RoofColor: roofColor,
+			TrimColor: trimColor,
+		}
+
+		rep, err := author.WriteMeshPagodaGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mpgdResult{
+			result:           result{Version: jsonVersion, Command: "meshpagoda"},
+			MeshPagodaReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, tiers=%d, lit=%v, verts=%d, tris=%d, mats=%d)\n",
+				rep.Output, rep.Style, rep.Tiers, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
