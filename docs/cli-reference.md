@@ -15632,6 +15632,27 @@ kiln meshwaterwheel [flags]
 | `-width width` | `0.7` | wheel face width in meters (0.15..4.0) |
 | `-wood-color color` |  | timber/bamboo base color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshgazebo
+
+Generate procedural Victorian park gazebo, East-Asian tea pavilion, classical stone rotunda, wooden garden pergola, and park bandstand GLBs.
+
+```sh
+kiln meshgazebo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | structure base color in #RRGGBB hex (empty uses style default) |
+| `-floor-color color` |  | floor deck base color in #RRGGBB hex (empty uses style default) |
+| `-height height` | `4.2` | total structure height to roof peak in meters (1.8..15.0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `2.4` | outer pavilion radius in meters (0.8..12.0) |
+| `-railings` | `true` | include perimeter balustrade railings with an open front entry |
+| `-roof-color color` |  | roof/canopy base color in #RRGGBB hex (empty uses style default) |
+| `-sides sides` |  | polygonal column sides (4..12; 0 uses style default: 8 for victorian/rotunda/bandstand, 6 for pavilion, 4 for pergola) |
+| `-style style` | `victorian` | gazebo style: victorian, pavilion, rotunda, pergola, or bandstand |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
