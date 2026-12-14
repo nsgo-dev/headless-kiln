@@ -48,6 +48,8 @@ type FCurveOptions struct {
 	Simplify float64
 	// LimitRot optionally clamps intrinsic XYZ Euler angles [minX, maxX, minY, maxY, minZ, maxZ] in degrees on masked bones.
 	LimitRot *[6]float64
+	// FixFlips unwraps any 180/360-degree quaternion hemisphere flips across consecutive frames on all joints.
+	FixFlips bool
 }
 
 // FCurveReport describes what ApplyFCurve did.
@@ -65,6 +67,8 @@ type FCurveReport struct {
 	SmoothWindow int         `json:"smoothWindow,omitempty"`
 	Simplify     float64     `json:"simplify,omitempty"`
 	LimitRot     *[6]float64 `json:"limitRot,omitempty"`
+	FixFlips     bool        `json:"fixFlips,omitempty"`
+	FlipsFixed   int         `json:"flipsFixed,omitempty"`
 	KeysBefore   int         `json:"keysBefore"`
 	KeysAfter    int         `json:"keysAfter"`
 	Events       []GaitEvent `json:"events,omitempty"`
@@ -129,8 +133,8 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 			return none, rep, fmt.Errorf("clip curve: limit-rot min must be <= max on each axis, got %v", lim)
 		}
 	}
-	if o.Step <= 1 && o.Noise == 0 && o.Smooth == 0 && o.Simplify == 0 && o.LimitRot == nil {
-		return none, rep, errors.New("clip curve: specify at least one modifier (-step > 1, -noise, -smooth, -simplify or -limit-rot)")
+	if o.Step <= 1 && o.Noise == 0 && o.Smooth == 0 && o.Simplify == 0 && o.LimitRot == nil && !o.FixFlips {
+		return none, rep, errors.New("clip curve: specify at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot or -fix-flips)")
 	}
 
 	ai := findAnimationIndex(doc, o.Clip)
@@ -247,6 +251,12 @@ func ApplyFCurve(doc *gltf.Document, o FCurveOptions) (scene.GLBNodeAnimation, F
 	if o.Simplify > 0 {
 		rep.Simplify = r6(o.Simplify)
 		applySimplifyToAnimation(&an, masked, o.Mask == "", o.Simplify)
+	}
+
+	// 6. Quaternion hemisphere discontinuity filter
+	if o.FixFlips {
+		rep.FixFlips = true
+		rep.FlipsFixed = countSourceQuatFlips(doc, ai) + FixQuatFlips(&an)
 	}
 
 	for _, ch := range an.Channels {
