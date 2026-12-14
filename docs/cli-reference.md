@@ -11249,6 +11249,28 @@ kiln texdetail [flags]
 | `-strength strength` | `1` | high-pass detail residual strength multiplier (>0) |
 | `-wrap` | `true` | wrap border sampling toroidally for seamless tiling |
 
+## kiln texrotate
+
+Rotate a texture by an arbitrary angle with filtering, seamless wrap or expanded canvas, and normal vector rotation.
+
+```sh
+kiln texrotate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | clockwise rotation degrees |
+| `-border border` | `transparent` | out-of-bounds border mode (transparent, clamp or wrap) |
+| `-directx` |  | use DirectX (+Y down) green channel convention with -normal-map |
+| `-expand` |  | expand output canvas to the rotated bounding box |
+| `-filter filter` | `bilinear` | resampling filter (nearest, bilinear or bicubic) |
+| `-in file` |  | input image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-map` |  | rotate tangent-space normal XY vectors and renormalize |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-pivot-x pivot` | `0.5` | normalized horizontal rotation pivot in \[0..1\] |
+| `-pivot-y pivot` | `0.5` | normalized vertical rotation pivot in \[0..1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
