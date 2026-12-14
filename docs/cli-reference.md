@@ -12158,6 +12158,26 @@ kiln texflipbook [flags]
 | `-rows rows` | `4` | flipbook grid rows (1..16) |
 | `-seed seed` | `1` | deterministic integer seed |
 
+## kiln texgrayscale
+
+Convert a color texture into a perceptual grayscale, channel-mixed, auto-normalized, or tinted monochrome map.
+
+```sh
+kiln texgrayscale [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto-normalize` |  | linearly stretch grayscale range \[min, max\] to \[0, 1\] |
+| `-in file` |  | input color image file (required) |
+| `-invert` |  | invert output grayscale values (1 - v) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `luma709` | conversion mode (luma709, luma601, average, lightness, max, min or weights) |
+| `-out file` |  | output PNG grayscale map file (required) |
+| `-preserve-alpha` | `true` | preserve input alpha channel instead of forcing opaque alpha |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color multiplied onto grayscale values |
+| `-weights r,g,b` | `0.2126,0.7152,0.0722` | comma-separated r,g,b channel-mixer weights for weights mode |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
