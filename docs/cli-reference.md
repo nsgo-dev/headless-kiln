@@ -10929,6 +10929,29 @@ kiln meshsplit [flags] <input.glb>
 | `-prefix prefix` |  | output filename prefix (defaults to input filename stem) |
 | `-recenter` |  | recenter each split part's pivot to X/Z center = 0, Y-min = 0 |
 
+## kiln texroughness
+
+Synthesize a physically bounded PBR roughness or Unity smoothness map from an albedo or height texture.
+
+```sh
+kiln texroughness [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-contrast multiplier` | `1` | roughness contrast multiplier around 0.5 (>0) |
+| `-in file` |  | input albedo or height texture file (required) |
+| `-invert-luma` | `true` | invert luminance so dark crevices are rougher than bright ridges |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max bound` | `0.85` | maximum roughness bound in \[0, 1\] (overrides preset when set) |
+| `-min bound` | `0.15` | minimum roughness bound in \[0, 1\] (overrides preset when set) |
+| `-out file` |  | output grayscale RGBA PNG or JPEG file (required) |
+| `-preset preset` | `custom` | material roughness preset (custom, metal, stone, wood, plastic, fabric, wet) |
+| `-radius radius` | `2` | local micro-variance neighborhood radius in pixels (1..16) |
+| `-smoothness` |  | output Unity-style smoothness map (1 - roughness) |
+| `-variance weight` | `0.3` | local micro-variance blend weight in \[0, 1\] (overrides preset when set) |
+| `-wrap` | `true` | wrap neighborhood sampling toroidally for tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
