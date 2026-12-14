@@ -11824,6 +11824,24 @@ kiln texheightblend [flags]
 | `-offset offset` |  | height bias offset added to material A in \[-1, 1\] |
 | `-out file` |  | output blended 8-bit RGBA PNG file (required) |
 
+## kiln animrootmotion
+
+Extract root-motion translation trajectories and speed metrics from glTF animations and optionally bake clips in-place.
+
+```sh
+kiln animrootmotion [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axes axes` | `xz` | translation axes to extract and lock: xz, xyz, x, or z |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-curve file` |  | optional JSON file path to write extracted root-motion trajectory samples |
+| `-in-place` | `true` | lock extracted root axes to frame 0 in the output .glb while preserving unlocked axes |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required when -in-place is true |
+| `-root-node name` |  | root or hips bone name (auto-selects highest-hierarchy animated node with translation when omitted) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
