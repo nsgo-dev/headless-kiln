@@ -11904,6 +11904,27 @@ kiln texcrt [flags]
 | `-scanlines depth` | `0.35` | horizontal scanline darkening depth in \[0, 1\] |
 | `-vignette strength` | `0.3` | CRT tube corner darkening strength in \[0, 1\] |
 
+## kiln texborder
+
+Add RPG rarity frames, beveled borders, rounded corners, and vignette backing to 2D icons and sprites.
+
+```sh
+kiln texborder [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg-color #RRGGBB` |  | optional radial-vignette backing #RRGGBB color behind transparent pixels |
+| `-color #RRGGBB` | `#d4af37` | border #RRGGBB color (overrides -rarity when explicitly set) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-inset` | `true` | draw border inside original bounds (false expands canvas by 2\*thickness) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-radius pixels` |  | rounded corner radius in pixels (>=0) |
+| `-rarity preset` | `custom` | rarity color preset: custom, common, uncommon, rare, epic, legendary, or mythic |
+| `-style style` | `bevel` | border style: solid, bevel, double, or glow |
+| `-thickness pixels` | `4` | frame width in pixels (>=1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
