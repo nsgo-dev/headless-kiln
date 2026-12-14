@@ -4293,6 +4293,29 @@ kiln rigik [flags] <model.glb>
 | `-o file` |  | output file (.glb) preserving meshes, skins, UVs and materials (default \<stem>.rigik.glb) |
 | `-speed-thresh m/s` | `0.35` | maximum foot speed in m/s to detect stance contact |
 
+## kiln glbopt
+
+Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes and optimize vertex cache.
+
+```sh
+kiln glbopt [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cache-opt` | `true` | reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality |
+| `-dedup-verts` | `true` | weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-draw-calls n` |  | fail if optimized draw calls exceed n (0 disables) |
+| `-max-kb f` |  | fail if optimized GLB size exceeds f KB (0 disables) |
+| `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |
+| `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
+| `-pos-eps metres` | `1e-05` | spatial position epsilon in metres for -dedup-verts |
+| `-strip-colors` |  | strip vertex color attributes (COLOR\_0) |
+| `-strip-degen` | `true` | remove zero-area and index-degenerate triangles and unreferenced vertices |
+| `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |
+| `-strip-uv2` |  | strip secondary UV channel (TEXCOORD\_1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

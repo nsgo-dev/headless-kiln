@@ -1,0 +1,174 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var glboptCommand = &command{
+	name:    "glbopt",
+	args:    "<input.glb>",
+	summary: "Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes and optimize vertex cache",
+	define:  defineGLBOpt,
+}
+
+type glboptResult struct {
+	result
+	Input string `json:"input"`
+	File  string `json:"file,omitempty"`
+	author.GLBOptReport
+}
+
+func defineGLBOpt(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out             string
+		mergeByMaterial bool
+		dedupVerts      bool
+		posEps          float64
+		stripDegen      bool
+		stripUV2        bool
+		stripColors     bool
+		stripTangents   bool
+		cacheOpt        bool
+		maxDrawCalls    int
+		maxKB           float64
+		asJSON          bool
+	)
+	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-optimized.glb)")
+	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call")
+	fs.BoolVar(&dedupVerts, "dedup-verts", true, "weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon")
+	fs.Float64Var(&posEps, "pos-eps", author.DefaultGLBOptPosEps, "spatial position epsilon in `metres` for -dedup-verts")
+	fs.BoolVar(&stripDegen, "strip-degen", true, "remove zero-area and index-degenerate triangles and unreferenced vertices")
+	fs.BoolVar(&stripUV2, "strip-uv2", false, "strip secondary UV channel (TEXCOORD_1)")
+	fs.BoolVar(&stripColors, "strip-colors", false, "strip vertex color attributes (COLOR_0)")
+	fs.BoolVar(&stripTangents, "strip-tangents", false, "strip vertex tangent attributes (TANGENT)")
+	fs.BoolVar(&cacheOpt, "cache-opt", true, "reorder triangle indices (Forsyth LRU) and compact vertices in first-use order for GPU vertex cache locality")
+	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "fail if optimized draw calls exceed `n` (0 disables)")
+	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("glbopt takes one input model file, got %d arguments", len(args))
+		}
+		if math.IsNaN(posEps) || math.IsInf(posEps, 0) || posEps < 0 {
+			return usagef("-pos-eps must be >= 0, got %v", posEps)
+		}
+		if maxDrawCalls < 0 {
+			return usagef("-max-draw-calls must be >= 0, got %d", maxDrawCalls)
+		}
+		if math.IsNaN(maxKB) || math.IsInf(maxKB, 0) || maxKB < 0 {
+			return usagef("-max-kb must be >= 0, got %v", maxKB)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-optimized.glb")
+		}
+		if strings.ToLower(filepath.Ext(out)) != ".glb" {
+			return usagef("-o %q must end with .glb", out)
+		}
+
+		doc := glboptResult{
+			result: result{Version: jsonVersion, Command: "glbopt"},
+			Input:  inPath,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		var modelAnims []scenemodel.GLBAnimation
+		clips, _ := scene.ModelClips(sc.Built, 30)
+		for _, mc := range clips {
+			modelAnims = append(modelAnims, mc.Animation)
+		}
+
+		var bytesBefore int
+		if strings.EqualFold(filepath.Ext(inPath), ".glb") {
+			if info, statErr := os.Stat(inPath); statErr == nil {
+				bytesBefore = int(info.Size())
+			}
+		} else {
+			if preBytes, _, preErr := scene.ExportGLB(sc.Built, modelAnims); preErr == nil {
+				bytesBefore = len(preBytes)
+			}
+		}
+
+		opts := author.GLBOptOptions{
+			MergeByMaterial:   mergeByMaterial,
+			MaterialTolerance: author.DefaultGLBOptMaterialTolerance,
+			DedupVerts:        dedupVerts,
+			PosEps:            posEps,
+			StripDegen:        stripDegen,
+			AreaEps:           author.DefaultGLBOptAreaEps,
+			StripUV2:          stripUV2,
+			StripColors:       stripColors,
+			StripTangents:     stripTangents,
+			CacheOpt:          cacheOpt,
+			CacheSize:         scene.DefaultOptimizeCacheSize,
+			MaxDrawCalls:      maxDrawCalls,
+			MaxKB:             maxKB,
+		}
+
+		rep, err := author.OptimizeBuiltGLB(sc.Built, opts)
+		if err != nil {
+			return err
+		}
+
+		outBytes, _, err := scene.ExportGLB(sc.Built, modelAnims)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+
+		author.EvaluateGLBOptBudget(&rep, bytesBefore, len(outBytes), opts)
+		doc.File = out
+		doc.GLBOptReport = rep
+		if !rep.Passed {
+			doc.Error = strings.Join(rep.FailureReasons, "; ")
+		}
+
+		if !asJSON {
+			verdict := "PASS"
+			if !rep.Passed {
+				verdict = "FAIL"
+			}
+			fmt.Fprintf(a.stdout,
+				"%s [%s] (draw-calls %d->%d, materials %d->%d, verts %d->%d, tris %d->%d, acmr %.4f->%.4f, bytes %d->%d, savings %.2f%%)\n",
+				out, verdict,
+				rep.DrawCallsBefore, rep.DrawCallsAfter,
+				rep.MaterialsBefore, rep.MaterialsAfter,
+				rep.VerticesBefore, rep.VerticesAfter,
+				rep.TrianglesBefore, rep.TrianglesAfter,
+				rep.ACMRBefore, rep.ACMRAfter,
+				rep.BytesBefore, rep.BytesAfter, rep.ByteSavingsPercent)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
