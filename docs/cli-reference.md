@@ -8659,6 +8659,32 @@ kiln meshtwist [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` | `true` | recompute smooth vertex normals after twisting |
 
+## kiln texclouds
+
+Synthesize seamless tileable procedural clouds, sky-dome cirrus/cumulus, billowing smoke, and space nebula textures.
+
+```sh
+kiln texclouds [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-mask` |  | output transparent-background PNG where cloud density drives alpha |
+| `-cloud #RRGGBB` |  | lit cloud/plasma #RRGGBB hex color (defaults to mode palette) |
+| `-coverage coverage` | `0.5` | cloud density coverage bias (0.05..0.95) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `cumulus` | cloud synthesis mode (cumulus, cirrus, smoke, nebula) |
+| `-o file` |  | output clouds texture PNG file (required) |
+| `-octaves octaves` | `5` | fBm detail octaves (1..8) |
+| `-scale frequency` | `4` | base periodic cell frequency for seamless tiling (1..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-shadow #RRGGBB` |  | cloud underside/secondary #RRGGBB hex color (defaults to mode palette) |
+| `-sky #RRGGBB` |  | background sky #RRGGBB hex color (defaults to mode palette) |
+| `-softness softness` | `0.35` | cloud edge transition softness (0.05..1) |
+| `-warp strength` | `0.6` | domain-warp turbulence strength (0..4) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
