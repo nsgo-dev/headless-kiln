@@ -1,0 +1,106 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshspherizeCommand = &command{
+	name:    "meshspherize",
+	args:    "<input.glb>",
+	summary: "Cast or spherize GLB meshes onto a sphere, cylinder or cuboid (Blender Cast / To Sphere)",
+	define:  msphDefine,
+}
+
+type msphResult struct {
+	result
+	author.MeshSpherizeReport
+}
+
+func msphDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshSpherizeOptions()
+	var (
+		shapeStr         string
+		factor           float64
+		radius           float64
+		axisStr          string
+		axesStr          string
+		centerStr        string
+		recomputeNormals bool
+		outPath          string
+		asJSON           bool
+	)
+
+	fs.StringVar(&shapeStr, "shape", defaults.Shape, "target projection `shape`: sphere, cylinder or cuboid")
+	fs.Float64Var(&factor, "factor", defaults.Factor, "blend `factor` between original (0) and target shape (1), range [-1, 2]")
+	fs.Float64Var(&radius, "radius", defaults.Radius, "target radius in `metres` (0 uses mean radial distance from center)")
+	fs.StringVar(&axisStr, "axis", defaults.Axis, "cylinder alignment `axis`: x, y or z (used when -shape cylinder)")
+	fs.StringVar(&axesStr, "axes", defaults.Axes, "spatial `axes` mask: combination of x, y, z (case-insensitive)")
+	fs.StringVar(&centerStr, "center", defaults.Center, "projection `center`: bounds, centroid or origin")
+	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after projection")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("meshspherize takes one input GLB file, got %d arguments", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshspherize needs -o <output.glb>")
+		}
+
+		shape, err := author.ParseMeshSpherizeShape(shapeStr)
+		if err != nil {
+			return usagef("-shape: %v", err)
+		}
+		if math.IsNaN(factor) || math.IsInf(factor, 0) || factor < -1.0 || factor > 2.0 {
+			return usagef("-factor must be finite and in [-1, 2], got %v", factor)
+		}
+		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
+			return usagef("-radius must be finite and >= 0, got %v", radius)
+		}
+		axis, err := author.ParseMeshSpherizeAxis(axisStr)
+		if err != nil {
+			return usagef("-axis: %v", err)
+		}
+		axes, err := author.ParseMeshSpherizeAxes(axesStr)
+		if err != nil {
+			return usagef("-axes: %v", err)
+		}
+		center, err := author.ParseMeshSpherizeCenter(centerStr)
+		if err != nil {
+			return usagef("-center: %v", err)
+		}
+
+		opts := author.MeshSpherizeOptions{
+			Shape:            shape,
+			Factor:           factor,
+			Radius:           radius,
+			Axis:             axis,
+			Axes:             axes,
+			Center:           center,
+			RecomputeNormals: recomputeNormals,
+		}
+
+		rep, err := author.SpherizeMeshGLB(args[0], outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := msphResult{
+			result:             result{Version: jsonVersion, Command: "meshspherize"},
+			MeshSpherizeReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d prims, %d verts, shape=%s, factor=%.4g, radius=%.4g, axes=%s, center=%s, maxDisp=%.4g)\n",
+				rep.Output, rep.PrimitivesProcessed, rep.VerticesProcessed, rep.Shape,
+				rep.Factor, rep.TargetRadius, rep.Axes, rep.Center, rep.MaxDisplacement)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
