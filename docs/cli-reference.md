@@ -1645,6 +1645,29 @@ kiln tree [flags]
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with preset and height) |
 
+## kiln grass
+
+Generate procedural game grass, wheat, fern, wildflower or moss clumps with wind weights.
+
+```sh
+kiln grass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blades N` |  | blade, stalk, frond or leaf count N (3-256; 0 uses preset default, 18 for tuft) |
+| `-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses preset default) |
+| `-droop factor` |  | blade arch and gravity droop factor (>= 0; omit for preset default) |
+| `-flower-color #rrggbb` |  | blossom material base sRGB #rrggbb color for the flower preset (empty uses preset default) |
+| `-height metres` |  | clump height in metres (0 uses preset default, 0.45 for tuft) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required for single-preset export) |
+| `-out-dir directory` |  | output directory for -preset kit batch export |
+| `-preset preset` | `tuft` | groundcover preset: tuft, wheat, fern, flower, moss, or kit (all 5 presets) |
+| `-radius metres` |  | clump footprint radius in metres (0 uses preset default, 0.25 for tuft) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-width metres` |  | blade or frond width in metres (0 scales with preset and height) |
+
 ## kiln rock
 
 Generate procedural game boulders, cliffs, crystals, asteroids, pebbles and slabs.
