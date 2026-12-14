@@ -5683,43 +5683,58 @@ kiln uvfix [flags] <input.glb>
 | `-scale s` | `1,1` | UV scale as s or \`su,sv\` around pivot (default pivot 0,0) |
 | `-swap-channels` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive |
 
-## kiln swatch
+## kiln cap
 
-Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs.
+Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
 
 ```sh
-kiln swatch [flags] <input.glb>
+kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cell-size pixels` | `8` | width and height in pixels of each swatch cell in the baked palette (>= 1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output single-draw-call GLB file (required, must end with .glb) |
-| `-pack-pbr` | `true` | bake a metallicRoughness palette texture (G=roughness, B=metallic) alongside baseColor |
-| `-palette-out file` |  | optional output PNG file for the baked baseColor color-palette texture |
+| `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
+| `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
+| `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
-## kiln morphanim
+## kiln topo
 
-Generate procedural or keyframed glTF morph target weight animations on a .glb.
+Apply Blender Edit Mode mesh topology and shading operations (subdivide, poke, flat, smooth, flip).
 
 ```sh
-kiln morphanim [flags] <input.glb>
+kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-amp amplitude` | `1` | peak morph weight amplitude (0..1) |
-| `-clip clip` | `morph_anim` | name of the generated animation clip |
-| `-curve type` | `breathe` | weight curve type: pulse, breathe, blink, talk, ramp, or keys |
-| `-cycles cycles` | `1` | number of curve cycles over the clip duration |
-| `-duration seconds` | `2` | clip duration in seconds |
-| `-fps samples/sec` | `30` | keyframe sampling rate in samples/sec |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keys t:w` |  | comma-separated t:w keyframes for -curve keys (e.g. 0:0,0.5:1,1.0:0) |
-| `-o file` |  | output file (.glb), required |
-| `-replace` |  | replace an existing animation with the same clip name instead of appending |
-| `-target name` |  | morph target name (from mesh.extras.targetNames) or 0-based index (default target 0) |
+| `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-topo.glb) |
+| `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
+| `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
+| `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
+
+## kiln bakery
+
+Generate procedural bakery and kitchen interior prop assets (brick ovens, prep counters, bread racks, cauldron hearths, spice shelves, butcher blocks, pastry cases and bakery vignettes).
+
+```sh
+kiln bakery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm hearth lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `rustic-stone` | material and finish style: rustic-stone, parisian-cafe, cottage-oak, modern-bistro |
+| `-type preset` | `brick-oven` | bakery interior preset: brick-oven, prep-counter, bread-rack, cauldron-hearth, spice-shelf, butcher-block, pastry-case, bakery-interior |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
