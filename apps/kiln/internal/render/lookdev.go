@@ -46,6 +46,8 @@ type clipVertex struct {
 	tan math3d.Vec4
 	// col is a colour interpolated across the triangle, read only by RenderSkinWeights.
 	col math3d.Vec3
+	// nextPos is the world-space position at t+dt (or t-dt), read only when rendering the velocity AOV pass.
+	nextPos math3d.Vec3
 }
 
 func clipNearPlaneVerts(tri [3]clipVertex, nearEps float32) []clipVertex {
@@ -76,11 +78,12 @@ func lerpClipVertex(a, b clipVertex, t float32) clipVertex {
 			Z: a.clip.Z*u + b.clip.Z*t,
 			W: a.clip.W*u + b.clip.W*t,
 		},
-		pos:  a.pos.Scale(u).Add(b.pos.Scale(t)),
-		norm: a.norm.Scale(u).Add(b.norm.Scale(t)),
-		uv:   math3d.Vec2{X: a.uv.X*u + b.uv.X*t, Y: a.uv.Y*u + b.uv.Y*t},
-		tan:  math3d.Vec4{X: a.tan.X*u + b.tan.X*t, Y: a.tan.Y*u + b.tan.Y*t, Z: a.tan.Z*u + b.tan.Z*t, W: a.tan.W*u + b.tan.W*t},
-		col:  a.col.Scale(u).Add(b.col.Scale(t)),
+		pos:     a.pos.Scale(u).Add(b.pos.Scale(t)),
+		norm:    a.norm.Scale(u).Add(b.norm.Scale(t)),
+		uv:      math3d.Vec2{X: a.uv.X*u + b.uv.X*t, Y: a.uv.Y*u + b.uv.Y*t},
+		tan:     math3d.Vec4{X: a.tan.X*u + b.tan.X*t, Y: a.tan.Y*u + b.tan.Y*t, Z: a.tan.Z*u + b.tan.Z*t, W: a.tan.W*u + b.tan.W*t},
+		col:     a.col.Scale(u).Add(b.col.Scale(t)),
+		nextPos: a.nextPos.Scale(u).Add(b.nextPos.Scale(t)),
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/render"
 )
 
 func TestRegionDepthRangeAndPassesCLI(t *testing.T) {
@@ -68,10 +69,10 @@ func TestRegionDepthRangeAndPassesCLI(t *testing.T) {
 	}
 	var docP renderResult
 	decodeOne(t, stdoutP, &docP)
-	if len(docP.Passes) != 10 {
-		t.Fatalf("passes = %+v, want 10 entries", docP.Passes)
+	if len(docP.Passes) != len(render.AllPasses) {
+		t.Fatalf("passes = %+v, want %d entries", docP.Passes, len(render.AllPasses))
 	}
-	for _, p := range []string{"beauty", "unlit", "depth", "normal", "id", "ao", "position", "uv", "material-id", "mist"} {
+	for _, p := range render.AllPasses {
 		if _, err := os.Stat(docP.Passes[p]); err != nil {
 			t.Errorf("pass %s file %q missing: %v", p, docP.Passes[p], err)
 		}

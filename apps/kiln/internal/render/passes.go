@@ -21,7 +21,12 @@ const (
 )
 
 // AllPasses lists every pass expanded by -passes all, in deterministic order.
-var AllPasses = []string{PassBeauty, PassUnlit, PassDepth, PassNormal, PassID, PassAO, PassPosition, PassUV, PassMaterialID, PassMist}
+var AllPasses = []string{
+	PassBeauty, PassUnlit, PassDepth, PassNormal, PassID, PassAO,
+	PassPosition, PassUV, PassMaterialID, PassMist,
+	PassRoughness, PassMetallic, PassEmission, PassAlbedo,
+	PassDiffuse, PassSpecular, PassVelocity,
+}
 
 // ObjectIDMap returns a map from lowercase "#rrggbb" hex colours (as written by ShadingObjectID) to scene object IDs for every rendered object in b.
 func ObjectIDMap(b *scenemodel.Built) map[string]string {
@@ -80,7 +85,7 @@ func (s *Session) FramePass(cam *scene3d.Camera, pass string) (*image.RGBA, erro
 	}
 	shading, err := ParseShading(pass)
 	if err != nil || shading == scenemodel.ShadingLit {
-		return nil, fmt.Errorf("render: FramePass requires an auxiliary pass (unlit, depth, normal, id, ao, position, uv, material-id, mist), got %q", pass)
+		return nil, fmt.Errorf("render: FramePass requires an auxiliary pass (unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity), got %q", pass)
 	}
 	if err := s.ensureAux(); err != nil {
 		return nil, err

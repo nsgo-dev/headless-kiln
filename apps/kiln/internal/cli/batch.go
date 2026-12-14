@@ -632,7 +632,7 @@ func runBatchJob(
 			in.clip.Pose(poseT)
 		}
 		var perr error
-		auxImgs, auxChans, perr = renderAuxPasses(in.sc, sess, sf.cam, auxList, c, o)
+		auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, poseT, sess, sf.cam, auxList, c, o)
 		if perr != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, perr
 		}

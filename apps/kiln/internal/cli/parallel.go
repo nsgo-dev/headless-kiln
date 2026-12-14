@@ -98,7 +98,7 @@ func (w *frameWorker) render(n int, c *common, o *outputFlags, tracks map[string
 	}
 	if len(auxList) > 0 {
 		w.clip.Pose(t)
-		auxImgs, auxChans, err := renderAuxPasses(w.sc, w.sess, sf.cam, auxList, c, o)
+		auxImgs, auxChans, err := renderAuxPasses(w.sc, w.clip, t, w.sess, sf.cam, auxList, c, o)
 		if err != nil {
 			out.auxErr = fmt.Errorf("frame %d passes: %w", n, err)
 			return out

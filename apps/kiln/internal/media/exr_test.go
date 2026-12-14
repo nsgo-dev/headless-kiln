@@ -59,6 +59,11 @@ func TestMultiLayerEXRRoundTrip(t *testing.T) {
 		{Name: "R", Data: []float32{8.5, 1.0, 0.25, 0.0, 2.0, 4.0}},
 		{Name: "depth.Z", Data: []float32{0.1, 0.2, 0.3, 0.4, 0.5, 1.0}},
 		{Name: "normal.X", Data: []float32{-1.0, 0.0, 1.0, -0.5, 0.5, 0.0}},
+		{Name: "roughness.Y", Data: []float32{0.0, 0.25, 0.5, 0.75, 1.0, 0.1}},
+		{Name: "metallic.Y", Data: []float32{1.0, 0.0, 0.5, 1.0, 0.0, 0.8}},
+		{Name: "emission.R", Data: []float32{0.0, 3.5, 12.0, 0.0, 0.5, 1.0}},
+		{Name: "velocity.X", Data: []float32{-4.5, 0.0, 2.25, -0.5, 6.0, 0.0}},
+		{Name: "velocity.Y", Data: []float32{1.5, -2.0, 0.0, 0.25, -3.25, 0.0}},
 		{Name: "A", Data: []float32{1, 1, 1, 0.5, 1, 0}},
 	}
 	var buf bytes.Buffer
