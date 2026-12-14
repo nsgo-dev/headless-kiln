@@ -6520,6 +6520,27 @@ kiln sanctuary [flags]
 | `-type preset` | `idol-altar` | sanctuary prop preset: idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais, jungle-sanctuary |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animscale
+
+Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB.
+
+```sh
+kiln animscale [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-around-rest` |  | scale translation displacement around each node's rest translation |
+| `-clamp-weights` |  | clamp scaled morph-target weights to \[0, 1\] |
+| `-clip name` |  | target animation clip name (empty processes all clips) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-node name` |  | filter target nodes by case-insensitive substring or exact name |
+| `-o file` |  | output file (.glb), required |
+| `-pos-scale factor` | `1` | translation track scale factor (>= 0; 1.0 leaves unchanged) |
+| `-rot-scale factor` | `1` | geodesic rotation amplitude factor around rest pose (>= 0; 0 freezes at rest) |
+| `-scale-amp factor` | `1` | scale-channel deviation factor around rest scale (>= 0) |
+| `-weight-scale factor` | `1` | morph-target weight factor (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
