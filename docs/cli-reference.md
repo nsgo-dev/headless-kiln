@@ -15610,6 +15610,28 @@ kiln meshantenna [flags]
 | `-panel-color color` |  | panel/radome material base color in #RRGGBB hex (empty uses style default) |
 | `-style style` | `yagi` | antenna style: yagi, cell, military, broadcast, or scifi |
 
+## kiln meshwaterwheel
+
+Generate procedural medieval overshot, undershot, bamboo noria, steampunk turbine, and paddleboat waterwheel GLBs.
+
+```sh
+kiln meshwaterwheel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` |  | wheel rotation angle in degrees around the Z axle |
+| `-buckets buckets` | `16` | number of buckets or paddles around the rim (8..32) |
+| `-flume` |  | add overhead wooden/iron water flume chute with glossy flowing water stream |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | forged/cast iron base color in #RRGGBB hex (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `1.8` | outer wheel radius in meters (0.4..8.0) |
+| `-stand` |  | add grounded A-frame axle support stand resting on Y=0 (otherwise axle is centered at origin) |
+| `-style style` | `overshot` | waterwheel style: overshot, undershot, noria, steampunk, or paddleboat |
+| `-width width` | `0.7` | wheel face width in meters (0.15..4.0) |
+| `-wood-color color` |  | timber/bamboo base color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
