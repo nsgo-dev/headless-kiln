@@ -1363,6 +1363,31 @@ kiln tree [flags]
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with preset and height) |
 
+## kiln rock
+
+Generate procedural game boulders, cliffs, crystals, asteroids, pebbles and slabs.
+
+```sh
+kiln rock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | material base sRGB #rrggbb color (empty uses preset default) |
+| `-count N` | `1` | number of rock variations N to batch-generate into -out-dir (1-256) |
+| `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for preset default) |
+| `-flat-bottom` | `true` | flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss-vcolor` | `true` | bake COLOR\_0 vertex colors (R=upward moss/snow slope, G=crevice AO, B=height, A=1) |
+| `-o .glb` |  | output .glb file (required unless -out-dir is set) |
+| `-out-dir directory` |  | output directory for batch rock variations (rock\_000.glb, ...) |
+| `-preset preset` | `boulder` | rock preset: boulder, cliff, crystal, asteroid, pebble, slab |
+| `-roughness-geo amplitude` |  | FBM/ridged geometric roughness amplitude (0-1.5; omit for preset default) |
+| `-scale sx,sy,sz` |  | non-uniform proportions sx,sy,sz or uniform \`s\` (omit for preset default) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for preset default) |
+| `-subdiv N` | `3` | geodesic icosphere subdivision level N (2-5) |
+
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
