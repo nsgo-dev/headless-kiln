@@ -13173,6 +13173,27 @@ kiln meshfootbridge [flags]
 | `-style style` | `wood` | bridge style: wood, stone, rope, catwalk, or japanese |
 | `-width width` | `2` | walkable deck width along Z in meters (> 0) |
 
+## kiln mesharch
+
+Generate freestanding Roman, Gothic, Torii, ruin, and sci-fi archway GLBs.
+
+```sh
+kiln mesharch [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | optional body color override in #RRGGBB hex |
+| `-depth depth` | `0.8` | front-to-back archway depth in meters (> 0) |
+| `-height height` | `4` | total archway height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed (used by ruin style) |
+| `-segments segments` | `12` | curve segments along the arch ring (4..48) |
+| `-span span` | `3` | clear inner opening span between piers in meters (> 0) |
+| `-style style` | `roman` | archway style: roman, gothic, torii, ruin, or scifi |
+| `-trim-color color` |  | optional trim/keystone/glow color override in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
