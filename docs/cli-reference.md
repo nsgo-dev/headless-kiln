@@ -6933,6 +6933,26 @@ kiln texcurv [flags] <input-image>
 | `-strength strength` | `4` | curvature amplitude strength multiplier (>0) |
 | `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
+## kiln brewery
+
+Generate procedural craft brewery, copper mash-tun, fermenter tank and taproom bar prop assets.
+
+```sh
+kiln brewery [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched brewhouse lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `copper-heritage` | material and lighting style: copper-heritage, steel-microbrew, bavarian-oak, industrial-loft |
+| `-type preset` | `mash-tun` | brewery prop preset: mash-tun, fermenter-tank, taproom-bar, oak-barrel-rack, keg-pallet, bottling-table, grain-hopper, craft-brewery |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
