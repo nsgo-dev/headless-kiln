@@ -12350,6 +12350,32 @@ kiln meshgrid [flags]
 | `-uv-tile-v float` | `1` | UV repeat count along V (> 0) |
 | `-width width` | `10` | grid world X width centered at 0 (> 0) |
 
+## kiln texcolorize
+
+Recolor a texture via global or selective-hue HSV shifting, fixed-hue colorize, or duotone/tritone remapping.
+
+```sh
+kiln texcolorize [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-highlight #RRGGBB` | `#ffdd88` | highlight #RRGGBB color for duotone/tritone |
+| `-hue-range degrees` |  | selective hue half-width in degrees \[0..180\] (0 shifts all hues) |
+| `-hue-shift degrees` |  | hue rotation in degrees \[-360..360\] for hsv mode |
+| `-in file` |  | input image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-midtone #RRGGBB` | `#cc4466` | midtone #RRGGBB color for tritone |
+| `-min-sat float` | `0.15` | minimum saturation threshold \[0..1\] for selective hue shifting |
+| `-mix float` | `1` | blend factor \[0..1\] between original and recolored texture |
+| `-mode mode` | `hsv` | recolor mode (hsv, colorize, duotone, or tritone) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-sat-scale float` | `1` | saturation multiplier \[0..4\] for hsv mode |
+| `-saturation float` | `0.7` | target saturation \[0..1\] for colorize mode |
+| `-shadow #RRGGBB` | `#1a1033` | shadow #RRGGBB color for duotone/tritone |
+| `-target-hue degrees` |  | target hue in degrees \[0..360) for selective hsv or colorize |
+| `-val-scale float` | `1` | value multiplier \[0..4\] for hsv mode |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
