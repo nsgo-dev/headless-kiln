@@ -14243,6 +14243,28 @@ kiln meshhelm [flags]
 | `-style style` | `greathelm` | helmet style: greathelm, viking, spartan, kabuto, or scifi |
 | `-trim-color #RRGGBB` | `#c9a24b` | reinforcing bands and metallic trim sRGB #RRGGBB base color |
 
+## kiln meshpotion
+
+Generate procedural RPG potion flasks and alchemy bottles (round, conical, vial, square, elixir) with translucent glass, glowing inner liquid, and cork stoppers.
+
+```sh
+kiln meshpotion [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cork` | `true` | include tapered cork or crystal stopper in the bottle neck |
+| `-cork-color #RRGGBB` | `#a67b4b` | cork stopper sRGB #RRGGBB color |
+| `-fill fill` | `0.72` | inner potion liquid fill level in \[0, 1\] (0 produces an empty bottle) |
+| `-glass-color #RRGGBB` | `#d8eef8` | outer glass shell sRGB #RRGGBB tint color |
+| `-glow` | `true` | enable emissive glow on the inner potion liquid material |
+| `-height height` | `0.24` | total bottle height including stopper in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-liquid-color #RRGGBB` | `#e6283c` | inner potion liquid sRGB #RRGGBB color |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for subtle glass and bubble variation |
+| `-style style` | `round` | potion bottle style: round, conical, vial, square, or elixir |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
