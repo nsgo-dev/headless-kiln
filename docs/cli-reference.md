@@ -515,6 +515,23 @@ kiln matops [flags] list <model.glb> | merge <model.glb> | edit <model.glb> | as
 | `-roughness [0, 1]` | `-1` | edit: perceptual roughness override in \[0, 1\] |
 | `-tol tolerance` | `0.01` | merge: per-channel PBR parameter tolerance (>= 0) |
 
+## kiln atlas
+
+Combine multiple GLB materials into a single packed PBR texture atlas and merge static parts into one draw call.
+
+```sh
+kiln atlas [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas-dir directory` |  | optional directory to also write standalone basecolor.png, normal.png and orm.png atlas images |
+| `-join-parts` | `true` | merge compatible static un-animated rigid parts into a single draw call |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin pixels` | `4` | edge-padding dilation gutter in pixels around each packed tile (>= 0) |
+| `-o file` |  | output GLB file (defaults to out/\<model>-atlas.glb) |
+| `-size pixels` | `1024` | square atlas resolution in pixels (16-8192) |
+
 ## kiln texture
 
 Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack, or apply them onto a 3D model .glb.
