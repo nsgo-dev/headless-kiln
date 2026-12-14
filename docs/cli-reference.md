@@ -7487,6 +7487,23 @@ kiln chalet [flags]
 | `-type preset` | `stone-hearth` | chalet prop preset: stone-hearth, timber-dining-table, antler-chandelier, ski-boot-bench, firewood-rack, lodge-sofa, cuckoo-clock-wall, alpine-chalet |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln meshtangents
+
+Compute orthogonalized glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes.
+
+```sh
+kiln meshtangents [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle-weight` | `true` | weight per-triangle tangent contributions by vertex corner angle (false uses triangle area) |
+| `-flip-handedness` |  | invert tangent handedness w (+1 \<-> -1) for DirectX vs OpenGL normal-map conventions |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-overwrite` | `true` | recompute TANGENT on primitives that already have per-vertex tangents |
+| `-recompute-normals` |  | regenerate smooth angle-weighted vertex normals before computing tangents |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
