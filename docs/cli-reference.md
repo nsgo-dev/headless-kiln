@@ -7264,6 +7264,28 @@ kiln texchroma [flags] <input-image>
 | `-space space` | `ycbcr` | color distance space: ycbcr (chroma-weighted for shaded screens) or rgb (Euclidean for flat backdrops) |
 | `-tolerance threshold` | `0.15` | key distance threshold in \[0..1\] below which pixels become fully transparent |
 
+## kiln texemboss
+
+Apply directional emboss, shaded-relief, and baked-lighting stylization to a texture.
+
+```sh
+kiln texemboss [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ambient level` | `0.35` | ambient fill light level (0..1) |
+| `-angle degrees` | `135` | directional light azimuth in degrees (0=+X right, 90=+Y top, 135=top-left) |
+| `-blend mode` | `replace` | relief blend mode: replace (shaded relief), overlay (albedo relief pop), or multiply |
+| `-elevation degrees` | `45` | directional light elevation in degrees (5..89) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-light-color #RRGGBB` | `#ffffff` | highlight tint #RRGGBB or \`#RGB\` hex color |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-shadow-color #RRGGBB` | `#000000` | shadow tint #RRGGBB or \`#RGB\` hex color |
+| `-specular intensity` |  | Blinn-Phong specular highlight intensity (0..1) |
+| `-strength strength` | `2` | relief normal gradient strength multiplier (>0) |
+| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
