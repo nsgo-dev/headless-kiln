@@ -1,0 +1,393 @@
+package scene
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+const (
+	// DefaultLODPixelError is the default screen-space geometric error tolerance in pixels
+	// used to derive Unreal/Unity screen-height transition thresholds.
+	DefaultLODPixelError = 1.5
+	// DefaultLODReferenceHeight is the reference viewport height in pixels for screen-size calibration.
+	DefaultLODReferenceHeight = 1080.0
+)
+
+// LODGenPreset names a calibrated target-ratio profile for game-engine LOD chains.
+const (
+	LODPresetHero    = "hero"
+	LODPresetProp    = "prop"
+	LODPresetFoliage = "foliage"
+	LODPresetMobile  = "mobile"
+)
+
+// LODGenPresetRatios returns the calibrated triangle-retention ratios for preset.
+func LODGenPresetRatios(preset string) ([]float64, error) {
+	switch strings.ToLower(strings.TrimSpace(preset)) {
+	case LODPresetHero:
+		return []float64{1.0, 0.5, 0.25, 0.1}, nil
+	case LODPresetProp, "":
+		return []float64{1.0, 0.45, 0.18, 0.08}, nil
+	case LODPresetFoliage:
+		return []float64{1.0, 0.5, 0.2}, nil
+	case LODPresetMobile:
+		return []float64{1.0, 0.4, 0.15}, nil
+	default:
+		return nil, fmt.Errorf("unknown LOD preset %q (want hero, prop, foliage or mobile)", preset)
+	}
+}
+
+// ResolveLODGenRatios validates explicit ratios or resolves a named preset.
+func ResolveLODGenRatios(preset string, ratios []float64) (string, []float64, error) {
+	if len(ratios) > 0 {
+		out := make([]float64, len(ratios))
+		for i, r := range ratios {
+			if math.IsNaN(r) || math.IsInf(r, 0) || r <= 0 || r > 1 {
+				return "", nil, fmt.Errorf("LOD ratio %g must be in (0, 1]", r)
+			}
+			if i > 0 && r >= ratios[i-1] {
+				return "", nil, fmt.Errorf("LOD ratios must strictly decrease, got %g after %g", r, ratios[i-1])
+			}
+			out[i] = r
+		}
+		return "", out, nil
+	}
+	name := strings.ToLower(strings.TrimSpace(preset))
+	if name == "" {
+		name = LODPresetProp
+	}
+	r, err := LODGenPresetRatios(name)
+	if err != nil {
+		return "", nil, err
+	}
+	return name, r, nil
+}
+
+// LODGenOptions configures BuildLODChain.
+type LODGenOptions struct {
+	// Preset selects a calibrated ratio schedule (hero, prop, foliage, mobile) when Ratios is empty.
+	Preset string
+	// Ratios overrides Preset with explicit strictly decreasing triangle ratios in (0, 1].
+	Ratios []float64
+	// MaxError is an optional QEM simplification error ceiling (0 disables).
+	MaxError float32
+	// CacheSize is the FIFO post-transform vertex cache size for ACMR/ATVR reporting (default 16).
+	CacheSize int
+	// PixelErrorTolerance is the screen-space geometric error budget in pixels (default 1.5).
+	PixelErrorTolerance float64
+	// ReferenceHeight is the reference viewport height in pixels (default 1080).
+	ReferenceHeight float64
+}
+
+// LODGenLevelReport holds geometry, GPU cache, surface deviation and screen-size transition metrics for one LOD level.
+type LODGenLevelReport struct {
+	Level      int     `json:"level"`
+	Ratio      float64 `json:"ratio"`
+	Triangles  int     `json:"triangles"`
+	Vertices   int     `json:"vertices"`
+	ACMR       float64 `json:"acmr"`
+	ATVR       float64 `json:"atvr"`
+	MaxError   float64 `json:"maxError"`
+	MeanError  float64 `json:"meanError"`
+	ScreenSize float64 `json:"screenSize"`
+	File       string  `json:"file,omitempty"`
+}
+
+// LODGenLevel pairs one LOD level's report with its captured drawable parts.
+type LODGenLevel struct {
+	Report LODGenLevelReport
+	Parts  LODParts
+}
+
+// LODGenChain holds the complete calibrated LOD chain produced by BuildLODChain.
+type LODGenChain struct {
+	Preset               string              `json:"preset,omitempty"`
+	BoundingSphereRadius float64             `json:"boundingSphereRadius"`
+	BoundingDiagonal     float64             `json:"boundingDiagonal"`
+	Levels               []LODGenLevel       `json:"-"`
+	Reports              []LODGenLevelReport `json:"levels"`
+}
+
+// BuildLODChain generates a calibrated, GPU-optimized LOD chain from b.
+// Each level is simplified from the original base mesh using Kiln's QEM simplifier
+// (preserving UV seams, vertex colors, skins and morph targets), then reordered with
+// OptimizeBuilt (Forsyth vertex cache + vertex-fetch locality), measured against LOD0
+// via surfaceBVH closest-point deviation, and assigned monotonically decreasing
+// Unreal/Unity screen-height transition thresholds. b is restored to its original
+// geometry before returning.
+func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts LODGenOptions) (*LODGenChain, error) {
+	if b == nil {
+		return nil, fmt.Errorf("lodgen: built scene is nil")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+
+	presetName, ratios, err := ResolveLODGenRatios(opts.Preset, opts.Ratios)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheSize := opts.CacheSize
+	if cacheSize <= 0 {
+		cacheSize = DefaultOptimizeCacheSize
+	}
+	if cacheSize > MaxOptimizeCacheSize {
+		cacheSize = MaxOptimizeCacheSize
+	}
+	pixelTol := opts.PixelErrorTolerance
+	if pixelTol <= 0 || math.IsNaN(pixelTol) || math.IsInf(pixelTol, 0) {
+		pixelTol = DefaultLODPixelError
+	}
+	refHeight := opts.ReferenceHeight
+	if refHeight <= 0 || math.IsNaN(refHeight) || math.IsInf(refHeight, 0) {
+		refHeight = DefaultLODReferenceHeight
+	}
+
+	restore := SnapshotDrawableMeshes(b)
+	defer restore()
+
+	baseSurface := CaptureSurface(b)
+	if baseSurface.Triangles() == 0 {
+		return nil, fmt.Errorf("lodgen: model has no visible triangles")
+	}
+
+	levels := make([]LODGenLevel, len(ratios))
+	reports := make([]LODGenLevelReport, len(ratios))
+
+	var lod0Surface *RestSurface
+	var sphereRadius, bboxDiag float64
+
+	for i, ratio := range ratios {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		restore()
+
+		if ratio < 1.0 {
+			_, err := ApplyMeshModifiersCtx(ctx, b, MeshProcessOptions{
+				DecimateRatio: float32(ratio),
+				MaxError:      opts.MaxError,
+			})
+			if err != nil {
+				return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
+			}
+		}
+
+		optRep := OptimizeBuilt(b, OptimizeOptions{CacheSize: cacheSize})
+
+		var maxErr, meanErr float64
+		if i == 0 {
+			lod0Surface = CaptureSurface(b)
+			sphereRadius, bboxDiag = boundingSphereMetrics(lod0Surface.tris)
+			if ratio < 1.0 {
+				dev := baseSurface.Deviation(b, math3d.Mat4Identity())
+				maxErr, meanErr = dev.Max, dev.Mean
+			}
+		} else {
+			dev := lod0Surface.Deviation(b, math3d.Mat4Identity())
+			maxErr, meanErr = dev.Max, dev.Mean
+		}
+
+		rep := LODGenLevelReport{
+			Level:     i,
+			Ratio:     ratio,
+			Triangles: optRep.After.Triangles,
+			Vertices:  optRep.After.Vertices,
+			ACMR:      roundTo(optRep.After.ACMR, 4),
+			ATVR:      roundTo(optRep.After.ATVR, 4),
+			MaxError:  roundTo(maxErr, 6),
+			MeanError: roundTo(meanErr, 6),
+		}
+		reports[i] = rep
+		levels[i] = LODGenLevel{
+			Report: rep,
+			Parts:  CaptureLODParts(b),
+		}
+	}
+
+	assignLODScreenSizes(reports, sphereRadius, pixelTol, refHeight)
+	for i := range levels {
+		levels[i].Report.ScreenSize = reports[i].ScreenSize
+	}
+
+	return &LODGenChain{
+		Preset:               presetName,
+		BoundingSphereRadius: roundTo(sphereRadius, 6),
+		BoundingDiagonal:     roundTo(bboxDiag, 6),
+		Levels:               levels,
+		Reports:              reports,
+	}, nil
+}
+
+// ExportLODLevelGLB exports a single LOD level from chain as a standalone binary glTF (.glb),
+// restoring b to its original geometry before returning.
+func ExportLODLevelGLB(b *scenemodel.Built, level LODGenLevel, anims []scenemodel.GLBAnimation) ([]byte, error) {
+	if b == nil {
+		return nil, fmt.Errorf("lodgen: built scene is nil")
+	}
+	restore := SnapshotDrawableMeshes(b)
+	defer restore()
+
+	RestoreLODParts(level.Parts)
+	data, _, err := ExportGLB(b, anims)
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+// ExportCombinedLODGLB exports all levels of chain into a single multi-LOD binary glTF (.glb)
+// with sibling nodes named <base>_LOD0, <base>_LOD1, ..., restoring b before returning.
+func ExportCombinedLODGLB(b *scenemodel.Built, chain *LODGenChain, anims []scenemodel.GLBAnimation) ([]byte, LODSiblings, error) {
+	if b == nil {
+		return nil, LODSiblings{}, fmt.Errorf("lodgen: built scene is nil")
+	}
+	if chain == nil || len(chain.Levels) == 0 {
+		return nil, LODSiblings{}, fmt.Errorf("lodgen: empty LOD chain")
+	}
+
+	restore := SnapshotDrawableMeshes(b)
+	defer restore()
+
+	RestoreLODParts(chain.Levels[0].Parts)
+
+	// Ensure every visible finest-level node carries an explicit _LOD0 suffix so the
+	// combined GLB contains <base>_LOD0, <base>_LOD1, ... consistently.
+	type savedName struct {
+		node *scene3d.Node
+		name string
+	}
+	var saved []savedName
+	defer func() {
+		for _, s := range saved {
+			s.node.Name = s.name
+		}
+	}()
+
+	meshIdx := 0
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || len(d.Parts) == 0 || !nodeChainVisible(d.Node) {
+			continue
+		}
+		orig := d.Node.Name
+		if _, lv, ok := gltf.ParseLODNodeName(orig); ok && lv == 0 {
+			continue
+		}
+		base := orig
+		if base == "" {
+			base = fmt.Sprintf("mesh_%d", meshIdx)
+		}
+		meshIdx++
+		saved = append(saved, savedName{node: d.Node, name: orig})
+		d.Node.Name = lodName(base, 0)
+	}
+
+	var sib LODSiblings
+	if len(chain.Levels) > 1 {
+		coarse := make([]LODParts, len(chain.Levels)-1)
+		for i := 1; i < len(chain.Levels); i++ {
+			coarse[i-1] = chain.Levels[i].Parts
+		}
+		var removeSiblings func()
+		sib, removeSiblings = AddLODSiblings(b, coarse, false)
+		defer removeSiblings()
+	}
+
+	data, _, err := ExportGLB(b, anims)
+	if err != nil {
+		return nil, sib, err
+	}
+	return data, sib, nil
+}
+
+// boundingSphereMetrics computes the AABB-centered bounding sphere radius and AABB diagonal
+// of tris in world space.
+func boundingSphereMetrics(tris [][3][3]float64) (radius, diag float64) {
+	if len(tris) == 0 {
+		return 0, 0
+	}
+	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, t := range tris {
+		for _, p := range t {
+			for a := range 3 {
+				lo[a] = math.Min(lo[a], p[a])
+				hi[a] = math.Max(hi[a], p[a])
+			}
+		}
+	}
+	diag = vec3Len(sub3(hi, lo))
+	center := [3]float64{
+		0.5 * (lo[0] + hi[0]),
+		0.5 * (lo[1] + hi[1]),
+		0.5 * (lo[2] + hi[2]),
+	}
+	var maxR2 float64
+	for _, t := range tris {
+		for _, p := range t {
+			d := sub3(p, center)
+			if r2 := dot3(d, d); r2 > maxR2 {
+				maxR2 = r2
+			}
+		}
+	}
+	return math.Sqrt(maxR2), diag
+}
+
+// assignLODScreenSizes computes Unreal/Unity screen-height transition thresholds in (0, 1]
+// from bounding sphere radius and geometric error tolerance, guaranteed strictly monotonically decreasing.
+func assignLODScreenSizes(reports []LODGenLevelReport, radius, pixelTol, refHeight float64) {
+	if len(reports) == 0 {
+		return
+	}
+	reports[0].ScreenSize = 1.0
+	for i := 1; i < len(reports); i++ {
+		// Area-proportional upper bound from triangle ratio so planar meshes with zero
+		// geometric error still receive sensible, well-spaced transition thresholds.
+		s := math.Sqrt(reports[i].Ratio)
+		if s > 0.95 {
+			s = 0.95
+		}
+		if s < 0.01 {
+			s = 0.01
+		}
+		if radius > 0 && reports[i].MaxError > 0 {
+			// Projected screen-height fraction at which maxError equals pixelTol pixels:
+			//   e_px = (maxError / (2*R)) * screenSize * refHeight <= pixelTol
+			//   => screenSize <= (2 * R * pixelTol) / (maxError * refHeight)
+			sErr := (2.0 * radius * pixelTol) / (reports[i].MaxError * refHeight)
+			if sErr < s {
+				s = sErr
+			}
+		}
+		s = roundTo(s, 4)
+
+		prev := reports[i-1].ScreenSize
+		if s >= prev {
+			s = roundTo(prev*0.75, 4)
+			if s >= prev {
+				s = prev * 0.5
+			}
+		}
+		if s <= 0 {
+			s = prev * 0.5
+		}
+		reports[i].ScreenSize = s
+	}
+}
+
+func roundTo(v float64, decimals int) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0
+	}
+	pow := math.Pow10(decimals)
+	return math.Round(v*pow) / pow
+}
