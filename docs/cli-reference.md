@@ -4819,6 +4819,27 @@ kiln siege [flags]
 | `-state state` | `armed` | mechanical combat state: armed, fired, resting |
 | `-type preset` | `catapult` | siege engine preset: catapult, trebuchet, battering-ram, siege-tower, ballista, mantlet-shield, cannon-battery |
 
+## kiln cyber
+
+Generate procedural cyberpunk neon billboards, vending kiosks, HVAC units, holo terminals, barricades, rooftop dishes, noodle bars and neon alleys.
+
+```sh
+kiln cyber [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-glow multiplier` | `1.8` | emissive strength multiplier for neon tubes and holograms (0..4) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-neon palette` | `duo` | emissive neon accent palette: cyan, magenta, amber, lime, crimson, duo |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with dark neon-night cyber lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `neon-billboard` | cyberpunk asset preset: neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
