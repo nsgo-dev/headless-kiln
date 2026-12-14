@@ -5699,29 +5699,54 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
 
-## kiln topo
+## kiln unwrap
 
-Apply Blender Edit Mode mesh topology and shading operations (subdivide, poke, flat, smooth, flip).
+Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
 
 ```sh
-kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln unwrap [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-axis axis` | `y` | projection axis: y, x, or z |
+| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-topo.glb) |
-| `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
-| `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
+| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
+| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
+| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
+| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
+| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
 
-## kiln office
+## kiln bisect
 
-Generate procedural modern office workstations, cubicle pods, conference tables, filing cabinets, water coolers, whiteboards, server cabinets and office floors.
+Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
 
 ```sh
-kiln office [flags]
+kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
+| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
+| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
+| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
+| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
+| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
+| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
+| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
+
+## kiln stadium
+
+Generate procedural sports stadium props: soccer goals, basketball hoops, bleachers, scoreboards, floodlight towers, dugouts, trophy podiums and mini stadiums.
+
+```sh
+kiln stadium [flags]
 ```
 
 | Flag | Default | Description |
@@ -5730,11 +5755,31 @@ kiln office [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with office lighting |
+| `-palette palette` | `classic` | team color and lighting palette: classic, championship, night-neon, retro |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with stadium floodlight/daylight lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `corporate-gray` | office material style: corporate-gray, startup-wood, minimal-white, night-ops |
-| `-type preset` | `workstation` | modern office prop preset: workstation, cubicle-pod, conference-table, filing-cabinet, water-cooler, whiteboard, server-cabinet, office-floor |
+| `-tiers rows` | `5` | seating rows for bleachers and mini-stadium (2..12) |
+| `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
+
+## kiln texchan
+
+Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity.
+
+```sh
+kiln texchan [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha file` |  | grayscale/luminance mask file to inject into the output alpha channel (bilinearly resized if needed) |
+| `-flip-normal-y` |  | invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (required) |
+| `-premul` |  | premultiply output RGB channels by output alpha (excludes -unpremul) |
+| `-renormalize` |  | renormalize RGB channels as a unit tangent-space normal vector |
+| `-swizzle spec` | `rgba` | 4-token output RGBA channel spec using r, g, b, a, l (luminance), 0, 1, or uppercase R, G, B, A, L to invert |
+| `-unpremul` |  | unpremultiply output RGB channels by output alpha (excludes -premul) |
 
 ## kiln skill
 
