@@ -8325,6 +8325,26 @@ kiln texglitch [flags] <input.png>
 | `-shift shift` | `12` | maximum horizontal tear shift in pixels (0..256) |
 | `-slices bands` | `12` | number of torn horizontal displacement bands (0..128) |
 
+## kiln texpixelate
+
+Pixelate or downscale a texture into crisp pixel art with optional binary alpha, silhouette outline, and pixel grid.
+
+```sh
+kiln texpixelate [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold threshold` | `128` | binary alpha threshold (0 preserves continuous alpha; 1..255 snaps alpha to 0/255) |
+| `-block size` | `8` | pixel block size in source pixels (1..256) |
+| `-downscale` |  | output low-resolution pixel grid (ceil(W/block) x ceil(H/block)) instead of upscaled source size |
+| `-grid-alpha opacity` |  | pixel-grid separator line opacity between blocks when -downscale is false (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `average` | block sampling mode: average, center, or dominant |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-outline` |  | draw a 1-block silhouette outline around opaque sprite blocks |
+| `-outline-color #RRGGBB` | `#141013` | silhouette outline #RRGGBB hex color when -outline is set |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
