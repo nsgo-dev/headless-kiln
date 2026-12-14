@@ -5781,71 +5781,52 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln heightbake
+## kiln textransform
 
-Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
+Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
 
 ```sh
-kiln heightbake [flags] <heightmap-image>
+kiln textransform [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
-| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
-| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
-| `-directx` |  | invert green channel for DirectX -Y normal convention |
+| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
+| `-flip-h` |  | flip image horizontally |
+| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
-| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
-| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
+| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
 
-## kiln texhist
+## kiln islands
 
-Compute texture histograms, audit PBR albedo limits and normalize levels.
+Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
 
 ```sh
-kiln texhist [flags] <input-image>
+kiln islands [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-auto-levels` |  | stretch per-channel \[p01, p99\] range to \[0, 255\] when writing -o |
-| `-equalize` |  | apply luminance-preserving CDF histogram equalization when writing -o |
-| `-fix-pbr` |  | clamp out-of-range albedo RGB into \[pbr-min, pbr-max\] when writing -o |
+| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | optional output PNG or JPEG file for the normalized texture |
-| `-pbr-max value` | `240` | maximum dielectric albedo sRGB value (1..255) |
-| `-pbr-min value` | `30` | minimum dielectric albedo sRGB value (0..254) |
-| `-strict` |  | exit non-zero when the PBR histogram audit fails |
-| `-type type` | `albedo` | PBR texture map type (albedo, roughness, metallic, ao or generic) |
+| `-largest-only` |  | keep only the single largest passing shell by triangle count |
+| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
+| `-min-tris N` | `1` | drop shells with fewer than N triangles |
+| `-o file` |  | output file (.glb) containing all kept shells merged together |
+| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
+| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
 
-## kiln circus
+## kiln planetarium
 
-Generate procedural vintage big-top circus tents, arena rings, trapeze rigs, cannon props, performer wagons, pedestals, spotlights and circus grounds.
+Generate procedural planetarium, space-museum and rocket-launch prop assets.
 
 ```sh
-kiln circus [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vintage-scarlet` | visual style: vintage-scarlet, royal-gold, midnight-troupe, faded-creepy |
-| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln pyramid
-
-Generate procedural Ancient Egyptian pyramids, obelisks, sarcophagi, Anubis statues, lotus pillars, canopic altars, hieroglyph steles and tomb chambers.
-
-```sh
-kiln pyramid [flags]
+kiln planetarium [flags]
 ```
 
 | Flag | Default | Description |
@@ -5854,31 +5835,55 @@ kiln pyramid [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert sun or tomb chamber lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched observatory lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `sandstone-sun` | visual style: sandstone-sun, royal-lapis, obsidian-curse, alabaster-temple |
-| `-type preset` | `stepped-pyramid` | pyramid preset: stepped-pyramid, granite-obelisk, sarcophagus, anubis-statue, lotus-pillar, canopic-altar, hieroglyph-stele, tomb-chamber |
+| `-style style` | `apollo-retro` | material and lighting style: apollo-retro, deep-cosmos, modern-white, brass-orrery |
+| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln school
+## kiln glbbudget
 
-Generate procedural classroom, lecture hall and campus interior props (student desks, chalkboards, lecterns, lockers, science benches, bookshelves, campus benches and classrooms).
+Audit GLB file size, VRAM, draw calls and rigging against game platform budgets.
 
 ```sh
-kiln school [flags]
+kiln glbbudget [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with classroom and campus lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `japanese-highschool` | visual style: japanese-highschool, classic-ivy, modern-campus, abandoned-school |
-| `-type preset` | `student-desk` | school preset: student-desk, chalkboard, teacher-lectern, locker-row, science-bench, bookshelf-unit, campus-bench, classroom-interior |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-max-bones count` |  | override maximum skin joint count (0 uses profile) |
+| `-max-draw-calls count` |  | override maximum draw call count (0 uses profile) |
+| `-max-file-mb MB` |  | override maximum GLB file size in MB (0 uses profile) |
+| `-max-materials count` |  | override maximum material count (0 uses profile) |
+| `-max-tex-dim pixels` |  | override maximum texture dimension in pixels (0 uses profile) |
+| `-max-tris count` |  | override maximum triangle count (0 uses profile) |
+| `-max-vram-mb MB` |  | override maximum total VRAM budget in MB (0 uses profile) |
+| `-profile profile` | `web` | target platform budget profile: mobile, web, desktop or hero |
+| `-strict` |  | return a non-zero exit code when any budget limit is exceeded |
+
+## kiln animadd
+
+Extract an additive animation delta clip or layer one onto a base clip.
+
+```sh
+kiln animadd [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-add-clip name` |  | additive delta clip name to layer in apply mode |
+| `-base-clip name` |  | target clip in extract mode or base locomotion clip name in apply mode (defaults to animation 0) |
+| `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask-prefix prefixes` |  | comma-separated bone/node name prefixes that receive the additive layer in apply mode |
+| `-mode mode` | `extract` | additive mode: extract or apply |
+| `-name name` |  | output clip name (defaults to \<base>\_additive or \<base>\_plus\_\<add>) |
+| `-o file` |  | output file (.glb), required |
+| `-ref-clip name` |  | reference pose clip name in extract mode (defaults to -base-clip at -ref-time) |
+| `-ref-time seconds` |  | reference pose sample time in seconds within -ref-clip (extract mode) |
+| `-replace` |  | replace an existing animation clip with the same output name if present |
+| `-weight weight` | `1` | additive layer weight in 0..2 (apply mode) |
 
 ## kiln skill
 
