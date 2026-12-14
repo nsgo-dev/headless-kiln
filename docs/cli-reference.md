@@ -7307,6 +7307,26 @@ kiln animpose [flags] <input.glb>
 | `-strip-anims` |  | strip all animations when baking rest pose in rest mode |
 | `-time seconds` |  | sample instant in seconds (clamped to \[0, duration\]; excludes -phase) |
 
+## kiln bank
+
+Generate procedural grand bank vault, steel vault door, teller cage, safety-deposit wall and gold bullion cart prop assets.
+
+```sh
+kiln bank [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched bank vault lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `gilded-marble` | material and lighting style: gilded-marble, federal-steel, art-deco-brass, modern-obsidian |
+| `-type preset` | `vault-door` | bank prop preset: vault-door, teller-cage, deposit-box-wall, bullion-cart, check-desk, stanchion-rope, security-console, grand-bank-vault |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
