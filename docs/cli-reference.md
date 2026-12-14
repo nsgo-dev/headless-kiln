@@ -6751,6 +6751,29 @@ kiln texchecker [flags]
 | `-wear amount` |  | seeded periodic tile tint and grain amount (0..1) |
 | `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
 
+## kiln texrough
+
+Synthesize a physically calibrated PBR roughness or gloss map from an albedo or heightmap texture.
+
+```sh
+kiln texrough [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-contrast contrast` | `1` | roughness signal contrast (>0) |
+| `-edge-polish bias` | `-0.15` | Sobel edge roughness bias (-1..1; negative polishes worn edges, positive roughens chipped edges) |
+| `-gamma gamma` | `1` | roughness signal gamma (>0) |
+| `-gloss` |  | output inverted glossiness (1 - roughness) for specular-gloss workflows |
+| `-invert-luma` | `true` | invert Rec.709 luminance so darker crevices are rougher and brighter highlights are smoother |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max value` | `0.85` | maximum PBR roughness value (0..1) |
+| `-min value` | `0.2` | minimum PBR roughness value (0..1) |
+| `-o file` |  | output 8-bit grayscale RGBA PNG file (required) |
+| `-radius radius` | `2` | local variance window radius in pixels (1..32) |
+| `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
+| `-variance-weight weight` | `0.35` | local micro-contrast variance weight (0..1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
