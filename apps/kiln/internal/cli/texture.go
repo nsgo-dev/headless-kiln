@@ -33,6 +33,10 @@ type textureResult struct {
 	result
 	Preset        string            `json:"preset,omitempty"`
 	Texture       string            `json:"texture,omitempty"`
+	Bake3D        string            `json:"bake3d,omitempty"`
+	SmartMaterial string            `json:"smartMaterial,omitempty"`
+	Margin        int               `json:"margin,omitempty"`
+	UVCoverage    float64           `json:"uvCoverage,omitempty"`
 	From          string            `json:"from,omitempty"`
 	SeamBefore    *float64          `json:"seamBefore,omitempty"`
 	SeamAfter     *float64          `json:"seamAfter,omitempty"`
@@ -93,36 +97,41 @@ func parseRoughnessRange(s string) ([2]float64, error) {
 
 func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		presetStr     string
-		out           string
-		name          string
-		sizeStr       string
-		tileSize      float64
-		triplanar     bool
-		seed          int64
-		scale         float64
-		colorHex      string
-		wearHex       string
-		grimeHex      string
-		roughStr      string
-		metallic      float64
-		bumpStrength  float64
-		edgeWear      float64
-		creviceGrime  float64
-		aoPath        string
-		curvaturePath string
-		normalPath    string
-		baseColorPath string
-		mapsDir       string
-		preview       string
-		fromPath      string
-		seamBlend     float64
-		tilePreview   string
-		strip         string
-		palettePath   string
-		asJSON        bool
+		presetStr        string
+		out              string
+		name             string
+		sizeStr          string
+		tileSize         float64
+		triplanar        bool
+		seed             int64
+		scale            float64
+		colorHex         string
+		wearHex          string
+		grimeHex         string
+		roughStr         string
+		metallic         float64
+		bumpStrength     float64
+		edgeWear         float64
+		creviceGrime     float64
+		aoPath           string
+		curvaturePath    string
+		normalPath       string
+		baseColorPath    string
+		mapsDir          string
+		preview          string
+		fromPath         string
+		seamBlend        float64
+		tilePreview      string
+		strip            string
+		palettePath      string
+		bake3DPath       string
+		smartMaterialStr string
+		margin           int
+		applyTo          string
+		asJSON           bool
 	)
 	presetsHelp := strings.Join(scene.ProcTexPresets(), ", ")
+	smartHelp := strings.Join(scene.SmartMaterialPresets(), ", ")
 	fs.StringVar(&presetStr, "preset", string(scene.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
 	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb `file` when a model input is given")
 	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
@@ -150,6 +159,10 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&strip, "strip", "", "map the model's faces onto this `strip` of a *.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size")
 	fs.StringVar(&tilePreview, "tile-preview", "", "also write the base colour tiled 3x3 to this PNG `file`, at most 1536 px a side, to show any seam")
 	fs.StringVar(&palettePath, "palette", "", "fail on any colour the *.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex `file`, in place of the texture file's palette key")
+	fs.StringVar(&bake3DPath, "bake-3d", "", "bake a seamless 3D object-space UV atlas for this 3D `model` (.glb, .gltf, .obj, .cad.yaml) using -smart-material, a *.texture.yaml, or -preset (default -size 1024)")
+	fs.StringVar(&smartMaterialStr, "smart-material", "", "built-in 3D smart material `preset` for -bake-3d: "+smartHelp)
+	fs.IntVar(&margin, "margin", 4, "UV island dilation border in `texels` (0..64) for -bake-3d")
+	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -164,6 +177,36 @@ func defineTexture(a *app, fs *flag.FlagSet) func(args []string) error {
 			} else {
 				return usagef("texture takes at most one *.texture.yaml and one model file, got %q", args)
 			}
+		}
+		if bake3DPath != "" {
+			return runTextureBake3D(a, set, textureBake3DArgs{
+				bake3DPath:       bake3DPath,
+				smartMaterialStr: smartMaterialStr,
+				presetStr:        presetStr,
+				stackPath:        stackPath,
+				inPath:           inPath,
+				fromPath:         fromPath,
+				strip:            strip,
+				out:              out,
+				name:             name,
+				sizeStr:          sizeStr,
+				tileSize:         tileSize,
+				seed:             seed,
+				scale:            scale,
+				margin:           margin,
+				applyTo:          applyTo,
+				palettePath:      palettePath,
+				asJSON:           asJSON,
+			})
+		}
+		if smartMaterialStr != "" {
+			return usagef("-smart-material requires -bake-3d <model>")
+		}
+		if applyTo != "" {
+			return usagef("-apply-to requires -bake-3d <model>")
+		}
+		if set["margin"] {
+			return usagef("-margin requires -bake-3d <model>")
 		}
 		if fromPath != "" {
 			if stackPath != "" {
@@ -704,4 +747,235 @@ func texturePaletteFindings(path string, srcs []paletteSrc, flags map[string]str
 		}
 	}
 	return ds, nil
+}
+
+type textureBake3DArgs struct {
+	bake3DPath       string
+	smartMaterialStr string
+	presetStr        string
+	stackPath        string
+	inPath           string
+	fromPath         string
+	strip            string
+	out              string
+	name             string
+	sizeStr          string
+	tileSize         float64
+	seed             int64
+	scale            float64
+	margin           int
+	applyTo          string
+	palettePath      string
+	asJSON           bool
+}
+
+func runTextureBake3D(a *app, set map[string]bool, cfg textureBake3DArgs) error {
+	if cfg.inPath != "" {
+		return usagef("-bake-3d takes the model path as its flag value; omit positional model %q", cfg.inPath)
+	}
+	if cfg.fromPath != "" {
+		return usagef("-from cannot be combined with -bake-3d")
+	}
+	if cfg.strip != "" {
+		return usagef("-strip cannot be combined with -bake-3d")
+	}
+	if cfg.margin < 0 || cfg.margin > 64 {
+		return usagef("-margin must be in 0..64, got %d", cfg.margin)
+	}
+	if math.IsNaN(cfg.scale) || math.IsInf(cfg.scale, 0) || cfg.scale <= 0 {
+		return usagef("-scale must be positive, got %v", cfg.scale)
+	}
+	if math.IsNaN(cfg.tileSize) || math.IsInf(cfg.tileSize, 0) || cfg.tileSize < 0 {
+		return usagef("-tile-size must be a non-negative number of metres, got %v", cfg.tileSize)
+	}
+	if cfg.applyTo != "" && strings.ToLower(filepath.Ext(cfg.applyTo)) != ".glb" {
+		return usagef("-apply-to %q must end with .glb", cfg.applyTo)
+	}
+
+	bakeSize := 1024
+	if set["size"] {
+		w, h, err := scene.ParseTextureSize(cfg.sizeStr)
+		if err != nil {
+			return usagef("-%v", err)
+		}
+		if w != h {
+			return usagef("-bake-3d requires a square -size, got %dx%d", w, h)
+		}
+		bakeSize = w
+	}
+
+	doc := textureResult{
+		result:  result{Version: jsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
+		Bake3D:  cfg.bake3DPath,
+		Texture: cfg.stackPath,
+		Scale:   cfg.scale,
+	}
+
+	var opts scene.Bake3DOptions
+	opts.Size = bakeSize
+	opts.Margin = cfg.margin
+	opts.MarginSet = set["margin"]
+	opts.Seed = cfg.seed
+	opts.Scale = cfg.scale
+	if cfg.tileSize > 0 {
+		opts.TileSize = cfg.tileSize
+	}
+
+	var label string
+	if cfg.smartMaterialStr != "" {
+		if cfg.stackPath != "" {
+			return usagef("-smart-material cannot be combined with %s", cfg.stackPath)
+		}
+		if set["preset"] {
+			return usagef("-smart-material and -preset are mutually exclusive")
+		}
+		sm, err := scene.ParseSmartMaterialPreset(cfg.smartMaterialStr)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		opts.SmartMaterial = sm
+		doc.SmartMaterial = string(sm)
+		label = string(sm)
+	} else if cfg.stackPath != "" {
+		if set["preset"] {
+			return usagef("-preset applies without a *.texture.yaml; drop -preset or %s", cfg.stackPath)
+		}
+		raw, err := os.ReadFile(cfg.stackPath)
+		if err != nil {
+			return err
+		}
+		st, ds := scene.ParseTexture(cfg.stackPath, raw)
+		if len(ds) > 0 {
+			doc.Diagnostics = ds
+			return a.finish(cfg.asJSON, &doc, &doc.result)
+		}
+		if st.IsTrimSheet() {
+			return usagef("-bake-3d does not support trim sheets (%s)", cfg.stackPath)
+		}
+		palPath := cfg.palettePath
+		if palPath == "" && st.Palette != "" {
+			palPath = st.Palette
+			if !filepath.IsAbs(palPath) {
+				palPath = filepath.Join(filepath.Dir(cfg.stackPath), filepath.FromSlash(st.Palette))
+			}
+		}
+		if palPath != "" {
+			pds, perr := texturePaletteFindings(palPath, []paletteSrc{{cfg.stackPath, raw}}, nil)
+			if perr != nil {
+				return perr
+			}
+			if len(pds) > 0 {
+				doc.Diagnostics = pds
+				return a.finish(cfg.asJSON, &doc, &doc.result)
+			}
+		}
+		opts.Stack = st
+		label = st.Name
+		if label == "" {
+			label = textureStem(cfg.stackPath)
+		}
+	} else {
+		preset, err := scene.ParseProcTexPreset(cfg.presetStr)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		opts.Preset = preset
+		doc.Preset = string(preset)
+		label = string(preset)
+	}
+
+	sc, ds, stem, lerr := loadBakeInput(cfg.bake3DPath)
+	if lerr != nil && sc == nil {
+		return lerr
+	}
+	doc.Diagnostics = ds
+	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		return a.finish(cfg.asJSON, &doc, &doc.result)
+	}
+
+	bres, err := scene.Bake3DAtlas(sc.Built, opts)
+	if err != nil {
+		return err
+	}
+
+	matName := cfg.name
+	if matName == "" {
+		matName = sanitizeFilePart(stem + "_" + label)
+	}
+	outDir := cfg.out
+	if outDir == "" {
+		outDir = filepath.Join("out", sanitizeFilePart(label))
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return err
+	}
+
+	doc.MapFiles = map[string]string{}
+	writeMap := func(key, fname string, img image.Image) error {
+		p := filepath.Join(outDir, fname)
+		if err := writePNGFile(p, img); err != nil {
+			return err
+		}
+		doc.MapFiles[key] = p
+		return nil
+	}
+	if err := writeMap("basecolor", "basecolor.png", bres.BaseColor); err != nil {
+		return err
+	}
+	if err := writeMap("normal", "normal.png", bres.Normal); err != nil {
+		return err
+	}
+	if err := writeMap("orm", "orm.png", bres.ORM); err != nil {
+		return err
+	}
+	emisFile := ""
+	if bres.Emissive != nil {
+		emisFile = "emissive.png"
+		if err := writeMap("emissive", emisFile, bres.Emissive); err != nil {
+			return err
+		}
+	}
+
+	matPath := filepath.Join(outDir, "material.yaml")
+	matYAML := scene.FormatProcTexMaterialYAML(matName, "basecolor.png", "normal.png", "orm.png", emisFile, false, nil)
+	if err := media.WriteFile(matPath, []byte(matYAML)); err != nil {
+		return err
+	}
+	doc.MaterialFile = matPath
+
+	if cfg.applyTo != "" {
+		if err := scene.ApplyProcTexToBuilt(sc.Built, bres.ProcTexResult, matName, false); err != nil {
+			return err
+		}
+		outBytes, err := scene.EncodeGLBFull(sc.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(cfg.applyTo), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(cfg.applyTo, outBytes); err != nil {
+			return err
+		}
+		doc.File = cfg.applyTo
+		doc.Bytes = len(outBytes)
+	}
+
+	doc.Size = bres.Width
+	doc.Height = bres.Height
+	doc.Seed = bres.Seed
+	doc.Margin = bres.Margin
+	doc.UVCoverage = bres.UVCoverage
+	doc.MeanRoughness = bres.MeanRoughness
+	doc.MeanMetallic = bres.MeanMetallic
+	doc.MeanAO = bres.MeanAO
+
+	if !cfg.asJSON {
+		fmt.Fprintf(a.stdout, "%s (%s, %dx%d, uv %.1f%%, rough %.2f, metal %.2f)\n",
+			doc.MaterialFile, label, bres.Width, bres.Height, bres.UVCoverage*100, bres.MeanRoughness, bres.MeanMetallic)
+		if doc.File != "" {
+			fmt.Fprintf(a.stdout, "%s (%d bytes)\n", doc.File, doc.Bytes)
+		}
+	}
+	return a.finish(cfg.asJSON, &doc, &doc.result)
 }
