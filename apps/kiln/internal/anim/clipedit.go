@@ -623,7 +623,8 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 		length -= offset
 		sampleNext = func(t float64) []math3d.Transform { return raw(t + offset) }
 	}
-	if o.Anchor == "auto" {
+	automatic := o.Anchor == "auto"
+	if automatic {
 		o.Anchor = p.supportAnchor(m, hips, blend, func(t float64) []math3d.Transform { return first(start + t) }, sampleNext)
 	}
 	anchor := hips
@@ -705,6 +706,27 @@ func (p *rigPose) join(doc *gltf.Document, o EditOptions, src float64, first fun
 			p.placeFoot(a, swing, free)
 		}
 		return a
+	}
+	if automatic && anchor != hips {
+		side := "Right"
+		if o.Anchor == "left" {
+			side = "Left"
+		}
+		stance := gaitLeg{foot: anchor}
+		stance.upper, _ = p.rig.BoneIndex(m.Bones[side+"UpperLeg"])
+		stance.lower, _ = p.rig.BoneIndex(m.Bones[side+"LowerLeg"])
+		endFirst, startNext := p.globals(first(src))[hips].Pos, p.globals(sampleNext(0))[hips].Pos
+		exit := endFirst.Sub(p.globals(first(0))[hips].Pos).Scale(float32(blend / src))
+		entry := p.globals(sampleNext(length))[hips].Pos.Sub(startNext).Scale(float32(blend / length))
+		exit.Y, entry.Y = 0, 0
+		// Whole-clip travel filters lateral hip sway. Skip clips whose local motion differs from that estimate, including turns and authored pauses.
+		consistent := func(actual, expected math3d.Vec3) bool {
+			actual.Y = 0
+			return actual.Sub(expected).Len() <= .15*max(exit.Len(), entry.Len())
+		}
+		if consistent(endFirst.Sub(from[hips].Pos), exit) && consistent(to[hips].Pos.Sub(startNext), entry) {
+			sample = p.easePlantedJoin(sample, hips, root, stance, swing, start, src, o.FPS, exit, entry)
+		}
 	}
 	var events []scene.GLBClipEvent
 	for _, ev := range next.Events {
@@ -845,10 +867,66 @@ func editMorphs(out *scene.GLBNodeAnimation, doc *gltf.Document, ai int, o EditO
 func (p *rigPose) placeFoot(a []math3d.Transform, swing gaitLeg, free math3d.Transform) {
 	g := p.globals(a)
 	thigh, knee, ankle := g[swing.upper], g[swing.lower], g[swing.foot]
-	_, _, upper, lower := anim3d.SolveTwoBoneIK(thigh.Pos, knee.Pos, ankle.Pos, free.Pos, knee.Pos)
+	axis := ankle.Pos.Sub(thigh.Pos).Norm()
+	bend := knee.Pos.Sub(thigh.Pos)
+	// Remove the axial component so a long step cannot move the target past the knee pole and flip the bend between keys.
+	pole := knee.Pos.Sub(axis.Scale(bend.Dot(axis)))
+	if pole.Sub(thigh.Pos).Len() < 1e-4*bend.Len() {
+		pole = knee.Pos
+	}
+	_, _, upper, lower := anim3d.SolveTwoBoneIK(thigh.Pos, knee.Pos, ankle.Pos, free.Pos, pole)
 	a[swing.upper].Rot = p.parentG(g, swing.upper).Rot.Inverse().Mul(upper).Mul(thigh.Rot).Norm()
 	g = p.globals(a)
 	a[swing.lower].Rot = p.parentG(g, swing.lower).Rot.Inverse().Mul(lower).Mul(upper).Mul(knee.Rot).Norm()
 	g = p.globals(a)
 	a[swing.foot].Rot = p.parentG(g, swing.foot).Rot.Inverse().Mul(free.Rot).Norm()
+}
+
+// easePlantedJoin retimes forward travel when a planted join starts or stops. The endpoint footprints fix the available distance, so choose a power curve matching the moving clip's mean speed at its boundary.
+func (p *rigPose) easePlantedJoin(sample func(float64) []math3d.Transform, hips, root int, stance, swing gaitLeg, start, end float64, fps int, exit, entry math3d.Vec3) func(float64) []math3d.Transform {
+	stopping := exit.Len() > entry.Len()
+	moving, still := exit, entry
+	if !stopping {
+		moving, still = entry, exit
+	}
+	height := p.restG[hips].Pos.Y - p.restG[stance.foot].Pos.Y
+	if moving.Len() < .1*height || still.Len() > .15*moving.Len() {
+		return sample
+	}
+	axis := moving.Norm()
+	from := p.globals(sample(start))[hips].Pos
+	to := p.globals(sample(end))[hips].Pos
+	distance := to.Sub(from).Dot(axis)
+	if distance < .15*moving.Len() || distance > .9*moving.Len() {
+		return sample
+	}
+	power := float64(moving.Len() / distance)
+	poses := map[float64][]math3d.Transform{}
+	for k := int(math.Floor(start*float64(fps))) + 1; float64(k)/float64(fps) < end; k++ {
+		t := float64(k) / float64(fps)
+		pose := sample(t)
+		g := p.globals(pose)
+		u := (t - start) / (end - start)
+		w := math.Pow(u, power)
+		if stopping {
+			w = 1 - math.Pow(1-u, power)
+		}
+		shift := float32(w)*distance - g[hips].Pos.Sub(from).Dot(axis)
+		pose[root].Pos = pose[root].Pos.Add(axis.Scale(shift))
+		p.placeFoot(pose, stance, g[stance.foot])
+		p.placeFoot(pose, swing, g[swing.foot])
+		solved := p.globals(pose)
+		for _, j := range []int{stance.foot, swing.foot} {
+			if solved[j].Pos.Sub(g[j].Pos).Len() > .0001*height {
+				return sample
+			}
+		}
+		poses[t] = pose
+	}
+	return func(t float64) []math3d.Transform {
+		if pose, ok := poses[t]; ok {
+			return pose
+		}
+		return sample(t)
+	}
 }

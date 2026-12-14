@@ -1351,3 +1351,48 @@ func TestClipJoinVelocity(t *testing.T) {
 		}
 	}
 }
+
+func TestClipJoinPlantedBraking(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120")
+	clipRun(t, dir, "idle", "-duration", "1")
+	for _, pair := range [][3]string{{"walk", "idle", "right"}, {"idle", "walk", "left"}} {
+		args := []string{"join", "-clip", pair[0], "-next", pair[1], "-blend", "0.4", "-anchor"}
+		clipRun(t, dir, append(args, pair[2], "-name", "original")...)
+		out := clipRun(t, dir, append(args, "auto", "-name", "planted")...)
+		if out.Edit.Anchor != pair[2] {
+			t.Fatalf("anchor = %s", out.Edit.Anchor)
+		}
+		g := newGLBPoser(t, filepath.Join(dir, "rig.glb"))
+		_, sc, clip := playClip(t, dir, "planted", 1600*time.Millisecond)
+		for k := 72; k <= 120; k++ {
+			clip.Pose(time.Duration(k) * time.Second / 120)
+			low := math.Inf(1)
+			for _, mesh := range scene.WorldMeshes(sc) {
+				if mesh.Object == "hero" {
+					for _, v := range mesh.Verts {
+						low = min(low, v[1])
+					}
+				}
+			}
+			if low < 0 || low > .006 {
+				t.Fatalf("%v at %d/120: lowest point %g", pair, k, low)
+			}
+		}
+		prev := g.pose(t, "planted", .6)["pelvis"]
+		for i := 19; i <= 30; i++ {
+			at := float64(i) / 30
+			a, b := g.pose(t, "original", at), g.pose(t, "planted", at)
+			v := (b["pelvis"].Z - prev.Z) * 30
+			if v < -.005 || v > 1.08 {
+				t.Fatalf("%v at %g: velocity %g", pair, at, v)
+			}
+			for _, joint := range []string{"foot_l", "foot_r"} {
+				if !a[joint].ApproxEqual(b[joint], .0001) {
+					t.Fatalf("%s moved at %g", joint, at)
+				}
+			}
+			prev = b["pelvis"]
+		}
+	}
+}
