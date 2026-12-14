@@ -5862,30 +5862,28 @@ kiln glbbudget [flags] <input.glb>
 | `-profile profile` | `web` | target platform budget profile: mobile, web, desktop or hero |
 | `-strict` |  | return a non-zero exit code when any budget limit is exceeded |
 
-## kiln texoutline
+## kiln texbevel
 
-Add solid antialiased outline, radial outer glow and blurred drop shadow to transparent sprites or icons.
+Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask.
 
 ```sh
-kiln texoutline [flags] <input-image>
+kiln texbevel [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-cutoff value` | `128` | minimum alpha value (0..255) treated as foreground |
-| `-expand` |  | auto-pad the canvas so outline, glow and shadow never clip |
-| `-glow-color color` | `#ffdd44` | outer glow hex color (#RRGGBB or #RRGGBBAA) |
-| `-glow-intensity intensity` | `0.8` | outer glow intensity multiplier (0..2) |
-| `-glow-radius pixels` |  | outer radial glow radius in pixels (0..64) |
+| `-cutoff threshold` | `0.5` | foreground mask threshold (0..1) |
+| `-directx` |  | flip normal green channel for DirectX (-Y) |
+| `-height-out file` |  | output beveled grayscale heightmap PNG file |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-outline-color color` | `#000000` | outline hex color (#RRGGBB or #RRGGBBAA) |
-| `-outline-width pixels` | `2` | solid outline width in pixels (0..64) |
-| `-shadow-blur pixels` |  | drop shadow Gaussian blur radius in pixels (0..32) |
-| `-shadow-color color` | `#000000` | drop shadow hex color (#RRGGBB or #RRGGBBAA) |
-| `-shadow-dx pixels` |  | drop shadow horizontal offset in pixels |
-| `-shadow-dy pixels` |  | drop shadow vertical offset in pixels |
-| `-shadow-opacity opacity` | `0.5` | drop shadow opacity (0..1) |
+| `-light-angle degrees` | `315` | directional light azimuth in degrees for embossed output (0=top, 315=top-left) |
+| `-light-elevation degrees` | `45` | directional light elevation in degrees (5..85) |
+| `-normal-out file` |  | output tangent-space normal map PNG file |
+| `-o file` |  | output directional-lit embossed RGBA PNG or JPEG file |
+| `-profile profile` | `smooth` | bevel profile (linear, smooth, round or chisel) |
+| `-source source` | `alpha` | mask channel source (alpha or luma) |
+| `-strength strength` | `6` | normal gradient strength multiplier (0.1..32) |
+| `-width pixels` | `8` | bevel inset width in pixels (1..128) |
 
 ## kiln skill
 
