@@ -5762,24 +5762,26 @@ kiln stadium [flags]
 | `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln texchan
+## kiln animspeed
 
-Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity.
+Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb.
 
 ```sh
-kiln texchan [flags] <input-image>
+kiln animspeed [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha file` |  | grayscale/luminance mask file to inject into the output alpha channel (bilinearly resized if needed) |
-| `-flip-normal-y` |  | invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps |
+| `-clip name` |  | target animation clip name to process (default all clips) |
+| `-duration seconds` |  | exact target clip duration in seconds (> 0; excludes non-1.0 -speed) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-premul` |  | premultiply output RGB channels by output alpha (excludes -unpremul) |
-| `-renormalize` |  | renormalize RGB channels as a unit tangent-space normal vector |
-| `-swizzle spec` | `rgba` | 4-token output RGBA channel spec using r, g, b, a, l (luminance), 0, 1, or uppercase R, G, B, A, L to invert |
-| `-unpremul` |  | unpremultiply output RGB channels by output alpha (excludes -premul) |
+| `-lock-root-xz` |  | lock root node X and Z translation across all keyframes to its first keyframe |
+| `-lock-root-y` |  | lock root node Y translation across all keyframes to its first keyframe |
+| `-o file` |  | output file (.glb), required |
+| `-reverse` |  | reverse keyframe order and mirror timestamps |
+| `-root name` |  | explicit root node name for root translation locking (default auto-detect skin root joint or top-most animated translation node) |
+| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration) |
+| `-zero-start` | `true` | shift the earliest timestamp of each processed clip to 0.0 |
 
 ## kiln skill
 
