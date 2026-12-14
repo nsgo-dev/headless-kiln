@@ -32,13 +32,13 @@ type texPass struct {
 
 type texScratch struct {
 	field []float64
-	src   [][4]float64
+	src   [][6]float64
 	have  []bool
 }
 
 func (e *texEval) scratch() *texScratch {
 	n := len(e.st.layers)
-	return &texScratch{field: make([]float64, n), src: make([][4]float64, n), have: make([]bool, n)}
+	return &texScratch{field: make([]float64, n), src: make([][6]float64, n), have: make([]bool, n)}
 }
 
 func newTexEval(st *TextureStack, w, h int, scale float64, seed int64) *texEval {
@@ -87,6 +87,7 @@ func (e *texEval) plan(writers []int, heightOnly bool) texPass {
 		l := &e.st.layers[r]
 		mark(l.mask)
 		mark(l.warp)
+		mark(l.mathWith)
 		for _, o := range l.of {
 			mark(o)
 		}
@@ -165,8 +166,23 @@ func (e *texEval) texel(p *texPass, sc *texScratch, x, y int, u, v float64, out 
 			continue
 		}
 		if len(l.color) > 0 {
-			c, a := rampColor(l.color, f, cov)
+			c, a := rampColorEx(l.color, l.colorPos, l.rampInterp, f, cov)
+			if l.hasHSV {
+				c = applyHSV(c, l.hsv)
+			}
+			if l.hasBC {
+				c = applyBrightnessContrast(c, l.bc)
+			}
 			col = blendColor(l.blend, col, c, a)
+		} else if l.hasHSV || l.hasBC {
+			c := col
+			if l.hasHSV {
+				c = applyHSV(c, l.hsv)
+			}
+			if l.hasBC {
+				c = applyBrightnessContrast(c, l.bc)
+			}
+			col = blendColor(l.blend, col, c, cov*clampF64(f, 0, 1))
 		}
 		if len(l.rough) > 0 {
 			r, a := rampValue(l.rough, f, cov)
@@ -177,7 +193,7 @@ func (e *texEval) texel(p *texPass, sc *texScratch, x, y int, u, v float64, out 
 			metal = mixValue(metal, m, a)
 		}
 		if len(l.emissive) > 0 {
-			c, a := rampColor(l.emissive, f, cov)
+			c, a := rampColorEx(l.emissive, l.emissivePos, l.rampInterp, f, cov)
 			emis = blendColor(l.blend, emis, c, a)
 		}
 	}
@@ -248,6 +264,49 @@ func blendColor(mode int, dst, c [3]float64, a float64) [3]float64 {
 				target[k] = 1 - 2*(1-dst[k])*(1-c[k])
 			}
 		}
+	case blendDarken:
+		for k := range 3 {
+			target[k] = min(dst[k], c[k])
+		}
+	case blendLighten:
+		for k := range 3 {
+			target[k] = max(dst[k], c[k])
+		}
+	case blendSoftLight:
+		for k := range 3 {
+			sc := 1 - (1-dst[k])*(1-c[k])
+			target[k] = (1-dst[k])*dst[k]*c[k] + dst[k]*sc
+		}
+	case blendColorDodge:
+		for k := range 3 {
+			switch {
+			case dst[k] <= 0:
+				target[k] = 0
+			case c[k] >= 1:
+				target[k] = 1
+			default:
+				target[k] = min(1.0, dst[k]/(1.0-c[k]))
+			}
+		}
+	case blendColorBurn:
+		for k := range 3 {
+			switch {
+			case dst[k] >= 1:
+				target[k] = 1
+			case c[k] <= 0:
+				target[k] = 0
+			default:
+				target[k] = max(0.0, 1.0-(1.0-dst[k])/c[k])
+			}
+		}
+	case blendDifference:
+		for k := range 3 {
+			target[k] = math.Abs(dst[k] - c[k])
+		}
+	case blendExclusion:
+		for k := range 3 {
+			target[k] = dst[k] + c[k] - 2*dst[k]*c[k]
+		}
 	default:
 		target = c
 	}
@@ -309,10 +368,20 @@ func (e *texEval) field(i int, sc *texScratch, x, y int, u, v float64) float64 {
 	if l.hasLevels {
 		f = smoothstep(l.levels[0], l.levels[1], f)
 	}
+	if l.hasMapRange {
+		f = evalMapRange(f, l.mapRange, l.mapClamp, l.mapInterp, l.steps)
+	}
+	if l.mathOp != mathNone {
+		b := l.mathVal
+		if l.mathWith != refNone {
+			b = e.ref(l.mathWith, l.stage, x, y, sc)
+		}
+		f = evalMathOp(l.mathOp, f, b)
+	}
 	if l.pow != 0 {
 		f = math.Pow(max(f, 0), l.pow)
 	}
-	if l.steps != 0 {
+	if l.steps != 0 && (!l.hasMapRange || l.mapInterp != mapInterpStepped) {
 		f = float64(min(int(math.Floor(clampF64(f, 0, 1)*float64(l.steps))), l.steps-1)) / float64(l.steps-1)
 	}
 	if l.invert {
@@ -322,29 +391,40 @@ func (e *texEval) field(i int, sc *texScratch, x, y int, u, v float64) float64 {
 }
 
 // generate evaluates layer i's generator, returning its outputs in texOutputs order.
-func (e *texEval) generate(i int, sc *texScratch, x, y int, u, v float64) [4]float64 {
+func (e *texEval) generate(i int, sc *texScratch, x, y int, u, v float64) [6]float64 {
 	l := &e.st.layers[i]
 	px, py := e.px[i], e.py[i]
 	seed := e.seed ^ l.seed
 	warp := 0.0
 	if l.warp != refNone {
 		warp = (e.ref(l.warp, l.stage, x, y, sc) - 0.5) * l.warpAmt
-		if l.kind != patStripes {
+		if l.kind != patStripes && l.kind != patWave {
 			u += warp / float64(px)
 			v += warp / float64(py)
 		}
 	}
 	switch l.kind {
 	case patNoise:
-		return [4]float64{periodicValueNoiseAniso(u, v, px, py, seed)}
+		return [6]float64{periodicValueNoiseAniso(u, v, px, py, seed)}
 	case patFBM:
-		return [4]float64{periodicFBMAniso(u, v, px, py, l.octaves, seed)}
+		if l.lacunarity == 2 && l.gain == 0.5 {
+			return [6]float64{periodicFBMAniso(u, v, px, py, l.octaves, seed)}
+		}
+		return [6]float64{periodicFBMCustom(u, v, px, py, l.octaves, l.lacunarity, l.gain, seed)}
+	case patPerlin:
+		return [6]float64{periodicPerlinFBM(u, v, px, py, l.octaves, l.lacunarity, l.gain, seed)}
+	case patMusgrave:
+		return [6]float64{periodicMusgrave(u, v, px, py, l.octaves, l.lacunarity, l.gain, seed)}
+	case patRidged:
+		return [6]float64{periodicRidged(u, v, px, py, l.octaves, l.lacunarity, l.gain, seed)}
+	case patHeteroTerrain:
+		return [6]float64{periodicHeteroTerrain(u, v, px, py, l.octaves, l.lacunarity, l.gain, seed)}
 	case patVoronoi:
 		// Voronoi cells are round: one period, the column count, on both axes of a square texture.
-		f1, edge, cell := periodicVoronoiAniso(u, v, px, px/e.ax*e.ay, seed)
-		return [4]float64{f1, edge, cell}
+		return periodicVoronoiEx(u, v, px, px/e.ax*e.ay, seed, l.metric, l.smoothness)
 	case patBricks, patTiles, patPlanks:
-		return texBricks(l, u, v, px, py, seed)
+		b := texBricks(l, u, v, px, py, seed)
+		return [6]float64{b[0], b[1], b[2], b[3]}
 	case patStripes:
 		p := u * float64(px)
 		if py != 0 {
@@ -356,27 +436,37 @@ func (e *texEval) generate(i int, sc *texScratch, x, y int, u, v float64) [4]flo
 		t := p - math.Floor(p)
 		switch l.wave {
 		case 1:
-			return [4]float64{1 - math.Abs(2*t-1)}
+			return [6]float64{1 - math.Abs(2*t-1)}
 		case 2:
-			return [4]float64{t}
+			return [6]float64{t}
 		case 3:
 			if t < l.width {
-				return [4]float64{1}
+				return [6]float64{1}
 			}
-			return [4]float64{}
+			return [6]float64{}
 		}
-		return [4]float64{0.5 + 0.5*math.Sin(p*2.0*math.Pi)}
+		return [6]float64{0.5 + 0.5*math.Sin(p*2.0*math.Pi)}
+	case patWave:
+		return texWave(l, u, v, px, py, seed, warp)
+	case patChecker:
+		return [6]float64{texChecker(u, v, px, py)}
 	case patGradient:
 		fx := u*float64(px) - math.Floor(u*float64(px))
 		fy := v*float64(py) - math.Floor(v*float64(py))
-		return [4]float64{1 - clampF64(math.Hypot(fx-0.5, fy-0.5)*2, 0, 1)}
+		return [6]float64{1 - clampF64(math.Hypot(fx-0.5, fy-0.5)*2, 0, 1)}
+	case patLinearGradient:
+		return [6]float64{texLinearGradient(u, v, px, py, l.angle)}
+	case patSphericalGradient:
+		return [6]float64{texSphericalGradient(u, v, px, py)}
+	case patDiagonalGradient:
+		return [6]float64{texDiagonalGradient(u, v, px, py)}
 	case patScratches:
-		return [4]float64{texScratches(l, u, v, px, py, seed)}
+		return [6]float64{texScratches(l, u, v, px, py, seed)}
 	case patWeave:
 		h, weft := texWeave(u, v, float64(px), float64(px/e.ax*e.ay))
-		return [4]float64{h, weft}
+		return [6]float64{h, weft}
 	}
-	return [4]float64{}
+	return [6]float64{}
 }
 
 // texBricks evaluates a bricks, tiles or planks grid of px columns and py rows: height (a bevelled profile, lowered per cell by jitter), mask (1 on a cell, 0 in the gap), cell (a random value per cell) and edge (0 at a cell's border to 1 at its middle). Gap and bevel are fractions of the shorter cell side.
@@ -470,7 +560,7 @@ func (e *texEval) derive(heights []float64, s int) texDerived {
 		if l.stage != s {
 			continue
 		}
-		for _, r := range append(slices.Clone(l.of), l.mask, l.warp) {
+		for _, r := range append(slices.Clone(l.of), l.mask, l.warp, l.mathWith) {
 			if r < 0 && r != refNone {
 				kinds[-r] = true
 			}
