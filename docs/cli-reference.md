@@ -6332,6 +6332,26 @@ kiln observatory [flags]
 | `-type preset` | `refractor-scope` | observatory prop preset: refractor-scope, orrery-stand, dome-arch, star-chart-desk, celestial-globe, lens-cabinet, astrolabe-pedestal, observatory-rotunda |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln shogun
+
+Generate procedural feudal Japanese castle keep, tenshu and samurai armory prop assets.
+
+```sh
+kiln shogun [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched castle lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `edo-lacquer` | material and lighting style: edo-lacquer, kyoto-gold, obsidian-clan, crimson-ashigaru |
+| `-type preset` | `armor-display` | shogun prop preset: armor-display, katana-rack, shoji-screen, war-drum, banner-stand, castle-gate, tatami-dais, shogun-hall |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
