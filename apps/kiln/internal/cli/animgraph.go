@@ -2,11 +2,165 @@ package cli
 
 import (
 	"flag"
+	"fmt"
+	"math"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
 )
+
+var animgraphCommand = &command{
+	name:    "animgraph",
+	args:    "<clips-dir|clip.glb> [clip2.glb ...]",
+	summary: "Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine JSON and optional Mermaid state diagram",
+	define:  defineAnimGraph,
+}
+
+type animgraphResult struct {
+	result
+	Inputs      []string `json:"inputs"`
+	Output      string   `json:"output,omitempty"`
+	MermaidFile string   `json:"mermaidFile,omitempty"`
+	Strict      bool     `json:"strict,omitempty"`
+	*anim.AnimGraphDocument
+}
+
+func defineAnimGraph(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		template   string
+		loopTol    float64
+		strict     bool
+		mermaidOut string
+		out        string
+		asJSON     bool
+	)
+	fs.StringVar(&template, "template", anim.AnimGraphTemplateFull, "state machine `template`: full, locomotion or combat")
+	fs.Float64Var(&loopTol, "loop-tol", anim.DefaultAnimGraphLoopTol, "maximum allowed start-vs-end pose delta (`rad/m`) for cyclic clips")
+	fs.BoolVar(&strict, "strict", false, "exit non-zero if validation errors exist")
+	fs.StringVar(&mermaidOut, "mermaid", "", "optional output `file` (.mmd) for a Mermaid stateDiagram-v2 visualization")
+	fs.StringVar(&out, "o", "", "optional output `file` (.json) for the exported animation state machine")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) == 0 {
+			return usagef("animgraph takes a directory of .glb clips or one or more .glb/.gltf clip paths")
+		}
+		normTmpl, ok := anim.ValidAnimGraphTemplate(template)
+		if !ok {
+			return usagef("-template must be full, locomotion or combat, got %q", template)
+		}
+		if loopTol < 0 || math.IsNaN(loopTol) || math.IsInf(loopTol, 0) {
+			return usagef("-loop-tol must be finite and nonnegative, got %v", loopTol)
+		}
+		if out != "" && !strings.EqualFold(filepath.Ext(out), ".json") {
+			return usagef("-o %q must end with .json", out)
+		}
+
+		doc := animgraphResult{
+			result: result{Version: jsonVersion, Command: "animgraph"},
+			Strict: strict,
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		var paths []string
+		for _, arg := range args {
+			info, err := os.Stat(arg)
+			if err != nil {
+				return fail(err)
+			}
+			if info.IsDir() {
+				entries, err := os.ReadDir(arg)
+				if err != nil {
+					return fail(err)
+				}
+				var dirFiles []string
+				for _, ent := range entries {
+					if ent.IsDir() {
+						continue
+					}
+					ext := strings.ToLower(filepath.Ext(ent.Name()))
+					if ext == ".glb" || ext == ".gltf" {
+						dirFiles = append(dirFiles, filepath.Join(arg, ent.Name()))
+					}
+				}
+				slices.Sort(dirFiles)
+				paths = append(paths, dirFiles...)
+				continue
+			}
+			ext := strings.ToLower(filepath.Ext(arg))
+			if ext != ".glb" && ext != ".gltf" {
+				return usagef("animgraph input %q must be a directory or a .glb/.gltf file", arg)
+			}
+			paths = append(paths, arg)
+		}
+		if len(paths) == 0 {
+			return fail(fmt.Errorf("no .glb or .gltf files found in %v", args))
+		}
+		doc.Inputs = paths
+
+		sources := make([]anim.AnimGraphClipSource, 0, len(paths))
+		for _, p := range paths {
+			model, err := loadGLTFModel(p)
+			if err != nil {
+				return fail(err)
+			}
+			sources = append(sources, anim.AnimGraphClipSource{
+				Path:     p,
+				Document: model,
+			})
+		}
+
+		graph, err := anim.BuildAnimGraph(sources, anim.AnimGraphOptions{
+			Template: normTmpl,
+			LoopTol:  loopTol,
+		})
+		if err != nil {
+			return fail(err)
+		}
+		doc.AnimGraphDocument = &graph
+
+		if out != "" {
+			if err := writeJSONFile(out, graph); err != nil {
+				return fail(err)
+			}
+			doc.Output = out
+		}
+		if mermaidOut != "" {
+			mmd := anim.FormatAnimGraphMermaid(graph)
+			if err := media.WriteFile(mermaidOut, []byte(mmd)); err != nil {
+				return fail(err)
+			}
+			doc.MermaidFile = mermaidOut
+		}
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "animgraph (%s): entry=%s clips=%d states=%d blendspaces=%d transitions=%d errors=%d warnings=%d\n",
+				graph.Template, graph.Entry, len(graph.Clips), len(graph.States), len(graph.BlendSpaces), len(graph.Transitions),
+				graph.Validation.ErrorCount, graph.Validation.WarningCount)
+			for _, iss := range graph.Validation.Issues {
+				fmt.Fprintf(a.stdout, "  [%s] %s: %s\n", iss.Severity, iss.Code, iss.Message)
+			}
+			if out != "" {
+				fmt.Fprintf(a.stdout, "wrote %s\n", out)
+			}
+			if mermaidOut != "" {
+				fmt.Fprintf(a.stdout, "wrote %s\n", mermaidOut)
+			}
+		}
+
+		if strict && !graph.Validation.Valid {
+			doc.Error = fmt.Sprintf("clip-set validation failed with %d error(s)", graph.Validation.ErrorCount)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
 
 // graphSettings is the repeatable -set flag of kiln clip graph.
 type graphSettings []anim.GraphSetting

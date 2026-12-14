@@ -3544,6 +3544,23 @@ kiln skybox [flags]
 | `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides preset default) |
 | `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides preset default) |
 
+## kiln animgraph
+
+Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine JSON and optional Mermaid state diagram.
+
+```sh
+kiln animgraph [flags] <clips-dir|clip.glb> [clip2.glb ...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop-tol rad/m` | `0.05` | maximum allowed start-vs-end pose delta (rad/m) for cyclic clips |
+| `-mermaid file` |  | optional output file (.mmd) for a Mermaid stateDiagram-v2 visualization |
+| `-o file` |  | optional output file (.json) for the exported animation state machine |
+| `-strict` |  | exit non-zero if validation errors exist |
+| `-template template` | `full` | state machine template: full, locomotion or combat |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
