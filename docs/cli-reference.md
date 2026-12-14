@@ -13497,6 +13497,31 @@ kiln meshfountain [flags]
 | `-water` | `true` | include glossy translucent water pool and cascade stream submesh |
 | `-water-color #RRGGBB` | `#2b7ca8` | water PBR base color as #RRGGBB |
 
+## kiln meshtable
+
+Generate procedural tavern, round pedestal, crafting workbench, banquet, and sci-fi holo-table GLB props.
+
+```sh
+kiln meshtable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | optional sRGB #RRGGBB override for hardware, cloth runner, or holo-display accents |
+| `-backboard` |  | add a rear tool-pegboard backboard on workbench tables (defaults to true for workbench) |
+| `-height height` | `0.78` | tabletop surface height along Y in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leg-color #RRGGBB` |  | optional sRGB #RRGGBB override for the legs and structural frame material |
+| `-length length` | `1.6` | overall table length along X in metres |
+| `-o file` |  | output GLB file (required, must end in .glb) |
+| `-planks planks` | `4` | number of tabletop wood planks (1-16) for tavern, workbench, and banquet styles |
+| `-runner` |  | add a draped cloth table runner on banquet tables (defaults to true for banquet) |
+| `-seed seed` | `1` | deterministic RNG seed for subtle plank variation |
+| `-shelf` |  | add a lower storage shelf between the legs (defaults to true for workbench) |
+| `-style style` | `tavern` | table style: tavern, round, workbench, banquet, or scifi |
+| `-top-color #RRGGBB` |  | optional sRGB #RRGGBB override for the tabletop material |
+| `-width width` | `0.9` | overall table width along Z in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
