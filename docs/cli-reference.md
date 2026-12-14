@@ -14534,6 +14534,29 @@ kiln meshspear [flags]
 | `-shaft-color color` | `#6e4b30` | shaft color in #RRGGBB hex |
 | `-style style` | `spear` | polearm style: spear, lance, trident, glaive, or scifi |
 
+## kiln meshvending
+
+Generate procedural urban/cyberpunk vending machine and kiosk GLBs (drink, snack, retro, kiosk, scifi).
+
+```sh
+kiln meshvending [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` | `#d9362e` | painted cabinet body color in #RRGGBB hex |
+| `-depth depth` | `0.78` | cabinet depth in meters (> 0) |
+| `-glow-color color` | `#66e8ff` | emissive display and marquee color in #RRGGBB hex |
+| `-height height` | `1.85` | cabinet height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate emissive display showcase, screen, and marquee |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for shelf item variation |
+| `-stocked` | `true` | populate interior shelves with miniature cans or snack boxes |
+| `-style style` | `drink` | machine style: drink, snack, retro, kiosk, or scifi |
+| `-trim-color color` | `#242830` | metallic trim, bezel, and chute color in #RRGGBB hex |
+| `-width width` | `1.05` | cabinet width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

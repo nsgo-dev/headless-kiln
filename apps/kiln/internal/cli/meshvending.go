@@ -1,0 +1,107 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshvendingCommand = &command{
+	name:    "meshvending",
+	summary: "Generate procedural urban/cyberpunk vending machine and kiosk GLBs (drink, snack, retro, kiosk, scifi)",
+	define:  mvndDefine,
+}
+
+type mvndResult struct {
+	result
+	author.MeshVendingReport
+}
+
+func mvndDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshVendingOptions()
+	var (
+		outPath   string
+		style     string
+		width     float64
+		depth     float64
+		height    float64
+		lit       bool
+		stocked   bool
+		bodyColor string
+		trimColor string
+		glowColor string
+		seed      int64
+		asJSON    bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "machine `style`: drink, snack, retro, kiosk, or scifi")
+	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (> 0)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (> 0)")
+	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in meters (> 0)")
+	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate emissive display showcase, screen, and marquee")
+	fs.BoolVar(&stocked, "stocked", defaults.Stocked, "populate interior shelves with miniature cans or snack boxes")
+	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "painted cabinet body `color` in #RRGGBB hex")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "metallic trim, bezel, and chute `color` in #RRGGBB hex")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive display and marquee `color` in #RRGGBB hex")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for shelf item variation")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshvending takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshvending needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case "drink", "snack", "retro", "kiosk", "scifi":
+		default:
+			return usagef("-style must be drink, snack, retro, kiosk, or scifi, got %q", style)
+		}
+
+		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+			return usagef("-width must be finite and > 0, got %v", width)
+		}
+		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+			return usagef("-depth must be finite and > 0, got %v", depth)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+			return usagef("-height must be finite and > 0, got %v", height)
+		}
+
+		opts := author.MeshVendingOptions{
+			Style:     style,
+			Width:     width,
+			Depth:     depth,
+			Height:    height,
+			Lit:       lit,
+			Stocked:   stocked,
+			BodyColor: bodyColor,
+			TrimColor: trimColor,
+			GlowColor: glowColor,
+			Seed:      seed,
+		}
+
+		rep, err := author.WriteMeshVendingGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mvndResult{
+			result:            result{Version: jsonVersion, Command: "meshvending"},
+			MeshVendingReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, lit=%t, stocked=%t, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Stocked, rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
