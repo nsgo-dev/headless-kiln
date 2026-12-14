@@ -5781,26 +5781,25 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln textransform
+## kiln firestation
 
-Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
+Generate procedural fire station, emergency and rescue prop assets (fire hydrants, hose reels, alarm boxes, fire pole bays, gear lockers, rescue racks, dispatch consoles and firehouse bay vignettes).
 
 ```sh
-kiln textransform [flags] <input-image>
+kiln firestation [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
-| `-flip-h` |  | flip image horizontally |
-| `-flip-v` |  | flip image vertically |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
-| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
-| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
-| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with firehouse lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `classic-red` | firehouse architectural style: classic-red, brick-heritage, modern-steel, night-alert |
+| `-type preset` | `fire-hydrant` | fire station prop preset: fire-hydrant, hose-reel, alarm-box, fire-pole-bay, gear-locker, rescue-rack, dispatch-console, firehouse-bay |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
