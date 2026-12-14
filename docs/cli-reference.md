@@ -6143,6 +6143,24 @@ kiln normdetail [flags] <base.png> <detail.png>
 | `-scale-y scale` |  | vertical detail UV tiling scale (> 0; defaults to -scale) |
 | `-strength strength` | `1` | detail normal perturbation strength (>= 0) |
 
+## kiln animconcat
+
+Chain multiple animation clips into a single montage with smooth crossfade transitions.
+
+```sh
+kiln animconcat [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend-sec seconds` | `0.15` | crossfade overlap duration in seconds between consecutive clips (0 for hard cut) |
+| `-clips names` |  | comma-separated ordered names of 2 or more clips to concatenate (repeats allowed), required |
+| `-fps rate` | `30` | uniform output sample rate in frames per second |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` | `montage` | output montage clip name |
+| `-o file` |  | output file (.glb), required |
+| `-replace` |  | replace existing animations with only the generated montage clip |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
