@@ -5821,25 +5821,25 @@ kiln islands [flags] <input.glb>
 | `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
 | `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
 
-## kiln sawmill
+## kiln bowling
 
-Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets.
+Generate procedural retro bowling alley and lounge props (bowling lanes, pin racks, ball returns, scoring desks, shoe counters, neon lane signs, lounge sofas and complete bowling alleys).
 
 ```sh
-kiln sawmill [flags]
+kiln bowling [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with forest-clearing sunlight and hero framing |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro neon alley lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `pacific-pine` | timber and industrial material style: pacific-pine, redwood-rust, nordic-birch, industrial-steel |
-| `-type preset` | `band-sawmill` | sawmill and lumberyard preset: band-sawmill, log-pile, lumber-cart, timber-crane, wood-splitter, planks-stack, sawdust-hopper, sawmill-yard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-style style` | `retro-70s` | material and lighting style: retro-70s, cosmic-neon, classic-wood, dive-alley |
+| `-type preset` | `bowling-lane` | bowling prop preset: bowling-lane, pin-rack, ball-return, scoring-desk, shoe-counter, neon-lane-sign, lounge-sofa, bowling-alley |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
