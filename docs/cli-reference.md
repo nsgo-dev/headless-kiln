@@ -1906,6 +1906,24 @@ kiln decal [flags] <target>
 | `-subdiv N` | `16` | grid subdivision N producing an NxN quad grid (1-256) |
 | `-texture file` |  | PNG or JPEG decal sticker texture file (uses alpha blend) |
 
+## kiln decalgen
+
+Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM).
+
+```sh
+kiln decalgen [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or \`#rgb\` (defaults to each decal's palette) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0) |
+| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `256` | per-decal square resolution in pixels (32-2048) |
+| `-type type` | `sheet` | decal type: sheet (4x2 atlas of all 8), a single type (crack, bullet-hole, scorch, vent, grate, rivets, warning, rune), or a comma-separated list |
+
 ## kiln vfx
 
 Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura).
