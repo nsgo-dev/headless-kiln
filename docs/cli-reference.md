@@ -3845,6 +3845,29 @@ kiln lip [flags] <model.glb>
 | `-timeline file` |  | optional output JSON file with viseme cues and per-target weight curves |
 | `-wpm minute` | `150` | speaking rate in words per minute for -text |
 
+## kiln navlink
+
+Extract Recast/Unity/Unreal off-mesh AI traversal links (jump-gap, drop-down, vault, climb-up) and optional debug arc .glb.
+
+```sh
+kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` | `1.8` | agent standing headroom clearance in metres |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cell-size metres` | `0.5` | walkable surface sampling cell size in metres |
+| `-debug-mesh .glb` |  | export color-coded 3D parabolic arc ribbons and endpoint markers .glb \`file\` |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-climb metres` | `2.5` | maximum vertical climb-up / mantle height in metres |
+| `-max-drop metres` | `4` | maximum one-way drop-down height in metres |
+| `-max-jump-dist metres` | `3.5` | maximum horizontal jump-gap distance in metres |
+| `-max-jump-height metres` | `1.2` | maximum vertical elevation delta for a jump-gap in metres |
+| `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
+| `-min-spacing metres` | `1.5` | minimum spacing in metres between deduplicated parallel links of the same type |
+| `-o file` |  | output off-mesh navigation link table JSON file |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
