@@ -9032,6 +9032,30 @@ kiln texrust [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texstripes
+
+Synthesize seamless procedural industrial hazard, chevron, racing, crosswalk, and barber-pole stripe textures.
+
+```sh
+kiln texstripes [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a #RRGGBB` |  | primary stripe #RRGGBB or \`#RRGGBBAA\` hex color override |
+| `-color-b #RRGGBB` |  | background stripe #RRGGBB or \`#RRGGBBAA\` hex color override (ignored with -transparent) |
+| `-duty fraction` | `0.5` | primary stripe width fraction (0.05..0.95) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output stripe texture PNG file (required) |
+| `-pattern pattern` | `hazard` | stripe pattern (hazard, chevron, racing, crosswalk, barber) |
+| `-preset preset` | `caution` | color palette preset (caution, danger, cyber, racing-red, road) |
+| `-repeat repeat` | `6` | integer tile repeat count for seamless tiling (1..64) |
+| `-seed seed` | `1` | deterministic seed for -wear distress noise |
+| `-transparent` |  | make the background transparent alpha for trim-sheet and road-decal overlays |
+| `-wear amount` |  | painted-wear chipping and tire-scuff grime amount (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
