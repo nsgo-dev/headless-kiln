@@ -1,0 +1,115 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+)
+
+var animstaggerCommand = &command{
+	name:    "animstagger",
+	args:    "<input.glb>",
+	summary: "Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift",
+	define:  astgDefine,
+}
+
+type astgResult struct {
+	result
+	*anim.AnimStaggerReport
+}
+
+func astgDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		clip     string
+		step     float64
+		order    string
+		reverse  bool
+		wrap     string
+		mask     string
+		channels string
+		out      string
+		asJSON   bool
+	)
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.Float64Var(&step, "step", 0.05, "time delay increment per depth/order step in `seconds` (positive or negative)")
+	fs.StringVar(&order, "order", "hierarchy", "node ordering `mode`: hierarchy, name, or index")
+	fs.BoolVar(&reverse, "reverse", false, "reverse the selected node ordering (e.g. tip-to-base wave)")
+	fs.StringVar(&wrap, "wrap", "loop", "boundary wrap `mode`: loop (cyclic within duration) or shift (extend duration)")
+	fs.StringVar(&mask, "mask", "", "comma-separated case-insensitive `substrings` filtering target node names")
+	fs.StringVar(&channels, "channels", "all", "comma-separated `paths` to stagger: translation, rotation, scale, weights, or all")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("animstagger takes one .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("animstagger input %q must be a .glb file", in)
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("animstagger requires -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if math.IsNaN(step) || math.IsInf(step, 0) {
+			return usagef("-step must be finite, got %v", step)
+		}
+
+		ord := strings.ToLower(strings.TrimSpace(order))
+		switch ord {
+		case "hierarchy", "name", "index":
+		default:
+			return usagef("-order must be hierarchy, name, or index, got %q", order)
+		}
+
+		wr := strings.ToLower(strings.TrimSpace(wrap))
+		switch wr {
+		case "loop", "shift":
+		default:
+			return usagef("-wrap must be loop or shift, got %q", wrap)
+		}
+
+		if _, err := anim.ParseAnimStaggerChannels(channels); err != nil {
+			return usagef("%v", err)
+		}
+
+		doc := astgResult{
+			result: result{Version: jsonVersion, Command: "animstagger"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := anim.StaggerAnimGLB(in, out, anim.AnimStaggerOptions{
+			Clip:     clip,
+			Step:     step,
+			Order:    ord,
+			Reverse:  reverse,
+			Wrap:     wr,
+			Mask:     mask,
+			Channels: channels,
+		})
+		if err != nil {
+			return fail(err)
+		}
+
+		doc.AnimStaggerReport = &rep
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "animstagger: order=%s reverse=%v wrap=%s step=%.4gs clips=%d/%d nodes=%d channels=%d maxDelay=%.4gs dur=%.3fs->%.3fs\n",
+				rep.Order, rep.Reverse, rep.Wrap, rep.Step,
+				rep.ClipsProcessed, rep.TotalAnimations,
+				rep.NodesStaggered, rep.ChannelsStaggered,
+				rep.MaxDelaySec, rep.OriginalDuration, rep.NewDuration)
+			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
