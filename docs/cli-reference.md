@@ -5941,6 +5941,28 @@ kiln bookstore [flags]
 | `-type preset` | `book-island` | bookstore preset: book-island, espresso-bar, antique-curio, reading-nook, vinyl-rack, cash-counter, ladder-shelving, cozy-bookshop |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln animprop
+
+Attach a looping procedural glTF node animation preset onto a static .glb prop.
+
+```sh
+kiln animprop [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amp amplitude` |  | preset amplitude (meters for bob/spin-bob/orbit, scale delta for pulse, degrees for pendulum; \<=0 uses preset default) |
+| `-axis axis` | `y` | rotation axis (x, y, or z) for spin, spin-bob, and pendulum |
+| `-clip clip` |  | animation clip name (defaults to -type) |
+| `-duration seconds` | `2` | loop duration in seconds |
+| `-fps samples/sec` | `30` | keyframe sampling rate in samples/sec (2..120) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-node name` |  | target node name or 0-based index (defaults to root scene node(s) or node 0) |
+| `-o file` |  | output file (.glb), required |
+| `-replace` |  | replace an existing animation with the same clip name instead of appending |
+| `-turns revolutions` | `1` | full revolutions per loop for spin, spin-bob, and orbit |
+| `-type preset` | `spin-bob` | prop animation preset: spin, bob, spin-bob, pulse, pendulum, or orbit |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
