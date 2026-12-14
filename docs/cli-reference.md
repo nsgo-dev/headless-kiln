@@ -3299,6 +3299,28 @@ kiln meshdiff [flags] <ref.glb> <cand.glb>
 | `-normalized` |  | interpret -max-error as a fraction of the reference bounding-box diagonal instead of world metres |
 | `-samples N` | `4096` | area-weighted surface samples N per direction (1-1000000) |
 
+## kiln lighting
+
+Build a calibrated studio light rig and exposure report for a GLB asset or scene YAML.
+
+```sh
+kiln lighting [flags] [asset.glb | scene.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-azimuth degrees` |  | rotate the entire light rig around the subject in degrees |
+| `-contrast ratio` |  | key:fill contrast ratio (e.g. 2.0, 4.0, 8.0; 0 uses the style default) |
+| `-elevation degrees` |  | offset light elevation angles in degrees |
+| `-fill-kelvin Kelvin` | `7500` | fill light color temperature in Kelvin (1000-40000) |
+| `-intensity multiplier` | `1` | overall rig intensity multiplier (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key-kelvin Kelvin` | `5600` | key light color temperature in Kelvin (1000-40000) |
+| `-list` |  | list available studio light-rig styles and exit |
+| `-o file` |  | output scene YAML file (default \<dir>/\<stem>-\<style>.scene.yaml for assets, out/\<stem>-\<style>.scene.yaml for scenes; '-' writes YAML to stdout) |
+| `-rim-kelvin Kelvin` | `6500` | rim light color temperature in Kelvin (1000-40000) |
+| `-style style` | `three-point` | studio light-rig style: three-point, rembrandt, product, silhouette, outdoor-sun, cyber-dual |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
