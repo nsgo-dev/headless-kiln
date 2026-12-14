@@ -6003,6 +6003,26 @@ kiln colosseum [flags]
 | `-type preset` | `roman-arch` | Roman architecture/prop preset: roman-arch, corinthian-column, triumphal-arch, chariot-prop, mosaic-plinth, marble-rostra, aqueduct-bay, roman-forum |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln datacenter
+
+Generate procedural server farm, quantum core and cyber-vault prop assets.
+
+```sh
+kiln datacenter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched vault lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `cyber-cyan` | material and lighting style: cyber-cyan, enterprise-dark, cleanroom-silver, breach-crimson |
+| `-type preset` | `server-aisle` | datacenter prop preset: server-aisle, quantum-core, cooling-chiller, cable-bridge, biometric-gate, holo-terminal, battery-bank, datacenter-hall |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
