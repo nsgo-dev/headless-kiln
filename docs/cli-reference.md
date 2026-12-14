@@ -7040,6 +7040,26 @@ kiln postoffice [flags]
 | `-type preset` | `pobox-wall` | post office prop preset: pobox-wall, teller-window, sorting-rack, pillar-mailbox, parcel-scale, mail-cart, writing-desk, post-office-hall |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln excavation
+
+Generate procedural archaeological dig site, fossil grid, shade canopy, sifting screen and field tent prop assets.
+
+```sh
+kiln excavation [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched dig site lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `sahara-sand` | material and lighting style: sahara-sand, badlands-ochre, jungle-clay, tundra-shale |
+| `-type preset` | `grid-trench` | excavation prop preset: grid-trench, sifting-screen, field-tent, artifact-table, shade-canopy, crate-stack, floodlight-tripod, dig-site |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
