@@ -15721,6 +15721,29 @@ kiln meshgreenhouse [flags]
 | `-style style` | `garden` | greenhouse style: garden, victorian, biodome, hoop, or leanto |
 | `-width metres` | `4.2` | overall structure width along X in metres (> 0) |
 
+## kiln meshcabin
+
+Generate a procedural log cabin, alpine A-frame chalet, Tudor cottage, desert adobe house, or Nordic longhouse GLB.
+
+```sh
+kiln meshcabin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney` | `true` | add a stone/brick chimney stack or stove flue rising past the roof eaves |
+| `-depth metres` | `6.5` | footprint depth along Z in metres in \[2.4, 40.0\] |
+| `-height metres` | `4.5` | peak roof height above Y=0 in metres in \[2.2, 20.0\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate warm interior window glass panes for night scenes |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color #RRGGBB` |  | base sRGB #RRGGBB colour for roof shingles/slates/parapet (empty uses style default) |
+| `-seed seed` | `1` | deterministic seed for subtle architectural variation |
+| `-style style` | `log` | building style: log, aframe, cottage, adobe, or longhouse |
+| `-wall-color #RRGGBB` |  | base sRGB #RRGGBB colour for primary walls (empty uses style default) |
+| `-width metres` | `5.5` | footprint width along X in metres in \[2.4, 30.0\] |
+| `-window-color #RRGGBB` |  | base sRGB #RRGGBB colour for window glass panes (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
