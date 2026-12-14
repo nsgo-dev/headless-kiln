@@ -9455,6 +9455,27 @@ kiln texlava [flags]
 | `-warp turbulence` | `1.2` | organic domain-warp turbulence distorting crust plates (0..6) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texbark
+
+Synthesize seamless procedural tree bark furrows, birch lenticels, pine plates, and mossy trunk PBR textures.
+
+```sh
+kiln texbark [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.7` | furrow and fissure depth contrast (0.1..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss moss` |  | organic forest moss and lichen coverage in crevices (0..1) |
+| `-o file` |  | output tree bark texture PNG file (required) |
+| `-scale frequency` | `6` | integer periodic base frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-species species` | `oak` | tree bark species (oak, birch, pine, redwood, charred) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
