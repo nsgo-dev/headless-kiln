@@ -13371,6 +13371,28 @@ kiln meshchest [flags]
 | `-trim-color color` |  | override metal straps/trim color in #RRGGBB hex |
 | `-width width` | `0.9` | overall chest width in meters (0.05..50) |
 
+## kiln meshcampfire
+
+Generate procedural survival/RPG campfire, cookfire, brazier, bonfire, or stone firepit GLB props.
+
+```sh
+kiln meshcampfire [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ember-color #RRGGBB` | `#ff5511` | glowing ember sRGB #RRGGBB color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | emit glowing emissive coals and ember core (false for extinguished charcoal) |
+| `-logs logs` | `6` | number of stacked firewood logs (0..32) |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.65` | outer stone ring or fire bowl radius in metres (\[0.15, 5.0\]) |
+| `-seed seed` | `1` | deterministic RNG seed for organic stone and log placement |
+| `-stone-color #RRGGBB` | `#7a756c` | stone material sRGB #RRGGBB color |
+| `-stones stones` | `12` | number of perimeter stones for stone-ring and ashlar styles (3..64) |
+| `-style style` | `campfire` | campfire style: campfire, cookfire, brazier, bonfire, or firepit |
+| `-wood-color #RRGGBB` | `#6e472b` | wood material sRGB #RRGGBB color |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
