@@ -9252,6 +9252,31 @@ kiln meshrelax [flags] <input.glb>
 | `-pin-boundaries` | `true` | lock open boundary edges so terrain tiles and shells keep border alignment |
 | `-recompute-normals` | `true` | recompute smooth vertex normals after relaxing |
 
+## kiln animclamp
+
+Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits.
+
+```sh
+kiln animclamp [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clamp-weights` |  | clamp morph target weights to \[0, 1\] |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask substrings` |  | comma-separated case-insensitive substrings filtering target node names |
+| `-max-rot degrees` |  | maximum bone rotation angle from identity in degrees (> 0) |
+| `-max-scale bound` |  | maximum scale component bound (> 0) |
+| `-max-x bound` |  | maximum translation X bound |
+| `-max-y bound` |  | maximum translation Y bound |
+| `-max-z bound` |  | maximum translation Z bound |
+| `-min-scale bound` |  | minimum scale component bound (> 0) |
+| `-min-x bound` |  | minimum translation X bound |
+| `-min-y bound` |  | minimum translation Y bound (e.g. 0 to clamp feet above the floor) |
+| `-min-z bound` |  | minimum translation Z bound |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
