@@ -15053,6 +15053,30 @@ kiln meshbirdhouse [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
 | `-style style` | `cottage` | birdhouse style: cottage, dovecote, feeder, birdbath, or gourd |
 
+## kiln meshcurtain
+
+Generate pleated drapes, tieback velvet curtains, theater stage curtains, Venetian blinds, and sheer curtains.
+
+```sh
+kiln meshcurtain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cloth-color color` | `#8b2332` | cloth or slat material color in #RRGGBB hex |
+| `-folds pleats` | `7` | vertical cloth pleats per panel (3..16) |
+| `-height height` | `2.4` | curtain drop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open fraction` | `0.35` | curtain parting or slat tilt fraction in \[0, 1\] |
+| `-rod` | `true` | include top curtain rod, wall brackets, and finial endcaps |
+| `-rod-color color` | `#3b342d` | rod and hardware material color in #RRGGBB hex |
+| `-seed seed` | `42` | deterministic seed for organic pleat variation |
+| `-style style` | `drapes` | curtain style: drapes, tieback, stage, blinds, or sheer |
+| `-trim-color color` | `#d4af37` | finial, tieback, and trim material color in #RRGGBB hex |
+| `-width width` | `2` | window opening width in meters (> 0) |
+| `-wind strength` | `0.25` | outward cloth breeze billow strength in \[0, 1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
