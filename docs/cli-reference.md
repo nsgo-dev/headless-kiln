@@ -9815,6 +9815,31 @@ kiln meshscrew [flags]
 | `-screw meters` |  | axial helical advance per full iteration in meters (defaults to 0.14 for spring, 0.08 for bolt-thread) |
 | `-steps N` | `32` | angular segments N per iteration (3..256) |
 
+## kiln meshlattice
+
+Deform GLB meshes with an 8-corner free-form lattice cage and stylized presets.
+
+```sh
+kiln meshlattice [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-back-scale-y scale` | `1` | Y height scale of the back (z=min) cage corners (> 0) |
+| `-bottom-scale-x scale` | `1` | X scale of the bottom 4 cage corners (> 0) |
+| `-bottom-scale-z scale` | `1` | Z scale of the bottom 4 cage corners (> 0) |
+| `-front-scale-y scale` | `1` | Y height scale of the front (z=max) cage corners (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `custom` | stylized lattice preset: custom, cartoon-lean, keystone, wedge, squash-stretch or perspective |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after lattice deformation |
+| `-smooth` |  | ease cage (u,v,w) coordinates with smoothstep for organic S-curved transitions |
+| `-strength strength` | `1` | blend strength multiplier on cage displacements in \[0, 2\] |
+| `-top-scale-x scale` | `1` | X scale of the top 4 cage corners (> 0) |
+| `-top-scale-z scale` | `1` | Z scale of the top 4 cage corners (> 0) |
+| `-top-shift-x offset` |  | X offset in meters applied to the top 4 cage corners |
+| `-top-shift-z offset` |  | Z offset in meters applied to the top 4 cage corners |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
