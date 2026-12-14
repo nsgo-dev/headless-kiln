@@ -1,0 +1,131 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshuvtransformCommand = &command{
+	name:    "meshuvtransform",
+	args:    "<input.glb>",
+	summary: "Scale, offset, rotate, flip or normalize TEXCOORD_0/TEXCOORD_1 UVs in a GLB",
+	define:  muvtDefine,
+}
+
+type muvtResult struct {
+	result
+	author.MeshUVTransformReport
+}
+
+func muvtDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshUVTransformOptions()
+	var (
+		channel           int
+		scaleU            float64
+		scaleV            float64
+		offsetU           float64
+		offsetV           float64
+		rotateDeg         float64
+		pivotU            float64
+		pivotV            float64
+		flipU             bool
+		flipV             bool
+		normalize         bool
+		margin            float64
+		keepAspect        bool
+		recomputeTangents bool
+		outPath           string
+		asJSON            bool
+	)
+
+	fs.IntVar(&channel, "channel", defaults.Channel, "UV channel `index`: 0 for TEXCOORD_0 or 1 for TEXCOORD_1")
+	fs.Float64Var(&scaleU, "scale-u", defaults.ScaleU, "horizontal UV tiling `factor` (non-zero)")
+	fs.Float64Var(&scaleV, "scale-v", defaults.ScaleV, "vertical UV tiling `factor` (non-zero)")
+	fs.Float64Var(&offsetU, "offset-u", defaults.OffsetU, "horizontal UV translation `offset`")
+	fs.Float64Var(&offsetV, "offset-v", defaults.OffsetV, "vertical UV translation `offset`")
+	fs.Float64Var(&rotateDeg, "rotate", defaults.RotateDeg, "counter-clockwise UV rotation in `degrees` around the pivot")
+	fs.Float64Var(&pivotU, "pivot-u", defaults.PivotU, "horizontal pivot `coordinate` for scale and rotation")
+	fs.Float64Var(&pivotV, "pivot-v", defaults.PivotV, "vertical pivot `coordinate` for scale and rotation")
+	fs.BoolVar(&flipU, "flip-u", defaults.FlipU, "mirror U coordinates (1 - u)")
+	fs.BoolVar(&flipV, "flip-v", defaults.FlipV, "mirror V coordinates (1 - v) for OpenGL/DirectX conversion")
+	fs.BoolVar(&normalize, "normalize", defaults.Normalize, "fit transformed UVs into [margin, 1-margin]^2")
+	fs.Float64Var(&margin, "margin", defaults.Margin, "border padding `fraction` in [0, 0.25] when -normalize is enabled")
+	fs.BoolVar(&keepAspect, "keep-aspect", defaults.KeepAspect, "preserve UV aspect ratio when -normalize is enabled")
+	fs.BoolVar(&recomputeTangents, "recompute-tangents", defaults.RecomputeTangents, "refresh vertex TANGENT vectors after UV transformation")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("meshuvtransform takes one input GLB file, got %d arguments", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshuvtransform needs -o <output.glb>")
+		}
+		if channel != 0 && channel != 1 {
+			return usagef("-channel must be 0 or 1, got %d", channel)
+		}
+		if math.IsNaN(scaleU) || math.IsInf(scaleU, 0) || scaleU == 0 {
+			return usagef("-scale-u must be finite and non-zero, got %v", scaleU)
+		}
+		if math.IsNaN(scaleV) || math.IsInf(scaleV, 0) || scaleV == 0 {
+			return usagef("-scale-v must be finite and non-zero, got %v", scaleV)
+		}
+		if math.IsNaN(offsetU) || math.IsInf(offsetU, 0) {
+			return usagef("-offset-u must be finite, got %v", offsetU)
+		}
+		if math.IsNaN(offsetV) || math.IsInf(offsetV, 0) {
+			return usagef("-offset-v must be finite, got %v", offsetV)
+		}
+		if math.IsNaN(rotateDeg) || math.IsInf(rotateDeg, 0) {
+			return usagef("-rotate must be finite, got %v", rotateDeg)
+		}
+		if math.IsNaN(pivotU) || math.IsInf(pivotU, 0) {
+			return usagef("-pivot-u must be finite, got %v", pivotU)
+		}
+		if math.IsNaN(pivotV) || math.IsInf(pivotV, 0) {
+			return usagef("-pivot-v must be finite, got %v", pivotV)
+		}
+		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 || margin > 0.25 {
+			return usagef("-margin must be in [0, 0.25], got %v", margin)
+		}
+
+		opts := author.MeshUVTransformOptions{
+			Channel:           channel,
+			ScaleU:            scaleU,
+			ScaleV:            scaleV,
+			OffsetU:           offsetU,
+			OffsetV:           offsetV,
+			RotateDeg:         rotateDeg,
+			PivotU:            pivotU,
+			PivotV:            pivotV,
+			FlipU:             flipU,
+			FlipV:             flipV,
+			Normalize:         normalize,
+			Margin:            margin,
+			KeepAspect:        keepAspect,
+			RecomputeTangents: recomputeTangents,
+		}
+
+		rep, err := author.UVTransformMeshGLB(args[0], outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := muvtResult{
+			result:                result{Version: jsonVersion, Command: "meshuvtransform"},
+			MeshUVTransformReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d prims, %d uvs, ch=%d, uv=[%.4g,%.4g]..[%.4g,%.4g])\n",
+				rep.Output, rep.PrimitivesProcessed, rep.UVsTransformed, rep.Channel,
+				rep.UVMinAfter[0], rep.UVMinAfter[1], rep.UVMaxAfter[0], rep.UVMaxAfter[1])
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
