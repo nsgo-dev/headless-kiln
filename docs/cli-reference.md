@@ -5620,6 +5620,23 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bend.glb) |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
 
+## kiln animmirror
+
+Mirror rigged animation clips across a symmetry plane with automatic L/R bone channel swapping.
+
+```sh
+kiln animmirror [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `x` | mirror plane normal axis: x (YZ plane), y (XZ plane), or z (XY plane) |
+| `-clip name` |  | target animation clip name to mirror (default all clips) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-original` |  | keep the original clip(s) alongside the mirrored clip(s) in the output .glb |
+| `-name name` |  | explicit output name for the mirrored clip (default keeps source name, or \<clip>\_mirrored with -keep-original) |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
