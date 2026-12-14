@@ -52,7 +52,7 @@ func (f *transmissionFrame) glassBackground(hit glassRay, x, y int, z, roughness
 		} else {
 			fallback = f.sample(float32(x), float32(y), z, x, y, roughness, part)
 		}
-		c, _ := f.scene.sample(hit.exit, hit.outgoing, fallback, roughness, part, 0)
+		c, _ := f.scene.sample(hit.exit, hit.outgoing, fallback, roughness, part)
 		return c
 	}
 	if hit.sky {

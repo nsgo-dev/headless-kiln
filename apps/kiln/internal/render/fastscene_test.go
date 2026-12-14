@@ -2,6 +2,7 @@ package render
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"testing"
 
@@ -150,5 +151,85 @@ func glassSceneRenderer(t *testing.T, cam *scene3d.Camera, opts *FastPreviewOpti
 			t.Fatal(err)
 		}
 		return img
+	}
+}
+
+func TestGlassDeepTransmission(t *testing.T) {
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3{Z: 4}, 2.5, 1, .1, 30)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	off := false
+	opts := FastPreviewOptions{W: 41, H: 41, Shading: ShadingLit, Workers: 1, Cavity: &off}
+	draw := glassSceneRenderer(t, cam, &opts)
+	front := glassPanel(0, 0, math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
+	front.Material.AlphaMode = render3d.AlphaOpaque
+	front.Material.Transmission = 1
+	front.Material.IOR = 3
+	target := glassPanel(15, 15, math3d.Vec4{Y: 1, W: 1})
+	target.Material.AlphaMode = render3d.AlphaOpaque
+	reference := draw(front, target)
+	invisible := []scenemodel.Part{target}
+	tex := &scenemodel.Texture{Image: image.NewNRGBA(image.Rect(0, 0, 1, 1))}
+	for i := range glassVisitBudget + 2 {
+		z := float32(5) + float32(i)*.2
+		sheet := glassPanel(z, z, front.Material.BaseColor)
+		sheet.Material = front.Material
+		sheet.Material.AlphaMode = render3d.AlphaBlend
+		sheet.Material.BaseColorTexture = tex
+		invisible = append(invisible, sheet)
+	}
+	if PixelHash(draw(front, invisible...)) != PixelHash(reference) {
+		t.Error("zero-alpha texels exhausted the glass budget")
+	}
+	layers := []scenemodel.Part{target}
+	for i := range 8 {
+		z := float32(i + 5)
+		sheet := glassPanel(z, z, front.Material.BaseColor)
+		sheet.Material = front.Material
+		sheet.Material.IOR = 1
+		layers = append(layers, sheet)
+	}
+	if PixelHash(draw(front, layers...)) != PixelHash(reference) {
+		t.Error("index-matched sheets hid the reflected target")
+	}
+	for i := 1; i < len(layers); i++ {
+		layers[i].Material.IOR = 1.5
+	}
+	img := draw(front, layers...)
+	c := img.RGBAAt(20, 20)
+	if int(c.G)-int(c.R) < 30 {
+		t.Errorf("green target lost through eight panes: %v", c)
+	}
+	opts.Workers = 4
+	if PixelHash(draw(front, layers...)) != PixelHash(img) {
+		t.Error("worker-dependent transmission")
+	}
+}
+
+// Count actual calls through both branches, including the straight-through remainder of blended hits.
+func TestGlassVisitBudget(t *testing.T) {
+	for _, alpha := range []float32{1, .5} {
+		scene := &glassScene{}
+		frame := transmissionFrame{scene: scene}
+		glass := &previewGlass{ior: 4, alphaBlend: alpha < 1}
+		parts := make([]fpPartInfo, glassVisitBudget*2+1)
+		for i := range parts {
+			z := float32(i-glassVisitBudget) + .5
+			p := glassPanel(z, z, math3d.Vec4{X: 1, Y: 1, Z: 1, W: alpha})
+			parts[i] = fpPartInfo{glass: glass, doubleSided: true, alpha: alpha, blended: true}
+			scene.add(p.Mesh.Positions, make([]fpVertex, len(p.Mesh.Positions)), p.Mesh.Indices, int32(i), false)
+		}
+		visits := 0
+		scene.prepare(parts, math3d.Mat4Identity(), func(tri fpTri, u, v float32, ray sceneSample) (color.RGBA, float32) {
+			visits++
+			if visits > glassVisitBudget {
+				t.Fatal("glass branches duplicated the remaining visits")
+			}
+			n := math3d.Vec3{X: tri.nx0, Y: tri.ny0, Z: tri.nz0}
+			return frame.transmit(0, 0, 0, n, math3d.Vec3{X: 1, Y: 1, Z: 1}, color.RGBA{A: 255}, glass, animeSurface{}, 1, -1, tri.partIdx, &ray), alpha
+		})
+		scene.sample(math3d.Vec3{}, math3d.Vec3{Z: 1}, math3d.Vec3{}, 0, -1)
+		if visits != glassVisitBudget {
+			t.Errorf("alpha %g used %d of %d visits", alpha, visits, glassVisitBudget)
+		}
 	}
 }
