@@ -11358,6 +11358,24 @@ kiln texmatcap [flags]
 | `-size size` | `256` | square texture size in pixels (32..2048) |
 | `-toon-steps bands` |  | cel-shading quantization bands (0 = preset default/smooth, 2..8 = quantized) |
 
+## kiln meshoutline
+
+Generate a crack-free inverted-hull anime/cel-shaded outline shell along welded smooth normals for GLB meshes.
+
+```sh
+kiln meshoutline [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` | `#141418` | outline material sRGB #RRGGBB base color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` | `outline` | outline material name |
+| `-o file` |  | output GLB file (required) |
+| `-relative` |  | scale -thickness proportionally by the input bounding-box diagonal |
+| `-shell-only` |  | output only the inverted-hull outline shell without original submeshes |
+| `-thickness distance` | `0.02` | outline extrusion distance in metres (> 0, or fraction of bbox diagonal with -relative) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
