@@ -139,14 +139,14 @@ func replicaBuilder(scenePath string, c *common, o *outputFlags, main *scene.Sce
 	}
 }
 
-// sceneOverrides returns the overrides render and frames apply to their main scene before rendering: -isolate and -hide, then -studio.
+// sceneOverrides returns the overrides render and frames apply to their main scene before rendering: -isolate and -hide, then -studio / -studio-preset / -hdri.
 func sceneOverrides(o *outputFlags) func(*scene.Scene) error {
 	return func(sc *scene.Scene) error {
 		if _, err := scene.ApplyVisibility(sc.Built, o.isolateIDs, o.hideIDs); err != nil {
 			return err
 		}
-		if o.studio {
-			scene.ApplyStudioLighting(sc.Built)
+		if _, err := o.applyLightingOverrides(sc.Built); err != nil {
+			return err
 		}
 		return nil
 	}

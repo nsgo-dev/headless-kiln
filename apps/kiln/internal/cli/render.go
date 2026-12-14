@@ -82,6 +82,7 @@ type renderResult struct {
 	Wireframe bool `json:"wireframe,omitempty"`
 	// Color management overrides when explicitly set.
 	ToneMap    string   `json:"tonemap,omitempty"`
+	Look       string   `json:"look,omitempty"`
 	ExposureEV *float64 `json:"exposureEv,omitempty"`
 	Gamma      float64  `json:"gamma,omitempty"`
 	Stereo     string   `json:"stereo,omitempty"`
@@ -202,6 +203,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			DepthRange: o.depthRangeSlice(),
 			Wireframe:  o.wireframe,
 			ToneMap:    o.tonemap,
+			Look:       o.look,
 			Gamma:      o.gamma,
 			Stereo:     o.stereo,
 			Fast:       o.fast,
@@ -235,12 +237,14 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
-		if o.studio {
-			defer scene.ApplyStudioLighting(in.sc.Built)()
+		restoreLight, err := o.applyLightingOverrides(in.sc.Built)
+		if err != nil {
+			return usagef("%v", err)
 		}
+		defer restoreLight()
 		blank := blankRenders{lit: o.wantsBeauty() && litShading(o.shading)}
 		if blank.lit {
-			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.studio)...)
+			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.lightingActive())...)
 			diag.Sort(doc.Diagnostics)
 		}
 		if o.renderer == rendererPathtrace {

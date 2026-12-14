@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
@@ -35,87 +36,115 @@ const (
 // outputFlags holds the render-output flags shared by kiln render and kiln frames (but not check or inspect).
 type outputFlags struct {
 	// seedModel is whether -seed also seeds the sculpt or assembly input (kiln render), so the raster renderer takes it too.
-	seedModel      bool
-	transparent    bool
-	format         string
-	shading        string
-	renderer       string
-	spp            int
-	adaptive       float64
-	bounces        int
-	seed           uint64
-	probes         string
-	motionBlur     int
-	shutter        float64
-	panorama       string
-	motionPath     string
-	motionPathIDs  []string
-	regionStr      string
-	region         image.Rectangle
-	depthRangeStr  string
-	depthNear      float32
-	depthFar       float32
-	passesStr      string
-	passes         []string
-	wireframe      bool
-	wireframeColor string
-	wireColor      color.RGBA
-	view           string
-	frameObject    string
-	exposureEV     float64
-	exposureSet    bool
-	tonemap        string
-	gamma          float64
-	grid           bool
-	bounds         bool
-	guides         bool
-	stamp          bool
-	skeleton       bool
-	gizmos         bool
-	colliders      bool
-	isolateStr     string
-	hideStr        string
-	isolateIDs     []string
-	hideIDs        []string
-	stereo         string
-	ipd            float64
-	convergence    float64
-	studio         bool
-	orbitStr       string
-	orbitSet       bool
-	orbitAz        float32
-	orbitEl        float32
-	orbitDist      float32
-	camPosStr      string
-	camPosSet      bool
-	camPos         math3d.Vec3
-	lookAtStr      string
-	lookAtSet      bool
-	lookAt         math3d.Vec3
-	focalLength    float64
-	matcap         string
-	denoise        bool
-	bgColorStr     string
-	bgColorSet     bool
-	bgColor        color.RGBA
-	bgImagePath    string
-	bgImg          image.Image
-	fast           bool
+	seedModel           bool
+	transparent         bool
+	format              string
+	shading             string
+	renderer            string
+	spp                 int
+	adaptive            float64
+	bounces             int
+	seed                uint64
+	probes              string
+	motionBlur          int
+	shutter             float64
+	panorama            string
+	motionPath          string
+	motionPathIDs       []string
+	regionStr           string
+	region              image.Rectangle
+	depthRangeStr       string
+	depthNear           float32
+	depthFar            float32
+	passesStr           string
+	passes              []string
+	wireframe           bool
+	wireframeColor      string
+	wireColor           color.RGBA
+	view                string
+	frameObject         string
+	exposureEV          float64
+	exposureSet         bool
+	tonemap             string
+	look                string
+	gamma               float64
+	grid                bool
+	bounds              bool
+	guides              bool
+	stamp               bool
+	skeleton            bool
+	gizmos              bool
+	colliders           bool
+	isolateStr          string
+	hideStr             string
+	isolateIDs          []string
+	hideIDs             []string
+	stereo              string
+	ipd                 float64
+	convergence         float64
+	studio              bool
+	studioPreset        string
+	studioRotate        float64
+	hdriPath            string
+	hdriRotate          float64
+	hdriStrength        float64
+	hdriStrengthSet     bool
+	bloom               float64
+	bloomThreshold      float64
+	bloomThresholdSet   bool
+	bloomRadius         float64
+	vignette            float64
+	liftStr             string
+	lift                [3]float64
+	liftSet             bool
+	gainStr             string
+	gain                [3]float64
+	gainSet             bool
+	saturation          float64
+	saturationSet       bool
+	sharpen             float64
+	chromaticAberration float64
+	lutPath             string
+	lut                 *render.LUT3D
+	orbitStr            string
+	orbitSet            bool
+	orbitAz             float32
+	orbitEl             float32
+	orbitDist           float32
+	camPosStr           string
+	camPosSet           bool
+	camPos              math3d.Vec3
+	lookAtStr           string
+	lookAtSet           bool
+	lookAt              math3d.Vec3
+	focalLength         float64
+	matcap              string
+	denoise             bool
+	bgColorStr          string
+	bgColorSet          bool
+	bgColor             color.RGBA
+	bgImagePath         string
+	bgImg               image.Image
+	fast                bool
 }
 
 func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	o := &outputFlags{
-		format:     render.FormatPNG,
-		shading:    render.ShadingLit,
-		renderer:   rendererRaster,
-		spp:        64,
-		bounces:    3,
-		seed:       1,
-		probes:     "auto",
-		motionBlur: 1,
-		shutter:    render.DefaultShutter,
-		wireColor:  render.DefaultWireframeColor,
-		ipd:        render.DefaultIPD,
+		format:         render.FormatPNG,
+		shading:        render.ShadingLit,
+		renderer:       rendererRaster,
+		spp:            64,
+		bounces:        3,
+		seed:           1,
+		probes:         "auto",
+		motionBlur:     1,
+		shutter:        render.DefaultShutter,
+		wireColor:      render.DefaultWireframeColor,
+		ipd:            render.DefaultIPD,
+		hdriStrength:   1.0,
+		bloomThreshold: render.DefaultBloomThreshold,
+		bloomRadius:    render.DefaultBloomRadius,
+		saturation:     1.0,
 	}
 	fs.BoolVar(&o.transparent, "transparent", false, "write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL")
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
@@ -151,6 +180,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.frameObject, "frame-object", "", "auto-frame the camera tightly around object `id` and its descendants (like Blender Numpad .)")
 	fs.Float64Var(&o.exposureEV, "exposure", 0, "color management exposure compensation in stops `EV` (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x)")
 	fs.StringVar(&o.tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap)")
+	fs.StringVar(&o.look, "look", "", "color management contrast `look`: none, punchy, high-contrast, medium-high or low-contrast")
 	fs.Float64Var(&o.gamma, "gamma", 0, "display `gamma` override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value)")
 	fs.StringVar(&o.isolateStr, "isolate", "", "comma-separated object `ids` to isolate (render only these objects and descendants, keeping lights and cameras)")
 	fs.StringVar(&o.hideStr, "hide", "", "comma-separated object `ids` (and descendants) to hide from rendering")
@@ -158,6 +188,21 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.Float64Var(&o.ipd, "ipd", render.DefaultIPD, "interocular distance in `metres` between left and right stereo cameras (default 0.065; needs -stereo)")
 	fs.Float64Var(&o.convergence, "convergence", 0, "stereo convergence distance in `metres` (0 keeps parallel eyes; needs -stereo)")
 	fs.BoolVar(&o.studio, "studio", false, "override scene lighting with a calibrated 3-point studio lookdev rig (warm key, cool fill, back rim) and neutral backdrop")
+	fs.StringVar(&o.studioPreset, "studio-preset", "", "studio lighting `preset`: 3-point, rembrandt, rim, product, outdoor, dramatic or flat (implies -studio)")
+	fs.Float64Var(&o.studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees` (needs -studio or -studio-preset)")
+	fs.StringVar(&o.hdriPath, "hdri", "", "override the scene sky and IBL with an equirectangular `.hdr` or `.exr` `file`")
+	fs.Float64Var(&o.hdriRotate, "hdri-rotate", 0, "rotate the -hdri sky and IBL around world Y in `degrees` (needs -hdri)")
+	fs.Float64Var(&o.hdriStrength, "hdri-strength", 1.0, "IBL intensity multiplier for -hdri (non-negative, default 1; needs -hdri)")
+	fs.Float64Var(&o.bloom, "bloom", 0, "fog-glow bloom `intensity` on bright highlights (non-negative; 0 disables)")
+	fs.Float64Var(&o.bloomThreshold, "bloom-threshold", render.DefaultBloomThreshold, "linear luminance `threshold` for -bloom (non-negative, default 0.8; needs -bloom)")
+	fs.Float64Var(&o.bloomRadius, "bloom-radius", render.DefaultBloomRadius, "Gaussian blur `radius` in pixels for -bloom (positive, default 12; needs -bloom)")
+	fs.Float64Var(&o.vignette, "vignette", 0, "smooth radial edge darkening `amount` in [0, 1] (0 disables)")
+	fs.StringVar(&o.liftStr, "lift", "", "Blender Color Balance shadow lift RGB `r,g,b` (default 1,1,1; >1 lifts shadows, <1 deepens)")
+	fs.StringVar(&o.gainStr, "gain", "", "Blender Color Balance highlight gain RGB `r,g,b` (default 1,1,1)")
+	fs.Float64Var(&o.saturation, "saturation", 1.0, "color saturation `multiplier` (non-negative, default 1; 0 grayscale, >1 more vivid)")
+	fs.Float64Var(&o.sharpen, "sharpen", 0, "unsharp-mask sharpen `strength` in [0, 1] (0 disables)")
+	fs.Float64Var(&o.chromaticAberration, "chromatic-aberration", 0, "radial red/blue chromatic aberration shift in `px` at frame corners (non-negative; 0 disables)")
+	fs.StringVar(&o.lutPath, "lut", "", "apply a 3D `.cube` LUT `file` with trilinear interpolation")
 	fs.StringVar(&o.orbitStr, "orbit", "", "free orbit camera `az,el[,dist]` in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view")
 	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit")
 	fs.StringVar(&o.lookAtStr, "look-at", "", "aim the camera at world point `x,y,z` in metres; -orbit circles it")
@@ -413,6 +458,102 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	if set["gamma"] && (math.IsNaN(o.gamma) || math.IsInf(o.gamma, 0) || o.gamma <= 0) {
 		return usagef("-gamma must be positive, got %v", o.gamma)
 	}
+	if strings.TrimSpace(o.look) != "" {
+		parsedLook, err := render.ParseLook(o.look)
+		if err != nil {
+			return usagef("-%v", err)
+		}
+		o.look = parsedLook
+	}
+	if strings.TrimSpace(o.studioPreset) != "" {
+		preset, err := scene.ParseStudioPreset(o.studioPreset)
+		if err != nil {
+			return usagef("-%v", err)
+		}
+		o.studioPreset = preset
+	}
+	if set["studio-rotate"] {
+		if !o.studioActive() {
+			return usagef("-studio-rotate needs -studio or -studio-preset")
+		}
+		if math.IsNaN(o.studioRotate) || math.IsInf(o.studioRotate, 0) {
+			return usagef("-studio-rotate must be a finite angle in degrees, got %v", o.studioRotate)
+		}
+	}
+	o.hdriPath = strings.TrimSpace(o.hdriPath)
+	o.hdriStrengthSet = set["hdri-strength"]
+	if o.hdriPath == "" {
+		if set["hdri-rotate"] {
+			return usagef("-hdri-rotate needs -hdri")
+		}
+		if set["hdri-strength"] {
+			return usagef("-hdri-strength needs -hdri")
+		}
+	} else {
+		if set["hdri-rotate"] && (math.IsNaN(o.hdriRotate) || math.IsInf(o.hdriRotate, 0)) {
+			return usagef("-hdri-rotate must be a finite angle in degrees, got %v", o.hdriRotate)
+		}
+		if o.hdriStrengthSet && (math.IsNaN(o.hdriStrength) || math.IsInf(o.hdriStrength, 0) || o.hdriStrength < 0) {
+			return usagef("-hdri-strength must be finite and non-negative, got %v", o.hdriStrength)
+		}
+	}
+	if set["bloom"] && (math.IsNaN(o.bloom) || math.IsInf(o.bloom, 0) || o.bloom < 0) {
+		return usagef("-bloom must be finite and non-negative, got %v", o.bloom)
+	}
+	o.bloomThresholdSet = set["bloom-threshold"]
+	if o.bloom <= 0 {
+		if o.bloomThresholdSet {
+			return usagef("-bloom-threshold needs -bloom")
+		}
+		if set["bloom-radius"] {
+			return usagef("-bloom-radius needs -bloom")
+		}
+	} else {
+		if o.bloomThresholdSet && (math.IsNaN(o.bloomThreshold) || math.IsInf(o.bloomThreshold, 0) || o.bloomThreshold < 0) {
+			return usagef("-bloom-threshold must be finite and non-negative, got %v", o.bloomThreshold)
+		}
+		if set["bloom-radius"] && (math.IsNaN(o.bloomRadius) || math.IsInf(o.bloomRadius, 0) || o.bloomRadius <= 0) {
+			return usagef("-bloom-radius must be positive, got %v", o.bloomRadius)
+		}
+	}
+	if set["vignette"] && (math.IsNaN(o.vignette) || math.IsInf(o.vignette, 0) || o.vignette < 0 || o.vignette > 1) {
+		return usagef("-vignette must be in [0, 1], got %v", o.vignette)
+	}
+	if strings.TrimSpace(o.liftStr) != "" {
+		v, err := parseRGBTripletFlag("-lift", o.liftStr)
+		if err != nil {
+			return err
+		}
+		o.lift, o.liftSet = v, true
+	}
+	if strings.TrimSpace(o.gainStr) != "" {
+		v, err := parseRGBTripletFlag("-gain", o.gainStr)
+		if err != nil {
+			return err
+		}
+		o.gain, o.gainSet = v, true
+	}
+	o.saturationSet = set["saturation"]
+	if o.saturationSet && (math.IsNaN(o.saturation) || math.IsInf(o.saturation, 0) || o.saturation < 0) {
+		return usagef("-saturation must be finite and non-negative, got %v", o.saturation)
+	}
+	if set["sharpen"] && (math.IsNaN(o.sharpen) || math.IsInf(o.sharpen, 0) || o.sharpen < 0 || o.sharpen > 1) {
+		return usagef("-sharpen must be in [0, 1], got %v", o.sharpen)
+	}
+	if set["chromatic-aberration"] && (math.IsNaN(o.chromaticAberration) || math.IsInf(o.chromaticAberration, 0) || o.chromaticAberration < 0) {
+		return usagef("-chromatic-aberration must be finite and non-negative, got %v", o.chromaticAberration)
+	}
+	o.lutPath = strings.TrimSpace(o.lutPath)
+	if o.lutPath != "" {
+		lut, err := render.LoadCubeLUT(o.lutPath)
+		if err != nil {
+			return usagef("-%v", err)
+		}
+		o.lut = lut
+	}
+	if o.compositorOptions().Active() && render.IsLinearFormat(o.format) {
+		return usagef("color management -look and compositor post-processing (-bloom, -vignette, -lift, -gain, -saturation, -sharpen, -chromatic-aberration, -lut) cannot be used with linear HDR -format %s", o.format)
+	}
 	if (o.grid || o.bounds || o.skeleton || o.gizmos || o.colliders) && o.panorama != "" {
 		return usagef("-grid, -bounds, -skeleton, -gizmos and -colliders cannot be used with -panorama")
 	}
@@ -531,12 +672,88 @@ func buildStampText(scenePath string, w, h, frame int, tSec float64, camName, sh
 	return strings.ToUpper(strings.Join(parts, " | "))
 }
 
-// applyPostOverlays applies all requested viewport overlays (grid, bounds, wireframe, skeleton, gizmos, colliders, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
+func parseRGBTripletFlag(flagName, s string) ([3]float64, error) {
+	parts := strings.Split(s, ",")
+	if len(parts) != 3 {
+		return [3]float64{}, usagef("%s expects r,g,b, got %q", flagName, s)
+	}
+	var out [3]float64
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			return [3]float64{}, usagef("%s expects three finite non-negative numbers r,g,b, got %q", flagName, s)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+func (o *outputFlags) studioActive() bool {
+	return o.studio || o.studioPreset != ""
+}
+
+func (o *outputFlags) lightingActive() bool {
+	return o.studioActive() || o.hdriPath != ""
+}
+
+// applyLightingOverrides applies -studio / -studio-preset / -studio-rotate and -hdri overrides to b, returning a single restore closure.
+func (o *outputFlags) applyLightingOverrides(b *scenemodel.Built) (func(), error) {
+	var restores []func()
+	if o.studioActive() {
+		restores = append(restores, scene.ApplyStudioLightingWith(b, scene.StudioOptions{
+			Preset:    o.studioPreset,
+			RotateDeg: o.studioRotate,
+		}))
+	}
+	if o.hdriPath != "" {
+		r, err := scene.ApplyHDRIOverride(b, scene.HDRIOptions{
+			Path:        o.hdriPath,
+			RotateDeg:   o.hdriRotate,
+			Strength:    float32(o.hdriStrength),
+			StrengthSet: o.hdriStrengthSet,
+		})
+		if err != nil {
+			for i := len(restores) - 1; i >= 0; i-- {
+				restores[i]()
+			}
+			return nil, err
+		}
+		restores = append(restores, r)
+	}
+	return func() {
+		for i := len(restores) - 1; i >= 0; i-- {
+			restores[i]()
+		}
+	}, nil
+}
+
+func (o *outputFlags) compositorOptions() render.CompositorOptions {
+	return render.CompositorOptions{
+		Look:                o.look,
+		Bloom:               o.bloom,
+		BloomThreshold:      o.bloomThreshold,
+		BloomThresholdSet:   o.bloomThresholdSet,
+		BloomRadius:         o.bloomRadius,
+		Vignette:            o.vignette,
+		Lift:                o.lift,
+		LiftSet:             o.liftSet,
+		Gain:                o.gain,
+		GainSet:             o.gainSet,
+		Saturation:          o.saturation,
+		SaturationSet:       o.saturationSet,
+		Sharpen:             o.sharpen,
+		ChromaticAberration: o.chromaticAberration,
+		LUT:                 o.lut,
+	}
+}
+
+// applyPostOverlays applies compositor post-processing and all requested viewport overlays (grid, bounds, wireframe, skeleton, gizmos, colliders, motion-path, guides, stamp) in deterministic order onto sf.img and sf.preview.
 func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFlags, tracks map[string][][3]float32, fps int, loop bool, currentFrame int, scenePath string, tSec float64) {
 	if sf == nil || sf.img == nil {
 		return
 	}
-	needCopy := o.bgColorSet || o.bgImg != nil || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guides || o.stamp
+	compOpts := o.compositorOptions()
+	needCopy := compOpts.Active() || o.bgColorSet || o.bgImg != nil || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guides || o.stamp
 	if !needCopy {
 		return
 	}
@@ -569,6 +786,11 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	} else if o.bgImg != nil {
 		drawBoth(func(dst image.Image) {
 			media.CompositeOverImage(dst, o.bgImg)
+		})
+	}
+	if compOpts.Active() {
+		drawBoth(func(dst image.Image) {
+			render.ApplyCompositor(dst, compOpts)
 		})
 	}
 	if o.grid || o.bounds {
