@@ -428,6 +428,31 @@ kiln sky [flags]
 | `-sun-size degrees` | `0.545` | angular diameter of the solar disc in degrees (default 0.545) |
 | `-tonemap curve` | `aces` | tone-mapping curve for .png output: none, reinhard, aces, neutral, agx or falsecolor |
 
+## kiln ibl
+
+Bake PBR IBL assets: L2 SH9 irradiance, diffuse irradiance map, GGX prefiltered specular mips and BRDF LUT.
+
+```sh
+kiln ibl [flags] [env.hdr|.exr]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brdf-lut file` |  | output 2D split-sum GGX BRDF integration LUT file (.png or .exr) |
+| `-exposure EV` |  | exposure compensation in EV stops for .png tone-mapping |
+| `-irradiance file` |  | output diffuse irradiance equirectangular map file (.hdr, .exr or .png) |
+| `-irradiance-size WxH` | `64x32` | diffuse irradiance map size WxH (default 64x32) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lut-size pixels` | `128` | width and height in pixels for -brdf-lut (16-1024) |
+| `-mips levels` | `5` | number of GGX prefilter roughness mip levels (1-10) |
+| `-prefilter-dir directory` |  | output directory for GGX prefiltered specular roughness mip chain (mip\_0..mip\_N) |
+| `-prefilter-format format` | `hdr` | image format for prefiltered mips in -prefilter-dir: hdr, exr or png |
+| `-prefilter-size WxH` | `128x64` | base (mip 0) resolution WxH for -prefilter-dir (default 128x64) |
+| `-samples samples` | `64` | Hammersley GGX importance samples per texel for prefilter and BRDF LUT (1-4096) |
+| `-sky-preset preset` |  | generate a Nishita physical sky preset (noon, golden-hour, sunset, overcast or twilight) instead of reading an environment file |
+| `-sky-size WxH` | `256x128` | equirectangular resolution WxH when generating a sky via -sky-preset (default 256x128) |
+| `-tonemap curve` | `aces` | tone-mapping curve for .png irradiance/prefilter outputs: none, reinhard, aces, neutral, agx or falsecolor |
+
 ## kiln material
 
 Render a standalone Blender-style shader ball preview of a \*.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting.
