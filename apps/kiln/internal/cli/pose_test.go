@@ -158,6 +158,9 @@ func TestPoseCLIUsageErrors(t *testing.T) {
 		{"apply mutually exclusive", []string{"pose", "apply", rigPath, "-pose", "x.yaml", "-as-clip", "a", "-bake-rest"}},
 		{"rename missing map and preset", []string{"pose", "rename", rigPath}},
 		{"save t and frame", []string{"pose", "save", rigPath, "-clip", "walk", "-t", "0.1", "-frame", "2"}},
+		{"bake invalid ratio", []string{"pose", rigPath, "-ratio", "1.5"}},
+		{"bake negative time", []string{"pose", rigPath, "-time", "-0.1"}},
+		{"bake bad output ext", []string{"pose", rigPath, "-o", filepath.Join(dir, "out.obj")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,5 +169,55 @@ func TestPoseCLIUsageErrors(t *testing.T) {
 				t.Errorf("args %v: exit code = %d, want %d", tc.args, code, ExitUsage)
 			}
 		})
+	}
+}
+
+func TestPoseCLIBake(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk")
+	rigPath := filepath.Join(dir, "rig.glb")
+
+	// 1. Direct shorthand: kiln pose <input.glb> -time 0.25 -ground -center-xz -o <out.glb> -json
+	outTime := filepath.Join(dir, "walk_t025.glb")
+	code, stdout, stderr := runCapture(t, "pose", rigPath, "-clip", "walk", "-time", "0.25", "-ground", "-center-xz", "-o", outTime, "-json")
+	if code != ExitOK {
+		t.Fatalf("pose bake -time failed (%d): %s", code, stderr)
+	}
+	var resTime poseResult
+	if err := json.Unmarshal([]byte(stdout), &resTime); err != nil {
+		t.Fatalf("unmarshal bake json: %v\n%s", err, stdout)
+	}
+	if !resTime.OK || resTime.Op != poseOpBake || resTime.Bake == nil {
+		t.Fatalf("unexpected bake json: %+v", resTime)
+	}
+	if resTime.Bake.Clip != "walk" || resTime.Bake.VerticesBaked == 0 || resTime.Bake.TrianglesBaked == 0 || resTime.Bake.SkinnedPrimitives == 0 {
+		t.Fatalf("unexpected bake report: %+v", resTime.Bake)
+	}
+	if resTime.Bake.Bounds.Min[1] < -1e-4 || resTime.Bake.Bounds.Min[1] > 1e-4 {
+		t.Errorf("expected grounded minY ~= 0, got %v", resTime.Bake.Bounds.Min[1])
+	}
+	raw, err := os.ReadFile(outTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load baked output: %v", err)
+	}
+	if len(doc.Skins) != 0 || len(doc.Animations) != 0 {
+		t.Errorf("expected static GLB with 0 skins and 0 animations, got %d skins, %d anims", len(doc.Skins), len(doc.Animations))
+	}
+
+	// 2. Explicit subcommand with -ratio 0.5 and text output.
+	outRatio := filepath.Join(dir, "walk_r05.glb")
+	code, stdout, stderr = runCapture(t, "pose", "bake", rigPath, "-ratio", "0.5", "-o", outRatio)
+	if code != ExitOK {
+		t.Fatalf("pose bake -ratio failed (%d): %s", code, stderr)
+	}
+	if !strings.Contains(stdout, outRatio) || !strings.Contains(stdout, "verts") {
+		t.Errorf("unexpected text output: %q", stdout)
+	}
+	if _, err := os.Stat(outRatio); err != nil {
+		t.Fatalf("ratio output not written: %v", err)
 	}
 }
