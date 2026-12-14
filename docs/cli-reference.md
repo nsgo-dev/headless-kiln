@@ -5862,28 +5862,24 @@ kiln glbbudget [flags] <input.glb>
 | `-profile profile` | `web` | target platform budget profile: mobile, web, desktop or hero |
 | `-strict` |  | return a non-zero exit code when any budget limit is exceeded |
 
-## kiln animadd
+## kiln weld
 
-Extract an additive animation delta clip or layer one onto a base clip.
+Weld coincident vertices by distance while preserving hard-edge normals and UV seams.
 
 ```sh
-kiln animadd [flags] <input.glb>
+kiln weld [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-add-clip name` |  | additive delta clip name to layer in apply mode |
-| `-base-clip name` |  | target clip in extract mode or base locomotion clip name in apply mode (defaults to animation 0) |
-| `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
+| `-dist meters` | `0.0001` | spatial merge threshold in meters (>0) |
+| `-ignore-uv` |  | weld vertices across UV seams regardless of -uv-tol |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask-prefix prefixes` |  | comma-separated bone/node name prefixes that receive the additive layer in apply mode |
-| `-mode mode` | `extract` | additive mode: extract or apply |
-| `-name name` |  | output clip name (defaults to \<base>\_additive or \<base>\_plus\_\<add>) |
-| `-o file` |  | output file (.glb), required |
-| `-ref-clip name` |  | reference pose clip name in extract mode (defaults to -base-clip at -ref-time) |
-| `-ref-time seconds` |  | reference pose sample time in seconds within -ref-clip (extract mode) |
-| `-replace` |  | replace an existing animation clip with the same output name if present |
-| `-weight weight` | `1` | additive layer weight in 0..2 (apply mode) |
+| `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
+| `-o file` |  | output GLB file (required) |
+| `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
+| `-recalc-tangents` | `true` | recompute glTF tangents after welding |
+| `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |
 
 ## kiln skill
 
