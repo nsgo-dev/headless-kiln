@@ -14644,6 +14644,26 @@ kiln meshgem [flags]
 | `-radius radius` | `0.15` | gemstone outer radius in meters (> 0) |
 | `-setting` |  | add a metallic bezel and claw-prong setting around the girdle |
 
+## kiln meshtrashcan
+
+Generate procedural urban trash can and dumpster prop GLBs (metal, dumpster, wheelie, park, office).
+
+```sh
+kiln meshtrashcan [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | optional body color override in #RRGGBB hex |
+| `-height height` |  | optional overall height override in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lid` | `true` | include lid on metal, dumpster, and wheelie styles |
+| `-lid-color color` |  | optional lid or accent color override in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-open-angle angle` |  | lid hinge opening angle in degrees (0..120) |
+| `-seed seed` |  | deterministic seed for subtle prop variation |
+| `-style style` | `metal` | container style: metal, dumpster, wheelie, park, or office |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
