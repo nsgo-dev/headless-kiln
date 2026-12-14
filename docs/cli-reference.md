@@ -4800,6 +4800,25 @@ kiln crystal [flags]
 | `-shards spires` | `7` | number of crystal spires or orbiting shards (1..64) |
 | `-type preset` | `cluster` | crystal or arcane prop preset: cluster, geode, runestone, magic-portal, floating-obelisk, mana-lantern, ley-pylon |
 
+## kiln siege
+
+Generate procedural medieval/fantasy siege engines and war machines.
+
+```sh
+kiln siege [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `oak` | material palette: oak, ironclad, royal, burnt |
+| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
+| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with dramatic battlefield lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-state state` | `armed` | mechanical combat state: armed, fired, resting |
+| `-type preset` | `catapult` | siege engine preset: catapult, trebuchet, battering-ram, siege-tower, ballista, mantlet-shield, cannon-battery |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
