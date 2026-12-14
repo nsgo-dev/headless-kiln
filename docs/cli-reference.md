@@ -14852,6 +14852,27 @@ kiln meshswing [flags]
 | `-swing-angle angle` |  | seat swing or seesaw tilt angle in degrees (-45..45) |
 | `-width width` | `3.4` | overall frame width along X in meters (> 0) |
 
+## kiln meshphonebooth
+
+Generate grounded streetscape phone booths (british, retro, japanese, police, cyberpunk) with glass and lighting.
+
+```sh
+kiln meshphonebooth [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | frame/body base color in #RRGGBB hex (empty uses style default) |
+| `-door-angle angle` |  | front door opening angle in degrees (0..110) |
+| `-glass-color color` |  | translucent glass color in #RRGGBB hex (empty uses style default) |
+| `-glow-color color` |  | emissive lamp/sign color in #RRGGBB hex (empty uses style default) |
+| `-height height` | `2.4` | overall booth height in meters |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate interior ceiling lamp, top header sign, and beacon |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
+| `-style style` | `british` | phone booth style: british, retro, japanese, police, or cyberpunk |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
