@@ -15548,6 +15548,27 @@ kiln meshsubmarine [flags]
 | `-style style` | `research` | submarine style: research, naval, nautilus, bathyscaphe, or scifi |
 | `-trim-color color` |  | trim and hardware color in #RRGGBB hex (empty uses style default) |
 
+## kiln meshchariot
+
+Generate procedural Roman war chariot, Victorian carriage, stagecoach, snow sled, and rickshaw GLBs.
+
+```sh
+kiln meshchariot [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | body wood/lacquer base color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | overall body length in meters (0 uses realistic default per style, otherwise 0.8..12.0) |
+| `-o file` |  | output GLB file (required) |
+| `-scythes` |  | add bronze hub scythe blades to roman chariot wheels |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle vehicle variation |
+| `-spokes count` | `10` | wheel spoke count (6..16) |
+| `-style style` | `roman` | vehicle style: roman, carriage, stagecoach, sled, or rickshaw |
+| `-trim-color color` |  | bronze/gilded/iron trim color in #RRGGBB hex (empty uses style default) |
+| `-wheel-color color` |  | spoked wheel/runner base color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
