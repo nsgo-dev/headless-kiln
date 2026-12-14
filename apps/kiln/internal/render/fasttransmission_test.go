@@ -139,21 +139,21 @@ func TestTransmissionDeflection(t *testing.T) {
 	idx := 64*size + 64
 	f.depth[idx] = bg
 	normal := math3d.Vec3{X: .5, Z: .8660254}
-	u, v, _, _ := f.refract(64, 64, z, normal, 1.5, -1)
+	u, v, _, _ := f.refract(64, 64, z, normal, 1.5, -1, nil)
 	// A 30 degree incidence angle in air bends to asin(1/3) in glass. At one metre this moves the sample 0.186 metres left.
 	if u < 57.95 || u > 58.1 || v != 64 {
 		t.Fatalf("unexpected refraction %g,%g", u, v)
 	}
 	// The ray crosses a 0.2 m slab at cos(theta_t)=sqrt(8/9), then resumes its original direction.
-	u, v, _, path := f.refract(64, 64, z, normal, 1.5, .2)
+	u, v, _, path := f.refract(64, 64, z, normal, 1.5, .2, nil)
 	if math.Abs(float64(path)-.2/math.Sqrt(8./9)) > 1e-5 || math.Abs(float64(u)-62.758) > 0.02 || v != 64 {
 		t.Fatalf("slab sample %g,%g over %g m", u, v, path)
 	}
-	if u, _, _, path := f.refract(64, 64, z, normal, 1.5, 0); u != 64 || path != 0 {
+	if u, _, _, path := f.refract(64, 64, z, normal, 1.5, 0, nil); u != 64 || path != 0 {
 		t.Fatal("zero thickness displaced the ray")
 	}
 	f.depth[idx] = 2
-	if u, v, _, _ := f.refract(64, 64, z, normal, 1.5, -1); u != 64 || v != 64 {
+	if u, v, _, _ := f.refract(64, 64, z, normal, 1.5, -1, nil); u != 64 || v != 64 {
 		t.Fatal("invented depth for sky")
 	}
 	f.background.SetRGBA(64, 64, color.RGBA{B: 255, A: 255})

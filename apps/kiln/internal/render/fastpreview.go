@@ -541,6 +541,15 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				verts = verts[:nv]
 			}
 
+			var exitPoints, exitNormals []math3d.Vec3
+			var view math3d.Mat4
+			if glass != nil && glass.volume.ThicknessFactor > 0 && !p.Material.CullFront && p.Material.AlphaMode != render3d.AlphaMask && triCount >= 4 {
+				view = cam.ViewMatrix()
+				exitPoints = make([]math3d.Vec3, nv)
+				if hasNorm {
+					exitNormals = make([]math3d.Vec3, nv)
+				}
+			}
 			transformVertRange := func(lo, hi int) {
 				for vi := lo; vi < hi; vi++ {
 					pos := m.Positions[vi]
@@ -551,6 +560,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					if skinned {
 						jm := blendSkinMatrix(p.Skin.Joints[vi], p.Skin.Weights[vi], jointMats)
 						wp := jm.TransformPoint(pos)
+						if exitPoints != nil {
+							exitPoints[vi] = view.TransformPoint(wp)
+						}
 						clip = vp.MulVec4(wp.Vec4(1))
 						if hasNorm {
 							localN := m.Normals[vi]
@@ -570,6 +582,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						}
 					} else {
 						clip = mvp.MulVec4(pos.Vec4(1))
+						if exitPoints != nil {
+							exitPoints[vi] = view.TransformPoint(wm.TransformPoint(pos))
+						}
 						if hasNorm {
 							wn = mulNormMat(nMat, m.Normals[vi])
 							if wn.LenSq() > 1e-12 {
@@ -636,6 +651,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					} else {
 						v.r, v.g, v.b, v.alpha = 1, 1, 1, 1
 					}
+					if exitNormals != nil {
+						exitNormals[vi] = view.TransformDir(wn)
+					}
 					verts[vi] = v
 				}
 			}
@@ -648,6 +666,12 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 			flipWinding := !skinned && flipRigid
 			cullBack := !p.Material.DoubleSided && (target == nil || d.Shadow != render3d.ShadowDoubleSided)
+			if exitPoints != nil {
+				glass.shell = newGlassShell(exitPoints, exitNormals, m.Indices)
+				if glass.shell != nil {
+					cullBack = true
+				}
+			}
 			wantPositiveArea := p.Material.CullFront != flipWinding
 
 			// Assemble triangles, frustum-cull, near-clip, and backface-cull.

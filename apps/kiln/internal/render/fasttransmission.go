@@ -12,6 +12,7 @@ import (
 )
 
 type previewGlass struct {
+	shell          *glassShell
 	volume         scenemodel.MaterialVolume
 	worldTranspose math3d.Mat4
 	thickness      *texsample.Sampler
@@ -114,8 +115,8 @@ func (p *fpPartInfo) worldThickness(t *fpTri, n math3d.Vec3, a, b, c float32) fl
 	return thickness * g.worldTranspose.TransformDir(n).Len()
 }
 
-// An explicit volume approximates a parallel slab. Its outgoing ray is parallel to the incident ray after the second interface.
-func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32) (float32, float32, float32, float32) {
+// Trace closed glass to its exit. Open surfaces and missed intersections use the authored parallel slab.
+func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32, shell *glassShell) (float32, float32, float32, float32) {
 	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
 	px, py := float32(x), float32(y)
 	ndc := math3d.Vec3{X: 2*(px+.5)/float32(w) - 1, Y: 1 - 2*(py+.5)/float32(h), Z: z}
@@ -130,7 +131,7 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		cos = -cos
 	}
 	cos = clamp01f32(cos)
-	if thickness == 0 || (thickness < 0 && ior == 1) {
+	if (shell == nil && thickness == 0) || (thickness < 0 && ior == 1) {
 		return px, py, cos, 0
 	}
 	eta := 1 / ior
@@ -142,14 +143,32 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 	dir := ray.Scale(eta).Add(n.Scale(eta*cos - cosT))
 	path := max(0, thickness) / cosT
 	_, bg := f.behind(x, y, z, -1)
-	if bg > 1 || bg <= z || dir.Z >= -1e-5 {
+	hasDepth := bg <= 1 && bg > z
+	ndc.Z = bg
+	depth := float32(0)
+	if hasDepth {
+		depth = f.inv.TransformPoint(ndc).Z
+	}
+	traced := false
+	if shell != nil {
+		exit, out, length, ok := shell.trace(pos, dir, ior)
+		if ok {
+			if out.LenSq() == 0 {
+				return px, py, 0, length
+			}
+			pos, dir, path = exit, out, length
+			traced = true
+		}
+	}
+	if !hasDepth || dir.Z >= -1e-5 {
 		return px, py, cos, path
 	}
-	ndc.Z = bg
-	depth := f.inv.TransformPoint(ndc).Z
 	travel := (depth - pos.Z) / dir.Z
-	if thickness >= 0 {
-		path = min(path, max(0, travel))
+	if travel < 0 {
+		return px, py, cos, path
+	}
+	if !traced && thickness >= 0 {
+		path = min(path, travel)
 		pos = pos.Add(dir.Scale(path))
 		dir = ray
 		travel = (depth - pos.Z) / dir.Z
@@ -157,11 +176,28 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 	if ior == 1 {
 		return px, py, cos, path
 	}
-	hit := f.proj.TransformPoint(pos.Add(dir.Scale(travel)))
-	if !(hit.X >= -1 && hit.X <= 1 && hit.Y >= -1 && hit.Y <= 1) {
-		return px, py, cos, path
+	// Correct the target plane at the displaced pixel. If two depth discontinuities alternate, keep the closer intersection.
+	previous := float32(-1)
+	for step := 0; ; step++ {
+		hit := f.proj.TransformPoint(pos.Add(dir.Scale(travel)))
+		if !(hit.X >= -1 && hit.X <= 1 && hit.Y >= -1 && hit.Y <= 1) {
+			return px, py, cos, path
+		}
+		u, v := (hit.X+1)*.5*float32(w)-.5, (1-hit.Y)*.5*float32(h)-.5
+		if !traced || step == 3 {
+			return u, v, cos, path
+		}
+		_, next := f.behind(min(w-1, int(u+.5)), min(h-1, int(v+.5)), z, -1)
+		if next <= z || next > 1 || abs32(next-bg) < 1e-6 || abs32(next-previous) < 1e-6 && next > bg {
+			return u, v, cos, path
+		}
+		hit.Z = next
+		t := (f.inv.TransformPoint(hit).Z - pos.Z) / dir.Z
+		if t < 0 {
+			return u, v, cos, path
+		}
+		previous, bg, travel = bg, next, t
 	}
-	return (hit.X+1)*.5*float32(w) - .5, (1-hit.Y)*.5*float32(h) - .5, cos, path
 }
 
 func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, glass *previewGlass, paint animeSurface, amount, thickness float32, part int32) color.RGBA {
@@ -169,12 +205,22 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 		return src
 	}
 	ior := max(1, glass.ior)
-	u, v, cos, path := f.refract(x, y, z, n, ior, thickness)
+	u, v, cos, path := f.refract(x, y, z, n, ior, thickness, glass.shell)
 	metal := clamp01f32(paint.metallic)
 	r := (ior - 1) / (ior + 1)
 	m := 1 - cos
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
-	bg := f.sample(u, v, z, x, y, clamp01f32(paint.roughness), part)
+	roughness := clamp01f32(paint.roughness)
+	bg := f.sample(u, v, z, x, y, roughness, part)
+	if glass.shell != nil && (u != float32(x) || v != float32(y)) {
+		// Cross-fade the last few percent of the screen to the undistorted sample before the projected ray leaves the frame.
+		w, h := float32(f.background.Rect.Dx()), float32(f.background.Rect.Dy())
+		edge := min(u+.5, w-u-.5, v+.5, h-v-.5)
+		if fade := clamp01f32(edge / (.06 * min(w, h))); fade < 1 {
+			fade = fade * fade * (3 - 2*fade)
+			bg = bg.Scale(fade).Add(f.sample(float32(x), float32(y), z, x, y, roughness, part).Scale(1 - fade))
+		}
+	}
 	// Beer-Lambert attenuation applies only to light that traverses the medium.
 	if volume := glass.volume; path > 0 && volume.AttenuationDistance > 0 && !math.IsInf(float64(volume.AttenuationDistance), 1) {
 		exponent := float64(path) / float64(volume.AttenuationDistance)

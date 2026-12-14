@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
-	// scene registers the sculpt mesher that remesh uses.
-	_ "github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
 )
 
 // isoThreadVolume is the volume of an ISO 68-1 basic external thread of length l, faceted into n columns per turn: l·pi·<r^2>, the profile's mean squared radius over a pitch, scaled by the n-gon's area ratio.

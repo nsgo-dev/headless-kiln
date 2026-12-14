@@ -205,7 +205,9 @@ func (b *TriBVH) Raycast(origin, dir Vec3, tMin, tMax float64) RayHit {
 		Y: safeInv(dir.Y),
 		Z: safeInv(dir.Z),
 	}
-	stack := []int{0}
+	// Keep the common median-split traversal on the stack. Append can still grow for deeper trees.
+	var scratch [16]int
+	stack := scratch[:1]
 	for len(stack) > 0 {
 		ni := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
