@@ -10894,6 +10894,24 @@ kiln meshlod [flags] <input.glb>
 | `-ratios ratios` | `1.0,0.5,0.25,0.12` | comma-separated non-increasing target triangle ratios in (0, 1\] |
 | `-recompute-normals` | `true` | recompute smooth weighted vertex normals on decimated LODs |
 
+## kiln meshmerge
+
+Combine multiple GLB assets into one static draw-call-batched GLB with material merging.
+
+```sh
+kiln meshmerge [flags] <in1.glb> <in2.glb> [in3.glb ...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-batch-by-material` | `true` | merge submeshes sharing identical materials into a single draw call |
+| `-dedup-verts` |  | weld duplicate vertices sharing position, normal and UV |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-recenter` |  | recenter combined bounds to X/Z = 0 and Y-min = 0 (ground flush) |
+| `-recompute-normals` |  | recompute smooth area-weighted vertex normals after merging |
+| `-spacing metres` |  | optional horizontal +X gap in metres between consecutive input bounding boxes (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
