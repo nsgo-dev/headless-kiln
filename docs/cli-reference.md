@@ -6419,6 +6419,30 @@ kiln animtrim [flags] <input.glb>
 | `-scale-eps threshold` | `0.0001` | scale and morph-weight deviation threshold for auto-trim |
 | `-start seconds` |  | explicit crop start time in seconds |
 
+## kiln texmagic
+
+Generate 2D-seamless iridescent interference, oil-slick, and arcane-energy textures modeled after Blender's Magic Texture node.
+
+```sh
+kiln texmagic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a #RRGGBB` | `#000000` | low-value #RRGGBB hex tint for duotone mode |
+| `-color-b #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for duotone mode |
+| `-depth depth` | `2` | trigonometric cascade depth (0..10) |
+| `-distortion distortion` | `1` | trigonometric cascade distortion (0..100) |
+| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-invert` |  | invert output values (1 - v) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `color` | output mode (color, fac, iridescent, duotone) |
+| `-o file` |  | output Magic texture PNG file (required) |
+| `-scale frequency` | `4` | integer periodic torus frequency (1..128) |
+| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
+| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+| `-z-slice offset` |  | phase offset along the Z slice |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
