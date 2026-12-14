@@ -13474,6 +13474,29 @@ kiln texcobblestone [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshfountain
+
+Generate procedural architectural fountain GLB props (tiered, plaza, wall, zen, modern).
+
+```sh
+kiln meshfountain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` | `#5e6a52` | bronze, trim or bamboo accent PBR base color as #RRGGBB |
+| `-height metres` | `2.2` | total fountain height in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `1.6` | outer basin radius in metres |
+| `-seed seed` | `1` | deterministic RNG seed for subtle architectural variations |
+| `-segments segments` | `20` | radial segments for lathed basins and bowls (6..128) |
+| `-stone-color #RRGGBB` | `#9b968c` | stone or concrete PBR base color as #RRGGBB |
+| `-style style` | `tiered` | fountain style: tiered, plaza, wall, zen, modern |
+| `-tiers 1..4` | `2` | number of stacked water bowls for tiered/modern styles (1..4) |
+| `-water` | `true` | include glossy translucent water pool and cascade stream submesh |
+| `-water-color #RRGGBB` | `#2b7ca8` | water PBR base color as #RRGGBB |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
