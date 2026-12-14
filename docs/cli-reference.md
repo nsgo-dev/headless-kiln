@@ -7927,6 +7927,26 @@ kiln boathouse [flags]
 | `-type preset` | `scull-rack` | boathouse prop preset: scull-rack, oar-wall, timber-pier, boat-hoist, rowboat-cradle, life-ring-post, regatta-bench, lake-boathouse |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln toyshop
+
+Generate procedural vintage wooden toyshop, rocking horse, train display table and dollhouse prop assets.
+
+```sh
+kiln toyshop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched vintage toyshop lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `nuremberg-oak` | material and lighting style: nuremberg-oak, pastel-nursery, crimson-holiday, nordic-birch |
+| `-type preset` | `rocking-horse` | toyshop prop preset: rocking-horse, train-display-table, dollhouse-cabinet, toy-soldier-shelf, toymaker-bench, block-tower-bin, carousel-musicbox, vintage-toyshop |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
