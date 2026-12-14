@@ -12411,6 +12411,29 @@ kiln meshuvcopy [flags] <input.glb>
 | `-only-missing` |  | in copy mode, only populate primitives missing the destination UV channel |
 | `-to index` | `1` | destination UV channel index in \[0, 3\] (TEXCOORD\_N) |
 
+## kiln texwarp
+
+Warp a texture with procedural UV distortion (wave, ripple, bulge/pinch, FBM turbulence, polar ring, or cartesian unwrap).
+
+```sh
+kiln texwarp [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-border border` | `wrap` | out-of-bounds border mode: wrap, clamp, or transparent |
+| `-center-x center` | `0.5` | normalized horizontal center in \[0..1\] |
+| `-center-y center` | `0.5` | normalized vertical center in \[0..1\] |
+| `-freq frequency` | `4` | wave, ripple, or turbulence frequency (>0) |
+| `-in file` |  | input image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `wave` | warp mode: wave, ripple, bulge, turbulence, polar, or cartesian |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-phase offset` |  | phase offset in radians |
+| `-radius radius` | `0.5` | normalized effect radius in (0..2\] for bulge, polar, and cartesian modes |
+| `-seed seed` | `1` | deterministic RNG seed for turbulence mode |
+| `-strength strength` | `0.05` | distortion strength in \[-2..2\] (negative pinches in bulge mode) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
