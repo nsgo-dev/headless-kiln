@@ -5011,6 +5011,29 @@ kiln farm [flags]
 | `-type preset` | `barn` | rural farm preset: barn, windmill, well, scarecrow, haystack, farm-cart, crop-plot, farmstead |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln vcol
+
+Bake Blender-style vertex colors and game-shader masks (height, ao, slope, wind, curvature, island) into glTF COLOR\_0 with single-channel packing.
+
+```sh
+kiln vcol [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bottom-color #rrggbb` |  | optional #rrggbb tint at min Y for -mode height |
+| `-channel channel` | `rgba` | target COLOR\_0 channel: rgba, r, g, b or a |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (>= 0) |
+| `-invert` |  | invert baked values (1 - v) after contrast |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `height` | baking mode: height, ao, slope, wind, curvature or island |
+| `-o .glb` |  | required output .glb path |
+| `-radius distance` |  | maximum AO ray distance in metres (0 = auto 20% of mesh diagonal) |
+| `-samples count` | `16` | hemisphere ray count per vertex for -mode ao |
+| `-slope-softness softness` | `0.5` | transition softness (> 0) for -mode slope |
+| `-slope-threshold threshold` | `0.5` | normal.Y threshold in \[-1, 1\] for -mode slope |
+| `-top-color #rrggbb` |  | optional #rrggbb tint at max Y for -mode height |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
