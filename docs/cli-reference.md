@@ -11883,6 +11883,27 @@ kiln texoutline2d [flags]
 | `-outline-only` |  | output only the stroke ring without the original sprite interior |
 | `-thickness pixels` | `2` | outline stroke width in pixels (>0) |
 
+## kiln texcrt
+
+Apply retro CRT barrel curvature, scanlines, RGB phosphor grille, chromatic aberration, and vignette to a screen texture.
+
+```sh
+kiln texcrt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brightness multiplier` | `1.15` | gain multiplier in (0, 4\] to compensate for scanline/phosphor attenuation |
+| `-chromatic offset` | `1.5` | radial horizontal R/B chromatic aberration offset in pixels \[0, 16\] |
+| `-curvature strength` | `0.15` | CRT barrel distortion strength in \[0, 1\] (0 for flat screen) |
+| `-in file` |  | input screen or monitor texture file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output opaque 8-bit RGBA PNG file (required) |
+| `-phosphor strength` | `0.2` | RGB vertical aperture-grille phosphor strength in \[0, 1\] |
+| `-scanline-pitch period` | `2` | pixels per scanline period (>= 1.0) |
+| `-scanlines depth` | `0.35` | horizontal scanline darkening depth in \[0, 1\] |
+| `-vignette strength` | `0.3` | CRT tube corner darkening strength in \[0, 1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
