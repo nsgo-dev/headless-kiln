@@ -4085,6 +4085,26 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral mode |
 | `-uv-offset du,dv` |  | per-copy UV shift du,dv added to TEXCOORD\_0 |
 
+## kiln texatlas
+
+Pack 2D sprites, icons and VFX frames into a MaxRects texture atlas with multi-engine metadata.
+
+```sh
+kiln texatlas [flags] <dir-or-png...>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-extrude pixels` | `1` | outer edge bleed extrusion in pixels around each sprite (>= 0) |
+| `-format format` | `json` | metadata format: json, phaser, godot or unity |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
+| `-name name` | `atlas` | base name for output files (\<name>.png and \<name>.json or \<name>.tres) |
+| `-out-dir directory` |  | output directory for the packed atlas PNG and metadata file (required) |
+| `-pad pixels` | `2` | transparent padding gutter in pixels between packed sprites (>= 0) |
+| `-pow2` | `true` | round atlas width and height up to minimal power of two |
+| `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
