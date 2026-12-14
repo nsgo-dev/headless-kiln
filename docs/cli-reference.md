@@ -5157,6 +5157,25 @@ kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-source file` |  | source proxy mesh file for nearest-surface or nearest-vertex normal transfer |
 | `-up-bias bias` | `0.35` | upward +Y bias for hemisphere foliage shading mode |
 
+## kiln merge
+
+Join two or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
+
+```sh
+kiln merge [flags] <a.glb> <b.glb> [more.glb...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-center` |  | center the final combined mesh X and Z around 0 |
+| `-dedup-materials` | `true` | deduplicate identical PBR materials (including embedded texture bytes) across inputs |
+| `-ground` |  | snap the final combined mesh minY to y=0 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `origin` | placement layout: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0) |
+| `-merge-by-material` | `true` | merge compatible primitives sharing the same material into one draw call |
+| `-o file` |  | output combined GLB file (required, must end with .glb) |
+| `-spacing metres` | `0.5` | gap in metres between bounding boxes for row and grid layouts (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
