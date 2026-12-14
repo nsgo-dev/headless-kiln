@@ -7100,6 +7100,24 @@ kiln texsdf [flags] <input-image>
 | `-threshold threshold` | `0.5` | mask binarization threshold in \[0..1\] |
 | `-tile` |  | enable periodic toroidal wrapping for seamless tileable masks |
 
+## kiln meshrot
+
+Rotate a GLB mesh by an axis-up preset and extrinsic XYZ Euler angles around a chosen pivot.
+
+```sh
+kiln meshrot [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pivot pivot` | `origin` | rotation pivot: origin, center or bottom-center |
+| `-preset preset` | `none` | axis-up or cardinal preset applied before Euler angles: none, z-up-to-y-up, y-up-to-z-up, flip-front, quarter-y or neg-quarter-y |
+| `-rx degrees` |  | extrinsic X-axis Euler rotation in degrees |
+| `-ry degrees` |  | extrinsic Y-axis Euler rotation in degrees |
+| `-rz degrees` |  | extrinsic Z-axis Euler rotation in degrees |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
