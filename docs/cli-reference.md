@@ -12687,6 +12687,30 @@ kiln texuvgrid [flags]
 | `-subdiv divisions` | `2` | sub-checker divisions per major tile (1..8) |
 | `-tiles divisions` | `8` | major grid divisions per axis (2..26; e.g. 8 gives A1..H8) |
 
+## kiln texperlin
+
+Synthesize mathematically seamless periodic Perlin FBM, ridged, billow, domain-warped, and 3-channel RGB noise textures.
+
+```sh
+kiln texperlin [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `256` | output texture height in pixels (16..4096) |
+| `-invert` |  | invert output values (1 - v) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lacunarity multiplier` | `2` | integer frequency multiplier per octave (2..4) |
+| `-mode mode` | `fbm` | noise synthesis mode (fbm, ridged, billow, warped, rgb) |
+| `-normalize` | `true` | stretch output range cleanly to \[0, 1\] |
+| `-octaves octaves` | `4` | fractal octaves count (1..8) |
+| `-out file` |  | output Perlin noise PNG file (required) |
+| `-persistence gain` | `0.5` | amplitude gain per octave (0..1\] |
+| `-scale period` | `4` | base integer tiling period (1..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-warp amplitude` | `0.35` | periodic domain warp amplitude (0..4) |
+| `-width width` | `256` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
