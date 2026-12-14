@@ -13015,6 +13015,25 @@ kiln meshdoor [flags]
 | `-style style` | `panel` | door style: panel, dungeon, double, scifi, or gate |
 | `-width width` | `1.2` | doorway width in meters (> 0) |
 
+## kiln texdamage
+
+Synthesize transparent-background impact decals (bullet hole, scorch, crack, slash, and splatter) with zero-border alpha falloff.
+
+```sh
+kiln texdamage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` |  | optional #RRGGBB primary tint override (e.g. #33cc44) |
+| `-intensity multiplier` | `1` | opacity and density multiplier in (0..2\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output transparent RGBA PNG file (required) |
+| `-radius radius` | `0.75` | normalized decal spread radius in (0.1..0.95\] |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size size` | `256` | square decal size in pixels (32..2048) |
+| `-style style` | `bullet` | damage decal style (bullet, scorch, crack, slash, splatter) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
