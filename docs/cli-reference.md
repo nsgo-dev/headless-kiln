@@ -15415,6 +15415,26 @@ kiln texdenim [flags]
 | `-weft-color #RRGGBB` |  | weft yarn #RRGGBB hex color (defaults per style) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshrobot
+
+Generate procedural sci-fi helper bots, bipedal combat mechs, 6-wheeled rovers, retro tin robots and steampunk automatons as GLB.
+
+```sh
+kiln meshrobot [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color #RRGGBB` |  | chassis/armor sRGB #RRGGBB color (empty uses style default) |
+| `-glow` | `true` | illuminate visor eyes, chest core and status LEDs with emissive PBR |
+| `-glow-color #RRGGBB` |  | emissive visor/eye sRGB #RRGGBB color (empty uses style default) |
+| `-height meters` |  | overall robot height in meters (0 uses style default: 1.2 helper/retro, 2.4 mech, 0.9 rover, 1.8 automaton) |
+| `-joint-color #RRGGBB` |  | joints/limbs sRGB #RRGGBB color (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for subtle pose and proportion variation |
+| `-style style` | `helper` | robot style: helper, mech, rover, retro, automaton |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
