@@ -1617,6 +1617,28 @@ kiln vfx [flags]
 | `-type type` |  | VFX primitive type: slash, shockwave, beam, vortex or aura (required) |
 | `-width metres` |  | blade or ring radial width in metres (slash default 0.35, shockwave default 0.3) |
 
+## kiln flipbook
+
+Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.
+
+```sh
+kiln flipbook [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell-size pixels` | `128` | square cell resolution in pixels (16-1024) |
+| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or \`#rgb\` (defaults to effect palette, e.g. #ff6622 for fire) |
+| `-effect effect` | `fire` | procedural VFX effect: fire, smoke, explosion, ripple, magic-ring, sparks, caustics |
+| `-fps N` | `24` | playback frame rate N recorded in metadata (1-240) |
+| `-grid CxR` | `4x4` | flipbook frame grid CxR (e.g. 4x4, 8x4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | seamlessly loop animation across frames (defaults to true for fire/smoke/ripple/magic-ring/caustics, false for explosion/sparks) |
+| `-normal-out .png` |  | optional output companion tangent-space normal-map flipbook .png |
+| `-normal-strength multiplier` | `2.5` | tangent slope multiplier for -normal-out (> 0) |
+| `-o .png` |  | output RGBA sprite sheet .png file (required) |
+| `-seed seed` |  | deterministic integer seed for procedural turbulence and particles |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
