@@ -4339,6 +4339,24 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-seed seed` | `1` | deterministic RNG seed for facet jitter and per-face color variation |
 | `-target-tris N` |  | target triangle budget N (>0 overrides -ratio) |
 
+## kiln voxelize
+
+Convert a 3D mesh into greedy-meshed voxel art with sampled colors, palette quantization and optional corner AO.
+
+```sh
+kiln voxelize [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-baked-ao` |  | bake 4-neighbor corner ambient occlusion into COLOR\_0 to darken concave voxel creases |
+| `-greedy` | `true` | merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output voxel art .glb \`file\` (default out/\<name>-voxel.glb) |
+| `-palette N` |  | quantize voxel colors into at most N palette entries via median-cut + k-means (0 preserves exact colors, max 256) |
+| `-res N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
+| `-solid` | `true` | flood-fill enclosed interior voxels so solid models have zero hollow backfaces |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
