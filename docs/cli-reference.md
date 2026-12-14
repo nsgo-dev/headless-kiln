@@ -7118,6 +7118,26 @@ kiln meshrot [flags] <input.glb>
 | `-ry degrees` |  | extrinsic Y-axis Euler rotation in degrees |
 | `-rz degrees` |  | extrinsic Z-axis Euler rotation in degrees |
 
+## kiln vineyard
+
+Generate procedural Mediterranean vineyard, grape trellis, wine-press courtyard and stone terrace prop assets.
+
+```sh
+kiln vineyard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched Mediterranean vineyard lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `tuscan-sun` | material and lighting style: tuscan-sun, bordeaux-stone, napa-cedar, autumn-harvest |
+| `-type preset` | `grape-trellis` | vineyard prop preset: grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table, tuscan-vineyard |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
