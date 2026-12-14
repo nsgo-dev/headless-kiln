@@ -3192,6 +3192,32 @@ kiln waterbody [flags]
 | `-width metres` | `4` | river or waterfall surface width in metres (> 0) |
 | `-with-bed` |  | include sunken riverbed/bank channel or shoreline basin mesh |
 
+## kiln clothbake
+
+Bake deterministic wind-cloth simulation into morph-target animation GLB or Vertex Animation Texture (VAT) bundle.
+
+```sh
+kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-damping damping` | `0.04` | per-frame velocity damping in \[0, 0.99\] |
+| `-format format` | `morph` | export format: morph, vat |
+| `-fps fps` | `24` | simulation and playback fps (1-120) |
+| `-frames frames` | `24` | captured animation frames (2-600) |
+| `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` |  | cross-fade tail frames smoothly into frame 0 for a seamless cycle |
+| `-o .glb` |  | output .glb file (required for -format morph unless -out-dir is set) |
+| `-out-dir directory` |  | output directory for -format vat bundle (vat\_pos.png, vat\_norm.png, clothbake.json and base .glb) |
+| `-pin mode` | `auto` | vertex pinning mode: auto, vcolor, top, bottom, left, right, corners (auto uses COLOR\_0.R==0 pins when present, else top) |
+| `-seed seed` |  | deterministic integer seed for wind turbulence |
+| `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
+| `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0) |
+| `-warmup frames` | `24` | pre-capture settle frames (0-600) |
+| `-wind vx,vy,vz` | `2,0,0` | wind velocity vector vx,vy,vz in m/s |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
