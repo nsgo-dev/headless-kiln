@@ -3891,6 +3891,24 @@ kiln caustic [flags]
 | `-style style` | `pool` | caustic and wave style: pool, ocean, magic, lava |
 | `-with-height` |  | also write grayscale wave height/foam flipbook water\_height.png |
 
+## kiln trap
+
+Generate procedural articulated game dungeon traps and interactive mechanisms.
+
+```sh
+kiln trap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armed state` | `0.5` | mechanism preview state in \[0, 1\] driving the movable glTF node transform |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the trap |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `dungeon` | material theme: dungeon, temple, scifi, or industrial |
+| `-type type` | `spike-trap` | trap type: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
