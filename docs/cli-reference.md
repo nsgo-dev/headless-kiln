@@ -10307,6 +10307,30 @@ kiln texfur [flags]
 | `-wave waviness` | `0.35` | natural strand curl and waviness (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
+## kiln texneon
+
+Synthesize procedural cyberpunk neon tube signboard, synthwave sunset/grid, glowing arrow, equalizer bar, and emblem emissive textures.
+
+```sh
+kiln texneon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glow radius` | `18` | outer neon bloom spread radius in pixels (2..64) |
+| `-height height` | `512` | output texture height in pixels (64..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `frame` | neon sign mode (frame, arrow, synthwave, bars, emblem) |
+| `-o file` |  | output neon texture PNG file (required) |
+| `-palette palette` | `cyber-pink` | dual-color neon palette (cyber-pink, outrun, toxic-lime, amber-noir, ice-blue) |
+| `-primary #RRGGBB` |  | optional primary neon #RRGGBB hex color override |
+| `-scanlines strength` |  | holographic scanline modulation strength (0..1) |
+| `-secondary #RRGGBB` |  | optional secondary neon #RRGGBB hex color override |
+| `-seed seed` | `1` | deterministic integer seed for tube flicker and segment accents |
+| `-transparent` |  | render on a transparent alpha background for overlay decals |
+| `-tube-width pixels` | `4` | neon glass tube core width in pixels (1..24) |
+| `-width width` | `512` | output texture width in pixels (64..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
