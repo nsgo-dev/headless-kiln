@@ -6561,6 +6561,26 @@ kiln trainstation [flags]
 | `-type preset` | `departure-board` | trainstation preset: departure-board, ticket-booth, station-clock, platform-bench, luggage-trolley, canopy-bay, signal-semaphore, station-concourse |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln meshcut
+
+Slice a mesh along an exact plane with optional destructible gap separation and planar-UV cross-section caps.
+
+```sh
+kiln meshcut [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | cutting plane axis: x, y or z (ignored when -normal is set) |
+| `-cap` | `true` | close cross-section boundary loops on the cut plane with planar-UV cap faces |
+| `-gap metres` |  | separation gap in metres between pos and neg halves when -keep=both (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep mode` | `both` | side(s) to keep: mode is pos, neg or both |
+| `-normal nx,ny,nz` |  | custom cutting plane normal as nx,ny,nz (overrides -axis) |
+| `-o file` |  | output GLB file (required) |
+| `-offset offset` | `0.5` | plane offset: normalized \[0..1\] along bounds when -relative is true, or world-space distance in metres when -relative=false |
+| `-relative` | `true` | interpret -offset as a normalized fraction \[0..1\] along mesh bounds |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
