@@ -15163,6 +15163,32 @@ kiln meshfurnace [flags]
 | `-seed seed` | `1` | deterministic RNG seed for organic stone, brick, and coal variation |
 | `-style style` | `stone` | furnace style: stone, kiln, blast, crucible, or dwarven |
 
+## kiln texdirt
+
+Synthesize seamless procedural forest loam, cracked clay, plowed farmland, dusty trail, and red clay PBR maps.
+
+```sh
+kiln texdirt [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` | `#6d4e35` | primary topsoil #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#3b281a` | secondary dark soil or crevice #RRGGBB hex color |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-o file` |  | output primary dirt PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | optional extra grayscale clod/plate/pebble mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-pebbles density` | `0.25` | embedded small pebble density (0..1) |
+| `-scale frequency` | `8` | primary soil, crack, or furrow frequency (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `loam` | dirt terrain style (loam, cracked, plowed, trail, redclay) |
+| `-wet wetness` |  | soil moisture and mud wetness (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
