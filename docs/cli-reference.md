@@ -9790,6 +9790,31 @@ kiln texsky [flags]
 | `-turbidity turbidity` | `2.5` | atmospheric Mie haze turbidity (1..10) |
 | `-width width` | `1024` | output skybox width in pixels (32..4096) |
 
+## kiln meshscrew
+
+Revolve a 2D profile or preset around an axis with optional helical screw pitch into a GLB mesh.
+
+```sh
+kiln meshscrew [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `360` | angular sweep per iteration in degrees (-360..360, non-zero) |
+| `-axis axis` | `y` | revolution axis: x, y, or z (case-insensitive) |
+| `-cap-ends` | `true` | close open top and bottom circular caps when -screw is 0 and \|-angle\| is 360 |
+| `-color color` | `#CBD5E1` | base PBR material hex color (#RRGGBB) |
+| `-iterations turns` | `1` | number of stacked helical turns (1..32; defaults to 4 for spring, 5 for bolt-thread) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic factor` | `0.1` | PBR metallic factor in \[0, 1\] |
+| `-o file` |  | output GLB file (required) |
+| `-preset preset` | `vase` | built-in lathe/helical profile preset (ignored when -profile is set): vase, goblet, bottle, column, spring, bolt-thread, nozzle, custom |
+| `-profile r:y` |  | custom comma-separated 2D r:y profile points in meters (e.g. "0.5:0,0.2:0.5,0.4:1.0") |
+| `-roughness factor` | `0.45` | PBR roughness factor in \[0, 1\] |
+| `-scale multiplier` | `1` | uniform output size multiplier (> 0) |
+| `-screw meters` |  | axial helical advance per full iteration in meters (defaults to 0.14 for spring, 0.08 for bolt-thread) |
+| `-steps N` | `32` | angular segments N per iteration (3..256) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
