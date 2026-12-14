@@ -15509,6 +15509,26 @@ kiln meshhelicopter [flags]
 | `-style style` | `utility` | helicopter style: utility, gunship, civilian, cargo, or vtol |
 | `-trim-color color` |  | rotors and landing gear PBR base color in #RRGGBB hex |
 
+## kiln meshforge
+
+Generate procedural RPG blacksmith crafting station GLBs (grindstone, quench, weaponrack, tanning, alchemy).
+
+```sh
+kiln meshforge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | style accent color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | forged hardware base color in #RRGGBB hex (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-scale scale` | `1` | overall size scale multiplier (0.5..2.0) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry and placement variation |
+| `-stocked` | `true` | populate station with props (blades, glowing flasks, resting tongs/ingots, tools) |
+| `-style style` | `grindstone` | station style: grindstone, quench, weaponrack, tanning, or alchemy |
+| `-wood-color color` |  | timber base color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
