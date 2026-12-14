@@ -8094,6 +8094,28 @@ kiln caravan [flags]
 | `-type preset` | `silk-pavilion` | caravan prop preset: silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan, caravan-camp |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animsmooth
+
+Smooth glTF/GLB animation curves with Gaussian, moving-average, or Laplacian filtering.
+
+```sh
+kiln animsmooth [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels paths` | `all` | comma-separated paths to smooth: translation, rotation, scale, weights, or all |
+| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-iterations passes` | `1` | number of smoothing passes (1-20) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-ends` | `true` | keep first and last keyframes unmodified |
+| `-loop` |  | wrap neighbor sampling circularly for cyclic animations |
+| `-method kernel` | `gaussian` | smoothing kernel: gaussian, box, or laplacian |
+| `-o file` |  | output file (.glb), required |
+| `-sigma value` | `1` | Gaussian standard deviation value > 0 (used with -method gaussian) |
+| `-strength factor` | `1` | blend factor in (0, 1\] between original and smoothed keyframes |
+| `-window size` | `5` | odd smoothing window size >= 3 (e.g. 3, 5, 7, 9) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
