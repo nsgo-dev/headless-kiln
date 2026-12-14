@@ -10160,6 +10160,23 @@ kiln texgem [flags]
 | `-sparkle intensity` | `0.4` | specular facet highlight glint intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshcrease
+
+Split smoothing groups along sharp crease edges and compute weighted auto-smooth vertex normals.
+
+```sh
+kiln meshcrease [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `30` | crease angle threshold in degrees (0..180; 0 flat, 180 fully smooth) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-preserve-uv-seams` | `true` | keep distinct vertices across UV seam boundaries when smoothing normals |
+| `-recompute-tangents` |  | refresh per-vertex glTF TANGENT vectors when TANGENT is present |
+| `-weight area-angle` | `area-angle` | normal weighting scheme inside each smoothing group (area-angle, \`area\`, or \`uniform\`) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
