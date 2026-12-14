@@ -5578,6 +5578,25 @@ kiln dojo [flags]
 | `-type preset` | `dojo-hall` | dojo preset: dojo-hall, arched-bridge, stone-lantern, bamboo-fence, zen-garden, katana-stand, cherry-tree, dojo-courtyard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln starship
+
+Generate procedural sci-fi starships, dropships, drones, landing pads and spaceport hangar bays.
+
+```sh
+kiln starship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-faction livery` | `vanguard` | faction hull and emissive livery: vanguard, crimson, industrial, stealth, white-ops |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-landed` | `true` | deploy landing gear/skids grounded at y=0 (false retracts gear for in-flight spawns) |
+| `-length metres` |  | optional overall length override in metres (0 uses preset default) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with orbital/hangar lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `starfighter` | starship preset: starfighter, dropship, freighter, recon-drone, escape-pod, landing-pad, fuel-tug, hangar-bay |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
