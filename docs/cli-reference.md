@@ -3376,6 +3376,36 @@ kiln skinbind [flags] <model.glb|.gltf|.obj|.stl>
 | `-skeleton preset` | `humanoid` | skeleton preset to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis) |
 | `-smooth-iters N` | `6` | Laplacian mesh-graph heat-diffusion passes N (>= 0) |
 
+## kiln shader
+
+Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs).
+
+```sh
+kiln shader [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
+| `-bands N` | `3` | toon-ramp cel band count N (2-8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
+| `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
+| `-o .png` |  | output .png file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut) |
+| `-out-dir directory` |  | output directory for pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or hatch (hatch\_0..3.png + tam.png) |
+| `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
+| `-power N` | `3` | Fresnel rim exponent N (> 0) |
+| `-preset preset` | `clay` | matcap preset: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
+| `-rim-color #rrggbb` | `#88ddff` | rim-lut highlight hex #rrggbb |
+| `-scale N` | `8` | integer tiling frequency N for hatch patterns (1-64) |
+| `-seed seed` | `1` | deterministic integer seed for hatch patterns |
+| `-shadow-color #rrggbb` | `#2d2444` | toon-ramp shadow hex #rrggbb |
+| `-size N` |  | optional texture size N or \`WxH\` (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut) |
+| `-softness 0..1` | `0.08` | band / rim transition softness 0..1 (0 = crisp step) |
+| `-specular-color #rrggbb` |  | optional toon-ramp specular highlight hex #rrggbb (defaults to #ffffff for 4+ bands) |
+| `-threshold 0..1` | `0.5` | stylized rim-light cutoff 0..1 (0 = smooth Fresnel) |
+| `-type mode` | `pack` | shader LUT mode: toon-ramp, matcap, hatch, rim-lut, pack |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
