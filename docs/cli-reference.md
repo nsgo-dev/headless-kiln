@@ -12841,6 +12841,26 @@ kiln meshpillar [flags]
 | `-taper ratio` | `0.88` | top-to-bottom shaft radius ratio (0.2..1.5\] |
 | `-trim-color color` | `#8e867c` | base, capital, and trim color in #RRGGBB hex |
 
+## kiln texnebula
+
+Synthesize procedural 2:1 equirectangular or seamless tileable space skyboxes with starfields and cosmic nebulae.
+
+```sh
+kiln texnebula [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-equirect` | `true` | evaluate 3D unit-sphere clouds for pinch-free 2:1 equirectangular skyboxes (false for periodic 2D tiling) |
+| `-height pixels` | `256` | output height in pixels (32..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-nebula-strength multiplier` | `1` | nebula cloud brightness multiplier (0..3; 0 disables nebula) |
+| `-out file` |  | output space skybox PNG file (required) |
+| `-preset preset` | `carina` | cosmic palette preset (carina, orion, void, inferno, emerald) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-star-density multiplier` | `1` | starfield density multiplier (0..5; 0 disables stars) |
+| `-width pixels` | `512` | output width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
