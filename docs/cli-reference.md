@@ -7824,6 +7824,26 @@ kiln jazzclub [flags]
 | `-type preset` | `grand-piano` | jazz club prop preset: grand-piano, upright-bass-stand, drum-kit-riser, vintage-mic-stand, velvet-booth, cocktail-table, speakeasy-bar, jazz-club-stage |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texposter
+
+Quantize, palette-map, pixelate, and ordered-dither a texture into a retro or pixel-art style.
+
+```sh
+kiln texposter [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cut threshold` |  | alpha cutout threshold (0 preserves alpha; >0 snaps alpha to 0/255) |
+| `-colors colors` |  | comma-separated #RRGGBB hex colors for -palette custom |
+| `-dither matrix` | `bayer4` | ordered dithering matrix: none, bayer2, bayer4, or bayer8 |
+| `-dither-strength strength` | `0.35` | ordered dithering strength (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels steps` | `6` | per-channel quantization steps for -palette levels (2..64) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-palette mode` | `levels` | palette mode: levels (uniform channel steps), gameboy, pico8, sweetie16, cga, sepia, or custom |
+| `-pixel-size size` | `1` | macro-pixel block size in pixels before palette mapping (>=1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
