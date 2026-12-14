@@ -4203,6 +4203,27 @@ kiln space [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-type type` | `station-ring` | space asset type: station-ring, hangar-bay, satellite, solar-array, asteroid, jump-gate, cryo-pod, command-bridge |
 
+## kiln animbake
+
+Compress and optimize skeletal and morph animations in a .glb via uniform resampling, Douglas-Peucker/SLERP keyframe decimation, and static-track pruning.
+
+```sh
+kiln animbake [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip names` |  | optional comma-separated clip names to compress (default all clips) |
+| `-drop-rest` |  | drop constant tracks whose value matches the node's rest pose within tolerance |
+| `-fps Hz` |  | optional target uniform sample rate in Hz (e.g. 30 or 24); 0 keeps original timestamps |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), which may be the input (default \<input stem>.baked.glb) |
+| `-pos-tol metres` | `0.001` | maximum translation error in metres for Douglas-Peucker keyframe decimation |
+| `-rot-tol degrees` | `0.25` | maximum rotation error in degrees for SLERP Douglas-Peucker keyframe decimation |
+| `-scale-tol tolerance` | `0.001` | maximum scale error tolerance for Douglas-Peucker keyframe decimation |
+| `-strip-static` | `true` | collapse constant tracks down to a single 1-frame keyframe |
+| `-weight-tol tolerance` | `0.002` | maximum morph weight error tolerance for Douglas-Peucker keyframe decimation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
