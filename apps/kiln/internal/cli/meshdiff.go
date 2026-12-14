@@ -1,0 +1,143 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var meshdiffCommand = &command{
+	name:    "meshdiff",
+	args:    "<ref.glb> <cand.glb>",
+	summary: "Compare two 3D meshes geometrically (symmetric Hausdorff distance, RMS surface error, normal deviation, bounding-box drift and optional error heatmap GLB)",
+	define:  defineMeshDiff,
+}
+
+type meshdiffResult struct {
+	result
+	Ref          string `json:"ref"`
+	Cand         string `json:"cand"`
+	HeatmapFile  string `json:"heatmapFile,omitempty"`
+	HeatmapBytes int    `json:"heatmapBytes,omitempty"`
+	author.MeshDiffReport
+}
+
+func defineMeshDiff(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		samples    int
+		maxError   float64
+		normalized bool
+		heatmapOut string
+		asJSON     bool
+	)
+	fs.IntVar(&samples, "samples", author.DefaultMeshDiffSamples, fmt.Sprintf("area-weighted surface samples `N` per direction (%d-%d)", author.MinMeshDiffSamples, author.MaxMeshDiffSamples))
+	fs.Float64Var(&maxError, "max-error", 0, "optional Hausdorff error `threshold` (world metres, or fraction of reference diagonal with -normalized); exits 1 when exceeded")
+	fs.BoolVar(&normalized, "normalized", false, "interpret -max-error as a fraction of the reference bounding-box diagonal instead of world metres")
+	fs.StringVar(&heatmapOut, "heatmap", "", "optional output `.glb` baking per-vertex distance error onto <cand.glb> as COLOR_0 (blue to red)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 2 {
+			return usagef("meshdiff takes two mesh files <ref.glb> <cand.glb>, got %d arguments", len(args))
+		}
+		if samples < author.MinMeshDiffSamples || samples > author.MaxMeshDiffSamples {
+			return usagef("-samples must be between %d and %d, got %d", author.MinMeshDiffSamples, author.MaxMeshDiffSamples, samples)
+		}
+		if math.IsNaN(maxError) || math.IsInf(maxError, 0) || maxError < 0 {
+			return usagef("-max-error must be >= 0, got %v", maxError)
+		}
+		if heatmapOut != "" && !strings.EqualFold(filepath.Ext(heatmapOut), ".glb") {
+			return usagef("-heatmap %q must end with .glb", heatmapOut)
+		}
+
+		refPath, candPath := args[0], args[1]
+		doc := meshdiffResult{
+			result: result{Version: jsonVersion, Command: "meshdiff"},
+			Ref:    refPath,
+			Cand:   candPath,
+		}
+
+		refScene, refDiags, err := loadMeshInput(refPath)
+		if err != nil && refScene == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, refDiags...)
+		if diag.HasErrors(refDiags) || refScene == nil || refScene.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		candScene, candDiags, err := loadMeshInput(candPath)
+		if err != nil && candScene == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, candDiags...)
+		if diag.HasErrors(candDiags) || candScene == nil || candScene.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.CompareMeshes(refScene.Built, candScene.Built, author.MeshDiffOptions{
+			Samples:             samples,
+			MaxError:            maxError,
+			NormalizedThreshold: normalized,
+			BakeHeatmap:         heatmapOut != "",
+		})
+		if err != nil {
+			return err
+		}
+		doc.MeshDiffReport = rep
+
+		if heatmapOut != "" {
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(candScene.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err := scene.ExportGLB(candScene.Built, modelAnims)
+			if err != nil {
+				return fmt.Errorf("export heatmap: %w", err)
+			}
+			if err := os.MkdirAll(filepath.Dir(heatmapOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(heatmapOut, outBytes); err != nil {
+				return err
+			}
+			doc.HeatmapFile = heatmapOut
+			doc.HeatmapBytes = len(outBytes)
+		}
+
+		if maxError > 0 && !rep.Passed {
+			if normalized {
+				doc.Error = fmt.Sprintf("normalized Hausdorff error %.6f (%.3f%%) exceeds -max-error %.6f", rep.HausdorffNormalized, rep.HausdorffNormalizedPct, maxError)
+			} else {
+				doc.Error = fmt.Sprintf("Hausdorff error %.6f m (%.3f%% of diag) exceeds -max-error %.6f m", rep.HausdorffMax, rep.HausdorffNormalizedPct, maxError)
+			}
+		}
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "hausdorff: %.6f m (%.3f%% of diag), rms: %.6f m, mean: %.6f m, p95: %.6f m, p99: %.6f m\n",
+				rep.HausdorffMax, rep.HausdorffNormalizedPct, rep.RMSError, rep.MeanError, rep.P95Error, rep.P99Error)
+			fmt.Fprintf(a.stdout, "normals: mean %.3f deg, p95 %.3f deg, max %.3f deg\n",
+				rep.MeanNormalDeg, rep.P95NormalDeg, rep.MaxNormalDeg)
+			fmt.Fprintf(a.stdout, "topology: tris %d -> %d (%+d, %.2fx), verts %d -> %d (%+d), area %+.2f%%, diag drift %.6f m (%.2f%%)\n",
+				rep.RefTriangles, rep.CandTriangles, rep.TriangleDelta, rep.TriangleRatio,
+				rep.RefVertices, rep.CandVertices, rep.VertexDelta,
+				rep.SurfaceAreaDeltaPct, rep.BoundsDiagonalDrift, rep.BoundsDiagonalDriftPct)
+			if doc.HeatmapFile != "" {
+				fmt.Fprintf(a.stdout, "heatmap: %s (%d bytes, scale %.6f m)\n", doc.HeatmapFile, doc.HeatmapBytes, rep.HeatmapScale)
+			}
+		}
+
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}

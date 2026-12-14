@@ -3283,6 +3283,22 @@ kiln retargetmap [flags] <model.glb>
 | `-target file` |  | target rigged file (.glb or .gltf) to compute a direct source-to-target retarget pair map and bone-length scale ratios |
 | `-to convention` |  | rename mapped skeleton joints to target engine convention: mixamo, unreal, unity, rigify or vrm |
 
+## kiln meshdiff
+
+Compare two 3D meshes geometrically (symmetric Hausdorff distance, RMS surface error, normal deviation, bounding-box drift and optional error heatmap GLB).
+
+```sh
+kiln meshdiff [flags] <ref.glb> <cand.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-heatmap .glb` |  | optional output .glb baking per-vertex distance error onto \<cand.glb> as COLOR\_0 (blue to red) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-error threshold` |  | optional Hausdorff error threshold (world metres, or fraction of reference diagonal with -normalized); exits 1 when exceeded |
+| `-normalized` |  | interpret -max-error as a fraction of the reference bounding-box diagonal instead of world metres |
+| `-samples N` | `4096` | area-weighted surface samples N per direction (1-1000000) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
