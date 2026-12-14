@@ -5055,6 +5055,27 @@ kiln lab [flags]
 | `-type preset` | `cryo-pod` | sci-fi lab asset preset: cryo-pod, server-rack, bio-tank, holo-table, med-bay, lab-bench, containment-door, research-bay |
 | `-width metres` |  | override asset width in metres (0 uses preset default) |
 
+## kiln loot
+
+Generate procedural RPG dungeon interactive loot props and clutter (chests, mimics, alchemy tables, bookshelves, weapon racks, braziers, cages, and treasure vaults).
+
+```sh
+kiln loot [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with moody torchlit dungeon framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-state state` | `open` | interactive prop state: closed, open, looted |
+| `-tier tier` | `rare` | rarity tier controlling metal trim and arcane glow: common, rare, epic, legendary |
+| `-type preset` | `treasure-chest` | dungeon loot preset: treasure-chest, mimic-chest, alchemy-table, bookshelf, weapon-rack, brazier, iron-cage, treasure-vault |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
