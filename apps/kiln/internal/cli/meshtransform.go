@@ -1,0 +1,145 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshtransformCommand = &command{
+	name:    "meshtransform",
+	args:    "<input.glb>",
+	summary: "Bake translation, Euler rotation, scale, axis conversion, and unit scaling into a GLB mesh",
+	define:  mtrnDefine,
+}
+
+type mtrnResult struct {
+	result
+	author.MeshTransformReport
+}
+
+func mtrnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		translateStr string
+		rotateStr    string
+		scaleStr     string
+		axisStr      string
+		unitsStr     string
+		ground       bool
+		outPath      string
+		asJSON       bool
+	)
+
+	fs.StringVar(&translateStr, "translate", "0,0,0", "translation `x,y,z` applied after scale and rotation")
+	fs.StringVar(&rotateStr, "rotate", "0,0,0", "XYZ Euler rotation `rx,ry,rz` in degrees")
+	fs.StringVar(&scaleStr, "scale", "1,1,1", "uniform `s` or per-axis `sx,sy,sz` scale (non-zero on all axes)")
+	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system `preset`: none, z-up-to-y-up, y-up-to-z-up or flip-z")
+	fs.StringVar(&unitsStr, "units", "none", "physical unit `preset`: none, cm-to-m, mm-to-m, m-to-cm or inch-to-m")
+	fs.BoolVar(&ground, "ground", false, "shift Y after transforming so the minimum Y bound sits at 0")
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("meshtransform takes one input GLB file, got %d arguments", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshtransform needs -o <output.glb>")
+		}
+
+		translate, err := mtrnParseVec3("-translate", translateStr)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		rotateDeg, err := mtrnParseVec3("-rotate", rotateStr)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		scale, err := mtrnParseScale(scaleStr)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		axis, err := author.ParseMeshTransformAxisConvert(axisStr)
+		if err != nil {
+			return usagef("-axis-convert: %v", err)
+		}
+		units, err := author.ParseMeshTransformUnits(unitsStr)
+		if err != nil {
+			return usagef("-units: %v", err)
+		}
+
+		opts := author.DefaultMeshTransformOptions()
+		opts.Translate = translate
+		opts.RotateDeg = rotateDeg
+		opts.Scale = scale
+		opts.AxisConvert = axis
+		opts.Units = units
+		opts.Ground = ground
+
+		rep, err := author.TransformMeshGLB(args[0], outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mtrnResult{
+			result:              result{Version: jsonVersion, Command: "meshtransform"},
+			MeshTransformReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d verts, %d tris, det=%.4g, windingFlipped=%t, axis=%s, units=%s, ground=%t)\n",
+				rep.Output, rep.Vertices, rep.Triangles, rep.Determinant, rep.WindingFlipped, axis, units, ground)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func mtrnParseVec3(flagName, raw string) ([3]float64, error) {
+	parts := strings.Split(strings.TrimSpace(raw), ",")
+	if len(parts) != 3 {
+		return [3]float64{}, fmt.Errorf("%s must be x,y,z, got %q", flagName, raw)
+	}
+	var out [3]float64
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [3]float64{}, fmt.Errorf("%s must contain finite numbers, got %q", flagName, raw)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+func mtrnParseScale(raw string) ([3]float64, error) {
+	trimmed := strings.TrimSpace(raw)
+	parts := strings.Split(trimmed, ",")
+	var out [3]float64
+	switch len(parts) {
+	case 1:
+		v, err := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [3]float64{}, fmt.Errorf("-scale must be a finite number or sx,sy,sz, got %q", raw)
+		}
+		out = [3]float64{v, v, v}
+	case 3:
+		for i, p := range parts {
+			v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+				return [3]float64{}, fmt.Errorf("-scale must contain finite numbers, got %q", raw)
+			}
+			out[i] = v
+		}
+	default:
+		return [3]float64{}, fmt.Errorf("-scale must be a single float or sx,sy,sz, got %q", raw)
+	}
+	for _, v := range out {
+		if math.Abs(v) < 1e-9 {
+			return [3]float64{}, fmt.Errorf("-scale must be non-zero on all axes, got %q", raw)
+		}
+	}
+	return out, nil
+}

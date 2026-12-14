@@ -11055,6 +11055,25 @@ kiln meshuvcheck [flags] <input.glb>
 | `-tex-size pixels` | `1024` | reference square texture resolution in pixels (>= 16) for texel density |
 | `-uv-channel index` |  | UV channel index to inspect: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1 lightmap) |
 
+## kiln meshtransform
+
+Bake translation, Euler rotation, scale, axis conversion, and unit scaling into a GLB mesh.
+
+```sh
+kiln meshtransform [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis-convert preset` | `none` | coordinate-system preset: none, z-up-to-y-up, y-up-to-z-up or flip-z |
+| `-ground` |  | shift Y after transforming so the minimum Y bound sits at 0 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-rotate rx,ry,rz` | `0,0,0` | XYZ Euler rotation rx,ry,rz in degrees |
+| `-scale s` | `1,1,1` | uniform s or per-axis \`sx,sy,sz\` scale (non-zero on all axes) |
+| `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
+| `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm or inch-to-m |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
