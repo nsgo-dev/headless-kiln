@@ -5798,6 +5798,36 @@ kiln skinprune [flags] <input.glb>
 | `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
 | `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
 
+## kiln orm
+
+Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
+
+```sh
+kiln orm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-a expr` |  | alpha channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-albedo file` |  | albedo RGB PNG file (albedo-alpha preset) |
+| `-alpha file` |  | alpha grayscale PNG file (albedo-alpha preset) |
+| `-ao file` |  | ambient occlusion grayscale PNG file |
+| `-b expr` |  | blue channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-detail file` |  | detail mask grayscale PNG file (unity-hdrp B channel) |
+| `-emit-roughness` |  | also write roughness.png (inverted smoothness) when unpacking unity-hdrp or unity-urp |
+| `-g expr` |  | green channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-height file` |  | height grayscale PNG file (fallback for unity-hdrp B channel when -detail is unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic file` |  | metallic grayscale PNG file |
+| `-o file` |  | output packed RGBA PNG file (pack mode) |
+| `-out-dir directory` |  | output directory for unpacked PNG maps (unpack mode) |
+| `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
+| `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
+| `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
+| `-size WxH` |  | target output WxH or square \`N\` in pixels (defaults to largest input map) |
+| `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
+| `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
