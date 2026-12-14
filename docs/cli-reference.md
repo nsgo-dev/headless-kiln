@@ -14055,6 +14055,28 @@ kiln texstainedglass [flags]
 | `-seed seed` | `1` | deterministic integer seed for pane colors and glass mottle |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshwindmill
+
+Generate a procedural multi-material windmill or wind turbine GLB (dutch, stone, farm, mediterranean, turbine).
+
+```sh
+kiln meshwindmill [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `15` | initial rotor rotation angle in degrees |
+| `-blade-length metres` | `4.2` | sail or blade radius from hub in metres (> 0, \< height) |
+| `-blades int` |  | number of sails or blades (0 = style default: 4 dutch/stone/mediterranean, 12 farm, 3 turbine) |
+| `-height metres` | `8` | tower height to rotor hub in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color #RRGGBB` |  | optional cap/timber/nacelle sRGB #RRGGBB colour override |
+| `-sail-color #RRGGBB` |  | optional sail cloth/blade sRGB #RRGGBB colour override |
+| `-seed seed` |  | deterministic variation seed (0 = canonical) |
+| `-style style` | `dutch` | windmill style: dutch, stone, farm, mediterranean, or turbine |
+| `-wall-color #RRGGBB` |  | optional tower wall/steel sRGB #RRGGBB colour override |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
