@@ -4530,6 +4530,28 @@ kiln daylight [flags]
 | `-scenes-dir directory` |  | output directory for multi-hour tod\_XXh.scene.yaml snapshots (requires -scene-in) |
 | `-steps N` | `24` | number of evenly spaced keyframes N across 0-24h (1-1440) |
 
+## kiln rootmotion
+
+Extract root motion, convert clips to in-place loops, or bake per-frame XZ velocity and yaw-rate curves from an animated .glb.
+
+```sh
+kiln rootmotion [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | animation clip name to process (default the first clip in the model) |
+| `-curve file` |  | optional output file (.json) for the per-frame velocity and yaw-rate curve manifest |
+| `-fps Hz` |  | optional uniform sample rate in Hz (0 keeps original keyframes, max 240) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-xz` | `true` | strip or extract horizontal XZ travel |
+| `-lock-y` |  | strip or extract vertical Y travel (default false preserves natural walk bounce) |
+| `-lock-yaw` |  | strip or extract Y-axis yaw heading rotation |
+| `-mode mode` | `inplace` | processing mode: inplace (strip travel), extract (transfer to Root bone), or curve (read-only analysis) |
+| `-o file` |  | output file (.glb) for inplace and extract modes (default \<stem>.inplace.glb or \<stem>.rootmotion.glb) |
+| `-root-bone name` |  | source hips or root bone name (default auto-detected via rig bone map) |
+| `-target-root name` | `Root` | ground-level root bone name created or reused in -mode extract |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
