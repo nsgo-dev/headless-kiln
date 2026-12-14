@@ -9902,6 +9902,26 @@ kiln texrune [flags]
 | `-transparent` | `true` | transparent alpha background for floor decals (false renders opaque background for additive blending) |
 | `-width width` | `512` | output decal width in pixels (64..4096) |
 
+## kiln texfoliage
+
+Synthesize procedural RGBA alpha-cutout foliage cards for branches, ferns, grass tufts, palms, and ivy.
+
+```sh
+kiln texfoliage [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-mask` |  | output opaque grayscale opacity cutout mask (R=G=B=alpha, A=255) |
+| `-density N` | `18` | number of leaves, blades, or leaflet pairs N (4..128) |
+| `-height height` | `512` | output foliage card height in pixels (64..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output foliage card PNG file (required) |
+| `-season palette` | `summer` | seasonal color palette (summer, spring, autumn, winter, alien) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type type` | `branch` | foliage card type (branch, fern, grass-tuft, palm, ivy) |
+| `-width width` | `512` | output foliage card width in pixels (64..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
