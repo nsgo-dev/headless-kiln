@@ -9409,6 +9409,29 @@ kiln meshsolidify [flags] <input.glb>
 | `-offset offset` | `-1` | shell placement offset in \[-1, 1\] (-1 inward, 0 centered, +1 outward) |
 | `-thickness metres` | `0.05` | shell wall thickness in metres (> 0) |
 
+## kiln texice
+
+Synthesize seamless tileable procedural glacial ice, window frost crystals, frozen lake cracks, and sastrugi snow crust PBR/height textures.
+
+```sh
+kiln texice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cracks density` | `0.55` | fracture and fissure density (0..1) |
+| `-depth-color #RRGGBB` |  | deep ice or water #RRGGBB hex color override (defaults to mode palette) |
+| `-frost intensity` | `0.4` | surface frost and snow dusting intensity (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/roughness map instead of albedo RGB |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `glacier` | ice synthesis mode (glacier, frost, frozen-lake, snow-crust) |
+| `-o file` |  | output ice texture PNG file (required) |
+| `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-surface-color #RRGGBB` |  | bright frost or fracture #RRGGBB hex color override (defaults to mode palette) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

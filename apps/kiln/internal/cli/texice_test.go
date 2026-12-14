@@ -1,0 +1,123 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTexIceCLIOperations(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "glacier.png")
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{
+		"texice",
+		"-width", "128",
+		"-height", "96",
+		"-mode", "frozen-lake",
+		"-scale", "6",
+		"-cracks", "0.70",
+		"-frost", "0.35",
+		"-depth-color", "#081C32",
+		"-surface-color", "#E6F4FA",
+		"-seed", "7",
+		"-o", outPath,
+		"-json",
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texice exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc ticeResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "texice" || doc.Mode != "frozen-lake" ||
+		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || doc.HeightMap {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	if doc.Output != outPath {
+		t.Fatalf("unexpected output path: %+v", doc)
+	}
+	if doc.MeanLuminance <= 0.05 || doc.MeanLuminance >= 0.99 {
+		t.Fatalf("expected valid meanLuminance, got %+v", doc)
+	}
+	if doc.SeamlessEdgeDiff > 0.14 {
+		t.Fatalf("expected low seamlessEdgeDiff, got %+v", doc)
+	}
+
+	got := readTestNRGBA(t, outPath)
+	if got.Bounds().Dx() != 128 || got.Bounds().Dy() != 96 {
+		t.Fatalf("unexpected output size: %v", got.Bounds())
+	}
+
+	// Text mode with grayscale heightmap output.
+	hmOut := filepath.Join(dir, "frost_height.png")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{
+		"texice",
+		"-width", "64",
+		"-height", "64",
+		"-mode", "frost",
+		"-scale", "4",
+		"-heightmap",
+		"-o", hmOut,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texice text mode exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "mode=frost") || !strings.Contains(stdout.String(), "heightmap=true") {
+		t.Fatalf("unexpected text stdout: %q", stdout.String())
+	}
+	gotHM := readTestNRGBA(t, hmOut)
+	if gotHM.Bounds().Dx() != 64 || gotHM.Bounds().Dy() != 64 {
+		t.Fatalf("unexpected heightmap size: %v", gotHM.Bounds())
+	}
+	for i := 0; i < len(gotHM.Pix); i += 4 {
+		if gotHM.Pix[i] != gotHM.Pix[i+1] || gotHM.Pix[i+1] != gotHM.Pix[i+2] {
+			t.Fatalf("expected grayscale heightmap pixel, got (%d,%d,%d)", gotHM.Pix[i], gotHM.Pix[i+1], gotHM.Pix[i+2])
+		}
+	}
+}
+
+func TestTexIceCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "out.png")
+
+	usageCases := [][]string{
+		{"texice"},
+		{"texice", "extra-arg", "-o", outPath},
+		{"texice", "-mode", "unknown", "-o", outPath},
+		{"texice", "-width", "8", "-o", outPath},
+		{"texice", "-width", "5000", "-o", outPath},
+		{"texice", "-height", "4", "-o", outPath},
+		{"texice", "-scale", "1", "-o", outPath},
+		{"texice", "-scale", "64", "-o", outPath},
+		{"texice", "-cracks", "-0.1", "-o", outPath},
+		{"texice", "-cracks", "1.5", "-o", outPath},
+		{"texice", "-frost", "-0.1", "-o", outPath},
+		{"texice", "-frost", "1.5", "-o", outPath},
+	}
+
+	for _, args := range usageCases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+
+	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texice", "-depth-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+		t.Fatalf("invalid depth color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
+	}
+	var failDoc result
+	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
+		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
+	}
+	if failDoc.OK || failDoc.Command != "texice" || failDoc.Error == "" {
+		t.Fatalf("unexpected failure json: %+v", failDoc)
+	}
+}
