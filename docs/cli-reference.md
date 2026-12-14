@@ -4858,6 +4858,28 @@ kiln rigcheck [flags] <input.glb|.gltf>
 | `-strict` |  | exit non-zero when rig status is fail (for CI gating) |
 | `-tolerance tolerance` | `0.001` | vertex weight sum normalization tolerance |
 
+## kiln temple
+
+Generate procedural ancient temples, step pyramids, colonnades, sanctum altars, torii gates, pagodas and pylon gates.
+
+```sh
+kiln temple [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override temple depth in metres (0 uses preset default) |
+| `-height metres` |  | override temple height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with golden-hour sunlit monumental lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `sandstone` | stone/timber/trim material style: sandstone, marble, jade-stone, crimson-wood, obsidian |
+| `-tiers count` | `4` | number of terraces on step-pyramid or stories on pagoda count (1..12) |
+| `-type preset` | `step-pyramid` | temple architecture preset: step-pyramid, colonnade, sanctum-altar, torii-gate, pagoda, pylon-gate, temple-courtyard |
+| `-weathered amount` | `0.3` | moss tint, age darkening and stone roughness variation amount (0..1) |
+| `-width metres` |  | override temple width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
