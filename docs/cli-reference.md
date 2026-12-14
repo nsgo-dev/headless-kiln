@@ -2920,6 +2920,27 @@ kiln hitbox [flags] <model.glb|.gltf|.obj|.stl>
 | `-padding metres` |  | uniform inflate/deflate margin in metres |
 | `-preset preset` | `humanoid` | combat volume preset: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule) |
 
+## kiln cable
+
+Generate procedural hanging catenary cables, powerlines, chains, ropes, pipes and bunting.
+
+```sh
+kiln cable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchors x,y,z` | `0,4,0;8,4,0` | semicolon-separated x,y,z anchor points for one or more spans |
+| `-count N` | `1` | parallel bundled strand count N (1-16) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `0.025` | wire, rope, pipe or chain cross-section radius in metres |
+| `-sag metres` | `0.8` | catenary mid-span droop in metres (0 for taut) |
+| `-seed seed` | `1` | deterministic RNG seed for bundle phase variations |
+| `-segments N` | `32` | catenary subdivision segments N per span (2-512) |
+| `-style style` | `cable` | cable style: cable, powerline, chain, rope, pipe, or bunting |
+| `-wind metres` |  | lateral wind sway displacement at mid-span in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
