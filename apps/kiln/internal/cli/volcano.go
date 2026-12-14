@@ -1,0 +1,166 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// volcanoCommand generates procedural volcanic, lava, and basalt biome props
+// as GLB assets with an optional companion .scene.yaml.
+var volcanoCommand = &command{
+	name:    "volcano",
+	summary: "Generate procedural volcanic, lava, basalt column and obsidian biome props",
+	define:  defineVolcano,
+}
+
+type volcanoResult struct {
+	result
+	Type        string     `json:"type"`
+	Palette     string     `json:"palette"`
+	Glow        float64    `json:"glow"`
+	Width       float64    `json:"width"`
+	Depth       float64    `json:"depth"`
+	Height      float64    `json:"height"`
+	Seed        int64      `json:"seed"`
+	File        string     `json:"file"`
+	SceneFile   string     `json:"sceneFile,omitempty"`
+	Bytes       int        `json:"bytes"`
+	Meshes      int        `json:"meshes"`
+	Materials   []string   `json:"materials"`
+	Vertices    int        `json:"vertices"`
+	Triangles   int        `json:"triangles"`
+	Bounds      *scene.Box `json:"bounds"`
+	HasUVs      bool       `json:"hasUVs"`
+	HasTangents bool       `json:"hasTangents"`
+}
+
+func defineVolcano(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		volcanoType string
+		palette     string
+		glow        float64
+		width       float64
+		depth       float64
+		height      float64
+		sceneOut    string
+		seed        int64
+		out         string
+		asJSON      bool
+	)
+
+	fs.StringVar(&volcanoType, "type", scene.DefaultVolcanoType,
+		fmt.Sprintf("volcanic biome prop `preset`: %s", strings.Join(scene.VolcanoTypes(), ", ")))
+	fs.StringVar(&palette, "palette", scene.DefaultVolcanoPalette,
+		fmt.Sprintf("volcanic emissive and rock `palette`: %s", strings.Join(scene.VolcanoPalettes(), ", ")))
+	fs.Float64Var(&glow, "glow", scene.DefaultVolcanoGlow,
+		"emissive glow `intensity` for molten lava and ember veins (0..4)")
+	fs.Float64Var(&width, "width", 0,
+		"override asset width in `metres` (0 uses preset default)")
+	fs.Float64Var(&depth, "depth", 0,
+		"override asset depth in `metres` (0 uses preset default)")
+	fs.Float64Var(&height, "height", 0,
+		"override asset height in `metres` (0 uses preset default)")
+	fs.StringVar(&sceneOut, "scene", "",
+		"optional ready-to-render `.scene.yaml` file with dramatic volcanic lighting")
+	fs.Int64Var(&seed, "seed", scene.DefaultVolcanoSeed,
+		"deterministic RNG `seed` for procedural variations")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("volcano takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("volcano needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		glowVal := glow
+		spec := scene.VolcanoSpec{
+			Type:    volcanoType,
+			Palette: palette,
+			Glow:    &glowVal,
+			Width:   width,
+			Depth:   depth,
+			Height:  height,
+			Seed:    seed,
+		}
+		builtScene, stats, err := scene.BuildVolcano(spec)
+		if err != nil {
+			return usagef("%v", err)
+		}
+
+		glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		if sceneOut != "" {
+			if err := os.MkdirAll(filepath.Dir(sceneOut), 0o755); err != nil {
+				return err
+			}
+			relGLB, err := filepath.Rel(filepath.Dir(sceneOut), out)
+			if err != nil {
+				relGLB = out
+			}
+			sceneBytes, err := scene.BuildVolcanoSceneYAML(filepath.ToSlash(relGLB), stats)
+			if err != nil {
+				return err
+			}
+			if err := media.WriteFile(sceneOut, sceneBytes); err != nil {
+				return err
+			}
+		}
+
+		bounds := stats.Bounds
+		doc := volcanoResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "volcano",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Type:        stats.Type,
+			Palette:     stats.Palette,
+			Glow:        stats.Glow,
+			Width:       stats.Width,
+			Depth:       stats.Depth,
+			Height:      stats.Height,
+			Seed:        stats.Seed,
+			File:        out,
+			SceneFile:   sceneOut,
+			Bytes:       len(glbBytes),
+			Meshes:      report.Meshes,
+			Materials:   stats.Materials,
+			Vertices:    stats.Vertices,
+			Triangles:   stats.Triangles,
+			Bounds:      &bounds,
+			HasUVs:      stats.HasUVs,
+			HasTangents: stats.HasTangents,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			extra := ""
+			if sceneOut != "" {
+				extra = fmt.Sprintf(", scene -> %s", sceneOut)
+			}
+			fmt.Fprintf(w, "generated %s %s volcano prop (glow %.2f, %.2fx%.2fx%.2fm, seed %d, %d tris) -> %s (%d bytes)%s\n",
+				stats.Palette, stats.Type, stats.Glow, stats.Width, stats.Depth, stats.Height, stats.Seed, stats.Triangles, out, len(glbBytes), extra)
+		})
+	}
+}

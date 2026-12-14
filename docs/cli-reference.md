@@ -5331,6 +5331,27 @@ kiln lightmapuv [flags] <input.glb>
 | `-overwrite` | `true` | overwrite existing TEXCOORD\_1 coordinates (set false to skip primitives that already have TEXCOORD\_1) |
 | `-resolution pixels` | `1024` | target lightmap atlas pixels per side (8-16384) |
 
+## kiln volcano
+
+Generate procedural volcanic, lava, basalt column and obsidian biome props.
+
+```sh
+kiln volcano [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
+| `-glow intensity` | `2` | emissive glow intensity for molten lava and ember veins (0..4) |
+| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `magma` | volcanic emissive and rock palette: magma, sulfur, blue-fire, ash |
+| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with dramatic volcanic lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `basalt-columns` | volcanic biome prop preset: basalt-columns, lava-pool, obsidian-spire, magma-fissure, caldera-vent, lava-bridge, volcano-diorama |
+| `-width metres` |  | override asset width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
