@@ -8988,6 +8988,27 @@ kiln texthreshold [flags] <input.png>
 | `-softness width` |  | smoothstep feather width in \[0, 0.5\] (0 for crisp binary) |
 | `-window width` | `15` | local neighborhood width (odd 3..127) for adaptive mode |
 
+## kiln texlevels
+
+Remap PBR texture histogram levels, gamma, auto-contrast and output range.
+
+```sh
+kiln texlevels [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto` |  | compute input black and white points from histogram percentiles |
+| `-auto-clip fraction` | `0.01` | tail percentile fraction clipped on each end with -auto (0..0.25) |
+| `-channel channel` | `rgb` | target channel (rgb, r, g, b, a or rgba) |
+| `-gamma curve` | `1` | midtone gamma curve (0.05..10; >1 brightens, \<1 darkens) |
+| `-in-black [0..1]` |  | input shadow clip point in \[0..1\] |
+| `-in-white [0..1]` | `1` | input highlight clip point in \[0..1\] |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-out-black [0..1]` |  | output black point in \[0..1\] |
+| `-out-white [0..1]` | `1` | output white point in \[0..1\] |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
