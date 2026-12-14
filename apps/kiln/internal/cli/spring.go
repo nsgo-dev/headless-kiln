@@ -1,0 +1,208 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var springCommand = &command{
+	name:    "spring",
+	args:    "<model.glb>",
+	summary: "Bake damped spring-bone secondary motion (hair, tails, capes, chains, ears, antennas) onto an animated .glb",
+	define:  defineSpring,
+}
+
+type springResult struct {
+	result
+	Input  string `json:"input"`
+	Output string `json:"output,omitempty"`
+	*anim.SpringBakeReport
+}
+
+func defineSpring(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		out       string
+		bonesCSV  string
+		preset    string
+		clipName  string
+		stiffness float64
+		damping   float64
+		gravity   float64
+		windStr   string
+		maxAngle  float64
+		fps       int
+		substeps  int
+		loop      bool
+		asJSON    bool
+	)
+	fs.StringVar(&out, "o", "", "output `file` (.glb) with baked spring-bone rotation keyframes (default <stem>.spring.glb)")
+	fs.StringVar(&bonesCSV, "bones", "", "comma-separated bone `patterns` (names, substrings, or globs like Tail,Hair_*; default auto-detects secondary-motion chains)")
+	fs.StringVar(&preset, "preset", "", "physics `preset`: "+strings.Join(anim.SpringPresetNames(), ", ")+" (explicit flags override preset values)")
+	fs.StringVar(&clipName, "clip", "", "animation clip `name` to bake (default the first clip in the model)")
+	fs.Float64Var(&stiffness, "stiffness", 0.35, "spring restoring stiffness in `0..1`")
+	fs.Float64Var(&damping, "damping", 0.25, "velocity damping drag in `0..1`")
+	fs.Float64Var(&gravity, "gravity", -9.81, "vertical gravity acceleration along world Y in `m/s^2`")
+	fs.StringVar(&windStr, "wind", "", "optional constant world-space wind acceleration `x,y,z` in m/s^2")
+	fs.Float64Var(&maxAngle, "max-angle", 45, "maximum angular swing deflection from rest direction in `degrees` (0-180)")
+	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("bake sample rate in frames per second `N` (1-%d)", anim.MaxFPS))
+	fs.IntVar(&substeps, "substeps", 4, "fixed physics substeps per frame `N` (1-64)")
+	fs.BoolVar(&loop, "loop", true, "run a 1-cycle warm-up pre-roll and close residual seam so cyclic animations loop cleanly")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("spring takes one animated .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("spring input %q must be a .glb file", in)
+		}
+		if out == "" {
+			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".spring.glb"
+		} else if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+
+		visited := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) {
+			visited[f.Name] = true
+		})
+
+		if strings.TrimSpace(preset) != "" {
+			norm := strings.ToLower(strings.TrimSpace(preset))
+			valid := false
+			for _, p := range anim.SpringPresetNames() {
+				if p == norm {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				return usagef("-preset must be one of %s, got %q", strings.Join(anim.SpringPresetNames(), ", "), preset)
+			}
+		}
+
+		if visited["stiffness"] && (math.IsNaN(stiffness) || math.IsInf(stiffness, 0) || stiffness < 0 || stiffness > 1) {
+			return usagef("-stiffness must be in [0, 1], got %g", stiffness)
+		}
+		if visited["damping"] && (math.IsNaN(damping) || math.IsInf(damping, 0) || damping < 0 || damping > 1) {
+			return usagef("-damping must be in [0, 1], got %g", damping)
+		}
+		if visited["gravity"] && (math.IsNaN(gravity) || math.IsInf(gravity, 0)) {
+			return usagef("-gravity must be finite, got %g", gravity)
+		}
+		if visited["max-angle"] && (math.IsNaN(maxAngle) || math.IsInf(maxAngle, 0) || maxAngle < 0 || maxAngle > 180) {
+			return usagef("-max-angle must be in [0, 180], got %g", maxAngle)
+		}
+		if fps < 1 || fps > anim.MaxFPS {
+			return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+		}
+		if substeps < 1 || substeps > 64 {
+			return usagef("-substeps must be between 1 and 64, got %d", substeps)
+		}
+
+		var wind [3]float64
+		if strings.TrimSpace(windStr) != "" {
+			v, err := parseSpringVec3(windStr)
+			if err != nil {
+				return usagef("-wind: %v", err)
+			}
+			wind = v
+		}
+
+		var bones []string
+		if strings.TrimSpace(bonesCSV) != "" {
+			for _, tok := range strings.Split(bonesCSV, ",") {
+				if t := strings.TrimSpace(tok); t != "" {
+					bones = append(bones, t)
+				}
+			}
+		}
+
+		opts := anim.SpringBakeOptions{
+			Clip:     clipName,
+			Bones:    bones,
+			Preset:   preset,
+			Wind:     wind,
+			FPS:      fps,
+			Substeps: substeps,
+			Loop:     loop,
+		}
+		if visited["stiffness"] {
+			opts.Stiffness = stiffness
+			opts.HasStiffness = true
+		}
+		if visited["damping"] {
+			opts.Damping = damping
+			opts.HasDamping = true
+		}
+		if visited["gravity"] {
+			opts.Gravity = gravity
+			opts.HasGravity = true
+		}
+		if visited["max-angle"] {
+			opts.MaxAngle = maxAngle
+			opts.HasMaxAngle = true
+		}
+
+		doc := springResult{
+			result: result{Version: jsonVersion, Command: "spring"},
+			Input:  in,
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		glb, err := os.ReadFile(in)
+		if err != nil {
+			return fail(err)
+		}
+
+		outGLB, rep, err := anim.BakeSpringBones(glb, opts)
+		if err != nil {
+			return fail(err)
+		}
+		if err := media.WriteFile(out, outGLB); err != nil {
+			return fail(err)
+		}
+
+		doc.Output = out
+		doc.SpringBakeReport = &rep
+
+		if !asJSON {
+			presetPart := ""
+			if rep.Preset != "" {
+				presetPart = " preset=" + rep.Preset
+			}
+			fmt.Fprintf(a.stdout, "spring: clip=%q%s chains=%d bones=%d frames=%d@%dfps maxDeflection=%.2fdeg looped=%t\n",
+				rep.Clip, presetPart, len(rep.Chains), rep.BonesBaked, rep.Frames, rep.FPS, rep.MaxDeflectionDeg, rep.Looped)
+			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func parseSpringVec3(s string) ([3]float64, error) {
+	var out [3]float64
+	parts := strings.Split(s, ",")
+	if len(parts) != 3 {
+		return out, fmt.Errorf("want x,y,z, got %q", s)
+	}
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return out, fmt.Errorf("invalid coordinate %q in %q", p, s)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
