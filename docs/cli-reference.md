@@ -8920,6 +8920,26 @@ kiln texmetal [flags]
 | `-wear amount` | `0.25` | patina, rust, grime, and micro-scratch amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshcenter
+
+Center a GLB mesh to the origin, anchor it vertically, and optionally fit it to a target meter size.
+
+```sh
+kiln meshcenter [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchor anchor` | `bottom` | vertical Y anchor: bottom (minY=0), center (midY=0), top (maxY=0) or keep |
+| `-fit-axis axis` | `max` | extent axis matched by -fit-size: max, x, y or z |
+| `-fit-size metres` |  | optional uniform target size in metres (0 disables scaling) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `bounds` | horizontal XZ centering mode: bounds (bounding-box midpoint), centroid (mean vertex) or keep |
+| `-o file` |  | output GLB file (required) |
+| `-offset-x metres` |  | post-centering world X offset in metres |
+| `-offset-y metres` |  | post-centering world Y offset in metres |
+| `-offset-z metres` |  | post-centering world Z offset in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
