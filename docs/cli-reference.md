@@ -8049,6 +8049,31 @@ kiln dentist [flags]
 | `-type preset` | `dental-chair` | dentist prop preset: dental-chair, instrument-delivery, overhead-lamp, sterilizer-cabinet, xray-arm, doctor-stool, rinse-sink-unit, dental-operatory |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texgrid
+
+Synthesize anti-aliased procedural sci-fi tech-grid, blueprint, polar radar, isometric, and HUD reticle textures.
+
+```sh
+kiln texgrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg #RRGGBB` |  | background #RRGGBB or \`#RRGGBBAA\` hex color (defaults to mode palette, or transparent with -transparent) |
+| `-cells count` | `8` | major cell or polar ring count (1..128) |
+| `-glow radius` |  | soft outer glow halo radius in pixels around major lines (0..16) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-width pixels` | `2` | major line thickness in pixels (0.25..64) |
+| `-major #RRGGBB` |  | major line #RRGGBB or \`#RRGGBBAA\` hex color (defaults to mode palette) |
+| `-minor #RRGGBB` |  | minor line #RRGGBB or \`#RRGGBBAA\` hex color (defaults to mode palette) |
+| `-minor-width pixels` | `1` | minor line thickness in pixels (0..32; 0 hides minor lines) |
+| `-mode mode` | `cartesian` | pattern mode (cartesian, blueprint, polar, isometric, reticle) |
+| `-o file` |  | output grid texture PNG file (required) |
+| `-subdivisions multiplier` | `4` | minor subdivisions per major cell or polar spoke multiplier (1..32) |
+| `-transparent` |  | render on a transparent alpha background for HUD and decal overlays |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
