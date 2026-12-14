@@ -528,6 +528,31 @@ kiln ibl [flags] [env.hdr|.exr]
 | `-sky-size WxH` | `256x128` | equirectangular resolution WxH when generating a sky via -sky-preset (default 256x128) |
 | `-tonemap curve` | `aces` | tone-mapping curve for .png irradiance/prefilter outputs: none, reinhard, aces, neutral, agx or falsecolor |
 
+## kiln probes
+
+Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb).
+
+```sh
+kiln probes [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bounces int` | `1` | indirect diffuse GI bounce count (0=sky+emissive, 1=direct lit albedo bounce, >=2=multi-bounce radiosity) |
+| `-debug-glb .glb` |  | export a visual debug .glb placing SH9-tinted spheres at every probe location |
+| `-floor-offset metres` |  | snap probes to this height in metres above walkable floors (0 disables floor snapping) |
+| `-grid nx,ny,nz` |  | explicit probe grid counts nx,ny,nz (overrides -spacing) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max x,y,z` |  | explicit maximum world-space volume corner x,y,z (defaults to scene bounds) |
+| `-min x,y,z` |  | explicit minimum world-space volume corner x,y,z (defaults to scene bounds) |
+| `-o file` |  | output engine-ready probe grid JSON file |
+| `-probe-radius metres` |  | debug sphere radius in metres for -debug-glb (0 auto-scales from spacing) |
+| `-prune-inside` | `true` | prune probes buried inside solid walls or beneath terrain |
+| `-samples int` | `64` | deterministic Fibonacci-sphere rays traced per probe |
+| `-sky-preset preset` |  | Nishita physical sky preset (noon, golden-hour, sunset, overcast or twilight) for sky rays and sun bounce |
+| `-spacing metres` | `2` | 3D probe grid spacing in metres |
+
 ## kiln material
 
 Render a standalone Blender-style shader ball preview of a \*.material.yaml file or procedural PBR preset under calibrated 3-point studio lighting.
