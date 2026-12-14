@@ -13940,6 +13940,28 @@ kiln meshaltar [flags]
 | `-style style` | `temple` | altar preset style: temple, runic, enchant, shrine, gothic |
 | `-width metres` | `1.8` | overall altar width in metres |
 
+## kiln meshbeacon
+
+Generate procedural sci-fi, radio, buoy, pylon, and signal-fire beacon GLBs.
+
+```sh
+kiln meshbeacon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-active` | `true` | illuminate the emissive beacon core, lantern, or signal fire |
+| `-beam` |  | add a translucent emissive vertical sky-marker light pillar above the beacon |
+| `-body-color color` |  | primary hull/structure color in #RRGGBB hex (empty uses style default) |
+| `-glow-color color` |  | emissive beacon/beam color in #RRGGBB hex (empty uses style default) |
+| `-height height` | `3.2` | overall beacon height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.75` | base footprint radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
+| `-style style` | `scifi` | beacon style: scifi, radio, buoy, pylon, or signal |
+| `-trim-color color` |  | secondary frame/trim color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
