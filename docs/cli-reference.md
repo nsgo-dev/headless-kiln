@@ -10352,6 +10352,26 @@ kiln texgold [flags]
 | `-tarnish amount` | `0.2` | antique oxidation and recess tarnish amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
+## kiln meshweld
+
+Merge duplicate and nearly-coincident GLB mesh vertices by distance while optionally preserving UV and normal seams.
+
+```sh
+kiln meshweld [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-distance float` | `0.001` | spatial merge threshold in meters (> 0) |
+| `-drop-degenerates` | `true` | drop triangles whose welded vertex indices collapse |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-angle float` | `30` | normal angle tolerance in degrees \[0, 180\] when -respect-normals is enabled |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` |  | recompute smooth vertex normals after welding |
+| `-respect-normals` |  | only weld vertices whose normals are within -normal-angle degrees |
+| `-respect-uvs` | `true` | only weld vertices whose TEXCOORD\_0 coordinates match within -uv-threshold |
+| `-uv-threshold float` | `0.0001` | 2D UV distance tolerance when -respect-uvs is enabled (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
