@@ -9861,6 +9861,24 @@ kiln texdecal [flags]
 | `-type type` | `scorch` | game decal type (scorch, bullet-hole, splatter, puddle, glass-crack) |
 | `-width width` | `512` | output decal width in pixels (32..4096) |
 
+## kiln meshvoxel
+
+Voxelize GLB meshes into cubic block hulls with exposed-face extraction.
+
+```sh
+kiln meshvoxel [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel factor` |  | micro-gap face inset factor in \[0.0, 0.2\] for stylized block seams |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-materials` | `true` | assign each voxel the material of the nearest intersecting source triangle |
+| `-o file` |  | output GLB file (required) |
+| `-resolution divisions` | `16` | voxel grid divisions along the longest bounding axis (2..96) |
+| `-solid` | `true` | fill enclosed interior volume via Z-column parity for a solid block hull |
+| `-voxel-size length` |  | explicit cubic voxel edge length in meters (> 0 overrides -resolution, max 128 cells per axis) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
