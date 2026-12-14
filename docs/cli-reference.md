@@ -5781,24 +5781,26 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln heightbake
+## kiln textransform
 
-Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
+Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
 
 ```sh
-kiln heightbake [flags] <heightmap-image>
+kiln textransform [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
-| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
-| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
-| `-directx` |  | invert green channel for DirectX -Y normal convention |
+| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
+| `-flip-h` |  | flip image horizontally |
+| `-flip-v` |  | flip image vertically |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
-| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
-| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
+| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
+| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
 
 ## kiln skill
 
