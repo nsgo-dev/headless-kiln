@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
 )
 
-type testGLBDoc struct {
+type destructTestGLBDoc struct {
 	Nodes []struct {
 		Name        string    `json:"name"`
 		Mesh        *int      `json:"mesh"`
@@ -44,7 +44,7 @@ type testGLBDoc struct {
 	} `json:"bufferViews"`
 }
 
-func parseTestGLB(t *testing.T, glb []byte) (testGLBDoc, []byte) {
+func parseTestGLB(t *testing.T, glb []byte) (destructTestGLBDoc, []byte) {
 	t.Helper()
 	if len(glb) < 20 {
 		t.Fatalf("GLB too short: %d bytes", len(glb))
@@ -56,7 +56,7 @@ func parseTestGLB(t *testing.T, glb []byte) (testGLBDoc, []byte) {
 	if binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
 		t.Fatalf("first GLB chunk is not JSON")
 	}
-	var doc testGLBDoc
+	var doc destructTestGLBDoc
 	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
 		t.Fatalf("unmarshal GLB JSON: %v", err)
 	}
@@ -71,7 +71,7 @@ func parseTestGLB(t *testing.T, glb []byte) (testGLBDoc, []byte) {
 	return doc, bin
 }
 
-func readTestVec2Accessor(t *testing.T, doc testGLBDoc, bin []byte, accIdx int) [][2]float32 {
+func readTestVec2Accessor(t *testing.T, doc destructTestGLBDoc, bin []byte, accIdx int) [][2]float32 {
 	t.Helper()
 	acc := doc.Accessors[accIdx]
 	if acc.Type != "VEC2" || acc.ComponentType != 5126 {
