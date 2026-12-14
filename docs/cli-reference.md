@@ -4594,6 +4594,27 @@ kiln island [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-type preset` | `tropical` | island preset: tropical, volcanic, nordic, atoll, rocky-crag |
 
+## kiln stall
+
+Generate procedural medieval/fantasy marketplace stalls, merchant carts, and bazaar props.
+
+```sh
+kiln stall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override stall or bazaar depth in metres (0 uses preset default) |
+| `-goods 0..1` | `0.7` | goods fullness 0..1 for crates, bottles, rugs, and props |
+| `-height metres` |  | override stall or bazaar height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `warm` | color palette: warm, royal, desert, rustic, emerald |
+| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with golden-hour market lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `produce-stall` | marketplace preset: produce-stall, weapon-stall, potion-stall, fabric-stall, merchant-cart, barrel-cluster, bazaar-tent, market-square |
+| `-width metres` |  | override stall or bazaar width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
