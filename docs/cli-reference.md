@@ -10738,6 +10738,24 @@ kiln texpad [flags]
 | `-preserve-alpha` |  | keep original gutter alpha while writing bled RGB (false sets padded pixels to A=255) |
 | `-wrap` |  | wrap padding toroidally across opposite image borders |
 
+## kiln meshinfo
+
+Inspect GLB geometry, topology, watertightness, UV bounds, surface area, volume, and game-asset budget gates.
+
+```sh
+kiln meshinfo [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-tris N` |  | fail if triangle count exceeds N (0 disables) |
+| `-max-verts N` |  | fail if vertex count exceeds N (0 disables) |
+| `-no-nonmanifold` |  | fail if mesh has any non-manifold edges |
+| `-require-unit-uv` |  | fail if any UV vertex lies outside \[0, 1\] x \[0, 1\] |
+| `-require-uvs` |  | fail if mesh has no UV coordinates |
+| `-require-watertight` |  | fail if mesh is not watertight |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
