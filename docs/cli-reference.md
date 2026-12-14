@@ -14182,6 +14182,27 @@ kiln meshaxe [flags]
 | `-seed seed` |  | deterministic variation seed |
 | `-style style` | `battleaxe` | axe style: battleaxe, greataxe, hatchet, halberd, or scifi |
 
+## kiln meshbow
+
+Generate a procedural recurve, longbow, compound, crossbow, or sci-fi energy bow GLB with draw pose and optional arrow.
+
+```sh
+kiln meshbow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arrow` |  | nock a feathered arrow or crossbow bolt onto the bowstring at the current -draw pose |
+| `-draw factor` |  | draw pull factor in \[0, 1\] (0 = braced, 1 = full V-draw) |
+| `-grip-color #RRGGBB` |  | override sRGB #RRGGBB grip/stock material colour |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | bow tip-to-tip height in metres, or stock length for crossbow (0 uses style default: 1.45m, 0.85m for crossbow) |
+| `-limb-color #RRGGBB` |  | override sRGB #RRGGBB limb material colour |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` |  | deterministic variation seed |
+| `-string-color #RRGGBB` |  | override sRGB #RRGGBB bowstring/plasma material colour |
+| `-style style` | `recurve` | bow style: recurve, longbow, compound, crossbow, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
