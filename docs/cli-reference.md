@@ -12325,6 +12325,31 @@ kiln animdrop [flags] <input.glb>
 | `-keep patterns` |  | comma-separated clip patterns (names, 0-based indices, or globs) to keep; excludes -drop and -all |
 | `-o file` |  | output file (.glb), required |
 
+## kiln meshgrid
+
+Generate a subdivided terrain or floor grid GLB with optional heightmap displacement and perimeter skirt.
+
+```sh
+kiln meshgrid [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-y metres` |  | base elevation offset in metres |
+| `-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour |
+| `-depth depth` | `10` | grid world Z depth centered at 0 (> 0) |
+| `-height-scale metres` | `2` | maximum vertical displacement metres when -heightmap is set (>= 0) |
+| `-heightmap file` |  | optional PNG/JPEG heightmap file for vertical displacement |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` | `terrain` | glTF material name |
+| `-o file` |  | output GLB file (required) |
+| `-segs-x int` | `32` | quad subdivisions along X in \[1, 512\] |
+| `-segs-z int` | `32` | quad subdivisions along Z in \[1, 512\] |
+| `-skirt depth` |  | downward perimeter skirt depth below base-y (>= 0) |
+| `-uv-tile-u float` | `1` | UV repeat count along U (> 0) |
+| `-uv-tile-v float` | `1` | UV repeat count along V (> 0) |
+| `-width width` | `10` | grid world X width centered at 0 (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
