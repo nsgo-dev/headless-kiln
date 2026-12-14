@@ -14939,6 +14939,29 @@ kiln texgravel [flags]
 | `-wet wetness` |  | surface wetness darkening albedo and lowering roughness (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshdesk
+
+Generate procedural executive, scholar, school, computer, and sci-fi console desk GLBs.
+
+```sh
+kiln meshdesk [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | leather blotter, tray, or emissive screen color in #RRGGBB hex (empty uses style default) |
+| `-body-color color` |  | desk body wood/alloy color in #RRGGBB hex (empty uses style default) |
+| `-depth depth` | `0.78` | overall desk depth in meters (0.4..2.0) |
+| `-drawers` | `true` | include side drawer pedestals or under-desk drawers with metallic pulls |
+| `-height height` | `0.76` | overall desktop height in meters (0.45..1.3) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-monitors` |  | include glowing display screens (defaults to true for computer and console unless set) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-style style` | `executive` | desk style: executive, scholar, school, computer, or console |
+| `-trim-color color` |  | frame/leg/pull metallic color in #RRGGBB hex (empty uses style default) |
+| `-width width` | `1.5` | overall desk width in meters (0.6..4.0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
