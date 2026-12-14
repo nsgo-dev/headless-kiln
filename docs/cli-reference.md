@@ -6119,6 +6119,30 @@ kiln worksite [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln normdetail
+
+Tile and blend a tangent-space micro-detail normal map onto a base normal map.
+
+```sh
+kiln normdetail [flags] <base.png> <detail.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-directx-base` |  | flip base normal green channel for DirectX (-Y) |
+| `-directx-detail` |  | flip detail normal green channel for DirectX (-Y) |
+| `-directx-out` |  | flip output normal green channel for DirectX (-Y) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask file` |  | optional grayscale mask image file modulating detail strength |
+| `-mode mode` | `rnm` | normal blend mode (rnm, whiteout, udn or linear) |
+| `-o file` |  | output combined tangent-space normal map PNG file (required) |
+| `-offset-x offset` |  | horizontal detail UV offset |
+| `-offset-y offset` |  | vertical detail UV offset |
+| `-scale scale` | `4` | uniform detail UV tiling scale (> 0) |
+| `-scale-x scale` |  | horizontal detail UV tiling scale (> 0; defaults to -scale) |
+| `-scale-y scale` |  | vertical detail UV tiling scale (> 0; defaults to -scale) |
+| `-strength strength` | `1` | detail normal perturbation strength (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
