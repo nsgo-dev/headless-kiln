@@ -29,7 +29,7 @@ import (
 var meshCommand = &command{
 	name:    "mesh",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Run geometry modifiers (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
+	summary: "Run geometry modifiers (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf or .step, which warn about what they drop",
 	define:  defineMesh,
 }
 
@@ -162,6 +162,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 		twistStr           string
 		bendStr            string
 		weldDist           float64
+		latticePath        string
+		castStr            string
+		waveStr            string
+		waveAxisStr        string
+		shearStr           string
+		stretchStr         string
 		displaceStr        string
 		shrinkwrapTarget   string
 		shrinkwrapOffset   float64
@@ -223,6 +229,12 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&twistStr, "twist", "", "twist geometry smoothly around `axis:degrees` (e.g. y:90)")
 	fs.StringVar(&bendStr, "bend", "", "bend geometry into an arc along `axis:degrees` (e.g. y:45)")
 	fs.Float64Var(&weldDist, "weld", 0, "merge vertices within `distance` (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles")
+	fs.StringVar(&latticePath, "lattice", "", "apply a 3D FFD lattice grid from YAML `file` (dims, interp: linear|bernstein, points or sparse offsets) mapped onto the mesh's world bounds")
+	fs.StringVar(&castStr, "cast", "", "morph vertices toward a sphere, cylinder or cuboid `shape:factor[:radius]` (factor in [-1, 2]; radius defaults to mesh bounds)")
+	fs.StringVar(&waveStr, "wave", "", "apply sine-wave displacement along +Y `height:width[:speed[:offset]]` (height and width in metres, width > 0; default speed 1, offset 0)")
+	fs.StringVar(&waveAxisStr, "wave-axis", "radial", "with -wave, wave travel `axis`: radial, x, y or z")
+	fs.StringVar(&shearStr, "shear", "", "linearly shear vertices along `axis:dir:amount` proportional to normalized position along axis (e.g. y:x:0.3)")
+	fs.StringVar(&stretchStr, "stretch", "", "apply volume-preserving squash-and-stretch along `axis:factor` (factor > -1; e.g. y:0.4 elongates Y and narrows X/Z)")
 	fs.StringVar(&displaceStr, "displace", "", "displace vertices along smoothed normals using deterministic procedural noise `type:strength[:scale]` (type is fbm, voronoi or wave; strength in metres; default scale 1)")
 	fs.StringVar(&shrinkwrapTarget, "shrinkwrap", "", "project vertices onto the nearest surface point of target mesh `file` (.glb, .gltf, .obj or .stl)")
 	fs.Float64Var(&shrinkwrapOffset, "shrinkwrap-offset", 0, "with -shrinkwrap, offset projected vertices along the target surface normal by `distance` (metres)")
@@ -360,7 +372,7 @@ func defineMesh(a *app, fs *flag.FlagSet) func(args []string) error {
 			orgOpts.BendAxis, orgOpts.BendDeg = ax, float32(val)
 		}
 
-		modOpts, merr := parseMeshModifierFlags(fs, weldDist, displaceStr, shrinkwrapTarget, shrinkwrapOffset, solidifyThickness, solidifyOffset, arrayCount, arrayOffsetStr, arrayRadialStr, edgeSplitDeg, weightedNormal, weightedNormalMode)
+		modOpts, merr := parseMeshModifierFlags(fs, weldDist, latticePath, castStr, waveStr, waveAxisStr, shearStr, stretchStr, displaceStr, shrinkwrapTarget, shrinkwrapOffset, solidifyThickness, solidifyOffset, arrayCount, arrayOffsetStr, arrayRadialStr, edgeSplitDeg, weightedNormal, weightedNormalMode)
 		if merr != nil {
 			return merr
 		}
@@ -1056,6 +1068,12 @@ func parseAxisValue(flagName, s string) (string, float64, error) {
 func parseMeshModifierFlags(
 	fs *flag.FlagSet,
 	weldDist float64,
+	latticePath string,
+	castStr string,
+	waveStr string,
+	waveAxisStr string,
+	shearStr string,
+	stretchStr string,
 	displaceStr string,
 	shrinkwrapTarget string,
 	shrinkwrapOffset float64,
@@ -1077,6 +1095,61 @@ func parseMeshModifierFlags(
 			return opts, usagef("-weld distance must be positive and finite, got %v", weldDist)
 		}
 		opts.WeldDistance = weldDist
+	}
+
+	if latticePath = strings.TrimSpace(latticePath); latticePath != "" {
+		opts.LatticePath = latticePath
+	}
+
+	if strings.TrimSpace(castStr) != "" {
+		shape, factor, radius, err := parseCastFlag(castStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.CastShape = shape
+		opts.CastFactor = factor
+		opts.CastRadius = radius
+	}
+
+	waveAxis := scene.WaveAxis(strings.ToLower(strings.TrimSpace(waveAxisStr)))
+	switch waveAxis {
+	case scene.WaveAxisRadial, scene.WaveAxisX, scene.WaveAxisY, scene.WaveAxisZ:
+	default:
+		return opts, usagef("-wave-axis must be radial, x, y or z, got %q", waveAxisStr)
+	}
+	if set["wave-axis"] && strings.TrimSpace(waveStr) == "" {
+		return opts, usagef("-wave-axis needs -wave")
+	}
+	if strings.TrimSpace(waveStr) != "" {
+		height, width, speed, speedSet, offset, err := parseWaveFlag(waveStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.WaveHeight = height
+		opts.WaveWidth = width
+		opts.WaveSpeed = speed
+		opts.WaveSpeedSet = speedSet
+		opts.WaveOffset = offset
+		opts.WaveAxis = waveAxis
+	}
+
+	if strings.TrimSpace(shearStr) != "" {
+		ax, dir, amount, err := parseShearFlag(shearStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.ShearAxis = ax
+		opts.ShearDir = dir
+		opts.ShearAmount = amount
+	}
+
+	if strings.TrimSpace(stretchStr) != "" {
+		ax, factor, err := parseStretchFlag(stretchStr)
+		if err != nil {
+			return opts, err
+		}
+		opts.StretchAxis = ax
+		opts.StretchFactor = factor
 	}
 
 	if strings.TrimSpace(displaceStr) != "" {
@@ -1166,6 +1239,92 @@ func parseMeshModifierFlags(
 	}
 
 	return opts, nil
+}
+
+func parseCastFlag(s string) (scene.CastShape, float64, float64, error) {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) < 2 || len(parts) > 3 {
+		return "", 0, 0, usagef("-cast expects shape:factor[:radius] (e.g. sphere:0.8), got %q", s)
+	}
+	shape := scene.CastShape(strings.ToLower(strings.TrimSpace(parts[0])))
+	switch shape {
+	case scene.CastSphere, scene.CastCylinder, scene.CastCuboid:
+	default:
+		return "", 0, 0, usagef("-cast shape must be sphere, cylinder or cuboid, got %q", parts[0])
+	}
+	factor, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err != nil || math.IsNaN(factor) || math.IsInf(factor, 0) || factor < -1 || factor > 2 {
+		return "", 0, 0, usagef("-cast factor must be in [-1, 2], got %q", parts[1])
+	}
+	var radius float64
+	if len(parts) == 3 {
+		radius, err = strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+		if err != nil || math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {
+			return "", 0, 0, usagef("-cast radius must be positive and finite, got %q", parts[2])
+		}
+	}
+	return shape, factor, radius, nil
+}
+
+func parseWaveFlag(s string) (height, width, speed float64, speedSet bool, offset float64, err error) {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) < 2 || len(parts) > 4 {
+		return 0, 0, 0, false, 0, usagef("-wave expects height:width[:speed[:offset]] (e.g. 0.15:1.0), got %q", s)
+	}
+	height, err = strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	if err != nil || math.IsNaN(height) || math.IsInf(height, 0) {
+		return 0, 0, 0, false, 0, usagef("-wave height must be finite, got %q", parts[0])
+	}
+	width, err = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err != nil || math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return 0, 0, 0, false, 0, usagef("-wave width must be positive and finite, got %q", parts[1])
+	}
+	speed = 1
+	if len(parts) >= 3 {
+		speed, err = strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+		if err != nil || math.IsNaN(speed) || math.IsInf(speed, 0) {
+			return 0, 0, 0, false, 0, usagef("-wave speed must be finite, got %q", parts[2])
+		}
+		speedSet = true
+	}
+	if len(parts) == 4 {
+		offset, err = strconv.ParseFloat(strings.TrimSpace(parts[3]), 64)
+		if err != nil || math.IsNaN(offset) || math.IsInf(offset, 0) {
+			return 0, 0, 0, false, 0, usagef("-wave offset must be finite, got %q", parts[3])
+		}
+	}
+	return height, width, speed, speedSet, offset, nil
+}
+
+func parseShearFlag(s string) (string, string, float64, error) {
+	parts := strings.Split(strings.TrimSpace(s), ":")
+	if len(parts) != 3 {
+		return "", "", 0, usagef("-shear expects axis:dir:amount (e.g. y:x:0.3), got %q", s)
+	}
+	ax := strings.ToLower(strings.TrimSpace(parts[0]))
+	dir := strings.ToLower(strings.TrimSpace(parts[1]))
+	if (ax != "x" && ax != "y" && ax != "z") || (dir != "x" && dir != "y" && dir != "z") {
+		return "", "", 0, usagef("-shear axis and dir must be x, y or z, got %q", s)
+	}
+	if ax == dir {
+		return "", "", 0, usagef("-shear axis and dir must differ, got %q", s)
+	}
+	amount, err := strconv.ParseFloat(strings.TrimSpace(parts[2]), 64)
+	if err != nil || math.IsNaN(amount) || math.IsInf(amount, 0) {
+		return "", "", 0, usagef("-shear amount must be finite, got %q", parts[2])
+	}
+	return ax, dir, amount, nil
+}
+
+func parseStretchFlag(s string) (string, float64, error) {
+	ax, factor, err := parseAxisValue("-stretch", s)
+	if err != nil {
+		return "", 0, err
+	}
+	if factor <= -1 {
+		return "", 0, usagef("-stretch factor must be greater than -1, got %v", factor)
+	}
+	return ax, factor, nil
 }
 
 func parseDisplaceFlag(s string) (scene.DisplaceKind, float64, float64, error) {
