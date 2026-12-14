@@ -14308,6 +14308,26 @@ kiln meshcontainer [flags]
 | `-trim-color #RRGGBB` | `#8c9298` | metallic hardware and corner trim sRGB #RRGGBB base color |
 | `-width width` |  | container width in metres (0 uses style default) |
 
+## kiln meshkey
+
+Generate procedural quest-item keys (skeleton, ornate, modern, arcane, keycard) with seeded bit teeth, PBR metals, and optional emissive gems.
+
+```sh
+kiln meshkey [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` |  | accent gem or stripe sRGB #RRGGBB color (empty uses style default) |
+| `-gem` |  | add a faceted glowing gem or status accent in the key bow (enabled by default for ornate and arcane) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `0.14` | overall key length in metres (> 0) |
+| `-metal-color #RRGGBB` |  | primary metal sRGB #RRGGBB base color (empty uses style default) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for bit tooth profile variation |
+| `-style style` | `skeleton` | key style: skeleton, ornate, modern, arcane, or keycard |
+| `-teeth N` | `3` | number of bit notches or cuts N (2-6) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
