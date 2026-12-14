@@ -3643,6 +3643,26 @@ kiln lens [flags]
 | `-tint -1..1` |  | white-balance tint shift -1..1 (negative = green, positive = magenta) |
 | `-title string` |  | optional TITLE header written to .cube output (defaults to "Kiln \<preset>") |
 
+## kiln patrol
+
+Analyze level tactical AI features (low/high cover, vantage points, choke points, patrol waypoint loops) and export JSON or debug .glb.
+
+```sh
+kiln patrol [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` | `1.8` | minimum vertical headroom clearance in metres (0 disables headroom check) |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-cell-size metres` | `0.5` | walkable floor sampling cell size in metres |
+| `-debug-mesh .glb` |  | export color-coded 3D tactical debug .glb (blue=low-cover, cyan=high-cover, gold=vantage, red=choke, green=patrol) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
+| `-max-step metres` | `0.4` | maximum vertical step height between adjacent walkable cells in metres |
+| `-o file` |  | output engine-ready tactical AI manifest JSON file |
+| `-waypoint-spacing metres` | `3` | target spacing between patrol graph waypoints in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
