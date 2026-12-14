@@ -451,6 +451,16 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					return nil, Stats{}, fmt.Errorf("render: %s transmission: %w", d.Object, err)
 				}
 				glass.mask = mask
+				if v := p.Material.Volume; v != (scenemodel.MaterialVolume{}) {
+					glass.volume = v
+					glass.worldTranspose = wm.Transpose()
+					if v.ThicknessFactor > 0 {
+						glass.thickness, err = linearMap(p.Material.ThicknessTexture)
+						if err != nil {
+							return nil, Stats{}, fmt.Errorf("render: %s thickness: %w", d.Object, err)
+						}
+					}
+				}
 			}
 			var mr *texsample.Sampler
 			roughOnly := p.Material.MetallicRoughnessTexture == nil
@@ -1033,7 +1043,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					c = sampleFastLit(vn, r, g, bl)
 				}
 				if part.glass != nil {
-					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass.ior, paint, part.transmissionAt(t, a0, a1, a2), t.partIdx)
+					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass, paint, part.transmissionAt(t, a0, a1, a2), part.worldThickness(t, norm, a0, a1, a2), t.partIdx)
 					if !part.glass.alphaBlend {
 						alpha = 1
 					}

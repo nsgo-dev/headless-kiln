@@ -156,15 +156,13 @@ func TestToonLookOfAndMToonExtension(t *testing.T) {
 	}
 }
 
-// TestVolumeForSubsurfaceIsHandled checks that KHR_materials_volume goes unreported when it only makes a subsurface solid, as NSGo Game's exporter writes it, and is reported on a material without one.
-func TestVolumeForSubsurfaceIsHandled(t *testing.T) {
-	doc := &gltf.Document{ExtensionsUsed: []string{"KHR_materials_diffuse_transmission", extVolume}, Materials: []gltf.Material{{Name: "wax", DiffuseTransmission: &gltf.DiffuseTransmission{Factor: 0.5}, Volume: &gltf.Volume{}}}}
-	if exts := UnhandledModelExtensions(doc); len(exts) != 0 {
-		t.Errorf("a solid subsurface's volume reported as dropped: %v", exts)
-	}
-	doc.Materials = append(doc.Materials, gltf.Material{Name: "glass", Volume: &gltf.Volume{}})
-	if exts := UnhandledModelExtensions(doc); len(exts) != 1 || exts[0] != extVolume {
-		t.Errorf("a volume without a subsurface not reported: %v", exts)
+func TestGlassAndSubsurfaceVolumesAreHandled(t *testing.T) {
+	doc := &gltf.Document{ExtensionsUsed: []string{"KHR_materials_diffuse_transmission", "KHR_materials_transmission", extVolume, "KHR_materials_specular"}, Materials: []gltf.Material{
+		{Name: "wax", DiffuseTransmission: &gltf.DiffuseTransmission{Factor: .5}, Volume: &gltf.Volume{ThicknessFactor: .1}},
+		{Name: "glass", Transmission: &gltf.Transmission{Factor: 1}, Volume: &gltf.Volume{ThicknessFactor: .3}},
+	}}
+	if exts := UnhandledModelExtensions(doc); len(exts) != 1 || exts[0] != "KHR_materials_specular" {
+		t.Errorf("unhandled extensions = %v, want only specular", exts)
 	}
 }
 

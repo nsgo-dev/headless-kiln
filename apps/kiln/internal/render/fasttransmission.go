@@ -12,9 +12,12 @@ import (
 )
 
 type previewGlass struct {
-	factor, ior float32
-	mask        *texsample.Sampler
-	alphaBlend  bool
+	volume         scenemodel.MaterialVolume
+	worldTranspose math3d.Mat4
+	thickness      *texsample.Sampler
+	factor, ior    float32
+	mask           *texsample.Sampler
+	alphaBlend     bool
 }
 
 func transmits(m *scenemodel.Material) bool {
@@ -98,8 +101,21 @@ func newTransmissionFrame(cam *scene3d.Camera, w, h int) *transmissionFrame {
 	return f
 }
 
-// Refract at the visible interface and intersect the view-space plane of the nearest completed sample. No exit interface or off-screen geometry is available in this preview.
-func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior float32) (float32, float32, float32) {
+// A plane separation in mesh units scales by the length of the world normal pulled back into mesh space. Negative thickness selects the original single-interface approximation.
+func (p *fpPartInfo) worldThickness(t *fpTri, n math3d.Vec3, a, b, c float32) float32 {
+	g := p.glass
+	if g.volume == (scenemodel.MaterialVolume{}) {
+		return -1
+	}
+	thickness := g.volume.ThicknessFactor
+	if g.thickness != nil {
+		thickness *= p.sampleLinearMap(g.thickness, t, a, b, c).Y
+	}
+	return thickness * g.worldTranspose.TransformDir(n).Len()
+}
+
+// An explicit volume approximates a parallel slab. Its outgoing ray is parallel to the incident ray after the second interface.
+func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thickness float32) (float32, float32, float32, float32) {
 	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
 	px, py := float32(x), float32(y)
 	ndc := math3d.Vec3{X: 2*(px+.5)/float32(w) - 1, Y: 1 - 2*(py+.5)/float32(h), Z: z}
@@ -114,39 +130,59 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior floa
 		cos = -cos
 	}
 	cos = clamp01f32(cos)
-	_, bg := f.behind(x, y, z, -1)
-	if bg > 1 || bg <= z || ior == 1 {
-		return px, py, cos
+	if thickness == 0 || (thickness < 0 && ior == 1) {
+		return px, py, cos, 0
 	}
 	eta := 1 / ior
 	k := 1 - eta*eta*(1-cos*cos)
 	if k <= 0 {
-		return px, py, 0
+		return px, py, 0, 0
 	}
-	dir := ray.Scale(eta).Add(n.Scale(eta*cos - float32(math.Sqrt(float64(k)))))
-	if dir.Z >= -1e-5 {
-		return px, py, cos
+	cosT := float32(math.Sqrt(float64(k)))
+	dir := ray.Scale(eta).Add(n.Scale(eta*cos - cosT))
+	path := max(0, thickness) / cosT
+	_, bg := f.behind(x, y, z, -1)
+	if bg > 1 || bg <= z || dir.Z >= -1e-5 {
+		return px, py, cos, path
 	}
 	ndc.Z = bg
-	travel := (f.inv.TransformPoint(ndc).Z - pos.Z) / dir.Z
+	depth := f.inv.TransformPoint(ndc).Z
+	travel := (depth - pos.Z) / dir.Z
+	if thickness >= 0 {
+		path = min(path, max(0, travel))
+		pos = pos.Add(dir.Scale(path))
+		dir = ray
+		travel = (depth - pos.Z) / dir.Z
+	}
+	if ior == 1 {
+		return px, py, cos, path
+	}
 	hit := f.proj.TransformPoint(pos.Add(dir.Scale(travel)))
 	if !(hit.X >= -1 && hit.X <= 1 && hit.Y >= -1 && hit.Y <= 1) {
-		return px, py, cos
+		return px, py, cos, path
 	}
-	return (hit.X+1)*.5*float32(w) - .5, (1-hit.Y)*.5*float32(h) - .5, cos
+	return (hit.X+1)*.5*float32(w) - .5, (1-hit.Y)*.5*float32(h) - .5, cos, path
 }
 
-func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, ior float32, paint animeSurface, amount float32, part int32) color.RGBA {
+func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, glass *previewGlass, paint animeSurface, amount, thickness float32, part int32) color.RGBA {
 	if amount <= 0 {
 		return src
 	}
-	ior = max(1, ior)
-	u, v, cos := f.refract(x, y, z, n, ior)
+	ior := max(1, glass.ior)
+	u, v, cos, path := f.refract(x, y, z, n, ior, thickness)
 	metal := clamp01f32(paint.metallic)
 	r := (ior - 1) / (ior + 1)
 	m := 1 - cos
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
 	bg := f.sample(u, v, z, x, y, clamp01f32(paint.roughness), part)
+	// Beer-Lambert attenuation applies only to light that traverses the medium.
+	if volume := glass.volume; path > 0 && volume.AttenuationDistance > 0 && !math.IsInf(float64(volume.AttenuationDistance), 1) {
+		exponent := float64(path) / float64(volume.AttenuationDistance)
+		filter := func(c float32) float32 { return float32(math.Pow(float64(clamp01f32(c)), exponent)) }
+		bg.X *= filter(volume.AttenuationColor.X)
+		bg.Y *= filter(volume.AttenuationColor.Y)
+		bg.Z *= filter(volume.AttenuationColor.Z)
+	}
 	channel := func(c uint8, tint, behind float32) uint8 {
 		f0 := r*r*(1-metal) + tint*metal
 		weight := through * (1 - clamp01f32(f0))
