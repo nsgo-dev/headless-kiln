@@ -4378,6 +4378,25 @@ kiln udim [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-split-by mode` | `auto` | island grouping mode for -pack: material, island or auto |
 | `-split-meshes` |  | split multi-UDIM geometry into one mesh and material per UDIM tile with UVs normalized to \[0,1\]^2 |
 
+## kiln arena
+
+Generate a procedural boss-fight or symmetric PvP combat arena (.glb + gameplay sockets + optional .scene.yaml).
+
+```sh
+kiln arena [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cover 0..1` | `0.5` | tactical cover density 0..1 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `18` | arena playable radius in metres (8-64) |
+| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with mood lighting and overview camera |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-spawns N` | `4` | symmetric spawn point count N (2-16) |
+| `-type layout` | `colosseum` | arena layout: colosseum, courtyard, temple-ring, scifi-deck, lava-pit, rooftop |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
