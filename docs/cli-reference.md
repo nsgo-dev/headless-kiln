@@ -8416,6 +8416,30 @@ kiln texfabric [flags]
 | `-weft #RRGGBB` |  | optional weft #RRGGBB hex color override |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texmarble
+
+Synthesize seamless procedural marble, granite, travertine, and terrazzo architectural stone textures.
+
+```sh
+kiln texmarble [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base #RRGGBB` |  | optional base stone #RRGGBB hex color override |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/roughness map with recessed veins and pores |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output stone texture PNG file (required) |
+| `-pattern pattern` | `veined` | stone pattern (veined, granite, travertine, terrazzo) |
+| `-preset preset` | `carrara` | stone color preset (carrara, nero-gold, emerald, rose, granite-gray, terrazzo-cream) |
+| `-scale frequency` | `4` | periodic feature frequency (1..32; rounded to integer period for seamless tiling) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-sharpness exponent` | `2.5` | vein and pore contrast exponent (0.5..12) |
+| `-turbulence intensity` | `3.5` | domain-warp distortion intensity (0..16) |
+| `-vein #RRGGBB` |  | optional vein or aggregate #RRGGBB hex color override |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
