@@ -1,0 +1,134 @@
+package cli
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"path/filepath"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var hitboxCommand = &command{
+	name:    "hitbox",
+	args:    "<model.glb|.gltf|.obj|.stl>",
+	summary: "Generate combat hurtbox/hitbox capsule, sphere and OBB volumes for characters, weapons and props",
+	define:  defineHitbox,
+}
+
+type hitboxCommandResult struct {
+	result
+	Input    string                 `json:"input"`
+	Preset   author.HitboxPreset    `json:"preset"`
+	Output   string                 `json:"output,omitempty"`
+	Mesh     string                 `json:"mesh,omitempty"`
+	Volumes  int                    `json:"volumes"`
+	Manifest *author.HitboxManifest `json:"manifest,omitempty"`
+}
+
+func defineHitbox(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		presetStr string
+		padding   float64
+		meshOut   string
+		outPath   string
+		jsonOut   bool
+	)
+	fs.StringVar(&presetStr, "preset", string(author.HitboxPresetHumanoid), "combat volume `preset`: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule)")
+	fs.Float64Var(&padding, "padding", 0, "uniform inflate/deflate margin in `metres`")
+	fs.StringVar(&meshOut, "mesh", "", "optional translucent color-coded debug visualization `.glb` `file` (red=critical/hitbox, green=torso, yellow=limbs)")
+	fs.StringVar(&outPath, "o", "", "output combat hitbox manifest JSON `file` (e.g. hitboxes.json)")
+	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("hitbox takes one model file, got %d arguments", len(args))
+		}
+		preset, err := author.ParseHitboxPreset(presetStr)
+		if err != nil {
+			return usagef("-preset: %v", err)
+		}
+		if math.IsNaN(padding) || math.IsInf(padding, 0) {
+			return usagef("-padding must be finite, got %v", padding)
+		}
+		if meshOut != "" && !strings.EqualFold(filepath.Ext(meshOut), ".glb") {
+			return usagef("-mesh expects a .glb output path, got %q", meshOut)
+		}
+
+		inPath := args[0]
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		if ds == nil {
+			ds = []diag.Diagnostic{}
+		}
+		rep := hitboxCommandResult{
+			result: result{Version: jsonVersion, Command: "hitbox", Diagnostics: ds},
+			Input:  inPath,
+			Preset: preset,
+			Output: outPath,
+			Mesh:   meshOut,
+		}
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finishReport(jsonOut, &rep, &rep.result, nil)
+		}
+
+		manifest, err := author.GenerateHitboxes(sc, author.HitboxOptions{
+			Preset:  preset,
+			Padding: padding,
+		})
+		if err != nil {
+			return err
+		}
+
+		if outPath != "" {
+			data, err := json.MarshalIndent(manifest, "", "  ")
+			if err != nil {
+				return fmt.Errorf("encode hitbox json: %w", err)
+			}
+			data = append(data, '\n')
+			if err := media.WriteFile(outPath, data); err != nil {
+				return err
+			}
+		}
+
+		if meshOut != "" {
+			glb, err := author.EncodeHitboxDebugGLB(manifest)
+			if err != nil {
+				return err
+			}
+			if err := media.WriteFile(meshOut, glb); err != nil {
+				return err
+			}
+		}
+
+		rep.Volumes = len(manifest.Volumes)
+		rep.Manifest = manifest
+		return a.finishReport(jsonOut, &rep, &rep.result, func(w io.Writer) {
+			mode := "unrigged"
+			if manifest.Rigged {
+				mode = fmt.Sprintf("rigged (%d bones)", manifest.BoneCount)
+			}
+			fmt.Fprintf(w, "hitbox %s (%s): %d volume(s)\n", manifest.Preset, mode, len(manifest.Volumes))
+			tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
+			fmt.Fprintln(tw, "NAME\tTYPE\tROLE\tZONE\tBONE\tMULT")
+			for _, v := range manifest.Volumes {
+				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%.2fx\n", v.Name, v.Type, v.Role, v.Zone, v.ParentBone, v.DamageMultiplier)
+			}
+			_ = tw.Flush()
+			if outPath != "" {
+				fmt.Fprintf(w, "wrote %s\n", outPath)
+			}
+			if meshOut != "" {
+				fmt.Fprintf(w, "wrote %s\n", meshOut)
+			}
+		})
+	}
+}
