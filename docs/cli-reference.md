@@ -11591,6 +11591,26 @@ kiln animloopfix [flags] <input.glb>
 | `-o file` |  | output file (.glb), required |
 | `-root-node name` |  | root node name for -keep-root-translation (auto-detects root nodes when omitted) |
 
+## kiln texhald
+
+Generate identity 3D LUT strips or Hald CLUTs and apply graded 3D LUTs via trilinear interpolation.
+
+```sh
+kiln texhald [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-in file` |  | input PNG or JPEG file for apply mode |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `strip` | identity LUT layout: strip (N\*N x N horizontal strip) or hald (L^3 x L^3 square Hald CLUT) |
+| `-level level` | `8` | Hald CLUT level in \[2..16\] for hald layout (produces level^3 x level^3, e.g. 8 -> 512x512) |
+| `-lut file` |  | 3D LUT strip or Hald CLUT PNG file for apply mode |
+| `-mode mode` |  | workflow mode: identity (generate 3D LUT) or apply (grade image with LUT); defaults to identity when -in is empty, apply when -in and -lut are set |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-size size` | `16` | cube size in \[4..64\] for strip layout (produces size\*size x size, e.g. 16 -> 256x16) |
+| `-strength strength` | `1` | color-grading blend strength in \[0..1\] for apply mode |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
