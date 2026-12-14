@@ -5719,34 +5719,12 @@ kiln unwrap [flags] <input.glb>
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
 | `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
 
-## kiln bisect
+## kiln library
 
-Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
-
-```sh
-kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
-| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
-| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
-| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
-| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
-| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
-| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
-
-## kiln stadium
-
-Generate procedural sports stadium props: soccer goals, basketball hoops, bleachers, scoreboards, floodlight towers, dugouts, trophy podiums and mini stadiums.
+Generate procedural fantasy library bookcases, brass orreries, refracting telescopes, scholar desks, grimoire lecterns, globe stands, scroll racks and observatory studies.
 
 ```sh
-kiln stadium [flags]
+kiln library [flags]
 ```
 
 | Flag | Default | Description |
@@ -5755,33 +5733,31 @@ kiln stadium [flags]
 | `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `classic` | team color and lighting palette: classic, championship, night-neon, retro |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with stadium floodlight/daylight lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm candlelit/starlit study lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers rows` | `5` | seating rows for bleachers and mini-stadium (2..12) |
-| `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
+| `-style style` | `mahogany` | material style: mahogany, arcane, royal-ivory, gothic |
+| `-type preset` | `grand-bookcase` | library preset: grand-bookcase, orrery, telescope, scholar-desk, lectern, globe-stand, scroll-rack, observatory-study |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln animspeed
+## kiln carnival
 
-Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb.
+Generate procedural carnival carousels, ferris wheels, ticket booths, game tents, prize wheels, popcorn carts, string lights and fairground plazas.
 
 ```sh
-kiln animspeed [flags] <input.glb>
+kiln carnival [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name to process (default all clips) |
-| `-duration seconds` |  | exact target clip duration in seconds (> 0; excludes non-1.0 -speed) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lock-root-xz` |  | lock root node X and Z translation across all keyframes to its first keyframe |
-| `-lock-root-y` |  | lock root node Y translation across all keyframes to its first keyframe |
-| `-o file` |  | output file (.glb), required |
-| `-reverse` |  | reverse keyframe order and mirror timestamps |
-| `-root name` |  | explicit root node name for root translation locking (default auto-detect skin root joint or top-most animated translation node) |
-| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration) |
-| `-zero-start` | `true` | shift the earliest timestamp of each processed clip to 0.0 |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with fairground dusk, summer, neon or haunted lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `classic-red` | material style: classic-red, pastel-summer, neon-night, haunted-faded |
+| `-type preset` | `carousel` | carnival preset: carousel, ferris-wheel, ticket-booth, game-tent, prize-wheel, popcorn-cart, string-lights, fairground-plaza |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
