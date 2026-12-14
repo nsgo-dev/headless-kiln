@@ -7700,6 +7700,26 @@ kiln newsstand [flags]
 | `-type preset` | `corner-newsstand` | newsstand prop preset: corner-newsstand, magazine-rack, phone-booth, newspaper-box, metro-kiosk-sign, sidewalk-bench, poster-column, city-street-corner |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln vetclinic
+
+Generate procedural veterinary clinic, exam table, kennel bank, X-ray lightbox and supply cart prop assets.
+
+```sh
+kiln vetclinic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched vetclinic lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `clinical-teal` | material and lighting style: clinical-teal, warm-birch, modern-steel, pastel-mint |
+| `-type preset` | `exam-table` | vetclinic prop preset: exam-table, kennel-bank, xray-lightbox, supply-cart, pet-scale, reception-desk, grooming-tub, vet-exam-room |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
