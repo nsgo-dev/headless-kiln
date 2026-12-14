@@ -1095,6 +1095,21 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-preset name` | `prop` | LOD ratio preset name (hero, prop, foliage or mobile); ignored when -ratios is set |
 | `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25,0.1 |
 
+## kiln partition
+
+Partition a level into 2D (XZ) or 3D (XYZ) spatial grid chunks with Forsyth vertex-cache optimization and a chunks.json streaming manifest.
+
+```sh
+kiln partition [flags] <level.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chunk-size length` | `16` | world-space edge length of each spatial grid cell |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `2d` | spatial grid mode: 2d (XZ) or 3d (XYZ) |
+| `-out-dir directory` |  | output directory for chunk\_\*.glb files and chunks.json (default out/\<name>-chunks) |
+
 ## kiln collision
 
 Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model.
