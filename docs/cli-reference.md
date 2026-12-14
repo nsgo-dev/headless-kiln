@@ -5882,6 +5882,23 @@ kiln outpost [flags]
 | `-type preset` | `hab-dome` | planetary outpost prop preset: hab-dome, airlock-module, mars-rover, hydro-pod, comms-array, solar-wing, cargo-pod, planetary-base |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln outline3d
+
+Generate a watertight cel-shaded inverted-hull 3D outline shell around a mesh.
+
+```sh
+kiln outline3d [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#111114` | outline ink hex color (#RRGGBB) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-shell-only` |  | output only the inverted outline shell without the original mesh |
+| `-thickness metres` | `0.015` | outward outline shell inflation in metres (> 0) |
+| `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for smooth corner normal averaging (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
