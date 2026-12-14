@@ -3868,6 +3868,29 @@ kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-min-spacing metres` | `1.5` | minimum spacing in metres between deduplicated parallel links of the same type |
 | `-o file` |  | output off-mesh navigation link table JSON file |
 
+## kiln caustic
+
+Bake seamless tileable, time-looping caustics and water normal-map flipbook sheets.
+
+```sh
+kiln caustic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `4` | flipbook grid columns (1-16) |
+| `-dispersion strength` | `0.2` | RGB chromatic dispersion strength for underwater prism edges (0-1) |
+| `-fps N` | `24` | playback frame rate N recorded in caustics.json (1-240) |
+| `-frame-size pixels` | `128` | square frame resolution in pixels (16-1024) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier for water\_normal.png (> 0) |
+| `-out-dir directory` |  | output directory for caustics.png, water\_normal.png, caustics.json and optional water\_height.png (required) |
+| `-rows rows` | `4` | flipbook grid rows (1-16) |
+| `-scale multiplier` | `1` | integer spatial tiling frequency multiplier (1-16) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `pool` | caustic and wave style: pool, ocean, magic, lava |
+| `-with-height` |  | also write grayscale wave height/foam flipbook water\_height.png |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
