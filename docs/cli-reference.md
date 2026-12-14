@@ -8029,6 +8029,26 @@ kiln patisserie [flags]
 | `-type preset` | `pastry-vitrine` | patisserie prop preset: pastry-vitrine, macaron-tower, chocolate-fountain, marble-cafe-counter, bistro-table-set, cake-pedestal, bread-rack, parisian-patisserie |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln dentist
+
+Generate procedural dental clinic, articulated dental chair, overhead lamp, instrument tray and sterilizer cabinet prop assets.
+
+```sh
+kiln dentist [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched dental clinic lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `modern-mint` | material and lighting style: modern-mint, retro-cream, clinical-sky, noir-vintage |
+| `-type preset` | `dental-chair` | dentist prop preset: dental-chair, instrument-delivery, overhead-lamp, sterilizer-cabinet, xray-arm, doctor-stool, rinse-sink-unit, dental-operatory |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
