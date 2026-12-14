@@ -3090,6 +3090,32 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 | `-radial-bias float` | `0.7` | clustering strength in \[0, 1\] concentrating finer shards near -impact |
 | `-seed seed` | `1` | deterministic RNG seed for Voronoi chunk placement |
 
+## kiln crowd
+
+Generate deterministic NPC and prop crowd variants with material/palette shifts, grounded proportion jitter, optional node toggling and a shared-rig crowd.json manifest.
+
+```sh
+kiln crowd [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count N` | `8` | number N of deterministic variants to generate (>= 1) |
+| `-height-range min,max` | `0.92,1.08` | uniform height scale min,max (feet stay grounded at y=0) |
+| `-hue-jitter degrees` | `18` | max +/- HSV hue shift in degrees (0-180) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-materials names` |  | comma-separated material names or globs to keep untouched (such as "skin,eyes") |
+| `-metal-jitter delta` | `0.05` | max +/- PBR metallic delta (0-1) |
+| `-optional-chance p` | `0.5` | probability p (0-1) that each matched optional node subtree is kept |
+| `-optional-nodes names` |  | comma-separated optional node names or globs to toggle per variant (such as "hat,cape,backpack") |
+| `-out-dir directory` |  | output directory for variant\_000.glb.. and crowd.json (default out/\<name>-crowd) |
+| `-palette palette` |  | named faction palette (medieval\|scifi\|cyberpunk\|military\|civilian\|autumn\|desert) |
+| `-rough-jitter delta` | `0.1` | max +/- PBR roughness delta (0-1) |
+| `-sat-jitter delta` | `0.12` | max +/- HSV saturation delta (0-1) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-val-jitter delta` | `0.12` | max +/- HSV value delta (0-1) |
+| `-width-range min,max` | `0.94,1.06` | width/bulk XZ scale min,max |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
