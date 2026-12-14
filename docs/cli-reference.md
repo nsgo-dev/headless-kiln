@@ -13985,6 +13985,28 @@ kiln meshdock [flags]
 | `-width metres` | `2.4` | deck width along X in metres in \[0.8, 30.0\] |
 | `-wood-color #RRGGBB` | `#8B6B4A` | base sRGB #RRGGBB colour for deck planks or quay masonry |
 
+## kiln meshboat
+
+Generate a procedural wooden rowboat, canoe, Viking longboat, survival raft, or fishing skiff GLB.
+
+```sh
+kiln meshboat [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-beam metres` | `1.35` | maximum hull width along X in metres (> 0) |
+| `-hull-color #RRGGBB` | `#7A4E2D` | sRGB #RRGGBB hull timber colour |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `3.6` | overall boat length along Z in metres (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-oars` | `true` | add a pair of resting wooden oars or paddles |
+| `-sail` |  | add mast, yardarm, and curved double-sided billowing sail (defaults true for longboat) |
+| `-sail-color #RRGGBB` | `#E8DFC8` | sRGB #RRGGBB sail cloth and rope lashing colour |
+| `-seed seed` | `1` | deterministic seed for organic plank and log variation |
+| `-style string` | `rowboat` | watercraft style: rowboat, canoe, longboat, raft, or skiff |
+| `-trim-color #RRGGBB` | `#4A2E1B` | sRGB #RRGGBB gunwale, rib, and trim colour |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
