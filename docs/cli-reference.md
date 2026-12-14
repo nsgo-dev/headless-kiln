@@ -15345,6 +15345,31 @@ kiln meshradar [flags]
 | `-style style` | `dish` | radar style: dish, military, naval, rooftop, or observatory |
 | `-yaw angle` |  | azimuth rotation angle in degrees (-180..180) |
 
+## kiln texwallpaper
+
+Synthesize seamless procedural embossed interior wallpaper PBR maps (damask, artdeco, stripes, seigaiha, trellis).
+
+```sh
+kiln texwallpaper [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-age intensity` |  | antique yellowing, damp stain, and wear intensity (0..1) |
+| `-bg-color #RRGGBB` | `#263c35` | base paper #RRGGBB hex color |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, metallic) |
+| `-o file` |  | output primary wallpaper PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-metallic file` |  | optional extra grayscale metallic mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-pattern pattern` | `damask` | wallpaper motif pattern (damask, artdeco, stripes, seigaiha, trellis) |
+| `-pattern-color #RRGGBB` | `#c9a45c` | embossed motif #RRGGBB hex color |
+| `-scale count` | `4` | motif tile repeat count (1..32) |
+| `-seed seed` | `1` | deterministic integer seed for fiber grain and aging |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
