@@ -12574,6 +12574,30 @@ kiln meshpipe [flags]
 | `-steps steps` | `8` | spline subdivision steps per segment when -smooth is enabled (1..64) |
 | `-uv-tile-v scale` | `1` | UV V-coordinate scale per meter of arc length (> 0) |
 
+## kiln meshwall
+
+Generate modular game-level wall pieces (solid, doorway, window, archway, corner) with optional trim moldings and seamless world-space UVs.
+
+```sh
+kiln meshwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` | `#b8b0a4` | wall material sRGB #RRGGBB base color |
+| `-height height` | `3` | wall height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-opening-height height` |  | opening height in metres (0 uses style default: 2.2 doorway/archway, 1.2 window) |
+| `-opening-width width` |  | opening width in metres (0 uses style default: 1.2 doorway/archway, 1.4 window) |
+| `-sill-height height` | `1` | window sill height in metres (>= 0) |
+| `-style style` | `solid` | wall module style: solid, doorway, window, archway, or corner |
+| `-thickness thickness` | `0.3` | wall thickness in metres (> 0) |
+| `-trim` |  | add baseboard, crown molding, and opening frame casing in a dedicated trim material |
+| `-trim-color #RRGGBB` | `#5a4a3c` | trim material sRGB #RRGGBB base color |
+| `-uv-scale float` | `1` | metres per world-space UV repeat (> 0) |
+| `-width width` | `4` | wall width in metres (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
