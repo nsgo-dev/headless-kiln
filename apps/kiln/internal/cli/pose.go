@@ -18,12 +18,13 @@ import (
 
 var poseCommand = &command{
 	name:    "pose",
-	args:    "save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>",
-	summary: "Save and apply *.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll)",
+	args:    "[bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>",
+	summary: "Bake an animated/rigged pose snapshot to a static .glb, save and apply *.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll)",
 	define:  definePose,
 }
 
 const (
+	poseOpBake       = "bake"
 	poseOpSave       = "save"
 	poseOpApply      = "apply"
 	poseOpRename     = "rename"
@@ -36,6 +37,7 @@ const (
 )
 
 var poseOpFlags = map[string][]string{
+	poseOpBake:       {"o", "clip", "time", "frame", "fps", "ratio", "ground", "center-xz", "recalc-tangents", "json"},
 	poseOpSave:       {"o", "name", "clip", "anim", "t", "frame", "fps", "json"},
 	poseOpApply:      {"o", "pose", "blend", "mask", "mask-children", "mirror", "as-clip", "bake-rest", "json"},
 	poseOpRename:     {"o", "map", "preset", "json"},
@@ -53,6 +55,7 @@ type poseResult struct {
 	Input      string                     `json:"input"`
 	Output     string                     `json:"output,omitempty"`
 	Bones      int                        `json:"bones,omitempty"`
+	Bake       *anim.PoseBakeReport       `json:"bake,omitempty"`
 	Pose       *scene.PoseAsset           `json:"pose,omitempty"`
 	Apply      *scene.PoseApplyReport     `json:"apply,omitempty"`
 	Rename     *scene.BoneRenameReport    `json:"rename,omitempty"`
@@ -105,18 +108,25 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 		parentName, posStr, rotStr    string
 		boneName, dir, axis           string
 		renameMap                     renameMapFlag
-		tSec, blend                   float64
+		tSec, timeSec, ratio, blend   float64
 		frame, fps                    int
 		maskChildren, mirror          bool
+		ground, centerXZ              bool
+		recalcTangents                bool
 		bakeRest, asJSON              bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` (save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb)")
+	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb)")
 	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket `name`; delete-bone: bone `name` to remove")
-	fs.StringVar(&clipName, "clip", "", "save: glTF clip `name` to sample from the rig (default rest pose)")
+	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample (bake defaults to first clip or rest pose; save defaults to rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
 	fs.Float64Var(&tSec, "t", 0, "save: sample time in `seconds` within -clip; excludes -frame")
-	fs.IntVar(&frame, "frame", 0, "save: 1-based `frame` within -clip at t=(frame-1)/fps; excludes -t")
-	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("save: frame rate `N` used with -frame (1-%d)", anim.MaxFPS))
+	fs.Float64Var(&timeSec, "time", 0, "bake: sample time in `seconds` clamped to [0, clipDuration]")
+	fs.IntVar(&frame, "frame", 0, "bake: 0-based `frame` at frame/fps (overrides -time when >= 0); save: 1-based `frame` at (frame-1)/fps (excludes -t)")
+	fs.IntVar(&fps, "fps", anim.DefaultFPS, fmt.Sprintf("bake/save: frame rate `N` used with -frame (1-%d)", anim.MaxFPS))
+	fs.Float64Var(&ratio, "ratio", -1, "bake: normalized clip progress in [0, 1] (overrides -time when set)")
+	fs.BoolVar(&ground, "ground", false, "bake: snap baked static mesh minY to y=0")
+	fs.BoolVar(&centerXZ, "center-xz", false, "bake: center baked static mesh horizontally around X=0, Z=0")
+	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "bake: recompute vertex tangents for triangle primitives with normals and UV0")
 	fs.StringVar(&poseFile, "pose", "", "apply: input *.pose.yaml `file` to apply")
 	fs.Float64Var(&blend, "blend", 1, "apply: blend `factor` from rest pose (0) to target pose (1)")
 	fs.StringVar(&mask, "mask", "", "apply: comma-separated bone `names` or presets (upper_body, lower_body, arms, legs, head, spine, left, right, all)")
@@ -136,25 +146,38 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		ops := []string{
-			poseOpSave, poseOpApply, poseOpRename, poseOpBones,
+			poseOpBake, poseOpSave, poseOpApply, poseOpRename, poseOpBones,
 			poseOpAddBone, poseOpDeleteBone, poseOpReparent, poseOpSymmetrize, poseOpAlignRoll,
 		}
-		if len(args) != 2 {
-			return usagef("pose takes an operation (%s) and a rig .glb, got %q", strings.Join(ops, ", "), args)
+		var op, inPath string
+		switch len(args) {
+		case 1:
+			if !strings.EqualFold(filepath.Ext(args[0]), ".glb") {
+				return usagef("pose takes an operation (%s) and a rig .glb, or a single .glb to bake, got %q", strings.Join(ops, ", "), args)
+			}
+			op = poseOpBake
+			inPath = args[0]
+		case 2:
+			op, inPath = args[0], args[1]
+		default:
+			return usagef("pose takes an operation (%s) and a rig .glb, or a single .glb to bake, got %q", strings.Join(ops, ", "), args)
 		}
-		op, inPath := args[0], args[1]
 		allowed, ok := poseOpFlags[op]
 		if !ok {
 			return usagef("unknown pose operation %q: want %s", op, strings.Join(ops, ", "))
 		}
 		var wrong []string
-		var tSet, frameSet bool
+		var tSet, timeSet, frameSet, ratioSet bool
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "t" {
+			switch f.Name {
+			case "t":
 				tSet = true
-			}
-			if f.Name == "frame" {
+			case "time":
+				timeSet = true
+			case "frame":
 				frameSet = true
+			case "ratio":
+				ratioSet = true
 			}
 			if !slices.Contains(allowed, f.Name) {
 				wrong = append(wrong, "-"+f.Name)
@@ -180,6 +203,60 @@ func definePose(a *app, fs *flag.FlagSet) func(args []string) error {
 		stem := strings.TrimSuffix(inPath, filepath.Ext(inPath))
 
 		switch op {
+		case poseOpBake:
+			if timeSet && (math.IsNaN(timeSec) || math.IsInf(timeSec, 0) || timeSec < 0) {
+				return usagef("-time must be >= 0, got %v", timeSec)
+			}
+			if ratioSet && (math.IsNaN(ratio) || math.IsInf(ratio, 0) || ratio > 1) {
+				return usagef("-ratio must be in [0, 1] (or < 0 to disable), got %v", ratio)
+			}
+			if fps < 1 || fps > anim.MaxFPS {
+				return usagef("-fps must be between 1 and %d, got %d", anim.MaxFPS, fps)
+			}
+			if out == "" {
+				out = stem + ".static.glb"
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return usagef("-o %q must end with .glb", out)
+			}
+			bakeFrame := -1
+			if frameSet && frame >= 0 {
+				bakeFrame = frame
+			}
+			bakeRatio := -1.0
+			if ratioSet && ratio >= 0 {
+				bakeRatio = ratio
+			}
+			outGLB, rep, err := anim.BakePoseGLB(raw, anim.PoseBakeOptions{
+				Clip:           clipName,
+				Time:           timeSec,
+				Frame:          bakeFrame,
+				FPS:            float64(fps),
+				Ratio:          bakeRatio,
+				Ground:         ground,
+				CenterXZ:       centerXZ,
+				RecalcTangents: recalcTangents,
+			})
+			if err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			if err := media.WriteFile(out, outGLB); err != nil {
+				doc.Error = err.Error()
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+			doc.Output = out
+			doc.Bake = &rep
+			if !asJSON {
+				clipLabel := rep.Clip
+				if clipLabel == "" {
+					clipLabel = "rest"
+				}
+				fmt.Fprintf(a.stdout, "%s (clip=%q t=%.3fs, %d verts, %d tris, %d skinned, %d rigid)\n",
+					out, clipLabel, rep.SampleTime, rep.VerticesBaked, rep.TrianglesBaked, rep.SkinnedPrimitives, rep.RigidPrimitives)
+			}
+			return a.finish(asJSON, &doc, &doc.result)
+
 		case poseOpSave:
 			if clipName != "" && animName != "" && clipName != animName {
 				return usagef("-clip %q and -anim %q disagree; pass only one", clipName, animName)

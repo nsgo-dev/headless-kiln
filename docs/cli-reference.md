@@ -2351,10 +2351,10 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln pose
 
-Save and apply \*.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll).
+Bake an animated/rigged pose snapshot to a static .glb, save and apply \*.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll).
 
 ```sh
-kiln pose [flags] save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>
+kiln pose [flags] [bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll <rig.glb>
 ```
 
 | Flag | Default | Description |
@@ -2365,23 +2365,28 @@ kiln pose [flags] save|apply|rename|bones|add-bone|delete-bone|reparent|symmetri
 | `-bake-rest` |  | apply: bake the pose into the model's rest pose, deforming skinned meshes and recomputing inverse bind matrices; excludes -as-clip |
 | `-blend factor` | `1` | apply: blend factor from rest pose (0) to target pose (1) |
 | `-bone name` |  | reparent: bone name to re-parent |
-| `-clip name` |  | save: glTF clip name to sample from the rig (default rest pose) |
+| `-center-xz` |  | bake: center baked static mesh horizontally around X=0, Z=0 |
+| `-clip name` |  | bake/save: glTF clip name to sample (bake defaults to first clip or rest pose; save defaults to rest pose) |
 | `-dir +to-` | `+to-` | symmetrize: mirror direction across X=0 (+to- or \`-to+\`) |
-| `-fps N` | `12` | save: frame rate N used with -frame (1-240) |
-| `-frame frame` |  | save: 1-based frame within -clip at t=(frame-1)/fps; excludes -t |
+| `-fps N` | `12` | bake/save: frame rate N used with -frame (1-240) |
+| `-frame frame` |  | bake: 0-based frame at frame/fps (overrides -time when >= 0); save: 1-based \`frame\` at (frame-1)/fps (excludes -t) |
+| `-ground` |  | bake: snap baked static mesh minY to y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map old=new` |  | rename: comma-separated old=new bone rename pairs (repeatable; overrides -preset) |
 | `-mask names` |  | apply: comma-separated bone names or presets (upper\_body, lower\_body, arms, legs, head, spine, left, right, all) |
 | `-mask-children` | `true` | apply: expand explicit bone names in -mask to their hierarchy descendants |
 | `-mirror` |  | apply: flip the pose left-to-right across the YZ plane (X=0) and swap L/R bone pairs |
 | `-name name` |  | save: pose name; add-bone: new bone/socket \`name\`; delete-bone: bone \`name\` to remove |
-| `-o file` |  | output file (save: \<stem>.pose.yaml; apply: \<stem>.posed.glb; rename: \<stem>.renamed.glb; armature edits: \<stem>.edited.glb) |
+| `-o file` |  | output file (bake: \<stem>.static.glb; save: \<stem>.pose.yaml; apply: \<stem>.posed.glb; rename: \<stem>.renamed.glb; armature edits: \<stem>.edited.glb) |
 | `-parent name` |  | add-bone: parent bone name (defaults to skeleton root); reparent: new parent bone \`name\` |
 | `-pos x,y,z` |  | add-bone: local translation x,y,z relative to -parent (default 0,0,0) |
 | `-pose file` |  | apply: input \*.pose.yaml file to apply |
 | `-preset preset` |  | rename: built-in bone naming preset (mixamo-to-vrm or vrm-to-unity) |
+| `-ratio float` | `-1` | bake: normalized clip progress in \[0, 1\] (overrides -time when set) |
+| `-recalc-tangents` | `true` | bake: recompute vertex tangents for triangle primitives with normals and UV0 |
 | `-rot rx,ry,rz` |  | add-bone: local Euler XYZ rotation rx,ry,rz in degrees relative to -parent (default 0,0,0) |
 | `-t seconds` |  | save: sample time in seconds within -clip; excludes -frame |
+| `-time seconds` |  | bake: sample time in seconds clamped to \[0, clipDuration\] |
 
 ## kiln vrm
 
