@@ -8940,6 +8940,29 @@ kiln meshcenter [flags] <input.glb>
 | `-offset-y metres` |  | post-centering world Y offset in metres |
 | `-offset-z metres` |  | post-centering world Z offset in metres |
 
+## kiln texswirl
+
+Apply smooth bilinear UV distortion warps (swirl, bulge/pinch, ripple, or barrel lens) to a PNG image.
+
+```sh
+kiln texswirl [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` | `180` | peak vortex twist angle in degrees for swirl mode (-1440..1440) |
+| `-cx center` | `0.5` | normalized horizontal warp center |
+| `-cy center` | `0.5` | normalized vertical warp center |
+| `-edge edge` | `clamp` | out-of-bounds edge sampling mode: clamp, wrap, or transparent |
+| `-frequency cycles` | `6` | wave cycles across the image for ripple mode (0.5..64) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor with the original image (0..1) |
+| `-mode mode` | `swirl` | distortion mode: swirl, bulge, ripple, or barrel |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-phase phase` |  | periodic wave phase in \[0, 1) for ripple mode |
+| `-radius radius` | `0.5` | normalized effect radius for swirl and bulge modes (0.05..2) |
+| `-strength intensity` | `0.5` | warp intensity for bulge/pinch, ripple, or barrel/pincushion mode (-2..2) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
