@@ -3338,6 +3338,24 @@ kiln furniture [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-style style` | `medieval` | visual style: medieval, modern, scifi, or tavern |
 
+## kiln modular
+
+Generate grid-snapped 8-piece modular level kits with snap manifests or validate existing kits.
+
+```sh
+kiln modular [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grid metres` | `4` | modular grid cell size in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for the 8-piece .glb kit and kit.json snap manifest |
+| `-theme theme` | `scifi` | modular kit theme: scifi, dungeon, industrial, castle, office |
+| `-tolerance metres` | `0.01` | maximum allowed grid overhang, pivot offset or height deviation in metres for -validate |
+| `-validate directory` |  | validate an existing modular kit directory or .glb file against -grid and -tolerance |
+| `-wall-height metres` | `3` | wall and pillar height in metres |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
