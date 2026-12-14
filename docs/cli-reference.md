@@ -12993,6 +12993,28 @@ kiln meshroad [flags]
 | `-uv-tile-v repeats` | `0.25` | UV V repeats per meter along arc length (> 0) |
 | `-width width` | `6` | roadbed lane width in meters (> 0) |
 
+## kiln meshdoor
+
+Generate modular game doorways and interactive doors (panel, dungeon, double, scifi, gate).
+
+```sh
+kiln meshdoor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#7a5236` | door leaf color in #RRGGBB hex |
+| `-depth depth` | `0.2` | doorframe depth in meters (> 0) |
+| `-frame` | `true` | include outer doorframe casing (false exports only the door leaf) |
+| `-frame-color color` | `#4a3525` | doorframe color in #RRGGBB hex |
+| `-hardware-color color` | `#c8a858` | hardware/status strip color in #RRGGBB hex |
+| `-height height` | `2.2` | doorway height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open-angle angle` |  | hinge swing or slide angle in degrees (-120..120) |
+| `-style style` | `panel` | door style: panel, dungeon, double, scifi, or gate |
+| `-width width` | `1.2` | doorway width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
