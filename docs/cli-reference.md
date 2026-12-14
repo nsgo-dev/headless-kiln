@@ -4923,6 +4923,25 @@ kiln meshclean [flags] <input.glb>
 | `-uv-eps float` | `0.0001` | UV seam threshold for -weld |
 | `-weld metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
 
+## kiln solidify
+
+Thicken open or thin surface meshes into watertight 3D shells (Blender Solidify modifier).
+
+```sh
+kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-even` | `true` | Blender Even Thickness mode: scale corner displacement by 1/max(cos(theta), 0.25) to preserve uniform wall thickness |
+| `-flip-normals` |  | invert output triangle winding and recomputed outward normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-solidify.glb) |
+| `-offset f` | `-1` | shell placement bias f in \[-1, 1\] (-1 extrudes inward, 0 centers equally, +1 extrudes outward) |
+| `-only-rim` |  | emit only the boundary rim strip (omits outer and inner shells) |
+| `-rim` | `true` | stitch open boundary half-edges between the outer and inner shells with UV-mapped rim quads |
+| `-thickness metres` | `0.02` | shell wall thickness in metres (must be > 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
