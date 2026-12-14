@@ -476,6 +476,42 @@ kiln sprite [flags] [<scene.yaml>]
 | `-trim` |  | crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim |
 | `-workers N` |  | cells rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8; 1 renders them one after another); the sheet is the same for every N |
 
+## kiln icon
+
+Bake tightly-framed 2D RPG/inventory item icons with optional outline, drop shadow and rarity frames.
+
+```sh
+kiln icon [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | dir>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
+| `-drop-shadow` |  | add a soft offset drop shadow behind the item |
+| `-fov degrees` | `35` | vertical field of view in degrees (10-90) |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-msaa N` |  | multisample count N, 0 (scene default), 1 or 4 |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o file` |  | output icon PNG file for single-file mode (default out/\<name>-icon.png) |
+| `-out-dir directory` |  | output directory for batch mode (or single-file mode without -o) |
+| `-outline pixels` |  | silhouette ink outline thickness in pixels (0-32, 0 disables) |
+| `-outline-color #rrggbb` | `#000000` | hex #rrggbb silhouette outline colour |
+| `-pad float` | `0.12` | fractional margin on each side of the framed item (0 to 0.45) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-pitch degrees` | `20` | camera elevation angle in degrees (-89 to 89) |
+| `-rarity tier` | `none` | optional RPG rarity backdrop and rounded border tier: none, common, uncommon, rare, epic or legendary |
+| `-roll degrees` |  | camera roll angle in degrees around the view axis (e.g. 35 for diagonal weapons) |
+| `-size pixels` | `256` | square icon width and height in pixels (16-4096) |
+| `-ss N` | `1` | supersampling factor N (1-3) |
+| `-studio-preset preset` | `product` | studio lighting preset: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
+| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
+| `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
+| `-trim` | `true` | auto-crop empty alpha margin and scale/center the item inside (1 - 2\*pad) of the canvas |
+| `-yaw degrees` | `35` | camera azimuth angle in degrees around world Y |
+
 ## kiln sky
 
 Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png).
