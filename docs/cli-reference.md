@@ -1096,7 +1096,7 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln uv
 
-Project, pack and audit 2D \[0,1\] UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density packing, coverage and stretch heatmap).
+Project, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap).
 
 ```sh
 kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -1106,19 +1106,27 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | --- | --- | --- |
 | `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
+| `-flip-u` |  | mirror UVs horizontally around u=0.5 (u' = 1 - u) |
+| `-flip-v` |  | mirror UVs vertically around v=0.5 (v' = 1 - v) |
 | `-heatmap mode` | `coverage` | UV PNG visualization mode: coverage or stretch |
 | `-hide ids` |  | comma-separated object ids to hide |
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
 | `-no-rotate` |  | lock UV island orientation during packing |
-| `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb with -project or -pack) |
+| `-normalize-uv` |  | fit all UVs tightly into \[0,1\]^2 preserving aspect ratio (respects -margin and -uv-size) |
+| `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb when modifying UVs) |
 | `-object id` |  | optional object id (and descendants) to inspect or modify instead of the whole scene |
 | `-pack` |  | repack UV islands into \[0,1\]^2 with uniform world-scale texel density |
 | `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere or unfold |
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
 | `-stretch` |  | render stretch heatmap PNG (shorthand for -heatmap stretch) |
 | `-texel-density px/m` |  | target texel density in px/m for packing (0 maximizes atlas fill) |
+| `-udim N` |  | pack UV islands across N UDIM tiles (1001, 1002, ...) balanced by island area |
+| `-udim-by-material` |  | pack UV islands into one UDIM tile per material (1001, 1002, ...) |
+| `-uv-offset du,dv` |  | translate UVs by du,dv |
+| `-uv-rotate degrees` |  | rotate UVs counter-clockwise around (0.5, 0.5) by degrees |
+| `-uv-scale sx[,sy]` |  | scale UVs around (0.5, 0.5) by sx\[,sy\] |
 | `-uv-size pixels` | `1024` | target atlas size in pixels (64-4096) for packing and texel density calculation |
 
 ## kiln scopes

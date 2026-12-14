@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/game/pkg/scene3d"
 )
@@ -21,6 +22,7 @@ type UVObjectStats struct {
 	AngleDistortion      float64     `json:"angleDistortion"`
 	TexelDensity         float64     `json:"texelDensity"`
 	Bounds               *[4]float64 `json:"bounds,omitempty"`
+	UDIMTiles            []int       `json:"udimTiles,omitempty"`
 }
 
 // UVLayoutOptions configures RenderUVLayoutWithOptions.
@@ -119,6 +121,7 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 		edgeSeg     [][5]float64 // x0,y0,x1,y1,oobFlag
 		stretchTris []uvStretchTri
 		drawTris    []uvTriDraw
+		udimSet     map[int]struct{}
 	}
 	byObj := make(map[string]*uvAcc)
 	var objOrder []string
@@ -140,7 +143,7 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 		}
 		st := byObj[id]
 		if st == nil {
-			st = &uvAcc{hitCnt: make([]uint16, size*size)}
+			st = &uvAcc{hitCnt: make([]uint16, size*size), udimSet: make(map[int]struct{})}
 			byObj[id] = st
 			objOrder = append(objOrder, id)
 		}
@@ -213,6 +216,18 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 				area2 := math.Abs((u1-u0)*(v2-v0) - (v1-v0)*(u2-u0))
 				if area2 < 2e-8 {
 					st.zero++
+				}
+				cu, cv := (u0+u1+u2)/3.0, (v0+v1+v2)/3.0
+				if area2 < 2e-8 {
+					if cu > 0 && cu == math.Floor(cu) {
+						cu -= 1e-6
+					}
+					if cv > 0 && cv == math.Floor(cv) {
+						cv -= 1e-6
+					}
+				}
+				if tile, ok := UDIMTileForUV(cu, cv); ok {
+					st.udimSet[tile] = struct{}{}
 				}
 
 				// Map UV [0,1]^2 to image coordinates (v=0 at top, matching glTF convention).
@@ -349,6 +364,14 @@ func RenderUVLayoutWithOptions(s *Scene, objectID string, opts UVLayoutOptions) 
 		if st.haveB {
 			b := [4]float64{round4Topo(st.minU), round4Topo(st.minV), round4Topo(st.maxU), round4Topo(st.maxV)}
 			info.Bounds = &b
+		}
+		if len(st.udimSet) > 0 {
+			tiles := make([]int, 0, len(st.udimSet))
+			for tile := range st.udimSet {
+				tiles = append(tiles, tile)
+			}
+			slices.Sort(tiles)
+			info.UDIMTiles = tiles
 		}
 		stats[id] = info
 	}

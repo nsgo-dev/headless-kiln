@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/game/pkg/scenemodel"
@@ -18,7 +19,7 @@ import (
 var uvCommand = &command{
 	name:    "uv",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Project, pack and audit 2D [0,1] UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density packing, coverage and stretch heatmap)",
+	summary: "Project, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap)",
 	define:  defineUV,
 }
 
@@ -31,7 +32,9 @@ type uvResult struct {
 	Bytes       int                            `json:"bytes,omitempty"`
 	Project     string                         `json:"project,omitempty"`
 	Packed      bool                           `json:"packed,omitempty"`
+	Transformed bool                           `json:"transformed,omitempty"`
 	Charts      int                            `json:"charts,omitempty"`
+	UDIMTiles   []int                          `json:"udimTiles,omitempty"`
 	Heatmap     string                         `json:"heatmap,omitempty"`
 	Size        int                            `json:"size,omitempty"`
 	PixelSHA256 string                         `json:"pixelSha256,omitempty"`
@@ -40,24 +43,32 @@ type uvResult struct {
 
 func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out          string
-		objectID     string
-		sz           int
-		isolateStr   string
-		hideStr      string
-		projectMode  string
-		angleLimit   float64
-		axis         string
-		packFlag     bool
-		margin       int
-		uvSize       int
-		texelDensity float64
-		noRotate     bool
-		stretchFlag  bool
-		heatmap      string
-		asJSON       bool
+		out            string
+		objectID       string
+		sz             int
+		isolateStr     string
+		hideStr        string
+		projectMode    string
+		angleLimit     float64
+		axis           string
+		packFlag       bool
+		margin         int
+		uvSize         int
+		texelDensity   float64
+		noRotate       bool
+		uvScaleStr     string
+		uvOffsetStr    string
+		uvRotate       float64
+		flipU          bool
+		flipV          bool
+		normalizeUV    bool
+		udimTiles      int
+		udimByMaterial bool
+		stretchFlag    bool
+		heatmap        string
+		asJSON         bool
 	)
-	fs.StringVar(&out, "o", "", "output UV layout PNG or UV-modified GLB `file` (default out/<name>-uv.png, or out/<name>-uv.glb with -project or -pack)")
+	fs.StringVar(&out, "o", "", "output UV layout PNG or UV-modified GLB `file` (default out/<name>-uv.png, or out/<name>-uv.glb when modifying UVs)")
 	fs.StringVar(&objectID, "object", "", "optional object `id` (and descendants) to inspect or modify instead of the whole scene")
 	fs.IntVar(&sz, "size", 512, "square output PNG image size in `pixels` (64-4096)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
@@ -70,6 +81,14 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&uvSize, "uv-size", scene.DefaultUVSize, "target atlas size in `pixels` (64-4096) for packing and texel density calculation")
 	fs.Float64Var(&texelDensity, "texel-density", 0, "target texel density in `px/m` for packing (0 maximizes atlas fill)")
 	fs.BoolVar(&noRotate, "no-rotate", false, "lock UV island orientation during packing")
+	fs.StringVar(&uvScaleStr, "uv-scale", "", "scale UVs around (0.5, 0.5) by `sx[,sy]`")
+	fs.StringVar(&uvOffsetStr, "uv-offset", "", "translate UVs by `du,dv`")
+	fs.Float64Var(&uvRotate, "uv-rotate", 0, "rotate UVs counter-clockwise around (0.5, 0.5) by `degrees`")
+	fs.BoolVar(&flipU, "flip-u", false, "mirror UVs horizontally around u=0.5 (u' = 1 - u)")
+	fs.BoolVar(&flipV, "flip-v", false, "mirror UVs vertically around v=0.5 (v' = 1 - v)")
+	fs.BoolVar(&normalizeUV, "normalize-uv", false, "fit all UVs tightly into [0,1]^2 preserving aspect ratio (respects -margin and -uv-size)")
+	fs.IntVar(&udimTiles, "udim", 0, "pack UV islands across `N` UDIM tiles (1001, 1002, ...) balanced by island area")
+	fs.BoolVar(&udimByMaterial, "udim-by-material", false, "pack UV islands into one UDIM tile per material (1001, 1002, ...)")
 	fs.BoolVar(&stretchFlag, "stretch", false, "render stretch heatmap PNG (shorthand for -heatmap stretch)")
 	fs.StringVar(&heatmap, "heatmap", "coverage", "UV PNG visualization `mode`: coverage or stretch")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -104,9 +123,16 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		heatmapSet := false
+		udimSet := false
+		marginSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "heatmap" {
+			switch f.Name {
+			case "heatmap":
 				heatmapSet = true
+			case "udim":
+				udimSet = true
+			case "margin":
+				marginSet = true
 			}
 		})
 		if stretchFlag && !heatmapSet {
@@ -117,7 +143,44 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-heatmap must be coverage or stretch, got %q", heatmap)
 		}
 
-		modifying := projectMode != "" || packFlag
+		if math.IsNaN(uvRotate) || math.IsInf(uvRotate, 0) {
+			return usagef("-uv-rotate must be a finite angle in degrees, got %v", uvRotate)
+		}
+		sx, sy, uvScaleSet, err := parseUVPairFlag("-uv-scale", uvScaleStr, true)
+		if err != nil {
+			return err
+		}
+		if uvScaleSet && (sx == 0 || sy == 0) {
+			return usagef("-uv-scale factors must be non-zero, got %q", uvScaleStr)
+		}
+		ox, oy, uvOffsetSet, err := parseUVPairFlag("-uv-offset", uvOffsetStr, false)
+		if err != nil {
+			return err
+		}
+		if udimSet && (udimTiles < 1 || udimTiles > 100) {
+			return usagef("-udim must be between 1 and 100, got %d", udimTiles)
+		}
+		if udimTiles > 0 && udimByMaterial {
+			return usagef("-udim and -udim-by-material cannot be used together")
+		}
+
+		transformOpts := scene.UVTransformOptions{
+			Offset:    [2]float64{ox, oy},
+			RotateDeg: uvRotate,
+			FlipU:     flipU,
+			FlipV:     flipV,
+			Normalize: normalizeUV,
+			Size:      uvSize,
+		}
+		if uvScaleSet {
+			transformOpts.Scale = [2]float64{sx, sy}
+		}
+		if marginSet {
+			transformOpts.Margin = margin
+		}
+		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
+		hasUDIM := udimTiles > 0 || udimByMaterial
+		modifying := projectMode != "" || packFlag || hasTransform || hasUDIM
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -131,7 +194,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .png or .glb, got %q", out)
 		}
 		if ext == ".glb" && !modifying {
-			return usagef("-o ending in .glb requires -project or -pack")
+			return usagef("-o ending in .glb requires -project, -pack, -udim, -udim-by-material, or a UV transform flag")
 		}
 
 		sc, ds, err := loadMeshInput(scenePath)
@@ -171,7 +234,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 				Mode:       scene.UVProjectMode(projectMode),
 				AngleLimit: angleLimit,
 				Axis:       axis,
-				Pack:       packFlag,
+				Pack:       packFlag && !hasUDIM,
 				PackOpts:   packOpts,
 			})
 			if err != nil {
@@ -180,13 +243,32 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Project = string(projRep.Mode)
 			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold"
 			doc.Charts = projRep.Charts
-		} else if packFlag {
+		}
+		if hasUDIM {
+			udimRep, err := scene.PackBuiltUDIM(sc.Built, objectID, scene.UDIMPackOptions{
+				Tiles:      udimTiles,
+				ByMaterial: udimByMaterial,
+				PackOpts:   packOpts,
+			})
+			if err != nil {
+				return err
+			}
+			doc.Packed = true
+			doc.Charts = udimRep.Charts
+			doc.UDIMTiles = udimRep.UDIMTiles
+		} else if packFlag && projectMode == "" {
 			packRep, err := scene.PackBuiltUVs(sc.Built, objectID, packOpts)
 			if err != nil {
 				return err
 			}
 			doc.Packed = true
 			doc.Charts = packRep.Charts
+		}
+		if hasTransform {
+			if _, err := scene.TransformBuiltUVs(sc.Built, objectID, transformOpts); err != nil {
+				return err
+			}
+			doc.Transformed = true
 		}
 
 		img, stats, err := scene.RenderUVLayoutWithOptions(sc, objectID, scene.UVLayoutOptions{
@@ -230,13 +312,44 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintln(a.stdout, out)
 			for _, id := range sortedKeys(stats) {
 				st := stats[id]
-				fmt.Fprintf(a.stdout, "uv %s: hasUV %v, coverage %.1f%%, overlap %.1f%%, oob %d, zero-area %d, area-stretch %.3f, angle-dist %.3f, texel-density %.1f px/m\n",
+				udimSuffix := ""
+				if len(st.UDIMTiles) > 1 {
+					udimSuffix = fmt.Sprintf(", udim %v", st.UDIMTiles)
+				}
+				fmt.Fprintf(a.stdout, "uv %s: hasUV %v, coverage %.1f%%, overlap %.1f%%, oob %d, zero-area %d, area-stretch %.3f, angle-dist %.3f, texel-density %.1f px/m%s\n",
 					id, st.HasUV, st.Coverage*100, st.OverlapRatio*100, st.OutOfBoundsTriangles, st.ZeroAreaUVTriangles,
-					st.AreaStretch, st.AngleDistortion, st.TexelDensity)
+					st.AreaStretch, st.AngleDistortion, st.TexelDensity, udimSuffix)
 			}
 		}
 		return a.finish(asJSON, &doc, &doc.result)
 	}
+}
+
+func parseUVPairFlag(flagName, raw string, allowSingle bool) (x, y float64, set bool, err error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, 0, false, nil
+	}
+	parts := strings.Split(raw, ",")
+	if len(parts) == 1 && allowSingle {
+		v, err := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return 0, 0, false, usagef("%s expects sx[,sy] numbers, got %q", flagName, raw)
+		}
+		return v, v, true, nil
+	}
+	if len(parts) != 2 {
+		if allowSingle {
+			return 0, 0, false, usagef("%s expects sx or sx,sy, got %q", flagName, raw)
+		}
+		return 0, 0, false, usagef("%s expects du,dv, got %q", flagName, raw)
+	}
+	x, err1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
+	y, err2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+	if err1 != nil || err2 != nil || math.IsNaN(x) || math.IsInf(x, 0) || math.IsNaN(y) || math.IsInf(y, 0) {
+		return 0, 0, false, usagef("%s expects finite numbers, got %q", flagName, raw)
+	}
+	return x, y, true, nil
 }
 
 func writeBytesAtomic(path string, data []byte) (err error) {
