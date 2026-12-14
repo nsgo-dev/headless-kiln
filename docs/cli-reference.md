@@ -4248,6 +4248,27 @@ kiln boolean [flags] <base.glb> <cutter.glb>
 | `-scale sx,sy,sz` |  | cutter scale sx,sy,sz or uniform float \`s\` before applying the boolean |
 | `-uv-scale units/metre` | `1` | world-scale triplanar UV tiling factor in units/metre for -auto-uv |
 
+## kiln matlib
+
+Inspect, apply or swatch physically calibrated game PBR material presets on GLB assets.
+
+```sh
+kiln matlib [flags] [input.glb]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-apply preset` |  | apply calibrated PBR preset to \<input.glb> (gold, silver, copper, bronze, iron, brushed-steel, chrome, titanium, rusted-iron, oak-wood, dark-walnut, stone, granite, marble, clay, leather, cloth, rubber, plastic-gloss, plastic-matte, clear-glass, frosted-glass, neon-cyan, neon-magenta, hologram, lava-glow) |
+| `-category category` |  | list: filter presets by category: metals, natural or scifi |
+| `-emissive-scale multiplier` | `1` | apply/swatch: emissive intensity multiplier (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list physically calibrated PBR material presets and exit |
+| `-o file` |  | output GLB file for -apply or -swatch |
+| `-roughness-delta delta` |  | apply/swatch: additive roughness offset delta clamped to \[0, 1\] |
+| `-slot name-or-index` |  | apply: target material slot name-or-index (default updates all slots) |
+| `-swatch preset` |  | generate a lookdev shader-ball swatch GLB for preset |
+| `-tint #RRGGBB` |  | apply/swatch: sRGB hex base color multiplier #RRGGBB or \`#RRGGBBAA\` |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
