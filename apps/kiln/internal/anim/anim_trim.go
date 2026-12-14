@@ -1,0 +1,583 @@
+package anim
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+const (
+	atrmDefaultPosEps   = 1e-4
+	atrmDefaultRotEps   = 0.1 // degrees
+	atrmDefaultScaleEps = 1e-4
+	atrmTimeEps         = 1e-6
+)
+
+// AnimTrimOptions configures TrimAnimGLB.
+type AnimTrimOptions struct {
+	// Clip names a single animation clip to trim; empty trims all clips in the GLB.
+	Clip string
+	// Auto enables automatic static lead-in and tail dead-air trimming.
+	// When AutoExplicit is false and neither HasStart nor HasEnd is set, Auto defaults to true.
+	Auto         bool
+	AutoExplicit bool
+	// Start and End define an explicit crop range [Start, End] in seconds.
+	// A negative End means the clip's full duration.
+	Start    float64
+	HasStart bool
+	End      float64
+	HasEnd   bool
+	// Pad is safety padding in seconds kept on each side when Auto trims dead air (>= 0).
+	Pad float64
+	// PosEps is the translation deviation threshold in meters (0 defaults to 1e-4).
+	PosEps float64
+	// RotEps is the rotation deviation threshold in degrees (0 defaults to 0.1).
+	RotEps float64
+	// ScaleEps is the scale and morph-weight deviation threshold (0 defaults to 1e-4).
+	ScaleEps float64
+	// KeepOffset preserves original keyframe timestamps instead of rebasing to t = 0.0.
+	KeepOffset bool
+}
+
+// DefaultAnimTrimOptions returns the default options for TrimAnimGLB.
+func DefaultAnimTrimOptions() AnimTrimOptions {
+	return AnimTrimOptions{
+		Auto:     true,
+		PosEps:   atrmDefaultPosEps,
+		RotEps:   atrmDefaultRotEps,
+		ScaleEps: atrmDefaultScaleEps,
+	}
+}
+
+// AnimTrimClipReport describes the trim outcome for one processed animation clip.
+type AnimTrimClipReport struct {
+	Clip             string  `json:"clip"`
+	OriginalDuration float64 `json:"originalDuration"`
+	TrimStart        float64 `json:"trimStart"`
+	TrimEnd          float64 `json:"trimEnd"`
+	NewDuration      float64 `json:"newDuration"`
+	HeadRemoved      float64 `json:"headRemoved"`
+	TailRemoved      float64 `json:"tailRemoved"`
+	KeyframesBefore  int     `json:"keyframesBefore"`
+	KeyframesAfter   int     `json:"keyframesAfter"`
+	Channels         int     `json:"channels"`
+	Trimmed          bool    `json:"trimmed"`
+}
+
+// AnimTrimReport summarizes the result of TrimAnimGLB.
+type AnimTrimReport struct {
+	Input           string               `json:"input"`
+	Output          string               `json:"output"`
+	Auto            bool                 `json:"auto"`
+	KeepOffset      bool                 `json:"keepOffset"`
+	Pad             float64              `json:"pad"`
+	TotalAnimations int                  `json:"totalAnimations"`
+	TrimmedCount    int                  `json:"trimmedCount"`
+	Clips           []AnimTrimClipReport `json:"clips"`
+}
+
+type atrmSamplePoint struct {
+	t float64
+	v []float32
+}
+
+type atrmQuat struct {
+	x, y, z, w float64
+}
+
+// TrimAnimGLB trims static lead-in/tail dead air and/or crops one or all animation clips in inPath
+// to an exact time range, inserting interpolated boundary keyframes and rebasing timestamps to t = 0.0
+// unless KeepOffset is set. All meshes, materials, skins, nodes, untouched clips, and channel
+// interpolation modes are preserved, and the deterministic GLB is written atomically to outPath.
+func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, error) {
+	var rep AnimTrimReport
+	if strings.TrimSpace(inPath) == "" {
+		return rep, errors.New("animtrim: input path is required")
+	}
+	if strings.TrimSpace(outPath) == "" {
+		return rep, errors.New("animtrim: output path is required")
+	}
+
+	if math.IsNaN(opts.Pad) || math.IsInf(opts.Pad, 0) || opts.Pad < 0 {
+		return rep, fmt.Errorf("animtrim: pad must be finite and >= 0, got %v", opts.Pad)
+	}
+	posEps := opts.PosEps
+	if posEps == 0 {
+		posEps = atrmDefaultPosEps
+	}
+	if math.IsNaN(posEps) || math.IsInf(posEps, 0) || posEps < 0 {
+		return rep, fmt.Errorf("animtrim: pos-eps must be finite and >= 0, got %v", opts.PosEps)
+	}
+	rotEps := opts.RotEps
+	if rotEps == 0 {
+		rotEps = atrmDefaultRotEps
+	}
+	if math.IsNaN(rotEps) || math.IsInf(rotEps, 0) || rotEps < 0 {
+		return rep, fmt.Errorf("animtrim: rot-eps must be finite and >= 0, got %v", opts.RotEps)
+	}
+	scaleEps := opts.ScaleEps
+	if scaleEps == 0 {
+		scaleEps = atrmDefaultScaleEps
+	}
+	if math.IsNaN(scaleEps) || math.IsInf(scaleEps, 0) || scaleEps < 0 {
+		return rep, fmt.Errorf("animtrim: scale-eps must be finite and >= 0, got %v", opts.ScaleEps)
+	}
+	if opts.HasStart && (math.IsNaN(opts.Start) || math.IsInf(opts.Start, 0) || opts.Start < 0) {
+		return rep, fmt.Errorf("animtrim: start must be finite and >= 0, got %v", opts.Start)
+	}
+	if opts.HasEnd && (math.IsNaN(opts.End) || math.IsInf(opts.End, 0)) {
+		return rep, fmt.Errorf("animtrim: end must be finite, got %v", opts.End)
+	}
+	if opts.HasStart && opts.HasEnd && opts.End >= 0 && opts.End < opts.Start {
+		return rep, fmt.Errorf("animtrim: end (%g) must be >= start (%g)", opts.End, opts.Start)
+	}
+
+	useAuto := opts.Auto
+	if !opts.AutoExplicit && !opts.HasStart && !opts.HasEnd {
+		useAuto = true
+	}
+
+	glb, err := os.ReadFile(inPath)
+	if err != nil {
+		return rep, fmt.Errorf("animtrim: read %q: %w", inPath, err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		return rep, fmt.Errorf("animtrim: load glb: %w", err)
+	}
+	if len(doc.Animations) == 0 {
+		return rep, errors.New("animtrim: input GLB contains no animations")
+	}
+
+	targetIdx := -1
+	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
+		targetIdx = findAnimationIndex(doc, clipName)
+		if targetIdx < 0 {
+			return rep, fmt.Errorf("animtrim: clip %q not found (available: %v)", clipName, availableClipNames(doc))
+		}
+	}
+
+	rotEpsRad := rotEps * math.Pi / 180.0
+	entries := make([]asliceAnimEntry, 0, len(doc.Animations))
+	clipReports := make([]AnimTrimClipReport, 0, len(doc.Animations))
+	trimmedCount := 0
+
+	for ai, a := range doc.Animations {
+		if targetIdx >= 0 && ai != targetIdx {
+			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
+			continue
+		}
+
+		origDur := atrmAnimDuration(a)
+		keysBefore := atrmCountKeyframes(a)
+		winStart := 0.0
+		winEnd := origDur
+
+		if opts.HasStart {
+			if origDur > 0 && opts.Start > origDur+1e-5 {
+				return rep, fmt.Errorf("animtrim: start (%g) exceeds clip %q duration (%.6g)", opts.Start, atrmClipDisplayName(a, ai), origDur)
+			}
+			winStart = math.Min(opts.Start, origDur)
+		}
+		if opts.HasEnd && opts.End >= 0 {
+			if origDur > 0 && opts.End > origDur+1e-5 {
+				return rep, fmt.Errorf("animtrim: end (%g) exceeds clip %q duration (%.6g)", opts.End, atrmClipDisplayName(a, ai), origDur)
+			}
+			winEnd = math.Min(opts.End, origDur)
+		}
+		if winEnd < winStart {
+			return rep, fmt.Errorf("animtrim: end (%g) must be >= start (%g) for clip %q", winEnd, winStart, atrmClipDisplayName(a, ai))
+		}
+
+		trimStart, trimEnd := winStart, winEnd
+		if useAuto && winEnd > winStart+atrmTimeEps {
+			autoStart, autoEnd, hasMotion := atrmDetectActiveRange(a, winStart, winEnd, posEps, rotEpsRad, scaleEps)
+			if hasMotion {
+				trimStart = math.Max(winStart, autoStart-opts.Pad)
+				trimEnd = math.Min(winEnd, autoEnd+opts.Pad)
+				if trimEnd < trimStart {
+					trimStart, trimEnd = winStart, winEnd
+				}
+			}
+		}
+
+		headRemoved := math.Max(0, trimStart)
+		tailRemoved := math.Max(0, origDur-trimEnd)
+		noOp := headRemoved <= atrmTimeEps && tailRemoved <= atrmTimeEps
+
+		var keysAfter int
+		var chCount int
+		if noOp {
+			entries = append(entries, asliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
+			keysAfter = keysBefore
+			chCount = len(a.Channels)
+		} else {
+			cropped := atrmCropAnimation(a, trimStart, trimEnd, opts.KeepOffset)
+			keysAfter = atrmCountClipKeyframes(&cropped)
+			chCount = len(cropped.Channels)
+			c := cropped
+			entries = append(entries, asliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c})
+		}
+
+		didTrim := !noOp || keysBefore != keysAfter
+		if didTrim {
+			trimmedCount++
+		}
+
+		clipReports = append(clipReports, AnimTrimClipReport{
+			Clip:             atrmClipDisplayName(a, ai),
+			OriginalDuration: r6(origDur),
+			TrimStart:        r6(trimStart),
+			TrimEnd:          r6(trimEnd),
+			NewDuration:      r6(math.Max(0, trimEnd-trimStart)),
+			HeadRemoved:      r6(headRemoved),
+			TailRemoved:      r6(tailRemoved),
+			KeyframesBefore:  keysBefore,
+			KeyframesAfter:   keysAfter,
+			Channels:         chCount,
+			Trimmed:          didTrim,
+		})
+	}
+
+	outGLB, err := asliceRepackGLB(glb, entries)
+	if err != nil {
+		return rep, fmt.Errorf("animtrim: repack glb: %w", err)
+	}
+	outDoc, err := gltf.Load(outGLB, nil)
+	if err != nil {
+		return rep, fmt.Errorf("animtrim: verify output glb: %w", err)
+	}
+	if err := atrmWriteFileAtomic(outPath, outGLB); err != nil {
+		return rep, fmt.Errorf("animtrim: write %q: %w", outPath, err)
+	}
+
+	rep = AnimTrimReport{
+		Input:           inPath,
+		Output:          outPath,
+		Auto:            useAuto,
+		KeepOffset:      opts.KeepOffset,
+		Pad:             r6(opts.Pad),
+		TotalAnimations: len(outDoc.Animations),
+		TrimmedCount:    trimmedCount,
+		Clips:           clipReports,
+	}
+	return rep, nil
+}
+
+// atrmDetectActiveRange scans every channel within [winStart, winEnd] for the earliest time
+// where motion begins (the last static keyframe before the first deviation from the start pose)
+// and the latest time where motion ends (the first static keyframe after the last deviation
+// from the end pose).
+func atrmDetectActiveRange(
+	a gltf.Animation,
+	winStart, winEnd float64,
+	posEps, rotEpsRad, scaleEps float64,
+) (float64, float64, bool) {
+	activeStart := winEnd
+	activeEnd := winStart
+	hasMotion := false
+
+	for _, ch := range a.Channels {
+		if len(ch.Times) == 0 || ch.Stride <= 0 {
+			continue
+		}
+		pts := atrmWindowSamples(ch, winStart, winEnd)
+		if len(pts) < 2 {
+			continue
+		}
+
+		// Head scan: find first sample that deviates from pts[0].
+		firstDev := -1
+		for i := 1; i < len(pts); i++ {
+			if atrmDeviates(ch.Path, pts[0].v, pts[i].v, posEps, rotEpsRad, scaleEps) {
+				firstDev = i
+				break
+			}
+		}
+		if firstDev < 0 {
+			continue
+		}
+
+		// Tail scan: find last sample that deviates from pts[len(pts)-1].
+		lastDev := -1
+		lastIdx := len(pts) - 1
+		for j := lastIdx - 1; j >= 0; j-- {
+			if atrmDeviates(ch.Path, pts[lastIdx].v, pts[j].v, posEps, rotEpsRad, scaleEps) {
+				lastDev = j
+				break
+			}
+		}
+		if lastDev < 0 {
+			continue
+		}
+
+		chStart := pts[firstDev-1].t
+		chEnd := pts[lastDev+1].t
+		if !hasMotion || chStart < activeStart {
+			activeStart = chStart
+		}
+		if !hasMotion || chEnd > activeEnd {
+			activeEnd = chEnd
+		}
+		hasMotion = true
+	}
+
+	if !hasMotion || activeEnd < activeStart {
+		return winStart, winEnd, false
+	}
+	return activeStart, activeEnd, true
+}
+
+func atrmWindowSamples(ch gltf.AnimationChannel, winStart, winEnd float64) []atrmSamplePoint {
+	pts := make([]atrmSamplePoint, 0, len(ch.Times)+2)
+	pts = append(pts, atrmSamplePoint{
+		t: winStart,
+		v: sampleOrigChannelFlat(ch, float32(winStart)),
+	})
+	for k, kt := range ch.Times {
+		tf := float64(kt)
+		if tf <= winStart+atrmTimeEps || tf >= winEnd-atrmTimeEps {
+			continue
+		}
+		var val []float32
+		if ch.Interpolation == gltf.InterpolationCubicSpline {
+			val = sampleOrigChannelFlat(ch, kt)
+		} else {
+			val = ch.Values[k*ch.Stride : (k+1)*ch.Stride]
+		}
+		pts = append(pts, atrmSamplePoint{t: tf, v: val})
+	}
+	if winEnd > winStart+atrmTimeEps {
+		pts = append(pts, atrmSamplePoint{
+			t: winEnd,
+			v: sampleOrigChannelFlat(ch, float32(winEnd)),
+		})
+	}
+	return pts
+}
+
+func atrmDeviates(path gltf.TargetPath, a, b []float32, posEps, rotEpsRad, scaleEps float64) bool {
+	switch path {
+	case gltf.PathTranslation:
+		if len(a) < 3 || len(b) < 3 {
+			return false
+		}
+		dx := float64(a[0]) - float64(b[0])
+		dy := float64(a[1]) - float64(b[1])
+		dz := float64(a[2]) - float64(b[2])
+		return math.Sqrt(dx*dx+dy*dy+dz*dz) > posEps
+
+	case gltf.PathRotation:
+		if len(a) < 4 || len(b) < 4 {
+			return false
+		}
+		qa := atrmReadQuat(a)
+		qb := atrmReadQuat(b)
+		dot := math.Abs(qa.x*qb.x + qa.y*qb.y + qa.z*qb.z + qa.w*qb.w)
+		if dot > 1 {
+			dot = 1
+		}
+		angle := 2.0 * math.Acos(dot)
+		return angle > rotEpsRad
+
+	case gltf.PathScale:
+		if len(a) < 3 || len(b) < 3 {
+			return false
+		}
+		dx := float64(a[0]) - float64(b[0])
+		dy := float64(a[1]) - float64(b[1])
+		dz := float64(a[2]) - float64(b[2])
+		return math.Sqrt(dx*dx+dy*dy+dz*dz) > scaleEps
+
+	default:
+		// Morph weights or other scalar arrays.
+		n := min(len(a), len(b))
+		for i := 0; i < n; i++ {
+			if math.Abs(float64(a[i])-float64(b[i])) > scaleEps {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// atrmCropAnimation crops src to [start, end], inserting exact interpolated boundary keyframes
+// and rebasing timestamps to t = 0.0 unless keepOffset is true.
+func atrmCropAnimation(src gltf.Animation, start, end float64, keepOffset bool) asliceClip {
+	offset := start
+	if keepOffset {
+		offset = 0
+	}
+
+	channels := make([]asliceChannel, 0, len(src.Channels))
+	for _, ch := range src.Channels {
+		if len(ch.Times) == 0 || ch.Stride <= 0 {
+			continue
+		}
+		stride := ch.Stride
+		interp := "LINEAR"
+		if ch.Interpolation == gltf.InterpolationStep {
+			interp = "STEP"
+		}
+
+		times := make([]float32, 0, len(ch.Times)+2)
+		vals := make([]float32, 0, (len(ch.Times)+2)*stride)
+
+		// Exact start boundary keyframe.
+		vStart := atrmCleanSlice(sampleOrigChannelFlat(ch, float32(start)))
+		times = append(times, atrmCleanZero(float32(start-offset)))
+		vals = append(vals, vStart...)
+
+		// Strictly interior keyframes.
+		for k, kt := range ch.Times {
+			tf := float64(kt)
+			if tf <= start+atrmTimeEps || tf >= end-atrmTimeEps {
+				continue
+			}
+			times = append(times, atrmCleanZero(float32(tf-offset)))
+			if ch.Interpolation == gltf.InterpolationCubicSpline {
+				vals = append(vals, atrmCleanSlice(sampleOrigChannelFlat(ch, kt))...)
+			} else {
+				vals = append(vals, atrmCleanSlice(ch.Values[k*stride:(k+1)*stride])...)
+			}
+		}
+
+		// Exact end boundary keyframe when the cropped span is non-zero.
+		if end > start+atrmTimeEps {
+			vEnd := atrmCleanSlice(sampleOrigChannelFlat(ch, float32(end)))
+			times = append(times, atrmCleanZero(float32(end-offset)))
+			vals = append(vals, vEnd...)
+		}
+
+		if ch.Path == gltf.PathRotation {
+			atrmUnwrapQuats(vals)
+		}
+
+		channels = append(channels, asliceChannel{
+			Node:          ch.TargetNode,
+			Path:          string(ch.Path),
+			Interpolation: interp,
+			Times:         times,
+			Values:        vals,
+			Stride:        stride,
+		})
+	}
+
+	return asliceClip{
+		Name:     src.Name,
+		Channels: channels,
+	}
+}
+
+func atrmAnimDuration(a gltf.Animation) float64 {
+	var dur float64
+	for _, ch := range a.Channels {
+		for _, t := range ch.Times {
+			if float64(t) > dur {
+				dur = float64(t)
+			}
+		}
+	}
+	return dur
+}
+
+func atrmCountKeyframes(a gltf.Animation) int {
+	total := 0
+	for _, ch := range a.Channels {
+		total += len(ch.Times)
+	}
+	return total
+}
+
+func atrmCountClipKeyframes(c *asliceClip) int {
+	total := 0
+	for _, ch := range c.Channels {
+		total += len(ch.Times)
+	}
+	return total
+}
+
+func atrmClipDisplayName(a gltf.Animation, idx int) string {
+	if a.Name != "" {
+		return a.Name
+	}
+	return fmt.Sprintf("#%d", idx)
+}
+
+func atrmReadQuat(v []float32) atrmQuat {
+	q := atrmQuat{
+		x: float64(v[0]),
+		y: float64(v[1]),
+		z: float64(v[2]),
+		w: float64(v[3]),
+	}
+	n := math.Sqrt(q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w)
+	if n < 1e-12 {
+		return atrmQuat{0, 0, 0, 1}
+	}
+	inv := 1.0 / n
+	return atrmQuat{q.x * inv, q.y * inv, q.z * inv, q.w * inv}
+}
+
+func atrmUnwrapQuats(vals []float32) {
+	for i := 4; i+3 < len(vals); i += 4 {
+		dot := vals[i-4]*vals[i] + vals[i-3]*vals[i+1] + vals[i-2]*vals[i+2] + vals[i-1]*vals[i+3]
+		if dot < 0 {
+			vals[i] = atrmCleanZero(-vals[i])
+			vals[i+1] = atrmCleanZero(-vals[i+1])
+			vals[i+2] = atrmCleanZero(-vals[i+2])
+			vals[i+3] = atrmCleanZero(-vals[i+3])
+		}
+	}
+}
+
+func atrmCleanSlice(src []float32) []float32 {
+	out := slices.Clone(src)
+	for i, v := range out {
+		out[i] = atrmCleanZero(v)
+	}
+	return out
+}
+
+func atrmCleanZero(v float32) float32 {
+	if v == 0 {
+		return 0
+	}
+	return v
+}
+
+func atrmWriteFileAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".kiln-animtrim-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		return err
+	}
+	cleanup = false
+	return nil
+}
