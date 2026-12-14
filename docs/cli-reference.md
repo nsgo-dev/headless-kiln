@@ -14486,6 +14486,35 @@ kiln meshhammer [flags]
 | `-shaft-color color` | `#6b4423` | shaft material color in #RRGGBB hex |
 | `-style style` | `warhammer` | weapon style: warhammer, maul, mace, sledge, or scifi |
 
+## kiln texmarbletile
+
+Synthesize seamless procedural palace marble tile, checkerboard ballroom, octagon-dot, hex mosaic, and veined travertine PBR textures.
+
+```sh
+kiln texmarbletile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` | `#F3EFE8` | primary marble slab #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#23262C` | secondary/alternating marble slab #RRGGBB hex color |
+| `-cols columns` | `4` | tile columns across X (1..64) |
+| `-grout fraction` | `0.02` | grout seam width fraction (0.005..0.1) |
+| `-grout-color #RRGGBB` | `#6E6A63` | grout seam #RRGGBB hex color |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
+| `-o file` |  | output primary marble tile texture PNG file (required) |
+| `-out-height file` |  | optional companion grayscale heightmap PNG file |
+| `-out-mask file` |  | optional companion tile-vs-grout mask PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
+| `-pattern pattern` | `checker` | tile layout pattern (checker, grid, octagon, hex, brick) |
+| `-rows rows` | `4` | tile rows across Y (1..64) |
+| `-seed seed` | `1` | deterministic integer seed for per-tile vein rotation and tonal variation |
+| `-vein-color #RRGGBB` | `#8C8984` | mineral vein #RRGGBB hex color |
+| `-veins intensity` | `1` | marble veining intensity (0..2; 0 disables veins) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
