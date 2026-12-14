@@ -11925,6 +11925,23 @@ kiln texborder [flags]
 | `-style style` | `bevel` | border style: solid, bevel, double, or glow |
 | `-thickness pixels` | `4` | frame width in pixels (>=1) |
 
+## kiln meshskinfix
+
+Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB.
+
+```sh
+kiln meshskinfix [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fallback-joint index` |  | fallback joint index (>= 0) assigned to zero-weight vertices |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-influences [1, 4]` | `4` | maximum bone influences per vertex in \[1, 4\] |
+| `-o file` |  | output GLB file (required) |
+| `-prune threshold` | `0.001` | prune bone weights strictly below threshold in \[0, 0.5\] |
+| `-sort` | `true` | sort each vertex's (joint, weight) pairs descending by weight |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
