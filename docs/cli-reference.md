@@ -6913,6 +6913,26 @@ kiln botanical [flags]
 | `-type preset` | `glass-gazebo` | botanical prop preset: glass-gazebo, koi-fountain, palm-planter, iron-trellis, orchid-terrarium, wrought-bench, watering-cart, botanical-pavilion |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texcurv
+
+Bake a signed curvature, convexity edge-wear, or concave cavity map from a heightmap or normal map.
+
+```sh
+kiln texcurv [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-contrast contrast` | `1` | output tonal contrast (>0) |
+| `-directx` |  | flip normal map green channel for DirectX (-Y-up) tangent-space normal maps |
+| `-input kind` | `height` | input map kind: height (luminance heightmap) or normal (tangent-space normal map) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `signed` | output curvature mode: signed (0.5 flat), convex (edge-wear mask), or concave (cavity grime mask) |
+| `-o file` |  | output 8-bit grayscale RGBA PNG file (required) |
+| `-radius radius` | `2` | multi-scale curvature sampling radius in pixels (1..16) |
+| `-strength strength` | `4` | curvature amplitude strength multiplier (>0) |
+| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
