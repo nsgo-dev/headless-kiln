@@ -5899,6 +5899,28 @@ kiln outline3d [flags] <input.glb>
 | `-thickness metres` | `0.015` | outward outline shell inflation in metres (> 0) |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for smooth corner normal averaging (> 0) |
 
+## kiln texcomic
+
+Stylize textures with cel-shaded posterization, Sobel ink contours and rotated halftone dots.
+
+```sh
+kiln texcomic [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-edge-strength strength` | `0.85` | dark-ink Sobel contour blend strength (0..1) |
+| `-edge-threshold cutoff` | `0.2` | Sobel gradient magnitude cutoff (0.05..0.95) |
+| `-halftone-angle degrees` | `45` | halftone screen rotation in degrees |
+| `-halftone-size pixels` | `6` | Ben-Day halftone cell pitch in pixels (0 disables, or 2..32) |
+| `-halftone-strength strength` | `0.35` | halftone dot overlay strength (0..1) |
+| `-ink-color #RRGGBB` | `#101014` | ink contour and halftone dot #RRGGBB color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels channel` | `5` | posterization tone bands per channel (2..16) |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unmodified |
+| `-saturation multiplier` | `1.15` | comic color pop saturation multiplier (0..2.5) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
