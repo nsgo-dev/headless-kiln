@@ -5372,6 +5372,28 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-threshold threshold` | `0.01` | relative weight threshold in \[0, 1\] below which two face weights are treated as equal |
 | `-weight weight` | `50` | face-area dominance weight (1-100: 50 strong bias, 100 near-exclusive dominant face) |
 
+## kiln cast
+
+Project or morph meshes toward a sphere, cylinder, or cuboid with Blender-style factor, radius, limit-radius, and axis controls.
+
+```sh
+kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axes xyz` | `xyz` | subset of xyz axes to allow vertex deformation along |
+| `-axis axis` | `y` | cylinder axis for -shape cylinder: x, y, or z |
+| `-center x,y,z` |  | optional x,y,z cast center override in metres (default mesh bounding-box center) |
+| `-factor factor` | `0.5` | blend factor toward target shape (supports negative and >1 overshoot values) |
+| `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-limit-radius metres` |  | maximum distance from center in metres for vertices to be affected (0 = unlimited) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-cast.glb) |
+| `-radius radius` |  | target shape radius or cuboid half-extent in metres (0 = auto mean vertex distance from center) |
+| `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after deformation |
+| `-shape shape` | `sphere` | target cast shape: sphere, cylinder, or cuboid |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

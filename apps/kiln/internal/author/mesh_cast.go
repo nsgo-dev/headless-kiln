@@ -1,0 +1,542 @@
+package author
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+)
+
+const (
+	// DefaultCastFactor is the default interpolation blend toward the target cast shape.
+	DefaultCastFactor = 0.5
+	// DefaultCastHardAngleDeg is the default crease angle in degrees when recalculating normals.
+	DefaultCastHardAngleDeg = 60.0
+
+	mcastMoveEps = 1e-9
+	mcastZeroEps = 1e-12
+)
+
+// CastShape selects the geometric target shape for the Cast modifier.
+type CastShape string
+
+const (
+	CastSphere   CastShape = "sphere"
+	CastCylinder CastShape = "cylinder"
+	CastCuboid   CastShape = "cuboid"
+)
+
+// ParseCastShape validates a cast target shape name.
+func ParseCastShape(s string) (CastShape, error) {
+	switch CastShape(strings.ToLower(strings.TrimSpace(s))) {
+	case "", CastSphere:
+		return CastSphere, nil
+	case CastCylinder:
+		return CastCylinder, nil
+	case CastCuboid:
+		return CastCuboid, nil
+	default:
+		return "", fmt.Errorf("unknown cast shape %q (want sphere, cylinder or cuboid)", s)
+	}
+}
+
+// CastAxis identifies the cylinder axis when casting to a cylinder.
+type CastAxis string
+
+const (
+	CastAxisX CastAxis = "x"
+	CastAxisY CastAxis = "y"
+	CastAxisZ CastAxis = "z"
+)
+
+// ParseCastAxis validates a cylinder axis name.
+func ParseCastAxis(s string) (CastAxis, error) {
+	switch CastAxis(strings.ToLower(strings.TrimSpace(s))) {
+	case "", CastAxisY:
+		return CastAxisY, nil
+	case CastAxisX:
+		return CastAxisX, nil
+	case CastAxisZ:
+		return CastAxisZ, nil
+	default:
+		return "", fmt.Errorf("unknown cast axis %q (want x, y or z)", s)
+	}
+}
+
+// ParseCastAxes validates a non-empty subset of "xyz" and returns the per-axis mask and canonical string.
+func ParseCastAxes(s string) ([3]bool, string, error) {
+	trimmed := strings.ToLower(strings.TrimSpace(s))
+	if trimmed == "" {
+		return [3]bool{true, true, true}, "xyz", nil
+	}
+	var mask [3]bool
+	for _, r := range trimmed {
+		switch r {
+		case 'x':
+			mask[0] = true
+		case 'y':
+			mask[1] = true
+		case 'z':
+			mask[2] = true
+		default:
+			return [3]bool{}, "", fmt.Errorf("invalid cast axes %q (want a non-empty subset of xyz)", s)
+		}
+	}
+	var b strings.Builder
+	if mask[0] {
+		b.WriteByte('x')
+	}
+	if mask[1] {
+		b.WriteByte('y')
+	}
+	if mask[2] {
+		b.WriteByte('z')
+	}
+	return mask, b.String(), nil
+}
+
+// ParseCastCenter parses an optional "x,y,z" center override.
+// An empty string returns (zero, false, nil) so the mesh bounding-box center is used.
+func ParseCastCenter(s string) ([3]float64, bool, error) {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return [3]float64{}, false, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	if len(parts) != 3 {
+		return [3]float64{}, false, fmt.Errorf("center must be \"x,y,z\", got %q", s)
+	}
+	var out [3]float64
+	for i := range 3 {
+		v, err := strconv.ParseFloat(strings.TrimSpace(parts[i]), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return [3]float64{}, false, fmt.Errorf("invalid center coordinate %q in %q", parts[i], s)
+		}
+		out[i] = v
+	}
+	return out, true, nil
+}
+
+// CastOptions configures CastMesh and CastBuilt.
+type CastOptions struct {
+	Shape         CastShape
+	Factor        float64
+	FactorSet     bool
+	Radius        float64
+	LimitRadius   float64
+	Axis          CastAxis
+	Axes          string
+	Center        [3]float64
+	CenterSet     bool
+	RecalcNormals bool
+	HardAngleDeg  float64
+	HardAngleSet  bool
+}
+
+// DefaultCastOptions returns the default Cast modifier options.
+func DefaultCastOptions() CastOptions {
+	return CastOptions{
+		Shape:         CastSphere,
+		Factor:        DefaultCastFactor,
+		FactorSet:     true,
+		Radius:        0,
+		LimitRadius:   0,
+		Axis:          CastAxisY,
+		Axes:          "xyz",
+		RecalcNormals: true,
+		HardAngleDeg:  DefaultCastHardAngleDeg,
+		HardAngleSet:  true,
+	}
+}
+
+func (o *CastOptions) normalize() ([3]bool, error) {
+	shape, err := ParseCastShape(string(o.Shape))
+	if err != nil {
+		return [3]bool{}, fmt.Errorf("cast: %w", err)
+	}
+	o.Shape = shape
+
+	axis, err := ParseCastAxis(string(o.Axis))
+	if err != nil {
+		return [3]bool{}, fmt.Errorf("cast: %w", err)
+	}
+	o.Axis = axis
+
+	if !o.FactorSet && o.Factor == 0 {
+		o.Factor = DefaultCastFactor
+	}
+	if math.IsNaN(o.Factor) || math.IsInf(o.Factor, 0) {
+		return [3]bool{}, fmt.Errorf("cast: invalid factor %v", o.Factor)
+	}
+
+	if math.IsNaN(o.Radius) || math.IsInf(o.Radius, 0) || o.Radius < 0 {
+		return [3]bool{}, fmt.Errorf("cast: radius must be >= 0, got %v", o.Radius)
+	}
+
+	if math.IsNaN(o.LimitRadius) || math.IsInf(o.LimitRadius, 0) || o.LimitRadius < 0 {
+		return [3]bool{}, fmt.Errorf("cast: limit-radius must be >= 0, got %v", o.LimitRadius)
+	}
+
+	if o.CenterSet {
+		for k := range 3 {
+			if math.IsNaN(o.Center[k]) || math.IsInf(o.Center[k], 0) {
+				return [3]bool{}, fmt.Errorf("cast: invalid center %v", o.Center)
+			}
+		}
+	}
+
+	if !o.HardAngleSet && o.HardAngleDeg == 0 {
+		o.HardAngleDeg = DefaultCastHardAngleDeg
+	}
+	if math.IsNaN(o.HardAngleDeg) || math.IsInf(o.HardAngleDeg, 0) || o.HardAngleDeg < 0 || o.HardAngleDeg > 180 {
+		return [3]bool{}, fmt.Errorf("cast: hard-angle must be in [0, 180], got %v", o.HardAngleDeg)
+	}
+
+	mask, canon, err := ParseCastAxes(o.Axes)
+	if err != nil {
+		return [3]bool{}, fmt.Errorf("cast: %w", err)
+	}
+	o.Axes = canon
+	return mask, nil
+}
+
+// CastBounds records the axis-aligned bounding box of the deformed geometry in metres.
+type CastBounds struct {
+	Min  [3]float64 `json:"min"`
+	Max  [3]float64 `json:"max"`
+	Size [3]float64 `json:"size"`
+}
+
+// CastReport summarizes Cast modifier settings, displacement statistics, and resulting bounds.
+type CastReport struct {
+	Shape            CastShape  `json:"shape"`
+	Factor           float64    `json:"factor"`
+	TargetRadius     float64    `json:"targetRadius"`
+	VerticesTotal    int        `json:"verticesTotal"`
+	VerticesMoved    int        `json:"verticesMoved"`
+	MeanDisplacement float64    `json:"meanDisplacement"`
+	MaxDisplacement  float64    `json:"maxDisplacement"`
+	Bounds           CastBounds `json:"bounds"`
+}
+
+type mcastPartWork struct {
+	part     *scenemodel.Part
+	sm       seamMesh
+	worldMat math3d.Mat4
+	invWorld math3d.Mat4
+	hasWorld bool
+	origPos  [][3]float64
+}
+
+// CastMesh applies the Cast modifier to a single mesh and returns the deformed mesh and report.
+func CastMesh(m render3d.Mesh, opts CastOptions) (render3d.Mesh, CastReport, error) {
+	axisMask, err := opts.normalize()
+	if err != nil {
+		return render3d.Mesh{}, CastReport{}, err
+	}
+	if len(m.Positions) == 0 {
+		return m, CastReport{
+			Shape:        opts.Shape,
+			Factor:       opts.Factor,
+			TargetRadius: opts.Radius,
+		}, nil
+	}
+	part := scenemodel.Part{Mesh: m}
+	ident := math3d.Mat4Identity()
+	work := []mcastPartWork{{
+		part:     &part,
+		sm:       newSeamMesh(m, nil, nil),
+		worldMat: ident,
+		invWorld: ident,
+		hasWorld: false,
+	}}
+	rep := mcastRunWork(work, opts, axisMask)
+	return part.Mesh, rep, nil
+}
+
+// CastBuilt applies the Cast modifier to all visible drawable parts of b in place.
+func CastBuilt(b *scenemodel.Built, opts CastOptions) (CastReport, error) {
+	if b == nil {
+		return CastReport{}, errors.New("cast: nil built scene")
+	}
+	axisMask, err := opts.normalize()
+	if err != nil {
+		return CastReport{}, err
+	}
+
+	ident := math3d.Mat4Identity()
+	var work []mcastPartWork
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !uvNodeChainVisible(d.Node) {
+			continue
+		}
+		wm := d.Node.WorldMatrix()
+		hasWorld := wm != ident
+		invWM := ident
+		if hasWorld {
+			if inv, ok := wm.Inverse(); ok {
+				invWM = inv
+			} else {
+				wm = ident
+				hasWorld = false
+			}
+		}
+		for pi := range d.Parts {
+			p := &d.Parts[pi]
+			if len(p.Mesh.Positions) == 0 {
+				continue
+			}
+			work = append(work, mcastPartWork{
+				part:     p,
+				sm:       newSeamMesh(p.Mesh, p.VertexColors, p.Skin),
+				worldMat: wm,
+				invWorld: invWM,
+				hasWorld: hasWorld,
+			})
+		}
+	}
+
+	if len(work) == 0 {
+		return CastReport{
+			Shape:        opts.Shape,
+			Factor:       opts.Factor,
+			TargetRadius: opts.Radius,
+		}, nil
+	}
+
+	return mcastRunWork(work, opts, axisMask), nil
+}
+
+func mcastRunWork(work []mcastPartWork, opts CastOptions, axisMask [3]bool) CastReport {
+	beforeMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	beforeMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	totalVerts := 0
+
+	for wi := range work {
+		w := &work[wi]
+		n := len(w.sm.positions)
+		w.origPos = make([][3]float64, n)
+		for i, p := range w.sm.positions {
+			wp := p
+			if w.hasWorld {
+				wp = w.worldMat.TransformPoint(p)
+			}
+			v := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
+			w.origPos[i] = v
+			for k := range 3 {
+				if v[k] < beforeMin[k] {
+					beforeMin[k] = v[k]
+				}
+				if v[k] > beforeMax[k] {
+					beforeMax[k] = v[k]
+				}
+			}
+		}
+		totalVerts += n
+	}
+
+	center := opts.Center
+	if !opts.CenterSet && totalVerts > 0 {
+		center = [3]float64{
+			0.5 * (beforeMin[0] + beforeMax[0]),
+			0.5 * (beforeMin[1] + beforeMax[1]),
+			0.5 * (beforeMin[2] + beforeMax[2]),
+		}
+	}
+
+	targetRadius := opts.Radius
+	if targetRadius <= 0 && totalVerts > 0 {
+		targetRadius = mcastAutoRadius(work, center, opts.Shape, opts.Axis)
+	}
+
+	afterMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	afterMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	var (
+		vertsTotal int
+		vertsMoved int
+		sumDisp    float64
+		maxDisp    float64
+	)
+
+	for wi := range work {
+		w := &work[wi]
+		for i, op := range w.origPos {
+			np := mcastDeformVertex(op, center, targetRadius, opts, axisMask)
+
+			dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
+			d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+			if d > mcastMoveEps {
+				vertsMoved++
+			}
+			if d > maxDisp {
+				maxDisp = d
+			}
+			sumDisp += d
+			vertsTotal++
+
+			for k := range 3 {
+				if np[k] < afterMin[k] {
+					afterMin[k] = np[k]
+				}
+				if np[k] > afterMax[k] {
+					afterMax[k] = np[k]
+				}
+			}
+
+			lp := math3d.Vec3{X: float32(np[0]), Y: float32(np[1]), Z: float32(np[2])}
+			if w.hasWorld {
+				lp = w.invWorld.TransformPoint(lp)
+			}
+			w.sm.positions[i] = lp
+		}
+
+		if opts.RecalcNormals && len(w.sm.tris) > 0 {
+			computeWeightedNormals(&w.sm, opts.HardAngleDeg, SeamWeightArea, 1.0)
+			if len(w.sm.uvs) == len(w.sm.positions) && len(w.sm.normals) == len(w.sm.positions) {
+				tmp, _, _ := w.sm.toMesh()
+				if err := tmp.GenerateTangents(); err == nil && len(tmp.Tangents) == len(w.sm.positions) {
+					w.sm.tangents = tmp.Tangents
+				}
+			}
+		}
+
+		w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.toMesh()
+	}
+
+	meanDisp := 0.0
+	if vertsTotal > 0 {
+		meanDisp = sumDisp / float64(vertsTotal)
+	}
+
+	var bounds CastBounds
+	if vertsTotal > 0 && !math.IsInf(afterMin[0], 1) {
+		bounds = CastBounds{
+			Min: afterMin,
+			Max: afterMax,
+			Size: [3]float64{
+				afterMax[0] - afterMin[0],
+				afterMax[1] - afterMin[1],
+				afterMax[2] - afterMin[2],
+			},
+		}
+	}
+
+	return CastReport{
+		Shape:            opts.Shape,
+		Factor:           opts.Factor,
+		TargetRadius:     targetRadius,
+		VerticesTotal:    vertsTotal,
+		VerticesMoved:    vertsMoved,
+		MeanDisplacement: meanDisp,
+		MaxDisplacement:  maxDisp,
+		Bounds:           bounds,
+	}
+}
+
+func mcastCylinderAxes(axis CastAxis) (primary, u, v int) {
+	switch axis {
+	case CastAxisX:
+		return 0, 1, 2
+	case CastAxisZ:
+		return 2, 0, 1
+	default: // CastAxisY
+		return 1, 0, 2
+	}
+}
+
+func mcastAutoRadius(work []mcastPartWork, center [3]float64, shape CastShape, axis CastAxis) float64 {
+	_, u, v := mcastCylinderAxes(axis)
+	var sum float64
+	var count int
+	for wi := range work {
+		for _, p := range work[wi].origPos {
+			dx := p[0] - center[0]
+			dy := p[1] - center[1]
+			dz := p[2] - center[2]
+			switch shape {
+			case CastCylinder:
+				du := p[u] - center[u]
+				dv := p[v] - center[v]
+				sum += math.Sqrt(du*du + dv*dv)
+			case CastCuboid:
+				sum += math.Max(math.Abs(dx), math.Max(math.Abs(dy), math.Abs(dz)))
+			default: // CastSphere
+				sum += math.Sqrt(dx*dx + dy*dy + dz*dz)
+			}
+			count++
+		}
+	}
+	if count == 0 {
+		return 0
+	}
+	return sum / float64(count)
+}
+
+func mcastDeformVertex(p, center [3]float64, targetRadius float64, opts CastOptions, axisMask [3]bool) [3]float64 {
+	if opts.Factor == 0 || targetRadius <= 0 {
+		return p
+	}
+
+	dx := p[0] - center[0]
+	dy := p[1] - center[1]
+	dz := p[2] - center[2]
+
+	if opts.LimitRadius > 0 {
+		dist3D := math.Sqrt(dx*dx + dy*dy + dz*dz)
+		if dist3D > opts.LimitRadius {
+			return p
+		}
+	}
+
+	target := p
+	switch opts.Shape {
+	case CastSphere:
+		d := math.Sqrt(dx*dx + dy*dy + dz*dz)
+		if d <= mcastZeroEps {
+			return p
+		}
+		scale := targetRadius / d
+		target = [3]float64{
+			center[0] + dx*scale,
+			center[1] + dy*scale,
+			center[2] + dz*scale,
+		}
+
+	case CastCylinder:
+		_, u, v := mcastCylinderAxes(opts.Axis)
+		du := p[u] - center[u]
+		dv := p[v] - center[v]
+		r := math.Sqrt(du*du + dv*dv)
+		if r <= mcastZeroEps {
+			return p
+		}
+		scale := targetRadius / r
+		target[u] = center[u] + du*scale
+		target[v] = center[v] + dv*scale
+
+	case CastCuboid:
+		m := math.Max(math.Abs(dx), math.Max(math.Abs(dy), math.Abs(dz)))
+		if m <= mcastZeroEps {
+			return p
+		}
+		scale := targetRadius / m
+		target = [3]float64{
+			center[0] + dx*scale,
+			center[1] + dy*scale,
+			center[2] + dz*scale,
+		}
+	}
+
+	out := p
+	for k := range 3 {
+		if axisMask[k] {
+			out[k] = p[k] + opts.Factor*(target[k]-p[k])
+		}
+	}
+	return out
+}
