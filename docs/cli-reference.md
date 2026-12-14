@@ -13241,6 +13241,36 @@ kiln meshbench [flags]
 | `-style style` | `park` | bench style: park, tavern, stone, picnic, or modern |
 | `-wood-color color` |  | seat/plank base color in #RRGGBB hex (empty uses style default) |
 
+## kiln texbrickwall
+
+Synthesize seamless procedural multi-bond brick wall PBR albedo, height, roughness, and mask textures.
+
+```sh
+kiln texbrickwall [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel bevel` | `0.03` | edge smoothness and bevel width (0..0.2) |
+| `-bond bond` | `running` | masonry bond pattern (running, flemish, stack, herringbone, basketweave, ashlar) |
+| `-color1 #RRGGBB` | `#a84a32` | primary brick #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#6d2e1f` | secondary brick #RRGGBB hex color |
+| `-cols cols` | `4` | brick grid cols across X (1..128) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary PBR output mode (albedo, height, roughness, mask) |
+| `-mortar thickness` | `0.04` | mortar joint thickness (0..0.3) |
+| `-mortar-color #RRGGBB` | `#b8b2a6` | mortar joint #RRGGBB hex color |
+| `-o file` |  | primary output PNG file (required) |
+| `-offset offset` | `0.5` | running bond row stagger offset (0..1) |
+| `-out-height file` |  | optional companion heightmap PNG file |
+| `-out-mask file` |  | optional companion brick-vs-mortar mask PNG file |
+| `-out-roughness file` |  | optional companion roughness map PNG file |
+| `-rows rows` | `8` | brick grid rows across Y (1..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wear strength` | `0.25` | surface chipping and weathering strength (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
