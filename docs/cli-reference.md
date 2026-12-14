@@ -11780,6 +11780,27 @@ kiln texstats [flags] <input.png>
 | `-require-pot` |  | fail if width or height is not a power of two |
 | `-require-square` |  | fail if width does not equal height |
 
+## kiln meshnavmesh
+
+Extract a walkable AI navigation mesh from a level GLB using slope, ceiling clearance, and region-area filters.
+
+```sh
+kiln meshnavmesh [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height metres` |  | minimum vertical +Y overhead clearance in metres (>= 0, 0 disables ceiling raycast) |
+| `-color #RRGGBB` | `#22ccff` | NavMesh material #RRGGBB hex color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` | `navmesh` | NavMesh material name inside the exported GLB |
+| `-max-slope degrees` | `45` | maximum walkable surface slope angle from +Y in degrees (\[0, 89.9\]) |
+| `-max-y metres` |  | optional maximum world-Y elevation in metres |
+| `-min-area square-metres` |  | minimum connected walkable region area in square-metres (>= 0) |
+| `-min-y metres` |  | optional minimum world-Y elevation in metres |
+| `-o file` |  | output NavMesh GLB file (required) |
+| `-y-offset metres` | `0.02` | upward +Y overlay lift in metres (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
