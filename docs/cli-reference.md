@@ -14664,6 +14664,28 @@ kiln meshtrashcan [flags]
 | `-seed seed` |  | deterministic seed for subtle prop variation |
 | `-style style` | `metal` | container style: metal, dumpster, wheelie, park, or office |
 
+## kiln meshbunker
+
+Generate grounded procedural military pillbox, shelter, guardhouse, dugout, and sci-fi outpost bunker GLBs.
+
+```sh
+kiln meshbunker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent sandbag/trim/emissive color in #RRGGBB hex (default depends on style) |
+| `-depth depth` | `4` | bunker footprint depth in meters (> 0) |
+| `-height height` | `2.6` | bunker total height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` | `#3a4046` | steel door/vent/frame base color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-slits slits` | `3` | number of firing embrasure slits on pillbox/scifi (1..5) |
+| `-style style` | `pillbox` | bunker style: pillbox, shelter, guardhouse, dugout, or scifi |
+| `-wall-color color` | `#7c7d78` | wall concrete/armor base color in #RRGGBB hex |
+| `-width width` | `4.5` | bunker footprint width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
