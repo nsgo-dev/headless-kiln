@@ -11553,6 +11553,26 @@ kiln meshquantize [flags] <input.glb>
 | `-recompute-normals` |  | recompute vertex normals after quantization |
 | `-uv-bits depth` |  | UV quantization bit depth in \[0, 16\] (0 disables) |
 
+## kiln meshshadow
+
+Generate a single-draw-call GPU shadow-caster and depth-prepass proxy GLB.
+
+```sh
+kiln meshshadow [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bias bias` |  | inward normal shadow bias in \[-0.5, 0.5\] (positive shrinks inward) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` | `shadow_proxy` | single matte material name for the shadow proxy |
+| `-min-part-tris triangles` |  | drop loose connected parts with fewer than this many triangles (>= 0) |
+| `-min-tris count` | `4` | minimum triangle count preserved during decimation (>= 1) |
+| `-o file` |  | output GLB file (required) |
+| `-ratio float` | `0.5` | target fraction of welded triangles to retain in (0, 1\] |
+| `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
+| `-weld meters` | `0.0001` | spatial vertex weld radius in meters (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
