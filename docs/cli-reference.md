@@ -10013,6 +10013,24 @@ kiln texlightning [flags]
 | `-thickness width` | `2.5` | core white filament width in pixels (0.8..16) |
 | `-width width` | `512` | output sprite width in pixels (64..4096) |
 
+## kiln meshskirt
+
+Extrude a downward grounding skirt along open mesh boundary edges.
+
+```sh
+kiln meshskirt [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cap-bottom` |  | close the underside of a flat-bottom skirt with a flat bottom cap polygon fan |
+| `-depth metres` | `0.5` | downward skirt drop distance in metres (> 0) |
+| `-flat-bottom` | `true` | align skirt bottom to a flat horizontal plane at minY - depth (false follows terrain contour) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-height metres` |  | only skirt open edges within metres of minY (0 disables filtering) |
+| `-o file` |  | output GLB file (required) |
+| `-taper taper` |  | horizontal skirt bottom taper in \[-0.5, 0.5\] (> 0 flares outward, \< 0 tucks inward) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
