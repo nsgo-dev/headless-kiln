@@ -8639,6 +8639,26 @@ kiln meshtaper [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` | `true` | recompute smooth vertex normals after tapering |
 
+## kiln meshtwist
+
+Helically twist GLB meshes around an axis with configurable deform limits.
+
+```sh
+kiln meshtwist [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `90` | total twist degrees across the active deform range (\[-3600, 3600\]) |
+| `-axis axis` | `y` | twist axis: x, y or z (case-insensitive) |
+| `-center` | `true` | twist around the mesh bounding-box center on the transverse axes |
+| `-curve curve` | `linear` | twist progression curve: linear, smooth or ease-in |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-limit-max limit` | `1` | normalized upper deform limit along the twist axis ((limit-min, 1\]) |
+| `-limit-min limit` |  | normalized lower deform limit along the twist axis (\[0, 1)) |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after twisting |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
