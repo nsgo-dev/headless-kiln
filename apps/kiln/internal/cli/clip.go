@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|constrain|rootmotion|speedcurve|springs|graph|face <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter), evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -78,6 +78,7 @@ type clipResult struct {
 	Edit        *anim.EditReport       `json:"edit,omitempty"`
 	NLA         *anim.NLAReport        `json:"nla,omitempty"`
 	FCurve      *anim.FCurveReport     `json:"fcurve,omitempty"`
+	Tween       *anim.TweenReport      `json:"tween,omitempty"`
 	Constrain   *anim.ConstrainReport  `json:"constrain,omitempty"`
 	RootMotion  *anim.RootMotionReport `json:"rootMotion,omitempty"`
 	SpeedCurve  *anim.SpeedCurveReport `json:"speedCurve,omitempty"`
@@ -92,7 +93,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		graphFile, state, expressions     string
 		groundScene, ground, platformAnim string
 		springs, springLoop               string
-		mask, limitRot                    string
+		mask, limitRot, cyclesStr         string
 		maskChildren                      bool
 		sets                              graphSettings
 		fps, cycles                       int
@@ -100,6 +101,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		e                                 anim.EditOptions
 		nla                               anim.NLAOptions
 		fc                                anim.FCurveOptions
+		tf                                tweenFlags
 		cf                                constrainFlags
 		rmf                               rootMotionFlags
 		asJSON                            bool
@@ -126,6 +128,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&fc.SmoothWindow, "smooth-window", 5, "curve: Gaussian smoothing kernel width in `frames`")
 	fs.Float64Var(&fc.Simplify, "simplify", 0, "curve: Ramer-Douglas-Peucker keyframe decimation `tolerance` (degrees for rotation, units for translation/scale/morph)")
 	fs.StringVar(&limitRot, "limit-rot", "", "curve: clamp masked bones' Euler XYZ angles to `minX,maxX,minY,maxY,minZ,maxZ` degrees")
+	tf.register(fs)
 	cf.register(fs)
 	rmf.register(fs)
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
@@ -133,7 +136,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
-	fs.IntVar(&cycles, "cycles", 1, "walk, run: `N` cycles of two steps")
+	fs.StringVar(&cyclesStr, "cycles", "", "walk, run: `N` cycles of two steps (default 1); curve: F-Curve cycle mode, repeat, repeat-offset or mirrored")
 	fs.StringVar(&platformAnim, "platform-anim", "", "walk, run: timeline cutscene `file` carrying the rig with the rigid motion of -ground")
 	fs.BoolVar(&g.Stairs, "stairs", false, "walk, run: fit footfalls to level treads and clear risers on -ground")
 	fs.StringVar(&groundScene, "ground-scene", "", "walk, run: rest terrain scene `file` in rig coordinates, with -ground")
@@ -180,7 +183,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("unknown clip operation %q: want %s", op, strings.Join(ops, ", "))
 		}
 		var wrong []string
-		var travelSpeedSet, modeSet, durationSet bool
+		var travelSpeedSet, modeSet, durationSet, fpsSet bool
 		fs.Visit(func(f *flag.Flag) {
 			if f.Name == "travel-speed" {
 				travelSpeedSet = true
@@ -190,6 +193,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 			if f.Name == "duration" {
 				durationSet = true
+			}
+			if f.Name == "fps" {
+				fpsSet = true
 			}
 			if op == clipFace && (f.Name == "springs" || f.Name == "spring-loop") {
 				wrong = append(wrong, "-"+f.Name)
@@ -239,7 +245,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if op == clipFace && expressions == "" {
 			return usagef("clip face needs -expressions")
 		}
-		if !gen && !graph && op != clipFace && src == "" {
+		if !gen && !graph && op != clipFace && op != anim.EditTween && src == "" {
 			return usagef("clip %s needs -clip, the clip to edit", op)
 		}
 		if e.Match < 0 || math.IsNaN(e.Match) || math.IsInf(e.Match, 0) {
@@ -308,8 +314,16 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				fc.LimitRot = &lim
 			}
 			fc.FixFlips = rmf.fixFlips
-			if fc.Step <= 1 && fc.Noise == 0 && fc.Smooth == 0 && fc.Simplify == 0 && fc.LimitRot == nil && !fc.FixFlips {
-				return usagef("clip curve needs at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot or -fix-flips)")
+			if err := tf.validateCurve(&fc, cyclesStr); err != nil {
+				return err
+			}
+			if fc.Step <= 1 && fc.Noise == 0 && fc.Smooth == 0 && fc.Simplify == 0 && fc.LimitRot == nil && !fc.FixFlips && fc.Cycles == "" && len(fc.Envelope) == 0 {
+				return usagef("clip curve needs at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot, -fix-flips, -cycles or -envelope)")
+			}
+		}
+		if op == anim.EditTween {
+			if err := tf.validateTween(); err != nil {
+				return err
 			}
 		}
 		if op == anim.EditConstrain {
@@ -323,8 +337,15 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(e.Blend) || math.IsInf(e.Blend, 0) {
 			return usagef("-blend must be finite")
 		}
-		if cycles < 1 || cycles > 100 {
-			return usagef("-cycles must be 1 to 100, got %d", cycles)
+		cycles = 1
+		if op == anim.GaitWalk || op == anim.GaitRun {
+			if cyclesStr != "" {
+				v, err := strconv.Atoi(cyclesStr)
+				if err != nil || v < 1 || v > 100 {
+					return usagef("-cycles must be 1 to 100, got %q", cyclesStr)
+				}
+				cycles = v
+			}
 		}
 		for _, v := range []struct {
 			flag string
@@ -391,6 +412,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 				name = state
 			case graph:
 				name = op
+			case op == anim.EditTween:
 			default:
 				name = src
 			}
@@ -519,6 +541,11 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			summary = fmt.Sprintf("curve of %s, %.4g s, %d frames, keys %d -> %d", rep.Source, rep.Duration, rep.Frames, rep.KeysBefore, rep.KeysAfter)
 			for _, ev := range rep.Events {
 				summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
+			}
+		case op == anim.EditTween:
+			an, name, summary, err = tf.run(model, name, bm, fps, fpsSet, &doc)
+			if err != nil {
+				return fail(err)
 			}
 		case op == anim.EditConstrain:
 			an, summary, err = cf.run(model, src, bm, fps, &doc)

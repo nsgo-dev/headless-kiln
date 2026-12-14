@@ -1,0 +1,100 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/nsgo-dev/game/pkg/anim3d"
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+func init() {
+	clipFlags[anim.EditTween] = []string{"spec", "map"}
+	clipFlags[anim.EditCurve] = append(clipFlags[anim.EditCurve], "cycles", "cycle-count", "envelope")
+}
+
+type tweenFlags struct {
+	spec       string
+	cycleCount int
+	envelope   string
+}
+
+func (f *tweenFlags) register(fs *flag.FlagSet) {
+	fs.StringVar(&f.spec, "spec", "", "tween: declarative keyframe YAML `file` listing timed poses, inline bone transforms, morph weights, Blender easing curves and clip events")
+	fs.IntVar(&f.cycleCount, "cycle-count", 0, "curve (-cycles): total number of cycles to emit (default 2, range 1..100)")
+	fs.StringVar(&f.envelope, "envelope", "", "curve: piecewise-linear time envelope `t0:w0,t1:w1,...` scaling pose deltas from rest pose")
+}
+
+func (f *tweenFlags) validateCurve(fc *anim.FCurveOptions, cyclesStr string) error {
+	if cyclesStr != "" {
+		switch cyclesStr {
+		case anim.CycleRepeat, anim.CycleRepeatOffset, anim.CycleMirrored:
+			fc.Cycles = cyclesStr
+		default:
+			return usagef("-cycles for curve must be repeat, repeat-offset or mirrored, got %q", cyclesStr)
+		}
+		if f.cycleCount != 0 && (f.cycleCount < 1 || f.cycleCount > 100) {
+			return usagef("-cycle-count must be 1 to 100, got %d", f.cycleCount)
+		}
+		fc.CycleCount = f.cycleCount
+	} else if f.cycleCount != 0 {
+		return usagef("-cycle-count requires -cycles")
+	}
+	if f.envelope != "" {
+		pts, err := anim.ParseEnvelope(f.envelope)
+		if err != nil {
+			return usagef("%v", err)
+		}
+		fc.Envelope = pts
+	}
+	return nil
+}
+
+func (f *tweenFlags) validateTween() error {
+	if f.spec == "" {
+		return usagef("clip tween needs -spec, the keyframe YAML file")
+	}
+	return nil
+}
+
+func (f *tweenFlags) run(model *gltf.Document, name string, bm *anim3d.BoneMap, fps int, fpsSet bool, doc *clipResult) (scene.GLBNodeAnimation, string, string, error) {
+	data, err := os.ReadFile(f.spec)
+	if err != nil {
+		return scene.GLBNodeAnimation{}, "", "", err
+	}
+	spec, err := anim.ParseTweenSpec(data)
+	if err != nil {
+		return scene.GLBNodeAnimation{}, "", "", fmt.Errorf("%s: %w", f.spec, err)
+	}
+	overrideFPS := 0
+	if fpsSet {
+		overrideFPS = fps
+	}
+	an, rep, err := anim.BuildTweenClip(model, anim.TweenOptions{
+		Spec:    spec,
+		BaseDir: filepath.Dir(f.spec),
+		Map:     bm,
+		FPS:     overrideFPS,
+	})
+	if err != nil {
+		return scene.GLBNodeAnimation{}, "", "", err
+	}
+	if name == "" {
+		if spec.Name != "" {
+			name = spec.Name
+		} else {
+			name = anim.EditTween
+		}
+	}
+	doc.Tween = &rep
+	summary := fmt.Sprintf("tween (%d keys), %.4g s, %d frames", rep.Keys, rep.Duration, rep.Frames)
+	for _, ev := range rep.Events {
+		summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
+	}
+	return an, name, summary, nil
+}
