@@ -9121,6 +9121,32 @@ kiln animshift [flags] <input.glb>
 | `-ty offset` |  | additive Y translation offset in meters |
 | `-tz offset` |  | additive Z translation offset in meters |
 
+## kiln texscratches
+
+Synthesize seamless tileable procedural micro-scratches, weapon gouges, brushed wear, and spiderweb impact crack PBR masks.
+
+```sh
+kiln texscratches [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-mask` |  | output transparent-background PNG where scratch intensity drives alpha |
+| `-angle degrees` |  | preferred orientation in degrees (used in directional mode) |
+| `-count N` | `180` | number of scratches or crack branches N (1..5000) |
+| `-curvature bend` | `0.35` | quadratic Bezier arc bend (0..2) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-invert` |  | output dark scratches on white background instead of bright scratches on black |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-width width` | `1.5` | peak scratch stroke width in pixels (0.5..24) |
+| `-max-len length` | `0.22` | maximum stroke length as fraction of image diagonal (0..1\] |
+| `-min-len length` | `0.04` | minimum stroke length as fraction of image diagonal (0..1\] |
+| `-mode mode` | `micro` | scratch synthesis mode (micro, gouges, directional, cracks) |
+| `-o file` |  | output scratches texture PNG file (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-spread spread` | `15` | angular spread in degrees for directional mode (0..180) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
