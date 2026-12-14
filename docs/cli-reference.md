@@ -14029,6 +14029,32 @@ kiln meshtower [flags]
 | `-style style` | `castle` | tower style: castle, watchtower, wizard, lighthouse, or scifi |
 | `-wall-color #RRGGBB` |  | optional wall sRGB #RRGGBB material colour override |
 
+## kiln texstainedglass
+
+Synthesize procedural Gothic rose window, lancet, diamond quarry, Voronoi mosaic, and arcane stained-glass PBR textures.
+
+```sh
+kiln texstainedglass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lead thickness` | `0.04` | lead came line thickness (0.01..0.15) |
+| `-lead-color color` | `#1c1e22` | hex RGB color for lead cames (e.g. #1c1e22) |
+| `-mode mode` | `albedo` | primary output PBR channel mode (albedo, emissive, roughness, mask) |
+| `-o file` |  | output stained-glass PNG file (required) |
+| `-out-emissive file` |  | optional companion backlit emissive PNG file |
+| `-out-mask file` |  | optional companion glass-vs-lead opacity mask PNG file |
+| `-out-roughness file` |  | optional companion grayscale roughness PNG file |
+| `-palette palette` | `cathedral` | jewel-tone glass color palette (cathedral, royal, arcane, warm, ice) |
+| `-pattern pattern` | `rose` | stained-glass layout pattern (rose, lancet, diamond, mosaic, arcane) |
+| `-petals petals` | `12` | radial symmetry petals for rose and arcane (4..24) |
+| `-scale scale` | `8` | cell grid density scale for diamond and mosaic (2..64) |
+| `-seed seed` | `1` | deterministic integer seed for pane colors and glass mottle |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
