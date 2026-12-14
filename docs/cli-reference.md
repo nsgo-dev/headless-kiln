@@ -5840,24 +5840,25 @@ kiln circus [flags]
 | `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln animtraj
+## kiln stable
 
-Extract world-space bone trajectories, velocities, and ground-contact events from an animated .glb.
+Generate procedural medieval horse stalls, hay carts, water troughs, saddle racks, hitching posts, corral fences, feed barns and ranch courtyards.
 
 ```sh
-kiln animtraj [flags] <input.glb>
+kiln stable [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name to evaluate (default first animation) |
-| `-contact-height threshold` | `0.08` | Y threshold in meters at or below which a tracked node is considered in ground contact |
-| `-contact-speed speed` | `0.35` | maximum linear speed in m/s for ground-contact detection |
-| `-format format` | `json` | file export format used with -o (json or csv) |
-| `-fps rate` | `30` | sampling rate in frames per second (1-240) |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-nodes names` |  | comma-separated node names to track (default all animated or skin joint nodes) |
-| `-o file` |  | optional output file path for trajectory export (.json or .csv) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral ranch lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `medieval-oak` | visual style: medieval-oak, frontier-red, royal-stone, weathered-ranch |
+| `-type preset` | `horse-stall` | stable preset: horse-stall, hay-cart, water-trough, saddle-rack, hitching-post, corral-fence, feed-barn, ranch-courtyard |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln skill
 
