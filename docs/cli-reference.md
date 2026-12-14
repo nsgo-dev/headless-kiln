@@ -9656,6 +9656,27 @@ kiln texwater [flags]
 | `-shallow-color #RRGGBB` |  | optional shallow water #RRGGBB hex override |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texleather
+
+Synthesize seamless procedural pebbled full-grain leather, crocodile hide, stitched saddle leather, and suede PBR textures.
+
+```sh
+kiln texleather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of color albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `pebbled` | leather surface mode (pebbled, crocodile, stitched, suede) |
+| `-o file` |  | output leather texture PNG file (required) |
+| `-preset preset` | `saddle-brown` | color palette preset (saddle-brown, obsidian-black, oxblood-red, tan-vintage, emerald-hide, ivory-parchment) |
+| `-scale scale` | `12` | periodic cell or panel repeat scale across the tile (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wear wear` | `0.25` | distress creases, scuff lightening, and patina wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
