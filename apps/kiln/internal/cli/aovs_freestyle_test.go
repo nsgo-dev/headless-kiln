@@ -50,10 +50,57 @@ func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeMultiLayerEXR: %v", err)
 	}
-	for _, ch := range []string{"position.X", "position.Y", "position.Z", "uv.U", "uv.V", "material-id.R", "material-id.G", "material-id.B", "mist.Y"} {
+	for _, ch := range []string{
+		"position.X", "position.Y", "position.Z",
+		"uv.U", "uv.V",
+		"material-id.R", "material-id.G", "material-id.B",
+		"mist.Y",
+		"roughness.Y", "metallic.Y",
+		"emission.R", "emission.G", "emission.B",
+		"albedo.R", "albedo.G", "albedo.B",
+		"diffuse.R", "diffuse.G", "diffuse.B",
+		"specular.R", "specular.G", "specular.B",
+		"velocity.X", "velocity.Y",
+	} {
 		if _, ok := chans[ch]; !ok {
 			t.Errorf("multi-layer EXR missing channel %q", ch)
 		}
+	}
+
+	// 1b. Animated render with -passes motion (alias for velocity) produces non-zero screen-space motion vectors.
+	spinCut := filepath.Join("testdata", "spin.cutscene.yaml")
+	velEXR := filepath.Join(t.TempDir(), "vel.exr")
+	code, stdoutVel, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-fps", "16", "-frame", "2", "-size", "32x18", "-format", "exr", "-passes", "beauty,motion,roughness,diffuse,specular", "-o", velEXR, "-json")
+	if code != ExitOK {
+		t.Fatalf("exr -anim -passes motion: exit %d, stderr=%s", code, stderr)
+	}
+	var docVel renderResult
+	decodeOne(t, stdoutVel, &docVel)
+	if docVel.Passes["velocity"] != velEXR {
+		t.Errorf("motion alias should normalize to velocity pass, got %+v", docVel.Passes)
+	}
+	vf, err := os.Open(velEXR)
+	if err != nil {
+		t.Fatalf("open vel exr: %v", err)
+	}
+	defer vf.Close()
+	_, _, vchans, err := media.DecodeMultiLayerEXR(vf)
+	if err != nil {
+		t.Fatalf("DecodeMultiLayerEXR vel: %v", err)
+	}
+	vx := vchans["velocity.X"]
+	vy := vchans["velocity.Y"]
+	if len(vx) == 0 || len(vy) == 0 {
+		t.Fatalf("missing velocity.X/Y channels in animated EXR")
+	}
+	nonZeroVel := 0
+	for i := range vx {
+		if vx[i] != 0 || vy[i] != 0 {
+			nonZeroVel++
+		}
+	}
+	if nonZeroVel == 0 {
+		t.Error("expected non-zero velocity vectors on animated spin scene")
 	}
 
 	// 2. -fast with -passes writes beauty + software AOV passes.

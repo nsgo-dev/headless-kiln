@@ -394,7 +394,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 						in.clip.Pose(t)
 					}
 					var perr error
-					auxImgs, auxChans, perr = renderAuxPasses(in.sc, sess, sf.cam, auxList, c, o)
+					auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, t, sess, sf.cam, auxList, c, o)
 					if perr != nil {
 						restoreCam()
 						if sess != nil {
@@ -543,7 +543,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				in.clip.Pose(t)
 			}
 			var perr error
-			auxImgs, auxChans, perr = renderAuxPasses(in.sc, sess, sf.cam, auxList, c, o)
+			auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, t, sess, sf.cam, auxList, c, o)
 			if perr != nil {
 				if sess != nil {
 					_ = sess.Close()

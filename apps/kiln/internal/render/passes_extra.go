@@ -38,8 +38,10 @@ func ValidateMistFalloff(falloff string) error {
 
 // IsExtraPass reports whether pass is one of the extended software G-buffer AOV passes.
 func IsExtraPass(pass string) bool {
-	switch pass {
-	case PassPosition, PassUV, PassMaterialID, PassMist:
+	switch NormalizePassName(pass) {
+	case PassPosition, PassUV, PassMaterialID, PassMist,
+		PassRoughness, PassMetallic, PassEmission, PassAlbedo,
+		PassDiffuse, PassSpecular, PassVelocity:
 		return true
 	default:
 		return false
@@ -55,6 +57,7 @@ type PassOptions struct {
 	MistStart   float32
 	MistDepth   float32
 	MistFalloff string
+	Velocity    *VelocitySnapshot
 }
 
 // PassChannel is one named float32 scalar channel (such as "position.X", "uv.U", or "mist.Y") for multi-layer OpenEXR output.
@@ -141,45 +144,76 @@ func MaterialIDMap(b *scenemodel.Built) map[string]string {
 	return out
 }
 
-// GBuffer holds exact float32 per-pixel geometric buffers rasterized deterministically on the CPU.
+// GBuffer holds exact float32 per-pixel geometric and material buffers rasterized deterministically on the CPU.
 type GBuffer struct {
-	W, H   int
-	Depth  []float32     // NDC depth [0..1], +Inf on background
-	ViewZ  []float32     // positive camera-space depth in metres, +Inf on background
-	Pos    []math3d.Vec3 // world-space surface position
-	Normal []math3d.Vec3 // unit world-space surface normal
-	UV     []math3d.Vec2 // interpolated mesh UV0
-	HasUV  []bool        // whether the surface mesh provided UV0
-	ObjID  []uint32      // 1-based drawable index (0 = background)
-	MatID  []uint32      // 1-based material index (0 = background)
-	ObjCol []color.RGBA  // object ID color
-	MatCol []color.RGBA  // material ID color
-	Unlit  []color.RGBA  // unlit sRGB albedo color
-	Hit    []bool        // whether geometry hit this pixel
+	W, H       int
+	Depth      []float32     // NDC depth [0..1], +Inf on background
+	ViewZ      []float32     // positive camera-space depth in metres, +Inf on background
+	Pos        []math3d.Vec3 // world-space surface position
+	NextPos    []math3d.Vec3 // world-space surface position at adjacent frame time (when HasNextPos is true)
+	HasNextPos bool          // whether NextPos was populated from a VelocitySnapshot
+	Normal     []math3d.Vec3 // unit world-space surface normal
+	UV         []math3d.Vec2 // interpolated mesh UV0
+	HasUV      []bool        // whether the surface mesh provided UV0
+	ObjID      []uint32      // 1-based drawable index (0 = background)
+	MatID      []uint32      // 1-based material index (0 = background)
+	ObjCol     []color.RGBA  // object ID color
+	MatCol     []color.RGBA  // material ID color
+	Unlit      []color.RGBA  // unlit sRGB albedo color
+	Albedo     []math3d.Vec3 // linear base color (BaseColor * BaseColorTexture)
+	Roughness  []float32     // linear perceptual roughness in [0, 1]
+	Metallic   []float32     // linear metalness in [0, 1]
+	Emission   []math3d.Vec3 // linear emissive RGB (Emissive * EmissiveTexture)
+	Hit        []bool        // whether geometry hit this pixel
+}
+
+type gbPartMaterial struct {
+	baseCol     math3d.Vec4
+	baseTex     image.Image
+	roughness   float32
+	metallic    float32
+	mrTex       image.Image
+	roughTex    image.Image
+	emissive    math3d.Vec3
+	emissiveTex image.Image
 }
 
 // RenderGBuffer rasterizes all visible drawables in b into a deterministic float32 G-buffer.
 func RenderGBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle) *GBuffer {
+	return RenderGBufferWithVelocity(b, cam, fullW, fullH, region, nil)
+}
+
+// RenderGBufferWithVelocity rasterizes all visible drawables in b into a deterministic float32 G-buffer, optionally interpolating adjacent-frame world positions from vel for screen-space velocity computation.
+func RenderGBufferWithVelocity(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, vel *VelocitySnapshot) *GBuffer {
 	if region.Empty() {
 		region = image.Rect(0, 0, fullW, fullH)
 	}
 	w, h := region.Dx(), region.Dy()
 	nPix := max(0, w*h)
+	hasNext := vel != nil && len(vel.parts) > 0
 	gb := &GBuffer{
-		W:      w,
-		H:      h,
-		Depth:  make([]float32, nPix),
-		ViewZ:  make([]float32, nPix),
-		Pos:    make([]math3d.Vec3, nPix),
-		Normal: make([]math3d.Vec3, nPix),
-		UV:     make([]math3d.Vec2, nPix),
-		HasUV:  make([]bool, nPix),
-		ObjID:  make([]uint32, nPix),
-		MatID:  make([]uint32, nPix),
-		ObjCol: make([]color.RGBA, nPix),
-		MatCol: make([]color.RGBA, nPix),
-		Unlit:  make([]color.RGBA, nPix),
-		Hit:    make([]bool, nPix),
+		W:          w,
+		H:          h,
+		Depth:      make([]float32, nPix),
+		ViewZ:      make([]float32, nPix),
+		Pos:        make([]math3d.Vec3, nPix),
+		HasNextPos: hasNext,
+		Normal:     make([]math3d.Vec3, nPix),
+		UV:         make([]math3d.Vec2, nPix),
+		HasUV:      make([]bool, nPix),
+		ObjID:      make([]uint32, nPix),
+		MatID:      make([]uint32, nPix),
+		ObjCol:     make([]color.RGBA, nPix),
+		MatCol:     make([]color.RGBA, nPix),
+		Unlit:      make([]color.RGBA, nPix),
+		Albedo:     make([]math3d.Vec3, nPix),
+		Roughness:  make([]float32, nPix),
+		Metallic:   make([]float32, nPix),
+		Emission:   make([]math3d.Vec3, nPix),
+		Hit:        make([]bool, nPix),
+	}
+	if hasNext {
+		gb.NextPos = make([]math3d.Vec3, nPix)
 	}
 	inf := float32(math.Inf(1))
 	for i := range nPix {
@@ -216,10 +250,23 @@ func RenderGBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, r
 			matLabel := MaterialLabel(part)
 			matCol := MaterialIDColor(matLabel)
 			matID := part.MaterialID + 1
-			baseCol := part.Material.BaseColor
-			var baseTex image.Image
+			pMat := gbPartMaterial{
+				baseCol:   part.Material.BaseColor,
+				roughness: part.Material.Roughness,
+				metallic:  part.Material.Metallic,
+				emissive:  part.Material.Emissive,
+			}
 			if part.Material.BaseColorTexture != nil {
-				baseTex = part.Material.BaseColorTexture.Image
+				pMat.baseTex = part.Material.BaseColorTexture.Image
+			}
+			if part.Material.MetallicRoughnessTexture != nil {
+				pMat.mrTex = part.Material.MetallicRoughnessTexture.Image
+			}
+			if part.Material.RoughnessTexture != nil {
+				pMat.roughTex = part.Material.RoughnessTexture.Image
+			}
+			if part.Material.EmissiveTexture != nil {
+				pMat.emissiveTex = part.Material.EmissiveTexture.Image
 			}
 
 			hasNorm := len(m.Normals) == len(m.Positions)
@@ -246,6 +293,9 @@ func RenderGBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, r
 					wp[k] = wm.TransformPoint(p)
 					tri[k].clip = mvp.MulVec4(p.Vec4(1))
 					tri[k].pos = wp[k]
+					if hasNext {
+						tri[k].nextPos = vel.nextWorldPos(di, pi, idx[k], p, wp[k])
+					}
 					if hasUV {
 						tri[k].uv = m.UVs[idx[k]]
 					}
@@ -275,12 +325,20 @@ func RenderGBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, r
 					continue
 				}
 				for k := 1; k+1 < len(poly); k++ {
-					gb.rasterizeTri(view, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], oid, matID, objCol, matCol, baseCol, baseTex, hasUV)
+					gb.rasterizeTri(view, fw, fh, offX, offY, poly[0], poly[k], poly[k+1], oid, matID, objCol, matCol, pMat, hasUV)
 				}
 			}
 		}
 	}
 	return gb
+}
+
+func sampleTexRGBA16(tex image.Image, bnd image.Rectangle, w, h int, uv math3d.Vec2) (uint32, uint32, uint32, uint32) {
+	uf := float64(uv.X) - math.Floor(float64(uv.X))
+	vf := float64(uv.Y) - math.Floor(float64(uv.Y))
+	tx := min(max(int(uf*float64(w)), 0), w-1)
+	ty := min(max(int(vf*float64(h)), 0), h-1)
+	return tex.At(bnd.Min.X+tx, bnd.Min.Y+ty).RGBA()
 }
 
 func (gb *GBuffer) rasterizeTri(
@@ -289,8 +347,7 @@ func (gb *GBuffer) rasterizeTri(
 	v0, v1, v2 clipVertex,
 	oid, matID uint32,
 	objCol, matCol color.RGBA,
-	baseCol math3d.Vec4,
-	baseTex image.Image,
+	pMat gbPartMaterial,
 	hasUV bool,
 ) {
 	invW0, invW1, invW2 := 1/v0.clip.W, 1/v1.clip.W, 1/v2.clip.W
@@ -311,11 +368,23 @@ func (gb *GBuffer) rasterizeTri(
 		return
 	}
 
-	var texBnd image.Rectangle
-	var texW, texH int
-	if baseTex != nil {
-		texBnd = baseTex.Bounds()
-		texW, texH = texBnd.Dx(), texBnd.Dy()
+	var baseBnd, mrBnd, roughBnd, emBnd image.Rectangle
+	var baseW, baseH, mrW, mrH, roughW, roughH, emW, emH int
+	if pMat.baseTex != nil {
+		baseBnd = pMat.baseTex.Bounds()
+		baseW, baseH = baseBnd.Dx(), baseBnd.Dy()
+	}
+	if pMat.mrTex != nil {
+		mrBnd = pMat.mrTex.Bounds()
+		mrW, mrH = mrBnd.Dx(), mrBnd.Dy()
+	}
+	if pMat.roughTex != nil {
+		roughBnd = pMat.roughTex.Bounds()
+		roughW, roughH = roughBnd.Dx(), roughBnd.Dy()
+	}
+	if pMat.emissiveTex != nil {
+		emBnd = pMat.emissiveTex.Bounds()
+		emW, emH = emBnd.Dx(), emBnd.Dy()
 	}
 
 	for y := minY; y <= maxY; y++ {
@@ -362,6 +431,9 @@ func (gb *GBuffer) rasterizeTri(
 			gb.Depth[idx] = z
 			gb.ViewZ[idx] = vz
 			gb.Pos[idx] = pos
+			if gb.HasNextPos {
+				gb.NextPos[idx] = v0.nextPos.Scale(a0).Add(v1.nextPos.Scale(a1)).Add(v2.nextPos.Scale(a2))
+			}
 			gb.Normal[idx] = norm
 			gb.UV[idx] = uv
 			gb.HasUV[idx] = hasUV
@@ -371,24 +443,47 @@ func (gb *GBuffer) rasterizeTri(
 			gb.MatCol[idx] = matCol
 			gb.Hit[idx] = true
 
-			// Compute unlit sRGB albedo.
-			lr, lg, lb := baseCol.X, baseCol.Y, baseCol.Z
-			if hasUV && texW > 0 && texH > 0 {
-				uf := float64(uv.X) - math.Floor(float64(uv.X))
-				vf := float64(uv.Y) - math.Floor(float64(uv.Y))
-				tx := min(max(int(uf*float64(texW)), 0), texW-1)
-				ty := min(max(int(vf*float64(texH)), 0), texH-1)
-				tr, tg, tb, _ := baseTex.At(texBnd.Min.X+tx, texBnd.Min.Y+ty).RGBA()
+			// Linear base color / albedo.
+			lr, lg, lb := pMat.baseCol.X, pMat.baseCol.Y, pMat.baseCol.Z
+			if hasUV && baseW > 0 && baseH > 0 {
+				tr, tg, tb, _ := sampleTexRGBA16(pMat.baseTex, baseBnd, baseW, baseH, uv)
 				lr *= srgbToLinearF32(float64(tr) / 65535.0)
 				lg *= srgbToLinearF32(float64(tg) / 65535.0)
 				lb *= srgbToLinearF32(float64(tb) / 65535.0)
 			}
+			gb.Albedo[idx] = math3d.Vec3{X: lr, Y: lg, Z: lb}
 			gb.Unlit[idx] = color.RGBA{
 				R: linearToSRGBByte(lr),
 				G: linearToSRGBByte(lg),
 				B: linearToSRGBByte(lb),
 				A: 255,
 			}
+
+			// Linear roughness and metallic (glTF / ORM: G=roughness, B=metallic; separate RoughnessTexture: R=roughness).
+			rough := pMat.roughness
+			metal := pMat.metallic
+			if hasUV {
+				if mrW > 0 && mrH > 0 {
+					_, tg, tb, _ := sampleTexRGBA16(pMat.mrTex, mrBnd, mrW, mrH, uv)
+					rough *= float32(tg) / 65535.0
+					metal *= float32(tb) / 65535.0
+				} else if roughW > 0 && roughH > 0 {
+					tr, _, _, _ := sampleTexRGBA16(pMat.roughTex, roughBnd, roughW, roughH, uv)
+					rough *= float32(tr) / 65535.0
+				}
+			}
+			gb.Roughness[idx] = clamp01(rough)
+			gb.Metallic[idx] = clamp01(metal)
+
+			// Linear emissive color (Emissive * sRGB-to-linear EmissiveTexture).
+			er, eg, eb := pMat.emissive.X, pMat.emissive.Y, pMat.emissive.Z
+			if hasUV && emW > 0 && emH > 0 {
+				tr, tg, tb, _ := sampleTexRGBA16(pMat.emissiveTex, emBnd, emW, emH, uv)
+				er *= srgbToLinearF32(float64(tr) / 65535.0)
+				eg *= srgbToLinearF32(float64(tg) / 65535.0)
+				eb *= srgbToLinearF32(float64(tb) / 65535.0)
+			}
+			gb.Emission[idx] = math3d.Vec3{X: er, Y: eg, Z: eb}
 		}
 	}
 }
@@ -436,20 +531,28 @@ func RenderSoftwarePasses(b *scenemodel.Built, cam *scene3d.Camera, passes []str
 		region = image.Rect(0, 0, opts.W, opts.H)
 	}
 	needGB := false
+	needVel := false
 	for _, p := range passes {
-		if p != PassAO {
+		np := NormalizePassName(p)
+		if np != PassAO {
 			needGB = true
-			break
+		}
+		if np == PassVelocity {
+			needVel = true
 		}
 	}
 	var gb *GBuffer
 	if needGB {
-		gb = RenderGBuffer(b, cam, opts.W, opts.H, region)
+		var vel *VelocitySnapshot
+		if needVel {
+			vel = opts.Velocity
+		}
+		gb = RenderGBufferWithVelocity(b, cam, opts.W, opts.H, region, vel)
 	}
 	imgs := make(map[string]*image.RGBA, len(passes))
 	chans := make(map[string][]PassChannel)
 	for _, p := range passes {
-		switch p {
+		switch NormalizePassName(p) {
 		case PassAO:
 			img, _ := RenderAO(b, cam, opts.W, opts.H, region)
 			imgs[p] = img
@@ -465,6 +568,34 @@ func RenderSoftwarePasses(b *scenemodel.Built, cam *scene3d.Camera, passes []str
 			imgs[p] = renderMaterialIDFromGBuffer(gb)
 		case PassMist:
 			img, ch := renderMistFromGBuffer(gb, b, cam, opts.MistStart, opts.MistDepth, opts.MistFalloff)
+			imgs[p] = img
+			chans[p] = ch
+		case PassRoughness:
+			img, ch := renderRoughnessFromGBuffer(gb)
+			imgs[p] = img
+			chans[p] = ch
+		case PassMetallic:
+			img, ch := renderMetallicFromGBuffer(gb)
+			imgs[p] = img
+			chans[p] = ch
+		case PassEmission:
+			img, ch := renderEmissionFromGBuffer(gb)
+			imgs[p] = img
+			chans[p] = ch
+		case PassAlbedo:
+			img, ch := renderAlbedoFromGBuffer(gb)
+			imgs[p] = img
+			chans[p] = ch
+		case PassDiffuse:
+			img, ch := renderDiffuseFromGBuffer(gb, b)
+			imgs[p] = img
+			chans[p] = ch
+		case PassSpecular:
+			img, ch := renderSpecularFromGBuffer(gb, b, cam)
+			imgs[p] = img
+			chans[p] = ch
+		case PassVelocity:
+			img, ch := renderVelocityFromGBuffer(gb, cam, opts.Velocity, opts.W, opts.H, region)
 			imgs[p] = img
 			chans[p] = ch
 		case PassUnlit:

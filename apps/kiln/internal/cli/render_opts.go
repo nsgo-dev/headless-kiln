@@ -191,7 +191,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.motionPath, "motion-path", "", "comma-separated object `ids` whose animated world-space path is drawn over the rendered image (needs -anim)")
 	fs.StringVar(&o.regionStr, "region", "", "crop render to sub-rectangle `X,Y,W,H` in output pixels (0 <= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows")
 	fs.StringVar(&o.depthRangeStr, "depth-range", "", "linear view-depth range `near,far` (0 < near < far) for -shading depth")
-	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap when id/material-id are included")
+	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap when id/material-id are included")
 	fs.Float64Var(&o.mistStart, "mist-start", 0, "camera distance in `metres` where the mist AOV pass starts (0 auto-fits to scene bounds)")
 	fs.Float64Var(&o.mistDepth, "mist-depth", 0, "depth range in `metres` over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds)")
 	fs.StringVar(&o.mistFalloff, "mist-falloff", render.MistFalloffQuadratic, "mist AOV pass falloff `curve`: quadratic (default) or linear")
@@ -1092,8 +1092,9 @@ func parsePasses(s string) ([]string, error) {
 			}
 			continue
 		}
+		p = render.NormalizePassName(p)
 		if !slices.Contains(render.AllPasses, p) {
-			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist or all)", p)
+			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion or all)", p)
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -1138,8 +1139,42 @@ func (o *outputFlags) passOptions(c *common) render.PassOptions {
 	}
 }
 
-// renderAuxPasses renders all auxiliary AOV passes in auxList, using sess.FramePass for GPU passes when sess is non-nil and deterministic software G-buffer passes for extended passes (position, uv, material-id, mist, ao) or whenever sess is nil (-fast / -renderer pathtrace).
-func renderAuxPasses(sc *scene.Scene, sess *render.Session, cam *scene3d.Camera, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]render.PassChannel, error) {
+// captureFrameVelocity samples the scene and camera at an adjacent animation frame (t+dt, or t-dt at the end of a non-looping clip) and restores the pose at t.
+func captureFrameVelocity(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *common, o *outputFlags, t time.Duration) *render.VelocitySnapshot {
+	if sc == nil || sc.Built == nil || clip == nil {
+		return nil
+	}
+	fps := clip.FPS
+	if fps <= 0 {
+		fps = 24
+	}
+	dt := time.Second / time.Duration(fps)
+	if dt <= 0 {
+		dt = time.Second / 24
+	}
+	tSample := t + dt
+	backward := false
+	clipLen := clip.Length()
+	if clip.Loop && clipLen > 0 {
+		tSample = tSample % clipLen
+	} else if clipLen > 0 && tSample > clipLen {
+		if t >= dt {
+			tSample = t - dt
+			backward = true
+		} else {
+			tSample = clipLen
+		}
+	}
+	clip.Pose(tSample)
+	aspect := float32(c.size.W) / float32(c.size.H)
+	camSample, _, _ := resolveCamera(sc, clip, sess, tSample, aspect, o)
+	snap := render.CaptureVelocitySnapshot(sc.Built, camSample, backward)
+	clip.Pose(t)
+	return snap
+}
+
+// renderAuxPasses renders all auxiliary AOV passes in auxList, using sess.FramePass for GPU passes when sess is non-nil and deterministic software G-buffer passes for extended passes or whenever sess is nil (-fast / -renderer pathtrace).
+func renderAuxPasses(sc *scene.Scene, clip *anim.Clip, t time.Duration, sess *render.Session, cam *scene3d.Camera, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]render.PassChannel, error) {
 	if len(auxList) == 0 {
 		return nil, nil, nil
 	}
@@ -1158,7 +1193,11 @@ func renderAuxPasses(sc *scene.Scene, sess *render.Session, cam *scene3d.Camera,
 		auxImgs[p] = img
 	}
 	if len(softList) > 0 {
-		sImgs, sChans, err := render.RenderSoftwarePasses(sc.Built, cam, softList, o.passOptions(c))
+		popts := o.passOptions(c)
+		if clip != nil && slices.Contains(softList, render.PassVelocity) {
+			popts.Velocity = captureFrameVelocity(sc, clip, sess, c, o, t)
+		}
+		sImgs, sChans, err := render.RenderSoftwarePasses(sc.Built, cam, softList, popts)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1671,6 +1710,43 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 				yCh[i] = float32(img.Pix[i*4]) / 255.0
 			}
 			channels = append(channels, media.EXRChannel{Name: "mist.Y", Data: yCh})
+		case render.PassRoughness:
+			yCh := make([]float32, n)
+			for i := range n {
+				yCh[i] = float32(img.Pix[i*4]) / 255.0
+			}
+			channels = append(channels, media.EXRChannel{Name: "roughness.Y", Data: yCh})
+		case render.PassMetallic:
+			yCh := make([]float32, n)
+			for i := range n {
+				yCh[i] = float32(img.Pix[i*4]) / 255.0
+			}
+			channels = append(channels, media.EXRChannel{Name: "metallic.Y", Data: yCh})
+		case render.PassEmission, render.PassAlbedo, render.PassDiffuse, render.PassSpecular:
+			rCh := make([]float32, n)
+			gCh := make([]float32, n)
+			bCh := make([]float32, n)
+			for i := range n {
+				rCh[i] = srgbByteToLinear(img.Pix[i*4])
+				gCh[i] = srgbByteToLinear(img.Pix[i*4+1])
+				bCh[i] = srgbByteToLinear(img.Pix[i*4+2])
+			}
+			channels = append(channels,
+				media.EXRChannel{Name: p + ".R", Data: rCh},
+				media.EXRChannel{Name: p + ".G", Data: gCh},
+				media.EXRChannel{Name: p + ".B", Data: bCh},
+			)
+		case render.PassVelocity:
+			xCh := make([]float32, n)
+			yCh := make([]float32, n)
+			for i := range n {
+				xCh[i] = float32(img.Pix[i*4])/255.0*2.0 - 1.0
+				yCh[i] = float32(img.Pix[i*4+1])/255.0*2.0 - 1.0
+			}
+			channels = append(channels,
+				media.EXRChannel{Name: "velocity.X", Data: xCh},
+				media.EXRChannel{Name: "velocity.Y", Data: yCh},
+			)
 		}
 	}
 	if err := media.WriteMultiLayerEXR(path, w, h, channels); err != nil {
