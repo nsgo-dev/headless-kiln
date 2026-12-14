@@ -1300,24 +1300,27 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle\_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle\_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|springs|graph|face <model.glb>
+kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|events|blend2d|springs|graph|face <model.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-add t:name[:payload]` |  | events: comma-separated t:name\[:payload\] events to insert, e.g. 0.25:hit\_start,0.40:hit\_end |
 | `-add-ref first` | `first` | layer, mix (-mode add): additive delta reference pose, first (overlay frame 0) or rest (rig rest pose) |
 | `-anchor hips` | `hips` | join or loop: align hips, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing |
 | `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
 | `-at seconds` |  | search: query time in seconds within -from |
+| `-auto-footsteps` |  | events: detect left/right foot plant onsets and insert footstep\_l and footstep\_r events |
 | `-bake-yaw` |  | rootmotion: strip or extract Y-axis yaw rotation along with horizontal XZ translation |
 | `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length) |
 | `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |
 | `-cadence steps` |  | walk, run: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
+| `-clear` |  | events: remove all existing events before applying -add or -auto-footsteps |
 | `-clip name` |  | mirror, reverse, retime, loop, join, layer, mix, curve, constrain, rootmotion, speedcurve: the rig's clip name to edit |
-| `-clips names` | `all` | database: comma-separated clip names to index, or all |
+| `-clips names` | `all` | database: comma-separated clip names to index, or all; blend2d: weighted \`clip:weight\` pairs (2-4 clips), e.g. walk\_fwd:0.5,walk\_left:0.5 |
 | `-constraints file` |  | constrain: declarative YAML file listing bone constraints evaluated each frame |
 | `-curve string` |  | speedcurve: time-remapping preset: ease-in, ease-out, ease-in-out, hitstop or custom |
 | `-cycle-count int` |  | curve (-cycles): total number of cycles to emit (default 2, range 1..100) |
@@ -1345,6 +1348,7 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mi
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
 | `-limit-rot minX,maxX,minY,maxY,minZ,maxZ` |  | curve: clamp masked bones' Euler XYZ angles to minX,maxX,minY,maxY,minZ,maxZ degrees |
+| `-list` |  | events: inspect existing clip events without writing an output .glb |
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
 | `-mask names` |  | layer, mix, curve: bone mask preset (upper\_body, lower\_body, arms, head, spine, all) or comma-separated bone names |
 | `-mask-children` | `true` | layer, mix, curve: expand explicit bones in -mask to their hierarchy descendants |
@@ -1360,10 +1364,12 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mi
 | `-overlay name` |  | layer, mix: overlay clip name layered onto -clip |
 | `-platform-anim file` |  | walk, run: timeline cutscene file carrying the rig with the rigid motion of -ground |
 | `-points u:s` |  | speedcurve (-curve custom): comma-separated u:s control points from 0 to 1, e.g. 0:0,0.3:0.6,0.5:0.65,1:1 |
+| `-remove names` |  | events: comma-separated event names to remove |
 | `-repeat repeats` | `1` | layer, mix: number of consecutive overlay repeats |
 | `-root-bone name` | `Root` | rootmotion (-mode extract): target skeleton root bone name (created above hips if absent) |
 | `-rule rule` |  | constrain: inline bone constraint rule (repeatable), e.g. floor:LeftFoot:0.02 or copy\_rotation:Weapon:RightHand:1.0 |
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
+| `-shift seconds` |  | events: shift existing event timestamps by seconds, clamped to \[0, duration\] |
 | `-side left` |  | attack, attack1, attack2: the arm that swings, left or right (default right, left for attack2's overhead chop); jump -land one: the foot that lands first (default right) |
 | `-simplify tolerance` |  | curve: Ramer-Douglas-Peucker keyframe decimation tolerance (degrees for rotation, units for translation/scale/morph) |
 | `-smooth iterations` |  | curve: Gaussian smoothing iterations over sampled channels |

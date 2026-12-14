@@ -1,0 +1,252 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+func init() {
+	clipFlags[anim.ClipEvents] = []string{"clip", "list", "add", "remove", "clear", "shift", "auto-footsteps", "map"}
+	clipFlags[anim.ClipBlend2D] = []string{"clips", "duration"}
+}
+
+type clipEventsFlags struct {
+	list          bool
+	add           string
+	remove        string
+	clear         bool
+	shift         float64
+	autoFootsteps bool
+}
+
+func (f *clipEventsFlags) register(fs *flag.FlagSet) {
+	fs.BoolVar(&f.list, "list", false, "events: inspect existing clip events without writing an output .glb")
+	fs.StringVar(&f.add, "add", "", "events: comma-separated `t:name[:payload]` events to insert, e.g. 0.25:hit_start,0.40:hit_end")
+	fs.StringVar(&f.remove, "remove", "", "events: comma-separated event `names` to remove")
+	fs.BoolVar(&f.clear, "clear", false, "events: remove all existing events before applying -add or -auto-footsteps")
+	fs.Float64Var(&f.shift, "shift", 0, "events: shift existing event timestamps by `seconds`, clamped to [0, duration]")
+	fs.BoolVar(&f.autoFootsteps, "auto-footsteps", false, "events: detect left/right foot plant onsets and insert footstep_l and footstep_r events")
+}
+
+func (f *clipEventsFlags) run(a *app, fs *flag.FlagSet, op, in, out, name, src, clips, mapFile string, fps int, dur float64, durSet, asJSON bool) error {
+	if !strings.EqualFold(filepath.Ext(in), ".glb") {
+		return usagef("%q must be a .glb rig file", in)
+	}
+	if fps < 1 || fps > 240 {
+		return usagef("-fps must be 1 to 240, got %d", fps)
+	}
+
+	var shiftSet, clipsSet, outSet bool
+	fs.Visit(func(fl *flag.Flag) {
+		switch fl.Name {
+		case "shift":
+			shiftSet = true
+		case "clips":
+			clipsSet = true
+		case "o":
+			outSet = true
+		}
+	})
+
+	if op == anim.ClipEvents {
+		return f.runEvents(a, in, out, name, src, mapFile, fps, shiftSet, outSet, asJSON)
+	}
+	return f.runBlend2D(a, in, out, name, clips, clipsSet, fps, dur, durSet, asJSON)
+}
+
+func (f *clipEventsFlags) runEvents(a *app, in, out, name, src, mapFile string, fps int, shiftSet, outSet, asJSON bool) error {
+	if strings.TrimSpace(src) == "" {
+		return usagef("clip events needs -clip, the clip to inspect or edit")
+	}
+	mutating := strings.TrimSpace(f.add) != "" || strings.TrimSpace(f.remove) != "" || f.clear || shiftSet || f.autoFootsteps
+	if f.list && mutating {
+		return usagef("clip events: -list cannot be combined with -add, -remove, -clear, -shift or -auto-footsteps")
+	}
+	if f.list && outSet {
+		return usagef("clip events: -list is read-only and does not take -o")
+	}
+	if math.IsNaN(f.shift) || math.IsInf(f.shift, 0) {
+		return usagef("clip events: -shift must be finite, got %g", f.shift)
+	}
+
+	var addSpecs []anim.ClipEventSpec
+	if strings.TrimSpace(f.add) != "" {
+		var err error
+		addSpecs, err = anim.ParseEventSpecs(f.add)
+		if err != nil {
+			return usagef("clip events: %v", err)
+		}
+	}
+	var removeNames []string
+	if strings.TrimSpace(f.remove) != "" {
+		removeNames = splitClipList(f.remove)
+	}
+	if mutating {
+		if out == "" {
+			out = strings.TrimSuffix(in, filepath.Ext(in)) + ".clips.glb"
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		if name == "" {
+			name = src
+		}
+	}
+
+	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: anim.ClipEvents, Input: in}
+	fail := func(err error) error {
+		doc.Error = err.Error()
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+
+	bm, d, err := loadBoneMap(mapFile)
+	if d != nil {
+		doc.Diagnostics = append(doc.Diagnostics, *d)
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	glb, err := os.ReadFile(in)
+	if err != nil {
+		return fail(err)
+	}
+	model, err := gltf.Load(glb, nil)
+	if err != nil {
+		return fail(fmt.Errorf("load %s: %w", in, err))
+	}
+
+	an, rep, err := anim.EditClipEvents(model, anim.ClipEventsOptions{
+		Clip:          src,
+		Add:           addSpecs,
+		Remove:        removeNames,
+		Clear:         f.clear,
+		Shift:         f.shift,
+		AutoFootsteps: f.autoFootsteps,
+		Map:           bm,
+		FPS:           fps,
+		ReadOnly:      !mutating,
+	})
+	if err != nil {
+		return fail(err)
+	}
+
+	doc.Events = &rep
+	if !mutating {
+		doc.Clip = src
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%s: %.4g s, %d events)\n", in, src, rep.Duration, len(rep.Events))
+			for _, ev := range rep.Events {
+				if ev.Payload != "" {
+					fmt.Fprintf(a.stdout, "  %.4fs  %s  (%s)\n", ev.Time, ev.Name, ev.Payload)
+				} else {
+					fmt.Fprintf(a.stdout, "  %.4fs  %s\n", ev.Time, ev.Name)
+				}
+			}
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+
+	an.Name = name
+	outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+	if err != nil {
+		return fail(err)
+	}
+	if err := media.WriteFile(out, outBytes); err != nil {
+		return fail(err)
+	}
+	doc.Output, doc.Clip, doc.Replaced = out, name, replaced
+	if !asJSON {
+		summary := fmt.Sprintf("events %d -> %d, %.4g s", rep.BeforeCount, rep.AfterCount, rep.Duration)
+		for _, ev := range rep.Events {
+			summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
+		}
+		fmt.Fprintf(a.stdout, "%s (%s: %s)\n", out, name, summary)
+	}
+	return a.finish(asJSON, &doc, &doc.result)
+}
+
+func (f *clipEventsFlags) runBlend2D(a *app, in, out, name, clips string, clipsSet bool, fps int, dur float64, durSet, asJSON bool) error {
+	if !clipsSet || strings.TrimSpace(clips) == "" {
+		return usagef(`clip blend2d needs -clips, e.g. -clips "walk_fwd:0.5,walk_left:0.5"`)
+	}
+	inputs, err := anim.ParseBlend2DInputs(clips)
+	if err != nil {
+		return usagef("clip blend2d: %v", err)
+	}
+	if !durSet {
+		dur = 0
+	} else if dur <= 0 || math.IsNaN(dur) || math.IsInf(dur, 0) {
+		return usagef("clip blend2d: -duration must be positive and finite, got %g", dur)
+	}
+	if out == "" {
+		out = strings.TrimSuffix(in, filepath.Ext(in)) + ".clips.glb"
+	}
+	if !strings.EqualFold(filepath.Ext(out), ".glb") {
+		return usagef("-o %q must end with .glb", out)
+	}
+	if name == "" {
+		parts := make([]string, len(inputs))
+		for i, item := range inputs {
+			parts[i] = item.Clip
+		}
+		name = strings.Join(parts, "_")
+	}
+
+	doc := clipResult{result: result{Version: jsonVersion, Command: "clip"}, Op: anim.ClipBlend2D, Input: in}
+	fail := func(err error) error {
+		doc.Error = err.Error()
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+
+	glb, err := os.ReadFile(in)
+	if err != nil {
+		return fail(err)
+	}
+	model, err := gltf.Load(glb, nil)
+	if err != nil {
+		return fail(fmt.Errorf("load %s: %w", in, err))
+	}
+
+	an, rep, err := anim.BlendClips2D(model, anim.Blend2DOptions{
+		Inputs:   inputs,
+		FPS:      fps,
+		Duration: dur,
+	})
+	if err != nil {
+		return fail(err)
+	}
+
+	an.Name = name
+	outBytes, replaced, err := scene.AppendGLBAnimations(glb, []scene.GLBNodeAnimation{an})
+	if err != nil {
+		return fail(err)
+	}
+	if err := media.WriteFile(out, outBytes); err != nil {
+		return fail(err)
+	}
+
+	doc.Output, doc.Clip, doc.Replaced, doc.Blend2D = out, name, replaced, &rep
+	if !asJSON {
+		terms := make([]string, len(rep.Inputs))
+		for i, item := range rep.Inputs {
+			terms[i] = fmt.Sprintf("%s:%.3g", item.Clip, item.Weight)
+		}
+		summary := fmt.Sprintf("blend2d [%s], %.4g s, %d frames", strings.Join(terms, ", "), rep.Duration, rep.Frames)
+		for _, ev := range rep.Events {
+			summary += fmt.Sprintf(", %s at %.4g s", ev.Name, ev.Time)
+		}
+		fmt.Fprintf(a.stdout, "%s (%s: %s)\n", out, name, summary)
+	}
+	return a.finish(asJSON, &doc, &doc.result)
+}
