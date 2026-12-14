@@ -1151,6 +1151,30 @@ kiln curve [flags] [curve.yaml]
 | `-vertex-color-t` |  | write normalized arc-length t in \[0,1\] to vertex color R (and profile u to G) |
 | `-width metres` | `0.2` | cross-section width in metres for -profile rect or ribbon |
 
+## kiln skinmesh
+
+Generate a watertight organic mesh and optional armature from a branching node/edge graph.
+
+```sh
+kiln skinmesh [flags] [spec.skin.yaml]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend factor` | `0.55` | smooth-union blend factor relative to edge radius (>= 0; 0 for sharp union) |
+| `-color #rrggbb` | `#b8b3ad` | material base sRGB #rrggbb color |
+| `-edges spec` |  | inline edge graph spec as "x,y,z\[:r\|rx,ry\] -> x,y,z\[:r\|rx,ry\]; ..." (alternative to spec.skin.yaml) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic 0..1` |  | material metallic 0..1 |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `0.08` | default node radius in metres for -edges endpoints that omit :r |
+| `-resolution N` | `48` | voxel extraction resolution N along the longest axis (12-1024) |
+| `-rig` |  | build a matching glTF armature from the node graph (BFS tree) and bind skin weights |
+| `-root id` |  | root node id for the -rig skeleton tree (defaults to node marked root, "root", or first node) |
+| `-roughness 0..1` | `0.55` | material roughness 0..1 |
+| `-smooth N` |  | Taubin volume-preserving smoothing passes N (>= 0) |
+| `-subdivide N` |  | Loop subdivision levels N (0-3) |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
