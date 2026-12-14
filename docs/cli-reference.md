@@ -12471,6 +12471,27 @@ kiln meshdouble [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-offset offset` |  | back-face separation offset in metres along -normal (>= 0, geometry mode) |
 
+## kiln texnormal2ao
+
+Bake multi-directional horizon ambient occlusion maps directly from tangent-space normal maps.
+
+```sh
+kiln texnormal2ao [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bias bias` | `0.05` | minimum horizon elevation bias to ignore flat-surface noise (0..0.5) |
+| `-directions directions` | `16` | number of evenly spaced 2D ray directions (4..64) |
+| `-flip-y` |  | flip green channel for DirectX (-Y) tangent-space normal maps |
+| `-in file` |  | input tangent-space normal map file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output opaque grayscale RGBA PNG or JPEG file (required) |
+| `-power exponent` | `1` | ambient occlusion contrast gamma exponent (>0) |
+| `-radius radius` | `16` | horizon ray-march radius in pixels (1..64) |
+| `-strength strength` | `1.2` | ambient occlusion strength multiplier (>0) |
+| `-wrap` | `true` | wrap border sampling toroidally for seamless tiling |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
