@@ -14624,6 +14624,26 @@ kiln texparquet [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshgem
+
+Generate procedural gemstone and RPG crystal pickup GLBs (brilliant, emerald, rupee, bipyramid, cabochon).
+
+```sh
+kiln meshgem [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cut cut` | `brilliant` | gemstone cut: brilliant, emerald, rupee, bipyramid, or cabochon |
+| `-facets facets` | `12` | radial facets count for brilliant, bipyramid, or cabochon (6..32) |
+| `-gem-color color` |  | optional gemstone color override in #RRGGBB hex |
+| `-glow` | `true` | add subtle emissive inner glow for RPG pickup visibility |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | optional metallic setting color override in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.15` | gemstone outer radius in meters (> 0) |
+| `-setting` |  | add a metallic bezel and claw-prong setting around the girdle |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
