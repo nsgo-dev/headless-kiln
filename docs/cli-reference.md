@@ -10216,6 +10216,30 @@ kiln meshbevel [flags] <input.glb>
 | `-smooth-normals` |  | recompute area-weighted smooth normals across bevel strips |
 | `-width metres` | `0.05` | bevel inset/chamfer distance in metres (> 0) |
 
+## kiln texpanel
+
+Synthesize seamless procedural sci-fi hull plating, greeble bulkhead, and trim-sheet armor PBR, height, and emissive textures.
+
+```sh
+kiln texpanel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel width` | `0.06` | seam groove and panel bevel width (0.01..0.2) |
+| `-emissive` |  | output pure glowing LED emissive mask on black |
+| `-grid count` | `4` | base periodic tile subdivision count (2..16) |
+| `-height height` | `512` | output texture height in pixels (64..4096) |
+| `-heightmap` |  | output grayscale height/bump map (raised beveled plates and bolts bright, seams and vents dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lights` | `true` | include small emissive status LED strips and indicator dots on selected panels |
+| `-mode mode` | `hull` | panel synthesis mode (hull, bulkhead, greeble, trim) |
+| `-o file` |  | output panel texture PNG file (required) |
+| `-preset preset` | `titanium` | sci-fi armor color preset (titanium, orbital-white, military-olive, cyber-dark, rust-freighter) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wear amount` | `0.2` | edge scuffing and seam grime amount (0..1) |
+| `-width width` | `512` | output texture width in pixels (64..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
