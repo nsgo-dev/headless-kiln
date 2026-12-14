@@ -3406,6 +3406,32 @@ kiln shader [flags]
 | `-threshold 0..1` | `0.5` | stylized rim-light cutoff 0..1 (0 = smooth Fresnel) |
 | `-type mode` | `pack` | shader LUT mode: toon-ramp, matcap, hatch, rim-lut, pack |
 
+## kiln terraintile
+
+Split heightmap or procedural terrain into seamless NxM streaming tiles with stitched boundary normals, LOD chains and skirts.
+
+```sh
+kiln terraintile [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height metres` | `24` | maximum terrain elevation in metres (> 0) |
+| `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides procedural generation) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lods N` | `3` | halving-resolution LOD count per tile N (1-6) |
+| `-octaves N` | `6` | procedural noise octave count N (1-12) |
+| `-out-dir directory` | `out/terrain-tiles` | output directory for tile\_\*.glb files and tiles.json |
+| `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
+| `-roughness roughness` | `0.5` | procedural surface roughness (fBm persistence) in \[0, 1\] |
+| `-scale scale` | `1` | procedural noise frequency scale (> 0) |
+| `-scene .scene.yaml` |  | optional output NSGo Game version-4 .scene.yaml assembling all LOD0 tiles in world space |
+| `-seed seed` |  | deterministic integer seed for procedural terrain |
+| `-size W` | `128` | world footprint W or \`WxD\` in metres (e.g. 128 or 256x128) |
+| `-skirt metres` | `1.5` | downward boundary skirt depth in metres (>= 0; 0 disables skirts) |
+| `-tile-res N` | `32` | grid cells per tile per axis at LOD0 N (2-256) |
+| `-tiles N` | `2x2` | tile grid dimensions N or \`NxM\` (1-32 per axis) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
