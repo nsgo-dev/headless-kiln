@@ -3682,6 +3682,25 @@ kiln bush [flags]
 | `-type type` | `shrub` | species type: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus |
 | `-width metres` |  | target spread width in metres (0 uses type default) |
 
+## kiln turret
+
+Generate procedural articulated game turrets and defense emplacements with yaw/pitch/muzzle glTF hierarchy.
+
+```sh
+kiln turret [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-pitch degrees` |  | preview pitch aiming angle in degrees applied to turret\_pitch (positive pitches upward) |
+| `-scale factor` | `1` | uniform scale factor applied to the turret |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `military` | faction material theme: military, scifi, industrial, alien, stealth |
+| `-type type` | `gun-turret` | turret type: gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon |
+| `-yaw degrees` |  | preview yaw aiming angle in degrees applied to turret\_yaw around +Y |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
