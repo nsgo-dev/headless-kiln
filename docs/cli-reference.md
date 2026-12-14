@@ -7387,6 +7387,27 @@ kiln printshop [flags]
 | `-type preset` | `letterpress-machine` | printshop prop preset: letterpress-machine, type-cabinet, ink-bench, paper-guillotine, drying-rack, bookbind-press, broadsheet-stack, vintage-printshop |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texdelight
+
+Remove uneven baked lighting gradients and directional shadows from an albedo texture.
+
+```sh
+kiln texdelight [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-gain clamp` | `3` | maximum multiplicative gain clamp (1..8) in ratio mode |
+| `-mode mode` | `ratio` | de-lighting mode: ratio (multiplicative albedo recovery) or highpass (subtractive gradient removal) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-preserve-chroma` | `true` | preserve hue ratios when bright lifted pixels approach the highlight gamut limit |
+| `-radius radius` | `32` | low-pass Gaussian illumination blur radius in pixels (1..128) |
+| `-shadow-floor floor` | `0.08` | minimum low-pass luminance floor (0.01..0.5) to prevent dark shadow noise amplification |
+| `-strength strength` | `0.85` | de-lighting correction strength (0..1) |
+| `-target-luma luminance` |  | explicit target mean luminance in (0..1\] (0 preserves the input mean luminance) |
+| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
