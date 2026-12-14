@@ -5781,25 +5781,22 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln casino
+## kiln manifold
 
-Generate procedural casino roulette tables, blackjack tables, slot machines, poker tables, chip cages, neon arches, bar stool sets and casino floors.
+Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
 
 ```sh
-kiln casino [flags]
+kiln manifold [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with casino lounge lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `vegas-gold` | material and lighting style: vegas-gold, monte-carlo, cyber-neon, vintage-noir |
-| `-type preset` | `roulette-table` | casino prop preset: roulette-table, blackjack-table, slot-machine, poker-table, chip-cage, neon-arch, bar-stool-set, casino-floor |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
+| `-o file` |  | optional repaired output GLB file |
+| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
+| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
+| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
 
 ## kiln skill
 
