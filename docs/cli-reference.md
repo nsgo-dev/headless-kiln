@@ -10115,6 +10115,29 @@ kiln meshcap [flags] <input.glb>
 | `-method method` | `fan` | cap triangulation method (fan or earclip) |
 | `-o file` |  | output GLB file (required) |
 
+## kiln texroof
+
+Synthesize seamless procedural terracotta, slate, thatch, and standing-seam metal roof PBR textures.
+
+```sh
+kiln texroof [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `8` | tile or panel columns across X (2..64) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `terracotta` | roofing geometry mode (terracotta, slate, thatch, standing-seam) |
+| `-moss coverage` |  | mossy lichen seam coverage (0..1) |
+| `-o file` |  | output roof texture PNG file (required) |
+| `-preset preset` | `tuscan-clay` | material color preset (tuscan-clay, english-slate, cottage-thatch, copper-patina, charcoal-zinc, japanese-kawara) |
+| `-rows rows` | `8` | tile or eaves rows across Y (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wear wear` | `0.2` | per-tile tonal aging, soot, and edge chipping wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
