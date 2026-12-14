@@ -6622,6 +6622,27 @@ kiln texao [flags] <heightmap-image>
 | `-strength strength` | `1` | occlusion strength multiplier (>=0) |
 | `-tile` | `true` | enable periodic toroidal wrapping for tileable game heightmaps |
 
+## kiln meshpivot
+
+Align a GLB mesh origin and ground pivot to a bounding-box preset, vertex centroid, or custom point.
+
+```sh
+kiln meshpivot [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-centroid` |  | use vertex centroid instead of bounding-box center when -preset is center |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-offset-x metres` |  | fine X translation offset in metres added after the preset shift |
+| `-offset-y metres` |  | fine Y translation offset in metres added after the preset shift |
+| `-offset-z metres` |  | fine Z translation offset in metres added after the preset shift |
+| `-preset preset` | `bottom-center` | pivot alignment preset: bottom-center, center, top-center, min-corner, max-corner, front-bottom, back-bottom or custom |
+| `-x metres` |  | custom pivot X coordinate in metres when -preset is custom |
+| `-y metres` |  | custom pivot Y coordinate in metres when -preset is custom |
+| `-z metres` |  | custom pivot Z coordinate in metres when -preset is custom |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
