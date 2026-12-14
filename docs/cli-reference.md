@@ -4357,6 +4357,27 @@ kiln voxelize [flags] <model.glb|.gltf|.obj|.stl>
 | `-res N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
 | `-solid` | `true` | flood-fill enclosed interior voxels so solid models have zero hollow backfaces |
 
+## kiln udim
+
+Pack multi-tile UDIM UV layouts (1001..100N) by material or island area, audit UDIM integer boundary crossings, collapse a single tile or split multi-UDIM geometry into per-tile meshes.
+
+```sh
+kiln udim [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-audit` |  | audit TEXCOORD\_0 UVs for UDIM tile occupancy, coverage and integer boundary crossings (exits non-zero when crossings exist) |
+| `-collapse-tile tile` |  | extract a single UDIM tile (e.g. 1001, 1002) and normalize its UVs back into \[0,1\]^2 |
+| `-equalize-td` |  | equalize texel density across all UDIM tiles during -pack |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin margin` | `0.01` | UV-space margin in \[0, 0.25) between packed islands and UDIM tile borders |
+| `-max-tiles tiles` | `4` | maximum number of UDIM tiles (1-100) for -pack |
+| `-o file` |  | output GLB file when modifying geometry or UVs (default out/\<name>-udim.glb) |
+| `-pack` |  | auto-assign and pack TEXCOORD\_0 UV islands into UDIM tiles (1001..100N) |
+| `-split-by mode` | `auto` | island grouping mode for -pack: material, island or auto |
+| `-split-meshes` |  | split multi-UDIM geometry into one mesh and material per UDIM tile with UVs normalized to \[0,1\]^2 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
