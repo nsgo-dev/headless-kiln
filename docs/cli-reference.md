@@ -4573,6 +4573,27 @@ kiln scaffold [flags]
 | `-weathered factor` | `0.35` | rust/grime weathering factor in \[0, 1\] |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln island
+
+Generate a procedural coastal island or archipelago (.glb + optional .scene.yaml).
+
+```sh
+kiln island [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-foliage density` | `0.5` | dry-land foliage and rock scatter density in \[0, 1\] |
+| `-height metres` | `16` | peak elevation in metres (1-200) |
+| `-islets count` | `2` | satellite islet count around the main island (0-8) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `45` | main island radius in metres (8-500) |
+| `-resolution N` | `64` | grid cells per axis N (clamped 16-160) |
+| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with scattered foliage, rocks and coastal lighting |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type preset` | `tropical` | island preset: tropical, volcanic, nordic, atoll, rocky-crag |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
