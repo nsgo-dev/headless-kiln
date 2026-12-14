@@ -1295,6 +1295,33 @@ kiln skinmesh [flags] [spec.skin.yaml]
 | `-smooth N` |  | Taubin volume-preserving smoothing passes N (>= 0) |
 | `-subdivide N` |  | Loop subdivision levels N (0-3) |
 
+## kiln terrain
+
+Generate procedural or heightmap terrain with hydraulic erosion and game splatmap export.
+
+```sh
+kiln terrain [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-erode N` |  | deterministic hydraulic erosion water droplets N (0-1000000) |
+| `-erode-radius cells` | `3` | Gaussian hydraulic erosion brush radius in cells (1-16) |
+| `-height metres` | `16` | maximum terrain elevation in metres (> 0) |
+| `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
+| `-heightmap .png` |  | external 8-bit or 16-bit grayscale heightmap .png file (overrides -preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb terrain file (required) |
+| `-octaves N` | `6` | noise octave count N (1-12) |
+| `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
+| `-res N` | `128` | grid vertex resolution N or \`NxN\` (2-1024 per axis) |
+| `-scale scale` | `1` | procedural noise frequency scale (> 0) |
+| `-seed seed` |  | deterministic integer seed for noise and hydraulic erosion |
+| `-size W` | `64` | world footprint W or \`WxD\` in metres (e.g. 64 or 64x32) |
+| `-skirt metres` |  | vertical border skirt wall depth in metres (>= 0) to hide chunk seams |
+| `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
+| `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
+
 ## kiln tree
 
 Generate a procedural game tree with bark tubes, canopy-normal leaf cards and wind weights.
