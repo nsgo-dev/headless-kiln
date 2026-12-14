@@ -11293,6 +11293,30 @@ kiln texsplatmap [flags]
 | `-snow-min [0..1]` | `0.78` | minimum normalized elevation for highland/snow A layer in \[0..1\] |
 | `-wrap` |  | wrap Sobel neighborhood across tile borders for seamless heightmaps |
 
+## kiln texcolorgrade
+
+Color-grade textures with ASC-CDL lift/gamma/gain, exposure, white balance, contrast, saturation, vibrance and look presets.
+
+```sh
+kiln texcolorgrade [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-contrast multiplier` | `1` | contrast multiplier pivoted around 0.5 (0..4) |
+| `-exposure stops` |  | exposure shift in stops (-5..5) |
+| `-gain r,g,b` | `1,1,1` | ASC-CDL highlight gain r,g,b (>=0 per channel) |
+| `-gamma r,g,b` | `1,1,1` | ASC-CDL midtone gamma r,g,b (>0 per channel) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift r,g,b` | `0,0,0` | ASC-CDL shadow lift r,g,b (-1..1 per channel) |
+| `-out file` |  | output PNG or JPEG file (required) |
+| `-preset preset` | `none` | look preset (none, cinematic, warm, cold, noir, vintage or cyberpunk) |
+| `-saturation multiplier` | `1` | saturation multiplier (0..4) |
+| `-temperature shift` |  | white-balance temperature shift (-1 cool blue .. +1 warm amber) |
+| `-tint shift` |  | white-balance tint shift (-1 green .. +1 magenta) |
+| `-vibrance boost` |  | vibrance boost (-1..1; boosts muted colors more than vivid colors) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
