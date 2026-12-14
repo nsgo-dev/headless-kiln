@@ -94,7 +94,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
 	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join: the rig's clip `name` to edit")
-	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. A travelling loop can adjust the supporting leg from its preceding swing")
+	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones")
@@ -206,7 +206,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-match must be finite and nonnegative")
 		}
 		if e.Anchor != "auto" && e.Anchor != "hips" && e.Anchor != "left" && e.Anchor != "right" {
-			return usagef("-anchor must be auto, hips, left or right")
+			if op != anim.EditJoin || e.Anchor != "velocity" {
+				return usagef("-anchor must be auto, hips, left, right or (join only) velocity")
+			}
 		}
 		if op == anim.EditJoin && e.Next == "" {
 			return usagef("clip join needs -next, the second clip")
