@@ -13271,6 +13271,37 @@ kiln texbrickwall [flags]
 | `-wear strength` | `0.25` | surface chipping and weathering strength (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln texwoodplank
+
+Synthesize seamless procedural wood plank, floorboard, decking, parquet, chevron, and shipdeck PBR maps.
+
+```sh
+kiln texwoodplank [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel bevel` | `0.02` | plank edge bevel width (0..0.15) |
+| `-color1 #RRGGBB` | `#c69258` | primary earlywood #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#7b4b24` | secondary latewood #RRGGBB hex color |
+| `-cols columns` | `2` | plank columns across X (1..32) |
+| `-gap width` | `0.025` | plank seam width (0..0.15) |
+| `-gap-color #RRGGBB` | `#24160c` | plank seam or caulk #RRGGBB hex color |
+| `-grain contrast` | `1` | wood ring and fiber contrast (0..2) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-knots intensity` | `0.3` | wood knot density and intensity (0..1) |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-nails` |  | add recessed nail-head or wood-plug dots near plank ends |
+| `-o file` |  | output primary wood plank PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | optional extra grayscale plank-vs-seam mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-pattern pattern` | `staggered` | plank layout pattern (staggered, decking, parquet, chevron, shipdeck) |
+| `-rows rows` | `8` | plank rows across Y (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
