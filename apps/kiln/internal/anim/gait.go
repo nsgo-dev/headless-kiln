@@ -36,7 +36,7 @@ func isAction(kind string) bool {
 	case GaitAttack, GaitAttack1, GaitAttack2, GaitJump, GaitHit, GaitCast, GaitIdleAlt:
 		return true
 	}
-	return isCombatAction(kind)
+	return isCombatAction(kind) || isAmbientAction(kind)
 }
 
 // GaitOptions configures Gait. A zero stride, cadence, step height, bounce, arm swing, foot roll, duration, sway, intensity, height or distance takes the kind's default, scaled to the rig's leg length.
@@ -317,7 +317,7 @@ func Gait(doc *gltf.Document, o GaitOptions) (scene.GLBNodeAnimation, GaitReport
 		}
 	}
 	if p == nil {
-		return none, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact or climb)", o.Kind)
+		return none, rep, fmt.Errorf("clip: unknown gait %q (want walk, run, idle, idle_alt, attack, attack1, attack2, jump, hit, cast, crouch, dodge, block, strafe_l, strafe_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol_look, guard_salute or pickup_ground)", o.Kind)
 	}
 	fps := float64(o.FPS)
 	var total float64

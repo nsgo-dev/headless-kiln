@@ -278,6 +278,9 @@ func newAction(o GaitOptions, S float64, arms []gaitArm, legs [2]gaitLeg) (*acti
 		if isCombatAction(o.Kind) {
 			return newCombatAction(a, p, o, S, froude, arms, legs)
 		}
+		if isAmbientAction(o.Kind) {
+			return newAmbientAction(a, p, o, S, froude, arms, legs)
+		}
 	}
 	return a, p, nil
 }
@@ -474,9 +477,12 @@ func (a *action) poseKeyedBody(g *gaitPose, t float64) (bodyPose, [2]footPose) {
 	var b bodyPose
 	var feet [2]footPose
 	swinging := func(arm gaitArm) bool { return a.both || arm.side == a.side }
-	if a.kind == GaitJump {
+	if a.kind == GaitJump || a.kind == GaitWave || a.kind == GaitCheer {
 		rise := smoothstep(math.Pi/6, 2*math.Pi/3, k.flex)
 		b.shoulderRot = func(arm gaitArm) math3d.Quat {
+			if !swinging(arm) {
+				return math3d.QuatIdentity()
+			}
 			return rotY(-arm.side * 0.28 * rise).Mul(rotZ(arm.side * 0.18 * rise)).Mul(rotX(-0.45 * rise))
 		}
 	}
@@ -525,6 +531,9 @@ func (a *action) poseKeyedBody(g *gaitPose, t float64) (bodyPose, [2]footPose) {
 func (a *action) pose(g *gaitPose, t, drop float64) (bodyPose, [2]footPose) {
 	if isCombatPose(a.kind) {
 		return a.poseCombat(g, t, drop)
+	}
+	if isAmbientPose(a.kind) {
+		return a.poseAmbient(g, t, drop)
 	}
 	k := a.at(t)
 	b, feet := a.poseKeyedBody(g, t)
