@@ -1279,7 +1279,7 @@ kiln vrm [flags] <rigged.glb>
 
 ## kiln uv
 
-Project, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap).
+Project, unwrap, rectify, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap).
 
 ```sh
 kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -1287,7 +1287,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart |
+| `-angle-limit degrees` | `66` | face angle limit in degrees (0-90) for -project smart and -project lscm |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
 | `-flip-u` |  | mirror UVs horizontally around u=0.5 (u' = 1 - u) |
 | `-flip-v` |  | mirror UVs vertically around v=0.5 (v' = 1 - v) |
@@ -1301,7 +1301,9 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-o file` |  | output UV layout PNG or UV-modified GLB file (default out/\<name>-uv.png, or out/\<name>-uv.glb when modifying UVs) |
 | `-object id` |  | optional object id (and descendants) to inspect or modify instead of the whole scene |
 | `-pack` |  | repack UV islands into \[0,1\]^2 with uniform world-scale texel density |
-| `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere or unfold |
+| `-project mode` |  | UV projection/unwrap mode: smart, box, cylinder, sphere, unfold or lscm |
+| `-rectify` |  | straighten UV island boundaries to axis-aligned rectangles and relax interior UVs |
+| `-seams mode` | `auto` | seam cutting mode for -project lscm: auto, sharp or symmetry |
 | `-size pixels` | `512` | square output PNG image size in pixels (64-4096) |
 | `-stretch` |  | render stretch heatmap PNG (shorthand for -heatmap stretch) |
 | `-texel-density px/m` |  | target texel density in px/m for packing (0 maximizes atlas fill) |

@@ -19,7 +19,7 @@ import (
 var uvCommand = &command{
 	name:    "uv",
 	args:    "<scene.yaml|model.glb|.gltf|.obj|.stl>",
-	summary: "Project, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap)",
+	summary: "Project, unwrap, rectify, pack, transform, UDIM-pack and audit 2D UVs (Smart UV Project, LSCM conformal unwrap, island rectify, box/cylinder/sphere/unfold, texel-density and UDIM packing, transforms/flip/normalize, coverage and stretch heatmap)",
 	define:  defineUV,
 }
 
@@ -31,6 +31,8 @@ type uvResult struct {
 	Format      string                         `json:"format,omitempty"`
 	Bytes       int                            `json:"bytes,omitempty"`
 	Project     string                         `json:"project,omitempty"`
+	Seams       string                         `json:"seams,omitempty"`
+	Rectified   bool                           `json:"rectified,omitempty"`
 	Packed      bool                           `json:"packed,omitempty"`
 	Transformed bool                           `json:"transformed,omitempty"`
 	Charts      int                            `json:"charts,omitempty"`
@@ -49,6 +51,8 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		isolateStr     string
 		hideStr        string
 		projectMode    string
+		seamsMode      string
+		rectifyFlag    bool
 		angleLimit     float64
 		axis           string
 		packFlag       bool
@@ -73,8 +77,10 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&sz, "size", 512, "square output PNG image size in `pixels` (64-4096)")
 	fs.StringVar(&isolateStr, "isolate", "", "comma-separated object `ids` to isolate")
 	fs.StringVar(&hideStr, "hide", "", "comma-separated object `ids` to hide")
-	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere or unfold")
-	fs.Float64Var(&angleLimit, "angle-limit", scene.DefaultSmartAngleLimit, "face angle limit in `degrees` (0-90) for -project smart")
+	fs.StringVar(&projectMode, "project", "", "UV projection/unwrap `mode`: smart, box, cylinder, sphere, unfold or lscm")
+	fs.StringVar(&seamsMode, "seams", string(scene.UVSeamAuto), "seam cutting `mode` for -project lscm: auto, sharp or symmetry")
+	fs.BoolVar(&rectifyFlag, "rectify", false, "straighten UV island boundaries to axis-aligned rectangles and relax interior UVs")
+	fs.Float64Var(&angleLimit, "angle-limit", scene.DefaultSmartAngleLimit, "face angle limit in `degrees` (0-90) for -project smart and -project lscm")
 	fs.StringVar(&axis, "axis", scene.DefaultProjectAxis, "symmetry `axis` (x, y or z) for -project cylinder and -project sphere")
 	fs.BoolVar(&packFlag, "pack", false, "repack UV islands into [0,1]^2 with uniform world-scale texel density")
 	fs.IntVar(&margin, "margin", scene.DefaultUVPackMargin, "pixel `margin` between packed UV islands and atlas border (0-256)")
@@ -117,9 +123,15 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		projectMode = strings.ToLower(strings.TrimSpace(projectMode))
 		switch projectMode {
-		case "", "smart", "box", "cylinder", "sphere", "unfold":
+		case "", "smart", "box", "cylinder", "sphere", "unfold", "lscm":
 		default:
-			return usagef("-project must be smart, box, cylinder, sphere or unfold, got %q", projectMode)
+			return usagef("-project must be smart, box, cylinder, sphere, unfold or lscm, got %q", projectMode)
+		}
+		seamsMode = strings.ToLower(strings.TrimSpace(seamsMode))
+		switch seamsMode {
+		case "auto", "sharp", "symmetry":
+		default:
+			return usagef("-seams must be auto, sharp or symmetry, got %q", seamsMode)
 		}
 
 		heatmapSet := false
@@ -180,7 +192,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		hasTransform := uvScaleSet || uvOffsetSet || uvRotate != 0 || flipU || flipV || normalizeUV
 		hasUDIM := udimTiles > 0 || udimByMaterial
-		modifying := projectMode != "" || packFlag || hasTransform || hasUDIM
+		modifying := projectMode != "" || rectifyFlag || packFlag || hasTransform || hasUDIM
 		scenePath := args[0]
 		if out == "" {
 			if modifying {
@@ -194,7 +206,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("-o must end in .png or .glb, got %q", out)
 		}
 		if ext == ".glb" && !modifying {
-			return usagef("-o ending in .glb requires -project, -pack, -udim, -udim-by-material, or a UV transform flag")
+			return usagef("-o ending in .glb requires -project, -rectify, -pack, -udim, -udim-by-material, or a UV transform flag")
 		}
 
 		sc, ds, err := loadMeshInput(scenePath)
@@ -233,16 +245,26 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			projRep, err := scene.ProjectBuiltUVs(sc.Built, objectID, scene.UVProjectOptions{
 				Mode:       scene.UVProjectMode(projectMode),
 				AngleLimit: angleLimit,
+				Seams:      scene.UVSeamMode(seamsMode),
 				Axis:       axis,
-				Pack:       packFlag && !hasUDIM,
+				Pack:       packFlag && !hasUDIM && !rectifyFlag,
 				PackOpts:   packOpts,
 			})
 			if err != nil {
 				return err
 			}
 			doc.Project = string(projRep.Mode)
-			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold"
+			if projectMode == "lscm" {
+				doc.Seams = seamsMode
+			}
+			doc.Packed = packFlag || projectMode == "smart" || projectMode == "box" || projectMode == "unfold" || projectMode == "lscm"
 			doc.Charts = projRep.Charts
+		}
+		if rectifyFlag {
+			if _, err := scene.RectifyBuiltUVs(sc.Built, objectID); err != nil {
+				return err
+			}
+			doc.Rectified = true
 		}
 		if hasUDIM {
 			udimRep, err := scene.PackBuiltUDIM(sc.Built, objectID, scene.UDIMPackOptions{
@@ -256,7 +278,7 @@ func defineUV(a *app, fs *flag.FlagSet) func(args []string) error {
 			doc.Packed = true
 			doc.Charts = udimRep.Charts
 			doc.UDIMTiles = udimRep.UDIMTiles
-		} else if packFlag && projectMode == "" {
+		} else if packFlag && (projectMode == "" || rectifyFlag) {
 			packRep, err := scene.PackBuiltUVs(sc.Built, objectID, packOpts)
 			if err != nil {
 				return err
