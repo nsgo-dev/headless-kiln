@@ -7785,6 +7785,25 @@ kiln carpenter [flags]
 | `-type preset` | `joiner-workbench` | carpenter prop preset: joiner-workbench, band-saw, lumber-rack, tool-pegboard, wood-lathe, sawhorse-pair, dust-collector, carpenter-shop |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animstat
+
+Inspect animation clips, motion range, loop closure, and CI/CD budgets in a GLB.
+
+```sh
+kiln animstat [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | inspect a single animation clip name (all clips when omitted) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop-pos-tol metres` | `0.001` | maximum translation loop-closure error in metres |
+| `-loop-rot-tol degrees` | `1` | maximum rotation loop-closure error in degrees |
+| `-max-clips N` |  | fail if inspected clip count exceeds N (0 disables) |
+| `-max-duration seconds` |  | fail if any inspected clip duration exceeds seconds (0 disables) |
+| `-max-keyframes N` |  | fail if any inspected clip total keyframes exceeds N (0 disables) |
+| `-require-loop` |  | fail if any inspected clip is not loop-closed within tolerances |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
