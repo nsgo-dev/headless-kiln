@@ -3723,6 +3723,26 @@ kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-repair` | `true` | run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation |
 | `-skip-icon` |  | omit rendering icon.png |
 
+## kiln ruins
+
+Generate procedural ancient ruins, broken pillars, arches, obelisks, altars, stone circles and braziers.
+
+```sh
+kiln ruins [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-damage amount` | `0.45` | ruin breakage, missing blocks, tilt and rubble amount (0..1) |
+| `-era theme` | `medieval` | material/era theme: greek, medieval, desert, obsidian, jungle |
+| `-height metres` |  | monument base height in metres (0 uses type default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss strength` | `0.5` | baked COLOR\_0 upward-facing moss strength (0..1; R=moss, G=ground dirt, B=edge wear, A=cavity AO) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type type` | `broken-pillar` | ruin type: broken-pillar, ruined-arch, obelisk, altar, stone-circle, collapsed-wall, brazier |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
