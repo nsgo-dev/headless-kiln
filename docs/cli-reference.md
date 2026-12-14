@@ -11517,6 +11517,24 @@ kiln meshlightmap [flags] <input.glb>
 | `-resolution pixels` | `512` | target lightmap atlas pixels per side (16..16384) |
 | `-uv-channel channel` | `1` | target UV channel: 1 for TEXCOORD\_1 (preserves TEXCOORD\_0) or 0 for TEXCOORD\_0 |
 
+## kiln texpremul
+
+Convert textures between straight and premultiplied alpha, bleed RGB into transparent pixels, or flatten onto a solid matte.
+
+```sh
+kiln texpremul [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bg-color #RRGGBB` | `#000000` | matte background #RRGGBB color for flatten mode |
+| `-bleed iterations` |  | anti-halo RGB dilation iterations into alpha==0 pixels (>=0; defaults to 8 in bleed mode) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | perform premultiply, unpremultiply, and flatten in linear light (sRGB \<-> linear) |
+| `-mode mode` | `premultiply` | alpha mode: premultiply, unpremultiply, bleed, or flatten |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
