@@ -6663,6 +6663,26 @@ kiln pharmacy [flags]
 | `-type preset` | `apothecary-chest` | pharmacy prop preset: apothecary-chest, dispensary-counter, mortar-station, tincture-shelf, balance-scale, herb-drying-rack, glass-vitrine, vintage-pharmacy |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln animrename
+
+Batch-rename glTF animation clips and skeleton bone/node names (Mixamo/Blender prefix stripper and clip mapper).
+
+```sh
+kiln animrename [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-add-clip-prefix prefix` |  | prepend prefix to all animation clip names |
+| `-clip-map old=new` |  | comma-separated old=new exact clip rename pairs (e.g. 'Take 001=idle,Armature\|Run=run') |
+| `-dedup` | `true` | disambiguate duplicate clip names by appending \_2, \_3, ... (when false, duplicates fail) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lowercase-clips` |  | normalize clip names to lowercase snake/kebab-safe names |
+| `-node-replace old=new` |  | comma-separated old=new substring replacement pairs for node/bone names (e.g. '.L=\_l,.R=\_r') |
+| `-o file` |  | output file (.glb), required |
+| `-strip-clip-prefix prefix` |  | strip prefix from matching animation clip names (e.g. 'Armature\|' or 'mixamo.com\|') |
+| `-strip-node-prefix prefix` |  | strip prefix from matching node/bone names (e.g. 'mixamorig:' or 'ValveBiped.Bip01\_') |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
