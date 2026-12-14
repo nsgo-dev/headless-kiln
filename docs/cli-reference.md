@@ -5761,83 +5761,65 @@ kiln posebake [flags] <input.glb>
 | `-recalc-normals` |  | recompute smooth area-weighted vertex normals from baked triangle positions |
 | `-time seconds` |  | sample time in seconds (>= 0); mutually exclusive with -frame |
 
-## kiln texdiff
+## kiln inset
 
-Compare two PNG or JPEG images with regression metrics and visual diff output.
+Inset individual triangle faces toward their centroids with optional normal depth extrusion or open wireframe rims.
 
 ```sh
-kiln texdiff [flags] <image-a> <image-b>
+kiln inset [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-amplify factor` | `8` | visual error amplification factor (1..64) |
-| `-compare-alpha` |  | include the alpha channel in metrics and mismatch detection |
+| `-depth metres` |  | offset of inner face along its geometric normal in metres (positive = raised panel, negative = recessed cavity) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-mismatch-pct P` | `0.5` | maximum mismatched pixel percentage P (0..100) for pass |
-| `-min-psnr dB` |  | minimum PSNR in dB for pass (0 disables) |
-| `-o file` |  | optional output PNG file for the visual diff image |
-| `-strict` |  | exit non-zero when the comparison fails thresholds |
-| `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
-| `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
+| `-material index` | `-1` | optional material index (>= 0) to inset; -1 insets all primitives |
+| `-o .glb` |  | output .glb file (required) |
+| `-open-inner` |  | omit the inner triangle to leave a hollow polygonal rim/lattice frame |
+| `-recalc-tangents` | `true` | recompute glTF tangents after inset |
+| `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each triangle vertex toward its centroid |
 
-## kiln textransform
+## kiln diner
 
-Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures.
+Generate procedural 1950s retro diner, cafe and roadside eatery props (booths, chrome counters, jukeboxes, neon signs, milkshake bars, menu boards, patio tables and retro diners).
 
 ```sh
-kiln textransform [flags] <input-image>
+kiln diner [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-crop x,y,w,h` |  | crop rectangle x,y,w,h in pixels |
-| `-flip-h` |  | flip image horizontally |
-| `-flip-v` |  | flip image vertically |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
-| `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
-| `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
-| `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro diner neon lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `cherry-50s` | material style: cherry-50s, mint-pastel, neon-midnight, wasteland-rust |
+| `-type preset` | `diner-booth` | retro diner preset: diner-booth, chrome-counter, jukebox, neon-sign, milkshake-bar, menu-board, patio-table, retro-diner |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln texmask
+## kiln meshnoise
 
-Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures.
+Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
 
 ```sh
-kiln texmask [flags] <input-image>
+kiln meshnoise [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-invert` |  | invert output mask values |
+| `-amp metres` | `0.05` | displacement amplitude in metres (>= 0) |
+| `-axis axis` | `normal` | displacement axis: normal, x, y, z or radial |
+| `-freq frequency` | `2` | spatial frequency of the 3D noise field (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `sdf` | mask mode (sdf, threshold, sobel, erode or dilate) |
-| `-o file` |  | output PNG or JPEG file (required) |
-| `-radius pixels` | `2` | morphological disk kernel radius in pixels for erode/dilate modes (1..32) |
-| `-softness width` |  | smoothstep feather width for threshold mode (0..0.5) |
-| `-source source` | `luma` | input channel source (luma, alpha, r, g or b) |
-| `-spread pixels` | `16` | SDF max distance spread in pixels (1..128) |
-| `-threshold threshold` | `0.5` | foreground threshold (0..1) |
-
-## kiln texbleed
-
-Extrude opaque edge RGB colors into transparent pixels while preserving alpha to prevent bilinear and mipmap halos.
-
-```sh
-kiln texbleed [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff threshold` |  | alpha threshold (0..254): pixels with alpha \<= threshold receive bled RGB |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-preserve-alpha` | `true` | keep the original alpha channel unchanged (false sets bled pixels to A=255 for inspection) |
-| `-radius pixels` |  | maximum dilation passes in pixels (0 flood-fills the entire transparent region) |
-| `-tile` |  | wrap 8-neighbor lookups across opposite edges for seamless textures |
+| `-o .glb` |  | output .glb file (required) |
+| `-octaves count` | `4` | fractal octave count (1-8) |
+| `-pin-bottom` |  | keep minY vertices flush on the ground with a smooth height ramp |
+| `-pin-margin fraction` | `0.15` | normalized bottom height fraction (0.01-0.50) for -pin-bottom ramp |
+| `-recalc-normals` | `true` | recompute smooth normals and glTF tangents after displacement |
+| `-seed seed` | `1` | deterministic noise seed |
+| `-type type` | `fbm` | procedural 3D noise type: fbm, ridged, voronoi or turbulence |
 
 ## kiln skill
 
