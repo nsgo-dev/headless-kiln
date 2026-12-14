@@ -3561,6 +3561,39 @@ kiln animgraph [flags] <clips-dir|clip.glb> [clip2.glb ...]
 | `-strict` |  | exit non-zero if validation errors exist |
 | `-template template` | `full` | state machine template: full, locomotion or combat |
 
+## kiln decalstamp
+
+Project 3D world-space decals directly onto a mesh's UV texture maps.
+
+```sh
+kiln decalstamp [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-backface-cutoff degrees` | `75` | maximum surface normal angle from -dir in degrees (0..180) |
+| `-base file` |  | optional base albedo PNG file (defaults to the GLB's embedded baseColor texture or baseColorFactor) |
+| `-blend mode` | `over` | compositing blend mode (over, multiply, or add) |
+| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb for -preset |
+| `-decal file` |  | custom RGBA decal PNG file to project |
+| `-depth metres` | `1` | projection box depth thickness in world metres (> 0) |
+| `-dilate pixels` | `2` | UV gutter dilation radius in pixels (0..64) |
+| `-dir x,y,z` | `0,0,-1` | projection ray direction x,y,z |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output stamped albedo PNG file (default out/\<name>-decalstamp.png) |
+| `-opacity 0..1` | `1` | decal opacity multiplier 0..1 |
+| `-origin x,y,z` |  | 3D world-space projector center x,y,z (default: mesh front surface center) |
+| `-out-glb .glb` |  | optional output .glb file with the stamped texture embedded |
+| `-out-normal file` |  | optional output stamped tangent-space normal PNG file |
+| `-out-orm file` |  | optional output stamped ORM PNG file |
+| `-preset preset` |  | procedural decal preset (crack, bullet-hole, scorch, vent, grate, rivets, warning, rune) |
+| `-roll degrees` |  | in-plane rotation in degrees counter-clockwise around the view axis |
+| `-seed seed` | `1` | deterministic integer seed for -preset |
+| `-size metres` | `0.5` | projector width and height in world metres (> 0) |
+| `-stamp spec` |  | repeatable stamp spec as semicolon-separated key=value pairs (decal, preset, origin, dir, up, size, depth, roll, opacity, backface-cutoff, blend, seed, color); omitted keys inherit top-level flags |
+| `-tex-size pixels` | `1024` | square output UV texture resolution in pixels (16..4096) |
+| `-up x,y,z` | `0,1,0` | projector up hint vector x,y,z |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

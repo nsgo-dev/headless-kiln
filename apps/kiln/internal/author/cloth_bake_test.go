@@ -83,7 +83,7 @@ func makeTestClothGrid(t *testing.T, nx, ny int, w, h float32, vcolorFn func(ix,
 	}
 }
 
-type testGLBDoc struct {
+type clothTestGLBDoc struct {
 	Meshes []struct {
 		Primitives []struct {
 			Targets []map[string]int `json:"targets"`
@@ -110,13 +110,13 @@ type testGLBDoc struct {
 	} `json:"animations"`
 }
 
-func parseTestGLBJSON(t *testing.T, glb []byte) testGLBDoc {
+func parseTestGLBJSON(t *testing.T, glb []byte) clothTestGLBDoc {
 	t.Helper()
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 {
 		t.Fatalf("invalid GLB header")
 	}
 	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
-	var doc testGLBDoc
+	var doc clothTestGLBDoc
 	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
 		t.Fatalf("unmarshal GLB JSON: %v", err)
 	}
