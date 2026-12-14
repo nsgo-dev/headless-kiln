@@ -9233,6 +9233,25 @@ kiln meshflatten [flags] <input.glb>
 | `-side side` | `min` | which side of the plane to flatten: min, max or both |
 | `-strength strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
 
+## kiln meshrelax
+
+Smooth or relax GLB meshes with seam-welded Taubin or Laplacian passes.
+
+```sh
+kiln meshrelax [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axes axes` | `xyz` | spatial axes mask: combination of x, y, z (case-insensitive) |
+| `-factor lambda` | `0.5` | smoothing step lambda (0.01..1.0) |
+| `-iterations iterations` | `5` | number of smoothing iterations (1..100) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-method method` | `taubin` | smoothing method: taubin (volume-preserving) or laplacian |
+| `-o file` |  | output GLB file (required) |
+| `-pin-boundaries` | `true` | lock open boundary edges so terrain tiles and shells keep border alignment |
+| `-recompute-normals` | `true` | recompute smooth vertex normals after relaxing |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
