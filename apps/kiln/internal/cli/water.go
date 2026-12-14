@@ -1,0 +1,218 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// waterCommand generates a Gerstner wave water mesh with analytical normals, tangents and
+// Jacobian foam vertex colors, and/or seamless tileable wave normal, caustics and 2D flow maps.
+var waterCommand = &command{
+	name:    "water",
+	summary: "Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps",
+	define:  defineWater,
+}
+
+type waterResult struct {
+	result
+	File        string                `json:"file,omitempty"`
+	Bytes       int                   `json:"bytes,omitempty"`
+	Meshes      int                   `json:"meshes,omitempty"`
+	Materials   int                   `json:"materials,omitempty"`
+	NormalOut   string                `json:"normalOut,omitempty"`
+	CausticsOut string                `json:"causticsOut,omitempty"`
+	FlowmapOut  string                `json:"flowmapOut,omitempty"`
+	TexSize     int                   `json:"texSize,omitempty"`
+	FlowMode    string                `json:"flowMode,omitempty"`
+	Stats       *scene.WaterMeshStats `json:"stats,omitempty"`
+}
+
+func defineWater(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		preset      string
+		seed        int64
+		simTime     float64
+		amplitude   float64
+		choppiness  float64
+		sizeStr     string
+		resStr      string
+		uvScale     float64
+		out         string
+		normalOut   string
+		causticsOut string
+		flowmapOut  string
+		texSize     int
+		flowMode    string
+		asJSON      bool
+	)
+
+	fs.StringVar(&preset, "preset", string(scene.DefaultWaterPreset),
+		fmt.Sprintf("wave spectrum `preset`: %s", strings.Join(scene.WaterPresets(), ", ")))
+	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wave directions, phases and maps")
+	fs.Float64Var(&simTime, "time", 0, "wave simulation time in `seconds`")
+	fs.Float64Var(&amplitude, "amplitude", 0, "wave vertical amplitude in `metres` (0 uses preset default)")
+	fs.Float64Var(&choppiness, "choppiness", 0, "horizontal Gerstner crest `choppiness` (0 uses preset default)")
+	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(scene.DefaultWaterSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
+	fs.StringVar(&resStr, "res", strconv.Itoa(scene.DefaultWaterRes), fmt.Sprintf("mesh grid vertex resolution `N` or `NxN` (%d-%d per axis)", scene.MinWaterRes, scene.MaxWaterRes))
+	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultWaterUVScale, "UV0 repeat `factor` across the water mesh (> 0)")
+	fs.StringVar(&out, "o", "", "optional output `.glb` Gerstner water mesh file")
+	fs.StringVar(&normalOut, "normal-out", "", "optional output seamless tileable tangent-space wave normal `.png`")
+	fs.StringVar(&causticsOut, "caustics-out", "", "optional output seamless tileable Voronoi-ridge caustics `.png`")
+	fs.StringVar(&flowmapOut, "flowmap-out", "", "optional output 2D flow-map `.png` (R=flowX*0.5+0.5, G=flowY*0.5+0.5, B=speed)")
+	fs.IntVar(&texSize, "tex-size", scene.DefaultWaterTexSize, fmt.Sprintf("baked texture width and height in `pixels` (%d-%d)", scene.MinWaterTexSize, scene.MaxWaterTexSize))
+	fs.StringVar(&flowMode, "flow-mode", string(scene.DefaultFlowMode),
+		fmt.Sprintf("2D flow-map `mode`: %s", strings.Join(scene.FlowModes(), ", ")))
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("water takes no positional arguments, got %d", len(args))
+		}
+		if out == "" && normalOut == "" && causticsOut == "" && flowmapOut == "" {
+			return usagef("water needs at least one output: -o <out.glb>, -normal-out, -caustics-out or -flowmap-out")
+		}
+		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if normalOut != "" && !strings.EqualFold(filepath.Ext(normalOut), ".png") {
+			return usagef("-normal-out must end in .png, got %q", normalOut)
+		}
+		if causticsOut != "" && !strings.EqualFold(filepath.Ext(causticsOut), ".png") {
+			return usagef("-caustics-out must end in .png, got %q", causticsOut)
+		}
+		if flowmapOut != "" && !strings.EqualFold(filepath.Ext(flowmapOut), ".png") {
+			return usagef("-flowmap-out must end in .png, got %q", flowmapOut)
+		}
+
+		resX, resZ, err := parseTerrainRes(resStr)
+		if err != nil {
+			return usagef("-res: %v", err)
+		}
+		sizeX, sizeZ, err := parseTerrainSize(sizeStr)
+		if err != nil {
+			return usagef("-size: %v", err)
+		}
+
+		doc := waterResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "water",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			File:        out,
+			NormalOut:   normalOut,
+			CausticsOut: causticsOut,
+			FlowmapOut:  flowmapOut,
+		}
+
+		if out != "" {
+			meshRes, err := scene.BuildWaterMesh(scene.WaterMeshOptions{
+				Name:       strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+				Preset:     scene.WaterPreset(preset),
+				Seed:       seed,
+				Time:       simTime,
+				Amplitude:  amplitude,
+				Choppiness: choppiness,
+				SizeX:      sizeX,
+				SizeZ:      sizeZ,
+				ResX:       resX,
+				ResZ:       resZ,
+				UVScale:    uvScale,
+			})
+			if err != nil {
+				return err
+			}
+			glbBytes, report, err := scene.ExportGLB(meshRes.Scene.Built, nil)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, glbBytes); err != nil {
+				return err
+			}
+			doc.Bytes = len(glbBytes)
+			doc.Meshes = report.Meshes
+			doc.Materials = report.Materials
+			statsCopy := meshRes.Stats
+			doc.Stats = &statsCopy
+		}
+
+		wantMaps := normalOut != "" || causticsOut != "" || flowmapOut != ""
+		if wantMaps {
+			mapsRes, err := scene.BakeWaterMaps(scene.WaterMapsOptions{
+				Preset:       scene.WaterPreset(preset),
+				Seed:         seed,
+				Time:         simTime,
+				Amplitude:    amplitude,
+				Choppiness:   choppiness,
+				SizeX:        sizeX,
+				SizeZ:        sizeZ,
+				TexSize:      texSize,
+				FlowMode:     scene.FlowMode(flowMode),
+				WantNormal:   normalOut != "",
+				WantCaustics: causticsOut != "",
+				WantFlowmap:  flowmapOut != "",
+			})
+			if err != nil {
+				return err
+			}
+			doc.TexSize = mapsRes.TexSize
+			if flowmapOut != "" {
+				doc.FlowMode = string(mapsRes.FlowMode)
+			}
+			if normalOut != "" {
+				if err := os.MkdirAll(filepath.Dir(normalOut), 0o755); err != nil {
+					return err
+				}
+				if err := media.WritePNG(normalOut, mapsRes.NormalMap); err != nil {
+					return err
+				}
+			}
+			if causticsOut != "" {
+				if err := os.MkdirAll(filepath.Dir(causticsOut), 0o755); err != nil {
+					return err
+				}
+				if err := media.WritePNG(causticsOut, mapsRes.CausticsMap); err != nil {
+					return err
+				}
+			}
+			if flowmapOut != "" {
+				if err := os.MkdirAll(filepath.Dir(flowmapOut), 0o755); err != nil {
+					return err
+				}
+				if err := media.WritePNG(flowmapOut, mapsRes.FlowMap); err != nil {
+					return err
+				}
+			}
+		}
+
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			if doc.Stats != nil {
+				fmt.Fprintf(w, "generated %s water mesh (%dx%d, %.1fx%.1f m, amp %.2f m, chop %.2f, %d waves, %d verts, %d tris) -> %s (%d bytes)\n",
+					doc.Stats.Preset, doc.Stats.ResX, doc.Stats.ResZ, doc.Stats.SizeX, doc.Stats.SizeZ,
+					doc.Stats.Amplitude, doc.Stats.Choppiness, doc.Stats.WaveCount,
+					doc.Stats.Vertices, doc.Stats.Triangles, out, doc.Bytes)
+			}
+			if normalOut != "" {
+				fmt.Fprintf(w, "  normal map (%dx%d) -> %s\n", doc.TexSize, doc.TexSize, normalOut)
+			}
+			if causticsOut != "" {
+				fmt.Fprintf(w, "  caustics (%dx%d) -> %s\n", doc.TexSize, doc.TexSize, causticsOut)
+			}
+			if flowmapOut != "" {
+				fmt.Fprintf(w, "  flowmap (%dx%d, %s) -> %s\n", doc.TexSize, doc.TexSize, doc.FlowMode, flowmapOut)
+			}
+		})
+	}
+}

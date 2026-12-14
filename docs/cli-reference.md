@@ -1343,6 +1343,32 @@ kiln terrain [flags]
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
 
+## kiln water
+
+Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.
+
+```sh
+kiln water [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amplitude metres` |  | wave vertical amplitude in metres (0 uses preset default) |
+| `-caustics-out .png` |  | optional output seamless tileable Voronoi-ridge caustics .png |
+| `-choppiness choppiness` |  | horizontal Gerstner crest choppiness (0 uses preset default) |
+| `-flow-mode mode` | `river` | 2D flow-map mode: river, vortex, radial, turbulent |
+| `-flowmap-out .png` |  | optional output 2D flow-map .png (R=flowX\*0.5+0.5, G=flowY\*0.5+0.5, B=speed) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-out .png` |  | optional output seamless tileable tangent-space wave normal .png |
+| `-o .glb` |  | optional output .glb Gerstner water mesh file |
+| `-preset preset` | `ocean` | wave spectrum preset: calm, ocean, choppy, stylized |
+| `-res N` | `128` | mesh grid vertex resolution N or \`NxN\` (2-1024 per axis) |
+| `-seed seed` |  | deterministic integer seed for wave directions, phases and maps |
+| `-size W` | `64` | world footprint W or \`WxD\` in metres (e.g. 64 or 64x32) |
+| `-tex-size pixels` | `512` | baked texture width and height in pixels (16-4096) |
+| `-time seconds` |  | wave simulation time in seconds |
+| `-uv-scale factor` | `1` | UV0 repeat factor across the water mesh (> 0) |
+
 ## kiln tree
 
 Generate a procedural game tree with bark tubes, canopy-normal leaf cards and wind weights.
