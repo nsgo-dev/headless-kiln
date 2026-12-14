@@ -14515,6 +14515,25 @@ kiln texmarbletile [flags]
 | `-veins intensity` | `1` | marble veining intensity (0..2; 0 disables veins) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshspear
+
+Generate grip-centered procedural polearm GLBs (spear, lance, trident, glaive, scifi).
+
+```sh
+kiln meshspear [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blade-color color` | `#c8d0d8` | blade and metal/emissive color in #RRGGBB hex |
+| `-grip-color color` | `#3a2618` | grip wrap color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.1` | total weapon length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle weapon variation |
+| `-shaft-color color` | `#6e4b30` | shaft color in #RRGGBB hex |
+| `-style style` | `spear` | polearm style: spear, lance, trident, glaive, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
