@@ -671,3 +671,76 @@ func TestFastPreviewTerrainLayerMaps(t *testing.T) {
 		t.Fatalf("fifth layer projections: flat %v, steep %v", flat.BaseColor, steep.BaseColor)
 	}
 }
+
+func TestFastPreviewFoliage(t *testing.T) {
+	h := world3d.NewHeightmap(17, 17, .25, 1)
+	h.Origin = math3d.Vec3{X: -2, Z: -2}
+	node := scene3d.NewNode("meadow")
+	node.SetLocalBounds(h.Bounds())
+	node.SetLocal(math3d.Transform{Pos: math3d.Vec3{X: 3}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}})
+	doc := &sceneformat.ObjectDoc{}
+	node.UserData = doc
+	leaf := scenemodel.FoliagePart{Part: scenemodel.Part{Mesh: makeTestSphereMesh(16, 10, .25), Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, W: 1}}}, LocalMatrix: math3d.Translate(math3d.Vec3{Y: 1.5})}
+	spec := world3d.FoliageLayer{Instances: []world3d.FoliageInstanceDoc{{Position: [2]float32{.5, 0}, Scale: 2}}}
+	layer := &scenemodel.TerrainFoliage{Field: world3d.Scatter(h, spec, math3d.AABB{}), Parts: []scenemodel.FoliagePart{leaf}}
+	meadow := &scenemodel.Terrain{Node: node, Object: "meadow", Heightmap: h, Foliage: []*scenemodel.TerrainFoliage{layer}, Material: render3d.TerrainMaterial{Layers: []render3d.TerrainLayer{render3d.DefaultTerrainLayer("grass")}}}
+	b := &scenemodel.Built{TerrainList: []*scenemodel.Terrain{meadow}, Terrains: map[string]*scenemodel.Terrain{"meadow": meadow}}
+	// The ground is entirely outside this camera. Only the scaled crown is visible.
+	center := math3d.Vec3{X: 3.5, Y: 3}
+	cam := scene3d.NewOrthographicCamera(center.Add(math3d.Vec3{Z: 4}), 2, 1, .1, 10)
+	cam.LookAt(center, math3d.Vec3Up())
+	opts := FastPreviewOptions{W: 96, H: 96, Transparent: true, Shading: ShadingUnlit}
+	img, _, err := FastPreview(b, cam, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := img.RGBAAt(48, 48); c.R < 240 || c.G != 0 || c.B != 0 || c.A != 255 {
+		t.Fatalf("foliage inherited terrain material or wrong transform: %v", c)
+	}
+	light := render3d.DirectionalLight{Direction: math3d.Vec3{Y: -1}}
+	target, err := newAnimeShadow(b, cam, light, 2)
+	if err != nil || target == nil {
+		t.Fatalf("missing shadow: %v", err)
+	}
+	if v := render3d.EvaluateDirectionalShadow(math3d.Vec3{X: 3.5}, math3d.Vec3Up(), target.uniforms, target.grid); v >= 1 {
+		t.Fatal("crown outside shadow volume")
+	}
+	doc.CastShadow = sceneformat.CastShadowOff
+	if target, err := newAnimeShadow(b, cam, light, 2); err != nil || target != nil {
+		t.Fatalf("disabled shadows: %v", err)
+	}
+	doc.CastShadow = sceneformat.CastShadowOnly
+	opts.Shading = ShadingAnime
+	if _, _, err := FastPreview(b, cam, opts); err != ErrEmptyRender {
+		t.Fatalf("shadow-only tree: %v", err)
+	}
+	doc.CastShadow = sceneformat.CastShadowOn
+	spec = world3d.FoliageLayer{Density: 2, Seed: 43, BoundingRadius: 2}
+	layer.Field = world3d.Scatter(h, spec, math3d.AABB{})
+	cam = scene3d.NewOrthographicCamera(math3d.Vec3{X: 3, Y: 6}, 5, 1, .1, 20)
+	cam.LookAt(math3d.Vec3{X: 3}, math3d.Vec3{Z: -1})
+	draw := func(workers int) string {
+		t.Helper()
+		opts.Workers = workers
+		img, _, err := FastPreview(b, cam, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return PixelHash(img)
+	}
+	full := draw(1)
+	if draw(4) != full {
+		t.Fatal("scatter changed with worker count")
+	}
+	layer.Quality = world3d.QualityProfile{DensityScale: 1, MaxDistance: .1}
+	distant := draw(2)
+	meadow.Foliage = nil
+	if distant == full || distant != draw(2) {
+		t.Fatal("scatter distance culling mismatch")
+	}
+	meadow.Foliage = []*scenemodel.TerrainFoliage{layer}
+	node.SetVisible(false)
+	if _, _, err := FastPreview(b, cam, opts); err != ErrEmptyRender {
+		t.Fatalf("hidden terrain: %v", err)
+	}
+}

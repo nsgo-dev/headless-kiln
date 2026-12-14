@@ -300,7 +300,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	var jointMats []math3d.Mat4
 	var verts []fpVertex
 
-	for _, d := range previewDrawables(b, cam.Pos, vp) {
+	for item := range previewDrawables(b, cam.Pos, vp) {
+		d := item.drawable
 		if d == nil || d.Node == nil || !nodeVisible(d.Node) {
 			continue
 		}
@@ -314,7 +315,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		stats.TotalItems += len(d.Parts)
 
 		// Drawable-level frustum culling for rigid objects with explicit non-empty bounds.
-		if d.Skin == nil && d.Node.LocalBounds != (math3d.AABB{}) {
+		if !item.foliage && d.Skin == nil && d.Node.LocalBounds != (math3d.AABB{}) {
 			wb := d.Node.WorldBounds()
 			if wb.Min.X <= wb.Max.X && wb.Min.Y <= wb.Max.Y && wb.Min.Z <= wb.Max.Z {
 				if d.ExtraCullMargin > 0 {
@@ -329,7 +330,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			}
 		}
 
-		wm := d.Node.WorldMatrix()
+		wm := item.world
+		if !item.foliage {
+			wm = d.Node.WorldMatrix()
+		}
 		nMat := lookdevNormalMatrix(wm)
 		mvp := vp.Mul(wm)
 		flipRigid := mat3Det(wm) < 0
@@ -339,7 +343,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		}
 
 		var terrain *previewTerrain
-		if t := b.Terrains[d.Object]; t != nil && target == nil && (useColor || useNormalMap) {
+		if t := b.Terrains[d.Object]; !item.foliage && t != nil && target == nil && (useColor || useNormalMap) {
 			terrain = newPreviewTerrain(t.Material, vp)
 		}
 		tint, tinted := d.ObjectColor()
@@ -401,7 +405,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			}
 			var tag float32
 			if shading == ShadingAnime {
-				kind, err := animeKind(b, d, p)
+				kind, err := animeKind(b, d, p, item.foliage)
 				if err != nil {
 					return nil, Stats{}, err
 				}

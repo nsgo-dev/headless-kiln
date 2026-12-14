@@ -1,8 +1,11 @@
 package render
 
 import (
+	"iter"
+
 	"github.com/nsgo-dev/game/pkg/math3d"
 	"github.com/nsgo-dev/game/pkg/render3d"
+	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/game/pkg/world3d"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -10,40 +13,123 @@ import (
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
-// Build a fresh selection per pass so preview order cannot change the renderer's LOD hysteresis or cached meshes.
-func previewDrawables(b *scenemodel.Built, eye math3d.Vec3, vp math3d.Mat4) []*scenemodel.Drawable {
-	if len(b.TerrainList) == 0 {
-		return b.Drawables
+type previewItem struct {
+	drawable *scenemodel.Drawable
+	foliage  bool
+	world    math3d.Mat4
+}
+
+func terrainShadow(t *scenemodel.Terrain) render3d.ShadowMode {
+	if doc, ok := t.Node.UserData.(*sceneformat.ObjectDoc); ok && doc != nil {
+		switch doc.CastShadow {
+		case sceneformat.CastShadowOff:
+			return render3d.ShadowOff
+		case sceneformat.CastShadowDoubleSided:
+			return render3d.ShadowDoubleSided
+		case sceneformat.CastShadowOnly:
+			return render3d.ShadowOnly
+		}
 	}
-	out := make([]*scenemodel.Drawable, len(b.Drawables), len(b.Drawables)+len(b.TerrainList))
-	copy(out, b.Drawables)
-	for _, t := range b.TerrainList {
-		if t == nil || t.Node == nil || t.Heightmap == nil || !nodeVisible(t.Node) {
+	return render3d.ShadowOn
+}
+
+// Stream instances in scene order and reuse one drawable per mesh part. A fresh terrain selection keeps preview order independent of the renderer's LOD history.
+func previewDrawables(b *scenemodel.Built, eye math3d.Vec3, vp math3d.Mat4) iter.Seq[previewItem] {
+	return func(yield func(previewItem) bool) {
+		for _, d := range b.Drawables {
+			if !yield(previewItem{drawable: d}) {
+				return
+			}
+		}
+		var visible []world3d.FoliageInstance
+		for _, t := range b.TerrainList {
+			if t == nil || t.Node == nil || t.Heightmap == nil || !nodeVisible(t.Node) {
+				continue
+			}
+			model := t.Node.WorldMatrix()
+			inv, ok := model.Inverse()
+			if !ok {
+				continue
+			}
+			f := math3d.FrustumFromMat4(vp.Mul(model))
+			var cfg world3d.TerrainLODConfig
+			if t.Doc != nil {
+				cfg = t.Doc.LODConfig()
+			}
+			lod := world3d.NewTerrainLOD(t.Heightmap, cfg)
+			localEye := inv.TransformPoint(eye)
+			shadow := terrainShadow(t)
+			d := &scenemodel.Drawable{Object: t.Object, Node: t.Node, Shadow: shadow}
+			for _, ch := range lod.Update(localEye, &f) {
+				if ch.Mesh == nil || len(ch.Mesh.Indices) == 0 || t.LOD != nil && !t.LOD.IsChunkActive(ch.Coord) {
+					continue
+				}
+				d.Parts = append(d.Parts, scenemodel.Part{Mesh: render3d.MeshFromTerrainMesh(*ch.Mesh), Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}})
+			}
+			if len(d.Parts) > 0 {
+				if !yield(previewItem{drawable: d}) {
+					return
+				}
+			}
+
+			for _, layer := range t.Foliage {
+				if layer == nil || layer.Field == nil || len(layer.Parts) == 0 {
+					continue
+				}
+				q := layer.Quality
+				if q == (world3d.QualityProfile{}) {
+					q = world3d.DefaultQualityProfile(world3d.QualityHigh)
+				}
+				visible = layer.Field.CollectVisible(localEye, f, q, visible[:0])
+				visible = append(visible, layer.Field.Layer.ExplicitInstances(t.Heightmap)...)
+				if len(visible) == 0 {
+					continue
+				}
+				for _, part := range layer.Parts {
+					bounds := part.Mesh.Bounds()
+					plant := &scenemodel.Drawable{Object: t.Object, Node: t.Node, Shadow: shadow, Parts: []scenemodel.Part{part.Part}}
+					for _, instance := range visible {
+						local := instance.Transform.Mul(part.LocalMatrix)
+						if !f.IntersectsAABB(bounds.Transform(local)) {
+							continue
+						}
+						if !yield(previewItem{drawable: plant, foliage: true, world: model.Mul(local)}) {
+							return
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// Terrain bounds only enclose the heightfield. Include the scattered canopy and the separately authored landmarks in the light volume.
+func includeFoliageBounds(bounds math3d.AABB, terrains []*scenemodel.Terrain, mask uint32) math3d.AABB {
+	for _, t := range terrains {
+		if t == nil || t.Node == nil || t.Heightmap == nil || !nodeVisible(t.Node) || t.Node.Layer&mask == 0 || terrainShadow(t) == render3d.ShadowOff {
 			continue
 		}
 		model := t.Node.WorldMatrix()
-		inv, ok := model.Inverse()
-		if !ok {
-			continue
-		}
-		f := math3d.FrustumFromMat4(vp.Mul(model))
-		var cfg world3d.TerrainLODConfig
-		if t.Doc != nil {
-			cfg = t.Doc.LODConfig()
-		}
-		lod := world3d.NewTerrainLOD(t.Heightmap, cfg)
-		d := &scenemodel.Drawable{Object: t.Object, Node: t.Node}
-		for _, ch := range lod.Update(inv.TransformPoint(eye), &f) {
-			if ch.Mesh == nil || len(ch.Mesh.Indices) == 0 || t.LOD != nil && !t.LOD.IsChunkActive(ch.Coord) {
+		for _, layer := range t.Foliage {
+			if layer == nil || layer.Field == nil || len(layer.Parts) == 0 {
 				continue
 			}
-			d.Parts = append(d.Parts, scenemodel.Part{Mesh: render3d.MeshFromTerrainMesh(*ch.Mesh), Material: scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}})
-		}
-		if len(d.Parts) > 0 {
-			out = append(out, d)
+			if box := layer.Field.Bounds(); !box.Empty() {
+				bounds = bounds.Union(box.Transform(model))
+			}
+			explicit := layer.Field.Layer.ExplicitInstances(t.Heightmap)
+			if len(explicit) == 0 {
+				continue
+			}
+			for _, part := range layer.Parts {
+				box := part.Mesh.Bounds()
+				for _, inst := range explicit {
+					bounds = bounds.Union(box.Transform(model.Mul(inst.Transform).Mul(part.LocalMatrix)))
+				}
+			}
 		}
 	}
-	return out
+	return bounds
 }
 
 type terrainLayerMaps struct {
