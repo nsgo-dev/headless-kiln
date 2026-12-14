@@ -1282,3 +1282,28 @@ func TestClipLoopAnchor(t *testing.T) {
 		t.Errorf("unexpected in-place anchor: %+v", fallback)
 	}
 }
+
+func TestClipLoopSupportTransfer(t *testing.T) {
+	dir := clipRig(t)
+	clipRun(t, dir, "walk", "-cadence", "120")
+	clipRun(t, dir, "retime", "-clip", "walk", "-trim", "0,0.6", "-name", "short")
+	clipRun(t, dir, "loop", "-clip", "short", "-blend", "0.2", "-anchor", "auto", "-name", "cycle")
+	_, sc, c := playClip(t, dir, "cycle", 600*time.Millisecond)
+	if slip, low := groundContact(t, sc, c); slip > .005 || low < 0 {
+		t.Fatalf("transfer slip %g m, lowest point %g m", slip, low)
+	}
+	for k := 48; k <= 72; k++ {
+		c.Pose(time.Duration(k) * time.Second / 120)
+		low := math.Inf(1)
+		for _, mesh := range scene.WorldMeshes(sc) {
+			if mesh.Object == "hero" {
+				for _, v := range mesh.Verts {
+					low = min(low, v[1])
+				}
+			}
+		}
+		if low < 0 || low > .007 {
+			t.Fatalf("lost floor contact at %d/120 s: %g m", k, low)
+		}
+	}
+}
