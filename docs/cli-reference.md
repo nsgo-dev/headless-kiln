@@ -13591,6 +13591,29 @@ kiln meshcauldron [flags]
 | `-style style` | `witch` | cauldron style: witch, tripod, alchemy, ritual, kettle |
 | `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for handles, rings, bands and tripod hardware |
 
+## kiln meshbookshelf
+
+Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows.
+
+```sh
+kiln meshbookshelf [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-book-color1 color` | `#7a2222` | primary book cover color in #RRGGBB hex |
+| `-book-color2 color` | `#1f4b6e` | secondary book cover color in #RRGGBB hex |
+| `-depth depth` | `0.36` | overall bookcase depth in meters (0.15..4) |
+| `-fill density` | `0.75` | book fill density across shelves (0..1; 0 for empty shelf) |
+| `-height height` | `2` | overall bookcase height in meters (0.5..12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for book layout, heights, tilts, and colors |
+| `-shelves tiers` | `5` | number of horizontal shelf tiers (2..8) |
+| `-style style` | `library` | bookshelf style: library, tavern, wizard, industrial, or modern |
+| `-width width` | `1.2` | overall bookcase width in meters (0.3..12) |
+| `-wood-color color` | `#6b4423` | frame material base color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

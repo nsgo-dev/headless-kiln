@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshbookshelfCommand = &command{
+	name:    "meshbookshelf",
+	summary: "Generate procedural RPG library, tavern, wizard, industrial, and modern bookshelf GLBs with book rows",
+	define:  mbksDefine,
+}
+
+type mbksResult struct {
+	result
+	author.MeshBookshelfReport
+}
+
+func mbksDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshBookshelfOptions()
+	var (
+		outPath    string
+		style      string
+		width      float64
+		depth      float64
+		height     float64
+		shelves    int
+		fill       float64
+		woodColor  string
+		bookColor1 string
+		bookColor2 string
+		seed       int64
+		asJSON     bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "bookshelf `style`: library, tavern, wizard, industrial, or modern")
+	fs.Float64Var(&width, "width", defaults.Width, "overall bookcase `width` in meters (0.3..12)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "overall bookcase `depth` in meters (0.15..4)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall bookcase `height` in meters (0.5..12)")
+	fs.IntVar(&shelves, "shelves", defaults.Shelves, "number of horizontal shelf `tiers` (2..8)")
+	fs.Float64Var(&fill, "fill", defaults.Fill, "book fill `density` across shelves (0..1; 0 for empty shelf)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "frame material base `color` in #RRGGBB hex")
+	fs.StringVar(&bookColor1, "book-color1", defaults.BookColor1, "primary book cover `color` in #RRGGBB hex")
+	fs.StringVar(&bookColor2, "book-color2", defaults.BookColor2, "secondary book cover `color` in #RRGGBB hex")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for book layout, heights, tilts, and colors")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshbookshelf takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshbookshelf needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case "library", "tavern", "wizard", "industrial", "modern":
+		default:
+			return usagef("-style must be library, tavern, wizard, industrial, or modern, got %q", style)
+		}
+
+		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0.3 || width > 12 {
+			return usagef("-width must be in [0.3, 12], got %v", width)
+		}
+		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0.15 || depth > 4 {
+			return usagef("-depth must be in [0.15, 4], got %v", depth)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0.5 || height > 12 {
+			return usagef("-height must be in [0.5, 12], got %v", height)
+		}
+		if shelves < 2 || shelves > 8 {
+			return usagef("-shelves must be in [2, 8], got %d", shelves)
+		}
+		if math.IsNaN(fill) || math.IsInf(fill, 0) || fill < 0 || fill > 1 {
+			return usagef("-fill must be in [0, 1], got %v", fill)
+		}
+
+		opts := author.MeshBookshelfOptions{
+			Style:      style,
+			Width:      width,
+			Depth:      depth,
+			Height:     height,
+			Shelves:    shelves,
+			Fill:       fill,
+			WoodColor:  woodColor,
+			BookColor1: bookColor1,
+			BookColor2: bookColor2,
+			Seed:       seed,
+		}
+
+		rep, err := author.WriteMeshBookshelfGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mbksResult{
+			result:              result{Version: jsonVersion, Command: "meshbookshelf"},
+			MeshBookshelfReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, shelves=%d, fill=%.2f, books=%d, mats=%d, verts=%d, tris=%d)\n",
+				rep.Output, rep.Style, rep.Shelves, rep.Fill, rep.Books, rep.Materials, rep.Vertices, rep.Triangles)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
