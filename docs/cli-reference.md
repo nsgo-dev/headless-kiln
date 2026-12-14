@@ -10138,6 +10138,28 @@ kiln texroof [flags]
 | `-wear wear` | `0.2` | per-tile tonal aging, soot, and edge chipping wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texgem
+
+Synthesize seamless tileable procedural faceted crystal gem, geode quartz cluster, iridescent opal, and glowing mana crystal PBR/height textures.
+
+```sh
+kiln texgem [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-edge-glow accent` | `0.35` | bright crystal ridge and bevel edge accent (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of albedo RGB |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `faceted` | crystal synthesis mode (faceted, geode, opal, mana) |
+| `-o file` |  | output crystal gem texture PNG file (required) |
+| `-preset preset` | `amethyst` | gemstone palette preset (amethyst, ruby, emerald, sapphire, citrine, obsidian-prism) |
+| `-scale frequency` | `8` | integer periodic crystal facet frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-sparkle intensity` | `0.4` | specular facet highlight glint intensity (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
