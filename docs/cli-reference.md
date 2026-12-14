@@ -11978,6 +11978,30 @@ kiln meshoptimize [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 
+## kiln meshinst
+
+Create a zero-duplication multi-node instanced GLB scene from a JSON/CSV transform list or procedural layout.
+
+```sh
+kiln meshinst [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols count` | `3` | grid column count along +X |
+| `-count count` |  | instance count for circle (default 8) or line (default 5) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout mode` | `grid` | procedural layout mode: grid, circle or line |
+| `-o file` |  | output GLB file (required) |
+| `-radius meters` | `3` | circle layout radius in meters |
+| `-random-yaw [0, 360)` |  | add deterministic random Y rotation in \[0, 360) degrees |
+| `-rows count` | `3` | grid row count along +Z |
+| `-scale-jitter [0, 0.9]` |  | deterministic uniform scale jitter in \[0, 0.9\] |
+| `-seed seed` | `1` | deterministic random seed for -random-yaw and -scale-jitter |
+| `-spacing meters` | `2` | instance spacing along +X in meters |
+| `-spacing-z meters` |  | grid spacing along +Z in meters (defaults to -spacing) |
+| `-transforms file` |  | explicit JSON array or CSV transform file |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
