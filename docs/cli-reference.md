@@ -13728,6 +13728,34 @@ kiln meshladder [flags]
 | `-style style` | `wood` | ladder style: wood, steel, caged, rope, or step |
 | `-width width` | `0.5` | ladder width between rail centers in meters (0.25..2.0) |
 
+## kiln texroofing
+
+Synthesize seamless procedural terracotta, slate, scallop, wood shake, and thatch roofing PBR texture sets.
+
+```sh
+kiln texroofing [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` |  | primary tile #RRGGBB hex color (defaults to style palette) |
+| `-color2 #RRGGBB` |  | secondary tile #RRGGBB hex color (defaults to style palette) |
+| `-cols columns` | `8` | tile or shingle columns across X (1..64) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-moss amount` | `0.1` | moss and lichen overlap weathering amount (0..1) |
+| `-moss-color #RRGGBB` | `#4A6132` | moss and lichen #RRGGBB hex color |
+| `-o file` |  | output primary roofing texture PNG file (required) |
+| `-out-height file` |  | optional grayscale heightmap PNG file |
+| `-out-mask file` |  | optional tile-vs-seam mask PNG file |
+| `-out-roughness file` |  | optional grayscale roughness PNG file |
+| `-rows rows` | `8` | tile or shingle rows across Y (1..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `terracotta` | roofing tile style (terracotta, slate, scallop, shake, thatch) |
+| `-wear variation` | `0.2` | surface chipping and weathering variation (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
