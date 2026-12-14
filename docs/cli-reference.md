@@ -15077,6 +15077,27 @@ kiln meshcurtain [flags]
 | `-width width` | `2` | window opening width in meters (> 0) |
 | `-wind strength` | `0.25` | outward cloth breeze billow strength in \[0, 1\] |
 
+## kiln meshkitchen
+
+Generate procedural kitchen counter, stove, fridge, island, and tavern bar GLBs.
+
+```sh
+kiln meshkitchen [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` | `#d8d2c5` | cabinet or enamel body base color in #RRGGBB hex |
+| `-depth depth` |  | unit depth in meters (0 uses style default) |
+| `-height height` |  | unit height in meters (0 uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` | `#c8cfd6` | hardware and metal base color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `counter` | kitchen prop style: counter, stove, fridge, island, or bar |
+| `-top-color color` | `#8c6239` | countertop or ledge base color in #RRGGBB hex |
+| `-width width` |  | unit width in meters (0 uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

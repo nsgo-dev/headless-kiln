@@ -1,0 +1,105 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshkitchenCommand = &command{
+	name:    "meshkitchen",
+	summary: "Generate procedural kitchen counter, stove, fridge, island, and tavern bar GLBs",
+	define:  mktnDefine,
+}
+
+type mktnResult struct {
+	result
+	author.MeshKitchenReport
+}
+
+func mktnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshKitchenOptions()
+	var (
+		outPath    string
+		style      string
+		width      float64
+		depth      float64
+		height     float64
+		bodyColor  string
+		topColor   string
+		metalColor string
+		seed       int64
+		asJSON     bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "kitchen prop `style`: counter, stove, fridge, island, or bar")
+	fs.Float64Var(&width, "width", defaults.Width, "unit `width` in meters (0 uses style default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "unit `depth` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "unit `height` in meters (0 uses style default)")
+	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "cabinet or enamel body base `color` in #RRGGBB hex")
+	fs.StringVar(&topColor, "top-color", defaults.TopColor, "countertop or ledge base `color` in #RRGGBB hex")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "hardware and metal base `color` in #RRGGBB hex")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshkitchen takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshkitchen needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case author.MeshKitchenStyleCounter,
+			author.MeshKitchenStyleStove,
+			author.MeshKitchenStyleFridge,
+			author.MeshKitchenStyleIsland,
+			author.MeshKitchenStyleBar:
+		default:
+			return usagef("-style must be counter, stove, fridge, island, or bar, got %q", style)
+		}
+
+		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+			return usagef("-width must be finite and >= 0, got %v", width)
+		}
+		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+			return usagef("-depth must be finite and >= 0, got %v", depth)
+		}
+		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+			return usagef("-height must be finite and >= 0, got %v", height)
+		}
+
+		opts := author.MeshKitchenOptions{
+			Style:      style,
+			Width:      width,
+			Depth:      depth,
+			Height:     height,
+			BodyColor:  bodyColor,
+			TopColor:   topColor,
+			MetalColor: metalColor,
+			Seed:       seed,
+		}
+
+		rep, err := author.WriteMeshKitchenGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mktnResult{
+			result:            result{Version: jsonVersion, Command: "meshkitchen"},
+			MeshKitchenReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, verts=%d, tris=%d)\n",
+				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Vertices, rep.Triangles)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
