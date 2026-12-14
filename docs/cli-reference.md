@@ -14709,6 +14709,27 @@ kiln meshbusstop [flags]
 | `-style style` | `modern` | bus stop style: modern, rural, retro, cyberpunk, or signpost |
 | `-width width` | `3.4` | shelter width in meters (> 0) |
 
+## kiln meshmailbox
+
+Generate grounded procedural mailbox props (suburban, pillar, street, japanese, wall).
+
+```sh
+kiln meshmailbox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | mailbox body material color in #RRGGBB hex (default depends on style) |
+| `-flag-color color` |  | flag, handle, or trim material color in #RRGGBB hex (default depends on style) |
+| `-flag-up` |  | raise the outgoing-mail signal flag vertically on suburban mailboxes |
+| `-height height` | `1.25` | overall prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open-angle angle` |  | front mail door, chute, or lid opening angle in degrees (0..110) |
+| `-post-color color` |  | post, plinth, or mount material color in #RRGGBB hex (default depends on style) |
+| `-seed seed` |  | deterministic variation seed (0 disables variation) |
+| `-style style` | `suburban` | mailbox style: suburban, pillar, street, japanese, or wall |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

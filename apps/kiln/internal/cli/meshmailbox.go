@@ -1,0 +1,98 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshmailboxCommand = &command{
+	name:    "meshmailbox",
+	summary: "Generate grounded procedural mailbox props (suburban, pillar, street, japanese, wall)",
+	define:  mmlbDefine,
+}
+
+type mmlbResult struct {
+	result
+	author.MeshMailboxReport
+}
+
+func mmlbDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshMailboxOptions()
+	var (
+		outPath   string
+		style     string
+		height    float64
+		flagUp    bool
+		openAngle float64
+		bodyColor string
+		postColor string
+		flagColor string
+		seed      int64
+		asJSON    bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "mailbox `style`: suburban, pillar, street, japanese, or wall")
+	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
+	fs.BoolVar(&flagUp, "flag-up", defaults.FlagUp, "raise the outgoing-mail signal flag vertically on suburban mailboxes")
+	fs.Float64Var(&openAngle, "open-angle", defaults.OpenAngle, "front mail door, chute, or lid opening `angle` in degrees (0..110)")
+	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "mailbox body material `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&postColor, "post-color", defaults.PostColor, "post, plinth, or mount material `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&flagColor, "flag-color", defaults.FlagColor, "flag, handle, or trim material `color` in #RRGGBB hex (default depends on style)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed` (0 disables variation)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshmailbox takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshmailbox needs -o <output.glb>")
+		}
+
+		style = strings.ToLower(strings.TrimSpace(style))
+		switch style {
+		case "suburban", "pillar", "street", "japanese", "wall":
+		default:
+			return usagef("-style must be suburban, pillar, street, japanese, or wall, got %q", style)
+		}
+
+		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+			return usagef("-height must be finite and > 0, got %v", height)
+		}
+		if math.IsNaN(openAngle) || math.IsInf(openAngle, 0) || openAngle < 0 || openAngle > 110 {
+			return usagef("-open-angle must be in [0, 110], got %v", openAngle)
+		}
+
+		opts := author.MeshMailboxOptions{
+			Style:     style,
+			Height:    height,
+			FlagUp:    flagUp,
+			OpenAngle: openAngle,
+			BodyColor: bodyColor,
+			PostColor: postColor,
+			FlagColor: flagColor,
+			Seed:      seed,
+		}
+		rep, err := author.WriteMeshMailboxGLB(outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mmlbResult{
+			result:            result{Version: jsonVersion, Command: "meshmailbox"},
+			MeshMailboxReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (style=%s, height=%.2fm, flag-up=%t, open=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
+				rep.Output, rep.Style, rep.Height, rep.FlagUp, rep.OpenAngle,
+				rep.Vertices, rep.Triangles, rep.Submeshes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
