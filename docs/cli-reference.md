@@ -1126,6 +1126,34 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl>
 | `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
 
+## kiln pose
+
+Save a rig's rest or sampled clip pose to a \*.pose.yaml pose library asset, apply a saved pose with blending, bone masks, L/R X-mirroring, clip export or rest-pose baking, rename skeleton bones cleanly across skins and animation channels, or inspect the skeleton hierarchy and symmetry.
+
+```sh
+kiln pose [flags] save|apply|rename|bones <rig.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim string` |  | save: alias for -clip, naming the glTF clip to sample |
+| `-as-clip clip` |  | apply: write the pose as a named 1-second hold glTF animation clip instead of modifying rest nodes; excludes -bake-rest |
+| `-bake-rest` |  | apply: bake the pose into the model's rest pose, deforming skinned meshes and recomputing inverse bind matrices; excludes -as-clip |
+| `-blend factor` | `1` | apply: blend factor from rest pose (0) to target pose (1) |
+| `-clip name` |  | save: glTF clip name to sample from the rig (default rest pose) |
+| `-fps N` | `12` | save: frame rate N used with -frame (1-240) |
+| `-frame frame` |  | save: 1-based frame within -clip at t=(frame-1)/fps; excludes -t |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-map old=new` |  | rename: comma-separated old=new bone rename pairs (repeatable; overrides -preset) |
+| `-mask names` |  | apply: comma-separated bone names or presets (upper\_body, lower\_body, arms, legs, head, spine, left, right, all) |
+| `-mask-children` | `true` | apply: expand explicit bone names in -mask to their hierarchy descendants |
+| `-mirror` |  | apply: flip the pose left-to-right across the YZ plane (X=0) and swap L/R bone pairs |
+| `-name name` |  | save: pose name recorded in the \*.pose.yaml asset (default output stem or clip name) |
+| `-o file` |  | output file (save: \<stem>.pose.yaml; apply: \<stem>.posed.glb; rename: \<stem>.renamed.glb) |
+| `-pose file` |  | apply: input \*.pose.yaml file to apply |
+| `-preset preset` |  | rename: built-in bone naming preset (mixamo-to-vrm or vrm-to-unity) |
+| `-t seconds` |  | save: sample time in seconds within -clip; excludes -frame |
+
 ## kiln vrm
 
 Export a humanoid kiln rig rigged as a VRM 1.0 avatar: its bones, the expressions its morph targets drive, springs from its hair and skirt chains and MToon materials, in a T-pose.
