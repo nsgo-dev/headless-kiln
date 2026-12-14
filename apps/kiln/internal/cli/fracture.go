@@ -1,0 +1,348 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"image/color"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scene3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/cad"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var fractureCommand = &command{
+	name:    "fracture",
+	args:    "<input.glb|.gltf|.obj|.stl>",
+	summary: "Fracture a watertight 3D mesh into game-ready Voronoi shards with per-shard rigid-body origins",
+	define:  defineFracture,
+}
+
+type fractureShardReport struct {
+	Name         string    `json:"name"`
+	CenterOfMass scene.Vec `json:"centerOfMass"`
+	Position     scene.Vec `json:"position"`
+	Volume       float64   `json:"volume"`
+	Mass         float64   `json:"mass"`
+	SurfaceArea  float64   `json:"surfaceArea"`
+	Triangles    int       `json:"triangles"`
+	Vertices     int       `json:"vertices"`
+	Watertight   bool      `json:"watertight"`
+	Bounds       scene.Box `json:"bounds"`
+}
+
+type fractureResult struct {
+	result
+	Input       string                `json:"input"`
+	File        string                `json:"file,omitempty"`
+	Sidecars    []string              `json:"sidecars,omitempty"`
+	Format      string                `json:"format,omitempty"`
+	Bytes       int                   `json:"bytes,omitempty"`
+	Pieces      int                   `json:"pieces"`
+	Seed        int64                 `json:"seed"`
+	Density     float64               `json:"density"`
+	Margin      float64               `json:"margin,omitempty"`
+	Explode     float64               `json:"explode,omitempty"`
+	Impact      *scene.Vec            `json:"impact,omitempty"`
+	ImpactBias  float64               `json:"impactBias,omitempty"`
+	InnerColor  string                `json:"innerColor"`
+	InputVolume float64               `json:"inputVolume"`
+	TotalVolume float64               `json:"totalVolume"`
+	TotalMass   float64               `json:"totalMass"`
+	Triangles   int                   `json:"triangles"`
+	Watertight  bool                  `json:"watertight"`
+	Shards      []fractureShardReport `json:"shards"`
+}
+
+func defineFracture(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		pieces     int
+		seed       int64
+		impactStr  string
+		impactBias float64
+		margin     float64
+		explode    float64
+		innerHex   string
+		density    float64
+		repair     bool
+		out        string
+		asJSON     bool
+	)
+	fs.IntVar(&pieces, "pieces", 8, "number of Voronoi fracture shards `N` (>= 1)")
+	fs.Int64Var(&seed, "seed", 1, "deterministic RNG `seed` for Voronoi point placement")
+	fs.StringVar(&impactStr, "impact", "", "optional impact point `x,y,z` in metres to cluster smaller shards around")
+	fs.Float64Var(&impactBias, "impact-bias", 0.7, "clustering strength in [0, 1] around -impact (used when -impact is set)")
+	fs.Float64Var(&margin, "margin", 0, "gap between adjacent shards in `metres` (>= 0) so rigid bodies do not interpenetrate on spawn")
+	fs.Float64Var(&explode, "explode", 0, "outward visual preview offset in `metres` (>= 0) from the mesh center")
+	fs.StringVar(&innerHex, "inner-color", "#c4b9a8", "sRGB hex `#rrggbb` color for newly created interior cut faces (material fracture_inner)")
+	fs.Float64Var(&density, "density", 1000, "material density in `kg/m^3` used to compute each shard's mass (> 0)")
+	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before fracturing")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-fracture.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("fracture takes one input mesh file, got %d arguments", len(args))
+		}
+		inPath := args[0]
+
+		if pieces < 1 {
+			return usagef("-pieces must be >= 1, got %d", pieces)
+		}
+		if math.IsNaN(impactBias) || math.IsInf(impactBias, 0) || impactBias < 0 || impactBias > 1 {
+			return usagef("-impact-bias must be in [0, 1], got %v", impactBias)
+		}
+		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 {
+			return usagef("-margin must be >= 0, got %v", margin)
+		}
+		if math.IsNaN(explode) || math.IsInf(explode, 0) || explode < 0 {
+			return usagef("-explode must be >= 0, got %v", explode)
+		}
+		if math.IsNaN(density) || math.IsInf(density, 0) || density <= 0 {
+			return usagef("-density must be > 0, got %v", density)
+		}
+
+		innerColor, err := parseNamedHexColor("-inner-color", innerHex)
+		if err != nil {
+			return err
+		}
+
+		var impactPt *cad.Vec3
+		var impactReport *scene.Vec
+		if strings.TrimSpace(impactStr) != "" {
+			iv, err := parseVec3Flag("-impact", impactStr)
+			if err != nil {
+				return err
+			}
+			v := cad.Vec3{X: float64(iv.X), Y: float64(iv.Y), Z: float64(iv.Z)}
+			impactPt = &v
+			arr := v6(v)
+			impactReport = &arr
+		}
+
+		stem := sanitizeFilePart(strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath)))
+		if out == "" {
+			out = filepath.Join("out", stem+"-fracture.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := fractureResult{
+			result:     result{Version: jsonVersion, Command: "fracture"},
+			Input:      inPath,
+			Format:     format,
+			Seed:       seed,
+			Density:    sig6(density),
+			Margin:     sig6(margin),
+			Explode:    sig6(explode),
+			Impact:     impactReport,
+			InnerColor: fmt.Sprintf("#%02x%02x%02x", innerColor.R, innerColor.G, innerColor.B),
+		}
+		if impactPt != nil {
+			doc.ImpactBias = sig6(impactBias)
+		}
+
+		mesh, err := loadPolyMesh(inPath, repair)
+		if err != nil {
+			return err
+		}
+
+		fres, err := cad.Fracture(mesh, cad.FractureOptions{
+			Pieces:        pieces,
+			Seed:          seed,
+			Impact:        impactPt,
+			ImpactBias:    impactBias,
+			Margin:        margin,
+			Explode:       explode,
+			InnerMaterial: cad.FractureInnerMaterialName,
+		})
+		if err != nil {
+			return err
+		}
+
+		sc := fractureShardsToScene(stem, fres.Shards, innerColor)
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			outBytes, err = scene.EncodeGLBFull(sc.Built, nil)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{
+				Name:          stem,
+				MaterialNames: sc.MaterialNames,
+			})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		allWatertight := true
+		totalTris := 0
+		reports := make([]fractureShardReport, 0, len(fres.Shards))
+		for _, sh := range fres.Shards {
+			if !sh.Watertight {
+				allWatertight = false
+			}
+			totalTris += sh.Triangles
+			reports = append(reports, fractureShardReport{
+				Name:         sh.Name,
+				CenterOfMass: v6(sh.CenterOfMass),
+				Position:     v6(sh.Position),
+				Volume:       sig6(sh.Volume),
+				Mass:         sig6(sh.Volume * density),
+				SurfaceArea:  sig6(sh.SurfaceArea),
+				Triangles:    sh.Triangles,
+				Vertices:     sh.Vertices,
+				Watertight:   sh.Watertight,
+				Bounds: scene.Box{
+					Min: v6(sh.Bounds.Min),
+					Max: v6(sh.Bounds.Max),
+				},
+			})
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+		doc.Pieces = len(fres.Shards)
+		doc.InputVolume = sig6(fres.InputVolume)
+		doc.TotalVolume = sig6(fres.TotalVolume)
+		doc.TotalMass = sig6(fres.TotalVolume * density)
+		doc.Triangles = totalTris
+		doc.Watertight = allWatertight
+		doc.Shards = reports
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%d shards, %d triangles, watertight=%v, mass=%.4g kg, %d bytes)\n",
+				out, doc.Pieces, doc.Triangles, doc.Watertight, doc.TotalMass, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func fractureShardsToScene(name string, shards []cad.FractureShard, innerColor color.RGBA) *scene.Scene {
+	root := scene3d.NewNode("main")
+
+	outerMat := scenemodel.Material{
+		BaseColor: math3d.Vec4{X: 0.72, Y: 0.72, Z: 0.72, W: 1.0},
+		Roughness: 0.55,
+	}
+	innerMat := scenemodel.Material{
+		BaseColor: fractureSRGBToLinear(innerColor),
+		Roughness: 0.85,
+	}
+
+	const (
+		outerMatID uint32 = 1
+		innerMatID uint32 = 2
+	)
+
+	objects := make(map[string]*scene3d.Node, len(shards))
+	drawables := make([]*scenemodel.Drawable, 0, len(shards))
+	matNames := make(map[uint32]string, 2)
+	var meshID uint32
+	hasOuter := false
+	hasInner := false
+
+	for _, sh := range shards {
+		n := scene3d.NewNode(sh.Name)
+		n.SetPosition(math3d.Vec3{
+			X: float32(sh.Position.X),
+			Y: float32(sh.Position.Y),
+			Z: float32(sh.Position.Z),
+		})
+		_ = root.AddChild(n)
+		objects[sh.Name] = n
+
+		tris := sh.Mesh.Triangulate(cad.DefaultMaterialName)
+		d := &scenemodel.Drawable{
+			Node:   n,
+			Object: sh.Name,
+			Parts:  make([]scenemodel.Part, 0, len(tris)),
+		}
+		for _, tp := range tris {
+			meshID++
+			mat := outerMat
+			matID := outerMatID
+			if tp.Material == cad.FractureInnerMaterialName {
+				mat = innerMat
+				matID = innerMatID
+				hasInner = true
+			} else {
+				hasOuter = true
+			}
+			d.Parts = append(d.Parts, scenemodel.Part{
+				Mesh:       tp.Mesh,
+				MeshID:     meshID,
+				Material:   mat,
+				MaterialID: matID,
+			})
+		}
+		drawables = append(drawables, d)
+	}
+
+	if hasOuter {
+		matNames[outerMatID] = cad.DefaultMaterialName
+	}
+	if hasInner {
+		matNames[innerMatID] = cad.FractureInnerMaterialName
+	}
+
+	b := &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": root},
+		Objects:   objects,
+		Drawables: drawables,
+		Meshes:    int(meshID),
+		Materials: len(matNames),
+	}
+	scene.NameMaterials(b, matNames)
+	return &scene.Scene{
+		Path:          name + ".glb",
+		Built:         b,
+		MaterialNames: matNames,
+	}
+}
+
+func fractureSRGBToLinear(c color.RGBA) math3d.Vec4 {
+	conv := func(u uint8) float32 {
+		v := float64(u) / 255.0
+		if v <= 0.04045 {
+			return float32(v / 12.92)
+		}
+		return float32(math.Pow((v+0.055)/1.055, 2.4))
+	}
+	return math3d.Vec4{
+		X: conv(c.R),
+		Y: conv(c.G),
+		Z: conv(c.B),
+		W: float32(c.A) / 255.0,
+	}
+}
