@@ -3503,6 +3503,26 @@ kiln pickup [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic |
 
+## kiln proxy
+
+Bake multi-convex hull (V-HACD) or compound box/capsule physics colliders for concave meshes.
+
+```sh
+kiln proxy [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-concavity (hullVolume - voxelVolume) / hullVolume` | `0.05` | stop splitting a part when (hullVolume - voxelVolume) / hullVolume drops below \`threshold\` (0-1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest file` |  | optional output collider manifest JSON file (e.g. colliders.json) |
+| `-max-hull-verts N` | `64` | maximum vertices per convex hull N (4-256, 64 for PhysX/Jolt/Bullet compliance) |
+| `-max-hulls N` | `8` | maximum number of compound colliders N (1-64) |
+| `-mode mode` | `vhacd` | collider decomposition mode: vhacd (recursive BSP/voxel-PCA convex hulls), boxes (compound oriented boxes) or capsules (compound capsules/spheres) |
+| `-o .glb` |  | output multi-node collider .glb \`file\` (e.g. colliders.glb) |
+| `-prefix prefix` | `UCX` | node name prefix for exported colliders (e.g. UCX -> UCX\_\<base>\_00) |
+| `-resolution N` | `32` | voxel grid resolution N along the longest bounding axis (8-128) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
