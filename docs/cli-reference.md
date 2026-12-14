@@ -10970,6 +10970,25 @@ kiln meshnormal [flags] <input.glb>
 | `-recalc-outside` |  | flip closed connected components with negative signed volume so normals point outward |
 | `-weight-power float` | `2` | face-area weight exponent (0..10) for weighted and autosmooth |
 
+## kiln texunpack
+
+Unpack a packed ORM, Unity MaskMap, MRA, or RGBA texture into individual grayscale PNG channel maps.
+
+```sh
+kiln texunpack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channels filter` |  | optional channel subset filter from r, g, b, a (e.g. rgb or rg) |
+| `-in file` |  | input packed RGBA PNG or JPEG file (required) |
+| `-invert invert` |  | optional channels to invert as 255-v (e.g. a for Unity smoothness to roughness) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for unpacked grayscale PNG files (required) |
+| `-prefix prefix` |  | output filename prefix (defaults to input filename stem) |
+| `-preset preset` | `rgba` | channel naming preset: rgba, orm (ao/roughness/metallic), maskmap (metallic/ao/detail/smoothness), or mra (metallic/roughness/ao) |
+| `-skip-opaque-alpha` | `true` | skip writing alpha PNG when all pixels have A=255 (unless a is in -channels or -preset is maskmap) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
