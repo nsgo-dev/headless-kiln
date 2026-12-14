@@ -4655,6 +4655,26 @@ kiln mine [flags]
 | `-type preset` | `mine-portal` | mine preset: mine-portal, timber-frame, ore-vein, mine-hoist, ore-cart-dump, rail-switch, explosive-crate, mine-chamber |
 | `-width metres` |  | width override in metres (omit for preset default) |
 
+## kiln ship
+
+Generate procedural ships, boats and naval vessels (.glb + optional open-sea .scene.yaml).
+
+```sh
+kiln ship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | overall hull length in metres (0 uses the preset default: 24 galleon, 16 longship, 9 fishing-boat, 18 cargo-barge, 15 patrol-gunboat, 4.2 rowboat) |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `classic` | hull, trim and sail color palette: classic, pirate, royal, nordic, naval |
+| `-sails state` | `full` | sail deployment state on sailing vessels: full, furled, none |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml file with open-sea lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat |
+| `-waterline` |  | align the hull waterline to Y=0 so the vessel floats on a Y=0 sea plane (false grounds the keel at Y=0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
