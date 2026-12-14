@@ -14577,6 +14577,26 @@ kiln meshcoin [flags]
 | `-seed seed` | `1` | deterministic RNG seed for stack jitter and pile scatter |
 | `-style style` | `pickup` | coin style: pickup, stack, pile, ancient, or credchip |
 
+## kiln mesharcade
+
+Generate procedural retro arcade cabinet GLBs (upright, candy, cocktail, pinball, racing).
+
+```sh
+kiln mesharcade [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | cabinet body color in #RRGGBB hex (empty = style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate emissive CRT screen and marquee (false = powered off) |
+| `-o file` |  | output GLB file (required) |
+| `-players players` | `2` | control players (1 or 2 joystick/button clusters on upright/candy/cocktail) |
+| `-screen-color color` | `#28e0ff` | emissive CRT screen color in #RRGGBB hex |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle proportion and control variation |
+| `-style style` | `upright` | arcade style: upright, candy, cocktail, pinball, or racing |
+| `-trim-color color` | `#1a1d24` | bezel, deck, and trim color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
