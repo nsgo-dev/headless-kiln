@@ -3909,6 +3909,28 @@ kiln trap [flags]
 | `-theme theme` | `dungeon` | material theme: dungeon, temple, scifi, or industrial |
 | `-type type` | `spike-trap` | trap type: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade |
 
+## kiln weather
+
+Generate procedural game weather volume and atmospheric VFX meshes.
+
+```sh
+kiln weather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | sRGB tint color #rrggbb (defaults per type) |
+| `-density multiplier` | `1` | density multiplier (> 0) |
+| `-emissive multiplier` |  | emissive intensity multiplier (>= 0, defaults per type) |
+| `-height metres` |  | weather volume height in metres (defaults per type) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` |  | weather volume radius in metres (defaults per type) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-type type` |  | weather VFX type: rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays (required) |
+| `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
+| `-with-texture` |  | embed procedural alpha streak/flake/ray PNG texture in the GLB |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
