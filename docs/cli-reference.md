@@ -10099,6 +10099,22 @@ kiln texslime [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshcap
+
+Detect and cap open boundary edge loops on GLB meshes to make them watertight (Blender Fill Holes).
+
+```sh
+kiln meshcap [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-flip` |  | reverse cap face winding and normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-sides int` |  | maximum boundary loop edge count to fill (0 fills all closed loops) |
+| `-method method` | `fan` | cap triangulation method (fan or earclip) |
+| `-o file` |  | output GLB file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
