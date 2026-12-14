@@ -5597,6 +5597,29 @@ kiln starship [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-type preset` | `starfighter` | starship preset: starfighter, dropship, freighter, recon-drone, escape-pod, landing-pad, fuel-tug, hangar-bay |
 
+## kiln bend
+
+Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, and normal recomputation.
+
+```sh
+kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle angle` | `45` | total bend or twist angle in degrees (used by bend and twist) |
+| `-axis axis` | `y` | primary deformation axis: y, x or z |
+| `-factor factor` | `0.5` | deformation factor (used by taper and stretch) |
+| `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -axis to clamp deformation |
+| `-lock-x` |  | lock X-axis scaling during taper and stretch |
+| `-lock-y` |  | lock Y-axis scaling during taper and stretch |
+| `-lock-z` |  | lock Z-axis scaling during taper and stretch |
+| `-mode mode` | `bend` | Simple Deform mode: bend, twist, taper or stretch |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bend.glb) |
+| `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

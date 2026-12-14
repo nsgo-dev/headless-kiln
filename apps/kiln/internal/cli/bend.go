@@ -1,0 +1,188 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/game/pkg/scenemodel"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+var bendCommand = &command{
+	name:    "bend",
+	args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	summary: "Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, and normal recomputation",
+	define:  defineBend,
+}
+
+type bendResult struct {
+	result
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
+	author.BendReport
+}
+
+func defineBend(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		modeStr       string
+		axisStr       string
+		angleDeg      float64
+		factor        float64
+		limitsStr     string
+		lockX         bool
+		lockY         bool
+		lockZ         bool
+		recalcNormals bool
+		hardAngleDeg  float64
+		out           string
+		asJSON        bool
+	)
+	fs.StringVar(&modeStr, "mode", string(author.BendModeBend), "Simple Deform `mode`: bend, twist, taper or stretch")
+	fs.StringVar(&axisStr, "axis", string(author.BendAxisY), "primary deformation `axis`: y, x or z")
+	fs.Float64Var(&angleDeg, "angle", author.DefaultBendAngleDeg, "total bend or twist `angle` in degrees (used by bend and twist)")
+	fs.Float64Var(&factor, "factor", author.DefaultBendFactor, "deformation `factor` (used by taper and stretch)")
+	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -axis to clamp deformation")
+	fs.BoolVar(&lockX, "lock-x", false, "lock X-axis scaling during taper and stretch")
+	fs.BoolVar(&lockY, "lock-y", false, "lock Y-axis scaling during taper and stretch")
+	fs.BoolVar(&lockZ, "lock-z", false, "lock Z-axis scaling during taper and stretch")
+	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute unit normals and glTF tangents after deformation")
+	fs.Float64Var(&hardAngleDeg, "hard-angle", author.DefaultBendHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+meshFormatExts+" (default out/<name>-bend.glb)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("bend takes one model or scene file, got %d arguments", len(args))
+		}
+
+		mode, err := author.ParseBendMode(modeStr)
+		if err != nil {
+			return usagef("-mode: %v", err)
+		}
+		axis, err := author.ParseBendAxis(axisStr)
+		if err != nil {
+			return usagef("-axis: %v", err)
+		}
+		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) {
+			return usagef("-angle must be finite, got %v", angleDeg)
+		}
+		if math.IsNaN(factor) || math.IsInf(factor, 0) {
+			return usagef("-factor must be finite, got %v", factor)
+		}
+		limits, err := author.ParseBendLimits(limitsStr)
+		if err != nil {
+			return usagef("-limits: %v", err)
+		}
+		if math.IsNaN(hardAngleDeg) || math.IsInf(hardAngleDeg, 0) || hardAngleDeg < 0 || hardAngleDeg > 180 {
+			return usagef("-hard-angle must be in [0, 180], got %v", hardAngleDeg)
+		}
+
+		inPath := args[0]
+		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
+		if !isMeshModel(inPath) {
+			stem = sceneBase(inPath)
+		}
+		if out == "" {
+			out = filepath.Join("out", stem+"-bend.glb")
+		}
+		format, ok := meshFormat(out)
+		if !ok {
+			return usagef("-o %q must end with %s", out, meshFormatExts)
+		}
+
+		doc := bendResult{
+			result: result{Version: jsonVersion, Command: "bend"},
+			Input:  inPath,
+			Format: format,
+		}
+
+		sc, ds, err := loadMeshInput(inPath)
+		if err != nil && sc == nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, ds...)
+		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := author.BendBuilt(sc.Built, author.BendOptions{
+			Mode:             mode,
+			Axis:             axis,
+			AngleDeg:         angleDeg,
+			AngleSet:         true,
+			Factor:           factor,
+			FactorSet:        true,
+			LimitMin:         limits[0],
+			LimitMax:         limits[1],
+			LimitsSet:        true,
+			LockX:            lockX,
+			LockY:            lockY,
+			LockZ:            lockZ,
+			RecalcNormals:    recalcNormals,
+			RecalcNormalsSet: true,
+			HardAngleDeg:     hardAngleDeg,
+			HardAngleSet:     true,
+		})
+		if err != nil {
+			return err
+		}
+		doc.BendReport = rep
+
+		var outBytes []byte
+		var sidecars []scene.MeshFile
+		switch format {
+		case "glb":
+			var modelAnims []scenemodel.GLBAnimation
+			clips, _ := scene.ModelClips(sc.Built, 30)
+			for _, mc := range clips {
+				modelAnims = append(modelAnims, mc.Animation)
+			}
+			outBytes, _, err = scene.ExportGLB(sc.Built, modelAnims)
+			if err != nil {
+				return err
+			}
+		default:
+			var eds []diag.Diagnostic
+			outBytes, _, sidecars, eds, err = encodeMeshFile(sc.Built, format, inPath, out, scene.SolidOptions{Name: stem})
+			if err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.finish(asJSON, &doc, &doc.result)
+			}
+		}
+
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = writeMeshFiles(out, sidecars); err != nil {
+			return err
+		}
+
+		doc.File = out
+		doc.Bytes = len(outBytes)
+
+		if !asJSON {
+			fmt.Fprintf(a.stdout,
+				"%s (mode=%s axis=%s angle=%.2fdeg factor=%.3f limits=[%.2f,%.2f] moved=%d/%d, %d bytes)\n",
+				out, rep.Mode, rep.Axis, rep.AngleDeg, rep.Factor, rep.LimitMin, rep.LimitMax, rep.VerticesMoved, rep.VerticesTotal, doc.Bytes)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
