@@ -6953,6 +6953,34 @@ kiln brewery [flags]
 | `-type preset` | `mash-tun` | brewery prop preset: mash-tun, fermenter-tank, taproom-bar, oak-barrel-rack, keg-pallet, bottling-table, grain-hopper, craft-brewery |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texflow
+
+Generate 2D-seamless game flow-map and curl-noise vector-field textures.
+
+```sh
+kiln texflow [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` |  | flow direction degrees (river heading or radial rotation) |
+| `-blue-speed` | `true` | encode flow speed in blue channel (false writes neutral 128) |
+| `-center-x center` | `0.5` | normalized horizontal center for vortex/radial modes (0..1) |
+| `-center-y center` | `0.5` | normalized vertical center for vortex/radial modes (0..1) |
+| `-flip-y` |  | invert green channel Y velocity for DirectX vs OpenGL UV conventions |
+| `-height pixels` | `512` | output height in pixels (16..2048) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `curl` | flow field mode (curl, river, vortex, radial, waterfall) |
+| `-o file` |  | output flow-map PNG file (required) |
+| `-octaves octaves` | `3` | periodic curl fBM octaves (1..6) |
+| `-scale scale` | `4` | integer periodic curl frequency scale (1..64) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
+| `-spiral spiral` |  | inward/outward vortex spiral factor (-1..1) |
+| `-strength multiplier` | `1` | velocity field magnitude multiplier (> 0..16) |
+| `-turbulence amount` | `0.35` | curl eddy perturbation amount (0..8) |
+| `-width pixels` | `512` | output width in pixels (16..2048) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
