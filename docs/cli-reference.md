@@ -12040,6 +12040,24 @@ kiln animquatfix [flags] <input.glb>
 | `-normalize` | `true` | normalize rotation quaternions to unit length and repair zero/NaN quaternions |
 | `-o file` |  | output file (.glb), required |
 
+## kiln texsrgb
+
+Convert a texture between IEC sRGB and linear light, apply custom gamma, or apply ACES Filmic or Reinhard tone mapping.
+
+```sh
+kiln texsrgb [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-affect-alpha` |  | also transform the alpha channel instead of preserving it untouched |
+| `-exposure stops` |  | linear exposure stops in \[-6, 6\] (scaled by 2^exposure) for aces and reinhard modes |
+| `-gamma exponent` | `2.2` | power-curve exponent (> 0, out = c^gamma) for gamma mode |
+| `-in file` |  | input texture image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `to-linear` | conversion mode (to-linear, to-srgb, gamma, aces or reinhard) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
