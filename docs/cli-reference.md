@@ -1539,6 +1539,27 @@ kiln arch [flags]
 | `-window-height metres` |  | window opening height in metres (0 uses default) |
 | `-window-width metres` |  | window opening width in metres (0 uses default) |
 
+## kiln prop
+
+Generate procedural game level-dressing props or a full 8-prop kit.
+
+```sh
+kiln prop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive-color #rrggbb` | `#ffaa33` | emissive material base sRGB #rrggbb color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color #rrggbb` | `#4a4f55` | metal material base sRGB #rrggbb color |
+| `-o .glb` |  | output .glb file (required for single-prop export) |
+| `-out-dir directory` |  | output directory for -type kit batch export |
+| `-scale factor` | `1` | uniform scale factor applied to the prop |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-stone-color #rrggbb` | `#9a968c` | stone material base sRGB #rrggbb color |
+| `-type type` | `crate` | prop type: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props) |
+| `-wood-color #rrggbb` | `#8b5a2b` | wood material base sRGB #rrggbb color |
+
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
