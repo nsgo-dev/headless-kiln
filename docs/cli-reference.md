@@ -11842,6 +11842,26 @@ kiln animrootmotion [flags] <input.glb>
 | `-o file` |  | output file (.glb), required when -in-place is true |
 | `-root-node name` |  | root or hips bone name (auto-selects highest-hierarchy animated node with translation when omitted) |
 
+## kiln texmedian
+
+Apply an edge-preserving 2D median/rank filter and Cycles firefly despeckler to a texture.
+
+```sh
+kiln texmedian [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-filter-alpha` |  | also median-filter the alpha channel instead of preserving it |
+| `-in file` |  | input image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor in \[0, 1\] between original and filtered pixel |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-percentile percentile` | `0.5` | rank order percentile in \[0, 1\] (0=erosion, 0.5=median, 1=dilation) |
+| `-radius radius` | `1` | neighborhood half-size radius in pixels (1..16) |
+| `-threshold threshold` |  | despeckle RGB difference threshold in \[0, 1\] (>0 replaces only outlier fireflies) |
+| `-wrap` | `true` | enable toroidal border wrapping for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
