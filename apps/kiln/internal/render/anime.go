@@ -55,7 +55,7 @@ func newAnimeFrame(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOpt
 	return animeFrame{shadow: shadow, inv: inv, env: env, points: rig.Point, pos: cam.Pos, back: cam.Forward().Scale(-1).Norm(), ortho: cam.Projection.Kind == scene3d.ProjectionOrthographic, dx: 2 / w, dy: 2 / h}, nil
 }
 
-func animeKind(b *scenemodel.Built, d *scenemodel.Drawable, p *scenemodel.Part) (render3d.AnimeMaterialKind, error) {
+func animeKind(b *scenemodel.Built, d *scenemodel.Drawable, p *scenemodel.Part, foliage bool) (render3d.AnimeMaterialKind, error) {
 	for node := d.Node; node != nil; node = node.Parent() {
 		doc, ok := node.UserData.(*sceneformat.ObjectDoc)
 		if !ok || doc == nil {
@@ -75,6 +75,9 @@ func animeKind(b *scenemodel.Built, d *scenemodel.Drawable, p *scenemodel.Part) 
 	}
 	if d.Skin != nil && p.Skin != nil {
 		return render3d.AnimeKindCelSubject, nil
+	}
+	if foliage {
+		return render3d.AnimeKindGouacheFoliage, nil
 	}
 	if b.Terrains[d.Object] != nil {
 		return render3d.AnimeKindGouacheGround, nil
@@ -139,6 +142,7 @@ func newAnimeShadow(b *scenemodel.Built, cam *scene3d.Camera, key render3d.Direc
 	if !ok {
 		return nil, nil
 	}
+	bounds = includeFoliageBounds(bounds, b.TerrainList, key.EffectiveShadowMask())
 	cfg := render3d.DefaultDirectionalShadowConfig()
 	cfg.Direction = key.Direction
 	u, err := cfg.UniformsForBounds(bounds)
