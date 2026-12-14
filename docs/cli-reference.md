@@ -5781,25 +5781,22 @@ kiln texdiff [flags] <image-a> <image-b>
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
 | `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
 
-## kiln firestation
+## kiln animaudit
 
-Generate procedural fire station, emergency and rescue prop assets (fire hydrants, hose reels, alarm boxes, fire pole bays, gear lockers, rescue racks, dispatch consoles and firehouse bay vignettes).
+Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb.
 
 ```sh
-kiln firestation [flags]
+kiln animaudit [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-check-loop` |  | warn when start/end loop seam exceeds 0.01 m or 2.0 deg |
+| `-clip name` |  | target animation clip name to audit (default all clips) |
+| `-constant-tol tolerance` | `1e-05` | value tolerance for detecting constant/redundant channels |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with firehouse lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `classic-red` | firehouse architectural style: classic-red, brick-heritage, modern-steel, night-alert |
-| `-type preset` | `fire-hydrant` | fire station prop preset: fire-hydrant, hose-reel, alarm-box, fire-pole-bay, gear-locker, rescue-rack, dispatch-console, firehouse-bay |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-max-keys threshold` | `1000` | per-channel keyframe budget threshold before warning |
+| `-strict` |  | exit non-zero when the audit fails (for CI gating) |
 
 ## kiln skill
 
