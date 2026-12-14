@@ -5828,6 +5828,28 @@ kiln orm [flags]
 | `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
 | `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
 
+## kiln dilate
+
+Extend UV island colors into empty margins (Blender bake padding and alpha bleed).
+
+```sh
+kiln dilate [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-threshold 0..254` |  | alpha threshold 0..254 for alpha mode (pixels with A > threshold are foreground) |
+| `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
+| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
+| `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
+| `-mask file` |  | foreground mask PNG file for mask mode (luminance > 0.5 is foreground) |
+| `-method method` | `diffusion` | color propagation method: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi) |
+| `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
+| `-o file` |  | output PNG file (required) |
+| `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
