@@ -885,6 +885,26 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-weighted-normal-mode mode` | `area` | weighting mode for -weighted-normal: area, angle or area-angle |
 | `-weld distance` |  | merge vertices within distance (metres) without hole filling or reorientation, remapping indices and dropping degenerate triangles |
 
+## kiln remesh
+
+Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing.
+
+```sh
+kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-remeshed.glb) |
+| `-project-details` |  | re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology |
+| `-resolution cells` | `64` | voxel grid resolution cells along the longest axis (12-1024); excludes -voxel-size |
+| `-sharp` |  | preserve sharp creases and corners via dual-contouring QEF placement and split normals |
+| `-smooth N` | `2` | Taubin volume-preserving smoothing iterations N (0-50) |
+| `-target-tris N` |  | optional post-remesh QEM decimation target triangle budget N (0 disables) |
+| `-unwrap-uv` |  | generate clean non-overlapping UV charts after remeshing |
+| `-voxel-size metres` |  | target voxel cell size in metres (overrides -resolution when > 0) |
+
 ## kiln optimize
 
 Optimize mesh triangle order for GPU vertex cache (Forsyth) and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
