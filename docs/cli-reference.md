@@ -5840,22 +5840,30 @@ kiln circus [flags]
 | `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln texbounds
+## kiln texnoise
 
-Audit texture alpha bounds, recommend alpha mode and trim transparent borders.
+Generate strictly 2D-seamless procedural noise PNG textures.
 
 ```sh
-kiln texbounds [flags] <input-image>
+kiln texnoise [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-threshold value` |  | alpha cutoff value (0..254); pixels with A > threshold count as visible |
+| `-color-a color` | `#000000` | low-value hex color (#RRGGBB) |
+| `-color-b color` | `#ffffff` | high-value hex color (#RRGGBB) |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1..4) |
+| `-gain persistence` | `0.5` | amplitude persistence per octave (0.1..0.9) |
+| `-height pixels` | `256` | output height in pixels (16..2048) |
+| `-invert` |  | invert output values (1 - x) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin pixels` |  | transparent border padding in pixels (0..256) around the trimmed bounding box when writing -o |
-| `-o file` |  | optional output PNG file for the trimmed texture |
-| `-pow2` |  | expand trimmed canvas centered up to the next power-of-two width and height when writing -o |
-| `-square` |  | pad trimmed canvas centered to a square (max(w,h) x max(w,h)) when writing -o |
+| `-lacunarity multiplier` | `2` | integer frequency multiplier per octave (2..4) |
+| `-o file` |  | output PNG file (required) |
+| `-octaves octaves` | `4` | fractal octaves (1..8) |
+| `-scale frequency` | `4` | integer periodic cell frequency (1..64) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type type` | `fbm` | noise type (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings) |
+| `-width pixels` | `256` | output width in pixels (16..2048) |
 
 ## kiln skill
 
