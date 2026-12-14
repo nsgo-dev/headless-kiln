@@ -9147,6 +9147,30 @@ kiln texscratches [flags]
 | `-spread spread` | `15` | angular spread in degrees for directional mode (0..180) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texscales
+
+Synthesize seamless procedural dragon/fish scales, roof shingles, and scale-mail armor PBR textures.
+
+```sh
+kiln texscales [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a #RRGGBB` |  | override scale center/highlight #RRGGBB color |
+| `-color-b #RRGGBB` |  | override scale edge/shadow #RRGGBB color |
+| `-cols columns` | `8` | scale columns across X (2..64) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output scale texture PNG file (required) |
+| `-pattern pattern` | `dragon` | overlapping scale pattern (dragon, fish, shingles, armor) |
+| `-preset preset` | `emerald-dragon` | material color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar) |
+| `-rows rows` | `10` | scale rows across Y (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-variation jitter` | `0.2` | per-scale color and value jitter (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
