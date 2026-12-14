@@ -14686,6 +14686,29 @@ kiln meshbunker [flags]
 | `-wall-color color` | `#7c7d78` | wall concrete/armor base color in #RRGGBB hex |
 | `-width width` | `4.5` | bunker footprint width in meters (> 0) |
 
+## kiln meshbusstop
+
+Generate grounded bus stop shelter and transit signpost GLBs.
+
+```sh
+kiln meshbusstop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bench` | `true` | include integrated waiting bench |
+| `-depth depth` | `1.6` | shelter depth in meters (> 0) |
+| `-frame-color color` |  | frame/structure base color in #RRGGBB hex (default depends on style) |
+| `-glow-color color` |  | emissive display/light color in #RRGGBB hex (default depends on style) |
+| `-height height` | `2.5` | shelter height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate ad-lightbox, roof light strip, and timetable display |
+| `-o file` |  | output GLB file (required) |
+| `-roof-color color` |  | roof/canopy base color in #RRGGBB hex (default depends on style) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `modern` | bus stop style: modern, rural, retro, cyberpunk, or signpost |
+| `-width width` | `3.4` | shelter width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
