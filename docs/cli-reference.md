@@ -353,6 +353,48 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each frame |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
+## kiln showcase
+
+Render a multi-panel game asset presentation and technical spec sheet.
+
+```sh
+kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | file.glb | file.gltf | file.obj | file.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anim file` |  | timeline cutscene file (\*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bg-color #rrggbb` | `#1c2028` | hex #rrggbb studio backdrop colour for the hero and studio panels |
+| `-camera id` |  | render through the camera with this id instead of the scene's current camera: a camera object, or a glTF camera node of a model as \<object>/\<node name> or \<object>/#\<node index>, which follows the node's animation; a camera track of -anim takes over once its first clip starts |
+| `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
+| `-fog-shadow-samples N` | `4` | directional shadow samples N per local fog volume ray (0-8, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light |
+| `-fps N` | `12` | frames per second N of -anim, 1-240: the clip has round(length\*N) frames, and frame n is posed at t=(n-1)/N |
+| `-frame n` |  | pose at 1-based frame n of -anim, at t=(n-1)/fps; excludes -t |
+| `-fxaa mode` | `auto` | FXAA post-process mode (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss |
+| `-hide ids` |  | comma-separated object ids to hide |
+| `-isolate ids` |  | comma-separated object ids to isolate |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-look look` | `none` | contrast look for the hero panel: none, punchy, high-contrast, medium-high or low-contrast |
+| `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
+| `-matcap preset` | `pearl` | MatCap preset (pearl, clay, chrome, normal) or PNG/JPEG sphere-map file for the lookdev panel |
+| `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
+| `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-o file` |  | output presentation sheet PNG file (default out/\<scene name>-showcase.png) |
+| `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
+| `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
+| `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for the hero ground shadow catcher |
+| `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
+| `-size WxH` | `1280x720` | output showcase sheet size WxH (default 1280x720, min 160x90) |
+| `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
+| `-studio-preset preset` | `3-point` | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat |
+| `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
+| `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
+| `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
+| `-target-texel-density px/m` | `512` | target texel density in px/m for the texel-density panel |
+| `-title title` |  | optional header title stamped on the hero panel (defaults to the asset filename) |
+| `-uv-panel mode` | `texel-density` | UV check panel mode: texel-density or uv |
+
 ## kiln camtrack
 
 Generate a cinematic Follow-Path + Track-To camera cutscene (\*.cutscene.yaml).
