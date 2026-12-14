@@ -5850,44 +5850,25 @@ kiln dilate [flags] <input.png>
 | `-o file` |  | output PNG file (required) |
 | `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
 
-## kiln heightmap
+## kiln pbrtex
 
-Convert an 8-bit or 16-bit PNG heightmap into a 3D terrain or relief mesh with optional albedo texture, edge skirts or solid slab base.
+Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm).
 
 ```sh
-kiln heightmap [flags] <height.png>
+kiln pbrtex [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-albedo .png` |  | optional albedo .png texture embedded as the glTF material's baseColorTexture |
-| `-color #RRGGBB` |  | optional sRGB hex fallback material colour #RRGGBB when -albedo is omitted (default #a8a298) |
-| `-depth metres` | `20` | terrain extent along Z in metres (> 0) |
-| `-height metres` | `5` | peak elevation in metres for luminance 1.0 (> 0) |
-| `-invert` |  | invert normalized height values (1 - h) |
+| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-resolution N` | `64` | subdivided grid cells N per axis (clamped 4-256) |
-| `-roughness f` | `0.85` | PBR roughness factor f in \[0, 1\] |
-| `-skirt metres` |  | downward vertical border skirt depth in metres (>= 0; mutually exclusive with -solid-base) |
-| `-smooth N` |  | Laplacian heightfield smoothing passes N before mesh emission (clamped 0-10) |
-| `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
-| `-width metres` | `20` | terrain extent along X in metres (> 0) |
-
-## kiln glbtex
-
-Unpack embedded GLB textures to image files with manifest.json, or pack modified textures back into a GLB.
-
-```sh
-kiln glbtex [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-dir directory` |  | texture directory (output directory for unpack, defaults to \<stem>\_textures; input directory for pack, required) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `unpack` | operation mode: unpack or pack |
-| `-o file` |  | output GLB file (required for -mode pack) |
+| `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
+| `-preset preset` | `brick` | material preset: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
+| `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-size pixels` | `512` | square texture pixels (64-2048) |
+| `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or \`#RGB\`) |
+| `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
 
 ## kiln skill
 
