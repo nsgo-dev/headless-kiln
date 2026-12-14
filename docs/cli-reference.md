@@ -6023,6 +6023,30 @@ kiln datacenter [flags]
 | `-type preset` | `server-aisle` | datacenter prop preset: server-aisle, quantum-core, cooling-chiller, cable-bridge, biometric-gate, holo-terminal, battery-bank, datacenter-hall |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texpattern
+
+Generate 2D-seamless procedural geometric pattern and tile mask textures with optional heightmap output.
+
+```sh
+kiln texpattern [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-a #RRGGBB` | `#d8dce2` | primary tile #RRGGBB hex color |
+| `-color-b #RRGGBB` | `#9aa5b4` | secondary alternating tile #RRGGBB hex color |
+| `-grout fraction` | `0.08` | mortar or border thickness fraction (0..0.4) |
+| `-grout-color #RRGGBB` | `#2b3038` | grout or background #RRGGBB hex color |
+| `-height height` | `256` | output texture height in pixels (16..2048) |
+| `-height-out file` |  | optional grayscale heightmap PNG file for bump or normal baking |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output pattern PNG file (required) |
+| `-scale count` | `4` | integer periodic repeat count (1..32) |
+| `-seed seed` | `1` | deterministic seed for per-tile tonal variation |
+| `-type type` | `hex` | geometric pattern type (hex, brick, herringbone, chevron, scales, diamond, weave, polka) |
+| `-variation amount` |  | per-tile tonal variation amount (0..0.5) |
+| `-width width` | `256` | output texture width in pixels (16..2048) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
