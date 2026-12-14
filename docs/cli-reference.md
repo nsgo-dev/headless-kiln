@@ -720,6 +720,26 @@ kiln bakemaps [flags] <high-poly-file>
 | `-thickness-distance metres` |  | maximum inward ray length in metres for thickness maps (0 auto-computes 50% of diagonal) |
 | `-unwrap-uv` |  | generate non-overlapping packed UV charts on an explicit -low mesh |
 
+## kiln vat
+
+Bake a skinned or morph-animated clip into a Vertex Animation Texture (VAT) bundle (position/normal PNGs, static rest-pose GLB with UV2 lookup coordinates, and shader metadata JSON).
+
+```sh
+kiln vat [flags] <rig.glb|.gltf|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bit-depth N` | `16` | VAT PNG channel bit depth N (16 for NRGBA64 or 8 for NRGBA) |
+| `-clip name` |  | embedded glTF animation clip name to bake (defaults to the first embedded clip) |
+| `-delta` |  | encode per-vertex position deltas (posed - rest) instead of absolute posed positions |
+| `-fps fps` | `30` | sampling frame rate in fps (1-240) |
+| `-frames N` |  | explicit sampled frame count N spanning the clip duration (0 derives N from duration \* fps) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-width pixels` | `4096` | maximum VAT texture width in pixels before wrapping vertices onto multiple rows per frame (1-16384) |
+| `-object id` |  | optional object id (and descendants) to bake instead of the whole scene |
+| `-out-dir directory` |  | output directory for pos.png, norm.png, mesh.glb and vat.json (default out/\<name>-vat) |
+
 ## kiln project
 
 Paint orthographic concept images onto a model's UV atlas: register each view to the model's silhouette, blend the views by facing, fill what none sees, and write a textured .glb with its base colour and coverage maps.
