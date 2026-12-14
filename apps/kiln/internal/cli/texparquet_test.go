@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTexParquetCLIOperations(t *testing.T) {
+	dir := t.TempDir()
+	outAlbedo := filepath.Join(dir, "versailles_albedo.png")
+	outHeight := filepath.Join(dir, "versailles_height.png")
+	outRough := filepath.Join(dir, "versailles_roughness.png")
+	outMask := filepath.Join(dir, "versailles_mask.png")
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{
+		"texparquet",
+		"-width", "64",
+		"-height", "64",
+		"-pattern", "versailles",
+		"-mode", "albedo",
+		"-scale", "2",
+		"-gap", "0.02",
+		"-gloss", "0.75",
+		"-color1", "#C48F55",
+		"-color2", "#5A361F",
+		"-gap-color", "#1E120A",
+		"-seed", "42",
+		"-o", outAlbedo,
+		"-out-height", outHeight,
+		"-out-roughness", outRough,
+		"-out-mask", outMask,
+		"-json",
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texparquet exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc tpqtResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "texparquet" || doc.Output != outAlbedo ||
+		doc.HeightOutput != outHeight || doc.RoughOutput != outRough || doc.MaskOutput != outMask ||
+		doc.Width != 64 || doc.Height != 64 || doc.Pattern != "versailles" || doc.Mode != "albedo" ||
+		doc.Scale != 2 || doc.Seed != 42 || doc.Color1 != "#C48F55" || doc.Color2 != "#5A361F" ||
+		doc.GapColor != "#1E120A" || doc.SeamCoverage <= 0 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+
+	for _, p := range []string{outAlbedo, outHeight, outRough, outMask} {
+		got := readTestNRGBA(t, p)
+		if got.Bounds().Dx() != 64 || got.Bounds().Dy() != 64 {
+			t.Fatalf("unexpected image size for %s: %v", p, got.Bounds())
+		}
+	}
+
+	// Plain text mode with herringbone roughness and custom gloss.
+	outTextPNG := filepath.Join(dir, "herringbone_rough.png")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{
+		"texparquet",
+		"-width", "48",
+		"-height", "48",
+		"-pattern", "herringbone",
+		"-mode", "roughness",
+		"-gloss", "0.25",
+		"-o", outTextPNG,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texparquet text mode exit %d, stderr=%s", code, stderr.String())
+	}
+	outText := stdout.String()
+	if !strings.Contains(outText, outTextPNG) || !strings.Contains(outText, "pattern=herringbone") ||
+		!strings.Contains(outText, "mode=roughness") || !strings.Contains(outText, "gloss=0.25") {
+		t.Fatalf("unexpected text output: %q", outText)
+	}
+}
+
+func TestTexParquetCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "out.png")
+
+	cases := [][]string{
+		{"texparquet"},
+		{"texparquet", "extra-arg", "-o", outPath},
+		{"texparquet", "-width", "8", "-o", outPath},
+		{"texparquet", "-width", "5000", "-o", outPath},
+		{"texparquet", "-height", "4", "-o", outPath},
+		{"texparquet", "-height", "4097", "-o", outPath},
+		{"texparquet", "-pattern", "unknown", "-o", outPath},
+		{"texparquet", "-mode", "normal", "-o", outPath},
+		{"texparquet", "-scale", "0", "-o", outPath},
+		{"texparquet", "-scale", "64", "-o", outPath},
+		{"texparquet", "-gap", "0.001", "-o", outPath},
+		{"texparquet", "-gap", "0.2", "-o", outPath},
+		{"texparquet", "-gloss", "-0.1", "-o", outPath},
+		{"texparquet", "-gloss", "1.2", "-o", outPath},
+		{"texparquet", "-color1", "invalid", "-o", outPath},
+		{"texparquet", "-color2", "#1234", "-o", outPath},
+		{"texparquet", "-gap-color", "#GGGGGG", "-o", outPath},
+	}
+
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+
+	// Verify -json returns a failure JSON envelope on usage error.
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texparquet", "-pattern", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("expected ExitUsage with -json, got %d", code)
+	}
+	var failDoc result
+	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
+		t.Fatalf("expected valid JSON error document, got %v\n%s", err, stdout.String())
+	}
+	if failDoc.OK || failDoc.Command != "texparquet" || failDoc.Error == "" {
+		t.Fatalf("unexpected failure envelope: %+v", failDoc)
+	}
+}

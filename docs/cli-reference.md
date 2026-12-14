@@ -14597,6 +14597,33 @@ kiln mesharcade [flags]
 | `-style style` | `upright` | arcade style: upright, candy, cocktail, pinball, or racing |
 | `-trim-color color` | `#1a1d24` | bezel, deck, and trim color in #RRGGBB hex |
 
+## kiln texparquet
+
+Synthesize seamless procedural luxury hardwood parquet (Versailles, herringbone, basketweave, chevron, star-inlay) PBR textures.
+
+```sh
+kiln texparquet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 color` | `#B8844E` | primary hardwood hex RGB color (#RRGGBB) |
+| `-color2 color` | `#6E4427` | secondary contrasting hardwood hex RGB color (#RRGGBB) |
+| `-gap width` | `0.015` | joint seam width in tile units (0.005..0.08) |
+| `-gap-color color` | `#24160D` | joint seam hex RGB color (#RRGGBB) |
+| `-gloss factor` | `0.65` | varnish polish factor affecting roughness (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
+| `-o file` |  | output parquet texture PNG file (required) |
+| `-out-height file` |  | optional extra output PNG file for grayscale heightmap |
+| `-out-mask file` |  | optional extra output PNG file for wood-vs-seam mask |
+| `-out-roughness file` |  | optional extra output PNG file for grayscale roughness map |
+| `-pattern pattern` | `versailles` | parquet layout pattern (versailles, herringbone, basketweave, chevron, star) |
+| `-scale count` | `4` | tile repeat count across texture (1..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
