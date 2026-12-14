@@ -5719,160 +5719,23 @@ kiln unwrap [flags] <input.glb>
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
 | `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
 
-## kiln bisect
+## kiln texblend
 
-Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
+Composite two textures with Blender Mix modes or Reoriented Normal Mapping (RNM).
 
 ```sh
-kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln texblend [flags] <base.png> <layer.png>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
-| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
+| `-directx` |  | treat normal maps as DirectX (-Y-up) in normal-rnm mode |
+| `-factor strength` | `1` | global blend strength in \[0, 1\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
-| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
-| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
-| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
-| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
-| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
-
-## kiln hull
-
-Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
-
-```sh
-kiln hull [flags] <model.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
-| `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
-| `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
-| `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
-| `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
-| `-per-part` |  | generate separate colliders per disconnected mesh part |
-| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
-
-## kiln forge
-
-Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
-
-```sh
-kiln forge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval` | masonry and metal style: medieval, dwarven, nordic, imperial |
-| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln skinprune
-
-Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
-
-```sh
-kiln skinprune [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
-| `-o file` |  | output file (.glb) |
-| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
-| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
-
-## kiln orm
-
-Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
-
-```sh
-kiln orm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-a expr` |  | alpha channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-albedo file` |  | albedo RGB PNG file (albedo-alpha preset) |
-| `-alpha file` |  | alpha grayscale PNG file (albedo-alpha preset) |
-| `-ao file` |  | ambient occlusion grayscale PNG file |
-| `-b expr` |  | blue channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-detail file` |  | detail mask grayscale PNG file (unity-hdrp B channel) |
-| `-emit-roughness` |  | also write roughness.png (inverted smoothness) when unpacking unity-hdrp or unity-urp |
-| `-g expr` |  | green channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-height file` |  | height grayscale PNG file (fallback for unity-hdrp B channel when -detail is unset) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metallic file` |  | metallic grayscale PNG file |
-| `-o file` |  | output packed RGBA PNG file (pack mode) |
-| `-out-dir directory` |  | output directory for unpacked PNG maps (unpack mode) |
-| `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
-| `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
-| `-size WxH` |  | target output WxH or square \`N\` in pixels (defaults to largest input map) |
-| `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
-| `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
-
-## kiln dilate
-
-Extend UV island colors into empty margins (Blender bake padding and alpha bleed).
-
-```sh
-kiln dilate [flags] <input.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-threshold 0..254` |  | alpha threshold 0..254 for alpha mode (pixels with A > threshold are foreground) |
-| `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
-| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
-| `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
-| `-mask file` |  | foreground mask PNG file for mask mode (luminance > 0.5 is foreground) |
-| `-method method` | `diffusion` | color propagation method: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi) |
-| `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
+| `-mask mask` |  | optional grayscale PNG mask modulating per-pixel blend factor |
+| `-mode mode` | `mix` | blend mode: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm |
 | `-o file` |  | output PNG file (required) |
-| `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
-
-## kiln heightmap
-
-Convert an 8-bit or 16-bit PNG heightmap into a 3D terrain or relief mesh with optional albedo texture, edge skirts or solid slab base.
-
-```sh
-kiln heightmap [flags] <height.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-albedo .png` |  | optional albedo .png texture embedded as the glTF material's baseColorTexture |
-| `-color #RRGGBB` |  | optional sRGB hex fallback material colour #RRGGBB when -albedo is omitted (default #a8a298) |
-| `-depth metres` | `20` | terrain extent along Z in metres (> 0) |
-| `-height metres` | `5` | peak elevation in metres for luminance 1.0 (> 0) |
-| `-invert` |  | invert normalized height values (1 - h) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-resolution N` | `64` | subdivided grid cells N per axis (clamped 4-256) |
-| `-roughness f` | `0.85` | PBR roughness factor f in \[0, 1\] |
-| `-skirt metres` |  | downward vertical border skirt depth in metres (>= 0; mutually exclusive with -solid-base) |
-| `-smooth N` |  | Laplacian heightfield smoothing passes N before mesh emission (clamped 0-10) |
-| `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
-| `-width metres` | `20` | terrain extent along X in metres (> 0) |
+| `-tile-layer factor` | `1` | repeat tiling factor for the layer texture (> 0) |
 
 ## kiln skill
 
