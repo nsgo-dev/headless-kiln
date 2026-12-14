@@ -12219,6 +12219,23 @@ kiln animspeedscale [flags] <input.glb>
 | `-reverse` |  | reverse keyframe playback order and mirror timestamps |
 | `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration) |
 
+## kiln texpixelscale
+
+Upscale pixel-art sprites and tilesets by integer factors using Nearest, Scale2x/EPX, Scale3x, or Eagle2x.
+
+```sh
+kiln texpixelscale [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-algo algorithm` | `scale2x` | upscaling algorithm: scale2x, scale3x, eagle2x, or nearest |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output PNG file (required) |
+| `-scale factor` |  | integer scale factor (0 = algo default; 2/4/8 for scale2x/eagle2x, 3/9 for scale3x, 1..16 for nearest) |
+| `-wrap` |  | sample borders toroidally for seamlessly tiling pixel-art tilesets |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
