@@ -8393,6 +8393,29 @@ kiln texwood [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texfabric
+
+Synthesize seamless procedural woven cloth, denim twill, tartan plaid, quilted gambeson, and chainmail PBR textures.
+
+```sh
+kiln texfabric [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map instead of color albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output fabric texture PNG file (required) |
+| `-preset preset` | `linen` | color palette preset (linen, denim, burlap, crimson-tartan, gambeson, steel-mail) |
+| `-roughness strength` | `0.15` | fiber micro-variation and fuzz noise strength (0..1) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-threads count` | `32` | seamless thread or cell repeat count across the tile (4..256) |
+| `-warp #RRGGBB` |  | optional warp #RRGGBB hex color override |
+| `-weave weave` | `plain` | fabric weave pattern (plain, twill, tartan, quilted, chainmail) |
+| `-weft #RRGGBB` |  | optional weft #RRGGBB hex color override |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
