@@ -9191,6 +9191,27 @@ kiln meshnormalize [flags] <input.glb>
 | `-normalize-weights` | `true` | normalize WEIGHTS\_0 skinning weights to sum to 1.0 |
 | `-o file` |  | output GLB file (required) |
 
+## kiln texcamo
+
+Synthesize seamless tileable military and sci-fi camouflage PBR textures (woodland, digital, splinter, tiger, hex).
+
+```sh
+kiln texcamo [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grain noise` |  | fabric or matte paint micro-grain noise (0..0.5) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output camouflage texture PNG file (required) |
+| `-palette palette` | `woodland` | 4-color camouflage palette (woodland, desert, arctic, urban, naval, cyber) |
+| `-pattern pattern` | `woodland` | camouflage pattern (woodland, digital, splinter, tiger, hex) |
+| `-scale frequency` | `4` | integer periodic base frequency for seamless tiling (1..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-sharpness crispness` | `1` | edge crispness from soft spray (0) to hard paint (1) (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
