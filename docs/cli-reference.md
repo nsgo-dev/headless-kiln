@@ -8685,6 +8685,25 @@ kiln texclouds [flags]
 | `-warp strength` | `0.6` | domain-warp turbulence strength (0..4) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texdither
+
+Apply error-diffusion or ordered dithering with retro console palettes to a texture.
+
+```sh
+kiln texdither [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-dither` |  | dither alpha channel to binary 0/255 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels levels` | `4` | per-channel quantization levels when -palette uniform (2..64) |
+| `-method algorithm` | `floyd-steinberg` | dithering algorithm: floyd-steinberg, atkinson, stucki, sierra-lite, bayer4, or bayer8 |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-palette palette` | `uniform` | target color palette: uniform, 1bit, gameboy, pico8, cga, or c64 |
+| `-serpentine` | `true` | alternate scanline direction on odd rows for error diffusion |
+| `-strength strength` | `1` | error diffusion or ordered dither strength (0..1) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
