@@ -12755,6 +12755,29 @@ kiln meshroof [flags]
 | `-uv-scale scale` | `1` | world-space shingle/tile UV scale (> 0) |
 | `-width width` | `4` | building footprint width along X in meters (> 0) |
 
+## kiln meshrock
+
+Generate procedural boulders, cliff slabs, crystal clusters, stalagmites, and low-poly rock GLBs.
+
+```sh
+kiln meshrock [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#7a7670` | base rock color in #RRGGBB hex |
+| `-detail level` | `3` | icosphere subdivision level (1..5) |
+| `-flat` |  | use flat per-triangle normals (defaults to true for lowpoly and crystal) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-moss strength` |  | upward-facing moss strength baked into COLOR\_0 (0..1) |
+| `-moss-color color` | `#4a6b3a` | moss tint color in #RRGGBB hex |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `1` | base scale radius in meters (> 0) |
+| `-roughness strength` | `0.35` | surface displacement and angularity strength (0..1) |
+| `-scale-y ratio` | `0.75` | vertical aspect ratio (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `boulder` | rock style: boulder, cliff, crystal, stalagmite, or lowpoly |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
