@@ -5683,101 +5683,81 @@ kiln uvfix [flags] <input.glb>
 | `-scale s` | `1,1` | UV scale as s or \`su,sv\` around pivot (default pivot 0,0) |
 | `-swap-channels` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive |
 
-## kiln cap
+## kiln swatch
 
-Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
+Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs.
 
 ```sh
-kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln swatch [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-cell-size pixels` | `8` | width and height in pixels of each swatch cell in the baked palette (>= 1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
-| `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
-| `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
+| `-o file` |  | output single-draw-call GLB file (required, must end with .glb) |
+| `-pack-pbr` | `true` | bake a metallicRoughness palette texture (G=roughness, B=metallic) alongside baseColor |
+| `-palette-out file` |  | optional output PNG file for the baked baseColor color-palette texture |
 
-## kiln unwrap
+## kiln morphanim
 
-Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
+Generate procedural or keyframed glTF morph target weight animations on a .glb.
 
 ```sh
-kiln unwrap [flags] <input.glb>
+kiln morphanim [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-axis axis` | `y` | projection axis: y, x, or z |
-| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-amp amplitude` | `1` | peak morph weight amplitude (0..1) |
+| `-clip clip` | `morph_anim` | name of the generated animation clip |
+| `-curve type` | `breathe` | weight curve type: pulse, breathe, blink, talk, ramp, or keys |
+| `-cycles cycles` | `1` | number of curve cycles over the clip duration |
+| `-duration seconds` | `2` | clip duration in seconds |
+| `-fps samples/sec` | `30` | keyframe sampling rate in samples/sec |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
-| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
-| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
-| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
-| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
+| `-keys t:w` |  | comma-separated t:w keyframes for -curve keys (e.g. 0:0,0.5:1,1.0:0) |
+| `-o file` |  | output file (.glb), required |
+| `-replace` |  | replace an existing animation with the same clip name instead of appending |
+| `-target name` |  | morph target name (from mesh.extras.targetNames) or 0-based index (default target 0) |
 
-## kiln library
+## kiln texblur
 
-Generate procedural fantasy library bookcases, brass orreries, refracting telescopes, scholar desks, grimoire lecterns, globe stands, scroll racks and observatory studies.
+Blur or sharpen PBR textures with Gaussian, box, bilateral, directional or unsharp filters.
 
 ```sh
-kiln library [flags]
+kiln texblur [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-amount strength` | `1` | sharpening strength for unsharp mode (0..5.0) |
+| `-angle degrees` |  | motion blur direction in degrees for directional mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm candlelit/starlit study lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `mahogany` | material style: mahogany, arcane, royal-ivory, gothic |
-| `-type preset` | `grand-bookcase` | library preset: grand-bookcase, orrery, telescope, scholar-desk, lectern, globe-stand, scroll-rack, observatory-study |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-mode mode` | `gaussian` | blur mode (gaussian, box, bilateral, directional or unsharp) |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unmodified |
+| `-radius pixels` | `2` | filter radius in pixels (0.5..64) |
+| `-sigma-color value` | `0.15` | range sigma value for bilateral mode (0.01..1.0) |
+| `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
+| `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
-## kiln carnival
+## kiln texseam
 
-Generate procedural carnival carousels, ferris wheels, ticket booths, game tents, prize wheels, popcorn carts, string lights and fairground plazas.
+Make textures seamlessly tileable or audit border seam error.
 
 ```sh
-kiln carnival [flags]
+kiln texseam [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-audit` |  | measure border seam error without writing an output image |
+| `-axis axis` | `xy` | tiling axis (xy, x or y) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with fairground dusk, summer, neon or haunted lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `classic-red` | material style: classic-red, pastel-summer, neon-night, haunted-faded |
-| `-type preset` | `carousel` | carnival preset: carousel, ferris-wheel, ticket-booth, game-tent, prize-wheel, popcorn-cart, string-lights, fairground-plaza |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln snap
-
-Snap two or more GLB assets together with exact bounding-box contact along +Y (stack), +X/+Z (row), grid, or radial circle.
-
-```sh
-kiln snap [flags] <a.glb> <b.glb> [c.glb ...]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-align alignment` | `center` | cross-axis alignment: center, min, or max |
-| `-center-xz` | `true` | center the final combined scene XZ around the origin |
-| `-cols columns` |  | grid columns for -layout grid (0 = auto ceil(sqrt(N))) |
-| `-gap metres` |  | spacing in metres between consecutive bounding boxes (>= 0) |
-| `-ground` | `true` | keep the final combined scene grounded at minY = 0 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `stack-y` | arrangement layout: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring) |
-| `-o file` |  | output combined GLB file (required, must end with .glb) |
-| `-radius radius` |  | ring radius in metres for -layout circle (0 = auto from item width and count) |
+| `-mode mode` | `blend` | seamless synthesis mode (blend, mirror or edge) |
+| `-o file` |  | output PNG or JPEG file (required unless -audit) |
+| `-overlap fraction` | `0.25` | border feathering overlap fraction (0.05..0.5) |
 
 ## kiln skill
 
