@@ -80,6 +80,7 @@ func (p *fpPartInfo) sampleLinearMap(tex *texsample.Sampler, t *fpTri, a, b, c f
 
 // Opaque color and depth stay immutable while glass ranks resolve across tile boundaries.
 type transmissionFrame struct {
+	scene       *glassScene
 	environment *scenemodel.Environment
 	toWorld     math3d.Mat4
 	background  *image.RGBA
@@ -118,6 +119,7 @@ func (p *fpPartInfo) worldThickness(t *fpTri, n math3d.Vec3, a, b, c float32) fl
 }
 
 type glassRay struct {
+	entry, exit         math3d.Vec3
 	u, v, cos, path     float32
 	reflected, outgoing math3d.Vec3
 	sky                 bool
@@ -139,7 +141,7 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		cos = -cos
 	}
 	cos = clamp01f32(cos)
-	result := glassRay{u: px, v: py, cos: cos, outgoing: ray, reflected: ray.Add(n.Scale(2 * cos))}
+	result := glassRay{entry: pos, exit: pos, u: px, v: py, cos: cos, outgoing: ray, reflected: ray.Add(n.Scale(2 * cos))}
 	_, bg := f.behind(x, y, z, -1)
 	result.sky = bg > 1
 	if (shell == nil && thickness == 0) || (thickness < 0 && ior == 1) {
@@ -174,7 +176,10 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 	}
 	result.path = path
 	if traced || thickness < 0 {
+		result.exit = pos
 		result.outgoing = dir
+	} else {
+		result.exit = pos.Add(dir.Scale(path))
 	}
 	if !hasDepth || dir.Z >= -1e-5 {
 		result.sky = true
@@ -188,6 +193,7 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		path = min(path, travel)
 		result.path = path
 		pos = pos.Add(dir.Scale(path))
+		result.exit = pos
 		dir = ray
 		travel = (depth - pos.Z) / dir.Z
 	}
@@ -205,7 +211,7 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior, thi
 		}
 		u, v := (hit.X+1)*.5*float32(w)-.5, (1-hit.Y)*.5*float32(h)-.5
 		result.u, result.v = u, v
-		if !traced && f.environment == nil {
+		if !traced && f.environment == nil && f.scene == nil {
 			return result
 		}
 		_, next := f.behind(min(w-1, int(u+.5)), min(h-1, int(v+.5)), z, -1)
@@ -238,10 +244,11 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
 	roughness := clamp01f32(paint.roughness)
 	bg := f.glassBackground(hit, x, y, z, roughness, part, glass.shell != nil)
-	var reflection math3d.Vec3
+	reflection := math3d.Vec3{X: float32(previewLinear[src.R]), Y: float32(previewLinear[src.G]), Z: float32(previewLinear[src.B])}
 	if f.environment != nil {
 		reflection = f.skyLight(hit.reflected, roughness)
 	}
+	reflection, reflectedScene := f.scene.sample(hit.entry, hit.reflected, reflection, roughness)
 	// Beer-Lambert attenuation applies only to light that traverses the medium.
 	if volume := glass.volume; path > 0 && volume.AttenuationDistance > 0 && !math.IsInf(float64(volume.AttenuationDistance), 1) {
 		exponent := float64(path) / float64(volume.AttenuationDistance)
@@ -254,8 +261,8 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 		f0 := r*r*(1-metal) + tint*metal
 		weight := through * (1 - clamp01f32(f0))
 		reflectWeight := float32(0)
-		if f.environment != nil {
-			// The sky replaces only the reflected fraction of the transmissive dielectric.
+		if f.environment != nil || reflectedScene {
+			// The ray replaces only the reflected fraction of the transmissive dielectric.
 			reflectWeight = amount*(1-metal) - weight
 		}
 		return previewChannel(float32(previewLinear[c])*(1-weight-reflectWeight) + reflectWeight*reflected + weight*tint*behind)
