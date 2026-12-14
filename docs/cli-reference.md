@@ -12023,6 +12023,23 @@ kiln texspec2metal [flags]
 | `-prefix prefix` |  | output filename prefix (defaults to diffuse filename stem) |
 | `-specular file` |  | input specular RGB (and optional gloss alpha) PNG or JPEG file (required) |
 
+## kiln animquatfix
+
+Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations.
+
+```sh
+kiln animquatfix [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-canonical-start` |  | flip the first keyframe when w \< 0 before propagating continuity |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-continuity` | `true` | enforce shortest-arc hemisphere continuity across consecutive keyframes |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normalize` | `true` | normalize rotation quaternions to unit length and repair zero/NaN quaternions |
+| `-o file` |  | output file (.glb), required |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
