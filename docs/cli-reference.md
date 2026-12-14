@@ -11035,6 +11035,26 @@ kiln meshrepair [flags] <input.glb>
 | `-preserve-uv-seams` | `true` | preserve UV seams (UV distance > 1e-4) when welding coincident vertices |
 | `-weld metres` | `1e-05` | spatial vertex weld distance in metres (>= 0; 0 disables welding) |
 
+## kiln meshuvcheck
+
+Validate GLB UV maps for out-of-bounds islands, flipped winding, degenerate faces, overlaps, coverage, and texel density.
+
+```sh
+kiln meshuvcheck [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-check-overlaps` | `true` | detect strictly interior-overlapping UV triangle pairs |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-min-coverage fraction` |  | fail if UV coverage ratio is below this fraction in \[0, 1\] (0 disables) |
+| `-no-degenerate` |  | fail if any UV triangles have near-zero area |
+| `-no-flipped` |  | fail if any UV triangles have negative signed area |
+| `-no-overlaps` |  | fail if any overlapping UV triangle pairs are detected |
+| `-require-unit-box` |  | fail if UVs are missing or any UV falls outside \[0,1\]x\[0,1\] |
+| `-tex-size pixels` | `1024` | reference square texture resolution in pixels (>= 16) for texel density |
+| `-uv-channel index` |  | UV channel index to inspect: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1 lightmap) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
