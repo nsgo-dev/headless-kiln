@@ -1186,6 +1186,24 @@ kiln assemble [flags] <file.assembly.yaml>
 | `-scene file` |  | optional standard NSGo Game \*.scene.yaml file referencing the exported .glb (needs a .glb -o) |
 | `-seed N` |  | replace a \*.sculpt.yaml or \*.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with N |
 
+## kiln kitbash
+
+Combine modular 3D parts from a \*.kitbash.yaml spec into single or batch variants.
+
+```sh
+kiln kitbash [flags] <spec.kitbash.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count N` | `1` | number N of modular variants to generate (>= 1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-merge-materials` |  | deduplicate matching materials and join compatible static rigid parts to reduce draw calls |
+| `-o .glb` |  | output .glb file for single-variant export (default out/\<name>.glb when -count is 1) |
+| `-out-dir directory` |  | output directory for batch variants (variant\_000.glb, variant\_001.glb, ...) |
+| `-palette palette` |  | force a named palette from the spec instead of weighted random selection |
+| `-seed seed` | `1` | deterministic PRNG seed |
+
 ## kiln scatter
 
 Distribute instanced meshes across a surface with Poisson-disk sampling.
