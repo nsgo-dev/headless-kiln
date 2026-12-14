@@ -7428,6 +7428,25 @@ kiln glassworks [flags]
 | `-type preset` | `glory-furnace` | glassworks prop preset: glory-furnace, marver-table, gaffer-bench, annealing-kiln, blowpipe-rack, stained-glass-frame, vase-pedestal, glassworks-studio |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texsharpen
+
+Sharpen or isolate high-frequency detail in a texture with unsharp mask, high-pass, or Laplacian filtering.
+
+```sh
+kiln texsharpen [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount amount` | `1` | sharpening amount multiplier (>=0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-luma-only` |  | sharpen luminance only while preserving original chroma ratios |
+| `-mode mode` | `unsharp` | sharpening mode: unsharp (Gaussian unsharp mask), highpass (0.5-centered detail layer), or laplacian (3x3 8-neighbor kernel) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-radius radius` | `2` | Gaussian blur radius in pixels for unsharp and highpass modes (1..32) |
+| `-threshold threshold` |  | minimum detail difference threshold before sharpening (0..1) |
+| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
