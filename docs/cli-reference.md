@@ -15489,6 +15489,26 @@ kiln texknit [flags]
 | `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshhelicopter
+
+Generate procedural utility, gunship, civilian, cargo, and VTOL helicopter GLBs.
+
+```sh
+kiln meshhelicopter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glass-color color` |  | cockpit canopy PBR base color in #RRGGBB hex |
+| `-glow` | `true` | illuminate navigation strobes and VTOL thruster cores |
+| `-hull-color color` |  | fuselage hull PBR base color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `10.5` | overall fuselage length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-rotor-angle angle` |  | main rotor spin angle in degrees |
+| `-style style` | `utility` | helicopter style: utility, gunship, civilian, cargo, or vtol |
+| `-trim-color color` |  | rotors and landing gear PBR base color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
