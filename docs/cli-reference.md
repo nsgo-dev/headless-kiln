@@ -3999,6 +3999,25 @@ kiln dock [flags]
 | `-water-depth metres` | `2.5` | piling/foundation submersion depth below waterline Y=0 in metres |
 | `-width metres` | `3.2` | structure width along X (or base diameter reference) in metres |
 
+## kiln train
+
+Generate procedural rail rolling stock and mining carts with articulated bogies, wheel axles and coupler sockets.
+
+```sh
+kiln train [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cargo mode` | `ore` | cargo load mode for minecart and flatcar: ore, coal, gems, empty |
+| `-gauge meters` |  | track gauge in meters (0 = auto: 0.6m narrow mining gauge for minecart, 1.435m standard gauge for others) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the rail vehicle |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty |
+| `-type type` | `locomotive` | rail vehicle type: minecart, locomotive, boxcar, flatcar, tram, monorail |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
