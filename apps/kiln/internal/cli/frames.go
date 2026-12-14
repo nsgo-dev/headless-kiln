@@ -116,12 +116,14 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 			return usagef("%v", err)
 		}
 		defer restoreVis()
-		if o.studio {
-			defer scene.ApplyStudioLighting(in.sc.Built)()
+		restoreLight, err := o.applyLightingOverrides(in.sc.Built)
+		if err != nil {
+			return usagef("%v", err)
 		}
+		defer restoreLight()
 		blank := blankRenders{lit: o.wantsBeauty() && litShading(o.shading)}
 		if blank.lit {
-			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.studio)...)
+			doc.Diagnostics = append(doc.Diagnostics, noLightsDiags(in.sc, o.shading, o.lightingActive())...)
 		}
 		if o.renderer == rendererPathtrace {
 			doc.Diagnostics = append(doc.Diagnostics, scene.PathtraceDiagnostics(in.sc, in.clip != nil)...)

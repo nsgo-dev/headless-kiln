@@ -15,6 +15,117 @@ import (
 // ToneMapFalseColor maps scene-referred linear luminance stops relative to 18% middle grey to Blender-style False Color exposure bands.
 const ToneMapFalseColor = "falsecolor"
 
+// Blender AgX / Filmic contrast look names.
+const (
+	LookNone         = "none"
+	LookPunchy       = "punchy"
+	LookHighContrast = "high-contrast"
+	LookMediumHigh   = "medium-high"
+	LookLowContrast  = "low-contrast"
+)
+
+// ParseLook normalizes and validates a -look flag value. Empty string resolves to LookNone.
+func ParseLook(s string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "", LookNone:
+		return LookNone, nil
+	case LookPunchy:
+		return LookPunchy, nil
+	case LookHighContrast:
+		return LookHighContrast, nil
+	case LookMediumHigh:
+		return LookMediumHigh, nil
+	case LookLowContrast:
+		return LookLowContrast, nil
+	default:
+		return "", fmt.Errorf("look %q must be none, punchy, high-contrast, medium-high or low-contrast", s)
+	}
+}
+
+// sCurveContrast applies a C1-continuous symmetric power S-curve centered at 0.5 to x in [0,1].
+// power > 1 increases contrast; power < 1 decreases contrast; power == 1 is identity.
+func sCurveContrast(x, power float64) float64 {
+	if x <= 0 {
+		return 0
+	}
+	if x >= 1 {
+		return 1
+	}
+	if x <= 0.5 {
+		return 0.5 * math.Pow(2*x, power)
+	}
+	return 1.0 - 0.5*math.Pow(2*(1-x), power)
+}
+
+// ApplyLookRGB applies a Blender-style AgX/Filmic contrast and saturation look transform to display-referred [0,1] RGB.
+// Deterministic on CPU; LookNone or "" returns the input unchanged.
+func ApplyLookRGB(r, g, b float64, look string) (float64, float64, float64) {
+	switch look {
+	case "", LookNone:
+		return r, g, b
+	case LookLowContrast:
+		return sCurveContrast(r, 0.78), sCurveContrast(g, 0.78), sCurveContrast(b, 0.78)
+	case LookMediumHigh:
+		r = sCurveContrast(r, 1.18)
+		g = sCurveContrast(g, 1.18)
+		b = sCurveContrast(b, 1.18)
+		return applySaturationRGB(r, g, b, 1.06)
+	case LookHighContrast:
+		r = sCurveContrast(r, 1.42)
+		g = sCurveContrast(g, 1.42)
+		b = sCurveContrast(b, 1.42)
+		return applySaturationRGB(r, g, b, 1.12)
+	case LookPunchy:
+		// Blender AgX Punchy: deepen toe via power curve + S-curve contrast + Rec.709 saturation boost.
+		r = sCurveContrast(math.Pow(clamp01f64(r), 1.12), 1.25)
+		g = sCurveContrast(math.Pow(clamp01f64(g), 1.12), 1.25)
+		b = sCurveContrast(math.Pow(clamp01f64(b), 1.12), 1.25)
+		return applySaturationRGB(r, g, b, 1.30)
+	default:
+		return r, g, b
+	}
+}
+
+func applySaturationRGB(r, g, b, sat float64) (float64, float64, float64) {
+	if sat == 1.0 {
+		return clamp01f64(r), clamp01f64(g), clamp01f64(b)
+	}
+	luma := 0.2126*r + 0.7152*g + 0.0722*b
+	return clamp01f64(luma + (r-luma)*sat),
+		clamp01f64(luma + (g-luma)*sat),
+		clamp01f64(luma + (b-luma)*sat)
+}
+
+// ApplyLookImage applies a Blender-style contrast look in place to an *image.RGBA or *image.RGBA64 image.
+// No-op when look is "" or LookNone.
+func ApplyLookImage(img image.Image, look string) {
+	if img == nil || look == "" || look == LookNone {
+		return
+	}
+	switch im := img.(type) {
+	case *image.RGBA:
+		for i := 0; i < len(im.Pix); i += 4 {
+			r, g, b := ApplyLookRGB(float64(im.Pix[i])/255.0, float64(im.Pix[i+1])/255.0, float64(im.Pix[i+2])/255.0, look)
+			im.Pix[i] = uint8(math.Round(clamp01f64(r) * 255.0))
+			im.Pix[i+1] = uint8(math.Round(clamp01f64(g) * 255.0))
+			im.Pix[i+2] = uint8(math.Round(clamp01f64(b) * 255.0))
+		}
+	case *image.RGBA64:
+		for i := 0; i < len(im.Pix); i += 8 {
+			r0 := float64(uint16(im.Pix[i])<<8|uint16(im.Pix[i+1])) / 65535.0
+			g0 := float64(uint16(im.Pix[i+2])<<8|uint16(im.Pix[i+3])) / 65535.0
+			b0 := float64(uint16(im.Pix[i+4])<<8|uint16(im.Pix[i+5])) / 65535.0
+			r, g, b := ApplyLookRGB(r0, g0, b0, look)
+			rv := uint16(math.Round(clamp01f64(r) * 65535.0))
+			gv := uint16(math.Round(clamp01f64(g) * 65535.0))
+			bv := uint16(math.Round(clamp01f64(b) * 65535.0))
+			im.Pix[i], im.Pix[i+1] = uint8(rv>>8), uint8(rv)
+			im.Pix[i+2], im.Pix[i+3] = uint8(gv>>8), uint8(gv)
+			im.Pix[i+4], im.Pix[i+5] = uint8(bv>>8), uint8(bv)
+		}
+	}
+}
+
 // ParseToneMap parses a -tonemap flag value into a render3d.ToneMapOperator or falsecolor mode.
 func ParseToneMap(s string) (op render3d.ToneMapOperator, falseColor bool, err error) {
 	switch strings.ToLower(strings.TrimSpace(s)) {
