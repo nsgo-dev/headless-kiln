@@ -15010,6 +15010,29 @@ kiln meshcabinet [flags]
 | `-trim-color color` |  | override trim/molding/countertop color in #RRGGBB hex |
 | `-width width` |  | override overall width in meters (0 uses style default, else 0.05..50) |
 
+## kiln meshsofa
+
+Generate procedural modern, chesterfield, sectional, loveseat, and daybed sofa GLBs.
+
+```sh
+kiln meshsofa [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth depth` | `0.9` | overall sofa depth in meters (0.6..2.5) |
+| `-fabric-color color` |  | upholstery base color in #RRGGBB hex (empty uses style default) |
+| `-height height` | `0.85` | overall sofa height in meters (0.55..1.4) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-leg-color color` |  | leg/trim base color in #RRGGBB hex (empty uses style default) |
+| `-length length` | `2.1` | overall sofa length in meters (1.0..5.0) |
+| `-o file` |  | output GLB file (required) |
+| `-pillow-color color` |  | throw pillow accent color in #RRGGBB hex (empty uses style default) |
+| `-pillows pillows` | `2` | number of angled accent throw pillows (0..4) |
+| `-seats seats` | `3` | number of cushion seats divisions (2..4) |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle cushion and pillow angle variation |
+| `-style style` | `modern` | sofa style: modern, chesterfield, sectional, loveseat, or daybed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
