@@ -7618,6 +7618,26 @@ kiln meshbounds [flags] <input.glb>
 | `-per-primitive` |  | include per-primitive bounds, sphere, surface area, and signed volume |
 | `-require-grounded` |  | fail if \|minY\| exceeds -ground-tol |
 
+## kiln recordshop
+
+Generate procedural vinyl record shop, listening booth, crate bin and turntable counter prop assets.
+
+```sh
+kiln recordshop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched record shop lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `indie-birch` | material and lighting style: indie-birch, shibuya-vinyl, punk-brick, hifi-walnut |
+| `-type preset` | `vinyl-bin` | recordshop prop preset: vinyl-bin, listening-station, dj-counter, speaker-stack, cassette-wall, turntable-stand, poster-rack, record-shop |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
