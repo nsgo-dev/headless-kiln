@@ -10395,6 +10395,27 @@ kiln texmud [flags]
 | `-wetness level` | `0.45` | water puddle flood level (0..1) |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
+## kiln texnormalblend
+
+Blend base and detail tangent-space normal maps (RNM, Whiteout, UDN, Linear).
+
+```sh
+kiln texnormalblend [flags] <base.png> <detail.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-strength strength` | `1` | base normal XY slope strength (0..4) |
+| `-detail-strength strength` | `1` | detail normal XY slope strength (0..4) |
+| `-detail-tile tiling` | `1` | detail UV tiling factor (>0) |
+| `-flip-base-y` |  | invert base normal green channel (OpenGL \<-> DirectX) |
+| `-flip-detail-y` |  | invert detail normal green channel (OpenGL \<-> DirectX) |
+| `-flip-out-y` |  | invert output normal green channel (OpenGL \<-> DirectX) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mask file` |  | optional grayscale mask PNG file (0=base only, 1=full detail) |
+| `-method method` | `rnm` | blend method (rnm, whiteout, udn or linear) |
+| `-o file` |  | output normal map PNG file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
