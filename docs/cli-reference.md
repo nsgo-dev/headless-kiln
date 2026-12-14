@@ -2857,6 +2857,33 @@ kiln socket [flags] <model.glb>
 | `-remove name` |  | remove the named socket empty node name; repeatable |
 | `-validate` |  | validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes |
 
+## kiln instancer
+
+Batch repeated scene prototypes or procedural scatter points into GPU instanced draw batches, binary instance buffers, and EXT\_mesh\_gpu\_instancing GLB.
+
+```sh
+kiln instancer [flags] [scene.yaml|model.glb]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-area W,D` | `20,20` | procedural XZ scatter area W,D in metres centered at the origin |
+| `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
+| `-bin` |  | pack instance transforms into little-endian float32 instances.bin referenced by instances.json |
+| `-cell-size length` | `16` | 2D (XZ) spatial cell edge length in metres (0 disables spatial subdivision) |
+| `-cluster clusters` |  | number of spatial clusters for procedural scatter instancing (0 for uniform) |
+| `-count N` | `100` | target instance count N for procedural scatter instancing |
+| `-gltf .glb` |  | output .glb file using the EXT\_mesh\_gpu\_instancing extension |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `trs` | instance transform layout: trs (10 float32s) or mat4 (16 float32s column-major) |
+| `-min-dist metres` |  | Poisson-disk minimum spacing in metres between procedural instances |
+| `-o .json` |  | output manifest .json file (excludes -out-dir) |
+| `-out-dir directory` |  | output directory for instances.json and optional instances.bin (default out/\<name>-instances) |
+| `-prototype file` |  | prototype mesh file (.glb, .gltf, .obj, .stl, \*.cad.yaml, \*.sculpt.yaml) for procedural scatter instancing |
+| `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.8,1.3) |
+| `-seed seed` | `1` | deterministic PRNG seed for procedural scatter instancing |
+| `-yaw-random` |  | apply random yaw rotation (0-360 deg) around +Y to procedural instances |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
