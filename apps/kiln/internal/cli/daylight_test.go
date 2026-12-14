@@ -1,0 +1,186 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/sceneformat"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+func TestDaylightListTextAndJSON(t *testing.T) {
+	code, stdout, stderr := runCapture(t, "daylight", "-list")
+	if code != ExitOK {
+		t.Fatalf("daylight -list exit %d: %s", code, stderr)
+	}
+	for _, biome := range []string{"temperate", "desert", "arctic", "tropical", "alien"} {
+		if !strings.Contains(stdout, biome) {
+			t.Errorf("daylight -list output missing %q:\n%s", biome, stdout)
+		}
+	}
+
+	code, stdout, stderr = runCapture(t, "daylight", "-list", "-json")
+	if code != ExitOK {
+		t.Fatalf("daylight -list -json exit %d: %s", code, stderr)
+	}
+	var doc daylightListResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("unmarshal daylight -list -json: %v\n%s", err, stdout)
+	}
+	if !doc.OK || doc.Command != "daylight" || len(doc.Biomes) != 5 {
+		t.Errorf("unexpected daylight list json: ok=%v cmd=%q count=%d", doc.OK, doc.Command, len(doc.Biomes))
+	}
+
+	code, _, _ = runCapture(t, "daylight", "-list", "extra")
+	if code != ExitUsage {
+		t.Errorf("daylight -list with positional arg exited %d, want %d", code, ExitUsage)
+	}
+}
+
+func TestDaylightCurveOutputAndDeterminism(t *testing.T) {
+	dir := t.TempDir()
+	out1 := filepath.Join(dir, "daynight1.json")
+	out2 := filepath.Join(dir, "daynight2.json")
+
+	code, stdout, stderr := runCapture(t, "daylight", "-lat", "35", "-day-of-year", "172", "-biome", "temperate", "-steps", "24", "-o", out1, "-json")
+	if code != ExitOK {
+		t.Fatalf("daylight curve exit %d: %s", code, stderr)
+	}
+	var res daylightResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatalf("unmarshal daylight json: %v\n%s", err, stdout)
+	}
+	if !res.OK || res.Command != "daylight" || res.Output != out1 {
+		t.Fatalf("unexpected daylight result: ok=%v cmd=%q out=%q", res.OK, res.Command, res.Output)
+	}
+	if len(res.DaylightData.Keyframes) != 24 {
+		t.Fatalf("expected 24 keyframes, got %d", len(res.DaylightData.Keyframes))
+	}
+
+	code, _, stderr = runCapture(t, "daylight", "-lat", "35", "-day-of-year", "172", "-biome", "temperate", "-steps", "24", "-o", out2)
+	if code != ExitOK {
+		t.Fatalf("daylight second run exit %d: %s", code, stderr)
+	}
+	raw1, err := os.ReadFile(out1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw2, err := os.ReadFile(out2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw1) != string(raw2) {
+		t.Fatalf("daynight.json output is not deterministic")
+	}
+
+	var parsed scene.DaylightCycle
+	if err := json.Unmarshal(raw1, &parsed); err != nil {
+		t.Fatalf("unmarshal daynight.json: %v", err)
+	}
+	if parsed.Keyframes[12].SunElevationDeg <= 0 || parsed.Keyframes[0].SunElevationDeg >= 0 {
+		t.Errorf("unexpected sun elevations: noon=%v midnight=%v", parsed.Keyframes[12].SunElevationDeg, parsed.Keyframes[0].SunElevationDeg)
+	}
+	if parsed.Keyframes[0].StarVisibility <= 0.8 || parsed.Keyframes[0].MoonIntensity <= 0 {
+		t.Errorf("unexpected midnight state: stars=%v moon=%v", parsed.Keyframes[0].StarVisibility, parsed.Keyframes[0].MoonIntensity)
+	}
+}
+
+func TestDaylightSceneStampAndMultiHourSnapshots(t *testing.T) {
+	dir := t.TempDir()
+	pelicanIn := filepath.Join("..", "..", "examples", "pelican", "pelican.scene.yaml")
+	goldenOut := filepath.Join(dir, "golden.scene.yaml")
+
+	code, stdout, stderr := runCapture(t, "daylight",
+		"-scene-in", pelicanIn,
+		"-hour", "17.5",
+		"-biome", "desert",
+		"-scene-out", goldenOut,
+		"-json",
+	)
+	if code != ExitOK {
+		t.Fatalf("daylight -scene-out exit %d: %s", code, stderr)
+	}
+	var res daylightResult
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+		t.Fatalf("unmarshal daylight scene json: %v\n%s", err, stdout)
+	}
+	if !res.OK || res.SceneReport == nil || res.SceneReport.Phase != scene.PhaseGoldenHour {
+		t.Fatalf("expected golden-hour scene report, got %+v", res.SceneReport)
+	}
+
+	raw, err := os.ReadFile(goldenOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.Parse(raw)
+	if err != nil {
+		t.Fatalf("parse golden.scene.yaml: %v", err)
+	}
+	if err := sceneformat.Validate(doc); err != nil {
+		t.Fatalf("validate golden.scene.yaml: %v", err)
+	}
+
+	// Multi-hour snapshots directory (6 steps -> 0h, 4h, 8h, 12h, 16h, 20h).
+	snapsDir := filepath.Join(dir, "snapshots")
+	code, stdout, stderr = runCapture(t, "daylight",
+		"-scene-in", pelicanIn,
+		"-steps", "6",
+		"-biome", "arctic",
+		"-scenes-dir", snapsDir,
+		"-json",
+	)
+	if code != ExitOK {
+		t.Fatalf("daylight -scenes-dir exit %d: %s", code, stderr)
+	}
+	var snapRes daylightResult
+	if err := json.Unmarshal([]byte(stdout), &snapRes); err != nil {
+		t.Fatalf("unmarshal snapshots json: %v\n%s", err, stdout)
+	}
+	if len(snapRes.Snapshots) != 6 {
+		t.Fatalf("expected 6 snapshots, got %d", len(snapRes.Snapshots))
+	}
+	for _, snap := range snapRes.Snapshots {
+		snapRaw, err := os.ReadFile(snap.Output)
+		if err != nil {
+			t.Fatalf("read snapshot %s: %v", snap.Output, err)
+		}
+		snapDoc, err := sceneformat.Parse(snapRaw)
+		if err != nil {
+			t.Fatalf("parse snapshot %s: %v", snap.Output, err)
+		}
+		if err := sceneformat.Validate(snapDoc); err != nil {
+			t.Fatalf("validate snapshot %s: %v", snap.Output, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(snapsDir, "tod_00h.scene.yaml")); err != nil {
+		t.Errorf("expected tod_00h.scene.yaml: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(snapsDir, "tod_12h.scene.yaml")); err != nil {
+		t.Errorf("expected tod_12h.scene.yaml: %v", err)
+	}
+}
+
+func TestDaylightUsageErrors(t *testing.T) {
+	cases := [][]string{
+		{"daylight", "-biome", "invalid"},
+		{"daylight", "-lat", "100"},
+		{"daylight", "-day-of-year", "0"},
+		{"daylight", "-steps", "0"},
+		{"daylight", "-hour", "-1"},
+		{"daylight", "-scene-out", "out.scene.yaml"},
+		{"daylight", "-scenes-dir", "snaps"},
+		{"daylight", "-scene-in", "in.scene.yaml"},
+		{"daylight", "-o", "-", "-json"},
+		{"daylight", "unexpected-arg"},
+	}
+	for _, args := range cases {
+		code, _, _ := runCapture(t, args...)
+		if code != ExitUsage {
+			t.Errorf("kiln %v exited %d, want %d", args, code, ExitUsage)
+		}
+	}
+}
