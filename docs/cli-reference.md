@@ -14873,6 +14873,26 @@ kiln meshphonebooth [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
 | `-style style` | `british` | phone booth style: british, retro, japanese, police, or cyberpunk |
 
+## kiln meshglobe
+
+Generate grounded antique desk/floor globes, armillary spheres, orreries, and holo-planet GLBs.
+
+```sh
+kiln meshglobe [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-globe-color color` |  | globe sphere base color in #RRGGBB hex (default depends on style) |
+| `-glow` |  | illuminate emissive planet/sun material (defaults true for holo and orrery) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color color` |  | metal ring/hardware base color in #RRGGBB hex (default depends on style) |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` |  | globe sphere radius in meters (0 uses style default: 0.16 desk/armillary, 0.28 floor/orrery/holo) |
+| `-stand-color color` |  | stand/pedestal base color in #RRGGBB hex (default depends on style) |
+| `-style style` | `desk` | globe prop style: desk, floor, armillary, orrery, or holo |
+| `-tilt tilt` | `23.5` | axial tilt in degrees (0..45) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
