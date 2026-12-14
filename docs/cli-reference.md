@@ -1497,6 +1497,32 @@ kiln skinmesh [flags] [spec.skin.yaml]
 | `-smooth N` |  | Taubin volume-preserving smoothing passes N (>= 0) |
 | `-subdivide N` |  | Loop subdivision levels N (0-3) |
 
+## kiln haircard
+
+Generate real-time game hair-card strips or concentric fur-shell layers.
+
+```sh
+kiln haircard [flags] [input.glb]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618 for cards; preserves source material for fur-shells) |
+| `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
+| `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
+| `-gravity-droop metres` |  | downward Y droop in metres at the outermost fur shell, scaling with h^2 (-mode fur-shells) |
+| `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layers N` | `8` | concentric shell layer count N (2-64, -mode fur-shells) |
+| `-length metres` |  | strand length in metres for -mode cards (0 uses style default), or outer fur offset in \`metres\` for -mode fur-shells (0 uses 0.04) |
+| `-mode mode` | `cards` | generation mode: cards or fur-shells |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `42` | deterministic RNG seed (-mode cards) |
+| `-segments N` | `8` | lengthwise subdivisions N per hair-card strand (2-64, -mode cards) |
+| `-strands N` | `32` | number of hair-card strands N (1-1024, -mode cards) |
+| `-style preset` | `bob` | hairstyle preset for -mode cards: bob, long, spiky, ponytail or mohawk |
+| `-width metres` |  | hair-card ribbon width in metres (0 scales with head size and style, -mode cards) |
+
 ## kiln terrain
 
 Generate procedural or heightmap terrain with hydraulic erosion and game splatmap export.
