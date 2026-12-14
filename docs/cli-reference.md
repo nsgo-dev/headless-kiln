@@ -14913,6 +14913,32 @@ kiln meshbeehive [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-style style` | `langstroth` | beehive style: langstroth, skep, wild, log, or hotel |
 
+## kiln texgravel
+
+Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, and beach shingle PBR maps.
+
+```sh
+kiln texgravel [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color1 #RRGGBB` |  | primary stone #RRGGBB hex color (defaults to style palette) |
+| `-color2 #RRGGBB` |  | secondary stone #RRGGBB hex color (defaults to style palette) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
+| `-o file` |  | output primary gravel PNG file (required) |
+| `-out-height file` |  | optional extra grayscale heightmap PNG file |
+| `-out-mask file` |  | optional extra grayscale stone-vs-soil mask PNG file |
+| `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
+| `-scale density` | `12` | primary stone grid density across tile (2..64) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-soil-color #RRGGBB` |  | substrate soil or sand #RRGGBB hex color (defaults to style palette) |
+| `-style style` | `crushed` | gravel surface style (crushed, river, ballast, scree, shingle) |
+| `-wet wetness` |  | surface wetness darkening albedo and lowering roughness (0..1) |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
