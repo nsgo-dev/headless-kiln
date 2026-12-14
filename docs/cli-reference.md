@@ -5983,6 +5983,26 @@ kiln shipyard [flags]
 | `-type preset` | `keel-cradle` | drydock shipyard preset: keel-cradle, ship-rib-frame, drydock-gate, gantry-winch, rope-walk, pitch-cauldron, sail-loft-table, shipyard-bay |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln colosseum
+
+Generate procedural Classical Roman Forum, Aqueduct and Colosseum prop assets (arcade bays, Corinthian columns, triumphal arches, chariots, mosaic plinths, marble rostra, aqueduct bays and Roman forum vignettes).
+
+```sh
+kiln colosseum [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with Mediterranean sky and Roman brazier lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `imperial-marble` | atmospheric material style: imperial-marble, travertine-sun, bronze-senate, ruined-pompeii |
+| `-type preset` | `roman-arch` | Roman architecture/prop preset: roman-arch, corinthian-column, triumphal-arch, chariot-prop, mosaic-plinth, marble-rostra, aqueduct-bay, roman-forum |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
