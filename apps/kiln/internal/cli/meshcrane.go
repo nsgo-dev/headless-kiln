@@ -1,0 +1,106 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshcraneCommand = &command{
+	name:    "meshcrane",
+	summary: "Generate procedural structural cranes (tower, harbor, gantry, jib, derrick) with multi-material PBR and slewable hoist",
+	define:  mcrnDefine,
+}
+
+type mcrnResult struct {
+	result
+	author.MeshCraneReport
+}
+
+func mcrnDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshCraneOptions()
+	var (
+		outPath     string
+		style       string
+		height      float64
+		reach       float64
+		yaw         float64
+		hookDrop    float64
+		frameColor  string
+		accentColor string
+		seed        int64
+		asJSON      bool
+	)
+
+	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&style, "style", defaults.Style, "crane `style`: tower, harbor, gantry, jib, or derrick")
+	fs.Float64Var(&height, "height", defaults.Height, "mast `height` in metres (0 = style default: 12.0 tower, 5.5 harbor/gantry/derrick, 3.5 jib)")
+	fs.Float64Var(&reach, "reach", defaults.Reach, "boom/jib horizontal `reach` in metres (0 = style default: 10.0 tower, 4.0 harbor, 6.0 gantry, 3.5 jib, 6.5 derrick)")
+	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "upper jib/spreader slew rotation `degrees` around +Y")
+	fs.Float64Var(&hookDrop, "hook-drop", defaults.HookDrop, "hanging hoist cable `drop` in metres (>= 0)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "primary frame material sRGB `#RRGGBB` base color (empty = style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "accent/counterweight material sRGB `#RRGGBB` base color (empty = style default)")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed`")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("meshcrane takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshcrane needs -o <output.glb>")
+		}
+
+		heightSet, reachSet := false, false
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "height":
+				heightSet = true
+			case "reach":
+				reachSet = true
+			}
+		})
+		if heightSet && height <= 0 {
+			return usagef("meshcrane: -height must be > 0, got %v", height)
+		}
+		if reachSet && reach <= 0 {
+			return usagef("meshcrane: -reach must be > 0, got %v", reach)
+		}
+
+		opts := author.MeshCraneOptions{
+			Style:       style,
+			Height:      height,
+			Reach:       reach,
+			Yaw:         yaw,
+			HookDrop:    hookDrop,
+			FrameColor:  frameColor,
+			AccentColor: accentColor,
+			Seed:        seed,
+		}
+
+		rep, err := author.WriteMeshCraneGLB(outPath, opts)
+		if err != nil {
+			if strings.HasPrefix(err.Error(), "meshcrane: ") &&
+				!strings.Contains(err.Error(), "export glb") &&
+				!strings.Contains(err.Error(), "mkdir") &&
+				!strings.Contains(err.Error(), "write ") {
+				return usagef("%v", err)
+			}
+			return err
+		}
+
+		doc := mcrnResult{
+			result:          result{Version: jsonVersion, Command: "meshcrane"},
+			MeshCraneReport: rep,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%s, h=%.2gm, reach=%.2gm, yaw=%.1fdeg, drop=%.2gm, %d verts, %d tris, %d mats)\n",
+				rep.Output, rep.Style, rep.Height, rep.Reach, rep.Yaw, rep.HookDrop,
+				rep.Vertices, rep.Triangles, rep.Materials)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
