@@ -1400,6 +1400,26 @@ kiln shape [flags] list|mix|split|mirror|prune|rename|normalize|corrective <mode
 | `-threshold metres` |  | prune: remove morph targets whose max vertex delta is \<= metres |
 | `-weights name=weight` |  | mix: comma-separated name=weight pairs to blend (e.g. smile=0.6,browUp=0.4) |
 
+## kiln morph
+
+Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), and inspect or audit morph target deltas.
+
+```sh
+kiln morph [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-audit` |  | audit morph targets for finite deltas, affected vertices and bounding-box delta sanity |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list morph targets with affected vertex counts, max/mean displacement and delta bounds |
+| `-normals` | `true` | compute rotated NORMAL deltas alongside POSITION deltas |
+| `-o file` |  | output GLB file when generating targets (default out/\<name>-morph.glb) |
+| `-pack pack` |  | preset morph target pack: facial (blink\_l,blink\_r,jaw\_open,smile,frown,brow\_up,brow\_down,mouth\_o) or damage (dent,bend,crushed,bulge,twist) |
+| `-seed seed` | `1` | deterministic random seed for procedural damage targets |
+| `-strength multiplier` | `1` | displacement strength multiplier (> 0) |
+| `-targets names` |  | comma-separated morph target names to generate (facial and/or damage targets) |
+
 ## kiln cad
 
 Build a watertight parametric polyhedral hard-surface assembly from a \*.cad.yaml file and export to .glb, .obj, .stl, .3mf or .step.
