@@ -23,8 +23,8 @@ import (
 
 var clipCommand = &command{
 	name:    "clip",
-	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|springs|graph|face <model.glb>",
-	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	args:    "walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|tween|constrain|rootmotion|speedcurve|database|search|springs|graph|face <model.glb>",
+	summary: "Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake bone constraints (copy location/rotation/scale, limit rotation, damped track, track to, floor, two-bone IK), extract root motion or convert clips in-place, remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	define:  defineClip,
 }
 
@@ -68,21 +68,23 @@ var clipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", 
 
 type clipResult struct {
 	result
-	Op          string                 `json:"op"`
-	Input       string                 `json:"input"`
-	Output      string                 `json:"output,omitempty"`
-	Clip        string                 `json:"clip,omitempty"`
-	Replaced    []string               `json:"replaced,omitempty"`
-	Expressions int                    `json:"expressions,omitempty"`
-	Gait        *anim.GaitReport       `json:"gait,omitempty"`
-	Edit        *anim.EditReport       `json:"edit,omitempty"`
-	NLA         *anim.NLAReport        `json:"nla,omitempty"`
-	FCurve      *anim.FCurveReport     `json:"fcurve,omitempty"`
-	Tween       *anim.TweenReport      `json:"tween,omitempty"`
-	Constrain   *anim.ConstrainReport  `json:"constrain,omitempty"`
-	RootMotion  *anim.RootMotionReport `json:"rootMotion,omitempty"`
-	SpeedCurve  *anim.SpeedCurveReport `json:"speedCurve,omitempty"`
-	Graph       *anim.GraphReport      `json:"graph,omitempty"`
+	Op           string                     `json:"op"`
+	Input        string                     `json:"input"`
+	Output       string                     `json:"output,omitempty"`
+	Clip         string                     `json:"clip,omitempty"`
+	Replaced     []string                   `json:"replaced,omitempty"`
+	Expressions  int                        `json:"expressions,omitempty"`
+	Gait         *anim.GaitReport           `json:"gait,omitempty"`
+	Edit         *anim.EditReport           `json:"edit,omitempty"`
+	NLA          *anim.NLAReport            `json:"nla,omitempty"`
+	FCurve       *anim.FCurveReport         `json:"fcurve,omitempty"`
+	Tween        *anim.TweenReport          `json:"tween,omitempty"`
+	Constrain    *anim.ConstrainReport      `json:"constrain,omitempty"`
+	RootMotion   *anim.RootMotionReport     `json:"rootMotion,omitempty"`
+	SpeedCurve   *anim.SpeedCurveReport     `json:"speedCurve,omitempty"`
+	MotionDB     *anim.MotionDatabaseReport `json:"motionDatabase,omitempty"`
+	MotionSearch *anim.MotionSearchReport   `json:"motionSearch,omitempty"`
+	Graph        *anim.GraphReport          `json:"graph,omitempty"`
 	// Springs is what the spring bake simulated, absent when the rig has no chains or -springs is off.
 	Springs *anim.SpringReport `json:"springs,omitempty"`
 }
@@ -104,6 +106,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		tf                                tweenFlags
 		cf                                constrainFlags
 		rmf                               rootMotionFlags
+		mmf                               motionMatchFlags
 		asJSON                            bool
 	)
 	fs.StringVar(&expressions, "expressions", "", "bake morph.<name> tracks from an animation YAML `file` over the output, or alone with clip face")
@@ -131,6 +134,7 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 	tf.register(fs)
 	cf.register(fs)
 	rmf.register(fs)
+	mmf.register(fs)
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
 	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
@@ -206,6 +210,9 @@ func defineClip(a *app, fs *flag.FlagSet) func(args []string) error {
 		})
 		if len(wrong) > 0 {
 			return usagef("clip %s does not take %s", op, strings.Join(wrong, ", "))
+		}
+		if op == anim.ClipDatabase || op == anim.ClipSearch {
+			return mmf.run(a, op, in, out, mapFile, fps, asJSON)
 		}
 		if !strings.EqualFold(filepath.Ext(in), ".glb") {
 			return usagef("%q must be a .glb, which clip adds the clip to", in)
