@@ -12058,6 +12058,23 @@ kiln texsrgb [flags]
 | `-mode mode` | `to-linear` | conversion mode (to-linear, to-srgb, gamma, aces or reinhard) |
 | `-out file` |  | output 8-bit RGBA PNG file (required) |
 
+## kiln meshlodcheck
+
+Validate a multi-LOD GLB chain for monotonic triangle reduction, bounding-box drift, material parity, and surface-to-surface geometric deviation.
+
+```sh
+kiln meshlodcheck [flags] <lod0.glb> <lod1.glb> [lod2.glb ...]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-bounds-drift ratio` |  | fail if any LOD's normalized AABB corner drift exceeds this ratio (0 disables) |
+| `-max-error-pct percent` |  | fail if any LOD's max symmetric surface error exceeds this percent of LOD0 bbox diagonal (0 disables) |
+| `-require-monotonic` | `true` | fail if any LOD has >= triangles than the previous LOD |
+| `-require-same-materials` |  | fail if any LOD's material count differs from LOD0 |
+| `-samples count` | `512` | deterministic surface sample count per LOD (16-8192) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

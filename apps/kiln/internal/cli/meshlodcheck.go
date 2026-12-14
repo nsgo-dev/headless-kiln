@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+)
+
+var meshlodcheckCommand = &command{
+	name:    "meshlodcheck",
+	args:    "<lod0.glb> <lod1.glb> [lod2.glb ...]",
+	summary: "Validate a multi-LOD GLB chain for monotonic triangle reduction, bounding-box drift, material parity, and surface-to-surface geometric deviation",
+	define:  mlckDefine,
+}
+
+type mlckResult struct {
+	result
+	author.MeshLODCheckReport
+}
+
+func mlckDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := author.DefaultMeshLODCheckOptions()
+	var (
+		requireMonotonic     bool
+		maxErrorPct          float64
+		maxBoundsDrift       float64
+		requireSameMaterials bool
+		samples              int
+		asJSON               bool
+	)
+
+	fs.BoolVar(&requireMonotonic, "require-monotonic", defaults.RequireMonotonic, "fail if any LOD has >= triangles than the previous LOD")
+	fs.Float64Var(&maxErrorPct, "max-error-pct", defaults.MaxErrorPct, "fail if any LOD's max symmetric surface error exceeds this `percent` of LOD0 bbox diagonal (0 disables)")
+	fs.Float64Var(&maxBoundsDrift, "max-bounds-drift", defaults.MaxBoundsDrift, "fail if any LOD's normalized AABB corner drift exceeds this `ratio` (0 disables)")
+	fs.BoolVar(&requireSameMaterials, "require-same-materials", defaults.RequireSameMaterials, "fail if any LOD's material count differs from LOD0")
+	fs.IntVar(&samples, "samples", defaults.Samples, "deterministic surface sample `count` per LOD (16-8192)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) < 2 {
+			return usagef("meshlodcheck requires at least 2 LOD GLB files, got %d", len(args))
+		}
+		if samples < 16 || samples > 8192 {
+			return usagef("-samples must be between 16 and 8192, got %d", samples)
+		}
+		if math.IsNaN(maxErrorPct) || math.IsInf(maxErrorPct, 0) || maxErrorPct < 0 {
+			return usagef("-max-error-pct must be finite and >= 0, got %v", maxErrorPct)
+		}
+		if math.IsNaN(maxBoundsDrift) || math.IsInf(maxBoundsDrift, 0) || maxBoundsDrift < 0 {
+			return usagef("-max-bounds-drift must be finite and >= 0, got %v", maxBoundsDrift)
+		}
+
+		opts := author.MeshLODCheckOptions{
+			RequireMonotonic:     requireMonotonic,
+			MaxErrorPct:          maxErrorPct,
+			MaxBoundsDrift:       maxBoundsDrift,
+			RequireSameMaterials: requireSameMaterials,
+			Samples:              samples,
+		}
+
+		rep, err := author.CheckMeshLODs(args, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := mlckResult{
+			result:             result{Version: jsonVersion, Command: "meshlodcheck"},
+			MeshLODCheckReport: rep,
+		}
+		if !rep.Pass {
+			doc.Error = "meshlodcheck failed: " + strings.Join(rep.Violations, "; ")
+		}
+
+		if !asJSON {
+			mlckPrintReport(a, rep)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func mlckPrintReport(a *app, rep author.MeshLODCheckReport) {
+	status := "PASS"
+	if !rep.Pass {
+		status = "FAIL"
+	}
+	fmt.Fprintf(a.stdout, "meshlodcheck: %s — %d levels (LOD0 diag=%.4g)\n",
+		status, rep.LevelCount, rep.LOD0Diagonal)
+
+	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "  LEVEL\tTRIS\tRATIO\tSTEP_RED\tVERTS\tMATS\tBYTES\tDRIFT\tMAX_ERR\tRMS_ERR\tPATH")
+	for _, lv := range rep.Levels {
+		fmt.Fprintf(tw, "  LOD%d\t%d\t%.3f\t%+.1f%%\t%d\t%d\t%d\t%.4f\t%.3f%%\t%.3f%%\t%s\n",
+			lv.Level, lv.Triangles, lv.TriangleRatio, lv.StepReductionPct,
+			lv.Vertices, lv.Materials, lv.FileBytes,
+			lv.BoundsDrift, lv.MaxErrorPct, lv.RMSErrorPct, lv.Path)
+	}
+	_ = tw.Flush()
+
+	if len(rep.Violations) > 0 {
+		fmt.Fprintln(a.stdout, "  Violations:")
+		for _, v := range rep.Violations {
+			fmt.Fprintf(a.stdout, "    - %s\n", v)
+		}
+	}
+}
