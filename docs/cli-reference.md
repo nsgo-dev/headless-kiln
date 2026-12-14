@@ -11675,6 +11675,30 @@ kiln meshstrip [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 
+## kiln tex9slice
+
+Resize a 9-slice UI panel or button texture while keeping corners pixel-crisp and stretching or tiling edges and center.
+
+```sh
+kiln tex9slice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-border pixels` |  | uniform border inset in pixels applied to any unspecified -left/-right/-top/-bottom |
+| `-bottom pixels` |  | bottom slice inset in pixels (>=0) |
+| `-corner-scale factor` | `1` | integer pixel-art magnification factor for corners and border thickness (1-8) |
+| `-fill-mode mode` | `stretch` | edge and center fill mode: stretch or tile |
+| `-filter filter` | `bilinear` | stretch resampling filter: bilinear or nearest |
+| `-height height` |  | target output panel height in pixels (>0, required) |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-left pixels` |  | left slice inset in pixels (>=0) |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-right pixels` |  | right slice inset in pixels (>=0) |
+| `-top pixels` |  | top slice inset in pixels (>=0) |
+| `-width width` |  | target output panel width in pixels (>0, required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
