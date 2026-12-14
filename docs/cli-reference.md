@@ -5683,6 +5683,22 @@ kiln uvfix [flags] <input.glb>
 | `-scale s` | `1,1` | UV scale as s or \`su,sv\` around pivot (default pivot 0,0) |
 | `-swap-channels` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive |
 
+## kiln cap
+
+Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
+
+```sh
+kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
+| `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
+| `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

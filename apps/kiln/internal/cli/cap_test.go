@@ -1,0 +1,147 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
+)
+
+func makeCLIOpenCube() render3d.Mesh {
+	type face struct {
+		n     math3d.Vec3
+		verts [4]math3d.Vec3
+	}
+	v3 := func(x, y, z float32) math3d.Vec3 { return math3d.Vec3{X: x, Y: y, Z: z} }
+	faces := []face{
+		{n: math3d.Vec3{Y: -1}, verts: [4]math3d.Vec3{v3(0, 0, 0), v3(1, 0, 0), v3(1, 0, 1), v3(0, 0, 1)}},
+		{n: math3d.Vec3{Z: 1}, verts: [4]math3d.Vec3{v3(0, 0, 1), v3(1, 0, 1), v3(1, 1, 1), v3(0, 1, 1)}},
+		{n: math3d.Vec3{Z: -1}, verts: [4]math3d.Vec3{v3(1, 0, 0), v3(0, 0, 0), v3(0, 1, 0), v3(1, 1, 0)}},
+		{n: math3d.Vec3{X: 1}, verts: [4]math3d.Vec3{v3(1, 0, 1), v3(1, 0, 0), v3(1, 1, 0), v3(1, 1, 1)}},
+		{n: math3d.Vec3{X: -1}, verts: [4]math3d.Vec3{v3(0, 0, 0), v3(0, 0, 1), v3(0, 1, 1), v3(0, 1, 0)}},
+	}
+	var m render3d.Mesh
+	uvQuad := [4]math3d.Vec2{{X: 0, Y: 0}, {X: 1, Y: 0}, {X: 1, Y: 1}, {X: 0, Y: 1}}
+	for _, f := range faces {
+		base := uint32(len(m.Positions))
+		for i := range 4 {
+			m.Positions = append(m.Positions, f.verts[i])
+			m.Normals = append(m.Normals, f.n)
+			m.UVs = append(m.UVs, uvQuad[i])
+		}
+		m.Indices = append(m.Indices, base, base+1, base+2, base, base+2, base+3)
+	}
+	return m
+}
+
+func TestCapCLI(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "open_cube.glb")
+	outEar := filepath.Join(dir, "capped_ear.glb")
+	outEar2 := filepath.Join(dir, "capped_ear_2.glb")
+	outFan := filepath.Join(dir, "capped_fan.glb")
+	outSkip := filepath.Join(dir, "capped_skip.glb")
+
+	writeTransformedTestGLB(t, inPath, "open_cube", makeCLIOpenCube(), math3d.TransformIdentity())
+
+	// 1. Default earclip mode with -json.
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"cap", inPath, "-o", outEar, "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln cap (earclip) exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc capResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "cap" {
+		t.Fatalf("unexpected header: %+v", doc)
+	}
+	if doc.Mode != "earclip" || doc.HolesFound != 1 || doc.HolesFilled != 1 || doc.HolesSkipped != 0 {
+		t.Fatalf("unexpected earclip report: %+v", doc.HoleFillReport)
+	}
+	if doc.TrianglesAdded != 2 || doc.VerticesAdded != 4 || doc.BoundaryEdgesBefore != 4 || doc.BoundaryEdgesAfter != 0 {
+		t.Fatalf("unexpected earclip counts: %+v", doc.HoleFillReport)
+	}
+
+	// Reload output GLB to verify round-trip fidelity.
+	reloaded, ds, err := loadMeshInput(outEar)
+	if err != nil || len(ds) > 0 || reloaded == nil || reloaded.Built == nil {
+		t.Fatalf("reload capped GLB failed: err=%v ds=%v", err, ds)
+	}
+
+	// 2. Text mode + byte determinism.
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"cap", inPath, "-o", outEar2}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("second run exit=%d stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "holes 1/1 filled") {
+		t.Fatalf("expected text summary with 'holes 1/1 filled', got:\n%s", stdout.String())
+	}
+	b1, err := os.ReadFile(outEar)
+	if err != nil {
+		t.Fatalf("read outEar: %v", err)
+	}
+	b2, err := os.ReadFile(outEar2)
+	if err != nil {
+		t.Fatalf("read outEar2: %v", err)
+	}
+	if !bytes.Equal(b1, b2) {
+		t.Fatalf("cap GLB output is not byte-deterministic (%d vs %d bytes)", len(b1), len(b2))
+	}
+
+	// 3. Fan mode with -recalc-tangents.
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"cap", inPath, "-mode", "fan", "-recalc-tangents", "-o", outFan, "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln cap (fan) exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var fanDoc capResult
+	if err := json.Unmarshal(stdout.Bytes(), &fanDoc); err != nil {
+		t.Fatalf("unmarshal fan json: %v\n%s", err, stdout.String())
+	}
+	if !fanDoc.OK || fanDoc.Mode != "fan" || fanDoc.HolesFilled != 1 || fanDoc.TrianglesAdded != 4 || fanDoc.VerticesAdded != 5 || fanDoc.BoundaryEdgesAfter != 0 {
+		t.Fatalf("unexpected fan report: %+v", fanDoc.HoleFillReport)
+	}
+
+	// 4. -max-edges 3 skips the 4-edge hole.
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"cap", inPath, "-max-edges", "3", "-o", outSkip, "-json"}, nil, &stdout, &stderr)
+	if code != ExitOK {
+		t.Fatalf("kiln cap (-max-edges 3) exit=%d stderr=%s", code, stderr.String())
+	}
+	var skipDoc capResult
+	if err := json.Unmarshal(stdout.Bytes(), &skipDoc); err != nil {
+		t.Fatalf("unmarshal skip json: %v", err)
+	}
+	if skipDoc.HolesFound != 1 || skipDoc.HolesFilled != 0 || skipDoc.HolesSkipped != 1 || skipDoc.BoundaryEdgesAfter != 4 {
+		t.Fatalf("unexpected skip report: %+v", skipDoc.HoleFillReport)
+	}
+
+	// 5. Invalid mode & negative max-edges return ExitUsage.
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"cap", inPath, "-mode", "grid", "-o", outEar, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("invalid mode exit=%d, want ExitUsage", code)
+	}
+	var errDoc result
+	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil || errDoc.OK || errDoc.Command != "cap" {
+		t.Fatalf("expected JSON error envelope for invalid mode, got %q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"cap", inPath, "-max-edges", "-1", "-o", outEar}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("negative max-edges exit=%d, want ExitUsage", code)
+	}
+}
