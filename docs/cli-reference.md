@@ -9592,6 +9592,23 @@ kiln texsand [flags]
 | `-warp distortion` | `0.6` | wind-drift domain-warp distortion (0..4) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln meshsubdiv
+
+Subdivide GLB meshes with Loop smooth or Simple 1-to-4 refinement (Blender Subdivision Surface modifier).
+
+```sh
+kiln meshsubdiv [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels levels` | `1` | subdivision levels in \[1..4\] (each level multiplies triangle count by 4) |
+| `-mode mode` | `loop` | subdivision mode: loop or simple |
+| `-o file` |  | output GLB file (required) |
+| `-pin-boundaries` |  | lock open boundary vertex positions in loop mode so borders stay flush |
+| `-recompute-normals` | `true` | recompute smooth welded vertex normals after subdivision |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
