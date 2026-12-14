@@ -5657,6 +5657,32 @@ kiln blendshape [flags] <base.glb> [shape1.glb...]
 | `-scale scale` | `1` | delta amplitude scale multiplier applied when packing morph targets |
 | `-strip-targets` | `true` | remove morph targets from the output mesh after baking with -bake |
 
+## kiln uvfix
+
+Transform, flip-V, tile, rotate, swap, or unit-square normalize UV coordinates on a mesh.
+
+```sh
+kiln uvfix [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-clamp` |  | clamp all target UVs into \[0, 1\] |
+| `-copy-to-uv2` |  | copy transformed TEXCOORD\_0 into TEXCOORD\_1 |
+| `-flip-u` |  | mirror U coordinates (u' = 1 - u) |
+| `-flip-v` |  | mirror V coordinates (v' = 1 - v) for OpenGL/DirectX/glTF/OBJ conversion |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin inset` |  | uniform border inset in \[0, 0.5) used with -normalize |
+| `-normalize` |  | uniformly remap UV bounds into \[margin, 1-margin\] preserving aspect ratio |
+| `-o file` |  | output GLB file (required, must end with .glb) |
+| `-offset du,dv` | `0,0` | UV translation as du,dv |
+| `-pivot u,v` |  | explicit u,v pivot for -scale and -rotate (default 0,0 for scale and 0.5,0.5 for rotate) |
+| `-recalc-tangents` | `true` | recompute glTF tangents whenever TEXCOORD\_0 is modified |
+| `-rotate degrees` |  | UV rotation in degrees counter-clockwise around pivot (default pivot 0.5,0.5) |
+| `-scale s` | `1,1` | UV scale as s or \`su,sv\` around pivot (default pivot 0,0) |
+| `-swap-channels` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
