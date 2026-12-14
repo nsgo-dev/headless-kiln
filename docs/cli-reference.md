@@ -6047,6 +6047,24 @@ kiln texpattern [flags]
 | `-variation amount` |  | per-tile tonal variation amount (0..0.5) |
 | `-width width` | `256` | output texture width in pixels (16..2048) |
 
+## kiln texweather
+
+Composite procedural weathering (rust, moss, grime, dust or scratches) onto a game texture.
+
+```sh
+kiln texweather [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount amount` | `0.5` | weathering amount (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `rust` | weathering mode (rust, moss, grime, dust or scratches) |
+| `-o file` |  | output weathered PNG or JPEG file |
+| `-scale scale` | `1` | procedural pattern frequency scale (>0) |
+| `-seed seed` | `1` | deterministic noise seed |
+| `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
