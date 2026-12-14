@@ -147,7 +147,7 @@ func TestTransmissionDeflection(t *testing.T) {
 	f.background.SetRGBA(64, 64, color.RGBA{B: 255, A: 255})
 	f.background.SetRGBA(58, 64, color.RGBA{R: 255, A: 255})
 	f.depth[idx-6] = z - .01
-	if c := f.sample(58, 64, z, 64, 64, 0); c.Z != 1 || c.X != 0 {
+	if c := f.sample(58, 64, z, 64, 64, 0, -1); c.Z != 1 || c.X != 0 {
 		t.Fatalf("foreground leaked through glass: %v", c)
 	}
 }
@@ -177,5 +177,106 @@ func TestTransmissionCutoutAndAlpha(t *testing.T) {
 	out, err = draw()
 	if err != nil || out.RGBAAt(48, 48).A != 255 {
 		t.Fatalf("mask did not keep full coverage: %v", err)
+	}
+}
+
+func TestTransmissionLayerStack(t *testing.T) {
+	white := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+	pane := func(z float32) scenemodel.Part {
+		p := glassPanel(z, z, white)
+		p.Material.AlphaMode = render3d.AlphaOpaque
+		p.Material.Transmission = 1
+		p.Material.IOR = 1
+		return p
+	}
+	bg := glassPanel(-1, -1, math3d.Vec4{X: 1, W: 1})
+	bg.Material.AlphaMode = render3d.AlphaOpaque
+	rear := glassPanel(-.6, -.6, math3d.Vec4{Z: 1, W: .55})
+	middle := pane(-.3)
+	middle.Material.BaseColor.X = .42
+	front := pane(.4)
+	veil := glassPanel(.6, .6, math3d.Vec4{Y: 1, W: .2})
+	b := makeBuiltSceneFromMesh(bg.Mesh, bg.Material)
+	cam := scene3d.NewOrthographicCamera(math3d.Vec3{Z: 3.5}, 2.6, 1, .1, 20)
+	cam.LookAt(math3d.Vec3{}, math3d.Vec3{Y: 1})
+	off := false
+	opts := FastPreviewOptions{W: 128, H: 128, Shading: ShadingLit, Workers: 1, Cavity: &off}
+	draw := func(parts ...scenemodel.Part) *image.RGBA {
+		t.Helper()
+		b.Drawables[0].Parts = parts
+		out, _, err := FastPreview(b, cam, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	equal := func(label string, a, b *image.RGBA) {
+		t.Helper()
+		if PixelHash(a) != PixelHash(b) {
+			t.Errorf("%s: center %v want %v", label, a.RGBAAt(64, 64), b.RGBAAt(64, 64))
+		}
+	}
+	equal("rear alpha", draw(bg, rear, front), draw(bg, rear))
+	ref := draw(bg, rear, middle, veil)
+	equal("tinted pane", draw(bg, rear, middle, front, veil), ref)
+	if ref.RGBAAt(64, 64).B == 0 || ref.RGBAAt(64, 64).R >= draw(bg, rear, veil).RGBAAt(64, 64).R {
+		t.Error("lost tint or background")
+	}
+	opts.Workers = 5
+	equal("reverse order", draw(veil, front, middle, rear, bg), ref)
+	front.Material.IOR = 1.5
+	front.Mesh.Positions[1].Z += .16
+	front.Mesh.Positions[2].Z += .16
+	rear.Material.BaseColor.W = 1
+	stripes := image.NewNRGBA(image.Rect(0, 0, 16, 1))
+	for i := range 16 {
+		stripes.SetNRGBA(i, 0, color.NRGBA{B: uint8(255 * (i % 2)), A: 255})
+	}
+	rear.Material.BaseColor = white
+	rear.Material.BaseColor.X, rear.Material.BaseColor.Y = 0, 0
+	rear.Material.BaseColorTexture = &scenemodel.Texture{Image: stripes}
+	rear.Mesh.UVs[1].X, rear.Mesh.UVs[2].X = 1, 1
+	opaque := rear
+	opaque.Material.AlphaMode = render3d.AlphaOpaque
+	full := draw(bg, rear, front)
+	equal("displaced alpha", full, draw(bg, opaque, front))
+	opts.Workers = 1
+	equal("cross tile", draw(front, rear, bg), full)
+	opts.Region = image.Rect(32, 43, 85, 91)
+	cropped := draw(front, bg, rear)
+	for y := range cropped.Rect.Dy() {
+		for x := range cropped.Rect.Dx() {
+			if cropped.RGBAAt(x, y) != full.RGBAAt(x+32, y+43) {
+				t.Fatalf("crop mismatch at %d,%d", x, y)
+			}
+		}
+	}
+	opts.Region = image.Rectangle{}
+	back := pane(-.3)
+	back.Material.BaseColor.X = .6
+	top := pane(.4)
+	top.Material = back.Material
+	joined := pane(.4)
+	joined.Material = back.Material
+	joined.Mesh.Positions = append(joined.Mesh.Positions, back.Mesh.Positions...)
+	joined.Mesh.UVs = append(joined.Mesh.UVs, back.Mesh.UVs...)
+	for _, idx := range back.Mesh.Indices {
+		joined.Mesh.Indices = append(joined.Mesh.Indices, idx+4)
+	}
+	equal("two interfaces in one part", draw(joined, bg), draw(top, back, bg))
+	joined.Material.IOR = 1.5
+	joined.Material.Roughness = .5
+	top.Material, back.Material = joined.Material, joined.Material
+	for _, idx := range []int{1, 2} {
+		joined.Mesh.Positions[idx].Z += .22
+		top.Mesh.Positions[idx].Z += .22
+	}
+	a, both := draw(joined, bg), draw(top, back, bg)
+	for y := 24; y < 104; y++ {
+		for x := 24; x < 104; x++ {
+			if a.RGBAAt(x, y) != both.RGBAAt(x, y) {
+				t.Fatalf("tilted joined pane differs at %d,%d: %v vs %v", x, y, a.RGBAAt(x, y), both.RGBAAt(x, y))
+			}
+		}
 	}
 }

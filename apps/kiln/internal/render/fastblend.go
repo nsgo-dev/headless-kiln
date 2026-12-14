@@ -100,3 +100,11 @@ func (dst fpComposite) rgba() color.RGBA {
 	}
 	return color.RGBA{R: channel(dst.rgb[0]), G: channel(dst.rgb[1]), B: channel(dst.rgb[2]), A: clampByte(dst.alpha * 255)}
 }
+
+func (dst *fpComposite) blendVisible(src color.RGBA, alpha float32, mode scenemodel.MaterialBlend) bool {
+	if !(alpha > 0) && mode != scenemodel.MaterialBlendMultiply && mode != scenemodel.MaterialBlendScreen {
+		return false
+	}
+	dst.over(src, float64(max(0, min(1, alpha))), mode)
+	return true
+}
