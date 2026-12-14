@@ -9076,6 +9076,25 @@ kiln animextract [flags] <input.glb>
 | `-strip-meshes` |  | strip meshes, materials, textures, and images while preserving nodes, skins, and animations |
 | `-zero-start` |  | shift extracted clip timestamps so the earliest keyframe starts at t=0.0 |
 
+## kiln texcurves
+
+Apply RGB tone curves and split-channel color grading to a texture.
+
+```sh
+kiln texcurves [flags] <input.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-b points` |  | blue channel control points as "x0:y0,x1:y1,..." applied on top of the master curve |
+| `-g points` |  | green channel control points as "x0:y0,x1:y1,..." applied on top of the master curve |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor with the original image (0..1) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-points points` |  | master RGB curve control points as "x0:y0,x1:y1,..." with strictly increasing x in \[0,1\] and y in \[0,1\] |
+| `-preset preset` |  | tone-curve preset: custom, s-curve, filmic, faded-film, cross-process, noir, or solarize (default s-curve, or custom when points are given) |
+| `-r points` |  | red channel control points as "x0:y0,x1:y1,..." applied on top of the master curve |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
