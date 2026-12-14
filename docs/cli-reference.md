@@ -7744,6 +7744,27 @@ kiln texvignette [flags] <input-image>
 | `-softness width` | `0.35` | transition width in (0..1\] from inner radius to full falloff |
 | `-strength strength` | `1` | maximum falloff strength in \[0..1\] |
 
+## kiln texwrap
+
+Tile a texture seamlessly via toroidal offset, raised-cosine cross-seam blend, or 2x2 mirroring.
+
+```sh
+kiln texwrap [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-expand` |  | double output dimensions (2x2) in mirror mode instead of preserving input size |
+| `-feather width` | `0.25` | raised-cosine cross-seam feather width fraction in (0..0.5\] for blend mode |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `blend` | wrap mode: blend (cross-seam feather heal), offset (toroidal roll), or mirror (2x2 mirrored tile) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-px-x pixels` |  | horizontal toroidal offset in pixels for offset mode (overrides -shift-x when set) |
+| `-px-y pixels` |  | vertical toroidal offset in pixels for offset mode (overrides -shift-y when set) |
+| `-shift-x fraction` | `0.5` | horizontal toroidal offset fraction in \[0..1) for offset mode |
+| `-shift-y fraction` | `0.5` | vertical toroidal offset fraction in \[0..1) for offset mode |
+| `-unroll` | `true` | roll blended output back so the original composition stays centered |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
