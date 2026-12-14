@@ -5742,43 +5742,63 @@ kiln texblur [flags] <input-image>
 | `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
 | `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
-## kiln symmetrize
+## kiln posebake
 
-Clip a GLB mesh along a symmetry plane, mirror the kept half with reversed winding and reflected normals, and weld seam vertices into a watertight symmetrical mesh.
+Bake an animated, skinned, or morphed .glb at a target pose time or frame into a static .glb mesh.
 
 ```sh
-kiln symmetrize [flags] <input.glb>
+kiln posebake [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-dir direction` | `x-to-neg-x` | symmetry direction: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z |
+| `-clip name` |  | animation clip name to evaluate (default first animation, or bind/rest pose if none) |
+| `-fps rate` | `30` | frames per second rate used with -frame (> 0) |
+| `-frame index` | `-1` | 0-based frame index evaluated at frame/fps (>= 0); mutually exclusive with -time |
+| `-ground` |  | translate the baked static mesh vertically so its minimum Y sits at 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mirror-uv` |  | flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space) |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` |  | symmetry plane offset along the chosen axis in metres |
-| `-recalc-tangents` | `true` | recompute glTF tangents after symmetrizing |
-| `-weld-tol tolerance` | `0.0001` | seam snapping and welding tolerance in metres (>= 0) |
+| `-o file` |  | output static file (.glb), required |
+| `-recalc-normals` |  | recompute smooth area-weighted vertex normals from baked triangle positions |
+| `-time seconds` |  | sample time in seconds (>= 0); mutually exclusive with -frame |
 
-## kiln gym
+## kiln texdiff
 
-Generate procedural boxing rings, squat racks, treadmills, dumbbell racks, punching bags, bench presses, locker banks and fitness studio vignettes.
+Compare two PNG or JPEG images with regression metrics and visual diff output.
 
 ```sh
-kiln gym [flags]
+kiln texdiff [flags] <image-a> <image-b>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-amplify factor` | `8` | visual error amplification factor (1..64) |
+| `-compare-alpha` |  | include the alpha channel in metrics and mismatch detection |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched gym lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `oldschool-boxing` | visual style: oldschool-boxing, modern-chrome, neon-crossfit, underground-iron |
-| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-max-mismatch-pct P` | `0.5` | maximum mismatched pixel percentage P (0..100) for pass |
+| `-min-psnr dB` |  | minimum PSNR in dB for pass (0 disables) |
+| `-o file` |  | optional output PNG file for the visual diff image |
+| `-strict` |  | exit non-zero when the comparison fails thresholds |
+| `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
+| `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
+
+## kiln heightbake
+
+Bake tangent-space normal, horizon AO and curvature maps from a heightmap image.
+
+```sh
+kiln heightbake [flags] <heightmap-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-ao-radius pixels` | `8` | horizon ray-march radius in pixels for ambient occlusion (1..32) |
+| `-ao-strength intensity` | `1.5` | ambient occlusion intensity (0..4) |
+| `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
+| `-directx` |  | invert green channel for DirectX -Y normal convention |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
+| `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
+| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
 
 ## kiln skill
 
