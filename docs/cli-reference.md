@@ -4715,6 +4715,30 @@ kiln mech [flags]
 | `-type class` | `assault` | mech class: scout, assault, siege, industrial, spider-walker, sentinel |
 | `-weapons loadout` | `standard` | weapon loadout: standard, heavy, melee, unarmed |
 
+## kiln spring
+
+Bake damped spring-bone secondary motion (hair, tails, capes, chains, ears, antennas) onto an animated .glb.
+
+```sh
+kiln spring [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones patterns` |  | comma-separated bone patterns (names, substrings, or globs like Tail,Hair\_\*; default auto-detects secondary-motion chains) |
+| `-clip name` |  | animation clip name to bake (default the first clip in the model) |
+| `-damping 0..1` | `0.25` | velocity damping drag in 0..1 |
+| `-fps N` | `30` | bake sample rate in frames per second N (1-240) |
+| `-gravity m/s^2` | `-9.81` | vertical gravity acceleration along world Y in m/s^2 |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop` | `true` | run a 1-cycle warm-up pre-roll and close residual seam so cyclic animations loop cleanly |
+| `-max-angle degrees` | `45` | maximum angular swing deflection from rest direction in degrees (0-180) |
+| `-o file` |  | output file (.glb) with baked spring-bone rotation keyframes (default \<stem>.spring.glb) |
+| `-preset preset` |  | physics preset: hair, tail, cape, chain, antenna, stiff (explicit flags override preset values) |
+| `-stiffness 0..1` | `0.35` | spring restoring stiffness in 0..1 |
+| `-substeps N` | `4` | fixed physics substeps per frame N (1-64) |
+| `-wind x,y,z` |  | optional constant world-space wind acceleration x,y,z in m/s^2 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
