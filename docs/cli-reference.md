@@ -5202,6 +5202,27 @@ kiln desert [flags]
 | `-type preset` | `oasis-pool` | desert environment preset: oasis-pool, nomad-tent, sandstone-arch, date-palm, desert-obelisk, caravan-camp, cactus-cluster, desert-diorama |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
+## kiln arctic
+
+Generate procedural arctic outpost, igloo, iceberg, glacier arch, polar cabin, dog sled, snow pine, and ice crystal assets.
+
+```sh
+kiln arctic [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `daylight` | polar lighting and material palette: daylight, aurora, blizzard, twilight |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with crisp polar or aurora lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-snow amount` | `0.7` | snowdrift coverage and thickness amount (0..1) |
+| `-type preset` | `igloo` | arctic environment preset: igloo, iceberg, glacier-arch, polar-cabin, dog-sled, snow-pine, ice-crystal, arctic-outpost |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
