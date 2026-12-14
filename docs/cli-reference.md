@@ -4018,6 +4018,24 @@ kiln train [flags]
 | `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty |
 | `-type type` | `locomotive` | rail vehicle type: minecart, locomotive, boxcar, flatcar, tram, monorail |
 
+## kiln shrine
+
+Generate procedural fantasy RPG wayshrines, magic portals, healing fountains, runestones and floating islands.
+
+```sh
+kiln shrine [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alignment palette` | `arcane` | magical alignment palette: arcane, holy, nature, fire, void, frost |
+| `-emissive multiplier` | `2.8` | emissive glow intensity multiplier (>= 0; 0 disables rune and crystal glow) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor (> 0) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `wayshrine` | shrine type: wayshrine, portal-gate, crystal-pylon, healing-fountain, runestone, summoning-circle, floating-island |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
