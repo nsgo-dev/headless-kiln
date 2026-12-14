@@ -14988,6 +14988,28 @@ kiln texmoss [flags]
 | `-style style` | `cushion` | moss surface style (cushion, lichen, clover, swamp, ruin) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshcabinet
+
+Generate procedural wardrobe, locker, filing cabinet, apothecary chest, and cupboard GLBs.
+
+```sh
+kiln meshcabinet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-body-color color` |  | override body wood/steel color in #RRGGBB hex |
+| `-depth depth` |  | override overall depth in meters (0 uses style default, else 0.05..50) |
+| `-handle-color color` |  | override metallic handles/hinges color in #RRGGBB hex |
+| `-height height` |  | override overall height in meters (0 uses style default, else 0.05..50) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-open-angle angle` |  | door swing angle in degrees (0..120), or drawer pull-out on filing/apothecary |
+| `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
+| `-style style` | `wardrobe` | cabinet style: wardrobe, locker, filing, apothecary, or cupboard |
+| `-trim-color color` |  | override trim/molding/countertop color in #RRGGBB hex |
+| `-width width` |  | override overall width in meters (0 uses style default, else 0.05..50) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
