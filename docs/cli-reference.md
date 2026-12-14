@@ -4480,6 +4480,34 @@ kiln texfilter [flags] <input.png>
 | `-strength strength` |  | effect strength (defaults: 2.0 for height-to-normal; 1.0 for normal-to-curvature, ao-from-height and sharpen) |
 | `-wrap` |  | wrap texture coordinates periodically across borders for seamless tiling |
 
+## kiln pathplace
+
+Place level assets evenly along a 3D Catmull-Rom spline with tangent alignment, side offsets, and scene/manifest output.
+
+```sh
+kiln pathplace [flags] <asset.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align-tangent` | `true` | orient asset yaw along the horizontal curve tangent |
+| `-closed` |  | close the spline into a seamless loop |
+| `-count N` |  | exact number N of evenly spaced placement stations along the spline (excludes -spacing) |
+| `-face-inward` |  | rotate left/right side assets to face toward the spline centerline |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest .json` |  | optional .json file to export engine-ready instance TRS list |
+| `-o .scene.yaml` |  | output .scene.yaml file (required) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z Catmull-Rom spline control points (required) |
+| `-pos-jitter +/-metres` |  | uniform random XZ position jitter range +/-metres |
+| `-scale-range min,max` | `1,1` | uniform random scale min,max (e.g. 0.9,1.15) |
+| `-scene-in .scene.yaml` |  | existing .scene.yaml file to append placed instances into without losing existing objects |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-side mode` | `center` | lateral placement mode: center, left, right, both, alternate |
+| `-side-offset metres` | `2.5` | perpendicular distance in metres from the spline centerline when -side is not center |
+| `-spacing metres` | `4` | exact arc-length distance in metres between placement stations (excludes -count) |
+| `-yaw-jitter +/-deg` |  | uniform random yaw jitter range +/-deg |
+| `-yaw-offset degrees` |  | constant additional yaw in degrees applied to every instance |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
