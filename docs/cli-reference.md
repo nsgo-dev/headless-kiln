@@ -4675,6 +4675,27 @@ kiln ship [flags]
 | `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat |
 | `-waterline` |  | align the hull waterline to Y=0 so the vessel floats on a Y=0 sea plane (false grounds the keel at Y=0) |
 
+## kiln sewer
+
+Generate procedural modular underground sewer tunnels, culverts, sluice gates, grates, pipes and cisterns.
+
+```sh
+kiln sewer [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (0 uses preset default) |
+| `-height metres` |  | optional height override in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with underground sewer lighting and framing |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-style style` | `brick` | masonry/concrete PBR style: brick, concrete, ancient-stone |
+| `-type preset` | `tunnel-straight` | modular sewer preset: tunnel-straight, tunnel-corner, tunnel-junction, sluice-gate, drain-grate, pipe-cluster, manhole-shaft, sewer-cistern |
+| `-water mode` | `murky` | drainage liquid mode: murky, slime, dry |
+| `-width metres` |  | optional width override in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
