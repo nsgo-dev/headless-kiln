@@ -12201,6 +12201,24 @@ kiln texblur2d [flags]
 | `-strength strength` | `0.15` | radial zoom strength (0..1; must be > 0 for zoom) |
 | `-wrap` |  | wrap coordinates toroidally for seamless tiling textures |
 
+## kiln animspeedscale
+
+Scale playback speed or retime GLB animation clips to an exact target duration.
+
+```sh
+kiln animspeedscale [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clip name` |  | target animation clip name or 0-based index (default all clips) |
+| `-duration seconds` |  | exact target clip duration in seconds (> 0; overrides -speed) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output file (.glb), required |
+| `-rebase-zero` |  | shift each processed clip's start time to 0.0 before scaling |
+| `-reverse` |  | reverse keyframe playback order and mirror timestamps |
+| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
