@@ -5683,163 +5683,64 @@ kiln uvfix [flags] <input.glb>
 | `-scale s` | `1,1` | UV scale as s or \`su,sv\` around pivot (default pivot 0,0) |
 | `-swap-channels` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive |
 
-## kiln cap
+## kiln swatch
 
-Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
+Bake a multi-material GLB into a single-draw-call color-palette atlas with remapped swatch UVs.
 
 ```sh
-kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln swatch [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-cell-size pixels` | `8` | width and height in pixels of each swatch cell in the baked palette (>= 1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-edges N` |  | fill only boundary loops with at most N edges (0 = unlimited) |
-| `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-capped.glb) |
-| `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
+| `-o file` |  | output single-draw-call GLB file (required, must end with .glb) |
+| `-pack-pbr` | `true` | bake a metallicRoughness palette texture (G=roughness, B=metallic) alongside baseColor |
+| `-palette-out file` |  | optional output PNG file for the baked baseColor color-palette texture |
 
-## kiln unwrap
+## kiln morphanim
 
-Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
+Generate procedural or keyframed glTF morph target weight animations on a .glb.
 
 ```sh
-kiln unwrap [flags] <input.glb>
+kiln morphanim [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-axis axis` | `y` | projection axis: y, x, or z |
-| `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
+| `-amp amplitude` | `1` | peak morph weight amplitude (0..1) |
+| `-clip clip` | `morph_anim` | name of the generated animation clip |
+| `-curve type` | `breathe` | weight curve type: pulse, breathe, blink, talk, ramp, or keys |
+| `-cycles cycles` | `1` | number of curve cycles over the clip duration |
+| `-duration seconds` | `2` | clip duration in seconds |
+| `-fps samples/sec` | `30` | keyframe sampling rate in samples/sec |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `cylinder` | UV projection mode: cylinder, sphere, or planar |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (required) |
-| `-recalc-tangents` | `true` | regenerate glTF tangents when -channel is 0 |
-| `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
-| `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
-| `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
+| `-keys t:w` |  | comma-separated t:w keyframes for -curve keys (e.g. 0:0,0.5:1,1.0:0) |
+| `-o file` |  | output file (.glb), required |
+| `-replace` |  | replace an existing animation with the same clip name instead of appending |
+| `-target name` |  | morph target name (from mesh.extras.targetNames) or 0-based index (default target 0) |
 
-## kiln bisect
+## kiln texblur
 
-Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
+Blur or sharpen PBR textures with Gaussian, box, bilateral, directional or unsharp filters.
 
 ```sh
-kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln texblur [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-fill` | `true` | cap newly created cross-section boundary loops on the cutting plane |
-| `-gap distance` |  | separation distance in metres along the plane normal between halves when -keep both |
+| `-amount strength` | `1` | sharpening strength for unsharp mode (0..5.0) |
+| `-angle degrees` |  | motion blur direction in degrees for directional mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
-| `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-bisected.glb) |
-| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
-| `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
-| `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
-| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
-
-## kiln hull
-
-Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
-
-```sh
-kiln hull [flags] <model.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
-| `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
-| `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
-| `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
-| `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
-| `-per-part` |  | generate separate colliders per disconnected mesh part |
-| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
-
-## kiln forge
-
-Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
-
-```sh
-kiln forge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval` | masonry and metal style: medieval, dwarven, nordic, imperial |
-| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln skinprune
-
-Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
-
-```sh
-kiln skinprune [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
-| `-o file` |  | output file (.glb) |
-| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
-| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
-
-## kiln trimtex
-
-Generate horizontally-seamless procedural PBR trim-sheet texture sets and UV band layout.
-
-```sh
-kiln trimtex [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | flip normal map green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for PBR maps and trimsheet.json (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (64..2048) |
-| `-theme theme` | `scifi-panel` | trim-sheet theme: scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
-| `-wear amount` | `0.3` | edge wear, grime, and roughness variation amount (0..1) |
-
-## kiln fitscale
-
-Calibrate real-world scale, bounding-box fit, axis orientation, grounding and centering of a GLB asset.
-
-```sh
-kiln fitscale [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-center-xz` | `true` | translate X and Z so centerX and centerZ equal 0 |
-| `-center-y` |  | translate Y so centerY equals 0 (mutually exclusive with -ground) |
-| `-depth metres` |  | uniformly scale so resulting Z depth equals metres (> 0) |
-| `-fit metres` |  | uniformly scale so max(X, Y, Z) extent equals metres (> 0) |
-| `-fit-box W,H,D` |  | fit inside target W,H,D bounding box in metres (uniform unless -stretch is set) |
-| `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
-| `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
-| `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
-| `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
-| `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
-| `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
+| `-mode mode` | `gaussian` | blur mode (gaussian, box, bilateral, directional or unsharp) |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unmodified |
+| `-radius pixels` | `2` | filter radius in pixels (0.5..64) |
+| `-sigma-color value` | `0.15` | range sigma value for bilateral mode (0.01..1.0) |
+| `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
+| `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
 ## kiln skill
 
