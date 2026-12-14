@@ -12096,6 +12096,27 @@ kiln texgradientmap [flags]
 | `-source channel` | `luma` | input scalar channel (luma, r, g, b or a) |
 | `-stops stops` |  | custom ramp stops as pos:#RRGGBB,... or evenly spaced #RRGGBB,... (at least 2) |
 
+## kiln meshvcolor
+
+Paint, gradient-fill, material-ID tag, invert or blend GLB COLOR\_0 vertex colors.
+
+```sh
+kiln meshvcolor [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis axis` | `y` | gradient axis: x, y or z |
+| `-blend op` | `replace` | blend op with existing COLOR\_0: replace, multiply, add or lerp |
+| `-channels mask` | `rgba` | channel write mask: non-empty subset of r, g, b, a |
+| `-color-a #RRGGBB` | `#ffffff` | primary #RRGGBB or \`#RRGGBBAA\` sRGB hex color |
+| `-color-b #RRGGBB` | `#000000` | secondary #RRGGBB or \`#RRGGBBAA\` sRGB hex color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix factor` | `1` | blend factor for multiply, add or lerp (0.0..1.0) |
+| `-mode mode` | `solid` | paint mode: solid, gradient, radial, material-id or invert |
+| `-o file` |  | output GLB file (required) |
+| `-power exponent` | `1` | gradient curve exponent (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
