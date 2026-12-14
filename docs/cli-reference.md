@@ -4036,6 +4036,24 @@ kiln shrine [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-type type` | `wayshrine` | shrine type: wayshrine, portal-gate, crystal-pylon, healing-fountain, runestone, summoning-circle, floating-island |
 
+## kiln street
+
+Generate procedural urban street furniture and city props across modern, vintage, cyberpunk, and industrial themes.
+
+```sh
+kiln street [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable emissive lamps, screens, signals, and glowing collars |
+| `-o .glb` |  | output .glb file (required) |
+| `-piece piece` | `streetlight` | street piece: streetlight, traffic-light, fire-hydrant, bench, trash-bin, bus-stop, mailbox, bollard, vending-machine, or phone-booth |
+| `-scale factor` | `1` | uniform scale factor applied to the street prop |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `modern` | visual theme: modern, vintage, cyberpunk, or industrial |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
