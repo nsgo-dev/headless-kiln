@@ -12139,6 +12139,25 @@ kiln texmetal2spec [flags]
 | `-prefix prefix` |  | optional filename prefix prepended to output PNGs |
 | `-roughness file` |  | optional linear Roughness PNG/JPEG file (overrides -orm green channel) |
 
+## kiln texflipbook
+
+Synthesize procedural VFX particle flipbook sprite sheets with clean cell-border falloff and grid metadata.
+
+```sh
+kiln texflipbook [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cell-size pixels` | `64` | per-frame square pixels (16..512) |
+| `-color #RRGGBB` |  | optional #RRGGBB primary tint override |
+| `-cols columns` | `4` | flipbook grid columns (1..16) |
+| `-effect preset` | `explosion` | VFX particle preset (explosion, smoke, spark, shockwave, portal or flame) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output flipbook PNG sprite-sheet file (required) |
+| `-rows rows` | `4` | flipbook grid rows (1..16) |
+| `-seed seed` | `1` | deterministic integer seed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
