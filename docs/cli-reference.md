@@ -12270,6 +12270,25 @@ kiln animmirrorx [flags] <input.glb>
 | `-suffix suffix` |  | optional suffix appended to each mirrored clip name (e.g. \_mirrored) |
 | `-swap-lr` | `true` | swap animation channel targets between matched Left/Right bone pairs |
 
+## kiln texspritetint
+
+Generate hit-flash, status-effect and silhouette sprite variants while preserving alpha.
+
+```sh
+kiln texspritetint [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-scale multiplier` | `1` | output alpha multiplier in \`\[0..1\]\` for ghost/fading variants |
+| `-blend mode` | `tint` | blend mode: tint, flash, multiply, screen, or silhouette |
+| `-color color` | `#ffffff` | RGB hex color (#RRGGBB); overrides preset color when passed |
+| `-in file` |  | input transparent PNG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out file` |  | output PNG file (required) |
+| `-preset preset` | `custom` | status-effect preset: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette |
+| `-strength strength` | `0.75` | effect blend strength in \`\[0..1\]\` |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
