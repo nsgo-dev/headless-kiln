@@ -5394,6 +5394,27 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after deformation |
 | `-shape shape` | `sphere` | target cast shape: sphere, cylinder, or cuboid |
 
+## kiln coral
+
+Generate procedural underwater coral reef, kelp forest, anemone, sea arch, sunken anchor, abyssal vent, and reef diorama assets.
+
+```sh
+kiln coral [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-glow intensity` | `1` | bioluminescent anemone and abyssal vent glow intensity (0..3; 0 disables emissive glow) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underwater blue-teal lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type preset` | `staghorn-coral` | underwater reef prop preset: staghorn-coral, brain-coral, kelp-forest, anemone, sea-arch, sunken-anchor, abyssal-vent, reef-diorama |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+| `-zone zone` | `tropical` | underwater biome zone: tropical, kelp-cold, abyssal, bleached |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
