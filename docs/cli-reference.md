@@ -458,6 +458,8 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-ao file` |  | optional input baked AO PNG file |
+| `-apply-to file` |  | optional output .glb file with the -bake-3d smart material or 3D texture applied directly onto a copy of the model |
+| `-bake-3d model` |  | bake a seamless 3D object-space UV atlas for this 3D model (.glb, .gltf, .obj, .cad.yaml) using -smart-material, a \*.texture.yaml, or -preset (default -size 1024) |
 | `-basecolor file` |  | optional input baked basecolor PNG file |
 | `-bump float` | `-1` | optional micro-normal bump strength override (>= 0) |
 | `-color #rrggbb` |  | optional hex base color override #rrggbb for a -preset |
@@ -468,6 +470,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-grime-color #rrggbb` |  | optional hex crevice grime color override #rrggbb |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-maps-dir directory` |  | optional directory to also save standalone PNG maps and \*.material.yaml when exporting a .glb |
+| `-margin texels` | `4` | UV island dilation border in texels (0..64) for -bake-3d |
 | `-metallic float` | `-1` | optional base metallic factor override in \[0, 1\] for a -preset |
 | `-name name` |  | base output name for map files and material (default preset name or model stem) |
 | `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
@@ -480,6 +483,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-seam-blend fraction` | `0.5` | with -from, the fraction of each half of the texture over which the wrapped copy fades in toward the edges (0 keeps the image's own edges) |
 | `-seed seed` |  | deterministic random seed |
 | `-size N\|WxH` | `512` | texture size N\|WxH in texels, each side a power of two in 64..4096 (a \*.texture.yaml's size when not given) |
+| `-smart-material preset` |  | built-in 3D smart material preset for -bake-3d: worn-metal, mossy-stone, snowy-rock, muddy-prop |
 | `-strip strip` |  | map the model's faces onto this strip of a \*.texture.yaml trim sheet: each face's height spans the strip once and its length repeats it at the strip's aspect, in place of -tile-size |
 | `-tile-preview file` |  | also write the base colour tiled 3x3 to this PNG file, at most 1536 px a side, to show any seam |
 | `-tile-size metres` | `1` | metres one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the \*.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need |
