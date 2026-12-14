@@ -13842,6 +13842,28 @@ kiln meshbed [flags]
 | `-style style` | `inn` | bed style: inn, canopy, bunk, bedroll, or scifi |
 | `-width width` | `1.1` | bed width in meters (0.4..8.0) |
 
+## kiln meshgear
+
+Generate procedural spur, spoked, helical, bevel, and sprocket mechanical gear GLBs.
+
+```sh
+kiln meshgear [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bore ratio` | `0.2` | central axle bore ratio of pitch radius (0.05..0.5) |
+| `-gear-color color` | `#b8924a` | gear body PBR base color in #RRGGBB hex |
+| `-hub-color color` | `#464c56` | axle hub PBR base color in #RRGGBB hex |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.5` | pitch radius in meters (> 0) |
+| `-skew angle` | `20` | helical tooth twist angle in degrees for helical style (-45..45) |
+| `-spokes spokes` | `5` | number of radial spokes for spoked and sprocket styles (3..8) |
+| `-style style` | `spur` | gear style: spur, spoked, helical, bevel, or sprocket |
+| `-teeth teeth` | `16` | number of gear teeth (6..64) |
+| `-thickness thickness` | `0.14` | face width thickness in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
