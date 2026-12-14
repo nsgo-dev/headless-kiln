@@ -11230,6 +11230,25 @@ kiln texwear [flags]
 | `-style style` | `chips` | wear style (chips, scuffs, scratches, or rust-edge) |
 | `-width width` | `256` | output width in pixels when -in is omitted |
 
+## kiln texdetail
+
+Extract high-pass albedo and normal micro-detail maps, low-pass macro bases, or detail-enhanced textures.
+
+```sh
+kiln texdetail [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-grayscale` |  | convert extracted detail output to grayscale luminance |
+| `-in file` |  | input texture image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `overlay` | extraction mode: overlay, enhance, lowpass, or normal |
+| `-out file` |  | output 8-bit RGBA PNG file (required) |
+| `-radius radius` | `4` | Gaussian low-pass blur radius in pixels (>0) |
+| `-strength strength` | `1` | high-pass detail residual strength multiplier (>0) |
+| `-wrap` | `true` | wrap border sampling toroidally for seamless tiling |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
