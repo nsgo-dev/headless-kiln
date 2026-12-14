@@ -5802,44 +5802,62 @@ kiln textransform [flags] <input-image>
 | `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
 | `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
 
-## kiln islands
+## kiln texmask
 
-Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
+Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures.
 
 ```sh
-kiln islands [flags] <input.glb>
+kiln texmask [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
+| `-invert` |  | invert output mask values |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-largest-only` |  | keep only the single largest passing shell by triangle count |
-| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
-| `-min-tris N` | `1` | drop shells with fewer than N triangles |
-| `-o file` |  | output file (.glb) containing all kept shells merged together |
-| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
-| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
+| `-mode mode` | `sdf` | mask mode (sdf, threshold, sobel, erode or dilate) |
+| `-o file` |  | output PNG or JPEG file (required) |
+| `-radius pixels` | `2` | morphological disk kernel radius in pixels for erode/dilate modes (1..32) |
+| `-softness width` |  | smoothstep feather width for threshold mode (0..0.5) |
+| `-source source` | `luma` | input channel source (luma, alpha, r, g or b) |
+| `-spread pixels` | `16` | SDF max distance spread in pixels (1..128) |
+| `-threshold threshold` | `0.5` | foreground threshold (0..1) |
 
-## kiln planetarium
+## kiln texbleed
 
-Generate procedural planetarium, space-museum and rocket-launch prop assets.
+Extrude opaque edge RGB colors into transparent pixels while preserving alpha to prevent bilinear and mipmap halos.
 
 ```sh
-kiln planetarium [flags]
+kiln texbleed [flags] <input-image>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-alpha-cutoff threshold` |  | alpha threshold (0..254): pixels with alpha \<= threshold receive bled RGB |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output PNG file (required) |
+| `-preserve-alpha` | `true` | keep the original alpha channel unchanged (false sets bled pixels to A=255 for inspection) |
+| `-radius pixels` |  | maximum dilation passes in pixels (0 flood-fills the entire transparent region) |
+| `-tile` |  | wrap 8-neighbor lookups across opposite edges for seamless textures |
+
+## kiln izakaya
+
+Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths.
+
+```sh
+kiln izakaya [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
+| `-height metres` |  | override asset height in metres (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched observatory lighting |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with night alleyway lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `apollo-retro` | material and lighting style: apollo-retro, deep-cosmos, modern-white, brass-orrery |
-| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
+| `-style style` | `shinjuku-night` | material and lighting style: shinjuku-night, kyoto-cedar, neon-alley, rainy-noir |
+| `-type preset` | `ramen-yatai` | izakaya preset: ramen-yatai, sushi-counter, noren-arch, lantern-cluster, sake-wall, vending-machine, tatami-booth, izakaya-alley |
+| `-width metres` |  | override asset width in metres (0 uses preset default) |
 
 ## kiln skill
 
