@@ -10835,6 +10835,29 @@ kiln meshslice [flags] <input.glb>
 | `-offset offset` |  | signed plane offset along the plane normal in metres |
 | `-recompute-normals` |  | recompute vertex normals after slicing |
 
+## kiln texmip
+
+Generate mipmap chains and preview strips with sRGB-linear filtering, normal renormalization, and alpha-cutout preservation.
+
+```sh
+kiln texmip [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-cutout threshold` |  | preserve alpha-test coverage fraction at this threshold in \[0, 1\] (0 disables) |
+| `-filter filter` | `box` | downsampling filter: box, bilinear, or lanczos |
+| `-in file` |  | input PNG or JPEG file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-levels levels` |  | maximum number of mip levels to generate (0 = full chain) |
+| `-min-size pixels` | `1` | stop once both width and height are \<= pixels (>= 1) |
+| `-normal-map` |  | treat input as tangent-space normal map and renormalize each mip pixel to unit length |
+| `-out-dir directory` |  | output directory for generated mipmap PNG levels (required) |
+| `-prefix prefix` | `mip_` | filename prefix for output levels (\<prefix>0.png, \<prefix>1.png, ...) |
+| `-srgb` | `true` | convert RGB from sRGB to linear light before downsampling and back to sRGB (ignored with -normal-map) |
+| `-strip file` |  | optional output PNG file packing all mip levels side-by-side horizontally |
+| `-wrap` | `true` | wrap coordinates toroidally at texture borders for tileable textures |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
