@@ -1,0 +1,99 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var heightbakeCommand = &command{
+	name:    "heightbake",
+	args:    "<heightmap-image>",
+	summary: "Bake tangent-space normal, horizon AO and curvature maps from a heightmap image",
+	define:  hbakDefine,
+}
+
+type hbakResult struct {
+	result
+	media.HeightBakeReport
+}
+
+func hbakDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		outDir            string
+		strength          float64
+		directX           bool
+		tile              bool
+		aoRadius          int
+		aoStrength        float64
+		curvatureStrength float64
+		asJSON            bool
+	)
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for normal.png, ao.png, curvature.png and heightbake.json (required)")
+	fs.Float64Var(&strength, "strength", 4.0, "normal gradient `multiplier` (0.1..32)")
+	fs.BoolVar(&directX, "directx", false, "invert green channel for DirectX -Y normal convention")
+	fs.BoolVar(&tile, "tile", true, "wrap coordinates toroidally so seamless heightmaps stay tileable across borders")
+	fs.IntVar(&aoRadius, "ao-radius", 8, "horizon ray-march radius in `pixels` for ambient occlusion (1..32)")
+	fs.Float64Var(&aoStrength, "ao-strength", 1.5, "ambient occlusion `intensity` (0..4)")
+	fs.Float64Var(&curvatureStrength, "curvature-strength", 4.0, "discrete Laplacian curvature `multiplier` (0.1..16)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("heightbake takes one heightmap image, got %d arguments", len(args))
+		}
+		if strings.TrimSpace(outDir) == "" {
+			return usagef("heightbake needs -out-dir <directory>")
+		}
+		if err := hbakCheckFlagRange("strength", strength, 0.1, 32.0); err != nil {
+			return err
+		}
+		if aoRadius < 1 || aoRadius > 32 {
+			return usagef("-ao-radius must be between 1 and 32, got %d", aoRadius)
+		}
+		if err := hbakCheckFlagRange("ao-strength", aoStrength, 0.0, 4.0); err != nil {
+			return err
+		}
+		if err := hbakCheckFlagRange("curvature-strength", curvatureStrength, 0.1, 16.0); err != nil {
+			return err
+		}
+
+		opts := media.DefaultHeightBakeOptions()
+		opts.Strength = strength
+		opts.DirectX = directX
+		opts.Tile = tile
+		opts.AORadius = aoRadius
+		opts.AOStrength = aoStrength
+		opts.CurvatureStrength = curvatureStrength
+
+		report, err := media.BakeHeightMapsFile(args[0], outDir, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := hbakResult{
+			result:           result{Version: jsonVersion, Command: "heightbake"},
+			HeightBakeReport: report,
+		}
+		if !asJSON {
+			conv := "opengl"
+			if report.DirectX {
+				conv = "directx"
+			}
+			fmt.Fprintf(a.stdout, "%s (%dx%d, %s, strength=%.2f, tile=%t, meanAO=%.3f, meanCurv=%.3f)\n",
+				report.OutDir, report.Width, report.Height, conv, report.Strength, report.Tile,
+				report.MeanAO, report.MeanCurvature)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func hbakCheckFlagRange(name string, v, lo, hi float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
+		return usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+	}
+	return nil
+}
