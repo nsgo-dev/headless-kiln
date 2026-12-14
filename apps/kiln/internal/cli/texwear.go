@@ -1,0 +1,122 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+var texwearCommand = &command{
+	name:    "texwear",
+	summary: "Synthesize procedural or curvature-driven PBR edge-wear, paint-chipping, scuff, and scratch masks",
+	define:  twrDefine,
+}
+
+type twrResult struct {
+	result
+	media.TexWearReport
+}
+
+func twrDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	defaults := media.DefaultTexWearOptions()
+	var (
+		inPath    string
+		outPath   string
+		width     int
+		height    int
+		style     string
+		amount    float64
+		contrast  float64
+		scale     float64
+		scratches float64
+		invert    bool
+		seed      int64
+		asJSON    bool
+	)
+
+	fs.StringVar(&inPath, "in", "", "optional input curvature, AO, or height mask `file`")
+	fs.StringVar(&outPath, "out", "", "output grayscale wear mask PNG `file` (required)")
+	fs.IntVar(&width, "width", defaults.Width, "output `width` in pixels when -in is omitted")
+	fs.IntVar(&height, "height", defaults.Height, "output `height` in pixels when -in is omitted")
+	fs.StringVar(&style, "style", defaults.Style, "wear `style` (chips, scuffs, scratches, or rust-edge)")
+	fs.Float64Var(&amount, "amount", defaults.Amount, "overall wear coverage `amount` (0..1)")
+	fs.Float64Var(&contrast, "contrast", defaults.Contrast, "edge sharpness `contrast` (0=soft, 1=razor-sharp chips)")
+	fs.Float64Var(&scale, "scale", defaults.Scale, "grunge and chip feature frequency `scale` (>0)")
+	fs.Float64Var(&scratches, "scratches", defaults.ScratchAmount, "additive micro-scratch overlay weight (0..1)")
+	fs.BoolVar(&invert, "invert", defaults.Invert, "invert the output wear mask")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic noise `seed`")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("texwear takes flags only, got %d positional arguments", len(args))
+		}
+		if strings.TrimSpace(outPath) == "" {
+			return usagef("texwear needs -out <output.png>")
+		}
+		if strings.TrimSpace(inPath) == "" {
+			if width <= 0 {
+				return usagef("-width must be > 0, got %d", width)
+			}
+			if height <= 0 {
+				return usagef("-height must be > 0, got %d", height)
+			}
+		}
+		if err := twrCheckRange("amount", amount, 0.0, 1.0); err != nil {
+			return err
+		}
+		if err := twrCheckRange("contrast", contrast, 0.0, 1.0); err != nil {
+			return err
+		}
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return usagef("-scale must be > 0, got %v", scale)
+		}
+		if err := twrCheckRange("scratches", scratches, 0.0, 1.0); err != nil {
+			return err
+		}
+		switch strings.ToLower(strings.TrimSpace(style)) {
+		case media.TexWearStyleChips, media.TexWearStyleScuffs, media.TexWearStyleScratches, media.TexWearStyleRustEdge:
+		default:
+			return usagef("-style must be chips, scuffs, scratches, or rust-edge, got %q", style)
+		}
+
+		opts := media.TexWearOptions{
+			Width:         width,
+			Height:        height,
+			Style:         style,
+			Amount:        amount,
+			Contrast:      contrast,
+			Scale:         scale,
+			ScratchAmount: scratches,
+			Invert:        invert,
+			Seed:          seed,
+		}
+
+		report, err := media.TexWearFile(inPath, outPath, opts)
+		if err != nil {
+			return err
+		}
+
+		doc := twrResult{
+			result:        result{Version: jsonVersion, Command: "texwear"},
+			TexWearReport: report,
+		}
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "%s (%dx%d, style=%s, amount=%.2f, contrast=%.2f, seed=%d, mask=%t, worn=%.3f, mean=%.3f)\n",
+				report.Output, report.Width, report.Height, report.Style,
+				report.Amount, report.Contrast, report.Seed,
+				report.UsedInputMask, report.WornFraction, report.MeanValue)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
+
+func twrCheckRange(name string, v, lo, hi float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
+		return usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+	}
+	return nil
+}
