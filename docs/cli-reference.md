@@ -807,23 +807,26 @@ kiln retarget [flags] -from <clips.glb|.gltf|.bvh> -to <rig.glb> -o <out.glb>
 
 ## kiln clip
 
-Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle\_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Bake facial expressions, generate a humanoid rig's walk or run with footstep events, its idle or idle\_alt with planted feet, or its attacks, jump, hit reaction or cast with hit, takeoff, landing and cast events, its fingers, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation), bake its hair and skirt springs into a clip, or play an NSGo Game animation graph with its machine events and morph weights, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|springs|graph|face <model.glb>
+kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mirror|reverse|retime|loop|join|layer|mix|curve|springs|graph|face <model.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-add-ref first` | `first` | layer, mix (-mode add): additive delta reference pose, first (overlay frame 0) or rest (rig rest pose) |
 | `-anchor hips` | `hips` | join or loop: align hips, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing |
 | `-arm-swing degrees` |  | walk, run: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
 | `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length) |
 | `-bounce metres` |  | walk, run: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running) |
 | `-cadence steps` |  | walk, run: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
-| `-clip name` |  | mirror, reverse, retime, loop, join: the rig's clip name to edit |
+| `-clip name` |  | mirror, reverse, retime, loop, join, layer, mix, curve: the rig's clip name to edit |
 | `-cycles N` | `1` | walk, run: N cycles of two steps |
 | `-distance metres` |  | jump: metres forward the jump lands (default 0.8 leg lengths) |
 | `-duration seconds` | `4` | idle: seconds, holding two breaths and one weight shift; idle\_alt: seconds of its two looks round (default 6); attack, attack1, attack2, hit, cast: seconds from standing to standing (default 1, 1.3, 1.4, 0.9 and 1.5 for 0.9 m legs, scaling with the square root of leg length); jump: seconds in all, the ground phases stretched around the flight; graph: seconds the graph plays |
+| `-ease-in seconds` |  | layer, mix: overlay ease-in duration in seconds |
+| `-ease-out seconds` |  | layer, mix: overlay ease-out duration in seconds |
 | `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or alone with clip face |
 | `-flat-feet` |  | walk, run: keep each foot flat for its whole contact instead of rolling it heel to toe |
 | `-foot-roll degrees` |  | walk, run: degrees the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running) |
@@ -836,24 +839,39 @@ kiln clip [flags] walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|cast|mi
 | `-intensity factor` | `1` | attack, attack1, attack2, jump, hit, cast: factor scaling how far the body moves from standing: the swing's arcs and twist, the crouch and landing depths |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
+| `-limit-rot minX,maxX,minY,maxY,minZ,maxZ` |  | curve: clamp masked bones' Euler XYZ angles to minX,maxX,minY,maxY,minZ,maxZ degrees |
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
+| `-mask names` |  | layer, mix, curve: bone mask preset (upper\_body, lower\_body, arms, head, spine, all) or comma-separated bone names |
+| `-mask-children` | `true` | layer, mix, curve: expand explicit bones in -mask to their hierarchy descendants |
 | `-match seconds` |  | join: search up to seconds into the next clip for the closest pose and motion, trimming earlier keys and events |
+| `-mode replace` | `replace` | layer, mix: blend mode, replace or add |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's) |
 | `-next name` |  | join: second clip name on the same rig |
+| `-noise amplitude` |  | curve: deterministic fractal noise amplitude (degrees for rotation, scaled metres for root/translating bones) |
+| `-noise-freq Hz` | `2` | curve: fractal noise frequency in Hz |
+| `-noise-seed seed` |  | curve: deterministic noise seed |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb) |
+| `-offset seconds` |  | layer, mix: overlay start time in seconds |
+| `-overlay name` |  | layer, mix: overlay clip name layered onto -clip |
 | `-platform-anim file` |  | walk, run: timeline cutscene file carrying the rig with the rigid motion of -ground |
+| `-repeat repeats` | `1` | layer, mix: number of consecutive overlay repeats |
 | `-set name=value` |  | graph: give a parameter a value, name=value, repeatable: a number, from:to for a float ramped over -duration (a sweep across a blend space), true or false for a bool, or the seconds at which a trigger fires |
 | `-side left` |  | attack, attack1, attack2: the arm that swings, left or right (default right, left for attack2's overhead chop); jump -land one: the foot that lands first (default right) |
+| `-simplify tolerance` |  | curve: Ramer-Douglas-Peucker keyframe decimation tolerance (degrees for rotation, units for translation/scale/morph) |
+| `-smooth iterations` |  | curve: Gaussian smoothing iterations over sampled channels |
+| `-smooth-window frames` | `5` | curve: Gaussian smoothing kernel width in frames |
 | `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
 | `-spring-loop auto` | `auto` | -springs bake: auto, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle\_alt and loop as cycles, the attacks, jump, hit and cast not, and other clips by whether their last pose is their first |
 | `-springs bake` | `bake` | the springs of the rig's VRMC\_springBone setup, which kiln rig -chains writes for its hair and skirt chains: bake simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them |
 | `-stairs` |  | walk, run: fit footfalls to level treads and clear risers on -ground |
 | `-state name` |  | graph: start every machine layer that has the state name in it, instead of at its entry |
+| `-step N` |  | curve: quantize sampling to N-frame holds with STEP interpolation |
 | `-step-height metres` |  | walk, run: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running) |
 | `-stride metres` |  | walk, run: metres one foot travels per cycle (default 1.3 leg lengths walking, 1.9 running) |
 | `-sway metres` |  | idle: metres the hips shift side to side (default 0.025 leg lengths) |
 | `-travel-speed m/s` |  | walk, run: target ground speed in m/s before in-place removal, instead of -stride; optionally set -cadence |
 | `-trim start,end` |  | retime: start,end seconds of the clip to keep (default all of it) |
+| `-weight 0..1` | `1` | layer, mix: layer influence in 0..1 |
 
 ## kiln cloth-separate
 
