@@ -13416,6 +13416,35 @@ kiln meshcart [flags]
 | `-width width` | `1` | bed width in meters (> 0) |
 | `-wood-color color` | `#8b5a2b` | wood material base color in #RRGGBB hex |
 
+## kiln texmetalplate
+
+Synthesize seamless procedural industrial treadplate, riveted armor, sci-fi hull panels, corrugated metal, and walkway grate PBR textures.
+
+```sh
+kiln texmetalplate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color #RRGGBB` | `#7a848e` | base metallic #RRGGBB hex color |
+| `-cols columns` | `4` | integer panel/pattern columns across X (1..64) |
+| `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, metallic) |
+| `-o file` |  | primary output PNG file (required) |
+| `-out-height file` |  | optional grayscale heightmap PNG file |
+| `-out-metallic file` |  | optional grayscale metallic mask PNG file |
+| `-out-roughness file` |  | optional grayscale roughness PNG file |
+| `-pattern pattern` | `riveted` | metal plate pattern (treadplate, riveted, scifi, corrugated, grate) |
+| `-rivets` |  | add raised perimeter dome rivets (defaults to true when -pattern riveted) |
+| `-rows rows` | `4` | integer panel/pattern rows across Y (1..64) |
+| `-rust amount` | `0.15` | oxidation and rust weathering amount (0..1) |
+| `-rust-color #RRGGBB` | `#8c3d1e` | rust oxidation #RRGGBB hex color |
+| `-scratches intensity` | `0.25` | brushed metal and micro-scratch wear intensity (0..1) |
+| `-seam width` | `0.025` | panel seam groove width (0..0.15) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (1..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
