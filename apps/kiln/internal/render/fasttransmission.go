@@ -74,9 +74,12 @@ func (p *fpPartInfo) sampleLinearMap(tex *texsample.Sampler, t *fpTri, a, b, c f
 	return sample(pos.Z, -pos.Y).Scale(w.X).Add(sample(pos.X, pos.Z).Scale(w.Y)).Add(sample(pos.X, -pos.Y).Scale(w.Z))
 }
 
-// The second pass reads an immutable, opaque color and depth buffer across tile boundaries.
+// Opaque color and depth stay immutable while glass ranks resolve across tile boundaries.
 type transmissionFrame struct {
 	background *image.RGBA
+	tiles      []glassTile
+	columns    int
+	rank       int32
 	depth      []float32
 	proj, inv  math3d.Mat4
 	ortho      bool
@@ -95,7 +98,7 @@ func newTransmissionFrame(cam *scene3d.Camera, w, h int) *transmissionFrame {
 	return f
 }
 
-// Refract at the visible interface and intersect the view-space plane of the opaque sample. No exit interface or off-screen geometry is available in this preview.
+// Refract at the visible interface and intersect the view-space plane of the nearest completed sample. No exit interface or off-screen geometry is available in this preview.
 func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior float32) (float32, float32, float32) {
 	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
 	px, py := float32(x), float32(y)
@@ -111,7 +114,7 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior floa
 		cos = -cos
 	}
 	cos = clamp01f32(cos)
-	bg := f.depth[y*w+x]
+	_, bg := f.behind(x, y, z, -1)
 	if bg > 1 || bg <= z || ior == 1 {
 		return px, py, cos
 	}
@@ -133,7 +136,7 @@ func (f *transmissionFrame) refract(x, y int, z float32, n math3d.Vec3, ior floa
 	return (hit.X+1)*.5*float32(w) - .5, (1-hit.Y)*.5*float32(h) - .5, cos
 }
 
-func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, ior float32, paint animeSurface, amount float32) color.RGBA {
+func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, src color.RGBA, ior float32, paint animeSurface, amount float32, part int32) color.RGBA {
 	if amount <= 0 {
 		return src
 	}
@@ -143,7 +146,7 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 	r := (ior - 1) / (ior + 1)
 	m := 1 - cos
 	through := amount * (1 - metal) * (1 - m*m*m*m*m)
-	bg := f.sample(u, v, z, x, y, clamp01f32(paint.roughness))
+	bg := f.sample(u, v, z, x, y, clamp01f32(paint.roughness), part)
 	channel := func(c uint8, tint, behind float32) uint8 {
 		f0 := r*r*(1-metal) + tint*metal
 		weight := through * (1 - clamp01f32(f0))
@@ -152,7 +155,7 @@ func (f *transmissionFrame) transmit(x, y int, z float32, n, base math3d.Vec3, s
 	return color.RGBA{R: channel(src.R, base.X, bg.X), G: channel(src.G, base.Y, bg.Y), B: channel(src.B, base.Z, bg.Z), A: 255}
 }
 
-func (f *transmissionFrame) sample(u, v, z float32, x, y int, roughness float32) math3d.Vec3 {
+func (f *transmissionFrame) sample(u, v, z float32, x, y int, roughness float32, part int32) math3d.Vec3 {
 	w, h := f.background.Rect.Dx(), f.background.Rect.Dy()
 	read := func(i, j int) math3d.Vec3 {
 		i, j = min(w-1, max(0, i)), min(h-1, max(0, j))
@@ -160,7 +163,11 @@ func (f *transmissionFrame) sample(u, v, z float32, x, y int, roughness float32)
 		if f.depth[j*w+i] <= z {
 			i, j = x, y
 		}
-		c := f.background.RGBAAt(i, j)
+		exclude := part
+		if i == x && j == y {
+			exclude = -1
+		}
+		c, _ := f.behind(i, j, z, exclude)
 		return math3d.Vec3{X: float32(previewLinear[c.R]), Y: float32(previewLinear[c.G]), Z: float32(previewLinear[c.B])}
 	}
 	tap := func(a, b float32) math3d.Vec3 {

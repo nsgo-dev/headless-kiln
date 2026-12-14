@@ -1033,7 +1033,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					c = sampleFastLit(vn, r, g, bl)
 				}
 				if part.glass != nil {
-					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass.ior, paint, part.transmissionAt(t, a0, a1, a2))
+					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass.ior, paint, part.transmissionAt(t, a0, a1, a2), t.partIdx)
 					if !part.glass.alphaBlend {
 						alpha = 1
 					}
@@ -1046,6 +1046,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 	// Stage 3: Parallel deferred tile rasterization.
 	var anyDrew atomic.Bool
+	mixedLayers := false
 	raster := func(backgroundOnly bool) {
 		var nextTile atomic.Int32
 
@@ -1196,6 +1197,10 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						}
 						x := xStart + lx
 						off := imgRow + x*4
+						if !backgroundOnly && transmission != nil && (mixedLayers || len(visible) > 1) {
+							transmission.tiles[tIdx].collect(ly*fastTileSize+lx, visible, tris, parts, out.RGBAAt(x, y))
+							continue
+						}
 						var c color.RGBA
 						var vn math3d.Vec3
 						z := tileZ[li]
@@ -1212,10 +1217,9 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 							for _, f := range visible {
 								src, n, alpha := shade(f.tri, f.z, f.w0, f.w1, x, y)
 								mode := parts[tris[f.tri].partIdx].blend
-								if !(alpha > 0) && mode != scenemodel.MaterialBlendMultiply && mode != scenemodel.MaterialBlendScreen {
+								if !composite.blendVisible(src, alpha, mode) {
 									continue
 								}
-								composite.over(src, float64(max(0, min(1, alpha))), mode)
 								z, vn, drew = f.z, n, true
 							}
 							c = composite.rgba()
@@ -1245,11 +1249,38 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 		wg.Wait()
 	}
 	if transmission != nil {
+		blended := 0
+		for i := range parts {
+			if parts[i].blended {
+				blended++
+			}
+		}
+		mixedLayers = blended > 1
+		transmission.tiles = make([]glassTile, numTiles)
+		transmission.columns = tilesX
 		raster(true)
 		transmission.background = image.NewRGBA(out.Bounds())
 		copy(transmission.background.Pix, out.Pix)
 	}
 	raster(false)
+	if transmission != nil {
+		transmission.resolve(workers, func(f *glassFragment, composite *fpComposite, x, y int) {
+			src, n, alpha := shade(f.tri, f.z, f.w0, f.w1, x, y)
+			if !composite.blendVisible(src, alpha, parts[f.part].blend) {
+				return
+			}
+			f.result = composite.rgba()
+			f.valid = true
+			out.SetRGBA(x, y, f.result)
+			if useCavity {
+				zFull[y*w+x] = f.z
+				vnFull[y*w+x] = [3]float32{n.X, n.Y, n.Z}
+			}
+			if !anyDrew.Load() && (crop.Empty() || image.Pt(x, y).Add(region.Min).In(crop)) {
+				anyDrew.Store(true)
+			}
+		})
+	}
 
 	if !anyDrew.Load() {
 		stats.Elapsed = time.Since(start)
