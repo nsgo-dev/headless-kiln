@@ -315,9 +315,11 @@ func HalfToFloat32(h uint16) float32 {
 
 // EXRChannel is one named scalar channel (e.g. "R", "depth.Z", "normal.X") in a multi-layer OpenEXR image.
 // Data is row-major top-down with length width*height.
+// When Float32 is true, the channel is stored as exact 32-bit IEEE-754 FLOAT (OpenEXR pixel type 2), required for bit-exact ID hashes such as Cryptomatte; otherwise it is stored as 16-bit HALF (pixel type 1).
 type EXRChannel struct {
-	Name string
-	Data []float32
+	Name    string
+	Data    []float32
+	Float32 bool
 }
 
 // WriteMultiLayerEXR writes a multi-layer OpenEXR 2.0 half-float scanline file containing all channels atomically to path.
@@ -354,10 +356,17 @@ func EncodeMultiLayerEXR(w io.Writer, width, height int, channels []EXRChannel) 
 	_ = binary.Write(&hdr, binary.LittleEndian, uint32(2))
 
 	var chBuf bytes.Buffer
+	var rowDataSize uint64
 	for _, ch := range sorted {
 		chBuf.WriteString(ch.Name)
 		chBuf.WriteByte(0)
-		_ = binary.Write(&chBuf, binary.LittleEndian, int32(1)) // HALF
+		if ch.Float32 {
+			_ = binary.Write(&chBuf, binary.LittleEndian, int32(2)) // FLOAT
+			rowDataSize += uint64(width) * 4
+		} else {
+			_ = binary.Write(&chBuf, binary.LittleEndian, int32(1)) // HALF
+			rowDataSize += uint64(width) * 2
+		}
 		chBuf.Write([]byte{0, 0, 0, 0})                         // pLinear + reserved
 		_ = binary.Write(&chBuf, binary.LittleEndian, int32(1)) // xSampling
 		_ = binary.Write(&chBuf, binary.LittleEndian, int32(1)) // ySampling
@@ -383,7 +392,6 @@ func EncodeMultiLayerEXR(w io.Writer, width, height int, channels []EXRChannel) 
 	writeEXRAttr(&hdr, "screenWindowWidth", "float", f32[:])
 	hdr.WriteByte(0)
 
-	rowDataSize := uint64(width) * uint64(len(sorted)) * 2
 	blockSize := uint64(8) + rowDataSize
 	tableOffset := uint64(hdr.Len())
 	firstBlockOffset := tableOffset + uint64(height)*8
@@ -406,10 +414,17 @@ func EncodeMultiLayerEXR(w io.Writer, width, height int, channels []EXRChannel) 
 		dst := 8
 		rowBase := y * width
 		for _, ch := range sorted {
-			for x := range width {
-				h := Float32ToHalf(ch.Data[rowBase+x])
-				binary.LittleEndian.PutUint16(rowBuf[dst:dst+2], h)
-				dst += 2
+			if ch.Float32 {
+				for x := range width {
+					binary.LittleEndian.PutUint32(rowBuf[dst:dst+4], math.Float32bits(ch.Data[rowBase+x]))
+					dst += 4
+				}
+			} else {
+				for x := range width {
+					h := Float32ToHalf(ch.Data[rowBase+x])
+					binary.LittleEndian.PutUint16(rowBuf[dst:dst+2], h)
+					dst += 2
+				}
 			}
 		}
 		if _, err := w.Write(rowBuf); err != nil {
@@ -431,6 +446,7 @@ func DecodeMultiLayerEXR(r io.Reader) (int, int, map[string][]float32, error) {
 	pos := 8
 	var w, h int
 	var chNames []string
+	var chTypes []int32
 	var compression byte
 	for pos < len(data) {
 		if data[pos] == 0 {
@@ -479,6 +495,11 @@ func DecodeMultiLayerEXR(r io.Reader) (int, int, map[string][]float32, error) {
 					break
 				}
 				chNames = append(chNames, string(val[cp:cp+ce]))
+				var ptype int32 = 1
+				if cp+ce+1+4 <= len(val) {
+					ptype = int32(binary.LittleEndian.Uint32(val[cp+ce+1 : cp+ce+5]))
+				}
+				chTypes = append(chTypes, ptype)
 				cp += ce + 1 + 16
 			}
 		}
@@ -505,12 +526,20 @@ func DecodeMultiLayerEXR(r io.Reader) (int, int, map[string][]float32, error) {
 		}
 		cur := off + 8
 		rowBase := y * w
-		for _, cn := range chNames {
+		for ci, cn := range chNames {
 			plane := out[cn]
-			for x := range w {
-				bits := binary.LittleEndian.Uint16(data[cur : cur+2])
-				cur += 2
-				plane[rowBase+x] = HalfToFloat32(bits)
+			if ci < len(chTypes) && chTypes[ci] == 2 {
+				for x := range w {
+					bits := binary.LittleEndian.Uint32(data[cur : cur+4])
+					cur += 4
+					plane[rowBase+x] = math.Float32frombits(bits)
+				}
+			} else {
+				for x := range w {
+					bits := binary.LittleEndian.Uint16(data[cur : cur+2])
+					cur += 2
+					plane[rowBase+x] = HalfToFloat32(bits)
+				}
 			}
 		}
 	}

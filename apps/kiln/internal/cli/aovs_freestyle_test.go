@@ -23,6 +23,8 @@ func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
 		{"render", spinScene, "-freestyle-width", "2", "-o", filepath.Join(t.TempDir(), "a.png")},
 		{"render", spinScene, "-freestyle-color", "#112233", "-o", filepath.Join(t.TempDir(), "a.png")},
 		{"render", spinScene, "-onion-skin", "2", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-denoise-albedo", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-renderer", "pathtrace", "-denoise-albedo", "-o", filepath.Join(t.TempDir(), "a.png")},
 	}
 	for _, args := range badCases {
 		if code, _, stderr := runCapture(t, args...); code != ExitUsage {
@@ -40,6 +42,9 @@ func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
 	decodeOne(t, stdout, &docEXR)
 	if len(docEXR.MaterialIDMap) == 0 {
 		t.Error("expected non-empty materialIDMap for -passes all")
+	}
+	if len(docEXR.CryptomatteManifest) == 0 {
+		t.Error("expected non-empty cryptomatteManifest for -passes all")
 	}
 	f, err := os.Open(exrOut)
 	if err != nil {
@@ -61,6 +66,8 @@ func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
 		"diffuse.R", "diffuse.G", "diffuse.B",
 		"specular.R", "specular.G", "specular.B",
 		"velocity.X", "velocity.Y",
+		"CryptoObject00.R", "CryptoObject00.G", "CryptoObject00.B", "CryptoObject00.A",
+		"variance.Y",
 	} {
 		if _, ok := chans[ch]; !ok {
 			t.Errorf("multi-layer EXR missing channel %q", ch)

@@ -135,6 +135,7 @@ type outputFlags struct {
 	focalLength          float64
 	matcap               string
 	denoise              bool
+	denoiseAlbedo        bool
 	clampRadiance        float64
 	shadowCatcher        bool
 	shadowCatcherOpacity float64
@@ -170,6 +171,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		saturation:           1.0,
 		passepartout:         media.DefaultPassepartoutOpacity,
 		shadowCatcherOpacity: render.DefaultShadowCatcherOpacity,
+		denoiseAlbedo:        true,
 	}
 	fs.BoolVar(&o.transparent, "transparent", false, "write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL")
 	fs.BoolVar(&o.shadowCatcher, "shadow-catcher", false, "composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image)")
@@ -186,6 +188,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.IntVar(&o.bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
 	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace)")
+	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before A-Trous denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
 	fs.Float64Var(&o.clampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
 	fs.StringVar(&o.probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto (bake at authored pose, cached by scene hash) or off")
 	fs.IntVar(&o.motionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly", render.MaxMotionBlurSamples))
@@ -194,7 +197,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.motionPath, "motion-path", "", "comma-separated object `ids` whose animated world-space path is drawn over the rendered image (needs -anim)")
 	fs.StringVar(&o.regionStr, "region", "", "crop render to sub-rectangle `X,Y,W,H` in output pixels (0 <= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows")
 	fs.StringVar(&o.depthRangeStr, "depth-range", "", "linear view-depth range `near,far` (0 < near < far) for -shading depth")
-	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap when id/material-id are included")
+	fs.StringVar(&o.passesStr, "passes", "", "comma-separated AOV `passes` to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes <out>.<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included")
 	fs.Float64Var(&o.mistStart, "mist-start", 0, "camera distance in `metres` where the mist AOV pass starts (0 auto-fits to scene bounds)")
 	fs.Float64Var(&o.mistDepth, "mist-depth", 0, "depth range in `metres` over which the mist AOV pass ramps from 0 to 1 (0 auto-fits to camera/scene bounds)")
 	fs.StringVar(&o.mistFalloff, "mist-falloff", render.MistFalloffQuadratic, "mist AOV pass falloff `curve`: quadratic (default) or linear")
@@ -305,7 +308,7 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	}
 	switch o.renderer {
 	case rendererRaster:
-		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "clamp-radiance"} {
+		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "clamp-radiance"} {
 			if set[name] && (name != "seed" || !o.seedModel) {
 				return usagef("-%s needs -renderer pathtrace", name)
 			}
@@ -339,6 +342,9 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		}
 		if set["clamp-radiance"] && (math.IsNaN(o.clampRadiance) || math.IsInf(o.clampRadiance, 0) || o.clampRadiance < 0) {
 			return usagef("-clamp-radiance must be finite and non-negative, got %v", o.clampRadiance)
+		}
+		if set["denoise-albedo"] && !o.denoise {
+			return usagef("-denoise-albedo needs -denoise")
 		}
 		if c.size.W > lightbake.MaxCameraImageSize || c.size.H > lightbake.MaxCameraImageSize {
 			return usagef("-size must be at most %dx%d with -renderer pathtrace, got %s", lightbake.MaxCameraImageSize, lightbake.MaxCameraImageSize, c.size.String())
@@ -1128,7 +1134,7 @@ func parsePasses(s string) ([]string, error) {
 		}
 		p = render.NormalizePassName(p)
 		if !slices.Contains(render.AllPasses, p) {
-			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion or all)", p)
+			return nil, usagef("-passes: unknown pass %q (want beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance or all)", p)
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -1158,6 +1164,14 @@ func (o *outputFlags) wantsIDMap() bool {
 
 func (o *outputFlags) wantsMaterialIDMap() bool {
 	return slices.Contains(o.passes, render.PassMaterialID)
+}
+
+func (o *outputFlags) wantsCryptomatteManifest() bool {
+	return slices.Contains(o.passes, render.PassCryptomatte)
+}
+
+func (o *outputFlags) wantsVariance() bool {
+	return slices.Contains(o.passes, render.PassVariance)
 }
 
 func (o *outputFlags) passOptions(c *common) render.PassOptions {
@@ -1208,9 +1222,13 @@ func captureFrameVelocity(sc *scene.Scene, clip *anim.Clip, sess *render.Session
 }
 
 // renderAuxPasses renders all auxiliary AOV passes in auxList, using sess.FramePass for GPU passes when sess is non-nil and deterministic software G-buffer passes for extended passes or whenever sess is nil (-fast / -renderer pathtrace).
-func renderAuxPasses(sc *scene.Scene, clip *anim.Clip, t time.Duration, sess *render.Session, cam *scene3d.Camera, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]render.PassChannel, error) {
+func renderAuxPasses(sc *scene.Scene, clip *anim.Clip, t time.Duration, sess *render.Session, sf *sampledFrame, auxList []string, c *common, o *outputFlags) (map[string]*image.RGBA, map[string][]render.PassChannel, error) {
 	if len(auxList) == 0 {
 		return nil, nil, nil
+	}
+	var cam *scene3d.Camera
+	if sf != nil {
+		cam = sf.cam
 	}
 	auxImgs := make(map[string]*image.RGBA, len(auxList))
 	var auxChans map[string][]render.PassChannel
@@ -1230,6 +1248,15 @@ func renderAuxPasses(sc *scene.Scene, clip *anim.Clip, t time.Duration, sess *re
 		popts := o.passOptions(c)
 		if clip != nil && slices.Contains(softList, render.PassVelocity) {
 			popts.Velocity = captureFrameVelocity(sc, clip, sess, c, o, t)
+		}
+		if sf != nil && slices.Contains(softList, render.PassVariance) {
+			if sf.linear != nil {
+				popts.BeautyLinear = sf.linear
+			} else if sf.preview != nil {
+				popts.BeautyImage = sf.preview
+			} else if sf.img != nil {
+				popts.BeautyImage = sf.img
+			}
 		}
 		sImgs, sChans, err := render.RenderSoftwarePasses(sc.Built, cam, softList, popts)
 		if err != nil {
@@ -1696,7 +1723,7 @@ func writeMultiLayerEXR(path string, o *outputFlags, sf *sampledFrame, auxImgs m
 		}
 		if fch := auxChans[p]; len(fch) > 0 {
 			for _, ch := range fch {
-				channels = append(channels, media.EXRChannel{Name: ch.Name, Data: ch.Data})
+				channels = append(channels, media.EXRChannel{Name: ch.Name, Data: ch.Data, Float32: ch.Float32})
 			}
 			continue
 		}
@@ -2030,7 +2057,9 @@ func sampleRenderer(sc *scene.Scene, clip *anim.Clip, sess *render.Session, c *c
 				ci = render.ClampCameraImage(ci, float32(o.clampRadiance))
 			}
 			if o.denoise {
-				ci = render.DenoiseCameraImage(sc.Built, cam, c.size.W, c.size.H, o.region, ci)
+				ci = render.DenoiseCameraImageWithOptions(sc.Built, cam, c.size.W, c.size.H, o.region, ci, render.DenoiseOptions{
+					AlbedoDemodulation: o.denoiseAlbedo,
+				})
 			}
 			if mask != nil {
 				img := ci.ToneMap(sc.Built.Environment.ToneMap)

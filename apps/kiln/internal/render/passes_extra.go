@@ -41,7 +41,8 @@ func IsExtraPass(pass string) bool {
 	switch NormalizePassName(pass) {
 	case PassPosition, PassUV, PassMaterialID, PassMist,
 		PassRoughness, PassMetallic, PassEmission, PassAlbedo,
-		PassDiffuse, PassSpecular, PassVelocity:
+		PassDiffuse, PassSpecular, PassVelocity,
+		PassCryptomatte, PassVariance:
 		return true
 	default:
 		return false
@@ -50,20 +51,23 @@ func IsExtraPass(pass string) bool {
 
 // PassOptions configures software AOV pass rendering.
 type PassOptions struct {
-	W, H        int
-	Region      image.Rectangle
-	DepthNear   float32
-	DepthFar    float32
-	MistStart   float32
-	MistDepth   float32
-	MistFalloff string
-	Velocity    *VelocitySnapshot
+	W, H         int
+	Region       image.Rectangle
+	DepthNear    float32
+	DepthFar     float32
+	MistStart    float32
+	MistDepth    float32
+	MistFalloff  string
+	Velocity     *VelocitySnapshot
+	BeautyLinear *LinearImage
+	BeautyImage  image.Image
 }
 
-// PassChannel is one named float32 scalar channel (such as "position.X", "uv.U", or "mist.Y") for multi-layer OpenEXR output.
+// PassChannel is one named float32 scalar channel (such as "position.X", "uv.U", or "CryptoObject00.R") for multi-layer OpenEXR output.
 type PassChannel struct {
-	Name string
-	Data []float32
+	Name    string
+	Data    []float32
+	Float32 bool
 }
 
 // MaterialLabel returns a stable human-readable label for a drawable part's material.
@@ -534,7 +538,7 @@ func RenderSoftwarePasses(b *scenemodel.Built, cam *scene3d.Camera, passes []str
 	needVel := false
 	for _, p := range passes {
 		np := NormalizePassName(p)
-		if np != PassAO {
+		if np != PassAO && np != PassCryptomatte && np != PassVariance {
 			needGB = true
 		}
 		if np == PassVelocity {
@@ -596,6 +600,23 @@ func RenderSoftwarePasses(b *scenemodel.Built, cam *scene3d.Camera, passes []str
 			chans[p] = ch
 		case PassVelocity:
 			img, ch := renderVelocityFromGBuffer(gb, cam, opts.Velocity, opts.W, opts.H, region)
+			imgs[p] = img
+			chans[p] = ch
+		case PassCryptomatte:
+			img, ch := RenderCryptomatte(b, cam, opts.W, opts.H, region)
+			imgs[p] = img
+			chans[p] = ch
+		case PassVariance:
+			var img *image.RGBA
+			var ch []PassChannel
+			switch {
+			case opts.BeautyLinear != nil:
+				img, ch = RenderVarianceFromLinear(opts.BeautyLinear)
+			case opts.BeautyImage != nil:
+				img, ch = RenderVarianceFromImage(opts.BeautyImage)
+			default:
+				img, ch = emptyVariancePass(region.Dx(), region.Dy())
+			}
 			imgs[p] = img
 			chans[p] = ch
 		case PassUnlit:

@@ -105,9 +105,16 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 		}
 	}
 
-	// Copy input radiance and suppress isolated single-pixel Monte Carlo fireflies on geometry.
+	// Copy input radiance and run firefly suppression + 5-level edge-stopping À-Trous filter.
 	src := make([]math3d.Vec3, nPix)
 	copy(src, ci.Pix)
+	filtered := atrousFilterRadiance(b, src, posBuf, normBuf, objBuf, w, h)
+	return &lightbake.CameraImage{Width: w, Height: h, Pix: filtered}
+}
+
+// atrousFilterRadiance applies single-pixel firefly clamping and a 5-level À-Trous edge-stopping wavelet filter to src using the provided world-position, world-normal and object-ID G-buffers.
+func atrousFilterRadiance(b *scenemodel.Built, src, posBuf, normBuf []math3d.Vec3, objBuf []uint32, w, h int) []math3d.Vec3 {
+	nPix := w * h
 	dst := make([]math3d.Vec3, nPix)
 	for y := range h {
 		for x := range w {
@@ -252,7 +259,7 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 		sigmaColor *= 0.72
 	}
 
-	return &lightbake.CameraImage{Width: w, Height: h, Pix: src}
+	return src
 }
 
 // logLuma is the natural log of c's luminance, floored so black pixels compare as a finite, very dark value.

@@ -64,6 +64,7 @@ func TestMultiLayerEXRRoundTrip(t *testing.T) {
 		{Name: "emission.R", Data: []float32{0.0, 3.5, 12.0, 0.0, 0.5, 1.0}},
 		{Name: "velocity.X", Data: []float32{-4.5, 0.0, 2.25, -0.5, 6.0, 0.0}},
 		{Name: "velocity.Y", Data: []float32{1.5, -2.0, 0.0, 0.25, -3.25, 0.0}},
+		{Name: "CryptoObject00.R", Data: []float32{math.Float32frombits(0x3f123456), math.Float32frombits(0xbe654321), 0, math.Float32frombits(0x41abcdef), 0, math.Float32frombits(0x3e000001)}, Float32: true},
 		{Name: "A", Data: []float32{1, 1, 1, 0.5, 1, 0}},
 	}
 	var buf bytes.Buffer
@@ -86,6 +87,12 @@ func TestMultiLayerEXRRoundTrip(t *testing.T) {
 			t.Fatalf("missing channel %q", ch.Name)
 		}
 		for i, want := range ch.Data {
+			if ch.Float32 {
+				if math.Float32bits(plane[i]) != math.Float32bits(want) {
+					t.Errorf("float32 channel %s[%d] bits = %08x, want %08x", ch.Name, i, math.Float32bits(plane[i]), math.Float32bits(want))
+				}
+				continue
+			}
 			if math.Abs(float64(plane[i]-want)) > 5e-3 {
 				t.Errorf("channel %s[%d] = %g, want %g", ch.Name, i, plane[i], want)
 			}

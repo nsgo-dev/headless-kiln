@@ -82,6 +82,8 @@ type renderResult struct {
 	IDMap map[string]string `json:"idMap,omitempty"`
 	// MaterialIDMap maps "#rrggbb" hex colours to material labels when the material-id pass is rendered.
 	MaterialIDMap map[string]string `json:"materialIDMap,omitempty"`
+	// CryptomatteManifest maps scene object names to 8-char hex MurmurHash3-32 float32 IDs when the cryptomatte pass is rendered.
+	CryptomatteManifest map[string]string `json:"cryptomatteManifest,omitempty"`
 	// Cavity is true when -cavity screen-space cavity shading was applied.
 	Cavity bool `json:"cavity,omitempty"`
 	// Freestyle is true when -freestyle edge-detected ink lines were composited.
@@ -349,6 +351,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			if o.wantsMaterialIDMap() {
 				doc.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
 			}
+			if o.wantsCryptomatteManifest() {
+				doc.CryptomatteManifest = render.CryptomatteManifest(in.sc.Built)
+			}
 			auxList := o.auxPasses()
 			var fps int
 			var loop bool
@@ -407,7 +412,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 						in.clip.Pose(t)
 					}
 					var perr error
-					auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, t, sess, sf.cam, auxList, c, o)
+					auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, t, sess, sf, auxList, c, o)
 					if perr != nil {
 						restoreCam()
 						if sess != nil {
@@ -574,7 +579,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				in.clip.Pose(t)
 			}
 			var perr error
-			auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, t, sess, sf.cam, auxList, c, o)
+			auxImgs, auxChans, perr = renderAuxPasses(in.sc, in.clip, t, sess, sf, auxList, c, o)
 			if perr != nil {
 				if sess != nil {
 					_ = sess.Close()
@@ -592,6 +597,9 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if o.wantsMaterialIDMap() {
 			doc.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
+		}
+		if o.wantsCryptomatteManifest() {
+			doc.CryptomatteManifest = render.CryptomatteManifest(in.sc.Built)
 		}
 		if len(o.passes) > 0 {
 			doc.Passes = make(map[string]string, len(o.passes))
