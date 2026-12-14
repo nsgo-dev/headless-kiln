@@ -9989,6 +9989,30 @@ kiln texcarpet [flags]
 | `-wear wear` | `0.1` | traffic-path fading and pile compression wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texlightning
+
+Synthesize procedural lightning bolt, forked electric arc, Tesla orb, and storm web VFX sprites.
+
+```sh
+kiln texlightning [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha` | `true` | write intensity to alpha channel (false outputs additive RGB on opaque black) |
+| `-bolts bolts` | `2` | number of main discharge bolts (1..16) |
+| `-branches branches` | `6` | number of forked secondary branches (0..48) |
+| `-color #RRGGBB` | `#38BDF8` | corona glow #RRGGBB hex color |
+| `-glow radius` | `14` | exponential outer corona glow radius in pixels (1..64) |
+| `-height height` | `512` | output sprite height in pixels (64..4096) |
+| `-jaggedness amplitude` | `0.35` | midpoint-displacement zigzag amplitude (0.05..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `bolt` | lightning VFX mode (bolt, arc, orb, web) |
+| `-o file` |  | output lightning VFX sprite PNG file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for arc displacement |
+| `-thickness width` | `2.5` | core white filament width in pixels (0.8..16) |
+| `-width width` | `512` | output sprite width in pixels (64..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
