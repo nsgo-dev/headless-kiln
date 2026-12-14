@@ -6981,6 +6981,25 @@ kiln texflow [flags]
 | `-turbulence amount` | `0.35` | curl eddy perturbation amount (0..8) |
 | `-width pixels` | `512` | output width in pixels (16..2048) |
 
+## kiln meshscale
+
+Bake physical-unit conversion, uniform or non-uniform scaling, and mirrored winding fixes into a GLB mesh.
+
+```sh
+kiln meshscale [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pivot pivot` | `origin` | scaling reference pivot: origin, center or bottom-center |
+| `-scale factor` | `1` | uniform scale factor applied to axes without an explicit override |
+| `-sx factor` |  | optional X-axis scale factor overriding -scale |
+| `-sy factor` |  | optional Y-axis scale factor overriding -scale |
+| `-sz factor` |  | optional Z-axis scale factor overriding -scale |
+| `-unit preset` | `none` | physical unit conversion preset: none, cm-to-m, mm-to-m, inch-to-m, ft-to-m, m-to-cm or m-to-mm |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
