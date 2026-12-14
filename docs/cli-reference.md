@@ -3240,6 +3240,32 @@ kiln sign [flags]
 | `-type type` | `road-sign` | sign type: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone |
 | `-width width` |  | sign display width in meters (0 uses sign-type default) |
 
+## kiln emitter
+
+Generate game particle emitter definitions and baked preview VFX meshes.
+
+```sh
+kiln emitter [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-count count` |  | maximum live particle count (> 0; 0 uses preset default) |
+| `-gravity gravity` |  | vertical gravity acceleration in m/s^2 (negative falls, positive rises; defaults to preset gravity) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lifetime lifetime` |  | mean particle lifetime in seconds (> 0; 0 uses preset default) |
+| `-mesh .glb` |  | optional output baked particle cloud preview .glb file |
+| `-name name` |  | emitter definition and preview node name (defaults to emitter\_\<preset>) |
+| `-o .json` |  | output engine-neutral particle emitter .json file (required) |
+| `-preset preset` | `sparks` | VFX emitter preset: sparks, fire, smoke, rain, snow, magic-aura, muzzle-flash, portal-vortex |
+| `-rate rate` |  | continuous emission rate in particles/sec (>= 0; defaults to preset rate) |
+| `-scale scale` | `1` | spatial and particle size scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic integer PRNG seed |
+| `-shape shape` |  | optional emitter shape override: point, cone, sphere, ring, box |
+| `-speed speed` |  | mean initial launch speed in metres/sec (>= 0; defaults to preset speed) |
+| `-spread spread` |  | emission cone spread angle in degrees in \[0, 360\] (defaults to preset spread) |
+| `-time seconds` |  | snapshot simulation time in seconds (>= 0; defaults to preset-calibrated peak time) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
