@@ -9529,6 +9529,28 @@ kiln texcobble [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln texgrass
+
+Synthesize seamless tileable procedural meadow grass blades, forest moss, autumn fallen leaves, and mowed turf lawn PBR/height textures.
+
+```sh
+kiln texgrass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density density` | `0.75` | blade, leaf, or clump coverage density (0.1..1) |
+| `-flowers density` |  | scattered wildflower or clover accent density (0..1) |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale height/bump map (bright raised tips/leaves/tufts, dark soil gaps) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `meadow` | ground foliage synthesis mode (meadow, moss, autumn, turf) |
+| `-o file` |  | output grass texture PNG file (required) |
+| `-preset preset` | `spring` | foliage color palette preset (spring, dry-savanna, forest-deep, autumn-gold, alien-teal) |
+| `-scale frequency` | `8` | base integer periodic frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
