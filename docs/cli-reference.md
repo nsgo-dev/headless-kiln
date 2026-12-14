@@ -14791,6 +14791,26 @@ kiln meshbell [flags]
 | `-swing angle` |  | bell swing tilt angle in degrees (-45 to 45) |
 | `-wood-color color` | `#5c3d24` | timber yoke, frame, and handle base color in #RRGGBB hex |
 
+## kiln meshtelescope
+
+Generate grounded procedural telescope, spyglass, viewfinder, and sensor scope GLBs.
+
+```sh
+kiln meshtelescope [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-elevation angle` | `28` | tube pitch aim angle in degrees (-20..75) |
+| `-extend factor` | `0.85` | telescoping drawtube extension factor (0..1) |
+| `-height height` |  | overall instrument height in meters (0 uses style default: 1.5 tripod/pedestal, 0.45 spyglass length) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lens-color color` |  | optical glass lens color in #RRGGBB hex (default depends on style) |
+| `-o file` |  | output GLB file (required) |
+| `-stand-color color` |  | tripod/stand/grip base color in #RRGGBB hex (default depends on style) |
+| `-style style` | `brass` | telescope style: brass, spyglass, observatory, viewfinder, or scifi |
+| `-tube-color color` |  | optical tube base color in #RRGGBB hex (default depends on style) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
