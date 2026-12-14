@@ -86,7 +86,8 @@ func TestGlassCurvedExit(t *testing.T) {
 	}
 	// The original pixel looks at a closer stripe that the deflected ray misses.
 	f.depth[62*125+87] = f.proj.TransformPoint(math3d.Vec3{Z: -5.8}).Z
-	u, v, _, path := f.refract(87, 62, z, math3d.Vec3{X: .5, Z: float32(math.Sqrt(.75))}, 1.5, .25, shell)
+	hit := f.refract(87, 62, z, math3d.Vec3{X: .5, Z: float32(math.Sqrt(.75))}, 1.5, .25, shell)
+	u, v, path := hit.u, hit.v, hit.path
 	// Entry at 30 degrees. The two interfaces of a sphere deflect the ray by twice the difference in angles.
 	angle := math.Pi/6 - math.Asin(1./3)
 	chord := 2 * math.Sqrt(8./9)
