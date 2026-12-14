@@ -10285,6 +10285,28 @@ kiln texskin [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-width width` | `512` | output texture width in pixels (32..4096) |
 
+## kiln texfur
+
+Synthesize seamless tileable procedural animal fur strands, wolf/bear pelts, tiger stripes, leopard rosettes, and curly sheep wool PBR/height textures.
+
+```sh
+kiln texfur [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density density` | `0.75` | fur strand thickness and layering density (0.1..1) |
+| `-height height` | `512` | output texture height in pixels (32..4096) |
+| `-heightmap` |  | output grayscale fur-strand height/bump map (overlapping hair tips bright, undercoat dark) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `pelt` | fur or wool synthesis mode (pelt, tiger, leopard, wool) |
+| `-o file` |  | output fur texture PNG file (required) |
+| `-preset preset` | `timber-wolf` | coat color palette preset (timber-wolf, grizzly-brown, arctic-white, bengal-orange, savanna-gold, cream-wool) |
+| `-scale frequency` | `8` | integer periodic clump/pattern frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wave waviness` | `0.35` | natural strand curl and waviness (0..1) |
+| `-width width` | `512` | output texture width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
