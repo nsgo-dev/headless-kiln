@@ -1,0 +1,118 @@
+package cli
+
+import (
+	"math"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+func TestRigWeightTransfer(t *testing.T) {
+	dir := t.TempDir()
+	srcGLB, srcRep := rigModel(t, dir, rigHuman)
+
+	outGLB := filepath.Join(dir, "transferred.glb")
+	code, st, stderr := runCapture(t, "rig", rigHuman, "-transfer-weights", srcGLB, "-o", outGLB, "-json")
+	var rr rigResult
+	decodeOne(t, st, &rr)
+	if code != ExitOK {
+		t.Fatalf("rig -transfer-weights: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if rr.Weights == nil || rr.Weights.Transferred == 0 || rr.Weights.Vertices != srcRep.Vertices {
+		t.Fatalf("weights report = %+v, want transferred > 0 and vertices = %d", rr.Weights, srcRep.Vertices)
+	}
+	if len(rr.Bones) != len(srcRep.Bones) {
+		t.Fatalf("transferred bones = %d, want %d", len(rr.Bones), len(srcRep.Bones))
+	}
+	doc, err := gltf.LoadFS(os.DirFS(dir), filepath.Base(outGLB))
+	if err != nil {
+		t.Fatalf("gltf.LoadFS: %v", err)
+	}
+	if len(doc.Skins) != 1 || len(doc.Skins[0].Joints) != len(srcRep.Bones) {
+		t.Fatalf("exported skins = %d (%d joints), want 1 (%d joints)", len(doc.Skins), len(doc.Skins[0].Joints), len(srcRep.Bones))
+	}
+}
+
+func TestRigWeightToolsOnSkinnedGLB(t *testing.T) {
+	dir := t.TempDir()
+	srcGLB, srcRep := rigModel(t, dir, rigHuman)
+
+	outGLB := filepath.Join(dir, "edited.glb")
+	code, st, stderr := runCapture(t, "rig", srcGLB,
+		"-smooth-weights", "2",
+		"-smooth-factor", "0.5",
+		"-mirror-weights", "x",
+		"-mirror-dir", "+to-",
+		"-clean-weights", "0.01",
+		"-limit-weights", "2",
+		"-normalize-weights",
+		"-o", outGLB,
+		"-json",
+	)
+	var rr rigResult
+	decodeOne(t, st, &rr)
+	if code != ExitOK {
+		t.Fatalf("rig weight tools: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if rr.Weights == nil {
+		t.Fatal("expected non-nil weights report")
+	}
+	if rr.Weights.Smoothed != srcRep.Vertices || rr.Weights.SmoothIterations != 2 {
+		t.Errorf("smooth = %+v, want smoothed=%d iterations=2", rr.Weights, srcRep.Vertices)
+	}
+	if rr.Weights.Mirrored == 0 || rr.Weights.MirroredBones == 0 {
+		t.Errorf("mirror = %+v, want mirrored > 0 and mirroredBones > 0", rr.Weights)
+	}
+	if rr.Weights.Normalized != srcRep.Vertices {
+		t.Errorf("normalized = %d, want %d", rr.Weights.Normalized, srcRep.Vertices)
+	}
+	if rr.MaxInfluences > 2 || rr.Weights.MaxInfluences > 2 {
+		t.Errorf("maxInfluences = %d (weights=%d), want <= 2", rr.MaxInfluences, rr.Weights.MaxInfluences)
+	}
+
+	// Verify the exported GLB actually respects the 2-influence limit and unit weight sum.
+	sc := loadRestScene(t, outGLB)
+	for _, d := range sc.Built.Drawables {
+		for pi := range d.Parts {
+			ps := d.Parts[pi].Skin
+			if ps == nil {
+				continue
+			}
+			for v, w := range ps.Weights {
+				nz := 0
+				for _, c := range [4]float32{w.X, w.Y, w.Z, w.W} {
+					if c > 0 {
+						nz++
+					}
+				}
+				if nz > 2 {
+					t.Fatalf("v%d has %d nonzero influences, want <= 2", v, nz)
+				}
+				sum := float64(w.X + w.Y + w.Z + w.W)
+				if math.Abs(sum-1.0) > 1e-5 {
+					t.Fatalf("v%d weight sum = %g, want 1.0", v, sum)
+				}
+			}
+		}
+	}
+}
+
+func TestRigWeightToolsFlagValidation(t *testing.T) {
+	cases := [][]string{
+		{"rig", rigHuman, "-limit-weights", "5"},
+		{"rig", rigHuman, "-clean-weights", "-0.1"},
+		{"rig", rigHuman, "-smooth-weights", "-1"},
+		{"rig", rigHuman, "-smooth-factor", "1.5"},
+		{"rig", rigHuman, "-mirror-weights", "w"},
+		{"rig", rigHuman, "-mirror-dir", "left"},
+		{"rig", rigHuman, "-transfer-weights", "not-a-glb.obj"},
+	}
+	for _, args := range cases {
+		code, _, _ := runCapture(t, args...)
+		if code != ExitUsage {
+			t.Errorf("%v: exit = %d, want %d", args, code, ExitUsage)
+		}
+	}
+}
