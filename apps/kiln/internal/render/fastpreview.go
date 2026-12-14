@@ -66,6 +66,8 @@ type fpPartInfo struct {
 	projection    *meshProjection
 	glass         *previewGlass
 	anime         animeSurface
+	mr            *texsample.Sampler
+	roughOnly     bool
 	alpha, cutoff float32
 	blended       bool
 	blend         scenemodel.MaterialBlend
@@ -321,7 +323,17 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 
 	maps := lookdevNormalMaps{}
 	var transmission *transmissionFrame
-	transmissionMaps := make(map[*scenemodel.Texture]*texsample.Sampler)
+	linearMaps := make(map[*scenemodel.Texture]*texsample.Sampler)
+	linearMap := func(tex *scenemodel.Texture) (*texsample.Sampler, error) {
+		if cached, ok := linearMaps[tex]; ok || tex == nil {
+			return cached, nil
+		}
+		sampler, err := texsample.New(tex)
+		if err == nil {
+			linearMaps[tex] = sampler
+		}
+		return sampler, err
+	}
 	projectedNormals := make(map[*scenemodel.Texture]*texsample.Sampler)
 	albedos := make(map[*scenemodel.Texture]*previewAlbedo)
 	if target == nil {
@@ -434,20 +446,26 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 				}
 				glass = &previewGlass{factor: p.Material.Transmission, ior: p.Material.EffectiveIOR(), alphaBlend: p.Material.AlphaMode == render3d.AlphaBlend}
-				if tex := p.Material.TransmissionTexture; tex != nil {
-					mask, ok := transmissionMaps[tex]
-					if !ok {
-						var err error
-						mask, err = texsample.New(tex)
-						if err != nil {
-							return nil, Stats{}, fmt.Errorf("render: %s transmission: %w", d.Object, err)
-						}
-						transmissionMaps[tex] = mask
-					}
-					glass.mask = mask
+				mask, err := linearMap(p.Material.TransmissionTexture)
+				if err != nil {
+					return nil, Stats{}, fmt.Errorf("render: %s transmission: %w", d.Object, err)
+				}
+				glass.mask = mask
+			}
+			var mr *texsample.Sampler
+			roughOnly := p.Material.MetallicRoughnessTexture == nil
+			if terrain == nil && validCoords && (glass != nil || shading == ShadingAnime) {
+				tex := p.Material.MetallicRoughnessTexture
+				if roughOnly {
+					tex = p.Material.RoughnessTexture
+				}
+				var err error
+				mr, err = linearMap(tex)
+				if err != nil {
+					return nil, Stats{}, fmt.Errorf("render: %s metallic roughness: %w", d.Object, err)
 				}
 			}
-			hasUV := !triplanar && (nmap != nil || albedo != nil || terrain != nil || glass != nil) && len(m.UVs) == nv
+			hasUV := !triplanar && (mr != nil || nmap != nil || albedo != nil || terrain != nil || glass != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv
 			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
@@ -494,6 +512,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 				nmap:        nmap,
 				alpha:       p.Material.BaseColor.W,
 				glass:       glass,
+				mr:          mr,
+				roughOnly:   roughOnly,
 				blended:     glass != nil || useColor && p.Material.AlphaMode == render3d.AlphaBlend,
 				blend:       p.Material.Blend,
 				cutoff:      cutoff,
@@ -993,11 +1013,19 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					g *= float32(sample[1])
 					bl *= float32(sample[2])
 				}
-				if shading == ShadingAnime {
-					paint := part.anime
-					if part.terrain != nil {
-						paint.metallic, paint.roughness = surface.Metallic, surface.Roughness
+				paint := part.anime
+				if part.terrain != nil {
+					paint.metallic, paint.roughness = surface.Metallic, surface.Roughness
+				} else if part.mr != nil {
+					value := part.sampleLinearMap(part.mr, t, a0, a1, a2)
+					if part.roughOnly {
+						paint.roughness *= value.X
+					} else {
+						paint.roughness *= value.Y
+						paint.metallic *= value.Z
 					}
+				}
+				if shading == ShadingAnime {
 					c = anime.shade(float32(x)+offX, float32(y)+offY, z, norm, math3d.Vec3{X: r, Y: g, Z: bl}, paint)
 				} else if shading == ShadingUnlit {
 					c = linearToSRGB8(r, g, bl)
@@ -1005,7 +1033,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					c = sampleFastLit(vn, r, g, bl)
 				}
 				if part.glass != nil {
-					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part, part.transmissionAt(t, a0, a1, a2))
+					c = transmission.transmit(x, y, z, vn, math3d.Vec3{X: r, Y: g, Z: bl}, c, part.glass.ior, paint, part.transmissionAt(t, a0, a1, a2))
 					if !part.glass.alphaBlend {
 						alpha = 1
 					}

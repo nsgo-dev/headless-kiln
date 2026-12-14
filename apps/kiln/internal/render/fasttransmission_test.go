@@ -58,7 +58,8 @@ func TestFastPreviewTransmission(t *testing.T) {
 		t.Error("worker or submission dependent glass")
 	}
 	mat.Roughness = 1
-	if PixelHash(draw(pane, bg)) == PixelHash(glass) {
+	frosted := draw(pane, bg)
+	if PixelHash(frosted) == PixelHash(glass) {
 		t.Error("roughness did not blur transmission")
 	}
 	mat.Roughness = 0
@@ -69,7 +70,29 @@ func TestFastPreviewTransmission(t *testing.T) {
 	if PixelHash(solid) != PixelHash(draw(pane, bg)) {
 		t.Error("metal transmitted light")
 	}
+	pane.Mesh.UVs[1].X, pane.Mesh.UVs[2].X = 1, 1
+	packed := image.NewNRGBA(image.Rect(0, 0, 3, 1))
+	packed.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	packed.SetNRGBA(1, 0, color.NRGBA{G: 255, A: 255})
+	packed.SetNRGBA(2, 0, color.NRGBA{B: 255, A: 255})
+	mat.MetallicRoughnessTexture = &scenemodel.Texture{Image: packed}
+	mat.RoughnessTexture = mat.MetallicRoughnessTexture
+	mat.Roughness = 1
+	mixed := draw(pane, bg)
+	for i, want := range []*image.RGBA{glass, frosted, solid} {
+		x := 31 + 33*i
+		if got := mixed.RGBAAt(x, 64); got != want.RGBAAt(x, 64) {
+			t.Errorf("packed zone %d: %v, want %v", i, got, want.RGBAAt(x, 64))
+		}
+	}
+	mat.MetallicRoughnessTexture = nil
 	mat.Metallic = 0
+	rough := draw(pane, bg)
+	if rough.RGBAAt(31, 64) != frosted.RGBAAt(31, 64) || rough.RGBAAt(64, 64) != glass.RGBAAt(64, 64) {
+		t.Error("standalone roughness must use red")
+	}
+	mat.RoughnessTexture = nil
+	mat.Roughness = 0
 	mask := image.NewNRGBA(image.Rect(0, 0, 1, 1))
 	mask.SetNRGBA(0, 0, color.NRGBA{G: 255, A: 255})
 	mat.TransmissionTexture = &scenemodel.Texture{Image: mask}
@@ -81,6 +104,15 @@ func TestFastPreviewTransmission(t *testing.T) {
 		t.Error("transmission ignored red channel")
 	}
 	opts.Shading = ShadingAnime
+	mat.Transmission = 0
+	plain := draw(pane, bg)
+	mat.Metallic, mat.Roughness = 1, 1
+	mat.MetallicRoughnessTexture = &scenemodel.Texture{Image: mask}
+	if PixelHash(plain) != PixelHash(draw(pane, bg)) {
+		t.Error("anime ignored packed metal and roughness factors")
+	}
+	mat.MetallicRoughnessTexture = &scenemodel.Texture{Image: packed}
+	mat.Transmission = 1
 	full := draw(pane, bg)
 	opts.Region = image.Rect(45, 36, 92, 81)
 	crop := draw(bg, pane)
