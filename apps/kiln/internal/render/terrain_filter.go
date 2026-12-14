@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/game/pkg/ktx2"
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/gpu"
 
 	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
@@ -20,10 +21,10 @@ type terrainFootprint struct {
 	ndcX, ndcY math3d.Vec3
 }
 
-func (t *fpTri) terrainFootprint(uv math3d.Vec2, w0, w1, w2, fw, fh float32) terrainFootprint {
+func (t *fpTri) gradients(uv math3d.Vec2, w0, w1, w2 float32) (math3d.Vec2, math3d.Vec2, float32, float32) {
 	den := w0*t.invW0 + w1*t.invW1 + w2*t.invW2
 	if den <= 1e-12 {
-		return terrainFootprint{}
+		return math3d.Vec2{}, math3d.Vec2{}, 0, 0
 	}
 	derivative := func(a, b float32) (math3d.Vec2, float32) {
 		a, b = a/t.area, b/t.area
@@ -36,6 +37,11 @@ func (t *fpTri) terrainFootprint(uv math3d.Vec2, w0, w1, w2, fw, fh float32) ter
 	}
 	dx, zx := derivative(t.y1-t.y2, t.y2-t.y0)
 	dy, zy := derivative(t.x2-t.x1, t.x0-t.x2)
+	return dx, dy, zx, zy
+}
+
+func (t *fpTri) terrainFootprint(uv math3d.Vec2, w0, w1, w2, fw, fh float32) terrainFootprint {
+	dx, dy, zx, zy := t.gradients(uv, w0, w1, w2)
 	return terrainFootprint{dx, dy, math3d.Vec3{X: 2 / fw, Z: zx}, math3d.Vec3{Y: -2 / fh, Z: zy}}
 }
 
@@ -53,7 +59,8 @@ type TerrainTextureCache struct {
 
 type terrainTextureKey struct {
 	width, height int
-	mode          gpu.AddressMode
+	u, v          gpu.AddressMode
+	encoded       bool
 	srgb          bool
 	pixels        [32]byte
 }
@@ -71,27 +78,82 @@ func (c *TerrainTextureCache) begin() {
 
 func (c *TerrainTextureCache) texture(img image.Image, mode gpu.AddressMode, srgb bool) *terrainTexture {
 	base := texsample.FromImage(img, mode, mode, false)
-	if base == nil {
-		return nil
-	}
-	if c == nil {
-		return &terrainTexture{base: base, srgb: srgb}
-	}
-	key := terrainTextureKey{base.Width, base.Height, mode, srgb, sha256.Sum256(base.Pixels)}
-	if t := c.current[key]; t != nil {
-		return t
-	}
-	t := c.previous[key]
-	if t == nil {
-		// The caller may repaint a splat map in place between frames.
-		base.Pixels = bytes.Clone(base.Pixels)
-		t = &terrainTexture{base: base, srgb: srgb}
-	}
-	c.current[key] = t
+	t, _ := c.filtered(base, mode, mode, srgb, nil)
 	return t
 }
 
+func (c *TerrainTextureCache) filtered(base *texsample.Sampler, u, v gpu.AddressMode, srgb bool, encoded []byte) (*terrainTexture, error) {
+	if base == nil {
+		return nil, nil
+	}
+	var key terrainTextureKey
+	if c != nil {
+		pixels := base.Pixels
+		if encoded != nil {
+			pixels = encoded
+		}
+		key = terrainTextureKey{base.Width, base.Height, u, v, encoded != nil, srgb, sha256.Sum256(pixels)}
+		if t := c.current[key]; t != nil {
+			return t, nil
+		}
+		if t := c.previous[key]; t != nil {
+			c.current[key] = t
+			return t, nil
+		}
+		// A caller may repaint the image in place between frames.
+		if encoded == nil {
+			base.Pixels = bytes.Clone(base.Pixels)
+		}
+	}
+	t := &terrainTexture{base: base, srgb: srgb}
+	if encoded != nil {
+		// Preserve authored levels and surface decode errors before tile workers start.
+		_, levels, err := ktx2.DecodeHeader(encoded)
+		if err != nil {
+			return nil, err
+		}
+		t.levels = []*texsample.Sampler{base}
+		for i := 1; i < len(levels); i++ {
+			img, err := ktx2.DecodeRGBA(encoded, i)
+			if err != nil {
+				return nil, err
+			}
+			t.levels = append(t.levels, texsample.FromImage(img, u, v, false))
+		}
+	}
+	if c != nil {
+		c.current[key] = t
+	}
+	return t, nil
+}
+
+type previewAlbedo struct {
+	base     *texsample.Sampler
+	filtered *terrainTexture
+}
+
+func (c *TerrainTextureCache) albedo(tex *scenemodel.Texture, depthOnly bool) (*previewAlbedo, error) {
+	base, err := texsample.New(tex)
+	if err != nil || base == nil {
+		return nil, err
+	}
+	a := &previewAlbedo{base: base}
+	s := tex.Sampler
+	if depthOnly || !tex.Mipmaps || s.MinFilter != gpu.FilterLinear || s.MagFilter != gpu.FilterLinear || s.MipmapFilter != gpu.FilterLinear {
+		return a, nil
+	}
+	var encoded []byte
+	if tex.Image == nil && tex.KTX2 != nil {
+		encoded = tex.KTX2.Bytes
+	}
+	a.filtered, err = c.filtered(base, s.AddressU, s.AddressV, true, encoded)
+	return a, err
+}
+
 func (t *terrainTexture) buildLevels() {
+	if len(t.levels) > 0 {
+		return
+	}
 	s := t.base
 	img := &image.NRGBA{Pix: s.Pixels, Stride: s.Width * 4, Rect: image.Rect(0, 0, s.Width, s.Height)}
 	t.levels = []*texsample.Sampler{s}
