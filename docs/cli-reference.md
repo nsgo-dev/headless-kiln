@@ -5352,6 +5352,26 @@ kiln volcano [flags]
 | `-type preset` | `basalt-columns` | volcanic biome prop preset: basalt-columns, lava-pool, obsidian-spire, magma-fissure, caldera-vent, lava-bridge, volcano-diorama |
 | `-width metres` |  | override asset width in metres (0 uses preset default) |
 
+## kiln wnormals
+
+Compute Blender-style face-weighted vertex normals for hard-surface mid-poly shading.
+
+```sh
+kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-coplanar-angle degrees` | `1` | angle threshold in degrees (0-90) for grouping coplanar triangles into logical planar faces |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-sharp` | `true` | split smooth normal fans across sharp edges exceeding -sharp-angle |
+| `-mode mode` | `face-area` | weighting mode: face-area, corner-angle, or area-angle |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-wnormals.glb) |
+| `-recalc-tangents` | `true` | recompute glTF tangents after updating vertex normals |
+| `-sharp-angle degrees` | `60` | dihedral angle threshold in degrees (0-180) preserved as sharp when -keep-sharp is set |
+| `-threshold threshold` | `0.01` | relative weight threshold in \[0, 1\] below which two face weights are treated as equal |
+| `-weight weight` | `50` | face-area dominance weight (1-100: 50 strong bias, 100 near-exclusive dominant face) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
