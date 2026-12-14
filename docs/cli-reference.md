@@ -10572,6 +10572,24 @@ kiln meshremesh [flags] <input.glb>
 | `-smooth weight` | `0.25` | tangential Laplacian smoothing weight per pass in \[0.0..0.8\] |
 | `-target-edge length` |  | target edge length in meters (>= 0; 0 uses 0.5 \* input mean edge length) |
 
+## kiln meshdecimate
+
+Decimate GLB meshes with Garland-Heckbert QEM edge collapses for LOD generation (Blender Decimate modifier).
+
+```sh
+kiln meshdecimate [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-error error` |  | maximum quadric error threshold (>= 0; stops early when exceeded) |
+| `-o file` |  | output GLB file (required) |
+| `-preserve-borders` | `true` | lock open boundary edges so terrain tiles and skirts keep crisp perimeters |
+| `-ratio float` | `0.5` | target fraction of original triangles to retain in \[0.01..1.0\] |
+| `-recompute-normals` | `true` | recompute smooth weighted vertex normals after decimation |
+| `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
