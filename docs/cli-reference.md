@@ -13800,6 +13800,26 @@ kiln meshpottery [flags]
 | `-style style` | `amphora` | vessel silhouette style: amphora, urn, pot, vase, planter |
 | `-trim-color color` | `#D4A373` | decorative collar/glaze band PBR hex color (#RRGGBB) |
 
+## kiln meshbarricade
+
+Generate tactical cover and defensive barricade GLBs (sandbag, jersey, spikes, sawhorse, scifi).
+
+```sh
+kiln meshbarricade [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | accent material color in #RRGGBB hex (empty uses style default) |
+| `-body-color color` |  | primary material color in #RRGGBB hex (empty uses style default) |
+| `-curve angle` |  | arc curvature angle in degrees (0..90) |
+| `-height height` | `1.1` | cover height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `2.4` | barricade length in meters (> 0) |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic bag/stake jitter |
+| `-style style` | `sandbag` | barricade style: sandbag, jersey, spikes, sawhorse, or scifi |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
