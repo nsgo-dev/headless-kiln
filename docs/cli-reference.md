@@ -9840,6 +9840,27 @@ kiln meshlattice [flags] <input.glb>
 | `-top-shift-x offset` |  | X offset in meters applied to the top 4 cage corners |
 | `-top-shift-z offset` |  | Z offset in meters applied to the top 4 cage corners |
 
+## kiln texdecal
+
+Synthesize alpha-transparent procedural game decals (scorch marks, bullet holes, splatters, puddles, and cracked glass).
+
+```sh
+kiln texdecal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #RRGGBB` |  | optional #RRGGBB hex color override (defaults per decal type) |
+| `-detail int` | `14` | count of radiating rays, crack arms, or satellite droplets (3..64) |
+| `-height height` | `512` | output decal height in pixels (32..4096) |
+| `-intensity intensity` | `0.9` | peak decal opacity intensity (0.1..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output alpha-transparent decal PNG file (required) |
+| `-radius radius` | `0.72` | normalized outer decal radius (0.15..0.92) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-type type` | `scorch` | game decal type (scorch, bullet-hole, splatter, puddle, glass-crack) |
+| `-width width` | `512` | output decal width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
