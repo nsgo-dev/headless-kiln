@@ -20,6 +20,7 @@ import (
 type BakeMapSet struct {
 	Normal       bool
 	ObjectNormal bool
+	WorldNormal  bool
 	BentNormal   bool
 	AO           bool
 	Cavity       bool
@@ -32,6 +33,9 @@ type BakeMapSet struct {
 	ORM          bool
 	Emissive     bool
 	Opacity      bool
+	Combined     bool
+	DiffuseLight bool
+	Shadow       bool
 }
 
 // DefaultBakeMaps is the default map set baked by kiln bakemaps: tangent-space normal, AO, packed ORM, and base color.
@@ -46,6 +50,7 @@ var DefaultBakeMaps = BakeMapSet{
 var AllBakeMaps = BakeMapSet{
 	Normal:       true,
 	ObjectNormal: true,
+	WorldNormal:  true,
 	BentNormal:   true,
 	AO:           true,
 	Cavity:       true,
@@ -58,9 +63,12 @@ var AllBakeMaps = BakeMapSet{
 	ORM:          true,
 	Emissive:     true,
 	Opacity:      true,
+	Combined:     true,
+	DiffuseLight: true,
+	Shadow:       true,
 }
 
-// ParseBakeMaps parses a comma-separated list of map names (normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id/id, basecolor, orm, emissive, opacity, or all).
+// ParseBakeMaps parses a comma-separated list of map names (normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id/id, basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, or all).
 // An empty specification returns DefaultBakeMaps.
 func ParseBakeMaps(spec string) (BakeMapSet, error) {
 	spec = strings.TrimSpace(spec)
@@ -82,6 +90,8 @@ func ParseBakeMaps(spec string) (BakeMapSet, error) {
 			set.Normal = true
 		case "object-normal", "object_normal":
 			set.ObjectNormal = true
+		case "world-normal", "world_normal", "worldnormal":
+			set.WorldNormal = true
 		case "bent-normal", "bent_normal", "bentnormal":
 			set.BentNormal = true
 		case "ao":
@@ -106,8 +116,14 @@ func ParseBakeMaps(spec string) (BakeMapSet, error) {
 			set.Emissive = true
 		case "opacity", "alpha":
 			set.Opacity = true
+		case "combined":
+			set.Combined = true
+		case "diffuse-light", "diffuse_light", "diffuselight", "diffuse":
+			set.DiffuseLight = true
+		case "shadow":
+			set.Shadow = true
 		default:
-			return BakeMapSet{}, fmt.Errorf("unknown bake map %q (valid: normal, object-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id, id, basecolor, orm, emissive, opacity, all)", raw)
+			return BakeMapSet{}, fmt.Errorf("unknown bake map %q (valid: normal, object-normal, world-normal, bent-normal, ao, cavity, curvature, thickness, height, position, material-id, id, basecolor, orm, emissive, opacity, combined, diffuse-light, shadow, all)", raw)
 		}
 	}
 	if !anySet {
@@ -124,6 +140,9 @@ func (s BakeMapSet) Names() []string {
 	}
 	if s.ObjectNormal {
 		out = append(out, "object-normal")
+	}
+	if s.WorldNormal {
+		out = append(out, "world-normal")
 	}
 	if s.BentNormal {
 		out = append(out, "bent-normal")
@@ -161,12 +180,21 @@ func (s BakeMapSet) Names() []string {
 	if s.Opacity {
 		out = append(out, "opacity")
 	}
+	if s.Combined {
+		out = append(out, "combined")
+	}
+	if s.DiffuseLight {
+		out = append(out, "diffuse-light")
+	}
+	if s.Shadow {
+		out = append(out, "shadow")
+	}
 	return out
 }
 
 // Any reports whether at least one map is enabled.
 func (s BakeMapSet) Any() bool {
-	return s.Normal || s.ObjectNormal || s.BentNormal || s.AO || s.Cavity || s.Curvature || s.Thickness || s.Height || s.Position || s.MaterialID || s.BaseColor || s.ORM || s.Emissive || s.Opacity
+	return s.Normal || s.ObjectNormal || s.WorldNormal || s.BentNormal || s.AO || s.Cavity || s.Curvature || s.Thickness || s.Height || s.Position || s.MaterialID || s.BaseColor || s.ORM || s.Emissive || s.Opacity || s.Combined || s.DiffuseLight || s.Shadow
 }
 
 // BakeMapsOptions configures BakeMaps.
@@ -199,6 +227,11 @@ type BakeMapsOptions struct {
 	MarginSet bool
 	// BitDepth selects output bit depth: 8 (default, or 0) or 16 (populates Images16 with NRGBA64).
 	BitDepth int
+	// Cage is an optional custom cage scene whose visible parts have matching vertex count/order per part as the low-poly mesh.
+	// When set, each texel casts its projection ray from the barycentrically interpolated cage point C inward toward the low-poly surface point P.
+	Cage *scenemodel.Built
+	// BakeToVColor optionally samples the chosen baked map ("ao", "curvature", "thickness", or "combined") onto the low-poly mesh's COLOR_0 vertex colors.
+	BakeToVColor string
 	// Name is the base texture name prefix (default "baked").
 	Name string
 }
@@ -215,6 +248,8 @@ type BakeMapsResult struct {
 	Covered       int                       `json:"-"`
 	CageOffset    float64                   `json:"cageOffset"`
 	MaxRayDist    float64                   `json:"maxRayDist"`
+	CustomCage    bool                      `json:"customCage,omitempty"`
+	BakeToVColor  string                    `json:"bakeToVColor,omitempty"`
 	MeanAO        float64                   `json:"meanAO,omitempty"`
 	Margin        int                       `json:"margin,omitempty"`
 	BitDepth      int                       `json:"bitDepth,omitempty"`
@@ -464,6 +499,20 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if !opts.Maps.Any() {
 		opts.Maps = DefaultBakeMaps
 	}
+	bakeVColor, err := ParseBakeVColorMap(opts.BakeToVColor)
+	if err != nil {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: %w", err)
+	}
+	switch bakeVColor {
+	case "ao":
+		opts.Maps.AO = true
+	case "curvature":
+		opts.Maps.Curvature = true
+	case "thickness":
+		opts.Maps.Thickness = true
+	case "combined":
+		opts.Maps.Combined = true
+	}
 	if opts.Size == 0 {
 		opts.Size = 1024
 	}
@@ -611,11 +660,17 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		return BakeMapsResult{}, errors.New("bakemaps: low-poly scene has no visible parts")
 	}
 
+	cageData, err := extractBakeCage(opts.Cage, lowMeshes)
+	if err != nil {
+		return BakeMapsResult{}, err
+	}
+
 	diagLen := max(bvh.diag, 1e-4)
 	cageOffset := opts.CageOffset
 	if cageOffset <= 0 {
 		cageOffset = 0.02 * diagLen
 	}
+	maxRayDistExplicit := opts.MaxRayDist > 0
 	maxRayDist := opts.MaxRayDist
 	if maxRayDist <= 0 {
 		maxRayDist = max(2.0*cageOffset, 0.05*diagLen)
@@ -638,7 +693,12 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	size := opts.Size
 	owner, tris := rasterizeAtlas(size, lowMeshes)
 
-	needAO := opts.Maps.AO || opts.Maps.ORM
+	needWorldNormal := opts.Maps.WorldNormal
+	needCombined := opts.Maps.Combined
+	needDiffuseLight := opts.Maps.DiffuseLight
+	needShadow := opts.Maps.Shadow
+	needLighting := needCombined || needDiffuseLight || needShadow
+	needAO := opts.Maps.AO || opts.Maps.ORM || needCombined || needDiffuseLight
 	needBaseColor := opts.Maps.BaseColor
 	needORM := opts.Maps.ORM
 	needNormal := opts.Maps.Normal
@@ -652,14 +712,22 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	needMatID := opts.Maps.MaterialID
 	needEmissive := opts.Maps.Emissive
 	needOpacity := opts.Maps.Opacity
-	needShade := needBaseColor || needORM || needAO || needNormal || needObjNormal || needEmissive || needOpacity
+	needShade := needBaseColor || needORM || needAO || needNormal || needObjNormal || needWorldNormal || needEmissive || needOpacity || needCombined || needDiffuseLight
 
-	var normalBuf, objNormalBuf, bentNormalBuf, aoBuf, cavityBuf, curvBuf, thicknessBuf, heightBuf, posBuf, matIDBuf, baseBuf, ormBuf, emissiveBuf, opacityBuf []float32
+	var lightRig bakeLightingRig
+	if needLighting {
+		lightRig = buildBakeLightingRig(high, diagLen)
+	}
+
+	var normalBuf, objNormalBuf, worldNormalBuf, bentNormalBuf, aoBuf, cavityBuf, curvBuf, thicknessBuf, heightBuf, posBuf, matIDBuf, baseBuf, ormBuf, emissiveBuf, opacityBuf, combinedBuf, diffLightBuf, shadowBuf []float32
 	if needNormal {
 		normalBuf = make([]float32, size*size*3)
 	}
 	if needObjNormal {
 		objNormalBuf = make([]float32, size*size*3)
+	}
+	if needWorldNormal {
+		worldNormalBuf = make([]float32, size*size*3)
 	}
 	if needBentNormal {
 		bentNormalBuf = make([]float32, size*size*3)
@@ -697,6 +765,15 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if needOpacity {
 		opacityBuf = make([]float32, size*size*3)
 	}
+	if needCombined {
+		combinedBuf = make([]float32, size*size*3)
+	}
+	if needDiffuseLight {
+		diffLightBuf = make([]float32, size*size*3)
+	}
+	if needShadow {
+		shadowBuf = make([]float32, size*size*3)
+	}
 
 	aaOffsets := bakeAAOffsets(opts.AA)
 	rowMisses := make([]int, size)
@@ -728,8 +805,8 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				px, py, area = atlasTriUV(fs, m, t)
 			}
 
-			var tsNrmSum, osNrmSum, bentSum, posSum, baseSum, emissiveSum, idColor [3]float64
-			var aoSum, roughSum, metalSum, cavitySum, curvSum, thicknessSum, heightSum, opacitySum float64
+			var tsNrmSum, osNrmSum, wsNrmSum, bentSum, posSum, baseSum, emissiveSum, combinedSum, diffLightSum, idColor [3]float64
+			var aoSum, roughSum, metalSum, cavitySum, curvSum, thicknessSum, heightSum, opacitySum, shadowSum float64
 			hasID := false
 			sampleCount := 0
 			texelMissed := true
@@ -786,29 +863,25 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					cageDir = nrmW
 				}
 
-				// Cage projection: start outside along smoothed cage normal and shoot inward.
-				rayOrig := [3]float64{
-					posW[0] + cageOffset*cageDir[0],
-					posW[1] + cageOffset*cageDir[1],
-					posW[2] + cageOffset*cageDir[2],
-				}
-				rayDir := scale3(cageDir, -1)
-				tMax := cageOffset + maxRayDist
+				// Cage projection: start from custom cage point C (or smoothed-normal offset) and shoot inward.
+				rayOrig, rayDir, outwardDir, cageDist, tMax := cageRayForSample(
+					cageData, t.mesh, t.idx, bw, posW, cageDir, cageOffset, maxRayDist, maxRayDistExplicit,
+				)
 
-				hit, ok := activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, true, cageDir)
+				hit, ok := activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, true, outwardDir)
 				if !ok {
-					hit, ok = activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, false, cageDir)
+					hit, ok = activeBVH.intersectRay(rayOrig, rayDir, 0, tMax, false, outwardDir)
 				}
 				var signedDist float64
 				if ok {
-					signedDist = cageOffset - hit.t
+					signedDist = cageDist - hit.t
 					texelMissed = false
 				} else {
 					hit, ok = activeBVH.closestPoint(posW)
 					if !ok {
 						continue
 					}
-					signedDist = dot3(sub3(hit.pos, posW), cageDir)
+					signedDist = dot3(sub3(hit.pos, posW), outwardDir)
 				}
 
 				tri := &activeBVH.tris[hit.triIdx]
@@ -849,16 +922,43 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 					osNrmSum[1] += hs.normal[1]
 					osNrmSum[2] += hs.normal[2]
 				}
+				if needWorldNormal {
+					wsNrmSum[0] += hs.normal[0]
+					wsNrmSum[1] += hs.normal[1]
+					wsNrmSum[2] += hs.normal[2]
+				}
+				aoVal := 1.0
 				if needBentNormal {
-					aoVal, bentW := traceHitAOAndBent(activeBVH, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si)
+					var bentW [3]float64
+					aoVal, bentW = traceHitAOAndBent(activeBVH, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si)
+					aoVal *= hs.occl
 					if needAO {
-						aoSum += aoVal * hs.occl
+						aoSum += aoVal
 					}
 					bentSum[0] += dot3(bentW, tt)
 					bentSum[1] += dot3(bentW, bt)
 					bentSum[2] += dot3(bentW, nrmW)
 				} else if needAO {
-					aoSum += traceHitAO(activeBVH, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
+					aoVal = traceHitAO(activeBVH, hit.pos, nh, tri.fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
+					aoSum += aoVal
+				}
+				if needLighting {
+					dirDiff, shVis := evalBakeDirectLight(bvh, &lightRig, hit.pos, hs.normal, tri.fn, aoEps)
+					if needShadow {
+						shadowSum += shVis
+					}
+					if needDiffuseLight {
+						dl := evalBakeDiffuseLight(dirDiff, lightRig.ambientColor, aoVal)
+						diffLightSum[0] += dl[0]
+						diffLightSum[1] += dl[1]
+						diffLightSum[2] += dl[2]
+					}
+					if needCombined {
+						cb := evalBakeCombined(dirDiff, lightRig.ambientColor, hs.base, hs.emissive, aoVal, hs.metal)
+						combinedSum[0] += cb[0]
+						combinedSum[1] += cb[1]
+						combinedSum[2] += cb[2]
+					}
 				}
 				var interpCurv float64
 				if needCurv || needCavity {
@@ -933,6 +1033,13 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				}
 				objNormalBuf[3*o], objNormalBuf[3*o+1], objNormalBuf[3*o+2] = float32(on[0]), float32(on[1]), float32(on[2])
 			}
+			if needWorldNormal {
+				wn := unit3(wsNrmSum)
+				if dot3(wn, wn) < 1e-12 {
+					wn = [3]float64{0, 0, 1}
+				}
+				worldNormalBuf[3*o], worldNormalBuf[3*o+1], worldNormalBuf[3*o+2] = float32(wn[0]), float32(wn[1]), float32(wn[2])
+			}
 			if needBentNormal {
 				bn := unit3(bentSum)
 				if dot3(bn, bn) < 1e-12 {
@@ -990,6 +1097,20 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 				a := float32(opacitySum * invS)
 				opacityBuf[3*o], opacityBuf[3*o+1], opacityBuf[3*o+2] = a, a, a
 			}
+			if needCombined {
+				combinedBuf[3*o] = float32(combinedSum[0] * invS)
+				combinedBuf[3*o+1] = float32(combinedSum[1] * invS)
+				combinedBuf[3*o+2] = float32(combinedSum[2] * invS)
+			}
+			if needDiffuseLight {
+				diffLightBuf[3*o] = float32(diffLightSum[0] * invS)
+				diffLightBuf[3*o+1] = float32(diffLightSum[1] * invS)
+				diffLightBuf[3*o+2] = float32(diffLightSum[2] * invS)
+			}
+			if needShadow {
+				sh := float32(shadowSum * invS)
+				shadowBuf[3*o], shadowBuf[3*o+1], shadowBuf[3*o+2] = sh, sh, sh
+			}
 		}
 	})
 
@@ -1046,6 +1167,10 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if needObjNormal {
 		img, img16 := finishNormalAtlasPair(size, objNormalBuf, owner, margin, want16)
 		store("object-normal", img, img16)
+	}
+	if needWorldNormal {
+		img, img16 := finishNormalAtlasPair(size, worldNormalBuf, owner, margin, want16)
+		store("world-normal", img, img16)
 	}
 	if needBentNormal {
 		img, img16 := finishNormalAtlasPair(size, bentNormalBuf, owner, margin, want16)
@@ -1170,6 +1295,37 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 			}
 		}
 	}
+	if needCombined {
+		img, img16 := finishSRGBAtlasPair(size, combinedBuf, owner, margin, want16)
+		store("combined", img, img16)
+	}
+	if needDiffuseLight {
+		img, img16 := finishLinearAtlasPair(size, diffLightBuf, owner, [3]float64{0.5, 0.5, 0.5}, margin, want16)
+		store("diffuse-light", img, img16)
+	}
+	if needShadow {
+		img, img16 := finishLinearAtlasPair(size, shadowBuf, owner, [3]float64{1, 1, 1}, margin, want16)
+		store("shadow", img, img16)
+	}
+
+	if bakeVColor != "" {
+		var vcolBuf []float32
+		switch bakeVColor {
+		case "ao":
+			vcolBuf = aoBuf
+		case "curvature":
+			vcolBuf = curvBuf
+		case "thickness":
+			vcolBuf = thicknessBuf
+		case "combined":
+			vcolBuf = combinedBuf
+		}
+		parts := make([]*scenemodel.Part, len(lowParts))
+		for i, lp := range lowParts {
+			parts[i] = lp.part
+		}
+		applyBakeToVertexColors(parts, size, vcolBuf)
+	}
 
 	res := BakeMapsResult{
 		HighTriangles: len(bvh.tris),
@@ -1182,13 +1338,15 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		Covered:       covered,
 		CageOffset:    math.Round(cageOffset*1e6) / 1e6,
 		MaxRayDist:    math.Round(maxRayDist*1e6) / 1e6,
+		CustomCage:    cageData != nil,
+		BakeToVColor:  bakeVColor,
 		Margin:        margin,
 		BitDepth:      bitDepth,
 		Images:        images,
 		Images16:      images16,
 		Diagnostics:   diags,
 	}
-	if needAO && covered > 0 {
+	if (opts.Maps.AO || opts.Maps.ORM) && covered > 0 {
 		res.MeanAO = math.Round((sumAO/float64(covered))*1e4) / 1e4
 	}
 	return res, nil
