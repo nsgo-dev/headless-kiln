@@ -4269,6 +4269,30 @@ kiln matlib [flags] [input.glb]
 | `-swatch preset` |  | generate a lookdev shader-ball swatch GLB for preset |
 | `-tint #RRGGBB` |  | apply/swatch: sRGB hex base color multiplier #RRGGBB or \`#RRGGBBAA\` |
 
+## kiln rigik
+
+Post-process humanoid animations with two-bone leg IK foot-locking, floor penetration clamping and head/torso look-at aim-IK.
+
+```sh
+kiln rigik [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend-frames frames` | `3` | Hermite ease-in/out blend width in frames around each foot-lock window |
+| `-clamp-floor` | `true` | clamp both feet at or above -floor-y on every frame |
+| `-clip name` |  | animation clip name to post-process (default the first clip in the model) |
+| `-floor-y metres` |  | floor plane Y coordinate in metres |
+| `-fps N` | `30` | sample rate in frames per second N (1-240) |
+| `-height-thresh metres` | `0.08` | maximum foot height above -floor-y in metres to detect stance contact |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-feet` | `true` | detect stance contact windows and pin feet with analytical two-bone leg IK to eliminate foot sliding |
+| `-look-at x,y,z` |  | world-space x,y,z target point for head (70%) and neck/chest (30%) aim-IK within ±65 deg yaw and ±40 deg pitch |
+| `-look-weight 0..1` | `0.8` | look-at aim-IK blend weight in 0..1 |
+| `-name name` |  | output clip name, replacing any clip with that name (default the source clip's name) |
+| `-o file` |  | output file (.glb) preserving meshes, skins, UVs and materials (default \<stem>.rigik.glb) |
+| `-speed-thresh m/s` | `0.35` | maximum foot speed in m/s to detect stance contact |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
