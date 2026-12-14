@@ -10629,6 +10629,29 @@ kiln texheight2normal [flags]
 | `-strength multiplier` | `2` | slope multiplier before normalization (> 0) |
 | `-wrap` | `true` | wrap border sampling seamlessly for tileable heightmaps (clamp when false) |
 
+## kiln texslice
+
+Slice a sprite sheet or flipbook grid into numbered PNG frames.
+
+```sh
+kiln texslice [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `4` | grid columns (>=1) |
+| `-in file` |  | input sprite sheet image file (required) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin pixels` |  | outer margin in pixels on all four sides (>=0) |
+| `-max-frames frames` |  | maximum frames to write (0 = all cols\*rows cells) |
+| `-order order` | `row-major` | grid traversal order: row-major or col-major |
+| `-out-dir directory` |  | output directory for numbered PNG frames (required) |
+| `-prefix prefix` | `frame_` | output filename prefix (\<prefix>000.png, ...) |
+| `-rows rows` | `4` | grid rows (>=1) |
+| `-skip-empty` |  | skip frames where every pixel has alpha == 0 |
+| `-spacing pixels` |  | gap in pixels between adjacent cells (>=0) |
+| `-trim` |  | trim transparent border (alpha == 0) per frame |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
