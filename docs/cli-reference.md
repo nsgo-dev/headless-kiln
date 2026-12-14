@@ -6500,6 +6500,26 @@ kiln texgradient [flags]
 | `-type type` | `linear` | gradient type (linear, quadratic, easing, diagonal, spherical, quadratic-sphere, radial, diamond) |
 | `-width width` |  | output texture width in pixels (1..4096; defaults to -size) |
 
+## kiln sanctuary
+
+Generate procedural ancient jungle ruin sanctuary, idol altar and mossy stele prop assets.
+
+```sh
+kiln sanctuary [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched jungle ruin lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `mayan-jade` | material and lighting style: mayan-jade, angkor-moss, obsidian-sun, sunken-coral |
+| `-type preset` | `idol-altar` | sanctuary prop preset: idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais, jungle-sanctuary |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
