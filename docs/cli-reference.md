@@ -2884,6 +2884,26 @@ kiln instancer [flags] [scene.yaml|model.glb]
 | `-seed seed` | `1` | deterministic PRNG seed for procedural scatter instancing |
 | `-yaw-random` |  | apply random yaw rotation (0-360 deg) around +Y to procedural instances |
 
+## kiln foliage
+
+Bake foliage wind vertex colors (COLOR\_0), leaf island pivots (TEXCOORD\_1) and spherical canopy normals.
+
+```sh
+kiln foliage [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bake-pivot` |  | encode each connected leaf island's pivot position into TEXCOORD\_1 |
+| `-bend-power p` | `1` | radial trunk-to-tip branch bend exponent p for COLOR\_0.G (G = r^p) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-blend factor` | `0.75` | blend weight factor (0-1) for -spherical-normals |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-foliage.glb) |
+| `-pivot-mode mode` | `xz` | TEXCOORD\_1 pivot encoding mode: xz (normalized local XZ) or height-radius |
+| `-seed seed` |  | deterministic seed for per-island phase offsets in COLOR\_0.B |
+| `-spherical-normals` |  | blend vertex normals toward outward radial normals from the canopy center |
+| `-sway-power p` | `2` | vertical root-to-canopy sway exponent p for COLOR\_0.R (R = h^p) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
