@@ -10177,6 +10177,28 @@ kiln meshcrease [flags] <input.glb>
 | `-recompute-tangents` |  | refresh per-vertex glTF TANGENT vectors when TANGENT is present |
 | `-weight area-angle` | `area-angle` | normal weighting scheme inside each smoothing group (area-angle, \`area\`, or \`uniform\`) |
 
+## kiln texpaper
+
+Synthesize seamless tileable procedural aged parchment, corrugated cardboard, crumpled paper, Japanese washi, and vintage ledger PBR/height textures.
+
+```sh
+kiln texpaper [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-aging intensity` | `0.35` | foxing spots, stain blotches, and yellowing wear intensity (0..1) |
+| `-fibers density` | `0.3` | visible paper fiber strand density (0..1) |
+| `-height height` | `512` | output texture height in pixels (32..4096) |
+| `-heightmap` |  | output grayscale height/bump map (creases, flutes, and fibers crisp and measurable) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `parchment` | paper synthesis mode (parchment, cardboard, crumpled, washi, ledger) |
+| `-o file` |  | output paper texture PNG file (required) |
+| `-preset preset` | `antique` | paper color preset (antique, kraft-brown, ivory-vellum, charred-scroll, blueprint-paper, rice-white) |
+| `-scale frequency` | `6` | integer periodic crease, flute, or fiber frequency for seamless tiling (2..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-width width` | `512` | output texture width in pixels (32..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
