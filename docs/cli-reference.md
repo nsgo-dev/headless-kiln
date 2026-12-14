@@ -3614,6 +3614,35 @@ kiln texbake [flags]
 | `-size pixels` | `512` | square texture resolution in pixels (16-4096) |
 | `-wear amount` |  | weathering, grime and roughness boost amount (0-1) |
 
+## kiln lens
+
+Generate 3D color-grading LUTs (.cube, 2D strip PNG, Hald-CLUT PNG) and grade PNG images.
+
+```sh
+kiln lens [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-apply file` |  | apply the generated 3D LUT via trilinear interpolation to input PNG file and write graded PNG to -o |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 pivot (>= 0) |
+| `-exposure EV` |  | exposure adjustment in EV stops (-10..10) |
+| `-format format` | `strip` | LUT output format: strip, cube, hald, all |
+| `-gain r,g,b` | `1,1,1` | highlight gain RGB multiplier r,g,b (>= 0 per channel) |
+| `-gamma r,g,b` | `1,1,1` | midtone gamma RGB r,g,b (> 0 per channel) |
+| `-hald-level level` | `8` | Hald-CLUT level (2-16; image size is level^3 x level^3, e.g. 4=64x64, 8=512x512) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lift r,g,b` | `0,0,0` | shadow lift RGB offset r,g,b (-1..1 per channel) |
+| `-list` |  | list available color-grading presets and exit |
+| `-lut-size N` | `32` | 3D LUT lattice size N per axis (2-65; strip is (N\*N)xN, cube has N^3 entries) |
+| `-o file` |  | output file (.png for strip, hald or -apply; .cube for cube) |
+| `-out-dir directory` |  | output directory for -format all (writes \<preset>.cube, \<preset>\_strip.png, \<preset>\_hald.png) |
+| `-preset preset` | `neutral` | color-grading preset: neutral, filmic, cyberpunk, horror, noir, warm-sunset, cold-arctic, vibrant-anime, sepia-retro, night-vision |
+| `-saturation multiplier` | `1` | Rec.709 saturation multiplier (>= 0; 0 = monochrome) |
+| `-temperature -1..1` |  | white-balance temperature shift -1..1 (negative = cool, positive = warm) |
+| `-tint -1..1` |  | white-balance tint shift -1..1 (negative = green, positive = magenta) |
+| `-title string` |  | optional TITLE header written to .cube output (defaults to "Kiln \<preset>") |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
