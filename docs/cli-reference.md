@@ -5761,6 +5761,27 @@ kiln hull [flags] <model.glb|.gltf|.obj|.stl>
 | `-per-part` |  | generate separate colliders per disconnected mesh part |
 | `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
 
+## kiln forge
+
+Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
+
+```sh
+kiln forge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `medieval` | masonry and metal style: medieval, dwarven, nordic, imperial |
+| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
