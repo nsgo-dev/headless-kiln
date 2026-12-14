@@ -12819,6 +12819,28 @@ kiln meshtree [flags]
 | `-trunk-radius radius` | `0.22` | base trunk radius in meters (> 0) |
 | `-wind-colors` | `true` | write COLOR\_0 wind-sway weights (R=height, G=radial flutter) |
 
+## kiln meshpillar
+
+Generate modular architectural column and pillar GLBs (doric, square, octagon, broken, scifi).
+
+```sh
+kiln meshpillar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#c8c0b4` | shaft material color in #RRGGBB hex |
+| `-flutes flutes` | `12` | sinusoidal shaft flutes for doric/broken styles (0..32) |
+| `-height height` | `4` | total pillar height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.35` | shaft base radius in meters (> 0) |
+| `-seed seed` | `1` | deterministic PRNG seed for broken pillar fracture |
+| `-sides segments` | `24` | radial segments for circular/fluted shafts (4..64) |
+| `-style style` | `doric` | pillar style: doric, square, octagon, broken, or scifi |
+| `-taper ratio` | `0.88` | top-to-bottom shaft radius ratio (0.2..1.5\] |
+| `-trim-color color` | `#8e867c` | base, capital, and trim color in #RRGGBB hex |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
