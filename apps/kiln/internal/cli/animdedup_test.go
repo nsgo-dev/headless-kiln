@@ -1,0 +1,230 @@
+package cli
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/game/pkg/gltf"
+)
+
+func writeAnimDedupTestGLB(t *testing.T, path string) {
+	t.Helper()
+	var bin []byte
+	var bufferViews []map[string]any
+	var accessors []map[string]any
+
+	addFloatAcc := func(vals []float32, typ string, comps int, minmax bool) int {
+		for len(bin)%4 != 0 {
+			bin = append(bin, 0)
+		}
+		off := len(bin)
+		for _, v := range vals {
+			bin = binary.LittleEndian.AppendUint32(bin, math.Float32bits(v))
+		}
+		bvIdx := len(bufferViews)
+		bufferViews = append(bufferViews, map[string]any{
+			"buffer":     0,
+			"byteOffset": off,
+			"byteLength": len(vals) * 4,
+		})
+		acc := map[string]any{
+			"bufferView":    bvIdx,
+			"componentType": 5126,
+			"count":         len(vals) / comps,
+			"type":          typ,
+		}
+		if minmax && len(vals) > 0 {
+			lo, hi := vals[0], vals[0]
+			for _, v := range vals[1:] {
+				lo = min(lo, v)
+				hi = max(hi, v)
+			}
+			acc["min"] = []float32{lo}
+			acc["max"] = []float32{hi}
+		}
+		idx := len(accessors)
+		accessors = append(accessors, acc)
+		return idx
+	}
+
+	posAcc := addFloatAcc([]float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, "VEC3", 3, false)
+
+	const n = 20
+	times := make([]float32, n)
+	trans := make([]float32, 0, n*3)
+	scale := make([]float32, 0, n*3)
+	for i := range n {
+		u := float32(i) / float32(n-1)
+		times[i] = u * 2.0
+		trans = append(trans, u*5.0, 0, 0)
+		scale = append(scale, 1, 1, 1) // matches default node rest scale
+	}
+
+	tAcc := addFloatAcc(times, "SCALAR", 1, true)
+	transAcc := addFloatAcc(trans, "VEC3", 3, false)
+	scaleAcc := addFloatAcc(scale, "VEC3", 3, false)
+
+	doc := map[string]any{
+		"asset": map[string]any{"version": "2.0"},
+		"scene": 0,
+		"scenes": []map[string]any{
+			{"nodes": []int{0}},
+		},
+		"nodes": []map[string]any{
+			{"name": "Root", "mesh": 0},
+		},
+		"meshes": []map[string]any{
+			{
+				"name": "Tri",
+				"primitives": []map[string]any{
+					{"attributes": map[string]int{"POSITION": posAcc}},
+				},
+			},
+		},
+		"animations": []map[string]any{
+			{
+				"name": "walk",
+				"samplers": []map[string]any{
+					{"input": tAcc, "output": transAcc, "interpolation": "LINEAR"},
+					{"input": tAcc, "output": scaleAcc, "interpolation": "LINEAR"},
+				},
+				"channels": []map[string]any{
+					{"sampler": 0, "target": map[string]any{"node": 0, "path": "translation"}},
+					{"sampler": 1, "target": map[string]any{"node": 0, "path": "scale"}},
+				},
+			},
+		},
+		"buffers":     []map[string]any{{"byteLength": len(bin)}},
+		"bufferViews": bufferViews,
+		"accessors":   accessors,
+	}
+
+	jb, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jPad := (4 - len(jb)%4) % 4
+	bPad := (4 - len(bin)%4) % 4
+	total := 12 + 8 + len(jb) + jPad + 8 + len(bin) + bPad
+	out := make([]byte, 0, total)
+	out = binary.LittleEndian.AppendUint32(out, 0x46546C67)
+	out = binary.LittleEndian.AppendUint32(out, 2)
+	out = binary.LittleEndian.AppendUint32(out, uint32(total))
+	out = binary.LittleEndian.AppendUint32(out, uint32(len(jb)+jPad))
+	out = binary.LittleEndian.AppendUint32(out, 0x4E4F534A)
+	out = append(out, jb...)
+	for range jPad {
+		out = append(out, 0x20)
+	}
+	out = binary.LittleEndian.AppendUint32(out, uint32(len(bin)+bPad))
+	out = binary.LittleEndian.AppendUint32(out, 0x004E4942)
+	out = append(out, bin...)
+	for range bPad {
+		out = append(out, 0x00)
+	}
+	if err := os.WriteFile(path, out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAnimDedupCLIEndToEnd(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "walk.glb")
+	outPath := filepath.Join(dir, "walk_dedup.glb")
+	writeAnimDedupTestGLB(t, inPath)
+
+	code, stdout, stderr := runCapture(t, "animdedup", inPath, "-drop-static", "-o", outPath, "-json")
+	if code != ExitOK {
+		t.Fatalf("animdedup exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+	}
+
+	var resp struct {
+		OK                bool    `json:"ok"`
+		Command           string  `json:"command"`
+		ClipsProcessed    int     `json:"clipsProcessed"`
+		ChannelsProcessed int     `json:"channelsProcessed"`
+		ChannelsDropped   int     `json:"channelsDropped"`
+		KeyframesBefore   int     `json:"keyframesBefore"`
+		KeyframesAfter    int     `json:"keyframesAfter"`
+		KeyframesRemoved  int     `json:"keyframesRemoved"`
+		ReductionPercent  float64 `json:"reductionPercent"`
+		InputBytes        int     `json:"inputBytes"`
+		OutputBytes       int     `json:"outputBytes"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
+		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
+	}
+	if !resp.OK || resp.Command != "animdedup" || resp.ClipsProcessed != 1 || resp.ChannelsProcessed != 2 {
+		t.Fatalf("unexpected envelope: %+v", resp)
+	}
+	if resp.ChannelsDropped != 1 || resp.KeyframesBefore != 40 || resp.KeyframesAfter != 2 || resp.KeyframesRemoved != 38 {
+		t.Fatalf("unexpected dedup metrics: %+v", resp)
+	}
+	if resp.OutputBytes >= resp.InputBytes {
+		t.Fatalf("expected smaller output GLB: %d >= %d", resp.OutputBytes, resp.InputBytes)
+	}
+
+	raw, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read output: %v", err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatalf("load output glb: %v", err)
+	}
+	if len(doc.Animations[0].Channels) != 1 || len(doc.Animations[0].Channels[0].Times) != 2 {
+		t.Fatalf("unexpected output channels: %+v", doc.Animations[0].Channels)
+	}
+}
+
+func TestAnimDedupCLIErrors(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "walk.glb")
+	outPath := filepath.Join(dir, "out.glb")
+	writeAnimDedupTestGLB(t, inPath)
+
+	code, _, stderr := runCapture(t, "animdedup", inPath)
+	if code != ExitUsage || !strings.Contains(stderr, "-o") {
+		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
+	}
+
+	code, _, stderr = runCapture(t, "animdedup", inPath, "-pos-tol", "-0.1", "-o", outPath)
+	if code != ExitUsage || !strings.Contains(stderr, "-pos-tol") {
+		t.Fatalf("bad -pos-tol: code=%d stderr=%s", code, stderr)
+	}
+
+	code, _, stderr = runCapture(t, "animdedup", inPath, "-rot-tol", "-1", "-o", outPath)
+	if code != ExitUsage || !strings.Contains(stderr, "-rot-tol") {
+		t.Fatalf("bad -rot-tol: code=%d stderr=%s", code, stderr)
+	}
+
+	code, _, stderr = runCapture(t, "animdedup", inPath, "-scale-tol", "-0.1", "-o", outPath)
+	if code != ExitUsage || !strings.Contains(stderr, "-scale-tol") {
+		t.Fatalf("bad -scale-tol: code=%d stderr=%s", code, stderr)
+	}
+
+	code, _, stderr = runCapture(t, "animdedup", inPath, "-weight-tol", "-0.1", "-o", outPath)
+	if code != ExitUsage || !strings.Contains(stderr, "-weight-tol") {
+		t.Fatalf("bad -weight-tol: code=%d stderr=%s", code, stderr)
+	}
+
+	code, stdout, _ := runCapture(t, "animdedup", inPath, "-clip", "missing", "-o", outPath, "-json")
+	if code != ExitFailed {
+		t.Fatalf("missing clip: code=%d want %d", code, ExitFailed)
+	}
+	var failDoc struct {
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &failDoc); err != nil {
+		t.Fatalf("parse failure json: %v\nstdout=%s", err, stdout)
+	}
+	if failDoc.OK || failDoc.Error == "" {
+		t.Fatalf("expected error json, got %+v", failDoc)
+	}
+}
