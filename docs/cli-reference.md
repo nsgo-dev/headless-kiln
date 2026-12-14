@@ -3523,6 +3523,27 @@ kiln proxy [flags] <model.glb|.gltf|.obj|.stl>
 | `-prefix prefix` | `UCX` | node name prefix for exported colliders (e.g. UCX -> UCX\_\<base>\_00) |
 | `-resolution N` | `32` | voxel grid resolution N along the longest bounding axis (8-128) |
 
+## kiln skybox
+
+Bake seamless 6-face game cubemaps and 2:1 equirectangular procedural skyboxes.
+
+```sh
+kiln skybox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clouds amount` | `0.45` | cloud or mist coverage amount in \[0, 1\] (overrides preset default) |
+| `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
+| `-format format` | `cubemap` | output format: cubemap, equirect, both |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for cubemap faces, equirectangular PNG and metadata (required) |
+| `-preset preset` | `day` | skybox preset: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides preset default) |
+| `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides preset default) |
+| `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
