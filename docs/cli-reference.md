@@ -1237,6 +1237,31 @@ kiln skinmesh [flags] [spec.skin.yaml]
 | `-smooth N` |  | Taubin volume-preserving smoothing passes N (>= 0) |
 | `-subdivide N` |  | Loop subdivision levels N (0-3) |
 
+## kiln decal
+
+Project a surface-conforming mesh decal onto a curved 3D mesh.
+
+```sh
+kiln decal [flags] <target>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | sRGB decal base color #rrggbb or \`#rrggbbaa\` |
+| `-decal-only` |  | export only the conformed decal mesh without the target mesh |
+| `-depth metres` |  | maximum distance in metres from the hit plane before clipping overhang (0 = auto max(w,h)) |
+| `-dir dx,dy,dz` |  | projection direction dx,dy,dz (default: auto-aimed from -pos toward target center) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-name name` | `decal` | node and material name for the decal part |
+| `-normal` |  | align projection direction to the negated target surface normal at the center hit point |
+| `-o .glb` |  | output .glb file (required) |
+| `-offset metres` | `0.002` | surface lift along the interpolated target normal in metres to prevent Z-fighting |
+| `-pos x,y,z` |  | projector origin x,y,z in world metres (default: in front of target +Z) |
+| `-rot degrees` |  | roll angle in degrees counter-clockwise around the projection axis |
+| `-size w,h` | `0.5,0.5` | decal dimensions w,h in metres (or single \`s\` for square) |
+| `-subdiv N` | `16` | grid subdivision N producing an NxN quad grid (1-256) |
+| `-texture file` |  | PNG or JPEG decal sticker texture file (uses alpha blend) |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
