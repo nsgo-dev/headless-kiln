@@ -15370,6 +15370,26 @@ kiln texwallpaper [flags]
 | `-seed seed` | `1` | deterministic integer seed for fiber grain and aging |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshairship
+
+Generate procedural steampunk zeppelin, sky-galleon, hot-air balloon, blimp or hover carrier GLB.
+
+```sh
+kiln meshairship [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-glow` |  | illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier) |
+| `-gondola-color #RRGGBB` | `#6b442a` | gondola, wooden hull or chassis sRGB #RRGGBB colour |
+| `-hull-color #RRGGBB` | `#d6cab4` | envelope or primary hull sRGB #RRGGBB colour |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `14` | overall ship length in metres (or total height, default 12.0, for balloon) |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `zeppelin` | airship style: zeppelin, skygalleon, balloon, blimp, carrier |
+| `-trim-color #RRGGBB` | `#c89a3e` | brass trim, stripes and accent sRGB #RRGGBB colour |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.

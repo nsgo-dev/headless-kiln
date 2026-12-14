@@ -1,0 +1,125 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/author"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+)
+
+// meshairshipCommand generates procedural steampunk zeppelin, fantasy sky-galleon,
+// hot-air balloon, advertising blimp and sci-fi hover carrier GLB sky-vehicles.
+var meshairshipCommand = &command{
+	name:    "meshairship",
+	summary: "Generate procedural steampunk zeppelin, sky-galleon, hot-air balloon, blimp or hover carrier GLB",
+	define:  mashDefine,
+}
+
+type mashResult struct {
+	result
+	author.MeshAirshipReport
+}
+
+func mashDefine(a *app, fs *flag.FlagSet) func([]string) error {
+	defaults := author.DefaultMeshAirshipOptions()
+	var (
+		styleStr     string
+		length       float64
+		glow         bool
+		hullColor    string
+		gondolaColor string
+		trimColor    string
+		seed         int64
+		outPath      string
+		asJSON       bool
+	)
+
+	fs.StringVar(&styleStr, "style", string(defaults.Style),
+		fmt.Sprintf("airship `style`: %s", strings.Join(author.AirshipStyleNames(), ", ")))
+	fs.Float64Var(&length, "length", defaults.Length, "overall ship length in `metres` (or total height, default 12.0, for balloon)")
+	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier)")
+	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "envelope or primary hull sRGB `#RRGGBB` colour")
+	fs.StringVar(&gondolaColor, "gondola-color", defaults.GondolaColor, "gondola, wooden hull or chassis sRGB `#RRGGBB` colour")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "brass trim, stripes and accent sRGB `#RRGGBB` colour")
+	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed`")
+	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) > 0 {
+			return usagef("meshairship takes no positional arguments, got %d", len(args))
+		}
+		outPath = strings.TrimSpace(outPath)
+		if outPath == "" {
+			return usagef("meshairship needs -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+			return usagef("-o must end in .glb, got %q", outPath)
+		}
+
+		style, err := author.ParseAirshipStyle(styleStr)
+		if err != nil {
+			return usagef("-style: %v", err)
+		}
+
+		var lengthSet, glowSet bool
+		fs.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "length":
+				lengthSet = true
+			case "glow":
+				glowSet = true
+			}
+		})
+
+		effLength := length
+		if !lengthSet {
+			effLength = author.DefaultAirshipLengthForStyle(style)
+		}
+		if math.IsNaN(effLength) || math.IsInf(effLength, 0) || effLength < author.MinAirshipLength || effLength > author.MaxAirshipLength {
+			return usagef("-length must be in [%.1f, %.1f], got %v", author.MinAirshipLength, author.MaxAirshipLength, effLength)
+		}
+
+		effGlow := glow
+		if !glowSet {
+			effGlow = author.DefaultAirshipGlowForStyle(style)
+		}
+
+		opts := author.MeshAirshipOptions{
+			Style:        style,
+			Length:       effLength,
+			Glow:         effGlow,
+			HullColor:    hullColor,
+			GondolaColor: gondolaColor,
+			TrimColor:    trimColor,
+			Seed:         seed,
+		}
+
+		report, err := author.WriteMeshAirshipGLB(outPath, opts)
+		if err != nil {
+			if strings.Contains(err.Error(), "must be #RRGGBB") || strings.Contains(err.Error(), "invalid hex") {
+				return usagef("%v", err)
+			}
+			return err
+		}
+
+		doc := mashResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "meshairship",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			MeshAirshipReport: report,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated %s airship (length %.2fm, glow=%t, %d verts, %d tris) -> %s (%d bytes)\n",
+				report.Style, report.Length, report.Glow,
+				report.Vertices, report.Triangles, report.File, report.Bytes)
+		})
+	}
+}
