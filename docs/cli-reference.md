@@ -13640,6 +13640,28 @@ kiln texfoliagecard [flags]
 | `-stem-color color` | `#5a4228` | woody stem hex RGB color (e.g. #5a4228) |
 | `-width width` | `512` | output foliage card width in pixels (16..4096) |
 
+## kiln meshgrave
+
+Generate procedural Gothic cemetery tombstones, Celtic crosses, obelisks, sarcophagi and burial mounds as GLB.
+
+```sh
+kiln meshgrave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height meters` | `1.2` | total monument height in meters |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mound` |  | add an earthy burial mound and stone border curb submesh |
+| `-mound-color #RRGGBB` | `#4b4335` | burial mound sRGB #RRGGBB color |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic RNG seed for chipping and weathering |
+| `-stone-color #RRGGBB` | `#7a7d78` | carved stone sRGB #RRGGBB color |
+| `-style style` | `headstone` | monument style: headstone, cross, obelisk, sarcophagus, pointed |
+| `-tilt degrees` |  | weathered lean angle in degrees (-25..25) |
+| `-wear float` | `0.25` | deterministic corner chipping and weathering intensity (0..1) |
+| `-width meters` | `0.65` | monument width in meters |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
