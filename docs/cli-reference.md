@@ -4840,6 +4840,24 @@ kiln cyber [flags]
 | `-type preset` | `neon-billboard` | cyberpunk asset preset: neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln rigcheck
+
+Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights.
+
+```sh
+kiln rigcheck [flags] <input.glb|.gltf>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-fix` |  | repair vertex skin weights and write the fixed .glb to -o |
+| `-humanoid` |  | warn when core humanoid bones are missing |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-bones N` | `128` | maximum allowed bone count N (e.g. 64 for mobile, 128 for desktop) |
+| `-o file` |  | output file (.glb) when -fix is set |
+| `-strict` |  | exit non-zero when rig status is fail (for CI gating) |
+| `-tolerance tolerance` | `0.001` | vertex weight sum normalization tolerance |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
