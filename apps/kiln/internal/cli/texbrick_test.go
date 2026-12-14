@@ -1,0 +1,110 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTexBrickCLIOperations(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "brick_color.png")
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{
+		"texbrick",
+		"-mode", "color",
+		"-width", "96",
+		"-height", "64",
+		"-cols", "4",
+		"-rows", "8",
+		"-offset", "0.5",
+		"-offset-freq", "2",
+		"-squash", "1.5",
+		"-squash-freq", "2",
+		"-mortar", "0.06",
+		"-mortar-smooth", "0.25",
+		"-bias", "0.1",
+		"-color-1", "#a64b32",
+		"-color-2", "#6e2c1b",
+		"-mortar-color", "#b8b2a6",
+		"-wear", "0.2",
+		"-seed", "13",
+		"-o", outPath,
+		"-json",
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texbrick exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+
+	var doc tbrkResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "texbrick" || doc.Mode != "color" ||
+		doc.Width != 96 || doc.Height != 64 || doc.Cols != 4 || doc.Rows != 8 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	if doc.Output != outPath {
+		t.Fatalf("unexpected output path: %+v", doc)
+	}
+	if doc.MortarFraction <= 0 {
+		t.Fatalf("expected positive mortarFraction, got %+v", doc)
+	}
+
+	got := readTestNRGBA(t, outPath)
+	if got.Bounds().Dx() != 96 || got.Bounds().Dy() != 64 {
+		t.Fatalf("unexpected output size: %v", got.Bounds())
+	}
+
+	// Text mode using -size shorthand and height mode.
+	heightOut := filepath.Join(dir, "brick_height.png")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"texbrick", "-mode", "height", "-size", "64", "-o", heightOut}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texbrick text mode exit %d, stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "mode=height") {
+		t.Fatalf("unexpected text stdout: %q", stdout.String())
+	}
+	gotHeight := readTestNRGBA(t, heightOut)
+	if gotHeight.Bounds().Dx() != 64 || gotHeight.Bounds().Dy() != 64 {
+		t.Fatalf("unexpected height size: %v", gotHeight.Bounds())
+	}
+}
+
+func TestTexBrickCLIUsageErrors(t *testing.T) {
+	dir := t.TempDir()
+	outPath := filepath.Join(dir, "out.png")
+
+	cases := [][]string{
+		{"texbrick"},
+		{"texbrick", "extra-arg", "-o", outPath},
+		{"texbrick", "-mode", "unknown", "-o", outPath},
+		{"texbrick", "-size", "8", "-o", outPath},
+		{"texbrick", "-width", "0", "-o", outPath},
+		{"texbrick", "-height", "4096", "-o", outPath},
+		{"texbrick", "-cols", "0", "-o", outPath},
+		{"texbrick", "-rows", "0", "-o", outPath},
+		{"texbrick", "-offset", "-0.1", "-o", outPath},
+		{"texbrick", "-offset", "1.5", "-o", outPath},
+		{"texbrick", "-offset-freq", "0", "-o", outPath},
+		{"texbrick", "-squash", "0", "-o", outPath},
+		{"texbrick", "-squash-freq", "0", "-o", outPath},
+		{"texbrick", "-mortar", "-0.1", "-o", outPath},
+		{"texbrick", "-mortar", "0.5", "-o", outPath},
+		{"texbrick", "-mortar-smooth", "1.5", "-o", outPath},
+		{"texbrick", "-bias", "-1.5", "-o", outPath},
+		{"texbrick", "-bias", "1.5", "-o", outPath},
+		{"texbrick", "-wear", "-0.1", "-o", outPath},
+		{"texbrick", "-wear", "1.5", "-o", outPath},
+	}
+
+	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}

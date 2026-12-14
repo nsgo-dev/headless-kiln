@@ -6443,6 +6443,37 @@ kiln texmagic [flags]
 | `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
 | `-z-slice offset` |  | phase offset along the Z slice |
 
+## kiln texbrick
+
+Generate 2D-seamless procedural brick, ashlar masonry, height, and mortar textures modeled after Blender's Brick Texture node.
+
+```sh
+kiln texbrick [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bias bias` |  | per-brick color bias toward -color-1 or -color-2 (-1..1) |
+| `-color-1 #RRGGBB` | `#a64b32` | primary brick #RRGGBB hex color |
+| `-color-2 #RRGGBB` | `#6e2c1b` | secondary brick #RRGGBB hex color |
+| `-cols columns` | `6` | integer brick columns across X (1..128) |
+| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `color` | output mode (color, height, mortar, id) |
+| `-mortar thickness` | `0.04` | mortar joint thickness relative to cell (0..0.45) |
+| `-mortar-color #RRGGBB` | `#b8b2a6` | mortar joint #RRGGBB hex color |
+| `-mortar-smooth falloff` | `0.2` | mortar bevel smoothstep falloff (0..1) |
+| `-o file` |  | output brick texture PNG file (required) |
+| `-offset offset` | `0.5` | running bond row stagger offset (0..1) |
+| `-offset-freq N` | `2` | apply row stagger every N rows (1..64) |
+| `-rows rows` | `12` | integer brick rows across Y (1..128) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
+| `-squash multiplier` | `1` | horizontal brick width multiplier on squash rows (0.1..16) |
+| `-squash-freq N` | `2` | apply horizontal squash every N rows (1..64) |
+| `-wear amount` | `0.15` | periodic micro-grain and edge roughness amount (0..1) |
+| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
