@@ -345,6 +345,25 @@ func TestFastPreviewSkinnedMesh(t *testing.T) {
 	if PixelHash(imgRest) == PixelHash(imgPosed) {
 		t.Fatal("posing skinned joint did not change FastPreview pixels")
 	}
+	// A posed mesh without a tangent frame still receives its projected normal map.
+	tex := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	tex.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 128, B: 255, A: 255})
+	part := &d.Parts[0]
+	part.Mesh.UVs, part.Mesh.Tangents = nil, nil
+	part.Material.Triplanar = true
+	part.Material.NormalTexture = &scenemodel.Texture{Image: tex}
+	normalHash := func(scale float32) string {
+		part.Material.NormalScale = scale
+		img, _, err := FastPreview(b, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingNormal})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return PixelHash(img)
+	}
+	if normalHash(1) == normalHash(0) {
+		t.Fatal("missing skinned triplanar normals")
+	}
+
 }
 
 func TestFastPreviewCavityToggle(t *testing.T) {
@@ -1010,5 +1029,141 @@ func TestPreviewColorRounding(t *testing.T) {
 		check(math.Nextafter32(x, 0))
 		check(x)
 		check(math.Nextafter32(x, 1))
+	}
+}
+
+func TestFastPreviewTriplanar(t *testing.T) {
+	mesh := makeTestSphereMesh(32, 24, .8)
+	mesh.UVs, mesh.Tangents = nil, nil
+	tex := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	tex.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	tex.SetNRGBA(1, 0, color.NRGBA{G: 255, A: 255})
+	tex.SetNRGBA(0, 1, color.NRGBA{B: 255, A: 255})
+	tex.SetNRGBA(1, 1, color.NRGBA{A: 255})
+	mat := scenemodel.Material{Triplanar: true, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: &scenemodel.Texture{Image: tex}, UVTransform: render3d.UVTransform{Scale: [2]float32{.1, .1}, Offset: [2]float32{.25, .25}}}
+	b := makeBuiltSceneFromMesh(mesh, mat)
+	part := &b.Drawables[0].Parts[0]
+	cam := makeTestCamera(false, 1)
+	draw := func(mode string, workers int) *image.RGBA {
+		t.Helper()
+		img, _, err := FastPreview(b, cam, FastPreviewOptions{W: 96, H: 96, Shading: mode, Workers: workers, Transparent: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return img
+	}
+	if c := draw(ShadingUnlit, 1).RGBAAt(48, 48); c.R != 255 || c.G != 0 || c.B != 0 {
+		t.Errorf("missing UV-free projection: %v", c)
+	}
+	part.Material.UVTransform.Offset[0] += .5
+	if c := draw(ShadingUnlit, 1).RGBAAt(48, 48); c.G != 255 || c.R != 0 || c.B != 0 {
+		t.Errorf("projected offset: %v", c)
+	}
+	part.Material.AlphaMode, part.Material.AlphaCutoff = render3d.AlphaMask, .5
+	tex.SetNRGBA(1, 0, color.NRGBA{})
+	if _, _, err := FastPreview(b, cam, FastPreviewOptions{W: 96, H: 96, Shading: ShadingUnlit}); err != ErrEmptyRender {
+		t.Fatalf("fully masked projection: %v", err)
+	}
+	b.Drawables[0].Shadow = render3d.ShadowOn
+	light := render3d.DirectionalLight{Direction: math3d.Vec3{Y: -1}}
+	if target, err := newAnimeShadow(b, cam, light, 2); err != nil || target != nil {
+		t.Fatalf("fully masked surface cast a shadow: %v", err)
+	}
+	tex.SetNRGBA(1, 0, color.NRGBA{G: 255, A: 255})
+	if target, err := newAnimeShadow(b, cam, light, 2); err != nil || target == nil {
+		t.Fatalf("missing opaque projection shadow: %v", err)
+	}
+	part.Material = mat
+	part.Material.BaseColorTexture.Sampler = render3d.SamplerLinearRepeat()
+	part.Material.BaseColorTexture.Mipmaps = true
+	part.Material.UVTransform.Scale = [2]float32{8, 8}
+	for _, mode := range []string{ShadingLit, ShadingAnime, ShadingUnlit} {
+		a := draw(mode, 1)
+		if PixelHash(a) != PixelHash(draw(mode, 4)) {
+			t.Errorf("%s worker-dependent projection", mode)
+		}
+		part.Material.Triplanar = false
+		if PixelHash(a) == PixelHash(draw(mode, 1)) {
+			t.Errorf("%s omitted projection", mode)
+		}
+		part.Material.Triplanar = true
+	}
+}
+
+func TestTriplanarAxes(t *testing.T) {
+	tex := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	tex.SetNRGBA(1, 0, color.NRGBA{R: 255, A: 255})
+	tex.SetNRGBA(0, 1, color.NRGBA{G: 255, A: 255})
+	tex.SetNRGBA(0, 0, color.NRGBA{B: 255, A: 255})
+	var cache *TerrainTextureCache
+	a, err := cache.albedo(&scenemodel.Texture{Image: tex}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := fpPartInfo{projection: &meshProjection{}, albedo: a, uvTransform: render3d.UVTransform{Scale: [2]float32{1, 1}}}
+	// Position (.25,-.25,.75) samples (.75,.25), (.25,.75), (.25,.25).
+	for _, tc := range []struct {
+		n    math3d.Vec3
+		want [3]float64
+	}{
+		{math3d.Vec3{X: -1}, [3]float64{1, 0, 0}},
+		{math3d.Vec3{Y: 1}, [3]float64{0, 1, 0}},
+		{math3d.Vec3{Z: 1}, [3]float64{0, 0, 1}},
+		{math3d.Vec3{X: 1, Z: 2}, [3]float64{1. / 17, 0, 16. / 17}},
+	} {
+		tri := fpTri{u0: .25, v0: -.25, tx0: .75, ty0: tc.n.X, tz0: tc.n.Y, tw0: tc.n.Z}
+		c := p.sampleAlbedo(&tri, 1, 0, 0, 1, 0, 0)
+		for i, v := range tc.want {
+			if math.Abs(c[i]-v) > 1e-6 {
+				t.Fatalf("normal %v: got %v want %v", tc.n, c, tc.want)
+			}
+		}
+	}
+}
+
+func TestFastPreviewTriplanarNormals(t *testing.T) {
+	mesh := makeTestSphereMesh(32, 24, .8)
+	mesh.UVs, mesh.Tangents = nil, nil
+	tex := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	tex.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 128, B: 255, A: 255})
+	b := makeBuiltSceneFromMesh(mesh, scenemodel.Material{Triplanar: true, NormalTexture: &scenemodel.Texture{Image: tex}, NormalScale: 1, BaseColor: math3d.Vec4{W: 1}})
+	for _, u := range []float32{1, -1} {
+		b.Drawables[0].Parts[0].Material.UVTransform.Scale = [2]float32{u, 1}
+		img, _, err := FastPreview(b, makeTestCamera(false, 1), FastPreviewOptions{W: 96, H: 96, Shading: ShadingNormal})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := img.RGBAAt(48, 48); (float32(c.R)-128)*u < 65 {
+			t.Errorf("U scale %g: normal %v", u, c)
+		}
+	}
+}
+
+func TestTriplanarClippedLocalPlane(t *testing.T) {
+	m := render3d.Mesh{Positions: []math3d.Vec3{{X: -10, Z: -30}, {X: 10, Z: -30}, {X: 10, Z: 4}, {X: -10, Z: 4}}, Indices: []uint32{0, 2, 1, 0, 3, 2}}
+	tex := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for i := range tex.Pix {
+		tex.Pix[i] = byte(i*37 + 45)
+	}
+	b := makeBuiltSceneFromMesh(m, scenemodel.Material{Triplanar: true, BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: &scenemodel.Texture{Image: tex, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}, DoubleSided: true})
+	d := b.Drawables[0]
+	d.Node.SetPosition(math3d.Vec3{X: .32})
+	d.Node.SetRotation(math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, .15))
+	cam := scene3d.NewPerspectiveCamera(math3d.Vec3{Y: 2}, .9, 1, .1, 60)
+	cam.LookAt(math3d.Vec3{Z: -5}, math3d.Vec3{Y: 1})
+	draw := func() string {
+		img, _, err := FastPreview(b, cam, FastPreviewOptions{W: 128, H: 128, Shading: ShadingUnlit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return PixelHash(img)
+	}
+	projected := draw()
+	d.Parts[0].Material.Triplanar = false
+	for _, p := range m.Positions {
+		d.Parts[0].Mesh.UVs = append(d.Parts[0].Mesh.UVs, math3d.Vec2{X: p.X, Y: p.Z})
+	}
+	if projected != draw() {
+		t.Fatal("clipped projection differs from explicit local XZ mapping")
 	}
 }
