@@ -12732,6 +12732,29 @@ kiln texlensflare [flags]
 | `-size size` | `256` | square texture size in pixels (32..2048) |
 | `-transparent` |  | encode flare intensity into alpha for standard alpha-blended quads instead of additive RGB on black |
 
+## kiln meshroof
+
+Generate modular architectural roof GLBs (gable, hip, shed, pagoda, dome).
+
+```sh
+kiln meshroof [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` | `#8c4234` | roof material base color in #RRGGBB hex |
+| `-depth depth` | `4` | building footprint depth along Z in meters (> 0) |
+| `-height height` | `1.8` | roof peak height above Y=0 in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-overhang overhang` | `0.3` | horizontal eaves overhang beyond footprint in meters (>= 0) |
+| `-style style` | `gable` | roof style: gable, hip, shed, pagoda, or dome |
+| `-thickness thickness` | `0.12` | roof slab thickness in meters (> 0) |
+| `-trim` | `true` | add ridge beam, fascia, or drum trim in a separate trim material |
+| `-trim-color color` | `#4a3a2e` | trim material base color in #RRGGBB hex |
+| `-uv-scale scale` | `1` | world-space shingle/tile UV scale (> 0) |
+| `-width width` | `4` | building footprint width along X in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
