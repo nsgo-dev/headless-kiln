@@ -12526,6 +12526,29 @@ kiln animresample [flags] <input.glb>
 | `-keep-step` |  | preserve STEP interpolation channels untouched instead of resampling to LINEAR |
 | `-o file` |  | output file (.glb), required |
 
+## kiln texworley
+
+Synthesize seamless tileable Worley and Voronoi cellular noise textures (F1, F2, F2-F1, distance-to-edge, smooth-F1, cell-color).
+
+```sh
+kiln texworley [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cells count` | `8` | periodic toroidal cell grid count (1..128) |
+| `-height height` | `256` | output texture height in pixels (16..4096) |
+| `-invert` |  | invert output values |
+| `-jitter jitter` | `1` | feature point randomness jitter inside each cell (0..1) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metric metric` | `euclidean` | distance metric (euclidean, manhattan, or chebyshev) |
+| `-mode mode` | `f1` | cellular synthesis mode (f1, f2, f2-f1, edge, smooth-f1, or cell-color) |
+| `-octaves octaves` | `1` | FBM octaves for scalar modes (1..6) |
+| `-out file` |  | output cellular noise texture PNG file (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-smoothness smoothness` | `0.25` | smooth-minimum smoothness for smooth-f1 mode (0..1) |
+| `-width width` | `256` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
