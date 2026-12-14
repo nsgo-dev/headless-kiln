@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/nsgo-dev/game/pkg/math3d"
+	"github.com/nsgo-dev/game/pkg/render3d"
 )
 
 // TopologyInfo holds watertightness, manifoldness and geometric printability metrics for one object's visible world-space mesh.
@@ -22,6 +23,8 @@ type TopologyInfo struct {
 	// Shells is the number of connected pieces of the mesh, over vertices welded by position, and ShellList those pieces sorted by triangle count, largest first (ties in the order of their first vertex), so a watertight mesh of several shells shows which piece is the body and which the stray fragments.
 	Shells    int             `json:"shells"`
 	ShellList []TopologyShell `json:"shellList,omitempty"`
+	// GameTopology holds quad-pairing, pole, sliver and GPU post-transform vertex cache (ACMR) health metrics.
+	GameTopology *GameTopologyInfo `json:"gameTopology,omitempty"`
 }
 
 // TopologyShell is one connected piece of an object's mesh: its triangles, world bounds and the mean of its welded vertices.
@@ -64,6 +67,7 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 		pos       [][3]float64
 		tris3     [][3]int32
 		edges     map[topoEdge]int
+		parts     []render3d.Mesh
 		tris      int
 		area      float64
 		signedVol float64
@@ -90,11 +94,36 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 			byObj[id] = st
 		}
 		wm := d.Node.WorldMatrix()
+		var nMat math3d.Mat4
+		hasNMat := false
+		if inv, ok := wm.Inverse(); ok {
+			nMat = inv.Transpose()
+			hasNMat = true
+		}
 		for pi := range d.Parts {
 			m := d.Parts[pi].Mesh
 			if len(m.Positions) < 3 {
 				continue
 			}
+			wPart := render3d.Mesh{
+				Positions: make([]math3d.Vec3, len(m.Positions)),
+				UVs:       m.UVs,
+				Indices:   m.Indices,
+			}
+			for vi, p := range m.Positions {
+				wPart.Positions[vi] = wm.TransformPoint(p)
+			}
+			if len(m.Normals) == len(m.Positions) {
+				wPart.Normals = make([]math3d.Vec3, len(m.Normals))
+				for vi, n := range m.Normals {
+					if hasNMat {
+						wPart.Normals[vi] = nMat.TransformDir(n)
+					} else {
+						wPart.Normals[vi] = wm.TransformDir(n)
+					}
+				}
+			}
+			st.parts = append(st.parts, wPart)
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
 			if indexed {
@@ -175,9 +204,15 @@ func AnalyzeTopology(s *Scene) map[string]TopologyInfo {
 		for k, sh := range shells {
 			list[k] = sh.info()
 		}
+		var gameTopo *GameTopologyInfo
+		if st.tris > 0 {
+			gt := auditGameTopologyParts(st.parts)
+			gameTopo = &gt
+		}
 		out[id] = TopologyInfo{
 			Shells:           len(shells),
 			ShellList:        list,
+			GameTopology:     gameTopo,
 			Triangles:        st.tris,
 			UniqueVertices:   len(st.verts),
 			Edges:            len(st.edges),

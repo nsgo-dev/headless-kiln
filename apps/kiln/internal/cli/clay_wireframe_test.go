@@ -15,6 +15,9 @@ func TestClayAndWireframeCLI(t *testing.T) {
 	if code, _, _ := runCapture(t, "render", spinScene, "-wireframe-color", "#00ff00", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
 		t.Errorf("-wireframe-color without -wireframe: exit %d, want ExitUsage", code)
 	}
+	if code, _, _ := runCapture(t, "render", spinScene, "-wireframe-quads", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
+		t.Errorf("-wireframe-quads without -wireframe: exit %d, want ExitUsage", code)
+	}
 	if code, _, _ := runCapture(t, "render", spinScene, "-wireframe", "-wireframe-color", "nope", "-o", filepath.Join(t.TempDir(), "a.png")); code != ExitUsage {
 		t.Errorf("bad -wireframe-color: exit %d, want ExitUsage", code)
 	}
@@ -132,5 +135,23 @@ layers:
 	// Wall's single diagonal crosses a 21x21 box in at most ~25 pixels; an unoccluded sphere would exceed 120 pixels.
 	if centerWire > 40 {
 		t.Errorf("hidden sphere edges bled through front wall (%d center pixels painted, want <= 40)", centerWire)
+	}
+
+	// With -wireframe-quads, the front wall's interior diagonal is hidden so the central 21x21 box has 0 wireframe pixels.
+	outOccQuads := filepath.Join(t.TempDir(), "occ_quads.png")
+	if code, _, stderr := runCapture(t, "render", occScene, "-size", "64x64", "-wireframe", "-wireframe-quads", "-wireframe-color", "#ff00ff", "-device", "cpu", "-o", outOccQuads); code != ExitOK {
+		t.Fatalf("occ wireframe-quads: exit %d, stderr=%s", code, stderr)
+	}
+	imgOccQ := decodePNGFile(t, outOccQuads)
+	centerQuadWire := 0
+	for y := 22; y <= 42; y++ {
+		for x := 22; x <= 42; x++ {
+			if imgOccQ.RGBAAt(x, y) == mag {
+				centerQuadWire++
+			}
+		}
+	}
+	if centerQuadWire != 0 {
+		t.Errorf("-wireframe-quads drew %d center pixels on front wall, want 0 (diagonal should be hidden)", centerQuadWire)
 	}
 }
