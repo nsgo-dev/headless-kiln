@@ -8009,6 +8009,26 @@ kiln texsplat [flags] <heightmap.png>
 | `-strength multiplier` | `4` | height-to-slope Sobel multiplier in \[0.1..20\] (overrides preset) |
 | `-wrap` |  | wrap Sobel gradient sampling at edges for seamless tiling |
 
+## kiln patisserie
+
+Generate procedural Parisian patisserie, glass pastry vitrine, macaron tower, chocolate fountain and marble cafe counter prop assets.
+
+```sh
+kiln patisserie [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
+| `-height metres` |  | override prop height in metres (0 uses preset default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched Parisian patisserie lighting |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `paris-pistachio` | material and lighting style: paris-pistachio, rose-macaron, belgian-cocoa, gilded-ivory |
+| `-type preset` | `pastry-vitrine` | patisserie prop preset: pastry-vitrine, macaron-tower, chocolate-fountain, marble-cafe-counter, bistro-table-set, cake-pedestal, bread-rack, parisian-patisserie |
+| `-width metres` |  | override prop width in metres (0 uses preset default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
