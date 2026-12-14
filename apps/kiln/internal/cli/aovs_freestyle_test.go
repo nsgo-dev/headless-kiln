@@ -1,0 +1,167 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+)
+
+func TestPassesExtraFastAndPathtraceCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+
+	// Validation errors for new flags.
+	badCases := [][]string{
+		{"render", spinScene, "-mist-falloff", "cubic", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-mist-start", "-1", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-mist-depth", "0", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-cavity-strength", "1.5", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-cavity", "-shading", "depth", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-freestyle-width", "2", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-freestyle-color", "#112233", "-o", filepath.Join(t.TempDir(), "a.png")},
+		{"render", spinScene, "-onion-skin", "2", "-o", filepath.Join(t.TempDir(), "a.png")},
+	}
+	for _, args := range badCases {
+		if code, _, stderr := runCapture(t, args...); code != ExitUsage {
+			t.Errorf("args %v: exit %d, want ExitUsage (stderr=%s)", args, code, stderr)
+		}
+	}
+
+	// 1. Multi-layer EXR with -passes all includes position, uv, material-id, and mist channels.
+	exrOut := filepath.Join(t.TempDir(), "all.exr")
+	code, stdout, stderr := runCapture(t, "render", spinScene, "-size", "32x18", "-format", "exr", "-passes", "all", "-o", exrOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("exr -passes all: exit %d, stderr=%s", code, stderr)
+	}
+	var docEXR renderResult
+	decodeOne(t, stdout, &docEXR)
+	if len(docEXR.MaterialIDMap) == 0 {
+		t.Error("expected non-empty materialIDMap for -passes all")
+	}
+	f, err := os.Open(exrOut)
+	if err != nil {
+		t.Fatalf("open exr: %v", err)
+	}
+	defer f.Close()
+	_, _, chans, err := media.DecodeMultiLayerEXR(f)
+	if err != nil {
+		t.Fatalf("DecodeMultiLayerEXR: %v", err)
+	}
+	for _, ch := range []string{"position.X", "position.Y", "position.Z", "uv.U", "uv.V", "material-id.R", "material-id.G", "material-id.B", "mist.Y"} {
+		if _, ok := chans[ch]; !ok {
+			t.Errorf("multi-layer EXR missing channel %q", ch)
+		}
+	}
+
+	// 2. -fast with -passes writes beauty + software AOV passes.
+	fastDir := t.TempDir()
+	fastOut := filepath.Join(fastDir, "fast.png")
+	code, stdoutFast, stderr := runCapture(t, "render", spinScene, "-fast", "-size", "32x18", "-passes", "beauty,depth,normal,position,uv,material-id,mist", "-o", fastOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("fast -passes: exit %d, stderr=%s", code, stderr)
+	}
+	var docFast renderResult
+	decodeOne(t, stdoutFast, &docFast)
+	for _, p := range []string{"beauty", "depth", "normal", "position", "uv", "material-id", "mist"} {
+		if _, err := os.Stat(docFast.Passes[p]); err != nil {
+			t.Errorf("fast pass %s missing: %v", p, err)
+		}
+	}
+
+	// 3. -renderer pathtrace with -passes writes beauty + software AOV passes.
+	ptDir := t.TempDir()
+	ptOut := filepath.Join(ptDir, "pt.png")
+	code, stdoutPT, stderr := runCapture(t, "render", spinScene, "-renderer", "pathtrace", "-spp", "2", "-bounces", "1", "-size", "24x16", "-passes", "beauty,position,material-id,mist", "-o", ptOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("pathtrace -passes: exit %d, stderr=%s", code, stderr)
+	}
+	var docPT renderResult
+	decodeOne(t, stdoutPT, &docPT)
+	for _, p := range []string{"beauty", "position", "material-id", "mist"} {
+		if _, err := os.Stat(docPT.Passes[p]); err != nil {
+			t.Errorf("pathtrace pass %s missing: %v", p, err)
+		}
+	}
+}
+
+func TestRenderCavityFreestyleOnionSkinCLI(t *testing.T) {
+	spinScene := filepath.Join("testdata", "spin.scene.yaml")
+	spinCut := filepath.Join("testdata", "spin.cutscene.yaml")
+
+	baseOut := filepath.Join(t.TempDir(), "base.png")
+	if code, _, stderr := runCapture(t, "render", spinScene, "-size", "48x27", "-o", baseOut); code != ExitOK {
+		t.Fatalf("base render: exit %d, stderr=%s", code, stderr)
+	}
+	baseImg := decodePNGFile(t, baseOut)
+
+	// Cavity shading on lit mode alters pixels and records cavity=true in JSON.
+	cavOut := filepath.Join(t.TempDir(), "cav.png")
+	code, stdoutCav, stderr := runCapture(t, "render", spinScene, "-size", "48x27", "-cavity", "-cavity-strength", "1.8", "-o", cavOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("cavity render: exit %d, stderr=%s", code, stderr)
+	}
+	var docCav renderResult
+	decodeOne(t, stdoutCav, &docCav)
+	if !docCav.Cavity {
+		t.Error("expected cavity=true in renderResult JSON")
+	}
+	cavImg := decodePNGFile(t, cavOut)
+	if bytes.Equal(baseImg.Pix, cavImg.Pix) {
+		t.Error("expected -cavity to visibly modulate geometry pixels")
+	}
+
+	// Freestyle line-art alters pixels and records freestyle=true in JSON.
+	fsOut := filepath.Join(t.TempDir(), "fs.png")
+	code, stdoutFS, stderr := runCapture(t, "render", spinScene, "-size", "48x27", "-freestyle", "-freestyle-color", "#ff1090", "-freestyle-width", "2.0", "-o", fsOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("freestyle render: exit %d, stderr=%s", code, stderr)
+	}
+	var docFS renderResult
+	decodeOne(t, stdoutFS, &docFS)
+	if !docFS.Freestyle {
+		t.Error("expected freestyle=true in renderResult JSON")
+	}
+	fsImg := decodePNGFile(t, fsOut)
+	if bytes.Equal(baseImg.Pix, fsImg.Pix) {
+		t.Error("expected -freestyle to draw contour ink lines")
+	}
+
+	// Onion skinning on render -anim.
+	plainAnimOut := filepath.Join(t.TempDir(), "plain.png")
+	if code, _, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-fps", "16", "-frame", "2", "-size", "32x18", "-o", plainAnimOut); code != ExitOK {
+		t.Fatalf("plain anim render: exit %d, stderr=%s", code, stderr)
+	}
+	onionOut := filepath.Join(t.TempDir(), "onion.png")
+	code, stdoutOnion, stderr := runCapture(t, "render", spinScene, "-anim", spinCut, "-fps", "16", "-frame", "2", "-onion-skin", "1", "-size", "32x18", "-o", onionOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("onion render: exit %d, stderr=%s", code, stderr)
+	}
+	var docOnion renderResult
+	decodeOne(t, stdoutOnion, &docOnion)
+	if docOnion.OnionSkin != 1 {
+		t.Errorf("onionSkin = %d, want 1", docOnion.OnionSkin)
+	}
+	if bytes.Equal(decodePNGFile(t, plainAnimOut).Pix, decodePNGFile(t, onionOut).Pix) {
+		t.Error("expected -onion-skin 1 to composite neighbor ghosts onto frame 2")
+	}
+
+	// Onion skinning on frames -anim records onionSkin in manifest.json.
+	fdir := t.TempDir()
+	if code, _, stderr := runCapture(t, "frames", spinScene, "-anim", spinCut, "-fps", "16", "-only", "2", "-onion-skin", "1", "-size", "32x18", "-sheet=false", "-o", fdir); code != ExitOK {
+		t.Fatalf("frames -onion-skin: exit %d, stderr=%s", code, stderr)
+	}
+	mdata, err := os.ReadFile(filepath.Join(fdir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man media.Manifest
+	if err := json.Unmarshal(mdata, &man); err != nil {
+		t.Fatal(err)
+	}
+	if man.OnionSkin != 1 {
+		t.Errorf("manifest onionSkin = %d, want 1", man.OnionSkin)
+	}
+}

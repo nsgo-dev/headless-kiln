@@ -60,10 +60,11 @@ type frameWorker struct {
 
 // frameOut is what a frameWorker rendered for one frame: the beauty frame with its overlays (err is its render error or render.ErrEmptyRender) and, in auxList's order, the auxiliary passes (auxErr is the first pass that failed).
 type frameOut struct {
-	sf     *sampledFrame
-	err    error
-	aux    []*image.RGBA
-	auxErr error
+	sf       *sampledFrame
+	err      error
+	aux      []*image.RGBA
+	auxChans map[string][]render.PassChannel
+	auxErr   error
 }
 
 // render renders frame n on w: the beauty frame (or, without one, the pose and camera), and, unless the frame failed or has no camera, its overlays and auxiliary passes. Writing them is left to the caller, in frame order.
@@ -76,7 +77,7 @@ func (w *frameWorker) render(n int, c *common, o *outputFlags, tracks map[string
 		out.sf = &sampledFrame{}
 		w.clip.Pose(t)
 		var ok bool
-		out.sf.cam, out.sf.track, ok = frameCamera(w.clip, t, w.sess)
+		out.sf.cam, out.sf.track, ok = resolveCamera(w.sc, w.clip, w.sess, t, float32(c.size.W)/float32(c.size.H), o)
 		out.sf.noCam = !ok
 	}
 	sf := out.sf
@@ -84,22 +85,29 @@ func (w *frameWorker) render(n int, c *common, o *outputFlags, tracks map[string
 		return out
 	}
 	if o.wantsBeauty() && !exrPasses {
-		if o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders {
+		if o.onionSkin > 0 {
+			if err := applyOnionSkin(sf, w.sc, w.clip, w.sess, c, o, n, t, &w.warnedFOV); err != nil {
+				out.err = err
+				return out
+			}
+		}
+		if o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders {
 			w.clip.Pose(t)
 		}
 		applyPostOverlays(sf, w.sc, c, o, tracks, w.clip.FPS, w.clip.Loop, n, scenePath, t.Seconds())
 	}
 	if len(auxList) > 0 {
 		w.clip.Pose(t)
+		auxImgs, auxChans, err := renderAuxPasses(w.sc, w.sess, sf.cam, auxList, c, o)
+		if err != nil {
+			out.auxErr = fmt.Errorf("frame %d passes: %w", n, err)
+			return out
+		}
 		out.aux = make([]*image.RGBA, len(auxList))
 		for j, p := range auxList {
-			img, err := w.sess.FramePass(sf.cam, p)
-			if err != nil {
-				out.auxErr = fmt.Errorf("frame %d pass %s: %w", n, p, err)
-				return out
-			}
-			out.aux[j] = img
+			out.aux[j] = auxImgs[p]
 		}
+		out.auxChans = auxChans
 	}
 	return out
 }

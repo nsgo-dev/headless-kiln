@@ -179,6 +179,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		m.Region = o.regionSlice()
 		m.DepthRange = o.depthRangeSlice()
 		m.Passes = o.passes
+		m.Cavity = o.cavity
+		m.Freestyle = o.freestyle
+		m.OnionSkin = o.onionSkin
 		m.Wireframe = o.wireframe
 		m.ToneMap = o.tonemap
 		m.Gamma = o.gamma
@@ -189,6 +192,9 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 		}
 		if o.wantsIDMap() {
 			m.IDMap = render.ObjectIDMap(in.sc.Built)
+		}
+		if o.wantsMaterialIDMap() {
+			m.MaterialIDMap = render.MaterialIDMap(in.sc.Built)
 		}
 		if o.motionBlur > 1 {
 			m.MotionBlur, m.Shutter = o.motionBlur, o.shutter
@@ -309,7 +315,7 @@ func defineFrames(a *app, fs *flag.FlagSet) func(args []string) error {
 						}
 					}
 				}
-				pixHash, werr := writeMultiLayerEXR(filepath.Join(f.out, name), o, sf, auxImgs)
+				pixHash, werr := writeMultiLayerEXR(filepath.Join(f.out, name), o, sf, auxImgs, out.auxChans)
 				if werr != nil {
 					loopErr = werr
 					return false

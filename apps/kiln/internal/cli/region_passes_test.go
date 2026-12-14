@@ -68,13 +68,16 @@ func TestRegionDepthRangeAndPassesCLI(t *testing.T) {
 	}
 	var docP renderResult
 	decodeOne(t, stdoutP, &docP)
-	if len(docP.Passes) != 6 {
-		t.Fatalf("passes = %+v, want 6 entries", docP.Passes)
+	if len(docP.Passes) != 10 {
+		t.Fatalf("passes = %+v, want 10 entries", docP.Passes)
 	}
-	for _, p := range []string{"beauty", "unlit", "depth", "normal", "id", "ao"} {
+	for _, p := range []string{"beauty", "unlit", "depth", "normal", "id", "ao", "position", "uv", "material-id", "mist"} {
 		if _, err := os.Stat(docP.Passes[p]); err != nil {
 			t.Errorf("pass %s file %q missing: %v", p, docP.Passes[p], err)
 		}
+	}
+	if len(docP.MaterialIDMap) == 0 {
+		t.Fatal("materialIDMap is empty")
 	}
 	if len(docP.IDMap) == 0 {
 		t.Fatal("idMap is empty")
