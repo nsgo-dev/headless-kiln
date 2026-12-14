@@ -3356,6 +3356,26 @@ kiln modular [flags]
 | `-validate directory` |  | validate an existing modular kit directory or .glb file against -grid and -tolerance |
 | `-wall-height metres` | `3` | wall and pillar height in metres |
 
+## kiln skinbind
+
+Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb.
+
+```sh
+kiln skinbind [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bones N` | `5` | bone count N for -skeleton spine (1-256) |
+| `-falloff f` | `2.5` | weight falloff exponent f (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-influences N` | `4` | maximum bone influences per vertex N (1-4) |
+| `-method method` | `heat` | skin-weight solver method: heat (Laplacian mesh-graph heat diffusion) or distance (smooth inverse-distance envelope) |
+| `-o .glb` |  | output skinned .glb \`file\` (default out/\<name>-skinned.glb) |
+| `-rig .glb` |  | copy the skeleton hierarchy from an existing rigged .glb or \`.gltf\` \`file\` and bind the input mesh to it |
+| `-skeleton preset` | `humanoid` | skeleton preset to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis) |
+| `-smooth-iters N` | `6` | Laplacian mesh-graph heat-diffusion passes N (>= 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
