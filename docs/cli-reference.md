@@ -4696,6 +4696,25 @@ kiln sewer [flags]
 | `-water mode` | `murky` | drainage liquid mode: murky, slime, dry |
 | `-width metres` |  | optional width override in metres (0 uses preset default) |
 
+## kiln mech
+
+Generate procedural articulated combat mechs and sci-fi walkers (.glb + articulated joints + optional .scene.yaml).
+
+```sh
+kiln mech [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height metres` |  | optional overall height override in metres (0 uses class default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `military` | armor/frame/visor palette: military, desert, arctic, hazard, crimson, obsidian |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml file with dramatic hangar lighting and hero low-angle framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type class` | `assault` | mech class: scout, assault, siege, industrial, spider-walker, sentinel |
+| `-weapons loadout` | `standard` | weapon loadout: standard, heavy, melee, unarmed |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
