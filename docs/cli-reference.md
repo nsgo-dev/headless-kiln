@@ -11376,6 +11376,26 @@ kiln meshoutline [flags] <input.glb>
 | `-shell-only` |  | output only the inverted-hull outline shell without original submeshes |
 | `-thickness distance` | `0.02` | outline extrusion distance in metres (> 0, or fraction of bbox diagonal with -relative) |
 
+## kiln meshcage
+
+Generate a topology-preserving smooth-normal baking cage for a low-poly GLB mesh.
+
+```sh
+kiln meshcage [flags] <low.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-high file` |  | optional high-poly source GLB file for automatic envelope fitting |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin distance` | `0.005` | extra clearance distance beyond high-poly protrusions during auto-fit (>= 0) |
+| `-max-push distance` |  | maximum per-vertex push distance in metres (0 disables clamping) |
+| `-o file` |  | output cage GLB file (required) |
+| `-push distance` | `0.02` | base outward extrusion distance along welded smooth normals (>= 0) |
+| `-recompute-normals` | `true` | recompute smooth cage vertex normals after extrusion |
+| `-relative` |  | scale -push by the low-poly bounding box diagonal |
+| `-smooth-passes passes` | `2` | Laplacian smoothing passes on per-vertex push scalar (0-16) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
