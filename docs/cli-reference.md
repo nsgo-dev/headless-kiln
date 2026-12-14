@@ -12376,6 +12376,23 @@ kiln texcolorize [flags]
 | `-target-hue degrees` |  | target hue in degrees \[0..360) for selective hsv or colorize |
 | `-val-scale float` | `1` | value multiplier \[0..4\] for hsv mode |
 
+## kiln meshsubmesh
+
+Inspect, filter, prune, and draw-order sort GLB submeshes by material, glob, index, or triangle count.
+
+```sh
+kiln meshsubmesh [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-drop patterns` |  | comma-separated submesh indices, material names, or glob patterns to drop (mutually exclusive with -keep) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep patterns` |  | comma-separated submesh indices, material names, or glob patterns to keep (mutually exclusive with -drop) |
+| `-min-tris N` |  | drop submeshes with fewer than N triangles (>= 0) |
+| `-o file` |  | output GLB file (omit for inspect-only mode) |
+| `-sort order` | `none` | submesh sort order: none, draw-order, tris-desc, or material |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
