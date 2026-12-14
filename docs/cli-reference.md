@@ -13219,6 +13219,28 @@ kiln meshtent [flags]
 | `-width metres` | `2.6` | footprint width along X in metres (> 0) |
 | `-wood-color #RRGGBB` | `#6e4b30` | wooden poles and frame #RRGGBB hex color |
 
+## kiln meshbench
+
+Generate procedural park, tavern, stone, picnic, and modern bench GLBs.
+
+```sh
+kiln meshbench [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armrests` | `true` | include armrests or carved side volutes (defaults to true for park, false for other styles unless set) |
+| `-backrest` | `true` | include backrest (defaults to true for park, false for other styles unless set) |
+| `-frame-color color` |  | frame/pedestal base color in #RRGGBB hex (empty uses style default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` | `1.8` | overall bench length in meters (0.6..6.0) |
+| `-o file` |  | output GLB file (required) |
+| `-seat-height height` | `0.45` | seat height in meters (0.25..0.85) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic plank and stone variation |
+| `-slats slats` | `4` | number of wooden slats on seat and backrest (1..12) |
+| `-style style` | `park` | bench style: park, tavern, stone, picnic, or modern |
+| `-wood-color color` |  | seat/plank base color in #RRGGBB hex (empty uses style default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
