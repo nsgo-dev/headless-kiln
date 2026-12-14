@@ -1484,6 +1484,22 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-uv2-margin margin` | `4` | pixel margin between packed lightmap UV2 charts and atlas border (0-256) |
 | `-uv2-size pixels` | `1024` | target lightmap atlas size in pixels (64-4096) for -generate-uv2 and UV2 auditing |
 
+## kiln trim
+
+Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, and render labeled trim-sheet layout guides.
+
+```sh
+kiln trim [flags] map <model.glb|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file for map (default out/\<name>-trim.glb) or PNG \`file\` for guide (default out/\<name>-trim-guide.png) |
+| `-object id` |  | map: optional object id (and descendants) to map instead of the whole scene |
+| `-sheet file` |  | map: declarative trim-sheet spec file (\*.trim.yaml) |
+| `-size pixels` | `1024` | guide: square output PNG image size in pixels (64-4096) |
+
 ## kiln scopes
 
 Measure image exposure, luminance distribution, highlight/black clipping, saturation and dynamic range, optionally writing a visual scope chart PNG (histogram, waveform, parade, vectorscope or all).
