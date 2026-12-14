@@ -11500,6 +11500,23 @@ kiln texnormalfix [flags]
 | `-strength multiplier` | `1` | normal slope multiplier (>=0; 0 flattens to neutral 128,128,255) |
 | `-unpack-dxt5nm` |  | unpack DXT5nm AG->RG swizzled normal map and reconstruct Z |
 
+## kiln meshlightmap
+
+Unwrap and pack non-overlapping lightmap UVs onto TEXCOORD\_1 (or TEXCOORD\_0) via planar chart clustering and MaxRects packing.
+
+```sh
+kiln meshlightmap [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `66` | maximum face-normal degrees deviation within a planar chart (1..179) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pad-pixels pixels` | `4` | gutter padding between charts in pixels (>= 0) |
+| `-resolution pixels` | `512` | target lightmap atlas pixels per side (16..16384) |
+| `-uv-channel channel` | `1` | target UV channel: 1 for TEXCOORD\_1 (preserves TEXCOORD\_0) or 0 for TEXCOORD\_0 |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
