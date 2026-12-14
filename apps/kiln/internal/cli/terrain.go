@@ -1,0 +1,227 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// terrainCommand generates a procedural or heightmap-driven 3D game terrain mesh with
+// deterministic hydraulic droplet erosion, vertex colors, optional border skirt,
+// and automatic RGBA splatmap and 16-bit heightmap PNG export.
+var terrainCommand = &command{
+	name:    "terrain",
+	summary: "Generate procedural or heightmap terrain with hydraulic erosion and game splatmap export",
+	define:  defineTerrain,
+}
+
+type terrainResult struct {
+	result
+	File         string             `json:"file"`
+	Bytes        int                `json:"bytes"`
+	Meshes       int                `json:"meshes"`
+	Materials    int                `json:"materials"`
+	Splatmap     string             `json:"splatmap,omitempty"`
+	HeightmapOut string             `json:"heightOut,omitempty"`
+	Stats        scene.TerrainStats `json:"stats"`
+}
+
+func defineTerrain(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		preset        string
+		heightmapPath string
+		seed          int64
+		octaves       int
+		scale         float64
+		height        float64
+		sizeStr       string
+		resStr        string
+		erode         int
+		erodeRadius   int
+		skirt         float64
+		uvScale       float64
+		splatmapOut   string
+		heightOut     string
+		out           string
+		asJSON        bool
+	)
+
+	fs.StringVar(&preset, "preset", string(scene.DefaultTerrainPreset),
+		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(scene.TerrainPresets(), ", ")))
+	fs.StringVar(&heightmapPath, "heightmap", "", "external 8-bit or 16-bit grayscale heightmap `.png` file (overrides -preset)")
+	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for noise and hydraulic erosion")
+	fs.IntVar(&octaves, "octaves", scene.DefaultTerrainOctaves, fmt.Sprintf("noise octave count `N` (1-%d)", scene.MaxTerrainOctaves))
+	fs.Float64Var(&scale, "scale", scene.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
+	fs.Float64Var(&height, "height", scene.DefaultTerrainHeight, "maximum terrain elevation in `metres` (> 0)")
+	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(scene.DefaultTerrainSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 64 or 64x32)")
+	fs.StringVar(&resStr, "res", strconv.Itoa(scene.DefaultTerrainRes), fmt.Sprintf("grid vertex resolution `N` or `NxN` (%d-%d per axis)", scene.MinTerrainRes, scene.MaxTerrainRes))
+	fs.IntVar(&erode, "erode", 0, fmt.Sprintf("deterministic hydraulic erosion water droplets `N` (0-%d)", scene.MaxTerrainErodeDroplets))
+	fs.IntVar(&erodeRadius, "erode-radius", scene.DefaultTerrainErodeRadius, fmt.Sprintf("Gaussian hydraulic erosion brush radius in `cells` (1-%d)", scene.MaxTerrainErodeRadius))
+	fs.Float64Var(&skirt, "skirt", 0, "vertical border skirt wall depth in `metres` (>= 0) to hide chunk seams")
+	fs.Float64Var(&uvScale, "uv-scale", scene.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
+	fs.StringVar(&splatmapOut, "splatmap", "", "optional output RGBA splatmap `.png` (R=grass, G=rock, B=sand, A=snow)")
+	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
+	fs.StringVar(&out, "o", "", "output `.glb` terrain file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 0 {
+			return usagef("terrain takes no positional arguments, got %d", len(args))
+		}
+		if out == "" {
+			return usagef("terrain needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+		if splatmapOut != "" && !strings.EqualFold(filepath.Ext(splatmapOut), ".png") {
+			return usagef("-splatmap must end in .png, got %q", splatmapOut)
+		}
+		if heightOut != "" && !strings.EqualFold(filepath.Ext(heightOut), ".png") {
+			return usagef("-height-out must end in .png, got %q", heightOut)
+		}
+
+		resX, resZ, err := parseTerrainRes(resStr)
+		if err != nil {
+			return usagef("-res: %v", err)
+		}
+		sizeX, sizeZ, err := parseTerrainSize(sizeStr)
+		if err != nil {
+			return usagef("-size: %v", err)
+		}
+
+		opts := scene.TerrainOptions{
+			Name:          strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+			Preset:        scene.TerrainPreset(preset),
+			ResX:          resX,
+			ResZ:          resZ,
+			SizeX:         sizeX,
+			SizeZ:         sizeZ,
+			Height:        height,
+			Seed:          seed,
+			Octaves:       octaves,
+			Scale:         scale,
+			ErodeDroplets: erode,
+			ErodeRadius:   erodeRadius,
+			SkirtDepth:    skirt,
+			UVScale:       uvScale,
+		}
+
+		if heightmapPath != "" {
+			hm, err := scene.LoadTerrainHeightmap(heightmapPath)
+			if err != nil {
+				return err
+			}
+			opts.Heightmap = hm
+			opts.HeightmapPath = heightmapPath
+		}
+
+		res, err := scene.BuildTerrain(opts)
+		if err != nil {
+			return err
+		}
+
+		glbBytes, report, err := scene.ExportGLB(res.Scene.Built, nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
+		if err := media.WriteFile(out, glbBytes); err != nil {
+			return err
+		}
+
+		if splatmapOut != "" {
+			if err := os.MkdirAll(filepath.Dir(splatmapOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WritePNG(splatmapOut, res.Splatmap); err != nil {
+				return err
+			}
+		}
+		if heightOut != "" {
+			if err := os.MkdirAll(filepath.Dir(heightOut), 0o755); err != nil {
+				return err
+			}
+			if err := media.WritePNG(heightOut, res.HeightImage); err != nil {
+				return err
+			}
+		}
+
+		doc := terrainResult{
+			result: result{
+				Version:     jsonVersion,
+				Command:     "terrain",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			File:         out,
+			Bytes:        len(glbBytes),
+			Meshes:       report.Meshes,
+			Materials:    report.Materials,
+			Splatmap:     splatmapOut,
+			HeightmapOut: heightOut,
+			Stats:        res.Stats,
+		}
+		return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+			fmt.Fprintf(w, "generated %s terrain (%dx%d, %.1fx%.1fx%.1f m, %d verts, %d tris",
+				res.Stats.Preset, res.Stats.ResX, res.Stats.ResZ, res.Stats.SizeX, res.Stats.SizeZ, res.Stats.Height,
+				res.Stats.Vertices, res.Stats.Triangles)
+			if res.Stats.ErodeDroplets > 0 {
+				fmt.Fprintf(w, ", %d droplets", res.Stats.ErodeDroplets)
+			}
+			if res.Stats.HasSkirt {
+				fmt.Fprintf(w, ", skirt %.1f m", res.Stats.SkirtDepth)
+			}
+			fmt.Fprintf(w, ") -> %s (%d bytes)\n", out, len(glbBytes))
+			if splatmapOut != "" {
+				fmt.Fprintf(w, "  splatmap -> %s\n", splatmapOut)
+			}
+			if heightOut != "" {
+				fmt.Fprintf(w, "  heightmap -> %s\n", heightOut)
+			}
+		})
+	}
+}
+
+func parseTerrainRes(s string) (int, int, error) {
+	s = strings.TrimSpace(strings.ToLower(s))
+	if a, b, ok := strings.Cut(s, "x"); ok {
+		rx, err1 := strconv.Atoi(strings.TrimSpace(a))
+		rz, err2 := strconv.Atoi(strings.TrimSpace(b))
+		if err1 != nil || err2 != nil {
+			return 0, 0, fmt.Errorf("want N or NxN with integers, got %q", s)
+		}
+		return rx, rz, nil
+	}
+	r, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, 0, fmt.Errorf("want N or NxN with integers, got %q", s)
+	}
+	return r, r, nil
+}
+
+func parseTerrainSize(s string) (float64, float64, error) {
+	s = strings.TrimSpace(strings.ToLower(s))
+	if a, b, ok := strings.Cut(s, "x"); ok {
+		sx, err1 := strconv.ParseFloat(strings.TrimSpace(a), 64)
+		sz, err2 := strconv.ParseFloat(strings.TrimSpace(b), 64)
+		if err1 != nil || err2 != nil {
+			return 0, 0, fmt.Errorf("want W or WxD with numbers, got %q", s)
+		}
+		return sx, sz, nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0, 0, fmt.Errorf("want W or WxD with numbers, got %q", s)
+	}
+	return v, v, nil
+}
