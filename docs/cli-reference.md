@@ -12950,6 +12950,25 @@ kiln meshwindow [flags]
 | `-style style` | `casement` | window style: casement, arched, shuttered, industrial, or porthole |
 | `-width width` | `1.4` | window width in meters (> 0) |
 
+## kiln meshcrate
+
+Generate procedural storage and loot prop GLBs (crate, barrel, chest, pallet, scifi).
+
+```sh
+kiln meshcrate [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color color` |  | optional primary body color override in #RRGGBB hex |
+| `-depth depth` | `1` | prop depth in meters (> 0) |
+| `-height height` | `1` | prop height in meters (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-style style` | `crate` | prop style: crate, barrel, chest, pallet, or scifi |
+| `-trim-color color` |  | optional trim or metal band color override in #RRGGBB hex |
+| `-width width` | `1` | prop width in meters (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
