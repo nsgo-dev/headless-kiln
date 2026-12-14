@@ -6065,6 +6065,24 @@ kiln texweather [flags] <input-image>
 | `-seed seed` | `1` | deterministic noise seed |
 | `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
 
+## kiln explode
+
+Separate mesh islands or primitives into an exploded view for cage-free AO/normal baking and assembly inspection.
+
+```sh
+kiln explode [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-axis mode` | `radial` | explosion direction mode: radial, x, y or z |
+| `-by mode` | `islands` | part partitioning mode: islands or primitives |
+| `-factor multiplier` | `0.5` | explosion distance multiplier (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-uniform` |  | displace every part by a uniform distance (factor \* globalDiag \* 0.5) |
+| `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for island adjacency (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
