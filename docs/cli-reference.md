@@ -4316,6 +4316,29 @@ kiln glbopt [flags] <input.glb>
 | `-strip-tangents` |  | strip vertex tangent attributes (TANGENT) |
 | `-strip-uv2` |  | strip secondary UV channel (TEXCOORD\_1) |
 
+## kiln lowpoly
+
+Convert a mesh into stylized flat-shaded low-poly game art with QEM decimation, facet jitter and baked per-face COLOR\_0 vertex colors.
+
+```sh
+kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-var strength` | `0.08` | per-face lightness and warmth variation strength in \[0, 1\] baked into COLOR\_0 |
+| `-flat-shade` | `true` | split shared vertices per triangle and assign exact geometric face normals |
+| `-gradient-bottom #RRGGBB` |  | optional #RRGGBB vertical gradient color at the bottom of the model |
+| `-gradient-top #RRGGBB` |  | optional #RRGGBB vertical gradient color at the top of the model |
+| `-jitter factor` |  | organic vertex perturbation factor scaled by local edge length (boundary and y=0 vertices stay pinned) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-lowpoly.glb) |
+| `-palette-tint #RRGGBB` |  | optional #RRGGBB palette tint multiplied into baked face colors |
+| `-ratio ratio` | `0.25` | triangle retention ratio in (0, 1\] when -target-tris is not set |
+| `-roughness roughness` | `0.85` | matte stylized PBR roughness in \[0, 1\] |
+| `-seed seed` | `1` | deterministic RNG seed for facet jitter and per-face color variation |
+| `-target-tris N` |  | target triangle budget N (>0 overrides -ratio) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
