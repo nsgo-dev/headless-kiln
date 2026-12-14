@@ -142,6 +142,8 @@ type outputFlags struct {
 	lookAt               math3d.Vec3
 	focalLength          float64
 	matcap               string
+	targetTD             float64
+	tdTexSize            int
 	denoise              bool
 	denoiseAlbedo        bool
 	clampRadiance        float64
@@ -183,6 +185,8 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 		passepartout:         media.DefaultPassepartoutOpacity,
 		shadowCatcherOpacity: render.DefaultShadowCatcherOpacity,
 		denoiseAlbedo:        true,
+		targetTD:             float64(render.DefaultTargetTexelDensity),
+		tdTexSize:            render.DefaultTexelDensityTexSize,
 	}
 	fs.BoolVar(&o.transparent, "transparent", false, "write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL")
 	fs.BoolVar(&o.shadowCatcher, "shadow-catcher", false, "composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image)")
@@ -190,8 +194,10 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.bgColorStr, "bg-color", "", "composite the render (with sky IBL preserved) over a solid `#rrggbb` backdrop colour; excludes -transparent and -bg-image")
 	fs.StringVar(&o.bgImagePath, "bg-image", "", "composite the render (with sky IBL preserved) over a resized PNG/JPEG backplate `file`; excludes -transparent and -bg-color")
 	fs.StringVar(&o.format, "format", render.FormatPNG, "output image `format`: png (8-bit sRGB), png16 (16-bit tone-mapped PNG), hdr (linear Radiance .hdr) or exr (linear half-float OpenEXR .exr)")
-	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao or weights (skin weights, a colour per joint)")
+	fs.StringVar(&o.shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap)")
 	fs.StringVar(&o.matcap, "matcap", "", "MatCap `preset` (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap")
+	fs.Float64Var(&o.targetTD, "target-td", float64(render.DefaultTargetTexelDensity), "target texel density in `px/m` for -shading texel-density (default 512; needs -shading texel-density)")
+	fs.IntVar(&o.tdTexSize, "td-tex-size", render.DefaultTexelDensityTexSize, "fallback texture size in `px` for untextured materials in -shading texel-density (default 1024; needs -shading texel-density)")
 	fs.BoolVar(&o.fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading)")
 	fs.StringVar(&o.renderer, "renderer", rendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
 	fs.Float64Var(&o.adaptive, "adaptive", 0, adaptiveHelp)
@@ -291,7 +297,23 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 			return usagef("-shading with -fast must be lit, anime, clay, matcap, normal, silhouette, unlit or depth, got %q", o.shading)
 		}
 	} else if _, err := render.ParseShading(o.shading); err != nil {
-		return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", o.shading)
+		return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw, got %q", o.shading)
+	}
+	if set["target-td"] {
+		if o.shading != render.ShadingTexelDensity {
+			return usagef("-target-td needs -shading texel-density")
+		}
+		if math.IsNaN(o.targetTD) || math.IsInf(o.targetTD, 0) || o.targetTD <= 0 {
+			return usagef("-target-td must be positive, got %v", o.targetTD)
+		}
+	}
+	if set["td-tex-size"] {
+		if o.shading != render.ShadingTexelDensity {
+			return usagef("-td-tex-size needs -shading texel-density")
+		}
+		if o.tdTexSize <= 0 {
+			return usagef("-td-tex-size must be positive, got %d", o.tdTexSize)
+		}
 	}
 	o.matcap = strings.TrimSpace(o.matcap)
 	if render.IsMatcapPreset(o.matcap) {
@@ -1729,6 +1751,8 @@ func (o *outputFlags) sessionOptions(c *common) render.Options {
 	opts.Format = o.format
 	opts.Shading = o.shading
 	opts.Matcap = o.matcap
+	opts.TargetTexelDensity = float32(o.targetTD)
+	opts.TexelDensityTexSize = o.tdTexSize
 	opts.Region = o.region
 	opts.DepthNear, opts.DepthFar = o.depthNear, o.depthFar
 	opts.MistStart, opts.MistDepth, opts.MistFalloff = float32(o.mistStart), float32(o.mistDepth), o.mistFalloff

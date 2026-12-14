@@ -44,7 +44,7 @@ const (
 // ParseShading converts a -shading flag value into a scenemodel.Shading.
 func ParseShading(s string) (scenemodel.Shading, error) {
 	switch s {
-	case "", ShadingLit, ShadingAnime, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
+	case "", ShadingLit, ShadingAnime, ShadingClay, ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights, ShadingTexelDensity, ShadingOverdraw:
 		return scenemodel.ShadingLit, nil
 	case ShadingUnlit:
 		return scenemodel.ShadingUnlit, nil
@@ -55,7 +55,7 @@ func ParseShading(s string) (scenemodel.Shading, error) {
 	case ShadingID:
 		return scenemodel.ShadingObjectID, nil
 	default:
-		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights", s)
+		return scenemodel.ShadingLit, fmt.Errorf("render: shading %q must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao, weights, texel-density or overdraw", s)
 	}
 }
 
@@ -95,10 +95,14 @@ type Options struct {
 	Transparent bool
 	// Format selects "png" (8-bit, default) or "png16" (16-bit tone-mapped PNG from a linear RGBA16Float render).
 	Format string
-	// Shading selects "lit" (default), "clay", "unlit", "depth", "normal", "id", "face-orientation", "uv", "matcap" or "ao".
+	// Shading selects "lit" (default), "clay", "unlit", "depth", "normal", "id", "face-orientation", "uv", "matcap", "ao", "weights", "texel-density" or "overdraw".
 	Shading string
 	// Matcap selects the MatCap preset ("clay", "pearl", "chrome", "normal") when Shading == ShadingMatcap.
 	Matcap string
+	// TargetTexelDensity is the target texel density in px/m for ShadingTexelDensity (0 uses DefaultTargetTexelDensity).
+	TargetTexelDensity float32
+	// TexelDensityTexSize is the fallback texture dimension in px for untextured materials in ShadingTexelDensity (0 uses DefaultTexelDensityTexSize).
+	TexelDensityTexSize int
 	// Region optionally crops rendering to a sub-rectangle of the W x H frame (in output pixels), preserving full-frame projection, LOD and shadows. The zero rectangle renders the whole frame.
 	Region image.Rectangle
 	// DepthNear and DepthFar optionally override the linear depth range of ShadingDepth (both zero means use the camera's near and far planes).
@@ -189,6 +193,12 @@ func (o Options) normalized() (Options, error) {
 	if o.CavityStrength < 0 || math.IsNaN(float64(o.CavityStrength)) || math.IsInf(float64(o.CavityStrength), 0) {
 		return o, fmt.Errorf("render: cavity strength %g must be non-negative", o.CavityStrength)
 	}
+	if o.TargetTexelDensity < 0 || math.IsNaN(float64(o.TargetTexelDensity)) || math.IsInf(float64(o.TargetTexelDensity), 0) {
+		return o, fmt.Errorf("render: target texel density %g must be non-negative", o.TargetTexelDensity)
+	}
+	if o.TexelDensityTexSize < 0 {
+		return o, fmt.Errorf("render: texel density texture size %d must be non-negative", o.TexelDensityTexSize)
+	}
 	if o.ToneMap != "" {
 		if _, _, err := ParseToneMap(o.ToneMap); err != nil {
 			return o, fmt.Errorf("render: %w", err)
@@ -229,6 +239,10 @@ type Stats struct {
 	Elapsed time.Duration
 	// Device and Backend are the session's DeviceInfo.Device and DeviceInfo.Backend.
 	Device, Backend string
+	// TexelDensity is populated when Shading == ShadingTexelDensity.
+	TexelDensity *TexelDensityStats
+	// Overdraw is populated when Shading == ShadingOverdraw.
+	Overdraw *OverdrawStats
 }
 
 // Session renders frames of one built scene on one device and scene renderer: every frame, pass and sub-frame of a session renders on the same device. A Session is not safe for concurrent use.
@@ -562,11 +576,13 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 		return img, st, err
 	}
 	switch s.opts.Shading {
-	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights:
+	case ShadingFaceOrientation, ShadingUV, ShadingMatcap, ShadingAO, ShadingWeights, ShadingTexelDensity, ShadingOverdraw:
 		start := time.Now()
 		var (
-			img   *image.RGBA
-			empty bool
+			img     *image.RGBA
+			empty   bool
+			tdStats *TexelDensityStats
+			odStats *OverdrawStats
 		)
 		switch s.opts.Shading {
 		case ShadingFaceOrientation:
@@ -582,8 +598,16 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, Stats, error) {
 			img, empty = RenderAO(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
 		case ShadingWeights:
 			img, empty = RenderSkinWeights(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+		case ShadingTexelDensity:
+			var td TexelDensityStats
+			img, td, empty = RenderTexelDensity(s.built, cam, s.opts.W, s.opts.H, s.opts.Region, s.opts.TargetTexelDensity, s.opts.TexelDensityTexSize)
+			tdStats = &td
+		case ShadingOverdraw:
+			var od OverdrawStats
+			img, od, empty = RenderOverdraw(s.built, cam, s.opts.W, s.opts.H, s.opts.Region)
+			odStats = &od
 		}
-		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend}
+		st := Stats{Width: s.outW(), Height: s.outH(), SS: 1, MSAA: 1, Elapsed: time.Since(start), Device: s.info.Device, Backend: s.info.Backend, TexelDensity: tdStats, Overdraw: odStats}
 		if empty {
 			return img, st, ErrEmptyRender
 		}
