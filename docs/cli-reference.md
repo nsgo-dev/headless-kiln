@@ -8520,6 +8520,25 @@ kiln tannery [flags]
 | `-type preset` | `hide-frame` | tannery prop preset: hide-frame, soaking-vat, fleshing-beam, leather-rack, stitching-horse, bark-barrel, drying-line, tannery-yard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln meshinflate
+
+Shrink or fatten GLB meshes along welded vertex normals (Blender Alt+S).
+
+```sh
+kiln meshinflate [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amount metres` | `0.02` | signed offset distance in metres along welded vertex normals (positive inflates, negative shrinks) |
+| `-axes axes` | `xyz` | spatial axes mask: combination of x, y, z (case-insensitive) |
+| `-clamp metres` |  | optional maximum displacement magnitude in metres (> 0; 0 disables clamping) |
+| `-even` | `true` | enable even-offset corner compensation so sharp corners keep uniform thickness |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-base` |  | lock vertices near minY so grounded meshes stay flush on the base plane |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` |  | recompute smooth vertex normals after displacement |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
