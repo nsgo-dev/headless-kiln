@@ -7987,6 +7987,28 @@ kiln meshalign [flags] <input.glb>
 | `-texel-size resolution` |  | texture pixel resolution for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid) |
 | `-uv-grid step` |  | UV coordinate snap step (0 disables UV snapping) |
 
+## kiln texsplat
+
+Synthesize a normalized 4-layer RGBA terrain splat weight map from a heightmap.
+
+```sh
+kiln texsplat [flags] <heightmap.png>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blend width` | `0.12` | smoothstep transition width in \[0.01..0.5\] between material bands (overrides preset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-noise amplitude` | `0.06` | deterministic 2D value-noise breakup amplitude in \[0..0.5\] (overrides preset) |
+| `-o file` |  | output 8-bit RGBA PNG file (required) |
+| `-preset preset` | `alpine` | biome preset: alpine, desert, volcanic, coastal, or tundra |
+| `-rock-slope threshold` | `0.35` | normalized Sobel slope threshold in \[0..1\] above which rock/cliff dominates (overrides preset) |
+| `-sand-height threshold` | `0.25` | normalized elevation threshold in \[0..1\] below which sand/dirt dominates (overrides preset) |
+| `-seed seed` | `1` | deterministic RNG/noise seed |
+| `-snow-height threshold` | `0.72` | normalized elevation threshold in \[0..1\] above which snow/peak dominates (overrides preset) |
+| `-strength multiplier` | `4` | height-to-slope Sobel multiplier in \[0.1..20\] (overrides preset) |
+| `-wrap` |  | wrap Sobel gradient sampling at edges for seamless tiling |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
