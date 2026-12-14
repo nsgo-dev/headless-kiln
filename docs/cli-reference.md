@@ -1740,6 +1740,28 @@ kiln flipbook [flags]
 | `-o .png` |  | output RGBA sprite sheet .png file (required) |
 | `-seed seed` |  | deterministic integer seed for procedural turbulence and particles |
 
+## kiln noise
+
+Generate seamless tileable procedural game shader noise textures and 4-channel RGBA masks.
+
+```sh
+kiln noise [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bit-depth N` | `8` | PNG bit depth N: 8 or 16 |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (> 0) |
+| `-invert` |  | invert output values (1 - v) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .png` |  | output .png file (required) |
+| `-octaves N` | `4` | octave count N for multi-octave patterns (1-8) |
+| `-pack-rgba fbm,voronoi,ridged,curl` |  | pack 4 seamless noise patterns into R,G,B,A of one RGBA PNG, e.g. fbm,voronoi,ridged,curl |
+| `-scale N` | `8` | integer tiling frequency N for exact seamless wrap (1-256) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `512` | square texture resolution in pixels (8-4096) |
+| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings |
+
 ## kiln draw
 
 Write a dimensioned SVG engineering drawing of a part or assembly: third-angle front, top and right views with hidden lines dashed, overall dimensions, bore and boss callouts with their positions, and a title block.
