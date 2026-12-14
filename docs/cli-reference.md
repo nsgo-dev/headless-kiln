@@ -12393,6 +12393,24 @@ kiln meshsubmesh [flags] <input.glb>
 | `-o file` |  | output GLB file (omit for inspect-only mode) |
 | `-sort order` | `none` | submesh sort order: none, draw-order, tris-desc, or material |
 
+## kiln meshuvcopy
+
+Copy, swap or move TEXCOORD UV channels across primitives in a GLB without modifying binary buffers.
+
+```sh
+kiln meshuvcopy [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-from index` |  | source UV channel index in \[0, 3\] (TEXCOORD\_N) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-match filter` |  | case-insensitive substring filter on material names (empty targets all primitives) |
+| `-mode mode` | `copy` | UV channel operation mode: copy, swap or move |
+| `-o file` |  | output GLB file (required) |
+| `-only-missing` |  | in copy mode, only populate primitives missing the destination UV channel |
+| `-to index` | `1` | destination UV channel index in \[0, 3\] (TEXCOORD\_N) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
