@@ -12002,6 +12002,27 @@ kiln meshinst [flags] <input.glb>
 | `-spacing-z meters` |  | grid spacing along +Z in meters (defaults to -spacing) |
 | `-transforms file` |  | explicit JSON array or CSV transform file |
 
+## kiln texspec2metal
+
+Convert PBR Specular/Glossiness textures into glTF 2.0 Metallic/Roughness maps.
+
+```sh
+kiln texspec2metal [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-default-gloss float` | `0.5` | fallback glossiness in \[0, 1\] when neither -gloss nor specular alpha is used |
+| `-diffuse file` |  | input diffuse (albedo) PNG or JPEG file (required) |
+| `-f0 float` | `0.04` | dielectric linear F0 reflectance in (0, 1) |
+| `-gloss file` |  | optional separate glossiness grayscale PNG or JPEG file (overrides specular alpha) |
+| `-gloss-from-spec-alpha` | `true` | read glossiness from specular alpha channel when -gloss is omitted |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for generated Metallic/Roughness PNG files (required) |
+| `-pack-orm` |  | also write a glTF 2.0 packed ORM PNG (R=255 AO, G=roughness, B=metallic) |
+| `-prefix prefix` |  | output filename prefix (defaults to diffuse filename stem) |
+| `-specular file` |  | input specular RGB (and optional gloss alpha) PNG or JPEG file (required) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
