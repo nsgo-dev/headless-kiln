@@ -78,7 +78,7 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
 	fs.StringVar(&shading, "shading", render.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
-	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` for -shading matcap: clay (default), pearl, chrome or normal")
+	fs.StringVar(&matcap, "matcap", "", "MatCap `preset` (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline")
 	fs.BoolVar(&wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on each view")
 	fs.StringVar(&wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
@@ -107,7 +107,10 @@ func defineViews(a *app, fs *flag.FlagSet) func(args []string) error {
 		} else if _, err := render.ParseShading(shading); err != nil {
 			return usagef("-shading must be lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights, got %q", shading)
 		}
-		matcap = strings.ToLower(strings.TrimSpace(matcap))
+		matcap = strings.TrimSpace(matcap)
+		if render.IsMatcapPreset(matcap) {
+			matcap = strings.ToLower(matcap)
+		}
 		if matcap != "" {
 			if shading != render.ShadingMatcap {
 				return usagef("-matcap needs -shading matcap")
