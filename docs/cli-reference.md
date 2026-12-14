@@ -10778,6 +10778,24 @@ kiln texcurvature [flags]
 | `-strength strength` | `1` | curvature contrast strength multiplier (>0) |
 | `-wrap` | `true` | enable seamless toroidal border sampling |
 
+## kiln meshbridge
+
+Bridge open boundary edge loops with smooth multi-segment rings.
+
+```sh
+kiln meshbridge [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all-pairs` |  | greedily bridge all mutually closest open boundary loop pairs instead of only the closest pair |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-recompute-normals` | `true` | recompute smooth area-weighted normals on the bridged geometry |
+| `-segments segments` | `1` | number of longitudinal bridge segments in \[1, 64\] |
+| `-smooth smooth` |  | cubic Hermite / bulge profile smooth factor in \[-1, 1\] (> 0 curves outward, \< 0 pinches inward) |
+| `-twist twist` |  | integer vertex twist offset around Loop B |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
