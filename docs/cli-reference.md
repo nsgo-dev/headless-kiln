@@ -15189,6 +15189,28 @@ kiln texdirt [flags]
 | `-wet wetness` |  | soil moisture and mud wetness (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshfireplace
+
+Generate procedural stone hearths, Victorian mantels, cast-iron wood stoves, blacksmith forges, and modern fireplaces.
+
+```sh
+kiln meshfireplace [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chimney` | `true` | include upper tapered chimney breast, smoke hood, or stovepipe flue |
+| `-fire-color color` |  | emissive fire/ember color in #RRGGBB hex (empty uses style default) |
+| `-height height` | `2.4` | overall chimney/surround height in meters (> 0; auto-scaled compact for stove when unset) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | illuminate glowing fire logs/coals and flame core inside the firebox |
+| `-o file` |  | output GLB file (required) |
+| `-seed seed` | `1` | deterministic PRNG seed for organic stone, coal, and flame variation |
+| `-stone-color color` |  | stone/body material base color in #RRGGBB hex (empty uses style default) |
+| `-style style` | `stone` | fireplace style: stone, victorian, stove, forge, or modern |
+| `-trim-color color` |  | mantel/trim material base color in #RRGGBB hex (empty uses style default) |
+| `-width width` | `1.8` | overall fireplace width in meters (> 0; auto-scaled compact for stove when unset) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
