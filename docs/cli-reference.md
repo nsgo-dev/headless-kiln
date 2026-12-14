@@ -3822,6 +3822,29 @@ kiln camp [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-style style` | `medieval` | visual style: medieval, frontier, military, or nomad |
 
+## kiln lip
+
+Bake procedural lip-sync viseme morph-target animation from dialogue text or timed cues into a GLB.
+
+```sh
+kiln lip [flags] <model.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-auto-morph` |  | generate facial morph targets (kiln morph -pack facial) if the mesh has none |
+| `-blink-interval blinks` | `3.2` | seconds between natural periodic eye blinks |
+| `-clip-name name` | `lipsync` | glTF animation clip name |
+| `-cues cues` |  | explicit timed viseme cues (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL) |
+| `-fps N` | `30` | animation sample rate N in frames per second (1-240) |
+| `-intensity multiplier` | `1` | viseme morph weight scale multiplier (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-no-blinks` |  | disable periodic eye blink keyframes |
+| `-o file` |  | output animated GLB file (default out/\<name>-lip.glb) |
+| `-text text` |  | English dialogue text converted to timed visemes (mutually exclusive with -cues) |
+| `-timeline file` |  | optional output JSON file with viseme cues and per-target weight curves |
+| `-wpm minute` | `150` | speaking rate in words per minute for -text |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
