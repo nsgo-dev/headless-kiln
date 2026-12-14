@@ -6723,6 +6723,34 @@ kiln hangar [flags]
 | `-type preset` | `truss-bay` | hangar prop preset: truss-bay, boarding-stairs, tow-tug, engine-stand, gpu-cart, tool-chest, fuel-bowser, hangar-bay |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texchecker
+
+Generate 2D-seamless procedural checkerboard, diamond-tile, octagonal floor, and nested UV-test textures modeled after Blender's Checker Texture node.
+
+```sh
+kiln texchecker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color-1 #RRGGBB` | `#e8e4dc` | primary tile #RRGGBB hex color |
+| `-color-2 #RRGGBB` | `#2b2e33` | secondary tile #RRGGBB hex color |
+| `-cols columns` | `8` | even checker columns across X (2..256) |
+| `-grout width` |  | recessed tile grout seam width relative to cell (0..0.25) |
+| `-grout-color #RRGGBB` | `#555555` | recessed grout seam #RRGGBB hex color |
+| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `color` | output mode (color, mask, height) |
+| `-o file` |  | output checker texture PNG file (required) |
+| `-rows rows` | `8` | even checker rows across Y (2..256) |
+| `-scale cells` |  | even checker cells for both -cols and -rows (2..256; overridden by -cols/-rows) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
+| `-softness falloff` | `0.01` | anti-aliased edge smoothing falloff (0..0.25) |
+| `-style style` | `classic` | checker pattern style (classic, diamond, octagonal, nested) |
+| `-wear amount` |  | seeded periodic tile tint and grain amount (0..1) |
+| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
