@@ -856,6 +856,28 @@ kiln csg [flags] <base.glb|.gltf|.obj|.stl>
 | `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before CSG |
 | `-tool file` |  | tool mesh file (.glb, .gltf, .obj or .stl) for union, subtract or intersect |
 
+## kiln fracture
+
+Fracture a watertight 3D mesh into game-ready Voronoi shards with per-shard rigid-body origins.
+
+```sh
+kiln fracture [flags] <input.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density kg/m^3` | `1000` | material density in kg/m^3 used to compute each shard's mass (> 0) |
+| `-explode metres` |  | outward visual preview offset in metres (>= 0) from the mesh center |
+| `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster smaller shards around |
+| `-impact-bias float` | `0.7` | clustering strength in \[0, 1\] around -impact (used when -impact is set) |
+| `-inner-color #rrggbb` | `#c4b9a8` | sRGB hex #rrggbb color for newly created interior cut faces (material fracture\_inner) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-margin metres` |  | gap between adjacent shards in metres (>= 0) so rigid bodies do not interpenetrate on spawn |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-fracture.glb) |
+| `-pieces N` | `8` | number of Voronoi fracture shards N (>= 1) |
+| `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before fracturing |
+| `-seed seed` | `1` | deterministic RNG seed for Voronoi point placement |
+
 ## kiln sculpt
 
 Generate a watertight organic 3D mesh, optionally skinned to bones, from a declarative SDF / metaball smooth-blend YAML file and export to .glb, .obj, .stl, .3mf or .step.
