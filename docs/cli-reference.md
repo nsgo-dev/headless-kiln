@@ -15325,6 +15325,26 @@ kiln texterrazzo [flags]
 | `-style style` | `venetian` | terrazzo style (venetian, modern, dark, pastel, brass) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
+## kiln meshradar
+
+Generate procedural parabolic satellite dish, military surveillance radar, naval scanner, rooftop dish, and deep-space radio telescope GLBs.
+
+```sh
+kiln meshradar [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color color` |  | feed-horn, trim, and counterweight accent color in #RRGGBB hex (empty uses style default) |
+| `-base-color color` |  | pedestal or pier base color in #RRGGBB hex (empty uses style default) |
+| `-dish-color color` |  | dish or scanner base color in #RRGGBB hex (empty uses style default) |
+| `-elevation angle` | `35` | dish pitch tilt angle in degrees (0..85) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius meters` |  | dish radius or scanner half-width in meters (0 uses style default: dish/military 1.5, naval 0.85, rooftop 0.45, observatory 4.0) |
+| `-style style` | `dish` | radar style: dish, military, naval, rooftop, or observatory |
+| `-yaw angle` |  | azimuth rotation angle in degrees (-180..180) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
