@@ -9967,6 +9967,28 @@ kiln meshshrinkwrap [flags] <input.glb>
 | `-terrain-height metres` | `1` | peak vertical elevation in metres for heightmap value 1.0 |
 | `-terrain-size metres` |  | world XZ extent of the heightmap in metres (0 fits to source mesh XZ bounds) |
 
+## kiln texcarpet
+
+Synthesize seamless procedural hotel corridor carpet, Persian rug, tatami mat, plush shag, and ceremonial runner PBR textures.
+
+```sh
+kiln texcarpet [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-height height` | `512` | output texture height in pixels (16..4096) |
+| `-heightmap` |  | output grayscale pile/weave heightmap instead of RGB albedo |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output carpet texture PNG file (required) |
+| `-pattern pattern` | `hotel` | carpet or mat pattern (hotel, persian, tatami, shag, runner) |
+| `-pile amplitude` | `0.35` | tufted yarn and pile micro-texture amplitude (0..1) |
+| `-preset preset` | `crimson-gold` | color palette preset (crimson-gold, overlook-orange, royal-navy, tatami-straw, emerald-velvet, charcoal-office) |
+| `-scale count` | `4` | integer motif repeat count across the tile (1..32) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-wear wear` | `0.1` | traffic-path fading and pile compression wear (0..1) |
+| `-width width` | `512` | output texture width in pixels (16..4096) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
