@@ -11535,6 +11535,24 @@ kiln texpremul [flags]
 | `-mode mode` | `premultiply` | alpha mode: premultiply, unpremultiply, bleed, or flatten |
 | `-out file` |  | output 8-bit RGBA PNG file (required) |
 
+## kiln meshquantize
+
+Quantize GLB vertex positions and UVs to fixed-point bit depths or a world grid.
+
+```sh
+kiln meshquantize [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-drop-degenerate` | `true` | remove triangles collapsed to zero area after quantization |
+| `-grid step` |  | explicit world-space grid step (> 0 overrides -pos-bits) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-pos-bits depth` | `12` | fixed-point position bit depth in \[0, 16\] across the mesh bounds (0 disables) |
+| `-recompute-normals` |  | recompute vertex normals after quantization |
+| `-uv-bits depth` |  | UV quantization bit depth in \[0, 16\] (0 disables) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
