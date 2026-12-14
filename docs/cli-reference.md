@@ -11335,6 +11335,29 @@ kiln meshuvpack [flags] <input.glb>
 | `-rotate` | `true` | allow 90-degree island rotation during packing to improve utilization |
 | `-uv-channel int` |  | UV channel to pack: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 
+## kiln texmatcap
+
+Synthesize spherical MatCap shader textures with studio lighting, Fresnel rim, and border extension.
+
+```sh
+kiln texmatcap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-base-color #RRGGBB` |  | optional #RRGGBB base color override |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-key-azimuth degrees` | `-35` | key light horizontal degrees |
+| `-key-elevation degrees` | `45` | key light vertical degrees |
+| `-metallic factor` | `-1` | metallic reflection factor (0..1, -1 uses preset default) |
+| `-out file` |  | output MatCap texture PNG file (required) |
+| `-preset preset` | `clay` | MatCap shading preset (clay, chrome, gold, toon, jade, pearl, normal) |
+| `-rim-color #RRGGBB` |  | optional #RRGGBB Fresnel rim color override |
+| `-rim-strength strength` | `-1` | Fresnel rim light strength (0..2, -1 uses preset default) |
+| `-roughness roughness` | `-1` | specular surface roughness (0.02..1, -1 uses preset default) |
+| `-size size` | `256` | square texture size in pixels (32..2048) |
+| `-toon-steps bands` |  | cel-shading quantization bands (0 = preset default/smooth, 2..8 = quantized) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
