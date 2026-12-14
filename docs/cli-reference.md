@@ -14223,6 +14223,26 @@ kiln meshstaff [flags]
 | `-shaft-color #RRGGBB` |  | optional sRGB #RRGGBB override for the shaft material |
 | `-style string` | `arcane` | staff archetype: arcane, druid, cleric, crescent, or scepter |
 
+## kiln meshhelm
+
+Generate procedural RPG, historical, and sci-fi helmets (greathelm, viking, spartan, kabuto, scifi) centered for head-bone sockets.
+
+```sh
+kiln meshhelm [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #RRGGBB` | `#b82e2e` | plume, horn, crest, or visor accent sRGB #RRGGBB base color |
+| `-crest` | `true` | add style crest attachment (crown ridge, viking horns, spartan plume, kabuto kuwagata, or scifi fin/antenna) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output GLB file (required) |
+| `-radius radius` | `0.13` | skull/bowl outer radius in metres in \[0.03, 2.0\] |
+| `-seed seed` |  | deterministic variation seed |
+| `-shell-color #RRGGBB` | `#8c929c` | primary armor shell sRGB #RRGGBB base color |
+| `-style style` | `greathelm` | helmet style: greathelm, viking, spartan, kabuto, or scifi |
+| `-trim-color #RRGGBB` | `#c9a24b` | reinforcing bands and metallic trim sRGB #RRGGBB base color |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
