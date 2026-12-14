@@ -12236,6 +12236,22 @@ kiln texpixelscale [flags]
 | `-scale factor` |  | integer scale factor (0 = algo default; 2/4/8 for scale2x/eagle2x, 3/9 for scale3x, 1..16 for nearest) |
 | `-wrap` |  | sample borders toroidally for seamlessly tiling pixel-art tilesets |
 
+## kiln meshboundsfix
+
+Audit and repair glTF POSITION and animation timestamp accessor min/max bounds with optional frustum-culling padding.
+
+```sh
+kiln meshboundsfix [flags] <input.glb>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all` |  | recompute min/max for all numeric accessors, not only POSITION and animation input |
+| `-check-only` |  | audit bounds without writing an output file and fail if any bounds are missing or stale |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o path` |  | output GLB path (required unless -check-only) |
+| `-pad metres` |  | symmetric world-space padding in metres (>= 0) added to POSITION bounds for frustum-culling safety |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
