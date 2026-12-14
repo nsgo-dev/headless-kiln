@@ -4965,6 +4965,31 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-preserve-volume` |  | apply global post-pass volume restoration scaling around centroid for closed shells |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after smoothing |
 
+## kiln displace
+
+Displace mesh vertices with procedural 3D noise (fbm, ridged, voronoi, wave, cellular) or a PNG heightmap texture while keeping UV seams watertight.
+
+```sh
+kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-direction direction` | `normal` | displacement direction: normal, x, y, z or radial |
+| `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-midlevel value` | `0.5` | neutral height value in \[0, 1\] producing zero displacement (\< carves inward, > pushes outward) |
+| `-noise mode` | `fbm` | procedural 3D noise mode: fbm, ridged, voronoi, wave or cellular |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf or .step (default out/\<name>-displace.glb) |
+| `-octaves count` | `4` | octave count for procedural 3D noise (1-16) |
+| `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
+| `-recalc-normals` | `true` | recompute unit normals and glTF tangents after displacement |
+| `-scale frequency` | `2` | spatial frequency for procedural 3D noise (> 0) |
+| `-seed seed` | `1` | deterministic seed for procedural 3D noise |
+| `-strength metres` | `0.1` | displacement amplitude in metres |
+| `-texture file` |  | external PNG heightmap file sampled in UV space (TEXCOORD\_0, Rec.709 luminance); mutually exclusive with -noise |
+| `-uv-scale scale` | `1` | UV tiling scale for -texture heightmap sampling (> 0) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
