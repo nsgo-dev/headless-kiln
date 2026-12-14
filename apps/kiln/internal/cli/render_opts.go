@@ -70,6 +70,7 @@ type outputFlags struct {
 	onionSkin            int
 	wireframe            bool
 	wireframeColor       string
+	wireframeQuads       bool
 	wireColor            color.RGBA
 	view                 string
 	frameObject          string
@@ -203,6 +204,7 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.IntVar(&o.onionSkin, "onion-skin", 0, "composite `N` previous frames (blue-cyan) and `N` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim)")
 	fs.BoolVar(&o.wireframe, "wireframe", false, "overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss)")
 	fs.StringVar(&o.wireframeColor, "wireframe-color", "", "hex `#rrggbb` colour for -wireframe edges (default #141820; needs -wireframe)")
+	fs.BoolVar(&o.wireframeQuads, "wireframe-quads", false, "hide paired interior diagonals of coplanar/low-dihedral quads in -wireframe overlay (like Blender Optimal Display; needs -wireframe)")
 	fs.BoolVar(&o.grid, "grid", false, "overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue)")
 	fs.BoolVar(&o.bounds, "bounds", false, "overlay world-space AABB wireframes around every visible drawable object")
 	fs.BoolVar(&o.guides, "guides", false, "overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames")
@@ -490,8 +492,13 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 		if render.IsLinearFormat(o.format) {
 			return usagef("-wireframe cannot be used with linear HDR -format %s", o.format)
 		}
-	} else if strings.TrimSpace(o.wireframeColor) != "" {
-		return usagef("-wireframe-color needs -wireframe")
+	} else {
+		if strings.TrimSpace(o.wireframeColor) != "" {
+			return usagef("-wireframe-color needs -wireframe")
+		}
+		if o.wireframeQuads {
+			return usagef("-wireframe-quads needs -wireframe")
+		}
 	}
 	if strings.TrimSpace(o.wireframeColor) != "" {
 		col, err := parseHexColor(o.wireframeColor)
@@ -980,7 +987,13 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	}
 	if o.wireframe {
 		drawBoth(func(dst image.Image) {
-			render.DrawWireframe(dst, sc.Built, sf.cam, render.WireframeOptions{Color: o.wireColor, FullW: c.size.W, FullH: c.size.H, Region: o.region})
+			render.DrawWireframe(dst, sc.Built, sf.cam, render.WireframeOptions{
+				Color:  o.wireColor,
+				FullW:  c.size.W,
+				FullH:  c.size.H,
+				Region: o.region,
+				Quads:  o.wireframeQuads,
+			})
 		})
 	}
 	if o.skeleton || o.gizmos {

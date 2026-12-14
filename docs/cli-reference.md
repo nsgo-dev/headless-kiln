@@ -139,6 +139,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+| `-wireframe-quads` |  | hide paired interior diagonals of coplanar/low-dihedral quads in -wireframe overlay (like Blender Optimal Display; needs -wireframe) |
 
 ## kiln frames
 
@@ -244,6 +245,7 @@ kiln frames [flags] <scene.yaml>
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
+| `-wireframe-quads` |  | hide paired interior diagonals of coplanar/low-dihedral quads in -wireframe overlay (like Blender Optimal Display; needs -wireframe) |
 | `-workers N` |  | frames rendered at once N, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most 8, for frames of at most 500000 supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (smoke domains), -renderer pathtrace, -fast and -panorama render one after another |
 
 ## kiln views
@@ -1464,7 +1466,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-thickness` |  | measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median |
-| `-topology` |  | audit world-space mesh topology and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
+| `-topology` |  | audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
 | `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
 | `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera |
 

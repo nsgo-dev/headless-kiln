@@ -200,6 +200,9 @@ layers:
 	if !box.Watertight || box.InvertedWinding || box.BoundaryEdges != 0 || box.NonManifoldEdges != 0 {
 		t.Errorf("unit_box topology wrong: %+v", box)
 	}
+	if box.GameTopology == nil || box.GameTopology.Quads != 6 || box.GameTopology.QuadRatio != 1 || box.GameTopology.ACMR <= 0 {
+		t.Errorf("unit_box gameTopology wrong: %+v", box.GameTopology)
+	}
 	if math.Abs(box.SurfaceArea-6.0) > 1e-2 || math.Abs(box.Volume-1.0) > 1e-2 {
 		t.Errorf("unit_box area/volume wrong: area=%g vol=%g (want 6, 1)", box.SurfaceArea, box.Volume)
 	}
