@@ -1,0 +1,114 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"math"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/anim"
+)
+
+var animscaleCommand = &command{
+	name:    "animscale",
+	args:    "<input.glb>",
+	summary: "Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB",
+	define:  asclDefine,
+}
+
+type asclResult struct {
+	result
+	*anim.AnimScaleReport
+}
+
+func asclDefine(a *app, fs *flag.FlagSet) func(args []string) error {
+	var (
+		clip         string
+		node         string
+		posScale     float64
+		rotScale     float64
+		scaleAmp     float64
+		weightScale  float64
+		aroundRest   bool
+		clampWeights bool
+		out          string
+		asJSON       bool
+	)
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` (empty processes all clips)")
+	fs.StringVar(&node, "node", "", "filter target nodes by case-insensitive substring or exact `name`")
+	fs.Float64Var(&posScale, "pos-scale", 1.0, "translation track scale `factor` (>= 0; 1.0 leaves unchanged)")
+	fs.Float64Var(&rotScale, "rot-scale", 1.0, "geodesic rotation amplitude `factor` around rest pose (>= 0; 0 freezes at rest)")
+	fs.Float64Var(&scaleAmp, "scale-amp", 1.0, "scale-channel deviation `factor` around rest scale (>= 0)")
+	fs.Float64Var(&weightScale, "weight-scale", 1.0, "morph-target weight `factor` (>= 0)")
+	fs.BoolVar(&aroundRest, "around-rest", false, "scale translation displacement around each node's rest translation")
+	fs.BoolVar(&clampWeights, "clamp-weights", false, "clamp scaled morph-target weights to [0, 1]")
+	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if len(args) != 1 {
+			return usagef("animscale takes one .glb file, got %d argument(s)", len(args))
+		}
+		in := args[0]
+		if !strings.EqualFold(filepath.Ext(in), ".glb") {
+			return usagef("animscale input %q must be a .glb file", in)
+		}
+		if strings.TrimSpace(out) == "" {
+			return usagef("animscale requires -o <output.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o %q must end with .glb", out)
+		}
+		for _, chk := range []struct {
+			flag string
+			val  float64
+		}{
+			{"-pos-scale", posScale},
+			{"-rot-scale", rotScale},
+			{"-scale-amp", scaleAmp},
+			{"-weight-scale", weightScale},
+		} {
+			if math.IsNaN(chk.val) || math.IsInf(chk.val, 0) || chk.val < 0 {
+				return usagef("%s must be finite and >= 0, got %v", chk.flag, chk.val)
+			}
+		}
+
+		doc := asclResult{
+			result: result{Version: jsonVersion, Command: "animscale"},
+		}
+		fail := func(err error) error {
+			doc.Error = err.Error()
+			return a.finish(asJSON, &doc, &doc.result)
+		}
+
+		rep, err := anim.ScaleAnimGLB(in, out, anim.AnimScaleOptions{
+			Clip:         clip,
+			Node:         node,
+			PosScale:     posScale,
+			RotScale:     rotScale,
+			ScaleAmp:     scaleAmp,
+			WeightScale:  weightScale,
+			AroundRest:   aroundRest,
+			ClampWeights: clampWeights,
+		})
+		if err != nil {
+			return fail(err)
+		}
+
+		doc.AnimScaleReport = &rep
+		if !asJSON {
+			fmt.Fprintf(a.stdout, "animscale: clips=%d pos=%.4g rot=%.4g scale=%.4g weight=%.4g aroundRest=%t clampWeights=%t\n",
+				rep.ClipsProcessed, rep.PosScale, rep.RotScale, rep.ScaleAmp, rep.WeightScale, rep.AroundRest, rep.ClampWeights)
+			for _, cr := range rep.ClipReports {
+				fmt.Fprintf(a.stdout, "  %s: modified=%d/%d (T=%d R=%d S=%d W=%d) maxRot=%.2f->%.2f deg maxTrans=%.4f->%.4f\n",
+					cr.Name, cr.ChannelsModified, cr.ChannelsTotal,
+					cr.TranslationModified, cr.RotationModified, cr.ScaleModified, cr.WeightsModified,
+					cr.MaxRotationDegBefore, cr.MaxRotationDegAfter,
+					cr.MaxTranslationBefore, cr.MaxTranslationAfter)
+			}
+			fmt.Fprintf(a.stdout, "wrote %s\n", out)
+		}
+		return a.finish(asJSON, &doc, &doc.result)
+	}
+}
