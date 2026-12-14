@@ -6474,6 +6474,32 @@ kiln texbrick [flags]
 | `-wear amount` | `0.15` | periodic micro-grain and edge roughness amount (0..1) |
 | `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
 
+## kiln texgradient
+
+Generate procedural gradient and multi-stop color ramp textures modeled after Blender's Gradient Texture node.
+
+```sh
+kiln texgradient [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-from-fac` |  | write gradient factor into the alpha channel for transparent particle masks |
+| `-angle degrees` |  | rotation degrees around gradient center |
+| `-center-x x` | `0.5` | normalized center x coordinate (0..1) |
+| `-center-y y` | `0.5` | normalized center y coordinate (0..1) |
+| `-dither` |  | apply ordered 4x4 Bayer dithering to reduce 8-bit banding |
+| `-height height` |  | output texture height in pixels (1..4096; defaults to -size) |
+| `-invert` |  | invert gradient factor (1 - fac) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output gradient PNG file (required) |
+| `-repeat mode` | `clamp` | coordinate wrap mode (clamp, repeat, pingpong) |
+| `-scale scale` | `1` | gradient coordinate scale (0.001..1000) |
+| `-size pixels` | `512` | square texture pixels (1..4096) when -width or -height is unset |
+| `-stops #RRGGBB` | `#000000,#ffffff` | comma-separated #RRGGBB, \`#RRGGBBAA\`, or \`pos:#RRGGBB\` color ramp stops |
+| `-type type` | `linear` | gradient type (linear, quadratic, easing, diagonal, spherical, quadratic-sphere, radial, diamond) |
+| `-width width` |  | output texture width in pixels (1..4096; defaults to -size) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
