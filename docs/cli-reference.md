@@ -7080,6 +7080,26 @@ kiln laundromat [flags]
 | `-type preset` | `washer-bank` | laundromat prop preset: washer-bank, dryer-stack, folding-table, laundry-cart, detergent-vending, change-machine, waiting-bench, coin-laundromat |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
+## kiln texsdf
+
+Bake an exact 2D Signed Distance Field (SDF) texture from an alpha or channel mask.
+
+```sh
+kiln texsdf [flags] <input-image>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-alpha-copy` |  | write the baked SDF into the output alpha channel as well as RGB |
+| `-channel channel` | `alpha` | source mask channel: alpha, luma (Rec.709), r, g, or b |
+| `-invert` |  | swap inside and outside mask regions |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mode mode` | `signed` | distance output mode: signed (0.5 on boundary), unsigned (exterior halo), or inner (interior bevel) |
+| `-o file` |  | output grayscale RGBA PNG or JPEG file (required) |
+| `-spread radius` | `16` | SDF falloff radius in pixels (>0) |
+| `-threshold threshold` | `0.5` | mask binarization threshold in \[0..1\] |
+| `-tile` |  | enable periodic toroidal wrapping for seamless tileable masks |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
