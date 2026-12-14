@@ -1,0 +1,210 @@
+package cli
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/media"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/scene"
+)
+
+// haircardCommand generates layered real-time game hair-card strips or concentric fur-shell layers.
+var haircardCommand = &command{
+	name:    "haircard",
+	args:    "[input.glb]",
+	summary: "Generate real-time game hair-card strips or concentric fur-shell layers",
+	define:  defineHairCard,
+}
+
+type haircardResult struct {
+	result
+	Mode         string               `json:"mode"`
+	Input        string               `json:"input,omitempty"`
+	Head         string               `json:"head,omitempty"`
+	File         string               `json:"file"`
+	Bytes        int                  `json:"bytes"`
+	Meshes       int                  `json:"meshes"`
+	Materials    int                  `json:"materials"`
+	CardStats    *scene.HairCardStats `json:"cardStats,omitempty"`
+	FurShellStat *scene.FurShellStats `json:"furShellStats,omitempty"`
+}
+
+func defineHairCard(a *app, fs *flag.FlagSet) func([]string) error {
+	var (
+		mode         string
+		style        string
+		headPath     string
+		strands      int
+		width        float64
+		length       float64
+		segments     int
+		curl         float64
+		gravity      float64
+		seed         int64
+		color        string
+		layers       int
+		gravityDroop float64
+		out          string
+		asJSON       bool
+	)
+	fs.StringVar(&mode, "mode", scene.HairCardModeCards, "generation `mode`: cards or fur-shells")
+	fs.StringVar(&style, "style", scene.HairStyleBob, "hairstyle `preset` for -mode cards: bob, long, spiky, ponytail or mohawk")
+	fs.StringVar(&headPath, "head", "", "custom head mesh `file` (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards)")
+	fs.IntVar(&strands, "strands", scene.DefaultHairCardStrands, fmt.Sprintf("number of hair-card strands `N` (1-%d, -mode cards)", scene.MaxHairCardStrands))
+	fs.Float64Var(&width, "width", 0, "hair-card ribbon width in `metres` (0 scales with head size and style, -mode cards)")
+	fs.Float64Var(&length, "length", 0, fmt.Sprintf("strand length in `metres` for -mode cards (0 uses style default), or outer fur offset in `metres` for -mode fur-shells (0 uses %.2f)", scene.DefaultFurShellLength))
+	fs.IntVar(&segments, "segments", scene.DefaultHairCardSegments, fmt.Sprintf("lengthwise subdivisions `N` per hair-card strand (%d-%d, -mode cards)", scene.MinHairCardSegments, scene.MaxHairCardSegments))
+	fs.Float64Var(&curl, "curl", 0, "helical wave curl amplitude `factor` (>= 0; omit for style default, -mode cards)")
+	fs.Float64Var(&gravity, "gravity", 0, "gravity droop strength `factor` (omit for style default, -mode cards)")
+	fs.Int64Var(&seed, "seed", scene.DefaultHairCardSeed, "deterministic RNG `seed` (-mode cards)")
+	fs.StringVar(&color, "color", "", fmt.Sprintf("material base sRGB `#rrggbb` color (defaults to %s for cards; preserves source material for fur-shells)", scene.DefaultHairCardColor))
+	fs.IntVar(&layers, "layers", scene.DefaultFurShellLayers, fmt.Sprintf("concentric shell layer count `N` (%d-%d, -mode fur-shells)", scene.MinFurShellLayers, scene.MaxFurShellLayers))
+	fs.Float64Var(&gravityDroop, "gravity-droop", 0, "downward Y droop in `metres` at the outermost fur shell, scaling with h^2 (-mode fur-shells)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+
+	return func(args []string) error {
+		if out == "" {
+			return usagef("haircard needs -o <out.glb>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".glb") {
+			return usagef("-o must end in .glb, got %q", out)
+		}
+
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		m := strings.ToLower(strings.TrimSpace(mode))
+		switch m {
+		case scene.HairCardModeCards:
+			if len(args) > 0 {
+				return usagef("haircard -mode cards takes no positional arguments (use -head <mesh.glb> for a custom head), got %d", len(args))
+			}
+			for _, f := range []string{"layers", "gravity-droop"} {
+				if set[f] {
+					return usagef("-%s requires -mode fur-shells", f)
+				}
+			}
+
+			spec := scene.HairCardSpec{
+				Style:    style,
+				HeadPath: headPath,
+				Strands:  strands,
+				Width:    width,
+				Length:   length,
+				Segments: segments,
+				Seed:     seed,
+				Color:    color,
+			}
+			if set["curl"] {
+				v := curl
+				spec.Curl = &v
+			}
+			if set["gravity"] {
+				v := gravity
+				spec.Gravity = &v
+			}
+
+			builtScene, stats, err := scene.BuildHairCards(spec)
+			if err != nil {
+				return err
+			}
+			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, glbBytes); err != nil {
+				return err
+			}
+
+			doc := haircardResult{
+				result: result{
+					Version:     jsonVersion,
+					Command:     "haircard",
+					Diagnostics: []diag.Diagnostic{},
+				},
+				Mode:      scene.HairCardModeCards,
+				Head:      headPath,
+				File:      out,
+				Bytes:     len(glbBytes),
+				Meshes:    report.Meshes,
+				Materials: report.Materials,
+				CardStats: &stats,
+			}
+			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+				fmt.Fprintf(w, "generated %s hair cards (%d strands, %d segs, %d verts, %d tris) -> %s (%d bytes)\n",
+					stats.Style, stats.Strands, stats.Segments, stats.Vertices, stats.Triangles, out, len(glbBytes))
+			})
+
+		case scene.HairCardModeFurShells:
+			if len(args) != 1 {
+				return usagef("haircard -mode fur-shells needs one input mesh file, got %d", len(args))
+			}
+			for _, f := range []string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed"} {
+				if set[f] {
+					return usagef("-%s is only used with -mode cards", f)
+				}
+			}
+
+			inputPath := args[0]
+			srcScene, err := scene.LoadDeformMesh(inputPath)
+			if err != nil {
+				return err
+			}
+			base := filepath.Base(inputPath)
+			stem := strings.TrimSuffix(base, filepath.Ext(base))
+			spec := scene.FurShellSpec{
+				Name:         stem + "_fur_shells",
+				Layers:       layers,
+				Length:       length,
+				GravityDroop: gravityDroop,
+				Color:        color,
+			}
+
+			builtScene, stats, err := scene.BuildFurShells(srcScene, spec)
+			if err != nil {
+				return err
+			}
+			glbBytes, report, err := scene.ExportGLB(builtScene.Built, nil)
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := media.WriteFile(out, glbBytes); err != nil {
+				return err
+			}
+
+			doc := haircardResult{
+				result: result{
+					Version:     jsonVersion,
+					Command:     "haircard",
+					Diagnostics: []diag.Diagnostic{},
+				},
+				Mode:         scene.HairCardModeFurShells,
+				Input:        inputPath,
+				File:         out,
+				Bytes:        len(glbBytes),
+				Meshes:       report.Meshes,
+				Materials:    report.Materials,
+				FurShellStat: &stats,
+			}
+			return a.finishReport(asJSON, &doc, &doc.result, func(w io.Writer) {
+				fmt.Fprintf(w, "generated %d fur-shell layers for %s (len %.4f m, %d verts, %d tris) -> %s (%d bytes)\n",
+					stats.Layers, filepath.Base(inputPath), stats.Length, stats.Vertices, stats.Triangles, out, len(glbBytes))
+			})
+
+		default:
+			return usagef("-mode must be cards or fur-shells, got %q", mode)
+		}
+	}
+}
