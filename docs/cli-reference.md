@@ -4105,6 +4105,28 @@ kiln texatlas [flags] <dir-or-png...>
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
 | `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |
 
+## kiln cloud
+
+Generate procedural stylized and volumetric game sky cloud meshes.
+
+```sh
+kiln cloud [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-detail level` | `2` | mesh subdivision level (1-4) |
+| `-height metres` |  | target cloud height in metres (0 uses type default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mood mood` |  | lighting palette mood: day, sunset, storm or alien (defaults to storm for storm-anvil, day otherwise) |
+| `-normal-blend weight` | `0.75` | blend weight toward outward spherical canopy normals (0-1) |
+| `-o .glb` |  | output .glb file (required) |
+| `-puff-count int` |  | number of cloud lobes or ribbons (1-96, 0 uses type default) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-storm-glow` |  | add internal emissive lightning glow veins (for storm-anvil thunderheads) |
+| `-type type` | `cumulus` | cloud type: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank |
+| `-width metres` |  | target cloud width or ring diameter in metres (0 uses type default) |
+
 ## kiln skill
 
 Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
