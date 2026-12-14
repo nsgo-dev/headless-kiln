@@ -5892,25 +5892,25 @@ kiln masksplit [flags] <input.glb>
 | `-preset preset` | `alpine` | biome PBR material preset (alpine, desert, volcanic, coastal, mossy-ruin) |
 | `-steep-angle degrees` | `35` | slope threshold in degrees from vertical up Y+ above which faces get cliff/rock material (0-180) |
 
-## kiln castle
+## kiln harbor
 
-Generate procedural castle throne room and banquet hall interior props (royal thrones, banquet tables, heraldic banners, iron chandeliers, armor stands, great hearths, war tables and throne halls).
+Generate procedural coastal lighthouse, cliff beacon and maritime navigation assets (lighthouse towers, foghorn sheds, bell buoys, sea walls, lifeboat davits, harbor cranes, anchor monuments and coastal headlands).
 
 ```sh
-kiln castle [flags]
+kiln harbor [flags]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
+| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
+| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with torchlit hall lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `royal-crimson` | castle material style: royal-crimson, obsidian-dark, golden-sun, frost-citadel |
-| `-type preset` | `royal-throne` | castle interior preset: royal-throne, banquet-table, heraldic-banner, iron-chandelier, armor-stand, great-hearth, war-table, throne-hall |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
+| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with coastal lighting and hero framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural coastal variations |
+| `-style style` | `new-england` | coastal material style: new-england, nordic-stone, weathered-iron, storm-beacon |
+| `-type preset` | `lighthouse-tower` | harbor preset: lighthouse-tower, foghorn-shed, buoy-bell, sea-wall, lifeboat-davit, harbor-crane, anchor-monument, coastal-headland |
+| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln skill
 
