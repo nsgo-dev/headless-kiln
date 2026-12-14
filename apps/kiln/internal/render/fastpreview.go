@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/game/pkg/scene3d"
 	"github.com/nsgo-dev/game/pkg/sceneformat"
 	"github.com/nsgo-dev/game/pkg/scenemodel"
+	"github.com/nsgo-dev/kiln-app/apps/kiln/internal/texsample"
 )
 
 // ShadingSilhouette renders a high-contrast foreground/background silhouette in FastPreview.
@@ -62,6 +63,7 @@ func ValidateFastShading(s string) error {
 
 type fpPartInfo struct {
 	terrain       *previewTerrain
+	projection    *meshProjection
 	anime         animeSurface
 	alpha, cutoff float32
 	albedo        *previewAlbedo
@@ -119,6 +121,13 @@ func (t *fpTri) perspective(w0, w1, w2 float32) (float32, float32, float32) {
 }
 
 func (part *fpPartInfo) sampleAlbedo(t *fpTri, a0, a1, a2, w0, w1, w2 float32) [4]float64 {
+	if part.projection != nil {
+		return part.projectAlbedo(t, a0, a1, a2, w0, w1, w2)
+	}
+	return part.sampleUV(t, a0, a1, a2, w0, w1, w2)
+}
+
+func (part *fpPartInfo) sampleUV(t *fpTri, a0, a1, a2, w0, w1, w2 float32) [4]float64 {
 	uv := part.uvTransform
 	raw := math3d.Vec2{X: t.u0*a0 + t.u1*a1 + t.u2*a2, Y: t.v0*a0 + t.v1*a1 + t.v2*a2}
 	u := float64(raw.X*uv.Scale[0] + uv.Offset[0])
@@ -301,6 +310,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 	}
 
 	maps := lookdevNormalMaps{}
+	projectedNormals := make(map[*scenemodel.Texture]*texsample.Sampler)
 	albedos := make(map[*scenemodel.Texture]*previewAlbedo)
 	if target == nil {
 		opts.TerrainCache.begin()
@@ -381,12 +391,14 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			stats.Triangles += uint64(triCount)
 
 			var nmap *lookdevNormalMap
-			if useNormalMap {
+			triplanar := p.Material.Triplanar && terrain == nil
+			if useNormalMap && !triplanar {
 				nmap = maps.get(p)
 			}
 			hasNorm := len(m.Normals) == nv
 			var albedo *previewAlbedo
-			if tex := p.Material.BaseColorTexture; useColor && (target == nil || p.Material.AlphaMode == render3d.AlphaMask) && tex != nil && !p.Material.Triplanar && len(m.UVs) == nv {
+			validCoords := triplanar || (!p.Material.Triplanar && len(m.UVs) == nv)
+			if tex := p.Material.BaseColorTexture; useColor && (target == nil || p.Material.AlphaMode == render3d.AlphaMask) && tex != nil && validCoords {
 				var cached bool
 				albedo, cached = albedos[tex]
 				if !cached {
@@ -398,11 +410,27 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					albedos[tex] = albedo
 				}
 			}
-			hasUV := (nmap != nil || albedo != nil || terrain != nil) && len(m.UVs) == nv
+			hasUV := !triplanar && (nmap != nil || albedo != nil || terrain != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv
 			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
 
+			var projection *meshProjection
+			if triplanar {
+				projection = &meshProjection{normalMatrix: nMat, normalScale: p.Material.NormalScale, skinned: skinned}
+				if tex := p.Material.NormalTexture; useNormalMap && tex != nil && p.Material.NormalScale != 0 {
+					normal, ok := projectedNormals[tex]
+					if !ok {
+						var err error
+						normal, err = texsample.New(tex)
+						if err != nil {
+							return nil, Stats{}, fmt.Errorf("render: %s projected normal: %w", d.Object, err)
+						}
+						projectedNormals[tex] = normal
+					}
+					projection.normal = normal
+				}
+			}
 			bc := partLinearBaseColor(p.Material.BaseColor)
 			if useColor && tinted {
 				bc[0] *= tint.X
@@ -424,6 +452,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 			partIdx := int32(len(parts))
 			parts = append(parts, fpPartInfo{
 				terrain:     terrain,
+				projection:  projection,
 				anime:       animeSurface{tag: tag, metallic: p.Material.Metallic, roughness: p.Material.Roughness, emissive: p.Material.Emissive},
 				nmap:        nmap,
 				alpha:       p.Material.BaseColor.W,
@@ -454,7 +483,12 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 						wp := jm.TransformPoint(pos)
 						clip = vp.MulVec4(wp.Vec4(1))
 						if hasNorm {
-							wn = transformVec3Dir(jm, m.Normals[vi])
+							localN := m.Normals[vi]
+							if projection != nil && projection.normal != nil {
+								// Apply the joint transform to the perturbed bind-space normal.
+								localN = projection.perturb(pos, localN, p.Material.UVTransform.Normalized())
+							}
+							wn = transformVec3Dir(jm, localN)
 							if wn.LenSq() > 1e-12 {
 								wn = wn.Norm()
 							}
@@ -517,6 +551,14 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 					}
 					if hasTan {
 						v.tx, v.ty, v.tz, v.tw = wt.X, wt.Y, wt.Z, wt.W
+					}
+					if projection != nil {
+						// Triplanar materials use the six UV/tangent interpolants for bind-space position and normal, including during near clipping.
+						v.u, v.v, v.tx = pos.X, pos.Y, pos.Z
+						if hasNorm {
+							n := m.Normals[vi]
+							v.ty, v.tz, v.tw = n.X, n.Y, n.Z
+						}
 					}
 					if hasVCol {
 						vc := p.VertexColors[vi]
@@ -984,6 +1026,12 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts FastPreviewOption
 								ndc := math3d.Vec3{X: 2*(float32(xStart+lx)+offX+.5)/fw - 1, Y: 1 - 2*(float32(y)+offY+.5)/fh, Z: tileZ[li]}
 								surface = part.terrain.evaluate(uv, norm, ndc, t.terrainFootprint(uv, w0, w1, w2, fw, fh))
 								norm = surface.Normal
+							}
+							if proj := part.projection; proj != nil && proj.normal != nil && !proj.skinned {
+								local := proj.perturb(t.localPosition(a0, a1, a2), t.localNormal(a0, a1, a2), part.uvTransform)
+								if wn := mulNormMat(proj.normalMatrix, local); wn.LenSq() > 1e-12 {
+									norm = wn.Norm()
+								}
 							}
 							if part.nmap != nil {
 								uv := math3d.Vec2{
