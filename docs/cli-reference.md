@@ -93,8 +93,10 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-isolate ids` |  | comma-separated object ids to isolate (render only these objects and descendants, keeping lights and cameras) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift r,g,b` |  | Blender Color Balance shadow lift RGB r,g,b (default 1,1,1; >1 lifts shadows, \<1 deepens) |
+| `-light-groups` |  | split direct lighting (diffuse and GGX specular) into separate per-light output images (\<stem>\_light\_\<name>.png or .exr) and record lightGroups in -json |
 | `-look look` |  | color management contrast look: none, punchy, high-contrast, medium-high or low-contrast |
 | `-look-at x,y,z` |  | aim the camera at world point x,y,z in metres; -orbit circles it |
+| `-lookdev-balls` |  | composite Blender-style lookdev calibration spheres (chrome mirror and 18% middle-grey matte) and a 6-chip Color Checker strip into the bottom-right corner |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-lut .cube` |  | apply a 3D .cube LUT \`file\` with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |
@@ -198,8 +200,10 @@ kiln frames [flags] <scene.yaml>
 | `-isolate ids` |  | comma-separated object ids to isolate (render only these objects and descendants, keeping lights and cameras) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift r,g,b` |  | Blender Color Balance shadow lift RGB r,g,b (default 1,1,1; >1 lifts shadows, \<1 deepens) |
+| `-light-groups` |  | split direct lighting (diffuse and GGX specular) into separate per-light output images (\<stem>\_light\_\<name>.png or .exr) and record lightGroups in -json |
 | `-look look` |  | color management contrast look: none, punchy, high-contrast, medium-high or low-contrast |
 | `-look-at x,y,z` |  | aim the camera at world point x,y,z in metres; -orbit circles it |
+| `-lookdev-balls` |  | composite Blender-style lookdev calibration spheres (chrome mirror and 18% middle-grey matte) and a 6-chip Color Checker strip into the bottom-right corner |
 | `-loop` |  | -anim repeats: the pose at t=length must equal the pose at t=0, which the loop-seam check tests, and the GIF loops; the length must be a whole number of frames |
 | `-lut .cube` |  | apply a 3D .cube LUT \`file\` with trilinear interpolation |
 | `-matcap preset` |  | MatCap preset (clay, pearl, chrome, normal) or PNG/JPEG sphere-map image file for -shading matcap |

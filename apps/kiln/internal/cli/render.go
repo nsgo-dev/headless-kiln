@@ -90,6 +90,10 @@ type renderResult struct {
 	OnionSkin int `json:"onionSkin,omitempty"`
 	// Wireframe is true when -wireframe edges were drawn over the frame.
 	Wireframe bool `json:"wireframe,omitempty"`
+	// LookdevBalls is true when -lookdev-balls composited lookdev calibration spheres.
+	LookdevBalls bool `json:"lookdevBalls,omitempty"`
+	// LightGroups records per-light direct-lighting passes when -light-groups is set.
+	LightGroups []lightGroupResult `json:"lightGroups,omitempty"`
 	// Color management overrides when explicitly set.
 	ToneMap    string   `json:"tonemap,omitempty"`
 	Look       string   `json:"look,omitempty"`
@@ -120,11 +124,19 @@ type cameraRenderResult struct {
 	GPULightSamples uint64 `json:"gpuLightSamples,omitempty"`
 	SamplesTraced   uint64 `json:"samplesTraced,omitempty"`
 
-	Camera      string            `json:"camera"`
-	File        string            `json:"file"`
-	PixelSHA256 string            `json:"pixelSha256,omitempty"`
-	Passes      map[string]string `json:"passes,omitempty"`
-	MS          int64             `json:"ms"`
+	Camera      string             `json:"camera"`
+	File        string             `json:"file"`
+	PixelSHA256 string             `json:"pixelSha256,omitempty"`
+	Passes      map[string]string  `json:"passes,omitempty"`
+	LightGroups []lightGroupResult `json:"lightGroups,omitempty"`
+	MS          int64              `json:"ms"`
+}
+
+// lightGroupResult records one per-light direct-lighting output written by -light-groups.
+type lightGroupResult struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+	Path string `json:"path"`
 }
 
 // renderStats is what the renderer reports about one frame.
@@ -209,19 +221,20 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			Scene:  scenePath, Anim: c.anim, T: c.t,
 			Width: outW, Height: outH, SS: c.ss,
 			Format: o.format, Transparent: o.transparent, ShadowCatcher: o.shadowCatcher, Panorama: o.panorama,
-			MotionPath: o.motionPathIDs,
-			Region:     o.regionSlice(),
-			DepthRange: o.depthRangeSlice(),
-			Cavity:     o.cavity,
-			Freestyle:  o.freestyle,
-			OnionSkin:  o.onionSkin,
-			Wireframe:  o.wireframe,
-			ToneMap:    o.tonemap,
-			Look:       o.look,
-			Gamma:      o.gamma,
-			Stereo:     o.stereo,
-			Fast:       o.fast,
-			GOARCH:     runtime.GOARCH,
+			MotionPath:   o.motionPathIDs,
+			Region:       o.regionSlice(),
+			DepthRange:   o.depthRangeSlice(),
+			Cavity:       o.cavity,
+			Freestyle:    o.freestyle,
+			OnionSkin:    o.onionSkin,
+			Wireframe:    o.wireframe,
+			LookdevBalls: o.lookdevBalls,
+			ToneMap:      o.tonemap,
+			Look:         o.look,
+			Gamma:        o.gamma,
+			Stereo:       o.stereo,
+			Fast:         o.fast,
+			GOARCH:       runtime.GOARCH,
 		}
 		if o.exposureSet {
 			ev := o.exposureEV
@@ -430,7 +443,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 					}
 				} else {
 					if o.wantsBeauty() {
-						if in.clip != nil && (o.shadowCatcher || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
+						if in.clip != nil && (o.shadowCatcher || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || o.lookdevBalls) {
 							in.clip.Pose(t)
 						}
 						applyPostOverlays(sf, in.sc, c, o, tracks, fps, loop, poseFrameIndex(c, in.clip, t), scenePath, t.Seconds())
@@ -460,6 +473,24 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 						cr.Passes[p] = pPath
 						if !c.json {
 							fmt.Fprintln(a.stdout, pPath)
+						}
+					}
+				}
+				if o.lightGroups {
+					if in.clip != nil {
+						in.clip.Pose(t)
+					}
+					lgs, lerr := writeLightGroupPasses(camOut, in.sc, sf.cam, c, o)
+					if lerr != nil {
+						if sess != nil {
+							_ = sess.Close()
+						}
+						return lerr
+					}
+					cr.LightGroups = lgs
+					if !c.json {
+						for _, lg := range lgs {
+							fmt.Fprintln(a.stdout, lg.Path)
 						}
 					}
 				}
@@ -579,7 +610,7 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 			}
 		} else {
 			if o.wantsBeauty() {
-				if in.clip != nil && (o.shadowCatcher || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders) {
+				if in.clip != nil && (o.shadowCatcher || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || o.lookdevBalls) {
 					in.clip.Pose(t)
 				}
 				var fps int
@@ -608,6 +639,21 @@ func defineRender(a *app, fs *flag.FlagSet) func(args []string) error {
 				doc.Passes[p] = pPath
 				if !c.json {
 					fmt.Fprintln(a.stdout, pPath)
+				}
+			}
+		}
+		if o.lightGroups {
+			if in.clip != nil {
+				in.clip.Pose(t)
+			}
+			lgs, lerr := writeLightGroupPasses(out, in.sc, sf.cam, c, o)
+			if lerr != nil {
+				return lerr
+			}
+			doc.LightGroups = lgs
+			if !c.json {
+				for _, lg := range lgs {
+					fmt.Fprintln(a.stdout, lg.Path)
 				}
 			}
 		}

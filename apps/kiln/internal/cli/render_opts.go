@@ -144,6 +144,8 @@ type outputFlags struct {
 	bgImagePath          string
 	bgImg                image.Image
 	fast                 bool
+	lookdevBalls         bool
+	lightGroups          bool
 }
 
 func addOutputFlags(fs *flag.FlagSet) *outputFlags {
@@ -211,6 +213,8 @@ func addOutputFlags(fs *flag.FlagSet) *outputFlags {
 	fs.StringVar(&o.guideStyleStr, "guide-style", "", "comma-separated composition guide `styles`: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides)")
 	fs.Float64Var(&o.passepartout, "passepartout", media.DefaultPassepartoutOpacity, "dimmed outer border `opacity` in [0, 1] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides)")
 	fs.BoolVar(&o.stamp, "stamp", false, "burn a metadata strip (scene, size, frame/time, camera, shading) into the bottom of the frame")
+	fs.BoolVar(&o.lookdevBalls, "lookdev-balls", false, "composite Blender-style lookdev calibration spheres (chrome mirror and 18% middle-grey matte) and a 6-chip Color Checker strip into the bottom-right corner")
+	fs.BoolVar(&o.lightGroups, "light-groups", false, "split direct lighting (diffuse and GGX specular) into separate per-light output images (<stem>_light_<name>.png or .exr) and record lightGroups in -json")
 	fs.BoolVar(&o.skeleton, "skeleton", false, "overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links)")
 	fs.BoolVar(&o.gizmos, "gizmos", false, "overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras")
 	fs.BoolVar(&o.colliders, "colliders", false, "overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them")
@@ -696,6 +700,12 @@ func (o *outputFlags) validate(fs *flag.FlagSet, c *common) error {
 	if (o.grid || o.bounds || o.guidesActive() || o.stamp || o.skeleton || o.gizmos || o.colliders) && render.IsLinearFormat(o.format) {
 		return usagef("viewport overlays (-grid, -bounds, -guides, -guide-style, -passepartout, -stamp, -skeleton, -gizmos, -colliders) cannot be used with linear HDR -format %s", o.format)
 	}
+	if o.lookdevBalls && render.IsLinearFormat(o.format) {
+		return usagef("-lookdev-balls cannot be used with linear HDR -format %s", o.format)
+	}
+	if o.lightGroups && o.panorama != "" {
+		return usagef("-light-groups cannot be used with -panorama")
+	}
 	var verr error
 	if o.isolateIDs, verr = parseListFlag("-isolate", o.isolateStr); verr != nil {
 		return verr
@@ -919,7 +929,7 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 		return
 	}
 	compOpts := o.compositorOptions()
-	needCopy := compOpts.Active() || o.shadowCatcher || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.stamp
+	needCopy := compOpts.Active() || o.shadowCatcher || o.bgColorSet || o.bgImg != nil || o.freestyle || o.grid || o.bounds || o.wireframe || o.skeleton || o.gizmos || o.colliders || len(o.motionPathIDs) > 0 || o.guidesActive() || o.lookdevBalls || o.stamp
 	if !needCopy {
 		return
 	}
@@ -1025,6 +1035,17 @@ func applyPostOverlays(sf *sampledFrame, sc *scene.Scene, c *common, o *outputFl
 	if gopts := o.effectiveGuideOptions(); gopts.Active() {
 		drawBoth(func(dst image.Image) {
 			media.DrawGuidesWith(dst, gopts)
+		})
+	}
+	if o.lookdevBalls {
+		tm := render.EffectiveToneMap(sc.Built, o.sessionOptions(c))
+		lbOpts := render.LookdevBallsOptions{
+			ToneMap:    &tm,
+			FalseColor: o.tonemap == render.ToneMapFalseColor,
+			Look:       o.look,
+		}
+		drawBoth(func(dst image.Image) {
+			render.DrawLookdevBalls(dst, sc.Built, sf.cam, lbOpts)
 		})
 	}
 	if o.stamp {
@@ -1289,6 +1310,63 @@ func passOutputPath(basePath, pass string) string {
 	ext := filepath.Ext(basePath)
 	stem := strings.TrimSuffix(basePath, ext)
 	return stem + "." + pass + ".png"
+}
+
+// lightGroupOutputPath derives "<dir>/<stem>_light_<name>.<ext>" from basePath and output format.
+func lightGroupOutputPath(basePath, name, format string) string {
+	ext := filepath.Ext(basePath)
+	stem := strings.TrimSuffix(basePath, ext)
+	outExt := ".png"
+	switch format {
+	case render.FormatEXR:
+		outExt = ".exr"
+	case render.FormatHDR:
+		outExt = ".hdr"
+	}
+	return stem + "_light_" + name + outExt
+}
+
+// writeLightGroupPasses renders and writes per-light direct-lighting passes for -light-groups.
+func writeLightGroupPasses(outPath string, sc *scene.Scene, cam *scene3d.Camera, c *common, o *outputFlags) ([]lightGroupResult, error) {
+	groups, err := render.RenderLightGroups(sc.Built, cam, o.passOptions(c))
+	if err != nil {
+		return nil, err
+	}
+	if len(groups) == 0 {
+		return nil, nil
+	}
+	results := make([]lightGroupResult, 0, len(groups))
+	for _, lg := range groups {
+		lgPath := lightGroupOutputPath(outPath, lg.Name, o.format)
+		if err := os.MkdirAll(filepath.Dir(lgPath), 0o755); err != nil {
+			return nil, err
+		}
+		switch o.format {
+		case render.FormatEXR:
+			exrImg := &media.LinearImage{Width: lg.Linear.Width, Height: lg.Linear.Height, Pix: lg.Linear.Pix}
+			if err := media.WriteEXR(lgPath, exrImg); err != nil {
+				return nil, err
+			}
+		case render.FormatHDR:
+			var buf bytes.Buffer
+			if err := render.EncodeHDR(&buf, lg.Linear); err != nil {
+				return nil, err
+			}
+			if err := media.WriteFile(lgPath, buf.Bytes()); err != nil {
+				return nil, err
+			}
+		default:
+			if err := writePNGFile(lgPath, lg.Image); err != nil {
+				return nil, err
+			}
+		}
+		results = append(results, lightGroupResult{
+			Name: lg.Name,
+			Type: lg.Type,
+			Path: lgPath,
+		})
+	}
+	return results, nil
 }
 
 func parseRegion(s string, fullW, fullH int) (image.Rectangle, error) {
